@@ -97,7 +97,7 @@ public static class LauncherExtensions
     /// ready ERP Linked user, and <see cref="LinkPerson"/> makes, adopts and turns off ERPNext users. Reads
     /// <see cref="ErpNextOptions"/> from the <c>ErpNext</c> section; the tile's address is its
     /// <see cref="ErpNextOptions.PublicUrl"/>, or <see cref="ErpNextOptions.BaseUrl"/> when that is empty, followed by
-    /// <c>/app</c>. Adds the Launcher. Its tile comes after those of the Linked apps added before it.
+    /// <c>/desk</c>. Adds the Launcher. Its tile comes after those of the Linked apps added before it.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
     /// <returns>The same builder.</returns>
