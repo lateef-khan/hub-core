@@ -40,7 +40,8 @@ public sealed class ErpNextOptions : IValidatableObject
     /// <summary>
     /// The roles an ERPNext user gets when the Hub makes it, such as <c>Sales User</c>. An adopted user keeps the
     /// roles it has. With no role that allows the desk, ERPNext saves the new user as a Website User, who cannot open
-    /// the desk until an administrator adds one.
+    /// the desk until an administrator adds one. The API user must have the right to change a user's roles (level 1 on
+    /// User): without it, ERPNext makes the user with no roles and says nothing.
     /// </summary>
     public List<string> NewUserRoles { get; set; } = [];
 

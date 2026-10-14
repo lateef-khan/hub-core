@@ -63,6 +63,16 @@ bench --site <site> set-config hub_origin 'https://hub.example.com'
 - `hub_secret`: at least 32 random characters (the site refuses a shorter one). The same value goes in the Hub's `ErpNext:HubSecret`. With no `hub_secret` the sign-in refuses every note.
 - `hub_origin`: the Hub's origin, `scheme://host[:port]`, no path. Without a valid one the sign-out page still ends the session but sends no message (it will not post to `*`), and the Hub waits for its timeout.
 
+## The Hub's API user
+
+`ErpNext:ApiKey` and `ErpNext:ApiSecret` belong to an ERP user the Hub calls as. It needs no
+System Manager: give it one role of its own, without desk access, that may read, create and write
+`User` (level 0 in Role Permissions Manager). That is enough to find, make, turn off and turn on
+users, and an adopted user keeps its roles. For `ErpNext:NewUserRoles`, the role also needs read
+and write on `User` at level 1; without it the ERP makes the user with no roles and says nothing.
+A role that may write `User` can change any user but `Administrator`, so treat the key like an
+admin's.
+
 ## nginx: let the Hub frame the ERP
 
 The stock image sends `X-Frame-Options: SAMEORIGIN` from `/etc/nginx/snippets/security_headers.conf`, which stops the Launcher framing the ERP. In the image, replace this line:

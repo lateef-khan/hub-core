@@ -14,7 +14,8 @@ public sealed class CreateUserRequest
 
     /// <summary>
     /// The roles to give the user, by name. With none that allows the desk, ERPNext saves the user as a Website User,
-    /// who cannot open the desk; with one, as a System User.
+    /// who cannot open the desk; with one, as a System User. ERPNext drops the roles, and still makes the user, when
+    /// the API user has no right to change roles.
     /// </summary>
     public IReadOnlyList<string> Roles { get; init; } = [];
 

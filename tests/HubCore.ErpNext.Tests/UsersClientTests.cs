@@ -11,7 +11,11 @@ using static HubCore.ErpNext.Tests.TestErpNext;
 
 namespace HubCore.ErpNext.Tests;
 
-/// <summary>The user calls at the wire. The replies are hand-made in Frappe v16's documented REST shape.</summary>
+/// <summary>
+/// The user calls at the wire. The replies are ones a live ERPNext v16 sent, with emails and ids replaced. All but
+/// <c>user_created_with_roles</c> came to an API user that may read, create and change users but not their roles; that
+/// one came to a user that may also change roles. Without that right, ERPNext drops the roles and still answers 200.
+/// </summary>
 public sealed class UsersClientTests
 {
     [Fact]

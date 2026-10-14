@@ -14,8 +14,8 @@ using static HubCore.Tests.Launcher.TestLauncher;
 namespace HubCore.Tests.Launcher;
 
 /// <summary>
-/// The ERPNext Linked app through <see cref="LinkPerson"/>. The replies are hand-made in Frappe v16's documented REST
-/// shape, to be replaced by ones a live ERPNext sent.
+/// The ERPNext Linked app through <see cref="LinkPerson"/>. The replies are ones a live ERPNext v16 sent to an API user
+/// that may read, create and change users, with emails and ids replaced.
 /// </summary>
 public sealed class ErpNextAppTests
 {
