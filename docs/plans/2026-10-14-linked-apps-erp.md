@@ -16,7 +16,10 @@
 - Linked apps are generic plugs (A). The Twenty plug stays in Hub Core, unused by Spirit.
 - No production Twenty data: Twenty is removed from Spirit, nothing is moved.
 - MariaDB stays inside `erpnext/`. Backups stay the S3 app's daily backup; point-in-time restore may come later.
-- Frappe apps: one generic app, `hub_sign_in`, owned by Hub Core. Company features go in one company app with a Frappe module per feature. A new Frappe app only for something another company would reuse.
+- Frappe apps:
+  - `hub_sign_in` lives in hub-core (`erp-app/`): it must match the SDK's sign-in note, so they change together.
+  - Reusable extensions live in their own public repo, `MatthewHsu1/erp-apps` (`/mnt/HDD/Projects/erp-apps`), one Frappe app per feature a company would install alone, no company names. Not created until the first extension is built; not part of this plan.
+  - Company-only changes go in one company app, with a Frappe module per feature. It extends the generic apps (hooks, custom fields, `required_apps`), never copies them.
 
 ## Global Constraints
 
