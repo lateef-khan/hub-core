@@ -60,7 +60,7 @@ public sealed class ConversationsClient
 
         return new PagedResult<Conversation>
         {
-            Items = found.Payload ?? throw new System.Text.Json.JsonException("Chatwoot answered with no payload."),
+            Items = found.Payload!,
             Page = page,
             TotalCount = found.Meta?.AllCount,
         };

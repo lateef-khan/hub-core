@@ -34,7 +34,7 @@ public sealed class ContactsClient
 
         return new PagedResult<Contact>
         {
-            Items = found.Payload ?? throw new System.Text.Json.JsonException("Chatwoot answered with no payload."),
+            Items = found.Payload!,
             Page = found.Meta?.CurrentPage ?? page,
             HasMore = found.Meta?.HasMore,
             TotalCount = found.Meta?.Count,

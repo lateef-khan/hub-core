@@ -2,7 +2,7 @@
 HubCore.Chatwoot.AgentsClient
 HubCore.Chatwoot.AgentsClient.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HubCore.Chatwoot.Models.Agent!>!>!
 HubCore.Chatwoot.ChatwootApiException
-HubCore.Chatwoot.ChatwootApiException.ChatwootApiException(string! message, System.Net.HttpStatusCode statusCode, string! responseBody) -> void
+HubCore.Chatwoot.ChatwootApiException.ChatwootApiException(string! message, System.Net.HttpStatusCode statusCode, string! responseBody, System.Exception? innerException = null) -> void
 HubCore.Chatwoot.ChatwootApiException.ResponseBody.get -> string!
 HubCore.Chatwoot.ChatwootClient
 HubCore.Chatwoot.ChatwootClient.Agents.get -> HubCore.Chatwoot.AgentsClient!

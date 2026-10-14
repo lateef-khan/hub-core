@@ -74,11 +74,13 @@ public sealed class MessagesClient
                 cancellationToken)
             .ConfigureAwait(false);
 
-        return new PagedResult<Message> { Items = found.Required().Messages ?? throw new System.Text.Json.JsonException("Chatwoot answered with no messages."), Page = page };
+        return new PagedResult<Message> { Items = found.Required().Messages!, Page = page };
     }
 
-    private sealed class MessageSearchPayload
+    private sealed class MessageSearchPayload : IChatwootReply
     {
         public IReadOnlyList<Message>? Messages { get; init; }
+
+        void IChatwootReply.Check() => _ = Messages ?? throw new System.Text.Json.JsonException("The reply has no messages.");
     }
 }

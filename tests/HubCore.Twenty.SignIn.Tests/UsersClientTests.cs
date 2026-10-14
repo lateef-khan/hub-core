@@ -50,6 +50,7 @@ public sealed class UsersClientTests
 
         Assert.Equal(HttpStatusCode.OK, thrown.StatusCode);
         Assert.Contains("502 Bad Gateway", thrown.ResponseBody);
+        Assert.IsAssignableFrom<System.Text.Json.JsonException>(thrown.InnerException);
     }
 
     [Fact]

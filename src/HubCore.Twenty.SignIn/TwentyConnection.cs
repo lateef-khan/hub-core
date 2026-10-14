@@ -1,4 +1,4 @@
-using System.Net;
+using System.Globalization;
 using System.Text.Json;
 
 namespace HubCore.Twenty.SignIn;
@@ -6,7 +6,10 @@ namespace HubCore.Twenty.SignIn;
 /// <summary>The wire under every group: routes, the bearer secret, JSON, and the error check.</summary>
 internal sealed class TwentyConnection(HttpClient http, TwentyHubOptions options)
 {
-    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        RespectNullableAnnotations = true,
+    };
 
     internal string Url(string route) => $"{options.BaseUrl.TrimEnd('/')}/auth/hub/{route}";
 
@@ -29,9 +32,12 @@ internal sealed class TwentyConnection(HttpClient http, TwentyHubOptions options
         catch (JsonException ex)
         {
             throw new TwentyApiException(
-                $"The CRM answered {method} {new Uri(url).AbsolutePath} with something that is not the sign-in add-on's reply: {ex.Message}",
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The CRM answered {(int)response.StatusCode} to {method} {new Uri(url).AbsolutePath} with a reply the client cannot read: {ex.Message}"),
                 response.StatusCode,
-                said);
+                said,
+                ex);
         }
     }
 
@@ -62,7 +68,9 @@ internal sealed class TwentyConnection(HttpClient http, TwentyHubOptions options
             var said = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
             throw new TwentyApiException(
-                $"The CRM answered {(int)response.StatusCode} ({response.StatusCode}) to {method} {request.RequestUri!.AbsolutePath}: {said}",
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The CRM answered {(int)response.StatusCode} ({response.StatusCode}) to {method} {request.RequestUri!.AbsolutePath}: {said}"),
                 response.StatusCode,
                 said);
         }

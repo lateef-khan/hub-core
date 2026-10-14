@@ -41,12 +41,20 @@ Desk). If either is missing, Chatwoot's web container does not start. Also set C
 Hub Core finds these through the API. It does not create them.
 
 - **An API inbox.** Hub Core posts into it. Keep its webhook URL empty and its out-of-office
-  message empty. Its public identifier and numeric id go in the `Chatwoot` options.
+  message empty. The Hub is told its public identifier and numeric id in the Hub's own settings;
+  they are not Chatwoot SDK options.
 - **An agent bot**, connected to the inbox, with no outgoing URL. A new conversation then starts
-  `pending`, which is the AI's, and its access token is `BotToken`.
-- **For the call-back feature only:** a conversation label (default `callback`) and a conversation
-  custom attribute for the call-back phone (default `callback_phone`). Both names are
-  configurable; the defaults are `callback` and `callback_phone`. Chatwoot drops a value for an
-  attribute it does not define.
+  `pending`, which is the AI's. Its access token is the `ApiAccessToken` of one Chatwoot client
+  identity.
+- **For the call-back feature only:** a conversation label and a conversation custom attribute
+  for the call-back phone. Both names are configurable; the defaults are `callback` and
+  `callback_phone`. Chatwoot drops a value for an attribute it does not define.
 - Staff who should get a ring or call-back mention must be administrators or members of the
   inbox.
+
+## How the Hub reaches Chatwoot
+
+Each Chatwoot identity is one client, with its own options: `BaseUrl`, `AccountId`,
+`ApiAccessToken`, and (for user management only) `PlatformToken`. The Hub uses several identities,
+registered as keyed clients with `AddChatwootClient(serviceKey, ...)`: the agent bot, a service
+user, and an administrator, each with its own token.

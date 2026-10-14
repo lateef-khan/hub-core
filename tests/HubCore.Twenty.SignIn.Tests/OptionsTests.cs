@@ -13,14 +13,14 @@ public sealed class OptionsTests
     [InlineData("https://crm.public.example.test")]
     public void APublicUrlThatIsEmptyOrAnAddressPassesTheStartupCheck(string? publicUrl)
     {
-        using var provider = new ServiceCollection()
-            .AddTwentyHubClient(o =>
-            {
-                o.BaseUrl = "https://crm.example.test";
-                o.PublicUrl = publicUrl;
-                o.HubSecret = "hub-secret";
-            })
-            .BuildServiceProvider();
+        var services = new ServiceCollection();
+        services.AddTwentyHubClient(o =>
+        {
+            o.BaseUrl = "https://crm.example.test";
+            o.PublicUrl = publicUrl;
+            o.HubSecret = "hub-secret";
+        });
+        using var provider = services.BuildServiceProvider();
 
         Assert.Equal("hub-secret", provider.GetRequiredService<IOptions<TwentyHubOptions>>().Value.HubSecret);
     }
@@ -28,14 +28,14 @@ public sealed class OptionsTests
     [Fact]
     public void APublicUrlThatIsNotAnAddressFailsTheStartupCheck()
     {
-        using var provider = new ServiceCollection()
-            .AddTwentyHubClient(o =>
-            {
-                o.BaseUrl = "https://crm.example.test";
-                o.PublicUrl = "crm";
-                o.HubSecret = "hub-secret";
-            })
-            .BuildServiceProvider();
+        var services = new ServiceCollection();
+        services.AddTwentyHubClient(o =>
+        {
+            o.BaseUrl = "https://crm.example.test";
+            o.PublicUrl = "crm";
+            o.HubSecret = "hub-secret";
+        });
+        using var provider = services.BuildServiceProvider();
 
         Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<TwentyHubOptions>>().Value);
     }
@@ -43,13 +43,13 @@ public sealed class OptionsTests
     [Fact]
     public void ABaseUrlThatIsNotAnAddressFailsTheStartupCheck()
     {
-        using var provider = new ServiceCollection()
-            .AddTwentyHubClient(o =>
-            {
-                o.BaseUrl = "crm";
-                o.HubSecret = "hub-secret";
-            })
-            .BuildServiceProvider();
+        var services = new ServiceCollection();
+        services.AddTwentyHubClient(o =>
+        {
+            o.BaseUrl = "crm";
+            o.HubSecret = "hub-secret";
+        });
+        using var provider = services.BuildServiceProvider();
 
         Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<TwentyHubOptions>>().Value);
     }

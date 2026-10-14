@@ -40,11 +40,28 @@ internal sealed class ChatwootConnection(HttpClient http, ChatwootOptions option
 
     internal async Task<T> SendAsync<T>(
         HttpMethod method, string url, object? body, ChatwootCredential credential, CancellationToken cancellationToken)
+        where T : class
     {
         using var response = await SendCheckedAsync(method, url, body, credential, cancellationToken).ConfigureAwait(false);
+        var said = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
-        return await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken).ConfigureAwait(false)
-            ?? throw new JsonException($"Chatwoot answered {method} {new Uri(url).AbsolutePath} with no body.");
+        try
+        {
+            var reply = JsonSerializer.Deserialize<T>(said, Json) ?? throw new JsonException("The reply is empty.");
+            (reply as IChatwootReply)?.Check();
+
+            return reply;
+        }
+        catch (JsonException ex)
+        {
+            throw new ChatwootApiException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Chatwoot answered {(int)response.StatusCode} to {method} {new Uri(url).AbsolutePath} with a reply the client cannot read: {ex.Message}"),
+                response.StatusCode,
+                said,
+                ex);
+        }
     }
 
     internal async Task SendAsync(
@@ -118,20 +135,40 @@ internal sealed class UnixSecondsConverter : JsonConverter<DateTimeOffset>
     }
 }
 
+/// <summary>A reply that knows which parts it must carry. The connection calls <c>Check</c> and turns its <see cref="JsonException"/> into <see cref="ChatwootApiException"/>.</summary>
+internal interface IChatwootReply
+{
+    void Check();
+}
+
 /// <summary>Chatwoot wraps many answers as <c>{"payload": …}</c>.</summary>
-internal sealed class PayloadEnvelope<T>
+internal sealed class PayloadEnvelope<T> : IChatwootReply
+    where T : class
 {
     public T? Payload { get; init; }
 
-    internal T Required() => Payload ?? throw new JsonException("Chatwoot answered with no payload.");
+    /// <summary>The payload. The connection has already checked that it is there.</summary>
+    internal T Required() => Payload!;
+
+    void IChatwootReply.Check()
+    {
+        if (Payload is null)
+        {
+            throw new JsonException("The reply has no payload.");
+        }
+
+        (Payload as IChatwootReply)?.Check();
+    }
 }
 
 /// <summary>A page of contacts: <c>{"meta": {"count", "current_page", "has_more"}, "payload": […]}</c>.</summary>
-internal sealed class ContactPageEnvelope
+internal sealed class ContactPageEnvelope : IChatwootReply
 {
     public ContactPageMeta? Meta { get; init; }
 
     public IReadOnlyList<Models.Contact>? Payload { get; init; }
+
+    void IChatwootReply.Check() => _ = Payload ?? throw new JsonException("The reply has no payload.");
 
     internal sealed class ContactPageMeta
     {
@@ -144,11 +181,13 @@ internal sealed class ContactPageEnvelope
 }
 
 /// <summary>A page of conversations: <c>{"meta": {"mine_count", "unassigned_count", "all_count"}, "payload": […]}</c>.</summary>
-internal sealed class ConversationPageEnvelope
+internal sealed class ConversationPageEnvelope : IChatwootReply
 {
     public ConversationPageMeta? Meta { get; init; }
 
     public IReadOnlyList<Models.Conversation>? Payload { get; init; }
+
+    void IChatwootReply.Check() => _ = Payload ?? throw new JsonException("The reply has no payload.");
 
     internal sealed class ConversationPageMeta
     {
