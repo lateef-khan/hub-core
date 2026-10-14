@@ -4,7 +4,7 @@ import type { ChatwootContact } from "@/widget/types/chatwoot-contact.type";
 
 /**
  * The visitor, as Chatwoot knows them: where Chatwoot is, the Client API bound to the visitor's
- * key, and the contact that key finds or makes (spec section 3).
+ * key, and the contact that key finds or makes.
  */
 export type WidgetChat = {
   readonly settings: ChatwootSettings;

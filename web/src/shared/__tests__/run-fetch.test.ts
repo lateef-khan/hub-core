@@ -5,7 +5,7 @@ import { shapeRun } from "../utils/shape-run.util";
 import { TimeZoneHeader } from "../run-request.constant";
 
 /**
- * How a run leaves for AgentCore's AG-UI endpoint: AgentCore's design (D8, D24) reads
+ * How a run leaves for AgentCore's AG-UI endpoint: AgentCore reads
  * `forwardedProps.agentcore = { message_id, parent_id }` and only the newest message.
  */
 

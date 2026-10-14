@@ -256,7 +256,7 @@ public sealed class ThreadEndpointTests
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await world.Owner.GetAsync($"{Threads}/{remoteId}")).StatusCode);
-        // Decision 11: the thread's files go with it. The route goes through the repository, which does it.
+        // The thread's files go with it. The route goes through the repository, which does it.
         Assert.Empty(world.Blobs.Blobs);
     }
 

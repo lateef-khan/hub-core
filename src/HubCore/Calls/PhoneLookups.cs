@@ -96,7 +96,7 @@ internal sealed class PhoneLookups(IConversations conversations, TimeProvider ti
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
-            // A Chatwoot fault leaves the conversation with no Chatwoot ids, and the call goes on (owner ruling, 2026-10-05).
+            // A Chatwoot fault leaves the conversation with no Chatwoot ids, and the call goes on.
         }
     }
 }

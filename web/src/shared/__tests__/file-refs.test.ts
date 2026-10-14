@@ -29,7 +29,7 @@ describe("fileRefs", () => {
   });
 
   it("reads the file name out of an AgentCore file door", () => {
-    // The reference AgentCore's history route hands back for an upload (AgentCore PR 41, S2).
+    // The reference AgentCore's history route hands back for an upload.
     expect(
       fileNameOf("http://127.0.0.1:5199/agui/threads/thread-live-1/files/in-4eaddd5fddf64364.png"),
     ).toBe("in-4eaddd5fddf64364.png");

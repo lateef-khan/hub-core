@@ -12,8 +12,7 @@ import { foldEvent } from "../utils/bot-turn.util";
  * The widget's thread is a store it owns: Chatwoot rows, staff pushes and system notes beside the
  * AI's answer. So the widget does not hand its thread to an AG-UI runtime. An `@ag-ui/client` agent
  * runs the turn, and a subscriber watches its events and folds them into one answer the widget
- * puts in its own store (Adapter + Observer, decision D15 of AgentCore's AG-UI design,
- * `docs/superpowers/specs/2026-10-11-ag-ui-endpoint-design.md`).
+ * puts in its own store (an adapter over the agent, and an observer of its events).
  */
 
 /** What one turn needs. */

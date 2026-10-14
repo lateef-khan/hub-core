@@ -11,7 +11,7 @@ public sealed class CallbackOptions
     public const string SectionName = "Callback";
 
     /// <summary>
-    /// When staff call back, as the owner words it, for example <c>within 2 hours, Mon-Fri 9-5</c>.
+    /// When staff call back, in the company's own words, for example <c>within 2 hours, Mon-Fri 9-5</c>.
     /// It follows "We will call you at +1 201-555-0123". Empty says nothing about timing.
     /// </summary>
     public string? Promise { get; set; }

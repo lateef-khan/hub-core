@@ -4,7 +4,7 @@ import { isUntimed, pageOfTurns } from "../utils/turns.util";
 import { readTurns } from "../read-turns";
 import type { WireTurnsPage } from "../types/wire-turns-page.type";
 
-/** Page 1 of the paging run recorded in AgentCore PR 41 (S6), cut to its first turn. */
+/** Page 1 of a paging run recorded from AgentCore, cut to its first turn. */
 const recorded: WireTurnsPage = {
   messages: [
     { id: "u-r5", role: "user", content: [{ type: "text", text: "msg 5" }], attachments: [] },

@@ -136,7 +136,7 @@ public sealed class HubEndpointsTests
         Assert.Empty(world.Wire.Requests);
     }
 
-    // Review Focus 4: no Agent picked, no chat tile; the ready links still show and sign in.
+    // No Agent picked, no chat tile; the ready links still show and sign in.
     [Fact]
     public async Task APickerThatPicksNoAgentHidesTheChatButReadyLinksShowAndSignIn()
     {
@@ -148,7 +148,7 @@ public sealed class HubEndpointsTests
         Assert.Equal(HttpStatusCode.OK, (await world.SignInAsync(HubApps.Desk)).StatusCode);
     }
 
-    // Review Focus 2: a plain CRM. Its tile opens Hub:CrmUrl in a new tab for every Person, and its sign-in is 404,
+    // A plain CRM. Its tile opens Hub:CrmUrl in a new tab for every Person, and its sign-in is 404,
     // even for a Person with a ready CRM link.
     [Fact]
     public async Task WithoutTheCrmAddOnTheCrmTileIsANewTabLinkAndItsSignInIs404()
@@ -178,7 +178,6 @@ public sealed class HubEndpointsTests
         Assert.Equal(SettingsTiles.Settings, apps.Tiles[2]);
     }
 
-    // Review Focus 3.
     [Theory]
     [InlineData("visitor:a-visitor-key")]
     [InlineData(null)]

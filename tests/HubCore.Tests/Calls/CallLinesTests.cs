@@ -20,7 +20,7 @@ namespace HubCore.Tests.Calls;
 
 /// <summary>
 /// An AI phone call written into its Desk thread. Local Chatwoot kept <c>content_attributes.channel</c> on a line posted
-/// this way, and showed it to the Visitor's side too (message 141, 2026-10-04), which the web chat's catch-up relies on.
+/// this way, and showed it to the Visitor's side too, which the web chat's catch-up relies on.
 /// </summary>
 public sealed class CallLinesTests
 {

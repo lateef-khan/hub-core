@@ -67,7 +67,7 @@ public sealed class CallRingAlertTests
         Assert.Equal((ServiceToken, BotToken), (wire.Requests[2].Token, wire.Requests[3].Token));
     }
 
-    // Review Focus 5: no owner email, no Person, or no ready Desk link, and the conversation has no team to fall back on.
+    // No owner email, no Person, or no ready Desk link, and the conversation has no team to fall back on.
     [Theory]
     [InlineData(NoOwner)]
     [InlineData(NoPerson)]

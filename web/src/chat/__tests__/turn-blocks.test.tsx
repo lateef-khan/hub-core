@@ -22,8 +22,8 @@ import {
 import { queryWrapper } from "@/shared/test/query.tsx";
 
 /**
- * AgentCore sends a turn as one AG-UI message per block of words (`turn-{k}.{n}`, decision D16 of
- * its AG-UI design): words that start again after a tool call open the next block. The thread
+ * AgentCore sends a turn as one AG-UI message per block of words (`turn-{k}.{n}`): words that
+ * start again after a tool call open the next block. The thread
  * reads them as one answer, with one action bar under its last block.
  */
 

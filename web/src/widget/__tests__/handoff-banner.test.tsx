@@ -5,7 +5,8 @@ import type { HandoffState } from "../types/handoff-state.type";
 import { HandoffBanner } from "../components/handoff-banner";
 
 /**
- * The banner, one test per thing it says. The words come from section 5 of the handoff spec.
+ * The banner, one test per thing it says. The words are what a visitor is told at each stage of a
+ * handoff.
  */
 const waiting: HandoffState = { status: "waiting", assigneeName: null, staffOnline: true };
 

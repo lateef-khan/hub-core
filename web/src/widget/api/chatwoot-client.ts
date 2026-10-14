@@ -6,7 +6,7 @@ import type { ChatwootClient } from "../types/chatwoot-client.type";
 /**
  * The widget's calls to Chatwoot's Client API, as the visitor.
  *
- * The visitor key is the contact's `source_id` (spec section 3), so every path names it. The
+ * The visitor key is the contact's `source_id`, so every path names it. The
  * Client API needs no token: Chatwoot finds the contact by the key, and lists only the
  * conversations this key made. Chatwoot allows CORS from any origin on these routes.
  */
