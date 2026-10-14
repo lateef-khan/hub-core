@@ -10,34 +10,34 @@ import { HostRefusedError, requestJson } from "./apiClient";
  * still throws with both set to `null`.
  */
 describe("requestJson refusals", () => {
-    it("reads title and detail off a problem+json body", async () => {
-        const refusal = await requestJson(
-            async () =>
-                new Response(
-                    JSON.stringify({ title: "Somebody has this chat.", detail: "Dana took it." }),
-                    {
-                        status: 409,
-                        headers: { "content-type": "application/problem+json" },
-                    },
-                ),
-            "/v1/handoff/call-1/claim",
-        ).catch((error: unknown) => error);
+  it("reads title and detail off a problem+json body", async () => {
+    const refusal = await requestJson(
+      async () =>
+        new Response(
+          JSON.stringify({ title: "Somebody has this chat.", detail: "Dana took it." }),
+          {
+            status: 409,
+            headers: { "content-type": "application/problem+json" },
+          },
+        ),
+      "/v1/handoff/call-1/claim",
+    ).catch((error: unknown) => error);
 
-        expect(refusal).toBeInstanceOf(HostRefusedError);
-        expect((refusal as HostRefusedError).status).toBe(409);
-        expect((refusal as HostRefusedError).title).toBe("Somebody has this chat.");
-        expect((refusal as HostRefusedError).detail).toBe("Dana took it.");
-    });
+    expect(refusal).toBeInstanceOf(HostRefusedError);
+    expect((refusal as HostRefusedError).status).toBe(409);
+    expect((refusal as HostRefusedError).title).toBe("Somebody has this chat.");
+    expect((refusal as HostRefusedError).detail).toBe("Dana took it.");
+  });
 
-    it("leaves title and detail null on an empty body", async () => {
-        const refusal = await requestJson(
-            async () => new Response(null, { status: 404 }),
-            "/v1/handoff/call-1/claim",
-        ).catch((error: unknown) => error);
+  it("leaves title and detail null on an empty body", async () => {
+    const refusal = await requestJson(
+      async () => new Response(null, { status: 404 }),
+      "/v1/handoff/call-1/claim",
+    ).catch((error: unknown) => error);
 
-        expect(refusal).toBeInstanceOf(HostRefusedError);
-        expect((refusal as HostRefusedError).status).toBe(404);
-        expect((refusal as HostRefusedError).title).toBeNull();
-        expect((refusal as HostRefusedError).detail).toBeNull();
-    });
+    expect(refusal).toBeInstanceOf(HostRefusedError);
+    expect((refusal as HostRefusedError).status).toBe(404);
+    expect((refusal as HostRefusedError).title).toBeNull();
+    expect((refusal as HostRefusedError).detail).toBeNull();
+  });
 });

@@ -2,44 +2,44 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 /** Who is signed in, as far as the Hub parts need to show it. */
 export type HubCaller = {
-    readonly id: string;
-    readonly name: string | null;
-    readonly email: string | null;
+  readonly id: string;
+  readonly name: string | null;
+  readonly email: string | null;
 };
 
 /** What every Hub part gets from the Implementation: a signed `fetch`, who is asking, and the way out. */
 export type HubAuth = {
-    /** `fetch` with the Caller's access token attached. Throws {@link NotSignedInError} when there is none. */
-    readonly fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-    /** The signed-in Person, or `null` before sign-in resolves. */
-    readonly caller: HubCaller | null;
-    /** Ends the session. */
-    readonly signOut: () => Promise<void>;
-    /** The Implementation's sign-in page, told where to send the Person back to afterwards. */
-    readonly loginUrl: (returnTo: string) => string;
+  /** `fetch` with the Caller's access token attached. Throws {@link NotSignedInError} when there is none. */
+  readonly fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  /** The signed-in Person, or `null` before sign-in resolves. */
+  readonly caller: HubCaller | null;
+  /** Ends the session. */
+  readonly signOut: () => Promise<void>;
+  /** The Implementation's sign-in page, told where to send the Person back to afterwards. */
+  readonly loginUrl: (returnTo: string) => string;
 };
 
 /** Thrown when a request cannot be signed because the Implementation holds no access token. */
 export class NotSignedInError extends Error {
-    constructor(message = "You are signed out.") {
-        super(message);
-        this.name = "NotSignedInError";
-    }
+  constructor(message = "You are signed out.") {
+    super(message);
+    this.name = "NotSignedInError";
+  }
 }
 
 /** The Implementation's token source. */
 export type HubTokenSource = (options: { readonly refresh: boolean }) => Promise<string | null>;
 
 export type HubAuthProviderProps = {
-    /**
-     * Reads the Caller's access token. With `refresh`, it must not answer from a cache: the provider
-     * asks that way once, after the host refused the cached token with a 401.
-     */
-    getToken: HubTokenSource;
-    caller: HubCaller | null;
-    signOut: () => Promise<void>;
-    loginUrl: (returnTo: string) => string;
-    children: ReactNode;
+  /**
+   * Reads the Caller's access token. With `refresh`, it must not answer from a cache: the provider
+   * asks that way once, after the host refused the cached token with a 401.
+   */
+  getToken: HubTokenSource;
+  caller: HubCaller | null;
+  signOut: () => Promise<void>;
+  loginUrl: (returnTo: string) => string;
+  children: ReactNode;
 };
 
 const HubAuthContext = createContext<HubAuth | null>(null);
@@ -52,58 +52,58 @@ const HubAuthContext = createContext<HubAuth | null>(null);
  * host's clock and the cache's clock never agree exactly on when a token died.
  */
 export function HubAuthProvider({
-    getToken,
-    caller,
-    signOut,
-    loginUrl,
-    children,
+  getToken,
+  caller,
+  signOut,
+  loginUrl,
+  children,
 }: HubAuthProviderProps) {
-    const value = useMemo<HubAuth>(
-        () => ({ fetch: signedFetch(getToken), caller, signOut, loginUrl }),
-        [getToken, caller, signOut, loginUrl],
-    );
+  const value = useMemo<HubAuth>(
+    () => ({ fetch: signedFetch(getToken), caller, signOut, loginUrl }),
+    [getToken, caller, signOut, loginUrl],
+  );
 
-    return <HubAuthContext value={value}>{children}</HubAuthContext>;
+  return <HubAuthContext value={value}>{children}</HubAuthContext>;
 }
 
 /** The Implementation's sign-in, for a Hub part. Throws outside a {@link HubAuthProvider}. */
 export function useHubAuth(): HubAuth {
-    const value = useContext(HubAuthContext);
+  const value = useContext(HubAuthContext);
 
-    if (!value) throw new Error("useHubAuth needs a HubAuthProvider above it.");
+  if (!value) throw new Error("useHubAuth needs a HubAuthProvider above it.");
 
-    return value;
+  return value;
 }
 
 function signedFetch(getToken: HubTokenSource): HubAuth["fetch"] {
-    return async (input, init) => {
-        const token = await getToken({ refresh: false });
+  return async (input, init) => {
+    const token = await getToken({ refresh: false });
 
-        if (!token) throw new NotSignedInError();
+    if (!token) throw new NotSignedInError();
 
-        const response = await send(input, init, token);
+    const response = await send(input, init, token);
 
-        if (response.status !== 401) return response;
+    if (response.status !== 401) return response;
 
-        const fresh = await getToken({ refresh: true });
+    const fresh = await getToken({ refresh: true });
 
-        return fresh && fresh !== token ? send(input, init, fresh) : response;
-    };
+    return fresh && fresh !== token ? send(input, init, fresh) : response;
+  };
 }
 
 function send(
-    input: RequestInfo | URL,
-    init: RequestInit | undefined,
-    token: string,
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  token: string,
 ): Promise<Response> {
-    const headers = new Headers(
-        init?.headers ?? (input instanceof Request ? input.headers : undefined),
-    );
+  const headers = new Headers(
+    init?.headers ?? (input instanceof Request ? input.headers : undefined),
+  );
 
-    headers.set("Authorization", `Bearer ${token}`);
+  headers.set("Authorization", `Bearer ${token}`);
 
-    // A Request's body can be read once, and a retry needs it again.
-    const target = input instanceof Request ? input.clone() : input;
+  // A Request's body can be read once, and a retry needs it again.
+  const target = input instanceof Request ? input.clone() : input;
 
-    return fetch(target, { ...init, headers });
+  return fetch(target, { ...init, headers });
 }
