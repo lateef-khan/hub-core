@@ -1,3 +1,5 @@
+using System.Net;
+
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -17,6 +19,7 @@ namespace HubCore.Tests.Hosting;
 public sealed class ProxyHeaderTests
 {
     private const string Header = "X-Client-Address";
+    private const string PublicRoute = "/v1/public/responses";
 
     [Fact]
     public async Task ReadsTheCallerFromTheConfiguredHeader()
@@ -49,6 +52,45 @@ public sealed class ProxyHeaderTests
         Assert.Contains("ClientIpHeader", failure.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task GivesEachVisitorTheirOwnAllowance()
+    {
+        using var host = await StartAsync(enabled: true, header: Header, permits: 2);
+        var client = host.GetTestClient();
+
+        // One Visitor spends their allowance and is refused.
+        Assert.Equal(HttpStatusCode.OK, (await GetPublicAsync(client, "198.51.100.1")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GetPublicAsync(client, "198.51.100.1")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await GetPublicAsync(client, "198.51.100.1")).StatusCode);
+
+        // A second Visitor is untouched by the first. Without the forwarded header both would look
+        // like the proxy and this would already be a 429.
+        Assert.Equal(HttpStatusCode.OK, (await GetPublicAsync(client, "198.51.100.2")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GetPublicAsync(client, "198.51.100.2")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await GetPublicAsync(client, "198.51.100.2")).StatusCode);
+    }
+
+    [Fact]
+    public async Task WithoutTheHeaderEveryoneSharesOneBucket()
+    {
+        using var host = await StartAsync(enabled: false, header: Header, permits: 2);
+        var client = host.GetTestClient();
+
+        await GetPublicAsync(client, "198.51.100.1");
+        await GetPublicAsync(client, "198.51.100.1");
+
+        // The behaviour this feature exists to fix: every Visitor behind the proxy shares its address.
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await GetPublicAsync(client, "198.51.100.2")).StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> GetPublicAsync(HttpClient client, string clientIp)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, PublicRoute);
+        request.Headers.TryAddWithoutValidation(Header, clientIp);
+
+        return client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
     private static async Task<string?> AddressSeenAsync(IHost host, string clientIp)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, "/whoami");
@@ -59,12 +101,14 @@ public sealed class ProxyHeaderTests
         return await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
     }
 
-    private static async Task<IHost> StartAsync(bool enabled, string? header)
+    private static async Task<IHost> StartAsync(bool enabled, string? header, int permits = 100)
     {
         var settings = new Dictionary<string, string?>
         {
             ["ProxyHeaders:Enabled"] = enabled ? "true" : "false",
             ["ProxyHeaders:ClientIpHeader"] = header,
+            ["PublicChat:PermitsPerWindow"] = permits.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["PublicChat:WindowSeconds"] = "60",
         };
 
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
@@ -74,16 +118,21 @@ public sealed class ProxyHeaderTests
                 .UseTestServer()
                 .ConfigureServices(services =>
                 {
-                    services.AddHubCore(configuration).AddProxyHeaders();
+                    services.AddHubCore(configuration).AddProxyHeaders().AddPublicChat();
                     services.AddRouting();
                 })
                 .Configure(app =>
                 {
                     app.UseProxyHeaders();
+                    app.UseRateLimiter();
                     app.UseRouting();
-                    app.UseEndpoints(endpoints => endpoints.MapGet(
-                        "/whoami",
-                        (HttpContext context) => Results.Content(context.Connection.RemoteIpAddress?.ToString() ?? "")));
+                    app.UseEndpoints(endpoints =>
+                    {
+                        endpoints.MapGet(PublicRoute, () => Results.Ok("public"));
+                        endpoints.MapGet(
+                            "/whoami",
+                            (HttpContext context) => Results.Content(context.Connection.RemoteIpAddress?.ToString() ?? ""));
+                    });
                 }))
             .StartAsync(TestContext.Current.CancellationToken);
     }
