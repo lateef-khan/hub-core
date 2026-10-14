@@ -84,3 +84,23 @@ export async function deleteThread(send: FetchLike, remoteId: string): Promise<v
 export function getWidgetSettings(send: FetchLike): Promise<WidgetSettings> {
   return requestJson<WidgetSettings>(send, WidgetSettingsPath);
 }
+
+/** One app on the Launcher, exactly as the host writes it. */
+export type HubTile = {
+  id: string;
+  name: string;
+  url: string;
+  opensInNewTab: boolean;
+};
+
+/** `GET /v1/hub/apps`: the tiles the caller's Launcher shows, in drawing order. */
+export function listHubApps(send: FetchLike): Promise<{ tiles: HubTile[] }> {
+  return requestJson<{ tiles: HubTile[] }>(send, "/v1/hub/apps");
+}
+
+/** `POST /v1/hub/{app}/sign-in`: a one-time link into the app for the caller alone. */
+export function openHubApp(send: FetchLike, app: string): Promise<{ url: string }> {
+  return requestJson<{ url: string }>(send, `/v1/hub/${encodeURIComponent(app)}/sign-in`, {
+    method: "POST",
+  });
+}

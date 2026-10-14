@@ -38,3 +38,8 @@ export type { FetchLike } from "./lib/apiClient";
 
 export { WidgetApp } from "./widget/WidgetApp";
 export type { WidgetAppProps } from "./widget/WidgetApp";
+
+export { LauncherApp } from "./launcher/LauncherApp";
+export type { LauncherAppProps } from "./launcher/LauncherApp";
+export { isHubAppId } from "./launcher/hubMessages";
+export type { HubAppId } from "./launcher/hubMessages";
