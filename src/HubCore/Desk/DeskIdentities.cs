@@ -18,4 +18,16 @@ public static class DeskIdentities
     /// contacts, and the conversations of a contact.
     /// </summary>
     public const string Service = "service";
+
+    /// <summary>
+    /// A Desk administrator. It reads who is in the account and adds members to the inbox, which only an
+    /// administrator may do. The Launcher uses it to make Desk users.
+    /// </summary>
+    public const string Admin = "admin";
+
+    /// <summary>
+    /// The Platform App. It makes Desk users, puts them in the account, and asks for their one-time sign-in links.
+    /// Its section holds only <c>PlatformToken</c>; it makes no Application API call.
+    /// </summary>
+    public const string Platform = "platform";
 }

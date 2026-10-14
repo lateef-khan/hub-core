@@ -54,7 +54,17 @@ Hub Core finds these through the API. It does not create them.
 
 ## How the Hub reaches Chatwoot
 
-Each Chatwoot identity is one client, with its own options: `BaseUrl`, `AccountId`,
-`ApiAccessToken`, and (for user management only) `PlatformToken`. The Hub uses several identities,
-registered as keyed clients with `AddChatwootClient(serviceKey, ...)`: the agent bot, a service
-user, and an administrator, each with its own token.
+`Chatwoot:BaseUrl` and `Chatwoot:AccountId` are shared. Each Chatwoot identity is one keyed client
+(`AddChatwootClient(serviceKey, ...)`) whose token lives in its own section and nowhere else; a token
+in the shared `Chatwoot` section belongs to no identity.
+
+| Identity | Setting | What the Hub does as it |
+|---|---|---|
+| Agent bot | `Chatwoot:Bot:ApiAccessToken` | posts the Agent's lines and notes, hands a chat to staff |
+| Service user (an agent in the inbox) | `Chatwoot:Service:ApiAccessToken` | reads teams, contacts and their conversations |
+| Administrator | `Chatwoot:Admin:ApiAccessToken` | reads who is in the account, adds Desk users to the inbox (Launcher) |
+| Platform App | `Chatwoot:Platform:PlatformToken` | makes Desk users, puts them in the account, asks for their sign-in links (Launcher) |
+
+The `PlatformToken` is set per identity section, like the other tokens: only `Chatwoot:Platform`
+holds it. A missing Platform App token stops the Hub at startup, reported as the Platform client's
+missing `ApiAccessToken`.

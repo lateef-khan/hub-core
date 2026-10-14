@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using HubCore.Launcher;
+
 namespace HubCore.Handoffs.Callback;
 
 /// <summary>
@@ -9,7 +11,7 @@ namespace HubCore.Handoffs.Callback;
 internal sealed class DeskStaff(IPhoneSystem phone, IPersonDirectory people, ILinkedUserStore links)
 {
     /// <summary>The app the Desk link is stored under.</summary>
-    public const string LinkedApp = "desk";
+    public const string LinkedApp = HubApps.Desk;
 
     /// <summary>The member of staff whose line it is.</summary>
     /// <param name="line">The staff line in the call.</param>

@@ -55,7 +55,11 @@ public static class DeskExtensions
     /// One client: the shared address and account from <c>Chatwoot</c>, and everything else, tokens included, from this
     /// identity's own section only, so a missing token is an error and never another identity's.
     /// </summary>
-    private static void AddIdentity(IHubCoreBuilder builder, string key, string section)
+    /// <param name="builder">The Hub Core builder.</param>
+    /// <param name="key">The client's key, one of <see cref="DeskIdentities"/>.</param>
+    /// <param name="section">The identity's section under <c>Chatwoot</c>.</param>
+    /// <param name="bound">Runs on the options once the identity's section is bound.</param>
+    internal static void AddIdentity(IHubCoreBuilder builder, string key, string section, Action<ChatwootOptions>? bound = null)
     {
         var shared = builder.Configuration.GetSection(ChatwootOptions.SectionName);
 
@@ -64,6 +68,7 @@ public static class DeskExtensions
             options.BaseUrl = shared[nameof(ChatwootOptions.BaseUrl)] ?? string.Empty;
             options.AccountId = shared.GetValue<int>(nameof(ChatwootOptions.AccountId));
             shared.GetSection(section).Bind(options);
+            bound?.Invoke(options);
         });
     }
 }

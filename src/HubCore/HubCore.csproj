@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="../HubCore.Abstractions/HubCore.Abstractions.csproj" />
     <ProjectReference Include="../HubCore.Chatwoot/HubCore.Chatwoot.csproj" />
+    <ProjectReference Include="../HubCore.Twenty.SignIn/HubCore.Twenty.SignIn.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(UseLocalAgentCore)' == 'true'">

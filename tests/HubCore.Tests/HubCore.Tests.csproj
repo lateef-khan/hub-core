@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <None Include="Desk/Payloads/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Launcher/Payloads/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
