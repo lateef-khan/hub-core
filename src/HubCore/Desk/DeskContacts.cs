@@ -12,6 +12,16 @@ internal sealed class DeskContacts([FromKeyedServices(DeskIdentities.Service)] C
 {
     private const string UnstatedRefusal = "refused";
 
+    /// <summary>
+    /// A contact's conversations in the inboxes the service user belongs to, as the service user: the bot token cannot
+    /// list them.
+    /// </summary>
+    /// <param name="contactId">The contact's id in the account.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The conversations, newest first.</returns>
+    public Task<IReadOnlyList<Conversation>> ListConversationsAsync(int contactId, CancellationToken cancellationToken)
+        => service.Contacts.ListConversationsAsync(contactId, cancellationToken);
+
     /// <summary>Saves an email on a contact. It never merges contacts, so an email another contact has is refused.</summary>
     /// <param name="contactId">The contact's id in the account.</param>
     /// <param name="email">The email.</param>

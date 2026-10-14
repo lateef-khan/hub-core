@@ -15,12 +15,15 @@ namespace Microsoft.Extensions.DependencyInjection;
 /// <summary>Adds AI phone calls.</summary>
 public static class PhoneExtensions
 {
+    internal const string Feature = "Phone";
+
     /// <summary>
     /// Adds what puts the Agent's phone calls on Desk threads: the thread lookup, the lines and notes of a call, the
     /// transfer to staff, and the call back when the transfer fails. It adds the Desk, reads
     /// <see cref="PhoneTransferOptions"/> from the <c>PhoneTransfer</c> section, and needs a Phone System and
     /// <c>Desk:InboxId</c>. The Implementation binds the tools with <c>UseHubTools</c> and the hooks with
-    /// <c>UseHubHooks</c>.
+    /// <c>UseHubHooks</c>. When <see cref="HandoffsExtensions.AddHandoffs"/> is also added, it adds the ring note and
+    /// call-back handlers too.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
     /// <returns>The same builder.</returns>
@@ -28,12 +31,12 @@ public static class PhoneExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        if (!builder.TryAddFeature("Phone"))
+        if (!builder.TryAddFeature(Feature))
         {
             return builder;
         }
 
-        builder.RequirePort<IPhoneSystem>("Phone");
+        builder.RequirePort<IPhoneSystem>(Feature);
         builder.AddDesk().AddVisitorPhone().AddCallbackOptions().AddBusinessHours();
 
         builder.Services.AddOptions<DeskOptions>()
@@ -50,6 +53,6 @@ public static class PhoneExtensions
         builder.Services.AddOptions<PhoneTransferOptions>().Bind(builder.Configuration.GetSection(PhoneTransferOptions.SectionName));
         builder.Services.AddHostedService<PhoneDepartmentCheck>();
 
-        return builder;
+        return builder.AddCallbackHandlers();
     }
 }

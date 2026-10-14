@@ -89,6 +89,7 @@ HubCore.PhoneLine.State.init -> void
 HubCore.PhoneLineState
 HubCore.PhoneLineState.Answered = 1 -> HubCore.PhoneLineState
 HubCore.PhoneLineState.Ended = 2 -> HubCore.PhoneLineState
+HubCore.PhoneLineState.Other = 3 -> HubCore.PhoneLineState
 HubCore.PhoneLineState.Ringing = 0 -> HubCore.PhoneLineState
 HubCore.PhoneTransfer
 HubCore.PhoneTransfer.<Clone>$() -> HubCore.PhoneTransfer!

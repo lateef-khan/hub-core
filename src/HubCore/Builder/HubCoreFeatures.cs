@@ -27,6 +27,28 @@ internal static class HubCoreFeatures
         return builder;
     }
 
+    /// <summary>Whether a feature has been added, in any order of the <c>Add…</c> calls.</summary>
+    public static bool HasFeature(this IHubCoreBuilder builder, string feature)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        return HubCoreRegistry.Of(builder.Services).HasFeature(feature);
+    }
+
+    /// <summary>
+    /// Names a port the feature needs only when <paramref name="whenFeature"/> is also added. The check runs at startup,
+    /// so the order of the <c>Add…</c> calls does not matter.
+    /// </summary>
+    public static IHubCoreBuilder RequirePort<TPort>(this IHubCoreBuilder builder, string feature, string whenFeature)
+        where TPort : class
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(whenFeature);
+
+        HubCoreRegistry.Of(builder.Services).RequirePort(feature, typeof(TPort), whenFeature);
+        return builder;
+    }
+
     /// <summary>Hands over routes that <c>MapHubCore</c> maps, in the order they were added.</summary>
     public static IHubCoreBuilder MapRoutes(this IHubCoreBuilder builder, Action<IEndpointRouteBuilder> map)
     {

@@ -39,12 +39,19 @@ internal sealed class HubCoreRegistry
         return _features.Add(feature);
     }
 
-    public void RequirePort(string feature, Type port)
+    public bool HasFeature(string feature)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(feature);
+
+        return _features.Contains(feature);
+    }
+
+    public void RequirePort(string feature, Type port, string? whenFeature = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(feature);
         ArgumentNullException.ThrowIfNull(port);
 
-        var required = new RequiredPort(feature, port);
+        var required = new RequiredPort(feature, port, whenFeature);
 
         if (!_ports.Contains(required))
         {

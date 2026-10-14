@@ -11,4 +11,10 @@ public enum PhoneLineState
 
     /// <summary>The line has left the call.</summary>
     Ended,
+
+    /// <summary>
+    /// Any other state the Phone System reports, such as a line on hold or being transferred. A handler that cares
+    /// only about ringing and answered lines leaves it alone.
+    /// </summary>
+    Other,
 }

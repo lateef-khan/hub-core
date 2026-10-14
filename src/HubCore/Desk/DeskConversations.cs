@@ -30,6 +30,15 @@ internal sealed class DeskConversations([FromKeyedServices(DeskIdentities.Bot)] 
         return conversation.Status == ConversationStatus.Pending;
     }
 
+    /// <summary>Whether staff hold the conversation: the handoff opened it and nobody has resolved it.</summary>
+    /// <param name="conversation">The conversation, as Chatwoot shows it.</param>
+    public static bool StaffHold(Conversation conversation)
+    {
+        ArgumentNullException.ThrowIfNull(conversation);
+
+        return conversation.Status == ConversationStatus.Open;
+    }
+
     /// <summary>
     /// Opens a pending conversation for staff. It must be the bot that opens it, so Chatwoot runs its bot handoff and
     /// alerts staff.
@@ -45,4 +54,11 @@ internal sealed class DeskConversations([FromKeyedServices(DeskIdentities.Bot)] 
     /// <param name="cancellationToken">Cancels the call.</param>
     public Task AssignTeamAsync(int conversationId, int teamId, CancellationToken cancellationToken)
         => bot.ConversationAssignments.AssignAsync(conversationId, new AssignConversationRequest { TeamId = teamId }, cancellationToken);
+
+    /// <summary>Gives a conversation to one member of staff, as the bot.</summary>
+    /// <param name="conversationId">The Desk conversation's display id.</param>
+    /// <param name="staffId">The member of staff's Desk user id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    public Task AssignStaffAsync(int conversationId, int staffId, CancellationToken cancellationToken)
+        => bot.ConversationAssignments.AssignAsync(conversationId, new AssignConversationRequest { AssigneeId = staffId }, cancellationToken);
 }

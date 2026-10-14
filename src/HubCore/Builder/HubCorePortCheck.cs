@@ -9,6 +9,7 @@ internal sealed class HubCorePortCheck(HubCoreRegistry registry, IServiceProvide
     public Task StartingAsync(CancellationToken cancellationToken)
     {
         var problems = registry.Ports
+            .Where(required => required.WhenFeature is null || registry.HasFeature(required.WhenFeature))
             .Where(required => !services.IsService(required.Port))
             .Select(required => required.Problem)
             .ToList();
