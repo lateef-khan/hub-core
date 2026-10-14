@@ -20,7 +20,15 @@ An HS256 JWT signed with the secret the Hub and the site share. Claims: `sub` (t
 - its `jti` was used before (kept in Frappe's cache until `exp`; one use only);
 - the user does not exist, is disabled, or is `Guest`.
 
+It also refuses a note that lasts more than 120 seconds, a note more than 5 seconds past its `exp` (the leeway for clock drift between the Hub and the site), an `aud` that is not exactly the string `erp`, and a `hub_secret` shorter than 32 bytes. `Administrator` is refused like `Guest`: it signs in on the site's own form.
+
 A refused note answers `401` and says nothing about why; the reason goes to the `hub_sign_in` log.
+
+### Known limits
+
+- **No 2FA.** The Hub is the sign-in, so this route skips Frappe's own two-factor step and password policy for the user it signs in. Frappe's IP restriction and login-hours rules still apply.
+- **A note link works in any browser.** Nothing ties a note to the browser it was made for. Someone who copies their own note link and gets another person to open it within its 60 seconds signs that person in as the note's user (login CSRF) and replaces any session they had. The window is short and a note works once. This is accepted and known.
+- **Clock drift.** Keep the Hub and the site on NTP. A site clock more than 5 seconds ahead of the Hub's refuses good notes.
 
 ## Install
 
@@ -52,7 +60,7 @@ bench --site <site> set-config hub_secret '<value>'
 bench --site <site> set-config hub_origin 'https://hub.example.com'
 ```
 
-- `hub_secret`: at least 32 random characters. The same value goes in the Hub's `ErpNext:HubSecret`. With no `hub_secret` the sign-in refuses every note.
+- `hub_secret`: at least 32 random characters (the site refuses a shorter one). The same value goes in the Hub's `ErpNext:HubSecret`. With no `hub_secret` the sign-in refuses every note.
 - `hub_origin`: the Hub's origin, `scheme://host[:port]`, no path. Without a valid one the sign-out page still ends the session but sends no message (it will not post to `*`), and the Hub waits for its timeout.
 
 ## nginx: let the Hub frame the ERP
@@ -73,7 +81,7 @@ where `<HUB_ORIGIN>` is the same origin as `hub_origin`. Leave the other headers
 
 ## Tests
 
-The note check and the origin check are plain Python and do not need Frappe. `login_as`, the redirect and the sign-out page need a running site and are proved live, not here.
+The tests live in `erp-app/tests/`, outside the installed package. The note check and the origin check are plain Python and do not need Frappe. `login_as`, the redirect and the sign-out page need a running site and are proved live, not here.
 
 Local virtualenv (Python 3.14):
 

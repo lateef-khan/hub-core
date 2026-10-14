@@ -58,12 +58,12 @@ def test_a_good_note_names_its_user():
 	assert verify(make_note()) == "ann@example.com"
 
 
-def test_the_jti_is_kept_until_the_note_would_expire():
+def test_the_jti_is_kept_until_the_note_and_its_leeway_are_over():
 	store = MemoryStore()
 
 	verify(make_note(), store=store)
 
-	assert store.claimed == {"0123456789abcdef": 60}
+	assert store.claimed == {"0123456789abcdef": 65}
 
 
 def test_a_used_note_is_refused():
@@ -75,13 +75,27 @@ def test_a_used_note_is_refused():
 		verify(note, store=store)
 
 
-def test_a_note_is_expired_at_its_exp():
+def test_a_note_is_expired_once_the_leeway_after_its_exp_is_over():
 	with pytest.raises(NoteRefused, match="expired"):
-		verify(make_note(), now=NOW + 60)
+		verify(make_note(), now=NOW + 65)
 
 
-def test_a_note_one_second_before_exp_signs_in():
-	assert verify(make_note(), now=NOW + 59) == "ann@example.com"
+def test_a_note_within_five_seconds_after_exp_still_signs_in():
+	assert verify(make_note(), now=NOW + 64) == "ann@example.com"
+
+
+def test_a_note_lasting_120_seconds_signs_in():
+	assert verify(make_note(exp=NOW + 120)) == "ann@example.com"
+
+
+def test_a_note_lasting_more_than_120_seconds_is_refused():
+	with pytest.raises(NoteRefused, match="too long"):
+		verify(make_note(exp=NOW + 121))
+
+
+def test_an_audience_list_is_refused_even_if_it_names_erp():
+	with pytest.raises(NoteRefused):
+		verify(make_note(aud=["erp", "crm"]))
 
 
 def test_a_wrong_audience_is_refused():
@@ -127,15 +141,29 @@ def test_a_disabled_user_is_refused_and_the_note_is_not_used_up():
 	assert store.claimed == {}
 
 
-def test_guest_is_refused_even_though_it_is_enabled():
+@pytest.mark.parametrize("user", ["Guest", "Administrator"])
+def test_a_reserved_user_is_refused_even_though_it_is_enabled(user):
 	with pytest.raises(NoteRefused):
-		verify(make_note(sub="Guest"), enabled=("Guest",))
+		verify(make_note(sub=user), enabled=(user,))
 
 
 @pytest.mark.parametrize("secret", [None, ""])
 def test_a_site_without_a_secret_refuses_every_note(secret):
 	with pytest.raises(NoteRefused, match="hub_secret"):
 		verify(make_note(), secret=secret)
+
+
+def test_a_secret_shorter_than_32_bytes_is_refused():
+	short = "x" * 31
+
+	with pytest.raises(NoteRefused, match="shorter"):
+		verify(make_note(secret=short), secret=short)
+
+
+def test_a_secret_of_32_bytes_is_enough():
+	secret = "x" * 32
+
+	assert verify(make_note(secret=secret), secret=secret) == "ann@example.com"
 
 
 @pytest.mark.parametrize("note", [None, "", "not-a-jwt", "a.b.c"])
