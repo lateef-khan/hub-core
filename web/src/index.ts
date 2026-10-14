@@ -1,11 +1,17 @@
 import "./styles.css";
 
-export { HubAuthProvider, NotSignedInError, useHubAuth } from "./auth/HubAuthProvider";
+export {
+  HubAuthProvider,
+  HubVisitorProvider,
+  NotSignedInError,
+  useHubAuth,
+} from "./auth/HubAuthProvider";
 export type {
   HubAuth,
   HubAuthProviderProps,
   HubCaller,
   HubTokenSource,
+  HubVisitorProviderProps,
 } from "./auth/HubAuthProvider";
 
 export { ChatApp } from "./features/chat/ChatApp";
@@ -29,3 +35,6 @@ export type { ThreadsApi } from "./features/threads/api/threadsApi";
 export { TypingReporter } from "./features/handoff/TypingReporter";
 export { HostRefusedError } from "./lib/apiClient";
 export type { FetchLike } from "./lib/apiClient";
+
+export { WidgetApp } from "./widget/WidgetApp";
+export type { WidgetAppProps } from "./widget/WidgetApp";

@@ -66,6 +66,30 @@ export function HubAuthProvider({
   return <HubAuthContext value={value}>{children}</HubAuthContext>;
 }
 
+export type HubVisitorProviderProps = {
+  /** The Visitor's `fetch`: it names the Visitor on each request and carries no token. */
+  fetch: HubAuth["fetch"];
+  children: ReactNode;
+};
+
+/**
+ * Stands in for a {@link HubAuthProvider} where nobody signs in: the embeddable widget. Hub parts
+ * under it send with the given `fetch` as it is.
+ */
+export function HubVisitorProvider({ fetch, children }: HubVisitorProviderProps) {
+  const value = useMemo<HubAuth>(
+    () => ({
+      fetch,
+      caller: null,
+      signOut: () => Promise.resolve(),
+      loginUrl: (returnTo) => returnTo,
+    }),
+    [fetch],
+  );
+
+  return <HubAuthContext value={value}>{children}</HubAuthContext>;
+}
+
 /** The Implementation's sign-in, for a Hub part. Throws outside a {@link HubAuthProvider}. */
 export function useHubAuth(): HubAuth {
   const value = useContext(HubAuthContext);
