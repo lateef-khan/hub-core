@@ -1,12 +1,11 @@
 using System.Net;
 
 using AgentCore.Application.Configuration.Parsing;
-using AgentCore.Application.Hooks;
-using AgentCore.Application.Hooks.Gates;
 using AgentCore.AspNetCore.DependencyInjection;
 using AgentCore.AspNetCore.Endpoints;
 
 using HubCore.TestKit;
+using HubCore.TestKit.Fakes;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -85,22 +84,6 @@ public sealed class ThreadOwnerHookTests
         Assert.Contains("thread_not_found", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
-    /// <summary>Chooses the one entry for a route that names none, as the entry Agent picker does in a host.</summary>
-    private sealed class MainEntryHook : AgentHook
-    {
-        public override ValueTask BeforeEntryAsync(EntryGate gate, CancellationToken cancellationToken)
-        {
-            ArgumentNullException.ThrowIfNull(gate);
-
-            if (gate.RequestedEntry is null)
-            {
-                gate.Choose("main");
-            }
-
-            return ValueTask.CompletedTask;
-        }
-    }
-
     private sealed class World(IHost host) : IAsyncDisposable
     {
         public ThreadCaller Owner { get; } = new(host.GetTestClient(), ThreadTestHost.PersonHeader(Guid.NewGuid().ToString()));
@@ -115,12 +98,13 @@ public sealed class ThreadOwnerHookTests
                 services =>
                 {
                     services.AddSingleton(TestHybridCache.Create());
+                    services.AddSingleton<IEntryAgentPicker>(new FakeEntryAgentPicker("main"));
                     services.AddHubCore(new ConfigurationBuilder().Build()).AddThreads();
                     services.AddAgentCore(options =>
                     {
                         options.Configuration = ConfigurationLoader.LoadYaml(Document);
                         options.UseChatClients(_ => new NoModels());
-                        options.UseHooks(new MainEntryHook());
+                        options.UseHubHooks();
                     });
                 },
                 app =>

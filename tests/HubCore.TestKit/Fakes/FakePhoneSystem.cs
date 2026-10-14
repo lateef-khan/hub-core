@@ -9,6 +9,9 @@ public sealed class FakePhoneSystem(bool takes = true, IReadOnlySet<string>? ext
     /// <summary>The targets of every transfer asked for, in order.</summary>
     public List<Uri> Transfers { get; } = [];
 
+    /// <summary>What every transfer was handed, in order.</summary>
+    public List<PhoneTransfer> Handed { get; } = [];
+
     /// <summary>How many times the extensions were listed.</summary>
     public int ExtensionReads { get; private set; }
 
@@ -19,6 +22,7 @@ public sealed class FakePhoneSystem(bool takes = true, IReadOnlySet<string>? ext
     public Task<bool> TransferAsync(Uri target, PhoneTransfer transfer, CancellationToken cancellationToken)
     {
         Transfers.Add(target);
+        Handed.Add(transfer);
         return throws is null ? Task.FromResult(takes) : Task.FromException<bool>(throws);
     }
 

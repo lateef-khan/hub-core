@@ -12,10 +12,14 @@ public sealed class FakeEntryAgentPicker(string? entry) : IEntryAgentPicker
     /// <summary>How many times a pick ran.</summary>
     public int Picks { get; private set; }
 
+    /// <summary>The principal of the latest pick.</summary>
+    public ClaimsPrincipal? LastPrincipal { get; private set; }
+
     /// <inheritdoc />
     public ValueTask<string?> PickAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
         Picks++;
+        LastPrincipal = principal;
         return ValueTask.FromResult(Entry);
     }
 }

@@ -45,4 +45,24 @@ public sealed class DeskConversationsTests
         Assert.Equal(("POST", $"{Account}/conversations/18/toggle_status", BotToken), (request.Method, request.Url, request.Token));
         AssertJson("""{"status":"open"}""", request.Body);
     }
+
+    [Fact]
+    public async Task TheBotGivesAConversationToATeam()
+    {
+        var wire = Replay((string?)null);
+
+        await new DeskConversations(Client(wire)).AssignTeamAsync(18, 2, Cancel);
+
+        var request = Assert.Single(wire.Requests);
+        Assert.Equal(("POST", $"{Account}/conversations/18/assignments", BotToken), (request.Method, request.Url, request.Token));
+        AssertJson("""{"team_id":2}""", request.Body);
+    }
+
+    [Fact]
+    public async Task TheContactOfAConversationIsTheOneItIsWith()
+    {
+        var conversation = await new DeskConversations(Client(Replay("conversation_shown"))).GetAsync(18, Cancel);
+
+        Assert.Equal(20, DeskConversations.ContactOf(conversation));
+    }
 }

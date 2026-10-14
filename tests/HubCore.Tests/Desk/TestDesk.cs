@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Nodes;
 
 using HubCore.Chatwoot;
@@ -24,6 +25,9 @@ internal static class TestDesk
 
     /// <summary>Replays saved replies from <c>Desk/Payloads</c>.</summary>
     public static ReplayingHandler Replay(params string?[] payloads) => new(payloads) { Folder = "Desk" };
+
+    /// <summary>Replays one saved reply (or none) with a status.</summary>
+    public static ReplayingHandler ReplayWithStatus(string? payload, HttpStatusCode status) => new(payload, status) { Folder = "Desk" };
 
     /// <summary>A client with the given token, talking to <paramref name="wire"/>.</summary>
     public static ChatwootClient Client(HttpMessageHandler wire, string token = BotToken)

@@ -1,15 +1,34 @@
 #nullable enable
+HubCore.Agents.HubBindings
 HubCore.Builder.IHubCoreBuilder
 HubCore.Builder.IHubCoreBuilder.Configuration.get -> Microsoft.Extensions.Configuration.IConfiguration!
 HubCore.Builder.IHubCoreBuilder.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 HubCore.Callers.ClaimsCallerReader
 HubCore.Callers.ClaimsCallerReader.ClaimsCallerReader() -> void
 HubCore.Callers.ClaimsCallerReader.Read(System.Security.Claims.ClaimsPrincipal! principal) -> HubCore.Caller?
+HubCore.Calls.PhoneTransferOptions
+HubCore.Calls.PhoneTransferOptions.Departments.get -> System.Collections.Generic.Dictionary<string!, string!>!
+HubCore.Calls.PhoneTransferOptions.LineFor(string? department) -> System.Uri?
+HubCore.Calls.PhoneTransferOptions.PhoneTransferOptions() -> void
+HubCore.Calls.PhoneTransferOptions.TestTarget.get -> string?
+HubCore.Calls.PhoneTransferOptions.TestTarget.set -> void
 HubCore.Desk.DeskIdentities
 HubCore.Desk.DeskOptions
 HubCore.Desk.DeskOptions.DeskOptions() -> void
+HubCore.Desk.DeskOptions.InboxId.get -> int
+HubCore.Desk.DeskOptions.InboxId.set -> void
 HubCore.Desk.DeskOptions.InboxIdentifier.get -> string!
 HubCore.Desk.DeskOptions.InboxIdentifier.set -> void
+HubCore.Handoffs.Bot.CallbackOptions
+HubCore.Handoffs.Bot.CallbackOptions.CallbackOptions() -> void
+HubCore.Handoffs.Bot.CallbackOptions.FallbackTeamId.get -> int?
+HubCore.Handoffs.Bot.CallbackOptions.FallbackTeamId.set -> void
+HubCore.Handoffs.Bot.CallbackOptions.Label.get -> string!
+HubCore.Handoffs.Bot.CallbackOptions.Label.set -> void
+HubCore.Handoffs.Bot.CallbackOptions.PhoneField.get -> string!
+HubCore.Handoffs.Bot.CallbackOptions.PhoneField.set -> void
+HubCore.Handoffs.Bot.CallbackOptions.Promise.get -> string?
+HubCore.Handoffs.Bot.CallbackOptions.Promise.set -> void
 HubCore.Handoffs.Model.VisitorPhoneOptions
 HubCore.Handoffs.Model.VisitorPhoneOptions.DefaultRegion.get -> string!
 HubCore.Handoffs.Model.VisitorPhoneOptions.DefaultRegion.set -> void
@@ -51,19 +70,34 @@ Microsoft.AspNetCore.Builder.ThreadSessionApplicationBuilderExtensions
 Microsoft.AspNetCore.Builder.WidgetCspExtensions
 Microsoft.Extensions.DependencyInjection.CacheExtensions
 Microsoft.Extensions.DependencyInjection.DeskExtensions
+Microsoft.Extensions.DependencyInjection.HandoffsExtensions
+Microsoft.Extensions.DependencyInjection.HubAgentCoreExtensions
 Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions
 Microsoft.Extensions.DependencyInjection.OpenApiExtensions
+Microsoft.Extensions.DependencyInjection.PhoneExtensions
 Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions
 Microsoft.Extensions.DependencyInjection.PublicChatExtensions
 Microsoft.Extensions.DependencyInjection.ThreadsExtensions
+const HubCore.Agents.HubBindings.BusinessHours = "BusinessHours" -> string!
+const HubCore.Agents.HubBindings.CheckContact = "CheckContact" -> string!
+const HubCore.Agents.HubBindings.EndCall = "EndCall" -> string!
+const HubCore.Agents.HubBindings.KnownContact = "KnownContact" -> string!
+const HubCore.Agents.HubBindings.ListContactFields = "ListContactFields" -> string!
+const HubCore.Agents.HubBindings.ListTeams = "ListTeams" -> string!
+const HubCore.Agents.HubBindings.RequestHuman = "RequestHuman" -> string!
+const HubCore.Agents.HubBindings.TransferToStaff = "TransferToStaff" -> string!
+const HubCore.Calls.PhoneTransferOptions.Fallback = "operator" -> string!
+const HubCore.Calls.PhoneTransferOptions.SectionName = "PhoneTransfer" -> string!
 const HubCore.Desk.DeskIdentities.Bot = "bot" -> string!
 const HubCore.Desk.DeskIdentities.Service = "service" -> string!
 const HubCore.Desk.DeskOptions.SectionName = "Desk" -> string!
+const HubCore.Handoffs.Bot.CallbackOptions.SectionName = "Callback" -> string!
 const HubCore.Handoffs.Model.VisitorPhoneOptions.SectionName = "VisitorPhone" -> string!
 const HubCore.Hosting.ProxyHeaderOptions.SectionName = "ProxyHeaders" -> string!
 const HubCore.Hosting.WidgetCspOptions.SectionName = "Widget" -> string!
 const HubCore.PublicChat.PublicChatOptions.SectionName = "PublicChat" -> string!
 const Microsoft.Extensions.DependencyInjection.CacheExtensions.RedisSetting = "Cache:Redis" -> string!
+static HubCore.Calls.PhoneTransferOptions.IsDialable(string! value) -> bool
 static Microsoft.AspNetCore.Builder.ChatwootTurnDoor.UseChatwootTurn(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, string! pattern) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.AspNetCore.Builder.HubCoreEndpointRouteBuilderExtensions.MapHubCore(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
 static Microsoft.AspNetCore.Builder.ProxyHeaderApplicationBuilderExtensions.UseProxyHeaders(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
@@ -71,6 +105,9 @@ static Microsoft.AspNetCore.Builder.ThreadSessionApplicationBuilderExtensions.Us
 static Microsoft.AspNetCore.Builder.WidgetCspExtensions.UseWidgetFrameAncestors(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.Extensions.DependencyInjection.CacheExtensions.AddCache(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.DeskExtensions.AddDesk(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.HandoffsExtensions.AddHandoffs(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.HubAgentCoreExtensions.UseHubHooks(this AgentCore.AspNetCore.DependencyInjection.AgentCoreOptions! options) -> AgentCore.AspNetCore.DependencyInjection.AgentCoreOptions!
+static Microsoft.Extensions.DependencyInjection.HubAgentCoreExtensions.UseHubTools(this AgentCore.AspNetCore.DependencyInjection.AgentCoreOptions! options, System.IServiceProvider! services) -> AgentCore.AspNetCore.DependencyInjection.AgentCoreOptions!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.AddHubCore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UseCallerReader<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UseEntryAgentPicker<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
@@ -78,6 +115,7 @@ static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensio
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UsePersonDirectory<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UsePhoneSystem<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.OpenApiExtensions.AddHubOpenApi(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.PhoneExtensions.AddPhone(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions.AddProxyHeaders(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.PublicChatExtensions.AddPublicChat(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.ThreadsExtensions.AddThreads(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!

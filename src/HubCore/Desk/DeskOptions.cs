@@ -11,4 +11,10 @@ public sealed class DeskOptions
 
     /// <summary>The inbox's public identifier, which its public (Visitor) API is addressed by.</summary>
     public string InboxIdentifier { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The inbox's number in the account, which the staff API is addressed by. Phone calls need it to place a caller's
+    /// contact and conversation in the inbox.
+    /// </summary>
+    public int InboxId { get; set; }
 }
