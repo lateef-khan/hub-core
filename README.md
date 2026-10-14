@@ -26,3 +26,6 @@ dotnet test HubCore.slnx
 
 `dotnet build` uses the AgentCore checkout at `../AgentCore`. Pass `-p:UseLocalAgentCore=false` to
 build against the published `AgentCore.Hosting` package, as CI does. The build fails on any warning.
+
+`HubCore.Dev.slnx` is the same solution plus the AgentCore projects, for editing both in one IDE. CI
+cannot use it: the `../AgentCore` paths do not exist in a CI checkout.
