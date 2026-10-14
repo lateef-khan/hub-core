@@ -8,6 +8,10 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../../src/HubCore.Abstractions/HubCore.Abstractions.csproj" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(UseLocalAgentCore)' == 'true'">
     <ProjectReference Include="$(AgentCoreRoot)/src/AgentCore.Hosting/AgentCore.Hosting.csproj" />
   </ItemGroup>

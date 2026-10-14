@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>HubCore</RootNamespace>
+    <Description>The ports a Hub Core Implementation fills: who the Caller is, the Person directory, the entry Agent picker, the Linked user store, and the Phone System.</Description>
+    <PackageTags>hub;ports</PackageTags>
+  </PropertyGroup>
+
+</Project>

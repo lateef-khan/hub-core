@@ -1,0 +1,16 @@
+#nullable enable
+HubCore.Builder.IHubCoreBuilder
+HubCore.Builder.IHubCoreBuilder.Configuration.get -> Microsoft.Extensions.Configuration.IConfiguration!
+HubCore.Builder.IHubCoreBuilder.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+HubCore.Callers.ClaimsCallerReader
+HubCore.Callers.ClaimsCallerReader.ClaimsCallerReader() -> void
+HubCore.Callers.ClaimsCallerReader.Read(System.Security.Claims.ClaimsPrincipal! principal) -> HubCore.Caller?
+Microsoft.AspNetCore.Builder.HubCoreEndpointRouteBuilderExtensions
+Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions
+static Microsoft.AspNetCore.Builder.HubCoreEndpointRouteBuilderExtensions.MapHubCore(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
+static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.AddHubCore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UseCallerReader<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UseEntryAgentPicker<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UseLinkedUserStore<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UsePersonDirectory<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UsePhoneSystem<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!

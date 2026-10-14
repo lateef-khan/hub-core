@@ -1,0 +1,134 @@
+#nullable enable
+HubCore.Caller
+HubCore.Caller.<Clone>$() -> HubCore.Caller!
+HubCore.Caller.Caller(string! Id, string? Email, string? Name, HubCore.CallerKind Kind) -> void
+HubCore.Caller.Deconstruct(out string! Id, out string? Email, out string? Name, out HubCore.CallerKind Kind) -> void
+HubCore.Caller.Email.get -> string?
+HubCore.Caller.Email.init -> void
+HubCore.Caller.Equals(HubCore.Caller? other) -> bool
+HubCore.Caller.Id.get -> string!
+HubCore.Caller.Id.init -> void
+HubCore.Caller.Kind.get -> HubCore.CallerKind
+HubCore.Caller.Kind.init -> void
+HubCore.Caller.Name.get -> string?
+HubCore.Caller.Name.init -> void
+HubCore.CallerKind
+HubCore.CallerKind.Person = 0 -> HubCore.CallerKind
+HubCore.CallerKind.Visitor = 1 -> HubCore.CallerKind
+HubCore.ICallerReader
+HubCore.ICallerReader.Read(System.Security.Claims.ClaimsPrincipal! principal) -> HubCore.Caller?
+HubCore.IEntryAgentPicker
+HubCore.IEntryAgentPicker.PickAsync(System.Security.Claims.ClaimsPrincipal! principal, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+HubCore.ILinkedUserStore
+HubCore.ILinkedUserStore.DeleteAsync(string! personId, string! app, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.ILinkedUserStore.FindByExternalIdAsync(string! app, string! externalId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.LinkedUser?>!
+HubCore.ILinkedUserStore.GetAsync(string! personId, string! app, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.LinkedUser?>!
+HubCore.ILinkedUserStore.ListAsync(string! personId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HubCore.LinkedUser!>!>!
+HubCore.ILinkedUserStore.SaveAsync(HubCore.LinkedUser! linkedUser, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.LinkResult>!
+HubCore.IPersonDirectory
+HubCore.IPersonDirectory.FindAsync(string! personId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.PersonCard?>!
+HubCore.IPersonDirectory.FindByEmailAsync(string! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.PersonCard?>!
+HubCore.IPhoneCallHandler
+HubCore.IPhoneCallHandler.OnCallAsync(HubCore.PhoneCall! phoneCall, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.IPhoneSystem
+HubCore.IPhoneSystem.FindLineOwnerEmailAsync(string! lineId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string?>!
+HubCore.IPhoneSystem.ListExtensionsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlySet<string!>?>!
+HubCore.IPhoneSystem.TransferAsync(System.Uri! target, HubCore.PhoneTransfer! transfer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+HubCore.LinkResult
+HubCore.LinkResult.Saved = 0 -> HubCore.LinkResult
+HubCore.LinkResult.TakenByAnotherPerson = 1 -> HubCore.LinkResult
+HubCore.LinkedUser
+HubCore.LinkedUser.<Clone>$() -> HubCore.LinkedUser!
+HubCore.LinkedUser.App.get -> string!
+HubCore.LinkedUser.App.init -> void
+HubCore.LinkedUser.Deconstruct(out string! PersonId, out string! App, out string! ExternalId, out bool Ready) -> void
+HubCore.LinkedUser.Equals(HubCore.LinkedUser? other) -> bool
+HubCore.LinkedUser.ExternalId.get -> string!
+HubCore.LinkedUser.ExternalId.init -> void
+HubCore.LinkedUser.LinkedUser(string! PersonId, string! App, string! ExternalId, bool Ready) -> void
+HubCore.LinkedUser.PersonId.get -> string!
+HubCore.LinkedUser.PersonId.init -> void
+HubCore.LinkedUser.Ready.get -> bool
+HubCore.LinkedUser.Ready.init -> void
+HubCore.PersonCard
+HubCore.PersonCard.<Clone>$() -> HubCore.PersonCard!
+HubCore.PersonCard.Deconstruct(out string! Id, out string! Name, out string! Email) -> void
+HubCore.PersonCard.Email.get -> string!
+HubCore.PersonCard.Email.init -> void
+HubCore.PersonCard.Equals(HubCore.PersonCard? other) -> bool
+HubCore.PersonCard.Id.get -> string!
+HubCore.PersonCard.Id.init -> void
+HubCore.PersonCard.Name.get -> string!
+HubCore.PersonCard.Name.init -> void
+HubCore.PersonCard.PersonCard(string! Id, string! Name, string! Email) -> void
+HubCore.PhoneCall
+HubCore.PhoneCall.<Clone>$() -> HubCore.PhoneCall!
+HubCore.PhoneCall.CallId.get -> string!
+HubCore.PhoneCall.CallId.init -> void
+HubCore.PhoneCall.Deconstruct(out string! CallId, out HubCore.PhoneDirection Direction, out string? OutsideNumber, out System.Collections.Generic.IReadOnlyList<HubCore.PhoneLine!>! Lines) -> void
+HubCore.PhoneCall.Direction.get -> HubCore.PhoneDirection
+HubCore.PhoneCall.Direction.init -> void
+HubCore.PhoneCall.Equals(HubCore.PhoneCall? other) -> bool
+HubCore.PhoneCall.Lines.get -> System.Collections.Generic.IReadOnlyList<HubCore.PhoneLine!>!
+HubCore.PhoneCall.Lines.init -> void
+HubCore.PhoneCall.OutsideNumber.get -> string?
+HubCore.PhoneCall.OutsideNumber.init -> void
+HubCore.PhoneCall.PhoneCall(string! CallId, HubCore.PhoneDirection Direction, string? OutsideNumber, System.Collections.Generic.IReadOnlyList<HubCore.PhoneLine!>! Lines) -> void
+HubCore.PhoneDirection
+HubCore.PhoneDirection.Inbound = 0 -> HubCore.PhoneDirection
+HubCore.PhoneDirection.Outbound = 1 -> HubCore.PhoneDirection
+HubCore.PhoneLine
+HubCore.PhoneLine.<Clone>$() -> HubCore.PhoneLine!
+HubCore.PhoneLine.Deconstruct(out string! LineId, out HubCore.PhoneLineState State) -> void
+HubCore.PhoneLine.Equals(HubCore.PhoneLine? other) -> bool
+HubCore.PhoneLine.LineId.get -> string!
+HubCore.PhoneLine.LineId.init -> void
+HubCore.PhoneLine.PhoneLine(string! LineId, HubCore.PhoneLineState State) -> void
+HubCore.PhoneLine.State.get -> HubCore.PhoneLineState
+HubCore.PhoneLine.State.init -> void
+HubCore.PhoneLineState
+HubCore.PhoneLineState.Answered = 1 -> HubCore.PhoneLineState
+HubCore.PhoneLineState.Ended = 2 -> HubCore.PhoneLineState
+HubCore.PhoneLineState.Ringing = 0 -> HubCore.PhoneLineState
+HubCore.PhoneTransfer
+HubCore.PhoneTransfer.<Clone>$() -> HubCore.PhoneTransfer!
+HubCore.PhoneTransfer.ConversationId.get -> string!
+HubCore.PhoneTransfer.ConversationId.init -> void
+HubCore.PhoneTransfer.Deconstruct(out string! ConversationId, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Headers) -> void
+HubCore.PhoneTransfer.Equals(HubCore.PhoneTransfer? other) -> bool
+HubCore.PhoneTransfer.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+HubCore.PhoneTransfer.Headers.init -> void
+HubCore.PhoneTransfer.PhoneTransfer(string! ConversationId, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Headers) -> void
+HubCore.VisitorIdentity
+const HubCore.VisitorIdentity.AuthenticationType = "HubCore.Visitor" -> string!
+override HubCore.Caller.Equals(object? obj) -> bool
+override HubCore.Caller.GetHashCode() -> int
+override HubCore.Caller.ToString() -> string!
+override HubCore.LinkedUser.Equals(object? obj) -> bool
+override HubCore.LinkedUser.GetHashCode() -> int
+override HubCore.LinkedUser.ToString() -> string!
+override HubCore.PersonCard.Equals(object? obj) -> bool
+override HubCore.PersonCard.GetHashCode() -> int
+override HubCore.PersonCard.ToString() -> string!
+override HubCore.PhoneCall.Equals(object? obj) -> bool
+override HubCore.PhoneCall.GetHashCode() -> int
+override HubCore.PhoneCall.ToString() -> string!
+override HubCore.PhoneLine.Equals(object? obj) -> bool
+override HubCore.PhoneLine.GetHashCode() -> int
+override HubCore.PhoneLine.ToString() -> string!
+override HubCore.PhoneTransfer.Equals(object? obj) -> bool
+override HubCore.PhoneTransfer.GetHashCode() -> int
+override HubCore.PhoneTransfer.ToString() -> string!
+static HubCore.Caller.operator !=(HubCore.Caller? left, HubCore.Caller? right) -> bool
+static HubCore.Caller.operator ==(HubCore.Caller? left, HubCore.Caller? right) -> bool
+static HubCore.LinkedUser.operator !=(HubCore.LinkedUser? left, HubCore.LinkedUser? right) -> bool
+static HubCore.LinkedUser.operator ==(HubCore.LinkedUser? left, HubCore.LinkedUser? right) -> bool
+static HubCore.PersonCard.operator !=(HubCore.PersonCard? left, HubCore.PersonCard? right) -> bool
+static HubCore.PersonCard.operator ==(HubCore.PersonCard? left, HubCore.PersonCard? right) -> bool
+static HubCore.PhoneCall.operator !=(HubCore.PhoneCall? left, HubCore.PhoneCall? right) -> bool
+static HubCore.PhoneCall.operator ==(HubCore.PhoneCall? left, HubCore.PhoneCall? right) -> bool
+static HubCore.PhoneLine.operator !=(HubCore.PhoneLine? left, HubCore.PhoneLine? right) -> bool
+static HubCore.PhoneLine.operator ==(HubCore.PhoneLine? left, HubCore.PhoneLine? right) -> bool
+static HubCore.PhoneTransfer.operator !=(HubCore.PhoneTransfer? left, HubCore.PhoneTransfer? right) -> bool
+static HubCore.PhoneTransfer.operator ==(HubCore.PhoneTransfer? left, HubCore.PhoneTransfer? right) -> bool
+static HubCore.VisitorIdentity.Create(string! visitorKey) -> System.Security.Claims.ClaimsPrincipal!
