@@ -40,6 +40,19 @@ public sealed class DeskWiringTests
         Assert.Contains("ApiAccessToken", failure.Message, StringComparison.Ordinal);
     }
 
+    // A token set on the shared section belongs to no identity: the bot must not post as whoever owns it.
+    [Fact]
+    public async Task ASharedTokenIsNeverAnIdentitysToken()
+    {
+        var settings = Settings();
+        settings.Remove("Chatwoot:Bot:ApiAccessToken");
+        settings["Chatwoot:ApiAccessToken"] = "shared-token";
+
+        var failure = await Assert.ThrowsAsync<OptionsValidationException>(() => StartAsync(settings, Replay("conversation_shown")));
+
+        Assert.Contains("ApiAccessToken", failure.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task NoInboxIdentifierStopsTheHostAtStartup()
     {

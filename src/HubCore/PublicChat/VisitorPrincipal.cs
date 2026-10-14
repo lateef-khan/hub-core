@@ -1,11 +1,10 @@
 using System.Buffers;
-using System.Security.Claims;
 
 namespace HubCore.PublicChat;
 
 /// <summary>
-/// Turns the random key the widget keeps in the browser into a Visitor's principal. The key is the Visitor's contact
-/// key in the Desk inbox, so it is kept as the widget sent it.
+/// Reads the random key the widget keeps in the browser. The key is the Visitor's contact key in the Desk inbox, so it is
+/// kept as the widget sent it.
 /// </summary>
 internal static class VisitorPrincipal
 {
@@ -35,11 +34,4 @@ internal static class VisitorPrincipal
 
         return IsWellFormed(key) ? key : null;
     }
-
-    /// <summary>Reads the Visitor off a request.</summary>
-    /// <param name="request">The request.</param>
-    /// <param name="options">Names the header.</param>
-    /// <returns>The Visitor's principal, or <see langword="null"/> when the request carries no usable key.</returns>
-    public static ClaimsPrincipal? Read(HttpRequest request, PublicChatOptions options)
-        => KeyOf(request, options) is { } key ? VisitorIdentity.Create(key) : null;
 }
