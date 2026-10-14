@@ -1,0 +1,3 @@
+# Sign-in and roles stay in the Implementation
+
+Hub Core never knows how Callers sign in or how roles work. It asks the Implementation two things through ports: who the Caller is, and whether the Caller holds a Permission. Hub Core names the Permissions its own features need; the Implementation maps its roles onto them. This keeps Spirit's Neon sign-in and role tables out of Hub Core, at the cost of one more seam that every Hub Core feature must go through. No Hub Core route checks a Permission yet, so the Permission port is not built until one does; today the Launcher's chat tile follows the entry Agent picker instead.
