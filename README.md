@@ -1,7 +1,7 @@
 # Hub Core
 
 Hub Core is the part of the Hub that is the same for every company: the Launcher, the public chat,
-the thread list, the links to the Desk and the CRM, and the handoff from an Agent to staff or to a
+the thread list, the links to the Desk and the Linked apps, and the handoff from an Agent to staff or to a
 person on the Phone System. It is a set of private libraries, not an app. The Implementation is the
 host: it owns `Program.cs` and the web app, signs its Persons in, decides their access, keeps its
 own data, and plugs all of that into Hub Core's ports. Hub Core owns no database.
@@ -15,7 +15,7 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 | `HubCore.Abstractions` | The ports and the records they use |
 | `HubCore` | The Hub logic (depends on the three below it) |
 | `HubCore.Chatwoot` | Chatwoot client SDK |
-| `HubCore.Twenty.SignIn` | CRM sign-in add-on client SDK |
+| `HubCore.Twenty.SignIn` | Client SDK for the CRM sign-in add-on (the Twenty Linked app) |
 | `@lateef-khan/hub-core-web` | The Hub web components (npm) |
 
 The four NuGet packages and the npm package share one version, taken from the release tag
@@ -125,7 +125,8 @@ builder.Services
     .UseEntryAgentPicker<MyEntryAgentPicker>()
     .UseLinkedUserStore<MyLinkedUserStore>()
     .AddCache()
-    .AddLauncher()      // AddCrmSignIn() instead, when the CRM has the sign-in add-on
+    .AddLauncher()
+    .AddTwentyApp()     // a Linked app; leave out the ones you do not use
     .AddThreads()       // the staff chat and its thread list
     .AddPublicChat();   // adds the Desk too: the widget's turns go through it
 
@@ -180,7 +181,8 @@ Features, each one a call on the builder:
 
 | Call | Adds |
 |---|---|
-| `AddLauncher()` / `AddCrmSignIn()` | `GET /v1/hub/apps`, `POST /v1/hub/{app}/sign-in`, Desk and CRM linking |
+| `AddLauncher()` | `GET /v1/hub/apps`, `POST /v1/hub/{app}/sign-in`, Desk linking, and `LinkPerson` for the Desk and the Linked apps |
+| `AddTwentyApp()` | The CRM as a Linked app (see Linked apps below) |
 | `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them |
 | `AddPublicChat()` | The Visitor's AG-UI route and the widget settings, and the Desk (it needs the Desk settings) |
 | `AddDesk()` | The Desk clients, and the Desk turn on the public route (`AddPublicChat` and the features below add it) |
@@ -202,13 +204,38 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 | `ICallerReader` | Who is the Caller (`Person` or `Visitor`)? Default `ClaimsCallerReader` reads the `NameIdentifier`, `Email`, and `Name` claims and the Visitor principal | Launcher, Threads |
 | `IPersonDirectory` | The Person's name and email by id or email | Launcher; Handoffs with Phone |
 | `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat tile is then hidden, and the chat refused) | Launcher, Threads |
-| `ILinkedUserStore` | Reads and writes the Desk and CRM users linked to a Person | Launcher; Handoffs with Phone |
+| `ILinkedUserStore` | Reads and writes the Desk and Linked app users linked to a Person | Launcher; Handoffs with Phone |
 | `IPhoneSystem` | Transfer a call, list extensions, find the email of a line's owner | Phone |
 | `IPhoneCallHandler` | Not registered by you: your Phone System client calls every registered handler, from a scope per call event | Handoffs with Phone |
 | `ILauncherTiles` | Optional extra Launcher tiles (`UseLauncherTiles<T>()`), such as a settings tile | none |
+| `ILinkedApp` | Optional: one outside app a Person signs in to from the Launcher (see Linked apps below) | none |
 
 `HubCore.TestKit` in `tests/` has fakes of each port. It is not packed, so an Implementation cannot
 reference it; copy a fake if you need one.
+
+## Linked apps
+
+Hub Core knows one outside app by name, the Desk. Every other app a Person opens from the Launcher
+is a Linked app: an `ILinkedApp` plug with an id (`App`), a tile label (`Name`), the address its
+tile opens in the Launcher's frame (`TileUrl`, empty for no tile), a one-time sign-in link, and a
+way to make (or adopt, by email) and turn off the Person's user there.
+
+- A tile shows only for a Person with a ready Linked user in that app; without one, its sign-in
+  answers 404. Tiles come after the Desk, in the order the plugs were added, then the
+  Implementation's own tiles.
+- `LinkPerson.RunAsync(personId, app)` makes the Person's user and records the Linked user;
+  `LinkPerson.UnlinkAsync(personId, app)` turns that user off and deletes the Linked user. A second
+  unlink is not an error. An id with no plug is an `ArgumentOutOfRangeException`.
+
+Plugs Hub Core ships:
+
+| Call | App | Needs |
+|---|---|---|
+| `AddTwentyApp()` | `crm`, named CRM | The CRM sign-in add-on of the Twenty fork; section `Twenty` |
+
+An Implementation adds its own plug by registering an `ILinkedApp` in the services. An app the Hub
+cannot sign in to, such as a plain Twenty, is not a Linked app: give it a new-tab tile through
+`ILauncherTiles` (`HubTile` with `OpensInNewTab`).
 
 ## The Desk image
 
@@ -218,7 +245,7 @@ files into it. See [desk-image/README.md](desk-image/README.md); the contact gua
 ## Retries
 
 Hub Core retries safe calls (GET and the like, not POST) on the clients it registers, the Desk's and
-the CRM sign-in's, with the standard resilience handler from `Microsoft.Extensions.Http.Resilience`.
+the Linked apps', with the standard resilience handler from `Microsoft.Extensions.Http.Resilience`.
 A POST that timed out may already have posted, so it is never retried. A timeout or an open circuit
 surfaces as an `HttpRequestException` (the inner exception says which), like any other failed call.
 The `HubCore.Chatwoot` and `HubCore.Twenty.SignIn` SDKs add no policy: a host that registers their clients itself adds its own
@@ -236,8 +263,8 @@ Sections are bound from the `IConfiguration` given to `AddHubCore`. Environment 
 | `Chatwoot:Admin` | `ApiAccessToken` of the admin Desk identity | Launcher |
 | `Chatwoot:Platform` | `PlatformToken` | Launcher (creates Desk users) |
 | `Desk` | `InboxIdentifier` (Desk, widget); `InboxId` (Launcher, Phone) | Desk, Launcher, Phone |
-| `Twenty` | `BaseUrl`, `PublicUrl`, `HubSecret` | `AddCrmSignIn` |
-| `Hub` | `Host`, `DeskUrl`, `CrmUrl`, `ChatPath`, `ChatTitle`, `HubPagePath`, `HubOnlyPages` | Launcher |
+| `Twenty` | `BaseUrl`, `PublicUrl`, `HubSecret` | `AddTwentyApp` |
+| `Hub` | `Host`, `DeskUrl`, `ChatPath`, `ChatTitle`, `HubPagePath`, `HubOnlyPages` | Launcher |
 | `PublicChat` | `PublicPrefix`, `Pattern`, `Entry`, `VisitorHeader` (default `X-Hub-Visitor`), `Enabled`, rate limits | Public chat |
 | `VisitorPhone` | `DefaultRegion` | Handoffs |
 | `Callback` | `Promise`, `FallbackTeamId`, `Label`, `PhoneField` | Handoffs |
