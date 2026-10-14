@@ -15,7 +15,7 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 | `HubCore.Abstractions` | The ports and the records they use |
 | `HubCore` | The Hub logic (depends on the three below it) |
 | `HubCore.Chatwoot` | Chatwoot client SDK |
-| `HubCore.ErpNext` | Client SDK for ERPNext (the ERPNext Linked app) |
+| `HubCore.Frappe` | Client SDK for a Frappe site, such as ERPNext or Frappe CRM (the Frappe Linked apps) |
 | `HubCore.Twenty.SignIn` | Client SDK for the CRM sign-in add-on (the Twenty Linked app) |
 | `@lateef-khan/hub-core-web` | The Hub web components (npm) |
 
@@ -184,7 +184,7 @@ Features, each one a call on the builder:
 |---|---|
 | `AddLauncher()` | `GET /v1/hub/apps`, `POST /v1/hub/{app}/sign-in`, Desk linking, and `LinkPerson` for the Desk and the Linked apps |
 | `AddTwentyApp()` | The CRM as a Linked app (see Linked apps below) |
-| `AddErpNextApp()` | The ERP as a Linked app (see Linked apps below) |
+| `AddFrappeApp(id, name, path)` | One app on a Frappe site, such as the ERP or the CRM, as a Linked app (see Linked apps below) |
 | `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them |
 | `AddPublicChat()` | The Visitor's AG-UI route and the widget settings, and the Desk (it needs the Desk settings) |
 | `AddDesk()` | The Desk clients, and the Desk turn on the public route (`AddPublicChat` and the features below add it) |
@@ -228,13 +228,23 @@ way to make (or adopt, by email) and turn off the Person's user there.
 - `LinkPerson.RunAsync(personId, app)` makes the Person's user and records the Linked user;
   `LinkPerson.UnlinkAsync(personId, app)` turns that user off and deletes the Linked user. A second
   unlink is not an error. An id with no plug is an `ArgumentOutOfRangeException`.
+- Plugs whose users are one user in one outside app, such as two apps on one Frappe site, share a
+  `UserGroup` (null, the default, means the plug's users are its own). Unlinking one of them only
+  deletes that Linked user while the Person still has another app of the group; the user is turned
+  off with the last one. Giving the Person a second app of the group adopts the same user. The host
+  stops at startup when one group holds plugs of different kinds.
 
 Plugs Hub Core ships:
 
 | Call | App | Needs |
 |---|---|---|
 | `AddTwentyApp()` | `crm`, named CRM | The CRM sign-in add-on of the Twenty fork; section `Twenty` |
-| `AddErpNextApp()` | `erp`, named ERP | ERPNext with the `hub_sign_in` Frappe app and an API key; section `ErpNext` |
+| `AddFrappeApp(id, name, path)` | `id`, named `name`; the tile opens `path` on the site | A Frappe site (ERPNext, Frappe CRM) with the `hub_sign_in` Frappe app and an API key; section `Frappe`, one per site |
+
+Add `AddFrappeApp` once per app on the site, such as
+`.AddFrappeApp("erp", "ERP", "/desk").AddFrappeApp("crm", "CRM", "/crm")`. Every Frappe plug shares
+the one `Frappe` section, one API client and one Frappe user per Person. The sign-in note carries the
+plug's id as `aud`, and the site's `hub_apps` config maps that id to the page it lands on.
 
 An Implementation adds its own plug by registering an `ILinkedApp` in the services. The host stops
 at startup when two plugs share an id or one uses `desk`. It does not check a plug's id against
@@ -263,7 +273,7 @@ files into it. See [desk-image/README.md](desk-image/README.md); the contact gua
 
 ## The ERP app
 
-`AddErpNextApp()` needs the `hub_sign_in` Frappe app in the company's ERP image: the one-click
+`AddFrappeApp` needs the `hub_sign_in` Frappe app in the company's Frappe image: the one-click
 sign-in, the sign-out page and the signed-out redirect to the Hub. See
 [erp-app/README.md](erp-app/README.md).
 
@@ -273,7 +283,7 @@ Hub Core retries safe calls (GET and the like, not POST) on the clients it regis
 the Linked apps', with the standard resilience handler from `Microsoft.Extensions.Http.Resilience`.
 A POST that timed out may already have posted, so it is never retried. A timeout or an open circuit
 surfaces as an `HttpRequestException` (the inner exception says which), like any other failed call.
-The `HubCore.Chatwoot`, `HubCore.ErpNext` and `HubCore.Twenty.SignIn` SDKs add no policy: a host that registers their clients itself adds its own
+The `HubCore.Chatwoot`, `HubCore.Frappe` and `HubCore.Twenty.SignIn` SDKs add no policy: a host that registers their clients itself adds its own
 (`AddChatwootClient(...)` returns the `IHttpClientBuilder` for it).
 
 ## Configuration
@@ -289,7 +299,7 @@ Sections are bound from the `IConfiguration` given to `AddHubCore`. Environment 
 | `Chatwoot:Platform` | `PlatformToken` | Launcher (creates Desk users) |
 | `Desk` | `InboxIdentifier` (Desk, widget); `InboxId` (Launcher, Phone) | Desk, Launcher, Phone |
 | `Twenty` | `BaseUrl`, `PublicUrl`, `HubSecret` | `AddTwentyApp` |
-| `ErpNext` | `BaseUrl`, `PublicUrl`, `ApiKey`, `ApiSecret`, `HubSecret` (at least 32 bytes), `NewUserRoles` (list; roles for users the Hub makes) | `AddErpNextApp` |
+| `Frappe` | `BaseUrl`, `PublicUrl`, `ApiKey`, `ApiSecret`, `HubSecret` (at least 32 bytes), `NewUserRoles` (list; roles for users the Hub makes) | `AddFrappeApp` |
 | `Hub` | `Host`, `DeskUrl`, `ChatPath`, `ChatTitle`, `HubPagePath`, `HubOnlyPages` | Launcher |
 | `PublicChat` | `PublicPrefix`, `Pattern`, `Entry`, `VisitorHeader` (default `X-Hub-Visitor`), `Enabled`, rate limits | Public chat |
 | `VisitorPhone` | `DefaultRegion` | Handoffs |

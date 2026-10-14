@@ -33,8 +33,8 @@ The help desk where staff answer customers. It is Chatwoot.
 _Avoid_: inbox, support app
 
 **CRM**:
-A Linked app for customer records, such as Twenty.
-_Avoid_: Twenty (in product language), contacts app
+A Linked app for customer records, such as Frappe CRM or Twenty.
+_Avoid_: Frappe CRM, Twenty (in product language), contacts app
 
 **ERP**:
 A Linked app for stock, orders and service work, such as ERPNext.
