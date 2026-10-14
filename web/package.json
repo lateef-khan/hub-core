@@ -2,6 +2,11 @@
   "name": "@lateef-khan/hub-core-web",
   "version": "0.0.0",
   "description": "The Hub web components: the staff chat, the customer widget, and their shared parts.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lateef-khan/hub-core.git",
+    "directory": "web"
+  },
   "type": "module",
   "sideEffects": [
     "**/*.css"
