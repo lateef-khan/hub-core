@@ -10,6 +10,23 @@ It is the other half of `HubCore.ErpNext`: the two change together.
 | --- | --- |
 | `GET /api/method/hub_sign_in.sign_in?note=<jwt>` | Checks the note, signs the user in, redirects to `/desk`. No session is made unless the note is good. |
 | `GET /hub/sign-out` | Ends the browser's session, then posts `{ type: "hub:signed-out", app: "erp" }` to the parent frame, aimed at `hub_origin` only (never `*`). |
+| `GET /login`, signed out | Redirects (`302`) to `hub_login_url` with `app=erp` in its query. `GET /login?local=1` still shows the site's own form, for the back-door admin. With no valid `hub_login_url` the site keeps its own form. |
+
+### Signed out in the Hub's frame
+
+The Launcher frames the ERP at `/desk`. The Hub signs a Person in only when a frame asks it to, so a
+signed-out frame must end up on the Hub's sign-in page with `?app=erp`:
+
+1. A guest opens `/desk`. Frappe sends it to `/login`, and this app sends `/login` on to
+   `hub_login_url?app=erp`.
+2. The Hub's sign-in page, framed and with the Person signed in to the Hub, posts
+   `{ type: "hub:needs-sign-in", app: "erp" }` to the Hub page.
+3. The Launcher asks the Hub for a one-time link and loads it in the frame: the note signs the user
+   in here and redirects to `/desk`.
+
+A refused note redirects to the same `hub_login_url?app=erp`. The frame then asks again, and the
+Launcher's loop guard turns a second ask soon after into its "could not sign in" view, so a bad note
+never loops and never shows raw JSON. Without a valid `hub_login_url` a refused note answers `401`.
 
 ### The note
 
@@ -22,7 +39,7 @@ An HS256 JWT signed with the secret the Hub and the site share. Claims: `sub` (t
 
 It also refuses a note that lasts more than 120 seconds, a note more than 5 seconds past its `exp` (the leeway for clock drift between the Hub and the site), an `aud` that is not exactly the string `erp`, and a `hub_secret` shorter than 32 bytes. `Administrator` is refused like `Guest`: it signs in on the site's own form.
 
-A refused note answers `401` and says nothing about why; the reason goes to the `hub_sign_in` log.
+A refused note says nothing about why; the reason goes to the `hub_sign_in` log. It redirects to `hub_login_url` (see below), or answers `401` when that is not set.
 
 ### Known limits
 
@@ -58,10 +75,15 @@ Neither route needs a build step: the app has no JavaScript or doctypes.
 ```sh
 bench --site <site> set-config hub_secret '<value>'
 bench --site <site> set-config hub_origin 'https://hub.example.com'
+bench --site <site> set-config hub_login_url 'https://hub.example.com/chat/login.html'
 ```
 
-- `hub_secret`: at least 32 random characters (the site refuses a shorter one). The same value goes in the Hub's `ErpNext:HubSecret`. With no `hub_secret` the sign-in refuses every note.
+- `hub_secret`: at least 32 random bytes, such as `openssl rand -hex 32` (the site refuses a shorter one). The same value goes in the Hub's `ErpNext:HubSecret`. With no `hub_secret` the sign-in refuses every note.
 - `hub_origin`: the Hub's origin, `scheme://host[:port]`, no path. Without a valid one the sign-out page still ends the session but sends no message (it will not post to `*`), and the Hub waits for its timeout.
+- `hub_login_url`: the Hub's sign-in page, an absolute `http(s)` URL. The app sets `app=erp` in its
+  query (replacing any `app` there). Without it, or with a value that is not an absolute URL,
+  signed-out visitors get the site's own form, which a user the Hub made cannot use: it has no
+  password.
 
 ## The Hub's API user
 
@@ -91,7 +113,7 @@ where `<HUB_ORIGIN>` is the same origin as `hub_origin`. Leave the other headers
 
 ## Tests
 
-The tests live in `erp-app/tests/`, outside the installed package. The note check and the origin check are plain Python and do not need Frappe. `login_as`, the redirect and the sign-out page need a running site and are proved live, not here.
+The tests live in `erp-app/tests/`, outside the installed package. The note check, the origin check and the sign-in redirect rules are plain Python and do not need Frappe. `login_as`, the redirects themselves and the sign-out page need a running site and are proved live, not here.
 
 Local virtualenv (Python 3.14):
 

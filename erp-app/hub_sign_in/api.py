@@ -5,6 +5,7 @@ import time
 import frappe
 from frappe import _
 
+from hub_sign_in.hub_login import hub_login_location
 from hub_sign_in.note import NoteRefused, verify_note
 
 HOME = "/desk"
@@ -35,6 +36,13 @@ def sign_in(note: str):
 		)
 	except NoteRefused as refused:
 		frappe.logger("hub_sign_in").info("refused: %s", refused)
+		# Back to the Hub's sign-in page, which asks the Hub again. A second refusal soon after is
+		# the Launcher's loop guard's to stop, and it shows "could not sign in" instead.
+		hub_login = hub_login_location(frappe.conf.get("hub_login_url"))
+		if hub_login:
+			frappe.local.response["type"] = "redirect"
+			frappe.local.response["location"] = hub_login
+			return
 		frappe.throw(
 			_("This sign-in link is not valid. Open the app again from the Hub."),
 			frappe.AuthenticationError,
