@@ -3,7 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import dts from "vite-plugin-dts";
 
 const manifest = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as {
@@ -11,13 +11,27 @@ const manifest = JSON.parse(readFileSync(new URL("./package.json", import.meta.u
   peerDependencies: Record<string, string>;
 };
 
-// Everything the package depends on stays out of the bundle, so the Implementation's install has
-// one copy of React and one of assistant-ui's context, however many packages ask for them.
+// Dependencies and peers stay out of the bundle. Peers are what share a React context with the
+// Implementation (React, react-query, assistant-ui), so the host's single copy is the one used.
 const external = [...Object.keys(manifest.dependencies), ...Object.keys(manifest.peerDependencies)];
+
+// The tokens ship as their own file so an Implementation with its own Tailwind build can import
+// them without taking the whole stylesheet.
+const shipTheme: Plugin = {
+  name: "ship-theme",
+  generateBundle() {
+    this.emitFile({
+      type: "asset",
+      fileName: "theme.css",
+      source: readFileSync(new URL("./src/theme.css", import.meta.url), "utf8"),
+    });
+  },
+};
 
 export default defineConfig({
   plugins: [
     react(),
+    shipTheme,
     tailwindcss(),
     dts({
       tsconfigPath: "./tsconfig.app.json",

@@ -21,6 +21,9 @@ import "@hub-core/web/style.css";
 </HubAuthProvider>;
 ```
 
+Pass stable callbacks (`useCallback`, or module-level functions): the provider rebuilds `fetch`
+whenever one of its props changes.
+
 Every Hub part reads `useHubAuth().fetch`, which adds the bearer token and retries a 401 once with
 `getToken({ refresh: true })`.
 
@@ -38,10 +41,21 @@ If the Implementation runs its own Tailwind 4 build and wants one stylesheet ins
 @source "../node_modules/@hub-core/web/dist";
 ```
 
-The tokens and the `@theme` colour map are in this repo at `src/theme.css`; copy them into the
-Implementation's CSS in that case.
+The tokens and the `@theme` colour map ship on their own as `@hub-core/web/theme.css`; import that
+in the Implementation's CSS in place of `style.css`:
+
+```css
+@import "@hub-core/web/theme.css";
+```
+
+`style.css` also carries Tailwind's preflight and the global `*` and `body` base rules, so a page that
+only embeds the widget will be restyled by it.
 
 ## Install
+
+Peer dependencies: `react`, `react-dom`, `@tanstack/react-query`, `@assistant-ui/react` and
+`@assistant-ui/core`. They share React context with the Implementation (its own `QueryClientProvider`,
+its own assistant-ui runtime), so the Implementation's single copy must be the one the package uses.
 
 The package is on GitHub Packages. Point the scope at it and give the install a read token:
 
