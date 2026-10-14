@@ -1,21 +1,37 @@
 #nullable enable
-HubCore.Twenty.SignIn.CrmRefusedException
-HubCore.Twenty.SignIn.CrmRefusedException.CrmRefusedException() -> void
-HubCore.Twenty.SignIn.CrmUnavailableException
-HubCore.Twenty.SignIn.CrmUnavailableException.CrmUnavailableException(System.Exception? inner = null) -> void
-HubCore.Twenty.SignIn.CrmUsers
-HubCore.Twenty.SignIn.CrmUsers.CreateUserAsync(string! name, string! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
-HubCore.Twenty.SignIn.CrmUsers.CrmUsers(System.Net.Http.HttpClient! http, Microsoft.Extensions.Options.IOptions<HubCore.Twenty.SignIn.TwentySignInOptions!>! twenty, System.TimeProvider! clock) -> void
-HubCore.Twenty.SignIn.CrmUsers.DeleteUserAsync(string! twentyUserId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-HubCore.Twenty.SignIn.CrmUsers.SignInUrl(string! twentyUserId) -> string!
-HubCore.Twenty.SignIn.TwentySignInOptions
-HubCore.Twenty.SignIn.TwentySignInOptions.BaseUrl.get -> string!
-HubCore.Twenty.SignIn.TwentySignInOptions.BaseUrl.set -> void
-HubCore.Twenty.SignIn.TwentySignInOptions.HubSecret.get -> string!
-HubCore.Twenty.SignIn.TwentySignInOptions.HubSecret.set -> void
-HubCore.Twenty.SignIn.TwentySignInOptions.TwentySignInOptions() -> void
-Microsoft.Extensions.DependencyInjection.TwentySignInServiceCollectionExtensions
-const HubCore.Twenty.SignIn.TwentySignInOptions.SectionName = "Twenty" -> string!
-static HubCore.Twenty.SignIn.CrmUnavailableException.NotSetUp() -> HubCore.Twenty.SignIn.CrmUnavailableException!
-static Microsoft.Extensions.DependencyInjection.TwentySignInServiceCollectionExtensions.AddTwentySignIn(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Microsoft.Extensions.DependencyInjection.TwentySignInServiceCollectionExtensions.AddTwentySignIn(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<HubCore.Twenty.SignIn.TwentySignInOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+HubCore.Twenty.SignIn.Models.CreateUserRequest
+HubCore.Twenty.SignIn.Models.CreateUserRequest.CreateUserRequest() -> void
+HubCore.Twenty.SignIn.Models.CreateUserRequest.Email.get -> string!
+HubCore.Twenty.SignIn.Models.CreateUserRequest.Email.init -> void
+HubCore.Twenty.SignIn.Models.CreateUserRequest.FirstName.get -> string!
+HubCore.Twenty.SignIn.Models.CreateUserRequest.FirstName.init -> void
+HubCore.Twenty.SignIn.Models.CreateUserRequest.LastName.get -> string!
+HubCore.Twenty.SignIn.Models.CreateUserRequest.LastName.init -> void
+HubCore.Twenty.SignIn.Models.User
+HubCore.Twenty.SignIn.Models.User.Id.get -> string!
+HubCore.Twenty.SignIn.Models.User.Id.init -> void
+HubCore.Twenty.SignIn.Models.User.User() -> void
+HubCore.Twenty.SignIn.SignInClient
+HubCore.Twenty.SignIn.SignInClient.CreateUrl(string! userId) -> string!
+HubCore.Twenty.SignIn.TwentyApiException
+HubCore.Twenty.SignIn.TwentyApiException.ResponseBody.get -> string!
+HubCore.Twenty.SignIn.TwentyApiException.TwentyApiException(string! message, System.Net.HttpStatusCode statusCode, string! responseBody) -> void
+HubCore.Twenty.SignIn.TwentyHubClient
+HubCore.Twenty.SignIn.TwentyHubClient.SignIn.get -> HubCore.Twenty.SignIn.SignInClient!
+HubCore.Twenty.SignIn.TwentyHubClient.TwentyHubClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<HubCore.Twenty.SignIn.TwentyHubOptions!>! options, System.TimeProvider? timeProvider = null) -> void
+HubCore.Twenty.SignIn.TwentyHubClient.Users.get -> HubCore.Twenty.SignIn.UsersClient!
+HubCore.Twenty.SignIn.TwentyHubOptions
+HubCore.Twenty.SignIn.TwentyHubOptions.BaseUrl.get -> string!
+HubCore.Twenty.SignIn.TwentyHubOptions.BaseUrl.set -> void
+HubCore.Twenty.SignIn.TwentyHubOptions.HubSecret.get -> string!
+HubCore.Twenty.SignIn.TwentyHubOptions.HubSecret.set -> void
+HubCore.Twenty.SignIn.TwentyHubOptions.PublicUrl.get -> string?
+HubCore.Twenty.SignIn.TwentyHubOptions.PublicUrl.set -> void
+HubCore.Twenty.SignIn.TwentyHubOptions.TwentyHubOptions() -> void
+HubCore.Twenty.SignIn.UsersClient
+HubCore.Twenty.SignIn.UsersClient.CreateAsync(HubCore.Twenty.SignIn.Models.CreateUserRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Twenty.SignIn.Models.User!>!
+HubCore.Twenty.SignIn.UsersClient.DeleteAsync(string! userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Microsoft.Extensions.DependencyInjection.TwentyHubServiceCollectionExtensions
+const HubCore.Twenty.SignIn.TwentyHubOptions.SectionName = "Twenty" -> string!
+static Microsoft.Extensions.DependencyInjection.TwentyHubServiceCollectionExtensions.AddTwentyHubClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.TwentyHubServiceCollectionExtensions.AddTwentyHubClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<HubCore.Twenty.SignIn.TwentyHubOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

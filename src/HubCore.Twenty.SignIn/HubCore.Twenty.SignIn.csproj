@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>A client for the CRM sign-in add-on: creates and removes CRM users and builds a signed sign-in link.</Description>
+    <Description>A C# SDK for the CRM sign-in add-on: creates and removes CRM users and builds a signed sign-in link.</Description>
     <PackageTags>twenty;crm;sign-in;sdk</PackageTags>
   </PropertyGroup>
 
