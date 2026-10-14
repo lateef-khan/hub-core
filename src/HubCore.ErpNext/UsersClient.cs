@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using HubCore.ErpNext.Models;
 
@@ -44,7 +45,16 @@ public sealed class UsersClient
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return connection.SendAsync<User>(HttpMethod.Post, connection.Url(Resource), request, cancellationToken);
+        var body = new CreateBody
+        {
+            Email = request.Email,
+            FirstName = request.FirstName,
+            LastName = request.LastName,
+            SendWelcomeEmail = request.SendWelcomeEmail,
+            Roles = request.Roles.Count == 0 ? null : [.. request.Roles.Select(role => new RoleRow { Role = role })],
+        };
+
+        return connection.SendAsync<User>(HttpMethod.Post, connection.Url(Resource), body, cancellationToken);
     }
 
     /// <summary>Changes the user.</summary>
@@ -62,5 +72,24 @@ public sealed class UsersClient
 
         return connection.SendAsync<User>(
             HttpMethod.Put, connection.Url($"{Resource}/{Uri.EscapeDataString(name)}"), request, cancellationToken);
+    }
+
+    private sealed class CreateBody
+    {
+        public required string Email { get; init; }
+
+        public required string FirstName { get; init; }
+
+        public required string LastName { get; init; }
+
+        public int SendWelcomeEmail { get; init; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<RoleRow>? Roles { get; init; }
+    }
+
+    private sealed class RoleRow
+    {
+        public required string Role { get; init; }
     }
 }

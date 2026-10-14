@@ -9,7 +9,7 @@ internal static class TestErpNext
 {
     public const string Api = "https://erp.example.test/api";
 
-    public const string Secret = "hub-secret";
+    public const string Secret = "hub-secret-of-at-least-32-bytes-long";
 
     public const string Token = "token key-1:secret-1";
 

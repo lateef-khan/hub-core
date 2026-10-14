@@ -58,7 +58,7 @@ public sealed class ErpNextAppTests
     }
 
     [Fact]
-    public async Task AnEmailERPNextDoesNotHaveMakesASystemUserFromThePersonsName()
+    public async Task AnEmailERPNextDoesNotHaveMakesAUserWithNoRolesFromThePersonsName()
     {
         var wire = Replay("erp_user_list_empty", "erp_user_created");
         var links = new InMemoryLinkedUserStore();
@@ -69,7 +69,36 @@ public sealed class ErpNextAppTests
         Assert.Equal([new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true)], links.All);
         Assert.Equal(["GET", "POST"], wire.Requests.Select(request => request.Method));
         TestDesk.AssertJson(
-            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","user_type":"System User","send_welcome_email":0}""",
+            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0}""",
+            wire.Requests[1].Body);
+    }
+
+    [Fact]
+    public async Task TheConfiguredNewUserRolesGoOnTheMadeUser()
+    {
+        var wire = Replay("erp_user_list_empty", "erp_user_created_with_roles");
+        await using var host = Start(wire, new InMemoryLinkedUserStore(), new() { ["ErpNext:NewUserRoles:0"] = "Sales User", ["ErpNext:NewUserRoles:1"] = "Stock User" });
+
+        await host.Get<LinkPerson>().RunAsync(PersonId, "erp", Cancel);
+
+        TestDesk.AssertJson(
+            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0,"roles":[{"role":"Sales User"},{"role":"Stock User"}]}""",
+            wire.Requests[1].Body);
+    }
+
+    // Frappe lowercases the email to make the user's id; the Linked user takes the id Frappe answers with.
+    [Fact]
+    public async Task AMixedCaseEmailLinksToTheLowercaseIdFrappeMade()
+    {
+        var wire = Replay("erp_user_list_empty", "erp_user_created");
+        var links = new InMemoryLinkedUserStore();
+        await using var host = Start(wire, links, person: new PersonCard(PersonId, "JW Hackett", "JW.Hackett@Example.test"));
+
+        await host.Get<LinkPerson>().RunAsync(PersonId, "erp", Cancel);
+
+        Assert.Equal([new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true)], links.All);
+        TestDesk.AssertJson(
+            """{"email":"JW.Hackett@Example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0}""",
             wire.Requests[1].Body);
     }
 
@@ -116,6 +145,20 @@ public sealed class ErpNextAppTests
         Assert.Empty(links.All);
     }
 
+    // A 404 from a proxy or a wrong route says nothing about the user, so the ERP user may still be on.
+    [Fact]
+    public async Task ANotFoundThatIsNotFrappesIsAnErrorAndKeepsTheLinkedUser()
+    {
+        var wire = new ReplayingHandler(payload: null, HttpStatusCode.NotFound) { Folder = "Launcher" };
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true), Cancel);
+        await using var host = Start(wire, links);
+
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => host.Get<LinkPerson>().UnlinkAsync(PersonId, "erp", Cancel));
+
+        Assert.Single(links.All);
+    }
+
     [Fact]
     public async Task AnUnlinkERPNextRefusesKeepsTheLinkedUser()
     {
@@ -131,14 +174,15 @@ public sealed class ErpNextAppTests
 
     private static ReplayingHandler Replay(params string[] payloads) => new(payloads) { Folder = "Launcher" };
 
-    private static TestDeskHost Start(HttpMessageHandler wire, InMemoryLinkedUserStore links)
+    private static TestDeskHost Start(
+        HttpMessageHandler wire, InMemoryLinkedUserStore links, Dictionary<string, string?>? more = null, PersonCard? person = null)
         => TestDeskHost.Start(
             wire,
             hub =>
             {
                 hub.AddErpNextApp();
                 hub.Services.AddSingleton<ILinkedUserStore>(links);
-                hub.Services.AddSingleton<IPersonDirectory>(new FakePersonDirectory(Jw));
+                hub.Services.AddSingleton<IPersonDirectory>(new FakePersonDirectory(person ?? Jw));
             },
-            settings: Settings());
+            settings: Settings(more));
 }

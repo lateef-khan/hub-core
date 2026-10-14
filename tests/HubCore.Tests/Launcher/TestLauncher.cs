@@ -15,7 +15,7 @@ internal static class TestLauncher
 
     public const string PlatformToken = "platform-token";
 
-    public const string HubSecret = "hub-secret";
+    public const string HubSecret = "hub-secret-of-at-least-32-bytes-long";
 
     public static CancellationToken Cancel => TestContext.Current.CancellationToken;
 

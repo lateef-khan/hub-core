@@ -273,7 +273,7 @@ Sections are bound from the `IConfiguration` given to `AddHubCore`. Environment 
 | `Chatwoot:Platform` | `PlatformToken` | Launcher (creates Desk users) |
 | `Desk` | `InboxIdentifier` (Desk, widget); `InboxId` (Launcher, Phone) | Desk, Launcher, Phone |
 | `Twenty` | `BaseUrl`, `PublicUrl`, `HubSecret` | `AddTwentyApp` |
-| `ErpNext` | `BaseUrl`, `PublicUrl`, `ApiKey`, `ApiSecret`, `HubSecret` | `AddErpNextApp` |
+| `ErpNext` | `BaseUrl`, `PublicUrl`, `ApiKey`, `ApiSecret`, `HubSecret` (at least 32 bytes), `NewUserRoles` (list; roles for users the Hub makes) | `AddErpNextApp` |
 | `Hub` | `Host`, `DeskUrl`, `ChatPath`, `ChatTitle`, `HubPagePath`, `HubOnlyPages` | Launcher |
 | `PublicChat` | `PublicPrefix`, `Pattern`, `Entry`, `VisitorHeader` (default `X-Hub-Visitor`), `Enabled`, rate limits | Public chat |
 | `VisitorPhone` | `DefaultRegion` | Handoffs |

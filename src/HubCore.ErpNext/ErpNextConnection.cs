@@ -14,8 +14,7 @@ internal sealed class ErpNextConnection(HttpClient http, ErpNextOptions options)
 
     internal string Url(string route) => $"{options.BaseUrl.TrimEnd('/')}/api/{route}";
 
-    internal string SignInPage
-        => $"{(string.IsNullOrWhiteSpace(options.PublicUrl) ? options.BaseUrl : options.PublicUrl).TrimEnd('/')}/api/method/hub_sign_in.sign_in";
+    internal string SignInPage => $"{options.BrowserUrl}/api/method/hub_sign_in.sign_in";
 
     internal string Secret => options.HubSecret;
 

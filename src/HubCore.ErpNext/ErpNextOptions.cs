@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text;
 
 namespace HubCore.ErpNext;
 
@@ -29,9 +30,28 @@ public sealed class ErpNextOptions : IValidatableObject
     [Required]
     public string ApiSecret { get; set; } = string.Empty;
 
-    /// <summary>The secret the <c>hub_sign_in</c> Frappe app checks sign-in notes with.</summary>
+    /// <summary>
+    /// The secret the <c>hub_sign_in</c> Frappe app checks sign-in notes with. It must be at least
+    /// <see cref="MinimumHubSecretBytes"/> bytes as UTF-8: the Frappe app refuses a shorter one.
+    /// </summary>
     [Required]
     public string HubSecret { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The roles an ERPNext user gets when the Hub makes it, such as <c>Sales User</c>. An adopted user keeps the
+    /// roles it has. With no role that allows the desk, ERPNext saves the new user as a Website User, who cannot open
+    /// the desk until an administrator adds one.
+    /// </summary>
+    public List<string> NewUserRoles { get; set; } = [];
+
+    /// <summary>The shortest <see cref="HubSecret"/> the Frappe app accepts, in UTF-8 bytes.</summary>
+    public const int MinimumHubSecretBytes = 32;
+
+    /// <summary>
+    /// ERPNext's address as a browser reaches it, without a trailing slash: <see cref="PublicUrl"/>, or
+    /// <see cref="BaseUrl"/> when that is empty.
+    /// </summary>
+    public string BrowserUrl => (string.IsNullOrWhiteSpace(PublicUrl) ? BaseUrl : PublicUrl).TrimEnd('/');
 
     IEnumerable<ValidationResult> IValidatableObject.Validate(ValidationContext validationContext)
     {
@@ -40,6 +60,13 @@ public sealed class ErpNextOptions : IValidatableObject
             && !(Uri.TryCreate(PublicUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
         {
             yield return new ValidationResult("PublicUrl must be empty or an http or https address.", [nameof(PublicUrl)]);
+        }
+
+        if (HubSecret.Length > 0 && Encoding.UTF8.GetByteCount(HubSecret) < MinimumHubSecretBytes)
+        {
+            yield return new ValidationResult(
+                $"HubSecret must be at least {MinimumHubSecretBytes} bytes: the hub_sign_in Frappe app refuses a shorter secret.",
+                [nameof(HubSecret)]);
         }
     }
 }

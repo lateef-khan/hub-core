@@ -49,7 +49,7 @@ public sealed class UsersClientTests
     }
 
     [Fact]
-    public async Task AUserIsCreatedAsASystemUserWithNoRolesAndNoWelcomeMail()
+    public async Task AUserIsCreatedWithNoRolesAndNoWelcomeMailWhenNoneAreGiven()
     {
         var wire = Replay("user_created", HttpStatusCode.OK);
 
@@ -61,8 +61,21 @@ public sealed class UsersClientTests
         var request = Assert.Single(wire.Requests);
         Assert.Equal(("POST", $"{Api}/resource/User", Token), (request.Method, request.Url, request.Authorization));
         Assert.Equal(
-            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","user_type":"System User","send_welcome_email":0}""",
+            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0}""",
             request.Body);
+    }
+
+    [Fact]
+    public async Task AUserIsCreatedWithTheGivenRolesAsFrappeRoleRows()
+    {
+        var wire = Replay("user_created_with_roles");
+
+        await Client(wire).Users.CreateAsync(
+            new() { Email = "jw.hackett@example.test", FirstName = "JW", LastName = "Hackett", Roles = ["Sales User", "Stock User"] }, Cancel);
+
+        Assert.Equal(
+            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0,"roles":[{"role":"Sales User"},{"role":"Stock User"}]}""",
+            Assert.Single(wire.Requests).Body);
     }
 
     [Fact]
@@ -74,7 +87,7 @@ public sealed class UsersClientTests
             () => Client(wire).Users.CreateAsync(new() { Email = "jw.hackett@example.test", FirstName = "JW", LastName = "Hackett" }, Cancel));
 
         Assert.Equal(HttpStatusCode.Conflict, thrown.StatusCode);
-        Assert.Contains("DuplicateEntryError", thrown.ResponseBody);
+        Assert.Equal("DuplicateEntryError", thrown.ExceptionType);
     }
 
     [Fact]
@@ -112,6 +125,7 @@ public sealed class UsersClientTests
 
         Assert.Equal(HttpStatusCode.NotFound, thrown.StatusCode);
         Assert.Contains("DoesNotExistError", thrown.ResponseBody);
+        Assert.Equal("DoesNotExistError", thrown.ExceptionType);
     }
 
     [Fact]
@@ -123,6 +137,7 @@ public sealed class UsersClientTests
 
         Assert.Equal(HttpStatusCode.OK, thrown.StatusCode);
         Assert.Contains("502 Bad Gateway", thrown.ResponseBody);
+        Assert.Null(thrown.ExceptionType);
         Assert.IsAssignableFrom<JsonException>(thrown.InnerException);
     }
 

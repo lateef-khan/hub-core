@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 namespace HubCore.ErpNext;
 
@@ -23,4 +24,29 @@ public sealed class ErpNextApiException : HttpRequestException
 
     /// <summary>The body ERPNext answered with.</summary>
     public string ResponseBody { get; }
+
+    /// <summary>
+    /// The Frappe exception type in <see cref="ResponseBody"/> (<c>exc_type</c>), such as <c>DoesNotExistError</c>, or
+    /// <see langword="null"/> when the body is not a Frappe error. A <c>404</c> without it did not come from Frappe.
+    /// </summary>
+    public string? ExceptionType
+    {
+        get
+        {
+            try
+            {
+                using var body = JsonDocument.Parse(ResponseBody);
+
+                return body.RootElement.ValueKind == JsonValueKind.Object
+                    && body.RootElement.TryGetProperty("exc_type", out var type)
+                    && type.ValueKind == JsonValueKind.String
+                        ? type.GetString()
+                        : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+    }
 }

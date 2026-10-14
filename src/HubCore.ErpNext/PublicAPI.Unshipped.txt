@@ -1,7 +1,9 @@
 #nullable enable
+const HubCore.ErpNext.ErpNextOptions.MinimumHubSecretBytes = 32 -> int
 const HubCore.ErpNext.ErpNextOptions.SectionName = "ErpNext" -> string!
 HubCore.ErpNext.ErpNextApiException
 HubCore.ErpNext.ErpNextApiException.ErpNextApiException(string! message, System.Net.HttpStatusCode statusCode, string! responseBody, System.Exception? innerException = null) -> void
+HubCore.ErpNext.ErpNextApiException.ExceptionType.get -> string?
 HubCore.ErpNext.ErpNextApiException.ResponseBody.get -> string!
 HubCore.ErpNext.ErpNextClient
 HubCore.ErpNext.ErpNextClient.ErpNextClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<HubCore.ErpNext.ErpNextOptions!>! options, System.TimeProvider? timeProvider = null) -> void
@@ -14,9 +16,12 @@ HubCore.ErpNext.ErpNextOptions.ApiSecret.get -> string!
 HubCore.ErpNext.ErpNextOptions.ApiSecret.set -> void
 HubCore.ErpNext.ErpNextOptions.BaseUrl.get -> string!
 HubCore.ErpNext.ErpNextOptions.BaseUrl.set -> void
+HubCore.ErpNext.ErpNextOptions.BrowserUrl.get -> string!
 HubCore.ErpNext.ErpNextOptions.ErpNextOptions() -> void
 HubCore.ErpNext.ErpNextOptions.HubSecret.get -> string!
 HubCore.ErpNext.ErpNextOptions.HubSecret.set -> void
+HubCore.ErpNext.ErpNextOptions.NewUserRoles.get -> System.Collections.Generic.List<string!>!
+HubCore.ErpNext.ErpNextOptions.NewUserRoles.set -> void
 HubCore.ErpNext.ErpNextOptions.PublicUrl.get -> string?
 HubCore.ErpNext.ErpNextOptions.PublicUrl.set -> void
 HubCore.ErpNext.Models.CreateUserRequest
@@ -27,10 +32,10 @@ HubCore.ErpNext.Models.CreateUserRequest.FirstName.get -> string!
 HubCore.ErpNext.Models.CreateUserRequest.FirstName.init -> void
 HubCore.ErpNext.Models.CreateUserRequest.LastName.get -> string!
 HubCore.ErpNext.Models.CreateUserRequest.LastName.init -> void
+HubCore.ErpNext.Models.CreateUserRequest.Roles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HubCore.ErpNext.Models.CreateUserRequest.Roles.init -> void
 HubCore.ErpNext.Models.CreateUserRequest.SendWelcomeEmail.get -> int
 HubCore.ErpNext.Models.CreateUserRequest.SendWelcomeEmail.init -> void
-HubCore.ErpNext.Models.CreateUserRequest.UserType.get -> string!
-HubCore.ErpNext.Models.CreateUserRequest.UserType.init -> void
 HubCore.ErpNext.Models.UpdateUserRequest
 HubCore.ErpNext.Models.UpdateUserRequest.Enabled.get -> bool
 HubCore.ErpNext.Models.UpdateUserRequest.Enabled.init -> void

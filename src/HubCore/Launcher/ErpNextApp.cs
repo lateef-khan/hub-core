@@ -18,8 +18,7 @@ internal sealed class ErpNextApp(ErpNextClient erp, IOptions<ErpNextOptions> opt
     public string Name => "ERP";
 
     /// <inheritdoc />
-    public string TileUrl
-        => $"{(string.IsNullOrWhiteSpace(options.Value.PublicUrl) ? options.Value.BaseUrl : options.Value.PublicUrl).TrimEnd('/')}/app";
+    public string TileUrl => $"{options.Value.BrowserUrl}/app";
 
     /// <inheritdoc />
     public Task<Uri?> SignInUrlAsync(LinkedUser linkedUser, CancellationToken cancellationToken)
@@ -32,8 +31,9 @@ internal sealed class ErpNextApp(ErpNextClient erp, IOptions<ErpNextOptions> opt
     /// <inheritdoc />
     /// <remarks>
     /// An ERPNext user with this email is adopted as it is: its roles stay, and it is turned back on when
-    /// <see cref="RemoveUserAsync"/> turned it off. Otherwise a System User is made with no roles and no welcome mail;
-    /// an ERPNext administrator gives the roles.
+    /// <see cref="RemoveUserAsync"/> turned it off. Otherwise a user is made with <see cref="ErpNextOptions.NewUserRoles"/>
+    /// and no welcome mail. With no role that allows the desk, ERPNext saves it as a Website User, who cannot open the
+    /// desk until an administrator adds one.
     /// </remarks>
     public async Task<string> CreateUserAsync(string name, string email, CancellationToken cancellationToken)
     {
@@ -44,7 +44,7 @@ internal sealed class ErpNextApp(ErpNextClient erp, IOptions<ErpNextOptions> opt
             var (firstName, lastName) = FullName.Split(name);
 
             var created = await erp.Users.CreateAsync(
-                    new CreateUserRequest { Email = email, FirstName = firstName, LastName = lastName },
+                    new CreateUserRequest { Email = email, FirstName = firstName, LastName = lastName, Roles = options.Value.NewUserRoles },
                     cancellationToken)
                 .ConfigureAwait(false);
 
@@ -61,8 +61,8 @@ internal sealed class ErpNextApp(ErpNextClient erp, IOptions<ErpNextOptions> opt
 
     /// <inheritdoc />
     /// <remarks>
-    /// Turns the user off; its documents, roles and history stay. A user ERPNext no longer has (<c>404</c>) counts as
-    /// removed.
+    /// Turns the user off; its documents, roles and history stay. A user ERPNext no longer has (a <c>404</c> from
+    /// Frappe, <c>DoesNotExistError</c>) counts as removed; any other 404, such as a proxy's, is an error.
     /// </remarks>
     public async Task RemoveUserAsync(string externalId, CancellationToken cancellationToken)
     {
@@ -70,7 +70,7 @@ internal sealed class ErpNextApp(ErpNextClient erp, IOptions<ErpNextOptions> opt
         {
             await erp.Users.UpdateAsync(externalId, new UpdateUserRequest { Enabled = false }, cancellationToken).ConfigureAwait(false);
         }
-        catch (ErpNextApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        catch (ErpNextApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound && ex.ExceptionType == "DoesNotExistError")
         {
         }
     }
