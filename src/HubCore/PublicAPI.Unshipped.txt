@@ -5,6 +5,7 @@ HubCore.Builder.IHubCoreBuilder.Services.get -> Microsoft.Extensions.DependencyI
 HubCore.Callers.ClaimsCallerReader
 HubCore.Callers.ClaimsCallerReader.ClaimsCallerReader() -> void
 HubCore.Callers.ClaimsCallerReader.Read(System.Security.Claims.ClaimsPrincipal! principal) -> HubCore.Caller?
+HubCore.Desk.DeskIdentities
 HubCore.Desk.DeskOptions
 HubCore.Desk.DeskOptions.DeskOptions() -> void
 HubCore.Desk.DeskOptions.InboxIdentifier.get -> string!
@@ -43,27 +44,33 @@ HubCore.PublicChat.PublicChatOptions.VisitorHeader.get -> string!
 HubCore.PublicChat.PublicChatOptions.VisitorHeader.set -> void
 HubCore.PublicChat.PublicChatOptions.WindowSeconds.get -> int
 HubCore.PublicChat.PublicChatOptions.WindowSeconds.set -> void
+Microsoft.AspNetCore.Builder.ChatwootTurnDoor
 Microsoft.AspNetCore.Builder.HubCoreEndpointRouteBuilderExtensions
 Microsoft.AspNetCore.Builder.ProxyHeaderApplicationBuilderExtensions
 Microsoft.AspNetCore.Builder.ThreadSessionApplicationBuilderExtensions
 Microsoft.AspNetCore.Builder.WidgetCspExtensions
 Microsoft.Extensions.DependencyInjection.CacheExtensions
+Microsoft.Extensions.DependencyInjection.DeskExtensions
 Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions
 Microsoft.Extensions.DependencyInjection.OpenApiExtensions
 Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions
 Microsoft.Extensions.DependencyInjection.PublicChatExtensions
 Microsoft.Extensions.DependencyInjection.ThreadsExtensions
+const HubCore.Desk.DeskIdentities.Bot = "bot" -> string!
+const HubCore.Desk.DeskIdentities.Service = "service" -> string!
 const HubCore.Desk.DeskOptions.SectionName = "Desk" -> string!
 const HubCore.Handoffs.Model.VisitorPhoneOptions.SectionName = "VisitorPhone" -> string!
 const HubCore.Hosting.ProxyHeaderOptions.SectionName = "ProxyHeaders" -> string!
 const HubCore.Hosting.WidgetCspOptions.SectionName = "Widget" -> string!
 const HubCore.PublicChat.PublicChatOptions.SectionName = "PublicChat" -> string!
 const Microsoft.Extensions.DependencyInjection.CacheExtensions.RedisSetting = "Cache:Redis" -> string!
+static Microsoft.AspNetCore.Builder.ChatwootTurnDoor.UseChatwootTurn(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, string! pattern) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.AspNetCore.Builder.HubCoreEndpointRouteBuilderExtensions.MapHubCore(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
 static Microsoft.AspNetCore.Builder.ProxyHeaderApplicationBuilderExtensions.UseProxyHeaders(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.AspNetCore.Builder.ThreadSessionApplicationBuilderExtensions.UseThreadSessions(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, string? pattern = null) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.AspNetCore.Builder.WidgetCspExtensions.UseWidgetFrameAncestors(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.Extensions.DependencyInjection.CacheExtensions.AddCache(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.DeskExtensions.AddDesk(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.AddHubCore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UseCallerReader<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UseEntryAgentPicker<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!

@@ -42,6 +42,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Desk/openui-params.json" LogicalName="HubCore.Desk.openui-params.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="HubCore.Tests" />
   </ItemGroup>
 
