@@ -45,7 +45,7 @@ const ALL_TILES: Record<string, Tile> = {
   chat: { id: "chat", name: "Chat", url: "/chat/", opensInNewTab: false },
   desk: { id: "desk", name: "Desk", url: "https://desk.example.test/app", opensInNewTab: false },
   crm: { id: "crm", name: "CRM", url: "https://crm.example.test/", opensInNewTab: false },
-  erp: { id: "erp", name: "ERP", url: "https://erp.example.test/app", opensInNewTab: false },
+  erp: { id: "erp", name: "ERP", url: "https://erp.example.test/desk", opensInNewTab: false },
 };
 
 function tiles(...ids: Array<keyof typeof ALL_TILES>): Tile[] {
