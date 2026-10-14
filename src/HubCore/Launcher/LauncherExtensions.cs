@@ -47,9 +47,7 @@ public static class LauncherExtensions
             .ValidateOnStart();
 
         DeskExtensions.AddIdentity(builder, DeskIdentities.Admin, "Admin");
-
-        // The Platform identity makes Platform calls only; its token also fills the Application token the client requires.
-        DeskExtensions.AddIdentity(builder, DeskIdentities.Platform, "Platform", options => options.ApiAccessToken = options.PlatformToken ?? string.Empty);
+        DeskExtensions.AddIdentity(builder, DeskIdentities.Platform, "Platform", platform: true);
 
         builder.Services.AddScoped<DeskUsers>();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IHubAppSignIn, DeskAppSignIn>());

@@ -53,22 +53,33 @@ public static class DeskExtensions
 
     /// <summary>
     /// One client: the shared address and account from <c>Chatwoot</c>, and everything else, tokens included, from this
-    /// identity's own section only, so a missing token is an error and never another identity's.
+    /// identity's own section only, so a missing token is an error and never another identity's. The host stops at
+    /// startup when the token this identity's calls need is missing, with a message naming its setting.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
     /// <param name="key">The client's key, one of <see cref="DeskIdentities"/>.</param>
     /// <param name="section">The identity's section under <c>Chatwoot</c>.</param>
-    /// <param name="bound">Runs on the options once the identity's section is bound.</param>
-    internal static void AddIdentity(IHubCoreBuilder builder, string key, string section, Action<ChatwootOptions>? bound = null)
+    /// <param name="platform">
+    /// Whether the identity makes Platform API calls, which need <see cref="ChatwootOptions.PlatformToken"/>, instead of
+    /// Application API calls, which need <see cref="ChatwootOptions.ApiAccessToken"/>.
+    /// </param>
+    internal static void AddIdentity(IHubCoreBuilder builder, string key, string section, bool platform = false)
     {
         var shared = builder.Configuration.GetSection(ChatwootOptions.SectionName);
 
-        builder.Services.AddChatwootClient(key, options =>
+        var client = builder.Services.AddChatwootClient(key, options =>
         {
             options.BaseUrl = shared[nameof(ChatwootOptions.BaseUrl)] ?? string.Empty;
             options.AccountId = shared.GetValue<int>(nameof(ChatwootOptions.AccountId));
             shared.GetSection(section).Bind(options);
-            bound?.Invoke(options);
         });
+
+        var token = platform ? nameof(ChatwootOptions.PlatformToken) : nameof(ChatwootOptions.ApiAccessToken);
+
+        // The SDK names a keyed client's options after its HTTP client.
+        builder.Services.AddOptions<ChatwootOptions>(client.Name)
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(platform ? options.PlatformToken : options.ApiAccessToken),
+                $"{ChatwootOptions.SectionName}:{section}:{token} is required.");
     }
 }

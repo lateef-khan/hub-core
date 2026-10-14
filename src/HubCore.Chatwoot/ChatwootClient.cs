@@ -8,7 +8,11 @@ namespace HubCore.Chatwoot;
 /// </summary>
 /// <remarks>
 /// The Application API groups send <see cref="ChatwootOptions.ApiAccessToken"/>, so they act as that
-/// one user or agent bot. To act as someone else, make another client with other options.
+/// one user or agent bot. To act as someone else, make another client with other options. Each API
+/// checks its own token before it sends: an Application call without
+/// <see cref="ChatwootOptions.ApiAccessToken"/>, or a Platform call without
+/// <see cref="ChatwootOptions.PlatformToken"/>, throws <see cref="InvalidOperationException"/>. The
+/// Public API sends no token.
 /// </remarks>
 public sealed class ChatwootClient
 {

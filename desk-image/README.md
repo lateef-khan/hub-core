@@ -66,5 +66,5 @@ in the shared `Chatwoot` section belongs to no identity.
 | Platform App | `Chatwoot:Platform:PlatformToken` | makes Desk users, puts them in the account, asks for their sign-in links (Launcher) |
 
 The `PlatformToken` is set per identity section, like the other tokens: only `Chatwoot:Platform`
-holds it. A missing Platform App token stops the Hub at startup, reported as the Platform client's
-missing `ApiAccessToken`.
+holds it, and that identity needs no `ApiAccessToken`. A missing token stops the Hub at startup with
+a message naming its setting, such as `Chatwoot:Platform:PlatformToken is required.`

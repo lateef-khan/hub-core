@@ -108,8 +108,11 @@ internal sealed class ChatwootConnection(HttpClient http, ChatwootOptions option
 
     private string? TokenFor(ChatwootCredential credential) => credential switch
     {
-        ChatwootCredential.Application => options.ApiAccessToken,
-        ChatwootCredential.Platform => string.IsNullOrEmpty(options.PlatformToken)
+        ChatwootCredential.Application => string.IsNullOrWhiteSpace(options.ApiAccessToken)
+            ? throw new InvalidOperationException(
+                $"Set {nameof(ChatwootOptions)}.{nameof(ChatwootOptions.ApiAccessToken)} to call Chatwoot's Application API.")
+            : options.ApiAccessToken,
+        ChatwootCredential.Platform => string.IsNullOrWhiteSpace(options.PlatformToken)
             ? throw new InvalidOperationException(
                 $"Set {nameof(ChatwootOptions)}.{nameof(ChatwootOptions.PlatformToken)} to call Chatwoot's Platform API.")
             : options.PlatformToken,

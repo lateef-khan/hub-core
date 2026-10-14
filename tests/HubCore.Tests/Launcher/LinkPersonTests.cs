@@ -193,6 +193,20 @@ public sealed class LinkPersonTests
         Assert.Empty(wire.Requests);
     }
 
+    // A ban that removes the Desk link while the rejoin's Desk calls run wins: the link stays removed.
+    [Fact]
+    public async Task ARejoinLeavesALinkRemovedMeanwhileRemoved()
+    {
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser(PersonId, HubApps.Desk, "7", Ready: false), Cancel);
+        var wire = new RemovesTheLinkOnTheInboxJoin(Replay("agents", "account_user_created", "inbox_members"), links);
+        await using var host = Start(wire, links);
+
+        Assert.False(await host.Get<LinkPerson>().RejoinDeskAsync(PersonId, Cancel));
+
+        Assert.Empty(links.All);
+    }
+
     private static TestDeskHost Start(HttpMessageHandler wire, InMemoryLinkedUserStore links, PersonCard? person = null, bool crmSignIn = false)
         => TestDeskHost.Start(
             wire,
@@ -209,4 +223,19 @@ public sealed class LinkPersonTests
                 hub.Services.AddSingleton<IPersonDirectory>(person is null ? new FakePersonDirectory() : new FakePersonDirectory(person));
             },
             settings: Settings());
+
+    private sealed class RemovesTheLinkOnTheInboxJoin(HttpMessageHandler inner, InMemoryLinkedUserStore links) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = await base.SendAsync(request, cancellationToken);
+
+            if (request.RequestUri!.AbsolutePath.EndsWith("/inbox_members", StringComparison.Ordinal))
+            {
+                await links.DeleteAsync(PersonId, HubApps.Desk, cancellationToken);
+            }
+
+            return response;
+        }
+    }
 }

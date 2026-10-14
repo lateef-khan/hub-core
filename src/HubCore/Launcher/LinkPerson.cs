@@ -55,11 +55,14 @@ public sealed class LinkPerson
 
     /// <summary>
     /// Puts a Person whose Desk Linked user exists back in the account and the inbox. Unlike <see cref="RunAsync"/> it
-    /// never makes a Desk user or a Linked user.
+    /// never makes a Desk user or a Linked user: a Linked user removed while the Desk calls ran stays removed (the Desk
+    /// user is then in the account, and the caller takes it out).
     /// </summary>
     /// <param name="personId">The Person's id.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns><see langword="false"/> when the Person has no Desk Linked user.</returns>
+    /// <returns>
+    /// <see langword="false"/> when the Person has no Desk Linked user, before the Desk calls or after them.
+    /// </returns>
     /// <exception cref="HttpRequestException">The Desk refused a call.</exception>
     public async Task<bool> RejoinDeskAsync(string personId, CancellationToken cancellationToken)
     {
@@ -70,7 +73,15 @@ public sealed class LinkPerson
             return false;
         }
 
-        await FinishDeskAsync(link, cancellationToken).ConfigureAwait(false);
+        await JoinDeskAsync(link, cancellationToken).ConfigureAwait(false);
+
+        if (await links.GetAsync(personId, HubApps.Desk, cancellationToken).ConfigureAwait(false) is not { } current
+            || current.ExternalId != link.ExternalId)
+        {
+            return false;
+        }
+
+        await SaveAsync(current with { Ready = true }, cancellationToken).ConfigureAwait(false);
 
         return true;
     }
@@ -94,6 +105,13 @@ public sealed class LinkPerson
 
     private async Task FinishDeskAsync(LinkedUser link, CancellationToken cancellationToken)
     {
+        await JoinDeskAsync(link, cancellationToken).ConfigureAwait(false);
+
+        await SaveAsync(link with { Ready = true }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task JoinDeskAsync(LinkedUser link, CancellationToken cancellationToken)
+    {
         var userId = int.Parse(link.ExternalId, NumberStyles.None, CultureInfo.InvariantCulture);
 
         if (!await deskUsers.IsInAccountAsync(userId, cancellationToken).ConfigureAwait(false))
@@ -102,8 +120,6 @@ public sealed class LinkPerson
         }
 
         await deskUsers.JoinInboxAsync(userId, cancellationToken).ConfigureAwait(false);
-
-        await SaveAsync(link with { Ready = true }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
