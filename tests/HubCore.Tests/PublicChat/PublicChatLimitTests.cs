@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 using HubCore.PublicChat;
+using HubCore.Tests.Desk;
 
 using Xunit;
 
@@ -135,13 +136,13 @@ public sealed class PublicChatLimitTests
         int maxConcurrent = 100,
         bool enabled = true)
     {
-        var settings = new Dictionary<string, string?>
+        var settings = TestDesk.Settings(new Dictionary<string, string?>
         {
             [$"{PublicChatOptions.SectionName}:Enabled"] = enabled ? "true" : "false",
             [$"{PublicChatOptions.SectionName}:PermitsPerWindow"] = permits.ToString(CultureInfo.InvariantCulture),
             [$"{PublicChatOptions.SectionName}:WindowSeconds"] = "60",
             [$"{PublicChatOptions.SectionName}:MaxConcurrentTurns"] = maxConcurrent.ToString(CultureInfo.InvariantCulture),
-        };
+        });
 
         return await new HostBuilder()
             .ConfigureWebHost(web => web

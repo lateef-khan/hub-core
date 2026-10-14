@@ -6,6 +6,7 @@ using AgentCore.Application.Configuration.Parsing;
 using AgentCore.Application.Ports;
 using AgentCore.AspNetCore.DependencyInjection;
 
+using HubCore.Tests.Desk;
 using HubCore.TestKit;
 using HubCore.TestKit.Fakes;
 
@@ -149,7 +150,7 @@ public sealed class OpenApiDocumentTests
 
     private static async Task<string> BuildAsync()
     {
-        var settings = Settings(new Dictionary<string, string?> { ["PublicChat:Entry"] = "main" });
+        var settings = TestDesk.Settings(Settings(new Dictionary<string, string?> { ["PublicChat:Entry"] = "main" }));
 
         using var host = await new HostBuilder()
             .ConfigureWebHost(web => web

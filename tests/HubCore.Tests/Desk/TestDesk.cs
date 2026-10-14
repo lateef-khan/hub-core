@@ -21,6 +21,26 @@ internal static class TestDesk
 
     public const string ServiceToken = "service-token";
 
+    /// <summary>The settings a host that adds the Desk needs, with <paramref name="more"/> on top.</summary>
+    public static Dictionary<string, string?> Settings(IReadOnlyDictionary<string, string?>? more = null)
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["Chatwoot:BaseUrl"] = "http://chatwoot.test/",
+            ["Chatwoot:AccountId"] = "2",
+            ["Chatwoot:Bot:ApiAccessToken"] = BotToken,
+            ["Chatwoot:Service:ApiAccessToken"] = ServiceToken,
+            ["Desk:InboxIdentifier"] = Inbox,
+        };
+
+        foreach (var (key, value) in more ?? new Dictionary<string, string?>())
+        {
+            settings[key] = value;
+        }
+
+        return settings;
+    }
+
     public static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     /// <summary>Replays saved replies from <c>Desk/Payloads</c>.</summary>

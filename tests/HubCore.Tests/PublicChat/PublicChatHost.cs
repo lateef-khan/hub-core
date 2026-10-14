@@ -1,6 +1,7 @@
 using AgentCore.Application.Configuration.Parsing;
 using AgentCore.AspNetCore.DependencyInjection;
 
+using HubCore.Tests.Desk;
 using HubCore.TestKit;
 
 using Microsoft.AspNetCore.Builder;
@@ -30,12 +31,13 @@ internal static class PublicChatHost
     /// <summary>Starts a test server with the public chat added.</summary>
     /// <param name="settings">Configuration keys, such as <c>PublicChat:Entry</c>.</param>
     public static async Task<IHost> StartAsync(IReadOnlyDictionary<string, string?> settings)
-        => await new HostBuilder()
+    {
+        return await new HostBuilder()
             .ConfigureWebHost(web => web
                 .UseTestServer()
                 .ConfigureServices(services =>
                 {
-                    services.AddHubCore(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()).AddPublicChat();
+                    services.AddHubCore(new ConfigurationBuilder().AddInMemoryCollection(TestDesk.Settings(settings)).Build()).AddPublicChat();
                     services.AddRouting();
 
                     // The AG-UI handler resolves its entry through AgentCore's entry gate, so AgentCore must be booted.
@@ -51,4 +53,5 @@ internal static class PublicChatHost
                     app.UseEndpoints(endpoints => endpoints.MapHubCore());
                 }))
             .StartAsync(TestContext.Current.CancellationToken);
+    }
 }

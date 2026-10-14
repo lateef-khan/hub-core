@@ -28,16 +28,6 @@ public sealed class WidgetSettingsTests
         Assert.Equal("inbox-key", settings.GetProperty("chatwootInboxIdentifier").GetString());
     }
 
-    [Fact]
-    public async Task IsUnavailableWhenTheHostHasNoDeskToSendTheWidgetTo()
-    {
-        using var host = await StartAsync(baseUrl: null, inboxIdentifier: null);
-
-        var response = await host.GetTestClient().GetAsync(Route, TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-    }
-
     private static Task<IHost> StartAsync(string? baseUrl, string? inboxIdentifier)
         => PublicChatHost.StartAsync(new Dictionary<string, string?>
         {

@@ -4,6 +4,7 @@ using AgentCore.Application.Configuration.Parsing;
 using AgentCore.AspNetCore.DependencyInjection;
 using AgentCore.Hosting;
 
+using HubCore.Tests.Desk;
 using HubCore.Tests.Threads;
 using HubCore.TestKit;
 using HubCore.TestKit.Fakes;
@@ -11,6 +12,7 @@ using HubCore.TestKit.Fakes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using Xunit;
@@ -114,6 +116,7 @@ public sealed class StaffChatHostTests
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
 
+        builder.Configuration.AddInMemoryCollection(TestDesk.Settings());
         builder.Services.AddAgentCore(options =>
         {
             options.Configuration = ConfigurationLoader.LoadYaml(Document);

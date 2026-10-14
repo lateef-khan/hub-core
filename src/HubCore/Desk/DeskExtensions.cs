@@ -13,8 +13,8 @@ public static class DeskExtensions
     /// Adds the Desk: a Chatwoot client for each identity in <see cref="DeskIdentities"/> (configured under
     /// <c>Chatwoot:Bot</c> and <c>Chatwoot:Service</c>, on top of the shared <c>Chatwoot:BaseUrl</c> and
     /// <c>Chatwoot:AccountId</c>), <see cref="DeskOptions"/>, the catch-up of the Agent's copy, and the posting of its
-    /// answers. Startup fails when a client's settings or the inbox identifier are missing. With <c>AddPublicChat</c>, every
-    /// public turn goes through the Desk: <c>MapHubCore</c> puts the Desk turn on the public chat's route.
+    /// answers. Startup fails when a client's settings or the inbox identifier are missing. <c>AddPublicChat</c> adds the Desk,
+    /// so every public turn goes through it: <c>MapHubCore</c> puts the Desk turn on the public chat's route.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
     /// <returns>The same builder.</returns>

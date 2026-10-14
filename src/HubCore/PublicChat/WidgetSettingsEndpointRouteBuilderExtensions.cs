@@ -35,9 +35,6 @@ internal static class WidgetSettingsEndpointRouteBuilderExtensions
         return endpoints;
     }
 
-    /// <summary>The settings, or <c>503</c> when this host has no Desk to send the widget to.</summary>
-    private static Results<Ok<WidgetSettings>, ProblemHttpResult> Read(string baseUrl, DeskOptions desk)
-        => baseUrl.Length > 0 && desk.InboxIdentifier.Length > 0
-            ? TypedResults.Ok(new WidgetSettings(baseUrl, desk.InboxIdentifier))
-            : TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The Desk is not set up.");
+    private static Ok<WidgetSettings> Read(string baseUrl, DeskOptions desk)
+        => TypedResults.Ok(new WidgetSettings(baseUrl, desk.InboxIdentifier));
 }

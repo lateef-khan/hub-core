@@ -16,9 +16,10 @@ public static class PublicChatExtensions
 {
     /// <summary>
     /// Adds the public chat options, the rate limiter they configure, and the widget's routes (the AG-UI chat and the
-    /// widget settings), which <c>MapHubCore</c> maps. With <c>AddDesk</c> (or a feature that adds it), every public turn
-    /// goes through the Desk turn, on whatever route <see cref="PublicChatOptions.Pattern"/> and
-    /// <see cref="PublicChatOptions.Entry"/> make. The Implementation puts <c>UseRateLimiter</c> in its pipeline.
+    /// widget settings), which <c>MapHubCore</c> maps. Adds the Desk too (<see cref="DeskExtensions.AddDesk"/>), so every
+    /// public turn goes through the Desk turn, on whatever route <see cref="PublicChatOptions.Pattern"/> and
+    /// <see cref="PublicChatOptions.Entry"/> make, and the host needs the Desk's settings (<c>Chatwoot:*</c> and
+    /// <c>Desk:InboxIdentifier</c>). The Implementation puts <c>UseRateLimiter</c> in its pipeline.
     /// </summary>
     /// <remarks>
     /// The limiter is set as <c>RateLimiterOptions.GlobalLimiter</c>, so an Implementation that sets its own global
@@ -35,7 +36,7 @@ public static class PublicChatExtensions
             return builder;
         }
 
-        builder.AddPublicChatOptions().AddDeskOptions().AddVisitorPhone();
+        builder.AddDesk().AddPublicChatOptions().AddVisitorPhone();
 
         builder.Services.AddRateLimiter(limiter =>
         {
@@ -61,7 +62,7 @@ public static class PublicChatExtensions
 
         return builder.MapRoutes(endpoints =>
         {
-            endpoints.MapPublicChat(throughTheDesk: builder.HasFeature(DeskExtensions.Feature));
+            endpoints.MapPublicChat();
             endpoints.MapWidgetSettings(builder.Configuration);
         });
     }

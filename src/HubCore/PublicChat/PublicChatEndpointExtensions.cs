@@ -9,22 +9,18 @@ namespace HubCore.PublicChat;
 /// <summary>Maps the AG-UI route the widget posts to.</summary>
 internal static class PublicChatEndpointExtensions
 {
-    /// <summary>Maps the unauthenticated AG-UI chat endpoint, or nothing when the route is disabled.</summary>
+    /// <summary>Maps the unauthenticated AG-UI chat endpoint, which only a Desk turn may use, or nothing when the route is disabled.</summary>
     /// <param name="endpoints">The route builder to map on.</param>
-    /// <param name="throughTheDesk">Whether every turn goes through the Desk turn first, which it does when the Desk is added.</param>
     /// <returns>The same route builder.</returns>
-    public static IEndpointRouteBuilder MapPublicChat(this IEndpointRouteBuilder endpoints, bool throughTheDesk)
+    public static IEndpointRouteBuilder MapPublicChat(this IEndpointRouteBuilder endpoints)
     {
         var settings = endpoints.ServiceProvider.GetRequiredService<IOptions<PublicChatOptions>>().Value;
 
         if (settings.Enabled)
         {
-            var chat = endpoints.MapAgUi(settings.Pattern).AddEndpointFilter(OnlyTheOneEntry(settings.Entry));
-
-            if (throughTheDesk)
-            {
-                chat.AddEndpointFilter(new ChatwootTurnFilter());
-            }
+            endpoints.MapAgUi(settings.Pattern)
+                .AddEndpointFilter(OnlyTheOneEntry(settings.Entry))
+                .AddEndpointFilter(new ChatwootTurnFilter());
         }
 
         return endpoints;

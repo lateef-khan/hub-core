@@ -6,6 +6,8 @@ using AgentCore.Application.Configuration.Parsing;
 using AgentCore.AspNetCore.DependencyInjection;
 using AgentCore.AspNetCore.Endpoints;
 
+using HubCore.Desk;
+using HubCore.Tests.Desk;
 using HubCore.Tests.Threads;
 using HubCore.TestKit;
 using HubCore.TestKit.Fakes;
@@ -78,16 +80,21 @@ public sealed class EntryAgentHookTests
         var picker = new FakeEntryAgentPicker(entry: null);
         await using var world = await World.StartAsync(picker);
 
-        // A picker that picks none refuses a route that names no entry (403). Here the turn runs, so it got past the entry gate.
-        var response = await world.Client.PostAsJsonAsync(
-            "/v1/public/main/agui",
-            new
+        // A picker that picks none refuses a route that names no entry (403). Here the Desk turn runs, so it got past the entry gate.
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/public/main/agui")
+        {
+            Content = JsonContent.Create(new
             {
-                threadId = "visitor-thread",
+                threadId = "cw_e86f9a8c-9b8c-4b84-9c3b-16b72acdbea1",
                 runId = "run-1",
                 messages = new[] { new { id = "u-1", role = "user", content = "hello" } },
-            },
-            TestContext.Current.CancellationToken);
+            }),
+        };
+        request.Headers.Add("X-Hub-Visitor", "probe-visitor-key-1");
+        request.Headers.Add(ChatwootTurn.ConversationHeader, "18");
+        request.Headers.Add(ChatwootTurn.MessageHeader, "95");
+
+        var response = await world.Client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(0, picker.Picks);
@@ -139,7 +146,8 @@ public sealed class EntryAgentHookTests
                     services.AddLogging(logging => logging.AddProvider(logs));
                     services.AddSingleton(TestHybridCache.Create());
                     services.AddSingleton<IEntryAgentPicker>(picker);
-                    services.AddHubCore(new ConfigurationBuilder().Build()).AddThreads().AddPublicChat();
+                    services.ConfigureHttpClientDefaults(client => client.ConfigurePrimaryHttpMessageHandler(() => TestDesk.Replay("visitor_messages", "conversation_shown", "message_created")));
+                    services.AddHubCore(new ConfigurationBuilder().AddInMemoryCollection(TestDesk.Settings()).Build()).AddThreads().AddPublicChat();
                     services.AddAgentCore(options =>
                     {
                         options.Configuration = ConfigurationLoader.LoadYaml(Document);

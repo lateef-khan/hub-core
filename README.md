@@ -127,8 +127,7 @@ builder.Services
     .AddCache()
     .AddLauncher()      // AddCrmSignIn() instead, when the CRM has the sign-in add-on
     .AddThreads()       // the staff chat and its thread list
-    .AddPublicChat()
-    .AddDesk();         // the widget's turns go through the Desk
+    .AddPublicChat();   // adds the Desk too: the widget's turns go through it
 
 // ... your sign-in
 
@@ -159,9 +158,10 @@ app.UseWebSockets();
 app.MapCall();
 ```
 
-With the Desk (`AddDesk`, or `AddHandoffs` / `AddPhone`, which add it), every public turn goes
+`AddPublicChat` adds the Desk (so do `AddHandoffs` and `AddPhone`), so every public turn goes
 through the Desk turn on the public route, whatever `PublicChat:Pattern` and `PublicChat:Entry`
-say. There is nothing to put in the pipeline for it.
+say. The host then needs the Desk settings (`Chatwoot:*` and `Desk:InboxIdentifier`, under
+Configuration below), or it stops at startup. There is nothing to put in the pipeline for it.
 
 With `AddHandoffs` or `AddPhone`, the Agent's tools are bound where the options are not yet built, so
 they take the container:
@@ -182,8 +182,8 @@ Features, each one a call on the builder:
 |---|---|
 | `AddLauncher()` / `AddCrmSignIn()` | `GET /v1/hub/apps`, `POST /v1/hub/{app}/sign-in`, Desk and CRM linking |
 | `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them |
-| `AddPublicChat()` | The Visitor's AG-UI route and the widget settings |
-| `AddDesk()` | The Desk clients, and the Desk turn on the public route (the features below add it) |
+| `AddPublicChat()` | The Visitor's AG-UI route and the widget settings, and the Desk (it needs the Desk settings) |
+| `AddDesk()` | The Desk clients, and the Desk turn on the public route (`AddPublicChat` and the features below add it) |
 | `AddHandoffs()` | The tools that hand a chat to staff (bind them with `options.UseHubTools(services)`, shown above) |
 | `AddPhone()` | The phone call on a Desk thread, the transfer to staff, the call back |
 | `AddCache()` | A `HybridCache` (in memory; Redis when `Cache:Redis` is set). `AddHandoffs` adds it, since it tells a repeated ring or call back apart through it |

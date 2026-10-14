@@ -1,5 +1,7 @@
 using System.Net;
 
+using HubCore.Tests.Desk;
+
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -103,13 +105,13 @@ public sealed class ProxyHeaderTests
 
     private static async Task<IHost> StartAsync(bool enabled, string? header, int permits = 100)
     {
-        var settings = new Dictionary<string, string?>
+        var settings = TestDesk.Settings(new Dictionary<string, string?>
         {
             ["ProxyHeaders:Enabled"] = enabled ? "true" : "false",
             ["ProxyHeaders:ClientIpHeader"] = header,
             ["PublicChat:PermitsPerWindow"] = permits.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["PublicChat:WindowSeconds"] = "60",
-        };
+        });
 
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 

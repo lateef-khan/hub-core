@@ -19,7 +19,7 @@ using Xunit;
 namespace HubCore.Tests.PublicChat;
 
 /// <summary>
-/// With the Desk added, every public turn goes through the Desk turn on whatever route the public chat is configured on:
+/// Every public turn goes through the Desk turn on whatever route the public chat is configured on:
 /// a turn that is not a Desk turn is refused before AgentCore runs it.
 /// </summary>
 public sealed class PublicChatDeskTurnTests
@@ -40,15 +40,7 @@ public sealed class PublicChatDeskTurnTests
     [InlineData("support", "/v1/public/{entry}/widget", "/v1/public/support/widget")]
     public async Task ATurnWithoutTheDeskHeadersIsRefusedOnTheConfiguredRoute(string entry, string? pattern, string route)
     {
-        var settings = new Dictionary<string, string?>
-        {
-            ["Chatwoot:BaseUrl"] = "http://chatwoot.test/",
-            ["Chatwoot:AccountId"] = "2",
-            ["Chatwoot:Bot:ApiAccessToken"] = TestDesk.BotToken,
-            ["Chatwoot:Service:ApiAccessToken"] = TestDesk.ServiceToken,
-            ["Desk:InboxIdentifier"] = TestDesk.Inbox,
-            ["PublicChat:Entry"] = entry,
-        };
+        var settings = TestDesk.Settings(new Dictionary<string, string?> { ["PublicChat:Entry"] = entry });
 
         if (pattern is not null)
         {
@@ -60,7 +52,7 @@ public sealed class PublicChatDeskTurnTests
                 .UseTestServer()
                 .ConfigureServices(services =>
                 {
-                    services.AddHubCore(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()).AddPublicChat().AddDesk();
+                    services.AddHubCore(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()).AddPublicChat();
                     services.AddRouting();
                     services.AddAgentCore(options =>
                     {
