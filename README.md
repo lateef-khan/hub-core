@@ -31,7 +31,8 @@ dotnet test HubCore.slnx
 `dotnet build` uses the AgentCore checkout at `../AgentCore`. Pass `-p:UseLocalAgentCore=false` to
 build against the published `AgentCore.Hosting` package, as CI does. The build fails on any warning.
 `HubCore.Dev.slnx` is the same solution plus the AgentCore projects, for editing both in one IDE;
-CI cannot use it.
+CI cannot use it. Pack with `-p:UseLocalAgentCore=false`: a local-mode pack depends on the checkout
+at `../AgentCore`, not on the published package.
 
 The web package is in `web/` (see [web/README.md](web/README.md)).
 
@@ -40,14 +41,18 @@ The web package is in `web/` (see [web/README.md](web/README.md)).
 ### Locally, next to the Implementation
 
 Check this repo out beside the Implementation (`../hub-core`) so an edit here shows up there with
-no pack. In the Implementation's host `.csproj`:
+no pack. In the Implementation's `Directory.Build.props`:
 
 ```xml
 <PropertyGroup>
   <UseLocalHubCore Condition="'$(UseLocalHubCore)' == ''">true</UseLocalHubCore>
-  <HubCoreRoot Condition="'$(HubCoreRoot)' == ''">$(MSBuildThisFileDirectory)../../../hub-core</HubCoreRoot>
+  <HubCoreRoot Condition="'$(HubCoreRoot)' == ''">$(MSBuildThisFileDirectory)../hub-core</HubCoreRoot>
 </PropertyGroup>
+```
 
+and in the host `.csproj`:
+
+```xml
 <ItemGroup Condition="'$(UseLocalHubCore)' == 'true'">
   <ProjectReference Include="$(HubCoreRoot)/src/HubCore/HubCore.csproj" />
 </ItemGroup>
@@ -101,6 +106,12 @@ Hub Core sits on AgentCore, so register AgentCore as the AgentCore README descri
 Core. A minimal host with the Launcher, the thread list, and the public chat:
 
 ```csharp
+builder.AddAgentCoreHost(options =>
+{
+    // ... your document, models, and adapters
+    options.UseHubHooks();   // on every host: lets the entry Agent picker choose the Agent for a route that names none
+});
+
 builder.Services
     .AddHubCore(builder.Configuration)
     .UsePersonDirectory<MyPersonDirectory>()
@@ -114,10 +125,28 @@ builder.Services
 // ... your sign-in, then:
 app.UseRateLimiter();
 app.UseThreadSessions();   // after the token check
-app.UseChatwootTurn("/v1/public/main/agui");   // with AddDesk or AddHandoffs
 app.UseHubHost();
 app.MapHubCore();          // maps the routes of every feature added above
 app.MapHubPage();
+```
+
+`UseHubHooks` is not a feature, so the startup port check cannot notice when it is missing: without
+it the staff chat never asks the entry Agent picker. `AddAgentCoreHost` is AgentCore's; a host that
+calls `AddAgentCore(options => ...)` puts the same line in that lambda.
+
+With the Desk (`AddDesk`, or `AddHandoffs` / `AddPhone`, which add it), put the Desk turn after the
+token check, on the public route (`PublicChat:Pattern` with the entry filled in):
+
+```csharp
+app.UseChatwootTurn("/v1/public/main/agui");
+```
+
+With `AddHandoffs` or `AddPhone`, the Agent's tools are bound where the options are not yet built, so
+they take the container:
+
+```csharp
+builder.Services.AddOptions<AgentCoreOptions>()
+    .Configure<IServiceProvider>((options, services) => options.UseHubTools(services));
 ```
 
 Features, each one a call on the builder:
@@ -128,10 +157,10 @@ Features, each one a call on the builder:
 | `AddThreads()` | The thread list, `/v1/threads`, and the thread owner hook |
 | `AddPublicChat()` | The Visitor's AG-UI route and the widget settings |
 | `AddDesk()` | The Desk clients and the turn behind `UseChatwootTurn` (the features below add it) |
-| `AddHandoffs()` | The tools that hand a chat to staff (bind them with `options.UseHubTools(services)` in AgentCore's options) |
+| `AddHandoffs()` | The tools that hand a chat to staff (bind them with `options.UseHubTools(services)`, shown above) |
 | `AddPhone()` | The phone call on a Desk thread, the transfer to staff, the call back |
 | `AddCache()` | A `HybridCache` (in memory; Redis when `Cache:Redis` is set), which `AddHandoffs` reads through |
-| `AddProxyHeaders()` / `AddHubOpenApi()` | Optional: forwarded headers; the OpenAPI document of the routes |
+| `AddProxyHeaders()` / `AddHubOpenApi()` | Optional: forwarded headers (and `app.UseProxyHeaders()` in the pipeline); the OpenAPI document of the routes |
 
 If a feature's port is missing, the app stops at startup with
 `Hub Core: <feature> needs <port>. Call builder.Use<Port><T>().`
@@ -147,7 +176,7 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 | `IPersonDirectory` | The Person's name and email by id or email | Launcher; Handoffs with Phone |
 | `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat tile is then hidden) | Launcher |
 | `ILinkedUserStore` | Reads and writes the Desk and CRM users linked to a Person | Launcher; Handoffs with Phone |
-| `IPhoneSystem` | Transfer a call, list extensions, find a line's owner by email | Phone |
+| `IPhoneSystem` | Transfer a call, list extensions, find the email of a line's owner | Phone |
 | `IPhoneCallHandler` | Not registered by you: your Phone System client calls every registered handler, from a scope per call event | Handoffs with Phone |
 | `ILauncherTiles` | Optional extra Launcher tiles (`UseLauncherTiles<T>()`), such as a settings tile | none |
 
@@ -171,7 +200,7 @@ Sections are bound from the `IConfiguration` given to `AddHubCore`. Environment 
 | `Desk` | `InboxIdentifier` (Desk, widget); `InboxId` (Launcher, Phone) | Desk, Launcher, Phone |
 | `Twenty` | `BaseUrl`, `PublicUrl`, `HubSecret` | `AddCrmSignIn` |
 | `Hub` | `Host`, `DeskUrl`, `CrmUrl`, `ChatPath`, `ChatTitle`, `HubPagePath`, `HubOnlyPages` | Launcher |
-| `PublicChat` | `PublicPrefix`, `Entry`, `VisitorHeader` (default `X-Hub-Visitor`), `Enabled`, rate limits | Public chat |
+| `PublicChat` | `PublicPrefix`, `Pattern`, `Entry`, `VisitorHeader` (default `X-Hub-Visitor`), `Enabled`, rate limits | Public chat |
 | `VisitorPhone` | `DefaultRegion` | Handoffs |
 | `Callback` | `Promise`, `FallbackTeamId`, `Label`, `PhoneField` | Handoffs |
 | `PhoneTransfer` | `Departments`, `TestTarget` | Phone |
@@ -193,7 +222,7 @@ import "@lateef-khan/hub-core-web/style.css";
 
 - `HubAuthProvider` wraps the signed-in parts and takes the Implementation's `getToken`, `caller`,
   `signOut`, and `loginUrl`.
-- `ChatApp`: the staff chat and thread list. `LauncherApp`: the Launcher (`title`, `adminHint`).
+- `ChatApp`: the staff chat and thread list (`assistantName`, `endpoint` — the AG-UI route, default the page's `data-agentcore-endpoint`, then `/v1/chat/agui`). `LauncherApp`: the Launcher (`title`, `adminHint`).
 - `WidgetApp`: the Visitor's chat; no provider needed (`welcome`, and `visitorKey` / `visitorHeader`
   if they differ from `hub.visitor` / `X-Hub-Visitor`).
 
