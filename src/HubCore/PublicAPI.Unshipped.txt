@@ -19,16 +19,19 @@ HubCore.Hosting.WidgetCspOptions.Path.set -> void
 HubCore.Hosting.WidgetCspOptions.WidgetCspOptions() -> void
 Microsoft.AspNetCore.Builder.HubCoreEndpointRouteBuilderExtensions
 Microsoft.AspNetCore.Builder.ProxyHeaderApplicationBuilderExtensions
+Microsoft.AspNetCore.Builder.ThreadSessionApplicationBuilderExtensions
 Microsoft.AspNetCore.Builder.WidgetCspExtensions
 Microsoft.Extensions.DependencyInjection.CacheExtensions
 Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions
 Microsoft.Extensions.DependencyInjection.OpenApiExtensions
 Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions
+Microsoft.Extensions.DependencyInjection.ThreadsExtensions
 const HubCore.Hosting.ProxyHeaderOptions.SectionName = "ProxyHeaders" -> string!
 const HubCore.Hosting.WidgetCspOptions.SectionName = "Widget" -> string!
 const Microsoft.Extensions.DependencyInjection.CacheExtensions.RedisSetting = "Cache:Redis" -> string!
 static Microsoft.AspNetCore.Builder.HubCoreEndpointRouteBuilderExtensions.MapHubCore(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
 static Microsoft.AspNetCore.Builder.ProxyHeaderApplicationBuilderExtensions.UseProxyHeaders(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static Microsoft.AspNetCore.Builder.ThreadSessionApplicationBuilderExtensions.UseThreadSessions(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, string? pattern = null) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.AspNetCore.Builder.WidgetCspExtensions.UseWidgetFrameAncestors(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.Extensions.DependencyInjection.CacheExtensions.AddCache(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.AddHubCore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> HubCore.Builder.IHubCoreBuilder!
@@ -39,3 +42,4 @@ static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensio
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UsePhoneSystem<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.OpenApiExtensions.AddHubOpenApi(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions.AddProxyHeaders(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.ThreadsExtensions.AddThreads(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!

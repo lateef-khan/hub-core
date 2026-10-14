@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -58,6 +59,15 @@ public static class FakeAuth
         => services
             .AddAuthentication(Scheme)
             .AddScheme<FakeAuthOptions, FakeAuthHandler>(Scheme, options => options.Caller = caller);
+
+    /// <summary>Makes the fake scheme the default one, signing each request in as whoever <paramref name="callerOf"/> says.</summary>
+    /// <param name="services">The test host's services.</param>
+    /// <param name="callerOf">Reads who a request is, or <see langword="null"/> for an anonymous request.</param>
+    /// <returns>The authentication builder.</returns>
+    public static AuthenticationBuilder AddFakeAuth(this IServiceCollection services, Func<HttpRequest, ClaimsPrincipal?> callerOf)
+        => services
+            .AddAuthentication(Scheme)
+            .AddScheme<FakeAuthOptions, FakeAuthHandler>(Scheme, options => options.CallerOf = callerOf);
 }
 
 /// <summary>The fake scheme's options.</summary>
@@ -65,6 +75,9 @@ public sealed class FakeAuthOptions : AuthenticationSchemeOptions
 {
     /// <summary>Who every request is, or <see langword="null"/> for an anonymous request.</summary>
     public ClaimsPrincipal? Caller { get; set; }
+
+    /// <summary>Reads who each request is; when set it is used in place of <see cref="Caller"/>.</summary>
+    public Func<HttpRequest, ClaimsPrincipal?>? CallerOf { get; set; }
 }
 
 /// <summary>Signs every request in as <see cref="FakeAuthOptions.Caller"/>.</summary>
@@ -76,7 +89,7 @@ public sealed class FakeAuthHandler(IOptionsMonitor<FakeAuthOptions> options, IL
 {
     /// <inheritdoc />
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-        => Task.FromResult(Options.Caller is { } caller
+        => Task.FromResult((Options.CallerOf is { } callerOf ? callerOf(Request) : Options.Caller) is { } caller
             ? AuthenticateResult.Success(new AuthenticationTicket(caller, Scheme.Name))
             : AuthenticateResult.NoResult());
 }
