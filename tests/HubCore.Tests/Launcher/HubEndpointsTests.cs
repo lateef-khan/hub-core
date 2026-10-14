@@ -157,6 +157,23 @@ public sealed class HubEndpointsTests
     }
 
     [Fact]
+    public async Task TheErpNextAppIsTheErpTileAndSignsInThroughTheFrappeMethod()
+    {
+        await using var world = await World.StartAsync(links: [new LinkedUser(Me, "erp", "jw.hackett@example.test", Ready: true)], erp: true);
+
+        var apps = await world.AppsAsync();
+        var response = await world.SignInAsync("erp");
+
+        Assert.Equal(new HubTile("erp", "ERP", "http://erp.example.test/app"), apps.Tiles.Single(tile => tile.Id == "erp"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.StartsWith(
+            "http://erp.example.test/api/method/hub_sign_in.sign_in?note=",
+            (await response.Content.ReadFromJsonAsync<SignIn>(Cancel))!.Url,
+            StringComparison.Ordinal);
+        Assert.Empty(world.Wire.Requests);
+    }
+
+    [Fact]
     public async Task ASignInWithNoReadyLinkIs404AndCallsNoApp()
     {
         var erp = new FakeLinkedApp("erp", "ERP");
@@ -259,6 +276,7 @@ public sealed class HubEndpointsTests
             LinkedUser[]? links = null,
             FakeLinkedApp[]? linkedApps = null,
             bool twenty = false,
+            bool erp = false,
             bool ownTiles = false,
             Dictionary<string, string?>? more = null)
         {
@@ -285,6 +303,11 @@ public sealed class HubEndpointsTests
                     if (twenty)
                     {
                         hub.AddTwentyApp();
+                    }
+
+                    if (erp)
+                    {
+                        hub.AddErpNextApp();
                     }
 
                     if (ownTiles)

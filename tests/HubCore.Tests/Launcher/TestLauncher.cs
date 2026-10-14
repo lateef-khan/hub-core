@@ -22,7 +22,7 @@ internal static class TestLauncher
     /// <summary>Replays saved replies from <c>Launcher/Payloads</c>.</summary>
     public static ReplayingHandler Replay(params string?[] payloads) => new(payloads) { Folder = "Launcher" };
 
-    /// <summary>Settings for the Launcher and its CRM add-on, with <paramref name="more"/> on top.</summary>
+    /// <summary>Settings for the Launcher and its CRM and ERP plugs, with <paramref name="more"/> on top.</summary>
     public static Dictionary<string, string?> Settings(IReadOnlyDictionary<string, string?>? more = null)
     {
         var all = new Dictionary<string, string?>
@@ -36,6 +36,11 @@ internal static class TestLauncher
             ["Twenty:BaseUrl"] = "http://twenty.test",
             ["Twenty:PublicUrl"] = "http://crm.example.test",
             ["Twenty:HubSecret"] = HubSecret,
+            ["ErpNext:BaseUrl"] = "http://erp.test",
+            ["ErpNext:PublicUrl"] = "http://erp.example.test",
+            ["ErpNext:ApiKey"] = "key-1",
+            ["ErpNext:ApiSecret"] = "secret-1",
+            ["ErpNext:HubSecret"] = HubSecret,
         };
 
         foreach (var (key, value) in more ?? new Dictionary<string, string?>())

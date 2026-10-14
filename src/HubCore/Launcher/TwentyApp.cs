@@ -37,7 +37,7 @@ internal sealed class TwentyApp(TwentyHubClient crm, IOptions<TwentyHubOptions> 
     /// </remarks>
     public async Task<string> CreateUserAsync(string name, string email, CancellationToken cancellationToken)
     {
-        var (firstName, lastName) = SplitName(name);
+        var (firstName, lastName) = FullName.Split(name);
 
         var user = await crm.Users.CreateAsync(
                 new CreateUserRequest { Email = email, FirstName = firstName, LastName = lastName },
@@ -55,16 +55,4 @@ internal sealed class TwentyApp(TwentyHubClient crm, IOptions<TwentyHubOptions> 
     /// </remarks>
     public Task RemoveUserAsync(string externalId, CancellationToken cancellationToken)
         => crm.Users.DeleteAsync(externalId, cancellationToken);
-
-    /// <summary>Splits a full name at its first space: the first word is the first name, the rest the last name.</summary>
-    /// <param name="name">The full name.</param>
-    /// <returns>The first and last name; a one-word name has an empty last name.</returns>
-    internal static (string FirstName, string LastName) SplitName(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-
-        var space = name.IndexOf(' ', StringComparison.Ordinal);
-
-        return space < 0 ? (name, string.Empty) : (name[..space], name[(space + 1)..]);
-    }
 }

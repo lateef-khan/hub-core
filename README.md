@@ -15,10 +15,11 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 | `HubCore.Abstractions` | The ports and the records they use |
 | `HubCore` | The Hub logic (depends on the three below it) |
 | `HubCore.Chatwoot` | Chatwoot client SDK |
+| `HubCore.ErpNext` | Client SDK for ERPNext (the ERPNext Linked app) |
 | `HubCore.Twenty.SignIn` | Client SDK for the CRM sign-in add-on (the Twenty Linked app) |
 | `@lateef-khan/hub-core-web` | The Hub web components (npm) |
 
-The four NuGet packages and the npm package share one version, taken from the release tag
+The five NuGet packages and the npm package share one version, taken from the release tag
 (`v0.1.0` gives `0.1.0`). Pushing a tag runs `.github/workflows/release.yml`.
 
 ## Develop Hub Core
@@ -183,6 +184,7 @@ Features, each one a call on the builder:
 |---|---|
 | `AddLauncher()` | `GET /v1/hub/apps`, `POST /v1/hub/{app}/sign-in`, Desk linking, and `LinkPerson` for the Desk and the Linked apps |
 | `AddTwentyApp()` | The CRM as a Linked app (see Linked apps below) |
+| `AddErpNextApp()` | The ERP as a Linked app (see Linked apps below) |
 | `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them |
 | `AddPublicChat()` | The Visitor's AG-UI route and the widget settings, and the Desk (it needs the Desk settings) |
 | `AddDesk()` | The Desk clients, and the Desk turn on the public route (`AddPublicChat` and the features below add it) |
@@ -232,6 +234,7 @@ Plugs Hub Core ships:
 | Call | App | Needs |
 |---|---|---|
 | `AddTwentyApp()` | `crm`, named CRM | The CRM sign-in add-on of the Twenty fork; section `Twenty` |
+| `AddErpNextApp()` | `erp`, named ERP | ERPNext with the `hub_sign_in` Frappe app and an API key; section `ErpNext` |
 
 An Implementation adds its own plug by registering an `ILinkedApp` in the services. The host stops
 at startup when two plugs share an id or one uses `desk`. An app the Hub cannot sign in to, such as
@@ -254,7 +257,7 @@ Hub Core retries safe calls (GET and the like, not POST) on the clients it regis
 the Linked apps', with the standard resilience handler from `Microsoft.Extensions.Http.Resilience`.
 A POST that timed out may already have posted, so it is never retried. A timeout or an open circuit
 surfaces as an `HttpRequestException` (the inner exception says which), like any other failed call.
-The `HubCore.Chatwoot` and `HubCore.Twenty.SignIn` SDKs add no policy: a host that registers their clients itself adds its own
+The `HubCore.Chatwoot`, `HubCore.ErpNext` and `HubCore.Twenty.SignIn` SDKs add no policy: a host that registers their clients itself adds its own
 (`AddChatwootClient(...)` returns the `IHttpClientBuilder` for it).
 
 ## Configuration
@@ -270,6 +273,7 @@ Sections are bound from the `IConfiguration` given to `AddHubCore`. Environment 
 | `Chatwoot:Platform` | `PlatformToken` | Launcher (creates Desk users) |
 | `Desk` | `InboxIdentifier` (Desk, widget); `InboxId` (Launcher, Phone) | Desk, Launcher, Phone |
 | `Twenty` | `BaseUrl`, `PublicUrl`, `HubSecret` | `AddTwentyApp` |
+| `ErpNext` | `BaseUrl`, `PublicUrl`, `ApiKey`, `ApiSecret`, `HubSecret` | `AddErpNextApp` |
 | `Hub` | `Host`, `DeskUrl`, `ChatPath`, `ChatTitle`, `HubPagePath`, `HubOnlyPages` | Launcher |
 | `PublicChat` | `PublicPrefix`, `Pattern`, `Entry`, `VisitorHeader` (default `X-Hub-Visitor`), `Enabled`, rate limits | Public chat |
 | `VisitorPhone` | `DefaultRegion` | Handoffs |

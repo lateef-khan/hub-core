@@ -234,7 +234,7 @@ public sealed class LinkPersonTests
     [InlineData("Mary Ann Lee", "Mary", "Ann Lee")]
     [InlineData("Cher", "Cher", "")]
     public void AFullNameSplitsAtItsFirstSpace(string name, string firstName, string lastName)
-        => Assert.Equal((firstName, lastName), TwentyApp.SplitName(name));
+        => Assert.Equal((firstName, lastName), FullName.Split(name));
 
     [Fact]
     public async Task ACrmUnlinkRemovesTheMemberThroughTheAddOn()

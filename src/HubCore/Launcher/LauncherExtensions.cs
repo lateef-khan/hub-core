@@ -1,6 +1,7 @@
 using HubCore;
 using HubCore.Builder;
 using HubCore.Desk;
+using HubCore.ErpNext;
 using HubCore.Launcher;
 using HubCore.Resilience;
 using HubCore.Twenty.SignIn;
@@ -86,6 +87,33 @@ public static class LauncherExtensions
 
         builder.Services.AddTwentyHubClient(builder.Configuration).AddSafeRetries();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<ILinkedApp, TwentyApp>());
+
+        return builder;
+    }
+
+    /// <summary>
+    /// Adds the ERP as a Linked app (<c>erp</c>, named ERP), through ERPNext's REST API and the <c>hub_sign_in</c> Frappe
+    /// app that Hub Core ships in <c>erp-app/</c>: its tile opens ERPNext in the Launcher, signed in, for a Person with a
+    /// ready ERP Linked user, and <see cref="LinkPerson"/> makes, adopts and turns off ERPNext users. Reads
+    /// <see cref="ErpNextOptions"/> from the <c>ErpNext</c> section; the tile's address is its
+    /// <see cref="ErpNextOptions.PublicUrl"/>, or <see cref="ErpNextOptions.BaseUrl"/> when that is empty, followed by
+    /// <c>/app</c>. Adds the Launcher. Its tile comes after those of the Linked apps added before it.
+    /// </summary>
+    /// <param name="builder">The Hub Core builder.</param>
+    /// <returns>The same builder.</returns>
+    public static IHubCoreBuilder AddErpNextApp(this IHubCoreBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.AddLauncher();
+
+        if (!builder.TryAddFeature("ErpNextApp"))
+        {
+            return builder;
+        }
+
+        builder.Services.AddErpNextClient(builder.Configuration).AddSafeRetries();
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<ILinkedApp, ErpNextApp>());
 
         return builder;
     }
