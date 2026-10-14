@@ -1,8 +1,8 @@
 # License: MIT
-"""The note check, as the Hub's C# side makes notes (HS256, sub, aud "erp", exp +60 s, jti).
+"""The note check, as the Hub's C# side makes notes (HS256, sub, aud = the app id, exp +60 s, jti).
 
 The cases come from the sign-in contract in the plan, not from this code: a good note signs in; a
-wrong `aud`, a bad signature, an expired note, a used `jti` and a disabled user do not.
+`aud` that is not a key of the site's `hub_apps`, a bad signature, an expired note, a used `jti` and a disabled user do not.
 """
 
 import base64
@@ -12,10 +12,11 @@ import json
 
 import pytest
 
-from hub_sign_in.note import NoteRefused, verify_note
+from hub_sign_in.note import NoteRefused, SignIn, unverified_app, verify_note
 
 SECRET = "a-shared-secret-of-at-least-32-bytes!!"
 NOW = 1_800_000_000
+APPS = {"erp": "/desk", "crm": "/crm"}
 
 
 def b64(data: bytes) -> str:
@@ -44,18 +45,23 @@ class MemoryStore:
 		return True
 
 
-def verify(note, *, secret=SECRET, now=NOW, enabled=("ann@example.com",), store=None):
+def verify(note, *, secret=SECRET, now=NOW, enabled=("ann@example.com",), store=None, apps=APPS):
 	return verify_note(
 		note,
 		secret,
+		apps=apps,
 		now=now,
 		is_enabled=lambda user: user in enabled,
 		store=store if store is not None else MemoryStore(),
 	)
 
 
-def test_a_good_note_names_its_user():
-	assert verify(make_note()) == "ann@example.com"
+def test_a_good_note_names_its_user_and_its_app():
+	assert verify(make_note()) == SignIn("ann@example.com", "erp")
+
+
+def test_a_note_for_the_crm_names_the_crm():
+	assert verify(make_note(aud="crm")) == SignIn("ann@example.com", "crm")
 
 
 def test_the_jti_is_kept_until_the_note_and_its_leeway_are_over():
@@ -81,11 +87,11 @@ def test_a_note_is_expired_once_the_leeway_after_its_exp_is_over():
 
 
 def test_a_note_within_five_seconds_after_exp_still_signs_in():
-	assert verify(make_note(), now=NOW + 64) == "ann@example.com"
+	assert verify(make_note(), now=NOW + 64).user == "ann@example.com"
 
 
 def test_a_note_lasting_120_seconds_signs_in():
-	assert verify(make_note(exp=NOW + 120)) == "ann@example.com"
+	assert verify(make_note(exp=NOW + 120)).user == "ann@example.com"
 
 
 def test_a_note_lasting_more_than_120_seconds_is_refused():
@@ -93,14 +99,34 @@ def test_a_note_lasting_more_than_120_seconds_is_refused():
 		verify(make_note(exp=NOW + 121))
 
 
-def test_an_audience_list_is_refused_even_if_it_names_erp():
+def test_an_audience_list_is_refused_even_if_it_names_listed_apps():
 	with pytest.raises(NoteRefused):
 		verify(make_note(aud=["erp", "crm"]))
 
 
-def test_a_wrong_audience_is_refused():
+@pytest.mark.parametrize("aud", ["helpdesk", "ERP", "erp ", ""])
+def test_an_audience_the_site_does_not_list_is_refused(aud):
+	with pytest.raises(NoteRefused, match="aud"):
+		verify(make_note(aud=aud))
+
+
+def test_a_site_that_lists_only_the_erp_refuses_a_crm_note():
+	with pytest.raises(NoteRefused, match="aud"):
+		verify(make_note(aud="crm"), apps={"erp": "/desk"})
+
+
+def test_a_site_with_no_apps_refuses_every_note():
 	with pytest.raises(NoteRefused):
-		verify(make_note(aud="crm"))
+		verify(make_note(), apps={})
+
+
+def test_a_refused_audience_does_not_use_the_note_up():
+	store = MemoryStore()
+
+	with pytest.raises(NoteRefused):
+		verify(make_note(aud="helpdesk"), store=store)
+
+	assert store.claimed == {}
 
 
 def test_a_note_without_an_audience_is_refused():
@@ -163,10 +189,21 @@ def test_a_secret_shorter_than_32_bytes_is_refused():
 def test_a_secret_of_32_bytes_is_enough():
 	secret = "x" * 32
 
-	assert verify(make_note(secret=secret), secret=secret) == "ann@example.com"
+	assert verify(make_note(secret=secret), secret=secret).user == "ann@example.com"
 
 
 @pytest.mark.parametrize("note", [None, "", "not-a-jwt", "a.b.c"])
 def test_something_that_is_not_a_note_is_refused(note):
 	with pytest.raises(NoteRefused):
 		verify(note)
+
+
+def test_a_refused_note_still_says_which_listed_app_it_was_for():
+	expired = make_note(aud="crm", exp=NOW - 600)
+
+	assert unverified_app(expired, APPS) == "crm"
+
+
+@pytest.mark.parametrize("note", [make_note(aud="helpdesk"), make_note(aud=["crm"]), make_note(aud=None), "not-a-jwt", "", None])
+def test_a_note_for_no_listed_app_names_none(note):
+	assert unverified_app(note, APPS) is None

@@ -2,6 +2,7 @@
 
 import frappe
 
+from hub_sign_in.hub_login import parse_hub_apps
 from hub_sign_in.origin import normalize_origin
 
 no_cache = 1
@@ -15,3 +16,6 @@ def get_context(context):
 		frappe.local.flags.commit = True
 
 	context.hub_origin = normalize_origin(frappe.conf.get("hub_origin"))
+	# One session serves every app on the site, and the Launcher's sign-out page URL is the same for
+	# each frame, so the page cannot tell which app's frame it is in: it reports all of them.
+	context.apps = list(parse_hub_apps(frappe.conf.get("hub_apps")))

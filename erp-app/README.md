@@ -1,43 +1,66 @@
 # hub_sign_in
 
-A small Frappe v16 app that lets the Hub sign a Person into a company's own ERP (Frappe or ERPNext) with one click, and sign them out again. Hub Core ships it as source, as it ships `desk-image/`. Hub Core does not build or run the ERP image: the company builds it and puts this app in.
+A small Frappe v16 app that lets the Hub sign a Person into the apps of a company's own Frappe site (ERPNext, Frappe CRM, ...) with one click each, and sign them out again. Hub Core ships it as source, as it ships `desk-image/`. Hub Core does not build or run the ERP image: the company builds it and puts this app in.
 
-It is the other half of `HubCore.ErpNext`: the two change together.
+It is the other half of `HubCore.Frappe`: the two change together.
 
 ## What it adds
 
+The site lists the apps the Hub may sign in to in `hub_apps`: a map of app id to landing path, such as
+`{"erp": "/desk", "crm": "/crm"}`. The app id is the Launcher tile's id.
+
 | Route | What it does |
 | --- | --- |
-| `GET /api/method/hub_sign_in.sign_in?note=<jwt>` | Checks the note, signs the user in, redirects to `/desk`. No session is made unless the note is good. |
-| `GET /hub/sign-out` | Ends the browser's session, then posts `{ type: "hub:signed-out", app: "erp" }` to the parent frame, aimed at `hub_origin` only (never `*`). |
-| `GET /login`, signed out | Redirects (`302`) to `hub_login_url` with `app=erp` in its query. `GET /login?local=1` still shows the site's own form, for the back-door admin. With no valid `hub_login_url` the site keeps its own form. |
+| `GET /api/method/hub_sign_in.sign_in?note=<jwt>` | Checks the note, signs the user in, redirects to the landing path of the note's app (`aud`). No session is made unless the note is good. |
+| `GET /hub/sign-out` | Ends the browser's session, then posts `{ type: "hub:signed-out", app }` to the parent frame, once for each app in `hub_apps`, aimed at `hub_origin` only (never `*`). |
+| `GET /login`, signed out | Redirects (`302`) to `hub_login_url` with `app=<id>` in its query: the app `redirect-to` points into (`/login?redirect-to=/crm` is `crm`), else `hub_default_app`, else `erp`. `GET /login?local=1` still shows the site's own form, for the back-door admin. |
+| `GET <landing path>` or below, signed out | The same `302` to `hub_login_url` with that app's id: `/crm` and `/crm/leads` are `crm`, `/desk` is `erp`. |
+
+With no valid `hub_login_url` the site keeps its own form and its own pages.
 
 ### Signed out in the Hub's frame
 
-The Launcher frames the ERP at `/desk`. The Hub signs a Person in only when a frame asks it to, so a
-signed-out frame must end up on the Hub's sign-in page with `?app=erp`:
+The Launcher frames each app at its landing path. The Hub signs a Person in only when a frame asks it
+to, so a signed-out frame must end up on the Hub's sign-in page with `?app=<id>`:
 
-1. A guest opens `/desk`. Frappe sends it to `/login`, and this app sends `/login` on to
-   `hub_login_url?app=erp`.
+1. A guest opens `/desk` or `/crm`. This app sends the request straight to `hub_login_url?app=erp`
+   or `?app=crm`. (Frappe sends a guest on `/desk` to `/login`, and on `/crm` it draws a "not
+   permitted" page with a Login button instead of redirecting, so the app answers both itself.)
+   Frappe CRM's own script sends a user whose session ends to `/login?redirect-to=/crm`, which
+   also ends at `?app=crm`.
 2. The Hub's sign-in page, framed and with the Person signed in to the Hub, posts
-   `{ type: "hub:needs-sign-in", app: "erp" }` to the Hub page.
-3. The Launcher asks the Hub for a one-time link and loads it in the frame: the note signs the user
-   in here and redirects to `/desk`.
+   `{ type: "hub:needs-sign-in", app: "<id>" }` to the Hub page.
+3. The Launcher asks the Hub for a one-time link for that app and loads it in the frame: the note
+   signs the user in here and redirects to that app's landing path.
 
-A refused note redirects to the same `hub_login_url?app=erp`. The frame then asks again, and the
-Launcher's loop guard turns a second ask soon after into its "could not sign in" view, so a bad note
-never loops and never shows raw JSON. Without a valid `hub_login_url` a refused note answers `401`.
+A refused note redirects to the same `hub_login_url?app=<id>`, where `<id>` is the app the note
+names if the site lists it (read without trusting the signature, only to choose where to send the
+visitor), else the default app. The frame then asks again, and the Launcher's loop guard turns a
+second ask soon after into its "could not sign in" view, so a bad note never loops and never shows
+raw JSON. Without a valid `hub_login_url` a refused note answers `401`.
+
+A bare `/login` (no `redirect-to`) is for the default app. That is a choice: it is the page a
+signed-out visitor reaches when nothing says which app they wanted, and the ERP is the one app
+every site has. `hub_default_app` changes it, for a site where most visitors want another app.
+
+### Signing out
+
+The Launcher loads `/hub/sign-out` in the frame of every app it has opened, at the same path for each,
+and waits for a `hub:signed-out` whose `app` is that tile's id. The page cannot tell which app's frame
+it is in, so it posts one message for each app in `hub_apps`. One browser session serves every app on
+the site, so ending it once ends it for all of them; a message for an app the Launcher has no tile for,
+or has not opened, is ignored.
 
 ### The note
 
-An HS256 JWT signed with the secret the Hub and the site share. Claims: `sub` (the Frappe user name), `aud` = `"erp"`, `exp` (60 seconds after it is made), `jti` (random). The sign-in refuses a note when:
+An HS256 JWT signed with the secret the Hub and the site share. Claims: `sub` (the Frappe user name), `aud` (the id of the app it signs in to, such as `"erp"` or `"crm"`), `exp` (60 seconds after it is made), `jti` (random). The sign-in refuses a note when:
 
 - the signature does not match, the algorithm is not HS256, or a claim is missing;
-- `aud` is not `erp`, or `exp` is not in the future;
+- `aud` is not a key of `hub_apps`, or `exp` is not in the future;
 - its `jti` was used before (kept in Frappe's cache until `exp`; one use only);
 - the user does not exist, is disabled, or is `Guest`.
 
-It also refuses a note that lasts more than 120 seconds, a note more than 5 seconds past its `exp` (the leeway for clock drift between the Hub and the site), an `aud` that is not exactly the string `erp`, and a `hub_secret` shorter than 32 bytes. `Administrator` is refused like `Guest`: it signs in on the site's own form.
+It also refuses a note that lasts more than 120 seconds, a note more than 5 seconds past its `exp` (the leeway for clock drift between the Hub and the site), an `aud` that is not exactly one string (a list is refused even if it names listed apps), and a `hub_secret` shorter than 32 bytes. `Administrator` is refused like `Guest`: it signs in on the site's own form.
 
 A refused note says nothing about why; the reason goes to the `hub_sign_in` log. It redirects to `hub_login_url` (see below), or answers `401` when that is not set.
 
@@ -76,21 +99,31 @@ Neither route needs a build step: the app has no JavaScript or doctypes.
 bench --site <site> set-config hub_secret '<value>'
 bench --site <site> set-config hub_origin 'https://hub.example.com'
 bench --site <site> set-config hub_login_url 'https://hub.example.com/chat/login.html'
+bench --site <site> set-config hub_apps '{"erp": "/desk", "crm": "/crm"}'
+bench --site <site> set-config hub_default_app 'erp'
 ```
 
-- `hub_secret`: at least 32 random bytes, such as `openssl rand -hex 32` (the site refuses a shorter one). The same value goes in the Hub's `ErpNext:HubSecret`. With no `hub_secret` the sign-in refuses every note.
+- `hub_secret`: at least 32 random bytes, such as `openssl rand -hex 32` (the site refuses a shorter one). The same value goes in the Hub's `Frappe:HubSecret`. With no `hub_secret` the sign-in refuses every note.
 - `hub_origin`: the Hub's origin, `scheme://host[:port]`, no path. Without a valid one the sign-out page still ends the session but sends no message (it will not post to `*`), and the Hub waits for its timeout.
-- `hub_login_url`: the Hub's sign-in page, an absolute `http(s)` URL. The app sets `app=erp` in its
+- `hub_apps`: the apps the Hub may sign in to, a JSON object of app id to landing path. An id is
+  lowercase letters, digits and `-`, starting with a letter (the Launcher's rule). A path starts
+  with a single `/`, is not `/` itself and has no query, fragment, host or backslash. An entry that
+  breaks this is dropped; text that is not a JSON object lists no apps, and every note is then
+  refused. Unset means `{"erp": "/desk"}`, what a site had before this setting. The Hub's plugs
+  (`AddFrappeApp(id, name, path)`) use the same ids and paths.
+- `hub_default_app`: the app a signed-out `/login` with no `redirect-to` is for. It must be a key of
+  `hub_apps`; unset, or not listed, means `erp`.
+- `hub_login_url`: the Hub's sign-in page, an absolute `http(s)` URL. The app sets `app=<id>` in its
   query (replacing any `app` there). Without it, or with a value that is not an absolute URL,
   signed-out visitors get the site's own form, which a user the Hub made cannot use: it has no
   password.
 
 ## The Hub's API user
 
-`ErpNext:ApiKey` and `ErpNext:ApiSecret` belong to an ERP user the Hub calls as. It needs no
+`Frappe:ApiKey` and `Frappe:ApiSecret` belong to an ERP user the Hub calls as. It needs no
 System Manager: give it one role of its own, without desk access, that may read, create and write
 `User` (level 0 in Role Permissions Manager). That is enough to find, make, turn off and turn on
-users, and an adopted user keeps its roles. For `ErpNext:NewUserRoles`, the role also needs read
+users, and an adopted user keeps its roles. For `Frappe:NewUserRoles`, the role also needs read
 and write on `User` at level 1; without it the ERP makes the user with no roles and says nothing.
 A role that may write `User` can change any user but `Administrator`, so treat the key like an
 admin's.
@@ -113,7 +146,7 @@ where `<HUB_ORIGIN>` is the same origin as `hub_origin`. Leave the other headers
 
 ## Tests
 
-The tests live in `erp-app/tests/`, outside the installed package. The note check, the origin check and the sign-in redirect rules are plain Python and do not need Frappe. `login_as`, the redirects themselves and the sign-out page need a running site and are proved live, not here.
+The tests live in `erp-app/tests/`, outside the installed package. The note check, the origin check, the `hub_apps` parsing and the sign-in redirect rules (which app a signed-out request is for, `/crm` included) are plain Python and do not need Frappe. `login_as`, the redirects themselves and the sign-out page need a running site and are proved live, not here.
 
 Local virtualenv (Python 3.14):
 

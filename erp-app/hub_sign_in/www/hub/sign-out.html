@@ -3,7 +3,8 @@
 <head><meta charset="utf-8"><title>Signing out</title></head>
 <body><script>
 	const hub = {{ hub_origin | tojson }};
-	if (hub && window.parent !== window) window.parent.postMessage({ type: "hub:signed-out", app: "erp" }, hub);
+	const apps = {{ apps | tojson }};
+	if (hub && window.parent !== window) for (const app of apps) window.parent.postMessage({ type: "hub:signed-out", app }, hub);
 	document.body.textContent = hub ? "signed-out" : "hub_origin is not set";
 </script></body>
 </html>
