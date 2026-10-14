@@ -32,6 +32,16 @@
 
 - **Packages:** `HubCore.Abstractions` (ports + their records only; depends on nothing but `Microsoft.Extensions.*` abstractions), `HubCore` (the Hub logic), `HubCore.Chatwoot` (Chatwoot SDK), `HubCore.Twenty.SignIn` (CRM sign-in add-on SDK), `@hub-core/web`.
 - **Clients are standalone SDKs.** `HubCore.Chatwoot` and `HubCore.Twenty.SignIn` reference neither `HubCore` nor `HubCore.Abstractions`. Typed `HttpClient` through `IHttpClientFactory`; options validated at startup (`ValidateDataAnnotations().ValidateOnStart()`); their own exception types; one entry call each (`AddChatwootClient`, `AddTwentySignIn`) with an `IConfiguration` overload and an `Action<TOptions>` overload. No interface over a client class: tests fake HTTP with `ReplayingHandler`/`RoutingHandler`.
+- **SDKs are real SDKs (ADR 0007, owner 2026-10-14).** Applies to every outside-service package:
+  - One root client per vendor (`ChatwootClient`, `TwentyHubClient`) registered by `Add<Vendor>Client`. Resource groups hang off it as get-only properties (`client.Conversations`, `client.Contacts`, `client.Platform.Users`, `client.Public.Contacts`); each group is a `public sealed` class with an internal constructor.
+  - Method names follow the vendor's API reference (`Conversations.GetAsync`, `Conversations.ToggleStatusAsync`, `Messages.CreateAsync`), one method per endpoint the Hub uses today (YAGNI on endpoints, never on shape).
+  - Models mirror the vendor JSON for the fields used, live in `<Package>.Models`, carry no `Chatwoot`/`Twenty` prefix, and hold no Hub meaning (no `Refusal`, `Open`, channel stamp helpers).
+  - Request bodies are model types too (`CreateMessageRequest`), never anonymous objects.
+  - One `<Vendor>ApiException : HttpRequestException` with `StatusCode` and `ResponseBody`, thrown for every non-success response.
+  - Separate vendor APIs get separate surfaces with their own credentials in options (Chatwoot: Application API under the root, `Platform` and `Public` groups).
+  - Account id and tokens live in options; anything the Hub chooses (which inbox, which team) is a method argument.
+  - Paged list endpoints take a `page` argument and return one page (`PagedResult<T>`); callers loop.
+  - SpiritAI's "one vendor client class" rule does not apply in hub-core.
 - **Visibility:** every type is `internal sealed` unless a caller outside the package needs it. `InternalsVisibleTo` the package's own test project only.
 - **Public API tracking:** every packable project uses `Microsoft.CodeAnalysis.PublicApiAnalyzers` with `PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt`, as AgentCore does. XML docs on every public type and member.
 - **One builder:** `IHubCoreBuilder AddHubCore(this IServiceCollection, IConfiguration)`; feature calls hang off it (`.AddLauncher()`, `.AddPublicChat()`, `.AddThreads()`, `.AddDesk()`, `.AddPhone()`, `.AddHandoffs()`); port registration hangs off it too (`.UsePersonDirectory<T>()`, `.UseEntryAgentPicker<T>()`, `.UseLinkedUserStore<T>()`, `.UsePhoneSystem<T>()`, `.UseCallerReader<T>()` with `ClaimsCallerReader` as default). `app.MapHubCore()` maps every added feature's routes. Service-collection extension classes live in namespace `Microsoft.Extensions.DependencyInjection`; app-builder ones in `Microsoft.AspNetCore.Builder`.
@@ -115,24 +125,28 @@ Shapes for `PhoneCall` copy only the fields `CallRingAlert.cs` and `CallbackCall
 
 ## Chunk 1 — Outside-app clients and the Desk image
 
-### Task 3: `HubCore.Chatwoot`
+### Task 3: `HubCore.Chatwoot` (Opus — rebuild as a real SDK)
+
+> First version (commit db44769) was a copy of SpiritAI's client. The owner rejected that shape. Rebuild it under **SDKs are real SDKs**; keep only what the conventions allow.
 
 **Files:**
 - Create: `src/HubCore.Chatwoot/HubCore.Chatwoot.csproj` (IsPackable true; no reference to `HubCore*`), `tests/HubCore.Chatwoot.Tests/HubCore.Chatwoot.Tests.csproj`
-- Copy from `src/SpiritAI/Chatwoot/`: `ChatwootApi`, `ChatwootOptions`, `ChatwootClient`, `ChatwootConversation`, `ChatwootContactConversation`, `ChatwootContactField`, `ChatwootContactUpdate`, `ChatwootCreatedConversation`, `ChatwootPhoneContact`, `ChatwootPhoneContacts`, `ChatwootVisitorContact`, `ChatwootInbox`, `ChatwootWorkingDay`, `ChatwootTeam`, `ChatwootAgent`, `ChatwootMessage`, `ChatwootMessageType`, `ChatwootSender`, `ChatwootStaffName`, `ChatwootNotes`, `ChatwootConversationTags`, `ChatwootLines`, `ChatwootChannel`, `DeskUsers`
-- Copy from `src/SpiritAI/Handoffs/Model/`: `CallbackQueue.cs`
+- Source of truth for which endpoints, bodies and JSON fields exist: `src/SpiritAI/Chatwoot/*.cs` (read, do not copy the shape) and the recorded payloads in `tests/SpiritAI.Tests/Chatwoot/Payloads/`.
+- Replace: everything under `src/HubCore.Chatwoot/` from db44769. `CallbackQueue` is not in the SDK (it is Hub logic; Task 11, as settings).
 - Tests: copy `Chatwoot/ChatwootClientTests`, `ChatwootClientPhoneContactTests`, `DeskUsersTests`, `ChatwootStaffNameTests`, `ChatwootPayloads.cs`, `Chatwoot/Payloads/*.json` (41 files) into `tests/HubCore.Chatwoot.Tests/`; add the payload copy rule to its csproj.
 
 **Interfaces:**
-- Produces: `ChatwootClient`, `DeskUsers` (`LeaveAccountAsync(int, ct)`, `SignInLinkAsync(int, ct)`, plus the create/join methods `LinkPerson` uses), `ChatwootOptions` (section `"Chatwoot"`, validated at startup), `ChatwootException`, `AddChatwootClient(IServiceCollection, IConfiguration)` and `AddChatwootClient(IServiceCollection, Action<ChatwootOptions>)` — client, tags, `DeskUsers` only. Keep the existing internal-helper split (`ChatwootPhoneContacts` etc.) per the vendor-client rule.
+- Produces: `ChatwootClient` with resource groups covering every Chatwoot endpoint SpiritAI's `src/SpiritAI/Chatwoot/*.cs` and `DeskUsers.cs` call today (Application API: contacts, contact conversations, conversations, messages, labels, custom attributes, assignments, toggle status, teams, agents, inbox members, inboxes, search; Platform API: users, account users, user login; Public API: inbox contacts, conversations, messages); `HubCore.Chatwoot.Models`; `ChatwootOptions` (section `"Chatwoot"`, validated at startup: `BaseUrl`, `AccountId`, `ApiAccessToken`, `PlatformToken`); `ChatwootApiException`; `AddChatwootClient(IServiceCollection, IConfiguration)` and `AddChatwootClient(IServiceCollection, Action<ChatwootOptions>)`.
+- Produces for later tasks: `docs/superpowers/sdd/plan/chatwoot-sdk-map.md` — a table: every public member of SpiritAI's old `ChatwootClient`, `ChatwootConversationTags`, `ChatwootPhoneContacts`, `ChatwootNotes`, `ChatwootLines`, `ChatwootStaffName`, `DeskUsers` → the SDK calls that replace it, and which Hub Core task rebuilds the Hub rule on top (Task 10 Desk layer for turn/lines/notes/channel stamp/staff name/hand to staff; Task 11 for tags and phone contacts used by tools; Task 13 for Desk user provisioning).
 
-- [ ] Copy files; namespace `HubCore.Chatwoot`; drop "Spirit inbox" comments.
-- [ ] Split `ChatwootServiceCollectionExtensions`: the client part becomes `AddChatwootClient` here; `ChatwootCatchUp`/`ChatwootAnswer` registration moves to Task 10.
+- [ ] Design the resource groups and models from the endpoint list; write the SDK.
+- [ ] SDK tests: per endpoint, the request (method, path, query, body JSON, auth header) and the parsed model, using the recorded payloads through `ReplayingHandler`/`RoutingHandler`; non-success → `ChatwootApiException` with status. Old Hub-rule tests (staff name, lines, notes markers, hand to staff) leave this project; list them in the map for Tasks 10–13.
+- [ ] Write `chatwoot-sdk-map.md`.
 - [ ] `ChatwootClientPhoneContactTests` uses `AnsweringHandler` from `tests/SpiritAI.Tests/GoTo/`: copy it into `tests/HubCore.TestKit/AnsweringHandler.cs`; change the `"GoTo call …"` marker literal in the test to `"Phone call …"` (the marker is test data).
-- [ ] The channel stamp stays inside the client DTOs (no split now).
-- [ ] Run `dotnet test tests/HubCore.Chatwoot.Tests`: all pass. Fill `PublicAPI.Unshipped.txt`. Run the name check. Commit `feat(chatwoot): Chatwoot client`.
+- [ ] The channel stamp (`content_attributes`) is a plain dictionary on the message models; reading/writing the Hub's stamp is Task 10.
+- [ ] Run `dotnet test tests/HubCore.Chatwoot.Tests`: all pass. Fill `PublicAPI.Unshipped.txt`. Commit `feat(chatwoot): rebuild as a production SDK`. Run the name check. Commit `feat(chatwoot): Chatwoot client`.
 
-### Task 4: `HubCore.Twenty.SignIn`
+### Task 4: `HubCore.Twenty.SignIn` (apply **SDKs are real SDKs**: root `TwentyHubClient` with `Users.CreateAsync`, `Users.DeleteAsync`, `SignIn.CreateUrl`; `TwentyApiException`)
 
 **Files:**
 - Create: `src/HubCore.Twenty.SignIn/HubCore.Twenty.SignIn.csproj` (IsPackable true; no reference to `HubCore*`), `tests/HubCore.Twenty.SignIn.Tests/`
@@ -225,7 +239,8 @@ Shapes for `PhoneCall` copy only the fields `CallRingAlert.cs` and `CallbackCall
 
 **Interfaces:**
 - Consumes: `ChatwootClient`, `VisitorPrincipal`, `TurnConversation`.
-- Produces: `IHubCoreBuilder.AddDesk()` (registers catch-up and answer; calls `AddChatwootClient`), `UseChatwootTurn(app, pattern)`.
+- Also build: `src/HubCore/Desk/` Hub rules over the SDK, per `docs/superpowers/sdd/plan/chatwoot-sdk-map.md` (channel stamp, lines, notes and markers, staff name, hand to staff), with the old Hub-rule tests the map lists.
+- Produces: `IHubCoreBuilder.AddDesk()` (registers catch-up, answer and the Desk rules; calls `AddChatwootClient`), `UseChatwootTurn(app, pattern)`.
 
 - [ ] Embedded resource: set `LogicalName` to `HubCore.Desk.openui-params.json` and update `OpenUiParams.cs:10`.
 - [ ] `ChatwootCatchUpTests` uses `PostgresFixture`: check what it stores; if only AgentCore conversations, run it against AgentCore's in-memory conversation store; if that is not possible, keep it in Spirit and note it in the chunk report.
@@ -248,6 +263,7 @@ Shapes for `PhoneCall` copy only the fields `CallRingAlert.cs` and `CallbackCall
 - Produces: `UseHubTools()`, `UseHubHooks()`, `IHubCoreBuilder.AddPhone()` (was `AddPhoneCalls`, section `"PhoneTransfer"`, requires `IPhoneSystem`), `IHubCoreBuilder.AddHandoffs()` (section `"Callback"`). `Knowledge/IdentifierCodeAnalyzer`, `Lookup/*`, `ParseSerial` stay in Spirit.
 
 - [ ] Cache keys `"spirit:chatwoot:*"` → `"hub:desk:*"`.
+- [ ] `CallbackQueue` becomes `CallbackOptions.Label` (default `"callback"`) and `CallbackOptions.PhoneField` (default `"callback_phone"`) — owner choice A, 2026-10-14. Tags and phone-contact rules the tools use come from the map.
 - [ ] Review Focus 4: picker returns null → gate left alone; `RequestedEntry` set → picker never called.
 - [ ] Run tests: pass. Commit `feat(core): agent tools and hooks`.
 
@@ -282,6 +298,7 @@ Shapes for `PhoneCall` copy only the fields `CallRingAlert.cs` and `CallbackCall
 
 - [ ] Cut `Permissions.AgentOf` (`HubEndpoints.cs:69`) → chat tile shows when `IEntryAgentPicker.PickAsync` is non-null.
 - [ ] Cut the Settings tile (`HubEndpoints.cs:84-86`) → leave it to `ILauncherTiles`.
+- [ ] Desk user provisioning (`DeskUsers` in SpiritAI) is rebuilt here over `client.Platform.*` and `client.Agents`/inbox members, per the map.
 - [ ] Cut `SpiritDbContext` → `ILinkedUserStore`; the Npgsql unique-violation branch → `LinkResult.TakenByAnotherPerson`.
 - [ ] Cut the neon_auth SQL in `LinkPerson.cs:155` → `IPersonDirectory.FindAsync`.
 - [ ] Tile title `"Spirit AI"` and paths `/chat/`, `/chat/hub.html`, `/chat/settings.html` → `HubOptions` (`ChatTitle`, `ChatPath`, `HubPagePath`).
