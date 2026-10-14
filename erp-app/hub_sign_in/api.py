@@ -7,7 +7,7 @@ from frappe import _
 
 from hub_sign_in.note import NoteRefused, verify_note
 
-HOME = "/app"
+HOME = "/desk"
 
 
 class CacheJtiStore:

@@ -8,7 +8,7 @@ It is the other half of `HubCore.ErpNext`: the two change together.
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/method/hub_sign_in.sign_in?note=<jwt>` | Checks the note, signs the user in, redirects to `/app`. No session is made unless the note is good. |
+| `GET /api/method/hub_sign_in.sign_in?note=<jwt>` | Checks the note, signs the user in, redirects to `/desk`. No session is made unless the note is good. |
 | `GET /hub/sign-out` | Ends the browser's session, then posts `{ type: "hub:signed-out", app: "erp" }` to the parent frame, aimed at `hub_origin` only (never `*`). |
 
 ### The note

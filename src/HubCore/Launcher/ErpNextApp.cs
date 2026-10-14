@@ -18,7 +18,7 @@ internal sealed class ErpNextApp(ErpNextClient erp, IOptions<ErpNextOptions> opt
     public string Name => "ERP";
 
     /// <inheritdoc />
-    public string TileUrl => $"{options.Value.BrowserUrl}/app";
+    public string TileUrl => $"{options.Value.BrowserUrl}/desk";
 
     /// <inheritdoc />
     public Task<Uri?> SignInUrlAsync(LinkedUser linkedUser, CancellationToken cancellationToken)
