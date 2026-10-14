@@ -19,8 +19,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The ERP app ships as source, not as a package, but a release still waits for its tests.
+  python:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: erp-app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install
+        run: pip install "PyJWT~=2.13.0" pytest
+
+      - name: Tests
+        run: python -m pytest -q
+
   nuget:
     runs-on: ubuntu-latest
+
+    needs: python
 
     permissions:
       contents: read
