@@ -7,27 +7,23 @@ import type { HubAppId } from "../types/hub-app-id.type";
 type HubMessage =
   { type: "hub:needs-sign-in"; app: HubAppId } | { type: "hub:signed-out"; app: HubAppId };
 
-/** Whether `value` names one of the tiles the Launcher was given. */
-export function isHubAppId(
-  value: unknown,
-  tiles: readonly { readonly id: string }[],
-): value is HubAppId {
-  return typeof value === "string" && tiles.some((tile) => tile.id === value);
-}
+const APP_ID = /^[a-z][a-z0-9-]*$/;
 
 /**
- * Narrows a `message` event's `data` to a `HubMessage` naming one of `tiles`, since it may be
- * anything a frame sends.
+ * Whether `value` is shaped like an app id, such as `desk` or `erp`. Whether the Launcher has a
+ * tile for it is the Launcher's own check.
  */
-export function isHubMessage(
-  data: unknown,
-  tiles: readonly { readonly id: string }[],
-): data is HubMessage {
+export function isHubAppId(value: unknown): value is HubAppId {
+  return typeof value === "string" && APP_ID.test(value);
+}
+
+/** Narrows a `message` event's `data` to a `HubMessage`, since it may be anything a frame sends. */
+export function isHubMessage(data: unknown): data is HubMessage {
   if (typeof data !== "object" || data === null) return false;
   const { type } = data as { type?: unknown };
 
   if (type === "hub:needs-sign-in" || type === "hub:signed-out") {
-    return isHubAppId((data as { app?: unknown }).app, tiles);
+    return isHubAppId((data as { app?: unknown }).app);
   }
   return false;
 }

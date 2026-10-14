@@ -233,9 +233,15 @@ Plugs Hub Core ships:
 |---|---|---|
 | `AddTwentyApp()` | `crm`, named CRM | The CRM sign-in add-on of the Twenty fork; section `Twenty` |
 
-An Implementation adds its own plug by registering an `ILinkedApp` in the services. An app the Hub
-cannot sign in to, such as a plain Twenty, is not a Linked app: give it a new-tab tile through
-`ILauncherTiles` (`HubTile` with `OpensInNewTab`).
+An Implementation adds its own plug by registering an `ILinkedApp` in the services. The host stops
+at startup when two plugs share an id or one uses `desk`. An app the Hub cannot sign in to, such as
+a plain Twenty, is not a Linked app: give it a new-tab tile through `ILauncherTiles` (`HubTile`
+with `OpensInNewTab`).
+
+On sign-out the Launcher sends every open frame served from another origin to that origin's
+sign-out page (`signOutPath`, default `/hub/sign-out`) and waits up to 3 s for its
+`hub:signed-out`. An Implementation's own tile framed from another origin needs that page too, or
+sign-out waits the full 3 s.
 
 ## The Desk image
 

@@ -211,7 +211,11 @@ export function useHubFrames({ signOutPath, deskHintKey }: UseHubFramesOptions):
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       const data: unknown = event.data;
-      if (!isHubMessage(data, tilesRef.current)) return;
+      if (!isHubMessage(data)) return;
+
+      // Only an app framed from its own origin signs in and out through the Hub.
+      const tile = tilesRef.current.find((t) => t.id === data.app);
+      if (!tile || tileOrigin(tile) === window.location.origin) return;
 
       if (data.type === "hub:needs-sign-in") {
         if (event.origin !== window.location.origin) return;
@@ -219,8 +223,7 @@ export function useHubFrames({ signOutPath, deskHintKey }: UseHubFramesOptions):
         return;
       }
 
-      const tile = tilesRef.current.find((t) => t.id === data.app);
-      if (!tile || event.origin !== tileOrigin(tile)) return;
+      if (event.origin !== tileOrigin(tile)) return;
 
       const state = signOutState.current;
       if (!state) return;

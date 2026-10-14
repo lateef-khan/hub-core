@@ -261,6 +261,18 @@ describe("LauncherApp", () => {
     expect(openHubApp).not.toHaveBeenCalled();
   });
 
+  test("ignores a sign-in request for a tile on the Hub's own origin", async () => {
+    serveTiles(tiles("chat", "desk"));
+    renderHub();
+    await openTile("Chat");
+    await screen.findByTitle("Chat");
+
+    postToHub({ type: "hub:needs-sign-in", app: "chat" });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(openHubApp).not.toHaveBeenCalled();
+  });
+
   test("ignores sign-in requests from another origin", async () => {
     serveTiles(tiles("chat", "desk"));
     renderHub();
