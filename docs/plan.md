@@ -393,13 +393,19 @@ Shapes for `PhoneCall` copy only the fields `CallRingAlert.cs` and `CallbackCall
 ### Task 20: SpiritAI uses Hub Core, locally
 
 **Files (SpiritAI, branch `feat/hub-core`):**
-- Modify: `Directory.Build.props` (`UseLocalHubCore`, `HubCoreRoot`), `src/SpiritAI/SpiritAI.csproj` (project or package refs), `Program.cs` (`AddHubCore(...)` builder + `MapHubCore()`), `Hosting/AgentCoreExtensions.cs` (`UseHubTools`, `UseHubHooks`, keep `ParseSerial` + analyzer)
+- Modify: `Directory.Build.props` (`UseLocalHubCore`, `HubCoreRoot`), `src/SpiritAI/SpiritAI.csproj` (project or package refs), `Program.cs` (`AddHubCore(...)` builder + `MapHubCore()`), `Hosting/AgentCoreExtensions.cs` (`UseHubTools`, keep `ParseSerial` + analyzer; drop Spirit's own `MapAgentCoreHost`, `UseChatwootTurn`, `UseThreadSessions` — `MapHubCore()` and `AddThreads()` now do them)
 - Create: Spirit adapters (reference `HubCore.Abstractions`) — `NeonPersonDirectory : IPersonDirectory`, `PermissionEntryAgentPicker : IEntryAgentPicker`, `EfLinkedUserStore : ILinkedUserStore`, `GoToPhoneSystem` gains `FindLineOwnerEmailAsync`, GoTo event reader calls `IPhoneCallHandler`, `SettingsLauncherTiles : ILauncherTiles`
 - Delete: the copied SpiritAI files; their tests now live in hub-core
 - Modify: `src/web` → depends on `@lateef-khan/hub-core-web` (`file:../../../hub-core/web` locally), keeps login, settings, `WidgetWelcome`, brand colours, sets `visitorKey="spirit.visitor"`, `visitorHeader="X-Spirit-Visitor"`
 - Modify: `chatwoot/` image → uses `desk-image/` files, `HUB_*` env names; `secrets/*.env` names; `CONTEXT.md` (Hub = whole product, Launcher = tile window)
 - Twenty fork (`/mnt/HDD/Projects/twenty`, branch `custom`): rename `/auth/spirit*` → `/auth/hub*`, `/spirit/sign-out` → `/hub/sign-out`, `SPIRIT_HUB_*` → `HUB_*`; new `-custom.N` image
 
+- [ ] Cutover checklist (found during the Hub Core build):
+  - config: `RealTime__Redis` → `Cache__Redis`; set the proxy client-IP header (no default now); `Chatwoot:InboxIdentifier` → `Desk:InboxIdentifier`; `Chatwoot:InboxId` → `Desk:InboxId`; one Chatwoot section per identity (`Chatwoot:Bot`, `:Service`, `:Admin`, `:Platform`), each with its own token.
+  - Settings: link failures are now `ChatwootApiException` / `TwentyApiException` (was `CrmUnavailableException`); map CRM 409 to the old "last admin" refusal; CRM delete via `TwentyHubClient.Users.DeleteAsync`; Desk leave-account (ban, removal) via the `DeskIdentities.Platform` client; settings page listed in `HubOptions.HubOnlyPages`.
+  - `EfLinkedUserStore`: a foreign key to the Person (closes the rejoin race after a ban).
+  - Spirit keeps the call log and its note-check / `Fresh` rules; the GoTo client opens a DI scope per call event.
+  - `AddPublicChat()` is used with `AddDesk()` (the Visitor ownership check lives in the Desk turn).
 - [ ] `dotnet build` and `dotnet test` in SpiritAI: pass.
 - [ ] `just spirit run`; sign in; open the Launcher, Desk, CRM, chat, widget; resume an old widget chat; sign out. Owner checks it.
 - [ ] Owner decides release.
