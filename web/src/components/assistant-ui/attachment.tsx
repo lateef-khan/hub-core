@@ -15,7 +15,7 @@ import { Dialog, DialogTitle, DialogContent, DialogTrigger } from "@/components/
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { TooltipIconButton } from "@/components/assistant-ui/tooltip-icon-button";
 import { useFileSources } from "@/threads/components/file-src";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 
 const useFileSrc = (file: File | undefined) => {
   const [src, setSrc] = useState<string | undefined>(undefined);

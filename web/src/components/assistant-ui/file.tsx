@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import type { FileMessagePartComponent } from "@assistant-ui/react";
 import { fileNameOf } from "@/shared/utils/file-refs.util";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 
 const fileVariants = cva(
   "aui-file-root inline-flex items-center gap-3 rounded-lg transition-colors",

@@ -1,7 +1,7 @@
 /** The small tinted glyph a tile, or the banner's current app, draws for one of the Hub's apps. */
 import { LayoutGrid, MessageSquare, Settings as SettingsIcon, Truck, Users } from "lucide-react";
 
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 
 const APP_ICONS: Record<string, typeof Truck> = {
   desk: Truck,

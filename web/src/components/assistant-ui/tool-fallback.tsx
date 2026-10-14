@@ -12,7 +12,7 @@ import {
   type ToolCallMessagePartComponent,
 } from "@assistant-ui/react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ToolError } from "@/components/assistant-ui/elements/tool-error";
 import { useActionBarReload } from "@assistant-ui/core/react";

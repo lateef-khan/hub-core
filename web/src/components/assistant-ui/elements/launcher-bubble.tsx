@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { MessageCircleIcon, XIcon } from "lucide-react";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 import { field, floating, inkButton, mono } from "./surfaces";
 
 /**

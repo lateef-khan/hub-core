@@ -69,7 +69,7 @@ export default tseslint.config(
    * Remove an entry when the registry fixes the code or the file stops being vendored.
    */
   {
-    files: ["src/components/assistant-ui/attachment.tsx", "src/shared/hooks/use-mobile.ts"],
+    files: ["src/components/assistant-ui/attachment.tsx", "src/hooks/use-mobile.ts"],
     rules: { "react-hooks/set-state-in-effect": "off" },
   },
   {

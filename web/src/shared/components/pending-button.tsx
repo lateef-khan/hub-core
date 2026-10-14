@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 
 export function PendingButton({
   pending,

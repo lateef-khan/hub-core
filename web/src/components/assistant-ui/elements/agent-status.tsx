@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { CheckIcon, PauseIcon, RotateCcwIcon } from "lucide-react";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 import { ghostButton, mono, paper } from "./surfaces";
 
 export type AgentState = "working" | "waiting" | "done";

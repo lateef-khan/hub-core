@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { CircleAlertIcon, RefreshCwIcon } from "lucide-react";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 import { ShimmerLabel } from "./surfaces";
 
 export interface ErrorStateProps extends Omit<ComponentProps<"div">, "children" | "role"> {

@@ -1,6 +1,6 @@
 /** The drawer of tiles: one per app the Person has, with the one-time Desk alerts hint on its tile. */
 import { Button } from "@/components/ui/button";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 
 import { AppIcon } from "./hub-app-icon";
 

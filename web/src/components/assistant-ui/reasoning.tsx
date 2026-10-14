@@ -20,7 +20,7 @@ import {
 } from "@assistant-ui/react";
 import { MarkdownText } from "@/components/assistant-ui/markdown-text";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 
 const ANIMATION_DURATION = 200;
 

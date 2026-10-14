@@ -2,7 +2,7 @@
 
 import { ChevronDownIcon } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 import { collapsePanel, fieldInteractive, mono, paper } from "./surfaces";
 
 export interface Source {

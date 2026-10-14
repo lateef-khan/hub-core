@@ -55,7 +55,7 @@ import {
 import type { OlderMessagesSource } from "@/shared/types/older-messages-source.type";
 import { isUntimed } from "@/shared/utils/turns.util";
 import { useMeasuredHeight } from "@/shared/hooks/use-measured-height";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 import { useActionBarReload } from "@assistant-ui/core/react";
 import { useAgUiInterrupts, useAgUiSteerAway } from "@assistant-ui/react-ag-ui";
 import {

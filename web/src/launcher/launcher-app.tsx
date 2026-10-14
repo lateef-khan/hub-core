@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useHubAuth } from "@/auth/hub-auth-provider";
-import { cn } from "@/shared/utils/cn.util";
+import { cn } from "@/lib/utils";
 
 import { AppIcon } from "./components/hub-app-icon";
 import { HubDrawer } from "./components/hub-drawer";
