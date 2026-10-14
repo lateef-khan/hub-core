@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HubTile } from "@/api/types.gen";
 import { useHubAuth } from "@/auth/hub-auth-provider";
 
-import { isHubAppId, isHubMessage } from "../utils/hub-messages.util";
+import { isHubMessage } from "../utils/hub-messages.util";
 import type { HubAppId } from "../types/hub-app-id.type";
 import { useHubSignIn } from "./use-hub-sign-in";
 import { useHubTiles } from "./use-hub-tiles";
@@ -152,10 +152,11 @@ export function useHubFrames({ signOutPath, deskHintKey }: UseHubFramesOptions):
     if (signOutState.current) return;
 
     const pending = new Set<HubAppId>();
+    // Only an app on its own origin has a sign-out page there; the chat and the Implementation's
+    // own pages share the Hub's origin and end with the Person's own session.
     for (const id of openedRef.current) {
-      if (!isHubAppId(id)) continue;
       const tile = tilesRef.current.find((t) => t.id === id);
-      if (!tile) continue;
+      if (!tile || tileOrigin(tile) === window.location.origin) continue;
 
       pending.add(id);
       const signOutUrl = `${tileOrigin(tile)}${signOutPath}`;
@@ -210,7 +211,7 @@ export function useHubFrames({ signOutPath, deskHintKey }: UseHubFramesOptions):
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       const data: unknown = event.data;
-      if (!isHubMessage(data)) return;
+      if (!isHubMessage(data, tilesRef.current)) return;
 
       if (data.type === "hub:needs-sign-in") {
         if (event.origin !== window.location.origin) return;

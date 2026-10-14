@@ -1,5 +1,5 @@
 /**
- * The Hub's one-time sign-in links for Desk and CRM, and the loop guard: a second
+ * The Hub's one-time sign-in links for the Desk and the Linked apps, and the loop guard: a second
  * `hub:needs-sign-in` for the same app soon after a link loaded means the link did not work, not
  * that another one is worth fetching.
  */

@@ -45,6 +45,7 @@ const ALL_TILES: Record<string, Tile> = {
   chat: { id: "chat", name: "Chat", url: "/chat/", opensInNewTab: false },
   desk: { id: "desk", name: "Desk", url: "https://desk.example.test/app", opensInNewTab: false },
   crm: { id: "crm", name: "CRM", url: "https://crm.example.test/", opensInNewTab: false },
+  erp: { id: "erp", name: "ERP", url: "https://erp.example.test/app", opensInNewTab: false },
 };
 
 function tiles(...ids: Array<keyof typeof ALL_TILES>): Tile[] {
@@ -224,6 +225,40 @@ describe("LauncherApp", () => {
       const frame = screen.getByTitle("Desk") as HTMLIFrameElement;
       expect(frame.src).toBe("https://desk.example.test/sign-in/tok-1");
     });
+  });
+
+  test("loads a one-time link when a Linked app's frame asks to sign in", async () => {
+    serveTiles(tiles("chat", "desk", "erp"));
+    vi.mocked(openHubApp).mockResolvedValue({
+      data: { url: "https://erp.example.test/sign-in/tok-1" },
+    } as never);
+    renderHub();
+    await openTile("ERP");
+    await screen.findByTitle("ERP");
+
+    postToHub({ type: "hub:needs-sign-in", app: "erp" });
+
+    await waitFor(() =>
+      expect(openHubApp).toHaveBeenCalledWith(
+        expect.objectContaining({ throwOnError: true, path: { app: "erp" } }),
+      ),
+    );
+    await waitFor(() => {
+      const frame = screen.getByTitle("ERP") as HTMLIFrameElement;
+      expect(frame.src).toBe("https://erp.example.test/sign-in/tok-1");
+    });
+  });
+
+  test("ignores a sign-in request for an app with no tile", async () => {
+    serveTiles(tiles("chat", "desk"));
+    renderHub();
+    await openTile("Desk");
+    await screen.findByTitle("Desk");
+
+    postToHub({ type: "hub:needs-sign-in", app: "erp" });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(openHubApp).not.toHaveBeenCalled();
   });
 
   test("ignores sign-in requests from another origin", async () => {

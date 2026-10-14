@@ -28,7 +28,6 @@ import { cn } from "@/lib/utils";
 import { AppIcon } from "./components/hub-app-icon";
 import { HubDrawer } from "./components/hub-drawer";
 import { HubFrame } from "./components/hub-frame";
-import { isHubAppId } from "./utils/hub-messages.util";
 import { useHubFrames } from "./hooks/use-hub-frames";
 import type { LauncherAppProps } from "./types/launcher-app-props.type";
 
@@ -69,10 +68,8 @@ export function LauncherApp({
                     active={hub.current === tile.id}
                     loaded={hub.firstLoaded.has(tile.id)}
                     onLoad={() => hub.markLoaded(tile.id)}
-                    failed={isHubAppId(tile.id) && hub.failed.has(tile.id)}
-                    onRetry={() => {
-                      if (isHubAppId(tile.id)) hub.retry(tile.id);
-                    }}
+                    failed={hub.failed.has(tile.id)}
+                    onRetry={() => hub.retry(tile.id)}
                   />
                 ))}
 
