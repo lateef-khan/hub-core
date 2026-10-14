@@ -319,7 +319,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The tile's short name, such as `chat`, `desk` or `crm`."
+            "description": "The tile's short name, such as `chat`, `desk` or a Linked app's id."
           },
           "name": {
             "type": "string",

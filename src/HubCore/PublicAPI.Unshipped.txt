@@ -45,14 +45,13 @@ HubCore.Hosting.WidgetCspOptions.AllowedOrigins.set -> void
 HubCore.Hosting.WidgetCspOptions.Path.get -> string!
 HubCore.Hosting.WidgetCspOptions.Path.set -> void
 HubCore.Hosting.WidgetCspOptions.WidgetCspOptions() -> void
+HubCore.HubRoutes
 HubCore.Launcher.HubApps
 HubCore.Launcher.HubOptions
 HubCore.Launcher.HubOptions.ChatPath.get -> string!
 HubCore.Launcher.HubOptions.ChatPath.set -> void
 HubCore.Launcher.HubOptions.ChatTitle.get -> string!
 HubCore.Launcher.HubOptions.ChatTitle.set -> void
-HubCore.Launcher.HubOptions.CrmUrl.get -> string!
-HubCore.Launcher.HubOptions.CrmUrl.set -> void
 HubCore.Launcher.HubOptions.DeskUrl.get -> string!
 HubCore.Launcher.HubOptions.DeskUrl.set -> void
 HubCore.Launcher.HubOptions.Host.get -> string!
@@ -74,14 +73,19 @@ HubCore.Launcher.HubTile.OpensInNewTab.get -> bool
 HubCore.Launcher.HubTile.OpensInNewTab.init -> void
 HubCore.Launcher.HubTile.Url.get -> string!
 HubCore.Launcher.HubTile.Url.init -> void
-HubCore.Launcher.IHubAppSignIn
-HubCore.Launcher.IHubAppSignIn.App.get -> string!
-HubCore.Launcher.IHubAppSignIn.SignInUrlAsync(HubCore.LinkedUser! linkedUser, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Uri?>!
 HubCore.Launcher.ILauncherTiles
 HubCore.Launcher.ILauncherTiles.ListAsync(System.Security.Claims.ClaimsPrincipal! principal, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<HubCore.Launcher.HubTile!>!>
+HubCore.Launcher.ILinkedApp
+HubCore.Launcher.ILinkedApp.App.get -> string!
+HubCore.Launcher.ILinkedApp.CreateUserAsync(string! name, string! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
+HubCore.Launcher.ILinkedApp.Name.get -> string!
+HubCore.Launcher.ILinkedApp.RemoveUserAsync(string! externalId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Launcher.ILinkedApp.SignInUrlAsync(HubCore.LinkedUser! linkedUser, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Uri?>!
+HubCore.Launcher.ILinkedApp.TileUrl.get -> string!
 HubCore.Launcher.LinkPerson
 HubCore.Launcher.LinkPerson.RejoinDeskAsync(string! personId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 HubCore.Launcher.LinkPerson.RunAsync(string! personId, string! app, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.Launcher.LinkState>!
+HubCore.Launcher.LinkPerson.UnlinkAsync(string! personId, string! app, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 HubCore.Launcher.LinkState
 HubCore.Launcher.LinkState.None = 0 -> HubCore.Launcher.LinkState
 HubCore.Launcher.LinkState.Ready = 2 -> HubCore.Launcher.LinkState
@@ -138,7 +142,9 @@ const HubCore.Handoffs.Bot.CallbackOptions.SectionName = "Callback" -> string!
 const HubCore.Handoffs.Model.VisitorPhoneOptions.SectionName = "VisitorPhone" -> string!
 const HubCore.Hosting.ProxyHeaderOptions.SectionName = "ProxyHeaders" -> string!
 const HubCore.Hosting.WidgetCspOptions.SectionName = "Widget" -> string!
-const HubCore.Launcher.HubApps.Crm = "crm" -> string!
+const HubCore.HubRoutes.ChatAgUiPattern = "/v1/chat/agui" -> string!
+const HubCore.HubRoutes.ChatResponsesPattern = "/v1/chat/responses" -> string!
+const HubCore.HubRoutes.ThreadsPattern = "/v1/threads" -> string!
 const HubCore.Launcher.HubApps.Desk = "desk" -> string!
 const HubCore.Launcher.HubOptions.SectionName = "Hub" -> string!
 const HubCore.PublicChat.PublicChatOptions.SectionName = "PublicChat" -> string!
@@ -164,15 +170,11 @@ static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensio
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UseLinkedUserStore<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UsePersonDirectory<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UsePhoneSystem<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
-static Microsoft.Extensions.DependencyInjection.LauncherExtensions.AddCrmSignIn(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.LauncherExtensions.AddLauncher(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.LauncherExtensions.AddTwentyApp(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.LauncherExtensions.UseLauncherTiles<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.OpenApiExtensions.AddHubOpenApi(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.PhoneExtensions.AddPhone(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions.AddProxyHeaders(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.PublicChatExtensions.AddPublicChat(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.ThreadsExtensions.AddThreads(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
-HubCore.HubRoutes
-const HubCore.HubRoutes.ChatAgUiPattern = "/v1/chat/agui" -> string!
-const HubCore.HubRoutes.ChatResponsesPattern = "/v1/chat/responses" -> string!
-const HubCore.HubRoutes.ThreadsPattern = "/v1/threads" -> string!

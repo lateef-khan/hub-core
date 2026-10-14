@@ -35,34 +35,67 @@ public sealed class HubEndpointsTests
     }
 
     [Fact]
-    public async Task APersonWithAReadyDeskLinkSeesDeskAndAnUnfinishedCrmLinkShowsNothing()
+    public async Task AReadyDeskLinkShowsTheDeskAndAnUnfinishedLinkedAppLinkShowsNothing()
     {
+        var erp = new FakeLinkedApp("erp", "ERP");
         await using var world = await World.StartAsync(
-            links: [new LinkedUser(Me, HubApps.Desk, "7", Ready: true), new LinkedUser(Me, HubApps.Crm, "crm-7", Ready: false)]);
+            links: [new LinkedUser(Me, HubApps.Desk, "7", Ready: true), new LinkedUser(Me, "erp", "erp-7", Ready: false)],
+            linkedApps: [erp]);
 
         var apps = await world.AppsAsync();
 
-        Assert.Equal(["chat", "desk"], apps.Tiles.Select(tile => tile.Id));
-        Assert.Equal(new HubTile("desk", "Desk", "http://desk.example.test/app"), apps.Tiles[1]);
+        Assert.Equal([new HubTile("chat", "Chat", "/chat/"), new HubTile("desk", "Desk", "http://desk.example.test/app")], apps.Tiles);
     }
 
-    // With the add-on on, the CRM tile points at the add-on's browser address, not at Hub:CrmUrl.
     [Fact]
-    public async Task ATrailingSlashOnTheDeskOrCrmAddressDoesNotDoubleUpInTheTileUrl()
+    public async Task ATrailingSlashOnTheDeskAddressDoesNotDoubleUpInTheTileUrl()
     {
         await using var world = await World.StartAsync(
-            links: [new LinkedUser(Me, HubApps.Desk, "7", Ready: true), new LinkedUser(Me, HubApps.Crm, "crm-7", Ready: true)],
-            more: new()
-            {
-                ["Hub:DeskUrl"] = "http://desk.example.test/",
-                ["Hub:CrmUrl"] = "http://other-crm.example.test",
-                ["Twenty:PublicUrl"] = "http://crm.example.test/",
-            });
+            links: [new LinkedUser(Me, HubApps.Desk, "7", Ready: true)],
+            more: new() { ["Hub:DeskUrl"] = "http://desk.example.test/" });
 
         var apps = await world.AppsAsync();
 
         Assert.Equal("http://desk.example.test/app", apps.Tiles.Single(tile => tile.Id == "desk").Url);
-        Assert.Equal(new HubTile("crm", "CRM", "http://crm.example.test/"), apps.Tiles.Single(tile => tile.Id == "crm"));
+    }
+
+    [Fact]
+    public async Task LinkedAppsComeAfterTheDeskInTheOrderTheyWereAddedThenTheImplementationsOwnTiles()
+    {
+        await using var world = await World.StartAsync(
+            links:
+            [
+                new LinkedUser(Me, "files", "f-7", Ready: true),
+                new LinkedUser(Me, "erp", "erp-7", Ready: true),
+                new LinkedUser(Me, HubApps.Desk, "7", Ready: true),
+            ],
+            linkedApps: [new FakeLinkedApp("erp", "ERP"), new FakeLinkedApp("files", "Files", "https://files.example.test/")],
+            ownTiles: true);
+
+        var apps = await world.AppsAsync();
+
+        Assert.Equal(
+            [
+                new HubTile("chat", "Chat", "/chat/"),
+                new HubTile("desk", "Desk", "http://desk.example.test/app"),
+                new HubTile("erp", "ERP", "https://erp.example.test/app"),
+                new HubTile("files", "Files", "https://files.example.test/"),
+                SettingsTiles.Settings,
+            ],
+            apps.Tiles);
+    }
+
+    [Fact]
+    public async Task AHostWithNoLinkedAppsListsTheChatTheDeskAndItsOwnTiles()
+    {
+        await using var world = await World.StartAsync(
+            links: [new LinkedUser(Me, HubApps.Desk, "7", Ready: true), new LinkedUser(Me, "crm", "crm-7", Ready: true)],
+            ownTiles: true);
+
+        var apps = await world.AppsAsync();
+
+        Assert.Equal(["chat", "desk", "settings"], apps.Tiles.Select(tile => tile.Id));
+        Assert.Equal(HttpStatusCode.NotFound, (await world.SignInAsync("crm")).StatusCode);
     }
 
     [Fact]
@@ -81,12 +114,32 @@ public sealed class HubEndpointsTests
     }
 
     [Fact]
-    public async Task TheCrmSignInIsTheAddOnsSignInPageWithANote()
+    public async Task ALinkedAppSignInIsTheAppsLinkForTheCallersOwnUser()
     {
-        await using var world = await World.StartAsync(links: [new LinkedUser(Me, HubApps.Crm, "crm-7", Ready: true)]);
+        var erp = new FakeLinkedApp("erp", "ERP");
+        await using var world = await World.StartAsync(links: [new LinkedUser(Me, "erp", "erp-7", Ready: true)], linkedApps: [erp]);
 
-        var response = await world.SignInAsync(HubApps.Crm);
+        var response = await world.SignInAsync("erp");
 
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("https://erp.example.test/sign-in?user=erp-7", (await response.Content.ReadFromJsonAsync<SignIn>(Cancel))!.Url);
+        Assert.Equal(["sign-in:erp-7"], erp.Calls);
+        Assert.Empty(world.Wire.Requests);
+    }
+
+    // The Twenty plug is the CRM: its tile is the add-on's browser address, and its sign-in the add-on's page with a note.
+    [Fact]
+    public async Task TheTwentyAppIsTheCrmTileAndSignsInThroughTheAddOnsNote()
+    {
+        await using var world = await World.StartAsync(
+            links: [new LinkedUser(Me, "crm", "crm-7", Ready: true)],
+            twenty: true,
+            more: new() { ["Twenty:PublicUrl"] = "http://crm.example.test/" });
+
+        var apps = await world.AppsAsync();
+        var response = await world.SignInAsync("crm");
+
+        Assert.Equal(new HubTile("crm", "CRM", "http://crm.example.test/"), apps.Tiles.Single(tile => tile.Id == "crm"));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.StartsWith("http://crm.example.test/auth/hub?note=", (await response.Content.ReadFromJsonAsync<SignIn>(Cancel))!.Url, StringComparison.Ordinal);
         Assert.Empty(world.Wire.Requests);
@@ -95,11 +148,13 @@ public sealed class HubEndpointsTests
     [Fact]
     public async Task ASignInWithNoReadyLinkIs404AndCallsNoApp()
     {
-        await using var world = await World.StartAsync();
+        var erp = new FakeLinkedApp("erp", "ERP");
+        await using var world = await World.StartAsync(linkedApps: [erp]);
 
-        var response = await world.SignInAsync(HubApps.Crm);
+        var response = await world.SignInAsync("erp");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Empty(erp.Calls);
         Assert.Empty(world.Wire.Requests);
     }
 
@@ -125,14 +180,17 @@ public sealed class HubEndpointsTests
     }
 
     [Fact]
-    public async Task ACrmSignInWithAReadyDeskLinkButNoReadyCrmLinkIs404AndCallsNoApp()
+    public async Task ALinkedAppSignInWithAReadyDeskLinkButNoReadyLinkThereIs404AndCallsNoApp()
     {
+        var erp = new FakeLinkedApp("erp", "ERP");
         await using var world = await World.StartAsync(
-            links: [new LinkedUser(Me, HubApps.Desk, "7", Ready: true), new LinkedUser(Me, HubApps.Crm, "crm-7", Ready: false)]);
+            links: [new LinkedUser(Me, HubApps.Desk, "7", Ready: true), new LinkedUser(Me, "erp", "erp-7", Ready: false)],
+            linkedApps: [erp]);
 
-        var response = await world.SignInAsync(HubApps.Crm);
+        var response = await world.SignInAsync("erp");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Empty(erp.Calls);
         Assert.Empty(world.Wire.Requests);
     }
 
@@ -142,40 +200,11 @@ public sealed class HubEndpointsTests
     {
         await using var world = await World.StartAsync(
             entry: null,
-            links: [new LinkedUser(Me, HubApps.Desk, "7", Ready: true), new LinkedUser(Me, HubApps.Crm, "crm-7", Ready: true)]);
+            links: [new LinkedUser(Me, HubApps.Desk, "7", Ready: true), new LinkedUser(Me, "erp", "erp-7", Ready: true)],
+            linkedApps: [new FakeLinkedApp("erp", "ERP")]);
 
-        Assert.Equal(["desk", "crm"], (await world.AppsAsync()).Tiles.Select(tile => tile.Id));
+        Assert.Equal(["desk", "erp"], (await world.AppsAsync()).Tiles.Select(tile => tile.Id));
         Assert.Equal(HttpStatusCode.OK, (await world.SignInAsync(HubApps.Desk)).StatusCode);
-    }
-
-    // A plain CRM. Its tile opens Hub:CrmUrl in a new tab for every Person, and its sign-in is 404,
-    // even for a Person with a ready CRM link.
-    [Fact]
-    public async Task WithoutTheCrmAddOnTheCrmTileIsANewTabLinkAndItsSignInIs404()
-    {
-        await using var world = await World.StartAsync(
-            links: [new LinkedUser(Me, HubApps.Crm, "crm-7", Ready: true)],
-            crmSignIn: false,
-            more: new() { ["Hub:CrmUrl"] = "http://crm.example.test/" });
-
-        var apps = await world.AppsAsync();
-        var signIn = await world.SignInAsync(HubApps.Crm);
-
-        Assert.Equal(
-            [new HubTile("chat", "Chat", "/chat/"), new HubTile("crm", "CRM", "http://crm.example.test/", OpensInNewTab: true)],
-            apps.Tiles);
-        Assert.Equal(HttpStatusCode.NotFound, signIn.StatusCode);
-    }
-
-    [Fact]
-    public async Task TheImplementationsOwnTilesComeAfterHubCoresTiles()
-    {
-        await using var world = await World.StartAsync(links: [new LinkedUser(Me, HubApps.Desk, "7", Ready: true)], ownTiles: true);
-
-        var apps = await world.AppsAsync();
-
-        Assert.Equal(["chat", "desk", "settings"], apps.Tiles.Select(tile => tile.Id));
-        Assert.Equal(SettingsTiles.Settings, apps.Tiles[2]);
     }
 
     [Theory]
@@ -217,7 +246,8 @@ public sealed class HubEndpointsTests
             string? caller = "person:" + Me,
             string? entry = "main",
             LinkedUser[]? links = null,
-            bool crmSignIn = true,
+            FakeLinkedApp[]? linkedApps = null,
+            bool twenty = false,
             bool ownTiles = false,
             Dictionary<string, string?>? more = null)
         {
@@ -236,9 +266,14 @@ public sealed class HubEndpointsTests
                 {
                     var hub = services.AddHubCore(configuration).AddLauncher();
 
-                    if (crmSignIn)
+                    foreach (var linkedApp in linkedApps ?? [])
                     {
-                        hub.AddCrmSignIn();
+                        services.AddSingleton<ILinkedApp>(linkedApp);
+                    }
+
+                    if (twenty)
+                    {
+                        hub.AddTwentyApp();
                     }
 
                     if (ownTiles)

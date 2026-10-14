@@ -14,8 +14,8 @@ using static HubCore.Tests.Launcher.TestLauncher;
 namespace HubCore.Tests.Launcher;
 
 /// <summary>
-/// The Desk and CRM make steps against real Chatwoot and CRM add-on replies, and the resume and refusal cases, on the
-/// Launcher as a host wires it.
+/// The Desk make steps against real Chatwoot replies, a Linked app's make and removal, the CRM's against real CRM add-on
+/// replies, and the resume and refusal cases, on the Launcher as a host wires it.
 /// </summary>
 public sealed class LinkPersonTests
 {
@@ -120,16 +120,97 @@ public sealed class LinkPersonTests
     }
 
     [Fact]
+    public async Task ALinkedAppMakeCreatesTheUserFromThePersonAndEndsReady()
+    {
+        var erp = new FakeLinkedApp("erp", "ERP") { NewUserId = "jw.hackett@example.test" };
+        var links = new InMemoryLinkedUserStore();
+        await using var host = Start(Replay((string?)null), links, new PersonCard(PersonId, "JW Hackett", "jw.hackett@example.test"), erp);
+
+        var state = await host.Get<LinkPerson>().RunAsync(PersonId, "erp", Cancel);
+
+        Assert.Equal(LinkState.Ready, state);
+        Assert.Equal(["create:JW Hackett:jw.hackett@example.test"], erp.Calls);
+        Assert.Equal([new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true)], links.All);
+    }
+
+    [Fact]
+    public async Task AReadyLinkedAppLinkIsLeftAlone()
+    {
+        var erp = new FakeLinkedApp("erp", "ERP");
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser(PersonId, "erp", "erp-7", Ready: true), Cancel);
+        await using var host = Start(Replay((string?)null), links, linkedApp: erp);
+
+        Assert.Equal(LinkState.Ready, await host.Get<LinkPerson>().RunAsync(PersonId, "erp", Cancel));
+
+        Assert.Empty(erp.Calls);
+    }
+
+    [Fact]
+    public async Task ALinkedAppUserAnotherPersonHoldsIsRefused()
+    {
+        var erp = new FakeLinkedApp("erp", "ERP") { NewUserId = "erp-7" };
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser("person-2", "erp", "erp-7", Ready: true), Cancel);
+        await using var host = Start(Replay((string?)null), links, new PersonCard(PersonId, "Cher", "cher@example.test"), erp);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Get<LinkPerson>().RunAsync(PersonId, "erp", Cancel));
+
+        Assert.Equal([new LinkedUser("person-2", "erp", "erp-7", Ready: true)], links.All);
+    }
+
+    // "crm" names no app here: no Linked app was added under that id.
+    [Fact]
+    public async Task AnAppWithNoLinkedAppIsRefusedAndNothingIsMade()
+    {
+        var links = new InMemoryLinkedUserStore();
+        await using var host = Start(Replay((string?)null), links, new PersonCard(PersonId, "Cher", "cher@example.test"), new FakeLinkedApp("erp", "ERP"));
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => host.Get<LinkPerson>().RunAsync(PersonId, "crm", Cancel));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => host.Get<LinkPerson>().UnlinkAsync(PersonId, "crm", Cancel));
+
+        Assert.Empty(links.All);
+    }
+
+    [Fact]
+    public async Task AnUnlinkTurnsTheUserOffAndDeletesTheLinkedUserAndASecondUnlinkDoesNothing()
+    {
+        var erp = new FakeLinkedApp("erp", "ERP");
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser(PersonId, "erp", "erp-7", Ready: true), Cancel);
+        await using var host = Start(Replay((string?)null), links, linkedApp: erp);
+
+        await host.Get<LinkPerson>().UnlinkAsync(PersonId, "erp", Cancel);
+        await host.Get<LinkPerson>().UnlinkAsync(PersonId, "erp", Cancel);
+
+        Assert.Equal(["remove:erp-7"], erp.Calls);
+        Assert.Empty(links.All);
+    }
+
+    [Fact]
+    public async Task AnUnlinkTheAppRefusesKeepsTheLinkedUser()
+    {
+        var erp = new FakeLinkedApp("erp", "ERP") { RemoveFails = new HttpRequestException("refused", null, HttpStatusCode.BadGateway) };
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser(PersonId, "erp", "erp-7", Ready: true), Cancel);
+        await using var host = Start(Replay((string?)null), links, linkedApp: erp);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => host.Get<LinkPerson>().UnlinkAsync(PersonId, "erp", Cancel));
+
+        Assert.Equal([new LinkedUser(PersonId, "erp", "erp-7", Ready: true)], links.All);
+    }
+
+    [Fact]
     public async Task ACrmEmailTheCrmAlreadyHasIsAdoptedAndTheLinkIsReady()
     {
         var wire = new ReplayingHandler("crm_user_adopted", HttpStatusCode.Created) { Folder = "Launcher" };
         var links = new InMemoryLinkedUserStore();
-        await using var host = Start(wire, links, new PersonCard(PersonId, "CRM Admin", "admin@example.test"), crmSignIn: true);
+        await using var host = Start(wire, links, new PersonCard(PersonId, "CRM Admin", "admin@example.test"), twenty: true);
 
-        var state = await host.Get<LinkPerson>().RunAsync(PersonId, HubApps.Crm, Cancel);
+        var state = await host.Get<LinkPerson>().RunAsync(PersonId, "crm", Cancel);
 
         Assert.Equal(LinkState.Ready, state);
-        Assert.Equal([new LinkedUser(PersonId, HubApps.Crm, "8ed762b5-ddb7-4558-8958-1f05351931d0", Ready: true)], links.All);
+        Assert.Equal([new LinkedUser(PersonId, "crm", "8ed762b5-ddb7-4558-8958-1f05351931d0", Ready: true)], links.All);
         var request = Assert.Single(wire.Requests);
         Assert.Equal(("http://twenty.test/auth/hub/users", $"Bearer {HubSecret}"), (request.Url, request.Authorization));
         TestDesk.AssertJson("""{"email":"admin@example.test","firstName":"CRM","lastName":"Admin"}""", request.Body);
@@ -140,9 +221,9 @@ public sealed class LinkPersonTests
     {
         var wire = new ReplayingHandler("crm_user_created", HttpStatusCode.Created) { Folder = "Launcher" };
         var links = new InMemoryLinkedUserStore();
-        await using var host = Start(wire, links, new PersonCard(PersonId, "Cher", "cher@example.test"), crmSignIn: true);
+        await using var host = Start(wire, links, new PersonCard(PersonId, "Cher", "cher@example.test"), twenty: true);
 
-        await host.Get<LinkPerson>().RunAsync(PersonId, HubApps.Crm, Cancel);
+        await host.Get<LinkPerson>().RunAsync(PersonId, "crm", Cancel);
 
         Assert.Equal("b3b3aae7-1714-4fd6-9002-093eab25e3bd", Assert.Single(links.All).ExternalId);
         TestDesk.AssertJson("""{"email":"cher@example.test","firstName":"Cher","lastName":""}""", Assert.Single(wire.Requests).Body);
@@ -153,17 +234,23 @@ public sealed class LinkPersonTests
     [InlineData("Mary Ann Lee", "Mary", "Ann Lee")]
     [InlineData("Cher", "Cher", "")]
     public void AFullNameSplitsAtItsFirstSpace(string name, string firstName, string lastName)
-        => Assert.Equal((firstName, lastName), CrmUsers.SplitName(name));
+        => Assert.Equal((firstName, lastName), TwentyApp.SplitName(name));
 
     [Fact]
-    public async Task ACrmLinkWithoutTheAddOnIsRefused()
+    public async Task ACrmUnlinkRemovesTheMemberThroughTheAddOn()
     {
-        var wire = Replay((string?)null);
-        await using var host = Start(wire, new InMemoryLinkedUserStore(), new PersonCard(PersonId, "Cher", "cher@example.test"));
+        var wire = new ReplayingHandler(payload: null, HttpStatusCode.NoContent) { Folder = "Launcher" };
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser(PersonId, "crm", "b3b3aae7-1714-4fd6-9002-093eab25e3bd", Ready: true), Cancel);
+        await using var host = Start(wire, links, twenty: true);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Get<LinkPerson>().RunAsync(PersonId, HubApps.Crm, Cancel));
+        await host.Get<LinkPerson>().UnlinkAsync(PersonId, "crm", Cancel);
 
-        Assert.Empty(wire.Requests);
+        var request = Assert.Single(wire.Requests);
+        Assert.Equal(
+            ("DELETE", "http://twenty.test/auth/hub/users/b3b3aae7-1714-4fd6-9002-093eab25e3bd", $"Bearer {HubSecret}"),
+            (request.Method, request.Url, request.Authorization));
+        Assert.Empty(links.All);
     }
 
     [Fact]
@@ -207,16 +294,22 @@ public sealed class LinkPersonTests
         Assert.Empty(links.All);
     }
 
-    private static TestDeskHost Start(HttpMessageHandler wire, InMemoryLinkedUserStore links, PersonCard? person = null, bool crmSignIn = false)
+    private static TestDeskHost Start(
+        HttpMessageHandler wire, InMemoryLinkedUserStore links, PersonCard? person = null, FakeLinkedApp? linkedApp = null, bool twenty = false)
         => TestDeskHost.Start(
             wire,
             hub =>
             {
                 hub.AddLauncher();
 
-                if (crmSignIn)
+                if (linkedApp is not null)
                 {
-                    hub.AddCrmSignIn();
+                    hub.Services.AddSingleton<ILinkedApp>(linkedApp);
+                }
+
+                if (twenty)
+                {
+                    hub.AddTwentyApp();
                 }
 
                 hub.Services.AddSingleton<ILinkedUserStore>(links);

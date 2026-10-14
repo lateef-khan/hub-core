@@ -1,6 +1,6 @@
 namespace HubCore.Launcher;
 
-/// <summary>Where the Launcher is served, where its apps live, and how its own tiles read.</summary>
+/// <summary>Where the Launcher is served, where the Desk lives, and how its own tiles read.</summary>
 public sealed class HubOptions
 {
     /// <summary>The configuration section these options bind from.</summary>
@@ -14,12 +14,6 @@ public sealed class HubOptions
 
     /// <summary>The Desk's address, such as <c>https://desk.example.com</c>.</summary>
     public string DeskUrl { get; set; } = string.Empty;
-
-    /// <summary>
-    /// The CRM's address, such as <c>https://crm.example.com</c>. Used only when the CRM sign-in add-on is off: the
-    /// CRM tile then opens it in a new tab. With the add-on on, the add-on's browser address replaces it.
-    /// </summary>
-    public string CrmUrl { get; set; } = string.Empty;
 
     /// <summary>Where the staff chat is served; the chat tile opens it.</summary>
     public string ChatPath { get; set; } = "/chat/";

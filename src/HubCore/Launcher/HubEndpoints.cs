@@ -35,15 +35,15 @@ internal static class HubEndpoints
             .Produces(StatusCodes.Status401Unauthorized);
 
     /// <summary>
-    /// The Person's tiles: the chat when the entry Agent picker picks an Agent for them; the Desk and the CRM from a
-    /// ready Linked user alone, or, for an app the Hub cannot sign in to, a new-tab link to it; then the Implementation's own.
+    /// The Person's tiles: the chat when the entry Agent picker picks an Agent for them; the Desk, then each Linked app
+    /// in the order the Implementation added them, each from a ready Linked user alone; then the Implementation's own.
     /// </summary>
     private static async Task<IResult> ListAsync(
         HttpContext http,
         ICallerReader callers,
         IEntryAgentPicker picker,
         ILinkedUserStore links,
-        IEnumerable<IHubAppSignIn> signIns,
+        IEnumerable<ILinkedApp> linkedApps,
         IOptions<HubOptions> options,
         CancellationToken cancellationToken)
     {
@@ -65,10 +65,14 @@ internal static class HubEndpoints
             .Select(link => link.App)
             .ToHashSet(StringComparer.Ordinal);
 
-        var signedIn = signIns.Select(signIn => signIn.App).ToHashSet(StringComparer.Ordinal);
+        if (ready.Contains(HubApps.Desk))
+        {
+            tiles.Add(new HubTile(HubApps.Desk, "Desk", $"{hub.DeskUrl.TrimEnd('/')}/app"));
+        }
 
-        AddAppTile(tiles, HubApps.Desk, "Desk", hub.DeskUrl, "/app", signedIn, ready);
-        AddAppTile(tiles, HubApps.Crm, "CRM", hub.CrmUrl, "/", signedIn, ready);
+        tiles.AddRange(linkedApps
+            .Where(app => app.App != HubApps.Desk && ready.Contains(app.App) && !string.IsNullOrWhiteSpace(app.TileUrl))
+            .Select(app => new HubTile(app.App, app.Name, app.TileUrl)));
 
         if (http.RequestServices.GetService<ILauncherTiles>() is { } own)
         {
@@ -78,30 +82,13 @@ internal static class HubEndpoints
         return TypedResults.Ok(new HubAppList(tiles));
     }
 
-    private static void AddAppTile(
-        List<HubTile> tiles, string app, string name, string baseUrl, string path, HashSet<string> signedIn, HashSet<string> ready)
-    {
-        var url = $"{baseUrl.TrimEnd('/')}{path}";
-
-        if (signedIn.Contains(app))
-        {
-            if (ready.Contains(app))
-            {
-                tiles.Add(new HubTile(app, name, url));
-            }
-        }
-        else if (!string.IsNullOrWhiteSpace(baseUrl))
-        {
-            tiles.Add(new HubTile(app, name, url, OpensInNewTab: true));
-        }
-    }
-
     /// <summary>A one-time link into <paramref name="app"/>, for the caller's own ready Linked user there.</summary>
     private static async Task<IResult> SignInAsync(
         HttpContext http,
         ICallerReader callers,
         ILinkedUserStore links,
-        IEnumerable<IHubAppSignIn> signIns,
+        DeskAppSignIn desk,
+        IEnumerable<ILinkedApp> linkedApps,
         string app,
         CancellationToken cancellationToken)
     {
@@ -110,9 +97,13 @@ internal static class HubEndpoints
             return TypedResults.Unauthorized();
         }
 
-        if (signIns.FirstOrDefault(signIn => signIn.App == app) is not { } signIn
+        Func<LinkedUser, CancellationToken, Task<Uri?>>? signIn = app == HubApps.Desk
+            ? desk.SignInUrlAsync
+            : linkedApps.FirstOrDefault(linked => linked.App == app) is { } linkedApp ? linkedApp.SignInUrlAsync : null;
+
+        if (signIn is null
             || await links.GetAsync(person.Id, app, cancellationToken).ConfigureAwait(false) is not { Ready: true } link
-            || await signIn.SignInUrlAsync(link, cancellationToken).ConfigureAwait(false) is not { } url)
+            || await signIn(link, cancellationToken).ConfigureAwait(false) is not { } url)
         {
             return TypedResults.NotFound();
         }

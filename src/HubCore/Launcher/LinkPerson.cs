@@ -5,22 +5,22 @@ using HubCore.Desk;
 namespace HubCore.Launcher;
 
 /// <summary>
-/// Makes a Person a Desk user or a CRM user and records the Linked user: the calls behind "give this Person the Desk"
-/// and "give this Person the CRM" in the Implementation's settings.
+/// Makes a Person a user of the Desk or of a Linked app and records the Linked user, or turns a Linked app's user off:
+/// the calls behind "give this Person the Desk" or "give this Person the CRM" in the Implementation's settings.
 /// </summary>
 public sealed class LinkPerson
 {
     private readonly ILinkedUserStore links;
     private readonly IPersonDirectory people;
     private readonly DeskUsers deskUsers;
-    private readonly CrmUsers? crmUsers;
+    private readonly IEnumerable<ILinkedApp> linkedApps;
 
-    internal LinkPerson(ILinkedUserStore links, IPersonDirectory people, DeskUsers deskUsers, CrmUsers? crmUsers)
+    internal LinkPerson(ILinkedUserStore links, IPersonDirectory people, DeskUsers deskUsers, IEnumerable<ILinkedApp> linkedApps)
     {
         this.links = links;
         this.people = people;
         this.deskUsers = deskUsers;
-        this.crmUsers = crmUsers;
+        this.linkedApps = linkedApps;
     }
 
     /// <summary>
@@ -28,29 +28,48 @@ public sealed class LinkPerson
     /// attempt left half done. A user the app already has under the Person's email is adopted.
     /// </summary>
     /// <param name="personId">The Person's id.</param>
-    /// <param name="app"><see cref="HubApps.Desk"/> or <see cref="HubApps.Crm"/>.</param>
+    /// <param name="app"><see cref="HubApps.Desk"/> or an added <see cref="ILinkedApp.App"/>.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns><see cref="LinkState.Ready"/>, since this only returns once the Linked user is ready.</returns>
     /// <exception cref="KeyNotFoundException">No Person has <paramref name="personId"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="app"/> is neither app.</exception>
-    /// <exception cref="InvalidOperationException">
-    /// The app's user is another Person's Linked user, or <paramref name="app"/> is the CRM and the CRM sign-in add-on
-    /// is off.
-    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="app"/> is neither the Desk nor an added Linked app.</exception>
+    /// <exception cref="InvalidOperationException">The app's user is another Person's Linked user.</exception>
     /// <exception cref="HttpRequestException">
-    /// The Desk or the CRM refused a call: a <c>ChatwootApiException</c> or a <c>TwentyApiException</c>, each with the
-    /// status and what the app said.
+    /// The app refused a call, such as a <c>ChatwootApiException</c> from the Desk, with the status and what the app
+    /// said.
     /// </exception>
     public Task<LinkState> RunAsync(string personId, string app, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(personId);
 
-        return app switch
+        return app == HubApps.Desk
+            ? DeskAsync(personId, cancellationToken)
+            : LinkedAppAsync(personId, LinkedApp(app), cancellationToken);
+    }
+
+    /// <summary>
+    /// Turns the Person's user off in a Linked app, then deletes the Linked user. A Person with no Linked user there is
+    /// left alone, so a second call is not an error. When the app refuses, the Linked user stays, for a retry.
+    /// </summary>
+    /// <param name="personId">The Person's id.</param>
+    /// <param name="app">An added <see cref="ILinkedApp.App"/>.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>A task that ends when the Linked user is gone.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="app"/> is not an added Linked app.</exception>
+    /// <exception cref="HttpRequestException">The app refused the call.</exception>
+    public async Task UnlinkAsync(string personId, string app, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(personId);
+
+        var linkedApp = LinkedApp(app);
+
+        if (await links.GetAsync(personId, linkedApp.App, cancellationToken).ConfigureAwait(false) is not { } link)
         {
-            HubApps.Desk => DeskAsync(personId, cancellationToken),
-            HubApps.Crm => CrmAsync(personId, cancellationToken),
-            _ => throw new ArgumentOutOfRangeException(nameof(app), app, "unknown Hub app."),
-        };
+            return;
+        }
+
+        await linkedApp.RemoveUserAsync(link.ExternalId, cancellationToken).ConfigureAwait(false);
+        await links.DeleteAsync(personId, linkedApp.App, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -144,24 +163,25 @@ public sealed class LinkPerson
             ?? throw Taken(link);
     }
 
-    /// <summary>CRM make: one step, so there is no half-done state to resume.</summary>
-    private async Task<LinkState> CrmAsync(string personId, CancellationToken cancellationToken)
+    /// <summary>Linked app make: one step, so there is no half-done state to resume.</summary>
+    private async Task<LinkState> LinkedAppAsync(string personId, ILinkedApp app, CancellationToken cancellationToken)
     {
-        var crm = crmUsers ?? throw new InvalidOperationException(
-            "CRM users are made through the CRM sign-in add-on. Call builder.AddCrmSignIn().");
-
-        if (await links.GetAsync(personId, HubApps.Crm, cancellationToken).ConfigureAwait(false) is { Ready: true })
+        if (await links.GetAsync(personId, app.App, cancellationToken).ConfigureAwait(false) is { Ready: true })
         {
             return LinkState.Ready;
         }
 
         var person = await PersonAsync(personId, cancellationToken).ConfigureAwait(false);
-        var userId = await crm.CreateUserAsync(person.Name, person.Email, cancellationToken).ConfigureAwait(false);
+        var userId = await app.CreateUserAsync(person.Name, person.Email, cancellationToken).ConfigureAwait(false);
 
-        await SaveAsync(new LinkedUser(personId, HubApps.Crm, userId, Ready: true), cancellationToken).ConfigureAwait(false);
+        await SaveAsync(new LinkedUser(personId, app.App, userId, Ready: true), cancellationToken).ConfigureAwait(false);
 
         return LinkState.Ready;
     }
+
+    private ILinkedApp LinkedApp(string app)
+        => linkedApps.FirstOrDefault(linked => linked.App == app && app != HubApps.Desk)
+            ?? throw new ArgumentOutOfRangeException(nameof(app), app, "no Linked app has this id.");
 
     private async Task SaveAsync(LinkedUser link, CancellationToken cancellationToken)
     {

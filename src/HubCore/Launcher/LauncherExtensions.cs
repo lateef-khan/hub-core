@@ -6,23 +6,23 @@ using HubCore.Resilience;
 using HubCore.Twenty.SignIn;
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
-/// <summary>Adds the Launcher, its CRM sign-in add-on, and the Implementation's own tiles.</summary>
+/// <summary>Adds the Launcher, the Linked apps Hub Core ships, and the Implementation's own tiles.</summary>
 public static class LauncherExtensions
 {
     internal const string Feature = "Launcher";
 
     /// <summary>
     /// Adds the Launcher: its tiles and sign-in routes (<c>/v1/hub</c>, mapped by <c>MapHubCore</c>), the Desk sign-in,
-    /// and <see cref="LinkPerson"/>, which makes a Person a Desk user or a CRM user. Reads <see cref="HubOptions"/> from
-    /// the <c>Hub</c> section, <c>Desk:InboxId</c>, and two Chatwoot identities: <c>Chatwoot:Admin:ApiAccessToken</c>
-    /// and <c>Chatwoot:Platform:PlatformToken</c>, on top of the shared <c>Chatwoot:BaseUrl</c> and
-    /// <c>Chatwoot:AccountId</c>. Needs a Caller reader, an entry Agent picker, a Linked user store and a Person
-    /// directory. A Visitor and an anonymous request are refused with 401. The Implementation puts
-    /// <c>UseHubHost</c> in its pipeline and maps <c>MapHubPage</c> last.
+    /// and <see cref="LinkPerson"/>, which makes a Person a user of the Desk or of a Linked app. Reads
+    /// <see cref="HubOptions"/> from the <c>Hub</c> section, <c>Desk:InboxId</c>, and two Chatwoot identities:
+    /// <c>Chatwoot:Admin:ApiAccessToken</c> and <c>Chatwoot:Platform:PlatformToken</c>, on top of the shared
+    /// <c>Chatwoot:BaseUrl</c> and <c>Chatwoot:AccountId</c>. Needs a Caller reader, an entry Agent picker, a Linked
+    /// user store and a Person directory. A Visitor and an anonymous request are refused with 401. The Implementation
+    /// puts <c>UseHubHost</c> in its pipeline and maps <c>MapHubPage</c> last. Linked apps are added with their own
+    /// calls, such as <see cref="AddTwentyApp"/>, or as an <see cref="ILinkedApp"/> registered in the services.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
     /// <returns>The same builder.</returns>
@@ -51,41 +51,38 @@ public static class LauncherExtensions
         DeskExtensions.AddIdentity(builder, DeskIdentities.Platform, "Platform", platform: true);
 
         builder.Services.AddScoped<DeskUsers>();
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IHubAppSignIn, DeskAppSignIn>());
+        builder.Services.AddScoped<DeskAppSignIn>();
         builder.Services.AddScoped(services => new LinkPerson(
             services.GetRequiredService<ILinkedUserStore>(),
             services.GetRequiredService<IPersonDirectory>(),
             services.GetRequiredService<DeskUsers>(),
-            services.GetService<CrmUsers>()));
+            services.GetServices<ILinkedApp>()));
 
         return builder.MapRoutes(endpoints => endpoints.MapLauncher());
     }
 
     /// <summary>
-    /// Adds the CRM sign-in add-on, which needs the CRM fork's sign-in endpoints: the CRM tile then opens the CRM in the
-    /// Launcher, signed in, for a Person with a ready CRM Linked user, and <see cref="LinkPerson"/> can make CRM users.
-    /// Reads <see cref="TwentyHubOptions"/> from the <c>Twenty</c> section; the tile's address is its
-    /// <see cref="TwentyHubOptions.PublicUrl"/>, or <see cref="TwentyHubOptions.BaseUrl"/> when that is empty. Adds the
-    /// Launcher. Without this call, the CRM tile is a new-tab link to <see cref="HubOptions.CrmUrl"/>.
+    /// Adds the CRM as a Linked app (<c>crm</c>, named CRM), through the CRM sign-in add-on of the Twenty fork: its tile
+    /// opens the CRM in the Launcher, signed in, for a Person with a ready CRM Linked user, and <see cref="LinkPerson"/>
+    /// makes and removes CRM users. Reads <see cref="TwentyHubOptions"/> from the <c>Twenty</c> section; the tile's
+    /// address is its <see cref="TwentyHubOptions.PublicUrl"/>, or <see cref="TwentyHubOptions.BaseUrl"/> when that is
+    /// empty. Adds the Launcher. Its tile comes after those of the Linked apps added before it.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
     /// <returns>The same builder.</returns>
-    public static IHubCoreBuilder AddCrmSignIn(this IHubCoreBuilder builder)
+    public static IHubCoreBuilder AddTwentyApp(this IHubCoreBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.AddLauncher();
 
-        if (!builder.TryAddFeature("CrmSignIn"))
+        if (!builder.TryAddFeature("TwentyApp"))
         {
             return builder;
         }
 
         builder.Services.AddTwentyHubClient(builder.Configuration).AddSafeRetries();
-        builder.Services.AddScoped<CrmUsers>();
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IHubAppSignIn, CrmAppSignIn>());
-        builder.Services.AddOptions<HubOptions>().PostConfigure<IOptions<TwentyHubOptions>>((hub, twenty) =>
-            hub.CrmUrl = string.IsNullOrWhiteSpace(twenty.Value.PublicUrl) ? twenty.Value.BaseUrl : twenty.Value.PublicUrl);
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<ILinkedApp, TwentyApp>());
 
         return builder;
     }
