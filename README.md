@@ -66,6 +66,9 @@ does. A library that implements a port needs only `HubCore.Abstractions` (same t
 with its own project).
 
 For the web package, point at the checkout: `"@lateef-khan/hub-core-web": "file:../../../hub-core/web"`.
+A `file:` link resolves the package's peers from `hub-core/web/node_modules`, which gives the page two
+copies of React and of the contexts. Set `resolve.dedupe` in the web app's Vite config to `react`,
+`react-dom`, `@tanstack/react-query`, and the `@assistant-ui/*` packages.
 
 ### From the private feeds
 
@@ -93,7 +96,7 @@ been given access to the packages). Keep the token in an environment variable, n
 
 ```ini
 @lateef-khan:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${HUB_CORE_TOKEN}
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
 legacy-peer-deps=true
 ```
 
@@ -102,14 +105,18 @@ legacy-peer-deps=true
 
 ### Wire it up
 
-Hub Core sits on AgentCore, so register AgentCore as the AgentCore README describes, then add Hub
-Core. A minimal host with the Launcher, the thread list, and the public chat:
+Hub Core sits on AgentCore: register AgentCore's services as the AgentCore README describes, but
+let Hub Core map the chat. A host with the Launcher, the staff chat, and the public widget:
 
 ```csharp
+using AgentCore.Hosting;
+using HubCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
 builder.AddAgentCoreHost(options =>
 {
     // ... your document, models, and adapters
-    options.UseHubHooks();   // on every host: lets the entry Agent picker choose the Agent for a route that names none
 });
 
 builder.Services
@@ -119,47 +126,67 @@ builder.Services
     .UseLinkedUserStore<MyLinkedUserStore>()
     .AddCache()
     .AddLauncher()      // AddCrmSignIn() instead, when the CRM has the sign-in add-on
-    .AddThreads()
-    .AddPublicChat();
+    .AddThreads()       // the staff chat and its thread list
+    .AddPublicChat()
+    .AddDesk();         // the widget's turns go through the Desk
 
-// ... your sign-in, then:
+// ... your sign-in
+
+var app = builder.Build();
+
 app.UseRateLimiter();
-app.UseThreadSessions();   // after the token check
-app.UseHubHost();
-app.MapHubCore();          // maps the routes of every feature added above
-app.MapHubPage();
+// ... your token check (UseAuthentication, UseAuthorization)
+app.UseHubHost();          // after the token check, before the static files
+app.UseStaticFiles();
+app.MapHubCore();          // every feature's routes, the staff chat included
+app.MapGet("/health", () => "ok");
+app.MapHubPage();          // last: it is a fallback
+app.Run();
 ```
 
-`UseHubHooks` is not a feature, so the startup port check cannot notice when it is missing: without
-it the staff chat never asks the entry Agent picker. `AddAgentCoreHost` is AgentCore's; a host that
-calls `AddAgentCore(options => ...)` puts the same line in that lambda.
-
-With the Desk (`AddDesk`, or `AddHandoffs` / `AddPhone`, which add it), put the Desk turn after the
-token check, on the public route (`PublicChat:Pattern` with the entry filled in):
+`MapHubCore` maps the staff chat on `HubRoutes.ChatAgUiPattern` (`/v1/chat/agui`, where the web
+chat posts) and `HubRoutes.ChatResponsesPattern` (`/v1/chat/responses`). Neither names an entry, so
+the entry Agent picker chooses the Agent for each Person, and a Person can reach only their own
+threads on both. Do not call AgentCore's `MapAgentCoreHost`, `MapAgUi`, or `MapResponses`: they map
+another chat route that names its entry in the URL, where any Person could run any entry and
+continue another Person's thread. The host stops at startup if one is mapped. Map AgentCore's other
+routes one by one; with `AddPhone`, that is the call socket:
 
 ```csharp
-app.UseChatwootTurn("/v1/public/main/agui");
+using AgentCore.AspNetCore.Voice.Routing;
+
+app.UseWebSockets();
+app.MapCall();
 ```
+
+With the Desk (`AddDesk`, or `AddHandoffs` / `AddPhone`, which add it), every public turn goes
+through the Desk turn on the public route, whatever `PublicChat:Pattern` and `PublicChat:Entry`
+say. There is nothing to put in the pipeline for it.
 
 With `AddHandoffs` or `AddPhone`, the Agent's tools are bound where the options are not yet built, so
 they take the container:
 
 ```csharp
+using AgentCore.AspNetCore.DependencyInjection;
+
 builder.Services.AddOptions<AgentCoreOptions>()
     .Configure<IServiceProvider>((options, services) => options.UseHubTools(services));
 ```
+
+`AddPublicChat` sets ASP.NET's `RateLimiterOptions.GlobalLimiter`. A host that sets its own global
+limiter replaces it, or is replaced by it, whichever is configured last.
 
 Features, each one a call on the builder:
 
 | Call | Adds |
 |---|---|
 | `AddLauncher()` / `AddCrmSignIn()` | `GET /v1/hub/apps`, `POST /v1/hub/{app}/sign-in`, Desk and CRM linking |
-| `AddThreads()` | The thread list, `/v1/threads`, and the thread owner hook |
+| `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them |
 | `AddPublicChat()` | The Visitor's AG-UI route and the widget settings |
-| `AddDesk()` | The Desk clients and the turn behind `UseChatwootTurn` (the features below add it) |
+| `AddDesk()` | The Desk clients, and the Desk turn on the public route (the features below add it) |
 | `AddHandoffs()` | The tools that hand a chat to staff (bind them with `options.UseHubTools(services)`, shown above) |
 | `AddPhone()` | The phone call on a Desk thread, the transfer to staff, the call back |
-| `AddCache()` | A `HybridCache` (in memory; Redis when `Cache:Redis` is set), which `AddHandoffs` reads through |
+| `AddCache()` | A `HybridCache` (in memory; Redis when `Cache:Redis` is set). `AddHandoffs` adds it, since it tells a repeated ring or call back apart through it |
 | `AddProxyHeaders()` / `AddHubOpenApi()` | Optional: forwarded headers (and `app.UseProxyHeaders()` in the pipeline); the OpenAPI document of the routes |
 
 If a feature's port is missing, the app stops at startup with
@@ -174,13 +201,14 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 |---|---|---|
 | `ICallerReader` | Who is the Caller (`Person` or `Visitor`)? Default `ClaimsCallerReader` reads the `NameIdentifier`, `Email`, and `Name` claims and the Visitor principal | Launcher, Threads |
 | `IPersonDirectory` | The Person's name and email by id or email | Launcher; Handoffs with Phone |
-| `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat tile is then hidden) | Launcher |
+| `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat tile is then hidden, and the chat refused) | Launcher, Threads |
 | `ILinkedUserStore` | Reads and writes the Desk and CRM users linked to a Person | Launcher; Handoffs with Phone |
 | `IPhoneSystem` | Transfer a call, list extensions, find the email of a line's owner | Phone |
 | `IPhoneCallHandler` | Not registered by you: your Phone System client calls every registered handler, from a scope per call event | Handoffs with Phone |
 | `ILauncherTiles` | Optional extra Launcher tiles (`UseLauncherTiles<T>()`), such as a settings tile | none |
 
-`HubCore.TestKit` in `tests/` has fakes of each port.
+`HubCore.TestKit` in `tests/` has fakes of each port. It is not packed, so an Implementation cannot
+reference it; copy a fake if you need one.
 
 ## The Desk image
 
@@ -195,7 +223,8 @@ Sections are bound from the `IConfiguration` given to `AddHubCore`. Environment 
 | Section | Keys | Used by |
 |---|---|---|
 | `Chatwoot` | `BaseUrl`, `AccountId` | Desk |
-| `Chatwoot:Bot`, `:Service`, `:Admin` | `ApiAccessToken` of that Desk identity | Desk |
+| `Chatwoot:Bot`, `:Service` | `ApiAccessToken` of that Desk identity | Desk |
+| `Chatwoot:Admin` | `ApiAccessToken` of the admin Desk identity | Launcher |
 | `Chatwoot:Platform` | `PlatformToken` | Launcher (creates Desk users) |
 | `Desk` | `InboxIdentifier` (Desk, widget); `InboxId` (Launcher, Phone) | Desk, Launcher, Phone |
 | `Twenty` | `BaseUrl`, `PublicUrl`, `HubSecret` | `AddCrmSignIn` |

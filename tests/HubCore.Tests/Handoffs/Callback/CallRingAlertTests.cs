@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using AgentCore.Application.Cache;
+
 using Xunit;
 
 using static HubCore.Tests.Desk.TestDesk;
@@ -40,6 +42,20 @@ public sealed class CallRingAlertTests
             "📞 +1 201-555-0123 is calling now — code 1. [@Dana Test](mention://user/3/Dana%20Test)",
             note.GetProperty("content").GetString());
         Assert.True(note.GetProperty("private").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ARingTwiceInAHostThatRegisteredNoCachePostsOneNote()
+    {
+        // AgentCore's own cache, which a host gets when it registers none, stores nothing.
+        var wire = Replay("contacts_found", "contact_conversations", "message_created");
+        await using var host = CallbackTestHost.Start(wire, cache: PassThroughHybridCache.Instance);
+        host.LinkDana();
+
+        await host.RingAlert.OnCallAsync(Ring, Cancel);
+        await host.RingAlert.OnCallAsync(Ring, Cancel);
+
+        Assert.Single(wire.Requests, r => r.Method == "POST");
     }
 
     [Fact]

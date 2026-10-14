@@ -9,6 +9,7 @@ namespace HubCore.Agents;
 /// The signed-in chat route names no entry, because which Agent a Caller talks to depends on who they are. Every other
 /// AgentCore route names its entry in the URL, such as the public chat or a phone call, so this hook leaves those alone
 /// and never asks the entry Agent picker. It runs before a phone webhook's signature check, so it must stay cheap.
+/// <c>AddThreads</c> adds it with the signed-in chat.
 /// </summary>
 internal sealed class EntryAgentHook(IServiceScopeFactory scopes) : AgentHook
 {

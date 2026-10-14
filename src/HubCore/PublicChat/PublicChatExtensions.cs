@@ -16,15 +16,21 @@ public static class PublicChatExtensions
 {
     /// <summary>
     /// Adds the public chat options, the rate limiter they configure, and the widget's routes (the AG-UI chat and the
-    /// widget settings), which <c>MapHubCore</c> maps. The Implementation puts <c>UseRateLimiter</c> in its pipeline.
+    /// widget settings), which <c>MapHubCore</c> maps. With <c>AddDesk</c> (or a feature that adds it), every public turn
+    /// goes through the Desk turn, on whatever route <see cref="PublicChatOptions.Pattern"/> and
+    /// <see cref="PublicChatOptions.Entry"/> make. The Implementation puts <c>UseRateLimiter</c> in its pipeline.
     /// </summary>
+    /// <remarks>
+    /// The limiter is set as <c>RateLimiterOptions.GlobalLimiter</c>, so an Implementation that sets its own global
+    /// limiter replaces this one, or is replaced by it, whichever is configured last.
+    /// </remarks>
     /// <param name="builder">The Hub Core builder.</param>
     /// <returns>The same builder.</returns>
     public static IHubCoreBuilder AddPublicChat(this IHubCoreBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        if (!builder.TryAddFeature("PublicChat"))
+        if (!builder.TryAddFeature(PublicChatRoute.Feature))
         {
             return builder;
         }
@@ -55,7 +61,7 @@ public static class PublicChatExtensions
 
         return builder.MapRoutes(endpoints =>
         {
-            endpoints.MapPublicChat();
+            endpoints.MapPublicChat(throughTheDesk: builder.HasFeature(DeskExtensions.Feature));
             endpoints.MapWidgetSettings(builder.Configuration);
         });
     }

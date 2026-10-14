@@ -54,7 +54,8 @@ internal static class ThreadTestHost
     /// <summary>Names a Visitor in the header.</summary>
     public static string VisitorHeader(string key) => VisitorPrefix + key;
 
-    private static ClaimsPrincipal? CallerOf(HttpRequest request)
+    /// <summary>Signs a request in as whoever its <see cref="CallerHeader"/> names.</summary>
+    public static ClaimsPrincipal? CallerOf(HttpRequest request)
     {
         var who = request.Headers[CallerHeader].ToString();
 

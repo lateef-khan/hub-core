@@ -9,7 +9,7 @@ using HubCore.Handoffs.Bot;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
-/// <summary>What Hub Core adds to AgentCore's options: the tools its features bind and the hooks they need.</summary>
+/// <summary>What Hub Core adds to AgentCore's options: the tools its features bind.</summary>
 public static class HubAgentCoreExtensions
 {
     /// <summary>
@@ -72,20 +72,6 @@ public static class HubAgentCoreExtensions
                     ToolCallScope scope,
                     CancellationToken cancellationToken)
                     => InScopeAsync<TransferToStaffTool, string>(services, tool => tool.AskAsync(department, scope.Channel, cancellationToken)));
-    }
-
-    /// <summary>
-    /// Adds the hooks Hub Core needs on every host: <c>EntryAgentHook</c>, which picks the Agent for a route that names
-    /// none. The hooks of a feature come with the feature: the thread ownership hook with <c>AddThreads</c>, the hook that
-    /// puts each phone call on its Desk thread with <c>AddPhone</c>.
-    /// </summary>
-    /// <param name="options">The options being filled.</param>
-    /// <returns>The same options.</returns>
-    public static AgentCoreOptions UseHubHooks(this AgentCoreOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-
-        return options.UseHooks<EntryAgentHook>();
     }
 
     /// <summary>Runs one call of a scoped tool in a scope of its own.</summary>

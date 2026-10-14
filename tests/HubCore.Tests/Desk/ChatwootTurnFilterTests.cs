@@ -30,7 +30,7 @@ namespace HubCore.Tests.Desk;
 /// Chatwoot's: conversation 18 (<c>e86f9a8c-…</c>) is pending and holds "My treadmill belt slips."
 /// (95), a bot answer (96), and a staff reply (98); conversation 20 (<c>450b5ac6-…</c>) is open.
 /// </summary>
-public sealed class ChatwootTurnMiddlewareTests
+public sealed class ChatwootTurnFilterTests
 {
     private const string Route = "/v1/public/main/agui";
     private const string VisitorKey = "probe-visitor-key-1";
@@ -204,7 +204,6 @@ public sealed class ChatwootTurnMiddlewareTests
                     })
                     .Configure(app =>
                     {
-                        app.UseChatwootTurn(Route);
                         app.UseRouting();
                         app.UseEndpoints(endpoints => endpoints.MapPost(Route, async (HttpContext http) =>
                         {
@@ -217,7 +216,7 @@ public sealed class ChatwootTurnMiddlewareTests
                             await conversations.AppendMessageAsync(conversationId, new ChatMessage(ChatRole.Assistant, Answer), Cancel);
 
                             return Results.Ok("ran");
-                        }));
+                        }).AddEndpointFilter(new ChatwootTurnFilter()));
                     }))
                 .StartAsync(Cancel);
 

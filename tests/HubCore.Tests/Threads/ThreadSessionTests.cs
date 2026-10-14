@@ -18,12 +18,11 @@ using Xunit;
 namespace HubCore.Tests.Threads;
 
 /// <summary>
-/// The door in front of the Responses endpoint: a turn may name only a thread the caller owns.
+/// The door on the Responses endpoint: a turn may name only a thread the caller owns.
 /// </summary>
 public sealed class ThreadSessionTests
 {
     private const string Responses = "/v1/chat/responses";
-    private const string PublicResponses = "/v1/public/main/responses";
 
     [Fact]
     public async Task ATurnThatNamesNoThreadIsLetThrough()
@@ -82,18 +81,6 @@ public sealed class ThreadSessionTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    [Fact]
-    public async Task TheWidgetsOwnRouteIsNotTouched()
-    {
-        await using var world = await World.StartAsync();
-
-        // Nobody behind the public bubble is signed in, so there is no principal to check a claim
-        // against. Guarding that route would close it to everyone.
-        var response = await world.PostPublicAsync(conversation: "anything at all");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
     private sealed class World : IAsyncDisposable
     {
         public const string OwnerSubject = "user_owner";
@@ -148,20 +135,6 @@ public sealed class ThreadSessionTests
             return Client.SendAsync(request, TestContext.Current.CancellationToken);
         }
 
-        public Task<HttpResponseMessage> PostPublicAsync(string? conversation)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Post, PublicResponses);
-
-            request.Content = JsonContent.Create(new
-            {
-                input = "hello",
-                stream = false,
-                conversation,
-            });
-
-            return Client.SendAsync(request, TestContext.Current.CancellationToken);
-        }
-
         public static async Task<World> StartAsync()
         {
             InMemoryConversationStore store = new();
@@ -175,13 +148,9 @@ public sealed class ThreadSessionTests
                 app =>
                 {
                     app.UseAuthentication();
-                    app.UseThreadSessions(Responses);
                     app.UseRouting();
                     app.UseEndpoints(endpoints =>
-                    {
-                        endpoints.MapPost(Responses, () => Results.Ok("ran"));
-                        endpoints.MapPost(PublicResponses, () => Results.Ok("ran"));
-                    });
+                        endpoints.MapPost(Responses, () => Results.Ok("ran")).AddEndpointFilter(new ThreadSessionFilter()));
                 });
 
             return new World(host, store);

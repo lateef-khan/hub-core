@@ -104,7 +104,6 @@ public sealed class ThreadOwnerHookTests
                     {
                         options.Configuration = ConfigurationLoader.LoadYaml(Document);
                         options.UseChatClients(_ => new NoModels());
-                        options.UseHubHooks();
                     });
                 },
                 app =>
@@ -112,11 +111,7 @@ public sealed class ThreadOwnerHookTests
                     app.UseAuthentication();
                     app.UseRouting();
                     app.UseAuthorization();
-                    app.UseEndpoints(endpoints =>
-                    {
-                        endpoints.MapHubCore();
-                        endpoints.MapAgUi(HubRoutes.ChatAgUiPattern);
-                    });
+                    app.UseEndpoints(endpoints => endpoints.MapHubCore());
                 });
 
             return new World(host);

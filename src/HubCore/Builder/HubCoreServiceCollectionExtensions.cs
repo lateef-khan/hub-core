@@ -12,8 +12,9 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class HubCoreServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds Hub Core with <see cref="ClaimsCallerReader"/> as the Caller reader, and a startup check that stops the
-    /// host when an added feature needs a port nobody registered.
+    /// Adds Hub Core with <see cref="ClaimsCallerReader"/> as the Caller reader, and two startup checks that stop the
+    /// host: one when an added feature needs a port nobody registered, one when an AgentCore chat route is mapped
+    /// anywhere but on the routes <c>MapHubCore</c> maps.
     /// </summary>
     /// <param name="services">The host's services.</param>
     /// <param name="configuration">The host's configuration.</param>
@@ -26,6 +27,7 @@ public static class HubCoreServiceCollectionExtensions
         HubCoreRegistry.Of(services);
         services.TryAddSingleton<ICallerReader, ClaimsCallerReader>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, HubCorePortCheck>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStartupFilter, AgentCoreRouteCheck>());
 
         return new HubCoreBuilder(services, configuration);
     }

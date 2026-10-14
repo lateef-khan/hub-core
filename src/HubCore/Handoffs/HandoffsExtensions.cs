@@ -16,7 +16,7 @@ public static class HandoffsExtensions
     /// <summary>
     /// Adds the tools that hand a chat to staff in the Desk: <c>request_human</c>, <c>business_hours</c>,
     /// <c>known_contact</c>, <c>check_contact</c>, <c>list_teams</c>, and <c>list_contact_fields</c>. They are bound to
-    /// the Agent by <c>UseHubTools</c>. It adds the Desk, and reads <see cref="CallbackOptions"/> from the
+    /// the Agent by <c>UseHubTools</c>. It adds the Desk and the cache (<c>AddCache</c>), and reads <see cref="CallbackOptions"/> from the
     /// <c>Callback</c> section. When <see cref="PhoneExtensions.AddPhone"/> is also added, it adds the handlers that
     /// post the ring note and give a waiting conversation to whoever called back, for the Implementation's phone client
     /// to call from a scope per call event; the host then needs a Person directory and a Linked user store.
@@ -32,7 +32,8 @@ public static class HandoffsExtensions
             return builder;
         }
 
-        builder.AddDesk().AddVisitorPhone().AddCallbackOptions().AddBusinessHours();
+        // The ring note and the call back are told apart from their repeats through the cache, so it must be a real one.
+        builder.AddCache().AddDesk().AddVisitorPhone().AddCallbackOptions().AddBusinessHours();
         builder.RequirePort<IPersonDirectory>(Feature, PhoneExtensions.Feature);
         builder.RequirePort<ILinkedUserStore>(Feature, PhoneExtensions.Feature);
 

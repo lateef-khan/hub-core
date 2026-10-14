@@ -65,6 +65,7 @@ internal sealed class ThreadWorld : IAsyncDisposable
             services =>
             {
                 services.AddHubCore(new ConfigurationBuilder().Build()).AddThreads();
+                services.AddSingleton<IEntryAgentPicker>(new FakeEntryAgentPicker("main"));
                 services.AddSingleton<IConversations>(store);
                 services.AddSingleton<IConversationTitler>(new SpellingTitler(store));
             },

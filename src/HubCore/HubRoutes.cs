@@ -1,13 +1,14 @@
-using AgentCore.AspNetCore.Endpoints;
-
 namespace HubCore;
 
-/// <summary>The routes Hub Core's features map and match on.</summary>
-internal static class HubRoutes
+/// <summary>
+/// The routes of the signed-in chat and the thread list. <c>MapHubCore</c> maps them when <c>AddThreads</c> is added;
+/// the web chat posts to <see cref="ChatAgUiPattern"/>.
+/// </summary>
+public static class HubRoutes
 {
     /// <summary>
-    /// The Responses route a signed-in Caller reaches. The chat runs on <see cref="ChatAgUiPattern"/>; AgentCore maps
-    /// this route too, so it keeps the same entry rule and owner check.
+    /// The Responses route a signed-in Caller reaches. The chat runs on <see cref="ChatAgUiPattern"/>; this route keeps
+    /// the same entry rule, and a turn on it may name only a thread the Caller owns.
     /// </summary>
     public const string ChatResponsesPattern = "/v1/chat/responses";
 
@@ -18,21 +19,5 @@ internal static class HubRoutes
     public const string ThreadsPattern = "/v1/threads";
 
     /// <summary>What AgentCore's AG-UI thread routes start with.</summary>
-    public const string ThreadRoutePrefix = "/agui/threads/";
-
-    /// <summary>
-    /// The one path a route with <c>{entry}</c> answers on for an entry, so a door that matches by path reads the same
-    /// route the endpoint is mapped on.
-    /// </summary>
-    /// <param name="pattern">A route that carries <c>{entry}</c>.</param>
-    /// <param name="entry">The AgentCore entry to fill in.</param>
-    /// <returns>The pattern, with the entry filled in.</returns>
-    public static string RouteOf(string pattern, string entry)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(pattern);
-        ArgumentException.ThrowIfNullOrEmpty(entry);
-
-        return pattern.Replace(
-            "{" + ResponsesEndpointRouteBuilderExtensions.EntryRouteParameter + "}", entry, StringComparison.Ordinal);
-    }
+    internal const string ThreadRoutePrefix = "/agui/threads/";
 }

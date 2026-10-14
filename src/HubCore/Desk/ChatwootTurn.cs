@@ -4,7 +4,7 @@ namespace HubCore.Desk;
 
 /// <summary>
 /// The names an AI turn on a Chatwoot conversation goes by: the headers the widget sends
-/// <see cref="ChatwootTurnMiddleware"/>, and the AgentCore id of the AI's copy.
+/// <see cref="ChatwootTurnFilter"/>, and the AgentCore id of the AI's copy.
 /// </summary>
 internal static class ChatwootTurn
 {

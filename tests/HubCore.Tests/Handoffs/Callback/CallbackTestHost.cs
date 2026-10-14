@@ -3,6 +3,7 @@ using HubCore.Tests.Desk;
 using HubCore.TestKit;
 using HubCore.TestKit.Fakes;
 
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HubCore.Tests.Handoffs.Callback;
@@ -37,7 +38,8 @@ internal sealed class CallbackTestHost : IAsyncDisposable
 
     public CallbackCalled CallbackCalled => Handler<CallbackCalled>();
 
-    public static CallbackTestHost Start(HttpMessageHandler wire, IReadOnlyDictionary<string, string?>? settings = null)
+    public static CallbackTestHost Start(
+        HttpMessageHandler wire, IReadOnlyDictionary<string, string?>? settings = null, HybridCache? cache = null)
     {
         var phone = new FakePhoneSystem();
         var people = new FakePersonDirectory();
@@ -52,7 +54,8 @@ internal sealed class CallbackTestHost : IAsyncDisposable
                 hub.Services.AddSingleton<ILinkedUserStore>(links);
             },
             phone: phone,
-            settings: settings);
+            settings: settings,
+            cache: cache);
 
         return new CallbackTestHost(host, phone, people, links);
     }

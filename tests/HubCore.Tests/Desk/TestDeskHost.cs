@@ -6,6 +6,7 @@ using HubCore.Builder;
 using HubCore.TestKit;
 using HubCore.TestKit.Fakes;
 
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,12 +36,14 @@ internal sealed class TestDeskHost : IAsyncDisposable
     /// <param name="now">The clock, or <see langword="null"/> for the system's.</param>
     /// <param name="phone">The Phone System, or <see langword="null"/> for none.</param>
     /// <param name="settings">Settings on top of the defaults.</param>
+    /// <param name="cache">The cache registered before the features, or <see langword="null"/> for a test cache.</param>
     public static TestDeskHost Start(
         HttpMessageHandler wire,
         Action<IHubCoreBuilder> features,
         DateTimeOffset? now = null,
         IPhoneSystem? phone = null,
-        IReadOnlyDictionary<string, string?>? settings = null)
+        IReadOnlyDictionary<string, string?>? settings = null,
+        HybridCache? cache = null)
     {
         var all = new Dictionary<string, string?>
         {
@@ -59,7 +62,7 @@ internal sealed class TestDeskHost : IAsyncDisposable
 
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddSingleton(TestHybridCache.Create());
+        services.AddSingleton(cache ?? TestHybridCache.Create());
         services.AddSingleton<IConversations>(new Conversations(new InMemoryConversationStore(), blobs: null));
         services.AddSingleton<TimeProvider>(now is { } fixedNow ? new TestTimeProvider(fixedNow) : TimeProvider.System);
         services.ConfigureHttpClientDefaults(client => client.ConfigurePrimaryHttpMessageHandler(() => wire));
