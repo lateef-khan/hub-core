@@ -1,1 +1,9 @@
 docs/superpowers/sdd/
+
+bin/
+obj/
+artifacts/
+node_modules/
+TestResults/
+.vs/
+*.user

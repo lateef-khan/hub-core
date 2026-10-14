@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="../AgentCore/src/AgentCore.Application/AgentCore.Application.csproj" />
+  <Project Path="../AgentCore/src/AgentCore.AspNetCore/AgentCore.AspNetCore.csproj" />
+  <Project Path="../AgentCore/src/AgentCore.Domain/AgentCore.Domain.csproj" />
+  <Project Path="../AgentCore/src/AgentCore.Hosting/AgentCore.Hosting.csproj" />
+  <Project Path="../AgentCore/src/AgentCore.Infrastructure/AgentCore.Infrastructure.csproj" />
+</Solution>
