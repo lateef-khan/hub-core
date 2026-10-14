@@ -23,7 +23,8 @@ public interface ILinkedApp
 
     /// <summary>
     /// Makes the Person's user in the app, or adopts the user that already has <paramref name="email"/>: the Person
-    /// proved that email when they signed in, so that user is theirs.
+    /// proved that email when they signed in, so that user is theirs. Adopting a user that
+    /// <see cref="RemoveUserAsync"/> turned off turns it back on, since the Person has just been given the app.
     /// </summary>
     /// <param name="name">The Person's full name.</param>
     /// <param name="email">The Person's email.</param>

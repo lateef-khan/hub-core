@@ -3,7 +3,7 @@ using HubCore.Launcher;
 namespace HubCore.Tests.Launcher;
 
 /// <summary>A Linked app that answers from memory and records what it was asked.</summary>
-internal sealed class FakeLinkedApp(string app, string name, string tileUrl = "") : ILinkedApp
+internal sealed class FakeLinkedApp(string app, string name, string? tileUrl = null) : ILinkedApp
 {
     private readonly List<string> calls = [];
     private readonly Lock gate = new();
@@ -12,7 +12,7 @@ internal sealed class FakeLinkedApp(string app, string name, string tileUrl = ""
 
     public string Name { get; } = name;
 
-    public string TileUrl { get; } = string.IsNullOrEmpty(tileUrl) ? $"https://{app}.example.test/app" : tileUrl;
+    public string TileUrl { get; } = tileUrl ?? $"https://{app}.example.test/app";
 
     /// <summary>The id <see cref="CreateUserAsync"/> returns.</summary>
     public string NewUserId { get; init; } = $"{app}-user";

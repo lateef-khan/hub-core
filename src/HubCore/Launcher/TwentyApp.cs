@@ -30,7 +30,11 @@ internal sealed class TwentyApp(TwentyHubClient crm, IOptions<TwentyHubOptions> 
     }
 
     /// <inheritdoc />
-    /// <remarks>The add-on adopts a CRM user with this email and leaves its password and role as they are.</remarks>
+    /// <remarks>
+    /// The add-on adopts a CRM user with this email and leaves its password and role as they are. The CRM has no
+    /// turned-off state: a member <see cref="RemoveUserAsync"/> took out of the workspace is added back with the
+    /// workspace's default role, or made again if the CRM deleted the user.
+    /// </remarks>
     public async Task<string> CreateUserAsync(string name, string email, CancellationToken cancellationToken)
     {
         var (firstName, lastName) = SplitName(name);
@@ -55,7 +59,7 @@ internal sealed class TwentyApp(TwentyHubClient crm, IOptions<TwentyHubOptions> 
     /// <summary>Splits a full name at its first space: the first word is the first name, the rest the last name.</summary>
     /// <param name="name">The full name.</param>
     /// <returns>The first and last name; a one-word name has an empty last name.</returns>
-    public static (string FirstName, string LastName) SplitName(string name)
+    internal static (string FirstName, string LastName) SplitName(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
 

@@ -71,7 +71,7 @@ internal static class HubEndpoints
         }
 
         tiles.AddRange(linkedApps
-            .Where(app => app.App != HubApps.Desk && ready.Contains(app.App) && !string.IsNullOrWhiteSpace(app.TileUrl))
+            .Where(app => ready.Contains(app.App) && !string.IsNullOrWhiteSpace(app.TileUrl))
             .Select(app => new HubTile(app.App, app.Name, app.TileUrl)));
 
         if (http.RequestServices.GetService<ILauncherTiles>() is { } own)

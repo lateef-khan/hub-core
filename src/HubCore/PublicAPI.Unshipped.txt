@@ -45,7 +45,6 @@ HubCore.Hosting.WidgetCspOptions.AllowedOrigins.set -> void
 HubCore.Hosting.WidgetCspOptions.Path.get -> string!
 HubCore.Hosting.WidgetCspOptions.Path.set -> void
 HubCore.Hosting.WidgetCspOptions.WidgetCspOptions() -> void
-HubCore.HubRoutes
 HubCore.Launcher.HubApps
 HubCore.Launcher.HubOptions
 HubCore.Launcher.HubOptions.ChatPath.get -> string!
@@ -142,9 +141,6 @@ const HubCore.Handoffs.Bot.CallbackOptions.SectionName = "Callback" -> string!
 const HubCore.Handoffs.Model.VisitorPhoneOptions.SectionName = "VisitorPhone" -> string!
 const HubCore.Hosting.ProxyHeaderOptions.SectionName = "ProxyHeaders" -> string!
 const HubCore.Hosting.WidgetCspOptions.SectionName = "Widget" -> string!
-const HubCore.HubRoutes.ChatAgUiPattern = "/v1/chat/agui" -> string!
-const HubCore.HubRoutes.ChatResponsesPattern = "/v1/chat/responses" -> string!
-const HubCore.HubRoutes.ThreadsPattern = "/v1/threads" -> string!
 const HubCore.Launcher.HubApps.Desk = "desk" -> string!
 const HubCore.Launcher.HubOptions.SectionName = "Hub" -> string!
 const HubCore.PublicChat.PublicChatOptions.SectionName = "PublicChat" -> string!
@@ -178,3 +174,7 @@ static Microsoft.Extensions.DependencyInjection.PhoneExtensions.AddPhone(this Hu
 static Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions.AddProxyHeaders(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.PublicChatExtensions.AddPublicChat(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.ThreadsExtensions.AddThreads(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
+HubCore.HubRoutes
+const HubCore.HubRoutes.ChatAgUiPattern = "/v1/chat/agui" -> string!
+const HubCore.HubRoutes.ChatResponsesPattern = "/v1/chat/responses" -> string!
+const HubCore.HubRoutes.ThreadsPattern = "/v1/threads" -> string!

@@ -86,6 +86,17 @@ public sealed class HubEndpointsTests
     }
 
     [Fact]
+    public async Task ALinkedAppWithNoTileUrlDrawsNoTileButStillSignsIn()
+    {
+        await using var world = await World.StartAsync(
+            links: [new LinkedUser(Me, "erp", "erp-7", Ready: true)],
+            linkedApps: [new FakeLinkedApp("erp", "ERP", tileUrl: string.Empty)]);
+
+        Assert.Equal(["chat"], (await world.AppsAsync()).Tiles.Select(tile => tile.Id));
+        Assert.Equal(HttpStatusCode.OK, (await world.SignInAsync("erp")).StatusCode);
+    }
+
+    [Fact]
     public async Task AHostWithNoLinkedAppsListsTheChatTheDeskAndItsOwnTiles()
     {
         await using var world = await World.StartAsync(

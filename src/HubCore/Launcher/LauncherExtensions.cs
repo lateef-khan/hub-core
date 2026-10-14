@@ -6,6 +6,7 @@ using HubCore.Resilience;
 using HubCore.Twenty.SignIn;
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -22,7 +23,8 @@ public static class LauncherExtensions
     /// <c>Chatwoot:BaseUrl</c> and <c>Chatwoot:AccountId</c>. Needs a Caller reader, an entry Agent picker, a Linked
     /// user store and a Person directory. A Visitor and an anonymous request are refused with 401. The Implementation
     /// puts <c>UseHubHost</c> in its pipeline and maps <c>MapHubPage</c> last. Linked apps are added with their own
-    /// calls, such as <see cref="AddTwentyApp"/>, or as an <see cref="ILinkedApp"/> registered in the services.
+    /// calls, such as <see cref="AddTwentyApp"/>, or as an <see cref="ILinkedApp"/> registered in the services. The host stops at startup when two
+    /// Linked apps share an id or one uses <c>desk</c>.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
     /// <returns>The same builder.</returns>
@@ -52,6 +54,7 @@ public static class LauncherExtensions
 
         builder.Services.AddScoped<DeskUsers>();
         builder.Services.AddScoped<DeskAppSignIn>();
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, LinkedAppCheck>());
         builder.Services.AddScoped(services => new LinkPerson(
             services.GetRequiredService<ILinkedUserStore>(),
             services.GetRequiredService<IPersonDirectory>(),

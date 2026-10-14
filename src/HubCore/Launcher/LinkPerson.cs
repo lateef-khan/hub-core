@@ -180,7 +180,7 @@ public sealed class LinkPerson
     }
 
     private ILinkedApp LinkedApp(string app)
-        => linkedApps.FirstOrDefault(linked => linked.App == app && app != HubApps.Desk)
+        => linkedApps.FirstOrDefault(linked => linked.App == app)
             ?? throw new ArgumentOutOfRangeException(nameof(app), app, "no Linked app has this id.");
 
     private async Task SaveAsync(LinkedUser link, CancellationToken cancellationToken)
