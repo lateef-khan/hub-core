@@ -1,0 +1,11 @@
+# The company's Chatwoot image. To update Chatwoot, change the tag and redeploy.
+# The -ce tag is the MIT community edition, without the separately licensed enterprise folder.
+# Put small patches below the FROM line only when config and the API cannot do the job.
+FROM chatwoot/chatwoot:v4.18.0-ce
+
+# Required: closes a hole in Chatwoot's public contact API. See README.md.
+COPY initializers/hub_public_contact_guard.rb /app/config/initializers/
+
+# Optional: lets the Hub frame Desk, sends anyone not signed in to the Hub, and adds /hub/sign-out.
+# Needs HUB_ORIGIN and HUB_LOGIN_URL in the container's environment.
+COPY initializers/hub_glue.rb /app/config/initializers/
