@@ -1,6 +1,7 @@
 using HubCore.Builder;
 using HubCore.Chatwoot;
 using HubCore.Desk;
+using HubCore.Resilience;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -74,7 +75,7 @@ public static class DeskExtensions
             options.BaseUrl = shared[nameof(ChatwootOptions.BaseUrl)] ?? string.Empty;
             options.AccountId = shared.GetValue<int>(nameof(ChatwootOptions.AccountId));
             shared.GetSection(section).Bind(options);
-        });
+        }).AddSafeRetries();
 
         var token = platform ? nameof(ChatwootOptions.PlatformToken) : nameof(ChatwootOptions.ApiAccessToken);
 

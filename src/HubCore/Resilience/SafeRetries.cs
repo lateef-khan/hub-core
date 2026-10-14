@@ -1,0 +1,17 @@
+using Microsoft.Extensions.Http.Resilience;
+
+namespace HubCore.Resilience;
+
+internal static class SafeRetries
+{
+    /// <summary>
+    /// Adds the standard resilience handler (timeouts, a circuit breaker, retries) to an outgoing client, with retries
+    /// for safe calls only. A POST that timed out may have reached the server, so a retry could do its work twice.
+    /// </summary>
+    public static IHttpClientBuilder AddSafeRetries(this IHttpClientBuilder client)
+    {
+        client.AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());
+
+        return client;
+    }
+}

@@ -215,6 +215,14 @@ reference it; copy a fake if you need one.
 Hub Core talks to the company's own Chatwoot. The company builds that image and copies the Hub
 files into it. See [desk-image/README.md](desk-image/README.md); the contact guard is required.
 
+## Retries
+
+Hub Core retries safe calls (GET and the like, not POST) on the clients it registers, the Desk's and
+the CRM sign-in's, with the standard resilience handler from `Microsoft.Extensions.Http.Resilience`.
+A POST that timed out may already have posted, so it is never retried. The `HubCore.Chatwoot` and
+`HubCore.Twenty.SignIn` SDKs add no policy: a host that registers their clients itself adds its own
+(`AddChatwootClient(...)` returns the `IHttpClientBuilder` for it).
+
 ## Configuration
 
 Sections are bound from the `IConfiguration` given to `AddHubCore`. Environment variables use `__`

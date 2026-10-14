@@ -2,6 +2,7 @@ using HubCore;
 using HubCore.Builder;
 using HubCore.Desk;
 using HubCore.Launcher;
+using HubCore.Resilience;
 using HubCore.Twenty.SignIn;
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -80,7 +81,7 @@ public static class LauncherExtensions
             return builder;
         }
 
-        builder.Services.AddTwentyHubClient(builder.Configuration);
+        builder.Services.AddTwentyHubClient(builder.Configuration).AddSafeRetries();
         builder.Services.AddScoped<CrmUsers>();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IHubAppSignIn, CrmAppSignIn>());
         builder.Services.AddOptions<HubOptions>().PostConfigure<IOptions<TwentyHubOptions>>((hub, twenty) =>
