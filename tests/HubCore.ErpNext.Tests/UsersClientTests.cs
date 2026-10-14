@@ -1,0 +1,140 @@
+using System.Net;
+using System.Text.Json;
+using System.Web;
+
+using HubCore.ErpNext.Models;
+using HubCore.TestKit;
+
+using Xunit;
+
+using static HubCore.ErpNext.Tests.TestErpNext;
+
+namespace HubCore.ErpNext.Tests;
+
+/// <summary>The user calls at the wire. The replies are hand-made in Frappe v16's documented REST shape.</summary>
+public sealed class UsersClientTests
+{
+    [Fact]
+    public async Task AUserIsFoundByEmailWithTheApiKeyAndAFilterOnTheEmail()
+    {
+        var wire = Replay("user_list_one");
+
+        var user = await Client(wire).Users.FindByEmailAsync("jw.hackett@example.test", Cancel);
+
+        Assert.Equal("jw.hackett@example.test", user!.Name);
+        Assert.True(user.Enabled);
+        var request = Assert.Single(wire.Requests);
+        Assert.Equal(("GET", Token), (request.Method, request.Authorization));
+        var url = new Uri(request.Url);
+        Assert.Equal($"{Api}/resource/User", url.GetLeftPart(UriPartial.Path));
+        var query = HttpUtility.ParseQueryString(url.Query);
+        Assert.Equal("""[["email","=","jw.hackett@example.test"]]""", query["filters"]);
+        Assert.Equal("""["name","email","enabled"]""", query["fields"]);
+    }
+
+    [Fact]
+    public async Task AUserTurnedOffIsFoundWithEnabledFalse()
+    {
+        var user = await Client(Replay("user_list_disabled")).Users.FindByEmailAsync("jw.hackett@example.test", Cancel);
+
+        Assert.False(user!.Enabled);
+    }
+
+    [Fact]
+    public async Task NoUserWithTheEmailIsNull()
+    {
+        var user = await Client(Replay("user_list_empty")).Users.FindByEmailAsync("ann.lee@example.test", Cancel);
+
+        Assert.Null(user);
+    }
+
+    [Fact]
+    public async Task AUserIsCreatedAsASystemUserWithNoRolesAndNoWelcomeMail()
+    {
+        var wire = Replay("user_created", HttpStatusCode.OK);
+
+        var user = await Client(wire).Users.CreateAsync(
+            new() { Email = "jw.hackett@example.test", FirstName = "JW", LastName = "Hackett" }, Cancel);
+
+        Assert.Equal("jw.hackett@example.test", user.Name);
+        Assert.True(user.Enabled);
+        var request = Assert.Single(wire.Requests);
+        Assert.Equal(("POST", $"{Api}/resource/User", Token), (request.Method, request.Url, request.Authorization));
+        Assert.Equal(
+            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","user_type":"System User","send_welcome_email":0}""",
+            request.Body);
+    }
+
+    [Fact]
+    public async Task ACreateForAnEmailERPNextHasThrowsWithTheConflictAndWhatFrappeSaid()
+    {
+        var wire = Replay("user_duplicate", HttpStatusCode.Conflict);
+
+        var thrown = await Assert.ThrowsAsync<ErpNextApiException>(
+            () => Client(wire).Users.CreateAsync(new() { Email = "jw.hackett@example.test", FirstName = "JW", LastName = "Hackett" }, Cancel));
+
+        Assert.Equal(HttpStatusCode.Conflict, thrown.StatusCode);
+        Assert.Contains("DuplicateEntryError", thrown.ResponseBody);
+    }
+
+    [Fact]
+    public async Task AUserIsTurnedOffWithAPutOfEnabledZero()
+    {
+        var wire = Replay("user_disabled");
+
+        var user = await Client(wire).Users.UpdateAsync("jw.hackett@example.test", new() { Enabled = false }, Cancel);
+
+        Assert.False(user.Enabled);
+        var request = Assert.Single(wire.Requests);
+        Assert.Equal(("PUT", Token), (request.Method, request.Authorization));
+        Assert.Equal("/api/resource/User/jw.hackett@example.test", Uri.UnescapeDataString(new Uri(request.Url).AbsolutePath));
+        Assert.Equal("""{"enabled":0}""", request.Body);
+    }
+
+    [Fact]
+    public async Task AUserIsTurnedBackOnWithAPutOfEnabledOne()
+    {
+        var wire = Replay("user_enabled");
+
+        var user = await Client(wire).Users.UpdateAsync("jw.hackett@example.test", new() { Enabled = true }, Cancel);
+
+        Assert.True(user.Enabled);
+        Assert.Equal("""{"enabled":1}""", Assert.Single(wire.Requests).Body);
+    }
+
+    [Fact]
+    public async Task AnUpdateOfAUserERPNextDoesNotHaveThrowsWithNotFound()
+    {
+        var wire = Replay("user_not_found", HttpStatusCode.NotFound);
+
+        var thrown = await Assert.ThrowsAsync<ErpNextApiException>(
+            () => Client(wire).Users.UpdateAsync("ghost@example.test", new() { Enabled = false }, Cancel));
+
+        Assert.Equal(HttpStatusCode.NotFound, thrown.StatusCode);
+        Assert.Contains("DoesNotExistError", thrown.ResponseBody);
+    }
+
+    [Fact]
+    public async Task ASuccessThatIsNotAFrappeReplayThrowsWithTheStatusAndBody()
+    {
+        // A sign-in page in front of ERPNext (Cloudflare Access, for one) answers 200 with a page.
+        var thrown = await Assert.ThrowsAsync<ErpNextApiException>(
+            () => Client(Replay("not_json")).Users.FindByEmailAsync("ann.lee@example.test", Cancel));
+
+        Assert.Equal(HttpStatusCode.OK, thrown.StatusCode);
+        Assert.Contains("502 Bad Gateway", thrown.ResponseBody);
+        Assert.IsAssignableFrom<JsonException>(thrown.InnerException);
+    }
+
+    [Fact]
+    public async Task ASuccessWithNoDataThrows()
+    {
+        var thrown = await Assert.ThrowsAsync<ErpNextApiException>(
+            () => Client(Replay("not_a_list")).Users.FindByEmailAsync("ann.lee@example.test", Cancel));
+
+        Assert.IsAssignableFrom<JsonException>(thrown.InnerException);
+    }
+
+    private static ReplayingHandler Replay(string payload, HttpStatusCode status = HttpStatusCode.OK)
+        => new(payload, status) { Folder = "ErpNext" };
+}
