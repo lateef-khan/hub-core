@@ -97,7 +97,8 @@ public static class LauncherExtensions
     /// <c>hub_sign_in</c> Frappe app that Hub Core ships in <c>erp-app/</c>: its tile opens <paramref name="path"/> on
     /// the site in the Launcher, signed in, for a Person with a ready Linked user there, and <see cref="LinkPerson"/>
     /// makes, adopts and turns off Frappe users. Call it once per app on the site; the site's settings are one
-    /// <see cref="FrappeOptions"/> section, <c>Frappe</c>. The sign-in
+    /// <see cref="FrappeOptions"/> section, <c>Frappe</c>. The apps share one Frappe user per Person (one
+    /// <see cref="ILinkedApp.UserGroup"/>), which is turned off only when the Person loses the last of them. The sign-in
     /// note carries <paramref name="id"/> as its <c>aud</c>; the site's <c>hub_apps</c> config must list it. The tile's
     /// address is <see cref="FrappeOptions.PublicUrl"/>, or <see cref="FrappeOptions.BaseUrl"/> when that is empty,
     /// followed by <paramref name="path"/>. Adds the Launcher. Its tile comes after those of the Linked apps added

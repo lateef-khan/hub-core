@@ -81,6 +81,7 @@ HubCore.Launcher.ILinkedApp.Name.get -> string!
 HubCore.Launcher.ILinkedApp.RemoveUserAsync(string! externalId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 HubCore.Launcher.ILinkedApp.SignInUrlAsync(HubCore.LinkedUser! linkedUser, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Uri?>!
 HubCore.Launcher.ILinkedApp.TileUrl.get -> string!
+HubCore.Launcher.ILinkedApp.UserGroup.get -> string?
 HubCore.Launcher.LinkPerson
 HubCore.Launcher.LinkPerson.RejoinDeskAsync(string! personId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 HubCore.Launcher.LinkPerson.RunAsync(string! personId, string! app, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.Launcher.LinkState>!

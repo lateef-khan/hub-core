@@ -14,6 +14,8 @@ internal sealed class FakeLinkedApp(string app, string name, string? tileUrl = n
 
     public string TileUrl { get; } = tileUrl ?? $"https://{app}.example.test/app";
 
+    public string? UserGroup { get; init; }
+
     /// <summary>The id <see cref="CreateUserAsync"/> returns.</summary>
     public string NewUserId { get; init; } = $"{app}-user";
 

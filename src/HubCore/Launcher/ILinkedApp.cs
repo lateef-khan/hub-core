@@ -15,6 +15,13 @@ public interface ILinkedApp
     /// <summary>Where the tile opens the app in the Launcher's frame. Empty draws no tile.</summary>
     string TileUrl { get; }
 
+    /// <summary>
+    /// The name shared by Linked apps whose users are one user in one outside app, such as two apps on one Frappe site,
+    /// or <see langword="null"/> when this app's users are its own. <see cref="LinkPerson"/> turns that user off only
+    /// when the Person has no Linked user left in any app of the group. Apps in one group must make users the same way.
+    /// </summary>
+    string? UserGroup => null;
+
     /// <summary>Makes a one-time link that signs the Linked user in to the app.</summary>
     /// <param name="linkedUser">The caller's own ready Linked user in <see cref="App"/>.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

@@ -4,7 +4,8 @@ namespace HubCore.Launcher;
 
 /// <summary>
 /// Stops the host before anything starts when two Linked apps share an id, or one uses the Desk's: tiles, sign-ins and
-/// Linked users are keyed by that id.
+/// Linked users are keyed by that id. It also stops when one user group holds apps of different kinds: they share one
+/// user, so they must make and turn it off the same way.
 /// </summary>
 internal sealed class LinkedAppCheck(IServiceScopeFactory scopes) : IHostedLifecycleService
 {
@@ -14,7 +15,8 @@ internal sealed class LinkedAppCheck(IServiceScopeFactory scopes) : IHostedLifec
 
         await using (scope.ConfigureAwait(false))
         {
-            var ids = scope.ServiceProvider.GetServices<ILinkedApp>().Select(app => app.App).ToList();
+            var apps = scope.ServiceProvider.GetServices<ILinkedApp>().ToList();
+            var ids = apps.Select(app => app.App).ToList();
 
             var problems = ids
                 .Where(id => id == HubApps.Desk)
@@ -25,6 +27,12 @@ internal sealed class LinkedAppCheck(IServiceScopeFactory scopes) : IHostedLifec
                     .GroupBy(id => id, StringComparer.Ordinal)
                     .Where(group => group.Count() > 1)
                     .Select(group => $"Hub Core: Linked app id \"{group.Key}\" is used twice."))
+                .Concat(apps
+                    .Where(app => app.UserGroup is not null)
+                    .GroupBy(app => app.UserGroup!, StringComparer.Ordinal)
+                    .Where(group => group.Select(app => app.GetType()).Distinct().Count() > 1)
+                    .Select(group =>
+                        $"Hub Core: Linked apps {string.Join(", ", group.Select(app => $"\"{app.App}\""))} share user group \"{group.Key}\" but are different kinds of app."))
                 .ToList();
 
             if (problems.Count > 0)

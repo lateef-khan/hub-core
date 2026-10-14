@@ -189,6 +189,41 @@ public sealed class FrappeAppTests
         Assert.Equal(["GET"], wire.Requests.Select(request => request.Method));
     }
 
+    // Review Focus 1: the Frappe user still stands behind the ERP, so it stays on.
+    [Fact]
+    public async Task APersonWithTheErpAndTheCrmWhoLosesTheCrmKeepsTheFrappeUserOn()
+    {
+        var wire = Replay();
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true), Cancel);
+        await links.SaveAsync(new LinkedUser(PersonId, "crm", "jw.hackett@example.test", Ready: true), Cancel);
+        await using var host = Start(wire, links, crm: true);
+
+        await host.Get<LinkPerson>().UnlinkAsync(PersonId, "crm", Cancel);
+
+        Assert.Empty(wire.Requests);
+        Assert.Equal([new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true)], links.All);
+    }
+
+    // Review Focus 2.
+    [Fact]
+    public async Task APersonWhoLosesTheLastFrappeAppHasTheFrappeUserTurnedOff()
+    {
+        var wire = Replay("frappe_user_disabled");
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true), Cancel);
+        await links.SaveAsync(new LinkedUser(PersonId, "crm", "jw.hackett@example.test", Ready: true), Cancel);
+        await using var host = Start(wire, links, crm: true);
+
+        await host.Get<LinkPerson>().UnlinkAsync(PersonId, "crm", Cancel);
+        await host.Get<LinkPerson>().UnlinkAsync(PersonId, "erp", Cancel);
+
+        var request = Assert.Single(wire.Requests);
+        Assert.Equal(("PUT", """{"enabled":0}"""), (request.Method, request.Body));
+        Assert.Equal("/api/resource/User/jw.hackett@example.test", Uri.UnescapeDataString(new Uri(request.Url).AbsolutePath));
+        Assert.Empty(links.All);
+    }
+
     private static ReplayingHandler Replay(params string[] payloads) => new(payloads) { Folder = "Launcher" };
 
     private static TestDeskHost Start(

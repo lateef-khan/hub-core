@@ -21,6 +21,9 @@ internal sealed class FrappeApp(string id, string name, string path, FrappeClien
     public string TileUrl => $"{options.Value.BrowserUrl}{path}";
 
     /// <inheritdoc />
+    public string UserGroup => $"frappe:{options.Value.BaseUrl.TrimEnd('/')}";
+
+    /// <inheritdoc />
     public Task<Uri?> SignInUrlAsync(LinkedUser linkedUser, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(linkedUser);

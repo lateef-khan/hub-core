@@ -13,7 +13,7 @@ using static HubCore.Tests.Launcher.TestLauncher;
 namespace HubCore.Tests.Launcher;
 
 /// <summary>
-/// What <c>AddLauncher</c> checks at startup: each Desk identity's own token, and one Linked app per id.
+/// What <c>AddLauncher</c> checks at startup: each Desk identity's own token, and one Linked app per id, one kind of app per user group.
 /// </summary>
 public sealed class LauncherWiringTests
 {
@@ -48,11 +48,30 @@ public sealed class LauncherWiringTests
         Assert.Equal("Hub Core: Linked app id \"desk\" is reserved for the Desk.", failure.Message);
     }
 
-    private static async Task<IHost> StartAsync(Dictionary<string, string?> settings, params FakeLinkedApp[] linkedApps)
+    [Fact]
+    public async Task OneUserGroupWithTwoKindsOfAppStopsTheHostNamingTheGroup()
+    {
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => StartAsync(
+                Settings(),
+                hub => hub.AddFrappeApp("erp", "ERP", "/desk"),
+                new FakeLinkedApp("crm", "CRM") { UserGroup = "frappe:http://erp.test" }));
+
+        Assert.Equal(
+            "Hub Core: Linked apps \"erp\", \"crm\" share user group \"frappe:http://erp.test\" but are different kinds of app.",
+            failure.Message);
+    }
+
+    private static Task<IHost> StartAsync(Dictionary<string, string?> settings, params FakeLinkedApp[] linkedApps)
+        => StartAsync(settings, plugs: null, linkedApps);
+
+    private static async Task<IHost> StartAsync(
+        Dictionary<string, string?> settings, Action<HubCore.Builder.IHubCoreBuilder>? plugs, params FakeLinkedApp[] linkedApps)
         => await new HostBuilder()
             .ConfigureServices(services =>
             {
-                services.AddHubCore(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()).AddLauncher();
+                var hub = services.AddHubCore(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()).AddLauncher();
+                plugs?.Invoke(hub);
 
                 foreach (var linkedApp in linkedApps)
                 {
