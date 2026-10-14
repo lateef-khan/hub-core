@@ -31,7 +31,7 @@ internal sealed class TransferToStaffTool(BusinessHoursTool hours, IOptions<Phon
 
         // Nobody answers a transferred call while the office is closed, and a call that rings out is a failed transfer.
         var office = await hours.ReadAsync(cancellationToken).ConfigureAwait(false);
-        
+
         if (!office.Open)
         {
             return $"The office is closed now; it opens {office.NextOpening ?? "on the next working day"}. {OfferCallBack}";

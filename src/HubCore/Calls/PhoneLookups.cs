@@ -32,7 +32,7 @@ internal sealed class PhoneLookups(IConversations conversations, TimeProvider ti
     public Task<string?> Start(string conversationId, Func<CancellationToken, Task<string?>> lookUp)
     {
         ArgumentException.ThrowIfNullOrEmpty(conversationId);
-        
+
         ArgumentNullException.ThrowIfNull(lookUp);
 
         var now = time.GetUtcNow();

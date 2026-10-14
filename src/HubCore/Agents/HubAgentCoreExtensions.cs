@@ -75,8 +75,9 @@ public static class HubAgentCoreExtensions
     }
 
     /// <summary>
-    /// Adds the hooks Hub Core needs: <c>EntryAgentHook</c>, which picks the Agent for a route that names none, and the
-    /// hook that puts each phone call on its Desk thread. The thread ownership hook comes with <c>AddThreads</c>.
+    /// Adds the hooks Hub Core needs on every host: <c>EntryAgentHook</c>, which picks the Agent for a route that names
+    /// none. The hooks of a feature come with the feature: the thread ownership hook with <c>AddThreads</c>, the hook that
+    /// puts each phone call on its Desk thread with <c>AddPhone</c>.
     /// </summary>
     /// <param name="options">The options being filled.</param>
     /// <returns>The same options.</returns>
@@ -84,9 +85,7 @@ public static class HubAgentCoreExtensions
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        return options
-            .UseHooks<EntryAgentHook>()
-            .UseHooks<ChatwootPhoneHook>();
+        return options.UseHooks<EntryAgentHook>();
     }
 
     /// <summary>Runs one call of a scoped tool in a scope of its own.</summary>

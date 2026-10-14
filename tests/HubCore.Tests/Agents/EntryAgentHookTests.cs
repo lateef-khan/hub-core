@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Security.Claims;
 
 using AgentCore.Application.Configuration.Parsing;
@@ -14,6 +15,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 using Xunit;
 
@@ -73,18 +75,41 @@ public sealed class EntryAgentHookTests
     [Fact]
     public async Task ARouteThatNamesItsEntryNeverAsksThePicker()
     {
-        var picker = new FakeEntryAgentPicker("main");
+        var picker = new FakeEntryAgentPicker(entry: null);
         await using var world = await World.StartAsync(picker);
 
-        var response = await world.Client.PostAsync("/v1/public/main/agui", content: null, TestContext.Current.CancellationToken);
+        // A picker that picks none refuses a route that names no entry (403). Here the turn runs, so it got past the entry gate.
+        var response = await world.Client.PostAsJsonAsync(
+            "/v1/public/main/agui",
+            new
+            {
+                threadId = "visitor-thread",
+                runId = "run-1",
+                messages = new[] { new { id = "u-1", role = "user", content = "hello" } },
+            },
+            TestContext.Current.CancellationToken);
 
-        Assert.NotEqual(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(0, picker.Picks);
     }
 
-    private sealed class World(IHost host) : IAsyncDisposable
+    [Fact]
+    public async Task ATurnInAHostWithoutPhoneCallsFaultsNoHook()
+    {
+        var picker = new FakeEntryAgentPicker("main");
+        await using var world = await World.StartAsync(picker);
+
+        var response = await world.TurnAsync();
+        _ = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain(world.Logs.Logger.Entries, entry => entry.Message.Contains("hook", StringComparison.OrdinalIgnoreCase) && entry.Level >= LogLevel.Warning);
+    }
+
+    private sealed class World(IHost host, CapturingLoggerProvider logs) : IAsyncDisposable
     {
         public const string OwnerId = "user_owner";
+
+        public CapturingLoggerProvider Logs { get; } = logs;
 
         public HttpClient Client { get; } = host.GetTestClient();
 
@@ -107,9 +132,11 @@ public sealed class EntryAgentHookTests
 
         public static async Task<World> StartAsync(FakeEntryAgentPicker picker)
         {
+            var logs = new CapturingLoggerProvider();
             var host = await ThreadTestHost.StartAsync(
                 services =>
                 {
+                    services.AddLogging(logging => logging.AddProvider(logs));
                     services.AddSingleton(TestHybridCache.Create());
                     services.AddSingleton<IEntryAgentPicker>(picker);
                     services.AddHubCore(new ConfigurationBuilder().Build()).AddThreads().AddPublicChat();
@@ -132,7 +159,7 @@ public sealed class EntryAgentHookTests
                     });
                 });
 
-            return new World(host);
+            return new World(host, logs);
         }
 
         public async ValueTask DisposeAsync()
