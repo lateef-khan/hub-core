@@ -237,7 +237,17 @@ Plugs Hub Core ships:
 | `AddErpNextApp()` | `erp`, named ERP | ERPNext with the `hub_sign_in` Frappe app and an API key; section `ErpNext` |
 
 An Implementation adds its own plug by registering an `ILinkedApp` in the services. The host stops
-at startup when two plugs share an id or one uses `desk`. An app the Hub cannot sign in to, such as
+at startup when two plugs share an id or one uses `desk`. It does not check a plug's id against
+`chat` or the ids of the Implementation's own tiles; tiles and frames are keyed by id, so keep them
+apart.
+
+The Hub signs a Person in to a Linked app only when that app's frame asks. So a framed visit to a
+Linked app by someone signed out there must land on the Implementation's sign-in page with
+`?app=<id>` (the Desk's `HUB_LOGIN_URL` and the ERP's `hub_login_url` do this). Framed, with the
+Person signed in to the Hub, that page posts `{ type: "hub:needs-sign-in", app: "<id>" }` to the
+Hub page, and the Launcher loads a one-time link from `POST /v1/hub/{app}/sign-in` in the frame. A
+link the app refuses should land on the same page: a second ask within 10 s shows the Launcher's
+"could not sign in" view instead of looping. An app the Hub cannot sign in to, such as
 a plain Twenty, is not a Linked app: give it a new-tab tile through `ILauncherTiles` (`HubTile`
 with `OpensInNewTab`).
 
@@ -250,6 +260,12 @@ sign-out waits the full 3 s.
 
 Hub Core talks to the company's own Chatwoot. The company builds that image and copies the Hub
 files into it. See [desk-image/README.md](desk-image/README.md); the contact guard is required.
+
+## The ERP app
+
+`AddErpNextApp()` needs the `hub_sign_in` Frappe app in the company's ERP image: the one-click
+sign-in, the sign-out page and the signed-out redirect to the Hub. See
+[erp-app/README.md](erp-app/README.md).
 
 ## Retries
 
