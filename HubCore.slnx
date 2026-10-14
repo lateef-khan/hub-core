@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/HubCore.Chatwoot/HubCore.Chatwoot.csproj" />
+    <Project Path="src/HubCore.Twenty.SignIn/HubCore.Twenty.SignIn.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HubCore.Chatwoot.Tests/HubCore.Chatwoot.Tests.csproj" />
+    <Project Path="tests/HubCore.Twenty.SignIn.Tests/HubCore.Twenty.SignIn.Tests.csproj" />
     <Project Path="tests/HubCore.TestKit/HubCore.TestKit.csproj" />
   </Folder>
 </Solution>

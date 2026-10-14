@@ -1,0 +1,21 @@
+#nullable enable
+HubCore.Twenty.SignIn.CrmRefusedException
+HubCore.Twenty.SignIn.CrmRefusedException.CrmRefusedException() -> void
+HubCore.Twenty.SignIn.CrmUnavailableException
+HubCore.Twenty.SignIn.CrmUnavailableException.CrmUnavailableException(System.Exception? inner = null) -> void
+HubCore.Twenty.SignIn.CrmUsers
+HubCore.Twenty.SignIn.CrmUsers.CreateUserAsync(string! name, string! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
+HubCore.Twenty.SignIn.CrmUsers.CrmUsers(System.Net.Http.HttpClient! http, Microsoft.Extensions.Options.IOptions<HubCore.Twenty.SignIn.TwentySignInOptions!>! twenty, System.TimeProvider! clock) -> void
+HubCore.Twenty.SignIn.CrmUsers.DeleteUserAsync(string! twentyUserId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Twenty.SignIn.CrmUsers.SignInUrl(string! twentyUserId) -> string!
+HubCore.Twenty.SignIn.TwentySignInOptions
+HubCore.Twenty.SignIn.TwentySignInOptions.BaseUrl.get -> string!
+HubCore.Twenty.SignIn.TwentySignInOptions.BaseUrl.set -> void
+HubCore.Twenty.SignIn.TwentySignInOptions.HubSecret.get -> string!
+HubCore.Twenty.SignIn.TwentySignInOptions.HubSecret.set -> void
+HubCore.Twenty.SignIn.TwentySignInOptions.TwentySignInOptions() -> void
+Microsoft.Extensions.DependencyInjection.TwentySignInServiceCollectionExtensions
+const HubCore.Twenty.SignIn.TwentySignInOptions.SectionName = "Twenty" -> string!
+static HubCore.Twenty.SignIn.CrmUnavailableException.NotSetUp() -> HubCore.Twenty.SignIn.CrmUnavailableException!
+static Microsoft.Extensions.DependencyInjection.TwentySignInServiceCollectionExtensions.AddTwentySignIn(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.TwentySignInServiceCollectionExtensions.AddTwentySignIn(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<HubCore.Twenty.SignIn.TwentySignInOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
