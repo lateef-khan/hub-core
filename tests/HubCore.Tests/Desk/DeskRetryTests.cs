@@ -10,6 +10,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http.Resilience;
 
+using Polly.Timeout;
+
 using Xunit;
 
 using static HubCore.Tests.Desk.TestDesk;
@@ -47,9 +49,46 @@ public sealed class DeskRetryTests
         Assert.Equal("POST", Assert.Single(wire.Requests).Method);
     }
 
+    [Fact]
+    public async Task ACallThatTimesOutThrowsAnHttpRequestExceptionWithTheTimeoutInside()
+    {
+        using var host = await StartAsync(new NeverAnswers(), ShortTimeouts);
+
+        var failure = await Assert.ThrowsAsync<HttpRequestException>(() => BotClient(host).Conversations.GetAsync(18, Cancel));
+
+        Assert.IsType<TimeoutRejectedException>(failure.InnerException);
+    }
+
+    [Fact]
+    public async Task ACallTheCallerCancelsStaysACancellation()
+    {
+        using var host = await StartAsync(new NeverAnswers(), ShortTimeouts);
+        using var caller = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => BotClient(host).Conversations.GetAsync(18, caller.Token));
+    }
+
+    private static void ShortTimeouts(HttpStandardResilienceOptions options)
+    {
+        options.Retry.MaxRetryAttempts = 1;
+        options.AttemptTimeout.Timeout = TimeSpan.FromMilliseconds(100);
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromMilliseconds(500);
+        options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(1);
+    }
+
+    private sealed class NeverAnswers : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+
+            throw new InvalidOperationException("Unreachable.");
+        }
+    }
+
     private static ChatwootClient BotClient(IHost host) => host.Services.GetRequiredKeyedService<ChatwootClient>(DeskIdentities.Bot);
 
-    private static async Task<IHost> StartAsync(HttpMessageHandler wire)
+    private static async Task<IHost> StartAsync(HttpMessageHandler wire, Action<HttpStandardResilienceOptions>? tune = null)
         => await new HostBuilder()
             .ConfigureServices(services =>
             {
@@ -57,7 +96,11 @@ public sealed class DeskRetryTests
                 services.ConfigureHttpClientDefaults(client => client.ConfigurePrimaryHttpMessageHandler(() => wire));
 
                 // Retries wait seconds by default; these tests wait for none.
-                services.Configure<HttpStandardResilienceOptions>("HubCore.Chatwoot:bot-standard", options => options.Retry.Delay = TimeSpan.Zero);
+                services.Configure<HttpStandardResilienceOptions>("HubCore.Chatwoot:bot-standard", options =>
+                {
+                    options.Retry.Delay = TimeSpan.Zero;
+                    tune?.Invoke(options);
+                });
             })
             .StartAsync(Cancel);
 }

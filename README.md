@@ -219,8 +219,9 @@ files into it. See [desk-image/README.md](desk-image/README.md); the contact gua
 
 Hub Core retries safe calls (GET and the like, not POST) on the clients it registers, the Desk's and
 the CRM sign-in's, with the standard resilience handler from `Microsoft.Extensions.Http.Resilience`.
-A POST that timed out may already have posted, so it is never retried. The `HubCore.Chatwoot` and
-`HubCore.Twenty.SignIn` SDKs add no policy: a host that registers their clients itself adds its own
+A POST that timed out may already have posted, so it is never retried. A timeout or an open circuit
+surfaces as an `HttpRequestException` (the inner exception says which), like any other failed call.
+The `HubCore.Chatwoot` and `HubCore.Twenty.SignIn` SDKs add no policy: a host that registers their clients itself adds its own
 (`AddChatwootClient(...)` returns the `IHttpClientBuilder` for it).
 
 ## Configuration
