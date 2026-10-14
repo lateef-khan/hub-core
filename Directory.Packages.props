@@ -10,6 +10,9 @@
     <!-- Match AgentCore's pin, or NuGet resolves an older transitive copy and every build warns about an assembly conflict. Bump alongside AgentCore. -->
     <PackageVersion Include="Microsoft.Extensions.AI" Version="10.10.0" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Options.DataAnnotations" Version="10.0.0" />
     <PackageVersion Include="libphonenumber-csharp" Version="9.0.39" />
     <PackageVersion Include="ZiggyCreatures.FusionCache" Version="2.8.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" />

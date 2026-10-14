@@ -1,0 +1,285 @@
+#nullable enable
+const HubCore.Chatwoot.ChatwootOptions.SectionName = "Chatwoot" -> string!
+HubCore.Chatwoot.ChatwootAgent
+HubCore.Chatwoot.ChatwootAgent.<Clone>$() -> HubCore.Chatwoot.ChatwootAgent!
+HubCore.Chatwoot.ChatwootAgent.ChatwootAgent(int Id, string! Name, string! Email) -> void
+HubCore.Chatwoot.ChatwootAgent.Deconstruct(out int Id, out string! Name, out string! Email) -> void
+HubCore.Chatwoot.ChatwootAgent.Email.get -> string!
+HubCore.Chatwoot.ChatwootAgent.Email.init -> void
+HubCore.Chatwoot.ChatwootAgent.Equals(HubCore.Chatwoot.ChatwootAgent? other) -> bool
+HubCore.Chatwoot.ChatwootAgent.Id.get -> int
+HubCore.Chatwoot.ChatwootAgent.Id.init -> void
+HubCore.Chatwoot.ChatwootAgent.Name.get -> string!
+HubCore.Chatwoot.ChatwootAgent.Name.init -> void
+HubCore.Chatwoot.ChatwootChannel
+HubCore.Chatwoot.ChatwootChannel.Phone = 1 -> HubCore.Chatwoot.ChatwootChannel
+HubCore.Chatwoot.ChatwootChannel.Web = 0 -> HubCore.Chatwoot.ChatwootChannel
+HubCore.Chatwoot.ChatwootClient
+HubCore.Chatwoot.ChatwootClient.AddContactToInboxAsync(int contactId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
+HubCore.Chatwoot.ChatwootClient.AssignAgentAsync(int conversationId, int agentId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Chatwoot.ChatwootClient.AssignTeamAsync(int conversationId, int teamId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Chatwoot.ChatwootClient.ChatwootClient(System.Net.Http.HttpClient! http, Microsoft.Extensions.Options.IOptions<HubCore.Chatwoot.ChatwootOptions!>! options) -> void
+HubCore.Chatwoot.ChatwootClient.CreateConversationAsync(int contactId, string! sourceId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.Chatwoot.ChatwootCreatedConversation!>!
+HubCore.Chatwoot.ChatwootClient.CreatePhoneContactAsync(string! name, string? e164, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.Chatwoot.ChatwootPhoneContact!>!
+HubCore.Chatwoot.ChatwootClient.FindInboxConversationAsync(int contactId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int?>!
+HubCore.Chatwoot.ChatwootClient.FindNewestNoteAsync(int conversationId, string! heading, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string?>!
+HubCore.Chatwoot.ChatwootClient.FindPhoneContactAsync(string! e164, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.Chatwoot.ChatwootPhoneContact?>!
+HubCore.Chatwoot.ChatwootClient.GetContactSourceIdAsync(int contactId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string?>!
+HubCore.Chatwoot.ChatwootClient.GetConversationAsync(int conversationId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.Chatwoot.ChatwootConversation!>!
+HubCore.Chatwoot.ChatwootClient.GetInboxAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.Chatwoot.ChatwootInbox!>!
+HubCore.Chatwoot.ChatwootClient.GetVisitorContactAsync(string! sourceId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.Chatwoot.ChatwootVisitorContact!>!
+HubCore.Chatwoot.ChatwootClient.HandToStaffAsync(int conversationId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Chatwoot.ChatwootClient.HasCallNoteAsync(string! marker, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+HubCore.Chatwoot.ChatwootClient.HasNoteAsync(int conversationId, string! sourceId, string! marker, System.DateTimeOffset notBefore, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+HubCore.Chatwoot.ChatwootClient.ListContactConversationsAsync(int contactId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HubCore.Chatwoot.ChatwootContactConversation!>!>!
+HubCore.Chatwoot.ChatwootClient.ListContactFieldsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HubCore.Chatwoot.ChatwootContactField!>!>!
+HubCore.Chatwoot.ChatwootClient.ListMessagesAsync(string! sourceId, int conversationId, int? before, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HubCore.Chatwoot.ChatwootMessage!>?>!
+HubCore.Chatwoot.ChatwootClient.ListTeamsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HubCore.Chatwoot.ChatwootTeam!>!>!
+HubCore.Chatwoot.ChatwootClient.PostLineAsync(int conversationId, string! content, bool fromCustomer, HubCore.Chatwoot.ChatwootChannel channel, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Chatwoot.ChatwootClient.PostNoteAsync(int conversationId, string! content, string? sourceId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Chatwoot.ChatwootClient.ResolveConversationAsync(int conversationId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Chatwoot.ChatwootClient.UpdateContactAttributesAsync(int contactId, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! values, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.Chatwoot.ChatwootContactUpdate!>!
+HubCore.Chatwoot.ChatwootClient.UpdateContactFieldAsync(int contactId, string! field, string! value, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.Chatwoot.ChatwootContactUpdate!>!
+HubCore.Chatwoot.ChatwootContactConversation
+HubCore.Chatwoot.ChatwootContactConversation.<Clone>$() -> HubCore.Chatwoot.ChatwootContactConversation!
+HubCore.Chatwoot.ChatwootContactConversation.ChatwootContactConversation(int Id, string! Status, System.DateTimeOffset LastActivityAt, HubCore.Chatwoot.ChatwootTeam? Team) -> void
+HubCore.Chatwoot.ChatwootContactConversation.Deconstruct(out int Id, out string! Status, out System.DateTimeOffset LastActivityAt, out HubCore.Chatwoot.ChatwootTeam? Team) -> void
+HubCore.Chatwoot.ChatwootContactConversation.Equals(HubCore.Chatwoot.ChatwootContactConversation? other) -> bool
+HubCore.Chatwoot.ChatwootContactConversation.Id.get -> int
+HubCore.Chatwoot.ChatwootContactConversation.Id.init -> void
+HubCore.Chatwoot.ChatwootContactConversation.LastActivityAt.get -> System.DateTimeOffset
+HubCore.Chatwoot.ChatwootContactConversation.LastActivityAt.init -> void
+HubCore.Chatwoot.ChatwootContactConversation.Open.get -> bool
+HubCore.Chatwoot.ChatwootContactConversation.Status.get -> string!
+HubCore.Chatwoot.ChatwootContactConversation.Status.init -> void
+HubCore.Chatwoot.ChatwootContactConversation.Team.get -> HubCore.Chatwoot.ChatwootTeam?
+HubCore.Chatwoot.ChatwootContactConversation.Team.init -> void
+HubCore.Chatwoot.ChatwootContactField
+HubCore.Chatwoot.ChatwootContactField.<Clone>$() -> HubCore.Chatwoot.ChatwootContactField!
+HubCore.Chatwoot.ChatwootContactField.ChatwootContactField(string! Key, string! Name, string! Type, string! Description) -> void
+HubCore.Chatwoot.ChatwootContactField.Deconstruct(out string! Key, out string! Name, out string! Type, out string! Description) -> void
+HubCore.Chatwoot.ChatwootContactField.Description.get -> string!
+HubCore.Chatwoot.ChatwootContactField.Description.init -> void
+HubCore.Chatwoot.ChatwootContactField.Equals(HubCore.Chatwoot.ChatwootContactField? other) -> bool
+HubCore.Chatwoot.ChatwootContactField.Key.get -> string!
+HubCore.Chatwoot.ChatwootContactField.Key.init -> void
+HubCore.Chatwoot.ChatwootContactField.Name.get -> string!
+HubCore.Chatwoot.ChatwootContactField.Name.init -> void
+HubCore.Chatwoot.ChatwootContactField.Type.get -> string!
+HubCore.Chatwoot.ChatwootContactField.Type.init -> void
+HubCore.Chatwoot.ChatwootContactUpdate
+HubCore.Chatwoot.ChatwootContactUpdate.<Clone>$() -> HubCore.Chatwoot.ChatwootContactUpdate!
+HubCore.Chatwoot.ChatwootContactUpdate.ChatwootContactUpdate(string? Refusal) -> void
+HubCore.Chatwoot.ChatwootContactUpdate.Deconstruct(out string? Refusal) -> void
+HubCore.Chatwoot.ChatwootContactUpdate.Equals(HubCore.Chatwoot.ChatwootContactUpdate? other) -> bool
+HubCore.Chatwoot.ChatwootContactUpdate.Refusal.get -> string?
+HubCore.Chatwoot.ChatwootContactUpdate.Refusal.init -> void
+HubCore.Chatwoot.ChatwootContactUpdate.WasSaved.get -> bool
+HubCore.Chatwoot.ChatwootConversation
+HubCore.Chatwoot.ChatwootConversation.<Clone>$() -> HubCore.Chatwoot.ChatwootConversation!
+HubCore.Chatwoot.ChatwootConversation.ChatwootConversation(int Id, System.Guid Uuid, string! Status, int ContactId) -> void
+HubCore.Chatwoot.ChatwootConversation.ContactId.get -> int
+HubCore.Chatwoot.ChatwootConversation.ContactId.init -> void
+HubCore.Chatwoot.ChatwootConversation.Deconstruct(out int Id, out System.Guid Uuid, out string! Status, out int ContactId) -> void
+HubCore.Chatwoot.ChatwootConversation.Equals(HubCore.Chatwoot.ChatwootConversation? other) -> bool
+HubCore.Chatwoot.ChatwootConversation.Id.get -> int
+HubCore.Chatwoot.ChatwootConversation.Id.init -> void
+HubCore.Chatwoot.ChatwootConversation.Pending.get -> bool
+HubCore.Chatwoot.ChatwootConversation.Status.get -> string!
+HubCore.Chatwoot.ChatwootConversation.Status.init -> void
+HubCore.Chatwoot.ChatwootConversationTags
+HubCore.Chatwoot.ChatwootConversationTags.AddLabelAsync(int conversationId, string! label, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Chatwoot.ChatwootConversationTags.ChatwootConversationTags(System.Net.Http.HttpClient! http, Microsoft.Extensions.Options.IOptions<HubCore.Chatwoot.ChatwootOptions!>! options) -> void
+HubCore.Chatwoot.ChatwootConversationTags.FindAsync(string! key, string! value, string! label, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<int>!>!
+HubCore.Chatwoot.ChatwootConversationTags.SetFieldAsync(int conversationId, string! key, string! value, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Chatwoot.ChatwootConversation.Uuid.get -> System.Guid
+HubCore.Chatwoot.ChatwootConversation.Uuid.init -> void
+HubCore.Chatwoot.ChatwootCreatedConversation
+HubCore.Chatwoot.ChatwootCreatedConversation.<Clone>$() -> HubCore.Chatwoot.ChatwootCreatedConversation!
+HubCore.Chatwoot.ChatwootCreatedConversation.ChatwootCreatedConversation(int Id, bool Fresh) -> void
+HubCore.Chatwoot.ChatwootCreatedConversation.Deconstruct(out int Id, out bool Fresh) -> void
+HubCore.Chatwoot.ChatwootCreatedConversation.Equals(HubCore.Chatwoot.ChatwootCreatedConversation? other) -> bool
+HubCore.Chatwoot.ChatwootCreatedConversation.Fresh.get -> bool
+HubCore.Chatwoot.ChatwootCreatedConversation.Fresh.init -> void
+HubCore.Chatwoot.ChatwootCreatedConversation.Id.get -> int
+HubCore.Chatwoot.ChatwootCreatedConversation.Id.init -> void
+HubCore.Chatwoot.ChatwootException
+HubCore.Chatwoot.ChatwootException.ChatwootException(string! message) -> void
+HubCore.Chatwoot.ChatwootInbox
+HubCore.Chatwoot.ChatwootInbox.<Clone>$() -> HubCore.Chatwoot.ChatwootInbox!
+HubCore.Chatwoot.ChatwootInbox.ChatwootInbox(string! TimeZone, bool WorkingHoursEnabled, System.Collections.Generic.IReadOnlyList<HubCore.Chatwoot.ChatwootWorkingDay!>! WorkingHours) -> void
+HubCore.Chatwoot.ChatwootInbox.Deconstruct(out string! TimeZone, out bool WorkingHoursEnabled, out System.Collections.Generic.IReadOnlyList<HubCore.Chatwoot.ChatwootWorkingDay!>! WorkingHours) -> void
+HubCore.Chatwoot.ChatwootInbox.Equals(HubCore.Chatwoot.ChatwootInbox? other) -> bool
+HubCore.Chatwoot.ChatwootInbox.TimeZone.get -> string!
+HubCore.Chatwoot.ChatwootInbox.TimeZone.init -> void
+HubCore.Chatwoot.ChatwootInbox.WorkingHoursEnabled.get -> bool
+HubCore.Chatwoot.ChatwootInbox.WorkingHoursEnabled.init -> void
+HubCore.Chatwoot.ChatwootInbox.WorkingHours.get -> System.Collections.Generic.IReadOnlyList<HubCore.Chatwoot.ChatwootWorkingDay!>!
+HubCore.Chatwoot.ChatwootInbox.WorkingHours.init -> void
+HubCore.Chatwoot.ChatwootMessage
+HubCore.Chatwoot.ChatwootMessage.<Clone>$() -> HubCore.Chatwoot.ChatwootMessage!
+HubCore.Chatwoot.ChatwootMessage.Channel.get -> HubCore.Chatwoot.ChatwootChannel
+HubCore.Chatwoot.ChatwootMessage.Channel.init -> void
+HubCore.Chatwoot.ChatwootMessage.ChatwootMessage(int Id, string? Content, HubCore.Chatwoot.ChatwootMessageType MessageType, HubCore.Chatwoot.ChatwootSender Sender, string? SenderName, HubCore.Chatwoot.ChatwootChannel Channel = HubCore.Chatwoot.ChatwootChannel.Web) -> void
+HubCore.Chatwoot.ChatwootMessage.Content.get -> string?
+HubCore.Chatwoot.ChatwootMessage.Content.init -> void
+HubCore.Chatwoot.ChatwootMessage.Deconstruct(out int Id, out string? Content, out HubCore.Chatwoot.ChatwootMessageType MessageType, out HubCore.Chatwoot.ChatwootSender Sender, out string? SenderName, out HubCore.Chatwoot.ChatwootChannel Channel) -> void
+HubCore.Chatwoot.ChatwootMessage.Equals(HubCore.Chatwoot.ChatwootMessage? other) -> bool
+HubCore.Chatwoot.ChatwootMessage.Id.get -> int
+HubCore.Chatwoot.ChatwootMessage.Id.init -> void
+HubCore.Chatwoot.ChatwootMessage.MessageType.get -> HubCore.Chatwoot.ChatwootMessageType
+HubCore.Chatwoot.ChatwootMessage.MessageType.init -> void
+HubCore.Chatwoot.ChatwootMessage.Private.get -> bool
+HubCore.Chatwoot.ChatwootMessage.Private.init -> void
+HubCore.Chatwoot.ChatwootMessage.Sender.get -> HubCore.Chatwoot.ChatwootSender
+HubCore.Chatwoot.ChatwootMessage.Sender.init -> void
+HubCore.Chatwoot.ChatwootMessage.SenderName.get -> string?
+HubCore.Chatwoot.ChatwootMessage.SenderName.init -> void
+HubCore.Chatwoot.ChatwootMessageType
+HubCore.Chatwoot.ChatwootMessageType.Activity = 2 -> HubCore.Chatwoot.ChatwootMessageType
+HubCore.Chatwoot.ChatwootMessageType.Incoming = 0 -> HubCore.Chatwoot.ChatwootMessageType
+HubCore.Chatwoot.ChatwootMessageType.Outgoing = 1 -> HubCore.Chatwoot.ChatwootMessageType
+HubCore.Chatwoot.ChatwootMessageType.Template = 3 -> HubCore.Chatwoot.ChatwootMessageType
+HubCore.Chatwoot.ChatwootOptions
+HubCore.Chatwoot.ChatwootOptions.AccountId.get -> int
+HubCore.Chatwoot.ChatwootOptions.AccountId.set -> void
+HubCore.Chatwoot.ChatwootOptions.AdminToken.get -> string!
+HubCore.Chatwoot.ChatwootOptions.AdminToken.set -> void
+HubCore.Chatwoot.ChatwootOptions.BaseUrl.get -> string!
+HubCore.Chatwoot.ChatwootOptions.BaseUrl.set -> void
+HubCore.Chatwoot.ChatwootOptions.BotToken.get -> string!
+HubCore.Chatwoot.ChatwootOptions.BotToken.set -> void
+HubCore.Chatwoot.ChatwootOptions.ChatwootOptions() -> void
+HubCore.Chatwoot.ChatwootOptions.InboxIdentifier.get -> string!
+HubCore.Chatwoot.ChatwootOptions.InboxIdentifier.set -> void
+HubCore.Chatwoot.ChatwootOptions.InboxId.get -> int
+HubCore.Chatwoot.ChatwootOptions.InboxId.set -> void
+HubCore.Chatwoot.ChatwootOptions.PlatformToken.get -> string!
+HubCore.Chatwoot.ChatwootOptions.PlatformToken.set -> void
+HubCore.Chatwoot.ChatwootOptions.ServiceToken.get -> string!
+HubCore.Chatwoot.ChatwootOptions.ServiceToken.set -> void
+HubCore.Chatwoot.ChatwootPhoneContact
+HubCore.Chatwoot.ChatwootPhoneContact.<Clone>$() -> HubCore.Chatwoot.ChatwootPhoneContact!
+HubCore.Chatwoot.ChatwootPhoneContact.ChatwootPhoneContact(int Id, string? SourceId) -> void
+HubCore.Chatwoot.ChatwootPhoneContact.Deconstruct(out int Id, out string? SourceId) -> void
+HubCore.Chatwoot.ChatwootPhoneContact.Equals(HubCore.Chatwoot.ChatwootPhoneContact? other) -> bool
+HubCore.Chatwoot.ChatwootPhoneContact.Id.get -> int
+HubCore.Chatwoot.ChatwootPhoneContact.Id.init -> void
+HubCore.Chatwoot.ChatwootPhoneContact.SourceId.get -> string?
+HubCore.Chatwoot.ChatwootPhoneContact.SourceId.init -> void
+HubCore.Chatwoot.ChatwootSender
+HubCore.Chatwoot.ChatwootSender.Bot = 3 -> HubCore.Chatwoot.ChatwootSender
+HubCore.Chatwoot.ChatwootSender.Customer = 1 -> HubCore.Chatwoot.ChatwootSender
+HubCore.Chatwoot.ChatwootSender.None = 0 -> HubCore.Chatwoot.ChatwootSender
+HubCore.Chatwoot.ChatwootSender.Staff = 2 -> HubCore.Chatwoot.ChatwootSender
+HubCore.Chatwoot.ChatwootStaffName
+HubCore.Chatwoot.ChatwootTeam
+HubCore.Chatwoot.ChatwootTeam.<Clone>$() -> HubCore.Chatwoot.ChatwootTeam!
+HubCore.Chatwoot.ChatwootTeam.ChatwootTeam(int Id, string! Name, string! Description) -> void
+HubCore.Chatwoot.ChatwootTeam.Deconstruct(out int Id, out string! Name, out string! Description) -> void
+HubCore.Chatwoot.ChatwootTeam.Description.get -> string!
+HubCore.Chatwoot.ChatwootTeam.Description.init -> void
+HubCore.Chatwoot.ChatwootTeam.Equals(HubCore.Chatwoot.ChatwootTeam? other) -> bool
+HubCore.Chatwoot.ChatwootTeam.Id.get -> int
+HubCore.Chatwoot.ChatwootTeam.Id.init -> void
+HubCore.Chatwoot.ChatwootTeam.Name.get -> string!
+HubCore.Chatwoot.ChatwootTeam.Name.init -> void
+HubCore.Chatwoot.ChatwootVisitorContact
+HubCore.Chatwoot.ChatwootVisitorContact.<Clone>$() -> HubCore.Chatwoot.ChatwootVisitorContact!
+HubCore.Chatwoot.ChatwootVisitorContact.ChatwootVisitorContact(int Id, string? Email, string? PhoneNumber) -> void
+HubCore.Chatwoot.ChatwootVisitorContact.Deconstruct(out int Id, out string? Email, out string? PhoneNumber) -> void
+HubCore.Chatwoot.ChatwootVisitorContact.Email.get -> string?
+HubCore.Chatwoot.ChatwootVisitorContact.Email.init -> void
+HubCore.Chatwoot.ChatwootVisitorContact.Equals(HubCore.Chatwoot.ChatwootVisitorContact? other) -> bool
+HubCore.Chatwoot.ChatwootVisitorContact.Id.get -> int
+HubCore.Chatwoot.ChatwootVisitorContact.Id.init -> void
+HubCore.Chatwoot.ChatwootVisitorContact.PhoneNumber.get -> string?
+HubCore.Chatwoot.ChatwootVisitorContact.PhoneNumber.init -> void
+HubCore.Chatwoot.ChatwootWorkingDay
+HubCore.Chatwoot.ChatwootWorkingDay.<Clone>$() -> HubCore.Chatwoot.ChatwootWorkingDay!
+HubCore.Chatwoot.ChatwootWorkingDay.ChatwootWorkingDay(System.DayOfWeek Day, bool ClosedAllDay, bool OpenAllDay, System.TimeOnly? Opens, System.TimeOnly? Closes) -> void
+HubCore.Chatwoot.ChatwootWorkingDay.ClosedAllDay.get -> bool
+HubCore.Chatwoot.ChatwootWorkingDay.ClosedAllDay.init -> void
+HubCore.Chatwoot.ChatwootWorkingDay.Closes.get -> System.TimeOnly?
+HubCore.Chatwoot.ChatwootWorkingDay.Closes.init -> void
+HubCore.Chatwoot.ChatwootWorkingDay.Day.get -> System.DayOfWeek
+HubCore.Chatwoot.ChatwootWorkingDay.Day.init -> void
+HubCore.Chatwoot.ChatwootWorkingDay.Deconstruct(out System.DayOfWeek Day, out bool ClosedAllDay, out bool OpenAllDay, out System.TimeOnly? Opens, out System.TimeOnly? Closes) -> void
+HubCore.Chatwoot.ChatwootWorkingDay.Equals(HubCore.Chatwoot.ChatwootWorkingDay? other) -> bool
+HubCore.Chatwoot.ChatwootWorkingDay.OpenAllDay.get -> bool
+HubCore.Chatwoot.ChatwootWorkingDay.OpenAllDay.init -> void
+HubCore.Chatwoot.ChatwootWorkingDay.Opens.get -> System.TimeOnly?
+HubCore.Chatwoot.ChatwootWorkingDay.Opens.init -> void
+HubCore.Chatwoot.DeskUsers
+HubCore.Chatwoot.DeskUsers.CreateUserAsync(string! name, string! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+HubCore.Chatwoot.DeskUsers.DeskUsers(System.Net.Http.HttpClient! http, Microsoft.Extensions.Options.IOptions<HubCore.Chatwoot.ChatwootOptions!>! options) -> void
+HubCore.Chatwoot.DeskUsers.IsInAccountAsync(int userId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+HubCore.Chatwoot.DeskUsers.JoinAccountAsync(int userId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Chatwoot.DeskUsers.JoinInboxAsync(int userId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Chatwoot.DeskUsers.LeaveAccountAsync(int userId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.Chatwoot.DeskUsers.SignInLinkAsync(int userId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
+Microsoft.Extensions.DependencyInjection.ChatwootServiceCollectionExtensions
+override HubCore.Chatwoot.ChatwootAgent.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootAgent.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootAgent.ToString() -> string!
+override HubCore.Chatwoot.ChatwootContactConversation.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootContactConversation.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootContactConversation.ToString() -> string!
+override HubCore.Chatwoot.ChatwootContactField.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootContactField.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootContactField.ToString() -> string!
+override HubCore.Chatwoot.ChatwootContactUpdate.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootContactUpdate.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootContactUpdate.ToString() -> string!
+override HubCore.Chatwoot.ChatwootConversation.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootConversation.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootConversation.ToString() -> string!
+override HubCore.Chatwoot.ChatwootCreatedConversation.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootCreatedConversation.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootCreatedConversation.ToString() -> string!
+override HubCore.Chatwoot.ChatwootInbox.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootInbox.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootInbox.ToString() -> string!
+override HubCore.Chatwoot.ChatwootMessage.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootMessage.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootMessage.ToString() -> string!
+override HubCore.Chatwoot.ChatwootPhoneContact.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootPhoneContact.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootPhoneContact.ToString() -> string!
+override HubCore.Chatwoot.ChatwootTeam.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootTeam.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootTeam.ToString() -> string!
+override HubCore.Chatwoot.ChatwootVisitorContact.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootVisitorContact.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootVisitorContact.ToString() -> string!
+override HubCore.Chatwoot.ChatwootWorkingDay.Equals(object? obj) -> bool
+override HubCore.Chatwoot.ChatwootWorkingDay.GetHashCode() -> int
+override HubCore.Chatwoot.ChatwootWorkingDay.ToString() -> string!
+static HubCore.Chatwoot.ChatwootAgent.operator ==(HubCore.Chatwoot.ChatwootAgent? left, HubCore.Chatwoot.ChatwootAgent? right) -> bool
+static HubCore.Chatwoot.ChatwootAgent.operator !=(HubCore.Chatwoot.ChatwootAgent? left, HubCore.Chatwoot.ChatwootAgent? right) -> bool
+static HubCore.Chatwoot.ChatwootContactConversation.operator ==(HubCore.Chatwoot.ChatwootContactConversation? left, HubCore.Chatwoot.ChatwootContactConversation? right) -> bool
+static HubCore.Chatwoot.ChatwootContactConversation.operator !=(HubCore.Chatwoot.ChatwootContactConversation? left, HubCore.Chatwoot.ChatwootContactConversation? right) -> bool
+static HubCore.Chatwoot.ChatwootContactField.operator ==(HubCore.Chatwoot.ChatwootContactField? left, HubCore.Chatwoot.ChatwootContactField? right) -> bool
+static HubCore.Chatwoot.ChatwootContactField.operator !=(HubCore.Chatwoot.ChatwootContactField? left, HubCore.Chatwoot.ChatwootContactField? right) -> bool
+static HubCore.Chatwoot.ChatwootContactUpdate.operator ==(HubCore.Chatwoot.ChatwootContactUpdate? left, HubCore.Chatwoot.ChatwootContactUpdate? right) -> bool
+static HubCore.Chatwoot.ChatwootContactUpdate.operator !=(HubCore.Chatwoot.ChatwootContactUpdate? left, HubCore.Chatwoot.ChatwootContactUpdate? right) -> bool
+static HubCore.Chatwoot.ChatwootContactUpdate.Saved.get -> HubCore.Chatwoot.ChatwootContactUpdate!
+static HubCore.Chatwoot.ChatwootConversation.operator ==(HubCore.Chatwoot.ChatwootConversation? left, HubCore.Chatwoot.ChatwootConversation? right) -> bool
+static HubCore.Chatwoot.ChatwootConversation.operator !=(HubCore.Chatwoot.ChatwootConversation? left, HubCore.Chatwoot.ChatwootConversation? right) -> bool
+static HubCore.Chatwoot.ChatwootCreatedConversation.operator ==(HubCore.Chatwoot.ChatwootCreatedConversation? left, HubCore.Chatwoot.ChatwootCreatedConversation? right) -> bool
+static HubCore.Chatwoot.ChatwootCreatedConversation.operator !=(HubCore.Chatwoot.ChatwootCreatedConversation? left, HubCore.Chatwoot.ChatwootCreatedConversation? right) -> bool
+static HubCore.Chatwoot.ChatwootInbox.operator ==(HubCore.Chatwoot.ChatwootInbox? left, HubCore.Chatwoot.ChatwootInbox? right) -> bool
+static HubCore.Chatwoot.ChatwootInbox.operator !=(HubCore.Chatwoot.ChatwootInbox? left, HubCore.Chatwoot.ChatwootInbox? right) -> bool
+static HubCore.Chatwoot.ChatwootMessage.operator ==(HubCore.Chatwoot.ChatwootMessage? left, HubCore.Chatwoot.ChatwootMessage? right) -> bool
+static HubCore.Chatwoot.ChatwootMessage.operator !=(HubCore.Chatwoot.ChatwootMessage? left, HubCore.Chatwoot.ChatwootMessage? right) -> bool
+static HubCore.Chatwoot.ChatwootPhoneContact.operator ==(HubCore.Chatwoot.ChatwootPhoneContact? left, HubCore.Chatwoot.ChatwootPhoneContact? right) -> bool
+static HubCore.Chatwoot.ChatwootPhoneContact.operator !=(HubCore.Chatwoot.ChatwootPhoneContact? left, HubCore.Chatwoot.ChatwootPhoneContact? right) -> bool
+static HubCore.Chatwoot.ChatwootStaffName.Of(string? name, string? availableName) -> string?
+static HubCore.Chatwoot.ChatwootTeam.operator ==(HubCore.Chatwoot.ChatwootTeam? left, HubCore.Chatwoot.ChatwootTeam? right) -> bool
+static HubCore.Chatwoot.ChatwootTeam.operator !=(HubCore.Chatwoot.ChatwootTeam? left, HubCore.Chatwoot.ChatwootTeam? right) -> bool
+static HubCore.Chatwoot.ChatwootVisitorContact.operator ==(HubCore.Chatwoot.ChatwootVisitorContact? left, HubCore.Chatwoot.ChatwootVisitorContact? right) -> bool
+static HubCore.Chatwoot.ChatwootVisitorContact.operator !=(HubCore.Chatwoot.ChatwootVisitorContact? left, HubCore.Chatwoot.ChatwootVisitorContact? right) -> bool
+static HubCore.Chatwoot.ChatwootWorkingDay.operator ==(HubCore.Chatwoot.ChatwootWorkingDay? left, HubCore.Chatwoot.ChatwootWorkingDay? right) -> bool
+static HubCore.Chatwoot.ChatwootWorkingDay.operator !=(HubCore.Chatwoot.ChatwootWorkingDay? left, HubCore.Chatwoot.ChatwootWorkingDay? right) -> bool
+static Microsoft.Extensions.DependencyInjection.ChatwootServiceCollectionExtensions.AddChatwootClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.ChatwootServiceCollectionExtensions.AddChatwootClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<HubCore.Chatwoot.ChatwootOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
