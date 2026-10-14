@@ -1,0 +1,47 @@
+# License: MIT
+
+import time
+
+import frappe
+from frappe import _
+
+from hub_sign_in.note import NoteRefused, verify_note
+
+HOME = "/app"
+
+
+class CacheJtiStore:
+	"""Remembers used `jti` values in Frappe's cache (Redis) until their note would have expired."""
+
+	def claim(self, jti: str, ttl_seconds: int) -> bool:
+		key = frappe.cache.make_key(f"hub_sign_in:jti:{jti}")
+		return bool(frappe.cache.set(key, 1, nx=True, ex=ttl_seconds))
+
+
+def _is_enabled(user: str) -> bool:
+	return bool(frappe.db.get_value("User", user, "enabled"))
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def sign_in(note: str):
+	"""Signs in the user named by a note from the Hub, then redirects to the desk."""
+	try:
+		user = verify_note(
+			note,
+			frappe.conf.get("hub_secret"),
+			now=time.time(),
+			is_enabled=_is_enabled,
+			store=CacheJtiStore(),
+		)
+	except NoteRefused as refused:
+		frappe.logger("hub_sign_in").info("refused: %s", refused)
+		frappe.throw(
+			_("This sign-in link is not valid. Open the app again from the Hub."),
+			frappe.AuthenticationError,
+		)
+
+	frappe.local.login_manager.login_as(user)
+	# A GET is rolled back unless told otherwise, and the session row must stay.
+	frappe.local.flags.commit = True
+	frappe.local.response["type"] = "redirect"
+	frappe.local.response["location"] = HOME
