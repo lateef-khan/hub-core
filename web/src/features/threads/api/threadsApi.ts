@@ -1,27 +1,20 @@
+import { createThread, deleteThread, getThread, listThreads, updateThread } from "@/api/sdk.gen";
+import type { ThreadCreated, ThreadPage, ThreadStatus, ThreadSummary } from "@/api/types.gen";
 import type { Words } from "@/lib/agui/words";
-import {
-  createThread,
-  deleteThread,
-  getThread,
-  listThreads,
-  ThreadsPath,
-  updateThread,
-  type ThreadCreated,
-  type ThreadPage,
-  type ThreadStatus,
-  type ThreadSummary,
-} from "@/api/hubApi";
-import type { FetchLike } from "@/lib/apiClient";
+import { createApiClient, type FetchLike } from "@/lib/apiClient";
 
 /**
  * Everything the browser asks the host about threads, with no assistant-ui in sight.
  *
- * The requests themselves live in `src/api/hubApi.ts`, so a URL built wrong or a cursor left
- * unescaped is not a thing that can happen here. What is left is the one job that file does not
- * do: reading a text stream a piece at a time.
+ * The requests themselves are generated: `src/api/` is written by `openapi-ts` from the document
+ * the host emits, so a URL built wrong or a cursor left unescaped is not a thing that can happen
+ * here. What is left is the one job a generated client cannot do: reading a text stream a piece at
+ * a time.
  */
 
-export { ThreadsPath };
+/** Where the host maps the thread list. */
+export const ThreadsPath = "/v1/threads";
+
 export type { FetchLike, ThreadStatus };
 
 /** One thread, exactly as the host writes it. */
@@ -51,12 +44,31 @@ export type ThreadsApi = {
  * @returns The api the adapter runs on.
  */
 export function createThreadsApi(send: FetchLike): ThreadsApi {
+  const client = createApiClient(send);
+
   return {
-    list: (after) => listThreads(send, after),
-    create: () => createThread(send),
-    fetch: (remoteId) => getThread(send, remoteId),
-    patch: (remoteId, body) => updateThread(send, remoteId, body),
-    remove: (remoteId) => deleteThread(send, remoteId),
+    list: async (after) =>
+      (
+        await listThreads({
+          client,
+          throwOnError: true,
+          ...(after ? { query: { after } } : {}),
+        })
+      ).data,
+
+    create: async () => (await createThread({ client, throwOnError: true })).data,
+
+    fetch: async (remoteId) =>
+      (await getThread({ client, throwOnError: true, path: { remoteId } })).data,
+
+    patch: async (remoteId, body) => {
+      await updateThread({ client, throwOnError: true, path: { remoteId }, body });
+    },
+
+    remove: async (remoteId) => {
+      await deleteThread({ client, throwOnError: true, path: { remoteId } });
+    },
+
     title: (remoteId, messages) =>
       pieces(send, `${ThreadsPath}/${encodeURIComponent(remoteId)}/title`, { messages }),
   };
@@ -65,9 +77,9 @@ export function createThreadsApi(send: FetchLike): ThreadsApi {
 /**
  * Reads a streaming answer as text, a piece at a time.
  *
- * Kept apart from `hubApi.ts`: that file parses one whole body and hands back an object, which
- * is the one thing this caller must not do. The route is marked `ExcludeFromDescription` for the
- * same reason, so the generated client that replaces `hubApi.ts` will not carry it either.
+ * Hand-written, and the reason is in the document rather than here: this route is marked
+ * `ExcludeFromDescription`, because a generated call parses one whole body and hands back an
+ * object, which is the one thing this caller must not do.
  *
  * `TextDecoder` rather than `TextDecoderStream`: the second is absent from the test environment,
  * and `stream: true` on the first is what keeps a character split across two chunks whole. The

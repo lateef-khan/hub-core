@@ -9,9 +9,9 @@ import { HubAuthProvider } from "@/auth/HubAuthProvider";
  * sign-in is a provider with a fixed signed-in Person for the banner's account menu and a
  * `signOut` that can be watched.
  */
-vi.mock("@/api/hubApi", () => ({ listHubApps: vi.fn(), openHubApp: vi.fn() }));
+vi.mock("@/api/sdk.gen", () => ({ listHubApps: vi.fn(), openHubApp: vi.fn() }));
 
-const { listHubApps, openHubApp } = await import("@/api/hubApi");
+const { listHubApps, openHubApp } = await import("@/api/sdk.gen");
 
 const { LauncherApp } = await import("./LauncherApp");
 
@@ -39,7 +39,7 @@ function renderHub(props: { accessRemoved?: boolean; deskHintKey?: string } = {}
   );
 }
 
-type Tile = { id: string; name: string; url: string; opensInNewTab: boolean };
+type Tile = { id: string; name: string; url: string; opensInNewTab?: boolean };
 
 const ALL_TILES: Record<string, Tile> = {
   chat: { id: "chat", name: "Chat", url: "/chat/", opensInNewTab: false },
@@ -52,7 +52,7 @@ function tiles(...ids: Array<keyof typeof ALL_TILES>): Tile[] {
 }
 
 function serveTiles(list: Tile[]) {
-  vi.mocked(listHubApps).mockResolvedValue({ tiles: list } as never);
+  vi.mocked(listHubApps).mockResolvedValue({ data: { tiles: list } } as never);
 }
 
 function postToHub(data: unknown, origin = window.location.origin) {
@@ -176,7 +176,7 @@ describe("LauncherApp", () => {
   test("loads a one-time link when the Desk frame asks to sign in", async () => {
     serveTiles(tiles("chat", "desk"));
     vi.mocked(openHubApp).mockResolvedValue({
-      url: "https://desk.example.test/sign-in/tok-1",
+      data: { url: "https://desk.example.test/sign-in/tok-1" },
     } as never);
     renderHub();
     await openTile("Desk");
@@ -184,7 +184,11 @@ describe("LauncherApp", () => {
 
     postToHub({ type: "hub:needs-sign-in", app: "desk" });
 
-    await waitFor(() => expect(openHubApp).toHaveBeenCalledWith(expect.any(Function), "desk"));
+    await waitFor(() =>
+      expect(openHubApp).toHaveBeenCalledWith(
+        expect.objectContaining({ throwOnError: true, path: { app: "desk" } }),
+      ),
+    );
     await waitFor(() => {
       const frame = screen.getByTitle("Desk") as HTMLIFrameElement;
       expect(frame.src).toBe("https://desk.example.test/sign-in/tok-1");
@@ -223,14 +227,14 @@ describe("LauncherApp", () => {
 
     // Settles the pending request so it does not resolve after the test (and its `act`) has ended.
     await act(async () => {
-      resolveLink({ url: "https://desk.example.test/sign-in/tok-1" });
+      resolveLink({ data: { url: "https://desk.example.test/sign-in/tok-1" } });
     });
   });
 
   test("stops after a second request right after a link and says so", async () => {
     serveTiles(tiles("chat", "desk"));
     vi.mocked(openHubApp).mockResolvedValue({
-      url: "https://desk.example.test/sign-in/tok-1",
+      data: { url: "https://desk.example.test/sign-in/tok-1" },
     } as never);
     const now = vi.spyOn(Date, "now").mockReturnValue(0);
 
@@ -253,7 +257,7 @@ describe("LauncherApp", () => {
   test("Try again clears the guard and asks for a fresh link", async () => {
     serveTiles(tiles("chat", "desk"));
     vi.mocked(openHubApp).mockResolvedValueOnce({
-      url: "https://desk.example.test/sign-in/tok-1",
+      data: { url: "https://desk.example.test/sign-in/tok-1" },
     } as never);
     const now = vi.spyOn(Date, "now").mockReturnValue(0);
 
@@ -269,7 +273,7 @@ describe("LauncherApp", () => {
     await screen.findByText("Could not sign in to Desk");
 
     vi.mocked(openHubApp).mockResolvedValueOnce({
-      url: "https://desk.example.test/sign-in/tok-2",
+      data: { url: "https://desk.example.test/sign-in/tok-2" },
     } as never);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 

@@ -13,7 +13,7 @@ export function HubDrawer({
   onDismissDeskHint,
 }: {
   title: string;
-  tiles: readonly { id: string; name: string; url: string; opensInNewTab: boolean }[];
+  tiles: readonly { id: string; name: string; url: string; opensInNewTab?: boolean }[];
   opened: ReadonlySet<string>;
   onOpenTile: (id: string) => void;
   showDeskHint: boolean;

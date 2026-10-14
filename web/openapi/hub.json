@@ -1,0 +1,505 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "HubCore.Tests | v1",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost/"
+    }
+  ],
+  "paths": {
+    "/v1/hub/apps": {
+      "get": {
+        "tags": [
+          "Hub"
+        ],
+        "operationId": "listHubApps",
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubAppList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/hub/{app}/sign-in": {
+      "post": {
+        "tags": [
+          "Hub"
+        ],
+        "operationId": "openHubApp",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubSignIn"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/v1/threads": {
+      "get": {
+        "tags": [
+          "Threads"
+        ],
+        "operationId": "listThreads",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Threads"
+        ],
+        "operationId": "createThread",
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadCreated"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/threads/{remoteId}": {
+      "get": {
+        "tags": [
+          "Threads"
+        ],
+        "operationId": "getThread",
+        "parameters": [
+          {
+            "name": "remoteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Threads"
+        ],
+        "operationId": "updateThread",
+        "parameters": [
+          {
+            "name": "remoteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Threads"
+        ],
+        "operationId": "deleteThread",
+        "parameters": [
+          {
+            "name": "remoteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/v1/public/widget/settings": {
+      "get": {
+        "tags": [
+          "Widget"
+        ],
+        "operationId": "getWidgetSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HubAppList": {
+        "required": [
+          "tiles"
+        ],
+        "type": "object",
+        "properties": {
+          "tiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HubTile"
+            },
+            "description": "One entry per app the Person may open."
+          }
+        },
+        "description": "The tiles a Person's Launcher shows, in the order they are drawn."
+      },
+      "HubSignIn": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Where the browser is sent. The app's own sign-in page consumes it once."
+          }
+        },
+        "description": "A one-time link into another app, made for the caller alone."
+      },
+      "HubTile": {
+        "required": [
+          "id",
+          "name",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The tile's short name, such as `chat`, `desk` or `crm`."
+          },
+          "name": {
+            "type": "string",
+            "description": "The label shown on the tile."
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the tile opens."
+          },
+          "opensInNewTab": {
+            "type": "boolean",
+            "description": "Whether the tile opens Url in a new browser tab instead of a frame in the Launcher, as an app the\nHub cannot sign the Person in to does.",
+            "default": false
+          }
+        },
+        "description": "One app on the Launcher."
+      },
+      "JsonElement": { },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ThreadCreated": {
+        "required": [
+          "remoteId",
+          "externalId"
+        ],
+        "type": "object",
+        "properties": {
+          "remoteId": {
+            "type": "string",
+            "description": "The conversation id. A turn sends it back as the Responses conversation, so one id names the thread\nand the conversation alike rather than two that have to be kept in step."
+          },
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A consumer's own id for the conversation. Nothing sets one yet."
+          }
+        },
+        "description": "The answer to a thread's creation, in the shape assistant-ui's `initialize` returns."
+      },
+      "ThreadPage": {
+        "required": [
+          "threads",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "threads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThreadSummary"
+            },
+            "description": "The page's rows, most recently active first."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What to send back as `after` for the following page, or `null` when this\npage was the last. It is ConversationCursor's value, passed through unread."
+          }
+        },
+        "description": "One page of a caller's threads."
+      },
+      "ThreadStatus": {
+        "enum": [
+          "regular",
+          "archived"
+        ],
+        "description": "Whether a thread is still listed as usual."
+      },
+      "ThreadSummary": {
+        "required": [
+          "remoteId",
+          "status",
+          "externalId",
+          "title",
+          "lastMessageAt",
+          "custom"
+        ],
+        "type": "object",
+        "properties": {
+          "remoteId": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ThreadStatus"
+          },
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastMessageAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "custom": {
+            "type": [
+              "null",
+              "object"
+            ]
+          }
+        },
+        "description": "The shapes the browser reads, which are assistant-ui's and not AgentCore's."
+      },
+      "WidgetSettings": {
+        "required": [
+          "chatwootBaseUrl",
+          "chatwootInboxIdentifier"
+        ],
+        "type": "object",
+        "properties": {
+          "chatwootBaseUrl": {
+            "type": "string",
+            "description": "The Desk's address, which the Client API and the socket are under."
+          },
+          "chatwootInboxIdentifier": {
+            "type": "string",
+            "description": "The inbox's public identifier, which the Client API is addressed by."
+          }
+        },
+        "description": "What the widget needs to talk to the Desk as the Visitor. Nothing here is secret."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Hub"
+    },
+    {
+      "name": "Threads"
+    },
+    {
+      "name": "Widget"
+    }
+  ]
+}

@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { HubTile } from "@/api/hubApi";
+import type { HubTile } from "@/api/types.gen";
 import { useHubAuth } from "@/auth/HubAuthProvider";
 
 import { isHubAppId, isHubMessage, type HubAppId } from "./hubMessages";

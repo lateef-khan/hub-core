@@ -77,3 +77,10 @@ npm run format:check && npm run lint && npm test && npm run build
 
 `ajv` is a direct dev dependency on purpose: `vite-plugin-dts` needs ajv 8, ESLint needs ajv 6, and
 under `legacy-peer-deps` npm would otherwise hoist ajv 6 for both.
+
+The API client under `src/api/` is generated, not committed. `npm test` and `npm run build` write it
+from `openapi/hub.json` (`npm run gen:api`). That file is written by the .NET test
+`OpenApiDocumentTests` from the routes Hub Core maps, and is committed; change a route, run
+`dotnet test tests/HubCore.Tests`, and commit the new `hub.json`. A part never calls the client on
+its own: it makes one with `createApiClient(useHubAuth().fetch)` (or `useHubApiClient()`) and passes
+it as `client`.

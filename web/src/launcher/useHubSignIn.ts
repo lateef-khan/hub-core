@@ -3,10 +3,10 @@
  * `hub:needs-sign-in` for the same app soon after a link loaded means the link did not work, not
  * that another one is worth fetching.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
-import { openHubApp } from "@/api/hubApi";
-import { useHubAuth } from "@/auth/HubAuthProvider";
+import { openHubApp } from "@/api/sdk.gen";
+import { useHubApiClient } from "@/auth/useHubApiClient";
 
 import type { HubAppId } from "./hubMessages";
 
@@ -22,13 +22,8 @@ export interface UseHubSignIn {
 }
 
 export function useHubSignIn(setFrameSrc: FrameSrcUpdater): UseHubSignIn {
-  const { fetch } = useHubAuth();
-  const send = useRef(fetch);
+  const client = useHubApiClient();
   const [failed, setFailed] = useState<Set<HubAppId>>(new Set());
-
-  useEffect(() => {
-    send.current = fetch;
-  }, [fetch]);
 
   // Set the moment a request starts, not the moment it resolves: the sign-in page's effect can re-fire
   // (StrictMode's double-mount, a session identity change) before the first fetch is back, and a
@@ -43,7 +38,7 @@ export function useHubSignIn(setFrameSrc: FrameSrcUpdater): UseHubSignIn {
       requestedAt.current[app] = Date.now();
 
       try {
-        const data = await openHubApp(send.current, app);
+        const { data } = await openHubApp({ client, throwOnError: true, path: { app } });
         setFrameSrc((prev) => ({ ...prev, [app]: data.url }));
         setFailed((prev) => {
           if (!prev.has(app)) return prev;
@@ -59,7 +54,7 @@ export function useHubSignIn(setFrameSrc: FrameSrcUpdater): UseHubSignIn {
         inFlight.current.delete(app);
       }
     },
-    [setFrameSrc],
+    [client, setFrameSrc],
   );
 
   const requestSignIn = useCallback(

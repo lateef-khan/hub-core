@@ -1,5 +1,6 @@
-import { getWidgetSettings, type WidgetSettings } from "@/api/hubApi";
-import type { FetchLike } from "@/lib/apiClient";
+import { getWidgetSettings } from "@/api/sdk.gen";
+import type { WidgetSettings } from "@/api/types.gen";
+import { createApiClient, type FetchLike } from "@/lib/apiClient";
 
 /** Where Chatwoot is and which inbox the widget speaks to. The host sends them; nothing here is secret. */
 export type ChatwootSettings = WidgetSettings;
@@ -11,6 +12,7 @@ export type ChatwootSettings = WidgetSettings;
  * @param send How a request reaches the host. The widget's `visitorFetch`, never the signed-in one.
  * @returns The settings every other call in this module needs.
  */
-export function loadChatwootSettings(send: FetchLike): Promise<ChatwootSettings> {
-  return getWidgetSettings(send);
+export async function loadChatwootSettings(send: FetchLike): Promise<ChatwootSettings> {
+  const client = createApiClient(send);
+  return (await getWidgetSettings({ client, throwOnError: true })).data;
 }

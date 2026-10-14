@@ -1,5 +1,6 @@
 using HubCore.Builder;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -19,7 +20,15 @@ public static class OpenApiExtensions
 
         if (builder.TryAddFeature("OpenApi"))
         {
-            builder.Services.AddOpenApi(options => options.AddSchemaTransformer(NumbersAreNumbersAsync));
+            builder.Services.AddOpenApi(options =>
+            {
+                // Only a route that was given an operation id belongs to the client. AgentCore's own routes (the AG-UI
+                // history and file links) are read by the AG-UI runtime, and a generated client for them would be wrong
+                // rather than merely unused.
+                options.ShouldInclude = description =>
+                    description.ActionDescriptor.EndpointMetadata.OfType<IEndpointNameMetadata>().Any();
+                options.AddSchemaTransformer(NumbersAreNumbersAsync);
+            });
         }
 
         return builder;

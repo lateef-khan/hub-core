@@ -30,7 +30,7 @@ test("the app lists the caller's threads with the signed-in fetch and names the 
 
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
     asked.push({
-      url: String(input),
+      url: input instanceof Request ? new URL(input.url).pathname : String(input),
       authorization: new Headers(init?.headers).get("Authorization"),
     });
 
