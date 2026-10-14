@@ -1,4 +1,4 @@
-# @hub-core/web
+# @lateef-khan/hub-core-web
 
 The Hub web parts: the staff chat, the customer widget, and what they share. The Implementation
 owns the Vite app and mounts these parts; this package never knows how a Caller signs in.
@@ -8,8 +8,8 @@ owns the Vite app and mounts these parts; this package never knows how a Caller 
 Wrap the parts in `HubAuthProvider` and give it the Implementation's sign-in:
 
 ```tsx
-import { HubAuthProvider } from "@hub-core/web";
-import "@hub-core/web/style.css";
+import { HubAuthProvider } from "@lateef-khan/hub-core-web";
+import "@lateef-khan/hub-core-web/style.css";
 
 <HubAuthProvider
   getToken={({ refresh }) => myAuth.accessToken({ refresh })}
@@ -29,7 +29,7 @@ Every Hub part reads `useHubAuth().fetch`, which adds the bearer token and retri
 
 ## Styles
 
-`@hub-core/web/style.css` is the whole stylesheet: Tailwind's base, the Hub parts' utility classes,
+`@lateef-khan/hub-core-web/style.css` is the whole stylesheet: Tailwind's base, the Hub parts' utility classes,
 and the theme tokens as neutral defaults. Load it once. To brand the Hub, redefine the token
 variables (`--primary`, `--background`, `--radius`, ...) in `:root` and `.dark` after it loads.
 
@@ -38,14 +38,14 @@ If the Implementation runs its own Tailwind 4 build and wants one stylesheet ins
 
 ```css
 @import "tailwindcss";
-@source "../node_modules/@hub-core/web/dist";
+@source "../node_modules/@lateef-khan/hub-core-web/dist";
 ```
 
-The tokens and the `@theme` colour map ship on their own as `@hub-core/web/theme.css`; import that
+The tokens and the `@theme` colour map ship on their own as `@lateef-khan/hub-core-web/theme.css`; import that
 in the Implementation's CSS in place of `style.css`:
 
 ```css
-@import "@hub-core/web/theme.css";
+@import "@lateef-khan/hub-core-web/theme.css";
 ```
 
 `style.css` also carries Tailwind's preflight and the global `*` and `body` base rules, so a page that
@@ -60,7 +60,7 @@ its own assistant-ui runtime), so the Implementation's single copy must be the o
 The package is on GitHub Packages. Point the scope at it and give the install a read token:
 
 ```ini
-@hub-core:registry=https://npm.pkg.github.com
+@lateef-khan:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
 ```
 

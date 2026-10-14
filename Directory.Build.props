@@ -28,6 +28,14 @@
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <Deterministic>true</Deterministic>
     <MinVerTagPrefix>v</MinVerTagPrefix>
+    <!--
+      MinVer caches its result in the MSBuild process under a key made only of its inputs, not the
+      project directory. With UseLocalAgentCore a build holds AgentCore projects too, and whichever
+      repo's project runs first hands its version to the other (a pack stamped HubCore 0.17.0, an
+      AgentCore tag). A value no AgentCore project passes gives this repo its own cache key. It is
+      MinVer's own default, so the version does not change.
+    -->
+    <MinVerVerbosity>minimal</MinVerVerbosity>
   </PropertyGroup>
 
   <!--

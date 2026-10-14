@@ -30,7 +30,7 @@
 
 ## Production conventions (owner, 2026-10-14)
 
-- **Packages:** `HubCore.Abstractions` (ports + their records only; depends on nothing but `Microsoft.Extensions.*` abstractions), `HubCore` (the Hub logic), `HubCore.Chatwoot` (Chatwoot SDK), `HubCore.Twenty.SignIn` (CRM sign-in add-on SDK), `@hub-core/web`.
+- **Packages:** `HubCore.Abstractions` (ports + their records only; depends on nothing but `Microsoft.Extensions.*` abstractions), `HubCore` (the Hub logic), `HubCore.Chatwoot` (Chatwoot SDK), `HubCore.Twenty.SignIn` (CRM sign-in add-on SDK), `@lateef-khan/hub-core-web`.
 - **Clients are standalone SDKs.** `HubCore.Chatwoot` and `HubCore.Twenty.SignIn` reference neither `HubCore` nor `HubCore.Abstractions`. Typed `HttpClient` through `IHttpClientFactory`; options validated at startup (`ValidateDataAnnotations().ValidateOnStart()`); their own exception types; one entry call each (`AddChatwootClient`, `AddTwentySignIn`) with an `IConfiguration` overload and an `Action<TOptions>` overload. No interface over a client class: tests fake HTTP with `ReplayingHandler`/`RoutingHandler`.
 - **SDKs are real SDKs (ADR 0007, owner 2026-10-14).** Applies to every outside-service package:
   - One root client per vendor (`ChatwootClient`, `TwentyHubClient`) registered by `Add<Vendor>Client`. Resource groups hang off it as get-only properties (`client.Conversations`, `client.Contacts`, `client.Platform.Users`, `client.Public.Contacts`); each group is a `public sealed` class with an internal constructor.
@@ -310,12 +310,12 @@ Shapes for `PhoneCall` copy only the fields `CallRingAlert.cs` and `CallbackCall
 
 ---
 
-## Chunk 4 — Web package `@hub-core/web`
+## Chunk 4 — Web package `@lateef-khan/hub-core-web`
 
 ### Task 14: Package skeleton, auth provider, theme
 
 **Files:**
-- Create: `web/package.json` (name `@hub-core/web`, `publishConfig.registry https://npm.pkg.github.com`, deps copied from `src/web/package.json` minus `@neondatabase/auth`), `web/vite.config.ts` (library mode, entry `src/index.ts`, React/ReactDOM external, Vitest config copied incl. happy-dom and `src/test/setup.ts`), `web/tsconfig*.json`, `web/eslint.config.js`, `.prettierrc`
+- Create: `web/package.json` (name `@lateef-khan/hub-core-web`, `publishConfig.registry https://npm.pkg.github.com`, deps copied from `src/web/package.json` minus `@neondatabase/auth`), `web/vite.config.ts` (library mode, entry `src/index.ts`, React/ReactDOM external, Vitest config copied incl. happy-dom and `src/test/setup.ts`), `web/tsconfig*.json`, `web/eslint.config.js`, `.prettierrc`
 - Create: `web/src/auth/HubAuthProvider.tsx` — context with `fetch(input, init)` (adds the token), `caller: { id, name, email } | null`, `signOut(): Promise<void>`, `loginUrl(returnTo)`; hook `useHubAuth()`
 - Create: `web/src/theme.css` — the CSS variables the parts read (copy the token block from `src/web/src/index.css`, no Spirit colour values: neutral defaults)
 - Copy: `src/web/src/test/setup.ts`, `agui.ts`, `query.tsx`
@@ -382,7 +382,7 @@ Shapes for `PhoneCall` copy only the fields `CallRingAlert.cs` and `CallbackCall
 
 **Files:**
 - Create: `.github/workflows/release.yml` — on tag `v*`: build, test, `dotnet pack` (`HubCore.Abstractions`, `HubCore`, `HubCore.Chatwoot`, `HubCore.Twenty.SignIn`; assert 4 nupkg), push to `https://nuget.pkg.github.com/lateef-khan/index.json` with `GITHUB_TOKEN` (`packages: write`); `npm publish` from `web/` to `https://npm.pkg.github.com`
-- Modify: `README.md` — how an Implementation consumes Hub Core: local `../hub-core` switch (`UseLocalHubCore`, `HubCoreRoot`, same as AgentCore), `nuget.config` with the GitHub feed + a read token, `.npmrc` with `@hub-core:registry=https://npm.pkg.github.com`, the ports to fill, the Desk image README.
+- Modify: `README.md` — how an Implementation consumes Hub Core: local `../hub-core` switch (`UseLocalHubCore`, `HubCoreRoot`, same as AgentCore), `nuget.config` with the GitHub feed + a read token, `.npmrc` with `@lateef-khan:registry=https://npm.pkg.github.com`, the ports to fill, the Desk image README.
 
 - [ ] Dry run: `dotnet pack -o artifacts` locally → 4 nupkg; `npm pack` in `web/` → 1 tgz. Commit `chore: release workflow`. Do not push a tag without the owner.
 
@@ -396,7 +396,7 @@ Shapes for `PhoneCall` copy only the fields `CallRingAlert.cs` and `CallbackCall
 - Modify: `Directory.Build.props` (`UseLocalHubCore`, `HubCoreRoot`), `src/SpiritAI/SpiritAI.csproj` (project or package refs), `Program.cs` (`AddHubCore(...)` builder + `MapHubCore()`), `Hosting/AgentCoreExtensions.cs` (`UseHubTools`, `UseHubHooks`, keep `ParseSerial` + analyzer)
 - Create: Spirit adapters (reference `HubCore.Abstractions`) — `NeonPersonDirectory : IPersonDirectory`, `PermissionEntryAgentPicker : IEntryAgentPicker`, `EfLinkedUserStore : ILinkedUserStore`, `GoToPhoneSystem` gains `FindLineOwnerEmailAsync`, GoTo event reader calls `IPhoneCallHandler`, `SettingsLauncherTiles : ILauncherTiles`
 - Delete: the copied SpiritAI files; their tests now live in hub-core
-- Modify: `src/web` → depends on `@hub-core/web` (`file:../../../hub-core/web` locally), keeps login, settings, `WidgetWelcome`, brand colours, sets `visitorKey="spirit.visitor"`, `visitorHeader="X-Spirit-Visitor"`
+- Modify: `src/web` → depends on `@lateef-khan/hub-core-web` (`file:../../../hub-core/web` locally), keeps login, settings, `WidgetWelcome`, brand colours, sets `visitorKey="spirit.visitor"`, `visitorHeader="X-Spirit-Visitor"`
 - Modify: `chatwoot/` image → uses `desk-image/` files, `HUB_*` env names; `secrets/*.env` names; `CONTEXT.md` (Hub = whole product, Launcher = tile window)
 - Twenty fork (`/mnt/HDD/Projects/twenty`, branch `custom`): rename `/auth/spirit*` → `/auth/hub*`, `/spirit/sign-out` → `/hub/sign-out`, `SPIRIT_HUB_*` → `HUB_*`; new `-custom.N` image
 
