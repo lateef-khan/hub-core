@@ -11,8 +11,8 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class ChatwootServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds <see cref="ChatwootClient"/>, <see cref="ChatwootConversationTags"/>, and
-    /// <see cref="DeskUsers"/>, with <see cref="ChatwootOptions"/> checked at startup.
+    /// Adds <see cref="ChatwootClient"/> as a typed HTTP client, with <see cref="ChatwootOptions"/>
+    /// checked at startup.
     /// </summary>
     /// <param name="services">The host's services.</param>
     /// <param name="configuration">Where <see cref="ChatwootOptions.SectionName"/> is read from.</param>
@@ -22,14 +22,14 @@ public static class ChatwootServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        AddClients(services).Bind(configuration.GetSection(ChatwootOptions.SectionName));
+        AddClient(services).Bind(configuration.GetSection(ChatwootOptions.SectionName));
 
         return services;
     }
 
     /// <summary>
-    /// Adds <see cref="ChatwootClient"/>, <see cref="ChatwootConversationTags"/>, and
-    /// <see cref="DeskUsers"/>, with <see cref="ChatwootOptions"/> checked at startup.
+    /// Adds <see cref="ChatwootClient"/> as a typed HTTP client, with <see cref="ChatwootOptions"/>
+    /// checked at startup.
     /// </summary>
     /// <param name="services">The host's services.</param>
     /// <param name="configure">Sets the options in code.</param>
@@ -39,16 +39,14 @@ public static class ChatwootServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        AddClients(services).Configure(configure);
+        AddClient(services).Configure(configure);
 
         return services;
     }
 
-    private static OptionsBuilder<ChatwootOptions> AddClients(IServiceCollection services)
+    private static OptionsBuilder<ChatwootOptions> AddClient(IServiceCollection services)
     {
         services.AddHttpClient<ChatwootClient>();
-        services.AddHttpClient<ChatwootConversationTags>();
-        services.AddHttpClient<DeskUsers>();
 
         return services.AddOptions<ChatwootOptions>().ValidateDataAnnotations().ValidateOnStart();
     }

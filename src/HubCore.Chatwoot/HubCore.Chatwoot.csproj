@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>A typed client for Chatwoot's staff, public, and Platform APIs.</Description>
+    <Description>A C# SDK for Chatwoot's Application, Platform, and Public APIs.</Description>
     <PackageTags>chatwoot;desk;sdk</PackageTags>
   </PropertyGroup>
 
