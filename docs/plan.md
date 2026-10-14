@@ -37,7 +37,8 @@
   - Method names follow the vendor's API reference (`Conversations.GetAsync`, `Conversations.ToggleStatusAsync`, `Messages.CreateAsync`), one method per endpoint the Hub uses today (YAGNI on endpoints, never on shape).
   - Models mirror the vendor JSON for the fields used, live in `<Package>.Models`, carry no `Chatwoot`/`Twenty` prefix, and hold no Hub meaning (no `Refusal`, `Open`, channel stamp helpers).
   - Request bodies are model types too (`CreateMessageRequest`), never anonymous objects.
-  - One `<Vendor>ApiException : HttpRequestException` with `StatusCode` and `ResponseBody`, thrown for every non-success response.
+  - One `<Vendor>ApiException : HttpRequestException` with `StatusCode` and `ResponseBody`, thrown for every non-success response and for a success reply the SDK cannot read (wrap the `JsonException` as inner exception).
+  - Every `Add<Vendor>Client` overload returns the `IHttpClientBuilder`.
   - Separate vendor APIs get separate surfaces with their own credentials in options (Chatwoot: Application API under the root, `Platform` and `Public` groups).
   - Account id and tokens live in options; anything the Hub chooses (which inbox, which team) is a method argument.
   - Paged list endpoints take a `page` argument and return one page (`PagedResult<T>`); callers loop.
@@ -289,7 +290,7 @@ Shapes for `PhoneCall` copy only the fields `CallRingAlert.cs` and `CallbackCall
 - Copy: `src/SpiritAI/Hub/HubEndpoints.cs`, `HubHostExtensions.cs`, `HubOptions.cs`, `HubApps.cs`, `HubAppList.cs`, `HubTile.cs`, `HubSignIn.cs`, `LinkState.cs`, `LinkPerson.cs`, `HubServiceCollectionExtensions.cs` → `src/HubCore/Launcher/` (`LinkedUser.cs` is now the port record)
 - Create: `src/HubCore/Launcher/IHubAppSignIn.cs` — `string App`, `Task<Uri?> SignInUrlAsync(LinkedUser, CancellationToken)`; a Desk implementation using `DeskUsers.SignInLinkAsync`
 - Create: `src/HubCore/Launcher/LauncherTile.cs` extension point — `ILauncherTiles` with `ValueTask<IReadOnlyList<HubTile>> ListAsync(ClaimsPrincipal, CancellationToken)` so the Implementation adds its own tiles (Spirit: Settings)
-- Create: `src/HubCore/Launcher/CrmAppSignIn.cs` — the `crm` `IHubAppSignIn` over `CrmUsers.SignInUrl`; `IHubCoreBuilder.AddCrmSignIn()` registers it and calls `AddTwentySignIn` (so `HubCore` references `HubCore.Twenty.SignIn`)
+- Create: `src/HubCore/Launcher/CrmAppSignIn.cs` — the `crm` `IHubAppSignIn` over `TwentyHubClient.SignIn.CreateUrl`; `IHubCoreBuilder.AddCrmSignIn()` registers it and calls `AddTwentyHubClient` (so `HubCore` references `HubCore.Twenty.SignIn`). CRM user create/delete goes through `TwentyHubClient.Users`; the caller splits a full name into first/last (the SDK no longer does); `TwentyApiException` with 409 = last admin replaces `CrmRefusedException`/`CrmUnavailableException`. The CRM browser address comes from `TwentyHubOptions.PublicUrl`; `HubOptions.CrmUrl` is used only when the add-on is off (plain-link tile).
 - Tests: `Hub/HubEndpointsTests`, `HubHostTests`, `LinkPersonTests` on fakes
 
 **Interfaces:**
