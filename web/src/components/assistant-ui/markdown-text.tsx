@@ -13,10 +13,10 @@ import { type ComponentProps, type FC, memo, useCallback, useState } from "react
 import { CheckIcon, CopyIcon } from "lucide-react";
 
 import { TooltipIconButton } from "@/components/assistant-ui/tooltip-icon-button";
-import { FileSrc } from "@/features/threads/files/FileSrc";
-import { useKeptFiles } from "@/features/threads/files/useKeptFiles";
-import { resolveSandboxLinks } from "@/lib/sandboxLinks";
-import { cn } from "@/lib/utils";
+import { FileSrc } from "@/threads/components/file-src";
+import { useKeptFiles } from "@/threads/hooks/use-kept-files";
+import { resolveSandboxLinks } from "@/shared/utils/sandbox-links.util";
+import { cn } from "@/shared/utils/cn.util";
 
 const MarkdownTextImpl = () => {
   const kept = useKeptFiles();

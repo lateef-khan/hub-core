@@ -14,7 +14,7 @@ import {
 import type { ImageMessagePart, ImageMessagePartComponent } from "@assistant-ui/react";
 import { TooltipIconButton } from "@/components/assistant-ui/tooltip-icon-button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn.util";
 
 const extensionForMimeType = (mimeType?: string): string => {
   switch (mimeType) {

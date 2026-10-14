@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { AlertCircleIcon, Loader2Icon, RotateCwIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn.util";
 import { field, mono, paper } from "./surfaces";
 
 export function ToolError({

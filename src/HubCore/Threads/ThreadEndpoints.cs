@@ -46,7 +46,7 @@ internal static class ThreadEndpointRouteBuilderExtensions
 
         // Left out of the document on purpose. This route answers with a text stream the browser
         // reads a piece at a time; a generated client would parse one whole body and hand back a
-        // string, which is the one thing the caller must not do. See threadsApi.ts.
+        // string, which is the one thing the caller must not do. See threads-api.ts.
         endpoints.MapPost($"{One}/title", TitleAsync)
             .ExcludeFromDescription();
 

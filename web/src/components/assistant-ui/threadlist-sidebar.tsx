@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { MessagesSquare } from "lucide-react";
-import { GitHubIcon } from "@/components/icons/github";
+import { GitHubIcon } from "@/shared/components/github-icon";
 import {
   Sidebar,
   SidebarContent,

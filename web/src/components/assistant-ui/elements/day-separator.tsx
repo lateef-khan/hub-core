@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn.util";
 import { mono } from "./surfaces";
 
 export interface DatedMessage {

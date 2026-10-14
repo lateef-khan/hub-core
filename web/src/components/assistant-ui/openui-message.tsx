@@ -7,11 +7,11 @@ import {
   readOpenUiFormState,
   writeOpenUiFormState,
 } from "@/components/assistant-ui/openUiFormStore";
-import { useOpenFile } from "@/features/threads/files/FileLinkScope";
-import { useKeptFiles } from "@/features/threads/files/useKeptFiles";
-import { resolveSandboxLinks } from "@/lib/sandboxLinks";
-import { isOpenUiProgram } from "@/lib/openUiProgram";
-import { fileNameOf } from "@/lib/fileRefs";
+import { useOpenFile } from "@/threads/components/file-link-scope";
+import { useKeptFiles } from "@/threads/hooks/use-kept-files";
+import { resolveSandboxLinks } from "@/shared/utils/sandbox-links.util";
+import { isOpenUiProgram } from "@/shared/utils/open-ui-program.util";
+import { fileNameOf } from "@/shared/utils/file-refs.util";
 import { TypingIndicator } from "./elements/typing-indicator";
 import { MarkdownText } from "./markdown-text";
 

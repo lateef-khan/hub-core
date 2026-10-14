@@ -3,7 +3,7 @@ import { createLibrary } from "@openuidev/react-lang";
 import { openuiLibrary } from "@openuidev/react-ui";
 import { openuiChatLibrary } from "@openuidev/react-ui/genui-lib";
 
-import { FileSrc, useFileSources } from "@/features/threads/files/FileSrc";
+import { FileSrc, useFileSources } from "@/threads/components/file-src";
 
 const components = {
   ...openuiLibrary.components,

@@ -19,7 +19,7 @@ import { MessageTiming as MessageTimingStats } from "@/components/assistant-ui/e
 import { Sources, type Source } from "@/components/assistant-ui/elements/sources";
 import { StoppedRun } from "@/components/assistant-ui/elements/stopped-run";
 import { TypingIndicator } from "@/components/assistant-ui/elements/typing-indicator";
-import { FileLinkScope } from "@/features/threads/files/FileLinkScope";
+import { FileLinkScope } from "@/threads/components/file-link-scope";
 import { File } from "@/components/assistant-ui/file";
 import { ThreadFollowupSuggestions } from "@/components/assistant-ui/follow-up-suggestions";
 import { Image } from "@/components/assistant-ui/image";
@@ -52,10 +52,10 @@ import {
   ThreadMessageList,
   type ThreadMessageListHandle,
 } from "@/components/assistant-ui/ThreadMessageList";
-import type { OlderMessagesSource } from "@/lib/history";
-import { isUntimed } from "@/lib/agui/turns";
-import { useMeasuredHeight } from "@/hooks/useMeasuredHeight";
-import { cn } from "@/lib/utils";
+import type { OlderMessagesSource } from "@/shared/types/older-messages-source.type";
+import { isUntimed } from "@/shared/utils/turns.util";
+import { useMeasuredHeight } from "@/shared/hooks/use-measured-height";
+import { cn } from "@/shared/utils/cn.util";
 import { useActionBarReload } from "@assistant-ui/core/react";
 import { useAgUiInterrupts, useAgUiSteerAway } from "@assistant-ui/react-ag-ui";
 import {

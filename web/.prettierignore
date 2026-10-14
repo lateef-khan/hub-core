@@ -5,7 +5,7 @@ dist
 package-lock.json
 
 # Recorded Chatwoot payloads, byte for byte. Reformatting them would hide a change in the wire.
-src/lib/chatwoot/payloads
+src/widget/__tests__/payloads
 
 # Written by the .NET test OpenApiDocumentTests, byte for byte; CI diffs it.
 openapi/hub.json

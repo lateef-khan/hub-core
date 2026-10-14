@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { RefreshCwIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn.util";
 import { floating, ghostButton, mono } from "./surfaces";
 
 export interface RegenerateOption {

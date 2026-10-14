@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { PencilLineIcon, XIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn.util";
 import { ghostButton, mono, paper } from "./surfaces";
 
 export function DraftRestore({

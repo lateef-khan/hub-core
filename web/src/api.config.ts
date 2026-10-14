@@ -8,7 +8,7 @@ import type { CreateClientConfig } from "./api/client.gen";
  * is its own origin's.
  *
  * `throwOnError` is not a preference. The client's default is to answer `{ data, error }` and never
- * throw, and the thread list adapter is built on a refusal being thrown. See `lib/apiClient.ts` for
+ * throw, and the thread list adapter is built on a refusal being thrown. See `shared/api-client.ts` for
  * what is actually thrown.
  *
  * No `fetch` is set here, and that is deliberate. Who is signed in is a React context

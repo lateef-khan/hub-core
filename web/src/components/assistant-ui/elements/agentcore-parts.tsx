@@ -3,7 +3,7 @@
 import { useAssistantDataUI, type DataMessagePartProps } from "@assistant-ui/react";
 
 import { File } from "@/components/assistant-ui/file";
-import { fileHref } from "@/lib/fileRefs";
+import { fileHref } from "@/shared/utils/file-refs.util";
 
 /**
  * AgentCore's own parts of a reply, as `@assistant-ui/react-ag-ui` hands them over.

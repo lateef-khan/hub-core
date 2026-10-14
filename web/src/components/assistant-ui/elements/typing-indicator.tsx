@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn.util";
 import { paper } from "./surfaces";
 
 const DOT_DELAYS = ["-0.32s", "-0.16s", "0s"];

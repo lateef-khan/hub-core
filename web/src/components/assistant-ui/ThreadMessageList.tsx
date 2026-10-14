@@ -1,6 +1,8 @@
 "use client";
 
-import { NEAR_TOP_ROWS, useOlderMessages, type OlderMessagesSource } from "@/lib/history";
+import { NEAR_TOP_ROWS } from "@/shared/near-top-rows.constant";
+import { useOlderMessages } from "@/shared/hooks/use-older-messages";
+import { type OlderMessagesSource } from "@/shared/types/older-messages-source.type";
 import {
   ThreadPrimitive,
   unstable_useThreadMessageIds,

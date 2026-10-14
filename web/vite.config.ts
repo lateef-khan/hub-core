@@ -37,7 +37,7 @@ export default defineConfig({
       tsconfigPath: "./tsconfig.app.json",
       entryRoot: "src",
       include: ["src"],
-      exclude: ["src/test/**", "src/**/*.test.*"],
+      exclude: ["src/shared/test/**", "src/**/*.test.*"],
     }),
   ],
   // The vendored components under src/components are assistant-ui's own and import through this
@@ -63,7 +63,7 @@ export default defineConfig({
   test: {
     environment: "happy-dom",
     include: ["src/**/*.test.{ts,tsx}"],
-    setupFiles: ["src/test/setup.ts"],
+    setupFiles: ["src/shared/test/setup.ts"],
     // The Launcher's iframes point at made-up hosts; loading them would only print network errors.
     environmentOptions: {
       happyDOM: { settings: { navigation: { disableChildFrameNavigation: true } } },

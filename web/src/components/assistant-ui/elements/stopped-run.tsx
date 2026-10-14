@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { ArrowRightIcon, SquareIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn.util";
 import { field, mono } from "./surfaces";
 
 export function StoppedRun({

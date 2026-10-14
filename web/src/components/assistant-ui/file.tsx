@@ -12,8 +12,8 @@ import {
   DownloadIcon,
 } from "lucide-react";
 import type { FileMessagePartComponent } from "@assistant-ui/react";
-import { fileNameOf } from "@/lib/fileRefs";
-import { cn } from "@/lib/utils";
+import { fileNameOf } from "@/shared/utils/file-refs.util";
+import { cn } from "@/shared/utils/cn.util";
 
 const fileVariants = cva(
   "aui-file-root inline-flex items-center gap-3 rounded-lg transition-colors",
