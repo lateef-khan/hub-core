@@ -162,6 +162,37 @@ describe("LauncherApp", () => {
     expect(window.localStorage.getItem("my.hint")).toBe("1");
   });
 
+  test("does not reload the tiles when the signed-in Caller is replaced by an equal one", async () => {
+    serveTiles(tiles("chat", "desk"));
+    const getToken = () => Promise.resolve("test-token");
+    const loginUrl = (returnTo: string) => `/login?returnTo=${encodeURIComponent(returnTo)}`;
+
+    function Harness({ name }: { name: string }) {
+      return (
+        <HubAuthProvider
+          getToken={getToken}
+          caller={{ id: "u-1", name, email: "ada@example.test" }}
+          signOut={signOut}
+          loginUrl={loginUrl}
+        >
+          <LauncherApp title="Test Hub" adminHint="Ask an admin if this is a mistake." />
+        </HubAuthProvider>
+      );
+    }
+
+    const { rerender } = render(<Harness name="Ada Lovelace" />);
+    await screen.findByText("Desk");
+
+    rerender(<Harness name="Ada Lovelace" />);
+    vi.mocked(listHubApps).mockRejectedValue(new Error("network"));
+    rerender(<Harness name="Ada L." />);
+    await act(async () => {});
+
+    expect(listHubApps).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Desk")).toBeTruthy();
+    expect(screen.queryByText("Could not load your apps.")).toBeNull();
+  });
+
   test("opens Desk at its home page, not a sign-in link", async () => {
     serveTiles(tiles("chat", "desk"));
     renderHub();
