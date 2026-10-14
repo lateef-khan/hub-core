@@ -29,7 +29,7 @@ public sealed class MessagesClient
                 HttpMethod.Get, connection.Account(route), body: null, ChatwootCredential.Application, cancellationToken)
             .ConfigureAwait(false);
 
-        return listed.Payload ?? [];
+        return listed.Required();
     }
 
     /// <summary>Posts a message, or a private note, into a conversation.</summary>
@@ -57,9 +57,12 @@ public sealed class MessagesClient
     /// <param name="query">The text to look for.</param>
     /// <param name="page">The page, from 1.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>One page of matching messages.</returns>
+    /// <returns>
+    /// One page of matching messages. Chatwoot gives no counts here, so <see cref="PagedResult{T}.HasMore"/>
+    /// and <see cref="PagedResult{T}.TotalCount"/> are <see langword="null"/>; an empty page is the end.
+    /// </returns>
     /// <exception cref="ChatwootApiException">Chatwoot refused the call.</exception>
-    public async Task<IReadOnlyList<Message>> SearchAsync(string query, int page = 1, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<Message>> SearchAsync(string query, int page = 1, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
@@ -71,11 +74,11 @@ public sealed class MessagesClient
                 cancellationToken)
             .ConfigureAwait(false);
 
-        return found.Payload?.Messages ?? [];
+        return new PagedResult<Message> { Items = found.Required().Messages ?? throw new System.Text.Json.JsonException("Chatwoot answered with no messages."), Page = page };
     }
 
     private sealed class MessageSearchPayload
     {
-        public IReadOnlyList<Message> Messages { get; init; } = [];
+        public IReadOnlyList<Message>? Messages { get; init; }
     }
 }

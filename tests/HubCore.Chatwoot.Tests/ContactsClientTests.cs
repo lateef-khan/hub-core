@@ -18,8 +18,8 @@ public sealed class ContactsClientTests
 
         var found = await Client(wire).Contacts.SearchAsync("+12015550100", cancellationToken: Cancel);
 
-        Assert.Equal((1, 1, false), (found.Meta!.Count, found.Meta.CurrentPage, found.Meta.HasMore));
-        var contact = Assert.Single(found.Payload);
+        Assert.Equal((1, (bool?)false, (int?)1), (found.Page, found.HasMore, found.TotalCount));
+        var contact = Assert.Single(found.Items);
         Assert.Equal((7, "+12015550100"), (contact.Id, contact.PhoneNumber));
         var inbox = Assert.Single(contact.ContactInboxes);
         Assert.Equal((SourceId, 1), (inbox.SourceId, inbox.Inbox!.Id));

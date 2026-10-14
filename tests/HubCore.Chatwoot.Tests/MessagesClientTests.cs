@@ -84,7 +84,8 @@ public sealed class MessagesClientTests
 
         var found = await Client(wire).Messages.SearchAsync("84dcee04-ba4d-33c5-b00b-c0e57599fa69", cancellationToken: Cancel);
 
-        var message = Assert.Single(found);
+        Assert.Equal((1, (bool?)null, (int?)null), (found.Page, found.HasMore, found.TotalCount));
+        var message = Assert.Single(found.Items);
         Assert.Equal((1, 1, 31), (message.Id, message.InboxId, message.ConversationId));
 
         var request = Assert.Single(wire.Requests);

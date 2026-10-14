@@ -40,18 +40,30 @@ public sealed class ConversationsClient
     /// <param name="request">The conditions.</param>
     /// <param name="page">The page, from 1.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>One page of conversations.</returns>
+    /// <returns>
+    /// One page of conversations, with how many match. Chatwoot does not say whether more follow, so
+    /// <see cref="PagedResult{T}.HasMore"/> is <see langword="null"/>; an empty page is the end.
+    /// </returns>
     /// <exception cref="ChatwootApiException">Chatwoot refused the call.</exception>
-    public Task<ConversationList> FilterAsync(ConversationFilterRequest request, int page = 1, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<Conversation>> FilterAsync(
+        ConversationFilterRequest request, int page = 1, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return connection.SendAsync<ConversationList>(
-            HttpMethod.Post,
-            connection.Account(string.Create(CultureInfo.InvariantCulture, $"conversations/filter?page={page}")),
-            request,
-            ChatwootCredential.Application,
-            cancellationToken);
+        var found = await connection.SendAsync<ConversationPageEnvelope>(
+                HttpMethod.Post,
+                connection.Account(string.Create(CultureInfo.InvariantCulture, $"conversations/filter?page={page}")),
+                request,
+                ChatwootCredential.Application,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return new PagedResult<Conversation>
+        {
+            Items = found.Payload ?? throw new System.Text.Json.JsonException("Chatwoot answered with no payload."),
+            Page = page,
+            TotalCount = found.Meta?.AllCount,
+        };
     }
 
     /// <summary>

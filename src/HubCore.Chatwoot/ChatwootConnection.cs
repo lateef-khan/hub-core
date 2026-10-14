@@ -103,8 +103,12 @@ internal sealed class ChatwootConnection(HttpClient http, ChatwootOptions option
 /// <summary>Reads and writes Chatwoot's Unix-seconds timestamps, which may carry a fraction.</summary>
 internal sealed class UnixSecondsConverter : JsonConverter<DateTimeOffset>
 {
+    public override bool HandleNull => true;
+
     public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-        => DateTimeOffset.FromUnixTimeMilliseconds((long)(reader.GetDouble() * 1000));
+        => reader.TokenType == JsonTokenType.Null
+            ? default
+            : DateTimeOffset.FromUnixTimeMilliseconds((long)(reader.GetDouble() * 1000));
 
     public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options)
     {
@@ -120,4 +124,34 @@ internal sealed class PayloadEnvelope<T>
     public T? Payload { get; init; }
 
     internal T Required() => Payload ?? throw new JsonException("Chatwoot answered with no payload.");
+}
+
+/// <summary>A page of contacts: <c>{"meta": {"count", "current_page", "has_more"}, "payload": […]}</c>.</summary>
+internal sealed class ContactPageEnvelope
+{
+    public ContactPageMeta? Meta { get; init; }
+
+    public IReadOnlyList<Models.Contact>? Payload { get; init; }
+
+    internal sealed class ContactPageMeta
+    {
+        public int Count { get; init; }
+
+        public int CurrentPage { get; init; }
+
+        public bool HasMore { get; init; }
+    }
+}
+
+/// <summary>A page of conversations: <c>{"meta": {"mine_count", "unassigned_count", "all_count"}, "payload": […]}</c>.</summary>
+internal sealed class ConversationPageEnvelope
+{
+    public ConversationPageMeta? Meta { get; init; }
+
+    public IReadOnlyList<Models.Conversation>? Payload { get; init; }
+
+    internal sealed class ConversationPageMeta
+    {
+        public int AllCount { get; init; }
+    }
 }

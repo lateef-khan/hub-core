@@ -22,6 +22,6 @@ public sealed class InboxMembersClient
                 HttpMethod.Post, connection.Account("inbox_members"), request, ChatwootCredential.Application, cancellationToken)
             .ConfigureAwait(false);
 
-        return members.Payload ?? [];
+        return members.Required();
     }
 }

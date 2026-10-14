@@ -62,8 +62,8 @@ public sealed class ConversationsClientTests
             },
             cancellationToken: Cancel);
 
-        Assert.Equal(1, found.Meta!.AllCount);
-        var conversation = Assert.Single(found.Payload);
+        Assert.Equal((1, (bool?)null, (int?)1), (found.Page, found.HasMore, found.TotalCount));
+        var conversation = Assert.Single(found.Items);
         Assert.Equal(1, conversation.Id);
         Assert.Equal(["sales", "callback"], conversation.Labels);
         Assert.Equal("+12015550123", (string?)conversation.CustomAttributes!["callback_phone"]);
@@ -118,13 +118,13 @@ public sealed class ConversationsClientTests
         Assert.Equal(("GET", $"{Account}/conversations/1/labels", ApiToken), (request.Method, request.Url, request.Token));
     }
 
-    // Chatwoot answers a label write with the same {"payload": [...]} shape as the read.
+    // No recorded write answer: the read's {"payload": [...]} stands in, so only the request is checked.
     [Fact]
     public async Task AddSendsTheWholeLabelList()
     {
         var wire = new ReplayingHandler("conversation_labels") { Folder = "Chatwoot" };
 
-        Assert.Equal(["sales"], await Client(wire).ConversationLabels.AddAsync(1, new() { Labels = ["sales", "callback"] }, Cancel));
+        await Client(wire).ConversationLabels.AddAsync(1, new() { Labels = ["sales", "callback"] }, Cancel);
 
         var request = Assert.Single(wire.Requests);
         Assert.Equal(("POST", $"{Account}/conversations/1/labels", ApiToken), (request.Method, request.Url, request.Token));

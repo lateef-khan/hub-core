@@ -18,18 +18,27 @@ public sealed class ContactsClient
     /// <param name="query">The text to look for.</param>
     /// <param name="page">The page, from 1.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>One page of contacts.</returns>
+    /// <returns>One page of contacts, with whether more follow and how many match.</returns>
     /// <exception cref="ChatwootApiException">Chatwoot refused the call.</exception>
-    public Task<ContactList> SearchAsync(string query, int page = 1, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<Contact>> SearchAsync(string query, int page = 1, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        return connection.SendAsync<ContactList>(
-            HttpMethod.Get,
-            connection.Account(string.Create(CultureInfo.InvariantCulture, $"contacts/search?q={Uri.EscapeDataString(query)}&page={page}")),
-            body: null,
-            ChatwootCredential.Application,
-            cancellationToken);
+        var found = await connection.SendAsync<ContactPageEnvelope>(
+                HttpMethod.Get,
+                connection.Account(string.Create(CultureInfo.InvariantCulture, $"contacts/search?q={Uri.EscapeDataString(query)}&page={page}")),
+                body: null,
+                ChatwootCredential.Application,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return new PagedResult<Contact>
+        {
+            Items = found.Payload ?? throw new System.Text.Json.JsonException("Chatwoot answered with no payload."),
+            Page = found.Meta?.CurrentPage ?? page,
+            HasMore = found.Meta?.HasMore,
+            TotalCount = found.Meta?.Count,
+        };
     }
 
     /// <summary>Reads one contact.</summary>
@@ -97,7 +106,7 @@ public sealed class ContactsClient
                 HttpMethod.Get, connection.Account($"{Route(contactId)}/conversations"), body: null, ChatwootCredential.Application, cancellationToken)
             .ConfigureAwait(false);
 
-        return listed.Payload ?? [];
+        return listed.Required();
     }
 
     /// <summary>Gives a contact a place in an inbox.</summary>

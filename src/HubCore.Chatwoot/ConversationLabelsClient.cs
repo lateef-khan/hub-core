@@ -20,7 +20,7 @@ public sealed class ConversationLabelsClient
                 HttpMethod.Get, connection.Account(Route(conversationId)), body: null, ChatwootCredential.Application, cancellationToken)
             .ConfigureAwait(false);
 
-        return listed.Payload ?? [];
+        return listed.Required();
     }
 
     /// <summary>
@@ -40,7 +40,7 @@ public sealed class ConversationLabelsClient
                 HttpMethod.Post, connection.Account(Route(conversationId)), request, ChatwootCredential.Application, cancellationToken)
             .ConfigureAwait(false);
 
-        return saved.Payload ?? [];
+        return saved.Required();
     }
 
     private static string Route(int conversationId) => $"{ConversationsClient.Route(conversationId)}/labels";
