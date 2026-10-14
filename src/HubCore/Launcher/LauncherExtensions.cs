@@ -1,13 +1,14 @@
 using HubCore;
 using HubCore.Builder;
 using HubCore.Desk;
-using HubCore.ErpNext;
+using HubCore.Frappe;
 using HubCore.Launcher;
 using HubCore.Resilience;
 using HubCore.Twenty.SignIn;
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -92,28 +93,46 @@ public static class LauncherExtensions
     }
 
     /// <summary>
-    /// Adds the ERP as a Linked app (<c>erp</c>, named ERP), through ERPNext's REST API and the <c>hub_sign_in</c> Frappe
-    /// app that Hub Core ships in <c>erp-app/</c>: its tile opens ERPNext in the Launcher, signed in, for a Person with a
-    /// ready ERP Linked user, and <see cref="LinkPerson"/> makes, adopts and turns off ERPNext users. Reads
-    /// <see cref="ErpNextOptions"/> from the <c>ErpNext</c> section; the tile's address is its
-    /// <see cref="ErpNextOptions.PublicUrl"/>, or <see cref="ErpNextOptions.BaseUrl"/> when that is empty, followed by
-    /// <c>/desk</c>. Adds the Launcher. Its tile comes after those of the Linked apps added before it.
+    /// Adds one app on a Frappe site, such as ERPNext or Frappe CRM, as a Linked app, through Frappe's REST API and the
+    /// <c>hub_sign_in</c> Frappe app that Hub Core ships in <c>erp-app/</c>: its tile opens <paramref name="path"/> on
+    /// the site in the Launcher, signed in, for a Person with a ready Linked user there, and <see cref="LinkPerson"/>
+    /// makes, adopts and turns off Frappe users. Call it once per app on the site; the site's settings are one
+    /// <see cref="FrappeOptions"/> section, <c>Frappe</c>. The sign-in
+    /// note carries <paramref name="id"/> as its <c>aud</c>; the site's <c>hub_apps</c> config must list it. The tile's
+    /// address is <see cref="FrappeOptions.PublicUrl"/>, or <see cref="FrappeOptions.BaseUrl"/> when that is empty,
+    /// followed by <paramref name="path"/>. Adds the Launcher. Its tile comes after those of the Linked apps added
+    /// before it.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
+    /// <param name="id">The app's id, such as <c>erp</c>: <see cref="ILinkedApp.App"/> and the note's <c>aud</c>.</param>
+    /// <param name="name">The tile's label, such as <c>ERP</c>.</param>
+    /// <param name="path">Where on the site the tile opens, such as <c>/desk</c>. It starts with <c>/</c>.</param>
     /// <returns>The same builder.</returns>
-    public static IHubCoreBuilder AddErpNextApp(this IHubCoreBuilder builder)
+    public static IHubCoreBuilder AddFrappeApp(this IHubCoreBuilder builder, string id, string name, string path)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        if (!path.StartsWith('/'))
+        {
+            throw new ArgumentException("The path must start with /.", nameof(path));
+        }
 
         builder.AddLauncher();
 
-        if (!builder.TryAddFeature("ErpNextApp"))
+        if (builder.TryAddFeature("FrappeClient"))
         {
-            return builder;
+            builder.Services.AddFrappeClient(builder.Configuration).AddSafeRetries();
         }
 
-        builder.Services.AddErpNextClient(builder.Configuration).AddSafeRetries();
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<ILinkedApp, ErpNextApp>());
+        builder.Services.AddScoped<ILinkedApp>(services => new FrappeApp(
+            id,
+            name,
+            path,
+            services.GetRequiredService<FrappeClient>(),
+            services.GetRequiredService<IOptions<FrappeOptions>>()));
 
         return builder;
     }

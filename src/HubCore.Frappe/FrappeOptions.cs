@@ -1,28 +1,28 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 
-namespace HubCore.ErpNext;
+namespace HubCore.Frappe;
 
 /// <summary>
-/// Where ERPNext is, the API key <see cref="ErpNextClient"/> calls its REST API with, and the secret it signs
+/// Where the Frappe site is, the API key <see cref="FrappeClient"/> calls its REST API with, and the secret it signs
 /// sign-in notes with.
 /// </summary>
-public sealed class ErpNextOptions : IValidatableObject
+public sealed class FrappeOptions : IValidatableObject
 {
     /// <summary>The configuration section these options bind from.</summary>
-    public const string SectionName = "ErpNext";
+    public const string SectionName = "Frappe";
 
-    /// <summary>ERPNext's address as the server reaches it, such as <c>https://erp.example.com</c>.</summary>
+    /// <summary>The Frappe site's address as the server reaches it, such as <c>https://erp.example.com</c>.</summary>
     [Required, Url]
     public string BaseUrl { get; set; } = string.Empty;
 
     /// <summary>
-    /// ERPNext's address as a browser reaches it, which the sign-in links start with. When empty,
+    /// The Frappe site's address as a browser reaches it, which the sign-in links start with. When empty,
     /// <see cref="BaseUrl"/> is used.
     /// </summary>
     public string? PublicUrl { get; set; }
 
-    /// <summary>The API key of the ERPNext user the calls are made as.</summary>
+    /// <summary>The API key of the Frappe user the calls are made as.</summary>
     [Required]
     public string ApiKey { get; set; } = string.Empty;
 
@@ -38,10 +38,10 @@ public sealed class ErpNextOptions : IValidatableObject
     public string HubSecret { get; set; } = string.Empty;
 
     /// <summary>
-    /// The roles an ERPNext user gets when the Hub makes it, such as <c>Sales User</c>. An adopted user keeps the
-    /// roles it has. With no role that allows the desk, ERPNext saves the new user as a Website User, who cannot open
+    /// The roles a Frappe user gets when the Hub makes it, such as <c>Sales User</c>. An adopted user keeps the
+    /// roles it has. With no role that allows the desk, Frappe saves the new user as a Website User, who cannot open
     /// the desk until an administrator adds one. The API user must have the right to change a user's roles (level 1 on
-    /// User): without it, ERPNext makes the user with no roles and says nothing.
+    /// User): without it, Frappe makes the user with no roles and says nothing.
     /// </summary>
     public List<string> NewUserRoles { get; set; } = [];
 
@@ -49,7 +49,7 @@ public sealed class ErpNextOptions : IValidatableObject
     public const int MinimumHubSecretBytes = 32;
 
     /// <summary>
-    /// ERPNext's address as a browser reaches it, without a trailing slash: <see cref="PublicUrl"/>, or
+    /// The Frappe site's address as a browser reaches it, without a trailing slash: <see cref="PublicUrl"/>, or
     /// <see cref="BaseUrl"/> when that is empty.
     /// </summary>
     public string BrowserUrl => (string.IsNullOrWhiteSpace(PublicUrl) ? BaseUrl : PublicUrl).TrimEnd('/');

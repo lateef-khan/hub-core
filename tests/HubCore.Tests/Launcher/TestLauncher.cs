@@ -36,11 +36,11 @@ internal static class TestLauncher
             ["Twenty:BaseUrl"] = "http://twenty.test",
             ["Twenty:PublicUrl"] = "http://crm.example.test",
             ["Twenty:HubSecret"] = HubSecret,
-            ["ErpNext:BaseUrl"] = "http://erp.test",
-            ["ErpNext:PublicUrl"] = "http://erp.example.test",
-            ["ErpNext:ApiKey"] = "key-1",
-            ["ErpNext:ApiSecret"] = "secret-1",
-            ["ErpNext:HubSecret"] = HubSecret,
+            ["Frappe:BaseUrl"] = "http://erp.test",
+            ["Frappe:PublicUrl"] = "http://erp.example.test",
+            ["Frappe:ApiKey"] = "key-1",
+            ["Frappe:ApiSecret"] = "secret-1",
+            ["Frappe:HubSecret"] = HubSecret,
         };
 
         foreach (var (key, value) in more ?? new Dictionary<string, string?>())

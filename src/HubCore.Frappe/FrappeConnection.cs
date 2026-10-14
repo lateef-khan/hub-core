@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace HubCore.ErpNext;
+namespace HubCore.Frappe;
 
 /// <summary>The wire under every group: routes, the API key, JSON, and the error check.</summary>
-internal sealed class ErpNextConnection(HttpClient http, ErpNextOptions options)
+internal sealed class FrappeConnection(HttpClient http, FrappeOptions options)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -30,10 +30,10 @@ internal sealed class ErpNextConnection(HttpClient http, ErpNextOptions options)
         }
         catch (JsonException ex)
         {
-            throw new ErpNextApiException(
+            throw new FrappeApiException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"ERPNext answered {(int)response.StatusCode} to {method} {new Uri(url).AbsolutePath} with a reply the client cannot read: {ex.Message}"),
+                    $"Frappe answered {(int)response.StatusCode} to {method} {new Uri(url).AbsolutePath} with a reply the client cannot read: {ex.Message}"),
                 response.StatusCode,
                 said,
                 ex);
@@ -61,10 +61,10 @@ internal sealed class ErpNextConnection(HttpClient http, ErpNextOptions options)
         {
             var said = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
-            throw new ErpNextApiException(
+            throw new FrappeApiException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"ERPNext answered {(int)response.StatusCode} ({response.StatusCode}) to {method} {request.RequestUri!.AbsolutePath}: {said}"),
+                    $"Frappe answered {(int)response.StatusCode} ({response.StatusCode}) to {method} {request.RequestUri!.AbsolutePath}: {said}"),
                 response.StatusCode,
                 said);
         }

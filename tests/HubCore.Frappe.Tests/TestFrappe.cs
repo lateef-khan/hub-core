@@ -2,10 +2,10 @@ using Microsoft.Extensions.Options;
 
 using Xunit;
 
-namespace HubCore.ErpNext.Tests;
+namespace HubCore.Frappe.Tests;
 
 /// <summary>The client every test talks through.</summary>
-internal static class TestErpNext
+internal static class TestFrappe
 {
     public const string Api = "https://erp.example.test/api";
 
@@ -15,10 +15,10 @@ internal static class TestErpNext
 
     public static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    public static ErpNextClient Client(HttpMessageHandler wire, string? publicUrl = null, TimeProvider? clock = null)
+    public static FrappeClient Client(HttpMessageHandler wire, string? publicUrl = null, TimeProvider? clock = null)
         => new(
             new HttpClient(wire),
-            Options.Create(new ErpNextOptions
+            Options.Create(new FrappeOptions
             {
                 BaseUrl = "https://erp.example.test/",
                 PublicUrl = publicUrl,

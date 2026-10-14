@@ -1,11 +1,11 @@
 using System.Text.Json.Serialization;
 
-namespace HubCore.ErpNext.Models;
+namespace HubCore.Frappe.Models;
 
-/// <summary>An ERPNext user.</summary>
+/// <summary>A Frappe user.</summary>
 public sealed class User
 {
-    /// <summary>The user's id in ERPNext, which is normally its email.</summary>
+    /// <summary>The user's id in Frappe, which is normally its email.</summary>
     public required string Name { get; init; }
 
     /// <summary>The user's email.</summary>

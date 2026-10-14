@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace HubCore.ErpNext;
+namespace HubCore.Frappe;
 
 /// <summary>Frappe spells a yes/no field as the number 1 or 0.</summary>
 internal sealed class FrappeBoolConverter : JsonConverter<bool>

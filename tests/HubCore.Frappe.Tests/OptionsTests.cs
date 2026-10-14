@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 
 using Xunit;
 
-namespace HubCore.ErpNext.Tests;
+namespace HubCore.Frappe.Tests;
 
 public sealed class OptionsTests
 {
@@ -14,7 +14,7 @@ public sealed class OptionsTests
     public void APublicUrlThatIsEmptyOrAnAddressPassesTheStartupCheck(string? publicUrl)
     {
         var services = new ServiceCollection();
-        services.AddErpNextClient(o =>
+        services.AddFrappeClient(o =>
         {
             o.BaseUrl = "https://erp.example.test";
             o.PublicUrl = publicUrl;
@@ -24,14 +24,14 @@ public sealed class OptionsTests
         });
         using var provider = services.BuildServiceProvider();
 
-        Assert.Equal("hub-secret-of-at-least-32-bytes-long", provider.GetRequiredService<IOptions<ErpNextOptions>>().Value.HubSecret);
+        Assert.Equal("hub-secret-of-at-least-32-bytes-long", provider.GetRequiredService<IOptions<FrappeOptions>>().Value.HubSecret);
     }
 
     [Fact]
     public void APublicUrlThatIsNotAnAddressFailsTheStartupCheck()
     {
         var services = new ServiceCollection();
-        services.AddErpNextClient(o =>
+        services.AddFrappeClient(o =>
         {
             o.BaseUrl = "https://erp.example.test";
             o.PublicUrl = "erp";
@@ -41,14 +41,14 @@ public sealed class OptionsTests
         });
         using var provider = services.BuildServiceProvider();
 
-        Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<ErpNextOptions>>().Value);
+        Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<FrappeOptions>>().Value);
     }
 
     [Fact]
     public void ABaseUrlThatIsNotAnAddressFailsTheStartupCheck()
     {
         var services = new ServiceCollection();
-        services.AddErpNextClient(o =>
+        services.AddFrappeClient(o =>
         {
             o.BaseUrl = "erp";
             o.ApiKey = "key";
@@ -57,14 +57,14 @@ public sealed class OptionsTests
         });
         using var provider = services.BuildServiceProvider();
 
-        Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<ErpNextOptions>>().Value);
+        Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<FrappeOptions>>().Value);
     }
 
     [Fact]
     public void AHubSecretUnder32BytesFailsTheStartupCheckNamingTheLimit()
     {
         var services = new ServiceCollection();
-        services.AddErpNextClient(o =>
+        services.AddFrappeClient(o =>
         {
             o.BaseUrl = "https://erp.example.test";
             o.ApiKey = "key";
@@ -73,7 +73,7 @@ public sealed class OptionsTests
         });
         using var provider = services.BuildServiceProvider();
 
-        var failure = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<ErpNextOptions>>().Value);
+        var failure = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<FrappeOptions>>().Value);
 
         Assert.Contains("at least 32 bytes", failure.Message, StringComparison.Ordinal);
     }
@@ -83,7 +83,7 @@ public sealed class OptionsTests
     public void TheHubSecretLimitCountsUtf8BytesNotCharacters()
     {
         var services = new ServiceCollection();
-        services.AddErpNextClient(o =>
+        services.AddFrappeClient(o =>
         {
             o.BaseUrl = "https://erp.example.test";
             o.ApiKey = "key";
@@ -92,13 +92,13 @@ public sealed class OptionsTests
         });
         using var provider = services.BuildServiceProvider();
 
-        Assert.Equal(16, provider.GetRequiredService<IOptions<ErpNextOptions>>().Value.HubSecret.Length);
+        Assert.Equal(16, provider.GetRequiredService<IOptions<FrappeOptions>>().Value.HubSecret.Length);
     }
 
     [Fact]
     public void TheBrowserUrlIsThePublicUrlElseTheBaseUrlWithoutATrailingSlash()
     {
-        Assert.Equal("https://erp.public.example.test", new ErpNextOptions { BaseUrl = "https://erp.example.test/", PublicUrl = "https://erp.public.example.test/" }.BrowserUrl);
-        Assert.Equal("https://erp.example.test", new ErpNextOptions { BaseUrl = "https://erp.example.test/", PublicUrl = "" }.BrowserUrl);
+        Assert.Equal("https://erp.public.example.test", new FrappeOptions { BaseUrl = "https://erp.example.test/", PublicUrl = "https://erp.public.example.test/" }.BrowserUrl);
+        Assert.Equal("https://erp.example.test", new FrappeOptions { BaseUrl = "https://erp.example.test/", PublicUrl = "" }.BrowserUrl);
     }
 }

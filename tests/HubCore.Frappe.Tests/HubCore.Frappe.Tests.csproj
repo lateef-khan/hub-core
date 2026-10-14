@@ -5,7 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../src/HubCore.ErpNext/HubCore.ErpNext.csproj" />
+    <ProjectReference Include="../../src/HubCore.Frappe/HubCore.Frappe.csproj" />
     <ProjectReference Include="../HubCore.TestKit/HubCore.TestKit.csproj" />
   </ItemGroup>
 
@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="ErpNext/Payloads/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Frappe/Payloads/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

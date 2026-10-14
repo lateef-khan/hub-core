@@ -1,6 +1,8 @@
+using System.Buffers.Text;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
 
 using HubCore.Launcher;
 using HubCore.TestKit;
@@ -157,7 +159,7 @@ public sealed class HubEndpointsTests
     }
 
     [Fact]
-    public async Task TheErpNextAppIsTheErpTileAndSignsInThroughTheFrappeMethod()
+    public async Task TheFrappeAppIsTheErpTileAndSignsInThroughTheFrappeMethod()
     {
         await using var world = await World.StartAsync(links: [new LinkedUser(Me, "erp", "jw.hackett@example.test", Ready: true)], erp: true);
 
@@ -171,6 +173,34 @@ public sealed class HubEndpointsTests
             (await response.Content.ReadFromJsonAsync<SignIn>(Cancel))!.Url,
             StringComparison.Ordinal);
         Assert.Empty(world.Wire.Requests);
+    }
+
+    [Fact]
+    public async Task TwoFrappeAppsOnOneSiteAreTwoTilesInOrderAndEachNoteNamesItsApp()
+    {
+        await using var world = await World.StartAsync(
+            links: [new LinkedUser(Me, "erp", "jw.hackett@example.test", Ready: true), new LinkedUser(Me, "crm", "jw.hackett@example.test", Ready: true)],
+            erp: true,
+            crm: true);
+
+        var apps = await world.AppsAsync();
+
+        Assert.Equal(
+            [new HubTile("erp", "ERP", "http://erp.example.test/desk"), new HubTile("crm", "CRM", "http://erp.example.test/crm")],
+            apps.Tiles.Where(tile => tile.Id is "erp" or "crm"));
+        Assert.Equal("erp", await NoteAudienceAsync(world, "erp"));
+        Assert.Equal("crm", await NoteAudienceAsync(world, "crm"));
+        Assert.Empty(world.Wire.Requests);
+    }
+
+    private static async Task<string?> NoteAudienceAsync(World world, string app)
+    {
+        var response = await world.SignInAsync(app);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var url = new Uri((await response.Content.ReadFromJsonAsync<SignIn>(Cancel))!.Url);
+        var note = Uri.UnescapeDataString(url.Query.TrimStart('?')["note=".Length..]);
+
+        return JsonDocument.Parse(Base64Url.DecodeFromChars(note.Split('.')[1])).RootElement.GetProperty("aud").GetString();
     }
 
     [Fact]
@@ -277,6 +307,7 @@ public sealed class HubEndpointsTests
             FakeLinkedApp[]? linkedApps = null,
             bool twenty = false,
             bool erp = false,
+            bool crm = false,
             bool ownTiles = false,
             Dictionary<string, string?>? more = null)
         {
@@ -307,7 +338,12 @@ public sealed class HubEndpointsTests
 
                     if (erp)
                     {
-                        hub.AddErpNextApp();
+                        hub.AddFrappeApp("erp", "ERP", "/desk");
+                    }
+
+                    if (crm)
+                    {
+                        hub.AddFrappeApp("crm", "CRM", "/crm");
                     }
 
                     if (ownTiles)

@@ -14,22 +14,22 @@ using static HubCore.Tests.Launcher.TestLauncher;
 namespace HubCore.Tests.Launcher;
 
 /// <summary>
-/// The ERPNext Linked app through <see cref="LinkPerson"/>. The replies are ones a live ERPNext v16 sent to an API user
+/// The Frappe Linked apps through <see cref="LinkPerson"/>. The replies are ones a live ERPNext v16 sent to an API user
 /// that may read, create and change users, with emails and ids replaced.
 /// </summary>
-public sealed class ErpNextAppTests
+public sealed class FrappeAppTests
 {
     private const string PersonId = "person-1";
     private const string Users = "http://erp.test/api/resource/User";
     private const string Token = "token key-1:secret-1";
     private static readonly PersonCard Jw = new(PersonId, "JW Hackett", "jw.hackett@example.test");
 
-    // The adopted user has the Sales User role (erp_user_enabled lists it). Any write to it could change roles, so the
+    // The adopted user has the Sales User role (frappe_user_enabled lists it). Any write to it could change roles, so the
     // only call allowed is the lookup.
     [Fact]
     public async Task AnErpUserWithThePersonsEmailIsAdoptedWithItsRolesAndNoWrite()
     {
-        var wire = Replay("erp_user_list_one");
+        var wire = Replay("frappe_user_list_one");
         var links = new InMemoryLinkedUserStore();
         await using var host = Start(wire, links);
 
@@ -45,7 +45,7 @@ public sealed class ErpNextAppTests
     [Fact]
     public async Task AnErpUserTurnedOffIsAdoptedAndTurnedBackOn()
     {
-        var wire = Replay("erp_user_list_disabled", "erp_user_enabled");
+        var wire = Replay("frappe_user_list_disabled", "frappe_user_enabled");
         var links = new InMemoryLinkedUserStore();
         await using var host = Start(wire, links);
 
@@ -60,7 +60,7 @@ public sealed class ErpNextAppTests
     [Fact]
     public async Task AnEmailERPNextDoesNotHaveMakesAUserWithNoRolesFromThePersonsName()
     {
-        var wire = Replay("erp_user_list_empty", "erp_user_created");
+        var wire = Replay("frappe_user_list_empty", "frappe_user_created");
         var links = new InMemoryLinkedUserStore();
         await using var host = Start(wire, links);
 
@@ -76,8 +76,8 @@ public sealed class ErpNextAppTests
     [Fact]
     public async Task TheConfiguredNewUserRolesGoOnTheMadeUser()
     {
-        var wire = Replay("erp_user_list_empty", "erp_user_created_with_roles");
-        await using var host = Start(wire, new InMemoryLinkedUserStore(), new() { ["ErpNext:NewUserRoles:0"] = "Sales User", ["ErpNext:NewUserRoles:1"] = "Stock User" });
+        var wire = Replay("frappe_user_list_empty", "frappe_user_created_with_roles");
+        await using var host = Start(wire, new InMemoryLinkedUserStore(), new() { ["Frappe:NewUserRoles:0"] = "Sales User", ["Frappe:NewUserRoles:1"] = "Stock User" });
 
         await host.Get<LinkPerson>().RunAsync(PersonId, "erp", Cancel);
 
@@ -90,7 +90,7 @@ public sealed class ErpNextAppTests
     [Fact]
     public async Task AMixedCaseEmailLinksToTheLowercaseIdFrappeMade()
     {
-        var wire = Replay("erp_user_list_empty", "erp_user_created");
+        var wire = Replay("frappe_user_list_empty", "frappe_user_created");
         var links = new InMemoryLinkedUserStore();
         await using var host = Start(wire, links, person: new PersonCard(PersonId, "JW Hackett", "JW.Hackett@Example.test"));
 
@@ -105,7 +105,7 @@ public sealed class ErpNextAppTests
     [Fact]
     public async Task AnUnlinkTurnsTheErpUserOffAndDeletesTheLinkedUser()
     {
-        var wire = Replay("erp_user_disabled");
+        var wire = Replay("frappe_user_disabled");
         var links = new InMemoryLinkedUserStore();
         await links.SaveAsync(new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true), Cancel);
         await using var host = Start(wire, links);
@@ -122,7 +122,7 @@ public sealed class ErpNextAppTests
     [Fact]
     public async Task TurningAnErpUserOffTwiceIsNotAnError()
     {
-        var wire = Replay("erp_user_disabled", "erp_user_disabled");
+        var wire = Replay("frappe_user_disabled", "frappe_user_disabled");
         await using var host = Start(wire, new InMemoryLinkedUserStore());
         var erp = host.Get<IEnumerable<ILinkedApp>>().Single(app => app.App == "erp");
 
@@ -135,7 +135,7 @@ public sealed class ErpNextAppTests
     [Fact]
     public async Task AnErpUserERPNextNoLongerHasCountsAsRemovedAndTheLinkedUserGoes()
     {
-        var wire = new ReplayingHandler("erp_user_not_found", HttpStatusCode.NotFound) { Folder = "Launcher" };
+        var wire = new ReplayingHandler("frappe_user_not_found", HttpStatusCode.NotFound) { Folder = "Launcher" };
         var links = new InMemoryLinkedUserStore();
         await links.SaveAsync(new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true), Cancel);
         await using var host = Start(wire, links);
@@ -172,15 +172,42 @@ public sealed class ErpNextAppTests
         Assert.Single(links.All);
     }
 
+    // Review Focus 4: the CRM adopts the Frappe user the ERP made; the only call is the lookup.
+    [Fact]
+    public async Task APersonWithTheErpGivenTheCrmGetsNoSecondFrappeUserAndTheSameId()
+    {
+        var wire = Replay("frappe_user_list_one");
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true), Cancel);
+        await using var host = Start(wire, links, crm: true);
+
+        await host.Get<LinkPerson>().RunAsync(PersonId, "crm", Cancel);
+
+        Assert.Equal(
+            [new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true), new LinkedUser(PersonId, "crm", "jw.hackett@example.test", Ready: true)],
+            links.All);
+        Assert.Equal(["GET"], wire.Requests.Select(request => request.Method));
+    }
+
     private static ReplayingHandler Replay(params string[] payloads) => new(payloads) { Folder = "Launcher" };
 
     private static TestDeskHost Start(
-        HttpMessageHandler wire, InMemoryLinkedUserStore links, Dictionary<string, string?>? more = null, PersonCard? person = null)
+        HttpMessageHandler wire,
+        InMemoryLinkedUserStore links,
+        Dictionary<string, string?>? more = null,
+        PersonCard? person = null,
+        bool crm = false)
         => TestDeskHost.Start(
             wire,
             hub =>
             {
-                hub.AddErpNextApp();
+                hub.AddFrappeApp("erp", "ERP", "/desk");
+
+                if (crm)
+                {
+                    hub.AddFrappeApp("crm", "CRM", "/crm");
+                }
+
                 hub.Services.AddSingleton<ILinkedUserStore>(links);
                 hub.Services.AddSingleton<IPersonDirectory>(new FakePersonDirectory(person ?? Jw));
             },

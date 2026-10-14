@@ -1,24 +1,24 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-using HubCore.ErpNext.Models;
+using HubCore.Frappe.Models;
 
-namespace HubCore.ErpNext;
+namespace HubCore.Frappe;
 
-/// <summary>ERPNext users, through <c>/api/resource/User</c>.</summary>
+/// <summary>Frappe users, through <c>/api/resource/User</c>.</summary>
 public sealed class UsersClient
 {
     private const string Resource = "resource/User";
 
-    private readonly ErpNextConnection connection;
+    private readonly FrappeConnection connection;
 
-    internal UsersClient(ErpNextConnection connection) => this.connection = connection;
+    internal UsersClient(FrappeConnection connection) => this.connection = connection;
 
     /// <summary>Finds the user that has this email.</summary>
     /// <param name="email">The email to look for.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The user, or <see langword="null"/> when none has the email, whether enabled or not.</returns>
-    /// <exception cref="ErpNextApiException">ERPNext refused the call, or answered with a success that is not a list.</exception>
+    /// <exception cref="FrappeApiException">Frappe refused the call, or answered with a success that is not a list.</exception>
     public async Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(email);
@@ -36,9 +36,9 @@ public sealed class UsersClient
     /// <summary>Makes the user.</summary>
     /// <param name="request">The user.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The user ERPNext made.</returns>
-    /// <exception cref="ErpNextApiException">
-    /// ERPNext refused the call, such as <c>409 Conflict</c> for a user with that email, or answered with a success that
+    /// <returns>The user Frappe made.</returns>
+    /// <exception cref="FrappeApiException">
+    /// Frappe refused the call, such as <c>409 Conflict</c> for a user with that email, or answered with a success that
     /// is not a document.
     /// </exception>
     public Task<User> CreateAsync(CreateUserRequest request, CancellationToken cancellationToken = default)
@@ -58,12 +58,12 @@ public sealed class UsersClient
     }
 
     /// <summary>Changes the user.</summary>
-    /// <param name="name">The user's id in ERPNext.</param>
+    /// <param name="name">The user's id in Frappe.</param>
     /// <param name="request">What to change.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The user after the change.</returns>
-    /// <exception cref="ErpNextApiException">
-    /// ERPNext refused the call. Status <c>404 Not Found</c> means no user has this id.
+    /// <exception cref="FrappeApiException">
+    /// Frappe refused the call. Status <c>404 Not Found</c> means no user has this id.
     /// </exception>
     public Task<User> UpdateAsync(string name, UpdateUserRequest request, CancellationToken cancellationToken = default)
     {

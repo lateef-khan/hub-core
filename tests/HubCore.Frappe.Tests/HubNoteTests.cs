@@ -2,7 +2,7 @@ using System.Buffers.Text;
 
 using Xunit;
 
-namespace HubCore.ErpNext.Tests;
+namespace HubCore.Frappe.Tests;
 
 public sealed class HubNoteTests
 {

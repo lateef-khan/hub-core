@@ -7,9 +7,9 @@ using HubCore.TestKit;
 
 using Xunit;
 
-using static HubCore.ErpNext.Tests.TestErpNext;
+using static HubCore.Frappe.Tests.TestFrappe;
 
-namespace HubCore.ErpNext.Tests;
+namespace HubCore.Frappe.Tests;
 
 public sealed class SignInClientTests
 {
@@ -21,7 +21,7 @@ public sealed class SignInClientTests
         var clock = new TestTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1_800_000_000));
         var client = Client(Wire(), clock: clock);
 
-        var url = new Uri(client.SignIn.CreateUrl("jw.hackett@example.test"));
+        var url = new Uri(client.SignIn.CreateUrl("jw.hackett@example.test", "erp"));
 
         Assert.Equal($"https://erp.example.test{Path}", url.GetLeftPart(UriPartial.Path));
         var note = Uri.UnescapeDataString(url.Query.TrimStart('?')["note=".Length..]);
@@ -39,6 +39,16 @@ public sealed class SignInClientTests
     }
 
     [Fact]
+    public void TheNotesAudienceIsTheAppTheLinkOpens()
+    {
+        var url = new Uri(Client(Wire()).SignIn.CreateUrl("jw.hackett@example.test", "crm"));
+
+        var note = Uri.UnescapeDataString(url.Query.TrimStart('?')["note=".Length..]);
+        var claims = JsonDocument.Parse(Base64Url.DecodeFromChars(note.Split('.')[1])).RootElement;
+        Assert.Equal("crm", claims.GetProperty("aud").GetString());
+    }
+
+    [Fact]
     public void TwoNotesForOneUserDoNotShareAnId()
     {
         var client = Client(Wire());
@@ -49,7 +59,7 @@ public sealed class SignInClientTests
             return JsonDocument.Parse(Base64Url.DecodeFromChars(note.Split('.')[1])).RootElement.GetProperty("jti").GetString()!;
         }
 
-        Assert.NotEqual(Jti(client.SignIn.CreateUrl("a@example.test")), Jti(client.SignIn.CreateUrl("a@example.test")));
+        Assert.NotEqual(Jti(client.SignIn.CreateUrl("a@example.test", "erp")), Jti(client.SignIn.CreateUrl("a@example.test", "erp")));
     }
 
     [Fact]
@@ -57,7 +67,7 @@ public sealed class SignInClientTests
     {
         var client = Client(Wire(), publicUrl: "https://erp.public.example.test");
 
-        var url = new Uri(client.SignIn.CreateUrl("jw.hackett@example.test"));
+        var url = new Uri(client.SignIn.CreateUrl("jw.hackett@example.test", "erp"));
 
         Assert.Equal($"https://erp.public.example.test{Path}", url.GetLeftPart(UriPartial.Path));
     }
@@ -67,10 +77,10 @@ public sealed class SignInClientTests
     {
         var client = Client(Wire(), publicUrl: "");
 
-        var url = new Uri(client.SignIn.CreateUrl("jw.hackett@example.test"));
+        var url = new Uri(client.SignIn.CreateUrl("jw.hackett@example.test", "erp"));
 
         Assert.Equal($"https://erp.example.test{Path}", url.GetLeftPart(UriPartial.Path));
     }
 
-    private static ReplayingHandler Wire() => new(payload: null) { Folder = "ErpNext" };
+    private static ReplayingHandler Wire() => new(payload: null) { Folder = "Frappe" };
 }

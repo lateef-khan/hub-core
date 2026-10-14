@@ -2,14 +2,14 @@ using System.Net;
 using System.Text.Json;
 using System.Web;
 
-using HubCore.ErpNext.Models;
+using HubCore.Frappe.Models;
 using HubCore.TestKit;
 
 using Xunit;
 
-using static HubCore.ErpNext.Tests.TestErpNext;
+using static HubCore.Frappe.Tests.TestFrappe;
 
-namespace HubCore.ErpNext.Tests;
+namespace HubCore.Frappe.Tests;
 
 /// <summary>
 /// The user calls at the wire. The replies are ones a live ERPNext v16 sent, with emails and ids replaced. All but
@@ -87,7 +87,7 @@ public sealed class UsersClientTests
     {
         var wire = Replay("user_duplicate", HttpStatusCode.Conflict);
 
-        var thrown = await Assert.ThrowsAsync<ErpNextApiException>(
+        var thrown = await Assert.ThrowsAsync<FrappeApiException>(
             () => Client(wire).Users.CreateAsync(new() { Email = "jw.hackett@example.test", FirstName = "JW", LastName = "Hackett" }, Cancel));
 
         Assert.Equal(HttpStatusCode.Conflict, thrown.StatusCode);
@@ -124,7 +124,7 @@ public sealed class UsersClientTests
     {
         var wire = Replay("user_not_found", HttpStatusCode.NotFound);
 
-        var thrown = await Assert.ThrowsAsync<ErpNextApiException>(
+        var thrown = await Assert.ThrowsAsync<FrappeApiException>(
             () => Client(wire).Users.UpdateAsync("ghost@example.test", new() { Enabled = false }, Cancel));
 
         Assert.Equal(HttpStatusCode.NotFound, thrown.StatusCode);
@@ -136,7 +136,7 @@ public sealed class UsersClientTests
     public async Task ASuccessThatIsNotAFrappeReplayThrowsWithTheStatusAndBody()
     {
         // A sign-in page in front of ERPNext (Cloudflare Access, for one) answers 200 with a page.
-        var thrown = await Assert.ThrowsAsync<ErpNextApiException>(
+        var thrown = await Assert.ThrowsAsync<FrappeApiException>(
             () => Client(Replay("not_json")).Users.FindByEmailAsync("ann.lee@example.test", Cancel));
 
         Assert.Equal(HttpStatusCode.OK, thrown.StatusCode);
@@ -148,12 +148,12 @@ public sealed class UsersClientTests
     [Fact]
     public async Task ASuccessWithNoDataThrows()
     {
-        var thrown = await Assert.ThrowsAsync<ErpNextApiException>(
+        var thrown = await Assert.ThrowsAsync<FrappeApiException>(
             () => Client(Replay("not_a_list")).Users.FindByEmailAsync("ann.lee@example.test", Cancel));
 
         Assert.IsAssignableFrom<JsonException>(thrown.InnerException);
     }
 
     private static ReplayingHandler Replay(string payload, HttpStatusCode status = HttpStatusCode.OK)
-        => new(payload, status) { Folder = "ErpNext" };
+        => new(payload, status) { Folder = "Frappe" };
 }

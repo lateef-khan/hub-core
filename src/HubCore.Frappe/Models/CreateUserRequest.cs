@@ -1,6 +1,6 @@
-namespace HubCore.ErpNext.Models;
+namespace HubCore.Frappe.Models;
 
-/// <summary>The body that makes an ERPNext user.</summary>
+/// <summary>The body that makes a Frappe user.</summary>
 public sealed class CreateUserRequest
 {
     /// <summary>The user's email, which becomes its id (lowercased).</summary>
@@ -13,12 +13,12 @@ public sealed class CreateUserRequest
     public required string LastName { get; init; }
 
     /// <summary>
-    /// The roles to give the user, by name. With none that allows the desk, ERPNext saves the user as a Website User,
-    /// who cannot open the desk; with one, as a System User. ERPNext drops the roles, and still makes the user, when
+    /// The roles to give the user, by name. With none that allows the desk, Frappe saves the user as a Website User,
+    /// who cannot open the desk; with one, as a System User. Frappe drops the roles, and still makes the user, when
     /// the API user has no right to change roles.
     /// </summary>
     public IReadOnlyList<string> Roles { get; init; } = [];
 
-    /// <summary>Whether ERPNext emails the user a welcome mail: 0 for no, 1 for yes.</summary>
+    /// <summary>Whether Frappe emails the user a welcome mail: 0 for no, 1 for yes.</summary>
     public int SendWelcomeEmail { get; init; }
 }
