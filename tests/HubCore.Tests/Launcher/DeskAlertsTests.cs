@@ -1,7 +1,9 @@
 using System.Net;
 
 using HubCore.Desk;
+using HubCore.Launcher;
 using HubCore.TestKit;
+using HubCore.TestKit.Fakes;
 using HubCore.Tests.Desk;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -114,55 +116,61 @@ public sealed class DeskAlertsTests
         Assert.Single(wire.Requests);
     }
 
-    // A user linked while there was one inbox is in the Phone inbox only; the pass puts them in the Chat inbox too.
+    // A user linked while there was one inbox is in the Phone inbox only; the pass puts them in the Chat inbox too. User 1
+    // is an administrator no Person holds, and user 3's link is not ready: neither is put in an inbox.
     [Fact]
-    public async Task TheStartupPassAddsEveryMemberToTheChatAndPhoneInboxesAndTurnsTheirAlertsOn()
+    public async Task TheStartupPassAddsOnlyUsersWithAReadyDeskLinkToTheChatAndPhoneInboxesAndTurnsEveryMembersAlertsOn()
     {
-        List<(string?, HttpStatusCode)> replies = [("agents", HttpStatusCode.OK)];
-
-        for (var member = 0; member < 3; member++)
-        {
-            replies.AddRange([("inbox_members", HttpStatusCode.OK), ("inbox_members", HttpStatusCode.OK), ("user_token", HttpStatusCode.OK), ("profile_alerts_applied", HttpStatusCode.OK)]);
-        }
-
-        var wire = new ReplayingHandler(replies) { Folder = "Launcher" };
-        await using var host = Start(wire);
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser("person-2", HubApps.Desk, "2", Ready: true), Cancel);
+        await links.SaveAsync(new LinkedUser("person-3", HubApps.Desk, "3", Ready: false), Cancel);
+        var wire = new ReplayingHandler(
+            [
+                ("agents", HttpStatusCode.OK),
+                ("user_token", HttpStatusCode.OK),
+                ("profile_alerts_applied", HttpStatusCode.OK),
+                ("inbox_members", HttpStatusCode.OK),
+                ("inbox_members", HttpStatusCode.OK),
+                ("user_token", HttpStatusCode.OK),
+                ("profile_alerts_applied", HttpStatusCode.OK),
+                ("user_token", HttpStatusCode.OK),
+                ("profile_alerts_applied", HttpStatusCode.OK),
+            ]) { Folder = "Launcher" };
+        await using var host = Start(wire, links);
 
         await RunAsync(host.Get<IEnumerable<IHostedService>>().OfType<DeskAlertsBackfill>().Single());
 
         Assert.Equal(
             [
                 ("GET", $"{Account}/agents", AdminToken),
-                .. Enumerable.Range(1, 3).SelectMany(id => new[]
-                {
-                    ("POST", $"{Account}/inbox_members", AdminToken),
-                    ("POST", $"{Account}/inbox_members", AdminToken),
-                    ("POST", $"{Platform}/users/{id}/token", PlatformToken),
-                    ("GET", "http://chatwoot.test/api/v1/profile", UserToken),
-                }),
+                ("POST", $"{Platform}/users/1/token", PlatformToken),
+                ("GET", "http://chatwoot.test/api/v1/profile", UserToken),
+                ("POST", $"{Account}/inbox_members", AdminToken),
+                ("POST", $"{Account}/inbox_members", AdminToken),
+                ("POST", $"{Platform}/users/2/token", PlatformToken),
+                ("GET", "http://chatwoot.test/api/v1/profile", UserToken),
+                ("POST", $"{Platform}/users/3/token", PlatformToken),
+                ("GET", "http://chatwoot.test/api/v1/profile", UserToken),
             ],
             wire.Requests.Select(r => (r.Method, r.Url, r.Token)));
-        var joins = wire.Requests.Where(r => r.Url.EndsWith("/inbox_members", StringComparison.Ordinal)).Select(r => r.Body).ToList();
-
-        for (var id = 1; id <= 3; id++)
-        {
-            TestDesk.AssertJson($$"""{"inbox_id":1,"user_ids":[{{id}}]}""", joins[(2 * id) - 2]);
-            TestDesk.AssertJson($$"""{"inbox_id":3,"user_ids":[{{id}}]}""", joins[(2 * id) - 1]);
-        }
+        TestDesk.AssertJson("""{"inbox_id":1,"user_ids":[2]}""", wire.Requests[3].Body);
+        TestDesk.AssertJson("""{"inbox_id":3,"user_ids":[2]}""", wire.Requests[4].Body);
     }
 
     [Fact]
-    public async Task TheStartupPassGoesOnPastAMemberChatwootRefuses()
+    public async Task TheStartupPassGoesOnPastAUserChatwootRefuses()
     {
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser("person-2", HubApps.Desk, "2", Ready: true), Cancel);
+        await links.SaveAsync(new LinkedUser("person-3", HubApps.Desk, "3", Ready: true), Cancel);
         var wire = new ReplayingHandler([("agents", HttpStatusCode.OK), (null, HttpStatusCode.Unauthorized)]) { Folder = "Launcher" };
-        await using var host = Start(wire);
+        await using var host = Start(wire, links);
 
         await RunAsync(host.Get<IEnumerable<IHostedService>>().OfType<DeskAlertsBackfill>().Single());
 
         Assert.Equal(
             [
                 ("GET", $"{Account}/agents", AdminToken),
-                ("POST", $"{Account}/inbox_members", AdminToken),
                 ("POST", $"{Platform}/users/1/token", PlatformToken),
                 ("POST", $"{Account}/inbox_members", AdminToken),
                 ("POST", $"{Platform}/users/2/token", PlatformToken),
@@ -190,6 +198,13 @@ public sealed class DeskAlertsTests
         await service.ExecuteTask!;
     }
 
-    private static TestDeskHost Start(HttpMessageHandler wire)
-        => TestDeskHost.Start(wire, hub => hub.AddLauncher(), settings: Settings());
+    private static TestDeskHost Start(HttpMessageHandler wire, InMemoryLinkedUserStore? links = null)
+        => TestDeskHost.Start(
+            wire,
+            hub =>
+            {
+                hub.AddLauncher();
+                hub.Services.AddSingleton<ILinkedUserStore>(links ?? new InMemoryLinkedUserStore());
+            },
+            settings: Settings());
 }

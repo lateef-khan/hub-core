@@ -231,9 +231,10 @@ setting per inbox. When the Hub links a Desk user, it turns on push for a new co
 and an assignment, and a sound for conversations nobody holds (`unassigned`). It reads what the user
 already has and keeps it, and it marks the user (`hub_alerts_applied` in their dashboard settings) so it
 does it once: a user who turns an alert off later has decided. At every start it does the same for
-the account's Desk users linked before, those the Platform App made or adopted, and it adds every
-member of the account to the Chat inbox and the Phone inbox, so staff linked before there were two
-inboxes can take a chat. A member Chatwoot refuses to change is logged and skipped. The browser's
+the account's Desk users linked before, those the Platform App made or adopted. At every start it
+also adds each Desk user a Person holds through a ready Desk link to the Chat inbox and the Phone
+inbox, so staff linked before there were two inboxes can take a chat; administrators and staff no
+Person holds are left alone. A user Chatwoot refuses to change is logged and skipped. The browser's
 permission for notifications and the sound stays the user's own click.
 
 ## The ports to fill
