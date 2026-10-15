@@ -10,9 +10,12 @@ Nothing here imports Frappe: the user lookup and the one-time store are passed i
 
 import math
 from collections.abc import Callable, Mapping
-from typing import NamedTuple, Protocol
 
 import jwt
+
+from hub_sign_in.note_sign_in.types.jti_store import JtiStore
+from hub_sign_in.note_sign_in.types.note_refused import NoteRefused
+from hub_sign_in.note_sign_in.types.sign_in import SignIn
 
 # Guest is an enabled user, so "is the user enabled" alone would sign anyone in as Guest.
 # Administrator is never a Linked user: the back-door admin signs in on the site's own form.
@@ -26,21 +29,6 @@ CLOCK_LEEWAY_SECONDS = 5
 
 _REQUIRED_CLAIMS = ["exp", "sub", "aud", "jti"]
 _MAX_NOTE_LENGTH = 4096
-
-
-class SignIn(NamedTuple):
-	user: str
-	app: str
-
-
-class NoteRefused(Exception):
-	"""The note does not sign anyone in. The reason is for the log, never for the browser."""
-
-
-class JtiStore(Protocol):
-	def claim(self, jti: str, ttl_seconds: int) -> bool:
-		"""Remembers `jti` for `ttl_seconds`. False if it was already remembered."""
-		...
 
 
 def verify_note(

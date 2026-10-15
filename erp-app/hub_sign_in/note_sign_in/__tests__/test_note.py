@@ -12,7 +12,9 @@ import json
 
 import pytest
 
-from hub_sign_in.note import NoteRefused, SignIn, unverified_app, verify_note
+from hub_sign_in.note_sign_in.note import unverified_app, verify_note
+from hub_sign_in.note_sign_in.types.note_refused import NoteRefused
+from hub_sign_in.note_sign_in.types.sign_in import SignIn
 
 SECRET = "a-shared-secret-of-at-least-32-bytes!!"
 NOW = 1_800_000_000
@@ -204,6 +206,8 @@ def test_a_refused_note_still_says_which_listed_app_it_was_for():
 	assert unverified_app(expired, APPS) == "crm"
 
 
-@pytest.mark.parametrize("note", [make_note(aud="helpdesk"), make_note(aud=["crm"]), make_note(aud=None), "not-a-jwt", "", None])
+@pytest.mark.parametrize(
+	"note", [make_note(aud="helpdesk"), make_note(aud=["crm"]), make_note(aud=None), "not-a-jwt", "", None]
+)
 def test_a_note_for_no_listed_app_names_none(note):
 	assert unverified_app(note, APPS) is None

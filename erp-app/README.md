@@ -150,9 +150,30 @@ add_header Content-Security-Policy "frame-ancestors 'self' <HUB_ORIGIN>" always;
 
 where `<HUB_ORIGIN>` is the same origin as `hub_origin`. Leave the other headers in the file as they are. The browser must also send the session cookie into the frame: the Hub and the ERP must share a registrable domain (the cookie is `SameSite=Lax`).
 
+## Layout
+
+The code in `hub_sign_in/` is grouped by feature, one folder for each:
+
+| Folder | Feature |
+| --- | --- |
+| `note_sign_in/` | The sign-in route: `sign_in.py` (the whitelisted `sign_in`) and `note.py` (the note check). |
+| `signed_out_redirect/` | Sending a signed-out visitor to the Hub: `send_to_hub.py` (the `before_request` hook), `hub_app_for_request.py` and `hub_login_location.py`. |
+| `hub_apps/` | Reading the site's `hub_apps` and `hub_default_app`. |
+| `origin/` | `normalize_origin.py`, the check on `hub_origin`. |
+| `sign_out/` | `get_context.py`, the work of the sign-out page. |
+
+Rules:
+
+- A feature is a folder with an `__init__.py`. Its modules sit in it, named after the main function or class they hold.
+- Tests go in the feature's `__tests__/` folder, next to the code they test. `__tests__/` has no `__init__.py`; pytest runs with `--import-mode=importlib`, so two features may use the same test file name.
+- Types (a `NamedTuple`, a `Protocol`, an exception) go in the feature's `types/` folder, one type to a file. A feature with no types has no `types/` folder.
+- File and folder names are `snake_case`, not `kebab-case`. Python cannot import a name with a `-` in it.
+- Frappe fixes some paths, so they stay where Frappe looks for them: `hooks.py`, `modules.txt`, `patches.txt`, the inner `hub_sign_in/hub_sign_in/` module folder, and `www/`. A page in `www/` is a URL route, so `www/hub/sign-out.html` keeps its `kebab-case` name; its `sign_out.py` only re-exports `get_context` from `sign_out/`.
+- `/api/method/hub_sign_in.sign_in` is a path the Hub calls, so `hub_sign_in/__init__.py` keeps a `sign_in` at that path and loads it from `note_sign_in/` on demand. A feature folder must not be named `sign_in`: the folder would hide that function.
+
 ## Tests
 
-The tests live in `erp-app/tests/`, outside the installed package. The note check, the origin check, the `hub_apps` parsing and the sign-in redirect rules (which app a signed-out request is for, `/crm` included) are plain Python and do not need Frappe. `login_as`, the redirects themselves and the sign-out page need a running site and are proved live, not here.
+The tests live in each feature's `__tests__/` folder (see Layout). The note check, the origin check, the `hub_apps` parsing and the sign-in redirect rules (which app a signed-out request is for, `/crm` included) are plain Python and do not need Frappe. `login_as`, the redirects themselves and the sign-out page need a running site and are proved live, not here.
 
 Local virtualenv (Python 3.14):
 

@@ -8,4 +8,4 @@ app_email = ""
 app_license = "mit"
 
 # A signed-out visitor on /login, or on an app's own page such as /crm, goes to the Hub's sign-in page (site config `hub_login_url`).
-before_request = ["hub_sign_in.guest.send_to_hub"]
+before_request = ["hub_sign_in.signed_out_redirect.send_to_hub.send_to_hub"]
