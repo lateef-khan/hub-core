@@ -193,6 +193,17 @@ public sealed class HubEndpointsTests
         Assert.Empty(world.Wire.Requests);
     }
 
+    [Fact]
+    public async Task AddingTheSameFrappeAppTwiceDrawsOneTile()
+    {
+        await using var world = await World.StartAsync(
+            links: [new LinkedUser(Me, "erp", "jw.hackett@example.test", Ready: true)],
+            erp: true,
+            plugs: hub => hub.AddFrappeApp("erp", "ERP", "/desk"));
+
+        Assert.Equal(["erp"], (await world.AppsAsync()).Tiles.Where(tile => tile.Id == "erp").Select(tile => tile.Id));
+    }
+
     private static async Task<string?> NoteAudienceAsync(World world, string app)
     {
         var response = await world.SignInAsync(app);
@@ -309,7 +320,8 @@ public sealed class HubEndpointsTests
             bool erp = false,
             bool crm = false,
             bool ownTiles = false,
-            Dictionary<string, string?>? more = null)
+            Dictionary<string, string?>? more = null,
+            Action<HubCore.Builder.IHubCoreBuilder>? plugs = null)
         {
             var wire = Replay("sso_link");
             var store = new InMemoryLinkedUserStore();
@@ -345,6 +357,8 @@ public sealed class HubEndpointsTests
                     {
                         hub.AddFrappeApp("crm", "CRM", "/crm");
                     }
+
+                    plugs?.Invoke(hub);
 
                     if (ownTiles)
                     {

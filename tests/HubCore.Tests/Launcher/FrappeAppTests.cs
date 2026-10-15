@@ -224,6 +224,31 @@ public sealed class FrappeAppTests
         Assert.Empty(links.All);
     }
 
+    // Two links in the group to two Frappe users (the email changed between the grants) share nothing: each user is
+    // turned off as its link goes.
+    [Fact]
+    public async Task TwoFrappeAppsLinkedToTwoUsersTurnEachUserOffAsItsLinkGoes()
+    {
+        var wire = Replay("frappe_user_disabled", "frappe_user_disabled");
+        var links = new InMemoryLinkedUserStore();
+        await links.SaveAsync(new LinkedUser(PersonId, "erp", "b@example.test", Ready: true), Cancel);
+        await links.SaveAsync(new LinkedUser(PersonId, "crm", "a@example.test", Ready: true), Cancel);
+        await using var host = Start(wire, links, crm: true);
+
+        await host.Get<LinkPerson>().UnlinkAsync(PersonId, "erp", Cancel);
+
+        var first = Assert.Single(wire.Requests);
+        Assert.Equal(("PUT", """{"enabled":0}"""), (first.Method, first.Body));
+        Assert.Equal("/api/resource/User/b@example.test", Uri.UnescapeDataString(new Uri(first.Url).AbsolutePath));
+        Assert.Equal([new LinkedUser(PersonId, "crm", "a@example.test", Ready: true)], links.All);
+
+        await host.Get<LinkPerson>().UnlinkAsync(PersonId, "crm", Cancel);
+
+        Assert.Equal(2, wire.Requests.Count);
+        Assert.Equal("/api/resource/User/a@example.test", Uri.UnescapeDataString(new Uri(wire.Requests[1].Url).AbsolutePath));
+        Assert.Empty(links.All);
+    }
+
     private static ReplayingHandler Replay(params string[] payloads) => new(payloads) { Folder = "Launcher" };
 
     private static TestDeskHost Start(

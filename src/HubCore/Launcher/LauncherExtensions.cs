@@ -101,7 +101,8 @@ public static class LauncherExtensions
     /// <see cref="ILinkedApp.UserGroup"/>), which is turned off only when the Person loses the last of them. The sign-in
     /// note carries <paramref name="id"/> as its <c>aud</c>; the site's <c>hub_apps</c> config must list it. The tile's
     /// address is <see cref="FrappeOptions.PublicUrl"/>, or <see cref="FrappeOptions.BaseUrl"/> when that is empty,
-    /// followed by <paramref name="path"/>. Adds the Launcher. Its tile comes after those of the Linked apps added
+    /// followed by <paramref name="path"/>. A second call with the same id, name and path adds nothing; the same id with
+    /// another name or path stops the host at startup. Adds the Launcher. Its tile comes after those of the Linked apps added
     /// before it.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
@@ -126,6 +127,11 @@ public static class LauncherExtensions
         if (builder.TryAddFeature("FrappeClient"))
         {
             builder.Services.AddFrappeClient(builder.Configuration).AddSafeRetries();
+        }
+
+        if (!builder.TryAddFeature($"FrappeApp:{id}:{name}:{path}"))
+        {
+            return builder;
         }
 
         builder.Services.AddScoped<ILinkedApp>(services => new FrappeApp(

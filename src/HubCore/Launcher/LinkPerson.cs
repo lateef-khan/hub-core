@@ -49,8 +49,8 @@ public sealed class LinkPerson
 
     /// <summary>
     /// Turns the Person's user off in a Linked app, then deletes the Linked user. When the Person still has a Linked user
-    /// in another app of the same <see cref="ILinkedApp.UserGroup"/>, the user is shared and stays on; only the Linked
-    /// user goes. A Person with no Linked user there is left alone, so a second call is not an error. When the app
+    /// to the same user in another app of the same <see cref="ILinkedApp.UserGroup"/>, the user is shared and stays on;
+    /// only the Linked user goes. A Person with no Linked user there is left alone, so a second call is not an error. When the app
     /// refuses, the Linked user stays, for a retry.
     /// </summary>
     /// <param name="personId">The Person's id.</param>
@@ -70,7 +70,7 @@ public sealed class LinkPerson
             return;
         }
 
-        if (!await SharesUserAsync(personId, linkedApp, cancellationToken).ConfigureAwait(false))
+        if (!await SharesUserAsync(link, linkedApp, cancellationToken).ConfigureAwait(false))
         {
             await linkedApp.RemoveUserAsync(link.ExternalId, cancellationToken).ConfigureAwait(false);
         }
@@ -185,8 +185,11 @@ public sealed class LinkPerson
         return LinkState.Ready;
     }
 
-    /// <summary>Whether the Person has a Linked user in another app of <paramref name="app"/>'s user group.</summary>
-    private async Task<bool> SharesUserAsync(string personId, ILinkedApp app, CancellationToken cancellationToken)
+    /// <summary>
+    /// Whether the Person has a Linked user to the same outside user in another app of <paramref name="app"/>'s user
+    /// group.
+    /// </summary>
+    private async Task<bool> SharesUserAsync(LinkedUser link, ILinkedApp app, CancellationToken cancellationToken)
     {
         if (app.UserGroup is not { } group)
         {
@@ -203,9 +206,9 @@ public sealed class LinkPerson
             return false;
         }
 
-        var personLinks = await links.ListAsync(personId, cancellationToken).ConfigureAwait(false);
+        var personLinks = await links.ListAsync(link.PersonId, cancellationToken).ConfigureAwait(false);
 
-        return personLinks.Any(other => others.Contains(other.App));
+        return personLinks.Any(other => others.Contains(other.App) && other.ExternalId == link.ExternalId);
     }
 
     private ILinkedApp LinkedApp(string app)
