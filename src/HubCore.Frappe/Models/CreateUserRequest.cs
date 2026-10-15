@@ -19,6 +19,11 @@ public sealed class CreateUserRequest
     /// </summary>
     public IReadOnlyList<string> Roles { get; init; } = [];
 
+    /// <summary>
+    /// Social Logins rows to make the user with. Frappe still adds its own <c>frappe</c> row.
+    /// </summary>
+    public IReadOnlyList<SocialLogin> SocialLogins { get; init; } = [];
+
     /// <summary>Whether Frappe emails the user a welcome mail: 0 for no, 1 for yes.</summary>
     public int SendWelcomeEmail { get; init; }
 }

@@ -82,6 +82,28 @@ public sealed class UsersClientTests
             Assert.Single(wire.Requests).Body);
     }
 
+    // Frappe adds its own frappe row after the rows sent.
+    [Fact]
+    public async Task AUserIsCreatedWithTheGivenSocialLoginRows()
+    {
+        var wire = Replay("user_created_with_hub_login");
+
+        var user = await Client(wire).Users.CreateAsync(
+            new()
+            {
+                Email = "jw.hackett@example.test",
+                FirstName = "JW",
+                LastName = "Hackett",
+                SocialLogins = [new() { Provider = "hub", UserId = "jw.hackett@example.test" }],
+            },
+            Cancel);
+
+        Assert.Equal(
+            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0,"social_logins":[{"provider":"hub","userid":"jw.hackett@example.test"}]}""",
+            Assert.Single(wire.Requests).Body);
+        Assert.Equal([("hub", "jw.hackett@example.test"), ("frappe", ZeroId)], Logins(user));
+    }
+
     [Fact]
     public async Task ACreateForAnEmailERPNextHasThrowsWithTheConflictAndWhatFrappeSaid()
     {
@@ -120,6 +142,37 @@ public sealed class UsersClientTests
     }
 
     [Fact]
+    public async Task AWholeUserIsReadByIdWithItsSocialLoginRows()
+    {
+        var wire = Replay("user_get_with_hub_login");
+
+        var user = await Client(wire).Users.GetAsync("jw.hackett@example.test", Cancel);
+
+        Assert.Equal(("jw.hackett@example.test", true), (user.Name, user.Enabled));
+        Assert.Equal([("google", "104857600000000000001"), ("frappe", ZeroId), ("hub", "jw.hackett@example.test")], Logins(user));
+        var request = Assert.Single(wire.Requests);
+        Assert.Equal(("GET", Token), (request.Method, request.Authorization));
+        Assert.Equal("/api/resource/User/jw.hackett@example.test", Uri.UnescapeDataString(new Uri(request.Url).AbsolutePath));
+    }
+
+    // A PUT of social_logins would replace the table; frappe.client.insert appends the one row on the site.
+    [Fact]
+    public async Task ASocialLoginRowIsAddedThroughFrappeClientInsertAndTheOtherRowsStay()
+    {
+        var wire = Replay("user_hub_login_added");
+
+        var user = await Client(wire).Users.AddSocialLoginAsync(
+            "jw.hackett@example.test", new() { Provider = "hub", UserId = "jw.hackett@example.test" }, Cancel);
+
+        Assert.Equal([("google", "104857600000000000001"), ("frappe", ZeroId), ("hub", "jw.hackett@example.test")], Logins(user));
+        var request = Assert.Single(wire.Requests);
+        Assert.Equal(("POST", $"{Api}/method/frappe.client.insert", Token), (request.Method, request.Url, request.Authorization));
+        Assert.Equal(
+            """{"doc":{"doctype":"User Social Login","parenttype":"User","parent":"jw.hackett@example.test","parentfield":"social_logins","provider":"hub","userid":"jw.hackett@example.test"}}""",
+            request.Body);
+    }
+
+    [Fact]
     public async Task AnUpdateOfAUserERPNextDoesNotHaveThrowsWithNotFound()
     {
         var wire = Replay("user_not_found", HttpStatusCode.NotFound);
@@ -153,6 +206,10 @@ public sealed class UsersClientTests
 
         Assert.IsAssignableFrom<JsonException>(thrown.InnerException);
     }
+
+    private const string ZeroId = "000000000000000000000000000000000000000";
+
+    private static (string, string?)[] Logins(User user) => [.. user.SocialLogins.Select(login => (login.Provider, login.UserId))];
 
     private static ReplayingHandler Replay(string payload, HttpStatusCode status = HttpStatusCode.OK)
         => new(payload, status) { Folder = "Frappe" };

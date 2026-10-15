@@ -18,15 +18,22 @@ internal sealed class FrappeConnection(HttpClient http, FrappeOptions options)
 
     internal string Secret => options.HubSecret;
 
-    /// <summary>Sends the call and reads Frappe's <c>{"data": ...}</c> reply.</summary>
+    /// <summary>Sends the call and reads Frappe's <c>{"data": ...}</c> reply, as <c>/api/resource</c> answers.</summary>
     internal async Task<T> SendAsync<T>(HttpMethod method, string url, object? body, CancellationToken cancellationToken)
+        => (await ReadAsync<Envelope<T>>(method, url, body, cancellationToken).ConfigureAwait(false)).Data;
+
+    /// <summary>Sends the call and reads Frappe's <c>{"message": ...}</c> reply, as <c>/api/method</c> answers.</summary>
+    internal async Task<T> CallAsync<T>(HttpMethod method, string url, object? body, CancellationToken cancellationToken)
+        => (await ReadAsync<MessageEnvelope<T>>(method, url, body, cancellationToken).ConfigureAwait(false)).Message;
+
+    private async Task<TReply> ReadAsync<TReply>(HttpMethod method, string url, object? body, CancellationToken cancellationToken)
     {
         using var response = await SendCheckedAsync(method, url, body, cancellationToken).ConfigureAwait(false);
         var said = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
-            return (JsonSerializer.Deserialize<Envelope<T>>(said, Json) ?? throw new JsonException("The reply is empty.")).Data;
+            return JsonSerializer.Deserialize<TReply>(said, Json) ?? throw new JsonException("The reply is empty.");
         }
         catch (JsonException ex)
         {
@@ -73,5 +80,10 @@ internal sealed class FrappeConnection(HttpClient http, FrappeOptions options)
     private sealed class Envelope<T>
     {
         public required T Data { get; init; }
+    }
+
+    private sealed class MessageEnvelope<T>
+    {
+        public required T Message { get; init; }
     }
 }

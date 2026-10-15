@@ -57,3 +57,17 @@ HubCore.Frappe.UsersClient.UpdateAsync(string! name, HubCore.Frappe.Models.Updat
 Microsoft.Extensions.DependencyInjection.FrappeServiceCollectionExtensions
 static Microsoft.Extensions.DependencyInjection.FrappeServiceCollectionExtensions.AddFrappeClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
 static Microsoft.Extensions.DependencyInjection.FrappeServiceCollectionExtensions.AddFrappeClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<HubCore.Frappe.FrappeOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
+HubCore.Frappe.Models.CreateUserRequest.SocialLogins.get -> System.Collections.Generic.IReadOnlyList<HubCore.Frappe.Models.SocialLogin!>!
+HubCore.Frappe.Models.CreateUserRequest.SocialLogins.init -> void
+HubCore.Frappe.Models.SocialLogin
+HubCore.Frappe.Models.SocialLogin.Provider.get -> string!
+HubCore.Frappe.Models.SocialLogin.Provider.init -> void
+HubCore.Frappe.Models.SocialLogin.SocialLogin() -> void
+HubCore.Frappe.Models.SocialLogin.UserId.get -> string?
+HubCore.Frappe.Models.SocialLogin.UserId.init -> void
+HubCore.Frappe.Models.SocialLogin.Username.get -> string?
+HubCore.Frappe.Models.SocialLogin.Username.init -> void
+HubCore.Frappe.Models.User.SocialLogins.get -> System.Collections.Generic.IReadOnlyList<HubCore.Frappe.Models.SocialLogin!>!
+HubCore.Frappe.Models.User.SocialLogins.init -> void
+HubCore.Frappe.UsersClient.AddSocialLoginAsync(string! name, HubCore.Frappe.Models.SocialLogin! login, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Frappe.Models.User!>!
+HubCore.Frappe.UsersClient.GetAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Frappe.Models.User!>!

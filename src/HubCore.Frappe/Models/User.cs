@@ -14,4 +14,10 @@ public sealed class User
     /// <summary>Whether the user can sign in.</summary>
     [JsonConverter(typeof(FrappeBoolConverter))]
     public bool Enabled { get; init; }
+
+    /// <summary>
+    /// The user's Social Logins rows. A whole user, as <see cref="UsersClient.GetAsync"/> reads it, has them; the
+    /// short user of <see cref="UsersClient.FindByEmailAsync"/> has none.
+    /// </summary>
+    public IReadOnlyList<SocialLogin> SocialLogins { get; init; } = [];
 }
