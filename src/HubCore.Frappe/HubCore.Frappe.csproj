@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>A C# SDK for a Frappe site, such as ERPNext or Frappe CRM: finds, creates and turns off users through Frappe's REST API and builds a signed sign-in link for the hub_sign_in Frappe app.</Description>
+    <PackageTags>frappe;erpnext;crm;erp;sign-in;sdk</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="System.Net.Http.Json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HubCore.Frappe.Tests" />
+  </ItemGroup>
+
+</Project>

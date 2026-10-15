@@ -1,0 +1,93 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+
+    steps:
+      # MinVer reads tag history to derive the version; a shallow clone gives it none.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore HubCore.slnx -p:UseLocalAgentCore=false
+
+      - name: Build
+        run: dotnet build HubCore.slnx --no-restore -c Release -p:UseLocalAgentCore=false
+
+      - name: Tests
+        run: dotnet test HubCore.slnx --no-build -c Release -p:UseLocalAgentCore=false
+
+      # OpenApiDocumentTests rewrites web/openapi/hub.json from the routes. A route change nobody committed shows up here.
+      - name: OpenAPI document is committed
+        run: git diff --exit-code -- web/openapi/hub.json
+
+  web:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Format
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  # The ERP app's note check and sign-in redirect rules (erp-app/README.md, Tests). Plain pytest, no Frappe.
+  python:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: erp-app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install
+        run: pip install "PyJWT~=2.13.0" pytest
+
+      - name: Tests
+        run: python -m pytest -q

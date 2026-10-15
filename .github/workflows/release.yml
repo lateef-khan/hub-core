@@ -1,0 +1,154 @@
+name: release
+
+# Push a tag such as v0.1.0 to publish. The tag is the version of all five NuGet packages and of
+# the npm package.
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # The ERP app ships as source, not as a package, but a release still waits for its tests.
+  python:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: erp-app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install
+        run: pip install "PyJWT~=2.13.0" pytest
+
+      - name: Tests
+        run: python -m pytest -q
+
+  nuget:
+    runs-on: ubuntu-latest
+
+    needs: python
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      # MinVer reads tag history to derive the version; a shallow clone gives it none and every
+      # package would ship as 0.0.0-alpha.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore HubCore.slnx -p:UseLocalAgentCore=false
+
+      - name: Build
+        run: dotnet build HubCore.slnx --no-restore -c Release -p:UseLocalAgentCore=false
+
+      - name: Tests
+        run: dotnet test HubCore.slnx --no-build -c Release -p:UseLocalAgentCore=false
+
+      # OpenApiDocumentTests rewrites web/openapi/hub.json from the routes. A route change nobody committed shows up here.
+      - name: OpenAPI document is committed
+        run: git diff --exit-code -- web/openapi/hub.json
+
+      - name: Pack
+        run: dotnet pack HubCore.slnx --no-build -c Release -p:UseLocalAgentCore=false -o artifacts
+
+      # IsPackable decides what becomes a package; this asserts that decision rather than trusting
+      # it. The five ship as a set.
+      - name: Exactly five packages
+        run: |
+          count=$(ls artifacts/*.nupkg | wc -l)
+          if [ "$count" -ne 5 ]; then
+            echo "Expected 5 packages, found $count:"
+            ls artifacts/
+            exit 1
+          fi
+
+      # --skip-duplicate makes a re-run of the same tag succeed. GitHub Packages takes no symbol
+      # packages, so the .snupkg files stay in the build output.
+      - name: Push packages
+        run: dotnet nuget push "artifacts/*.nupkg"
+             --source https://nuget.pkg.github.com/lateef-khan/index.json
+             --api-key "${{ secrets.GITHUB_TOKEN }}"
+             --skip-duplicate
+             --no-symbols
+
+  npm:
+    runs-on: ubuntu-latest
+
+    # Packages go out together: npm waits for the NuGet job's build, tests and push.
+    needs: nuget
+
+    permissions:
+      contents: read
+      packages: write
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+          registry-url: https://npm.pkg.github.com
+          scope: '@lateef-khan'
+
+      - name: Install
+        run: npm ci
+
+      - name: Format
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
+      # package.json carries version 0.0.0; the tag is the version.
+      - name: Version from the tag
+        run: npm version --no-git-tag-version "${GITHUB_REF_NAME#v}"
+
+      # GitHub Packages links a package to its repository through this field, and the workflow
+      # token can publish only to a linked package.
+      - name: Link the repository
+        run: npm pkg set repository.type=git repository.url=git+https://github.com/lateef-khan/hub-core.git repository.directory=web
+
+      - name: Build
+        run: npm run build
+
+      - name: Publish
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

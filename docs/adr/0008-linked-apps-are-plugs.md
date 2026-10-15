@@ -1,0 +1,3 @@
+# Linked apps are plugs, not named in Hub Core
+
+Hub Core first knew two outside apps by name: the Desk and the CRM. The first company then swapped its CRM for an ERP, and more apps may follow. Hub Core now knows only the Desk by name, because every Hub needs it and its logic (inbox, bans, phone notes) is deep. Every other outside app is a Linked app: a plug that gives a tile, a one-click sign-in, and a way to make and turn off the Person's user there. The Implementation adds the plugs it wants, in tile order. We chose this over adding each new app next to the CRM, which would put one company's choices into the code every company shares. The CRM sign-in add-on (ADR 0003) becomes one such plug.

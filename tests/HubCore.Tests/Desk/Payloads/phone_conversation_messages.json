@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "labels": [],
+    "additional_attributes": {},
+    "contact": {
+      "additional_attributes": {},
+      "custom_attributes": {},
+      "email": null,
+      "id": 7,
+      "identifier": null,
+      "name": "+1 201-555-0100",
+      "phone_number": "+12015550100",
+      "thumbnail": "",
+      "blocked": false,
+      "type": "contact"
+    },
+    "agent_last_seen_at": null,
+    "assignee_last_seen_at": null
+  },
+  "payload": [
+    {
+      "id": 1,
+      "content": "📞 probe\nPhone call 84dcee04-ba4d-33c5-b00b-c0e57599fa69",
+      "inbox_id": 1,
+      "conversation_id": 31,
+      "message_type": 1,
+      "content_type": "text",
+      "status": "sent",
+      "content_attributes": {},
+      "created_at": 1790836303,
+      "private": true,
+      "source_id": "phone:84dcee04-ba4d-33c5-b00b-c0e57599fa69",
+      "sender": {
+        "id": 1,
+        "name": "Hub AI",
+        "avatar_url": "",
+        "type": "agent_bot"
+      }
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+[
+  {
+    "id": 141,
+    "content": "probe phone line from caller",
+    "message_type": 0,
+    "content_type": "text",
+    "content_attributes": {
+      "channel": "phone"
+    },
+    "created_at": 1791172478,
+    "conversation_id": 2,
+    "sender": {
+      "additional_attributes": {},
+      "custom_attributes": {},
+      "email": null,
+      "id": 3,
+      "identifier": null,
+      "name": "+1 201-555-0188",
+      "phone_number": "+12015550188",
+      "thumbnail": "",
+      "blocked": false,
+      "type": "contact"
+    }
+  },
+  {
+    "id": 142,
+    "content": "Web 1: my F80 belt slips.",
+    "message_type": 0,
+    "content_type": "text",
+    "content_attributes": {},
+    "created_at": 1791175021,
+    "conversation_id": 2,
+    "sender": {
+      "additional_attributes": {},
+      "custom_attributes": {},
+      "email": null,
+      "id": 3,
+      "identifier": null,
+      "name": "+1 201-555-0188",
+      "phone_number": "+12015550188",
+      "thumbnail": "",
+      "blocked": false,
+      "type": "contact"
+    }
+  },
+  {
+    "id": 143,
+    "content": "Phone caller: I am calling about the belt.",
+    "message_type": 0,
+    "content_type": "text",
+    "content_attributes": {
+      "channel": "phone"
+    },
+    "created_at": 1791175022,
+    "conversation_id": 2,
+    "sender": {
+      "additional_attributes": {},
+      "custom_attributes": {},
+      "email": null,
+      "id": 3,
+      "identifier": null,
+      "name": "+1 201-555-0188",
+      "phone_number": "+12015550188",
+      "thumbnail": "",
+      "blocked": false,
+      "type": "contact"
+    }
+  },
+  {
+    "id": 144,
+    "content": "Phone AI: I can book a technician for Tuesday.",
+    "message_type": 1,
+    "content_type": "text",
+    "content_attributes": {
+      "channel": "phone"
+    },
+    "created_at": 1791175022,
+    "conversation_id": 2,
+    "sender": {
+      "id": 1,
+      "name": "Hub AI",
+      "avatar_url": "",
+      "type": "agent_bot"
+    }
+  },
+  {
+    "id": 145,
+    "content": "Phone caller: Tuesday works.",
+    "message_type": 0,
+    "content_type": "text",
+    "content_attributes": {
+      "channel": "phone"
+    },
+    "created_at": 1791175022,
+    "conversation_id": 2,
+    "sender": {
+      "additional_attributes": {},
+      "custom_attributes": {},
+      "email": null,
+      "id": 3,
+      "identifier": null,
+      "name": "+1 201-555-0188",
+      "phone_number": "+12015550188",
+      "thumbnail": "",
+      "blocked": false,
+      "type": "contact"
+    }
+  },
+  {
+    "id": 146,
+    "content": "Web 2: is Tuesday still on?",
+    "message_type": 0,
+    "content_type": "text",
+    "content_attributes": {},
+    "created_at": 1791175023,
+    "conversation_id": 2,
+    "sender": {
+      "additional_attributes": {},
+      "custom_attributes": {},
+      "email": null,
+      "id": 3,
+      "identifier": null,
+      "name": "+1 201-555-0188",
+      "phone_number": "+12015550188",
+      "thumbnail": "",
+      "blocked": false,
+      "type": "contact"
+    }
+  }
+]
