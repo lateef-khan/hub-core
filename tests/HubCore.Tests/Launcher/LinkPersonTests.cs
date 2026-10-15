@@ -70,7 +70,8 @@ public sealed class LinkPersonTests
                 ("inbox_members", HttpStatusCode.OK),
                 ("inbox_members", HttpStatusCode.OK),
                 (null, HttpStatusCode.Unauthorized),
-            ]) { Folder = "Launcher" };
+            ])
+        { Folder = "Launcher" };
         var links = new InMemoryLinkedUserStore();
         await using var host = Start(wire, links, new PersonCard(PersonId, "Lateef Khan", "lateef.khan@example.test"));
 

@@ -135,7 +135,8 @@ public sealed class DeskAlertsTests
                 ("profile_alerts_applied", HttpStatusCode.OK),
                 ("user_token", HttpStatusCode.OK),
                 ("profile_alerts_applied", HttpStatusCode.OK),
-            ]) { Folder = "Launcher" };
+            ])
+        { Folder = "Launcher" };
         await using var host = Start(wire, links);
 
         await RunAsync(host.Get<IEnumerable<IHostedService>>().OfType<DeskAlertsBackfill>().Single());

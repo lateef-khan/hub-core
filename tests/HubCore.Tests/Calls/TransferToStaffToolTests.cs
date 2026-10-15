@@ -159,7 +159,8 @@ public sealed class TransferToStaffToolTests
                 ("teams", HttpStatusCode.OK),
                 ("contact_phone_taken", HttpStatusCode.UnprocessableEntity),
                 ("phone_conversation_resolved", HttpStatusCode.OK),
-            ]) { Folder = "Desk" };
+            ])
+        { Folder = "Desk" };
         var call = new RecordingControl(ChannelCommandResult.Scheduled, wire);
 
         Assert.Equal(TransferToStaffTool.Connecting, await AskAsync(wire, Open, Departments, "probe repairs", call));
