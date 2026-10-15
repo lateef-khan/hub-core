@@ -11,6 +11,8 @@ namespace HubCore.Launcher;
 /// </summary>
 internal sealed class FrappeApp(string id, string name, string path, FrappeClient frappe, IOptions<FrappeOptions> options) : ILinkedApp
 {
+    private const string HubProvider = "hub";
+
     /// <inheritdoc />
     public string App => id;
 
@@ -33,10 +35,17 @@ internal sealed class FrappeApp(string id, string name, string path, FrappeClien
 
     /// <inheritdoc />
     /// <remarks>
-    /// A Frappe user with this email is adopted as it is: its roles stay, and it is turned back on when
-    /// <see cref="RemoveUserAsync"/> turned it off. Otherwise a user is made with <see cref="FrappeOptions.NewUserRoles"/>
-    /// and no welcome mail. With no role that allows the desk, Frappe saves it as a Website User, who cannot open the
-    /// desk until an administrator adds one.
+    /// <para>
+    /// A Frappe user with this email is adopted: its roles and password stay, it is turned back on when
+    /// <see cref="RemoveUserAsync"/> turned it off, and it gets a <c>hub</c> Social Logins row when it has none. Its
+    /// other rows stay. Otherwise a user is made with <see cref="FrappeOptions.NewUserRoles"/>, a <c>hub</c> row and no
+    /// welcome mail. With no role that allows the desk, Frappe saves it as a Website User, who cannot open the desk
+    /// until an administrator adds one.
+    /// </para>
+    /// <para>
+    /// The <c>hub</c> row (user id = the Frappe user name) marks the user as one who signs in through the Hub, so
+    /// Frappe CRM does not send a user with no password to set one.
+    /// </para>
     /// </remarks>
     public async Task<string> CreateUserAsync(string name, string email, CancellationToken cancellationToken)
     {
@@ -46,17 +55,32 @@ internal sealed class FrappeApp(string id, string name, string path, FrappeClien
         {
             var (firstName, lastName) = FullName.Split(name);
 
+            // Frappe names a new user by its email, trimmed and lowercased.
             var created = await frappe.Users.CreateAsync(
-                    new CreateUserRequest { Email = email, FirstName = firstName, LastName = lastName, Roles = options.Value.NewUserRoles },
+                    new CreateUserRequest
+                    {
+                        Email = email,
+                        FirstName = firstName,
+                        LastName = lastName,
+                        Roles = options.Value.NewUserRoles,
+                        SocialLogins = [HubLogin(email.Trim().ToLowerInvariant())],
+                    },
                     cancellationToken)
                 .ConfigureAwait(false);
 
             return created.Name;
         }
 
-        if (!existing.Enabled)
+        var user = await frappe.Users.GetAsync(existing.Name, cancellationToken).ConfigureAwait(false);
+
+        if (!user.Enabled)
         {
             await frappe.Users.UpdateAsync(existing.Name, new UpdateUserRequest { Enabled = true }, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!user.SocialLogins.Any(login => login.Provider == HubProvider))
+        {
+            await frappe.Users.AddSocialLoginAsync(existing.Name, HubLogin(existing.Name), cancellationToken).ConfigureAwait(false);
         }
 
         return existing.Name;
@@ -77,4 +101,6 @@ internal sealed class FrappeApp(string id, string name, string path, FrappeClien
         {
         }
     }
+
+    private static SocialLogin HubLogin(string userName) => new() { Provider = HubProvider, UserId = userName };
 }

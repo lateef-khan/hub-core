@@ -24,12 +24,12 @@ public sealed class FrappeAppTests
     private const string Token = "token key-1:secret-1";
     private static readonly PersonCard Jw = new(PersonId, "JW Hackett", "jw.hackett@example.test");
 
-    // The adopted user has the Sales User role (frappe_user_enabled lists it). Any write to it could change roles, so the
-    // only call allowed is the lookup.
+    // The adopted user has the Sales User role, a password and a google row. The one write appends the hub row on the
+    // site: no PUT, which could change the roles or replace the Social Logins table.
     [Fact]
-    public async Task AnErpUserWithThePersonsEmailIsAdoptedWithItsRolesAndNoWrite()
+    public async Task AnErpUserWithThePersonsEmailIsAdoptedAndOnlyGetsAHubLoginRow()
     {
-        var wire = Replay("frappe_user_list_one");
+        var wire = Replay("frappe_user_list_one", "frappe_user_get_no_hub_login", "frappe_user_hub_login_added");
         var links = new InMemoryLinkedUserStore();
         await using var host = Start(wire, links);
 
@@ -37,30 +37,64 @@ public sealed class FrappeAppTests
 
         Assert.Equal(LinkState.Ready, state);
         Assert.Equal([new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true)], links.All);
-        var request = Assert.Single(wire.Requests);
-        Assert.Equal(("GET", Token), (request.Method, request.Authorization));
-        Assert.StartsWith(Users, request.Url, StringComparison.Ordinal);
+        Assert.Equal(["GET", "GET", "POST"], wire.Requests.Select(request => request.Method));
+        Assert.All(wire.Requests, request => Assert.Equal(Token, request.Authorization));
+        Assert.StartsWith(Users, wire.Requests[0].Url, StringComparison.Ordinal);
+        Assert.Equal("/api/resource/User/jw.hackett@example.test", Uri.UnescapeDataString(new Uri(wire.Requests[1].Url).AbsolutePath));
+        Assert.Equal("http://erp.test/api/method/frappe.client.insert", wire.Requests[2].Url);
+        TestDesk.AssertJson(
+            """{"doc":{"doctype":"User Social Login","parenttype":"User","parent":"jw.hackett@example.test","parentfield":"social_logins","provider":"hub","userid":"jw.hackett@example.test"}}""",
+            wire.Requests[2].Body);
     }
 
     [Fact]
-    public async Task AnErpUserTurnedOffIsAdoptedAndTurnedBackOn()
+    public async Task AnErpUserThatHasAHubLoginRowIsAdoptedWithNoWrite()
     {
-        var wire = Replay("frappe_user_list_disabled", "frappe_user_enabled");
+        var wire = Replay("frappe_user_list_one", "frappe_user_get_with_hub_login");
         var links = new InMemoryLinkedUserStore();
         await using var host = Start(wire, links);
 
         await host.Get<LinkPerson>().RunAsync(PersonId, "erp", Cancel);
 
         Assert.Equal([new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true)], links.All);
-        Assert.Equal(["GET", "PUT"], wire.Requests.Select(request => request.Method));
-        Assert.Equal("""{"enabled":1}""", wire.Requests[1].Body);
-        Assert.Equal("/api/resource/User/jw.hackett@example.test", Uri.UnescapeDataString(new Uri(wire.Requests[1].Url).AbsolutePath));
+        Assert.Equal(["GET", "GET"], wire.Requests.Select(request => request.Method));
     }
 
     [Fact]
-    public async Task AnEmailERPNextDoesNotHaveMakesAUserWithNoRolesFromThePersonsName()
+    public async Task AnErpUserTurnedOffIsAdoptedAndTurnedBackOn()
     {
-        var wire = Replay("frappe_user_list_empty", "frappe_user_created");
+        var wire = Replay("frappe_user_list_disabled", "frappe_user_get_off_with_hub_login", "frappe_user_enabled");
+        var links = new InMemoryLinkedUserStore();
+        await using var host = Start(wire, links);
+
+        await host.Get<LinkPerson>().RunAsync(PersonId, "erp", Cancel);
+
+        Assert.Equal([new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true)], links.All);
+        Assert.Equal(["GET", "GET", "PUT"], wire.Requests.Select(request => request.Method));
+        Assert.Equal("""{"enabled":1}""", wire.Requests[2].Body);
+        Assert.Equal("/api/resource/User/jw.hackett@example.test", Uri.UnescapeDataString(new Uri(wire.Requests[2].Url).AbsolutePath));
+    }
+
+    // Turning on and adding a row cannot be one write without a PUT of the whole Social Logins table.
+    [Fact]
+    public async Task AnErpUserTurnedOffWithNoHubLoginRowIsTurnedBackOnAndGetsTheRow()
+    {
+        var wire = Replay("frappe_user_list_disabled", "frappe_user_get_off_no_hub_login", "frappe_user_enabled", "frappe_user_hub_login_added");
+        var links = new InMemoryLinkedUserStore();
+        await using var host = Start(wire, links);
+
+        await host.Get<LinkPerson>().RunAsync(PersonId, "erp", Cancel);
+
+        Assert.Equal([new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true)], links.All);
+        Assert.Equal(["GET", "GET", "PUT", "POST"], wire.Requests.Select(request => request.Method));
+        Assert.Equal("""{"enabled":1}""", wire.Requests[2].Body);
+        Assert.Equal("http://erp.test/api/method/frappe.client.insert", wire.Requests[3].Url);
+    }
+
+    [Fact]
+    public async Task AnEmailERPNextDoesNotHaveMakesAUserWithNoRolesAndAHubLoginRowFromThePersonsName()
+    {
+        var wire = Replay("frappe_user_list_empty", "frappe_user_created_with_hub_login");
         var links = new InMemoryLinkedUserStore();
         await using var host = Start(wire, links);
 
@@ -69,7 +103,7 @@ public sealed class FrappeAppTests
         Assert.Equal([new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true)], links.All);
         Assert.Equal(["GET", "POST"], wire.Requests.Select(request => request.Method));
         TestDesk.AssertJson(
-            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0}""",
+            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0,"social_logins":[{"provider":"hub","userid":"jw.hackett@example.test"}]}""",
             wire.Requests[1].Body);
     }
 
@@ -82,15 +116,15 @@ public sealed class FrappeAppTests
         await host.Get<LinkPerson>().RunAsync(PersonId, "erp", Cancel);
 
         TestDesk.AssertJson(
-            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0,"roles":[{"role":"Sales User"},{"role":"Stock User"}]}""",
+            """{"email":"jw.hackett@example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0,"roles":[{"role":"Sales User"},{"role":"Stock User"}],"social_logins":[{"provider":"hub","userid":"jw.hackett@example.test"}]}""",
             wire.Requests[1].Body);
     }
 
-    // Frappe lowercases the email to make the user's id; the Linked user takes the id Frappe answers with.
+    // Frappe lowercases the email to make the user's id; the hub row and the Linked user carry that id.
     [Fact]
     public async Task AMixedCaseEmailLinksToTheLowercaseIdFrappeMade()
     {
-        var wire = Replay("frappe_user_list_empty", "frappe_user_created");
+        var wire = Replay("frappe_user_list_empty", "frappe_user_created_with_hub_login");
         var links = new InMemoryLinkedUserStore();
         await using var host = Start(wire, links, person: new PersonCard(PersonId, "JW Hackett", "JW.Hackett@Example.test"));
 
@@ -98,7 +132,7 @@ public sealed class FrappeAppTests
 
         Assert.Equal([new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true)], links.All);
         TestDesk.AssertJson(
-            """{"email":"JW.Hackett@Example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0}""",
+            """{"email":"JW.Hackett@Example.test","first_name":"JW","last_name":"Hackett","send_welcome_email":0,"social_logins":[{"provider":"hub","userid":"jw.hackett@example.test"}]}""",
             wire.Requests[1].Body);
     }
 
@@ -172,11 +206,11 @@ public sealed class FrappeAppTests
         Assert.Single(links.All);
     }
 
-    // Review Focus 4: the CRM adopts the Frappe user the ERP made; the only call is the lookup.
+    // Review Focus 4: the CRM adopts the Frappe user the ERP made, which has its hub row; the only calls are reads.
     [Fact]
     public async Task APersonWithTheErpGivenTheCrmGetsNoSecondFrappeUserAndTheSameId()
     {
-        var wire = Replay("frappe_user_list_one");
+        var wire = Replay("frappe_user_list_one", "frappe_user_get_with_hub_login");
         var links = new InMemoryLinkedUserStore();
         await links.SaveAsync(new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true), Cancel);
         await using var host = Start(wire, links, crm: true);
@@ -186,7 +220,7 @@ public sealed class FrappeAppTests
         Assert.Equal(
             [new LinkedUser(PersonId, "erp", "jw.hackett@example.test", Ready: true), new LinkedUser(PersonId, "crm", "jw.hackett@example.test", Ready: true)],
             links.All);
-        Assert.Equal(["GET"], wire.Requests.Select(request => request.Method));
+        Assert.Equal(["GET", "GET"], wire.Requests.Select(request => request.Method));
     }
 
     // Review Focus 1: the Frappe user still stands behind the ERP, so it stays on.
