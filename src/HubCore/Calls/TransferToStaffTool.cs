@@ -1,32 +1,46 @@
 using AgentCore.Application.Conversation.Commands;
 
+using HubCore.Desk;
 using HubCore.Handoffs.Bot;
 
 using Microsoft.Extensions.Options;
 
 namespace HubCore.Calls;
 
-internal sealed class TransferToStaffTool(BusinessHoursTool hours, IOptions<PhoneTransferOptions> options)
+/// <summary>
+/// Puts the phone call of the turn under way through to staff. The summary goes into the call's Desk conversation
+/// first, then the conversation is opened for staff, then the call is transferred. When the call cannot be
+/// put through, nothing is kept for a call back: the caller is asked to call again in office hours.
+/// </summary>
+internal sealed partial class TransferToStaffTool(
+    BusinessHoursTool hours,
+    IOptions<PhoneTransferOptions> options,
+    PhoneLookups lookups,
+    DeskConversations conversations,
+    DeskLines lines,
+    DeskTeams teams,
+    ILogger<TransferToStaffTool> logger)
 {
     public const string Connecting =
         "The caller is put through to a person right after your answer. Tell them in one short sentence that you are connecting them now.";
 
-    public const string OfferCallBack =
-        "A person cannot be put on this call. Offer a call back instead: follow the handoff skill.";
+    public const string CallAgain =
+        "A person cannot be put on this call. Tell the caller you cannot connect them now, and ask them to call again in office hours.";
 
-    /// <summary>The call back is queued by then and the call goes on. The voice keeps this for the rest of the call, so it names one event that is over.</summary>
+    /// <summary>The call goes on by then. The voice keeps this for the rest of the call, so it names one event that is over.</summary>
     public const string TransferFailed =
-        "The transfer to staff you just started did not go through. Say so once, say a note was left for the team and someone will call the caller back, then ask if there is anything else you can help with.";
+        "The transfer to staff you just started did not go through. Say so once, ask the caller to call again in office hours, then ask if there is anything else you can help with.";
 
     public const string AlreadyEnding = "The call is already ending. Answer with one short goodbye.";
 
-    public async Task<string> AskAsync(string? department, IChannelControl channel, CancellationToken cancellationToken)
+    public async Task<string> AskAsync(
+        string conversationId, string? department, string? summary, IChannelControl channel, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(channel);
 
         if (options.Value.LineFor(department) is not { } line)
         {
-            return OfferCallBack;
+            return CallAgain;
         }
 
         // Nobody answers a transferred call while the office is closed, and a call that rings out is a failed transfer.
@@ -34,14 +48,64 @@ internal sealed class TransferToStaffTool(BusinessHoursTool hours, IOptions<Phon
 
         if (!office.Open)
         {
-            return $"The office is closed now; it opens {office.NextOpening ?? "on the next working day"}. {OfferCallBack}";
+            return $"The office is closed now; it opens {office.NextOpening ?? "on the next working day"}. Tell the caller, and ask them to call again then.";
         }
+
+        await HandToStaffAsync(conversationId, options.Value.DepartmentFor(department), summary, cancellationToken).ConfigureAwait(false);
 
         return channel.Send(new TransferCommand(line) { IfFailed = TransferFailed }) switch
         {
             ChannelCommandResult.Scheduled => Connecting,
             ChannelCommandResult.Ending => AlreadyEnding,
-            _ => OfferCallBack,
+            _ => CallAgain,
         };
     }
+
+    /// <summary>
+    /// Leaves the summary for staff, sets the team, and opens the call's conversation, in that order: the note first,
+    /// while the conversation is still the AI's and nobody is told, then the open, which tells staff and lets the ring
+    /// note find the conversation. A step Chatwoot refuses is skipped: the transfer matters most.
+    /// </summary>
+    private async Task HandToStaffAsync(string conversationId, string department, string? summary, CancellationToken cancellationToken)
+    {
+        if (ChatwootIds.Read(await lookups.CustomOfAsync(conversationId, cancellationToken).ConfigureAwait(false)) is not { } ids)
+        {
+            return;
+        }
+
+        var thread = ids.ConversationId;
+
+        await TryAsync("posting the note", () => lines.PostNoteAsync(thread, HandoffNote.ForPhone(department, summary ?? string.Empty), sourceId: null, cancellationToken))
+            .ConfigureAwait(false);
+
+        await TryAsync(
+            "setting the team",
+            async () =>
+            {
+                var team = (await teams.ListAsync(cancellationToken).ConfigureAwait(false))
+                    .FirstOrDefault(t => string.Equals(t.Name, department, StringComparison.OrdinalIgnoreCase));
+
+                if (team is not null)
+                {
+                    await conversations.AssignTeamAsync(thread, team.Id, cancellationToken).ConfigureAwait(false);
+                }
+            }).ConfigureAwait(false);
+
+        await TryAsync("opening the conversation", () => conversations.HandToStaffAsync(thread, cancellationToken)).ConfigureAwait(false);
+    }
+
+    private async Task TryAsync(string step, Func<Task> work)
+    {
+        try
+        {
+            await work().ConfigureAwait(false);
+        }
+        catch (HttpRequestException failure)
+        {
+            LogStepSkipped(failure, step);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The transfer to staff went on without {Step}.")]
+    private partial void LogStepSkipped(Exception failure, string step);
 }

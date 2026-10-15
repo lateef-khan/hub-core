@@ -25,6 +25,6 @@ public sealed class DeskNotesTests
     [Fact]
     public async Task ANoteWithAnotherHeadingIsNotFound()
     {
-        Assert.Null(await new DeskNotes(Client(Replay("phone_conversation_messages"))).FindNewestAsync(31, "Callback", Cancel));
+        Assert.Null(await new DeskNotes(Client(Replay("phone_conversation_messages"))).FindNewestAsync(31, "Handoff", Cancel));
     }
 }

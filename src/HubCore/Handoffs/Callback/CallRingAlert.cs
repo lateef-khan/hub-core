@@ -10,12 +10,11 @@ using Microsoft.Extensions.Options;
 namespace HubCore.Handoffs.Callback;
 
 /// <summary>
-/// When a staff phone rings with a Visitor who asked for a person, posts a private note in the Visitor's open Desk
-/// conversation that mentions whoever's phone it is.
+/// When a staff phone rings with a caller who asked for a person, posts a private note in the caller's open conversation
+/// in the Desk Phone inbox that mentions whoever's phone it is.
 /// </summary>
 internal sealed partial class CallRingAlert(
-    DeskPhoneContacts contacts,
-    DeskContacts conversations,
+    OpenPhoneConversations open,
     DeskLines lines,
     DeskTeams teams,
     DeskStaff staff,
@@ -70,7 +69,7 @@ internal sealed partial class CallRingAlert(
         }
 
         if (phoneCall.OutsideNumber is { } number
-            && await FindOpenConversationAsync(number, cancellationToken).ConfigureAwait(false) is { } conversation)
+            && await open.FindAsync(number, cancellationToken).ConfigureAwait(false) is { } conversation)
         {
             var mentions = await MentionsAsync(untold, conversation, cancellationToken).ConfigureAwait(false);
             var note = CallRingNote.Write(phoneCall.Direction == PhoneDirection.Outbound, visitorPhone.Display(number), conversation.Id, mentions);
@@ -87,19 +86,6 @@ internal sealed partial class CallRingAlert(
     }
 
     private static string SeenKey(PhoneCall call, PhoneLine line) => $"hub:phone:rang:{call.CallId}:{line.LineId}";
-
-    /// <summary>The newest conversation staff hold, of the contact with the number.</summary>
-    private async Task<Conversation?> FindOpenConversationAsync(string e164, CancellationToken cancellationToken)
-    {
-        if (await contacts.FindAsync(e164, cancellationToken).ConfigureAwait(false) is not { } contact)
-        {
-            return null;
-        }
-
-        return (await conversations.ListConversationsAsync(contact.Id, cancellationToken).ConfigureAwait(false))
-            .Where(DeskConversations.StaffHold)
-            .MaxBy(c => c.LastActivityAt);
-    }
 
     /// <summary>
     /// The staff whose line it is, matched from their Phone System email to their Person. When none match, the

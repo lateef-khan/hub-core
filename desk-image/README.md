@@ -40,17 +40,20 @@ Desk). If either is missing, Chatwoot's web container does not start. Also set C
 
 Hub Core finds these through the API. It does not create them.
 
-- **An API inbox.** Hub Core posts into it. Keep its webhook URL empty and its out-of-office
-  message empty. The Hub is told its public identifier and numeric id in the Hub's own settings;
-  they are not Chatwoot SDK options.
-- **An agent bot**, connected to the inbox, with no outgoing URL. A new conversation then starts
+- **Two API inboxes: Chat and Phone.** Hub Core posts into them. Keep each one's webhook URL
+  empty and its out-of-office message empty. The Hub is told the Chat inbox's public identifier and
+  numeric id (`Desk:InboxIdentifier`, `Desk:InboxId`) and the Phone inbox's numeric id
+  (`Desk:PhoneInboxId`) in the Hub's own settings; they are not Chatwoot SDK options. Turn off
+  auto-assignment on both, so a handed-off conversation stays unassigned for any member to take.
+- **An agent bot**, connected to both inboxes, with no outgoing URL. A new conversation then starts
   `pending`, which is the AI's. Its access token is the `ApiAccessToken` of one Chatwoot client
   identity.
-- **For the call-back feature only:** a conversation label and a conversation custom attribute
-  for the call-back phone. Both names are configurable; the defaults are `callback` and
-  `callback_phone`. Chatwoot drops a value for an attribute it does not define.
-- Staff who should get a ring or call-back mention must be administrators or members of the
-  inbox.
+- Staff who should get a ring mention, or the conversation of a call they answer, must be
+  administrators or members of the Phone inbox; staff who should take a chat must be members of the
+  Chat inbox. The Hub adds the Desk users it makes to both.
+- No label and no custom attribute are needed. A team whose name is a phone department's key (for
+  example `sales`) is set on a conversation the AI transfers to that department; turn off the team's
+  auto-assignment too.
 
 ## How the Hub reaches Chatwoot
 
@@ -63,7 +66,7 @@ in the shared `Chatwoot` section belongs to no identity.
 | Agent bot | `Chatwoot:Bot:ApiAccessToken` | posts the Agent's lines and notes, hands a chat to staff |
 | Service user (an agent in the inbox) | `Chatwoot:Service:ApiAccessToken` | reads teams, contacts and their conversations |
 | Administrator | `Chatwoot:Admin:ApiAccessToken` | reads who is in the account, adds Desk users to the inbox (Launcher) |
-| Platform App | `Chatwoot:Platform:PlatformToken` | makes Desk users, puts them in the account, asks for their sign-in links (Launcher) |
+| Platform App | `Chatwoot:Platform:PlatformToken` | makes Desk users, puts them in the account, asks for their sign-in links and, to turn on their handoff alerts, their access tokens (Launcher) |
 
 The `PlatformToken` is set per identity section, like the other tokens: only `Chatwoot:Platform`
 holds it, and that identity needs no `ApiAccessToken`. A missing token stops the Hub at startup with

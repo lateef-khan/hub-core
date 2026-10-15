@@ -40,4 +40,21 @@ public sealed class PlatformUsersClient
             body: null,
             ChatwootCredential.Platform,
             cancellationToken);
+
+    /// <summary>
+    /// Asks for the access token of a user the Platform App made, so a call can be made as that user. Chatwoot
+    /// answers with the token the user already has.
+    /// </summary>
+    /// <param name="userId">The user's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The token.</returns>
+    /// <exception cref="ChatwootApiException">Chatwoot refused the call, such as for a user the Platform App did not make.</exception>
+    /// <exception cref="InvalidOperationException"><see cref="ChatwootOptions.PlatformToken"/> is not set.</exception>
+    public Task<UserToken> TokenAsync(int userId, CancellationToken cancellationToken = default)
+        => connection.SendAsync<UserToken>(
+            HttpMethod.Post,
+            connection.Platform(string.Create(CultureInfo.InvariantCulture, $"users/{userId}/token")),
+            body: null,
+            ChatwootCredential.Platform,
+            cancellationToken);
 }

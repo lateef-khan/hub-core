@@ -9,7 +9,7 @@ namespace Microsoft.Extensions.DependencyInjection;
 internal static class CallbackHandlersExtensions
 {
     /// <summary>
-    /// Registers the ring alert and the "callback called" handler once both the handoffs and the phone are added,
+    /// Registers the ring alert and the handler that assigns the conversation to whoever answers once both the handoffs and the phone are added,
     /// whichever was added first. Each call is scoped: the Implementation's phone client opens a scope per call event.
     /// </summary>
     public static IHubCoreBuilder AddCallbackHandlers(this IHubCoreBuilder builder)
@@ -22,8 +22,9 @@ internal static class CallbackHandlersExtensions
         }
 
         builder.Services.TryAddScoped<DeskStaff>();
+        builder.Services.TryAddScoped<OpenPhoneConversations>();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IPhoneCallHandler, CallRingAlert>());
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IPhoneCallHandler, CallbackCalled>());
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IPhoneCallHandler, CallAnswered>());
 
         return builder;
     }

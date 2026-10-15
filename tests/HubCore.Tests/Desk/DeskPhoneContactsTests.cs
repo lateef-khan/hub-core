@@ -119,5 +119,5 @@ public sealed class DeskPhoneContactsTests
     }
 
     private static DeskPhoneContacts Contacts(HttpMessageHandler wire, int inboxId = 1)
-        => new(Client(wire, ServiceToken), Options.Create(new DeskOptions { InboxIdentifier = Inbox, InboxId = inboxId }));
+        => new(Client(wire, ServiceToken), Options.Create(new DeskOptions { InboxIdentifier = Inbox, InboxId = 99, PhoneInboxId = inboxId }));
 }

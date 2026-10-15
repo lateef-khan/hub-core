@@ -65,4 +65,18 @@ public sealed class PlatformClientTests
         Assert.Equal(("DELETE", $"{Platform}/accounts/2/account_users", PlatformToken), (request.Method, request.Url, request.Token));
         AssertJson("""{"user_id":7}""", request.Body);
     }
+
+    // The token comes from the Platform API for a user the Platform App made; the reply has the token and the user.
+    [Fact]
+    public async Task ATokenIsAskedForWithThePlatformToken()
+    {
+        var wire = new ReplayingHandler("user_token") { Folder = "Chatwoot" };
+
+        var token = await Client(wire).Platform.Users.TokenAsync(4, Cancel);
+
+        Assert.Equal("user-4-token", token.AccessToken);
+
+        var request = Assert.Single(wire.Requests);
+        Assert.Equal(("POST", $"{Platform}/users/4/token", PlatformToken), (request.Method, request.Url, request.Token));
+    }
 }

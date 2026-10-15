@@ -11,7 +11,7 @@ namespace HubCore.Tests.Handoffs.Callback;
 
 /// <summary>
 /// A ring on Dana's line from +1 201-555-0123. In a live Desk the number is contact 1's (<c>contacts_found</c>), whose
-/// open conversation 1 is given to team <c>service</c> (<c>contact_conversations</c>), and Dana is Desk user 3.
+/// open conversation 1, in the Phone inbox, is given to team <c>service</c> (<c>contact_conversations</c>), and Dana is Desk user 3.
 /// </summary>
 public sealed class CallRingAlertTests
 {
@@ -134,6 +134,18 @@ public sealed class CallRingAlertTests
         await host.RingAlert.OnCallAsync(Ring with { Lines = [new PhoneLine(DanasLine, state)] }, Cancel);
 
         Assert.Empty(wire.Requests);
+    }
+
+    // The same contact may have an open web chat in the Chat inbox; only the Phone inbox's conversation is rung into.
+    [Fact]
+    public async Task AnOpenConversationInAnotherInboxIsNotRungInto()
+    {
+        var wire = Replay("contacts_found", "contact_conversations");
+        await using var host = CallbackTestHost.Start(wire, new Dictionary<string, string?> { ["Desk:PhoneInboxId"] = "5" });
+
+        await host.RingAlert.OnCallAsync(Ring, Cancel);
+
+        Assert.DoesNotContain(wire.Requests, r => r.Method == "POST");
     }
 
     [Fact]

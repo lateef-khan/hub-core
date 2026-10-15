@@ -189,12 +189,48 @@ Features, each one a call on the builder:
 | `AddPublicChat()` | The Visitor's AG-UI route and the widget settings, and the Desk (it needs the Desk settings) |
 | `AddDesk()` | The Desk clients, and the Desk turn on the public route (`AddPublicChat` and the features below add it) |
 | `AddHandoffs()` | The tools that hand a chat to staff (bind them with `options.UseHubTools(services)`, shown above) |
-| `AddPhone()` | The phone call on a Desk thread, the transfer to staff, the call back |
-| `AddCache()` | A `HybridCache` (in memory; Redis when `Cache:Redis` is set). `AddHandoffs` adds it, since it tells a repeated ring or call back apart through it |
+| `AddPhone()` | The phone call on a Desk thread, and the transfer to staff |
+| `AddCache()` | A `HybridCache` (in memory; Redis when `Cache:Redis` is set). `AddHandoffs` adds it, since it tells a repeated ring or answer apart through it |
 | `AddProxyHeaders()` / `AddHubOpenApi()` | Optional: forwarded headers (and `app.UseProxyHeaders()` in the pipeline); the OpenAPI document of the routes |
 
 If a feature's port is missing, the app stops at startup with
 `Hub Core: <feature> needs <port>. Call builder.Use<Port><T>().`
+
+## Handoffs: the Chat inbox and the Phone inbox
+
+The Desk has two API inboxes, both with the Agent's bot connected, so a new conversation starts
+`pending` (the Agent's). **Chat** holds the Visitor's widget chat (`Desk:InboxIdentifier` is its public
+identifier, `Desk:InboxId` its number). **Phone** holds the AI phone calls, with their transcript and
+the Phone System's call data (`Desk:PhoneInboxId` is its number). A Desk user the Launcher makes joins
+both. Nobody calls back, and nothing is labelled: staff find a handed-off conversation in the
+inbox's **Unassigned** list, take it, and type.
+
+**Chat, `request_human(teamId, contactFields, summary)`.** In this order: the team is set, when one
+fits; the contact fields the chat answered are saved; the bot opens the conversation (Chatwoot's bot
+handoff, which tells every inbox member who has push for "a new conversation" on); the private note
+`Handoff — web chat` and the summary is posted, now that the conversation is open, so it sounds on a
+Desk tab. The answer to the model says a person from the team will reply in the chat, with the
+conversation's code, and when the office opens if it is closed. Anyone in the inbox can take the chat.
+
+**Phone, `transfer_to_staff(department, summary)`.** The line and the office hours are checked first.
+When there is no line for the department or the office is closed, nothing is written and the answer
+tells the model to ask the caller to call again in office hours. Otherwise, in this order: the private
+note `Handoff — phone, to <department>` and the summary is posted; the team whose name is the
+department's is set, if the Desk has one; the bot opens the conversation; then the call is
+transferred. The ring note (`CallRingAlert`) then finds the open conversation in the Phone inbox, and
+when a staff line goes to answered, `CallAnswered` gives the conversation to that member of staff (the
+GoTo line owner matched by email to a Person with a ready Desk link), so the Desk tells them it is
+theirs. A transfer the Phone System refuses after the Agent has left the call leaves the open,
+unassigned conversation and the summary note; there is no call back list. A later call from the same
+number reads the newest `Handoff` note as the Agent's brief.
+
+**Alerts.** A Desk user gets no alert for a handoff until they turn alerts on, and Chatwoot has no
+setting per inbox. When the Hub links a Desk user, it turns on push for a new conversation, a mention
+and an assignment, and a sound for conversations nobody holds (`unassigned`). It reads what the user
+already has and keeps it, and it marks the user (`hub_alerts_applied` in their dashboard settings) so it
+does it once: a user who turns an alert off later has decided. At every start it does the same for
+the account's Desk users linked before, those the Platform App made or adopted. The browser's
+permission for notifications and the sound stays the user's own click.
 
 ## The ports to fill
 
@@ -304,13 +340,13 @@ Sections are bound from the `IConfiguration` given to `AddHubCore`. Environment 
 | `Chatwoot:Bot`, `:Service` | `ApiAccessToken` of that Desk identity | Desk |
 | `Chatwoot:Admin` | `ApiAccessToken` of the admin Desk identity | Launcher |
 | `Chatwoot:Platform` | `PlatformToken` | Launcher (creates Desk users) |
-| `Desk` | `InboxIdentifier` (Desk, widget); `InboxId` (Launcher, Phone) | Desk, Launcher, Phone |
+| `Desk` | `InboxIdentifier` (Desk, widget) and `InboxId` (Launcher): the Chat inbox. `PhoneInboxId` (Phone, Launcher): the Phone inbox | Desk, Launcher, Phone |
 | `Twenty` | `BaseUrl`, `PublicUrl`, `HubSecret` | `AddTwentyApp` |
 | `Frappe` | `BaseUrl`, `PublicUrl`, `ApiKey`, `ApiSecret`, `HubSecret` (at least 32 bytes), `NewUserRoles` (list; roles for users the Hub makes) | `AddFrappeApp` |
 | `Hub` | `Host`, `DeskUrl`, `ChatPath`, `ChatTitle`, `HubPagePath`, `HubOnlyPages` | Launcher |
 | `PublicChat` | `PublicPrefix`, `Pattern`, `Entry`, `VisitorHeader` (default `X-Hub-Visitor`), `Enabled`, rate limits | Public chat |
 | `VisitorPhone` | `DefaultRegion` | Handoffs |
-| `Callback` | `Promise`, `FallbackTeamId`, `Label`, `PhoneField` | Handoffs |
+| `Callback` | `FallbackTeamId` | Handoffs |
 | `PhoneTransfer` | `Departments`, `TestTarget` | Phone |
 | `Widget` | `AllowedOrigins`, `Path` | `UseWidgetFrameAncestors` |
 | `ProxyHeaders` | `Enabled`, `ClientIpHeader` | `AddProxyHeaders` |

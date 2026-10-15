@@ -5,7 +5,7 @@ using HubCore.Handoffs.Model;
 namespace HubCore.Handoffs.Bot;
 
 /// <summary>
-/// Checks the phone and email a person gave for a call back. Checked means well-formed, not that
+/// Checks the phone and email a person gave. Checked means well-formed, not that
 /// the number or address is theirs.
 /// </summary>
 internal sealed class CheckContactTool(VisitorPhone phone)
@@ -41,7 +41,7 @@ internal sealed class CheckContactTool(VisitorPhone phone)
 
     /// <summary>
     /// An address alone, with no display name, and a dot in its domain: <see cref="MailAddress"/>
-    /// accepts <c>dana@localhost</c> and <c>Dana &lt;dana@example.com&gt;</c>, which no call back needs.
+    /// accepts <c>dana@localhost</c> and <c>Dana &lt;dana@example.com&gt;</c>, which no reply needs.
     /// </summary>
     private static string? ReadEmail(string? email)
     {

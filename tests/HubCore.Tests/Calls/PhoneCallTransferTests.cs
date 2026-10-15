@@ -27,7 +27,7 @@ public sealed class PhoneCallTransferTests
     };
 
     [Fact]
-    public async Task ACallThePhoneSystemTookIsTransferredAndNobodyIsCalledBack()
+    public async Task ACallThePhoneSystemTookIsTransferred()
     {
         var phone = new FakePhoneSystem(takes: true);
         var chatwoot = Replay();
@@ -41,33 +41,30 @@ public sealed class PhoneCallTransferTests
         Assert.Equal((Call, "live_1"), (handed.ConversationId, handed.Headers["X-Call-Id"]));
     }
 
+    // The AI has left the call by then, so there is no one to tell: nothing is queued, and the Desk is left as it is.
     [Fact]
-    public async Task ACallThePhoneSystemRefusedIsQueuedForACallBack()
+    public async Task ACallThePhoneSystemRefusedIsNotTakenAndNothingIsWrittenToTheDesk()
     {
-        var chatwoot = QueueReplies();
+        var chatwoot = Replay();
         await using var host = await StartAsync(chatwoot, new FakePhoneSystem(takes: false));
 
         var outcome = await TransferAsync(host);
 
         Assert.Equal(CallTransferOutcome.NotTaken, outcome);
-        Assert.Contains($"POST {Account}/conversations/2/toggle_status", chatwoot.Requests.Select(r => $"{r.Method} {r.Url}"));
+        Assert.Empty(chatwoot.Requests);
     }
 
-    // The caller is told a note was left whenever the transfer did not go through, so a fault must queue one too.
     [Fact]
-    public async Task ACallThePhoneSystemFailedOnIsQueuedForACallBack()
+    public async Task ACallThePhoneSystemFailedOnIsNotTakenAndNothingIsWrittenToTheDesk()
     {
-        var chatwoot = QueueReplies();
+        var chatwoot = Replay();
         await using var host = await StartAsync(chatwoot, new FakePhoneSystem(throws: new InvalidOperationException("The phone system is not set up.")));
 
         var outcome = await TransferAsync(host);
 
         Assert.Equal(CallTransferOutcome.NotTaken, outcome);
-        Assert.Contains($"POST {Account}/conversations/2/toggle_status", chatwoot.Requests.Select(r => $"{r.Method} {r.Url}"));
+        Assert.Empty(chatwoot.Requests);
     }
-
-    private static ReplayingHandler QueueReplies()
-        => Replay("conversation_attributes", null, "conversation_labels", "conversation_labels", "message_created", "phone_conversation_resolved");
 
     private static async Task<TestDeskHost> StartAsync(ReplayingHandler chatwoot, FakePhoneSystem phone)
     {

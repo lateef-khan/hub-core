@@ -19,8 +19,8 @@ public static class LauncherExtensions
 
     /// <summary>
     /// Adds the Launcher: its tiles and sign-in routes (<c>/v1/hub</c>, mapped by <c>MapHubCore</c>), the Desk sign-in,
-    /// and <see cref="LinkPerson"/>, which makes a Person a user of the Desk or of a Linked app. Reads
-    /// <see cref="HubOptions"/> from the <c>Hub</c> section, <c>Desk:InboxId</c>, and two Chatwoot identities:
+    /// and <see cref="LinkPerson"/>, which makes a Person a user of the Desk or of a Linked app. A Desk user it links gets the handoff alerts turned on, and at every start the Desk users it linked before do too (see <c>DeskAlerts</c>). Reads
+    /// <see cref="HubOptions"/> from the <c>Hub</c> section, <c>Desk:InboxId</c> (and <c>Desk:PhoneInboxId</c>, which Desk users join too when set), and two Chatwoot identities:
     /// <c>Chatwoot:Admin:ApiAccessToken</c> and <c>Chatwoot:Platform:PlatformToken</c>, on top of the shared
     /// <c>Chatwoot:BaseUrl</c> and <c>Chatwoot:AccountId</c>. Needs a Caller reader, an entry Agent picker, a Linked
     /// user store and a Person directory. A Visitor and an anonymous request are refused with 401. The Implementation
@@ -55,12 +55,15 @@ public static class LauncherExtensions
         DeskExtensions.AddIdentity(builder, DeskIdentities.Platform, "Platform", platform: true);
 
         builder.Services.AddScoped<DeskUsers>();
+        builder.Services.AddScoped<DeskAlerts>();
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, DeskAlertsBackfill>());
         builder.Services.AddScoped<DeskAppSignIn>();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, LinkedAppCheck>());
         builder.Services.AddScoped(services => new LinkPerson(
             services.GetRequiredService<ILinkedUserStore>(),
             services.GetRequiredService<IPersonDirectory>(),
             services.GetRequiredService<DeskUsers>(),
+            services.GetRequiredService<DeskAlerts>(),
             services.GetServices<ILinkedApp>()));
 
         return builder.MapRoutes(endpoints => endpoints.MapLauncher());

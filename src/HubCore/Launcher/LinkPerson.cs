@@ -13,13 +13,15 @@ public sealed class LinkPerson
     private readonly ILinkedUserStore links;
     private readonly IPersonDirectory people;
     private readonly DeskUsers deskUsers;
+    private readonly DeskAlerts alerts;
     private readonly IEnumerable<ILinkedApp> linkedApps;
 
-    internal LinkPerson(ILinkedUserStore links, IPersonDirectory people, DeskUsers deskUsers, IEnumerable<ILinkedApp> linkedApps)
+    internal LinkPerson(ILinkedUserStore links, IPersonDirectory people, DeskUsers deskUsers, DeskAlerts alerts, IEnumerable<ILinkedApp> linkedApps)
     {
         this.links = links;
         this.people = people;
         this.deskUsers = deskUsers;
+        this.alerts = alerts;
         this.linkedApps = linkedApps;
     }
 
@@ -145,6 +147,7 @@ public sealed class LinkPerson
         }
 
         await deskUsers.JoinInboxAsync(userId, cancellationToken).ConfigureAwait(false);
+        await alerts.TryTurnOnAsync(userId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

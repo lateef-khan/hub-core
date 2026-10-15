@@ -9,13 +9,13 @@ namespace HubCore.Desk;
 
 /// <summary>
 /// The service user's calls that tie a phone number to a contact and to that contact's one conversation in the Desk
-/// inbox.
+/// Phone inbox.
 /// </summary>
 internal sealed class DeskPhoneContacts(
     [FromKeyedServices(DeskIdentities.Service)] ChatwootClient service,
     IOptions<DeskOptions> options)
 {
-    private int InboxId => options.Value.InboxId;
+    private int InboxId => options.Value.PhoneInboxId;
 
     /// <summary>The contact whose phone number is exactly <paramref name="e164"/>. Chatwoot allows one.</summary>
     /// <param name="e164">The number in E.164.</param>
@@ -34,7 +34,7 @@ internal sealed class DeskPhoneContacts(
             .FirstOrDefault();
     }
 
-    /// <summary>Creates a contact in the inbox, with a phone number when one is known.</summary>
+    /// <summary>Creates a contact in the Phone inbox, with a phone number when one is known.</summary>
     /// <param name="name">The contact's name.</param>
     /// <param name="e164">The number in E.164, or <see langword="null"/> for a caller whose number did not come through.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -88,7 +88,7 @@ internal sealed class DeskPhoneContacts(
         return added.SourceId ?? throw new InvalidOperationException("Chatwoot gave the contact a place in the inbox and did not name it.");
     }
 
-    /// <summary>The contact's newest conversation in the inbox. With "Reopen same conversation" on, a contact has one.</summary>
+    /// <summary>The contact's newest conversation in the Phone inbox. With "Reopen same conversation" on, a contact has one.</summary>
     /// <param name="contactId">The contact's id.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The conversation's display id, or <see langword="null"/> when it has none there.</returns>
@@ -99,7 +99,7 @@ internal sealed class DeskPhoneContacts(
             .FirstOrDefault();
 
     /// <summary>
-    /// Starts a conversation in the inbox, as the service user. While a bot is connected to the inbox Chatwoot makes it
+    /// Starts a conversation in the Phone inbox, as the service user. While a bot is connected to the inbox Chatwoot makes it
     /// pending whatever status is asked for.
     /// </summary>
     /// <param name="contactId">The contact's id.</param>

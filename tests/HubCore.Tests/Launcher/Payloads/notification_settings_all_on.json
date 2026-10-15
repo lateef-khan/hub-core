@@ -1,0 +1,9 @@
+{
+  "id": 3,
+  "user_id": 4,
+  "account_id": 2,
+  "all_email_flags": ["email_conversation_creation", "email_conversation_assignment", "email_assigned_conversation_new_message", "email_conversation_mention", "email_participating_conversation_new_message"],
+  "selected_email_flags": [],
+  "all_push_flags": ["push_conversation_creation", "push_conversation_assignment", "push_assigned_conversation_new_message", "push_conversation_mention", "push_participating_conversation_new_message"],
+  "selected_push_flags": ["push_conversation_creation", "push_conversation_assignment", "push_conversation_mention"]
+}

@@ -1,36 +1,25 @@
 using HubCore.Calls;
 using HubCore.Desk;
-using HubCore.Handoffs.Model;
-
-using Microsoft.Extensions.Options;
 
 namespace HubCore.Handoffs.Bot;
 
 /// <summary>
-/// Hands the chat of the turn under way to staff in the Desk.
+/// Hands the chat of the turn under way to the team in the Desk. A person from the team takes the chat over and types
+/// in it; nobody calls back.
 /// </summary>
 internal sealed partial class RequestHumanTool(
     DeskConversations conversations,
     DeskLines lines,
-    DeskTags tags,
     DeskContacts contacts,
     ListContactFieldsTool contactFields,
-    CheckContactTool check,
-    VisitorPhone phone,
-    IOptions<CallbackOptions> callback,
+    BusinessHoursTool hours,
     PhoneLookups lookups,
     ILogger<RequestHumanTool> logger)
 {
     /// <summary>What the model is told on a chat Chatwoot does not hold, such as a signed-in thread.</summary>
     public const string NotAChatwootChat = "A person cannot be reached from this chat.";
 
-    /// <summary>What the model is told when the chat has no phone number to call.</summary>
-    public const string NoPhoneNote = "A person will call you back once you leave a phone number.";
-
-    /// <summary>What the model is told when the number it passed cannot be read.</summary>
-    public const string BadPhoneNote = " The phone number given is not a valid number; ask for it again.";
-
-    /// <summary>Hands the chat to staff.</summary>
+    /// <summary>Hands the chat to the team.</summary>
     /// <param name="conversationId">The chat, as AgentCore names it to the binding.</param>
     /// <param name="request">What the model passed.</param>
     /// <param name="cancellationToken">Cancels the handoff.</param>
@@ -53,56 +42,15 @@ internal sealed partial class RequestHumanTool(
             await TryAsync("assigning the team", () => conversations.AssignTeamAsync(code, teamId, cancellationToken)).ConfigureAwait(false);
         }
 
-        var reach = check.Check(request.Phone, request.Email);
-
-        if (reach.Phone is { } callBack)
-        {
-            await TryAsync(
-                    "queueing the call back",
-                    async () =>
-                    {
-                        await tags.SetFieldAsync(code, callback.Value.PhoneField, callBack, cancellationToken).ConfigureAwait(false);
-                        await tags.AddLabelAsync(code, callback.Value.Label, cancellationToken).ConfigureAwait(false);
-                    })
-                .ConfigureAwait(false);
-        }
-
-        var emailUpdate = reach.Email is { } email
-            ? await SetEmailAsync(contactId, email, cancellationToken).ConfigureAwait(false)
-            : null;
-
         await SetFieldsAsync(contactId, request.ContactFields, cancellationToken).ConfigureAwait(false);
 
-        var note = HandoffNote.Write(
-            HandoffNote.Line(request.Phone, reach.Phone is { } e164 ? phone.Display(e164) : null),
-            HandoffNote.Line(request.Email, reach.Email, emailUpdate),
-            request.Summary);
-
-        await lines.PostNoteAsync(code, note, sourceId: null, cancellationToken).ConfigureAwait(false);
+        // The bot opens the chat before it writes the note: the Desk sounds for a message in an open chat, never in a pending one.
         await conversations.HandToStaffAsync(code, cancellationToken).ConfigureAwait(false);
 
-        return new RequestHumanAnswer(Promise(request.Phone, reach.Phone, code));
-    }
-
-    /// <summary>
-    /// Saves the email on the contact through the staff API. A refusal, such as an email another
-    /// contact has, is logged without the value; the value stays in the note.
-    /// </summary>
-    private async Task<DeskContactUpdate?> SetEmailAsync(int contactId, string email, CancellationToken cancellationToken)
-    {
-        DeskContactUpdate? update = null;
-
-        await TryAsync(
-            "saving the email",
-            async () => update = await contacts.UpdateEmailAsync(contactId, email, cancellationToken).ConfigureAwait(false))
+        await TryAsync("posting the note", () => lines.PostNoteAsync(code, HandoffNote.ForChat(request.Summary), sourceId: null, cancellationToken))
             .ConfigureAwait(false);
 
-        if (update is { Refusal: { } refusal })
-        {
-            LogEmailRefused(contactId, refusal);
-        }
-
-        return update;
+        return new RequestHumanAnswer(await PromiseAsync(code, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Saves the fields the chat answered, leaving out any key Chatwoot does not define.</summary>
@@ -131,7 +79,7 @@ internal sealed partial class RequestHumanTool(
             }).ConfigureAwait(false);
     }
 
-    /// <summary>A step the handoff goes on without: the note and the status matter more.</summary>
+    /// <summary>A step the handoff goes on without: the status matters more.</summary>
     private async Task TryAsync(string step, Func<Task> work)
     {
         try
@@ -144,23 +92,18 @@ internal sealed partial class RequestHumanTool(
         }
     }
 
-    private string Promise(string? given, string? e164, int code)
+    /// <summary>What the visitor is told: a person replies here, and when, if the office is closed.</summary>
+    private async Task<string> PromiseAsync(int code, CancellationToken cancellationToken)
     {
-        if (e164 is null)
-        {
-            var note = string.IsNullOrWhiteSpace(given) ? NoPhoneNote : NoPhoneNote + BadPhoneNote;
-            return $"{note} Your code is {code}.";
-        }
+        var reply = "A person from our team will reply here in this chat";
 
-        var when = callback.Value.Promise is { } text && !string.IsNullOrWhiteSpace(text)
-            ? " " + text.Trim().TrimEnd('.')
-            : string.Empty;
+        BusinessHoursAnswer? office = null;
+        await TryAsync("reading the office hours", async () => office = await hours.ReadAsync(cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        return $"We will call you at {phone.Display(e164)}{when}. Your code is {code}. If you call us first, give that code.";
+        return office is { Open: false } closed
+            ? $"The office is closed now. {reply} when it opens, {closed.NextOpening ?? "on the next working day"}. Your code is {code}."
+            : $"{reply}. Your code is {code}.";
     }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Chatwoot refused the email on contact {ContactId}: {Refusal}")]
-    private partial void LogEmailRefused(int contactId, string refusal);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Chatwoot refused the fields on contact {ContactId}: {Refusal}")]
     private partial void LogFieldsRefused(int contactId, string refusal);

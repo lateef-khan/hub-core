@@ -7,7 +7,7 @@ using Xunit;
 
 namespace HubCore.Tests.Handoffs.Bot;
 
-/// <summary>The check of what a person typed for a call back.</summary>
+/// <summary>The check of what a person typed for a phone number or an email.</summary>
 public sealed class CheckContactToolTests
 {
     private readonly CheckContactTool _tool = new(new VisitorPhone(Options.Create(new VisitorPhoneOptions())));
