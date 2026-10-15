@@ -36,7 +36,7 @@ internal sealed class CallbackTestHost : IAsyncDisposable
 
     public CallRingAlert RingAlert => Handler<CallRingAlert>();
 
-    public CallbackCalled CallbackCalled => Handler<CallbackCalled>();
+    public CallAnswered Answered => Handler<CallAnswered>();
 
     public static CallbackTestHost Start(
         HttpMessageHandler wire, IReadOnlyDictionary<string, string?>? settings = null, HybridCache? cache = null)

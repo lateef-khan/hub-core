@@ -15,10 +15,10 @@ public static class HandoffsExtensions
 
     /// <summary>
     /// Adds the tools that hand a chat to staff in the Desk: <c>request_human</c>, <c>business_hours</c>,
-    /// <c>known_contact</c>, <c>check_contact</c>, <c>list_teams</c>, and <c>list_contact_fields</c>. They are bound to
+    /// <c>list_teams</c>, and <c>list_contact_fields</c>. They are bound to
     /// the Agent by <c>UseHubTools</c>. It adds the Desk and the cache (<c>AddCache</c>), and reads <see cref="CallbackOptions"/> from the
-    /// <c>Callback</c> section. When <see cref="PhoneExtensions.AddPhone"/> is also added, it adds the handlers that
-    /// post the ring note and give a waiting conversation to whoever called back, for the Implementation's phone client
+    /// <c>Callback</c> section. <c>request_human</c> opens the chat for the team and leaves a private summary; nobody calls back. When <see cref="PhoneExtensions.AddPhone"/> is also added, it adds the handlers that
+    /// post the ring note and give the conversation to the member of staff who answers, for the Implementation's phone client
     /// to call from a scope per call event; the host then needs a Person directory and a Linked user store.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
@@ -32,15 +32,13 @@ public static class HandoffsExtensions
             return builder;
         }
 
-        // The ring note and the call back are told apart from their repeats through the cache, so it must be a real one.
+        // The ring note and the assignment on answer are told apart from their repeats through the cache, so it must be a real one.
         builder.AddCache().AddDesk().AddVisitorPhone().AddCallbackOptions().AddBusinessHours();
         builder.RequirePort<IPersonDirectory>(Feature, PhoneExtensions.Feature);
         builder.RequirePort<ILinkedUserStore>(Feature, PhoneExtensions.Feature);
 
         builder.Services.TryAddSingleton<PhoneLookups>();
-        builder.Services.TryAddSingleton<CheckContactTool>();
         builder.Services.AddScoped<RequestHumanTool>();
-        builder.Services.AddScoped<KnownContactTool>();
         builder.Services.AddScoped<ListTeamsTool>();
         builder.Services.AddScoped<ListContactFieldsTool>();
 

@@ -6,10 +6,10 @@ namespace HubCore.Calls;
 
 /// <summary>
 /// Writes an AI phone call into its Desk thread: a note when it starts, each line as it was said, and a note when it
-/// ends; a call whose transfer to a person failed also gets a call back. A conversation with no Desk ids, such as a
+/// ends. A conversation with no Desk ids, such as a
 /// call another host put on its own thread, is left alone.
 /// </summary>
-internal sealed class CallLines(DeskLines lines, PhoneCallback callback, PhoneLookups lookups, CallNotes notes)
+internal sealed class CallLines(DeskLines lines, PhoneLookups lookups, CallNotes notes)
 {
     /// <summary>Posts the start note.</summary>
     /// <param name="notice">The fact.</param>
@@ -51,14 +51,6 @@ internal sealed class CallLines(DeskLines lines, PhoneCallback callback, PhoneLo
         {
             await lines.PostNoteAsync(thread, CallNotes.Ended(call.Seconds, notice.Reason, call.Cause), sourceId: null, cancellationToken)
                 .ConfigureAwait(false);
-        }
-    }
-
-    public async Task TransferFailedAsync(string conversationId, CancellationToken cancellationToken)
-    {
-        if (await ThreadOfAsync(conversationId, cancellationToken).ConfigureAwait(false) is ({ } thread, var caller))
-        {
-            await callback.QueueAsync(thread, caller, cancellationToken).ConfigureAwait(false);
         }
     }
 

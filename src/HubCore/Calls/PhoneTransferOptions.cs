@@ -11,7 +11,7 @@ public sealed class PhoneTransferOptions
 
     /// <summary>
     /// Each department's extension, keyed as the Agent's <c>transfer_to_staff</c> binding names departments. Empty
-    /// transfers nobody: the Agent offers a call back.
+    /// transfers nobody: the Agent asks the caller to call again in office hours.
     /// </summary>
     public Dictionary<string, string> Departments { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -20,6 +20,14 @@ public sealed class PhoneTransferOptions
     /// as <c>tel:</c>.
     /// </summary>
     public string? TestTarget { get; set; }
+
+    /// <summary>The department a transfer goes to: the one the Agent named when it is listed, else <see cref="Fallback"/>.</summary>
+    /// <param name="department">The department the Agent named, or <see langword="null"/>.</param>
+    /// <returns>The department's key, spelled as the list has it.</returns>
+    public string DepartmentFor(string? department)
+        => department is not null && Departments.Keys.FirstOrDefault(key => string.Equals(key, department, StringComparison.OrdinalIgnoreCase)) is { } listed
+            ? listed
+            : Fallback;
 
     /// <summary>The line a department's calls are put through to.</summary>
     /// <param name="department">The department, or <see langword="null"/> for the operator.</param>

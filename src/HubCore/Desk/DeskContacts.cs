@@ -22,14 +22,6 @@ internal sealed class DeskContacts([FromKeyedServices(DeskIdentities.Service)] C
     public Task<IReadOnlyList<Conversation>> ListConversationsAsync(int contactId, CancellationToken cancellationToken)
         => service.Contacts.ListConversationsAsync(contactId, cancellationToken);
 
-    /// <summary>Saves an email on a contact. It never merges contacts, so an email another contact has is refused.</summary>
-    /// <param name="contactId">The contact's id in the account.</param>
-    /// <param name="email">The email.</param>
-    /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>Saved, or refused with Chatwoot's reason.</returns>
-    public Task<DeskContactUpdate> UpdateEmailAsync(int contactId, string email, CancellationToken cancellationToken)
-        => UpdateAsync(contactId, new UpdateContactRequest { Email = email }, cancellationToken);
-
     /// <summary>Sets custom fields on a contact. Chatwoot keeps the contact's other custom fields.</summary>
     /// <param name="contactId">The contact's id in the account.</param>
     /// <param name="values">Each field's key and its value.</param>

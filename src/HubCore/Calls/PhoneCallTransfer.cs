@@ -18,12 +18,10 @@ internal sealed partial class PhoneCallTransfer(IServiceScopeFactory scopes, ILo
             return CallTransferOutcome.Taken;
         }
 
-        await scope.ServiceProvider.GetRequiredService<CallLines>().TransferFailedAsync(context.ConversationId, cancellationToken).ConfigureAwait(false);
-
         return CallTransferOutcome.NotTaken;
     }
 
-    // A phone system that threw never took the call, and the caller is told a note was left either way.
+    // A phone system that threw never took the call.
     private async Task<bool> TakenAsync(IPhoneSystem phone, Uri target, ChannelCommandContext call, CancellationToken cancellationToken)
     {
         try

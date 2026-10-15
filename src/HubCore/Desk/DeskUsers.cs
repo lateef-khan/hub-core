@@ -20,11 +20,12 @@ internal sealed class DeskUsers(
     /// <param name="userId">The Desk user's id.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     public async Task<bool> IsInAccountAsync(int userId, CancellationToken cancellationToken)
-    {
-        var agents = await admin.Agents.ListAsync(cancellationToken).ConfigureAwait(false);
+        => (await MembersAsync(cancellationToken).ConfigureAwait(false)).Contains(userId);
 
-        return agents.Any(agent => agent.Id == userId);
-    }
+    /// <summary>The ids of the account's members, agents and administrators.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    public async Task<IReadOnlyList<int>> MembersAsync(CancellationToken cancellationToken)
+        => [.. (await admin.Agents.ListAsync(cancellationToken).ConfigureAwait(false)).Select(agent => agent.Id)];
 
     /// <summary>
     /// Makes the user, or returns the Desk user that already has this email: Chatwoot adopts that user and leaves its
@@ -60,11 +61,23 @@ internal sealed class DeskUsers(
     public Task JoinAccountAsync(int userId, CancellationToken cancellationToken)
         => platform.Platform.AccountUsers.CreateAsync(new CreateAccountUserRequest { UserId = userId, Role = AccountRole.Agent }, cancellationToken);
 
-    /// <summary>Adds the user to the Hub's inbox and keeps its other members.</summary>
+    /// <summary>
+    /// Adds the user to the Hub's Chat inbox and its Phone inbox, and keeps their other members. A Phone inbox that is
+    /// not set is left out.
+    /// </summary>
     /// <param name="userId">The Desk user's id.</param>
-    /// <param name="cancellationToken">Cancels the call.</param>
-    public Task JoinInboxAsync(int userId, CancellationToken cancellationToken)
-        => admin.InboxMembers.AddAsync(new AddInboxMembersRequest { InboxId = desk.Value.InboxId, UserIds = [userId] }, cancellationToken);
+    /// <param name="cancellationToken">Cancels the calls.</param>
+    public async Task JoinInboxAsync(int userId, CancellationToken cancellationToken)
+    {
+        await admin.InboxMembers.AddAsync(new AddInboxMembersRequest { InboxId = desk.Value.InboxId, UserIds = [userId] }, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (desk.Value.PhoneInboxId > 0)
+        {
+            await admin.InboxMembers.AddAsync(new AddInboxMembersRequest { InboxId = desk.Value.PhoneInboxId, UserIds = [userId] }, cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
 
     /// <summary>A one-time link that signs the user in to the Desk.</summary>
     /// <param name="userId">The Desk user's id.</param>

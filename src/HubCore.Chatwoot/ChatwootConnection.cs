@@ -34,6 +34,8 @@ internal sealed class ChatwootConnection(HttpClient http, ChatwootOptions option
 
     internal string Account(string route) => string.Create(CultureInfo.InvariantCulture, $"{BaseUrl}/api/v1/accounts/{options.AccountId}/{route}");
 
+    internal string Api(string route) => $"{BaseUrl}/api/v1/{route}";
+
     internal string Platform(string route) => $"{BaseUrl}/platform/api/v1/{route}";
 
     internal string Public(string route) => $"{BaseUrl}/public/api/v1/{route}";

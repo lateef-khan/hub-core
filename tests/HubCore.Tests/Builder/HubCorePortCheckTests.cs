@@ -81,7 +81,8 @@ public sealed class HubCorePortCheckTests
             ["Chatwoot:Bot:ApiAccessToken"] = "bot-token",
             ["Chatwoot:Service:ApiAccessToken"] = "service-token",
             ["Desk:InboxIdentifier"] = "inbox-key",
-            ["Desk:InboxId"] = "1",
+            ["Desk:InboxId"] = "2",
+            ["Desk:PhoneInboxId"] = "1",
         };
 
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();

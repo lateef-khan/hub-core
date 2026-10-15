@@ -32,6 +32,7 @@ internal static class TestLauncher
             ["Chatwoot:Admin:ApiAccessToken"] = AdminToken,
             ["Chatwoot:Platform:PlatformToken"] = PlatformToken,
             ["Desk:InboxId"] = "1",
+            ["Desk:PhoneInboxId"] = "3",
             ["Hub:DeskUrl"] = "http://desk.example.test",
             ["Twenty:BaseUrl"] = "http://twenty.test",
             ["Twenty:PublicUrl"] = "http://crm.example.test",

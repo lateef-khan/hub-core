@@ -5,6 +5,7 @@ HubCore.Chatwoot.ChatwootApiException
 HubCore.Chatwoot.ChatwootApiException.ChatwootApiException(string! message, System.Net.HttpStatusCode statusCode, string! responseBody, System.Exception? innerException = null) -> void
 HubCore.Chatwoot.ChatwootApiException.ResponseBody.get -> string!
 HubCore.Chatwoot.ChatwootClient
+HubCore.Chatwoot.ChatwootClient.ActingAs(string! apiAccessToken) -> HubCore.Chatwoot.ChatwootClient!
 HubCore.Chatwoot.ChatwootClient.Agents.get -> HubCore.Chatwoot.AgentsClient!
 HubCore.Chatwoot.ChatwootClient.ChatwootClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<HubCore.Chatwoot.ChatwootOptions!>! options) -> void
 HubCore.Chatwoot.ChatwootClient.Contacts.get -> HubCore.Chatwoot.ContactsClient!
@@ -14,7 +15,9 @@ HubCore.Chatwoot.ChatwootClient.Conversations.get -> HubCore.Chatwoot.Conversati
 HubCore.Chatwoot.ChatwootClient.CustomAttributeDefinitions.get -> HubCore.Chatwoot.CustomAttributeDefinitionsClient!
 HubCore.Chatwoot.ChatwootClient.InboxMembers.get -> HubCore.Chatwoot.InboxMembersClient!
 HubCore.Chatwoot.ChatwootClient.Messages.get -> HubCore.Chatwoot.MessagesClient!
+HubCore.Chatwoot.ChatwootClient.NotificationSettings.get -> HubCore.Chatwoot.NotificationSettingsClient!
 HubCore.Chatwoot.ChatwootClient.Platform.get -> HubCore.Chatwoot.PlatformClient!
+HubCore.Chatwoot.ChatwootClient.Profile.get -> HubCore.Chatwoot.ProfileClient!
 HubCore.Chatwoot.ChatwootClient.Public.get -> HubCore.Chatwoot.PublicClient!
 HubCore.Chatwoot.ChatwootClient.Teams.get -> HubCore.Chatwoot.TeamsClient!
 HubCore.Chatwoot.ChatwootOptions
@@ -289,6 +292,12 @@ HubCore.Chatwoot.Models.MessageType.Activity = 2 -> HubCore.Chatwoot.Models.Mess
 HubCore.Chatwoot.Models.MessageType.Incoming = 0 -> HubCore.Chatwoot.Models.MessageType
 HubCore.Chatwoot.Models.MessageType.Outgoing = 1 -> HubCore.Chatwoot.Models.MessageType
 HubCore.Chatwoot.Models.MessageType.Template = 3 -> HubCore.Chatwoot.Models.MessageType
+HubCore.Chatwoot.Models.NotificationSettings
+HubCore.Chatwoot.Models.NotificationSettings.NotificationSettings() -> void
+HubCore.Chatwoot.Models.NotificationSettings.SelectedEmailFlags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HubCore.Chatwoot.Models.NotificationSettings.SelectedEmailFlags.init -> void
+HubCore.Chatwoot.Models.NotificationSettings.SelectedPushFlags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HubCore.Chatwoot.Models.NotificationSettings.SelectedPushFlags.init -> void
 HubCore.Chatwoot.Models.PagedResult<T>
 HubCore.Chatwoot.Models.PagedResult<T>.HasMore.get -> bool?
 HubCore.Chatwoot.Models.PagedResult<T>.HasMore.init -> void
@@ -299,6 +308,12 @@ HubCore.Chatwoot.Models.PagedResult<T>.Page.init -> void
 HubCore.Chatwoot.Models.PagedResult<T>.PagedResult() -> void
 HubCore.Chatwoot.Models.PagedResult<T>.TotalCount.get -> int?
 HubCore.Chatwoot.Models.PagedResult<T>.TotalCount.init -> void
+HubCore.Chatwoot.Models.Profile
+HubCore.Chatwoot.Models.Profile.Id.get -> int
+HubCore.Chatwoot.Models.Profile.Id.init -> void
+HubCore.Chatwoot.Models.Profile.Profile() -> void
+HubCore.Chatwoot.Models.Profile.UiSettings.get -> System.Text.Json.Nodes.JsonObject?
+HubCore.Chatwoot.Models.Profile.UiSettings.init -> void
 HubCore.Chatwoot.Models.PublicContact
 HubCore.Chatwoot.Models.PublicContact.Email.get -> string?
 HubCore.Chatwoot.Models.PublicContact.Email.init -> void
@@ -346,7 +361,7 @@ HubCore.Chatwoot.Models.ToggleStatusResponse.ConversationId.get -> int
 HubCore.Chatwoot.Models.ToggleStatusResponse.ConversationId.init -> void
 HubCore.Chatwoot.Models.ToggleStatusResponse.CurrentStatus.get -> HubCore.Chatwoot.Models.ConversationStatus
 HubCore.Chatwoot.Models.ToggleStatusResponse.CurrentStatus.init -> void
-HubCore.Chatwoot.Models.ToggleStatusResponse.Success.get -> bool
+HubCore.Chatwoot.Models.ToggleStatusResponse.Success.get -> bool?
 HubCore.Chatwoot.Models.ToggleStatusResponse.Success.init -> void
 HubCore.Chatwoot.Models.ToggleStatusResponse.ToggleStatusResponse() -> void
 HubCore.Chatwoot.Models.UpdateContactRequest
@@ -363,6 +378,16 @@ HubCore.Chatwoot.Models.UpdateCustomAttributesRequest
 HubCore.Chatwoot.Models.UpdateCustomAttributesRequest.CustomAttributes.get -> System.Text.Json.Nodes.JsonObject!
 HubCore.Chatwoot.Models.UpdateCustomAttributesRequest.CustomAttributes.init -> void
 HubCore.Chatwoot.Models.UpdateCustomAttributesRequest.UpdateCustomAttributesRequest() -> void
+HubCore.Chatwoot.Models.UpdateNotificationSettingsRequest
+HubCore.Chatwoot.Models.UpdateNotificationSettingsRequest.SelectedEmailFlags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HubCore.Chatwoot.Models.UpdateNotificationSettingsRequest.SelectedEmailFlags.init -> void
+HubCore.Chatwoot.Models.UpdateNotificationSettingsRequest.SelectedPushFlags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HubCore.Chatwoot.Models.UpdateNotificationSettingsRequest.SelectedPushFlags.init -> void
+HubCore.Chatwoot.Models.UpdateNotificationSettingsRequest.UpdateNotificationSettingsRequest() -> void
+HubCore.Chatwoot.Models.UpdateProfileRequest
+HubCore.Chatwoot.Models.UpdateProfileRequest.UiSettings.get -> System.Text.Json.Nodes.JsonObject?
+HubCore.Chatwoot.Models.UpdateProfileRequest.UiSettings.init -> void
+HubCore.Chatwoot.Models.UpdateProfileRequest.UpdateProfileRequest() -> void
 HubCore.Chatwoot.Models.User
 HubCore.Chatwoot.Models.User.Email.get -> string?
 HubCore.Chatwoot.Models.User.Email.init -> void
@@ -371,6 +396,10 @@ HubCore.Chatwoot.Models.User.Id.init -> void
 HubCore.Chatwoot.Models.User.Name.get -> string?
 HubCore.Chatwoot.Models.User.Name.init -> void
 HubCore.Chatwoot.Models.User.User() -> void
+HubCore.Chatwoot.Models.UserToken
+HubCore.Chatwoot.Models.UserToken.AccessToken.get -> string?
+HubCore.Chatwoot.Models.UserToken.AccessToken.init -> void
+HubCore.Chatwoot.Models.UserToken.UserToken() -> void
 HubCore.Chatwoot.Models.WorkingHours
 HubCore.Chatwoot.Models.WorkingHours.CloseHour.get -> int?
 HubCore.Chatwoot.Models.WorkingHours.CloseHour.init -> void
@@ -387,6 +416,9 @@ HubCore.Chatwoot.Models.WorkingHours.OpenHour.init -> void
 HubCore.Chatwoot.Models.WorkingHours.OpenMinutes.get -> int?
 HubCore.Chatwoot.Models.WorkingHours.OpenMinutes.init -> void
 HubCore.Chatwoot.Models.WorkingHours.WorkingHours() -> void
+HubCore.Chatwoot.NotificationSettingsClient
+HubCore.Chatwoot.NotificationSettingsClient.GetAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Chatwoot.Models.NotificationSettings!>!
+HubCore.Chatwoot.NotificationSettingsClient.UpdateAsync(HubCore.Chatwoot.Models.UpdateNotificationSettingsRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Chatwoot.Models.NotificationSettings!>!
 HubCore.Chatwoot.PlatformAccountUsersClient
 HubCore.Chatwoot.PlatformAccountUsersClient.CreateAsync(HubCore.Chatwoot.Models.CreateAccountUserRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Chatwoot.Models.AccountUser!>!
 HubCore.Chatwoot.PlatformAccountUsersClient.DeleteAsync(HubCore.Chatwoot.Models.DeleteAccountUserRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
@@ -396,6 +428,10 @@ HubCore.Chatwoot.PlatformClient.Users.get -> HubCore.Chatwoot.PlatformUsersClien
 HubCore.Chatwoot.PlatformUsersClient
 HubCore.Chatwoot.PlatformUsersClient.CreateAsync(HubCore.Chatwoot.Models.CreateUserRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Chatwoot.Models.User!>!
 HubCore.Chatwoot.PlatformUsersClient.LoginAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Chatwoot.Models.SsoLink!>!
+HubCore.Chatwoot.PlatformUsersClient.TokenAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Chatwoot.Models.UserToken!>!
+HubCore.Chatwoot.ProfileClient
+HubCore.Chatwoot.ProfileClient.GetAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Chatwoot.Models.Profile!>!
+HubCore.Chatwoot.ProfileClient.UpdateAsync(HubCore.Chatwoot.Models.UpdateProfileRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Chatwoot.Models.Profile!>!
 HubCore.Chatwoot.PublicClient
 HubCore.Chatwoot.PublicClient.Contacts.get -> HubCore.Chatwoot.PublicContactsClient!
 HubCore.Chatwoot.PublicClient.Inboxes.get -> HubCore.Chatwoot.PublicInboxesClient!

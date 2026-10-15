@@ -24,7 +24,17 @@ public sealed class LinkPersonTests
     [Fact]
     public async Task AFreshDeskCreateMakesTheUserJoinsAccountAndInboxAndEndsReady()
     {
-        var wire = Replay("platform_user_created", "agents", "account_user_created", "inbox_members");
+        var wire = Replay(
+            "platform_user_created",
+            "agents",
+            "account_user_created",
+            "inbox_members",
+            "inbox_members",
+            "user_token",
+            "profile_new_user",
+            "notification_settings_default",
+            "notification_settings_updated",
+            "profile_new_user");
         var links = new InMemoryLinkedUserStore();
         await using var host = Start(wire, links, new PersonCard(PersonId, "Lateef Khan", "lateef.khan@example.test"));
 
@@ -38,8 +48,35 @@ public sealed class LinkPersonTests
                 ($"{Account}/agents", AdminToken),
                 ($"{Platform}/accounts/2/account_users", PlatformToken),
                 ($"{Account}/inbox_members", AdminToken),
+                ($"{Account}/inbox_members", AdminToken),
+                ($"{Platform}/users/4/token", PlatformToken),
+                ("http://chatwoot.test/api/v1/profile", "user-4-token"),
+                ($"{Account}/notification_settings", "user-4-token"),
+                ($"{Account}/notification_settings", "user-4-token"),
+                ("http://chatwoot.test/api/v1/profile", "user-4-token"),
             ],
             wire.Requests.Select(request => (request.Url, request.Token)));
+    }
+
+    // The alerts are worth having and not worth keeping a Person out of the Desk for.
+    [Fact]
+    public async Task ADeskThatRefusesTheAlertsStillEndsReady()
+    {
+        var wire = new ReplayingHandler(
+            [
+                ("platform_user_created", HttpStatusCode.OK),
+                ("agents", HttpStatusCode.OK),
+                ("account_user_created", HttpStatusCode.OK),
+                ("inbox_members", HttpStatusCode.OK),
+                ("inbox_members", HttpStatusCode.OK),
+                (null, HttpStatusCode.Unauthorized),
+            ])
+        { Folder = "Launcher" };
+        var links = new InMemoryLinkedUserStore();
+        await using var host = Start(wire, links, new PersonCard(PersonId, "Lateef Khan", "lateef.khan@example.test"));
+
+        Assert.Equal(LinkState.Ready, await host.Get<LinkPerson>().RunAsync(PersonId, HubApps.Desk, Cancel));
+        Assert.Equal([new LinkedUser(PersonId, HubApps.Desk, "4", Ready: true)], links.All);
     }
 
     // platform_user_adopted is the Desk's administrator, id 1, which agents lists as an administrator. Joining the
@@ -56,8 +93,8 @@ public sealed class LinkPersonTests
         Assert.Equal(LinkState.Ready, state);
         Assert.Equal([new LinkedUser(PersonId, HubApps.Desk, "1", Ready: true)], links.All);
         Assert.Equal(
-            [$"{Platform}/users", $"{Account}/agents", $"{Account}/inbox_members"],
-            wire.Requests.Select(request => request.Url));
+            [$"{Platform}/users", $"{Account}/agents", $"{Account}/inbox_members", $"{Account}/inbox_members"],
+            DeskSetup(wire));
     }
 
     [Fact]
@@ -73,10 +110,11 @@ public sealed class LinkPersonTests
         Assert.Equal(LinkState.Ready, state);
         Assert.Equal([new LinkedUser(PersonId, HubApps.Desk, "7", Ready: true)], links.All);
         Assert.Equal(
-            [$"{Account}/agents", $"{Platform}/accounts/2/account_users", $"{Account}/inbox_members"],
-            wire.Requests.Select(request => request.Url));
+            [$"{Account}/agents", $"{Platform}/accounts/2/account_users", $"{Account}/inbox_members", $"{Account}/inbox_members"],
+            DeskSetup(wire));
         TestDesk.AssertJson("""{"user_id":7,"role":"agent"}""", wire.Requests[1].Body);
         TestDesk.AssertJson("""{"inbox_id":1,"user_ids":[7]}""", wire.Requests[2].Body);
+        TestDesk.AssertJson("""{"inbox_id":3,"user_ids":[7]}""", wire.Requests[3].Body);
     }
 
     [Fact]
@@ -265,8 +303,8 @@ public sealed class LinkPersonTests
 
         Assert.Equal([new LinkedUser(PersonId, HubApps.Desk, "7", Ready: true)], links.All);
         Assert.Equal(
-            [$"{Account}/agents", $"{Platform}/accounts/2/account_users", $"{Account}/inbox_members"],
-            wire.Requests.Select(request => request.Url));
+            [$"{Account}/agents", $"{Platform}/accounts/2/account_users", $"{Account}/inbox_members", $"{Account}/inbox_members"],
+            DeskSetup(wire));
     }
 
     [Fact]
@@ -293,6 +331,14 @@ public sealed class LinkPersonTests
 
         Assert.Empty(links.All);
     }
+
+    /// <summary>The calls that make a Desk user a member, in order, without the alerts, which have tests of their own.</summary>
+    private static IEnumerable<string> DeskSetup(ReplayingHandler wire)
+        => wire.Requests
+            .Select(request => request.Url)
+            .Where(url => !url.EndsWith("/token", StringComparison.Ordinal)
+                && !url.EndsWith("/profile", StringComparison.Ordinal)
+                && !url.EndsWith("/notification_settings", StringComparison.Ordinal));
 
     private static TestDeskHost Start(
         HttpMessageHandler wire, InMemoryLinkedUserStore links, PersonCard? person = null, FakeLinkedApp? linkedApp = null, bool twenty = false)

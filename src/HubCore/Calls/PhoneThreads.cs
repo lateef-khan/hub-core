@@ -4,22 +4,17 @@ using HubCore.Desk;
 using HubCore.Handoffs.Bot;
 using HubCore.Handoffs.Model;
 
-using Microsoft.Extensions.Options;
-
 namespace HubCore.Calls;
 
 /// <summary>
 /// Finds the Desk thread a phone call belongs to, and opens the call's AgentCore conversation on it. A caller is
-/// the same person as the Visitor whose thread waits for a call back from this number, else the contact staff saved
-/// with this number, else someone new.
+/// the contact staff saved with this number, else someone new. The thread is in the Phone inbox.
 /// </summary>
 internal sealed class PhoneThreads(
     DeskPhoneContacts contacts,
     DeskConversations threads,
     DeskNotes notes,
-    DeskTags tags,
     VisitorPhone visitorPhone,
-    IOptions<CallbackOptions> callback,
     IConversations conversations)
 {
     /// <summary>The name of a contact made for a caller whose number did not come through.</summary>
@@ -77,14 +72,6 @@ internal sealed class PhoneThreads(
         {
             var stranger = await contacts.CreateAsync(UnknownCaller, e164: null, cancellationToken).ConfigureAwait(false);
             return await NewThreadAsync(stranger, cancellationToken).ConfigureAwait(false);
-        }
-
-        var waiting = await tags.FindAsync(callback.Value.PhoneField, e164, callback.Value.Label, cancellationToken).ConfigureAwait(false);
-
-        if (waiting.Count > 0)
-        {
-            var newest = waiting.Max();
-            return (newest, null, await BriefAsync(newest, cancellationToken).ConfigureAwait(false));
         }
 
         var known = await contacts.FindAsync(e164, cancellationToken).ConfigureAwait(false);

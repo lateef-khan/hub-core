@@ -14,7 +14,7 @@ namespace HubCore.Tests.Desk;
 
 /// <summary>
 /// The Hub features wired as a host wires them, over a replaying Chatwoot, so a test also proves which identity each call
-/// acts as. Settings are those of <see cref="TestDesk"/> with inbox 1.
+/// acts as. Settings are those of <see cref="TestDesk"/> with the Chat inbox 2 and the Phone inbox 1, the inbox of the saved replies.
 /// </summary>
 internal sealed class TestDeskHost : IAsyncDisposable
 {
@@ -52,7 +52,8 @@ internal sealed class TestDeskHost : IAsyncDisposable
             ["Chatwoot:Bot:ApiAccessToken"] = TestDesk.BotToken,
             ["Chatwoot:Service:ApiAccessToken"] = TestDesk.ServiceToken,
             ["Desk:InboxIdentifier"] = TestDesk.Inbox,
-            ["Desk:InboxId"] = "1",
+            ["Desk:InboxId"] = "2",
+            ["Desk:PhoneInboxId"] = "1",
         };
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())

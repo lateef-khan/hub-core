@@ -16,6 +16,9 @@ namespace HubCore.Chatwoot;
 /// </remarks>
 public sealed class ChatwootClient
 {
+    private readonly HttpClient httpClient;
+    private readonly ChatwootOptions options;
+
     /// <summary>Creates the client. <c>AddChatwootClient</c> registers it with a typed <see cref="HttpClient"/>.</summary>
     /// <param name="httpClient">The HTTP client every call goes through.</param>
     /// <param name="options">Where Chatwoot is and the credentials.</param>
@@ -23,6 +26,9 @@ public sealed class ChatwootClient
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(options);
+
+        this.httpClient = httpClient;
+        this.options = options.Value;
 
         var connection = new ChatwootConnection(httpClient, options.Value);
 
@@ -35,6 +41,8 @@ public sealed class ChatwootClient
         Teams = new TeamsClient(connection);
         Agents = new AgentsClient(connection);
         InboxMembers = new InboxMembersClient(connection);
+        Profile = new ProfileClient(connection);
+        NotificationSettings = new NotificationSettingsClient(connection);
         Platform = new PlatformClient(connection);
         Public = new PublicClient(connection);
     }
@@ -66,9 +74,36 @@ public sealed class ChatwootClient
     /// <summary>Who is a member of an inbox.</summary>
     public InboxMembersClient InboxMembers { get; }
 
+    /// <summary>The user's own profile.</summary>
+    public ProfileClient Profile { get; }
+
+    /// <summary>The user's own notification settings in the account.</summary>
+    public NotificationSettingsClient NotificationSettings { get; }
+
     /// <summary>The Platform API, sent with <see cref="ChatwootOptions.PlatformToken"/>.</summary>
     public PlatformClient Platform { get; }
 
     /// <summary>The Public API, which sends no token.</summary>
     public PublicClient Public { get; }
+
+    /// <summary>
+    /// A client for the same Chatwoot that sends another user's token, such as one the Platform API gave for a user it
+    /// made. It shares this client's <see cref="HttpClient"/>, so it keeps its handlers.
+    /// </summary>
+    /// <param name="apiAccessToken">The user's <c>api_access_token</c>.</param>
+    /// <returns>The new client.</returns>
+    public ChatwootClient ActingAs(string apiAccessToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(apiAccessToken);
+
+        return new ChatwootClient(
+            httpClient,
+            Options.Create(new ChatwootOptions
+            {
+                BaseUrl = options.BaseUrl,
+                AccountId = options.AccountId,
+                ApiAccessToken = apiAccessToken,
+                PlatformToken = options.PlatformToken,
+            }));
+    }
 }

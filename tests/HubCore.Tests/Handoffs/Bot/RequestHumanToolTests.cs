@@ -18,109 +18,116 @@ namespace HubCore.Tests.Handoffs.Bot;
 
 /// <summary>
 /// The handoff into the Desk. Chatwoot's answers are a live Chatwoot's: conversation 18 is with contact 20, already
-/// labelled <c>sales</c> with custom field <c>visit</c>, and the one contact field is <c>probe_serial</c>. Each call is
-/// checked with the identity it acts as: the bot hands off and writes the queue, the service user changes the contact.
+/// labelled <c>sales</c>, and the one contact field is <c>probe_serial</c>. Each call is checked with the identity it acts
+/// as: the bot hands off and writes the note, the service user changes the contact. 2026-09-24 19:05 UTC is Thursday
+/// 14:05 at the office (<c>inbox_hours</c>), open; 23:00 UTC is 18:00, closed.
 /// </summary>
 public sealed class RequestHumanToolTests
 {
     private const string Chat = "cw_e86f9a8c-9b8c-4b84-9c3b-16b72acdbea1";
 
+    private static readonly DateTimeOffset Open = new(2026, 9, 24, 19, 5, 0, TimeSpan.Zero);
+
+    private static readonly DateTimeOffset Closed = new(2026, 9, 24, 23, 0, 0, TimeSpan.Zero);
+
+    // The chat is opened before the note is written: the Desk sounds for a message in an open chat, never in a pending one.
     [Fact]
-    public async Task TheTeamTheCallBackTheContactTheNoteAndTheStatusAreSetInOrder()
+    public async Task TheTeamTheContactTheStatusAndTheNoteAreSetInOrder()
     {
         var wire = Replay(
             "conversation_shown",
             null,
-            "conversation_attributes",
-            null,
-            "conversation_labels",
-            "conversation_labels",
-            "contact_updated",
             "contact_attribute_definitions",
             "contact_updated",
+            "phone_conversation_resolved",
             "message_created",
-            "phone_conversation_resolved");
-        await using var host = TestDeskHost.Start(wire, builder => builder.AddHandoffs(), settings: new Dictionary<string, string?> { ["Callback:Promise"] = "within 2 hours, Mon-Fri 9-5" });
+            "inbox_hours");
+        await using var host = TestDeskHost.Start(wire, builder => builder.AddHandoffs(), Open);
 
         var answer = await AskAsync(host, new HumanRequest(
-            "(201) 555-0123",
-            "Dana@Example.com",
             2,
             new Dictionary<string, string> { ["probe_serial"] = " SN123 ", ["not_a_field"] = "x" },
             "What they want\n- A technician visit"));
 
-        Assert.Equal(
-            "We will call you at +1 201-555-0123 within 2 hours, Mon-Fri 9-5. Your code is 18. If you call us first, give that code.",
-            answer.Note);
+        Assert.Equal("A person from our team will reply here in this chat. Your code is 18.", answer.Note);
 
         Assert.Equal(
             [
                 "bot GET conversations/18",
                 "bot assignments {\"team_id\":2}",
-                "bot GET conversations/18",
-                "bot custom_attributes {\"custom_attributes\":{\"visit\":\"first\",\"callback_phone\":\"+12015550123\"}}",
-                "bot GET labels",
-                "bot labels {\"labels\":[\"sales\",\"callback\"]}",
-                "service contacts/20 email=dana@example.com",
                 "service custom_attribute_definitions",
                 "service contacts/20 {\"custom_attributes\":{\"probe_serial\":\"SN123\"}}",
-                "bot messages note",
                 "bot toggle_status {\"status\":\"open\"}",
+                "bot messages note",
+                "public inbox hours",
             ],
             Steps(wire));
 
+        Assert.Equal("Handoff — web chat\n\nWhat they want\n- A technician visit", NoteOf(wire));
+    }
+
+    [Fact]
+    public async Task WhileTheOfficeIsClosedTheVisitorIsToldWhenItOpens()
+    {
+        var wire = Replay("conversation_shown", "phone_conversation_resolved", "message_created", "inbox_hours");
+        await using var host = TestDeskHost.Start(wire, builder => builder.AddHandoffs(), Closed);
+
+        var answer = await AskAsync(host, new HumanRequest(TeamId: null, ContactFields: null, "What they want\n- A call"));
+
         Assert.Equal(
-            "Call back\n- Phone: +1 201-555-0123\n- Email: dana@example.com (saved on the contact)\n\nWhat they want\n- A technician visit",
-            NoteOf(wire));
+            "The office is closed now. A person from our team will reply here in this chat when it opens, Friday 2026-09-25 09:00. Your code is 18.",
+            answer.Note);
+        Assert.Equal(["bot GET conversations/18", "bot toggle_status {\"status\":\"open\"}", "bot messages note", "public inbox hours"], Steps(wire));
     }
 
     [Fact]
-    public async Task TheQueueIsNamedByTheCallbackSettings()
+    public async Task NoPhoneNoEmailNoLabelAndNoCallBackAreAskedOrPromised()
     {
-        var wire = Replay("conversation_shown", "conversation_attributes", null, "conversation_labels", "conversation_labels", "message_created", "phone_conversation_resolved");
-        await using var host = TestDeskHost.Start(
-            wire,
-            builder => builder.AddHandoffs(),
-            settings: new Dictionary<string, string?> { ["Callback:Label"] = "ring-me", ["Callback:PhoneField"] = "ring_phone" });
+        var wire = Replay("conversation_shown", "phone_conversation_resolved", "message_created", "inbox_hours");
+        await using var host = TestDeskHost.Start(wire, builder => builder.AddHandoffs(), Open);
 
-        await AskAsync(host, new HumanRequest("(201) 555-0123", Email: null, TeamId: null, ContactFields: null, "What they want\n- A call"));
+        var answer = await AskAsync(host, new HumanRequest(TeamId: null, ContactFields: null, "What they want\n- A call"));
 
-        var steps = Steps(wire);
-        Assert.Contains("bot custom_attributes {\"custom_attributes\":{\"visit\":\"first\",\"ring_phone\":\"+12015550123\"}}", steps);
-        Assert.Contains("bot labels {\"labels\":[\"sales\",\"ring-me\"]}", steps);
+        Assert.DoesNotContain("call", answer.Note, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(wire.Requests, r => r.Url.Contains("/labels", StringComparison.Ordinal) || r.Url.Contains("/contacts/", StringComparison.Ordinal));
+        Assert.DoesNotContain("Phone", NoteOf(wire), StringComparison.Ordinal);
     }
 
+    // The status and the note matter more than a team Chatwoot refuses.
     [Fact]
-    public async Task ANumberThatCannotBeReadIsNotSavedAndIsNamedInTheNote()
-    {
-        var wire = Replay("conversation_shown", "message_created", "phone_conversation_resolved");
-        await using var host = TestDeskHost.Start(wire, builder => builder.AddHandoffs());
-
-        var answer = await AskAsync(host, new HumanRequest("12", Email: null, TeamId: null, ContactFields: null, "What they want\n- A call"));
-
-        Assert.Equal(RequestHumanTool.NoPhoneNote + RequestHumanTool.BadPhoneNote + " Your code is 18.", answer.Note);
-        Assert.DoesNotContain(wire.Requests, r => r.Url.Contains("/contacts/", StringComparison.Ordinal));
-        Assert.StartsWith("Call back\n- Phone: 12 (not valid)\n", NoteOf(wire));
-    }
-
-    [Fact]
-    public async Task AnEmailChatwootRefusesIsNamedInTheNoteWithItsReasonAndTheHandoffGoesOn()
+    public async Task ATeamChatwootRefusesDoesNotStopTheHandoff()
     {
         var wire = ReplayWithStatus(
             [
                 ("conversation_shown", HttpStatusCode.OK),
                 ("contact_phone_taken", HttpStatusCode.UnprocessableEntity),
-                ("message_created", HttpStatusCode.OK),
                 ("phone_conversation_resolved", HttpStatusCode.OK),
+                ("message_created", HttpStatusCode.OK),
+                ("inbox_hours", HttpStatusCode.OK),
             ]);
-        await using var host = TestDeskHost.Start(wire, builder => builder.AddHandoffs());
+        await using var host = TestDeskHost.Start(wire, builder => builder.AddHandoffs(), Open);
 
-        await AskAsync(host, new HumanRequest(Phone: null, "dana@example.com", TeamId: null, ContactFields: null, "What they want\n- A call"));
+        var answer = await AskAsync(host, new HumanRequest(2, ContactFields: null, "What they want\n- A call"));
 
-        Assert.StartsWith(
-            "Call back\n- Phone: none given\n- Email: dana@example.com (not saved: Phone number has already been taken)\n",
-            NoteOf(wire));
-        Assert.EndsWith("/toggle_status", wire.Requests[^1].Url, StringComparison.Ordinal);
+        Assert.EndsWith("Your code is 18.", answer.Note, StringComparison.Ordinal);
+        Assert.Equal(["bot GET conversations/18", "bot assignments {\"team_id\":2}", "bot toggle_status {\"status\":\"open\"}", "bot messages note", "public inbox hours"], Steps(wire));
+    }
+
+    [Fact]
+    public async Task OfficeHoursTheDeskCannotGiveLeaveTheAnswerWithoutThem()
+    {
+        var wire = ReplayWithStatus(
+            [
+                ("conversation_shown", HttpStatusCode.OK),
+                ("phone_conversation_resolved", HttpStatusCode.OK),
+                ("message_created", HttpStatusCode.OK),
+                (null, HttpStatusCode.NotFound),
+            ]);
+        await using var host = TestDeskHost.Start(wire, builder => builder.AddHandoffs(), Open);
+
+        var answer = await AskAsync(host, new HumanRequest(TeamId: null, ContactFields: null, "What they want\n- A call"));
+
+        Assert.Equal("A person from our team will reply here in this chat. Your code is 18.", answer.Note);
     }
 
     [Fact]
@@ -131,7 +138,7 @@ public sealed class RequestHumanToolTests
         await host.Conversations.CreateAsync("signed-in-thread", Cancel);
 
         var answer = await host.Get<RequestHumanTool>().AskAsync(
-            "signed-in-thread", new HumanRequest("(201) 555-0123", null, null, null, "What they want\n- A call"), Cancel);
+            "signed-in-thread", new HumanRequest(null, null, "What they want\n- A call"), Cancel);
 
         Assert.Equal(RequestHumanTool.NotAChatwootChat, answer.Note);
         Assert.Empty(wire.Requests);
@@ -156,12 +163,10 @@ public sealed class RequestHumanToolTests
             var url when url.EndsWith("/assignments", StringComparison.Ordinal) => "assignments " + r.Body,
             var url when url.EndsWith("/toggle_status", StringComparison.Ordinal) => "toggle_status " + r.Body,
             var url when url.EndsWith("/custom_attributes", StringComparison.Ordinal) => "custom_attributes " + Plain(r.Body),
-            var url when url.EndsWith("/labels", StringComparison.Ordinal) => r.Method == "GET" ? "GET labels" : "labels " + r.Body,
+            var url when url.Contains("/public/api/", StringComparison.Ordinal) => "inbox hours",
             var url when url.EndsWith("/messages", StringComparison.Ordinal) => "messages note",
             var url when url.Contains("custom_attribute_definitions", StringComparison.Ordinal) => "custom_attribute_definitions",
-            _ when JsonNode.Parse(r.Body)!.AsObject() is var body && !body.ContainsKey("custom_attributes")
-                => $"contacts/20 {body.Single().Key}={body.Single().Value!.GetValue<string>()}",
-            _ => "contacts/20 " + r.Body,
+            _ => "contacts/20 " + Plain(r.Body),
         })];
 
     private static string IdentityOf(string? token)
@@ -169,6 +174,7 @@ public sealed class RequestHumanToolTests
         {
             BotToken => "bot",
             ServiceToken => "service",
+            null => "public",
             _ => "unknown",
         };
 

@@ -7,6 +7,7 @@ HubCore.Callers.ClaimsCallerReader
 HubCore.Callers.ClaimsCallerReader.ClaimsCallerReader() -> void
 HubCore.Callers.ClaimsCallerReader.Read(System.Security.Claims.ClaimsPrincipal! principal) -> HubCore.Caller?
 HubCore.Calls.PhoneTransferOptions
+HubCore.Calls.PhoneTransferOptions.DepartmentFor(string? department) -> string!
 HubCore.Calls.PhoneTransferOptions.Departments.get -> System.Collections.Generic.Dictionary<string!, string!>!
 HubCore.Calls.PhoneTransferOptions.LineFor(string? department) -> System.Uri?
 HubCore.Calls.PhoneTransferOptions.PhoneTransferOptions() -> void
@@ -19,16 +20,12 @@ HubCore.Desk.DeskOptions.InboxId.get -> int
 HubCore.Desk.DeskOptions.InboxId.set -> void
 HubCore.Desk.DeskOptions.InboxIdentifier.get -> string!
 HubCore.Desk.DeskOptions.InboxIdentifier.set -> void
+HubCore.Desk.DeskOptions.PhoneInboxId.get -> int
+HubCore.Desk.DeskOptions.PhoneInboxId.set -> void
 HubCore.Handoffs.Bot.CallbackOptions
 HubCore.Handoffs.Bot.CallbackOptions.CallbackOptions() -> void
 HubCore.Handoffs.Bot.CallbackOptions.FallbackTeamId.get -> int?
 HubCore.Handoffs.Bot.CallbackOptions.FallbackTeamId.set -> void
-HubCore.Handoffs.Bot.CallbackOptions.Label.get -> string!
-HubCore.Handoffs.Bot.CallbackOptions.Label.set -> void
-HubCore.Handoffs.Bot.CallbackOptions.PhoneField.get -> string!
-HubCore.Handoffs.Bot.CallbackOptions.PhoneField.set -> void
-HubCore.Handoffs.Bot.CallbackOptions.Promise.get -> string?
-HubCore.Handoffs.Bot.CallbackOptions.Promise.set -> void
 HubCore.Handoffs.Model.VisitorPhoneOptions
 HubCore.Handoffs.Model.VisitorPhoneOptions.DefaultRegion.get -> string!
 HubCore.Handoffs.Model.VisitorPhoneOptions.DefaultRegion.set -> void
@@ -45,6 +42,7 @@ HubCore.Hosting.WidgetCspOptions.AllowedOrigins.set -> void
 HubCore.Hosting.WidgetCspOptions.Path.get -> string!
 HubCore.Hosting.WidgetCspOptions.Path.set -> void
 HubCore.Hosting.WidgetCspOptions.WidgetCspOptions() -> void
+HubCore.HubRoutes
 HubCore.Launcher.HubApps
 HubCore.Launcher.HubOptions
 HubCore.Launcher.HubOptions.ChatPath.get -> string!
@@ -124,9 +122,7 @@ Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions
 Microsoft.Extensions.DependencyInjection.PublicChatExtensions
 Microsoft.Extensions.DependencyInjection.ThreadsExtensions
 const HubCore.Agents.HubBindings.BusinessHours = "BusinessHours" -> string!
-const HubCore.Agents.HubBindings.CheckContact = "CheckContact" -> string!
 const HubCore.Agents.HubBindings.EndCall = "EndCall" -> string!
-const HubCore.Agents.HubBindings.KnownContact = "KnownContact" -> string!
 const HubCore.Agents.HubBindings.ListContactFields = "ListContactFields" -> string!
 const HubCore.Agents.HubBindings.ListTeams = "ListTeams" -> string!
 const HubCore.Agents.HubBindings.RequestHuman = "RequestHuman" -> string!
@@ -142,6 +138,9 @@ const HubCore.Handoffs.Bot.CallbackOptions.SectionName = "Callback" -> string!
 const HubCore.Handoffs.Model.VisitorPhoneOptions.SectionName = "VisitorPhone" -> string!
 const HubCore.Hosting.ProxyHeaderOptions.SectionName = "ProxyHeaders" -> string!
 const HubCore.Hosting.WidgetCspOptions.SectionName = "Widget" -> string!
+const HubCore.HubRoutes.ChatAgUiPattern = "/v1/chat/agui" -> string!
+const HubCore.HubRoutes.ChatResponsesPattern = "/v1/chat/responses" -> string!
+const HubCore.HubRoutes.ThreadsPattern = "/v1/threads" -> string!
 const HubCore.Launcher.HubApps.Desk = "desk" -> string!
 const HubCore.Launcher.HubOptions.SectionName = "Hub" -> string!
 const HubCore.PublicChat.PublicChatOptions.SectionName = "PublicChat" -> string!
@@ -176,7 +175,3 @@ static Microsoft.Extensions.DependencyInjection.PhoneExtensions.AddPhone(this Hu
 static Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions.AddProxyHeaders(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.PublicChatExtensions.AddPublicChat(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.ThreadsExtensions.AddThreads(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
-HubCore.HubRoutes
-const HubCore.HubRoutes.ChatAgUiPattern = "/v1/chat/agui" -> string!
-const HubCore.HubRoutes.ChatResponsesPattern = "/v1/chat/responses" -> string!
-const HubCore.HubRoutes.ThreadsPattern = "/v1/threads" -> string!

@@ -74,16 +74,30 @@ public sealed class DeskUsersTests
     }
 
     [Fact]
-    public async Task JoiningTheInboxAddsOneMemberWithTheAdminToken()
+    public async Task JoiningTheInboxAddsTheMemberToTheChatInboxAndThePhoneInboxWithTheAdminToken()
     {
-        var wire = Replay("inbox_members");
+        var wire = Replay("inbox_members", "inbox_members");
         await using var host = Start(wire);
 
         await host.Get<DeskUsers>().JoinInboxAsync(7, Cancel);
 
-        var request = Assert.Single(wire.Requests);
-        Assert.Equal(("POST", $"{Account}/inbox_members", AdminToken), (request.Method, request.Url, request.Token));
-        TestDesk.AssertJson("""{"inbox_id":1,"user_ids":[7]}""", request.Body);
+        Assert.Equal(2, wire.Requests.Count);
+        Assert.All(wire.Requests, request => Assert.Equal(("POST", $"{Account}/inbox_members", AdminToken), (request.Method, request.Url, request.Token)));
+        TestDesk.AssertJson("""{"inbox_id":1,"user_ids":[7]}""", wire.Requests[0].Body);
+        TestDesk.AssertJson("""{"inbox_id":3,"user_ids":[7]}""", wire.Requests[1].Body);
+    }
+
+    // A host with no Phone inbox has nothing to join.
+    [Fact]
+    public async Task WithNoPhoneInboxOnlyTheChatInboxIsJoined()
+    {
+        var wire = Replay("inbox_members");
+        await using var host = TestDeskHost.Start(
+            wire, hub => hub.AddLauncher(), settings: Settings(new Dictionary<string, string?> { ["Desk:PhoneInboxId"] = null }));
+
+        await host.Get<DeskUsers>().JoinInboxAsync(7, Cancel);
+
+        TestDesk.AssertJson("""{"inbox_id":1,"user_ids":[7]}""", Assert.Single(wire.Requests).Body);
     }
 
     [Fact]

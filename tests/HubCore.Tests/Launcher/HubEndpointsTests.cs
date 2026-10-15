@@ -365,6 +365,9 @@ public sealed class HubEndpointsTests
                         hub.UseLauncherTiles<SettingsTiles>();
                     }
 
+                    // The startup pass over the Desk users has tests of its own; here the wire shows only the sign-in's calls.
+                    services.Remove(services.Single(descriptor => descriptor.ImplementationType == typeof(HubCore.Desk.DeskAlertsBackfill)));
+
                     services.AddSingleton<ILinkedUserStore>(store);
                     services.AddSingleton<IPersonDirectory>(new FakePersonDirectory());
                     services.AddSingleton<IEntryAgentPicker>(new FakeEntryAgentPicker(entry));

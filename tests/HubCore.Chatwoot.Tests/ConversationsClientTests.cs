@@ -95,6 +95,16 @@ public sealed class ConversationsClientTests
     }
 
     [Fact]
+    public async Task ABotHandoffOpenIsReadThoughChatwootSendsNoSuccess()
+    {
+        var wire = new ReplayingHandler("bot_handoff_opened") { Folder = "Chatwoot" };
+
+        var toggled = await Client(wire).Conversations.ToggleStatusAsync(8, new() { Status = ConversationStatus.Open }, Cancel);
+
+        Assert.Equal((8, ConversationStatus.Open), (toggled.ConversationId, toggled.CurrentStatus));
+    }
+
+    [Fact]
     public async Task UpdateCustomAttributesSendsTheWholeSet()
     {
         var wire = new ReplayingHandler(payload: null) { Folder = "Chatwoot" };

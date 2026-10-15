@@ -110,38 +110,8 @@ public sealed class CallLinesTests
         Assert.Equal(("📞 AI phone call ended after 2 min 6 s: the caller hung up.", "outgoing", true), Note(Assert.Single(wire.Requests).Body));
     }
 
-    // A failed transfer queues a call back the moment it fails, as a web handoff queues one, so the call gate's brief and
-    // staff's call-back alert find it the same way.
     [Fact]
-    public async Task AFailedTransferQueuesACallBackToTheCallersNumber()
-    {
-        var wire = Replay("conversation_attributes", null, "conversation_labels", "conversation_labels", "message_created", "phone_conversation_resolved");
-        await using var host = TestDeskHost.Start(wire, builder => builder.AddPhone(), phone: new FakePhoneSystem());
-        await host.Conversations.CreateAsync(Call, Cancel);
-        await host.Conversations.SetCustomAsync(
-            Call, CallerNumber.Write(new ChatwootIds(2, "8b1e2427-90df-4095-a2bb-4eda33160deb").Write(custom: null), "+12015550123"), Cancel);
-
-        await host.Get<CallLines>().TransferFailedAsync(Call, Cancel);
-
-        Assert.Equal(
-            [
-                "GET conversations/2",
-                "POST conversations/2/custom_attributes",
-                "GET conversations/2/labels",
-                "POST conversations/2/labels",
-                "POST conversations/2/messages",
-                "POST conversations/2/toggle_status",
-            ],
-            wire.Requests.Select(r => $"{r.Method} {r.Url[(Account.Length + 1)..]}"));
-        Assert.All(wire.Requests, request => Assert.Equal(BotToken, request.Token));
-        Assert.Equal("+12015550123", JsonNode.Parse(wire.Requests[1].Body)!["custom_attributes"]!["callback_phone"]!.GetValue<string>());
-        Assert.Contains("callback", JsonNode.Parse(wire.Requests[3].Body)!["labels"]!.AsArray().Select(l => l!.GetValue<string>()));
-        Assert.StartsWith("Call back\n- Phone: +1 201-555-0123", Note(wire.Requests[4].Body).Item1, StringComparison.Ordinal);
-        Assert.Equal("open", JsonNode.Parse(wire.Requests[5].Body)!["status"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public async Task ACallThatEndsAfterAFailedTransferQueuesNoSecondCallBack()
+    public async Task ACallThatEndsAfterAFailedTransferPostsOnlyTheEndNote()
     {
         var wire = Replay("message_created");
         await using var host = await OnThreadTwoAsync(wire);
