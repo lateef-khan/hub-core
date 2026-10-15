@@ -246,6 +246,13 @@ Add `AddFrappeApp` once per app on the site, such as
 the one `Frappe` section, one API client and one Frappe user per Person. The sign-in note carries the
 plug's id as `aud`, and the site's `hub_apps` config maps that id to the page it lands on.
 
+Every Frappe user the Hub makes or adopts gets a `hub` row in its Social Logins table (user id = the
+Frappe user name), which marks it as a user who signs in through single sign-on: Frappe CRM then
+does not send a user with no password to `/update-password`. A made user gets the row in the create
+call. An adopted user without one gets it appended through `frappe.client.insert`, which keeps its
+other rows, roles and password (a `PUT` of `social_logins` would replace the whole table); a turned-off
+one is turned on first by its own `PUT`. The provider name needs no Social Login Key on the site.
+
 An Implementation adds its own plug by registering an `ILinkedApp` in the services. The host stops
 at startup when two plugs share an id or one uses `desk`. It does not check a plug's id against
 `chat` or the ids of the Implementation's own tiles; tiles and frames are keyed by id, so keep them

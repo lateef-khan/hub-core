@@ -128,6 +128,12 @@ and write on `User` at level 1; without it the ERP makes the user with no roles 
 A role that may write `User` can change any user but `Administrator`, so treat the key like an
 admin's.
 
+The Hub marks each user it makes or adopts with a `hub` row in the user's Social Logins (user id =
+the Frappe user name). Frappe CRM reads any row but `frappe` with a user id as "signs in through
+single sign-on" and so does not send a user with no password to `/update-password`. The row's
+provider is a plain text field: the site needs no Social Login Key named `hub`, and the row cannot
+be used to sign in. The same role rights cover it (the row is level 0 of `User`).
+
 ## nginx: let the Hub frame the ERP
 
 The stock image sends `X-Frame-Options: SAMEORIGIN` from `/etc/nginx/snippets/security_headers.conf`, which stops the Launcher framing the ERP. In the image, replace this line:
