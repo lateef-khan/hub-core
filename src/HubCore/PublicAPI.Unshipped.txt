@@ -122,9 +122,7 @@ Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions
 Microsoft.Extensions.DependencyInjection.PublicChatExtensions
 Microsoft.Extensions.DependencyInjection.ThreadsExtensions
 const HubCore.Agents.HubBindings.BusinessHours = "BusinessHours" -> string!
-const HubCore.Agents.HubBindings.CheckContact = "CheckContact" -> string!
 const HubCore.Agents.HubBindings.EndCall = "EndCall" -> string!
-const HubCore.Agents.HubBindings.KnownContact = "KnownContact" -> string!
 const HubCore.Agents.HubBindings.ListContactFields = "ListContactFields" -> string!
 const HubCore.Agents.HubBindings.ListTeams = "ListTeams" -> string!
 const HubCore.Agents.HubBindings.RequestHuman = "RequestHuman" -> string!

@@ -12,12 +12,6 @@ public static class HubBindings
     /// <summary>The check of the office hours.</summary>
     public const string BusinessHours = "BusinessHours";
 
-    /// <summary>The read of the phone and email the Visitor gave before.</summary>
-    public const string KnownContact = "KnownContact";
-
-    /// <summary>The check of a phone and email.</summary>
-    public const string CheckContact = "CheckContact";
-
     /// <summary>The list of Desk teams.</summary>
     public const string ListTeams = "ListTeams";
 

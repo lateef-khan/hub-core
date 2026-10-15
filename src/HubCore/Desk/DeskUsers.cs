@@ -20,11 +20,12 @@ internal sealed class DeskUsers(
     /// <param name="userId">The Desk user's id.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     public async Task<bool> IsInAccountAsync(int userId, CancellationToken cancellationToken)
-    {
-        var agents = await admin.Agents.ListAsync(cancellationToken).ConfigureAwait(false);
+        => (await MembersAsync(cancellationToken).ConfigureAwait(false)).Contains(userId);
 
-        return agents.Any(agent => agent.Id == userId);
-    }
+    /// <summary>The ids of the account's members, agents and administrators.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    public async Task<IReadOnlyList<int>> MembersAsync(CancellationToken cancellationToken)
+        => [.. (await admin.Agents.ListAsync(cancellationToken).ConfigureAwait(false)).Select(agent => agent.Id)];
 
     /// <summary>
     /// Makes the user, or returns the Desk user that already has this email: Chatwoot adopts that user and leaves its

@@ -18,7 +18,6 @@ namespace HubCore.Desk;
 /// </remarks>
 internal sealed partial class DeskAlerts(
     [FromKeyedServices(DeskIdentities.Platform)] ChatwootClient platform,
-    [FromKeyedServices(DeskIdentities.Admin)] ChatwootClient admin,
     ILogger<DeskAlerts> logger)
 {
     /// <summary>The push flags a handoff needs: a new conversation, a mention, and an assignment.</summary>
@@ -121,17 +120,6 @@ internal sealed partial class DeskAlerts(
         catch (HttpRequestException refused)
         {
             LogSkipped(refused, userId);
-        }
-    }
-
-    /// <summary>Turns the alerts on for every member of the account, so a user linked before this existed gets them too.</summary>
-    /// <param name="cancellationToken">Cancels the calls.</param>
-    /// <returns>A task that completes when every member was tried.</returns>
-    public async Task TryTurnOnForAccountAsync(CancellationToken cancellationToken)
-    {
-        foreach (var member in await admin.Agents.ListAsync(cancellationToken).ConfigureAwait(false))
-        {
-            await TryTurnOnAsync(member.Id, cancellationToken).ConfigureAwait(false);
         }
     }
 

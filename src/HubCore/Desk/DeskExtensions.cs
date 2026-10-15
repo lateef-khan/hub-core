@@ -41,7 +41,6 @@ public static class DeskExtensions
         builder.Services.AddScoped<DeskNotes>();
         builder.Services.AddScoped<DeskConversations>();
         builder.Services.AddScoped<VisitorMessages>();
-        builder.Services.AddScoped<VisitorContacts>();
         builder.Services.AddScoped<DeskTeams>();
         builder.Services.AddScoped<DeskContactFields>();
         builder.Services.AddScoped<DeskInbox>();

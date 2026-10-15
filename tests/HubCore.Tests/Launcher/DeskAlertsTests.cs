@@ -114,37 +114,62 @@ public sealed class DeskAlertsTests
         Assert.Single(wire.Requests);
     }
 
+    // A user linked while there was one inbox is in the Phone inbox only; the pass puts them in the Chat inbox too.
     [Fact]
-    public async Task EveryMemberOfTheAccountIsTriedAndOneThatCannotBeChangedDoesNotStopTheRest()
+    public async Task TheStartupPassAddsEveryMemberToTheChatAndPhoneInboxesAndTurnsTheirAlertsOn()
     {
-        var wire = new ReplayingHandler(
-            [
-                ("agents", HttpStatusCode.OK),
-                (null, HttpStatusCode.Unauthorized),
-            ]) { Folder = "Launcher" };
+        List<(string?, HttpStatusCode)> replies = [("agents", HttpStatusCode.OK)];
+
+        for (var member = 0; member < 3; member++)
+        {
+            replies.AddRange([("inbox_members", HttpStatusCode.OK), ("inbox_members", HttpStatusCode.OK), ("user_token", HttpStatusCode.OK), ("profile_alerts_applied", HttpStatusCode.OK)]);
+        }
+
+        var wire = new ReplayingHandler(replies) { Folder = "Launcher" };
         await using var host = Start(wire);
 
-        await host.Get<DeskAlerts>().TryTurnOnForAccountAsync(Cancel);
+        await RunAsync(host.Get<IEnumerable<IHostedService>>().OfType<DeskAlertsBackfill>().Single());
 
         Assert.Equal(
             [
                 ("GET", $"{Account}/agents", AdminToken),
-                ("POST", $"{Platform}/users/1/token", PlatformToken),
-                ("POST", $"{Platform}/users/2/token", PlatformToken),
-                ("POST", $"{Platform}/users/3/token", PlatformToken),
+                .. Enumerable.Range(1, 3).SelectMany(id => new[]
+                {
+                    ("POST", $"{Account}/inbox_members", AdminToken),
+                    ("POST", $"{Account}/inbox_members", AdminToken),
+                    ("POST", $"{Platform}/users/{id}/token", PlatformToken),
+                    ("GET", "http://chatwoot.test/api/v1/profile", UserToken),
+                }),
             ],
             wire.Requests.Select(r => (r.Method, r.Url, r.Token)));
+        var joins = wire.Requests.Where(r => r.Url.EndsWith("/inbox_members", StringComparison.Ordinal)).Select(r => r.Body).ToList();
+
+        for (var id = 1; id <= 3; id++)
+        {
+            TestDesk.AssertJson($$"""{"inbox_id":1,"user_ids":[{{id}}]}""", joins[(2 * id) - 2]);
+            TestDesk.AssertJson($$"""{"inbox_id":3,"user_ids":[{{id}}]}""", joins[(2 * id) - 1]);
+        }
     }
 
     [Fact]
-    public async Task TheStartupPassTurnsTheAlertsOnForUsersLinkedBefore()
+    public async Task TheStartupPassGoesOnPastAMemberChatwootRefuses()
     {
         var wire = new ReplayingHandler([("agents", HttpStatusCode.OK), (null, HttpStatusCode.Unauthorized)]) { Folder = "Launcher" };
         await using var host = Start(wire);
 
         await RunAsync(host.Get<IEnumerable<IHostedService>>().OfType<DeskAlertsBackfill>().Single());
 
-        Assert.Equal(4, wire.Requests.Count);
+        Assert.Equal(
+            [
+                ("GET", $"{Account}/agents", AdminToken),
+                ("POST", $"{Account}/inbox_members", AdminToken),
+                ("POST", $"{Platform}/users/1/token", PlatformToken),
+                ("POST", $"{Account}/inbox_members", AdminToken),
+                ("POST", $"{Platform}/users/2/token", PlatformToken),
+                ("POST", $"{Account}/inbox_members", AdminToken),
+                ("POST", $"{Platform}/users/3/token", PlatformToken),
+            ],
+            wire.Requests.Select(r => (r.Method, r.Url, r.Token)));
     }
 
     // The Desk can be down while the Hub starts; the start goes on.

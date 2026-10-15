@@ -46,15 +46,6 @@ public static class HubAgentCoreExtensions
                 (CancellationToken cancellationToken)
                     => InScopeAsync<BusinessHoursTool, BusinessHoursAnswer>(services, tool => tool.ReadAsync(cancellationToken)))
             .Bind(
-                HubBindings.KnownContact,
-                (ToolCallScope scope, CancellationToken cancellationToken)
-                    => InScopeAsync<KnownContactTool, KnownContactAnswer>(services, tool => tool.ReadAsync(scope.ConversationId, cancellationToken)))
-            .Bind(
-                HubBindings.CheckContact,
-                ([Description("The phone number exactly as the person gave it. Empty if they gave none.")] string? phone,
-                 [Description("The email exactly as the person gave it. Empty if they gave none.")] string? email)
-                    => services.GetRequiredService<CheckContactTool>().Check(phone, email))
-            .Bind(
                 HubBindings.ListTeams,
                 (CancellationToken cancellationToken)
                     => InScopeAsync<ListTeamsTool, ListTeamsAnswer>(services, tool => tool.ListAsync(cancellationToken)))

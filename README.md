@@ -214,10 +214,12 @@ conversation's code, and when the office opens if it is closed. Anyone in the in
 
 **Phone, `transfer_to_staff(department, summary)`.** The line and the office hours are checked first.
 When there is no line for the department or the office is closed, nothing is written and the answer
-tells the model to ask the caller to call again in office hours. Otherwise, in this order: the private
-note `Handoff — phone, to <department>` and the summary is posted; the team whose name is the
-department's is set, if the Desk has one; the bot opens the conversation; then the call is
-transferred. The ring note (`CallRingAlert`) then finds the open conversation in the Phone inbox, and
+tells the model to ask the caller to call again in office hours. Otherwise the transfer is asked
+for first. When the call cannot take it (the call is ending, or the channel cannot transfer), nothing
+is written and staff are not told. When it is scheduled, in this order: the private note
+`Handoff — phone, to <department>` and the summary is posted; the team whose name is the
+department's is set, if the Desk has one; the bot opens the conversation. The call is transferred
+after the model's answer, so all of this is done by then. The ring note (`CallRingAlert`) then finds the open conversation in the Phone inbox, and
 when a staff line goes to answered, `CallAnswered` gives the conversation to that member of staff (the
 GoTo line owner matched by email to a Person with a ready Desk link), so the Desk tells them it is
 theirs. A transfer the Phone System refuses after the Agent has left the call leaves the open,
@@ -229,7 +231,9 @@ setting per inbox. When the Hub links a Desk user, it turns on push for a new co
 and an assignment, and a sound for conversations nobody holds (`unassigned`). It reads what the user
 already has and keeps it, and it marks the user (`hub_alerts_applied` in their dashboard settings) so it
 does it once: a user who turns an alert off later has decided. At every start it does the same for
-the account's Desk users linked before, those the Platform App made or adopted. The browser's
+the account's Desk users linked before, those the Platform App made or adopted, and it adds every
+member of the account to the Chat inbox and the Phone inbox, so staff linked before there were two
+inboxes can take a chat. A member Chatwoot refuses to change is logged and skipped. The browser's
 permission for notifications and the sound stays the user's own click.
 
 ## The ports to fill

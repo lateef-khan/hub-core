@@ -40,7 +40,7 @@ public sealed class TransferToStaffToolTests
     };
 
     [Fact]
-    public async Task WhileTheOfficeIsOpenTheNoteTheTeamAndTheOpenComeBeforeTheCallIsPutThrough()
+    public async Task WhileTheOfficeIsOpenTheTransferIsScheduledThenTheNoteTheTeamAndTheOpenAreWritten()
     {
         var wire = Replay("inbox_hours", "message_created", "teams", null, "phone_conversation_resolved");
         var call = new RecordingControl(ChannelCommandResult.Scheduled, wire);
@@ -63,8 +63,8 @@ public sealed class TransferToStaffToolTests
         AssertJson("""{"team_id":2}""", wire.Requests[3].Body);
         AssertJson("""{"status":"open"}""", wire.Requests[4].Body);
 
-        // The call is sent last: staff are told and the conversation is open before the caller leaves the AI.
-        Assert.Equal(5, call.RequestsAtSend);
+        // Nothing is written for staff until the transfer is scheduled; it runs after the model's answer, by then all is written.
+        Assert.Equal(1, call.RequestsAtSend);
         var transfer = Assert.IsType<TransferCommand>(Assert.Single(call.Asked));
         Assert.Equal(new Uri("tel:1101"), transfer.Target);
         Assert.Equal(TransferToStaffTool.TransferFailed, transfer.IfFailed);
@@ -135,15 +135,17 @@ public sealed class TransferToStaffToolTests
         Assert.Empty(wire.Requests);
     }
 
-    // A web chat, or a phone vendor that cannot transfer, answers NotSupported: the caller is asked to call again.
+    // A web chat, or a phone vendor that cannot transfer, answers NotSupported: the caller is asked to call again, and
+    // staff are not told of a handoff that does not happen.
     [Theory]
     [InlineData(ChannelCommandResult.NotSupported, TransferToStaffTool.CallAgain)]
     [InlineData(ChannelCommandResult.Ending, TransferToStaffTool.AlreadyEnding)]
-    public async Task ACallThatCannotBeTransferredFallsBack(ChannelCommandResult result, string answer)
+    public async Task ACallThatCannotBeTransferredFallsBackAndNothingIsWritten(ChannelCommandResult result, string answer)
     {
         var wire = Replay("inbox_hours", "message_created", "teams", "phone_conversation_resolved");
 
         Assert.Equal(answer, await AskAsync(wire, Open, Departments, "sales", new RecordingControl(result, wire)));
+        Assert.Equal("GET", Assert.Single(wire.Requests).Method);
     }
 
     // The transfer matters more than the note: a Desk that refuses a step must not keep the caller from a person.
@@ -162,7 +164,7 @@ public sealed class TransferToStaffToolTests
 
         Assert.Equal(TransferToStaffTool.Connecting, await AskAsync(wire, Open, Departments, "probe repairs", call));
 
-        Assert.Equal(5, call.RequestsAtSend);
+        Assert.Equal(5, wire.Requests.Count);
         Assert.Single(call.Asked);
     }
 

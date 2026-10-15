@@ -20,10 +20,10 @@ public sealed class PhoneLookupsTests
 
         var lookup = lookups.Start(Call, _ => found.Task);
         var whileLooking = lookups.BriefOf(Call);
-        found.SetResult("A staff note from this caller's earlier chat.");
+        found.SetResult("A staff note from this caller's earlier call.");
         await lookup;
 
         Assert.Null(whileLooking);
-        Assert.Equal("A staff note from this caller's earlier chat.", lookups.BriefOf(Call));
+        Assert.Equal("A staff note from this caller's earlier call.", lookups.BriefOf(Call));
     }
 }

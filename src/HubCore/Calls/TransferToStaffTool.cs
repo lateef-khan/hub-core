@@ -8,9 +8,10 @@ using Microsoft.Extensions.Options;
 namespace HubCore.Calls;
 
 /// <summary>
-/// Puts the phone call of the turn under way through to staff. The summary goes into the call's Desk conversation
-/// first, then the conversation is opened for staff, then the call is transferred. When the call cannot be
-/// put through, nothing is kept for a call back: the caller is asked to call again in office hours.
+/// Puts the phone call of the turn under way through to staff. The transfer is scheduled first; only when it is, the
+/// summary goes into the call's Desk conversation and the conversation is opened for staff, before the model's answer
+/// ends the turn and the call is transferred. When the call cannot be put through, nothing is written and nothing is
+/// kept for a call back: the caller is asked to call again in office hours.
 /// </summary>
 internal sealed partial class TransferToStaffTool(
     BusinessHoursTool hours,
@@ -51,20 +52,22 @@ internal sealed partial class TransferToStaffTool(
             return $"The office is closed now; it opens {office.NextOpening ?? "on the next working day"}. Tell the caller, and ask them to call again then.";
         }
 
-        await HandToStaffAsync(conversationId, options.Value.DepartmentFor(department), summary, cancellationToken).ConfigureAwait(false);
-
-        return channel.Send(new TransferCommand(line) { IfFailed = TransferFailed }) switch
+        switch (channel.Send(new TransferCommand(line) { IfFailed = TransferFailed }))
         {
-            ChannelCommandResult.Scheduled => Connecting,
-            ChannelCommandResult.Ending => AlreadyEnding,
-            _ => CallAgain,
-        };
+            case ChannelCommandResult.Scheduled:
+                await HandToStaffAsync(conversationId, options.Value.DepartmentFor(department), summary, cancellationToken).ConfigureAwait(false);
+                return Connecting;
+            case ChannelCommandResult.Ending:
+                return AlreadyEnding;
+            default:
+                return CallAgain;
+        }
     }
 
     /// <summary>
     /// Leaves the summary for staff, sets the team, and opens the call's conversation, in that order: the note first,
     /// while the conversation is still the AI's and nobody is told, then the open, which tells staff and lets the ring
-    /// note find the conversation. A step Chatwoot refuses is skipped: the transfer matters most.
+    /// note find the conversation. A step Chatwoot refuses is skipped: the transfer is already under way.
     /// </summary>
     private async Task HandToStaffAsync(string conversationId, string department, string? summary, CancellationToken cancellationToken)
     {

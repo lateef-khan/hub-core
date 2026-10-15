@@ -50,7 +50,8 @@ Hub Core finds these through the API. It does not create them.
   identity.
 - Staff who should get a ring mention, or the conversation of a call they answer, must be
   administrators or members of the Phone inbox; staff who should take a chat must be members of the
-  Chat inbox. The Hub adds the Desk users it makes to both.
+  Chat inbox. The Hub adds the Desk users it makes to both, and at every start it adds every member of
+  the account to both, so staff linked before there were two inboxes join the Chat inbox too.
 - No label and no custom attribute are needed. A team whose name is a phone department's key (for
   example `sales`) is set on a conversation the AI transfers to that department; turn off the team's
   auto-assignment too.

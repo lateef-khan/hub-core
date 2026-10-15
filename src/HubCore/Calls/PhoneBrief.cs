@@ -10,7 +10,7 @@ internal static class PhoneBrief
 {
     /// <summary>The label and the rules in front of the summary.</summary>
     public const string Label =
-        "A staff note from this caller's earlier chat or call, for context only. It may not be why they are calling: ask what"
+        "A staff note from this caller's earlier call, for context only. It may not be why they are calling: ask what"
         + " the call is about. Do not repeat any detail from it until the caller confirms the call is about it.";
 
     /// <summary>Writes the brief from a handoff note.</summary>
