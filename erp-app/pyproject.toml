@@ -24,8 +24,9 @@ build-backend = "flit_core.buildapi"
 frappe = ">=16.0.0,<17.0.0"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["hub_sign_in"]
 pythonpath = ["."]
+addopts = ["--import-mode=importlib"]
 
 [tool.ruff]
 line-length = 110

@@ -12,7 +12,9 @@ import json
 
 import pytest
 
-from hub_sign_in.note import NoteRefused, SignIn, unverified_app, verify_note
+from hub_sign_in.note_sign_in.note import unverified_app, verify_note
+from hub_sign_in.note_sign_in.types.note_refused import NoteRefused
+from hub_sign_in.note_sign_in.types.sign_in import SignIn
 
 SECRET = "a-shared-secret-of-at-least-32-bytes!!"
 NOW = 1_800_000_000

@@ -10,40 +10,9 @@ Both must end at the Hub with `app=crm`.
 
 import pytest
 
-from hub_sign_in.hub_login import (
-	app_for_path,
-	default_app,
-	hub_app_for_request,
-	hub_login_location,
-	parse_hub_apps,
-)
+from hub_sign_in.signed_out_redirect.hub_app_for_request import app_for_path, hub_app_for_request
 
 APPS = {"erp": "/desk", "crm": "/crm"}
-
-
-@pytest.mark.parametrize(
-	("value", "app", "expected"),
-	[
-		("https://hub.example.com/chat/login.html", "erp", "https://hub.example.com/chat/login.html?app=erp"),
-		("https://hub.example.com/chat/login.html", "crm", "https://hub.example.com/chat/login.html?app=crm"),
-		(" http://hub.example.localhost:5299/chat/login.html ", "crm", "http://hub.example.localhost:5299/chat/login.html?app=crm"),
-		("https://hub.example.com/chat/login.html?app=desk", "crm", "https://hub.example.com/chat/login.html?app=crm"),
-		("https://hub.example.com/chat/login.html?app=erp", "erp", "https://hub.example.com/chat/login.html?app=erp"),
-		("https://hub.example.com/login?theme=dark", "crm", "https://hub.example.com/login?theme=dark&app=crm"),
-		("https://hub.example.com", "erp", "https://hub.example.com/?app=erp"),
-		("https://hub.example.com/login#top", "erp", "https://hub.example.com/login?app=erp"),
-	],
-)
-def test_the_hub_sign_in_page_is_named_with_the_asking_app(value, app, expected):
-	assert hub_login_location(value, app) == expected
-
-
-@pytest.mark.parametrize(
-	"value",
-	[None, "", "/chat/login.html", "hub.example.com/login", "javascript:alert(1)", "ftp://hub.example.com/login", "https://user:pw@hub.example.com/login", "https://hub.example.com:abc/login", "https:///login", 42],
-)
-def test_anything_but_an_absolute_http_url_sends_nobody_to_the_hub(value):
-	assert hub_login_location(value, "erp") is None
 
 
 def ask(path, *, method="GET", user="Guest", local=None, redirect_to=None, apps=APPS, default="erp"):
@@ -128,36 +97,3 @@ def test_the_deepest_listed_path_wins():
 
 	assert app_for_path("/desk/reports/sales", apps) == "reports"
 	assert app_for_path("/desk/user", apps) == "erp"
-
-
-@pytest.mark.parametrize(
-	("value", "expected"),
-	[
-		(None, {"erp": "/desk"}),
-		('{"erp": "/desk", "crm": "/crm"}', {"erp": "/desk", "crm": "/crm"}),
-		({"erp": "/desk", "crm": "/crm"}, {"erp": "/desk", "crm": "/crm"}),
-		({}, {}),
-		("", {}),
-		("not json", {}),
-		("[1]", {}),
-		(42, {}),
-		({"erp": "/desk", "CRM": "/crm"}, {"erp": "/desk"}),
-		({"erp": "/desk", "crm": "crm"}, {"erp": "/desk"}),
-		({"erp": "/desk", "crm": "//evil.example.com"}, {"erp": "/desk"}),
-		({"erp": "/desk", "crm": "https://evil.example.com"}, {"erp": "/desk"}),
-		({"erp": "/desk", "crm": "/crm?x=1"}, {"erp": "/desk"}),
-		({"erp": "/desk", "crm": "/"}, {"erp": "/desk"}),
-		({"erp": "/desk", "crm": 7}, {"erp": "/desk"}),
-		({"erp": "/desk", "": "/crm"}, {"erp": "/desk"}),
-	],
-)
-def test_hub_apps_is_read_from_site_config(value, expected):
-	assert parse_hub_apps(value) == expected
-
-
-@pytest.mark.parametrize(
-	("value", "expected"),
-	[("crm", "crm"), ("erp", "erp"), (None, "erp"), ("", "erp"), ("helpdesk", "erp"), (3, "erp")],
-)
-def test_hub_default_app_is_a_listed_app_else_erp(value, expected):
-	assert default_app(value, APPS) == expected

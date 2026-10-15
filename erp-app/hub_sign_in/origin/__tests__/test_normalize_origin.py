@@ -2,7 +2,7 @@
 
 import pytest
 
-from hub_sign_in.origin import normalize_origin
+from hub_sign_in.origin.normalize_origin import normalize_origin
 
 
 @pytest.mark.parametrize(
