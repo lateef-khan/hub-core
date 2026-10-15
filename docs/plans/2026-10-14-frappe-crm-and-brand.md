@@ -9,6 +9,8 @@
 
 ## Owner decisions (2026-10-14)
 
+- **Change (later 2026-10-14): the Hub shows only the ERP tile. Frappe CRM is installed on the ERPNext site and reached from inside ERPNext, not from a Hub tile.** Spirit adds one Frappe plug (`erp`, `/desk`); `hub_apps` = `{"erp": "/desk"}`; no `crm` Linked app, no Settings CRM row, the link check stays `('desk', 'erp')`. Hub Core keeps the per-app plug and shared-user groups (generic, already built). Q1 and Q3 no longer apply to Spirit.
+
 - Q1 A: one Frappe user can stand behind several Linked apps on one site. Taking one app away only drops that link; the Frappe user is turned off only when the Person loses their last app on that site.
 - Q2 A: the sign-in note names its app (`aud` = app id). `hub_sign_in` looks the landing page up in site config (`erp` → `/desk`, `crm` → `/crm`). Hub Core has one generic Frappe plug, added once per app with an id, a name and a path.
 - Q3 B: the old Twenty `crm` links stay deleted; staff give CRM again in Settings.
