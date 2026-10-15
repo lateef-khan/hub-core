@@ -361,7 +361,7 @@ HubCore.Chatwoot.Models.ToggleStatusResponse.ConversationId.get -> int
 HubCore.Chatwoot.Models.ToggleStatusResponse.ConversationId.init -> void
 HubCore.Chatwoot.Models.ToggleStatusResponse.CurrentStatus.get -> HubCore.Chatwoot.Models.ConversationStatus
 HubCore.Chatwoot.Models.ToggleStatusResponse.CurrentStatus.init -> void
-HubCore.Chatwoot.Models.ToggleStatusResponse.Success.get -> bool
+HubCore.Chatwoot.Models.ToggleStatusResponse.Success.get -> bool?
 HubCore.Chatwoot.Models.ToggleStatusResponse.Success.init -> void
 HubCore.Chatwoot.Models.ToggleStatusResponse.ToggleStatusResponse() -> void
 HubCore.Chatwoot.Models.UpdateContactRequest
