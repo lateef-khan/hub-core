@@ -140,6 +140,7 @@ const HubCore.Hosting.ProxyHeaderOptions.SectionName = "ProxyHeaders" -> string!
 const HubCore.Hosting.WidgetCspOptions.SectionName = "Widget" -> string!
 const HubCore.HubRoutes.ChatAgUiPattern = "/v1/chat/agui" -> string!
 const HubCore.HubRoutes.ChatResponsesPattern = "/v1/chat/responses" -> string!
+const HubCore.HubRoutes.PhoneCallPattern = "/v1/{entry}/call" -> string!
 const HubCore.HubRoutes.ThreadsPattern = "/v1/threads" -> string!
 const HubCore.Launcher.HubApps.Desk = "desk" -> string!
 const HubCore.Launcher.HubOptions.SectionName = "Hub" -> string!
