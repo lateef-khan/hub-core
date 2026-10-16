@@ -16,7 +16,7 @@ namespace Microsoft.Extensions.DependencyInjection;
 /// <summary>Adds AI phone calls.</summary>
 public static class PhoneExtensions
 {
-    internal const string Feature = "Phone";
+    internal const string Feature = AgentCoreRouteCheck.PhoneFeature;
 
     /// <summary>
     /// Adds what puts the Agent's phone calls on Desk threads: the thread lookup, the lines and notes of a call, the
@@ -25,6 +25,11 @@ public static class PhoneExtensions
     /// and <c>Desk:PhoneInboxId</c>, the Phone inbox the calls are put in. The Implementation binds the tools with <c>UseHubTools</c>; the hook that puts each
     /// call on its thread comes with this call. When <see cref="HandoffsExtensions.AddHandoffs"/> is also added, it adds the ring note and
     /// the handler that gives the conversation to the member of staff who answers.
+    /// <para>
+    /// <c>MapHubCore</c> maps AgentCore's call route on <see cref="HubRoutes.PhoneCallPattern"/>, and WebSockets are on for
+    /// the app, so the host calls neither <c>MapCall</c> nor <c>UseWebSockets</c>. A host that maps the call route again on
+    /// the same address stops at startup. Needs <c>AddAgentCore</c> in the host.
+    /// </para>
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
     /// <returns>The same builder.</returns>
@@ -53,7 +58,8 @@ public static class PhoneExtensions
         builder.Services.AddOptions<PhoneTransferOptions>().Bind(builder.Configuration.GetSection(PhoneTransferOptions.SectionName));
         builder.Services.AddHostedService<PhoneDepartmentCheck>();
         builder.Services.AddOptions<AgentCoreOptions>().Configure(options => options.UseHooks<ChatwootPhoneHook>());
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IStartupFilter, PhoneWebSocketsFilter>());
 
-        return builder.AddCallbackHandlers();
+        return builder.MapRoutes(endpoints => endpoints.MapPhoneCall()).AddCallbackHandlers();
     }
 }

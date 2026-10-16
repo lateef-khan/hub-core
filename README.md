@@ -58,7 +58,7 @@ and in the host `.csproj`:
   <ProjectReference Include="$(HubCoreRoot)/src/HubCore/HubCore.csproj" />
 </ItemGroup>
 <ItemGroup Condition="'$(UseLocalHubCore)' != 'true'">
-  <PackageReference Include="HubCore" Version="0.1.0" />
+  <PackageReference Include="HubCore" Version="0.3.0" />
 </ItemGroup>
 ```
 
@@ -151,14 +151,17 @@ the entry Agent picker chooses the Agent for each Person, and a Person can reach
 threads on both. Do not call AgentCore's `MapAgentCoreHost`, `MapAgUi`, or `MapResponses`: they map
 another chat route that names its entry in the URL, where any Person could run any entry and
 continue another Person's thread. The host stops at startup if one is mapped. Map AgentCore's other
-routes one by one; with `AddPhone`, that is the call socket:
+routes one by one.
 
-```csharp
-using AgentCore.AspNetCore.Voice.Routing;
-
-app.UseWebSockets();
-app.MapCall();
-```
+`AddPhone` brings the call route with it. `MapHubCore` maps AgentCore's call route on
+`HubRoutes.PhoneCallPattern` (`/v1/{entry}/call`, so `/v1/phone/call` for the entry `phone`), and Hub
+Core turns on WebSockets for the app, so the host calls neither `app.MapCall()` nor
+`app.UseWebSockets()`. The route checks its caller with AgentCore's own call scheme, not your
+sign-in, so a guard you put on `/v1` must leave it to that scheme; a guard that answers 401 first
+makes the Phone System's webhook fail. A host that also calls `app.MapCall()` on the same address stops
+at startup, as it does for the chat routes; one on another address starts, and is its own route.
+Hub Core turns WebSockets on ahead of your pipeline, only for hosts that add `AddPhone`; calling
+`app.UseWebSockets()` yourself as well does no harm. Needs `AddAgentCore` in the host.
 
 `AddPublicChat` adds the Desk (so do `AddHandoffs` and `AddPhone`), so every public turn goes
 through the Desk turn on the public route, whatever `PublicChat:Pattern` and `PublicChat:Entry`
@@ -189,7 +192,7 @@ Features, each one a call on the builder:
 | `AddPublicChat()` | The Visitor's AG-UI route and the widget settings, and the Desk (it needs the Desk settings) |
 | `AddDesk()` | The Desk clients, and the Desk turn on the public route (`AddPublicChat` and the features below add it) |
 | `AddHandoffs()` | The tools that hand a chat to staff (bind them with `options.UseHubTools(services)`, shown above) |
-| `AddPhone()` | The phone call on a Desk thread, and the transfer to staff |
+| `AddPhone()` | The phone call on a Desk thread, the transfer to staff, the call route (`/v1/{entry}/call`), and WebSockets for the app |
 | `AddCache()` | A `HybridCache` (in memory; Redis when `Cache:Redis` is set). `AddHandoffs` adds it, since it tells a repeated ring or answer apart through it |
 | `AddProxyHeaders()` / `AddHubOpenApi()` | Optional: forwarded headers (and `app.UseProxyHeaders()` in the pipeline); the OpenAPI document of the routes |
 
