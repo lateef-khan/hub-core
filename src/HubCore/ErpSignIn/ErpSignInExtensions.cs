@@ -207,7 +207,8 @@ public static class ErpSignInExtensions
             .ExcludeFromDescription();
     }
 
-    /// <summary>Only a path on this host: <c>/x</c>, never <c>//host</c> or <c>/\host</c>.</summary>
+    /// <summary>Only a path on this host: <c>/x</c>, never <c>//host</c>, <c>/\host</c>, or a control character.</summary>
     private static bool IsLocal(string? url)
-        => !string.IsNullOrEmpty(url) && url[0] == '/' && (url.Length == 1 || (url[1] != '/' && url[1] != '\\'));
+        => !string.IsNullOrEmpty(url) && url[0] == '/' && (url.Length == 1 || (url[1] != '/' && url[1] != '\\'))
+            && !url.Any(char.IsControl);
 }

@@ -94,6 +94,7 @@ public sealed class ErpSignInTests
     [InlineData("/v1/who", "/v1/who")]
     [InlineData("//evil.test/x", "/start")]
     [InlineData("/\\evil.test/x", "/start")]
+    [InlineData("/\t/evil.test", "/start")]
     [InlineData(null, "/start")]
     public async Task AReturnUrlIsKeptOnlyWhenItIsAPathOnThisHost(string? returnUrl, string landsOn)
     {
