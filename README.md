@@ -188,6 +188,8 @@ Features, each one a call on the builder:
 | `AddLauncher()` | `GET /v1/hub/apps`, `POST /v1/hub/{app}/sign-in`, `GET /v1/hub/{app}/open` (see Linked apps below), Desk linking, and `LinkPerson` for the Desk and the Linked apps |
 | `AddTwentyApp()` | The CRM as a Linked app (see Linked apps below) |
 | `AddFrappeApp(id, name, path)` | One app on a Frappe site, such as the ERP or the CRM, as a Linked app (see Linked apps below) |
+| `AddErpSignIn()` | Signs Persons in through an ERP on Frappe, and reads the ERP's users (see ERP sign-in below): `/signin`, `/signout`, `ErpUsers`, `ErpAccessReader`, `ErpPersonDirectory`; the host adds `app.UseErpSignInOnApi()` |
+| `AddErpDeskSweep(role)` | Every five minutes, takes the Desk user of a Person whose ERP user is off, missing, or without the role out of the Chatwoot account (see ERP sign-in below) |
 | `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them |
 | `AddPublicChat()` | The Visitor's AG-UI route and the widget settings, and the Desk (it needs the Desk settings) |
 | `AddDesk()` | The Desk clients, and the Desk turn on the public route (`AddPublicChat` and the features below add it) |
@@ -258,6 +260,52 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 
 `HubCore.TestKit` in `tests/` has fakes of each port. It is not packed, so an Implementation cannot
 reference it; copy a fake if you need one.
+
+## ERP sign-in
+
+An Implementation whose ERP runs on Frappe can make the ERP its front door (ADR 0009): staff sign in to
+the ERP, and the Hub takes the ERP's word for who they are. Hub Core never knows how roles map to rights (ADR 0002);
+the host does.
+
+```csharp
+builder.Services.AddHubCore(builder.Configuration)
+    .UsePersonDirectory<ErpPersonDirectory>()
+    .AddErpSignIn(options => options.ProtectedPathPrefixes = ["/v1", "/agui"])
+    .AddErpDeskSweep("Support Team");
+
+app.UseRouting();
+app.UseErpSignInOnApi(user => user.HasClaim("banned", "true"));   // after UseRouting, before UseAuthorization
+app.UseAuthorization();
+app.MapHubCore();                                                  // maps /signin and /signout too
+```
+
+- **Sign-in.** `GET /signin?returnUrl=/path` sends the browser to the ERP's OAuth server (OpenID Connect, code flow,
+  always with PKCE, because Frappe does not check the client secret when it trades a code). The ERP sends it back to
+  `/signin-erp`, which you register on the ERP's OAuth Client. Frappe signs the ID token HS256 with the client secret
+  and publishes no key set, so the secret must be at least 32 characters. The ID token's `sub` is the Person id and
+  must be a UUID (the ERP user's `frappe` Social Logins row): a token without one fails the sign-in. The session is
+  the Hub's own cookie, HttpOnly, `SameSite=Lax`, an hour long and sliding (`SessionLifetime`). Set `SecurePolicy` to
+  `Always` in production.
+- **The guard.** `UseErpSignInOnApi` locks `ProtectedPathPrefixes` (default `/v1`; add the host's own, such as
+  AgentCore's), less `OpenPathPrefixes` (default `/v1/public`), endpoints marked `AllowAnonymous`, and endpoints
+  that name an authentication scheme of their own. A route that checks its caller itself, such as the phone call
+  route `/v1/{entry}/call`, must be open one of those ways. A signed-out page visit or frame goes through the ERP
+  and back; a signed-out fetch gets 401. A write without `Sec-Fetch-Site: same-origin` gets 403, because the cookie
+  rides on any same-site request. The host says who is banned (the predicate), and `BannedMayCall` lists the paths a
+  banned Person may still call.
+- **Who the Person is and what they hold.** `ErpUsers` reads an ERP user by Person id through Frappe's REST API, as the
+  API user in `ApiKey`/`ApiSecret`. That user needs read on `User` at permission levels 0 and 1; level 1 holds the
+  roles. `ErpAccessReader.ReadAsync(personId)` answers `ErpAccess(Banned, Roles)`: banned when the ERP user is off or
+  missing. The host maps the roles onto its own permissions, and caches the answer for as long as it can be behind the
+  ERP (Spirit AI: five minutes). `ErpPersonDirectory` is the `IPersonDirectory` of the ERP's users.
+- **Sign-out.** `GET /signout` ends the Hub's session and goes to the ERP; with `?frame=1` it answers 204, for the ERP's
+  own sign-out to load in a hidden frame.
+- **The Desk sweep.** Turning an ERP user off locks them out of the Hub and of new Desk sign-ins at once, but their Chatwoot user
+  stays in the account. `AddErpDeskSweep(role)` runs at start and every `Desk:Sweep:Interval`. For each member of the
+  account that a Person holds through a Desk Linked user, it reads their ERP user. When it is off, missing, or no longer
+  holds `role`, the Desk user leaves the account (Chatwoot drops their inbox memberships) and the Linked user is not
+  ready. Their next Desk open, if the host's `hub:open:desk` policy lets them, puts them back (`LinkPerson`). When the
+  ERP or Chatwoot cannot answer, nobody is taken out. Administrators and staff no Person holds are left alone.
 
 ## Linked apps
 
@@ -361,6 +409,8 @@ Sections are bound from the `IConfiguration` given to `AddHubCore`. Environment 
 | `Desk` | `InboxIdentifier` (Desk, widget) and `InboxId` (Launcher): the Chat inbox. `PhoneInboxId` (Phone, Launcher): the Phone inbox | Desk, Launcher, Phone |
 | `Twenty` | `BaseUrl`, `PublicUrl`, `HubSecret` | `AddTwentyApp` |
 | `Frappe` | `BaseUrl`, `PublicUrl`, `ApiKey`, `ApiSecret`, `HubSecret` (at least 32 bytes), `NewUserRoles` (list; roles for users the Hub makes) | `AddFrappeApp` |
+| `Auth:Erp` | `Authority`, `ClientId`, `ClientSecret` (at least 32 characters), `ApiUrl`, `ApiKey`, `ApiSecret`, `SessionLifetime` (default 1 hour), `CookieName`, `SecurePolicy`, `DefaultReturnPath`, `SignOutReturnPath`, `ProtectedPathPrefixes`, `OpenPathPrefixes`, `BannedMayCall` | `AddErpSignIn` |
+| `Desk:Sweep` | `Interval` (default 5 minutes) | `AddErpDeskSweep` |
 | `Hub` | `Host`, `DeskUrl`, `ChatPath`, `ChatTitle`, `HubPagePath`, `HubOnlyPages` | Launcher |
 | `PublicChat` | `PublicPrefix`, `Pattern`, `Entry`, `VisitorHeader` (default `X-Hub-Visitor`), `Enabled`, rate limits | Public chat |
 | `VisitorPhone` | `DefaultRegion` | Handoffs |

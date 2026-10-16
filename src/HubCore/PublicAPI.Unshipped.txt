@@ -22,6 +22,80 @@ HubCore.Desk.DeskOptions.InboxIdentifier.get -> string!
 HubCore.Desk.DeskOptions.InboxIdentifier.set -> void
 HubCore.Desk.DeskOptions.PhoneInboxId.get -> int
 HubCore.Desk.DeskOptions.PhoneInboxId.set -> void
+HubCore.ErpSignIn.DeskSweepOptions
+HubCore.ErpSignIn.DeskSweepOptions.DeskSweepOptions() -> void
+HubCore.ErpSignIn.DeskSweepOptions.Interval.get -> System.TimeSpan
+HubCore.ErpSignIn.DeskSweepOptions.Interval.set -> void
+HubCore.ErpSignIn.DeskSweepOptions.Role.get -> string!
+HubCore.ErpSignIn.DeskSweepOptions.Role.set -> void
+HubCore.ErpSignIn.ErpAccess
+HubCore.ErpSignIn.ErpAccess.<Clone>$() -> HubCore.ErpSignIn.ErpAccess!
+HubCore.ErpSignIn.ErpAccess.Banned.get -> bool
+HubCore.ErpSignIn.ErpAccess.Banned.init -> void
+HubCore.ErpSignIn.ErpAccess.Deconstruct(out bool Banned, out System.Collections.Generic.IReadOnlyList<string!>! Roles) -> void
+HubCore.ErpSignIn.ErpAccess.Equals(HubCore.ErpSignIn.ErpAccess? other) -> bool
+HubCore.ErpSignIn.ErpAccess.ErpAccess(bool Banned, System.Collections.Generic.IReadOnlyList<string!>! Roles) -> void
+HubCore.ErpSignIn.ErpAccess.Roles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HubCore.ErpSignIn.ErpAccess.Roles.init -> void
+HubCore.ErpSignIn.ErpAccessReader
+HubCore.ErpSignIn.ErpAccessReader.ErpAccessReader(HubCore.ErpSignIn.ErpUsers! users) -> void
+HubCore.ErpSignIn.ErpAccessReader.ReadAsync(System.Guid personId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<HubCore.ErpSignIn.ErpAccess!>
+HubCore.ErpSignIn.ErpPersonDirectory
+HubCore.ErpSignIn.ErpPersonDirectory.ErpPersonDirectory(HubCore.ErpSignIn.ErpUsers! users) -> void
+HubCore.ErpSignIn.ErpPersonDirectory.FindAsync(string! personId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.PersonCard?>!
+HubCore.ErpSignIn.ErpPersonDirectory.FindByEmailAsync(string! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.PersonCard?>!
+HubCore.ErpSignIn.ErpSignInOptions
+HubCore.ErpSignIn.ErpSignInOptions.ApiKey.get -> string!
+HubCore.ErpSignIn.ErpSignInOptions.ApiKey.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.ApiSecret.get -> string!
+HubCore.ErpSignIn.ErpSignInOptions.ApiSecret.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.ApiUrl.get -> string!
+HubCore.ErpSignIn.ErpSignInOptions.ApiUrl.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.Authority.get -> string!
+HubCore.ErpSignIn.ErpSignInOptions.Authority.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.BannedMayCall.get -> string![]!
+HubCore.ErpSignIn.ErpSignInOptions.BannedMayCall.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.ClientId.get -> string!
+HubCore.ErpSignIn.ErpSignInOptions.ClientId.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.ClientSecret.get -> string!
+HubCore.ErpSignIn.ErpSignInOptions.ClientSecret.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.CookieName.get -> string!
+HubCore.ErpSignIn.ErpSignInOptions.CookieName.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.DefaultReturnPath.get -> string!
+HubCore.ErpSignIn.ErpSignInOptions.DefaultReturnPath.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.ErpSignInOptions() -> void
+HubCore.ErpSignIn.ErpSignInOptions.OpenPathPrefixes.get -> string![]!
+HubCore.ErpSignIn.ErpSignInOptions.OpenPathPrefixes.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.ProtectedPathPrefixes.get -> string![]!
+HubCore.ErpSignIn.ErpSignInOptions.ProtectedPathPrefixes.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.SecurePolicy.get -> Microsoft.AspNetCore.Http.CookieSecurePolicy
+HubCore.ErpSignIn.ErpSignInOptions.SecurePolicy.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.SessionLifetime.get -> System.TimeSpan
+HubCore.ErpSignIn.ErpSignInOptions.SessionLifetime.set -> void
+HubCore.ErpSignIn.ErpSignInOptions.SignOutReturnPath.get -> string!
+HubCore.ErpSignIn.ErpSignInOptions.SignOutReturnPath.set -> void
+HubCore.ErpSignIn.ErpSignInSchemes
+HubCore.ErpSignIn.ErpUser
+HubCore.ErpSignIn.ErpUser.<Clone>$() -> HubCore.ErpSignIn.ErpUser!
+HubCore.ErpSignIn.ErpUser.Deconstruct(out System.Guid PersonId, out string! Name, out string! FullName, out string! Email, out bool Enabled, out System.Collections.Generic.IReadOnlyList<string!>! Roles) -> void
+HubCore.ErpSignIn.ErpUser.Email.get -> string!
+HubCore.ErpSignIn.ErpUser.Email.init -> void
+HubCore.ErpSignIn.ErpUser.Enabled.get -> bool
+HubCore.ErpSignIn.ErpUser.Enabled.init -> void
+HubCore.ErpSignIn.ErpUser.Equals(HubCore.ErpSignIn.ErpUser? other) -> bool
+HubCore.ErpSignIn.ErpUser.ErpUser(System.Guid PersonId, string! Name, string! FullName, string! Email, bool Enabled, System.Collections.Generic.IReadOnlyList<string!>! Roles) -> void
+HubCore.ErpSignIn.ErpUser.FullName.get -> string!
+HubCore.ErpSignIn.ErpUser.FullName.init -> void
+HubCore.ErpSignIn.ErpUser.Name.get -> string!
+HubCore.ErpSignIn.ErpUser.Name.init -> void
+HubCore.ErpSignIn.ErpUser.PersonId.get -> System.Guid
+HubCore.ErpSignIn.ErpUser.PersonId.init -> void
+HubCore.ErpSignIn.ErpUser.Roles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HubCore.ErpSignIn.ErpUser.Roles.init -> void
+HubCore.ErpSignIn.ErpUsers
+HubCore.ErpSignIn.ErpUsers.ErpUsers(System.Net.Http.HttpClient! http) -> void
+HubCore.ErpSignIn.ErpUsers.FindByPersonIdAsync(System.Guid personId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.ErpSignIn.ErpUser?>!
+HubCore.ErpSignIn.ErpUsers.GetAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.ErpSignIn.ErpUser?>!
 HubCore.Handoffs.Bot.CallbackOptions
 HubCore.Handoffs.Bot.CallbackOptions.CallbackOptions() -> void
 HubCore.Handoffs.Bot.CallbackOptions.FallbackTeamId.get -> int?
@@ -106,12 +180,15 @@ HubCore.PublicChat.PublicChatOptions.VisitorHeader.get -> string!
 HubCore.PublicChat.PublicChatOptions.VisitorHeader.set -> void
 HubCore.PublicChat.PublicChatOptions.WindowSeconds.get -> int
 HubCore.PublicChat.PublicChatOptions.WindowSeconds.set -> void
+Microsoft.AspNetCore.Builder.ErpSignInApplicationExtensions
 Microsoft.AspNetCore.Builder.HubCoreEndpointRouteBuilderExtensions
 Microsoft.AspNetCore.Builder.HubHostExtensions
 Microsoft.AspNetCore.Builder.ProxyHeaderApplicationBuilderExtensions
 Microsoft.AspNetCore.Builder.WidgetCspExtensions
 Microsoft.Extensions.DependencyInjection.CacheExtensions
 Microsoft.Extensions.DependencyInjection.DeskExtensions
+Microsoft.Extensions.DependencyInjection.ErpDeskSweepExtensions
+Microsoft.Extensions.DependencyInjection.ErpSignInExtensions
 Microsoft.Extensions.DependencyInjection.HandoffsExtensions
 Microsoft.Extensions.DependencyInjection.HubAgentCoreExtensions
 Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions
@@ -134,6 +211,14 @@ const HubCore.Desk.DeskIdentities.Bot = "bot" -> string!
 const HubCore.Desk.DeskIdentities.Platform = "platform" -> string!
 const HubCore.Desk.DeskIdentities.Service = "service" -> string!
 const HubCore.Desk.DeskOptions.SectionName = "Desk" -> string!
+const HubCore.ErpSignIn.DeskSweepOptions.SectionName = "Desk:Sweep" -> string!
+const HubCore.ErpSignIn.ErpSignInOptions.MinimumClientSecretLength = 32 -> int
+const HubCore.ErpSignIn.ErpSignInOptions.SectionName = "Auth:Erp" -> string!
+const HubCore.ErpSignIn.ErpSignInSchemes.CallbackPath = "/signin-erp" -> string!
+const HubCore.ErpSignIn.ErpSignInSchemes.Cookie = "HubSession" -> string!
+const HubCore.ErpSignIn.ErpSignInSchemes.Erp = "Erp" -> string!
+const HubCore.ErpSignIn.ErpSignInSchemes.SignInPath = "/signin" -> string!
+const HubCore.ErpSignIn.ErpSignInSchemes.SignOutPath = "/signout" -> string!
 const HubCore.Handoffs.Bot.CallbackOptions.SectionName = "Callback" -> string!
 const HubCore.Handoffs.Model.VisitorPhoneOptions.SectionName = "VisitorPhone" -> string!
 const HubCore.Hosting.ProxyHeaderOptions.SectionName = "ProxyHeaders" -> string!
@@ -146,12 +231,23 @@ const HubCore.Launcher.HubApps.Desk = "desk" -> string!
 const HubCore.Launcher.HubOptions.SectionName = "Hub" -> string!
 const HubCore.PublicChat.PublicChatOptions.SectionName = "PublicChat" -> string!
 const Microsoft.Extensions.DependencyInjection.CacheExtensions.RedisSetting = "Cache:Redis" -> string!
+override HubCore.ErpSignIn.ErpAccess.Equals(object? obj) -> bool
+override HubCore.ErpSignIn.ErpAccess.GetHashCode() -> int
+override HubCore.ErpSignIn.ErpAccess.ToString() -> string!
+override HubCore.ErpSignIn.ErpUser.Equals(object? obj) -> bool
+override HubCore.ErpSignIn.ErpUser.GetHashCode() -> int
+override HubCore.ErpSignIn.ErpUser.ToString() -> string!
 override HubCore.Launcher.HubTile.Equals(object? obj) -> bool
 override HubCore.Launcher.HubTile.GetHashCode() -> int
 override HubCore.Launcher.HubTile.ToString() -> string!
 static HubCore.Calls.PhoneTransferOptions.IsDialable(string! value) -> bool
+static HubCore.ErpSignIn.ErpAccess.operator !=(HubCore.ErpSignIn.ErpAccess? left, HubCore.ErpSignIn.ErpAccess? right) -> bool
+static HubCore.ErpSignIn.ErpAccess.operator ==(HubCore.ErpSignIn.ErpAccess? left, HubCore.ErpSignIn.ErpAccess? right) -> bool
+static HubCore.ErpSignIn.ErpUser.operator !=(HubCore.ErpSignIn.ErpUser? left, HubCore.ErpSignIn.ErpUser? right) -> bool
+static HubCore.ErpSignIn.ErpUser.operator ==(HubCore.ErpSignIn.ErpUser? left, HubCore.ErpSignIn.ErpUser? right) -> bool
 static HubCore.Launcher.HubTile.operator !=(HubCore.Launcher.HubTile? left, HubCore.Launcher.HubTile? right) -> bool
 static HubCore.Launcher.HubTile.operator ==(HubCore.Launcher.HubTile? left, HubCore.Launcher.HubTile? right) -> bool
+static Microsoft.AspNetCore.Builder.ErpSignInApplicationExtensions.UseErpSignInOnApi(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, System.Func<System.Security.Claims.ClaimsPrincipal!, bool>? isBanned = null) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.AspNetCore.Builder.HubCoreEndpointRouteBuilderExtensions.MapHubCore(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
 static Microsoft.AspNetCore.Builder.HubHostExtensions.MapHubPage(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
 static Microsoft.AspNetCore.Builder.HubHostExtensions.UseHubHost(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
@@ -159,6 +255,8 @@ static Microsoft.AspNetCore.Builder.ProxyHeaderApplicationBuilderExtensions.UseP
 static Microsoft.AspNetCore.Builder.WidgetCspExtensions.UseWidgetFrameAncestors(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.Extensions.DependencyInjection.CacheExtensions.AddCache(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.DeskExtensions.AddDesk(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.ErpDeskSweepExtensions.AddErpDeskSweep(this HubCore.Builder.IHubCoreBuilder! builder, string! deskRole, System.Action<HubCore.ErpSignIn.DeskSweepOptions!>? configure = null) -> HubCore.Builder.IHubCoreBuilder!
+static Microsoft.Extensions.DependencyInjection.ErpSignInExtensions.AddErpSignIn(this HubCore.Builder.IHubCoreBuilder! builder, System.Action<HubCore.ErpSignIn.ErpSignInOptions!>? configure = null) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HandoffsExtensions.AddHandoffs(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubAgentCoreExtensions.UseHubTools(this AgentCore.AspNetCore.DependencyInjection.AgentCoreOptions! options, System.IServiceProvider! services) -> AgentCore.AspNetCore.DependencyInjection.AgentCoreOptions!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.AddHubCore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> HubCore.Builder.IHubCoreBuilder!
