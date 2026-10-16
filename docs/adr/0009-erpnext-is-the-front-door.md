@@ -1,0 +1,7 @@
+# ERPNext is the front door
+
+For Spirit AI, staff no longer sign in to the Hub. They sign in to ERPNext, and ERPNext is the one shell: its Apps screen shows the Chat and the Desk beside the ERP and the CRM, and each opens in a frame. The Hub's own login page, drawer and tiles, and the Neon roles, go away. What stays is the engine behind ERPNext: the AI chat, the public widget, the phone, the handoffs, and the Desk users. Spirit AI calls that engine the Spirit AI server; the repository and the code keep the name Hub Core.
+
+Hub Core still never knows how a Caller signs in (ADR 0002). It adds two things so an Implementation can work this way. A browser visit to `GET /v1/hub/{app}/open` makes the Person's Linked user on the first visit and redirects to the app's one-time sign-in link; the Implementation may register a policy named `hub:open:{app}` to say who may open it, and a Person who opens the same app a fourth time in a minute gets a 429 page, so a failing link cannot loop. And the web package takes a Caller's session cookie in place of a token source. Hub Core makes Linked users and keeps providing the Desk's one-time link (ADR 0008's provisioning stays); the tile and the one-click sign-in for the ERP and the CRM now belong to ERPNext.
+
+We chose this over keeping the Hub as the front door beside ERPNext, which meant two user lists and two role systems kept in step by glue. This supersedes ADR 0003 (the CRM is now a tile in ERPNext, so its sign-in add-on has no Hub to serve) and the tile and sign-in parts of ADR 0008.

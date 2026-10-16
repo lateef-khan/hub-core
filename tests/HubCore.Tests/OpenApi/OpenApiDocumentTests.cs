@@ -62,6 +62,7 @@ public sealed class OpenApiDocumentTests
         "getWidgetSettings",
         "listHubApps",
         "openHubApp",
+        "goToHubApp",
     ];
 
     /// <summary>

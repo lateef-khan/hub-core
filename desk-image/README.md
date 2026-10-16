@@ -22,7 +22,7 @@ the guard patches. Fix the guard before you update the image.
 
 ## The Hub glue (optional)
 
-`hub_glue.rb` lets the Hub hold Desk in a frame and signs people in through the Hub:
+`hub_glue.rb` lets a parent page hold Desk in a frame and signs people in through the Hub. The parent is the Hub's Launcher, or the company's ERP when the ERP is the front door (ADR 0009):
 
 - A response that refuses framing, with no `Content-Security-Policy` of its own, gets
   `frame-ancestors 'self' <HUB_ORIGIN>`. A response that already has its own policy is left alone.
@@ -31,9 +31,12 @@ the guard patches. Fix the guard before you update the image.
 - `GET /hub/sign-out` deletes the Chatwoot session and posts `{ type: "hub:signed-out", app: "desk" }`
   to `HUB_ORIGIN`. It is a plain `GET`, so any link to it signs the current Desk session out.
 
-Both environment variables are required when the glue is in the image: `HUB_ORIGIN` (the Hub's
-origin, for example `https://hub.example.com`) and `HUB_LOGIN_URL` (the Hub's sign-in page for
-Desk). If either is missing, Chatwoot's web container does not start. Also set Chatwoot's own
+Both environment variables are required when the glue is in the image: `HUB_ORIGIN` (the origin of
+the page that frames Desk, which is the ERP's origin when the ERP is the front door, for example
+`https://erp.example.com`) and `HUB_LOGIN_URL` (where a signed-out Desk sends the visitor to sign in
+again: `<server>/v1/hub/desk/open`, where `<server>` is the origin of the host that maps the Hub Core
+routes, for example `https://chat.example.com`). That route makes the Person's Desk user on the first
+visit and redirects to a one-time sign-in link. If either is missing, Chatwoot's web container does not start. Also set Chatwoot's own
 `LOGOUT_REDIRECT_LINK` to the same address as `HUB_LOGIN_URL`.
 
 ## What the company creates in its Chatwoot

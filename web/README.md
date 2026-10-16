@@ -27,6 +27,9 @@ whenever one of its props changes.
 Every Hub part reads `useHubAuth().fetch`, which adds the bearer token and retries a 401 once with
 `getToken({ refresh: true })`.
 
+Leave `getToken` out when the host signs Callers in with its own session cookie. Requests then go out
+as they are, with no `Authorization` header and no retry, and the browser attaches the cookie.
+
 ## Styles
 
 `@lateef-khan/hub-core-web/style.css` is the whole stylesheet: Tailwind's base, the Hub parts' utility classes,

@@ -58,7 +58,7 @@ and in the host `.csproj`:
   <ProjectReference Include="$(HubCoreRoot)/src/HubCore/HubCore.csproj" />
 </ItemGroup>
 <ItemGroup Condition="'$(UseLocalHubCore)' != 'true'">
-  <PackageReference Include="HubCore" Version="0.3.0" />
+  <PackageReference Include="HubCore" Version="0.4.0" />
 </ItemGroup>
 ```
 
@@ -185,7 +185,7 @@ Features, each one a call on the builder:
 
 | Call | Adds |
 |---|---|
-| `AddLauncher()` | `GET /v1/hub/apps`, `POST /v1/hub/{app}/sign-in`, Desk linking, and `LinkPerson` for the Desk and the Linked apps |
+| `AddLauncher()` | `GET /v1/hub/apps`, `POST /v1/hub/{app}/sign-in`, `GET /v1/hub/{app}/open` (see Linked apps below), Desk linking, and `LinkPerson` for the Desk and the Linked apps |
 | `AddTwentyApp()` | The CRM as a Linked app (see Linked apps below) |
 | `AddFrappeApp(id, name, path)` | One app on a Frappe site, such as the ERP or the CRM, as a Linked app (see Linked apps below) |
 | `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them |
@@ -312,6 +312,16 @@ link the app refuses should land on the same page: a second ask within 10 s show
 a plain Twenty, is not a Linked app: give it a new-tab tile through `ILauncherTiles` (`HubTile`
 with `OpensInNewTab`).
 
+`GET /v1/hub/{app}/open` signs a Person in to an app from a plain browser visit, such as a frame's
+source or an app's own login page that sends a signed-out visitor back. It answers 401 to a Visitor
+or nobody, makes the Person's Linked user in that app on the first visit, and redirects (302,
+`Cache-Control: no-store`) to the app's one-time sign-in link. An unknown app, or a link that cannot
+be made, is 404. The Implementation may register an authorization policy named `hub:open:{app}` to
+say who may open an app; a Person it refuses gets 403, and with no such policy any Person may. A
+Person who opens the same app a fourth time inside a minute gets a plain 429 page ("Could not sign
+in ... Reload in a minute."), because Chatwoot allows only five one-time links per user in five
+minutes and a failing link must not loop.
+
 On sign-out the Launcher sends every open frame served from another origin to that origin's
 sign-out page (`signOutPath`, default `/hub/sign-out`) and waits up to 3 s for its
 `hub:signed-out`. An Implementation's own tile framed from another origin needs that page too, or
@@ -373,7 +383,8 @@ import "@lateef-khan/hub-core-web/style.css";
 ```
 
 - `HubAuthProvider` wraps the signed-in parts and takes the Implementation's `getToken`, `caller`,
-  `signOut`, and `loginUrl`.
+  `signOut`, and `loginUrl`. Leave `getToken` out when the host signs Callers in with its own session
+  cookie: requests then go out as they are, and the browser attaches the cookie.
 - `ChatApp`: the staff chat and thread list (`assistantName`, `endpoint` — the AG-UI route, default the page's `data-agentcore-endpoint`, then `/v1/chat/agui`). `LauncherApp`: the Launcher (`title`, `adminHint`).
 - `WidgetApp`: the Visitor's chat; no provider needed (`welcome`, and `visitorKey` / `visitorHeader`
   if they differ from `hub.visitor` / `X-Hub-Visitor`).

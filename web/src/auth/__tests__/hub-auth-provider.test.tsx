@@ -22,7 +22,7 @@ function sentAuthorization(call = 0): string | null {
   return new Headers(init?.headers).get("Authorization");
 }
 
-function signedFetch(getToken: HubTokenSource) {
+function signedFetch(getToken?: HubTokenSource) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <HubAuthProvider
       getToken={getToken}
@@ -110,5 +110,16 @@ describe("HubAuthProvider fetch", () => {
 
     expect(headers.get("Content-Type")).toBe("application/json");
     expect(headers.get("Authorization")).toBe("Bearer jwt-abc");
+  });
+
+  test("with no token source the request goes out as it is, and a 401 is not retried", async () => {
+    // A cookie session: the browser attaches the cookie, so there is no token to add or to refresh.
+    fetchMock.mockResolvedValue(new Response("", { status: 401 }));
+
+    const response = await signedFetch().fetch("/v1/threads", { method: "POST", body: "{}" });
+
+    expect(response.status).toBe(401);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentAuthorization()).toBeNull();
   });
 });
