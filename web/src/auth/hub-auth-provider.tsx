@@ -64,7 +64,10 @@ export function useHubAuth(): HubAuth {
   return value;
 }
 
-function signedFetch(getToken: HubTokenSource): HubAuth["fetch"] {
+function signedFetch(getToken: HubTokenSource | undefined): HubAuth["fetch"] {
+  // A cookie session: the browser signs every same-origin request itself.
+  if (!getToken) return (input, init) => fetch(input, init);
+
   return async (input, init) => {
     const token = await getToken({ refresh: false });
 

@@ -62,6 +62,15 @@ internal sealed class DeskUsers(
         => platform.Platform.AccountUsers.CreateAsync(new CreateAccountUserRequest { UserId = userId, Role = AccountRole.Agent }, cancellationToken);
 
     /// <summary>
+    /// Takes the user out of the account. Chatwoot unassigns their conversations and drops their inbox memberships. The user
+    /// itself stays in the Desk, and <see cref="JoinAccountAsync"/> puts them back.
+    /// </summary>
+    /// <param name="userId">The Desk user's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    public Task LeaveAccountAsync(int userId, CancellationToken cancellationToken)
+        => platform.Platform.AccountUsers.DeleteAsync(new DeleteAccountUserRequest { UserId = userId }, cancellationToken);
+
+    /// <summary>
     /// Adds the user to the Hub's Chat inbox and its Phone inbox, and keeps their other members. A Phone inbox that is
     /// not set is left out.
     /// </summary>

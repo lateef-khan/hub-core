@@ -18,7 +18,7 @@ public static class LauncherExtensions
     internal const string Feature = "Launcher";
 
     /// <summary>
-    /// Adds the Launcher: its tiles and sign-in routes (<c>/v1/hub</c>, mapped by <c>MapHubCore</c>), the Desk sign-in,
+    /// Adds the Launcher: its tiles, sign-in and open routes (<c>/v1/hub</c>, mapped by <c>MapHubCore</c>), the Desk sign-in,
     /// and <see cref="LinkPerson"/>, which makes a Person a user of the Desk or of a Linked app. A Desk user it links gets the handoff alerts turned on, and at every start the Desk users it linked before do too (see <c>DeskAlerts</c>). Reads
     /// <see cref="HubOptions"/> from the <c>Hub</c> section, <c>Desk:InboxId</c> (and <c>Desk:PhoneInboxId</c>, which Desk users join too when set), and two Chatwoot identities:
     /// <c>Chatwoot:Admin:ApiAccessToken</c> and <c>Chatwoot:Platform:PlatformToken</c>, on top of the shared
@@ -58,6 +58,9 @@ public static class LauncherExtensions
         builder.Services.AddScoped<DeskAlerts>();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, DeskAlertsBackfill>());
         builder.Services.AddScoped<DeskAppSignIn>();
+        builder.AddCache();
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<OpenGuard>();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, LinkedAppCheck>());
         builder.Services.AddScoped(services => new LinkPerson(
             services.GetRequiredService<ILinkedUserStore>(),

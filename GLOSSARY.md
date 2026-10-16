@@ -7,7 +7,7 @@ The shared base for a company's staff and customer hub. Hub Core is the same for
 ### Product
 
 **Hub**:
-The whole product a company runs: the staff chat, the customer widget, the Launcher, and the links to the Desk and the Linked apps.
+The whole product a company runs: the staff chat, the customer widget, the Launcher, and the links to the Desk and the Linked apps. A company may put its ERP in front of it as the front door (ADR 0009): staff sign in to the ERP, and the Hub is the engine behind it.
 _Avoid_: portal, app
 
 **Hub Core**:
@@ -15,17 +15,17 @@ The part of the Hub that is the same for every company.
 _Avoid_: framework, platform, base
 
 **Implementation**:
-One company's Hub, built on Hub Core. Spirit AI is an Implementation.
+One company's Hub, built on Hub Core. Spirit AI is an Implementation; it calls its server the Spirit AI server.
 _Avoid_: tenant, customer, plugin, flavour
 
 **Launcher**:
-The one window where a Person reaches every staff app, each app shown in its own frame or tab.
+The one window where a Person reaches every staff app, each app shown in its own frame or tab. Where the Implementation's ERP is the front door (ADR 0009), the ERP's own Apps screen is that window and the Hub draws none.
 _Avoid_: hub page, shell, home, dashboard
 
 ### Outside apps
 
 **Linked app**:
-An outside app a Person opens from the Launcher with their own Linked user there, such as the CRM or the ERP. Each Implementation chooses its Linked apps; Hub Core knows none of them by name.
+An outside app a Person opens from the Launcher, or from the ERP when it is the front door, with their own Linked user there, such as the CRM or the ERP. Each Implementation chooses its Linked apps; Hub Core knows none of them by name.
 _Avoid_: plugin, integration, slot (in product language)
 
 **Desk**:
@@ -51,7 +51,7 @@ _Avoid_: GoTo (in Hub Core), PBX
 ### Access
 
 **Person**:
-A staff member who signs in to the Hub; the one identity every Linked user hangs off.
+A staff member who signs in, to the Hub or to the Implementation's ERP; the one identity every Linked user hangs off.
 _Avoid_: user (say "Desk user" or "ERP user" for the other apps' records), account, staff user
 
 **Visitor**:
@@ -71,5 +71,5 @@ A Desk user or a Linked app's user that is recorded against a Person by its id i
 _Avoid_: matched user, mapped account
 
 **Local sign-in**:
-An outside app's own password login page, kept as a back door for when the Hub is down.
+An outside app's own password login page, kept as a back door for when the front door (the Hub, or the ERP) is down. An Implementation that signs in by email link alone may turn it off.
 _Avoid_: break-glass login, admin login
