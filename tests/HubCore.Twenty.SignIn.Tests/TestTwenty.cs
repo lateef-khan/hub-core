@@ -13,9 +13,8 @@ internal static class TestTwenty
 
     public static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    public static TwentyHubClient Client(HttpMessageHandler wire, string? publicUrl = null, TimeProvider? clock = null)
+    public static TwentyHubClient Client(HttpMessageHandler wire)
         => new(
             new HttpClient(wire),
-            Options.Create(new TwentyHubOptions { BaseUrl = "https://crm.example.test/", PublicUrl = publicUrl, HubSecret = Secret }),
-            clock);
+            Options.Create(new TwentyHubOptions { BaseUrl = "https://crm.example.test/", HubSecret = Secret }));
 }

@@ -14,7 +14,7 @@ using static HubCore.Tests.Launcher.TestLauncher;
 namespace HubCore.Tests.Launcher;
 
 /// <summary>
-/// Desk users as the Launcher wires them: each call made by the identity it needs, against replies a live
+/// Desk users as Desk linking wires them: each call made by the identity it needs, against replies a live
 /// Chatwoot sent.
 /// </summary>
 public sealed class DeskUsersTests
@@ -93,7 +93,7 @@ public sealed class DeskUsersTests
     {
         var wire = Replay("inbox_members");
         await using var host = TestDeskHost.Start(
-            wire, hub => hub.AddLauncher(), settings: Settings(new Dictionary<string, string?> { ["Desk:PhoneInboxId"] = null }));
+            wire, hub => hub.AddDeskLinking(), settings: Settings(new Dictionary<string, string?> { ["Desk:PhoneInboxId"] = null }));
 
         await host.Get<DeskUsers>().JoinInboxAsync(7, Cancel);
 
@@ -116,5 +116,5 @@ public sealed class DeskUsersTests
     }
 
     private static TestDeskHost Start(HttpMessageHandler wire)
-        => TestDeskHost.Start(wire, hub => hub.AddLauncher(), settings: Settings());
+        => TestDeskHost.Start(wire, hub => hub.AddDeskLinking(), settings: Settings());
 }

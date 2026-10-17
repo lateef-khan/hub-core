@@ -14,8 +14,8 @@ using static HubCore.Tests.Launcher.TestLauncher;
 namespace HubCore.Tests.Launcher;
 
 /// <summary>
-/// The Desk make steps against real Chatwoot replies, a Linked app's make and removal, the CRM's against real CRM add-on
-/// replies, and the resume and refusal cases, on the Launcher as a host wires it.
+/// The Desk make steps against real Chatwoot replies, a Linked app's make and removal, and the resume and refusal
+/// cases, on Desk linking as a host wires it.
 /// </summary>
 public sealed class LinkPersonTests
 {
@@ -238,58 +238,12 @@ public sealed class LinkPersonTests
         Assert.Equal([new LinkedUser(PersonId, "erp", "erp-7", Ready: true)], links.All);
     }
 
-    [Fact]
-    public async Task ACrmEmailTheCrmAlreadyHasIsAdoptedAndTheLinkIsReady()
-    {
-        var wire = new ReplayingHandler("crm_user_adopted", HttpStatusCode.Created) { Folder = "Launcher" };
-        var links = new InMemoryLinkedUserStore();
-        await using var host = Start(wire, links, new PersonCard(PersonId, "CRM Admin", "admin@example.test"), twenty: true);
-
-        var state = await host.Get<LinkPerson>().RunAsync(PersonId, "crm", Cancel);
-
-        Assert.Equal(LinkState.Ready, state);
-        Assert.Equal([new LinkedUser(PersonId, "crm", "8ed762b5-ddb7-4558-8958-1f05351931d0", Ready: true)], links.All);
-        var request = Assert.Single(wire.Requests);
-        Assert.Equal(("http://twenty.test/auth/hub/users", $"Bearer {HubSecret}"), (request.Url, request.Authorization));
-        TestDesk.AssertJson("""{"email":"admin@example.test","firstName":"CRM","lastName":"Admin"}""", request.Body);
-    }
-
-    [Fact]
-    public async Task AOneWordNameSplitsToFirstNameOnly()
-    {
-        var wire = new ReplayingHandler("crm_user_created", HttpStatusCode.Created) { Folder = "Launcher" };
-        var links = new InMemoryLinkedUserStore();
-        await using var host = Start(wire, links, new PersonCard(PersonId, "Cher", "cher@example.test"), twenty: true);
-
-        await host.Get<LinkPerson>().RunAsync(PersonId, "crm", Cancel);
-
-        Assert.Equal("b3b3aae7-1714-4fd6-9002-093eab25e3bd", Assert.Single(links.All).ExternalId);
-        TestDesk.AssertJson("""{"email":"cher@example.test","firstName":"Cher","lastName":""}""", Assert.Single(wire.Requests).Body);
-    }
-
     [Theory]
     [InlineData("JW Hackett", "JW", "Hackett")]
     [InlineData("Mary Ann Lee", "Mary", "Ann Lee")]
     [InlineData("Cher", "Cher", "")]
     public void AFullNameSplitsAtItsFirstSpace(string name, string firstName, string lastName)
         => Assert.Equal((firstName, lastName), FullName.Split(name));
-
-    [Fact]
-    public async Task ACrmUnlinkRemovesTheMemberThroughTheAddOn()
-    {
-        var wire = new ReplayingHandler(payload: null, HttpStatusCode.NoContent) { Folder = "Launcher" };
-        var links = new InMemoryLinkedUserStore();
-        await links.SaveAsync(new LinkedUser(PersonId, "crm", "b3b3aae7-1714-4fd6-9002-093eab25e3bd", Ready: true), Cancel);
-        await using var host = Start(wire, links, twenty: true);
-
-        await host.Get<LinkPerson>().UnlinkAsync(PersonId, "crm", Cancel);
-
-        var request = Assert.Single(wire.Requests);
-        Assert.Equal(
-            ("DELETE", "http://twenty.test/auth/hub/users/b3b3aae7-1714-4fd6-9002-093eab25e3bd", $"Bearer {HubSecret}"),
-            (request.Method, request.Url, request.Authorization));
-        Assert.Empty(links.All);
-    }
 
     [Fact]
     public async Task ARejoinPutsTheDeskUserBackInTheAccountAndTheInbox()
@@ -341,21 +295,16 @@ public sealed class LinkPersonTests
                 && !url.EndsWith("/notification_settings", StringComparison.Ordinal));
 
     private static TestDeskHost Start(
-        HttpMessageHandler wire, InMemoryLinkedUserStore links, PersonCard? person = null, FakeLinkedApp? linkedApp = null, bool twenty = false)
+        HttpMessageHandler wire, InMemoryLinkedUserStore links, PersonCard? person = null, FakeLinkedApp? linkedApp = null)
         => TestDeskHost.Start(
             wire,
             hub =>
             {
-                hub.AddLauncher();
+                hub.AddDeskLinking();
 
                 if (linkedApp is not null)
                 {
                     hub.Services.AddSingleton<ILinkedApp>(linkedApp);
-                }
-
-                if (twenty)
-                {
-                    hub.AddTwentyApp();
                 }
 
                 hub.Services.AddSingleton<ILinkedUserStore>(links);

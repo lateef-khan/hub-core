@@ -1,7 +1,7 @@
 namespace HubCore.Builder;
 
 /// <summary>One port one feature cannot run without.</summary>
-/// <param name="Feature">The feature, as the error names it, such as <c>Launcher</c>.</param>
+/// <param name="Feature">The feature, as the error names it, such as <c>DeskLinking</c>.</param>
 /// <param name="Port">The port's interface, such as <see cref="IPersonDirectory"/>.</param>
 /// <param name="WhenFeature">
 /// Another feature that must also be added for the port to be needed, or <see langword="null"/> when the feature needs

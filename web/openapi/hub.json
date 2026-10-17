@@ -10,65 +10,6 @@
     }
   ],
   "paths": {
-    "/v1/hub/apps": {
-      "get": {
-        "tags": [
-          "Hub"
-        ],
-        "operationId": "listHubApps",
-        "responses": {
-          "401": {
-            "description": "Unauthorized"
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HubAppList"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/hub/{app}/sign-in": {
-      "post": {
-        "tags": [
-          "Hub"
-        ],
-        "operationId": "openHubApp",
-        "parameters": [
-          {
-            "name": "app",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "401": {
-            "description": "Unauthorized"
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HubSignIn"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found"
-          }
-        }
-      }
-    },
     "/v1/hub/{app}/open": {
       "get": {
         "tags": [
@@ -315,63 +256,6 @@
   },
   "components": {
     "schemas": {
-      "HubAppList": {
-        "required": [
-          "tiles"
-        ],
-        "type": "object",
-        "properties": {
-          "tiles": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HubTile"
-            },
-            "description": "One entry per app the Person may open."
-          }
-        },
-        "description": "The tiles a Person's Launcher shows, in the order they are drawn."
-      },
-      "HubSignIn": {
-        "required": [
-          "url"
-        ],
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string",
-            "description": "Where the browser is sent. The app's own sign-in page consumes it once."
-          }
-        },
-        "description": "A one-time link into another app, made for the caller alone."
-      },
-      "HubTile": {
-        "required": [
-          "id",
-          "name",
-          "url"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The tile's short name, such as `chat`, `desk` or a Linked app's id."
-          },
-          "name": {
-            "type": "string",
-            "description": "The label shown on the tile."
-          },
-          "url": {
-            "type": "string",
-            "description": "Where the tile opens."
-          },
-          "opensInNewTab": {
-            "type": "boolean",
-            "description": "Whether the tile opens Url in a new browser tab instead of a frame in the Launcher, as an app the\nHub cannot sign the Person in to does.",
-            "default": false
-          }
-        },
-        "description": "One app on the Launcher."
-      },
       "JsonElement": { },
       "ProblemDetails": {
         "type": "object",

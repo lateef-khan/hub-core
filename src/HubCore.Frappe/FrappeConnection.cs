@@ -14,10 +14,6 @@ internal sealed class FrappeConnection(HttpClient http, FrappeOptions options)
 
     internal string Url(string route) => $"{options.BaseUrl.TrimEnd('/')}/api/{route}";
 
-    internal string SignInPage => $"{options.BrowserUrl}/api/method/hub_sign_in.sign_in";
-
-    internal string Secret => options.HubSecret;
-
     /// <summary>Sends the call and reads Frappe's <c>{"data": ...}</c> reply, as <c>/api/resource</c> answers.</summary>
     internal async Task<T> SendAsync<T>(HttpMethod method, string url, object? body, CancellationToken cancellationToken)
         => (await ReadAsync<Envelope<T>>(method, url, body, cancellationToken).ConfigureAwait(false)).Data;

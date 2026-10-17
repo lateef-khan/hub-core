@@ -16,7 +16,7 @@ public static class ErpDeskSweepExtensions
     /// <c>Desk:Sweep:Interval</c> setting or <paramref name="configure"/> says otherwise) takes the Desk user of every Person
     /// whose ERP user is off, missing, or without <paramref name="deskRole"/> out of the Chatwoot account, and marks their
     /// Desk Linked user not ready. A Person who gets the role back is put in the account again on their next Desk open.
-    /// Needs <c>AddErpSignIn</c>, which reads the ERP's users, and adds the Launcher, which links Desk users.
+    /// Needs <c>AddErpSignIn</c>, which reads the ERP's users, and adds Desk linking, which links Desk users.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
     /// <param name="deskRole">The ERP role that gives Desk access, such as <c>Support Team</c>.</param>
@@ -27,7 +27,7 @@ public static class ErpDeskSweepExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(deskRole);
 
-        builder.AddLauncher();
+        builder.AddDeskLinking();
 
         if (!builder.TryAddFeature(Feature))
         {

@@ -1,18 +1,18 @@
 namespace HubCore.Launcher;
 
 /// <summary>
-/// An outside app other than the Desk that a Person opens from the Launcher with their own Linked user there, such as
-/// the CRM or the ERP. The Implementation adds the plugs it wants; the Launcher draws their tiles in that order.
+/// An outside app other than the Desk that a Person opens with their own Linked user there, such as the CRM or the
+/// ERP. The Implementation registers the plugs it wants; <c>GET /v1/hub/{app}/open</c> signs a Person in to one.
 /// </summary>
 public interface ILinkedApp
 {
-    /// <summary>The app's short name, as <see cref="LinkedUser.App"/> and the tile spell it, such as <c>crm</c>.</summary>
+    /// <summary>The app's short name, as <see cref="LinkedUser.App"/> spells it, such as <c>crm</c>.</summary>
     string App { get; }
 
-    /// <summary>The label shown on the app's tile.</summary>
+    /// <summary>The app's label.</summary>
     string Name { get; }
 
-    /// <summary>Where the tile opens the app in the Launcher's frame. Empty draws no tile.</summary>
+    /// <summary>Where the app opens.</summary>
     string TileUrl { get; }
 
     /// <summary>

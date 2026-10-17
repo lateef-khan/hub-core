@@ -70,24 +70,3 @@ jobs:
 
       - name: Build
         run: npm run build
-
-  # The ERP app's note check and sign-in redirect rules (erp-app/README.md, Tests). Plain pytest, no Frappe.
-  python:
-    runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: erp-app
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.14'
-
-      - name: Install
-        run: pip install "PyJWT~=2.13.0" pytest
-
-      - name: Tests
-        run: python -m pytest -q

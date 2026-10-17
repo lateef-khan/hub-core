@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>The Hub logic that is the same for every company: the chat, the public widget, the Launcher, and the Desk and CRM links, on AgentCore.</Description>
+    <Description>The Hub logic that is the same for every company: the chat, the public widget, the Desk links, and the open route for the Linked apps, on AgentCore.</Description>
     <PackageTags>hub;agentcore</PackageTags>
   </PropertyGroup>
 
@@ -13,8 +13,6 @@
   <ItemGroup>
     <ProjectReference Include="../HubCore.Abstractions/HubCore.Abstractions.csproj" />
     <ProjectReference Include="../HubCore.Chatwoot/HubCore.Chatwoot.csproj" />
-    <ProjectReference Include="../HubCore.Frappe/HubCore.Frappe.csproj" />
-    <ProjectReference Include="../HubCore.Twenty.SignIn/HubCore.Twenty.SignIn.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(UseLocalAgentCore)' == 'true'">
