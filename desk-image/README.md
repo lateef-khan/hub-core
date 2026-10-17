@@ -24,9 +24,8 @@ initializers/hub_public_contact_guard.rb
 ```
 
 A later release may add files. The three above keep their paths, so a Dockerfile that copies
-them by name keeps working. `desk-image/build-tarball.sh
-<version> [folder]` builds it; the release workflow runs it and CI checks the layout on every pull
-request.
+them by name keeps working. `desk-image/build-tarball.sh <version> [folder]` builds it; the release
+workflow runs it and CI checks the layout on every pull request.
 
 ## The download
 
