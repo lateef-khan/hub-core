@@ -1,11 +1,55 @@
 # The company's Chatwoot image. To update Chatwoot, change the tag and redeploy.
+# To take a newer Hub Core release, change HUB_CORE_VERSION. See README.md.
+#
+# Build (the GitHub token never stays in the image: it is a build secret):
+#   docker build --secret id=gh_token,env=GH_TOKEN --build-context brand=./brand .
+# Local Hub Core checkout instead of a download:
+#   docker build --build-arg HUB_DESK_SOURCE=local --build-context hub-core=../hub-core \
+#     --build-context brand=./brand .
+
+# Which Hub Core release to take (for tag v0.6.0, 0.6.0; set it to a release that has a hub-desk
+# tarball). Hub Core is private, so the download needs a token.
+ARG HUB_CORE_VERSION
+# download (default) or local
+ARG HUB_DESK_SOURCE=download
+
+# Both sources give the same files: initializers/ and bin/brand-icons.
+FROM alpine:3.22 AS hub-desk-download
+ARG HUB_CORE_VERSION
+RUN --mount=type=secret,id=gh_token <<'SH'
+set -eu
+: "${HUB_CORE_VERSION:?Set the HUB_CORE_VERSION build arg to a Hub Core release.}"
+apk add --no-cache curl jq
+token="$(cat /run/secrets/gh_token)"
+file="hub-desk-${HUB_CORE_VERSION}.tar.gz"
+asset="$(curl -fsS -H "Authorization: Bearer $token" -H 'Accept: application/vnd.github+json' \
+  "https://api.github.com/repos/lateef-khan/hub-core/releases/tags/v${HUB_CORE_VERSION}" \
+  | jq -er --arg name "$file" '.assets[] | select(.name == $name) | .url')"
+mkdir /hub-desk
+curl -fsSL -H "Authorization: Bearer $token" -H 'Accept: application/octet-stream' "$asset" \
+  | tar -xz -C /hub-desk
+SH
+
+FROM alpine:3.22 AS hub-desk-local
+COPY --from=hub-core desk-image/initializers /hub-desk/initializers
+COPY --from=hub-core desk-image/bin /hub-desk/bin
+
+FROM hub-desk-${HUB_DESK_SOURCE:-download} AS hub-desk
+
 # The -ce tag is the MIT community edition, without the separately licensed enterprise folder.
 # Put small patches below the FROM line only when config and the API cannot do the job.
 FROM chatwoot/chatwoot:v4.18.0-ce
 
 # Required: closes a hole in Chatwoot's public contact API. See README.md.
-COPY initializers/hub_public_contact_guard.rb /app/config/initializers/
+COPY --from=hub-desk /hub-desk/initializers/hub_public_contact_guard.rb /app/config/initializers/
 
 # Optional: lets the Hub frame Desk, sends anyone not signed in to the Hub, and adds /hub/sign-out.
 # Needs HUB_ORIGIN and HUB_LOGIN_URL in the container's environment.
-COPY initializers/hub_glue.rb /app/config/initializers/
+COPY --from=hub-desk /hub-desk/initializers/hub_glue.rb /app/config/initializers/
+
+# The company's logos (brand/logos/ and brand/brand.env), then the browser tab icons made from the
+# logo that BRAND_LOGO_FILE names.
+COPY --from=brand logos/ /app/public/brand-assets/
+RUN --mount=type=bind,from=hub-desk,source=/hub-desk/bin,target=/hub-desk/bin \
+    --mount=type=bind,from=brand,target=/brand \
+    /hub-desk/bin/brand-icons /brand

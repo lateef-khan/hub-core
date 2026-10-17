@@ -1,13 +1,88 @@
 # Desk image files
 
 Hub Core talks to a company's own Chatwoot (the Desk). The company builds that Chatwoot image
-itself. These files go into its image. Copy them, then use `Dockerfile.example` as the model for
-the `COPY` lines. Hub Core does not build or run the image.
+itself, from the stock `chatwoot/chatwoot:<tag>-ce` image (ADR 0006). Hub Core does not build or run
+the image. It ships the files for it as a release tarball, `hub-desk-<version>.tar.gz`, on the
+GitHub release for each tag. The company's Dockerfile downloads the tarball at build time. No copy
+of these files lives in the company's repository. `Dockerfile.example` is the model.
 
-| File | Needed? |
+| File in the tarball | Needed? |
 | --- | --- |
 | `initializers/hub_public_contact_guard.rb` | **Required** |
 | `initializers/hub_glue.rb` | Optional |
+| `bin/brand-icons` | Optional |
+
+## The tarball
+
+`<version>` is the release tag without the leading `v`: tag `v0.3.0` makes `hub-desk-0.3.0.tar.gz`.
+The layout is fixed, with no top folder:
+
+```
+bin/brand-icons
+initializers/hub_glue.rb
+initializers/hub_public_contact_guard.rb
+```
+
+A later release may add files. The three above keep their paths, so a Dockerfile that copies
+them by name keeps working. `desk-image/build-tarball.sh <version> [folder]` builds it; the release
+workflow runs it and CI checks the layout on every pull request.
+
+## The download
+
+Hub Core is private, so the download needs a GitHub token that can read this repository's releases
+(a fine-grained token with read-only **Contents**). Pass it as a Docker build secret. It exists only
+while one `RUN` step runs and is never in the image or its history:
+
+```sh
+docker build --secret id=gh_token,env=GH_TOKEN --build-context brand=./brand .
+```
+
+`Dockerfile.example` does the download in a small `alpine` stage (the Chatwoot image has no `curl`
+or `jq`): it asks the GitHub API for the release `v<HUB_CORE_VERSION>`, finds the asset by name, and
+unpacks it. Change `HUB_CORE_VERSION` to take a newer release. Then it copies the files into the
+stock Chatwoot image.
+
+## Local development
+
+To try a change to these files before there is a release, build from a checkout of Hub Core at
+`../hub-core`. The example reads it as a second build context instead of downloading, and needs no
+token:
+
+```sh
+if [ -n "${HUB_CORE_LOCAL:-}" ]; then
+  set -- --build-arg HUB_DESK_SOURCE=local --build-context hub-core=../hub-core
+else
+  set -- --secret id=gh_token,env=GH_TOKEN
+fi
+docker build "$@" --build-context brand=./brand .
+```
+
+Run it with `HUB_CORE_LOCAL=1` for the checkout. In Docker Compose, give the `build` section
+`additional_contexts: { hub-core: ../hub-core }` and `args: { HUB_DESK_SOURCE: local }` in an
+override file that only local development uses, because Compose fails on a context path that does
+not exist.
+
+## The brand icons (optional)
+
+Chatwoot has no setting for its browser tab icon. `bin/brand-icons <brand-folder>` makes the icons
+from the company logo with the ImageMagick that the Chatwoot image ships. The brand folder holds:
+
+- `brand.env`, with a line `BRAND_LOGO_FILE=<name>`.
+- `logos/<name>`, a PNG. Use one at least 192x192; a smaller logo is scaled up and looks soft.
+
+It writes these files to `/app/public`:
+
+| Files | What they are |
+| --- | --- |
+| `favicon-16x16.png`, `favicon-32x32.png`, `favicon-96x96.png`, `android-icon-192x192.png` | The tab icons Chatwoot links |
+| `favicon-badge-16x16.png`, `favicon-badge-32x32.png`, `favicon-badge-96x96.png` | The same logo with a red dot, for the unread badge |
+
+The home-screen and tile icons (`apple-icon-*`, `ms-icon-*`, the other `android-icon-*` sizes) stay
+Chatwoot's, to match the Chatwoot name in its `manifest.json`. A missing `BRAND_LOGO_FILE`, or a
+logo that is not in `logos/`, stops the script with a message, so the build fails.
+
+CI builds `Dockerfile.example` against the test logo in `desk-image/test/brand/` and checks the
+result.
 
 ## The contact guard (required)
 

@@ -1,6 +1,7 @@
 docs/superpowers/sdd/
 
 bin/
+!desk-image/bin/
 obj/
 artifacts/
 node_modules/

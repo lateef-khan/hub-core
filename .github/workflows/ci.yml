@@ -70,3 +70,44 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  desk-image:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shellcheck
+        run: shellcheck desk-image/bin/brand-icons desk-image/build-tarball.sh
+
+      # The release job attaches this tarball. The layout is part of the contract in desk-image/README.md.
+      - name: Build the tarball
+        run: |
+          desk-image/build-tarball.sh 0.0.0-ci "$RUNNER_TEMP"
+          tar -tzf "$RUNNER_TEMP/hub-desk-0.0.0-ci.tar.gz" > "$RUNNER_TEMP/layout.txt"
+          printf '%s\n' bin/ bin/brand-icons initializers/ initializers/hub_glue.rb initializers/hub_public_contact_guard.rb \
+            | diff - "$RUNNER_TEMP/layout.txt"
+
+      # A real build of the example Dockerfile against a test logo: the initializers land in Chatwoot's
+      # config and brand-icons writes the tab icons at the sizes Chatwoot links.
+      - name: Build the example image
+        run: >
+          docker build -f desk-image/Dockerfile.example -t hub-desk-example
+          --build-arg HUB_DESK_SOURCE=local
+          --build-context hub-core=.
+          --build-context brand=desk-image/test/brand
+          desk-image
+
+      - name: The image has the Hub files and the tab icons
+        run: |
+          docker run --rm --entrypoint sh hub-desk-example -c '
+            set -eu
+            test -f /app/config/initializers/hub_public_contact_guard.rb
+            test -f /app/config/initializers/hub_glue.rb
+            test -f /app/public/brand-assets/test-logo.png
+            for s in 16 32 96; do
+              test "$(magick identify -format %wx%h /app/public/favicon-${s}x${s}.png)" = "${s}x${s}"
+              test "$(magick identify -format %wx%h /app/public/favicon-badge-${s}x${s}.png)" = "${s}x${s}"
+            done
+            test "$(magick identify -format %wx%h /app/public/android-icon-192x192.png)" = "192x192"
+          '
