@@ -178,7 +178,6 @@ public sealed class HubEndpointsTests
 
         public static async Task<World> StartAsync(
             string? caller = "person:" + Me,
-            string? entry = "main",
             LinkedUser[]? links = null,
             FakeLinkedApp[]? linkedApps = null,
             Dictionary<string, string?>? more = null,
@@ -219,7 +218,6 @@ public sealed class HubEndpointsTests
                         services.AddAuthorization(authorization);
                     }
 
-                    services.AddSingleton<IEntryAgentPicker>(new FakeEntryAgentPicker(entry));
                     services.ConfigureHttpClientDefaults(client => client.ConfigurePrimaryHttpMessageHandler(() => wire));
                 },
                 app =>

@@ -244,9 +244,9 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 
 | Port | The Implementation answers | Needed by |
 |---|---|---|
-| `ICallerReader` | Who is the Caller (`Person` or `Visitor`)? Default `ClaimsCallerReader` reads the `NameIdentifier`, `Email`, and `Name` claims and the Visitor principal | Threads |
+| `ICallerReader` | Who is the Caller (`Person` or `Visitor`)? Default `ClaimsCallerReader` reads the `NameIdentifier`, `Email`, and `Name` claims and the Visitor principal | Desk linking, Threads |
 | `IPersonDirectory` | The Person's name and email by id or email | Desk linking; Handoffs with Phone |
-| `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat is then refused) | Desk linking, Threads |
+| `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat is then refused) | Threads |
 | `ILinkedUserStore` | Reads and writes the Desk and Linked app users linked to a Person | Desk linking; Handoffs with Phone |
 | `IPhoneSystem` | Transfer a call, list extensions, find the email of a line's owner | Phone |
 | `IPhoneCallHandler` | Not registered by you: your Phone System client calls every registered handler, from a scope per call event | Handoffs with Phone |
