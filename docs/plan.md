@@ -48,7 +48,7 @@
 - **One builder:** `IHubCoreBuilder AddHubCore(this IServiceCollection, IConfiguration)`; feature calls hang off it (`.AddLauncher()`, `.AddPublicChat()`, `.AddThreads()`, `.AddDesk()`, `.AddPhone()`, `.AddHandoffs()`); port registration hangs off it too (`.UsePersonDirectory<T>()`, `.UseEntryAgentPicker<T>()`, `.UseLinkedUserStore<T>()`, `.UsePhoneSystem<T>()`, `.UseCallerReader<T>()` with `ClaimsCallerReader` as default). `app.MapHubCore()` maps every added feature's routes. Service-collection extension classes live in namespace `Microsoft.Extensions.DependencyInjection`; app-builder ones in `Microsoft.AspNetCore.Builder`.
 - **Ports fail fast:** `AddHubCore` registers a hosted-service check; at startup, each added feature's required ports must be registered, or the app stops with `"Hub Core: <feature> needs <port>. Call builder.Use<Port><T>()."`
 - **Packages build deterministic with Source Link** and symbol packages, as AgentCore does.
-- **Tests:** one test project per package — `tests/HubCore.Chatwoot.Tests`, `tests/HubCore.Twenty.SignIn.Tests`, `tests/HubCore.Tests` (covers `HubCore` and `HubCore.Abstractions`). Shared helpers live in `tests/HubCore.TestKit` (not packable).
+- **Tests:** one test project per package — `tests/HubCore.Chatwoot.Tests`, `tests/HubCore.Twenty.SignIn.Tests`, `tests/HubCore.Tests` (covers `HubCore` and `HubCore.Abstractions`). Shared helpers live in `tests/HubCore.TestKit` (packable since the six-package release check).
 
 ## Model per task (owner, 2026-10-14)
 

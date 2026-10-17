@@ -13,18 +13,32 @@ namespace HubCore.TestKit;
 /// </param>
 public sealed class ReplayingHandler(IReadOnlyList<(string? Payload, HttpStatusCode Status)> replies) : HttpMessageHandler
 {
+    /// <summary>Answers each request with the next saved reply, all with status 200.</summary>
+    /// <param name="payloads">The saved replies' file names, without <c>.json</c>.</param>
+    public ReplayingHandler(IReadOnlyList<string?> payloads)
+        : this(payloads, HttpStatusCode.OK)
+    {
+    }
+
     /// <summary>Answers each request with the next saved reply, all with one status.</summary>
     /// <param name="payloads">The saved replies' file names, without <c>.json</c>.</param>
     /// <param name="status">The status every answer carries.</param>
-    public ReplayingHandler(IReadOnlyList<string?> payloads, HttpStatusCode status = HttpStatusCode.OK)
+    public ReplayingHandler(IReadOnlyList<string?> payloads, HttpStatusCode status)
         : this([.. payloads.Select(p => (p, status))])
+    {
+    }
+
+    /// <summary>Answers every request with the same saved reply, with status 200.</summary>
+    /// <param name="payload">The saved reply's file name, without <c>.json</c>.</param>
+    public ReplayingHandler(string? payload)
+        : this(payload, HttpStatusCode.OK)
     {
     }
 
     /// <summary>Answers every request with the same saved reply.</summary>
     /// <param name="payload">The saved reply's file name, without <c>.json</c>.</param>
     /// <param name="status">The status every answer carries.</param>
-    public ReplayingHandler(string? payload, HttpStatusCode status = HttpStatusCode.OK)
+    public ReplayingHandler(string? payload, HttpStatusCode status)
         : this([(payload, status)])
     {
     }
