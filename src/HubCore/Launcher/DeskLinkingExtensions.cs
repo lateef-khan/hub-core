@@ -20,8 +20,8 @@ public static class DeskLinkingExtensions
     /// (see <c>DeskAlerts</c>). Reads <see cref="HubOptions"/> from the <c>Hub</c> section, <c>Desk:InboxId</c> (and
     /// <c>Desk:PhoneInboxId</c>, which Desk users join too when set), and two Chatwoot identities:
     /// <c>Chatwoot:Admin:ApiAccessToken</c> and <c>Chatwoot:Platform:PlatformToken</c>, on top of the shared
-    /// <c>Chatwoot:BaseUrl</c> and <c>Chatwoot:AccountId</c>. Needs a Caller reader, an entry Agent picker, a Linked
-    /// user store and a Person directory. A Visitor and an anonymous request are refused with 401. Linked apps are
+    /// <c>Chatwoot:BaseUrl</c> and <c>Chatwoot:AccountId</c>. Needs a Caller reader, a Linked user store and a Person
+    /// directory. A Visitor and an anonymous request are refused with 401. Linked apps are
     /// <see cref="ILinkedApp"/>s registered in the services. The host stops at startup when two Linked apps share an id
     /// or one uses <c>desk</c>.
     /// </summary>
@@ -37,7 +37,6 @@ public static class DeskLinkingExtensions
         }
 
         builder.RequirePort<ICallerReader>(Feature)
-            .RequirePort<IEntryAgentPicker>(Feature)
             .RequirePort<ILinkedUserStore>(Feature)
             .RequirePort<IPersonDirectory>(Feature);
 

@@ -160,7 +160,7 @@ public sealed class LinkPersonTests
     [Fact]
     public async Task ALinkedAppMakeCreatesTheUserFromThePersonAndEndsReady()
     {
-        var erp = new FakeLinkedApp("erp", "ERP") { NewUserId = "jw.hackett@example.test" };
+        var erp = new FakeLinkedApp("erp") { NewUserId = "jw.hackett@example.test" };
         var links = new InMemoryLinkedUserStore();
         await using var host = Start(Replay((string?)null), links, new PersonCard(PersonId, "JW Hackett", "jw.hackett@example.test"), erp);
 
@@ -174,7 +174,7 @@ public sealed class LinkPersonTests
     [Fact]
     public async Task AReadyLinkedAppLinkIsLeftAlone()
     {
-        var erp = new FakeLinkedApp("erp", "ERP");
+        var erp = new FakeLinkedApp("erp");
         var links = new InMemoryLinkedUserStore();
         await links.SaveAsync(new LinkedUser(PersonId, "erp", "erp-7", Ready: true), Cancel);
         await using var host = Start(Replay((string?)null), links, linkedApp: erp);
@@ -187,7 +187,7 @@ public sealed class LinkPersonTests
     [Fact]
     public async Task ALinkedAppUserAnotherPersonHoldsIsRefused()
     {
-        var erp = new FakeLinkedApp("erp", "ERP") { NewUserId = "erp-7" };
+        var erp = new FakeLinkedApp("erp") { NewUserId = "erp-7" };
         var links = new InMemoryLinkedUserStore();
         await links.SaveAsync(new LinkedUser("person-2", "erp", "erp-7", Ready: true), Cancel);
         await using var host = Start(Replay((string?)null), links, new PersonCard(PersonId, "Cher", "cher@example.test"), erp);
@@ -202,7 +202,7 @@ public sealed class LinkPersonTests
     public async Task AnAppWithNoLinkedAppIsRefusedAndNothingIsMade()
     {
         var links = new InMemoryLinkedUserStore();
-        await using var host = Start(Replay((string?)null), links, new PersonCard(PersonId, "Cher", "cher@example.test"), new FakeLinkedApp("erp", "ERP"));
+        await using var host = Start(Replay((string?)null), links, new PersonCard(PersonId, "Cher", "cher@example.test"), new FakeLinkedApp("erp"));
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => host.Get<LinkPerson>().RunAsync(PersonId, "crm", Cancel));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => host.Get<LinkPerson>().UnlinkAsync(PersonId, "crm", Cancel));
@@ -213,7 +213,7 @@ public sealed class LinkPersonTests
     [Fact]
     public async Task AnUnlinkTurnsTheUserOffAndDeletesTheLinkedUserAndASecondUnlinkDoesNothing()
     {
-        var erp = new FakeLinkedApp("erp", "ERP");
+        var erp = new FakeLinkedApp("erp");
         var links = new InMemoryLinkedUserStore();
         await links.SaveAsync(new LinkedUser(PersonId, "erp", "erp-7", Ready: true), Cancel);
         await using var host = Start(Replay((string?)null), links, linkedApp: erp);
@@ -228,7 +228,7 @@ public sealed class LinkPersonTests
     [Fact]
     public async Task AnUnlinkTheAppRefusesKeepsTheLinkedUser()
     {
-        var erp = new FakeLinkedApp("erp", "ERP") { RemoveFails = new HttpRequestException("refused", null, HttpStatusCode.BadGateway) };
+        var erp = new FakeLinkedApp("erp") { RemoveFails = new HttpRequestException("refused", null, HttpStatusCode.BadGateway) };
         var links = new InMemoryLinkedUserStore();
         await links.SaveAsync(new LinkedUser(PersonId, "erp", "erp-7", Ready: true), Cancel);
         await using var host = Start(Replay((string?)null), links, linkedApp: erp);

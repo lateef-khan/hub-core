@@ -9,12 +9,6 @@ public interface ILinkedApp
     /// <summary>The app's short name, as <see cref="LinkedUser.App"/> spells it, such as <c>crm</c>.</summary>
     string App { get; }
 
-    /// <summary>The app's label.</summary>
-    string Name { get; }
-
-    /// <summary>Where the app opens.</summary>
-    string TileUrl { get; }
-
     /// <summary>
     /// The name shared by Linked apps whose users are one user in one outside app, such as two apps on one Frappe site,
     /// or <see langword="null"/> when this app's users are its own. <see cref="LinkPerson"/> turns that user off only

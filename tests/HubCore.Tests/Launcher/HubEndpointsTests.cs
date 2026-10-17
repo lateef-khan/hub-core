@@ -70,7 +70,7 @@ public sealed class HubEndpointsTests
     [Fact]
     public async Task OpeningALinkedAppRedirectsToTheAppsLinkForTheCallersOwnUser()
     {
-        var erp = new FakeLinkedApp("erp", "ERP");
+        var erp = new FakeLinkedApp("erp");
         await using var world = await World.StartAsync(links: [new LinkedUser(Me, "erp", "erp-7", Ready: true)], linkedApps: [erp]);
 
         var response = await world.OpenAsync("erp");
@@ -137,7 +137,7 @@ public sealed class HubEndpointsTests
     {
         await using var world = await World.StartAsync(
             links: [new LinkedUser(Me, HubApps.Desk, "7", Ready: true), new LinkedUser(Me, "erp", "erp-7", Ready: true)],
-            linkedApps: [new FakeLinkedApp("erp", "ERP")]);
+            linkedApps: [new FakeLinkedApp("erp")]);
 
         for (var open = 1; open <= 3; open++)
         {

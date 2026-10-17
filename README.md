@@ -244,7 +244,7 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 
 | Port | The Implementation answers | Needed by |
 |---|---|---|
-| `ICallerReader` | Who is the Caller (`Person` or `Visitor`)? Default `ClaimsCallerReader` reads the `NameIdentifier`, `Email`, and `Name` claims and the Visitor principal | Desk linking, Threads |
+| `ICallerReader` | Who is the Caller (`Person` or `Visitor`)? Default `ClaimsCallerReader` reads the `NameIdentifier`, `Email`, and `Name` claims and the Visitor principal | Threads |
 | `IPersonDirectory` | The Person's name and email by id or email | Desk linking; Handoffs with Phone |
 | `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat is then refused) | Desk linking, Threads |
 | `ILinkedUserStore` | Reads and writes the Desk and Linked app users linked to a Person | Desk linking; Handoffs with Phone |
@@ -304,9 +304,8 @@ app.MapHubCore();                                                  // maps /sign
 ## Linked apps
 
 Hub Core knows one outside app by name, the Desk. Every other app a Person opens is a Linked app: an
-`ILinkedApp` plug with an id (`App`), a label (`Name`), an address (`TileUrl`), a one-time sign-in
-link, and a way to make (or adopt, by email) and turn off the Person's user there. Hub Core ships no
-plug; the Implementation registers its own `ILinkedApp` in the services. When ERPNext is the front door
+`ILinkedApp` plug with an id (`App`), a one-time sign-in link, and a way to make (or adopt, by
+email) and turn off the Person's user there. Hub Core ships no plug; the Implementation registers its own `ILinkedApp` in the services. When ERPNext is the front door
 (ADR 0009), its Apps screen is the one window and the Hub draws no tiles.
 
 - `LinkPerson.RunAsync(personId, app)` makes the Person's user and records the Linked user;
@@ -397,6 +396,8 @@ page of its own.
   `HubTile`), `ILauncherTiles` and `UseLauncherTiles`, `UseHubHost` and `MapHubPage`, `AddTwentyApp`, `AddFrappeApp`,
   and the `Hub` keys `Host`, `ChatPath`, `ChatTitle`, `HubPagePath` and `HubOnlyPages`. Take `app.UseHubHost()` and
   `app.MapHubPage()` out of the pipeline.
+- `AddDeskLinking()` no longer needs an `IEntryAgentPicker`; only Threads does.
+- Gone from `ILinkedApp`: `Name` and `TileUrl`. Drop them from your plugs.
 - Gone from `HubCore.Frappe` and `HubCore.Twenty.SignIn`: `HubNote`, `SignInClient` (the `SignIn` property of the
   client), the clients' `TimeProvider` argument, `PublicUrl`, and for Frappe `HubSecret`. `HubCore` no longer depends
   on either package.
