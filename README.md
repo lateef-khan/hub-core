@@ -21,7 +21,9 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 | `@lateef-khan/hub-core-web` | The Hub web components (npm) |
 
 The six NuGet packages and the npm package share one version, taken from the release tag
-(`v0.1.0` gives `0.1.0`). Pushing a tag runs `.github/workflows/release.yml`.
+(`v0.1.0` gives `0.1.0`). So do two files-only images on GHCR: `hub-desk`, the Hub files for the
+company's Chatwoot image, and `hub-erp`, the `hub_erp` Frappe app for its ERPNext image. Pushing a tag
+runs `.github/workflows/release.yml`.
 
 ## Develop Hub Core
 
@@ -76,7 +78,8 @@ copies of React and of the contexts. Set `resolve.dedupe` in the web app's Vite 
 
 The packages live on GitHub Packages under the `lateef-khan` account. Reading them needs a classic
 personal access token with `read:packages`. One such token reads every Hub Core artifact: the NuGet
-packages, the npm package, and the `hub-desk` files image on GHCR (see [The Desk image](#the-desk-image)).
+packages, the npm package, and the `hub-desk` and `hub-erp` files images on GHCR (see
+[The Desk image](#the-desk-image) and [The ERP app](#the-erp-app)).
 A consuming repository can keep it as a secret, so nobody has to grant that repository access to each
 package by hand. (A workflow's built-in `GITHUB_TOKEN` also works, but only after the owner gives the
 repository access to each package.) Keep the token in an environment variable, never in the file.
@@ -280,7 +283,8 @@ app.MapHubCore();                                                  // maps /sign
   always with PKCE, because Frappe does not check the client secret when it trades a code). The ERP sends it back to
   `/signin-erp`, which you register on the ERP's OAuth Client. Frappe signs the ID token HS256 with the client secret
   and publishes no key set, so the secret must be at least 32 characters. The ID token's `sub` is the Person id and
-  must be a UUID (the ERP user's `frappe` Social Logins row): a token without one fails the sign-in. The session is
+  must be a UUID (the ERP user's `frappe` Social Logins row): a token without one fails the sign-in. The
+  `hub_erp` Frappe app gives every ERP user one ([The ERP app](#the-erp-app)). The session is
   the Hub's own cookie, HttpOnly, `SameSite=Lax`, an hour long and sliding (`SessionLifetime`). Set `SecurePolicy` to
   `Always` in production.
 - **The guard.** `UseErpSignInOnApi` locks `ProtectedPathPrefixes` (default `/v1`; add the host's own, such as
@@ -292,7 +296,7 @@ app.MapHubCore();                                                  // maps /sign
   banned Person may still call.
 - **Who the Person is and what they hold.** `ErpUsers` reads an ERP user by Person id through Frappe's REST API, as the
   API user in `ApiKey`/`ApiSecret`. That user needs read on `User` at permission levels 0 and 1; level 1 holds the
-  roles. `ErpAccessReader.ReadAsync(personId)` answers `ErpAccess(Banned, Roles)`: banned when the ERP user is off or
+  roles. `hub_erp` makes that user and its one role. `ErpAccessReader.ReadAsync(personId)` answers `ErpAccess(Banned, Roles)`: banned when the ERP user is off or
   missing. The host maps the roles onto its own permissions, and caches the answer for as long as it can be behind the
   ERP (Spirit AI: five minutes). `ErpPersonDirectory` is the `IPersonDirectory` of the ERP's users.
 - **Sign-out.** `GET /signout` ends the Hub's session and goes to the ERP; with `?frame=1` it answers 204, for the ERP's
@@ -337,6 +341,16 @@ Hub Core talks to the company's own Chatwoot. The company builds that image from
 copies the Hub files into it from `ghcr.io/lateef-khan/hub-desk:<version>`, a files-only image (no
 Chatwoot inside) that each release pushes. The same `read:packages` token logs in to it. See
 [desk-image/README.md](desk-image/README.md); the contact guard is required.
+
+## The ERP app
+
+The ERP's side of the ERP sign-in is a Frappe app, `hub_erp`: a UUID Person id for every ERP user, the
+ERP as the OpenID Connect issuer with the Hub's OAuth Client, email-link sign-in at a short `/signin`
+address, and the Hub's API user. The company's own Frappe app sets the company values (the roles, the
+client id and name, the email account name) as `hub_erp_*` keys in its `hooks.py`. The company's
+ERPNext image copies the app from `ghcr.io/lateef-khan/hub-erp:<version>`, a files-only image that each
+release pushes, with the same `read:packages` token. See
+[erp-app/hub_erp/README.md](erp-app/hub_erp/README.md).
 
 ## Retries
 

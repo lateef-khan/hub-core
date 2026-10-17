@@ -1,0 +1,16 @@
+{#- Frappe 16's own template (frappe/templates/emails/login_with_email_link.html) with one change: the
+link is the short address from front_door/sign_in_link.py. Later-installed apps win, so this file is the
+one Frappe renders. After a Frappe upgrade, compare it with Frappe's. -#}
+{% set sign_in_link = short_sign_in_link(link) %}
+<h1 class="email-title">{{ _("Login with email link") }}</h1>
+<div class="email-body">
+	<p>{{ _("Click below to login.") }} {% if minutes == 1 %}{{ _("The link expires in 1 minute.") }}{% else %}{{ _("The link expires in {0} minutes.").format(minutes) }}{% endif %}</p>
+	<div class="email-action">
+		<a class="email-btn email-btn-primary" href="{{ sign_in_link or '#' }}">{{ _("Login to {0}").format(app_name) }}</a>
+	</div>
+	<div class="email-copy">
+		<p>{{ _("Or copy and paste:") }}</p>
+		<a href="{{ sign_in_link or '#' }}">{{ sign_in_link }}</a>
+	</div>
+	<p class="email-ignore">{{ _("If you didn't request this, you can safely ignore this email. Your account is safe.") }}</p>
+</div>

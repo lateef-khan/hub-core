@@ -124,3 +124,36 @@ jobs:
               test "$(magick identify -format %wx%h /app/public/android-icon-192x192.png)" = "192x192"
             '
           done
+
+  erp-app:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install
+        run: pip install pytest jinja2 ruff
+
+      # The tests put a mock in place of Frappe (conftest.py), so they need no bench and no site.
+      - name: Tests
+        working-directory: erp-app/hub_erp
+        run: python -m pytest -q
+
+      - name: Format and lint
+        working-directory: erp-app/hub_erp
+        run: ruff format --check . && ruff check .
+
+      # The release job pushes this image. A company's ERPNext Dockerfile copies /hub_erp out of it
+      # (erp-app/hub_erp/README.md).
+      - name: Build the files image
+        run: docker build -f erp-app/Dockerfile -t ghcr.io/lateef-khan/hub-erp:ci erp-app
+
+      - name: The files image holds the app and nothing else
+        run: |
+          docker build -f erp-app/Dockerfile --output "type=local,dest=$RUNNER_TEMP/files" erp-app
+          (cd "$RUNNER_TEMP/files" && find . -type f | sort) \
+            | diff - <(git ls-files erp-app/hub_erp | sed 's|^erp-app/|./|' | sort)

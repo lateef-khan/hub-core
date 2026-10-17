@@ -1,0 +1,37 @@
+[project]
+name = "hub_erp"
+authors = [
+    { name = "Hub Core" }
+]
+description = "The ERP side of the Hub: ERPNext as the front door, the Person id, and the Hub's API user"
+requires-python = ">=3.14"
+readme = "README.md"
+dynamic = ["version"]
+dependencies = []
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8",
+    "jinja2",
+]
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=16.0.0,<17.0.0"
+
+[tool.pytest.ini_options]
+testpaths = ["hub_erp"]
+python_files = ["test_*.py"]
+addopts = "--import-mode=importlib"
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py314"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "tab"
