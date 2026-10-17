@@ -2,64 +2,70 @@
 
 Hub Core talks to a company's own Chatwoot (the Desk). The company builds that Chatwoot image
 itself, from the stock `chatwoot/chatwoot:<tag>-ce` image (ADR 0006). Hub Core does not build or run
-the image. It ships the files for it as a release tarball, `hub-desk-<version>.tar.gz`, on the
-GitHub release for each tag. The company's Dockerfile downloads the tarball at build time. No copy
-of these files lives in the company's repository. `Dockerfile.example` is the model.
+the image. It ships the files for it as a small files-only image on GitHub's image registry (GHCR),
+`ghcr.io/lateef-khan/hub-desk:<version>`, one tag for each release. The company's Dockerfile copies
+the files out of it at build time. No copy of these files lives in the company's repository.
+`Dockerfile.example` is the model.
 
-| File in the tarball | Needed? |
+| File in the image | Needed? |
 | --- | --- |
 | `initializers/hub_public_contact_guard.rb` | **Required** |
 | `initializers/hub_glue.rb` | Optional |
 | `bin/brand-icons` | Optional |
 
-## The tarball
+## The files image
 
-`<version>` is the release tag without the leading `v`: tag `v0.3.0` makes `hub-desk-0.3.0.tar.gz`.
-The layout is fixed, with no top folder:
+`<version>` is the release tag without the leading `v`: tag `v0.3.0` makes `hub-desk:0.3.0`. The
+image is `FROM scratch`. It holds these three files and nothing else: no Chatwoot, no operating
+system, nothing to run. It is not a base image. The company's Chatwoot still starts from stock
+Chatwoot, and the build copies these files in. The layout is fixed:
 
 ```
-bin/brand-icons
-initializers/hub_glue.rb
-initializers/hub_public_contact_guard.rb
+/bin/brand-icons
+/initializers/hub_glue.rb
+/initializers/hub_public_contact_guard.rb
 ```
 
-A later release may add files. The three above keep their paths, so a Dockerfile that copies
-them by name keeps working. `desk-image/build-tarball.sh <version> [folder]` builds it; the release
-workflow runs it and CI checks the layout on every pull request.
+A later release may add files. The three above keep their paths, so a Dockerfile that copies them by
+name keeps working. `desk-image/Dockerfile` builds it; the release workflow pushes it and CI builds
+it on every pull request.
 
-## The download
+## Pulling it
 
-Hub Core is private, so the download needs a GitHub token that can read this repository's releases
-(a fine-grained token with read-only **Contents**). Pass it as a Docker build secret. It exists only
-while one `RUN` step runs and is never in the image or its history:
+Hub Core is private, so the registry needs a login. Use a classic personal access token with
+`read:packages`. It is the same token that reads the Hub Core NuGet and npm packages, so one token
+reads everything:
 
 ```sh
-docker build --secret id=gh_token,env=GH_TOKEN --build-context brand=./brand .
+echo "$HUB_CORE_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
+docker build --build-arg HUB_CORE_VERSION=0.6.1 --build-context brand=./brand .
 ```
 
-`Dockerfile.example` does the download in a small `alpine` stage (the Chatwoot image has no `curl`
-or `jq`): it asks the GitHub API for the release `v<HUB_CORE_VERSION>`, finds the asset by name, and
-unpacks it. Change `HUB_CORE_VERSION` to take a newer release. Then it copies the files into the
-stock Chatwoot image.
+In GitHub Actions, log in with that token kept as a repository secret (`docker/login-action` with
+`registry: ghcr.io`), before the build step.
+
+`Dockerfile.example` names the image in its first `FROM`, with `HUB_CORE_VERSION` as the tag. Change
+`HUB_CORE_VERSION` to take a newer release. Then it copies the files into the stock Chatwoot image.
+The image's history holds only the paths and the version, never the token.
 
 ## Local development
 
 To try a change to these files before there is a release, build from a checkout of Hub Core at
-`../hub-core`. The example reads it as a second build context instead of downloading, and needs no
-token:
+`../hub-core`. The example reads its `desk-image` folder as a second build context instead of
+pulling the image, and needs no login:
 
 ```sh
 if [ -n "${HUB_CORE_LOCAL:-}" ]; then
-  set -- --build-arg HUB_DESK_SOURCE=local --build-context hub-core=../hub-core
+  set -- --build-arg HUB_DESK_SOURCE=local --build-context hub-core=../hub-core/desk-image
 else
-  set -- --secret id=gh_token,env=GH_TOKEN
+  set -- --build-arg HUB_CORE_VERSION=0.6.1
 fi
 docker build "$@" --build-context brand=./brand .
 ```
 
 Run it with `HUB_CORE_LOCAL=1` for the checkout. In Docker Compose, give the `build` section
-`additional_contexts: { hub-core: ../hub-core }` and `args: { HUB_DESK_SOURCE: local }` in an
-override file that only local development uses, because Compose fails on a context path that does
+`additional_contexts: { hub-core: ../hub-core/desk-image }` and `args: { HUB_DESK_SOURCE: local }` in
+an override file that only local development uses, because Compose fails on a context path that does
 not exist.
 
 ## The brand icons (optional)

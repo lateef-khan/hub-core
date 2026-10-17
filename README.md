@@ -74,9 +74,12 @@ copies of React and of the contexts. Set `resolve.dedupe` in the web app's Vite 
 
 ### From the private feeds
 
-The packages live on GitHub Packages under the `lateef-khan` account. Reading them needs a token
-with `read:packages` (a personal access token, or `GITHUB_TOKEN` in a workflow whose repository has
-been given access to the packages). Keep the token in an environment variable, never in the file.
+The packages live on GitHub Packages under the `lateef-khan` account. Reading them needs a classic
+personal access token with `read:packages`. One such token reads every Hub Core artifact: the NuGet
+packages, the npm package, and the `hub-desk` files image on GHCR (see [The Desk image](#the-desk-image)).
+A consuming repository can keep it as a secret, so nobody has to grant that repository access to each
+package by hand. (A workflow's built-in `GITHUB_TOKEN` also works, but only after the owner gives the
+repository access to each package.) Keep the token in an environment variable, never in the file.
 
 `nuget.config` in the Implementation:
 
@@ -330,8 +333,9 @@ user in five minutes and a failing link must not loop.
 
 ## The Desk image
 
-Hub Core talks to the company's own Chatwoot. The company builds that image and downloads the Hub
-files into it from the `hub-desk-<version>.tar.gz` on each GitHub release. See
+Hub Core talks to the company's own Chatwoot. The company builds that image from stock Chatwoot and
+copies the Hub files into it from `ghcr.io/lateef-khan/hub-desk:<version>`, a files-only image (no
+Chatwoot inside) that each release pushes. The same `read:packages` token logs in to it. See
 [desk-image/README.md](desk-image/README.md); the contact guard is required.
 
 ## Retries
