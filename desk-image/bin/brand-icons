@@ -18,10 +18,10 @@ brand="${1:?Usage: brand-icons <brand-folder>}"
 public=/app/public
 
 logo="$(grep -m1 '^BRAND_LOGO_FILE=' "$brand/brand.env" | cut -d= -f2- | tr -d '\r')"
-[ -n "$logo" ] && [ -f "$brand/logos/$logo" ] || {
+if [ -z "$logo" ] || [ ! -f "$brand/logos/$logo" ]; then
   echo "BRAND_LOGO_FILE in $brand/brand.env is missing or not in $brand/logos/." >&2
   exit 1
-}
+fi
 
 icon() { # icon <size> <file>
   magick "$brand/logos/$logo" -background none -resize "${1}x${1}" -gravity center -extent "${1}x${1}" "PNG32:$public/$2"
