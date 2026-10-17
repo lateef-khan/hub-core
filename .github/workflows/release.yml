@@ -1,6 +1,6 @@
 name: release
 
-# Push a tag such as v0.1.0 to publish. The tag is the version of all five NuGet packages and of
+# Push a tag such as v0.1.0 to publish. The tag is the version of all six NuGet packages and of
 # the npm package.
 on:
   push:
@@ -54,12 +54,12 @@ jobs:
         run: dotnet pack HubCore.slnx --no-build -c Release -p:UseLocalAgentCore=false -o artifacts
 
       # IsPackable decides what becomes a package; this asserts that decision rather than trusting
-      # it. The five ship as a set.
-      - name: Exactly five packages
+      # it. The six ship as a set.
+      - name: Exactly six packages
         run: |
           count=$(ls artifacts/*.nupkg | wc -l)
-          if [ "$count" -ne 5 ]; then
-            echo "Expected 5 packages, found $count:"
+          if [ "$count" -ne 6 ]; then
+            echo "Expected 6 packages, found $count:"
             ls artifacts/
             exit 1
           fi

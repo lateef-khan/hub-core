@@ -17,9 +17,10 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 | `HubCore.Chatwoot` | Chatwoot client SDK |
 | `HubCore.Frappe` | Client SDK for a Frappe site, such as ERPNext or Frappe CRM |
 | `HubCore.Twenty.SignIn` | Client SDK for the CRM sign-in add-on of the Twenty fork (users only) |
+| `HubCore.TestKit` | Test helpers: a fake of each port, a fake sign-in, and stand-ins for the wire, the clock, the logger, the cache and the models |
 | `@lateef-khan/hub-core-web` | The Hub web components (npm) |
 
-The five NuGet packages and the npm package share one version, taken from the release tag
+The six NuGet packages and the npm package share one version, taken from the release tag
 (`v0.1.0` gives `0.1.0`). Pushing a tag runs `.github/workflows/release.yml`.
 
 ## Develop Hub Core
@@ -252,8 +253,7 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 | `IPhoneCallHandler` | Not registered by you: your Phone System client calls every registered handler, from a scope per call event | Handoffs with Phone |
 | `ILinkedApp` | Optional: one outside app a Person opens signed in (see Linked apps below) | none |
 
-`HubCore.TestKit` in `tests/` has fakes of each port. It is not packed, so an Implementation cannot
-reference it; copy a fake if you need one.
+`HubCore.TestKit` has fakes of each port. Reference the package in an Implementation's test project.
 
 ## ERP sign-in
 

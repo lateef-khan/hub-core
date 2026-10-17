@@ -8,8 +8,10 @@ public sealed class AnsweringHandler(params string[] bodies) : HttpMessageHandle
 {
     private int next;
 
+    /// <summary>Gets the method and URL of every request, in the order they came.</summary>
     public List<(string Method, string Url)> Requests { get; } = [];
 
+    /// <inheritdoc />
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests.Add((request.Method.Method, request.RequestUri!.ToString()));

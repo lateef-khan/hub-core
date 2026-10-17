@@ -1,0 +1,103 @@
+#nullable enable
+const HubCore.TestKit.Fakes.FakeAuth.Scheme = "Fake" -> string!
+HubCore.TestKit.AnsweringHandler
+HubCore.TestKit.AnsweringHandler.AnsweringHandler(params string![]! bodies) -> void
+HubCore.TestKit.AnsweringHandler.Requests.get -> System.Collections.Generic.List<(string! Method, string! Url)>!
+HubCore.TestKit.CapturingLogger<T>
+HubCore.TestKit.CapturingLogger<T>.BeginScope<TState>(TState state) -> System.IDisposable?
+HubCore.TestKit.CapturingLogger<T>.CapturingLogger() -> void
+HubCore.TestKit.CapturingLogger<T>.Entries.get -> System.Collections.Generic.List<(Microsoft.Extensions.Logging.LogLevel Level, string! Message, System.Exception? Exception)>!
+HubCore.TestKit.CapturingLogger<T>.IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) -> bool
+HubCore.TestKit.CapturingLogger<T>.Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, System.Exception? exception, System.Func<TState, System.Exception?, string!>! formatter) -> void
+HubCore.TestKit.CapturingLoggerProvider
+HubCore.TestKit.CapturingLoggerProvider.CapturingLoggerProvider() -> void
+HubCore.TestKit.CapturingLoggerProvider.CreateLogger(string! categoryName) -> Microsoft.Extensions.Logging.ILogger!
+HubCore.TestKit.CapturingLoggerProvider.Dispose() -> void
+HubCore.TestKit.CapturingLoggerProvider.Logger.get -> HubCore.TestKit.CapturingLogger<object!>!
+HubCore.TestKit.ConversationWords
+HubCore.TestKit.Fakes.FakeAuth
+HubCore.TestKit.Fakes.FakeAuthHandler
+HubCore.TestKit.Fakes.FakeAuthHandler.FakeAuthHandler(Microsoft.Extensions.Options.IOptionsMonitor<HubCore.TestKit.Fakes.FakeAuthOptions!>! options, Microsoft.Extensions.Logging.ILoggerFactory! logger, System.Text.Encodings.Web.UrlEncoder! encoder) -> void
+HubCore.TestKit.Fakes.FakeAuthOptions
+HubCore.TestKit.Fakes.FakeAuthOptions.Caller.get -> System.Security.Claims.ClaimsPrincipal?
+HubCore.TestKit.Fakes.FakeAuthOptions.CallerOf.get -> System.Func<Microsoft.AspNetCore.Http.HttpRequest!, System.Security.Claims.ClaimsPrincipal?>?
+HubCore.TestKit.Fakes.FakeAuthOptions.CallerOf.set -> void
+HubCore.TestKit.Fakes.FakeAuthOptions.Caller.set -> void
+HubCore.TestKit.Fakes.FakeAuthOptions.FakeAuthOptions() -> void
+HubCore.TestKit.Fakes.FakeCallerReader
+HubCore.TestKit.Fakes.FakeCallerReader.Caller.get -> HubCore.Caller?
+HubCore.TestKit.Fakes.FakeCallerReader.Caller.set -> void
+HubCore.TestKit.Fakes.FakeCallerReader.FakeCallerReader(HubCore.Caller? caller) -> void
+HubCore.TestKit.Fakes.FakeCallerReader.Read(System.Security.Claims.ClaimsPrincipal! principal) -> HubCore.Caller?
+HubCore.TestKit.Fakes.FakeEntryAgentPicker
+HubCore.TestKit.Fakes.FakeEntryAgentPicker.Entry.get -> string?
+HubCore.TestKit.Fakes.FakeEntryAgentPicker.Entry.set -> void
+HubCore.TestKit.Fakes.FakeEntryAgentPicker.FakeEntryAgentPicker(string? entry) -> void
+HubCore.TestKit.Fakes.FakeEntryAgentPicker.LastPrincipal.get -> System.Security.Claims.ClaimsPrincipal?
+HubCore.TestKit.Fakes.FakeEntryAgentPicker.PickAsync(System.Security.Claims.ClaimsPrincipal! principal, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+HubCore.TestKit.Fakes.FakeEntryAgentPicker.Picks.get -> int
+HubCore.TestKit.Fakes.FakePersonDirectory
+HubCore.TestKit.Fakes.FakePersonDirectory.FakePersonDirectory(params HubCore.PersonCard![]! persons) -> void
+HubCore.TestKit.Fakes.FakePersonDirectory.FindAsync(string! personId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.PersonCard?>!
+HubCore.TestKit.Fakes.FakePersonDirectory.FindByEmailAsync(string! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.PersonCard?>!
+HubCore.TestKit.Fakes.FakePersonDirectory.Persons.get -> System.Collections.Generic.List<HubCore.PersonCard!>!
+HubCore.TestKit.Fakes.FakePhoneSystem
+HubCore.TestKit.Fakes.FakePhoneSystem.ExtensionReads.get -> int
+HubCore.TestKit.Fakes.FakePhoneSystem.FakePhoneSystem(bool takes = true, System.Collections.Generic.IReadOnlySet<string!>? extensions = null, System.Exception? throws = null) -> void
+HubCore.TestKit.Fakes.FakePhoneSystem.FindLineOwnerEmailAsync(string! lineId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string?>!
+HubCore.TestKit.Fakes.FakePhoneSystem.Handed.get -> System.Collections.Generic.List<HubCore.PhoneTransfer!>!
+HubCore.TestKit.Fakes.FakePhoneSystem.LineOwners.get -> System.Collections.Generic.Dictionary<string!, string!>!
+HubCore.TestKit.Fakes.FakePhoneSystem.ListExtensionsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlySet<string!>?>!
+HubCore.TestKit.Fakes.FakePhoneSystem.TransferAsync(System.Uri! target, HubCore.PhoneTransfer! transfer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+HubCore.TestKit.Fakes.FakePhoneSystem.Transfers.get -> System.Collections.Generic.List<System.Uri!>!
+HubCore.TestKit.Fakes.InMemoryBlobStore
+HubCore.TestKit.Fakes.InMemoryBlobStore.Blobs.get -> System.Collections.Generic.IReadOnlyDictionary<(string! Owner, string! Name), (string! MediaType, byte[]! Bytes)>!
+HubCore.TestKit.Fakes.InMemoryBlobStore.DeleteByOwnerAsync(string! ownerId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+HubCore.TestKit.Fakes.InMemoryBlobStore.InMemoryBlobStore() -> void
+HubCore.TestKit.Fakes.InMemoryBlobStore.LinkAsync(AgentCore.Application.Blobs.BlobRef! blob, System.TimeSpan lifetime, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Uri?>
+HubCore.TestKit.Fakes.InMemoryBlobStore.OpenReadAsync(string! ownerId, string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AgentCore.Application.Blobs.BlobRead?>
+HubCore.TestKit.Fakes.InMemoryBlobStore.PutAsync(AgentCore.Application.Blobs.BlobWrite! write, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AgentCore.Application.Blobs.BlobRef!>
+HubCore.TestKit.Fakes.InMemoryBlobStore.StatAsync(string! ownerId, string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AgentCore.Application.Blobs.BlobRef?>
+HubCore.TestKit.Fakes.InMemoryLinkedUserStore
+HubCore.TestKit.Fakes.InMemoryLinkedUserStore.All.get -> System.Collections.Generic.IReadOnlyList<HubCore.LinkedUser!>!
+HubCore.TestKit.Fakes.InMemoryLinkedUserStore.DeleteAsync(string! personId, string! app, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.TestKit.Fakes.InMemoryLinkedUserStore.FindByExternalIdAsync(string! app, string! externalId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.LinkedUser?>!
+HubCore.TestKit.Fakes.InMemoryLinkedUserStore.GetAsync(string! personId, string! app, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.LinkedUser?>!
+HubCore.TestKit.Fakes.InMemoryLinkedUserStore.InMemoryLinkedUserStore() -> void
+HubCore.TestKit.Fakes.InMemoryLinkedUserStore.ListAsync(string! personId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HubCore.LinkedUser!>!>!
+HubCore.TestKit.Fakes.InMemoryLinkedUserStore.SaveAsync(HubCore.LinkedUser! linkedUser, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.LinkResult>!
+HubCore.TestKit.NoModels
+HubCore.TestKit.NoModels.GetChatClient(AgentCore.Application.Configuration.Schema.ModelReference? model) -> Microsoft.Extensions.AI.IChatClient!
+HubCore.TestKit.NoModels.GetContextWindow(AgentCore.Application.Configuration.Schema.ModelReference? model) -> int?
+HubCore.TestKit.NoModels.NoModels() -> void
+HubCore.TestKit.NoWaitClock
+HubCore.TestKit.NoWaitClock.Delays.get -> System.Collections.Generic.IReadOnlyList<System.TimeSpan>!
+HubCore.TestKit.NoWaitClock.NoWaitClock() -> void
+HubCore.TestKit.ReplayingHandler
+HubCore.TestKit.ReplayingHandler.Folder.get -> string!
+HubCore.TestKit.ReplayingHandler.Folder.init -> void
+HubCore.TestKit.ReplayingHandler.ReplayingHandler(string? payload) -> void
+HubCore.TestKit.ReplayingHandler.ReplayingHandler(string? payload, System.Net.HttpStatusCode status) -> void
+HubCore.TestKit.ReplayingHandler.ReplayingHandler(System.Collections.Generic.IReadOnlyList<string?>! payloads) -> void
+HubCore.TestKit.ReplayingHandler.ReplayingHandler(System.Collections.Generic.IReadOnlyList<string?>! payloads, System.Net.HttpStatusCode status) -> void
+HubCore.TestKit.ReplayingHandler.ReplayingHandler(System.Collections.Generic.IReadOnlyList<(string? Payload, System.Net.HttpStatusCode Status)>! replies) -> void
+HubCore.TestKit.ReplayingHandler.Requests.get -> System.Collections.Generic.List<(string! Method, string! Url, string! Body, string? Token, string? Authorization)>!
+HubCore.TestKit.RoutingHandler
+HubCore.TestKit.RoutingHandler.Folder.get -> string!
+HubCore.TestKit.RoutingHandler.Folder.init -> void
+HubCore.TestKit.RoutingHandler.Requests.get -> System.Collections.Generic.List<(string! Method, string! Url)>!
+HubCore.TestKit.RoutingHandler.RoutingHandler(System.Func<System.Net.Http.HttpRequestMessage!, (string? Payload, System.Net.HttpStatusCode Status)>! route) -> void
+HubCore.TestKit.TestHybridCache
+HubCore.TestKit.TestTimeProvider
+HubCore.TestKit.TestTimeProvider.Now.get -> System.DateTimeOffset
+HubCore.TestKit.TestTimeProvider.Now.set -> void
+HubCore.TestKit.TestTimeProvider.TestTimeProvider(System.DateTimeOffset now) -> void
+override HubCore.TestKit.NoWaitClock.CreateTimer(System.Threading.TimerCallback! callback, object? state, System.TimeSpan dueTime, System.TimeSpan period) -> System.Threading.ITimer!
+override HubCore.TestKit.TestTimeProvider.GetUtcNow() -> System.DateTimeOffset
+static HubCore.TestKit.ConversationWords.AllAsync(this AgentCore.Application.Ports.IConversations! conversations, string! conversationId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<AgentCore.Application.Transcript.ConversationMessage!>!>!
+static HubCore.TestKit.Fakes.FakeAuth.AddFakeAuth(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<Microsoft.AspNetCore.Http.HttpRequest!, System.Security.Claims.ClaimsPrincipal?>! callerOf) -> Microsoft.AspNetCore.Authentication.AuthenticationBuilder!
+static HubCore.TestKit.Fakes.FakeAuth.AddFakeAuth(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Security.Claims.ClaimsPrincipal? caller) -> Microsoft.AspNetCore.Authentication.AuthenticationBuilder!
+static HubCore.TestKit.Fakes.FakeAuth.Person(string! id, string? email = null, string? name = null) -> System.Security.Claims.ClaimsPrincipal!
+static HubCore.TestKit.Fakes.FakeAuth.Visitor(string! visitorKey) -> System.Security.Claims.ClaimsPrincipal!
+static HubCore.TestKit.Fakes.FakeAuth.WithClaims(params System.Security.Claims.Claim![]! claims) -> System.Security.Claims.ClaimsPrincipal!
+static HubCore.TestKit.TestHybridCache.Create() -> Microsoft.Extensions.Caching.Hybrid.HybridCache!

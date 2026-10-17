@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <IsPackable>false</IsPackable>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>Test helpers for a Hub Core Implementation: fakes of each port, a fake sign-in, and stand-ins for the wire, the clock, the logger, the cache and the models.</Description>
+    <PackageTags>hub;testing;fakes</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
