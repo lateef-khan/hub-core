@@ -330,8 +330,9 @@ user in five minutes and a failing link must not loop.
 
 ## The Desk image
 
-Hub Core talks to the company's own Chatwoot. The company builds that image and copies the Hub
-files into it. See [desk-image/README.md](desk-image/README.md); the contact guard is required.
+Hub Core talks to the company's own Chatwoot. The company builds that image and downloads the Hub
+files into it from the `hub-desk-<version>.tar.gz` on each GitHub release. See
+[desk-image/README.md](desk-image/README.md); the contact guard is required.
 
 ## Retries
 

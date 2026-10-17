@@ -1,7 +1,7 @@
 name: release
 
-# Push a tag such as v0.1.0 to publish. The tag is the version of all six NuGet packages and of
-# the npm package.
+# Push a tag such as v0.1.0 to publish. The tag is the version of all six NuGet packages, of
+# the npm package, and of the hub-desk tarball on the GitHub release.
 on:
   push:
     tags:
@@ -126,3 +126,28 @@ jobs:
         run: npm publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The Chatwoot files a company's Dockerfile downloads at build time (desk-image/README.md).
+  desk-image:
+    runs-on: ubuntu-latest
+
+    # The release appears only after the build, tests and push of the NuGet job.
+    needs: nuget
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the tarball
+        run: desk-image/build-tarball.sh "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP"
+
+      # A re-run of the same tag replaces the tarball instead of failing.
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          file="$RUNNER_TEMP/hub-desk-${GITHUB_REF_NAME#v}.tar.gz"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" "$file" --clobber
