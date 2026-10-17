@@ -1,6 +1,6 @@
 # Hub Core
 
-Hub Core is the part of the Hub that is the same for every company: the Launcher, the public chat,
+Hub Core is the part of the Hub that is the same for every company: the public chat,
 the thread list, the links to the Desk and the Linked apps, and the handoff from an Agent to staff or to a
 person on the Phone System. It is a set of private libraries, not an app. The Implementation is the
 host: it owns `Program.cs` and the web app, signs its Persons in, decides their access, keeps its
@@ -15,8 +15,8 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 | `HubCore.Abstractions` | The ports and the records they use |
 | `HubCore` | The Hub logic (depends on the three below it) |
 | `HubCore.Chatwoot` | Chatwoot client SDK |
-| `HubCore.Frappe` | Client SDK for a Frappe site, such as ERPNext or Frappe CRM (the Frappe Linked apps) |
-| `HubCore.Twenty.SignIn` | Client SDK for the CRM sign-in add-on (the Twenty Linked app) |
+| `HubCore.Frappe` | Client SDK for a Frappe site, such as ERPNext or Frappe CRM |
+| `HubCore.Twenty.SignIn` | Client SDK for the CRM sign-in add-on of the Twenty fork (users only) |
 | `@lateef-khan/hub-core-web` | The Hub web components (npm) |
 
 The five NuGet packages and the npm package share one version, taken from the release tag
@@ -58,7 +58,7 @@ and in the host `.csproj`:
   <ProjectReference Include="$(HubCoreRoot)/src/HubCore/HubCore.csproj" />
 </ItemGroup>
 <ItemGroup Condition="'$(UseLocalHubCore)' != 'true'">
-  <PackageReference Include="HubCore" Version="0.4.0" />
+  <PackageReference Include="HubCore" Version="0.5.0" />
 </ItemGroup>
 ```
 
@@ -107,7 +107,7 @@ legacy-peer-deps=true
 ### Wire it up
 
 Hub Core sits on AgentCore: register AgentCore's services as the AgentCore README describes, but
-let Hub Core map the chat. A host with the Launcher, the staff chat, and the public widget:
+let Hub Core map the chat. A host with Desk linking, the staff chat, and the public widget:
 
 ```csharp
 using AgentCore.Hosting;
@@ -126,8 +126,7 @@ builder.Services
     .UseEntryAgentPicker<MyEntryAgentPicker>()
     .UseLinkedUserStore<MyLinkedUserStore>()
     .AddCache()
-    .AddLauncher()
-    .AddTwentyApp()     // a Linked app; leave out the ones you do not use
+    .AddDeskLinking()   // the Desk users, and the route that opens the Desk
     .AddThreads()       // the staff chat and its thread list
     .AddPublicChat();   // adds the Desk too: the widget's turns go through it
 
@@ -137,11 +136,9 @@ var app = builder.Build();
 
 app.UseRateLimiter();
 // ... your token check (UseAuthentication, UseAuthorization)
-app.UseHubHost();          // after the token check, before the static files
 app.UseStaticFiles();
 app.MapHubCore();          // every feature's routes, the staff chat included
 app.MapGet("/health", () => "ok");
-app.MapHubPage();          // last: it is a fallback
 app.Run();
 ```
 
@@ -185,9 +182,7 @@ Features, each one a call on the builder:
 
 | Call | Adds |
 |---|---|
-| `AddLauncher()` | `GET /v1/hub/apps`, `POST /v1/hub/{app}/sign-in`, `GET /v1/hub/{app}/open` (see Linked apps below), Desk linking, and `LinkPerson` for the Desk and the Linked apps |
-| `AddTwentyApp()` | The CRM as a Linked app (see Linked apps below) |
-| `AddFrappeApp(id, name, path)` | One app on a Frappe site, such as the ERP or the CRM, as a Linked app (see Linked apps below) |
+| `AddDeskLinking()` | `GET /v1/hub/{app}/open` (see Linked apps below), the Desk sign-in, the Desk handoff alerts, and `LinkPerson` for the Desk and the Linked apps |
 | `AddErpSignIn()` | Signs Persons in through an ERP on Frappe, and reads the ERP's users (see ERP sign-in below): `/signin`, `/signout`, `ErpUsers`, `ErpAccessReader`, `ErpPersonDirectory`; the host adds `app.UseErpSignInOnApi()` |
 | `AddErpDeskSweep(role)` | Every five minutes, takes the Desk user of a Person whose ERP user is off, missing, or without the role out of the Chatwoot account (see ERP sign-in below) |
 | `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them |
@@ -206,7 +201,7 @@ If a feature's port is missing, the app stops at startup with
 The Desk has two API inboxes, both with the Agent's bot connected, so a new conversation starts
 `pending` (the Agent's). **Chat** holds the Visitor's widget chat (`Desk:InboxIdentifier` is its public
 identifier, `Desk:InboxId` its number). **Phone** holds the AI phone calls, with their transcript and
-the Phone System's call data (`Desk:PhoneInboxId` is its number). A Desk user the Launcher makes joins
+the Phone System's call data (`Desk:PhoneInboxId` is its number). A Desk user Desk linking makes joins
 both. Nobody calls back, and nothing is labelled: staff find a handed-off conversation in the
 inbox's **Unassigned** list, take it, and type.
 
@@ -249,14 +244,13 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 
 | Port | The Implementation answers | Needed by |
 |---|---|---|
-| `ICallerReader` | Who is the Caller (`Person` or `Visitor`)? Default `ClaimsCallerReader` reads the `NameIdentifier`, `Email`, and `Name` claims and the Visitor principal | Launcher, Threads |
-| `IPersonDirectory` | The Person's name and email by id or email | Launcher; Handoffs with Phone |
-| `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat tile is then hidden, and the chat refused) | Launcher, Threads |
-| `ILinkedUserStore` | Reads and writes the Desk and Linked app users linked to a Person | Launcher; Handoffs with Phone |
+| `ICallerReader` | Who is the Caller (`Person` or `Visitor`)? Default `ClaimsCallerReader` reads the `NameIdentifier`, `Email`, and `Name` claims and the Visitor principal | Desk linking, Threads |
+| `IPersonDirectory` | The Person's name and email by id or email | Desk linking; Handoffs with Phone |
+| `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat is then refused) | Threads |
+| `ILinkedUserStore` | Reads and writes the Desk and Linked app users linked to a Person | Desk linking; Handoffs with Phone |
 | `IPhoneSystem` | Transfer a call, list extensions, find the email of a line's owner | Phone |
 | `IPhoneCallHandler` | Not registered by you: your Phone System client calls every registered handler, from a scope per call event | Handoffs with Phone |
-| `ILauncherTiles` | Optional extra Launcher tiles (`UseLauncherTiles<T>()`), such as a settings tile | none |
-| `ILinkedApp` | Optional: one outside app a Person signs in to from the Launcher (see Linked apps below) | none |
+| `ILinkedApp` | Optional: one outside app a Person opens signed in (see Linked apps below) | none |
 
 `HubCore.TestKit` in `tests/` has fakes of each port. It is not packed, so an Implementation cannot
 reference it; copy a fake if you need one.
@@ -309,87 +303,39 @@ app.MapHubCore();                                                  // maps /sign
 
 ## Linked apps
 
-Hub Core knows one outside app by name, the Desk. Every other app a Person opens from the Launcher
-is a Linked app: an `ILinkedApp` plug with an id (`App`), a tile label (`Name`), the address its
-tile opens in the Launcher's frame (`TileUrl`, empty for no tile), a one-time sign-in link, and a
-way to make (or adopt, by email) and turn off the Person's user there.
+Hub Core knows one outside app by name, the Desk. Every other app a Person opens is a Linked app: an
+`ILinkedApp` plug with an id (`App`), a one-time sign-in link, and a way to make (or adopt, by
+email) and turn off the Person's user there. Hub Core ships no plug; the Implementation registers its own `ILinkedApp` in the services. When ERPNext is the front door
+(ADR 0009), its Apps screen is the one window and the Hub draws no tiles.
 
-- A tile shows only for a Person with a ready Linked user in that app; without one, its sign-in
-  answers 404. Tiles come after the Desk, in the order the plugs were added, then the
-  Implementation's own tiles.
 - `LinkPerson.RunAsync(personId, app)` makes the Person's user and records the Linked user;
   `LinkPerson.UnlinkAsync(personId, app)` turns that user off and deletes the Linked user. A second
   unlink is not an error. An id with no plug is an `ArgumentOutOfRangeException`.
-- Plugs whose users are one user in one outside app, such as two apps on one Frappe site, share a
-  `UserGroup` (null, the default, means the plug's users are its own). Unlinking one of them only
-  deletes that Linked user while the Person still has another app of the group; the user is turned
-  off with the last one. Giving the Person a second app of the group adopts the same user. The host
-  stops at startup when one group holds plugs of different kinds.
-
-Plugs Hub Core ships:
-
-| Call | App | Needs |
-|---|---|---|
-| `AddTwentyApp()` | `crm`, named CRM | The CRM sign-in add-on of the Twenty fork; section `Twenty` |
-| `AddFrappeApp(id, name, path)` | `id`, named `name`; the tile opens `path` on the site | A Frappe site (ERPNext, Frappe CRM) with the `hub_sign_in` Frappe app and an API key; section `Frappe`, one per site |
-
-Add `AddFrappeApp` once per app on the site, such as
-`.AddFrappeApp("erp", "ERP", "/desk").AddFrappeApp("crm", "CRM", "/crm")`. Every Frappe plug shares
-the one `Frappe` section, one API client and one Frappe user per Person. The sign-in note carries the
-plug's id as `aud`, and the site's `hub_apps` config maps that id to the page it lands on.
-
-Every Frappe user the Hub makes or adopts gets a `hub` row in its Social Logins table (user id = the
-Frappe user name), which marks it as a user who signs in through single sign-on: Frappe CRM then
-does not send a user with no password to `/update-password`. A made user gets the row in the create
-call. An adopted user without one gets it appended through `frappe.client.insert`, which keeps its
-other rows, roles and password (a `PUT` of `social_logins` would replace the whole table); a turned-off
-one is turned on first by its own `PUT`. The provider name needs no Social Login Key on the site.
-
-An Implementation adds its own plug by registering an `ILinkedApp` in the services. The host stops
-at startup when two plugs share an id or one uses `desk`. It does not check a plug's id against
-`chat` or the ids of the Implementation's own tiles; tiles and frames are keyed by id, so keep them
-apart.
-
-The Hub signs a Person in to a Linked app only when that app's frame asks. So a framed visit to a
-Linked app by someone signed out there must land on the Implementation's sign-in page with
-`?app=<id>` (the Desk's `HUB_LOGIN_URL` and the ERP's `hub_login_url` do this). Framed, with the
-Person signed in to the Hub, that page posts `{ type: "hub:needs-sign-in", app: "<id>" }` to the
-Hub page, and the Launcher loads a one-time link from `POST /v1/hub/{app}/sign-in` in the frame. A
-link the app refuses should land on the same page: a second ask within 10 s shows the Launcher's
-"could not sign in" view instead of looping. An app the Hub cannot sign in to, such as
-a plain Twenty, is not a Linked app: give it a new-tab tile through `ILauncherTiles` (`HubTile`
-with `OpensInNewTab`).
+- Plugs whose users are one user in one outside app share a `UserGroup` (null, the default, means the
+  plug's users are its own). Unlinking one of them only deletes that Linked user while the Person still
+  has another app of the group; the user is turned off with the last one. Giving the Person a second app
+  of the group adopts the same user. The host stops at startup when one group holds plugs of different
+  kinds.
+- The host stops at startup when two plugs share an id or one uses `desk`.
 
 `GET /v1/hub/{app}/open` signs a Person in to an app from a plain browser visit, such as a frame's
-source or an app's own login page that sends a signed-out visitor back. It answers 401 to a Visitor
-or nobody, makes the Person's Linked user in that app on the first visit, and redirects (302,
-`Cache-Control: no-store`) to the app's one-time sign-in link. An unknown app, or a link that cannot
-be made, is 404. The Implementation may register an authorization policy named `hub:open:{app}` to
-say who may open an app; a Person it refuses gets 403, and with no such policy any Person may. A
-Person who opens the same app a fourth time inside a minute gets a plain 429 page ("Could not sign
-in ... Reload in a minute."), because Chatwoot allows only five one-time links per user in five
-minutes and a failing link must not loop.
-
-On sign-out the Launcher sends every open frame served from another origin to that origin's
-sign-out page (`signOutPath`, default `/hub/sign-out`) and waits up to 3 s for its
-`hub:signed-out`. An Implementation's own tile framed from another origin needs that page too, or
-sign-out waits the full 3 s.
+source or an app's own login page that sends a signed-out visitor back (the Desk's `HUB_LOGIN_URL` is
+`/v1/hub/desk/open`). It answers 401 to a Visitor or nobody, makes the Person's Linked user in that app
+on the first visit, and redirects (302, `Cache-Control: no-store`) to the app's one-time sign-in link.
+An unknown app, or a link that cannot be made, is 404. The Implementation may register an authorization
+policy named `hub:open:{app}` to say who may open an app; a Person it refuses gets 403, and with no such
+policy any Person may. A Person who opens the same app a fourth time inside a minute gets a plain 429
+page ("Could not sign in ... Reload in a minute."), because Chatwoot allows only five one-time links per
+user in five minutes and a failing link must not loop.
 
 ## The Desk image
 
 Hub Core talks to the company's own Chatwoot. The company builds that image and copies the Hub
 files into it. See [desk-image/README.md](desk-image/README.md); the contact guard is required.
 
-## The ERP app
-
-`AddFrappeApp` needs the `hub_sign_in` Frappe app in the company's Frappe image: the one-click
-sign-in, the sign-out page and the signed-out redirect to the Hub. See
-[erp-app/README.md](erp-app/README.md).
-
 ## Retries
 
-Hub Core retries safe calls (GET and the like, not POST) on the clients it registers, the Desk's and
-the Linked apps', with the standard resilience handler from `Microsoft.Extensions.Http.Resilience`.
+Hub Core retries safe calls (GET and the like, not POST) on the Desk client it registers, with the standard resilience handler from `Microsoft.Extensions.Http.Resilience`.
 A POST that timed out may already have posted, so it is never retried. A timeout or an open circuit
 surfaces as an `HttpRequestException` (the inner exception says which), like any other failed call.
 The `HubCore.Chatwoot`, `HubCore.Frappe` and `HubCore.Twenty.SignIn` SDKs add no policy: a host that registers their clients itself adds its own
@@ -404,14 +350,12 @@ Sections are bound from the `IConfiguration` given to `AddHubCore`. Environment 
 |---|---|---|
 | `Chatwoot` | `BaseUrl`, `AccountId` | Desk |
 | `Chatwoot:Bot`, `:Service` | `ApiAccessToken` of that Desk identity | Desk |
-| `Chatwoot:Admin` | `ApiAccessToken` of the admin Desk identity | Launcher |
-| `Chatwoot:Platform` | `PlatformToken` | Launcher (creates Desk users) |
-| `Desk` | `InboxIdentifier` (Desk, widget) and `InboxId` (Launcher): the Chat inbox. `PhoneInboxId` (Phone, Launcher): the Phone inbox | Desk, Launcher, Phone |
-| `Twenty` | `BaseUrl`, `PublicUrl`, `HubSecret` | `AddTwentyApp` |
-| `Frappe` | `BaseUrl`, `PublicUrl`, `ApiKey`, `ApiSecret`, `HubSecret` (at least 32 bytes), `NewUserRoles` (list; roles for users the Hub makes) | `AddFrappeApp` |
+| `Chatwoot:Admin` | `ApiAccessToken` of the admin Desk identity | Desk linking |
+| `Chatwoot:Platform` | `PlatformToken` | Desk linking (creates Desk users) |
+| `Desk` | `InboxIdentifier` (Desk, widget) and `InboxId` (Desk linking): the Chat inbox. `PhoneInboxId` (Phone, Desk linking): the Phone inbox | Desk, Desk linking, Phone |
 | `Auth:Erp` | `Authority`, `ClientId`, `ClientSecret` (at least 32 characters), `ApiUrl`, `ApiKey`, `ApiSecret`, `SessionLifetime` (default 1 hour), `CookieName`, `SecurePolicy`, `DefaultReturnPath`, `SignOutReturnPath`, `ProtectedPathPrefixes`, `OpenPathPrefixes`, `BannedMayCall` | `AddErpSignIn` |
 | `Desk:Sweep` | `Interval` (default 5 minutes) | `AddErpDeskSweep` |
-| `Hub` | `Host`, `DeskUrl`, `ChatPath`, `ChatTitle`, `HubPagePath`, `HubOnlyPages` | Launcher |
+| `Hub` | `DeskUrl` (the Desk's address; nothing in Hub Core reads it since 0.5.0) | Desk linking |
 | `PublicChat` | `PublicPrefix`, `Pattern`, `Entry`, `VisitorHeader` (default `X-Hub-Visitor`), `Enabled`, rate limits | Public chat |
 | `VisitorPhone` | `DefaultRegion` | Handoffs |
 | `Callback` | `FallbackTeamId` | Handoffs |
@@ -428,15 +372,34 @@ A missing required key stops the app at startup and names the key.
 the page shell, routing, and sign-in.
 
 ```tsx
-import { HubAuthProvider, ChatApp, LauncherApp, WidgetApp } from "@lateef-khan/hub-core-web";
+import { HubAuthProvider, ChatApp, WidgetApp } from "@lateef-khan/hub-core-web";
 import "@lateef-khan/hub-core-web/style.css";
 ```
 
 - `HubAuthProvider` wraps the signed-in parts and takes the Implementation's `getToken`, `caller`,
   `signOut`, and `loginUrl`. Leave `getToken` out when the host signs Callers in with its own session
   cookie: requests then go out as they are, and the browser attaches the cookie.
-- `ChatApp`: the staff chat and thread list (`assistantName`, `endpoint` — the AG-UI route, default the page's `data-agentcore-endpoint`, then `/v1/chat/agui`). `LauncherApp`: the Launcher (`title`, `adminHint`).
+- `ChatApp`: the staff chat and thread list (`assistantName`, `endpoint` — the AG-UI route, default the page's `data-agentcore-endpoint`, then `/v1/chat/agui`).
 - `WidgetApp`: the Visitor's chat; no provider needed (`welcome`, and `visitorKey` / `visitorHeader`
   if they differ from `hub.visitor` / `X-Hub-Visitor`).
 
 Peer dependencies, styles, and the generated API client are in [web/README.md](web/README.md).
+
+## Upgrading to 0.5.0
+
+0.5.0 removes the Launcher shell. ERPNext is the front door, so the Hub no longer draws tiles or a
+page of its own.
+
+- `AddLauncher()` is now `AddDeskLinking()`. It keeps `LinkPerson`, the Desk users and alerts, the Desk sign-in
+  and `GET /v1/hub/{app}/open`. `AddErpDeskSweep` calls it for you.
+- Gone from the .NET packages: `GET /v1/hub/apps`, `POST /v1/hub/{app}/sign-in` (and `HubAppList`, `HubSignIn`,
+  `HubTile`), `ILauncherTiles` and `UseLauncherTiles`, `UseHubHost` and `MapHubPage`, `AddTwentyApp`, `AddFrappeApp`,
+  and the `Hub` keys `Host`, `ChatPath`, `ChatTitle`, `HubPagePath` and `HubOnlyPages`. Take `app.UseHubHost()` and
+  `app.MapHubPage()` out of the pipeline.
+- `AddDeskLinking()` no longer needs an `IEntryAgentPicker`; only Threads does.
+- Gone from `ILinkedApp`: `Name` and `TileUrl`. Drop them from your plugs.
+- Gone from `HubCore.Frappe` and `HubCore.Twenty.SignIn`: `HubNote`, `SignInClient` (the `SignIn` property of the
+  client), the clients' `TimeProvider` argument, `PublicUrl`, and for Frappe `HubSecret`. `HubCore` no longer depends
+  on either package.
+- Gone from `@lateef-khan/hub-core-web`: `LauncherApp`, `isHubAppId` and `HubAppId`.
+- Gone from the repository: `erp-app/` (the `hub_sign_in` Frappe app). Remove it from the Frappe image.

@@ -1,13 +1,10 @@
 #nullable enable
-const HubCore.Frappe.FrappeOptions.MinimumHubSecretBytes = 32 -> int
 const HubCore.Frappe.FrappeOptions.SectionName = "Frappe" -> string!
 HubCore.Frappe.FrappeApiException
 HubCore.Frappe.FrappeApiException.FrappeApiException(string! message, System.Net.HttpStatusCode statusCode, string! responseBody, System.Exception? innerException = null) -> void
 HubCore.Frappe.FrappeApiException.ExceptionType.get -> string?
 HubCore.Frappe.FrappeApiException.ResponseBody.get -> string!
 HubCore.Frappe.FrappeClient
-HubCore.Frappe.FrappeClient.FrappeClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<HubCore.Frappe.FrappeOptions!>! options, System.TimeProvider? timeProvider = null) -> void
-HubCore.Frappe.FrappeClient.SignIn.get -> HubCore.Frappe.SignInClient!
 HubCore.Frappe.FrappeClient.Users.get -> HubCore.Frappe.UsersClient!
 HubCore.Frappe.FrappeOptions
 HubCore.Frappe.FrappeOptions.ApiKey.get -> string!
@@ -16,14 +13,9 @@ HubCore.Frappe.FrappeOptions.ApiSecret.get -> string!
 HubCore.Frappe.FrappeOptions.ApiSecret.set -> void
 HubCore.Frappe.FrappeOptions.BaseUrl.get -> string!
 HubCore.Frappe.FrappeOptions.BaseUrl.set -> void
-HubCore.Frappe.FrappeOptions.BrowserUrl.get -> string!
 HubCore.Frappe.FrappeOptions.FrappeOptions() -> void
-HubCore.Frappe.FrappeOptions.HubSecret.get -> string!
-HubCore.Frappe.FrappeOptions.HubSecret.set -> void
 HubCore.Frappe.FrappeOptions.NewUserRoles.get -> System.Collections.Generic.List<string!>!
 HubCore.Frappe.FrappeOptions.NewUserRoles.set -> void
-HubCore.Frappe.FrappeOptions.PublicUrl.get -> string?
-HubCore.Frappe.FrappeOptions.PublicUrl.set -> void
 HubCore.Frappe.Models.CreateUserRequest
 HubCore.Frappe.Models.CreateUserRequest.CreateUserRequest() -> void
 HubCore.Frappe.Models.CreateUserRequest.Email.get -> string!
@@ -48,8 +40,6 @@ HubCore.Frappe.Models.User.Enabled.init -> void
 HubCore.Frappe.Models.User.Name.get -> string!
 HubCore.Frappe.Models.User.Name.init -> void
 HubCore.Frappe.Models.User.User() -> void
-HubCore.Frappe.SignInClient
-HubCore.Frappe.SignInClient.CreateUrl(string! userName, string! app) -> string!
 HubCore.Frappe.UsersClient
 HubCore.Frappe.UsersClient.CreateAsync(HubCore.Frappe.Models.CreateUserRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Frappe.Models.User!>!
 HubCore.Frappe.UsersClient.FindByEmailAsync(string! email, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Frappe.Models.User?>!
@@ -71,3 +61,4 @@ HubCore.Frappe.Models.User.SocialLogins.get -> System.Collections.Generic.IReadO
 HubCore.Frappe.Models.User.SocialLogins.init -> void
 HubCore.Frappe.UsersClient.AddSocialLoginAsync(string! name, HubCore.Frappe.Models.SocialLogin! login, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Frappe.Models.User!>!
 HubCore.Frappe.UsersClient.GetAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<HubCore.Frappe.Models.User!>!
+HubCore.Frappe.FrappeClient.FrappeClient(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<HubCore.Frappe.FrappeOptions!>! options) -> void

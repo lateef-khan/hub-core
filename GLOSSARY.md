@@ -7,7 +7,7 @@ The shared base for a company's staff and customer hub. Hub Core is the same for
 ### Product
 
 **Hub**:
-The whole product a company runs: the staff chat, the customer widget, the Launcher, and the links to the Desk and the Linked apps. A company may put its ERP in front of it as the front door (ADR 0009): staff sign in to the ERP, and the Hub is the engine behind it.
+The whole product a company runs: the staff chat, the customer widget, and the links to the Desk and the Linked apps. A company puts its ERP in front of it as the front door (ADR 0009): staff sign in to the ERP, and the Hub is the engine behind it.
 _Avoid_: portal, app
 
 **Hub Core**:
@@ -18,14 +18,10 @@ _Avoid_: framework, platform, base
 One company's Hub, built on Hub Core. Spirit AI is an Implementation; it calls its server the Spirit AI server.
 _Avoid_: tenant, customer, plugin, flavour
 
-**Launcher**:
-The one window where a Person reaches every staff app, each app shown in its own frame or tab. Where the Implementation's ERP is the front door (ADR 0009), the ERP's own Apps screen is that window and the Hub draws none.
-_Avoid_: hub page, shell, home, dashboard
-
 ### Outside apps
 
 **Linked app**:
-An outside app a Person opens from the Launcher, or from the ERP when it is the front door, with their own Linked user there, such as the CRM or the ERP. Each Implementation chooses its Linked apps; Hub Core knows none of them by name.
+An outside app a Person opens from the ERP, the front door (ADR 0009), with their own Linked user there, such as the CRM or the ERP. Each Implementation chooses its Linked apps; Hub Core knows none of them by name.
 _Avoid_: plugin, integration, slot (in product language)
 
 **Desk**:

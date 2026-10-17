@@ -119,40 +119,14 @@ HubCore.Hosting.WidgetCspOptions.WidgetCspOptions() -> void
 HubCore.HubRoutes
 HubCore.Launcher.HubApps
 HubCore.Launcher.HubOptions
-HubCore.Launcher.HubOptions.ChatPath.get -> string!
-HubCore.Launcher.HubOptions.ChatPath.set -> void
-HubCore.Launcher.HubOptions.ChatTitle.get -> string!
-HubCore.Launcher.HubOptions.ChatTitle.set -> void
 HubCore.Launcher.HubOptions.DeskUrl.get -> string!
 HubCore.Launcher.HubOptions.DeskUrl.set -> void
-HubCore.Launcher.HubOptions.Host.get -> string!
-HubCore.Launcher.HubOptions.Host.set -> void
-HubCore.Launcher.HubOptions.HubOnlyPages.get -> System.Collections.Generic.IList<string!>!
 HubCore.Launcher.HubOptions.HubOptions() -> void
-HubCore.Launcher.HubOptions.HubPagePath.get -> string!
-HubCore.Launcher.HubOptions.HubPagePath.set -> void
-HubCore.Launcher.HubTile
-HubCore.Launcher.HubTile.<Clone>$() -> HubCore.Launcher.HubTile!
-HubCore.Launcher.HubTile.Deconstruct(out string! Id, out string! Name, out string! Url, out bool OpensInNewTab) -> void
-HubCore.Launcher.HubTile.Equals(HubCore.Launcher.HubTile? other) -> bool
-HubCore.Launcher.HubTile.HubTile(string! Id, string! Name, string! Url, bool OpensInNewTab = false) -> void
-HubCore.Launcher.HubTile.Id.get -> string!
-HubCore.Launcher.HubTile.Id.init -> void
-HubCore.Launcher.HubTile.Name.get -> string!
-HubCore.Launcher.HubTile.Name.init -> void
-HubCore.Launcher.HubTile.OpensInNewTab.get -> bool
-HubCore.Launcher.HubTile.OpensInNewTab.init -> void
-HubCore.Launcher.HubTile.Url.get -> string!
-HubCore.Launcher.HubTile.Url.init -> void
-HubCore.Launcher.ILauncherTiles
-HubCore.Launcher.ILauncherTiles.ListAsync(System.Security.Claims.ClaimsPrincipal! principal, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<HubCore.Launcher.HubTile!>!>
 HubCore.Launcher.ILinkedApp
 HubCore.Launcher.ILinkedApp.App.get -> string!
 HubCore.Launcher.ILinkedApp.CreateUserAsync(string! name, string! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
-HubCore.Launcher.ILinkedApp.Name.get -> string!
 HubCore.Launcher.ILinkedApp.RemoveUserAsync(string! externalId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 HubCore.Launcher.ILinkedApp.SignInUrlAsync(HubCore.LinkedUser! linkedUser, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Uri?>!
-HubCore.Launcher.ILinkedApp.TileUrl.get -> string!
 HubCore.Launcher.ILinkedApp.UserGroup.get -> string?
 HubCore.Launcher.LinkPerson
 HubCore.Launcher.LinkPerson.RejoinDeskAsync(string! personId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
@@ -182,7 +156,6 @@ HubCore.PublicChat.PublicChatOptions.WindowSeconds.get -> int
 HubCore.PublicChat.PublicChatOptions.WindowSeconds.set -> void
 Microsoft.AspNetCore.Builder.ErpSignInApplicationExtensions
 Microsoft.AspNetCore.Builder.HubCoreEndpointRouteBuilderExtensions
-Microsoft.AspNetCore.Builder.HubHostExtensions
 Microsoft.AspNetCore.Builder.ProxyHeaderApplicationBuilderExtensions
 Microsoft.AspNetCore.Builder.WidgetCspExtensions
 Microsoft.Extensions.DependencyInjection.CacheExtensions
@@ -192,7 +165,6 @@ Microsoft.Extensions.DependencyInjection.ErpSignInExtensions
 Microsoft.Extensions.DependencyInjection.HandoffsExtensions
 Microsoft.Extensions.DependencyInjection.HubAgentCoreExtensions
 Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions
-Microsoft.Extensions.DependencyInjection.LauncherExtensions
 Microsoft.Extensions.DependencyInjection.OpenApiExtensions
 Microsoft.Extensions.DependencyInjection.PhoneExtensions
 Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions
@@ -237,20 +209,13 @@ override HubCore.ErpSignIn.ErpAccess.ToString() -> string!
 override HubCore.ErpSignIn.ErpUser.Equals(object? obj) -> bool
 override HubCore.ErpSignIn.ErpUser.GetHashCode() -> int
 override HubCore.ErpSignIn.ErpUser.ToString() -> string!
-override HubCore.Launcher.HubTile.Equals(object? obj) -> bool
-override HubCore.Launcher.HubTile.GetHashCode() -> int
-override HubCore.Launcher.HubTile.ToString() -> string!
 static HubCore.Calls.PhoneTransferOptions.IsDialable(string! value) -> bool
 static HubCore.ErpSignIn.ErpAccess.operator !=(HubCore.ErpSignIn.ErpAccess? left, HubCore.ErpSignIn.ErpAccess? right) -> bool
 static HubCore.ErpSignIn.ErpAccess.operator ==(HubCore.ErpSignIn.ErpAccess? left, HubCore.ErpSignIn.ErpAccess? right) -> bool
 static HubCore.ErpSignIn.ErpUser.operator !=(HubCore.ErpSignIn.ErpUser? left, HubCore.ErpSignIn.ErpUser? right) -> bool
 static HubCore.ErpSignIn.ErpUser.operator ==(HubCore.ErpSignIn.ErpUser? left, HubCore.ErpSignIn.ErpUser? right) -> bool
-static HubCore.Launcher.HubTile.operator !=(HubCore.Launcher.HubTile? left, HubCore.Launcher.HubTile? right) -> bool
-static HubCore.Launcher.HubTile.operator ==(HubCore.Launcher.HubTile? left, HubCore.Launcher.HubTile? right) -> bool
 static Microsoft.AspNetCore.Builder.ErpSignInApplicationExtensions.UseErpSignInOnApi(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, System.Func<System.Security.Claims.ClaimsPrincipal!, bool>? isBanned = null) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.AspNetCore.Builder.HubCoreEndpointRouteBuilderExtensions.MapHubCore(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
-static Microsoft.AspNetCore.Builder.HubHostExtensions.MapHubPage(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
-static Microsoft.AspNetCore.Builder.HubHostExtensions.UseHubHost(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.AspNetCore.Builder.ProxyHeaderApplicationBuilderExtensions.UseProxyHeaders(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.AspNetCore.Builder.WidgetCspExtensions.UseWidgetFrameAncestors(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static Microsoft.Extensions.DependencyInjection.CacheExtensions.AddCache(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
@@ -265,12 +230,10 @@ static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensio
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UseLinkedUserStore<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UsePersonDirectory<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.HubCoreServiceCollectionExtensions.UsePhoneSystem<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
-static Microsoft.Extensions.DependencyInjection.LauncherExtensions.AddFrappeApp(this HubCore.Builder.IHubCoreBuilder! builder, string! id, string! name, string! path) -> HubCore.Builder.IHubCoreBuilder!
-static Microsoft.Extensions.DependencyInjection.LauncherExtensions.AddLauncher(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
-static Microsoft.Extensions.DependencyInjection.LauncherExtensions.AddTwentyApp(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
-static Microsoft.Extensions.DependencyInjection.LauncherExtensions.UseLauncherTiles<T>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.OpenApiExtensions.AddHubOpenApi(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.PhoneExtensions.AddPhone(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.ProxyHeaderServiceCollectionExtensions.AddProxyHeaders(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.PublicChatExtensions.AddPublicChat(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 static Microsoft.Extensions.DependencyInjection.ThreadsExtensions.AddThreads(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
+Microsoft.Extensions.DependencyInjection.DeskLinkingExtensions
+static Microsoft.Extensions.DependencyInjection.DeskLinkingExtensions.AddDeskLinking(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!

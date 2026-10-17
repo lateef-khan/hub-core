@@ -22,7 +22,7 @@ the guard patches. Fix the guard before you update the image.
 
 ## The Hub glue (optional)
 
-`hub_glue.rb` lets a parent page hold Desk in a frame and signs people in through the Hub. The parent is the Hub's Launcher, or the company's ERP when the ERP is the front door (ADR 0009):
+`hub_glue.rb` lets a parent page hold Desk in a frame and signs people in through the Hub. The parent is the company's ERP, the front door (ADR 0009):
 
 - A response that refuses framing, with no `Content-Security-Policy` of its own, gets
   `frame-ancestors 'self' <HUB_ORIGIN>`. A response that already has its own policy is left alone.
@@ -32,7 +32,7 @@ the guard patches. Fix the guard before you update the image.
   to `HUB_ORIGIN`. It is a plain `GET`, so any link to it signs the current Desk session out.
 
 Both environment variables are required when the glue is in the image: `HUB_ORIGIN` (the origin of
-the page that frames Desk, which is the ERP's origin when the ERP is the front door, for example
+the page that frames Desk, which is the ERP's origin, for example
 `https://erp.example.com`) and `HUB_LOGIN_URL` (where a signed-out Desk sends the visitor to sign in
 again: `<server>/v1/hub/desk/open`, where `<server>` is the origin of the host that maps the Hub Core
 routes, for example `https://chat.example.com`). That route makes the Person's Desk user on the first
@@ -70,8 +70,8 @@ in the shared `Chatwoot` section belongs to no identity.
 |---|---|---|
 | Agent bot | `Chatwoot:Bot:ApiAccessToken` | posts the Agent's lines and notes, hands a chat to staff |
 | Service user (an agent in the inbox) | `Chatwoot:Service:ApiAccessToken` | reads teams, contacts and their conversations |
-| Administrator | `Chatwoot:Admin:ApiAccessToken` | reads who is in the account, adds Desk users to the inbox (Launcher) |
-| Platform App | `Chatwoot:Platform:PlatformToken` | makes Desk users, puts them in the account, asks for their sign-in links and, to turn on their handoff alerts, their access tokens (Launcher) |
+| Administrator | `Chatwoot:Admin:ApiAccessToken` | reads who is in the account, adds Desk users to the inbox (Desk linking) |
+| Platform App | `Chatwoot:Platform:PlatformToken` | makes Desk users, puts them in the account, asks for their sign-in links and, to turn on their handoff alerts, their access tokens (Desk linking) |
 
 The `PlatformToken` is set per identity section, like the other tokens: only `Chatwoot:Platform`
 holds it, and that identity needs no `ApiAccessToken`. A missing token stops the Hub at startup with

@@ -3,16 +3,12 @@ using HubCore.Launcher;
 namespace HubCore.Tests.Launcher;
 
 /// <summary>A Linked app that answers from memory and records what it was asked.</summary>
-internal sealed class FakeLinkedApp(string app, string name, string? tileUrl = null) : ILinkedApp
+internal sealed class FakeLinkedApp(string app) : ILinkedApp
 {
     private readonly List<string> calls = [];
     private readonly Lock gate = new();
 
     public string App { get; } = app;
-
-    public string Name { get; } = name;
-
-    public string TileUrl { get; } = tileUrl ?? $"https://{app}.example.test/app";
 
     public string? UserGroup { get; init; }
 

@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>A C# SDK for a Frappe site, such as ERPNext or Frappe CRM: finds, creates and turns off users through Frappe's REST API and builds a signed sign-in link for the hub_sign_in Frappe app.</Description>
-    <PackageTags>frappe;erpnext;crm;erp;sign-in;sdk</PackageTags>
+    <Description>A C# SDK for a Frappe site, such as ERPNext or Frappe CRM: finds, creates and turns off users through Frappe's REST API.</Description>
+    <PackageTags>frappe;erpnext;crm;erp;sdk</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

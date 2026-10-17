@@ -36,8 +36,3 @@ export type { FetchLike } from "./shared/types/fetch-like.type";
 
 export { WidgetApp } from "./widget/widget-app";
 export type { WidgetAppProps } from "./widget/types/widget-app-props.type";
-
-export { LauncherApp } from "./launcher/launcher-app";
-export type { LauncherAppProps } from "./launcher/types/launcher-app-props.type";
-export { isHubAppId } from "./launcher/utils/hub-messages.util";
-export type { HubAppId } from "./launcher/types/hub-app-id.type";

@@ -204,7 +204,7 @@ public sealed class DeskAlertsTests
             wire,
             hub =>
             {
-                hub.AddLauncher();
+                hub.AddDeskLinking();
                 hub.Services.AddSingleton<ILinkedUserStore>(links ?? new InMemoryLinkedUserStore());
             },
             settings: Settings());

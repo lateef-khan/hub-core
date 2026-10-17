@@ -64,9 +64,5 @@ export default defineConfig({
     environment: "happy-dom",
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/shared/test/setup.ts"],
-    // The Launcher's iframes point at made-up hosts; loading them would only print network errors.
-    environmentOptions: {
-      happyDOM: { settings: { navigation: { disableChildFrameNavigation: true } } },
-    },
   },
 });

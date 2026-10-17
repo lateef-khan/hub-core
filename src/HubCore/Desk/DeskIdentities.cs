@@ -21,7 +21,7 @@ public static class DeskIdentities
 
     /// <summary>
     /// A Desk administrator. It reads who is in the account and adds members to the inbox, which only an
-    /// administrator may do. The Launcher uses it to make Desk users.
+    /// administrator may do. Desk linking uses it to make Desk users.
     /// </summary>
     public const string Admin = "admin";
 

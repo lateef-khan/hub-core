@@ -32,7 +32,7 @@ namespace HubCore.Tests.OpenApi;
 /// runs a real <c>Program</c>, and an Implementation's startup reads settings and secrets a build machine does not have.
 /// </para>
 /// <para>
-/// Only routes with an operation id are in the document: the Launcher, the thread list and the widget settings.
+/// Only routes with an operation id are in the document: the Desk open route, the thread list and the widget settings.
 /// AgentCore's own AG-UI routes are left out by <c>AddHubOpenApi</c>: the AG-UI runtime reads them, and a generated
 /// client for them would be wrong rather than merely unused.
 /// </para>
@@ -60,8 +60,6 @@ public sealed class OpenApiDocumentTests
         "updateThread",
         "deleteThread",
         "getWidgetSettings",
-        "listHubApps",
-        "openHubApp",
         "goToHubApp",
     ];
 
@@ -160,7 +158,7 @@ public sealed class OpenApiDocumentTests
                 {
                     services.AddHubCore(new ConfigurationBuilder().AddInMemoryCollection(settings).Build())
                         .AddHubOpenApi()
-                        .AddLauncher()
+                        .AddDeskLinking()
                         .AddThreads()
                         .AddPublicChat();
                     services.AddRouting();

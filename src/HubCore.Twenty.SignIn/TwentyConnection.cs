@@ -13,11 +13,6 @@ internal sealed class TwentyConnection(HttpClient http, TwentyHubOptions options
 
     internal string Url(string route) => $"{options.BaseUrl.TrimEnd('/')}/auth/hub/{route}";
 
-    internal string SignInPage
-        => $"{(string.IsNullOrWhiteSpace(options.PublicUrl) ? options.BaseUrl : options.PublicUrl).TrimEnd('/')}/auth/hub";
-
-    internal string Secret => options.HubSecret;
-
     internal async Task<T> SendAsync<T>(HttpMethod method, string url, object? body, CancellationToken cancellationToken)
         where T : class
     {

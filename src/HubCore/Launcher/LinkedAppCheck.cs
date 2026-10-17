@@ -3,8 +3,8 @@ using Microsoft.Extensions.Hosting;
 namespace HubCore.Launcher;
 
 /// <summary>
-/// Stops the host before anything starts when two Linked apps share an id, or one uses the Desk's: tiles, sign-ins and
-/// Linked users are keyed by that id. It also stops when one user group holds apps of different kinds: they share one
+/// Stops the host before anything starts when two Linked apps share an id, or one uses the Desk's: sign-ins and Linked
+/// users are keyed by that id. It also stops when one user group holds apps of different kinds: they share one
 /// user, so they must make and turn it off the same way.
 /// </summary>
 internal sealed class LinkedAppCheck(IServiceScopeFactory scopes) : IHostedLifecycleService
