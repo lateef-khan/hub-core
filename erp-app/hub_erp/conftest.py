@@ -1,0 +1,30 @@
+# License: MIT
+"""Lets the tests run with pytest alone, with no bench and no site.
+
+Frappe is not installed where the tests run. When it is not importable, put a mock in its place
+for every module the app imports. The tests then patch what they need on the module under test.
+"""
+
+import importlib.util
+import sys
+from unittest.mock import MagicMock
+
+FRAPPE_MODULES = (
+	"frappe",
+	"frappe.installer",
+	"frappe.permissions",
+	"frappe.utils",
+	"frappe.utils.password",
+)
+
+
+def _frappe_is_installed() -> bool:
+	try:
+		return importlib.util.find_spec("frappe") is not None
+	except ImportError:
+		return False
+
+
+if not _frappe_is_installed():
+	for _name in FRAPPE_MODULES:
+		sys.modules[_name] = MagicMock(name=_name)

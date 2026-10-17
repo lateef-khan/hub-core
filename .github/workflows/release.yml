@@ -1,7 +1,7 @@
 name: release
 
 # Push a tag such as v0.1.0 to publish. The tag is the version of all six NuGet packages, of
-# the npm package, and the tag of the hub-desk files image on GHCR.
+# the npm package, and the tag of the hub-desk and hub-erp files images on GHCR.
 on:
   push:
     tags:
@@ -151,4 +151,44 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           image="ghcr.io/lateef-khan/hub-desk:$version"
           docker build -f desk-image/Dockerfile --build-arg "VERSION=$version" -t "$image" desk-image
+          docker push "$image"
+
+  # The hub_erp Frappe app (erp-app/hub_erp/README.md), as a files-only image on GHCR:
+  # ghcr.io/lateef-khan/hub-erp:<version>. It holds no Frappe and cannot run.
+  erp-image:
+    runs-on: ubuntu-latest
+
+    # The image appears only after the build, tests and push of the NuGet job.
+    needs: nuget
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Tests
+        working-directory: erp-app/hub_erp
+        run: |
+          pip install pytest jinja2
+          python -m pytest -q
+
+      # hub_erp/__init__.py carries version 0.0.0; the tag is the version Frappe shows.
+      - name: Version from the tag
+        run: sed -i "s/^__version__ = .*/__version__ = \"${GITHUB_REF_NAME#v}\"/" erp-app/hub_erp/hub_erp/__init__.py
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # A re-run of the same tag pushes the image again over the same tag.
+      - name: Build and push the files image
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          image="ghcr.io/lateef-khan/hub-erp:$version"
+          docker build -f erp-app/Dockerfile --build-arg "VERSION=$version" -t "$image" erp-app
           docker push "$image"
