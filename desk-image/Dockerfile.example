@@ -11,7 +11,6 @@
 # tarball), and where it is (Hub Core is private, so the download needs a token).
 ARG HUB_CORE_VERSION
 ARG HUB_CORE_REPO=lateef-khan/hub-core
-ARG HUB_CORE_API=https://api.github.com
 # download (default) or local
 ARG HUB_DESK_SOURCE=download
 
@@ -19,7 +18,6 @@ ARG HUB_DESK_SOURCE=download
 FROM alpine:3.22 AS hub-desk-download
 ARG HUB_CORE_VERSION
 ARG HUB_CORE_REPO
-ARG HUB_CORE_API
 RUN --mount=type=secret,id=gh_token <<'SH'
 set -eu
 : "${HUB_CORE_VERSION:?Set the HUB_CORE_VERSION build arg to a Hub Core release.}"
@@ -27,7 +25,7 @@ apk add --no-cache curl jq
 token="$(cat /run/secrets/gh_token)"
 file="hub-desk-${HUB_CORE_VERSION}.tar.gz"
 asset="$(curl -fsS -H "Authorization: Bearer $token" -H 'Accept: application/vnd.github+json' \
-  "$HUB_CORE_API/repos/$HUB_CORE_REPO/releases/tags/v${HUB_CORE_VERSION}" \
+  "https://api.github.com/repos/$HUB_CORE_REPO/releases/tags/v${HUB_CORE_VERSION}" \
   | jq -er --arg name "$file" '.assets[] | select(.name == $name) | .url')"
 mkdir /hub-desk
 curl -fsSL -H "Authorization: Bearer $token" -H 'Accept: application/octet-stream' "$asset" \

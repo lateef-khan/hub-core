@@ -11,12 +11,11 @@
 # the Chatwoot name in manifest.json. It needs a PNG at least as big as the biggest icon (192x192)
 # to stay sharp; a smaller logo is scaled up and looks soft.
 #
-# It needs the ImageMagick (`magick`) that the Chatwoot image ships. HUB_DESK_PUBLIC_DIR (default
-# /app/public) is where it writes.
+# It needs the ImageMagick (`magick`) that the Chatwoot image ships. It writes to /app/public.
 set -eu
 
 brand="${1:?Usage: brand-icons <brand-folder>}"
-public="${HUB_DESK_PUBLIC_DIR:-/app/public}"
+public=/app/public
 
 logo="$(grep -m1 '^BRAND_LOGO_FILE=' "$brand/brand.env" | cut -d= -f2- | tr -d '\r')"
 [ -n "$logo" ] && [ -f "$brand/logos/$logo" ] || {

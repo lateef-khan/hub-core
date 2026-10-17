@@ -71,7 +71,7 @@ from the company logo with the ImageMagick that the Chatwoot image ships. The br
 - `brand.env`, with a line `BRAND_LOGO_FILE=<name>`.
 - `logos/<name>`, a PNG. Use one at least 192x192; a smaller logo is scaled up and looks soft.
 
-It writes these files to `/app/public` (set `HUB_DESK_PUBLIC_DIR` to write elsewhere):
+It writes these files to `/app/public`:
 
 | Files | What they are |
 | --- | --- |
