@@ -26,7 +26,7 @@ def entry_point(function):
 			frappe.db.rollback()
 			print(f"Stopped: {error}", file=sys.stderr)
 			raise SystemExit(1) from None
-		except Exception:
+		except Exception:  # noqa: BLE001 - every failure must print its traceback and exit 1
 			frappe.db.rollback()
 			traceback.print_exc()
 			raise SystemExit(1) from None
