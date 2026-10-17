@@ -296,8 +296,8 @@ app.MapHubCore();                                                  // maps /sign
   banned Person may still call.
 - **Who the Person is and what they hold.** `ErpUsers` reads an ERP user by Person id through Frappe's REST API, as the
   API user in `ApiKey`/`ApiSecret`. That user needs read on `User` at permission levels 0 and 1; level 1 holds the
-  roles. `hub_erp` makes that user and its one role. `ErpAccessReader.ReadAsync(personId)` answers `ErpAccess(Banned, Roles)`: banned when the ERP user is off or
-  missing. The host maps the roles onto its own permissions, and caches the answer for as long as it can be behind the
+  roles. `hub_erp` makes that user and its one role. `ErpAccessReader.ReadAsync(personId)` answers
+  `ErpAccess(Banned, Roles)`: banned when the ERP user is off or missing. The host maps the roles onto its own permissions, and caches the answer for as long as it can be behind the
   ERP (Spirit AI: five minutes). `ErpPersonDirectory` is the `IPersonDirectory` of the ERP's users.
 - **Sign-out.** `GET /signout` ends the Hub's session and goes to the ERP; with `?frame=1` it answers 204, for the ERP's
   own sign-out to load in a hidden frame.
