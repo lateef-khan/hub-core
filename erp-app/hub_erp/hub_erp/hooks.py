@@ -9,6 +9,10 @@ app_description = (
 app_email = ""
 app_license = "mit"
 
+# Purchasing (purchasing/) puts custom fields on ERPNext's Supplier, Purchase Order and Buying Settings, and
+# its list script must load after ERPNext's own, so ERPNext installs first.
+required_apps = ["erpnext"]
+
 # The company app sets its own values in its hooks.py, under these keys (see the README):
 #   hub_erp_roles          the roles that may sign in to the Hub (front_door/setup.py)
 #   hub_erp_client_id      the name of the Hub's OAuth Client (front_door/setup.py)
@@ -42,6 +46,7 @@ website_redirects = [
 # It runs in `validate`, after Frappe has copied a Role Profile's roles into the user, and after a
 # Module Profile's rows.
 doc_events = {
+	"Supplier": {"validate": "hub_erp.purchasing.recipients.validate_po_recipients"},
 	"User": {
 		"before_validate": [
 			"hub_erp.front_door.person_id.give_person_id",
@@ -54,6 +59,13 @@ doc_events = {
 	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
 }
 
+# Purchasing (purchasing/): a Supplier's PO email lists are checked on save. The Purchase Order form gets a
+# "Send to supplier" button, and the list and form show "Sent" for a draft that was sent. Frappe loads a
+# DocType's list script from each app in install order, so this one runs after ERPNext's and wraps its
+# indicator; the field and the button are made by `after_install` and `after_migrate` below.
+doctype_js = {"Purchase Order": "public/js/purchase_order.js"}
+doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
+
 # Site defaults every company wants (site_defaults/site_defaults.py): no update pop-up, and CRM's "About" hidden.
 # The same two hooks make the supplier fields of an Item (item_suppliers/apply.py). Its `validate` hook above
 # fills the Item's `supplier_part_numbers` from the Item Supplier rows.
@@ -65,12 +77,14 @@ after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.purchasing.apply.apply_purchasing",
+	"hub_erp.purchasing.fields.apply_purchasing_fields",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.purchasing.apply.apply_purchasing",
 	"hub_erp.module_access.apply.apply_to_all_users",
+	"hub_erp.purchasing.fields.apply_purchasing_fields",
 ]
 
 # The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a

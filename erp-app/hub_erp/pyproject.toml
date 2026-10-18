@@ -14,6 +14,7 @@ test = [
     "pytest>=8",
     "jinja2",
     "botocore",
+    "openpyxl",
 ]
 
 [build-system]

@@ -46,6 +46,7 @@ copies it from a files-only image at build time.
 | `s3/` | With the S3 app `erpnext_s3_integration` installed: the bucket, and three fixes to that app (see "S3") |
 | `app_drawer/` | ERPNext named "ERP" and CRM "CRM" in the apps screen and the app switcher, with the Hub's icons (`public/images/app_drawer/`); the external apps' tiles in `get_apps` |
 | `external_apps/` | With `hub_erp_external_apps`: the apps the drawer opens in a frame inside ERPNext, such as Desk, each for its roles. The DocTypes External App and External Apps Settings and the page `external-app` are in `hub_erp/` (see "External apps") |
+| `purchasing/` | A Supplier's PO email lists, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing") |
 | `public/js/sign_out_fan_out.js` | Signing out of ERPNext signs the user out of the Hub and Desk too (hook `app_include_js`; see "External apps") |
 | `shared/` | `ensure_document`, `entry_point` (for `bench execute`), the environment reader and the hook reader |
 
@@ -496,6 +497,59 @@ DocTypes back in the company's module, and the company's code and this app's bot
 data is not lost, and the next `bench migrate` after the company app drops its copies moves them to
 "Hub ERP" again. Then run site setup, which finds the record already holds the list and saves nothing.
 
+## Purchasing
+
+`purchasing/` adds the supplier-facing half of a purchase order to ERPNext: who a PO is mailed to, the
+Excel that goes with it, and a "Sent" state. It adds fields and a button and changes no native field.
+`required_apps` names `erpnext`, so ERPNext installs first.
+
+| Where | Field | What it is |
+| --- | --- | --- |
+| Supplier, Settings tab | `po_email_to`, `po_email_cc` | Small Text. The To and CC lists of the PO email: addresses separated by commas or new lines. Saving the Supplier checks each address with Frappe's own validation. Neither is mandatory. The native `email_id` is not touched |
+| Purchase Order, top section | `sent_to_supplier_on` (Datetime), `sent_to_supplier_by` (Link User) | Read-only, not copied by Duplicate or Amend, shown only once set. "Send to supplier" fills them |
+| Buying Settings, section "Purchasing" (`hub_erp_purchasing_section`) | `po_excel_template` (Attach) | The .xlsx that "Send to supplier" fills. Empty: the blank template hub_erp ships |
+
+`purchasing/fields.py` makes the fields as Custom Fields, on `after_install` and every `bench migrate`
+(each saves only when a value differs). The "Purchasing" section goes after the last field ERPNext
+itself defines in Buying Settings. Any other piece of hub_erp that puts a setting there declares the same
+section with the same values.
+
+**Send to supplier.** A draft Purchase Order (docstatus 0) shows the button. It saves an unsaved form
+first, then calls `hub_erp.purchasing.send_to_supplier.send_to_supplier`, which:
+
+1. refuses unless the user can write the PO, the PO is a draft, and the supplier's `po_email_to` is not empty;
+2. builds the Excel and attaches it to the PO as a private file;
+3. mails it with `frappe.core.doctype.communication.email.make`: To = `po_email_to`, CC = `po_email_cc`,
+   sender = the email address of Buying Settings' Fixed Outgoing Email Account when set, else the account
+   Frappe picks;
+4. sets `sent_to_supplier_on` and `sent_to_supplier_by`, with no change to the PO's `modified`.
+
+A PO may be sent again: the form asks first, and a second send mails again and stamps again. Editing a
+sent draft is not blocked.
+
+**The Excel** (`purchasing/po_excel.py`) is the first sheet of `po_excel_template`, or of
+`public/files/po_excel_blank.xlsx`, which is also served at `/assets/hub_erp/files/po_excel_blank.xlsx`
+for the owner to download and change. The builder finds the first row with a known header (within the
+first 50 rows) and writes one row per PO line under it. A column is matched by its header text, trimmed,
+upper or lower case. The known headers are:
+
+| Header | Value |
+| --- | --- |
+| `PO`, `PO Date`, `Supplier` | The PO's name, its date, and the supplier's name |
+| `Item Code`, `Item Name`, `Qty`, `UOM` | The line's, in the line's own UOM |
+| `Supplier Part No` | The line's `supplier_part_no` (ERPNext copies it from Item Supplier) |
+| `Supplier Part Name` | Item Supplier's `supplier_part_name` for this item and supplier. Empty when that field does not exist |
+| `Required By` | The line's date, else the PO's |
+
+An unknown header stays empty. There is no price in the data the builder gets, so a template with a
+`Rate` or `Amount` header gets none: the rate stays inside ERPNext. A new layout is a settings change:
+attach the file in Buying Settings. The template is read with the File's own `get_content`, so check
+that on a site that keeps files in S3 before relying on an uploaded layout.
+
+**States.** There is no Workflow. A draft PO with `sent_to_supplier_on` shows "Sent" and one without it
+shows "Draft", in the list and on the form (`public/js/purchase_order_list.js`, loaded after ERPNext's own
+list script, which still answers for every submitted PO). Submitting the PO is "Confirmed".
+
 ## Run the front door
 
 Each function is `bench --site <site> execute hub_erp.front_door.<module>.<function>`. A failure prints
@@ -637,7 +691,7 @@ and each test patches what it needs.
 
 ```sh
 cd erp-app/hub_erp
-python -m venv .venv && .venv/bin/pip install pytest jinja2 botocore
+python -m venv .venv && .venv/bin/pip install pytest jinja2 botocore openpyxl
 .venv/bin/python -m pytest
 ```
 

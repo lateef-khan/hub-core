@@ -12,6 +12,10 @@ from unittest.mock import MagicMock
 FRAPPE_MODULES = (
 	"frappe",
 	"frappe.apps",
+	"frappe.core",
+	"frappe.core.doctype",
+	"frappe.core.doctype.communication",
+	"frappe.core.doctype.communication.email",
 	"frappe.custom",
 	"frappe.custom.doctype",
 	"frappe.custom.doctype.custom_field",
@@ -19,6 +23,7 @@ FRAPPE_MODULES = (
 	"frappe.installer",
 	"frappe.permissions",
 	"frappe.utils",
+	"frappe.utils.file_manager",
 	"frappe.utils.modules",
 	"frappe.utils.password",
 	"frappe.desk",
