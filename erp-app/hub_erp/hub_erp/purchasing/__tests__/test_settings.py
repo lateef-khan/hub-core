@@ -75,10 +75,19 @@ def test_a_default_whose_record_is_missing_waits_for_the_next_run(site):
 def test_months_must_be_above_zero_and_the_tolerance_not_below(site, values):
 	values = {"usage_months": 6, "cover_months": 6, "pi_price_tolerance": 5, **values}
 	with pytest.raises(Exception, match="thrown"):
-		module.validate_buying_settings(SimpleNamespace(get=values.get))
+		module.validate_buying_settings(_buying_settings(values))
 
 
 def test_a_tolerance_of_zero_is_allowed(site):
 	values = {"usage_months": 6, "cover_months": 1, "pi_price_tolerance": 0}
-	module.validate_buying_settings(SimpleNamespace(get=values.get))
+	module.validate_buying_settings(_buying_settings(values))
 	site.throw.assert_not_called()
+
+
+def test_buying_settings_without_the_purchasing_fields_yet_saves(site):
+	module.validate_buying_settings(_buying_settings({}, has_fields=False))
+	site.throw.assert_not_called()
+
+
+def _buying_settings(values: dict, has_fields: bool = True) -> SimpleNamespace:
+	return SimpleNamespace(get=values.get, meta=SimpleNamespace(has_field=lambda _: has_fields))

@@ -31,7 +31,10 @@ SCALAR_DEFAULTS = {
 
 
 def validate_buying_settings(settings, method=None) -> None:
-	"""The `validate` hook of Buying Settings: the months are above 0, the tolerance is not below 0."""
+	"""The `validate` hook of Buying Settings: the months are above 0, the tolerance is not below 0.
+	A site whose Buying Settings does not have the purchasing fields yet is not checked."""
+	if not settings.meta.has_field("usage_months"):
+		return
 	for fieldname, label in (("usage_months", _("Usage months")), ("cover_months", _("Cover months"))):
 		if (settings.get(fieldname) or 0) <= 0:
 			frappe.throw(_("{0} must be more than 0.").format(label))
