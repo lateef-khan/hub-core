@@ -10,8 +10,8 @@ and the Hub signs them in through the ERP's own OAuth server. This app is the ER
 
 It also sets up the rest of the company's ERPNext site from code, so a new site needs no browser and a
 second run changes nothing: the setup wizard, the brand, Frappe's own links hidden, each user's modules
-by role, first-name usernames, the S3 bucket, and the app drawer. The company app adds its own setup
-steps to the same run.
+by role, first-name usernames, the S3 bucket, the app drawer and the external apps. The company app adds
+its own setup steps to the same run.
 
 It is the other half of the Hub's `AddErpSignIn` and `ErpUsers`. Hub Core's ERP sign-in refuses an ID
 token whose `sub` is not a UUID, and only this app makes it one. The two halves change together, so
@@ -41,7 +41,9 @@ copies it from a files-only image at build time.
 | `module_access/` | With `hub_erp_module_access`: each user's blocked modules from their roles (User `validate`, setup and every `bench migrate`) |
 | `usernames/` | With `hub_erp_first_name_usernames`: a new user's username is their first name (User `before_validate`) |
 | `s3/` | With the S3 app `erpnext_s3_integration` installed: the bucket, and three fixes to that app (see "S3") |
-| `app_drawer/` | ERPNext named "ERP" and CRM "CRM" in the apps screen and the app switcher, with the Hub's icons (`public/images/app_drawer/`); the company app's own entries in `get_apps` |
+| `app_drawer/` | ERPNext named "ERP" and CRM "CRM" in the apps screen and the app switcher, with the Hub's icons (`public/images/app_drawer/`); the external apps' tiles in `get_apps` |
+| `external_apps/` | With `hub_erp_external_apps`: the apps the drawer opens in a frame inside ERPNext, such as Desk, each for its roles. The DocTypes External App and External Apps Settings and the page `external-app` are in `hub_erp/` (see "External apps") |
+| `public/js/sign_out_fan_out.js` | Signing out of ERPNext signs the user out of the Hub and Desk too (hook `app_include_js`; see "External apps") |
 | `shared/` | `ensure_document`, `entry_point` (for `bench execute`), the environment reader and the hook reader |
 
 Everything it changes in ERPNext is made by its code, never by hand, and a second run changes nothing.
@@ -75,7 +77,15 @@ hub_erp_module_access = {
 	"System Manager": ["Setup", "Core", "Users", "Custom", "Acme Custom"],
 }
 hub_erp_first_name_usernames = True
-hub_erp_app_drawer_entries = ["acme_custom.tiles.drawer_entries"]
+hub_erp_external_apps = [
+	{
+		"app_id": "desk",
+		"title": "Desk",
+		"logo": "/assets/acme_custom/images/app_drawer/desk.svg",
+		"url": "{hub_url}/signin?returnUrl=/v1/hub/desk/open",
+		"roles": ["Support Team"],
+	},
+]
 ```
 
 | Key | Kind | Used by | What it is |
@@ -88,12 +98,12 @@ hub_erp_app_drawer_entries = ["acme_custom.tiles.drawer_entries"]
 | `hub_erp_setup_steps` | list, in order | `site_setup.run` | The company app's own setup steps, as dotted paths. Each is a function that takes the environment (a mapping) and returns a line for the log, or None. They run after this app's steps (see "Site setup"). None: no company steps |
 | `hub_erp_module_access` | dict of lists | `module_access` | Each role, and the modules it shows (the lines of each app's `modules.txt`). `All` lists the modules every user sees. List a module only System Manager should see under `System Manager`, so setup does not report it as unmapped. None: nothing here changes a user's modules (see "Module access") |
 | `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
-| `hub_erp_app_drawer_entries` | list, in order | `app_drawer` | Dotted paths of functions that take no argument and return the company's entries for `frappe.apps.get_apps` (see "App drawer"). None: no entries |
+| `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see "External apps"). None: no external apps |
 
 Frappe gathers a hook key from every installed app, in install order. For a list key, this app takes
-the values of every app together, each once; the setup steps and the drawer entries keep that order,
-then each app's own order. For a one-value key, the last installed app wins, which is the company
-app. A dict key is read field by field: each field of `hub_erp_company` is the last installed app's,
+the values of every app together, each once; the setup steps and the external apps keep that order,
+then each app's own order (an external app's `app_id` given twice stops setup). For a one-value key,
+the last installed app wins, which is the company app. A dict key is read field by field: each field of `hub_erp_company` is the last installed app's,
 and each role of `hub_erp_module_access` has the modules of every app together. Give a dict's lists
 as lists, not sets. A function that needs a key that no app sets stops with
 `Set <key> in the company app's hooks.py.` (for `hub_erp_company`, `Set <field>, ... in
@@ -113,7 +123,7 @@ Frappe's own hooks follow Frappe's rules:
   methods: `frappe.apps.get_apps` (`app_drawer.app_brands.get_branded_apps`) and
   `erpnext_s3_integration.api.get_file` (`s3.private_files.get_file`). The company app must not
   override either. One that does replaces this app's function, so its own must call this app's
-  function itself. To add drawer entries, use `hub_erp_app_drawer_entries` instead.
+  function itself. To add a tile to the drawer, use `hub_erp_external_apps` instead.
 
 ## Site defaults
 
@@ -143,9 +153,9 @@ The company's site setup script runs it after it makes the site and installs the
 bench --site <site> execute hub_erp.site_setup.run.run
 ```
 
-It first reads and checks every setting it needs: `hub_erp_company`, the brand keys, the S3 keys
-(only with the S3 app installed), the Hub's known API pair, the module map and the list of company
-steps. A missing or wrong one stops it before it changes anything. Then it runs, in this order:
+It first reads and checks every setting it needs: `hub_erp_company`, the brand keys, the external apps,
+the S3 keys (only with the S3 app installed), the Hub's known API pair, the module map and the list of
+company steps. A missing or wrong one stops it before it changes anything. Then it runs, in this order:
 
 | Order | Step | Does |
 | --- | --- | --- |
@@ -153,10 +163,11 @@ steps. A missing or wrong one stops it before it changes anything. Then it runs,
 | 2 | `onboarding/` | Onboarding off: the step boxes on a module's page, and form tours. The wizard turns it on, so this runs after it, every time |
 | 3 | `help_menu/` | Hides the Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
 | 4 | `branding/` | The brand (see "Brand") |
-| 5 | `hub_api/` | The Hub's API user and its role (see "Run the front door") |
-| 6 | `module_access/` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
-| 7 | `s3/` | With the S3 app installed and `S3_BUCKET` set: the bucket. Without the app: skipped, and it says so |
-| 8 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
+| 5 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see "External apps"). Without it: the record holds no app |
+| 6 | `hub_api/` | The Hub's API user and its role (see "Run the front door") |
+| 7 | `module_access/` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
+| 8 | `s3/` | With the S3 app installed and `S3_BUCKET` set: the bucket. Without the app: skipped, and it says so |
+| 9 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
 
 Each step changes only what differs, so a second run changes nothing. The wizard runs once per site,
 so a change to `hub_erp_company` does not reach a site that finished it: change the Company in
@@ -302,14 +313,71 @@ Two reads are not covered, because Frappe has no hook for them:
 - The `app_data` Frappe sends back after a workspace is saved, deleted or restored in the desk
   (`workspace_payload`). The drawer shows ERPNext's own name and logo again until the page reloads.
 
-**The company's own entries.** This app owns the `get_apps` override, so the company app adds its
-entries through `hub_erp_app_drawer_entries`: each function there takes no argument and returns a list
-of entries shaped like `get_apps`'s own (`name`, `title`, `logo`, `route`), only the ones the signed-in
-user may open. `get_branded_apps` returns Frappe's entries, branded, then each function's entries in
-order. For the boot's `app_data`, the company app uses Frappe's own `extend_bootinfo` or
-`boot_session` hook: every app's runs.
+The drawer also shows the external apps the user may open, after Frappe's own entries (see "External
+apps"). This app owns the `get_apps` override, so the company app adds a tile through
+`hub_erp_external_apps`, not through an override of its own.
 
 The icons are public files of this app, so the image runs `bench build --app hub_erp`.
+
+## External apps
+
+An external app is an app the drawer opens in a frame inside ERPNext, such as Desk (Chatwoot) or the
+Hub's chat. Its tile shows in the apps screen and the app switcher, with the ERPNext page head (the
+title, Home, Open in new tab) above the frame. The company lists them in `hub_erp_external_apps`:
+
+| Field | What it is |
+| --- | --- |
+| `app_id` | The last part of the tile's route, `/desk/external-app/<app_id>`. Lower case letters, digits and hyphens. Each once |
+| `title` | The tile's name and the page title |
+| `logo` | The tile's icon: `/assets/<app>/<path under the app's public folder>`. The company app ships its own icons |
+| `url` | What the frame loads. `{hub_url}` and `{desk_url}` are the site config keys of those names, which `setup.apply` writes (see "Run the front door"). Send each one through the app's own sign-in page, such as `{hub_url}/signin?returnUrl=...`, so a shared computer never opens an app as the last person who used it |
+| `roles` | A list of roles. A user needs one of them; Administrator needs none. None: Administrator only |
+
+Site setup (step 5) checks the list and writes it into the External Apps Settings record, a Single
+DocType with one External App row per app. The list is code: a row added by hand in the record is gone
+after the next setup run, and a record that already holds the list is not saved. Setup stops before it
+changes anything on a field it does not know, roles that are not a list, an `app_id` that is not lower
+case letters, digits and hyphens or is there twice, no title or URL, or a placeholder other than
+`{hub_url}` and `{desk_url}`. Saving the record in the desk runs the same checks.
+
+What a user sees:
+
+- **The tile** shows only for a user with one of the app's roles, and only while the site config has
+  every address its `url` names, so no tile shows before `setup.apply` ran with `hub_url`. The boot
+  entries are added in `extend_bootinfo`, which Frappe runs after it reads the cached boot, so a change
+  to the record or the site config reaches a signed-in user on the next page load. `get_apps` adds the
+  same entries.
+- **The page** `external-app` (`hub_erp/page/external_app/`) asks
+  `hub_erp.external_apps.apps.get_external_app` for the app's title and address on every visit, and
+  shows "You do not have access to this app." when the user lacks the role. Each app's frame is built
+  once and kept, hidden, while the user is elsewhere in the desk, so going back to an app does not
+  sign the user in to it again (Desk starts a new session on every sign-in).
+- **Sign-out** (`public/js/sign_out_fan_out.js`): when a user signs out of ERPNext, the desk first loads
+  the Hub's `<hub_url>/signout?frame=1` and, with `desk_url` set, Desk's `<desk_url>/hub/sign-out` in
+  hidden frames, and waits up to 3 seconds for each. So a kept frame does not stay signed in. With no
+  `hub_url`, sign-out is Frappe's own.
+
+The page and the script are files of this app, so the image runs `bench build --app hub_erp`.
+
+### Moving the DocTypes from the company's own app
+
+A company whose own app already holds the DocTypes External App and External Apps Settings and the page
+`external-app` (SpiritAI's `spirit_custom` did) moves them to this app with no patch. The names of the
+DocTypes, their fields and the page are the same here, so Frappe's `bench migrate` takes them as this
+app's: it sets their module to "Hub ERP", and the record, its rows and the `/desk/external-app/<app_id>`
+routes stay as they are.
+
+Ship both changes in one deploy, and run `bench migrate`:
+
+1. Take the Hub Core release with `external_apps/`.
+2. In the company app, delete the two DocType folders, the page folder and the code that served them,
+   and move the app list into `hub_erp_external_apps`. Take out its own `extend_bootinfo` for the tiles,
+   its `get_apps` entries and its sign-out script: this app now does those.
+
+When the company app still has its copies, the last installed app's files win: `bench migrate` puts the
+DocTypes back in the company's module, and the company's code and this app's both serve the tiles. The
+data is not lost, and the next `bench migrate` after the company app drops its copies moves them to
+"Hub ERP" again. Then run site setup, which finds the record already holds the list and saves nothing.
 
 ## Run the front door
 
@@ -327,7 +395,7 @@ Run `apply` in two stages, so nothing points at the Hub before it is live. First
 `client_secret` only. Then, when the Hub is live, again with `hub_url` and `desk_url`. When the ERP
 moves to another host, run `apply` again with the new `erp_url`.
 
-The Hub's API user is not a function of its own. Site setup (`site_setup.run.run`, step 5) makes it,
+The Hub's API user is not a function of its own. Site setup (`site_setup.run.run`, step 6) makes it,
 and prints a new key pair on stdout as `HUB_API_PAIR <key> <secret>`, for the setup script to write
 into the Hub's settings (`Auth:Erp:ApiKey`, `Auth:Erp:ApiSecret`). With the known pair in
 `HUB_API_KEY` and `HUB_API_SECRET` still the user's, it keeps it and prints nothing.
@@ -469,9 +537,9 @@ erp-app/
     conftest.py               puts a mock in place of frappe when it is not installed
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/
-      public/                 the Desk script and the app drawer icons, served at /assets/hub_erp/
-      hub_erp/                the Frappe Module "Hub ERP" (an empty package Frappe needs)
-      <feature>/              front_door, hub_api, site_setup, branding, module_access, s3, ...
+      public/                 the Desk scripts and the app drawer icons, served at /assets/hub_erp/
+      hub_erp/                the Frappe Module "Hub ERP": the external apps' DocTypes and page
+      <feature>/              front_door, hub_api, site_setup, branding, module_access, external_apps, ...
         <thing>.py            the code
         types/<type_name>.py  the feature's types, one type per file
         __tests__/test_<thing>.py

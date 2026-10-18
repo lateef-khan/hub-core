@@ -1,0 +1,44 @@
+# License: MIT
+"""The `{hub_url}` and `{desk_url}` of an app's frame address, and the frames that sign a user out."""
+
+import re
+from collections.abc import Mapping
+
+from hub_erp.external_apps.types.site_urls import SiteUrls
+
+PLACEHOLDERS = ("hub_url", "desk_url")
+_PLACEHOLDER = re.compile(r"\{(\w+)\}")
+
+HUB_SIGN_OUT = "/signout?frame=1"
+DESK_SIGN_OUT = "/hub/sign-out"
+
+
+def read_site_urls(conf: Mapping) -> SiteUrls:
+	"""The two addresses of the site config, trimmed, with no trailing slash."""
+	return SiteUrls(hub_url=_clean(conf.get("hub_url")), desk_url=_clean(conf.get("desk_url")))
+
+
+def resolve_url(url: str, site_urls: SiteUrls) -> str | None:
+	"""`url` with its placeholders filled in, or None while the site config has no value for one of them."""
+	values = {"hub_url": site_urls.hub_url, "desk_url": site_urls.desk_url}
+	names = _PLACEHOLDER.findall(url)
+	if any(not values.get(name) for name in names):
+		return None
+	return _PLACEHOLDER.sub(lambda match: values[match.group(1)], url)
+
+
+def sign_out_urls(site_urls: SiteUrls) -> list[str]:
+	"""The pages ERPNext loads in hidden frames when a user signs out, so the other apps sign them out too.
+
+	An empty list while `hub_url` is not set. Desk's page is added only when `desk_url` is set.
+	"""
+	if not site_urls.hub_url:
+		return []
+	urls = [site_urls.hub_url + HUB_SIGN_OUT]
+	if site_urls.desk_url:
+		urls.append(site_urls.desk_url + DESK_SIGN_OUT)
+	return urls
+
+
+def _clean(value) -> str:
+	return str(value or "").strip().rstrip("/")

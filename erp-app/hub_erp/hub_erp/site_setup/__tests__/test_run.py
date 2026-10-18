@@ -4,6 +4,8 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.external_apps.types.app_list_error import AppListError
+from hub_erp.external_apps.types.external_app import ExternalApp
 from hub_erp.hub_api.types.api_pair import ApiPair
 from hub_erp.shared.types.setup_error import SetupError
 from hub_erp.site_setup import run
@@ -31,12 +33,13 @@ STEPS = (
 	"turn_off_onboarding",
 	"hide_frappe_help_items",
 	"apply_brand",
+	"apply_external_apps",
 	"ensure_hub_api_user",
 	"apply_module_access",
 	"apply_s3_settings",
 )
 # The settings each step reads, read before the first step.
-READS = ("load_company_settings", "s3_app_installed", "module_map", "hook_functions")
+READS = ("load_company_settings", "load_external_apps", "s3_app_installed", "module_map", "hook_functions")
 
 
 @pytest.fixture
@@ -90,6 +93,21 @@ def test_the_wizard_gets_the_company_apps_settings(steps):
 	steps.complete_setup_wizard.assert_called_once_with(COMPANY)
 
 
+def test_the_company_apps_external_apps_are_written_and_named_in_the_log(steps, capsys):
+	desk = ExternalApp("desk", "Desk", "", "{hub_url}/x", ("Support Team",))
+	steps.load_external_apps.return_value = [desk]
+	steps.apply_external_apps.return_value = True
+	run.setup_site(DEV)
+	steps.apply_external_apps.assert_called_once_with([desk])
+	assert "External apps: Desk; saved.\n" in capsys.readouterr().err
+
+
+def test_with_no_external_apps_the_record_is_still_made_to_hold_none(steps, capsys):
+	run.setup_site(DEV)
+	steps.apply_external_apps.assert_called_once_with([])
+	assert "External apps: none; already set.\n" in capsys.readouterr().err
+
+
 def test_without_a_bucket_the_s3_step_is_skipped(steps):
 	run.setup_site(DEV)
 	assert "apply_s3_settings" not in _step_names(steps)
@@ -129,6 +147,13 @@ def test_a_bad_setting_stops_before_any_step_changes_the_site(steps):
 def test_a_missing_company_setting_stops_before_any_step_changes_the_site(steps):
 	steps.load_company_settings.side_effect = SetupError("Set currency in hub_erp_company")
 	with pytest.raises(SetupError, match="currency"):
+		run.setup_site(DEV)
+	assert _step_names(steps) == []
+
+
+def test_a_bad_external_app_list_stops_before_any_step_changes_the_site(steps):
+	steps.load_external_apps.side_effect = AppListError("App 'desk' has no URL.")
+	with pytest.raises(SetupError, match="no URL"):
 		run.setup_site(DEV)
 	assert _step_names(steps) == []
 

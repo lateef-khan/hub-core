@@ -70,23 +70,19 @@ def test_the_boot_hook_brands_the_app_data_it_is_given():
 	assert bootinfo["app_data"][0]["app_logo_url"] == CRM_LOGO
 
 
-def test_get_apps_is_frappes_list_branded_then_the_company_apps_entries_in_order():
+def test_get_apps_is_frappes_list_branded_then_the_external_apps_this_user_may_open():
 	desk = {"name": "external_desk", "title": "Desk", "logo": "/d.svg", "route": "/desk/external-app/desk"}
-	chat = {"name": "external_chat", "title": "Chat", "logo": "/c.svg", "route": "/desk/external-app/chat"}
 	with (
 		mock.patch.object(app_brands, "get_apps", return_value=[ERPNEXT_ENTRY, FRAMEWORK_ENTRY]),
-		mock.patch.object(
-			app_brands, "hook_functions", return_value=[lambda: [desk], lambda: [chat]]
-		) as hooks,
+		mock.patch.object(app_brands, "external_app_entries", return_value=[desk]),
 	):
 		apps = app_brands.get_branded_apps()
-	hooks.assert_called_once_with("hub_erp_app_drawer_entries")
-	assert [app["title"] for app in apps] == ["ERP", "Framework", "Desk", "Chat"]
+	assert [app["title"] for app in apps] == ["ERP", "Framework", "Desk"]
 
 
-def test_get_apps_with_no_company_entries_is_frappes_list_branded():
+def test_get_apps_with_no_external_app_is_frappes_list_branded():
 	with (
 		mock.patch.object(app_brands, "get_apps", return_value=[CRM_ENTRY]),
-		mock.patch.object(app_brands, "hook_functions", return_value=[]),
+		mock.patch.object(app_brands, "external_app_entries", return_value=[]),
 	):
 		assert app_brands.get_branded_apps() == brand_apps([CRM_ENTRY])

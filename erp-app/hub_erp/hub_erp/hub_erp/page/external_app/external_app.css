@@ -1,0 +1,35 @@
+/* The page fills the desk's content area; the frame takes what the page head leaves. Every box between
+   the page and the frame is a flex column, so the frame grows with the window and leaves no gap. */
+.external-app-page {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	min-height: 0;
+}
+.external-app-page .page-body,
+.external-app-page .page-wrapper,
+.external-app-page .page-content,
+.external-app-page .layout-main,
+.external-app-page .layout-main-section-wrapper,
+.external-app-page .layout-main-section {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+}
+.external-app-page .external-app-frame {
+	flex: 1 1 auto;
+	width: 100%;
+	min-height: 0;
+	border: 0;
+	display: block;
+}
+.external-app-page .external-app-message {
+	margin: var(--padding-xl, 2rem) auto;
+	text-align: center;
+	max-width: 32rem;
+}
