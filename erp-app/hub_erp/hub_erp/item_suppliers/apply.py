@@ -4,9 +4,10 @@ part number. Applied on every install and migrate of hub_erp (`hooks.py`); a sec
 
 - Item Supplier `supplier_part_name` (Odoo `product.supplierinfo.product_name`) and `min_order_qty`
   (Odoo `product.supplierinfo.min_qty`). ERPNext's own `supplier` and `supplier_part_no` stay as they are.
-- Item `supplier_part_numbers`, read-only, filled on Item validate (`part_numbers.py`).
-- Item's search fields: `supplier_part_numbers` is added to the ones the site has. The site's own list is
-  kept, and a field a user added is never removed.
+- Item `supplier_part_numbers`, read-only, filled on Item validate (`part_numbers.py`). Each run also fills it
+  on an Item whose stored value differs from its Item Supplier rows, without a save.
+- Item's search fields: `supplier_part_numbers` is added once to the ones the site has. The site's own list is
+  kept, and a field a user added is never removed. A user who removes it later keeps it removed.
 
 ERPNext's Item search (`erpnext.controllers.queries.item_query`) and its optional full-text index
 (`stock/doctype/item/item_search.py`) both read the Item's search fields.
@@ -14,7 +15,7 @@ ERPNext's Item search (`erpnext.controllers.queries.item_query`) and its optiona
 
 import frappe
 
-from hub_erp.item_suppliers.part_numbers import SUPPLIER_PART_NUMBERS
+from hub_erp.item_suppliers.part_numbers import SUPPLIER_PART_NO, SUPPLIER_PART_NUMBERS, join_part_numbers
 from hub_erp.shared.ensure_document import ensure_document
 
 ERPNEXT_APP = "erpnext"
@@ -24,6 +25,8 @@ PROPERTY_SETTER = "Property Setter"
 # Frappe names a DocType-level Property Setter `<DocType>-main-<property>` (property_setter.py `autoname`).
 SEARCH_FIELDS_SETTER = "Item-main-search_fields"
 SEARCH_FIELDS = "search_fields"
+# A site default hub_erp sets once it has added `supplier_part_numbers` to the search fields.
+SEARCH_FIELD_ADDED = "hub_erp_supplier_part_numbers_search_field_added"
 
 # Each is a Custom Field. `insert_after` names an ERPNext field of Item Supplier or Item (v16).
 CUSTOM_FIELDS = (
@@ -74,13 +77,38 @@ def apply_item_suppliers() -> list[str]:
 		for field in CUSTOM_FIELDS
 		if ensure_document("Custom Field", f"{field['dt']}-{field['fieldname']}", field)
 	]
+	saved.extend(f"{ITEM} {name}.{SUPPLIER_PART_NUMBERS}" for name in fill_part_numbers())
 	if add_search_field():
 		saved.append(f"{ITEM}.{SEARCH_FIELDS}")
 	return saved
 
 
+def fill_part_numbers() -> list[str]:
+	"""Writes `supplier_part_numbers` on each Item whose stored value is not the one its Item Supplier rows
+	give, with no save and no new `modified`. Returns the Items it wrote."""
+	rows = {}
+	for row in frappe.get_all(
+		ITEM_SUPPLIER,
+		filters={"parenttype": ITEM},
+		fields=["parent", SUPPLIER_PART_NO],
+		order_by="parent asc, idx asc",
+	):
+		rows.setdefault(row["parent"], []).append(row)
+	written = []
+	for item in frappe.get_all(ITEM, fields=["name", SUPPLIER_PART_NUMBERS]):
+		wanted = join_part_numbers(rows.get(item["name"]))
+		if (item.get(SUPPLIER_PART_NUMBERS) or "") != wanted:
+			frappe.db.set_value(ITEM, item["name"], SUPPLIER_PART_NUMBERS, wanted, update_modified=False)
+			written.append(item["name"])
+	return written
+
+
 def add_search_field() -> bool:
-	"""Adds `supplier_part_numbers` to the Item's search fields. Returns True when it wrote."""
+	"""Adds `supplier_part_numbers` to the Item's search fields once. Returns True when it wrote.
+	After the first run it never adds it again, so a user who removes it in Customize Form keeps it removed."""
+	if frappe.db.get_default(SEARCH_FIELD_ADDED):
+		return False
+	frappe.db.set_default(SEARCH_FIELD_ADDED, "1")
 	current = current_search_fields()
 	if SUPPLIER_PART_NUMBERS in split_fields(current):
 		return False

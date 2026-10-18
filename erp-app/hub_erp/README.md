@@ -60,13 +60,16 @@ migrate of a site with ERPNext, and a second run saves nothing. It makes three C
   `supplierinfo.min_qty`). It is only stored. Nothing reads it yet.
 - Item `supplier_part_numbers`, read-only: every Supplier Part Number of the table, once each, in row
   order, joined with ", ". The Item `validate` hook (`doc_events`) rebuilds it on every save, so a
-  removed row loses its number. It is empty when no row has a number. An Item saved before this
-  field existed gets it on its next save.
+  removed row loses its number. It is empty when no row has a number. Each install and migrate
+  also writes it on every Item whose stored value differs from its rows, such as an Item made before
+  this field existed. It writes only that field, with no save and no new modified time.
 
 It also adds `supplier_part_numbers` to the Item's search fields (a Property Setter on `search_fields`),
 so ERPNext's Item search (`item_query`, the Item link field) finds an Item by any supplier's number.
 It reads the list the site has now, ERPNext's `item_name,description,item_group,customer_code` or the
-one a user set in Customize Form, and adds only the one name. It removes none. Suppliers and numbers are
+one a user set in Customize Form, and adds only the one name. It removes none. It adds the name only
+once: the site default `hub_erp_supplier_part_numbers_search_field_added` records that it did. A user
+who then removes the name in Customize Form keeps it removed. Suppliers and numbers are
 data: add Item Supplier rows by hand or with Data Import of Item.
 
 ## The company app's hooks
