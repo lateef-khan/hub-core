@@ -35,9 +35,9 @@ def write_apps(apps: list[ExternalApp]) -> None:
 
 def app_from_row(row) -> ExternalApp:
 	return ExternalApp(
-		app_id=row.app_id,
-		title=row.title,
+		app_id=row.app_id or "",
+		title=row.title or "",
 		logo=row.logo or "",
-		url=row.url,
+		url=row.url or "",
 		roles=tuple(role.strip() for role in (row.roles or "").splitlines() if role.strip()),
 	)
