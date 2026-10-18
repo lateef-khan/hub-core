@@ -8,12 +8,18 @@ and the Hub signs them in through the ERP's own OAuth server. This app is the ER
 - people sign in with an email link, at a short `/signin` address;
 - the Hub gets an API user with one narrow role that reads and changes Users.
 
+It also sets up the rest of the company's ERPNext site from code, so a new site needs no browser and a
+second run changes nothing: the setup wizard, the brand, Frappe's own links hidden, each user's modules
+by role, first-name usernames, the S3 bucket, and the app drawer. The company app adds its own setup
+steps to the same run.
+
 It is the other half of the Hub's `AddErpSignIn` and `ErpUsers`. Hub Core's ERP sign-in refuses an ID
 token whose `sub` is not a UUID, and only this app makes it one. The two halves change together, so
 they ship with the same Hub Core version.
 
-Company values (the Hub's client id and name, the roles, the email account name) come from the
-company's own Frappe app, through hook keys. The company keeps no copy of this app: its ERPNext image
+Company values (the Hub's client id and name, the roles, the email account name, the Company, the
+module map) come from the company's own Frappe app, through hook keys. Settings that are secret or
+differ by environment (SMTP, S3, the brand) come from environment keys. The company keeps no copy of this app: its ERPNext image
 copies it from a files-only image at build time.
 
 ## What it adds
@@ -27,6 +33,15 @@ copies it from a files-only image at build time.
 | `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
+| `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
+| `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
+| `help_menu/` | The Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page hidden (Navbar Settings) |
+| `public/js/hide_frappe_links.js` | Frappe's own links taken out of the Desk in the browser (hook `app_include_js`; see "Frappe's own links") |
+| `branding/` | The company's name and logo in System, Website and Navbar Settings, and FCRM Settings when CRM is installed; the standard email footer off; the website footer "© <name>" |
+| `module_access/` | With `hub_erp_module_access`: each user's blocked modules from their roles (User `validate`, setup and every `bench migrate`) |
+| `usernames/` | With `hub_erp_first_name_usernames`: a new user's username is their first name (User `before_validate`) |
+| `s3/` | With the S3 app `erpnext_s3_integration` installed: the bucket, and three fixes to that app (see "S3") |
+| `app_drawer/` | ERPNext named "ERP" and CRM "CRM" in the apps screen and the app switcher, with the Hub's icons (`public/images/app_drawer/`); the company app's own entries in `get_apps` |
 | `shared/` | `ensure_document`, `entry_point` (for `bench execute`), the environment reader and the hook reader |
 
 Everything it changes in ERPNext is made by its code, never by hand, and a second run changes nothing.
@@ -43,6 +58,24 @@ hub_erp_roles = ["Acme-Admin", "Acme-Staff", "Support Team"]
 hub_erp_client_id = "acme-hub"
 hub_erp_client_name = "Acme AI"
 hub_erp_email_account = "Acme Outgoing"
+
+hub_erp_company = {
+	"company_name": "Acme Manufacturing",
+	"company_abbr": "AM",
+	"country": "United States",
+	"currency": "USD",
+	"time_zone": "America/Chicago",
+	"language_code": "en",
+}
+hub_erp_setup_steps = ["acme_custom.parts.setup.run"]
+hub_erp_module_access = {
+	"All": ["Desk", "Contacts", "Communication", "Utilities"],
+	"Sales User": ["Selling", "CRM", "FCRM"],
+	"Stock User": ["Stock"],
+	"System Manager": ["Setup", "Core", "Users", "Custom", "Acme Custom"],
+}
+hub_erp_first_name_usernames = True
+hub_erp_app_drawer_entries = ["acme_custom.tiles.drawer_entries"]
 ```
 
 | Key | Kind | Used by | What it is |
@@ -51,22 +84,36 @@ hub_erp_email_account = "Acme Outgoing"
 | `hub_erp_client_id` | one value | `setup.apply` with `hub_url` | The OAuth Client's name. It is the Hub's `Auth:Erp:ClientId` |
 | `hub_erp_client_name` | one value | `setup.apply` with `hub_url` | The OAuth Client's app name: the Hub's name |
 | `hub_erp_email_account` | one value | `email.apply_email` with an SMTP host | The name of the outgoing Email Account |
+| `hub_erp_company` | dict | `site_setup.run` | The setup wizard's answers: `company_name`, `company_abbr` (at most 10 characters), `country`, `currency`, `time_zone` and `language_code` (a Frappe language code such as `en`). All six are needed |
+| `hub_erp_setup_steps` | list, in order | `site_setup.run` | The company app's own setup steps, as dotted paths. Each is a function that takes the environment (a mapping) and returns a line for the log, or None. They run after this app's steps (see "Site setup"). None: no company steps |
+| `hub_erp_module_access` | dict of lists | `module_access` | Each role, and the modules it shows (the lines of each app's `modules.txt`). `All` lists the modules every user sees. List a module only System Manager should see under `System Manager`, so setup does not report it as unmapped. None: nothing here changes a user's modules (see "Module access") |
+| `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
+| `hub_erp_app_drawer_entries` | list, in order | `app_drawer` | Dotted paths of functions that take no argument and return the company's entries for `frappe.apps.get_apps` (see "App drawer"). None: no entries |
 
 Frappe gathers a hook key from every installed app, in install order. For a list key, this app takes
-the values of every app together, each once. For a one-value key, the last installed app wins, which
-is the company app. A function that needs a key that no app sets stops with
-`Set <key> in the company app's hooks.py.`, before it changes anything.
+the values of every app together, each once; the setup steps and the drawer entries keep that order,
+then each app's own order. For a one-value key, the last installed app wins, which is the company
+app. A dict key is read field by field: each field of `hub_erp_company` is the last installed app's,
+and each role of `hub_erp_module_access` has the modules of every app together. Give a dict's lists
+as lists, not sets. A function that needs a key that no app sets stops with
+`Set <key> in the company app's hooks.py.` (for `hub_erp_company`, `Set <field>, ... in
+hub_erp_company in the company app's hooks.py.`), before it changes anything.
 
 Frappe's own hooks follow Frappe's rules:
 
-- **`doc_events` all run.** This app's User `before_validate` gives the Person id. The company app may
-  add its own handlers for User; both run.
+- **`doc_events` all run.** This app's User `before_validate` gives the Person id and, with
+  `hub_erp_first_name_usernames`, the username; its User `validate` sets the blocked modules. The
+  company app may add its own handlers for User; all run.
+- **`boot_session`, `extend_bootinfo`, `after_migrate`, `before_request`, `before_job` and
+  `app_include_js` all run,** this app's first, since the company app installs after it.
 - **Templates: the last installed app wins.** This app's `templates/emails/login_with_email_link.html`
   replaces Frappe's. A company app that ships the same path replaces this app's. After a Frappe
   upgrade, compare it with Frappe's.
-- **`override_whitelisted_methods` has one winner,** the app that loads last. This app overrides no
-  method today. When a later Hub Core version does, and the company app overrides the same method,
-  only the company app's function runs: it must call this app's function itself.
+- **`override_whitelisted_methods` has one winner,** the app that loads last. This app owns two
+  methods: `frappe.apps.get_apps` (`app_drawer.app_brands.get_branded_apps`) and
+  `erpnext_s3_integration.api.get_file` (`s3.private_files.get_file`). The company app must not
+  override either. One that does replaces this app's function, so its own must call this app's
+  function itself. To add drawer entries, use `hub_erp_app_drawer_entries` instead.
 
 ## Site defaults
 
@@ -87,7 +134,184 @@ A company that wants the pop-up, or CRM's "About", must not install hub_erp, or 
 its own app after hub_erp's `after_migrate` (its hook runs later, since the company app installs after
 hub_erp).
 
-## Run it
+## Site setup
+
+`site_setup.run.run` brings a site to the state the company app's hooks and the environment describe.
+The company's site setup script runs it after it makes the site and installs the apps:
+
+```sh
+bench --site <site> execute hub_erp.site_setup.run.run
+```
+
+It first reads and checks every setting it needs: `hub_erp_company`, the brand keys, the S3 keys
+(only with the S3 app installed), the Hub's known API pair, the module map and the list of company
+steps. A missing or wrong one stops it before it changes anything. Then it runs, in this order:
+
+| Order | Step | Does |
+| --- | --- | --- |
+| 1 | `site_setup/wizard.py` | Finishes Frappe's first-run wizard with Frappe's own `setup_complete`: language, time zone, country, currency and the Company, from `hub_erp_company`. The fiscal year is the calendar year of the day it runs, and the chart of accounts is `Standard`. A site that finished it is left alone |
+| 2 | `onboarding/` | Onboarding off: the step boxes on a module's page, and form tours. The wizard turns it on, so this runs after it, every time |
+| 3 | `help_menu/` | Hides the Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
+| 4 | `branding/` | The brand (see "Brand") |
+| 5 | `hub_api/` | The Hub's API user and its role (see "Run the front door") |
+| 6 | `module_access/` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
+| 7 | `s3/` | With the S3 app installed and `S3_BUCKET` set: the bucket. Without the app: skipped, and it says so |
+| 8 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
+
+Each step changes only what differs, so a second run changes nothing. The wizard runs once per site,
+so a change to `hub_erp_company` does not reach a site that finished it: change the Company in
+ERPNext. A company step must keep the same rule: read and check its settings first, and change only
+what differs.
+
+Progress goes to stderr. The only line on stdout is `HUB_API_PAIR <key> <secret>`, printed when the Hub
+API user got a new key; the setup script writes it to the Hub's `Auth:Erp:ApiKey` and
+`Auth:Erp:ApiSecret`. On any failure the run undoes its unsaved changes, prints the error and exits
+with status 1. The setup wizard saves its own work, so a run that fails after it leaves the wizard done.
+
+## Brand
+
+`branding/` puts the company's name and logo where Frappe shows its own: System Settings and Website
+Settings' app name (the page title and the "Login to" heading), the logo as Website Settings' logo,
+splash, banner and favicon, and as Navbar Settings' logo. With Frappe CRM installed, FCRM Settings'
+brand name, logo and favicon too. The standard email footer ("Sent via ERPNext") goes off, and the
+website footer ("Built on Frappe") becomes "© <name>".
+
+The logo File is found by its content, not its name (Frappe stores `acme-logo.png` as
+`acme-logo4343a0.png`), so a second run inserts no File and makes no upload. The brand comes from the
+environment keys `BRAND_NAME`, `BRAND_LOGO_FILE` and `BRAND_LOGO_PATH` (see "Environment keys").
+
+## Frappe's own links
+
+The company's users see no link to Frappe's documents, forum, support or code. Two parts:
+
+- Site setup hides the Help menu rows (`help_menu/`) and turns onboarding off (`onboarding/`).
+- `public/js/hide_frappe_links.js` (hook `app_include_js`) patches the Desk in the browser. It drops
+  About and Frappe Support from the avatar menu on the Apps screen (`/desk`), where Frappe writes them
+  into `desktop.js` with no setting; empties the sidebar Help row's per-page docs links
+  (`frappe.help.help_links`); and stops Desk drawing the docs links it reads from `documentation` on a
+  DocType and `documentation_url` on a field and a Report: the Documentation row of a form, list, board
+  and report menu, the Documentation button of an empty list, and the help icon and "View
+  Documentation" card beside a field or table. It changes none of those values, so saving a DocType or
+  a Report keeps them. Last, it takes links to Frappe and ERPNext hosts out of the page as it is drawn,
+  for the ones written into a field's own text (a "Learn more" link goes, any other becomes plain
+  text). Text being edited is left alone.
+
+The script leans on how Frappe 16 builds those screens and patches no Frappe file. After a Frappe
+upgrade, open the Apps screen's avatar menu, a form's menu (Item), a report's menu, an empty list and a
+field and a table with a help icon, and check no Frappe link is back. CRM (`/crm`) is not covered.
+The script is a public file of this app, so the image runs `bench build --app hub_erp` (see "Install
+it in the ERPNext image").
+
+## Module access
+
+ERPNext has no link from a role to the modules it shows. `module_access/` adds one, from the company
+app's `hub_erp_module_access`: each user sees the modules of their roles, plus the modules of `All`,
+and every other module is blocked for them (`User.block_modules`, which the dock, sidebars,
+workspaces, desktop icons and dashboards honor). System Manager sees everything. This is navigation
+only: roles and DocType permissions are still the lock on the data.
+
+A user sees the union of all their roles. A module that no role lists is blocked for everyone but
+System Manager, and setup prints `Module access: no rule for ...`. Add it to the map to show it to a
+role, or list it under `System Manager` to keep it for System Manager without the message.
+
+When it applies:
+
+- Every time a User is saved (`doc_events` User `validate`), so the rows save with the user. It runs
+  after Frappe's own `validate`, which has copied a Role Profile's roles into the user. Saving a Role
+  Profile saves every user on it, so a role change through a profile reaches the modules too.
+- Site setup and every `bench migrate` (`after_migrate`) apply it to every enabled user, and save only
+  the users whose blocked modules differ. A change to the map reaches the users on the next update.
+- Administrator and Guest are never touched.
+- **A Module Profile loses.** Frappe copies the profile's rows into the user in the same `validate`,
+  then the map replaces them.
+
+With no `hub_erp_module_access`, none of this runs: each user keeps the blocked modules they have, and a
+Module Profile works as Frappe made it.
+
+## Usernames
+
+With `hub_erp_first_name_usernames = True`, a new user's username is their first name in lower case,
+letters only (`alan`), not Frappe's `alan_rice`. A user added later whose first name is taken gets the
+first name + the first letter of the last name (`timt`); if that clashes too, the next letters of the
+last name, then a number. The user who holds the first name keeps it. Only the first word of
+first_name counts, and accents drop (`José` is `jose`). A username typed by hand on a new user is
+kept. Administrator, Guest and `hub-api@erp.invalid` are left alone. The rule is
+`usernames/username_rule.py`; the User `before_validate` hook is `usernames/apply.give_username`.
+
+The hook names only new users. For a site that already has users when the company turns the rule on,
+`usernames/apply.py` has two functions that the company runs once, from a patch of its own app:
+`split_existing_names` splits a first_name that holds a whole name (`Alan Rice` is `Alan` and
+`Rice`), and `apply_to_all_users` gives every user the username of the rule. Where two or more users
+share a first name, each gets first name + last initial (`timw`, `timt`). Neither changes a user's id
+(the email), roles or Person id. hub_erp runs neither by itself.
+
+## S3
+
+`s3/` works with Solufy's S3 app, `erpnext_s3_integration`, which sends attachments and backups to a
+bucket. The company installs that app: it lists it in its `apps.json` (pinned to one commit, because
+the fixes below lean on its code) and installs it on the site. On a bench or site without it, `s3/`
+does nothing and raises no error: setup skips the bucket and says so, the request and job hooks do
+nothing, and a call to the S3 app's `get_file` answers 404.
+
+With the app installed and `S3_BUCKET` set, setup writes the bucket into S3 Integration Settings, with
+attachments and daily backups to S3 and "delete from S3 on file delete" on. Without `S3_BUCKET`, files
+stay on the site's volume; prod prints a warning.
+
+The S3 app's source is not ours, so `s3/` fixes three of its behaviours from outside, wired in
+`hooks.py`:
+
+- **No ACL on uploads** (`s3/object_acl.py`). The app adds `x-amz-acl: public-read` to every public
+  File. Backblaze B2 takes an ACL on PutObject only when it equals the bucket's own, and a private
+  bucket gets a reply with no status line, which botocore reports as "Connection was closed before we
+  received a valid response". `object_acl.install()` wraps `S3Client.setup_client` so the client it
+  builds drops `ACL` from `PutObject` and `CreateMultipartUpload`. Public and private files both
+  upload with no ACL, and the bucket's own setting decides who reads them. Keep the bucket private:
+  backups are in it.
+- **Guest cannot read a private file** (`s3/private_files.py`). `/s3/<key>` reaches
+  `erpnext_s3_integration.api.get_file` (allowed for Guest), whose test for a private file is
+  `not frappe.session.user`. A visitor who is not signed in is the user `"Guest"`, so it let them
+  through to a presigned link. `override_whitelisted_methods` points that method at a wrapper that
+  refuses a private file to Guest, then calls the S3 app's own method.
+- **A shared object stays** (`s3/shared_objects.py`). With "delete from S3 on file delete" on, the app
+  deletes a File's object when the File is deleted, and does not look for other Files with the same
+  `file_url`. Its keys come from the file's name and content, so an amended document's copied
+  attachments, or one file attached twice, share one object. `shared_objects.install()` wraps the app's
+  File `on_trash` so the object stays while another File has the same `file_url`.
+
+Frappe serves hooks from its Redis cache, so no process can count on importing `hooks.py`: `hooks.py`
+runs both `install()` functions from `before_request` and `before_job`, and site setup runs them
+before its first step. After an update of the S3 app, check the three again.
+
+## App drawer
+
+`app_drawer/` renames ERPNext's entry in the apps screen and the app switcher to **ERP**, and gives
+ERP and CRM the Hub's icons: Lucide's `boxes` and `users` as a white glyph on the Hub launcher's tile
+colour (`public/images/app_drawer/`, with Lucide's ISC licence). It does not edit ERPNext or CRM, and it
+keeps each entry's route and permission check. An app that is not in `APP_BRANDS`
+(`app_drawer/app_brands.py`) keeps its own entry.
+
+| Where the drawer reads the list | How it is covered |
+| --- | --- |
+| `frappe.boot.app_data` (apps screen, app switcher) | `boot_session` hook |
+| `frappe.apps.get_apps` (the whitelisted method, `/apps`) | `override_whitelisted_methods`: `get_branded_apps` |
+
+Two reads are not covered, because Frappe has no hook for them:
+
+- `frappe.boot.apps_data.apps`, which only the first-run setup wizard's intro draws. Site setup
+  finishes that wizard in code, so nobody sees it.
+- The `app_data` Frappe sends back after a workspace is saved, deleted or restored in the desk
+  (`workspace_payload`). The drawer shows ERPNext's own name and logo again until the page reloads.
+
+**The company's own entries.** This app owns the `get_apps` override, so the company app adds its
+entries through `hub_erp_app_drawer_entries`: each function there takes no argument and returns a list
+of entries shaped like `get_apps`'s own (`name`, `title`, `logo`, `route`), only the ones the signed-in
+user may open. `get_branded_apps` returns Frappe's entries, branded, then each function's entries in
+order. For the boot's `app_data`, the company app uses Frappe's own `extend_bootinfo` or
+`boot_session` hook: every app's runs.
+
+The icons are public files of this app, so the image runs `bench build --app hub_erp`.
+
+## Run the front door
 
 Each function is `bench --site <site> execute hub_erp.front_door.<module>.<function>`. A failure prints
 its message and exits with status 1. Progress goes to stderr.
@@ -103,14 +327,10 @@ Run `apply` in two stages, so nothing points at the Hub before it is live. First
 `client_secret` only. Then, when the Hub is live, again with `hub_url` and `desk_url`. When the ERP
 moves to another host, run `apply` again with the new `erp_url`.
 
-The Hub's API user is not a `bench execute` function. The company's site setup calls it, and writes
-a new key pair it returns into the Hub's settings (`Auth:Erp:ApiKey`, `Auth:Erp:ApiSecret`):
-
-```python
-from hub_erp.hub_api.hub_api_user import ensure_hub_api_user, load_known_pair
-
-pair = ensure_hub_api_user(load_known_pair(os.environ))  # None when the known pair is still the user's
-```
+The Hub's API user is not a function of its own. Site setup (`site_setup.run.run`, step 5) makes it,
+and prints a new key pair on stdout as `HUB_API_PAIR <key> <secret>`, for the setup script to write
+into the Hub's settings (`Auth:Erp:ApiKey`, `Auth:Erp:ApiSecret`). With the known pair in
+`HUB_API_KEY` and `HUB_API_SECRET` still the user's, it keeps it and prints nothing.
 
 The role `Hub User Manager` has no desk access. It may read, create and change User at permission
 level 0, and read User at level 1, because the User roles table is a level 1 field. Each run sets those
@@ -126,7 +346,15 @@ line. Each one comes from an `ERPNEXT_<NAME>` key of `secrets/<env>.env`, passed
 | --- | --- | --- |
 | `HUB_ERP_ENV` | `email.apply_email` | `dev` or `prod`: which `secrets/<env>.env` the settings came from. Dev may leave the SMTP keys empty |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SENDER` | `email.apply_email` | The mail server. Prod needs all five. Dev with `SMTP_HOST` empty makes no Email Account |
-| `HUB_API_KEY`, `HUB_API_SECRET` | `load_known_pair` | The API pair the Hub holds now, if any |
+| `HUB_API_KEY`, `HUB_API_SECRET` | `load_known_pair`, `site_setup.run` | The API pair the Hub holds now, if any |
+| `BRAND_NAME`, `BRAND_LOGO_FILE` | `site_setup.run` (brand) | The company's name and the logo's file name, from the company's `brand/brand.env`. Both needed |
+| `BRAND_LOGO_PATH` | `site_setup.run` (brand) | Where the setup script copied the logo inside the container. Needed |
+| `S3_BUCKET` | `site_setup.run` (S3) | The bucket for attachments and backups. Empty: files stay on the site's volume (prod warns). Read only with the S3 app installed |
+| `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `site_setup.run` (S3) | The bucket's endpoint, region and key. Needed when `S3_BUCKET` is set |
+
+The brand keys are not secrets: the setup script reads them from the company's `brand/` folder, not
+from `secrets/<env>.env`. A missing key stops setup with its name: `ERPNEXT_<NAME> must be set in
+secrets/<env>.env.`, or `<NAME> is empty.` for a brand key.
 
 ## Install it in the ERPNext image
 
@@ -224,7 +452,7 @@ and each test patches what it needs.
 
 ```sh
 cd erp-app/hub_erp
-python -m venv .venv && .venv/bin/pip install pytest jinja2
+python -m venv .venv && .venv/bin/pip install pytest jinja2 botocore
 .venv/bin/python -m pytest
 ```
 
@@ -241,8 +469,9 @@ erp-app/
     conftest.py               puts a mock in place of frappe when it is not installed
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/
+      public/                 the Desk script and the app drawer icons, served at /assets/hub_erp/
       hub_erp/                the Frappe Module "Hub ERP" (an empty package Frappe needs)
-      <feature>/              front_door, hub_api, site_defaults, shared
+      <feature>/              front_door, hub_api, site_setup, branding, module_access, s3, ...
         <thing>.py            the code
         types/<type_name>.py  the feature's types, one type per file
         __tests__/test_<thing>.py

@@ -3,7 +3,7 @@ name = "hub_erp"
 authors = [
     { name = "Hub Core" }
 ]
-description = "The ERP side of the Hub: ERPNext as the front door, the Person id, and the Hub's API user"
+description = "The ERP side of the Hub: ERPNext as the front door, the Person id, the Hub's API user, and site setup"
 requires-python = ">=3.14"
 readme = "README.md"
 dynamic = ["version"]
@@ -13,6 +13,7 @@ dependencies = []
 test = [
     "pytest>=8",
     "jinja2",
+    "botocore",
 ]
 
 [build-system]

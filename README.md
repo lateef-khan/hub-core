@@ -346,8 +346,11 @@ Chatwoot inside) that each release pushes. The same `read:packages` token logs i
 
 The ERP's side of the ERP sign-in is a Frappe app, `hub_erp`: a UUID Person id for every ERP user, the
 ERP as the OpenID Connect issuer with the Hub's OAuth Client, email-link sign-in at a short `/signin`
-address, and the Hub's API user. The company's own Frappe app sets the company values (the roles, the
-client id and name, the email account name) as `hub_erp_*` keys in its `hooks.py`. The company's
+address, and the Hub's API user. It also sets up the rest of the site from code: the setup wizard, the
+brand, Frappe's own links hidden, each user's modules by role, first-name usernames, the S3 bucket and
+the app drawer, then the company app's own setup steps. The company's own Frappe app sets the company
+values (the roles, the client id and name, the email account name, the Company, the module map, its
+setup steps) as `hub_erp_*` keys in its `hooks.py`. The company's
 ERPNext image copies the app from `ghcr.io/lateef-khan/hub-erp:<version>`, a files-only image that each
 release pushes, with the same `read:packages` token. See
 [erp-app/hub_erp/README.md](erp-app/hub_erp/README.md).
