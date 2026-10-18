@@ -26,6 +26,7 @@ copies it from a files-only image at build time.
 | `front_door/sign_in_link.py` | The email-link email carries `<site>/signin?key=...`. `templates/emails/login_with_email_link.html` and a `website_redirects` rule in `hooks.py` send `/signin` to Frappe's `login_via_key` |
 | `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
+| `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `shared/` | `ensure_document`, `entry_point` (for `bench execute`), the environment reader and the hook reader |
 
 Everything it changes in ERPNext is made by its code, never by hand, and a second run changes nothing.
@@ -66,6 +67,25 @@ Frappe's own hooks follow Frappe's rules:
 - **`override_whitelisted_methods` has one winner,** the app that loads last. This app overrides no
   method today. When a later Hub Core version does, and the company app overrides the same method,
   only the company app's function runs: it must call this app's function itself.
+
+## Site defaults
+
+`hooks.py` runs `site_defaults.apply_site_defaults` as `after_install` and `after_migrate`, so there is
+no step to run by hand. It changes two things, and a second run saves nothing:
+
+- **No update pop-up.** System Settings `disable_system_update_notification` is set to on. Frappe
+  then shows no "New updates are available" pop-up to System Managers
+  (`frappe.utils.change_log.check_for_update`, the scheduler job). Only that one field is written,
+  so this works on a new site before the setup wizard, when `language` and `time_zone` are still empty.
+- **No "About" in CRM's menu.** Only when the `crm` app is installed: in FCRM Settings, the
+  `dropdown_items` row with `name1` = `about` and `is_standard` set (CRM v1.87.0, `crm/hooks.py`
+  `standard_dropdown_items`) gets its `hidden` box checked. Other rows are left as they are. With no
+  CRM, or no such row, it does nothing and raises no error. CRM's own migrate keeps the box as set.
+  When CRM is installed after hub_erp, the box is set on the next `bench migrate`.
+
+A company that wants the pop-up, or CRM's "About", must not install hub_erp, or must undo the setting in
+its own app after hub_erp's `after_migrate` (its hook runs later, since the company app installs after
+hub_erp).
 
 ## Run it
 
@@ -222,7 +242,7 @@ erp-app/
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/
       hub_erp/                the Frappe Module "Hub ERP" (an empty package Frappe needs)
-      <feature>/              front_door, hub_api, shared
+      <feature>/              front_door, hub_api, site_defaults, shared
         <thing>.py            the code
         types/<type_name>.py  the feature's types, one type per file
         __tests__/test_<thing>.py

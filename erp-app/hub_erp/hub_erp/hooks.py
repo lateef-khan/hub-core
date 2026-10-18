@@ -33,3 +33,7 @@ doc_events = {
 		"before_validate": "hub_erp.front_door.person_id.give_person_id",
 	}
 }
+
+# Site defaults every company wants (site_defaults/site_defaults.py): no update pop-up, and CRM's "About" hidden.
+after_install = "hub_erp.site_defaults.site_defaults.apply_site_defaults"
+after_migrate = "hub_erp.site_defaults.site_defaults.apply_site_defaults"
