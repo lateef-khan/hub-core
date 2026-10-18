@@ -12,9 +12,10 @@ from hub_erp.purchasing.settings import apply_defaults
 ERPNEXT_APP = "erpnext"
 
 
-def apply_purchasing() -> None:
-	"""The `after_install` and `after_migrate` hook for the purchasing settings."""
+def apply_purchasing() -> list[str]:
+	"""The `after_install` and `after_migrate` hook for the purchasing settings, and a site setup step.
+	Returns the defaults it wrote."""
 	if ERPNEXT_APP not in frappe.get_installed_apps():
-		return
+		return []
 	apply_custom_fields()
-	apply_defaults()
+	return apply_defaults()

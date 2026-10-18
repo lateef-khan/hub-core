@@ -150,7 +150,8 @@ hub_erp).
 The first part of the supplier and purchase order work. It only adds fields and settings. The jobs that
 read them come in later releases, and every field says so in its description. No ERPNext field is hidden
 or changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
-on a site with ERPNext, and a second run changes nothing a user set.
+on a site with ERPNext, and site setup runs it again after the setup wizard (see "Site setup"). A second
+run changes nothing a user set.
 
 - **Order cycle on Supplier Group.** `order_every_weeks` (empty or 0: no cycle), `order_weekday`,
   `order_start_date`, and the read-only `last_order_date` and `next_order_date`. A user makes the groups
@@ -193,13 +194,14 @@ company steps. A missing or wrong one stops it before it changes anything. Then 
 | --- | --- | --- |
 | 1 | `site_setup/wizard.py` | Finishes Frappe's first-run wizard with Frappe's own `setup_complete`: language, time zone, country, currency and the Company, from `hub_erp_company`. The fiscal year is the one that holds the day it runs: it starts on `fiscal_year_start` and ends the day before the next start (default: the calendar year). The chart of accounts is `chart_of_accounts` (default `Standard`). A site that finished it is left alone |
 | 2 | `onboarding/` | Onboarding off: the step boxes on a module's page, and form tours. The wizard turns it on, so this runs after it, every time |
-| 3 | `help_menu/` | Hides the Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
-| 4 | `branding/` | The brand (see "Brand") |
-| 5 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see "External apps"). Without it: the record holds no app |
-| 6 | `hub_api/` | The Hub's API user and its role (see "Run the front door") |
-| 7 | `module_access/` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
-| 8 | `s3/` | With the S3 app installed and `S3_BUCKET` set: the bucket. Without the app: skipped, and it says so |
-| 9 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
+| 3 | `purchasing/` | On a site with ERPNext: the purchasing fields and defaults (see "Purchasing settings"). The wizard makes the "Material Issue" Stock Entry Type, so this runs after it |
+| 4 | `help_menu/` | Hides the Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
+| 5 | `branding/` | The brand (see "Brand") |
+| 6 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see "External apps"). Without it: the record holds no app |
+| 7 | `hub_api/` | The Hub's API user and its role (see "Run the front door") |
+| 8 | `module_access/` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
+| 9 | `s3/` | With the S3 app installed and `S3_BUCKET` set: the bucket. Without the app: skipped, and it says so |
+| 10 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
 
 Each step changes only what differs, so a second run changes nothing. The wizard runs once per site,
 so a change to `hub_erp_company` does not reach a site that finished it: change the Company in

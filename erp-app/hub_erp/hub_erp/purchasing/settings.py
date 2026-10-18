@@ -33,8 +33,7 @@ SCALAR_DEFAULTS = {
 def validate_buying_settings(settings, method=None) -> None:
 	"""The `validate` hook of Buying Settings: the months are above 0, the tolerance is not below 0."""
 	for fieldname, label in (("usage_months", _("Usage months")), ("cover_months", _("Cover months"))):
-		value = settings.get(fieldname)
-		if value is not None and value <= 0:
+		if (settings.get(fieldname) or 0) <= 0:
 			frappe.throw(_("{0} must be more than 0.").format(label))
 	tolerance = settings.get("pi_price_tolerance")
 	if tolerance is not None and tolerance < 0:

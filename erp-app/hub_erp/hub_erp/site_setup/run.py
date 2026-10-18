@@ -31,6 +31,7 @@ from hub_erp.hub_api.types.api_pair import ApiPair
 from hub_erp.module_access.apply import MAP_KEY, module_map, site_modules, unmapped_modules
 from hub_erp.module_access.apply import apply_to_all_users as apply_module_access
 from hub_erp.onboarding.onboarding import turn_off_onboarding
+from hub_erp.purchasing.apply import apply_purchasing
 from hub_erp.s3.bucket import S3_APP, apply_s3_settings, s3_app_installed
 from hub_erp.s3.object_acl import install as strip_object_acl
 from hub_erp.s3.s3_settings import load_s3_settings
@@ -77,6 +78,7 @@ def setup_site(environ: Mapping[str, str]) -> ApiPair | None:
 	else:
 		_say("Setup wizard: the site finished it already.")
 	_say(f"Onboarding: {'turned off' if turn_off_onboarding() else 'off already'}.")
+	_say(f"Purchasing: set the defaults of {_names(apply_purchasing())}.")
 	_say(f"Help menu: hid {_names(hide_frappe_help_items())}.")
 	_say(f"Brand: {brand.name}; saved {_names(apply_brand(brand))}.")
 	saved = apply_external_apps(external_apps)
