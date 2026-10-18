@@ -22,6 +22,8 @@ import frappe
 
 from hub_erp.branding.apply_brand import apply_brand
 from hub_erp.branding.brand import load_brand
+from hub_erp.external_apps.app_list import load_external_apps
+from hub_erp.external_apps.apply_external_apps import apply_external_apps
 from hub_erp.help_menu.help_menu import hide_frappe_help_items
 from hub_erp.hub_api.hub_api_user import ensure_hub_api_user, load_known_pair
 from hub_erp.hub_api.rights import USER
@@ -59,6 +61,7 @@ def setup_site(environ: Mapping[str, str]) -> ApiPair | None:
 	# company app's hooks costs nothing.
 	company = load_company_settings()
 	brand = load_brand(environ)
+	external_apps = load_external_apps()
 	with_s3 = s3_app_installed()
 	s3_settings = load_s3_settings(environ) if with_s3 else None
 	known_pair = load_known_pair(environ)
@@ -76,6 +79,10 @@ def setup_site(environ: Mapping[str, str]) -> ApiPair | None:
 	_say(f"Onboarding: {'turned off' if turn_off_onboarding() else 'off already'}.")
 	_say(f"Help menu: hid {_names(hide_frappe_help_items())}.")
 	_say(f"Brand: {brand.name}; saved {_names(apply_brand(brand))}.")
+	saved = apply_external_apps(external_apps)
+	_say(
+		f"External apps: {', '.join(app.title for app in external_apps) or 'none'}; {'saved' if saved else 'already set'}."
+	)
 	pair = ensure_hub_api_user(known_pair)
 	_say(f"Hub API user {USER}: {'made a new key' if pair else 'kept its key'}.")
 	if roles_modules:

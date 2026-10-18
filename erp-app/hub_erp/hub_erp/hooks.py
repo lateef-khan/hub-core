@@ -18,7 +18,7 @@ app_license = "mit"
 #   hub_erp_setup_steps    the company app's own setup steps, run after hub_erp's (site_setup/run.py)
 #   hub_erp_module_access  the modules each role shows (module_access/); none: users' modules are left alone
 #   hub_erp_first_name_usernames  True: a new user's username is their first name (usernames/)
-#   hub_erp_app_drawer_entries    functions that add the company's entries to `get_apps` (app_drawer/)
+#   hub_erp_external_apps  the apps the drawer opens in a frame inside ERPNext (external_apps/)
 
 # The "Login with email link" email carries `/signin?key=...`, not Frappe's own `/api/method/...` address
 # (front_door/sign_in_link.py, and the email template in templates/emails/). The redirect sends the visitor,
@@ -62,7 +62,7 @@ after_migrate = [
 
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the
 # Hub's icons (app_drawer/). `boot_session` brands the boot's `app_data`; the override brands `get_apps`
-# and adds the company app's `hub_erp_app_drawer_entries`.
+# and adds the external apps the user may open.
 # The second override refuses a signed-out visitor the private files that are in S3 (s3/private_files.py).
 # hub_erp owns both methods: an app that loads later and overrides one replaces hub_erp's (see the README).
 boot_session = "hub_erp.app_drawer.app_brands.extend_boot"
@@ -71,9 +71,15 @@ override_whitelisted_methods = {
 	"erpnext_s3_integration.api.get_file": "hub_erp.s3.private_files.get_file",
 }
 
-# Hides Frappe's own links from the Desk (About, Frappe Support, documentation); site setup hides the
-# Help menu rows (help_menu/). See "Frappe's own links" in the README.
-app_include_js = ["/assets/hub_erp/js/hide_frappe_links.js"]
+# The apps ERPNext opens in a frame (`hub_erp_external_apps`, such as Desk) get their own tiles in the same
+# drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after Frappe reads
+# the cached boot, so a change to the list reaches a signed-in user on the next load.
+extend_bootinfo = "hub_erp.external_apps.apps.extend_boot"
+
+# Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
+# signs the user out (see "External apps" in the README). The other hides Frappe's own links (About, Frappe
+# Support, documentation); site setup hides the Help menu rows (help_menu/). See "Frappe's own links".
+app_include_js = ["/assets/hub_erp/js/sign_out_fan_out.js", "/assets/hub_erp/js/hide_frappe_links.js"]
 
 # Uploads to S3 go up with no ACL (s3/object_acl.py), and deleting a File keeps an S3 object another File
 # still uses (s3/shared_objects.py). Both do nothing on a bench without the S3 app. Frappe serves hooks
