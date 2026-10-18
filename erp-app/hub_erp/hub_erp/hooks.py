@@ -48,15 +48,22 @@ doc_events = {
 			"hub_erp.usernames.apply.give_username",
 		],
 		"validate": "hub_erp.module_access.apply.set_blocked_modules",
-	}
+	},
+	"Item": {"validate": "hub_erp.item_suppliers.part_numbers.fill_supplier_part_numbers"},
 }
 
 # Site defaults every company wants (site_defaults/site_defaults.py): no update pop-up, and CRM's "About" hidden.
+# The same two hooks make the supplier fields of an Item (item_suppliers/apply.py). Its `validate` hook above
+# fills the Item's `supplier_part_numbers` from the Item Supplier rows.
 # `bench migrate` (every update) also applies the module map to the users that exist, so a change to the
 # company's `hub_erp_module_access` reaches them without anyone saving each user.
-after_install = "hub_erp.site_defaults.site_defaults.apply_site_defaults"
+after_install = [
+	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
+	"hub_erp.item_suppliers.apply.apply_item_suppliers",
+]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
+	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
 
