@@ -9,9 +9,8 @@ Each step leaves a record that already holds its value, so a second run saves no
 
 import frappe
 
-from hub_erp.shared.ensure_document import ensure_document
-
-SYSTEM_SETTINGS = {"disable_system_update_notification": 1}
+SYSTEM_SETTINGS = "System Settings"
+UPDATE_NOTIFICATION_OFF = "disable_system_update_notification"
 
 CRM_APP = "crm"
 CRM_SETTINGS = "FCRM Settings"
@@ -22,9 +21,19 @@ CRM_ABOUT_ITEM = "about"
 
 def apply_site_defaults() -> None:
 	"""The `after_install` and `after_migrate` hook of hub_erp."""
-	ensure_document("System Settings", "System Settings", SYSTEM_SETTINGS)
+	turn_off_update_notification()
 	if CRM_APP in frappe.get_installed_apps():
 		hide_crm_about()
+
+
+def turn_off_update_notification() -> bool:
+	"""Turns off the update pop-up. Returns True when it wrote. It writes the one field, not the whole
+	document: before the setup wizard System Settings has no language or time_zone, and a save of the
+	document fails Frappe's mandatory check."""
+	if frappe.db.get_single_value(SYSTEM_SETTINGS, UPDATE_NOTIFICATION_OFF):
+		return False
+	frappe.db.set_single_value(SYSTEM_SETTINGS, UPDATE_NOTIFICATION_OFF, 1)
+	return True
 
 
 def hide_crm_about() -> bool:
