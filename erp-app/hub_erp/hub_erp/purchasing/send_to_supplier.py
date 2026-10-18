@@ -60,8 +60,8 @@ def _send(po) -> dict[str, str]:
 		send_email=True,
 	)
 	sent = {"sent_to_supplier_on": now_datetime(), "sent_to_supplier_by": frappe.session.user}
-	# The PO stays as the user has it open: no new `modified`, so their next save raises no conflict.
-	po.db_set(sent, update_modified=False)
+	# A new `modified`, so a form opened before the send must reload before it can save over the stamp.
+	po.db_set(sent)
 	return {key: str(value) for key, value in sent.items()}
 
 

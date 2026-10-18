@@ -130,13 +130,13 @@ def test_with_no_fixed_account_frappe_picks_the_sender(site):
 	assert site.make.call_args.kwargs["sender"] is None
 
 
-def test_a_sent_po_is_stamped_with_the_time_and_the_user_and_keeps_its_modified_time(site):
+def test_a_sent_po_is_stamped_with_the_time_and_the_user_and_gets_a_new_modified_time(site):
 	po = _po()
 	stamp = _send(site, po)
 	(sent,), options = po.db_set.call_args
 	assert sent["sent_to_supplier_by"] == "buyer@example.com"
 	assert sent["sent_to_supplier_on"] is module.now_datetime.return_value
-	assert options == {"update_modified": False}
+	assert options.get("update_modified", True) is True
 	assert set(stamp) == {"sent_to_supplier_on", "sent_to_supplier_by"}
 
 

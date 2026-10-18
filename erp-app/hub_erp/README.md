@@ -522,7 +522,7 @@ first, then calls `hub_erp.purchasing.send_to_supplier.send_to_supplier`, which:
 3. mails it with `frappe.core.doctype.communication.email.make`: To = `po_email_to`, CC = `po_email_cc`,
    sender = the email address of Buying Settings' Fixed Outgoing Email Account when set, else the account
    Frappe picks;
-4. sets `sent_to_supplier_on` and `sent_to_supplier_by`, with no change to the PO's `modified`.
+4. sets `sent_to_supplier_on` and `sent_to_supplier_by` and gives the PO a new `modified`, so a form opened before the send must reload before it can save.
 
 A PO may be sent again: the form asks first, and a second send mails again and stamps again. Editing a
 sent draft is not blocked.
