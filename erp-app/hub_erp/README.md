@@ -33,6 +33,7 @@ copies it from a files-only image at build time.
 | `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
+| `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults (see "Purchasing settings") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
 | `help_menu/` | The Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page hidden (Navbar Settings) |
@@ -143,6 +144,37 @@ no step to run by hand. It changes two things, and a second run saves nothing:
 A company that wants the pop-up, or CRM's "About", must not install hub_erp, or must undo the setting in
 its own app after hub_erp's `after_migrate` (its hook runs later, since the company app installs after
 hub_erp).
+
+## Purchasing settings
+
+The first part of the supplier and purchase order work. It only adds fields and settings. The jobs that
+read them come in later releases, and every field says so in its description. No ERPNext field is hidden
+or changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
+on a site with ERPNext, and a second run changes nothing a user set.
+
+- **Order cycle on Supplier Group.** `order_every_weeks` (empty or 0: no cycle), `order_weekday`,
+  `order_start_date`, and the read-only `last_order_date` and `next_order_date`. A user makes the groups
+  and sets each group's cycle; nothing here names a supplier or a group. On save, `next_order_date` is
+  the first order day after `last_order_date` (the first one on or after `order_start_date` when there is
+  none): the `order_weekday` that is a whole number of `order_every_weeks` weeks from the first
+  `order_weekday` on or after `order_start_date`. It is empty while the cycle is not complete. The weekday
+  and start date are required when `order_every_weeks` is above 0. The rule is the plain function
+  `purchasing.order_cycle.next_order_date`, for the daily job that comes later to use.
+- **"Purchasing" section of Buying Settings**, after the last field ERPNext declares:
+
+| Field | Default | Is |
+| --- | --- | --- |
+| `stock_warehouse` | empty: the company's top warehouse | The warehouse, with the ones under it, that stock is counted in |
+| `usage_months` | 6 | Months of past outflow behind an item's monthly usage. Above 0 |
+| `cover_months` | 6 | Months of usage an order covers. Above 0 |
+| `usage_stock_entry_types` | one row, "Material Issue" | The Stock Entry Types that count as usage (child DocType `Usage Stock Entry Type`) |
+| `add_lead_time_demand` | off | Add the usage during an item's lead time to its order point |
+| `reminder_role` | "Purchase User" | The role whose users get the reminder bell |
+| `reminder_recipients` | none | The Users and Contacts who get the reminder email (child DocType `Reminder Recipient`) |
+| `pi_price_tolerance` | 5 (percent) | How far a supplier invoice price may be from the list. Not below 0 |
+
+A default goes in only where nobody decided yet: a number or check with no stored value (a saved 0 stays),
+a table with no row, an empty role. A type or role the site lacks waits for the next `bench migrate`.
 
 ## Site setup
 
@@ -538,8 +570,8 @@ erp-app/
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/
       public/                 the Desk scripts and the app drawer icons, served at /assets/hub_erp/
-      hub_erp/                the Frappe Module "Hub ERP": the external apps' DocTypes and page
-      <feature>/              front_door, hub_api, site_setup, branding, module_access, external_apps, ...
+      hub_erp/                the Frappe Module "Hub ERP": the external apps' and purchasing settings' DocTypes, and a page
+      <feature>/              front_door, hub_api, site_setup, branding, module_access, external_apps, purchasing, ...
         <thing>.py            the code
         types/<type_name>.py  the feature's types, one type per file
         __tests__/test_<thing>.py

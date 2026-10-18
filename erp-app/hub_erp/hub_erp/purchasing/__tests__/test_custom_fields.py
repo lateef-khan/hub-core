@@ -1,0 +1,33 @@
+# License: MIT
+
+from types import SimpleNamespace
+from unittest import mock
+
+import pytest
+
+from hub_erp.purchasing import custom_fields as module
+
+
+@pytest.fixture
+def site():
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "create_custom_fields") as create,
+	):
+		frappe.get_all.return_value = ["hub_erp_purchasing_section", "stock_warehouse"]
+		frappe.get_meta.return_value.fields = [
+			SimpleNamespace(fieldname=name)
+			for name in ("fixed_email", "buying_price_list", "hub_erp_purchasing_section", "stock_warehouse")
+		]
+		yield SimpleNamespace(frappe=frappe, create=create)
+
+
+def test_the_purchasing_section_goes_after_the_last_field_erpnext_declares(site):
+	module.apply_custom_fields()
+	fields = site.create.call_args.args[0][module.BUYING_SETTINGS]
+	assert fields[0]["fieldname"] == "hub_erp_purchasing_section"
+	assert fields[0]["insert_after"] == "buying_price_list"
+	assert all(
+		later["insert_after"] == earlier["fieldname"]
+		for earlier, later in zip(fields, fields[1:], strict=False)
+	)

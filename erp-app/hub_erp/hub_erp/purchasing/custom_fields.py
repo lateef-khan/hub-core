@@ -1,0 +1,153 @@
+# License: MIT
+"""The custom fields of the purchasing settings: the order cycle on Supplier Group, and the purchasing
+section on Buying Settings.
+
+Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
+declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
+A section goes after the last field ERPNext itself declares, so a field another app adds is not pushed
+around.
+"""
+
+import frappe
+from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+from hub_erp.purchasing.order_cycle import WEEKDAYS
+
+SUPPLIER_GROUP = "Supplier Group"
+BUYING_SETTINGS = "Buying Settings"
+LATER_RELEASE = "The job that uses this comes in a later release."
+
+
+def apply_custom_fields() -> None:
+	"""Makes the fields of both doctypes. Each section follows the last field ERPNext declares."""
+	create_custom_fields(
+		{
+			SUPPLIER_GROUP: after(supplier_group_fields(), last_native_field(SUPPLIER_GROUP)),
+			BUYING_SETTINGS: after(buying_settings_fields(), last_native_field(BUYING_SETTINGS)),
+		}
+	)
+
+
+def after(fields: list[dict], fieldname: str) -> list[dict]:
+	"""`fields` in a chain, the first after `fieldname` and each next one after the one before."""
+	chained = []
+	for field in fields:
+		chained.append({**field, "insert_after": fieldname})
+		fieldname = field["fieldname"]
+	return chained
+
+
+def last_native_field(doctype: str) -> str:
+	"""The fieldname of the last field the doctype's own definition declares, custom fields left out."""
+	custom = set(frappe.get_all("Custom Field", filters={"dt": doctype}, pluck="fieldname"))
+	return next(
+		df.fieldname for df in reversed(frappe.get_meta(doctype).fields) if df.fieldname not in custom
+	)
+
+
+def supplier_group_fields() -> list[dict]:
+	return [
+		{"fieldname": "hub_erp_order_cycle_section", "fieldtype": "Section Break", "label": "Order cycle"},
+		{
+			"fieldname": "order_every_weeks",
+			"fieldtype": "Int",
+			"label": "Order Every (Weeks)",
+			"description": "1 = every week, 2 = every other week, and so on. Empty or 0: this group has no order cycle.",
+		},
+		{
+			"fieldname": "order_weekday",
+			"fieldtype": "Select",
+			"label": "Order Weekday",
+			"options": "\n" + "\n".join(WEEKDAYS),
+			"mandatory_depends_on": "eval:doc.order_every_weeks > 0",
+			"description": "The day of the week the group is ordered on.",
+		},
+		{
+			"fieldname": "order_start_date",
+			"fieldtype": "Date",
+			"label": "Order Start Date",
+			"mandatory_depends_on": "eval:doc.order_every_weeks > 0",
+			"description": "The count of weeks starts on the first order weekday on or after this date.",
+		},
+		{
+			"fieldname": "last_order_date",
+			"fieldtype": "Date",
+			"label": "Last Order Date",
+			"read_only": 1,
+			"description": "Set when the purchase orders for the group are made. " + LATER_RELEASE,
+		},
+		{
+			"fieldname": "next_order_date",
+			"fieldtype": "Date",
+			"label": "Next Order Date",
+			"read_only": 1,
+			"description": "Worked out from the cycle on every save. Empty when the cycle is not complete.",
+		},
+	]
+
+
+def buying_settings_fields() -> list[dict]:
+	return [
+		{"fieldname": "hub_erp_purchasing_section", "fieldtype": "Section Break", "label": "Purchasing"},
+		{
+			"fieldname": "stock_warehouse",
+			"fieldtype": "Link",
+			"options": "Warehouse",
+			"label": "Stock Warehouse",
+			"description": "The warehouse, with all the warehouses under it, that purchasing counts stock in. "
+			"Empty: the company's top warehouse. " + LATER_RELEASE,
+		},
+		{
+			"fieldname": "usage_months",
+			"fieldtype": "Int",
+			"label": "Usage Months",
+			"default": "6",
+			"description": "How many months of past stock outflow make the monthly usage of an item. "
+			+ LATER_RELEASE,
+		},
+		{
+			"fieldname": "cover_months",
+			"fieldtype": "Int",
+			"label": "Cover Months",
+			"default": "6",
+			"description": "How many months of usage an order covers. " + LATER_RELEASE,
+		},
+		{
+			"fieldname": "usage_stock_entry_types",
+			"fieldtype": "Table MultiSelect",
+			"options": "Usage Stock Entry Type",
+			"label": "Usage Stock Entry Types",
+			"description": "The Stock Entry Types that count as usage. " + LATER_RELEASE,
+		},
+		{
+			"fieldname": "add_lead_time_demand",
+			"fieldtype": "Check",
+			"label": "Add Lead Time Demand",
+			"default": "0",
+			"description": "Add the usage during an item's lead time days to its order point. "
+			+ LATER_RELEASE,
+		},
+		{
+			"fieldname": "reminder_role",
+			"fieldtype": "Link",
+			"options": "Role",
+			"label": "Reminder Role",
+			"default": "Purchase User",
+			"description": "The users with this role get the reminder bell. " + LATER_RELEASE,
+		},
+		{
+			"fieldname": "reminder_recipients",
+			"fieldtype": "Table",
+			"options": "Reminder Recipient",
+			"label": "Reminder Recipients",
+			"description": "The Users and Contacts who get the reminder email. " + LATER_RELEASE,
+		},
+		{
+			"fieldname": "pi_price_tolerance",
+			"fieldtype": "Percent",
+			"label": "PI Price Tolerance",
+			"default": "5",
+			"description": "How far, in percent, a supplier's invoice price may be from the price list and "
+			"still be accepted. " + LATER_RELEASE,
+		},
+	]
