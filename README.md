@@ -412,7 +412,8 @@ ERP as the OpenID Connect issuer with the Hub's OAuth Client, email-link sign-in
 address, and the Hub's API user. It also sets up the rest of the site from code: the setup wizard, the
 brand, Frappe's own links hidden, each user's modules by role, first-name usernames, the S3 bucket, the
 app drawer and the external apps (Desk and the like, framed in ERPNext for their roles), then the company
-app's own setup steps. The company's own Frappe app sets the company values (the roles, the client id
+app's own setup steps. It adds a Supplier's PO email lists and a draft Purchase Order's "Send to
+supplier" button, which mails the supplier an Excel with no prices. The company's own Frappe app sets the company values (the roles, the client id
 and name, the email account name, the Company, the module map, its external apps, its setup steps) as
 `hub_erp_*` keys in its `hooks.py`. The company's
 ERPNext image copies the app from `ghcr.io/lateef-khan/hub-erp:<version>`, a files-only image that each

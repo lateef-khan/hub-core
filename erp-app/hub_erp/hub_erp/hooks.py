@@ -62,7 +62,7 @@ doc_events = {
 # Purchasing (purchasing/): a Supplier's PO email lists are checked on save. The Purchase Order form gets a
 # "Send to supplier" button, and the list and form show "Sent" for a draft that was sent. Frappe loads a
 # DocType's list script from each app in install order, so this one runs after ERPNext's and wraps its
-# indicator; the field and the button are made by `after_install` and `after_migrate` below.
+# indicator; the custom fields are made by `after_install` and `after_migrate` below.
 doctype_js = {"Purchase Order": "public/js/purchase_order.js"}
 doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
 
