@@ -33,7 +33,20 @@ def test_the_wizard_answers_are_the_company_apps_hub_erp_company():
 		currency="USD",
 		time_zone="America/Chicago",
 		language_code="en",
+		fiscal_year_start="01-01",
+		chart_of_accounts="Standard",
 	)
+
+
+def test_the_fiscal_year_start_and_chart_of_accounts_come_from_hub_erp_company_when_set():
+	loaded = _load({**COMPANY, "fiscal_year_start": "04-01", "chart_of_accounts": "Standard with Numbers"})
+	assert (loaded.fiscal_year_start, loaded.chart_of_accounts) == ("04-01", "Standard with Numbers")
+
+
+@pytest.mark.parametrize("start", ["4-1", "04/01", "13-01", "02-29", "April"])
+def test_a_fiscal_year_start_that_is_not_a_month_day_every_year_has_stops(start):
+	with pytest.raises(SetupError, match=f"^Set fiscal_year_start in hub_erp_company .* not '{start}'.$"):
+		_load({**COMPANY, "fiscal_year_start": start})
 
 
 def test_a_missing_or_empty_field_stops_and_names_every_one():

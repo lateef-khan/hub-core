@@ -7,7 +7,7 @@ saving most settings (System Settings among them) fails until then. This calls t
 site needs no browser.
 """
 
-from datetime import date
+from datetime import date, timedelta
 
 import frappe
 from frappe.desk.page.setup_wizard.setup_wizard import setup_complete
@@ -16,15 +16,13 @@ from hub_erp.shared.types.setup_error import SetupError
 from hub_erp.site_setup.company_settings import WHERE
 from hub_erp.site_setup.types.wizard_settings import WizardSettings
 
-# The wizard's default chart of accounts. Change it in ERPNext afterwards when the company needs another.
-CHART_OF_ACCOUNTS = "Standard"
-
 
 def build_wizard_args(settings: WizardSettings, language_name: str, today: date) -> dict[str, str]:
-	"""The form the wizard's last slide posts. The fiscal year is the calendar year of `today`.
+	"""The form the wizard's last slide posts. The fiscal year is the one that holds `today`.
 
 	The wizard takes the language's name ("English"), not its code ("en").
 	"""
+	fy_start, fy_end = fiscal_year(settings.fiscal_year_start, today)
 	return {
 		"language": language_name,
 		"country": settings.country,
@@ -32,10 +30,20 @@ def build_wizard_args(settings: WizardSettings, language_name: str, today: date)
 		"currency": settings.currency,
 		"company_name": settings.company_name,
 		"company_abbr": settings.company_abbr,
-		"chart_of_accounts": CHART_OF_ACCOUNTS,
-		"fy_start_date": f"{today.year}-01-01",
-		"fy_end_date": f"{today.year}-12-31",
+		"chart_of_accounts": settings.chart_of_accounts,
+		"fy_start_date": fy_start.isoformat(),
+		"fy_end_date": fy_end.isoformat(),
 	}
+
+
+def fiscal_year(start: str, today: date) -> tuple[date, date]:
+	"""The first and last day of the fiscal year that holds `today`, for a year that starts on `start`
+	("MM-DD"). It ends the day before the next start."""
+	month, day = (int(part) for part in start.split("-"))
+	first = date(today.year, month, day)
+	if first > today:
+		first = date(today.year - 1, month, day)
+	return first, date(first.year + 1, month, day) - timedelta(days=1)
 
 
 def complete_setup_wizard(settings: WizardSettings, today: date | None = None) -> bool:

@@ -84,7 +84,7 @@ hub_erp_app_drawer_entries = ["acme_custom.tiles.drawer_entries"]
 | `hub_erp_client_id` | one value | `setup.apply` with `hub_url` | The OAuth Client's name. It is the Hub's `Auth:Erp:ClientId` |
 | `hub_erp_client_name` | one value | `setup.apply` with `hub_url` | The OAuth Client's app name: the Hub's name |
 | `hub_erp_email_account` | one value | `email.apply_email` with an SMTP host | The name of the outgoing Email Account |
-| `hub_erp_company` | dict | `site_setup.run` | The setup wizard's answers: `company_name`, `company_abbr` (at most 10 characters), `country`, `currency`, `time_zone` and `language_code` (a Frappe language code such as `en`). All six are needed |
+| `hub_erp_company` | dict | `site_setup.run` | The setup wizard's answers: `company_name`, `company_abbr` (at most 10 characters), `country`, `currency`, `time_zone` and `language_code` (a Frappe language code such as `en`). All six are needed. Two more may be left out: `fiscal_year_start`, the month-day the fiscal year starts on (such as `04-01` for April to March; default `01-01`, a calendar year), and `chart_of_accounts`, an ERPNext chart name (default `Standard`) |
 | `hub_erp_setup_steps` | list, in order | `site_setup.run` | The company app's own setup steps, as dotted paths. Each is a function that takes the environment (a mapping) and returns a line for the log, or None. They run after this app's steps (see "Site setup"). None: no company steps |
 | `hub_erp_module_access` | dict of lists | `module_access` | Each role, and the modules it shows (the lines of each app's `modules.txt`). `All` lists the modules every user sees. List a module only System Manager should see under `System Manager`, so setup does not report it as unmapped. None: nothing here changes a user's modules (see "Module access") |
 | `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
@@ -149,7 +149,7 @@ steps. A missing or wrong one stops it before it changes anything. Then it runs,
 
 | Order | Step | Does |
 | --- | --- | --- |
-| 1 | `site_setup/wizard.py` | Finishes Frappe's first-run wizard with Frappe's own `setup_complete`: language, time zone, country, currency and the Company, from `hub_erp_company`. The fiscal year is the calendar year of the day it runs, and the chart of accounts is `Standard`. A site that finished it is left alone |
+| 1 | `site_setup/wizard.py` | Finishes Frappe's first-run wizard with Frappe's own `setup_complete`: language, time zone, country, currency and the Company, from `hub_erp_company`. The fiscal year is the one that holds the day it runs: it starts on `fiscal_year_start` and ends the day before the next start (default: the calendar year). The chart of accounts is `chart_of_accounts` (default `Standard`). A site that finished it is left alone |
 | 2 | `onboarding/` | Onboarding off: the step boxes on a module's page, and form tours. The wizard turns it on, so this runs after it, every time |
 | 3 | `help_menu/` | Hides the Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
 | 4 | `branding/` | The brand (see "Brand") |

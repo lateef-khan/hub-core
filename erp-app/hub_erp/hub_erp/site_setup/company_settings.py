@@ -7,7 +7,9 @@ change the Company and System Settings in ERPNext: a change to the hook does not
 finished the wizard.
 """
 
-from dataclasses import fields
+import re
+from dataclasses import MISSING, fields
+from datetime import date
 
 from hub_erp.shared.company_hooks import hook_settings
 from hub_erp.shared.types.setup_error import SetupError
@@ -18,10 +20,33 @@ WHERE = f"{COMPANY_KEY} in the company app's hooks.py"
 
 
 def load_company_settings() -> WizardSettings:
-	"""Every field of `hub_erp_company`, each the last installed app's. Stops and names a missing one."""
+	"""Every field of `hub_erp_company`, each the last installed app's. Stops and names a missing one.
+
+	A field with a default (the fiscal year start and the chart of accounts) may be left out.
+	"""
 	settings = hook_settings(COMPANY_KEY)
 	values = {field.name: str(settings.get(field.name) or "").strip() for field in fields(WizardSettings)}
-	missing = [name for name, value in values.items() if not value]
+	missing = [
+		field.name for field in fields(WizardSettings) if field.default is MISSING and not values[field.name]
+	]
 	if missing:
 		raise SetupError(f"Set {', '.join(missing)} in {WHERE}.")
-	return WizardSettings(**values)
+	company = WizardSettings(**{name: value for name, value in values.items() if value})
+	if not _is_month_day(company.fiscal_year_start):
+		raise SetupError(
+			f"Set fiscal_year_start in {WHERE} as a month-day such as 04-01, "
+			f"not {company.fiscal_year_start!r}."
+		)
+	return company
+
+
+def _is_month_day(value: str) -> bool:
+	"""True for "MM-DD" of a day every year has, so not 02-29."""
+	if not re.fullmatch(r"\d\d-\d\d", value):
+		return False
+	month, day = (int(part) for part in value.split("-"))
+	try:
+		date(2001, month, day)
+	except ValueError:
+		return False
+	return True

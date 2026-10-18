@@ -1,5 +1,6 @@
 # License: MIT
 
+from dataclasses import replace
 from datetime import date
 from unittest import mock
 
@@ -31,6 +32,26 @@ def test_the_wizard_form_has_what_frappes_wizard_reads():
 		"fy_start_date": "2026-01-01",
 		"fy_end_date": "2026-12-31",
 	}
+
+
+@pytest.mark.parametrize(
+	("today", "fy_start_date", "fy_end_date"),
+	[
+		(date(2026, 10, 15), "2026-04-01", "2027-03-31"),
+		(date(2027, 2, 10), "2026-04-01", "2027-03-31"),
+		(date(2026, 4, 1), "2026-04-01", "2027-03-31"),
+		(date(2026, 3, 31), "2025-04-01", "2026-03-31"),
+	],
+)
+def test_an_april_to_march_fiscal_year_is_the_one_that_holds_the_run_day(today, fy_start_date, fy_end_date):
+	settings = replace(
+		SETTINGS,
+		fiscal_year_start="04-01",
+		chart_of_accounts="Canada - Plan comptable pour les provinces francophones",
+	)
+	args = wizard.build_wizard_args(settings, "English", today)
+	assert (args["fy_start_date"], args["fy_end_date"]) == (fy_start_date, fy_end_date)
+	assert args["chart_of_accounts"] == "Canada - Plan comptable pour les provinces francophones"
 
 
 @pytest.fixture
