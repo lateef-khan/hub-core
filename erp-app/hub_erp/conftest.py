@@ -11,10 +11,16 @@ from unittest.mock import MagicMock
 
 FRAPPE_MODULES = (
 	"frappe",
+	"frappe.apps",
 	"frappe.installer",
 	"frappe.permissions",
 	"frappe.utils",
+	"frappe.utils.modules",
 	"frappe.utils.password",
+	"frappe.desk",
+	"frappe.desk.page",
+	"frappe.desk.page.setup_wizard",
+	"frappe.desk.page.setup_wizard.setup_wizard",
 )
 
 
@@ -28,3 +34,5 @@ def _frappe_is_installed() -> bool:
 if not _frappe_is_installed():
 	for _name in FRAPPE_MODULES:
 		sys.modules[_name] = MagicMock(name=_name)
+	# `@frappe.whitelist(...)` must hand back the function, not a mock, so a test can call it.
+	sys.modules["frappe"].whitelist = lambda *_args, **_kwargs: lambda fn: fn

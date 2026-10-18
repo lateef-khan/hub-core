@@ -175,7 +175,7 @@ jobs:
       - name: Tests
         working-directory: erp-app/hub_erp
         run: |
-          pip install pytest jinja2
+          pip install pytest jinja2 botocore
           python -m pytest -q
 
       # hub_erp/__init__.py carries version 0.0.0; the tag is the version Frappe shows.
