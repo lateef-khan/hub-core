@@ -21,12 +21,14 @@ from hub_erp.spec_attributes.expected import SPEC_ATTRIBUTES
 ERPNEXT_APP = "erpnext"
 ITEM = "Item"
 ITEM_GROUP = "Item Group"
-# The last field of Item's Details tab, before the Accounting tab opens.
+# The last field of Item's Details tab, before the Accounting tab opens. The Item table goes in that field's
+# section with no Section Break of its own: Frappe moves a custom Section Break after the next field that is
+# not a Section Break, and there that is the Accounting Tab Break, so the section would open the Accounting tab.
 ITEM_ANCHOR = "description"
 
 
 def apply_spec_attributes() -> None:
-	"""The `after_install` and `after_migrate` hook: makes the two tables, each in a section of its own."""
+	"""The `after_install` and `after_migrate` hook: makes the two tables, Item Group's in a section of its own."""
 	if ERPNEXT_APP not in frappe.get_installed_apps():
 		return
 	create_custom_fields(
@@ -36,7 +38,7 @@ def apply_spec_attributes() -> None:
 					"Item Spec Attribute",
 					"The values of this part that make no variants, such as a size or a color. "
 					"The Item Attribute says which values are allowed.",
-				),
+				)[1:],
 				ITEM_ANCHOR,
 			),
 			ITEM_GROUP: after(
