@@ -175,7 +175,7 @@ run changes nothing a user set.
 | `pi_price_tolerance` | 5 (percent) | How far a supplier invoice price may be from the list. Not below 0 |
 
 A default goes in only where nobody decided yet: a number or check with no stored value (a saved 0 stays),
-a table with no row, an empty role. A type or role the site lacks waits for the next `bench migrate`.
+a table with no row, an empty role. A type or role the site lacks waits for the next run (`bench migrate` or site setup).
 
 ## Site setup
 
