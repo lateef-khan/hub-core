@@ -62,7 +62,6 @@ def _apply(sq) -> dict:
 	for row in po.get(PO_ITEMS):
 		free_rows.setdefault(row.item_code, []).append(row)
 	pi_lines = set(actions)
-	applied = any(row.get("supplier_quotation_item") in pi_lines for row in po.get(PO_ITEMS))
 
 	prices = changed = 0
 	open_items = []
@@ -74,7 +73,7 @@ def _apply(sq) -> dict:
 			if row is not None:
 				_link(row, sq, line)
 			continue
-		row = _po_row(po, free_rows, line, action, pi_lines, applied)
+		row = _po_row(po, free_rows, line, action, pi_lines)
 		if action is Action.REMOVE:
 			if row is not None:
 				po.remove(row)
@@ -127,9 +126,9 @@ def _draft_po(sq):
 	return po
 
 
-def _po_row(po, free_rows: dict[str, list], line: PiLine, action: Action, pi_lines: set[str], applied: bool):
+def _po_row(po, free_rows: dict[str, list], line: PiLine, action: Action, pi_lines: set[str]):
 	"""The PO line a PI line is for (see `_take_row`), else for a line to add a new one. A line to remove
-	takes only its own linked line once the PI has been applied, so None: it is gone already."""
+	takes only a line of the quantity the check found on the PO; None: there is none left to remove."""
 	if action is Action.ADD:
 		row = _take_row(free_rows, line, pi_lines, claim_free=False)
 		if row is None:
@@ -137,8 +136,15 @@ def _po_row(po, free_rows: dict[str, list], line: PiLine, action: Action, pi_lin
 				PO_ITEMS, {"item_code": line.item_code, "uom": line.uom, "schedule_date": po.schedule_date}
 			)
 		return row
-	row = _take_row(free_rows, line, pi_lines, claim_free=not (action is Action.REMOVE and applied))
-	if row is None and action is not Action.REMOVE:
+	qty = line.po_qty if action is Action.REMOVE else None
+	row = _take_row(free_rows, line, pi_lines, claim_free=True, qty=qty)
+	if row is None and action is Action.REMOVE:
+		frappe.msgprint(
+			frappe._(
+				"Nothing removed for {0}: Purchase Order {1} has no line of it with quantity {2} left."
+			).format(line.item_code, po.name, line.po_qty)
+		)
+	elif row is None:
 		raise PiApplyError(
 			frappe._("{0} is not on Purchase Order {1} any more. Run the check again.").format(
 				line.item_code, po.name
@@ -147,13 +153,20 @@ def _po_row(po, free_rows: dict[str, list], line: PiLine, action: Action, pi_lin
 	return row
 
 
-def _take_row(free_rows: dict[str, list], line: PiLine, pi_lines: set[str], claim_free: bool):
+def _take_row(free_rows: dict[str, list], line: PiLine, pi_lines: set[str], claim_free: bool, qty=None):
 	"""The PO line an earlier Apply linked to `line`, else with `claim_free` the next line of the same item
-	that no line of this PI is linked to. None if there is none."""
+	(and of `qty`, when given) that no line of this PI is linked to. None if there is none."""
 	rows = free_rows.get(line.item_code) or []
 	row = next((row for row in rows if row.get("supplier_quotation_item") == line.name), None)
 	if row is None and claim_free:
-		row = next((row for row in rows if row.get("supplier_quotation_item") not in pi_lines), None)
+		row = next(
+			(
+				row
+				for row in rows
+				if row.get("supplier_quotation_item") not in pi_lines and (qty is None or row.qty == qty)
+			),
+			None,
+		)
 	if row is not None:
 		rows.remove(row)
 	return row

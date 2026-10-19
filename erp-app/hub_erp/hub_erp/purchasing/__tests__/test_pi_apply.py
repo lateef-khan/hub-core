@@ -258,6 +258,11 @@ def test_applying_again_keeps_the_line_of_an_undecided_pi_line_when_the_po_has_t
 	decided(sq.items[2], "Accept")
 	assert apply(sq)["confirmed"] is True
 	assert (site.po.items[1].supplier_quotation_item, site.po.items[1].rate) == ("r3", 5.0)
+	site.frappe.msgprint.assert_called_with(
+		"Nothing removed for {0}: Purchase Order {1} has no line of it with quantity {2} left.".format(
+			"BELT-9", "PUR-ORD-1", 5
+		)
+	)
 
 
 def test_applying_again_does_not_remove_a_po_line_no_pi_line_is_for(site):
@@ -277,6 +282,18 @@ def test_applying_again_does_not_remove_a_po_line_no_pi_line_is_for(site):
 		("DECK-3", 2),
 	]
 	assert result["open"] == ["BELT-9"]
+
+
+def test_a_remove_line_added_to_the_pi_after_an_apply_removes_its_po_line_on_the_next_apply(site):
+	sq = settled_pi()
+	decided(sq.items[0], "")
+	apply(sq)
+	site.po.items.append(Row(item_code="FAN-2", qty=4, rate=8.0, price_list_rate=8.0))
+	sq.items.append(pi_row("r5", "FAN-2", 0, 0, 4, 8.0, "Missing on PI", "Remove from PO"))
+	decided(sq.items[0], "Accept")
+	result = apply(sq)
+	assert [row.item_code for row in site.po.items] == ["MOTOR-1", "BELT-9", "DECK-3"]
+	assert result["confirmed"] is True
 
 
 def test_a_line_added_to_the_po_and_the_pi_after_an_apply_is_taken_on_the_next_apply(site):
