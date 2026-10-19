@@ -4,7 +4,8 @@ quantity into the Item's own Item Reorder table (`reorder.py`).
 
 It runs once a day (`hooks.py`), and the "Recompute usage" button on Buying Settings runs the same
 function in the background. An item with no outflow in the window gets 0 and 0. Only an item whose
-values change is written, and its `modified` stays as it was.
+values change is written, and its `modified` stays as it was. An item whose reorder row is skipped is named
+in an Error Log.
 """
 
 import frappe
@@ -21,8 +22,9 @@ JOB_ID = "hub_erp_recompute_usage"
 FIELDS = ("monthly_usage", "usage_from")
 
 
-def recompute_usage() -> int:
-	"""Works out the usage of every enabled stock item. Returns how many items it wrote."""
+def recompute_usage() -> tuple[int, int]:
+	"""Works out the usage of every enabled stock item. Returns how many items it wrote, and how many
+	items' reorder rows it skipped."""
 	settings = read_usage_settings()
 	today = getdate(nowdate())
 	outflows = outflows_in_window(settings, months_before(today, settings.usage_months), today)
@@ -33,7 +35,7 @@ def recompute_usage() -> int:
 	)
 	now = now_datetime()
 	usages = {item.name: item_usage(outflows.get(item.name), item.lead_time_days, settings) for item in items}
-	written = set()
+	written, skipped = set(), set()
 	for item in items:
 		usage = usages[item.name]
 		if _stored(item) == _kept(usage):
@@ -46,8 +48,17 @@ def recompute_usage() -> int:
 		)
 		written.add(item.name)
 	if settings.stock_warehouse is not None:
-		written |= sync_reorder_rows(settings.stock_warehouse, usages)
-	return len(written)
+		rows_written, skipped = sync_reorder_rows(settings.stock_warehouse, usages)
+		written |= rows_written
+	if skipped:
+		frappe.log_error(
+			title=_("Usage job skipped {0} reorder row(s)").format(len(skipped)),
+			message=_(
+				"Another Item Reorder row already orders the item's shelf with request type Purchase, so the "
+				"usage job did not change these items' reorder rows: {0}"
+			).format(", ".join(sorted(skipped))),
+		)
+	return len(written), len(skipped)
 
 
 @frappe.whitelist()
@@ -65,10 +76,10 @@ def enqueue_recompute() -> None:
 
 def recompute_and_tell() -> None:
 	"""The background job runs as the user who pressed the button, so the message goes to them."""
-	written = recompute_usage()
+	written, skipped = recompute_usage()
 	frappe.publish_realtime(
 		"msgprint",
-		_("Usage recomputed. {0} item(s) changed.").format(written),
+		_("Usage recomputed. {0} item(s) changed, {1} skipped (see the Error Log).").format(written, skipped),
 		user=frappe.session.user,
 	)
 
