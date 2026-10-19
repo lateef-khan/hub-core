@@ -2,11 +2,11 @@
 """The "Send to supplier" button of a draft Purchase Order.
 
 It builds the PO's Excel (po_excel.py), attaches it to the PO, and emails it to the supplier's `po_email_to`
-list with the `po_email_cc` list. The subject and body come from the Default Email Template of Purchase Order (Customize Form), rendered against
-the PO by Frappe (email_template.py makes the starting one). The sender is Buying Settings' `fixed_email`
-account; without one, Frappe picks the outgoing account. Then it stamps the PO's read-only fields `sent_to_supplier_on` and
-`sent_to_supplier_by`. A sent PO is still a draft, and a second send is allowed: it sends again and stamps
-again. The Excel has no prices.
+list with the `po_email_cc` list. The subject and body come from the Default Email Template of Purchase
+Order (Customize Form), rendered against the PO by Frappe (email_template.py makes the starting one). The
+sender is Buying Settings' `fixed_email` account; without one, Frappe picks the outgoing account. Then it
+stamps the PO's read-only fields `sent_to_supplier_on` and `sent_to_supplier_by`. A sent PO is still a
+draft, and a second send is allowed: it sends again and stamps again. The Excel has no prices.
 """
 
 import frappe
