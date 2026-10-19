@@ -49,7 +49,7 @@ load_pins() {
     # snapshot is never used for it. The hash covers the rest of what the image is built from.
     local apps hash
     apps="$(jq -r '[.[] | "\(.url | split("/") | last)-\(.branch)"] | join("_")' "$APPS_JSON")"
-    hash="$({ printf '%s\n' "$FRAPPE_BRANCH" "$FRAPPE_DOCKER_CONTEXT" "$DB_IMAGE" "$ERPNEXT_S3_COMMIT"; cat "$APPS_JSON"; } | sha256sum | cut -c1-8)"
+    hash="$({ printf '%s\n' "$FRAPPE_BRANCH" "$FRAPPE_DOCKER_CONTEXT" "$DB_IMAGE" "$ERPNEXT_S3_COMMIT"; cat "$APPS_JSON" "$here/starter.Dockerfile" "$here/compose.build.yaml" "$here/neutral_setup.py"; } | sha256sum | cut -c1-8)"
     TAG="frappe-${FRAPPE_BRANCH}_${apps}_${hash}"
     STARTER="hubcore-erp-starter:$TAG"
     SNAPSHOT_DIR="$cache/$TAG"
@@ -170,25 +170,19 @@ cmd_snapshot() {
     echo "Snapshot $TAG built in $(((SECONDS - started) / 60)) min $(((SECONDS - started) % 60)) s. Files: $SNAPSHOT_DIR"
 }
 
-# Each arg is a folder with a Frappe app (<folder>/<app>/hooks.py), or the name of an app the starter
-# image already holds (crm, erpnext_s3_integration). Sets APP_NAMES (to install, in order) and fills
-# the build context $1 with the folders.
+# Each arg is a folder with a Frappe app (<folder>/<app>/hooks.py). Sets APP_NAMES (to install, in
+# order) and fills the build context $1 with the folders.
 prepare_apps() { # <context dir> <args...>
-    local ctx="$1" arg dir name baked
+    local ctx="$1" arg dir name
     shift
     APP_NAMES=()
     FOLDER_APPS=()
-    baked="$(docker run --rm --entrypoint ls "$STARTER" apps)"
     for arg in "$@"; do
-        if [ -d "$arg" ]; then
-            dir="$(cd "$arg" && pwd)"
-            name="$(basename "$dir")"
-            [ -f "$dir/$name/hooks.py" ] || die "$dir is not a Frappe app folder: there is no $dir/$name/hooks.py."
-            FOLDER_APPS+=("$dir")
-        else
-            name="$arg"
-            grep -qx -- "$name" <<<"$baked" || die "$arg is not a folder, and the starter image has no app of that name (it has: $(tr '\n' ' ' <<<"$baked"))."
-        fi
+        [ -d "$arg" ] || die "$arg is not a folder."
+        dir="$(cd "$arg" && pwd)"
+        name="$(basename "$dir")"
+        [ -f "$dir/$name/hooks.py" ] || die "$dir is not a Frappe app folder: there is no $dir/$name/hooks.py."
+        FOLDER_APPS+=("$dir")
         case " ${APP_NAMES[*]:-} frappe erpnext " in *" $name "*) die "The app $name is given twice, or is already on the site." ;; esac
         APP_NAMES+=("$name")
     done

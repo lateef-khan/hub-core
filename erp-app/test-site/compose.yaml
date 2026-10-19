@@ -71,7 +71,6 @@ services:
 
   db:
     image: ${DB_IMAGE:?}
-    pull_policy: never
     labels: *label
     command:
       - --character-set-server=utf8mb4

@@ -16,7 +16,6 @@ test-site.sh bench <name> <args...>  run `bench --site erp <args>` in that site
 test-site.sh stop <name>             delete that site
 ```
 
-`just snapshot`, `just start`, `just bench` and `just stop` (in this folder) run the same commands.
 Needs docker with compose, jq, tar and gzip.
 
 ## Start and stop a site
@@ -31,9 +30,8 @@ erp-app/test-site/test-site.sh stop mybranch
   is yours alone, such as the branch or task name. `start` stops with a message if Docker already
   has a container, volume, network or image whose name begins with it.
 - Each `app` is the folder of a Frappe app, the one that holds `<app>/hooks.py`: `erp-app/hub_erp`,
-  or SpiritAI's `erpnext/image/spirit_custom`. The apps are installed in the order given. The
-  starter image also holds `crm` and `erpnext_s3_integration`; name one of them to install it.
-  ERPNext itself is always installed.
+  or SpiritAI's `erpnext/image/spirit_custom`. The apps are installed in the order given. ERPNext
+  itself is always installed.
 - `start` builds an image from the snapshot's code plus your folders (`pip install -e`, npm packages,
   Frappe's asset build), copies the snapshot's database and sites folder into volumes of its own,
   starts the containers, runs `bench install-app` for each app, then `bench migrate`. It prints the
@@ -58,7 +56,8 @@ erp-app/test-site/test-site.sh stop mybranch
 The snapshot's name holds the versions it was built from, for example
 `frappe-v16.52.0_erpnext-v16.50.0_crm-v1.87.0_f7285f01`. The pins come from Hub Core's ops kit
 (`template/`: `apps.json`, `FRAPPE_BRANCH` and the frappe_docker commit in `hub/erpnext/compose.yaml`,
-the S3 app commit in `erpnext/image/Dockerfile`, and the MariaDB image). When any of them changes,
+the S3 app commit in `erpnext/image/Dockerfile`, and the MariaDB image), plus this folder's
+`starter.Dockerfile`, `compose.build.yaml` and `neutral_setup.py`. When any of them changes,
 the name changes: `start` says there is no snapshot for the new versions, and you run `snapshot`
 once. Nothing else needs a rebuild. Build it again with `snapshot --force` only if it is damaged.
 
@@ -90,7 +89,6 @@ Measured on the 16-core, 14 GB build machine with other ERPNext sites running (l
 |---|---|
 | `snapshot`, once, from nothing | 73 min 42 s (the Frappe and ERPNext source build is most of it) |
 | `start <name> erp-app/hub_erp` | 3 min 35 s |
-| `start <name> crm` | 3 min 33 s |
 
 ## Files
 
