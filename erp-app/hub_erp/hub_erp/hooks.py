@@ -73,6 +73,11 @@ after_migrate = [
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
 
+# The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a
+# day. Buying Settings has a "Recompute usage" button that runs the same function in the background.
+scheduler_events = {"daily": ["hub_erp.usage.job.recompute_usage"]}
+doctype_js = {"Buying Settings": "public/js/buying_settings.js"}
+
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the
 # Hub's icons (app_drawer/). `boot_session` brands the boot's `app_data`; the override brands `get_apps`
 # and adds the external apps the user may open.

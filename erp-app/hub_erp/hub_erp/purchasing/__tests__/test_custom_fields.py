@@ -29,3 +29,10 @@ def test_the_purchasing_section_goes_after_the_last_field_erpnext_declares(site)
 	assert fields[0]["fieldname"] == "hub_erp_purchasing_section"
 	assert fields[0]["insert_after"] == "buying_price_list"
 	assert all(later["insert_after"] == earlier["fieldname"] for earlier, later in itertools.pairwise(fields))
+
+
+def test_the_usage_section_of_item_goes_after_the_reorder_rules(site):
+	module.apply_custom_fields()
+	fields = site.create.call_args.args[0][module.ITEM]
+	assert fields[0]["fieldname"] == "hub_erp_usage_section"
+	assert fields[0]["insert_after"] == "reorder_levels"
