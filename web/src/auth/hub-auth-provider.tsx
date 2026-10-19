@@ -18,9 +18,10 @@ const HubAuthContext = createContext<HubAuth | null>(null);
 /**
  * Hands the Implementation's sign-in to every Hub part under it.
  *
- * Hub Core never knows how a Caller signs in (ADR 0002); this provider is the only place sign-in
- * reaches the web package. A 401 on a cached token is retried once with a fresh one, because the
- * host's clock and the cache's clock never agree exactly on when a token died.
+ * Hub Core never knows how a Caller signs in (ADR 0002), except in `AuthGate`, which wraps this
+ * provider; this provider is the only place sign-in reaches the other parts. A 401 on a cached
+ * token is retried once with a fresh one, because the host's clock and the cache's clock never
+ * agree exactly on when a token died.
  */
 export function HubAuthProvider({
   getToken,
