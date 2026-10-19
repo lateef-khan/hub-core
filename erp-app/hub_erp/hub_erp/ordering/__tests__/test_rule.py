@@ -46,13 +46,25 @@ def test_a_backorder_that_the_way_exactly_covers_orders_nothing():
 	assert quantity_to_order(part(), StockLevels(reserved=10, ordered=70)) == 0
 
 
-def test_a_backorder_that_the_way_does_not_quite_cover_orders_again():
-	assert quantity_to_order(part(), StockLevels(reserved=10, ordered=69)) == 70
+def test_a_backorder_that_the_way_covers_adds_nothing_when_the_part_is_due():
+	assert quantity_to_order(part(), StockLevels(reserved=10, ordered=69)) == 60
+
+
+def test_a_backorder_that_stock_covers_adds_nothing_to_the_cover():
+	assert quantity_to_order(part(), StockLevels(actual=100, reserved=50)) == 60
+
+
+def test_only_the_part_of_a_backorder_that_is_not_covered_is_added():
+	assert quantity_to_order(part(), StockLevels(actual=5, reserved=20, ordered=10)) == 65
 
 
 def test_a_part_with_no_usage_orders_its_backorder():
 	no_usage = part(order_point=0, reorder_qty=0)
 	assert quantity_to_order(no_usage, StockLevels(reserved=10)) == 10
+
+
+def test_a_part_with_no_usage_orders_a_backorder_of_5_when_nothing_is_on_hand_or_coming():
+	assert quantity_to_order(part(order_point=0, reorder_qty=0), StockLevels(reserved=5)) == 5
 
 
 def test_a_part_with_no_usage_and_no_backorder_orders_nothing():

@@ -74,8 +74,12 @@ def _material_request(company: str, lines: list[OrderLine]):
 	]
 	made = create_material_request({"Purchase": {company: items}})
 	if not made:
-		# ERPNext logs the reason in the Error Log and returns nothing.
-		frappe.throw(_("ERPNext could not make the Material Request. The reason is in the Error Log."))
+		# ERPNext logs the reason in the Error Log and returns nothing. The caller rolls that log back.
+		reason = frappe.db.get_value(
+			"Error Log", {"reference_doctype": "Material Request"}, "error", order_by="creation desc"
+		)
+		last_line = (reason or "").strip().splitlines()[-1:]
+		frappe.throw(_("ERPNext could not make the Material Request: {0}").format("".join(last_line)))
 	return made[0]
 
 

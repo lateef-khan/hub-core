@@ -49,7 +49,7 @@ CUSTOM_FIELDS = (
 		"in_list_view": 1,
 		"description": (
 			"The least this supplier sells in one order. 0 means no minimum. "
-			"Only stored for now: the automatic order rule that will use it comes later."
+			"The automatic order rule raises a due part's quantity to it."
 		),
 	},
 	{

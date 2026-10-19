@@ -103,8 +103,16 @@ def test_the_material_request_carries_the_quantity_and_the_shelf_of_each_line(si
 	assert (items[0]["item_code"], items[0]["reorder_qty"], items[0]["warehouse"]) == ("P1", 70, "Shelf A")
 
 
-def test_no_material_request_from_erpnext_is_an_error(site):
+def test_no_material_request_from_erpnext_is_an_error_that_carries_erpnexts_reason(site):
 	site.create.return_value = []
+	site.frappe.db.get_value.return_value = (
+		"Traceback (most recent call last):\n  ...\nfrappe.exceptions.ValidationError: Row 1: Item P1 is disabled\n"
+	)
 	with pytest.raises(RuntimeError):
 		module.make_draft_orders("Group A", "Acme", [line("P1", "Dyaco")])
 	site.by_supplier.assert_not_called()
+	(message,) = site.frappe.throw.call_args.args
+	assert message == (
+		"ERPNext could not make the Material Request: "
+		"frappe.exceptions.ValidationError: Row 1: Item P1 is disabled"
+	)

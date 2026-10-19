@@ -302,12 +302,14 @@ for. A part without such a row has no shelf to order for and is left out.
 | `in_transit` | `ordered_qty` + `indented_qty` + the quantity on draft Purchase Orders that no Material Request line is behind (a draft line that came from a Material Request is already in `indented_qty`) |
 | `backorder` | `reserved_qty`: customer orders not yet delivered |
 | due | `available` + `in_transit` is below the order point |
-| quantity | the row's quantity (`cover_months` of usage) + `backorder`, raised to the larger of the Item Supplier row's `min_order_qty` and the Item's `min_order_qty`, then up to a whole unit when the Item's stock UOM must be whole |
+| uncovered | `backorder` - (`actual_qty` + `in_transit`), and 0 when that is below 0 |
+| quantity | the row's quantity (`cover_months` of usage) + `uncovered`, raised to the larger of the Item Supplier row's `min_order_qty` and the Item's `min_order_qty`, then up to a whole unit when the Item's stock UOM must be whole |
 
 A backorder is ordered only when stock and what is on the way do not cover it, since it drives `available` +
 `in_transit` below 0 and the order point is never below 0. So a backorder of 10 with nothing on hand, 70 on the
 way and an order point of 60 orders nothing, and a part with no usage (order point 0, quantity 0) orders its
-backorder. A second run on the same day finds the first run's Material Request in `indented_qty` and orders
+backorder. A backorder that stock covers adds nothing: 100 on hand, a backorder of 50, an order point of 60 and
+a quantity of 60 order 60. A second run on the same day finds the first run's Material Request in `indented_qty` and orders
 nothing. A draft or sent Purchase Order line that was typed by hand counts as on the way too.
 
 **The drafts.** ERPNext's `create_material_request` (the function its own reorder uses) makes one submitted
