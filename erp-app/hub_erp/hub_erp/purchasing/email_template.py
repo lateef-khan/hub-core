@@ -1,19 +1,23 @@
 # License: MIT
-"""The starting Email Template for "Send to supplier", made once by `apply.apply_purchasing`.
+"""The starting Email Template for "Send to supplier", made once.
 
-"Send to supplier" renders the Email Template named in Buying Settings `po_email_template` against the
-Purchase Order (send_to_supplier.py). This makes one starting template, "Purchase Order to Supplier", and
-fills the setting with it. Both happen only on the first run, and only when there is nothing there yet: a
-template that exists is never changed, so a user's edits to its subject or body last, and a setting that
-names another template is left as it is. After the first run a site default records it, so a template a
-user renamed or deleted is not made again and an emptied setting is not filled again.
+"Send to supplier" renders the Default Email Template of Purchase Order (Customize Form > Purchase Order >
+Default Email Template, the DocType property `default_email_template`) against the PO (send_to_supplier.py).
+The first run makes one starting template, "Purchase Order to Supplier", and sets that property to it with a
+DocType-level Property Setter, the same one Customize Form writes. A template or a Property Setter that is
+already there is left as it is, so a user's edits and choice last. After the first run a site default records
+it, and nothing here runs again: a template a user renamed or deleted is not made again, and a user who
+changes or clears the Default Email Template in Customize Form keeps that choice.
 """
 
 import frappe
 
 EMAIL_TEMPLATE = "Email Template"
-BUYING_SETTINGS = "Buying Settings"
-SETTING = "po_email_template"
+PROPERTY_SETTER = "Property Setter"
+PURCHASE_ORDER = "Purchase Order"
+DEFAULT_TEMPLATE_PROPERTY = "default_email_template"
+# Frappe names a DocType-level Property Setter `<DocType>-main-<property>` (property_setter.py `autoname`).
+SETTER_NAME = f"{PURCHASE_ORDER}-main-{DEFAULT_TEMPLATE_PROPERTY}"
 TEMPLATE_NAME = "Purchase Order to Supplier"
 TEMPLATE_MADE = "hub_erp_po_email_template_made"
 # Jinja over the Purchase Order's fields (Frappe renders them with the PO as the context).
@@ -28,7 +32,7 @@ RESPONSE = (
 
 
 def apply_po_email_template() -> list[str]:
-	"""Runs after the custom fields, from `apply.apply_purchasing`. Returns what it did."""
+	"""Runs from `apply.apply_purchasing`. Returns what it did; once the site default is set, it does nothing."""
 	if frappe.db.get_default(TEMPLATE_MADE):
 		return []
 	done = []
@@ -37,14 +41,24 @@ def apply_po_email_template() -> list[str]:
 			{
 				"doctype": EMAIL_TEMPLATE,
 				"name": TEMPLATE_NAME,
-				"reference_doctype": "Purchase Order",
+				"reference_doctype": PURCHASE_ORDER,
 				"subject": SUBJECT,
 				"response": RESPONSE,
 			}
 		).insert()
 		done.append(f"made {TEMPLATE_NAME}")
-	if not frappe.db.get_single_value(BUYING_SETTINGS, SETTING):
-		frappe.db.set_single_value(BUYING_SETTINGS, SETTING, TEMPLATE_NAME)
-		done.append(f"set {SETTING}")
+	# A Property Setter that is there is the user's choice from Customize Form: it stays.
+	if not frappe.db.exists(PROPERTY_SETTER, SETTER_NAME):
+		frappe.get_doc(
+			{
+				"doctype": PROPERTY_SETTER,
+				"doctype_or_field": "DocType",
+				"doc_type": PURCHASE_ORDER,
+				"property": DEFAULT_TEMPLATE_PROPERTY,
+				"property_type": "Data",
+				"value": TEMPLATE_NAME,
+			}
+		).insert()
+		done.append(f"set {PURCHASE_ORDER} {DEFAULT_TEMPLATE_PROPERTY}")
 	frappe.db.set_default(TEMPLATE_MADE, "1")
 	return done

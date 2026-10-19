@@ -2,9 +2,10 @@
 """The "Send to supplier" button of a draft Purchase Order.
 
 It builds the PO's Excel (po_excel.py), attaches it to the PO, and emails it to the supplier's `po_email_to`
-list with the `po_email_cc` list. The subject and body come from the Email Template named in Buying Settings
-`po_email_template`, rendered against the PO by Frappe (email_template.py makes the starting one). The sender is Buying Settings' `fixed_email` account; without one, Frappe
-picks the outgoing account. Then it stamps the PO's read-only fields `sent_to_supplier_on` and
+list with the `po_email_cc` list. When the supplier has no `po_email_to`, it uses the PO's own `contact_email`.
+The subject and body come from the Default Email Template of Purchase Order (Customize Form), rendered against
+the PO by Frappe (email_template.py makes the starting one). The sender is Buying Settings' `fixed_email`
+account; without one, Frappe picks the outgoing account. Then it stamps the PO's read-only fields `sent_to_supplier_on` and
 `sent_to_supplier_by`. A sent PO is still a draft, and a second send is allowed: it sends again and stamps
 again. The Excel has no prices.
 """
@@ -23,7 +24,6 @@ from hub_erp.purchasing.types.send_error import SendError
 PURCHASE_ORDER = "Purchase Order"
 BUYING_SETTINGS = "Buying Settings"
 TEMPLATE_SETTING = "po_excel_template"
-EMAIL_TEMPLATE_SETTING = "po_email_template"
 SENDER_SETTING = "fixed_email"
 # The Item Supplier field Hub ERP's supplier part numbers add. Without it the column stays empty.
 PART_NAME_FIELD = "supplier_part_name"
@@ -44,18 +44,18 @@ def _send(po) -> dict[str, str]:
 	if po.docstatus != 0:
 		raise SendError(frappe._("Only a draft Purchase Order can be sent to the supplier."))
 	recipients = frappe.db.get_value("Supplier", po.supplier, ["po_email_to", "po_email_cc"], as_dict=True)
-	to = split_recipients(recipients.po_email_to)
+	to = split_recipients(recipients.po_email_to) or split_recipients(po.contact_email)
 	if not to:
 		raise SendError(
-			frappe._("Supplier {0} has no email address in 'PO email To'. Add one, then send again.").format(
-				po.supplier
-			)
+			frappe._(
+				"Supplier {0} has no email address in 'PO email To', and the PO has no Contact Email. Add one, then send again."
+			).format(po.supplier)
 		)
-	email_template = frappe.db.get_single_value(BUYING_SETTINGS, EMAIL_TEMPLATE_SETTING)
+	email_template = frappe.get_meta(PURCHASE_ORDER).default_email_template
 	if not email_template:
 		raise SendError(
 			frappe._(
-				"Buying Settings has no 'PO email template'. Choose an Email Template there, then send again."
+				"Purchase Order has no Default Email Template. Choose one in Customize Form > Purchase Order > Default Email Template, then send again."
 			)
 		)
 	sender = _sender()

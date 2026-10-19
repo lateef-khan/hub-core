@@ -6,8 +6,7 @@ the sent stamp on Purchase Order.
 - Supplier `po_email_to` and `po_email_cc`: who "Send to supplier" mails (recipients.py).
 - Purchase Order `sent_to_supplier_on` and `sent_to_supplier_by`: set by "Send to supplier"
   (send_to_supplier.py). A draft PO that has them is "Sent"; one that has not is "Draft".
-- Buying Settings `po_excel_template` and `po_email_template`: the Excel layout and the Email Template
-  "Send to supplier" uses. email_template.py makes the starting template and fills this in once.
+- Buying Settings `po_excel_template`: the Excel layout "Send to supplier" fills.
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
@@ -172,14 +171,6 @@ def buying_settings_fields() -> list[dict]:
 			"label": "PO Excel template",
 			"description": 'The .xlsx that "Send to supplier" fills with the PO lines: one header row, matched by '
 			f"header text. Empty: the blank template ({BLANK_TEMPLATE_URL}).",
-		},
-		{
-			"fieldname": "po_email_template",
-			"fieldtype": "Link",
-			"options": "Email Template",
-			"label": "PO email template",
-			"description": 'The Email Template that "Send to supplier" renders against the Purchase Order for the '
-			"email's subject and body. Jinja can use the PO's fields, such as {{ name }} and {{ supplier_name }}.",
 		},
 	]
 

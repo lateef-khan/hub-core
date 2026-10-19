@@ -7,68 +7,71 @@ import pytest
 from hub_erp.purchasing import email_template as module
 
 NAME = "Purchase Order to Supplier"
+SETTER = "Purchase Order-main-default_email_template"
 
 
 @pytest.fixture
 def site():
-	"""A site with the Email Templates and Buying Settings values the test gives it."""
+	"""A site holding the Email Templates, Property Setters and site defaults the test gives it."""
 	with mock.patch.object(module, "frappe") as frappe:
-		state = {"templates": set(), "setting": None, "defaults": {}}
+		state = {"docs": {}, "defaults": {}}
 		frappe.db.get_default.side_effect = lambda key: state["defaults"].get(key)
 		frappe.db.set_default.side_effect = lambda key, value: state["defaults"].__setitem__(key, value)
-		frappe.db.exists.side_effect = lambda doctype, name: name in state["templates"]
-		frappe.db.get_single_value.side_effect = lambda doctype, field: state["setting"]
-		frappe.db.set_single_value.side_effect = lambda doctype, field, value: state.update(setting=value)
-		frappe.get_doc.side_effect = lambda values: mock.Mock(
-			insert=lambda: state["templates"].add(values["name"])
-		)
+		frappe.db.exists.side_effect = lambda doctype, name: (doctype, name) in state["docs"]
+
+		def get_doc(values):
+			name = values.get("name") or f"{values['doc_type']}-main-{values['property']}"
+			return mock.Mock(insert=lambda: state["docs"].__setitem__((values["doctype"], name), values))
+
+		frappe.get_doc.side_effect = get_doc
 		yield frappe, state
 
 
-def test_a_new_site_gets_the_starting_template_and_the_setting_names_it(site):
-	frappe, state = site
-	assert module.apply_po_email_template() == [f"made {NAME}", "set po_email_template"]
-	assert NAME in state["templates"]
-	assert state["setting"] == NAME
-	values = frappe.get_doc.call_args.args[0]
-	assert values["reference_doctype"] == "Purchase Order"
-	assert "{{ name }}" in values["subject"]
-	assert "{{ supplier_name }}" in values["response"]
+def test_a_new_site_gets_the_starting_template_as_purchase_orders_default_email_template(site):
+	_frappe, state = site
+	assert module.apply_po_email_template() == [f"made {NAME}", "set Purchase Order default_email_template"]
+	template = state["docs"][("Email Template", NAME)]
+	assert template["reference_doctype"] == "Purchase Order"
+	assert "{{ name }}" in template["subject"]
+	assert "{{ supplier_name }}" in template["response"]
+	setter = state["docs"][("Property Setter", SETTER)]
+	assert (setter["doctype_or_field"], setter["doc_type"], setter["property"], setter["value"]) == (
+		"DocType",
+		"Purchase Order",
+		"default_email_template",
+		NAME,
+	)
 
 
-def test_the_next_migrate_makes_nothing_and_leaves_a_users_edits_alone(site):
+def test_the_next_migrate_makes_nothing(site):
 	frappe, _state = site
 	module.apply_po_email_template()
 	frappe.get_doc.reset_mock()
-	frappe.db.set_single_value.reset_mock()
 	assert module.apply_po_email_template() == []
 	frappe.get_doc.assert_not_called()
-	frappe.db.set_single_value.assert_not_called()
 
 
 def test_a_template_a_user_made_first_is_not_replaced(site):
-	frappe, state = site
-	state["templates"].add(NAME)
-	assert module.apply_po_email_template() == ["set po_email_template"]
-	frappe.get_doc.assert_not_called()
-
-
-def test_a_setting_that_names_another_template_is_left_alone(site):
 	_frappe, state = site
-	state["setting"] = "Our own PO email"
+	state["docs"][("Email Template", NAME)] = {"subject": "Our own subject"}
+	assert module.apply_po_email_template() == ["set Purchase Order default_email_template"]
+	assert state["docs"][("Email Template", NAME)] == {"subject": "Our own subject"}
+
+
+def test_a_default_email_template_a_user_chose_in_customize_form_is_left_alone(site):
+	_frappe, state = site
+	chosen = {"value": "Our own PO email"}
+	state["docs"][("Property Setter", SETTER)] = chosen
 	assert module.apply_po_email_template() == [f"made {NAME}"]
-	assert state["setting"] == "Our own PO email"
+	assert state["docs"][("Property Setter", SETTER)] is chosen
 
 
-def test_a_template_and_setting_a_user_removed_after_the_first_run_stay_removed(site):
+def test_a_template_and_setter_a_user_removed_after_the_first_run_stay_removed(site):
 	frappe, state = site
 	module.apply_po_email_template()
-	state["templates"].discard(NAME)
-	state["setting"] = None
+	del state["docs"][("Email Template", NAME)]
+	del state["docs"][("Property Setter", SETTER)]
 	frappe.get_doc.reset_mock()
-	frappe.db.set_single_value.reset_mock()
 	assert module.apply_po_email_template() == []
-	assert NAME not in state["templates"]
-	assert state["setting"] is None
+	assert state["docs"] == {}
 	frappe.get_doc.assert_not_called()
-	frappe.db.set_single_value.assert_not_called()

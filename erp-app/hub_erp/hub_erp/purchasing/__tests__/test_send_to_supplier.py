@@ -46,6 +46,7 @@ def _po(docstatus=0, supplier="Dyaco International"):
 		"supplier_name": supplier,
 		"transaction_date": "2026-10-18",
 		"schedule_date": "2026-12-01",
+		"contact_email": "orders@dyaco.example",
 	}
 	return SimpleNamespace(
 		docstatus=docstatus,
@@ -74,9 +75,10 @@ def site():
 		frappe.throw.side_effect = lambda message: (_ for _ in ()).throw(Refused(message))
 		frappe.session.user = "buyer@example.com"
 		frappe.get_meta.return_value.has_field.return_value = False
-		# Buying Settings, and the Email Templates a user can edit. Frappe renders a template against the PO;
+		# Buying Settings, Purchase Order's Default Email Template, and the Email Templates a user can edit. Frappe renders a template against the PO;
 		# here Jinja does, with the PO's fields as the context.
-		settings = {"po_email_template": "Purchase Order to Supplier", "fixed_email": None}
+		settings = {"fixed_email": None}
+		frappe.get_meta.return_value.default_email_template = "Purchase Order to Supplier"
 		templates = {
 			"Purchase Order to Supplier": ("Purchase Order {{ name }}", "<p>Dear {{ supplier_name }}</p>")
 		}
@@ -115,6 +117,7 @@ def _send(site, po):
 def test_a_supplier_with_no_to_address_is_refused_and_nothing_is_sent(site):
 	site.recipients.po_email_to = ""
 	po = _po()
+	po.contact_email = ""
 	with pytest.raises(Refused, match="no email address"):
 		_send(site, po)
 	site.make.assert_not_called()
@@ -201,17 +204,17 @@ def test_editing_the_template_changes_the_sent_text(site):
 	assert kwargs["content"] == "Please ship by 2026-12-01."
 
 
-def test_choosing_another_template_in_buying_settings_sends_that_one(site):
+def test_choosing_another_default_email_template_in_customize_form_sends_that_one(site):
 	site.templates["Short order"] = ("PO {{ name }}", "See the Excel.")
-	site.settings["po_email_template"] = "Short order"
+	site.frappe.get_meta.return_value.default_email_template = "Short order"
 	_send(site, _po())
 	assert site.make.call_args.kwargs["subject"] == "PO PUR-ORD-2026-00007"
 
 
-def test_with_no_email_template_set_the_send_is_refused_and_names_the_setting(site):
-	site.settings["po_email_template"] = None
+def test_with_no_default_email_template_the_send_is_refused_and_names_customize_form(site):
+	site.frappe.get_meta.return_value.default_email_template = None
 	po = _po()
-	with pytest.raises(Refused, match="PO email template"):
+	with pytest.raises(Refused, match="Customize Form > Purchase Order > Default Email Template"):
 		_send(site, po)
 	site.build.assert_not_called()
 	site.make.assert_not_called()
@@ -225,3 +228,9 @@ def test_addresses_on_separate_lines_each_get_the_email(site):
 	kwargs = site.make.call_args.kwargs
 	assert kwargs["recipients"] == "a@dyaco.example, b@dyaco.example"
 	assert kwargs["cc"] == "c@dyaco.example, d@dyaco.example"
+
+
+def test_a_supplier_with_no_to_address_falls_back_to_the_pos_contact_email(site):
+	site.recipients.po_email_to = ""
+	_send(site, _po())
+	assert site.make.call_args.kwargs["recipients"] == "orders@dyaco.example"
