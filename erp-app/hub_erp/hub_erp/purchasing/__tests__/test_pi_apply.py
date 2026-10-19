@@ -166,7 +166,9 @@ def test_a_line_that_needs_a_decision_and_has_none_leaves_the_po_a_draft(site):
 	result = apply(sq)
 	motor = site.po.items[0]
 	assert (motor.rate, motor.price_list_rate) == (10.0, 10.0)
-	assert motor.supplier_quotation_item == "r1"
+	# Not linked: with Buying Settings' maintain_same_rate (on by default), ERPNext refuses to save a PO line
+	# linked to a PI line of another rate.
+	assert motor.get("supplier_quotation_item") is None
 	assert result["open"] == ["MOTOR-1"]
 	assert result["confirmed"] is False
 	site.po.save.assert_called_once()

@@ -68,10 +68,9 @@ def _apply(sq) -> dict:
 	for line in sorted(lines, key=lambda line: actions[line.name] is not Action.REMOVE):
 		action = actions[line.name]
 		if action is Action.OPEN:
+			# Holds its PO line for this run, unlinked: ERPNext refuses a link to a PI line of another rate.
 			open_items.append(line.item_code)
-			row = _take_row(free_rows, line, pi_lines, claim_free=True)
-			if row is not None:
-				_link(row, sq, line)
+			_take_row(free_rows, line, pi_lines, claim_free=True)
 			continue
 		row = _po_row(po, free_rows, line, action, pi_lines)
 		if action is Action.REMOVE:
