@@ -173,8 +173,9 @@ def item_fields() -> list[dict]:
 			"read_only": 1,
 			"no_copy": 1,
 			"description": "The stock that left the stock warehouse in the last Usage Months, divided by Usage Months. "
-			"The usage job also sets the Auto re-order row with request type Purchase for the item's own shelf "
-			"from it. For numbers of your own, use another shelf or request type.",
+			"The usage job also keeps from it the item's one Auto re-order row with request type Purchase and a "
+			"warehouse inside the stock warehouse. For numbers of your own, use another request type or a "
+			"warehouse outside the stock warehouse.",
 		},
 		{
 			"fieldname": "hub_erp_usage_column",

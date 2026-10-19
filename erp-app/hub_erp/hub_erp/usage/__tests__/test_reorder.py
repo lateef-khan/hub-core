@@ -36,12 +36,17 @@ def row(name, parent, warehouse="Shelf A", group="Stock Room", kind="Purchase", 
 
 @pytest.fixture
 def site():
-	"""A site where Shelf A and Shelf B are the shelves in the stock warehouse, and Stock Settings names Shelf B."""
+	"""A site where Shelf A and Shelf B are the shelves in the stock warehouse, Old Shelf is a disabled one in
+	it, and Stock Settings names Shelf B."""
 	state = SimpleNamespace(rows=[], item_defaults=[], shelves=["Shelf A", "Shelf B"])
 
 	def get_all(doctype, **kwargs):
 		if doctype == "Warehouse":
-			return state.shelves
+			return [
+				*(SimpleNamespace(name=name, is_group=0, disabled=0) for name in state.shelves),
+				SimpleNamespace(name="Stock Room", is_group=1, disabled=0),
+				SimpleNamespace(name="Old Shelf", is_group=0, disabled=1),
+			]
 		if doctype == "Item Default":
 			return [SimpleNamespace(parent=p, default_warehouse=w) for p, w in state.item_defaults]
 		return state.rows
@@ -71,9 +76,9 @@ def test_an_item_with_no_row_gets_one_with_its_level_and_quantity_on_its_default
 			"parenttype": "Item",
 			"parentfield": "reorder_levels",
 			"idx": 1,
-			"warehouse": "Shelf A",
 			"material_request_type": "Purchase",
 			"warehouse_group": "Stock Room",
+			"warehouse": "Shelf A",
 			"warehouse_reorder_level": 60,
 			"warehouse_reorder_qty": 60,
 		}
@@ -106,14 +111,48 @@ def test_an_item_with_no_shelf_inside_the_stock_warehouse_gets_no_row(site):
 	site.frappe.get_doc.assert_not_called()
 
 
-def test_the_purchase_row_of_the_shelf_is_updated_in_place_when_its_values_change(site):
+def numbers(group="Stock Room", warehouse="Shelf A", level=60, qty=60):
+	return {
+		"warehouse_group": group,
+		"warehouse": warehouse,
+		"warehouse_reorder_level": level,
+		"warehouse_reorder_qty": qty,
+	}
+
+
+def deleted(site):
+	return [call.args[1]["name"] for call in site.frappe.db.delete.call_args_list]
+
+
+def test_the_purchase_row_is_updated_in_place_when_its_values_change(site):
 	site.rows = [row("R1", "P1", level=10, qty=10)]
 	site.item_defaults = [("P1", "Shelf A")]
 	assert module.sync_reorder_rows(STOCK, {"P1": USAGE}) == {"P1"}
-	assert updated(site) == {
-		"R1": {"warehouse_group": "Stock Room", "warehouse_reorder_level": 60, "warehouse_reorder_qty": 60}
-	}
+	assert updated(site) == {"R1": numbers()}
 	assert site.frappe.db.set_value.call_args.kwargs == {"update_modified": False}
+	site.frappe.get_doc.assert_not_called()
+
+
+def test_when_the_item_moves_to_another_shelf_the_same_row_moves_with_it(site):
+	site.rows = [row("R1", "P1", warehouse="Shelf A", level=60, qty=60)]
+	site.item_defaults = [("P1", "Shelf B")]
+	assert module.sync_reorder_rows(STOCK, {"P1": USAGE}) == {"P1"}
+	assert updated(site) == {"R1": numbers(warehouse="Shelf B")}
+	site.frappe.get_doc.assert_not_called()
+
+
+def test_when_stock_settings_names_another_shelf_the_row_of_an_item_with_no_default_moves_with_it(site):
+	site.rows = [row("R1", "P1", warehouse="Shelf A", level=60, qty=60)]
+	assert module.sync_reorder_rows(STOCK, {"P1": USAGE}) == {"P1"}
+	assert updated(site) == {"R1": numbers(warehouse="Shelf B")}
+	site.frappe.get_doc.assert_not_called()
+
+
+def test_a_row_on_a_disabled_shelf_inside_the_stock_warehouse_is_moved_too(site):
+	site.rows = [row("R1", "P1", warehouse="Old Shelf", level=60, qty=60)]
+	site.item_defaults = [("P1", "Shelf A")]
+	module.sync_reorder_rows(STOCK, {"P1": USAGE})
+	assert updated(site) == {"R1": numbers()}
 	site.frappe.get_doc.assert_not_called()
 
 
@@ -122,13 +161,7 @@ def test_when_the_stock_warehouse_becomes_its_parent_group_the_row_moves_to_it_i
 	site.item_defaults = [("P1", "Shelf A")]
 	parent = StockWarehouse(name="All Warehouses", company="Acme", lft=0, rgt=9)
 	assert module.sync_reorder_rows(parent, {"P1": USAGE}) == {"P1"}
-	assert updated(site) == {
-		"R1": {
-			"warehouse_group": "All Warehouses",
-			"warehouse_reorder_level": 60,
-			"warehouse_reorder_qty": 60,
-		}
-	}
+	assert updated(site) == {"R1": numbers(group="All Warehouses")}
 	site.frappe.get_doc.assert_not_called()
 
 
@@ -136,9 +169,19 @@ def test_a_duplicated_item_gets_its_own_numbers_in_the_row_it_copied(site):
 	site.rows = [row("R1", "P2", level=60, qty=60)]
 	site.item_defaults = [("P2", "Shelf A")]
 	assert module.sync_reorder_rows(STOCK, {"P2": NO_USAGE}) == {"P2"}
-	assert updated(site) == {
-		"R1": {"warehouse_group": "Stock Room", "warehouse_reorder_level": 0, "warehouse_reorder_qty": 0}
-	}
+	assert updated(site) == {"R1": numbers(level=0, qty=0)}
+	site.frappe.get_doc.assert_not_called()
+
+
+def test_of_two_purchase_rows_in_the_stock_warehouse_the_lower_idx_one_is_kept_and_the_other_deleted(site):
+	site.rows = [
+		row("R1", "P1", warehouse="Shelf A", level=60, qty=60, idx=1),
+		row("R2", "P1", warehouse="Shelf B", level=5, qty=5, idx=2),
+	]
+	site.item_defaults = [("P1", "Shelf A")]
+	assert module.sync_reorder_rows(STOCK, {"P1": USAGE}) == {"P1"}
+	assert deleted(site) == ["R2"]
+	assert updated(site) == {}
 	site.frappe.get_doc.assert_not_called()
 
 
@@ -147,18 +190,28 @@ def test_a_second_run_writes_nothing(site):
 	site.item_defaults = [("P1", "Shelf A")]
 	assert module.sync_reorder_rows(STOCK, {"P1": USAGE}) == set()
 	site.frappe.db.set_value.assert_not_called()
+	site.frappe.db.delete.assert_not_called()
 	site.frappe.get_doc.assert_not_called()
 
 
-def test_rows_for_another_shelf_or_another_request_type_are_never_touched(site):
+def test_rows_of_another_request_type_or_for_a_warehouse_outside_are_never_touched(site):
 	site.rows = [
-		row("U1", "P1", warehouse="Shelf B", level=5, qty=5, idx=1),
+		row("U1", "P1", warehouse="Far Shelf", group="Far Room", level=5, qty=5, idx=1),
 		row("U2", "P1", warehouse="Shelf A", kind="Material Issue", level=7, qty=7, idx=2),
 		row("U3", "P1", warehouse="Shelf A", kind="Transfer", level=8, qty=8, idx=3),
 	]
 	site.item_defaults = [("P1", "Shelf A")]
 	assert module.sync_reorder_rows(STOCK, {"P1": USAGE}) == {"P1"}
 	assert updated(site) == {}
+	site.frappe.db.delete.assert_not_called()
 	assert [(doc["idx"], doc["warehouse"], doc["material_request_type"]) for doc in inserted(site)] == [
 		(4, "Shelf A", "Purchase")
 	]
+
+
+def test_an_item_with_no_shelf_keeps_its_rows(site):
+	site.shelves = []
+	site.rows = [row("R1", "P1", level=10, qty=10)]
+	assert module.sync_reorder_rows(STOCK, {"P1": USAGE}) == set()
+	site.frappe.db.set_value.assert_not_called()
+	site.frappe.db.delete.assert_not_called()

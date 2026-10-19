@@ -246,14 +246,15 @@ The job writes two things, and only on an Item whose values change (its `modifie
 | `warehouse_reorder_qty` | `cover_months` × `monthly_usage` |
 | `warehouse_reorder_level` | the same, plus `monthly_usage` × `lead_time_days` ÷ 30.44 when `add_lead_time_demand` is on |
 
-The job's row is the one with the Item's shelf as `warehouse` and Purchase as `material_request_type`.
-ERPNext allows only one row per warehouse and request type, so there is only one. The job makes the row
-when it is missing, and else writes `warehouse_group` and the numbers into it in place, so a change of the
-stock warehouse setting moves the row with it, and a duplicated Item gets its own numbers in its copied
-row. It never touches a row for another warehouse or another request type: a person who wants their own
-numbers uses another shelf or request type. It writes the row straight to the database, not by saving the
-Item. A row of 0 and 0 is normal in the first months: ERPNext's reorder skips it, and it fills in as
-history builds up.
+Every Item Reorder row with Purchase as `material_request_type` and a `warehouse` inside the stock
+warehouse belongs to the job. The job keeps one such row per Item, on the Item's shelf: it writes the
+shelf, `warehouse_group` and the numbers into the row with the lowest `idx`, in place, deletes the other
+such rows, and makes one when there is none. So a change of the Item's shelf, of Stock Settings' default
+warehouse, or of the stock warehouse setting moves the row with it, and a duplicated Item gets its own
+numbers in its copied row. An Item with no shelf keeps its rows as they are. The job never touches a row of
+another request type, or for a warehouse outside the stock warehouse: a person who wants their own numbers
+uses one of those. It writes the rows straight to the database, not by saving the Item. A row of 0 and 0
+is normal in the first months: ERPNext's reorder skips it, and it fills in as history builds up.
 
 The lead time stays ERPNext's own `lead_time_days`, and `safety_stock` is not touched. Stock Settings'
 `auto_indent` (ERPNext's automatic reorder) is left as the site has it: the job only fills the rows in.
