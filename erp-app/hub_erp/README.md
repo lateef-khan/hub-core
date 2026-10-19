@@ -34,7 +34,7 @@ copies it from a files-only image at build time.
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
-| `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults (see "Purchasing settings") |
+| `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults (see "Purchasing settings"); a Supplier's PO email lists, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and its Auto re-order row (see "Usage") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
@@ -46,7 +46,6 @@ copies it from a files-only image at build time.
 | `s3/` | With the S3 app `erpnext_s3_integration` installed: the bucket, and three fixes to that app (see "S3") |
 | `app_drawer/` | ERPNext named "ERP" and CRM "CRM" in the apps screen and the app switcher, with the Hub's icons (`public/images/app_drawer/`); the external apps' tiles in `get_apps` |
 | `external_apps/` | With `hub_erp_external_apps`: the apps the drawer opens in a frame inside ERPNext, such as Desk, each for its roles. The DocTypes External App and External Apps Settings and the page `external-app` are in `hub_erp/` (see "External apps") |
-| `purchasing/` | A Supplier's PO email lists, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing") |
 | `public/js/sign_out_fan_out.js` | Signing out of ERPNext signs the user out of the Hub and Desk too (hook `app_include_js`; see "External apps") |
 | `shared/` | `ensure_document`, `entry_point` (for `bench execute`), the environment reader and the hook reader |
 
@@ -176,7 +175,8 @@ hub_erp).
 
 The first part of the supplier and purchase order work: fields and settings. The usage job reads some of
 them (see "Usage"); the jobs that read the rest come in later releases, and those fields say so in their
-description. No ERPNext field is hidden or changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
+description. The fields that "Send to supplier" reads are in "Purchasing". No ERPNext field is hidden or
+changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
 on a site with ERPNext, and site setup runs it again after the setup wizard (see "Site setup"). A second
 run changes nothing a user set.
 
@@ -278,7 +278,7 @@ company steps. A missing or wrong one stops it before it changes anything. Then 
 | --- | --- | --- |
 | 1 | `site_setup/wizard.py` | Finishes Frappe's first-run wizard with Frappe's own `setup_complete`: language, time zone, country, currency and the Company, from `hub_erp_company`. The fiscal year is the one that holds the day it runs: it starts on `fiscal_year_start` and ends the day before the next start (default: the calendar year). The chart of accounts is `chart_of_accounts` (default `Standard`). A site that finished it is left alone |
 | 2 | `onboarding/` | Onboarding off: the step boxes on a module's page, and form tours. The wizard turns it on, so this runs after it, every time |
-| 3 | `purchasing/` | On a site with ERPNext: the purchasing fields and defaults (see "Purchasing settings"). The wizard makes the "Material Issue" Stock Entry Type, so this runs after it |
+| 3 | `purchasing/` | On a site with ERPNext: the purchasing fields and defaults (see "Purchasing settings"), and the starting PO Email Template once (see "Purchasing"). The wizard makes the "Material Issue" Stock Entry Type, so this runs after it |
 | 4 | `help_menu/` | Hides the Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
 | 5 | `branding/` | The brand (see "Brand") |
 | 6 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see "External apps"). Without it: the record holds no app |
