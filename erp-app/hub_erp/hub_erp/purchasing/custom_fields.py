@@ -143,21 +143,6 @@ def buying_settings_fields() -> list[dict]:
 			"description": "Add the usage during an item's lead time days to its reorder level.",
 		},
 		{
-			"fieldname": "reminder_role",
-			"fieldtype": "Link",
-			"options": "Role",
-			"label": "Reminder Role",
-			"default": "Purchase User",
-			"description": "The users with this role get the reminder bell. " + LATER_RELEASE,
-		},
-		{
-			"fieldname": "reminder_recipients",
-			"fieldtype": "Table",
-			"options": "Reminder Recipient",
-			"label": "Reminder Recipients",
-			"description": "The Users and Contacts who get the reminder email. " + LATER_RELEASE,
-		},
-		{
 			"fieldname": "pi_price_tolerance",
 			"fieldtype": "Percent",
 			"label": "PI Price Tolerance",

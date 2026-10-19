@@ -10,12 +10,11 @@ from hub_erp.purchasing import settings as module
 
 @pytest.fixture
 def site():
-	"""A site where nobody has saved the purchasing settings: no `tabSingles` rows, an empty table, an empty role."""
+	"""A site where nobody has saved the purchasing settings: no `tabSingles` rows, an empty table."""
 	with mock.patch.object(module, "frappe") as frappe:
 		frappe.throw.side_effect = Exception("thrown")
 		frappe.db.get_value.side_effect = _singles_read({})
-		frappe.db.get_single_value.return_value = None
-		frappe.db.exists.side_effect = lambda doctype, *_: doctype in ("Stock Entry Type", "Role")
+		frappe.db.exists.side_effect = lambda doctype, *_: doctype == "Stock Entry Type"
 		yield frappe
 
 
@@ -41,14 +40,12 @@ def test_a_fresh_site_gets_every_default(site):
 		"add_lead_time_demand",
 		"pi_price_tolerance",
 		"usage_stock_entry_types",
-		"reminder_role",
 	]
 	assert written(site) == {
 		"usage_months": 6,
 		"cover_months": 6,
 		"add_lead_time_demand": 0,
 		"pi_price_tolerance": 5,
-		"reminder_role": "Purchase User",
 	}
 	assert site.get_doc.call_args.args[0]["stock_entry_type"] == "Material Issue"
 
@@ -58,7 +55,6 @@ def test_a_value_a_user_saved_is_never_overwritten(site):
 	site.db.get_value.side_effect = _singles_read(
 		{"usage_months": 3, "cover_months": 2, "add_lead_time_demand": 1, "pi_price_tolerance": 0}
 	)
-	site.db.get_single_value.return_value = "Stock Manager"
 	site.db.exists.side_effect = lambda doctype, *_: True
 	assert module.apply_defaults() == []
 	site.db.set_single_value.assert_not_called()
