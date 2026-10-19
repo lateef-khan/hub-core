@@ -9,7 +9,10 @@ public static class ErpAccessClaims
     /// <summary>The claim identity <c>AddErpAccess</c> adds; only its claims count.</summary>
     public const string IdentityType = "hub-access";
 
-    /// <summary>One claim of this type per Permission held, its value the Permission's name.</summary>
+    /// <summary>
+    /// One claim of this type per Permission held, its value the Permission's key: the member's
+    /// <c>[JsonStringEnumMemberName]</c> name when it has one, its name otherwise.
+    /// </summary>
     public const string PermissionClaimType = "hub:permission";
 
     /// <summary>The claim a banned Person gets instead of any Permission.</summary>
