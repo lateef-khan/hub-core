@@ -9,6 +9,10 @@ app_description = (
 app_email = ""
 app_license = "mit"
 
+# Purchasing (purchasing/) puts custom fields on ERPNext's Contact, Purchase Order and Buying Settings, and
+# its list script must load after ERPNext's own, so ERPNext installs first.
+required_apps = ["erpnext"]
+
 # The company app sets its own values in its hooks.py, under these keys (see the README):
 #   hub_erp_roles          the roles that may sign in to the Hub (front_door/setup.py)
 #   hub_erp_client_id      the name of the Hub's OAuth Client (front_door/setup.py)
@@ -54,13 +58,23 @@ doc_events = {
 	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
 }
 
+# Purchasing (purchasing/): the Purchase Order form gets a
+# "Send to supplier" button, and the list and form show "Sent" for a draft that was sent. Frappe loads a
+# DocType's list script from each app in install order, so this one runs after ERPNext's and wraps its
+# indicator; the custom fields are made by `after_install` and `after_migrate` below.
+doctype_js = {
+	"Purchase Order": "public/js/purchase_order.js",
+	"Buying Settings": "public/js/buying_settings.js",
+}
+doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
+
 # Site defaults every company wants (site_defaults/site_defaults.py): no update pop-up, and CRM's "About" hidden.
 # The same two hooks make the supplier fields of an Item (item_suppliers/apply.py). Its `validate` hook above
 # fills the Item's `supplier_part_numbers` from the Item Supplier rows.
 # `bench migrate` (every update) also applies the module map to the users that exist, so a change to the
 # company's `hub_erp_module_access` reaches them without anyone saving each user.
-# The purchasing settings (purchasing/) are custom fields on ERPNext's Supplier Group and Buying Settings, made
-# on every install and migrate, with defaults that never overwrite a value a user set.
+# Purchasing (purchasing/) puts custom fields on ERPNext's Supplier Group, Buying Settings, Contact and
+# Purchase Order, made on every install and migrate, with defaults that never overwrite a value a user set.
 after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
@@ -76,7 +90,6 @@ after_migrate = [
 # The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a
 # day. Buying Settings has a "Recompute usage" button that runs the same function in the background.
 scheduler_events = {"daily": ["hub_erp.usage.job.recompute_usage"]}
-doctype_js = {"Buying Settings": "public/js/buying_settings.js"}
 
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the
 # Hub's icons (app_drawer/). `boot_session` brands the boot's `app_data`; the override brands `get_apps`

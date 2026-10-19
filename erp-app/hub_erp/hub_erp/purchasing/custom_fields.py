@@ -1,6 +1,12 @@
 # License: MIT
-"""The custom fields of the purchasing settings: the order cycle on Supplier Group, the purchasing
-section on Buying Settings, and the read-only usage section on Item that the usage job fills.
+"""The custom fields of purchasing: the order cycle on Supplier Group, the purchasing section on Buying
+Settings, the read-only usage section on Item that the usage job fills, the PO email mark on Contact, and
+the sent stamp on Purchase Order.
+
+- Contact `purchase_order_email` (blank, To or CC): who "Send to supplier" mails (recipients.py).
+- Purchase Order `sent_to_supplier_on` and `sent_to_supplier_by`: set by "Send to supplier"
+  (send_to_supplier.py). A draft PO that has them is "Sent"; one that has not is "Draft".
+- Buying Settings `po_excel_template`: the Excel layout "Send to supplier" fills.
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
@@ -19,16 +25,21 @@ BUYING_SETTINGS = "Buying Settings"
 ITEM = "Item"
 # The last field of Item's "Auto re-order" section, in its Inventory tab: the usage goes beside the reorder rules.
 ITEM_ANCHOR = "reorder_levels"
+CONTACT = "Contact"
+PURCHASE_ORDER = "Purchase Order"
+BLANK_TEMPLATE_URL = "/assets/hub_erp/files/po_excel_blank.xlsx"
 LATER_RELEASE = "The job that uses this comes in a later release."
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of the three doctypes. Each section follows an ERPNext field."""
+	"""Makes the fields of every doctype. Each section follows an ERPNext field."""
 	create_custom_fields(
 		{
 			SUPPLIER_GROUP: after(supplier_group_fields(), last_native_field(SUPPLIER_GROUP)),
 			BUYING_SETTINGS: after(buying_settings_fields(), last_native_field(BUYING_SETTINGS)),
 			ITEM: after(item_fields(), ITEM_ANCHOR),
+			CONTACT: after(contact_fields(), "email_id"),
+			PURCHASE_ORDER: after(purchase_order_fields(), "order_confirmation_date"),
 		}
 	)
 
@@ -153,6 +164,50 @@ def buying_settings_fields() -> list[dict]:
 			"default": "5",
 			"description": "How far, in percent, a supplier's invoice price may be from the price list and "
 			"still be accepted. " + LATER_RELEASE,
+		},
+		{
+			"fieldname": "po_excel_template",
+			"fieldtype": "Attach",
+			"label": "PO Excel template",
+			"description": 'The .xlsx that "Send to supplier" fills with the PO lines: one header row, matched by '
+			f"header text. Empty: the blank template ({BLANK_TEMPLATE_URL}).",
+		},
+	]
+
+
+def contact_fields() -> list[dict]:
+	"""Marks a Contact of a supplier as a recipient of the Purchase Order email (recipients.py)."""
+	return [
+		{
+			"fieldname": "purchase_order_email",
+			"fieldtype": "Select",
+			"label": "Purchase Order email",
+			"options": "\nTo\nCC",
+			"description": "Send to supplier on a Purchase Order sends to this contact as To or CC",
+		}
+	]
+
+
+def purchase_order_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "sent_to_supplier_on",
+			"fieldtype": "Datetime",
+			"label": "Sent to supplier on",
+			"read_only": 1,
+			"no_copy": 1,
+			"print_hide": 1,
+			"depends_on": "eval:doc.sent_to_supplier_on",
+		},
+		{
+			"fieldname": "sent_to_supplier_by",
+			"fieldtype": "Link",
+			"options": "User",
+			"label": "Sent to supplier by",
+			"read_only": 1,
+			"no_copy": 1,
+			"print_hide": 1,
+			"depends_on": "eval:doc.sent_to_supplier_on",
 		},
 	]
 
