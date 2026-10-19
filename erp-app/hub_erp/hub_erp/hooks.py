@@ -63,7 +63,10 @@ doc_events = {
 # "Send to supplier" button, and the list and form show "Sent" for a draft that was sent. Frappe loads a
 # DocType's list script from each app in install order, so this one runs after ERPNext's and wraps its
 # indicator; the custom fields are made by `after_install` and `after_migrate` below.
-doctype_js = {"Purchase Order": "public/js/purchase_order.js"}
+doctype_js = {
+	"Purchase Order": "public/js/purchase_order.js",
+	"Buying Settings": "public/js/buying_settings.js",
+}
 doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
 
 # Site defaults every company wants (site_defaults/site_defaults.py): no update pop-up, and CRM's "About" hidden.
@@ -88,7 +91,6 @@ after_migrate = [
 # The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a
 # day. Buying Settings has a "Recompute usage" button that runs the same function in the background.
 scheduler_events = {"daily": ["hub_erp.usage.job.recompute_usage"]}
-doctype_js = {"Buying Settings": "public/js/buying_settings.js"}
 
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the
 # Hub's icons (app_drawer/). `boot_session` brands the boot's `app_data`; the override brands `get_apps`
