@@ -1,5 +1,5 @@
 # License: MIT
-"""The starting Email Template for "Send to supplier", made on every install and migrate of hub_erp (`hooks.py`).
+"""The starting Email Template for "Send to supplier", made once by `apply.apply_purchasing`.
 
 "Send to supplier" renders the Email Template named in Buying Settings `po_email_template` against the
 Purchase Order (send_to_supplier.py). This makes one starting template, "Purchase Order to Supplier", and
@@ -28,7 +28,7 @@ RESPONSE = (
 
 
 def apply_po_email_template() -> list[str]:
-	"""The `after_install` and `after_migrate` hook of hub_erp, after the custom fields. Returns what it did."""
+	"""Runs after the custom fields, from `apply.apply_purchasing`. Returns what it did."""
 	if frappe.db.get_default(TEMPLATE_MADE):
 		return []
 	done = []

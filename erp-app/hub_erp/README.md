@@ -510,12 +510,12 @@ Excel that goes with it, and a "Sent" state. It adds fields and a button and cha
 | Buying Settings, section "Purchasing" (`hub_erp_purchasing_section`) | `po_excel_template` (Attach) | The .xlsx that "Send to supplier" fills. Empty: the blank template hub_erp ships |
 | Buying Settings, same section | `po_email_template` (Link Email Template) | The Email Template whose subject and body the PO email uses. Empty: "Send to supplier" refuses and names this setting |
 
-`purchasing/fields.py` makes the fields as Custom Fields, on `after_install` and every `bench migrate`
-(each saves only when a value differs). The "Purchasing" section goes after the last field ERPNext
-itself defines in Buying Settings. Any other piece of hub_erp that puts a setting there declares the same
-section with the same values.
+`purchasing/custom_fields.py` declares the fields with the purchasing settings, and
+`purchasing/apply.py` makes them on `after_install` and every `bench migrate`, so a second run changes
+nothing. `po_excel_template` and `po_email_template` are the last fields of the one "Purchasing" section
+of Buying Settings.
 
-`purchasing/email_template.py` runs after it, on the same hooks. It makes one starting Email Template,
+`purchasing/email_template.py` runs after them, from the same `apply_purchasing`. It makes one starting Email Template,
 "Purchase Order to Supplier" (for Purchase Order, with Jinja such as `{{ name }}`, `{{ supplier_name }}`,
 `{{ transaction_date }}` and `{{ schedule_date }}`), only when no Email Template has that name, and sets
 `po_email_template` to it only when the setting is empty. It does this once: after the first run it records

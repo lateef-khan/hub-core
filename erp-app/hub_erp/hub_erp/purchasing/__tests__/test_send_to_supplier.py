@@ -1,5 +1,6 @@
 # License: MIT
 
+import re
 from datetime import date
 from types import SimpleNamespace
 from unittest import mock
@@ -7,7 +8,14 @@ from unittest import mock
 import jinja2
 import pytest
 
+from hub_erp.purchasing import recipients as recipients_module
 from hub_erp.purchasing import send_to_supplier as module
+
+
+def frappe_split_emails(text):
+	"""Frappe v16's `split_emails`: a tab or new line becomes a space, then it splits on commas outside quotes."""
+	flat = re.sub(r"[\t\n\r]", " ", text or "")
+	return [part.strip() for part in re.split(r'[,\n](?=(?:[^"]|"[^"]*")*$)', flat) if part.strip()]
 
 
 class Refused(Exception):
@@ -58,9 +66,7 @@ def site():
 		mock.patch.object(module, "make") as make,
 		mock.patch.object(module, "save_file") as save_file,
 		mock.patch.object(module, "build_po_excel", return_value=b"xlsx") as build,
-		mock.patch.object(
-			module, "split_emails", side_effect=lambda text: (text or "").split(",") if text else []
-		),
+		mock.patch.object(recipients_module, "split_emails", side_effect=frappe_split_emails),
 		mock.patch.object(module, "getdate", side_effect=date.fromisoformat),
 		mock.patch.object(module, "get_email_template") as get_email_template,
 	):
@@ -141,7 +147,7 @@ def test_the_excel_goes_to_the_to_list_with_the_cc_list_from_the_fixed_account(s
 	po = _po()
 	_send(site, po)
 	kwargs = site.make.call_args.kwargs
-	assert kwargs["recipients"] == "a@dyaco.example,b@dyaco.example"
+	assert kwargs["recipients"] == "a@dyaco.example, b@dyaco.example"
 	assert kwargs["cc"] == "c@dyaco.example"
 	assert kwargs["sender"] == "purchasing@example.com"
 	assert kwargs["attachments"] == ["FILE-1"]
@@ -210,3 +216,12 @@ def test_with_no_email_template_set_the_send_is_refused_and_names_the_setting(si
 	site.build.assert_not_called()
 	site.make.assert_not_called()
 	po.db_set.assert_not_called()
+
+
+def test_addresses_on_separate_lines_each_get_the_email(site):
+	site.recipients.po_email_to = "a@dyaco.example\r\nb@dyaco.example\n"
+	site.recipients.po_email_cc = "c@dyaco.example\nd@dyaco.example"
+	_send(site, _po())
+	kwargs = site.make.call_args.kwargs
+	assert kwargs["recipients"] == "a@dyaco.example, b@dyaco.example"
+	assert kwargs["cc"] == "c@dyaco.example, d@dyaco.example"

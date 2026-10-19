@@ -71,22 +71,18 @@ doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
 # fills the Item's `supplier_part_numbers` from the Item Supplier rows.
 # `bench migrate` (every update) also applies the module map to the users that exist, so a change to the
 # company's `hub_erp_module_access` reaches them without anyone saving each user.
-# The purchasing settings (purchasing/) are custom fields on ERPNext's Supplier Group and Buying Settings, made
-# on every install and migrate, with defaults that never overwrite a value a user set.
+# Purchasing (purchasing/) puts custom fields on ERPNext's Supplier Group, Buying Settings, Supplier and
+# Purchase Order, made on every install and migrate, with defaults that never overwrite a value a user set.
 after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.purchasing.apply.apply_purchasing",
-	"hub_erp.purchasing.fields.apply_purchasing_fields",
-	"hub_erp.purchasing.email_template.apply_po_email_template",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.purchasing.apply.apply_purchasing",
 	"hub_erp.module_access.apply.apply_to_all_users",
-	"hub_erp.purchasing.fields.apply_purchasing_fields",
-	"hub_erp.purchasing.email_template.apply_po_email_template",
 ]
 
 # The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a

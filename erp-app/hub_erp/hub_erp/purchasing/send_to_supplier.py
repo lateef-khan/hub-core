@@ -12,10 +12,11 @@ again. The Excel has no prices.
 import frappe
 from frappe.core.doctype.communication.email import make
 from frappe.email.doctype.email_template.email_template import get_email_template
-from frappe.utils import getdate, now_datetime, split_emails
+from frappe.utils import getdate, now_datetime
 from frappe.utils.file_manager import save_file
 
 from hub_erp.purchasing.po_excel import BLANK_TEMPLATE, build_po_excel
+from hub_erp.purchasing.recipients import split_recipients
 from hub_erp.purchasing.types.po_sheet import PoLine, PoSheet
 from hub_erp.purchasing.types.send_error import SendError
 
@@ -43,7 +44,8 @@ def _send(po) -> dict[str, str]:
 	if po.docstatus != 0:
 		raise SendError(frappe._("Only a draft Purchase Order can be sent to the supplier."))
 	recipients = frappe.db.get_value("Supplier", po.supplier, ["po_email_to", "po_email_cc"], as_dict=True)
-	if not split_emails(recipients.po_email_to):
+	to = split_recipients(recipients.po_email_to)
+	if not to:
 		raise SendError(
 			frappe._("Supplier {0} has no email address in 'PO email To'. Add one, then send again.").format(
 				po.supplier
@@ -65,8 +67,8 @@ def _send(po) -> dict[str, str]:
 		name=po.name,
 		subject=email["subject"],
 		content=email["message"],
-		recipients=recipients.po_email_to,
-		cc=recipients.po_email_cc,
+		recipients=", ".join(to),
+		cc=", ".join(split_recipients(recipients.po_email_cc)),
 		sender=sender,
 		attachments=[attachment.name],
 		send_email=True,
