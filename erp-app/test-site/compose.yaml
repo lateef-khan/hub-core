@@ -1,0 +1,122 @@
+# One test site: a MariaDB, two redis, and the Frappe processes, all on the starter image's code plus
+# the branch's apps. test-site.sh runs it as the compose project <name>, so every container, volume
+# and network is named <name>-... or <name>_..., and carries the label com.hubcore.test-site=<name>,
+# which is how `stop` finds exactly this site's things. Nothing here is shared with another site.
+# There is no scheduler: scheduled jobs run only when you run them (`bench --site erp execute ...`).
+# The passwords are throwaway ones for a machine-local site: the port is bound to 127.0.0.1.
+
+x-site-label: &label
+  com.hubcore.test-site: ${SITE_NAME:?run it through test-site.sh}
+
+x-frappe: &frappe
+  image: ${SITE_IMAGE:?}
+  pull_policy: never
+  labels: *label
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+
+x-after-configurator: &after-configurator
+  depends_on:
+    configurator:
+      condition: service_completed_successfully
+  restart: "no"
+
+services:
+  # Writes the database and redis addresses and the app list into the sites volume, then exits.
+  configurator:
+    <<: *frappe
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        ls -1 apps > sites/apps.txt;
+        bench set-config -g db_host db;
+        bench set-config -gp db_port 3306;
+        bench set-config -g redis_cache redis://redis-cache:6379;
+        bench set-config -g redis_queue redis://redis-queue:6379;
+        bench set-config -g redis_socketio redis://redis-queue:6379;
+        bench set-config -gp socketio_port 9000;
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    <<: [*frappe, *after-configurator]
+
+  # nginx in front of backend and websocket. Every request goes to the site `erp`, whatever the host
+  # name. Docker picks a free host port, on 127.0.0.1 only. nginx looks up backend and websocket once,
+  # when it starts, and exits if either name is not there yet, so it starts after them.
+  frontend:
+    <<: [*frappe, *after-configurator]
+    depends_on:
+      configurator:
+        condition: service_completed_successfully
+      backend:
+        condition: service_started
+      websocket:
+        condition: service_started
+    command: ["nginx-entrypoint.sh"]
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: erp
+      UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "off"
+      PROXY_READ_TIMEOUT: 120
+      CLIENT_MAX_BODY_SIZE: 50m
+    ports:
+      - "127.0.0.1::8080"
+
+  websocket:
+    <<: [*frappe, *after-configurator]
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+
+  worker:
+    <<: [*frappe, *after-configurator]
+    command: ["bench", "worker", "--queue", "short,default,long"]
+
+  db:
+    image: ${DB_IMAGE:?}
+    labels: *label
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 30
+      # A busy machine can take minutes to start MariaDB on the copied snapshot. Failed checks
+      # in this time do not count; the first passing check still makes db healthy at once.
+      start_period: 300s
+    volumes:
+      - db:/var/lib/mysql
+    restart: "no"
+
+  redis-cache:
+    image: redis:7-alpine
+    labels: *label
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    restart: "no"
+
+  redis-queue:
+    image: redis:7-alpine
+    labels: *label
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory-policy", "noeviction"]
+    restart: "no"
+
+volumes:
+  sites:
+    labels: *label
+  logs:
+    labels: *label
+  db:
+    labels: *label
+
+networks:
+  default:
+    labels: *label
