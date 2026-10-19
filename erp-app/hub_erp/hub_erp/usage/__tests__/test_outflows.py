@@ -60,13 +60,13 @@ def add_stock_entry(database, name, entry_type, target=None):
 	database.db.execute("INSERT INTO `tabStock Entry Detail` VALUES (?, ?)", (f"{name}-row", target))
 
 
-def settings(*types, stock_warehouse=STOCK) -> UsageSettings:
+def settings(*types) -> UsageSettings:
 	return UsageSettings(
 		usage_months=6,
 		cover_months=6,
 		add_lead_time_demand=False,
 		stock_entry_types=types,
-		stock_warehouse=stock_warehouse,
+		stock_warehouse=STOCK,
 	)
 
 
@@ -132,8 +132,3 @@ def test_the_first_and_last_day_of_the_window_count(database):
 	)
 	found = module.outflows_in_window(settings(), START, END)["P1"]
 	assert (found.quantity, found.first_date) == (3, START)
-
-
-def test_a_site_with_no_stock_warehouse_counts_nothing(database):
-	add_ledger(database, ledger_row("Delivery Note", -60))
-	assert module.outflows_in_window(settings(stock_warehouse=None), START, END) == {}

@@ -100,7 +100,7 @@ def buying_settings_fields() -> list[dict]:
 			"options": "Warehouse",
 			"label": "Stock Warehouse",
 			"description": "The warehouse, with all the warehouses under it, that purchasing counts stock in. "
-			"Empty: the company's top warehouse.",
+			"It must be set for the usage job to work: while it is empty, the job does nothing.",
 		},
 		{
 			"fieldname": "usage_months",

@@ -14,5 +14,5 @@ class UsageSettings:
 	add_lead_time_demand: bool
 	# The Stock Entry Types whose outflows count as usage.
 	stock_entry_types: tuple[str, ...]
-	# None: the site has no stock warehouse to count in, so nothing counts.
+	# None: the setting is empty, so the usage job does nothing.
 	stock_warehouse: StockWarehouse | None

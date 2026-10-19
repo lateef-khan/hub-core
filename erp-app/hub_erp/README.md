@@ -191,7 +191,7 @@ run changes nothing a user set.
 
 | Field | Default | Is |
 | --- | --- | --- |
-| `stock_warehouse` | empty: the company's top warehouse | The warehouse, with the ones under it, that stock is counted in |
+| `stock_warehouse` | empty | The warehouse, with the ones under it, that stock is counted in. The usage job needs it (see "Usage") |
 | `usage_months` | 6 | Months of past outflow behind an item's monthly usage. Above 0 |
 | `cover_months` | 6 | Months of usage an order covers. Above 0 |
 | `usage_stock_entry_types` | one row, "Material Issue" | The Stock Entry Types that count as usage (child DocType `Usage Stock Entry Type`) |
@@ -210,11 +210,12 @@ a table with no row, an empty role. A type or role the site lacks waits for the 
 inside it, scrap, or a return. It runs once a day (`scheduler_events`), and the **Recompute usage** button
 on Buying Settings runs the same function in the background (with the settings as saved) and shows a
 message when it is done. It runs whether or not the site has stock movements yet: a part with none gets 0.
+It needs `stock_warehouse`: while that is empty, the job writes nothing (no usage, no reorder row) and
+logs that the setting is not set, and the button refuses with a message to set it first.
 
 For each enabled stock Item, it adds up the **outflows** of the last `usage_months` months (today
 included) in one grouped query over the Stock Ledger Entry. A row counts when it is not cancelled, has
-`actual_qty` below 0, and sits in the `stock_warehouse` or a warehouse under it (empty: the default
-company's top warehouse), and is:
+`actual_qty` below 0, and sits in the `stock_warehouse` or a warehouse under it, and is:
 
 - a Delivery Note, a Sales Invoice that updates stock, or a POS Invoice row; or
 - a Stock Entry row whose Stock Entry Type is in `usage_stock_entry_types`. A row whose Stock Entry moves

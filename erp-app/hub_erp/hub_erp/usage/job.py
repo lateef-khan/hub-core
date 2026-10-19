@@ -19,11 +19,15 @@ from hub_erp.usage.settings import read_usage_settings
 ITEM = "Item"
 JOB_ID = "hub_erp_recompute_usage"
 FIELDS = ("monthly_usage", "usage_from")
+NOT_SET = "Buying Settings > Purchasing > Stock Warehouse is not set, so usage was not worked out."
 
 
 def recompute_usage() -> int:
 	"""Works out the usage of every enabled stock item. Returns how many items it wrote."""
 	settings = read_usage_settings()
+	if settings.stock_warehouse is None:
+		frappe.logger("hub_erp").warning(NOT_SET)
+		return 0
 	today = getdate(nowdate())
 	outflows = outflows_in_window(settings, months_before(today, settings.usage_months), today)
 	items = frappe.get_all(
@@ -45,8 +49,7 @@ def recompute_usage() -> int:
 			update_modified=False,
 		)
 		written.add(item.name)
-	if settings.stock_warehouse is not None:
-		written |= sync_reorder_rows(settings.stock_warehouse, usages)
+	written |= sync_reorder_rows(settings.stock_warehouse, usages)
 	return len(written)
 
 
@@ -54,6 +57,8 @@ def recompute_usage() -> int:
 def enqueue_recompute() -> None:
 	"""The "Recompute usage" button: runs the job in the background, and tells the user when it is done."""
 	frappe.has_permission("Buying Settings", "write", throw=True)
+	if read_usage_settings().stock_warehouse is None:
+		frappe.throw(_("Set Buying Settings > Purchasing > Stock Warehouse first."))
 	frappe.enqueue(
 		"hub_erp.usage.job.recompute_and_tell",
 		queue="long",

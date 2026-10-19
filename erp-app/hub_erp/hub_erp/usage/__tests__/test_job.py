@@ -95,13 +95,34 @@ def test_an_item_that_lost_its_outflow_goes_back_to_zero(site):
 	assert written(site)["P1"] == {"monthly_usage": 0, "usage_from": None, "usage_updated_on": NOW}
 
 
-def test_a_site_with_no_stock_warehouse_gets_no_reorder_rows(site):
-	site.reorder.reset_mock()
+NOT_SET = UsageSettings(6, 6, False, ("Material Issue",), None)
+
+
+def test_with_no_stock_warehouse_the_job_writes_nothing_and_says_why(site):
 	site.frappe.get_all.return_value = [item("P1")]
-	with mock.patch.object(module, "read_usage_settings") as read:
-		read.return_value = UsageSettings(6, 6, False, ("Material Issue",), None)
-		module.recompute_usage()
+	with mock.patch.object(module, "read_usage_settings", return_value=NOT_SET):
+		assert module.recompute_usage() == 0
+	site.outflows.assert_not_called()
 	site.reorder.assert_not_called()
+	site.frappe.db.set_value.assert_not_called()
+	site.frappe.logger.return_value.warning.assert_called_once_with(
+		"Buying Settings > Purchasing > Stock Warehouse is not set, so usage was not worked out."
+	)
+
+
+def test_the_button_refuses_with_no_stock_warehouse(site):
+	site.frappe.throw.side_effect = RuntimeError
+	with (
+		mock.patch.object(module, "read_usage_settings", return_value=NOT_SET),
+		pytest.raises(RuntimeError),
+	):
+		module.enqueue_recompute()
+	site.frappe.enqueue.assert_not_called()
+
+
+def test_the_button_runs_the_job_in_the_background_when_the_stock_warehouse_is_set(site):
+	module.enqueue_recompute()
+	assert site.frappe.enqueue.call_args.args == ("hub_erp.usage.job.recompute_and_tell",)
 
 
 def test_only_enabled_stock_items_are_read(site):

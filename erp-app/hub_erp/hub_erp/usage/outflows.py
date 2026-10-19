@@ -70,8 +70,6 @@ STOCK_ENTRY_RULE = """
 
 def outflows_in_window(settings: UsageSettings, start: date, end: date) -> dict[str, Outflow]:
 	"""The outflow of every item that had one between `start` and `end`, both days included."""
-	if settings.stock_warehouse is None:
-		return {}
 	values = {
 		"start": start,
 		"end": end,
