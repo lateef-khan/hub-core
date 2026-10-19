@@ -762,7 +762,7 @@ gets one of these (`purchasing/pi_decisions.py`):
 | Taken | `Match` or `Price within tolerance`, no decision | Records the price, sets the PO line's rate, points the PO line to the PI line. The quantity is not touched |
 | Accepted | Decision `Accept` | The same, and sets the PO line's quantity to the PI's |
 | Added | `Not on PO` and `Add to PO` | Adds a PO line (item, unit, quantity, rate, the PO's required-by date) and does the same |
-| Removed | `Missing on PI` and `Remove from PO` | Removes the PO line of the item with the quantity the check found, before the other lines take theirs |
+| Removed | `Missing on PI` and `Remove from PO` | Removes a PO line of the item with the quantity the check found, after the other lines took theirs |
 | Open | Anything else (for example `Price over tolerance` with no decision) | Leaves the line and its PO line as they are |
 
 **Prices.** A price is never overwritten: each accepted price is a new **Item Price** row on the supplier's

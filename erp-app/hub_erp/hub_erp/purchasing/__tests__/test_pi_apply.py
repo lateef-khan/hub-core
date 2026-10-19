@@ -267,6 +267,29 @@ def test_applying_again_keeps_the_line_of_an_undecided_pi_line_when_the_po_has_t
 	)
 
 
+def test_applying_again_keeps_the_po_line_an_undecided_pi_line_holds_until_it_is_decided(site):
+	site.po.items.insert(2, Row(item_code="BELT-9", qty=5, rate=4.0, price_list_rate=4.0))
+	sq = pi(
+		[
+			pi_row("r1", "MOTOR-1", 10, 10.0, 10, 10.0, "Match"),
+			pi_row("r2", "BELT-9", 0, 0, 5, 4.0, "Missing on PI", "Remove from PO"),
+			pi_row("r3", "BELT-9", 5, 5.0, 5, 4.0, "Price over tolerance"),
+			pi_row("r4", "DECK-3", 2, 50.0, 2, 50.0, "Match"),
+		]
+	)
+	apply(sq)
+	result = apply(sq)
+	assert [(row.item_code, row.qty) for row in site.po.items] == [
+		("MOTOR-1", 10),
+		("BELT-9", 5),
+		("DECK-3", 2),
+	]
+	assert result["open"] == ["BELT-9"]
+	decided(sq.items[2], "Accept")
+	assert apply(sq)["confirmed"] is True
+	assert (site.po.items[1].supplier_quotation_item, site.po.items[1].rate) == ("r3", 5.0)
+
+
 def test_applying_again_does_not_remove_a_po_line_no_pi_line_is_for(site):
 	site.po.items.insert(2, Row(item_code="BELT-9", qty=1, rate=4.0, price_list_rate=4.0))
 	sq = pi(

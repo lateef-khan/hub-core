@@ -65,7 +65,9 @@ def _apply(sq) -> dict:
 
 	prices = changed = 0
 	open_items = []
-	for line in sorted(lines, key=lambda line: actions[line.name] is not Action.REMOVE):
+	# Open lines hold their PO lines first and lines to remove take theirs last, so no line takes another's.
+	order = {Action.OPEN: 0, Action.REMOVE: 2}
+	for line in sorted(lines, key=lambda line: order.get(actions[line.name], 1)):
 		action = actions[line.name]
 		if action is Action.OPEN:
 			# Holds its PO line for this run, unlinked: ERPNext refuses a link to a PI line of another rate.
@@ -135,8 +137,7 @@ def _po_row(po, free_rows: dict[str, list], line: PiLine, action: Action, pi_lin
 				PO_ITEMS, {"item_code": line.item_code, "uom": line.uom, "schedule_date": po.schedule_date}
 			)
 		return row
-	qty = line.po_qty if action is Action.REMOVE else None
-	row = _take_row(free_rows, line, pi_lines, claim_free=True, qty=qty)
+	row = _take_row(free_rows, line, pi_lines, claim_free=True, exact_qty=action is Action.REMOVE)
 	if row is None and action is Action.REMOVE:
 		frappe.msgprint(
 			frappe._(
@@ -152,20 +153,19 @@ def _po_row(po, free_rows: dict[str, list], line: PiLine, action: Action, pi_lin
 	return row
 
 
-def _take_row(free_rows: dict[str, list], line: PiLine, pi_lines: set[str], claim_free: bool, qty=None):
+def _take_row(
+	free_rows: dict[str, list], line: PiLine, pi_lines: set[str], claim_free: bool, exact_qty: bool = False
+):
 	"""The PO line an earlier Apply linked to `line`, else with `claim_free` the next line of the same item
-	(and of `qty`, when given) that no line of this PI is linked to. None if there is none."""
+	that no line of this PI is linked to: one of the quantity the check found (`po_qty`) first, and with
+	`exact_qty` only such a one. None if there is none."""
 	rows = free_rows.get(line.item_code) or []
 	row = next((row for row in rows if row.get("supplier_quotation_item") == line.name), None)
 	if row is None and claim_free:
-		row = next(
-			(
-				row
-				for row in rows
-				if row.get("supplier_quotation_item") not in pi_lines and (qty is None or row.qty == qty)
-			),
-			None,
-		)
+		unclaimed = [row for row in rows if row.get("supplier_quotation_item") not in pi_lines]
+		row = next((row for row in unclaimed if row.qty == line.po_qty), None)
+		if row is None and not exact_qty:
+			row = next(iter(unclaimed), None)
 	if row is not None:
 		rows.remove(row)
 	return row
