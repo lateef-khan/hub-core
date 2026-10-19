@@ -42,6 +42,7 @@ def erpnext():
 		mock.patch.object(module, "frappe") as frappe,
 	):
 		frappe.get_cached_doc.side_effect = lambda doctype, name: attributes[name]
+		frappe.throw.side_effect = ValueError
 		yield SimpleNamespace(checks=checks, attributes=attributes)
 
 
@@ -63,6 +64,23 @@ def test_a_numeric_attribute_is_checked_against_its_range_and_increment(erpnext)
 		erpnext.attributes["Power"], "Power", "4", "MTR-1"
 	)
 	erpnext.checks.validate_item_attribute_value.assert_not_called()
+
+
+@pytest.mark.parametrize("typed", ["4.0", "04", " 4.00 "])
+def test_a_numeric_value_is_saved_in_one_form_so_equal_numbers_match(erpnext, typed):
+	power = row("Power", typed)
+	module.validate_spec_values(item(power))
+	assert power.attribute_value == "4"
+	erpnext.checks.validate_is_incremental.assert_called_once_with(
+		erpnext.attributes["Power"], "Power", "4", "MTR-1"
+	)
+
+
+@pytest.mark.parametrize("typed", ["abc", "nan", "inf"])
+def test_a_numeric_value_that_is_not_a_number_is_refused(erpnext, typed):
+	with pytest.raises(ValueError):
+		module.validate_spec_values(item(row("Power", typed)))
+	erpnext.checks.validate_is_incremental.assert_not_called()
 
 
 def test_a_row_with_no_value_is_not_checked(erpnext):
