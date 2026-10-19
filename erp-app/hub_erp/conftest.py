@@ -12,6 +12,10 @@ from unittest.mock import MagicMock
 FRAPPE_MODULES = (
 	"frappe",
 	"frappe.apps",
+	"frappe.custom",
+	"frappe.custom.doctype",
+	"frappe.custom.doctype.custom_field",
+	"frappe.custom.doctype.custom_field.custom_field",
 	"frappe.installer",
 	"frappe.permissions",
 	"frappe.utils",

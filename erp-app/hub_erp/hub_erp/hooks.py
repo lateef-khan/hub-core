@@ -50,6 +50,8 @@ doc_events = {
 		"validate": "hub_erp.module_access.apply.set_blocked_modules",
 	},
 	"Item": {"validate": "hub_erp.item_suppliers.part_numbers.fill_supplier_part_numbers"},
+	"Supplier Group": {"validate": "hub_erp.purchasing.order_cycle.validate_supplier_group"},
+	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
 }
 
 # Site defaults every company wants (site_defaults/site_defaults.py): no update pop-up, and CRM's "About" hidden.
@@ -57,13 +59,17 @@ doc_events = {
 # fills the Item's `supplier_part_numbers` from the Item Supplier rows.
 # `bench migrate` (every update) also applies the module map to the users that exist, so a change to the
 # company's `hub_erp_module_access` reaches them without anyone saving each user.
+# The purchasing settings (purchasing/) are custom fields on ERPNext's Supplier Group and Buying Settings, made
+# on every install and migrate, with defaults that never overwrite a value a user set.
 after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
+	"hub_erp.purchasing.apply.apply_purchasing",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
+	"hub_erp.purchasing.apply.apply_purchasing",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
 
