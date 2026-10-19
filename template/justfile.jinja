@@ -1,0 +1,16 @@
+# The stack's root justfile. Every app has a folder with its own justfile: `just <app> <recipe>`.
+# `just` lists them. Hub Core's ops kit is in hub/ (hub/README.md); this file is the company's.
+
+set allow-duplicate-recipes
+
+# stack-up, stack-down, stack-status, hub-core-bump, hub-check.
+import 'hub/just/stack.just'
+
+# The secrets of every app, one file per environment: `just secrets <recipe>`.
+mod secrets
+
+# Set up and update the server from this laptop, over ssh: `just server <recipe>`.
+mod server 'hub/server/server.just'
+{% for app in apps %}
+mod {{ app }}
+{%- endfor %}

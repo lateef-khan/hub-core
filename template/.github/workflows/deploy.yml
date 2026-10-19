@@ -1,0 +1,52 @@
+# The company's CI: copier wrote this file once, and the company owns it. The `hub` job keeps the
+# ops kit honest; the `build` job is a start for the company's own build and tests.
+name: CI / Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # hub/ is exactly Hub Core's template at the pin, and every part takes the one Hub Core version
+  # (hub/README.md, "Upgrade"). Rendering the template reads the private Hub Core repo, so the repo
+  # secret HUB_CORE_REPO_TOKEN is a token with read access to its contents.
+  hub:
+    name: Hub Core version and drift
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version match
+        run: hub/ci/check-version.sh
+
+      - name: Install copier
+        run: pipx install copier
+
+      - name: Drift
+        env:
+          HUB_CORE_REPO_TOKEN: ${{ secrets.HUB_CORE_REPO_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${HUB_CORE_REPO_TOKEN}@github.com/".insteadOf "https://github.com/"
+          hub/ci/check-drift.sh
+
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      HUB_CORE_PACKAGES_USER: ${{ secrets.HUB_CORE_PACKAGES_USER }}
+      HUB_CORE_PACKAGES_TOKEN: ${{ secrets.HUB_CORE_PACKAGES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test

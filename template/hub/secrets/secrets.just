@@ -1,0 +1,53 @@
+# The secrets recipes. secrets/justfile imports this file: `just secrets <recipe>` from the repo
+# root. secrets/<env>.env holds every key of every app, in the layout of two example files: the
+# company's secrets/company.example.env, then Hub Core's hub/secrets/hub.example.env.
+#
+# The company's keys that `init` should generate go in the company's own `_init-company` recipe in
+# secrets/justfile, which replaces the empty one below:
+#
+#   _init-company env:
+#       ../hub/secrets/set.sh {{env}} MY_WEBHOOK_SECRET "$(openssl rand -hex 32)"
+
+# List the recipes.
+default:
+    @just --list
+
+# Make secrets/<env>.env from the example files and fill the values that are generated. Never overwrites.
+init env="dev":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    file="{{env}}.env"
+    if [ -f "$file" ]; then
+        echo "secrets/$file already exists; leaving it alone."
+        exit 0
+    fi
+    umask 077
+    { cat company.example.env; echo; cat ../hub/secrets/hub.example.env; } > "$file"
+    # Only a key the example files list: a stack without that app has none.
+    generate() {
+        if grep -q "^$1=" "$file"; then
+            ../hub/secrets/set.sh {{env}} "$1" "$2"
+        fi
+    }
+    generate CHATWOOT_SECRET_KEY_BASE "$(openssl rand -hex 64)"
+    generate CHATWOOT_REDIS_PASSWORD "$(openssl rand -hex 24)"
+    generate ERPNEXT_DB_ROOT_PASSWORD "$(openssl rand -hex 24)"
+    generate ERPNEXT_ADMIN_PASSWORD "$(openssl rand -hex 16)"
+    generate ERPNEXT_ENCRYPTION_KEY "$(openssl rand -base64 32 | tr '+/' '-_')"
+    # The ERP's ID tokens are signed with this one; `just erpnext front-door-setup` gives it to the OAuth Client.
+    generate Auth__Erp__ClientSecret "$(openssl rand -hex 24)"
+    if [ "{{env}}" = "prod" ]; then
+        generate POSTGRES_SERVER_SUPERUSER_PASSWORD "$(openssl rand -hex 24)"
+        generate POSTGRES_SERVER_BACKUP_CIPHER_PASS "$(openssl rand -base64 48)"
+        generate CHATWOOT_DATABASE_URL "postgres://chatwoot:$(openssl rand -hex 24)@postgres:5432/chatwoot"
+    fi
+    just _init-company {{env}}
+    echo "Wrote secrets/$file. Fill in the empty values you need."
+
+# Rewrite secrets/<env>.env in the example files' layout. Keeps a backup as <env>.env.bak.
+tidy env="dev":
+    ../hub/secrets/tidy.sh {{env}}
+
+# The company's generated keys. Empty here; the company's secrets/justfile replaces it.
+_init-company env:
+    @true

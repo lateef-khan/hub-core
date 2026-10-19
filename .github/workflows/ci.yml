@@ -157,3 +157,25 @@ jobs:
           docker build -f erp-app/Dockerfile --output "type=local,dest=$RUNNER_TEMP/files" erp-app
           (cd "$RUNNER_TEMP/files" && find . -type f | sort) \
             | diff - <(git ls-files erp-app/hub_erp | sed 's|^erp-app/|./|' | sort)
+
+  # The ops kit (copier.yml, template/): a company repo made from it must parse, pass compose config,
+  # keep its names on STACK_NAME, pass the drift and version checks, and keep the company's files on
+  # an upgrade. tests/ops-kit/self-test.sh says what it checks.
+  ops-kit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: '1.58.0'
+
+      - name: Install copier
+        run: pipx install copier==9.19.1
+
+      - name: Shellcheck
+        run: git ls-files -z 'template/*.sh' 'tests/ops-kit/*.sh' | xargs -0 shellcheck
+
+      - name: Self-test
+        run: tests/ops-kit/self-test.sh

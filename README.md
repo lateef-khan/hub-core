@@ -22,8 +22,9 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 
 The six NuGet packages and the npm package share one version, taken from the release tag
 (`v0.1.0` gives `0.1.0`). So do two files-only images on GHCR: `hub-desk`, the Hub files for the
-company's Chatwoot image, and `hub-erp`, the `hub_erp` Frappe app for its ERPNext image. Pushing a tag
-runs `.github/workflows/release.yml`.
+company's Chatwoot image, and `hub-erp`, the `hub_erp` Frappe app for its ERPNext image. So does the
+ops kit, the server tooling a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
+Pushing a tag runs `.github/workflows/release.yml`.
 
 ## Develop Hub Core
 
@@ -38,7 +39,8 @@ build against the published `AgentCore.Hosting` package, as CI does. The build f
 CI cannot use it. Pack with `-p:UseLocalAgentCore=false`: a local-mode pack depends on the checkout
 at `../AgentCore`, not on the published package.
 
-The web package is in `web/` (see [web/README.md](web/README.md)).
+The web package is in `web/` (see [web/README.md](web/README.md)). The ops kit's test is
+`tests/ops-kit/self-test.sh`; it needs copier, just, docker, shellcheck and jq.
 
 ## Use Hub Core in an Implementation
 
@@ -418,6 +420,57 @@ and name, the email account name, the Company, the module map, its external apps
 ERPNext image copies the app from `ghcr.io/lateef-khan/hub-erp:<version>`, a files-only image that each
 release pushes, with the same `read:packages` token. See
 [erp-app/hub_erp/README.md](erp-app/hub_erp/README.md).
+
+## The ops kit
+
+The server tooling every company runs next to its Hub is a copier template in this repo (`copier.yml`,
+`template/`, ADR 0012): the justfile recipes of each app, the compose files for PostgreSQL, Chatwoot,
+ERPNext and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
+branding, ERPNext's site setup, the ssh deploy to the company server, the ghcr.io login for the image
+builds, and two CI checks. Postgres, Chatwoot and ERPNext stay stock images plus these files.
+
+A company starts it once, from the root of its own repo, at a release tag:
+
+```sh
+pipx install copier
+copier copy --vcs-ref v0.10.0 gh:lateef-khan/hub-core .
+```
+
+Copier asks for `stack_name` (the prefix of every Docker name: `<stack>-edge`, `<stack>-postgres`,
+`<stack>-chatwoot-prod`), the Hub Core apps the stack runs, `stack_apps` (every app on the server in start
+order, the company's own included), `server_host` and `server_dir` (the ssh alias and the folder there),
+and `server_extra_paths`. The answers go in `.copier-answers.yml`. Copier reads this private repo, so it
+needs a GitHub login or token with read access to its contents.
+
+What it writes:
+
+- **`hub/` is Hub Core's.** Copier rewrites it on every upgrade, and the company never edits it:
+  `hub/ci/check-drift.sh` fails when a file there differs from the template at the pinned tag. It is
+  committed, so the server deploy (`git archive`) ships it.
+- **The starter files are the company's.** Copier writes each one only when it is missing, then never
+  touches it again: the root `justfile`, `Directory.Build.props` (`HubCoreVersion`, the one pin),
+  `.gitignore`, `brand/brand.env` and `brand/README.md`, `secrets/justfile` and `secrets/company.example.env`, each app's
+  `justfile` and `compose.override.yaml`, `postgres/databases.tsv`, `chatwoot/Dockerfile` and
+  `desk-teams.tsv`, `erpnext/apps.json`, `erpnext/image/Dockerfile` and `.dockerignore`, and `.github/workflows/deploy.yml`.
+
+Each app's justfile imports Hub Core's recipes and can replace any of them; every app has the same
+names (`up`, `down`, `logs` for local dev, `prod-up`, `prod-update`, `prod-down`, `prod-status`,
+`prod-logs` for production). `hub/README.md` in the company repo says who owns which file and how to
+extend each.
+
+Upgrade with one recipe, which runs `copier update` to the new tag and writes the new
+`HubCoreVersion`, so the packages, the image builds and the kit move together:
+
+```sh
+just hub-core-bump 0.11.0
+```
+
+The company's CI runs `hub/ci/check-version.sh` (every part takes the pinned version) and
+`hub/ci/check-drift.sh` (`hub/` is the template at that version); `just hub-check` runs both.
+
+Hub Core's CI tests the template with `tests/ops-kit/self-test.sh`: it makes a company repo from sample
+answers, parses every justfile, checks every script and every compose file, and upgrades it to a newer
+release to prove the company's files stay as they were.
 
 ## Retries
 

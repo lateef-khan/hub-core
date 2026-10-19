@@ -1,0 +1,6 @@
+# One app's database per line, the columns separated by a tab: the key of its URL in
+# secrets/<env>.env (postgres://<role>:<password>@postgres:5432/<database>), the URL dev uses when
+# that key is empty, and the extensions the superuser creates in it. `just postgres setup` reads it.
+{%- if 'chatwoot' in apps %}
+CHATWOOT_DATABASE_URL	postgres://chatwoot:chatwoot@postgres:5432/chatwoot	pg_stat_statements pg_trgm pgcrypto vector
+{%- endif %}

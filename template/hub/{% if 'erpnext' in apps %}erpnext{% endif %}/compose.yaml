@@ -1,0 +1,191 @@
+# Self-hosted ERPNext, the front door, for local development. Settings and secrets come from
+# .secrets.env, which each recipe writes from the ERPNEXT_* keys in secrets/<env>.env. A setting
+# with a local default is written ${NAME:-default} below, so a near-empty dev.env works.
+#
+# ERPNext runs on MariaDB, not on the shared PostgreSQL server, so its database server is part of
+# this project. Nothing local survives `just erpnext down`.
+#
+# The image is built from frappe_docker's Containerfile with the apps in the company's
+# erpnext/apps.json, then the company's erpnext/image/Dockerfile on top. Apps live in the image,
+# never in a running container: a container is replaced on every update.
+
+name: ${STACK_NAME:?run compose through the app's justfile}-erpnext
+
+x-erpnext: &erpnext
+  image: ${STACK_NAME}-erpnext:local
+  # Built by the configurator service below. Never pulled.
+  pull_policy: never
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+
+x-after-migrate: &after-migrate
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  restart: unless-stopped
+
+services:
+  # Builds frappe_docker's image, which the configurator's image starts from. Nothing runs in it:
+  # it exits at once.
+  frappe-image:
+    image: ${STACK_NAME}-erpnext-frappe:local
+    pull_policy: never
+    build:
+      # Pinned frappe_docker commit. Its Containerfile installs Frappe, then every app in apps.json.
+      context: https://github.com/frappe/frappe_docker.git#71a9a3d6dd0ffdba47bb08a2e0817fa217cf643c
+      dockerfile: images/custom/Containerfile
+      args:
+        # The Frappe release Hub Core's hub_erp is tested on. Keep the ERPNext tag in the company's
+        # apps.json on the same minor release.
+        FRAPPE_BRANCH: v16.52.0
+      # base-inputs-hash.sh of apps.json, FRAPPE_BRANCH and the context above. The _build recipe
+      # compares it with the label of the image on the machine and builds without the cache when
+      # it differs.
+      labels:
+        - ${STACK_NAME}.base-inputs=${BASE_INPUTS_HASH:-unset}
+      secrets:
+        - apps_json
+    entrypoint: ["true"]
+    restart: "no"
+
+  # Writes the database and redis addresses into sites/common_site_config.json, then exits.
+  # It also builds the image the other services run: frappe_docker's image plus the company's
+  # erpnext/image/ (Hub Core's hub_erp app, the company's own app, and the frame header).
+  configurator:
+    <<: *erpnext
+    build:
+      context: ./image
+      additional_contexts:
+        frappe: service:frappe-image
+        # Hub Core's erp-app folder, read only when HUB_ERP_SOURCE is local (HUB_CORE_LOCAL=1 in
+        # the recipes). Otherwise the Dockerfile never reads it; `.` is a path that always exists,
+        # because Compose fails on a context path that does not.
+        hub-core: ${HUB_CORE_ERP_DIR:-.}
+        # This folder: the Dockerfile copies nginx/ from it.
+        hub-erpnext: ../hub/erpnext
+      args:
+        # The recipes set both (hub/just/hub-files.just). HUB_CORE_VERSION is HubCoreVersion in
+        # ../Directory.Build.props.
+        HUB_CORE_VERSION: ${HUB_CORE_VERSION:-unset}
+        HUB_ERP_SOURCE: ${HUB_CORE_SOURCE:-registry}
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        ls -1 apps > sites/apps.txt;
+        bench set-config -g db_host db;
+        bench set-config -gp db_port 3306;
+        bench set-config -g redis_cache redis://redis-cache:6379;
+        bench set-config -g redis_queue redis://redis-queue:6379;
+        bench set-config -g redis_socketio redis://redis-queue:6379;
+        bench set-config -gp socketio_port 9000;
+    restart: "no"
+
+  # Upgrades the site's schema after an image update, then exits. Before `just erpnext setup` has
+  # made the site there is nothing to migrate. First it installs hub_erp on a site made before the
+  # image had it: the company's app needs it (required_apps), and `bench migrate` installs no new
+  # app. install-app does nothing for an app the site has.
+  migrate:
+    <<: *erpnext
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        if [ -d sites/erp ]; then bench --site erp install-app hub_erp && bench --site erp migrate; else echo "No site yet. Run: just setup"; fi
+    depends_on:
+      configurator:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      redis-cache:
+        condition: service_started
+      redis-queue:
+        condition: service_started
+    restart: "no"
+
+  backend:
+    <<: [*erpnext, *after-migrate]
+
+  # nginx in front of backend and websocket. Every request goes to the site `erp`, whatever the
+  # host name, so the tunnel's hostname needs no site of its own.
+  frontend:
+    <<: [*erpnext, *after-migrate]
+    # Writes the frame header (only ERPNext itself may frame ERPNext), then starts frappe_docker's
+    # nginx-entrypoint.sh.
+    command: ["hub-nginx-entrypoint.sh"]
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: erp
+      UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "off"
+      PROXY_READ_TIMEOUT: 120
+      CLIENT_MAX_BODY_SIZE: 50m
+    ports:
+      - "127.0.0.1:${HOST_PORT:-53002}:8080"
+    # The tunnel reaches the frontend on the shared network as http://erpnext:8080.
+    networks:
+      default:
+      edge:
+        aliases: [erpnext]
+
+  websocket:
+    <<: [*erpnext, *after-migrate]
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+
+  queue-short:
+    <<: [*erpnext, *after-migrate]
+    command: ["bench", "worker", "--queue", "short,default"]
+
+  queue-long:
+    <<: [*erpnext, *after-migrate]
+    command: ["bench", "worker", "--queue", "long,default,short"]
+
+  # Runs the scheduled jobs: reorder, emails, and the S3 app's backup sync.
+  scheduler:
+    <<: [*erpnext, *after-migrate]
+    command: ["bench", "schedule"]
+
+  db:
+    image: mariadb:11.8
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?ERPNEXT_DB_ROOT_PASSWORD must be set in secrets/<env>.env}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 30
+    volumes:
+      - db:/var/lib/mysql
+    restart: unless-stopped
+
+  # Memory only: the cache.
+  redis-cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
+
+  # Job queues and live updates. compose.prod.yaml keeps it on disk.
+  redis-queue:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory-policy", "noeviction"]
+    restart: unless-stopped
+
+secrets:
+  apps_json:
+    file: ./apps.json
+
+# `just erpnext down` deletes them.
+volumes:
+  sites:
+  logs:
+  db:
+
+# Shared by every app and the tunnel. The recipes create it; no `down` deletes it.
+networks:
+  edge:
+    external: true
+    name: ${STACK_NAME}-edge

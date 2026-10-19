@@ -1,0 +1,7 @@
+# The Cloudflare tunnel, the stack's way in from the internet: `just cloudflared <recipe>`. The
+# recipes are Hub Core's (hub/cloudflared/cloudflared.just). The public hostnames are set in
+# Cloudflare's dashboard: each app joins the edge network under its own name, such as
+# http://chatwoot:3000 and http://erpnext:8080.
+
+set allow-duplicate-recipes
+import '../hub/cloudflared/cloudflared.just'

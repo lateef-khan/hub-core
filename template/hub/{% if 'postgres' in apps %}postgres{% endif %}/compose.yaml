@@ -1,0 +1,34 @@
+# The one PostgreSQL server for every app with a database. Each app gets a database and a role of
+# its own on it; `just postgres setup` makes them from postgres/databases.tsv. This file is local
+# dev: the data is in an anonymous volume that `just postgres down` deletes, and there are no
+# backups. compose.prod.yaml keeps the data on a named volume and backs it up.
+
+name: ${STACK_NAME:?run compose through the app's justfile}-postgres
+
+services:
+  postgres:
+    # Stock pgvector (Chatwoot's migrations create the vector extension) plus pgBackRest.
+    build: ../hub/postgres
+    image: ${STACK_NAME}-postgres:local
+    # Fixed, so the recipes and the apps' readiness checks find it by name. It also means one
+    # machine runs either the dev server or the production one, never both.
+    container_name: ${STACK_NAME}-postgres
+    environment:
+      POSTGRES_PASSWORD: ${SUPERUSER_PASSWORD:-postgres}
+    # Over TCP: on a first start, the image runs a socket-only setup server, then restarts. A
+    # socket check passes during that setup and the recipes' first query then fails.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 2s
+      retries: 30
+    # The apps reach it on this network as postgres:5432. It has no port on the host and is not
+    # on the edge network, so the tunnel cannot reach it.
+    networks:
+      db:
+        aliases: [postgres]
+    restart: unless-stopped
+
+networks:
+  db:
+    external: true
+    name: ${STACK_NAME}-db

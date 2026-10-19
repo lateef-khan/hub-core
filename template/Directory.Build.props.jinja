@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- The one Hub Core pin: the NuGet and npm packages, the Chatwoot and ERPNext image builds and
+         the ops kit in hub/ all take this version. `just hub-core-bump <version>` changes it. -->
+    <HubCoreVersion>{{ (_copier_answers._commit or 'unset') | replace('v', '', 1) }}</HubCoreVersion>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,5 @@
+# The PostgreSQL server: `just postgres <recipe>`. The recipes are Hub Core's (hub/postgres/postgres.just);
+# the databases to make are databases.tsv.
+
+set allow-duplicate-recipes
+import '../hub/postgres/postgres.just'
