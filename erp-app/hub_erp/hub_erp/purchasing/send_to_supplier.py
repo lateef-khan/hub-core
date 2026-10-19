@@ -1,8 +1,8 @@
 # License: MIT
 """The "Send to supplier" button of a draft Purchase Order.
 
-It builds the PO's Excel (po_excel.py), attaches it to the PO, and emails it to the supplier's `po_email_to`
-list with the `po_email_cc` list. The subject and body come from the Default Email Template of Purchase
+It builds the PO's Excel (po_excel.py), attaches it to the PO, and emails it to the PO's Contact and the
+supplier's Contacts marked To, with the ones marked CC (recipients.py). The subject and body come from the Default Email Template of Purchase
 Order (Customize Form), rendered against the PO by Frappe (email_template.py makes the starting one). The
 sender is Buying Settings' `fixed_email` account; without one, Frappe picks the outgoing account. Then it
 stamps the PO's read-only fields `sent_to_supplier_on` and `sent_to_supplier_by`. A sent PO is still a
@@ -16,7 +16,7 @@ from frappe.utils import getdate, now_datetime
 from frappe.utils.file_manager import save_file
 
 from hub_erp.purchasing.po_excel import BLANK_TEMPLATE, build_po_excel
-from hub_erp.purchasing.recipients import split_recipients
+from hub_erp.purchasing.recipients import supplier_recipients
 from hub_erp.purchasing.types.po_sheet import PoLine, PoSheet
 from hub_erp.purchasing.types.send_error import SendError
 
@@ -42,13 +42,12 @@ def send_to_supplier(purchase_order: str) -> dict[str, str]:
 def _send(po) -> dict[str, str]:
 	if po.docstatus != 0:
 		raise SendError(frappe._("Only a draft Purchase Order can be sent to the supplier."))
-	recipients = frappe.db.get_value("Supplier", po.supplier, ["po_email_to", "po_email_cc"], as_dict=True)
-	to = split_recipients(recipients.po_email_to)
-	if not to:
+	recipients = supplier_recipients(po)
+	if not recipients.to:
 		raise SendError(
-			frappe._("Supplier {0} has no email address in 'PO email To'. Add one, then send again.").format(
-				po.supplier
-			)
+			frappe._(
+				"Nobody to send Purchase Order {0} to. Set the PO's Supplier Contact, or mark a Contact of supplier {1} as To in its 'Purchase Order email'."
+			).format(po.name, po.supplier)
 		)
 	email_template = frappe.get_meta(PURCHASE_ORDER).default_email_template
 	if not email_template:
@@ -66,8 +65,8 @@ def _send(po) -> dict[str, str]:
 		name=po.name,
 		subject=email["subject"],
 		content=email["message"],
-		recipients=", ".join(to),
-		cc=", ".join(split_recipients(recipients.po_email_cc)),
+		recipients=", ".join(recipients.to),
+		cc=", ".join(recipients.cc),
 		sender=sender,
 		attachments=[attachment.name],
 		send_email=True,

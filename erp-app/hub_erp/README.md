@@ -34,7 +34,7 @@ copies it from a files-only image at build time.
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
-| `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults (see "Purchasing settings"); a Supplier's PO email lists, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing") |
+| `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults (see "Purchasing settings"); a a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and its Auto re-order row (see "Usage") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
@@ -505,7 +505,7 @@ Excel that goes with it, and a "Sent" state. It adds fields and a button and cha
 
 | Where | Field | What it is |
 | --- | --- | --- |
-| Supplier, Settings tab | `po_email_to`, `po_email_cc` | Small Text. The To and CC lists of the PO email: addresses separated by commas or new lines. Saving the Supplier checks each address with Frappe's own validation. Neither is mandatory. The native `email_id` is not touched |
+| Contact, top section, after `email_id` | `purchase_order_email` (Select: blank, To, CC) | Marks a Contact of a supplier as a recipient of the PO email. Blank: not a recipient |
 | Purchase Order, top section | `sent_to_supplier_on` (Datetime), `sent_to_supplier_by` (Link User) | Read-only, not copied by Duplicate or Amend, shown only once set. "Send to supplier" fills them |
 | Buying Settings, section "Purchasing" (`hub_erp_purchasing_section`) | `po_excel_template` (Attach) | The .xlsx that "Send to supplier" fills. Empty: the blank template hub_erp ships |
 | Purchase Order, DocType property | `default_email_template` (ERPNext's own, in Customize Form) | The Email Template whose subject and body the PO email uses. Set once, to the starting template, by `purchasing/email_template.py`. A user changes or clears it in Customize Form > Purchase Order > Default Email Template. Empty: "Send to supplier" refuses and names that place |
@@ -527,15 +527,24 @@ choice. A template or a Property Setter that exists before the first run is left
 **Send to supplier.** A draft Purchase Order (docstatus 0) shows the button. It saves an unsaved form
 first, then calls `hub_erp.purchasing.send_to_supplier.send_to_supplier`, which:
 
-1. refuses unless the user can write the PO, the PO is a draft, the supplier's `po_email_to` is not empty,
-   and Purchase Order has a Default Email Template (the message names Customize Form > Purchase Order >
-   Default Email Template);
+1. works out who to mail (see "Who gets the email" below), and refuses unless the user can write the PO,
+   the PO is a draft, there is someone in To, and Purchase Order has a Default Email Template (the
+   message names Customize Form > Purchase Order > Default Email Template);
 2. builds the Excel and attaches it to the PO as a private file;
 3. renders the Default Email Template's subject and body (its HTML body when "Use HTML" is set) against the PO with
-   Frappe's own `get_email_template`, then mails it with `frappe.core.doctype.communication.email.make`: To = `po_email_to`, CC = `po_email_cc`,
+   Frappe's own `get_email_template`, then mails it with `frappe.core.doctype.communication.email.make`: To and CC from step 1,
    sender = the email address of Buying Settings' Fixed Outgoing Email Account when set, else the account
    Frappe picks;
 4. sets `sent_to_supplier_on` and `sent_to_supplier_by` and gives the PO a new `modified`, so a form opened before the send must reload before it can save.
+
+**Who gets the email** (`purchasing/recipients.py`) comes from ERPNext's own Contacts. To is the email of
+the PO's own Contact (`contact_email`, which ERPNext fills from the PO's Supplier Contact, `contact_person`)
+and of every Contact linked to the PO's supplier (a Dynamic Link to that Supplier) whose Purchase Order
+email is To. CC is every such Contact whose Purchase Order email is CC. An address is listed once (case
+does not matter), an address in To is never also in CC, and a Contact with no email is skipped. A Contact
+of another supplier is never used. With nobody in To the send is refused: "set the PO's Supplier Contact,
+or mark a Contact of the supplier as To". The Supplier fields `po_email_to` and `po_email_cc` an earlier
+version made are dropped by `bench migrate`.
 
 A PO may be sent again: the form asks first, and a second send mails again and stamps again. Editing a
 sent draft is not blocked.

@@ -1,9 +1,9 @@
 # License: MIT
 """The custom fields of purchasing: the order cycle on Supplier Group, the purchasing section on Buying
-Settings, the read-only usage section on Item that the usage job fills, the PO recipients on Supplier, and
+Settings, the read-only usage section on Item that the usage job fills, the PO email mark on Contact, and
 the sent stamp on Purchase Order.
 
-- Supplier `po_email_to` and `po_email_cc`: who "Send to supplier" mails (recipients.py).
+- Contact `purchase_order_email` (blank, To or CC): who "Send to supplier" mails (recipients.py).
 - Purchase Order `sent_to_supplier_on` and `sent_to_supplier_by`: set by "Send to supplier"
   (send_to_supplier.py). A draft PO that has them is "Sent"; one that has not is "Draft".
 - Buying Settings `po_excel_template`: the Excel layout "Send to supplier" fills.
@@ -25,20 +25,25 @@ BUYING_SETTINGS = "Buying Settings"
 ITEM = "Item"
 # The last field of Item's "Auto re-order" section, in its Inventory tab: the usage goes beside the reorder rules.
 ITEM_ANCHOR = "reorder_levels"
-SUPPLIER = "Supplier"
+CONTACT = "Contact"
+# Custom Fields an earlier version of this app made and no longer wants: the PO email lists on Supplier.
+RETIRED_FIELDS = ("Supplier-po_email_to", "Supplier-po_email_cc")
 PURCHASE_ORDER = "Purchase Order"
 BLANK_TEMPLATE_URL = "/assets/hub_erp/files/po_excel_blank.xlsx"
 LATER_RELEASE = "The job that uses this comes in a later release."
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of every doctype. Each section follows an ERPNext field."""
+	"""Makes the fields of every doctype and drops the retired ones. Each section follows an ERPNext field."""
+	for name in RETIRED_FIELDS:
+		if frappe.db.exists("Custom Field", name):
+			frappe.delete_doc("Custom Field", name)
 	create_custom_fields(
 		{
 			SUPPLIER_GROUP: after(supplier_group_fields(), last_native_field(SUPPLIER_GROUP)),
 			BUYING_SETTINGS: after(buying_settings_fields(), last_native_field(BUYING_SETTINGS)),
 			ITEM: after(item_fields(), ITEM_ANCHOR),
-			SUPPLIER: after(supplier_fields(), "prevent_pos"),
+			CONTACT: after(contact_fields(), "email_id"),
 			PURCHASE_ORDER: after(purchase_order_fields(), "order_confirmation_date"),
 		}
 	)
@@ -175,20 +180,16 @@ def buying_settings_fields() -> list[dict]:
 	]
 
 
-def supplier_fields() -> list[dict]:
+def contact_fields() -> list[dict]:
+	"""Marks a Contact of a supplier as a recipient of the Purchase Order email (recipients.py)."""
 	return [
 		{
-			"fieldname": "po_email_to",
-			"fieldtype": "Small Text",
-			"label": "PO email To",
-			"description": 'Where "Send to supplier" mails a Purchase Order. Addresses separated by commas or new lines.',
-		},
-		{
-			"fieldname": "po_email_cc",
-			"fieldtype": "Small Text",
-			"label": "PO email CC",
-			"description": "Copied on the same email. Addresses separated by commas or new lines.",
-		},
+			"fieldname": "purchase_order_email",
+			"fieldtype": "Select",
+			"label": "Purchase Order email",
+			"options": "\nTo\nCC",
+			"description": "Send to supplier on a Purchase Order sends to this contact as To or CC",
+		}
 	]
 
 

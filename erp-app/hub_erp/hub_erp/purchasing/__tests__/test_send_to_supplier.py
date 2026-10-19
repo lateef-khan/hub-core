@@ -1,6 +1,5 @@
 # License: MIT
 
-import re
 from datetime import date
 from types import SimpleNamespace
 from unittest import mock
@@ -8,14 +7,8 @@ from unittest import mock
 import jinja2
 import pytest
 
-from hub_erp.purchasing import recipients as recipients_module
 from hub_erp.purchasing import send_to_supplier as module
-
-
-def frappe_split_emails(text):
-	"""Frappe v16's `split_emails`: a tab or new line becomes a space, then it splits on commas outside quotes."""
-	flat = re.sub(r"[\t\n\r]", " ", text or "")
-	return [part.strip() for part in re.split(r'[,\n](?=(?:[^"]|"[^"]*")*$)', flat) if part.strip()]
+from hub_erp.purchasing.types.recipients import Recipients
 
 
 class Refused(Exception):
@@ -60,13 +53,13 @@ def _po(docstatus=0, supplier="Dyaco International"):
 
 @pytest.fixture
 def site():
-	"""Frappe and everything it does for the send, with the supplier's recipients and Buying Settings set by the test."""
+	"""Frappe and everything it does for the send, with the recipients and Buying Settings set by the test."""
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "make") as make,
 		mock.patch.object(module, "save_file") as save_file,
 		mock.patch.object(module, "build_po_excel", return_value=b"xlsx") as build,
-		mock.patch.object(recipients_module, "split_emails", side_effect=frappe_split_emails),
+		mock.patch.object(module, "supplier_recipients") as supplier_recipients,
 		mock.patch.object(module, "getdate", side_effect=date.fromisoformat),
 		mock.patch.object(module, "get_email_template") as get_email_template,
 	):
@@ -92,17 +85,16 @@ def site():
 			}
 
 		get_email_template.side_effect = render
-		recipients = SimpleNamespace(
-			po_email_to="a@dyaco.example,b@dyaco.example", po_email_cc="c@dyaco.example"
+		supplier_recipients.return_value = Recipients(
+			to=("a@dyaco.example", "b@dyaco.example"), cc=("c@dyaco.example",)
 		)
-		frappe.db.get_value.return_value = recipients
 		save_file.return_value = SimpleNamespace(name="FILE-1")
 		yield SimpleNamespace(
 			frappe=frappe,
 			make=make,
 			save_file=save_file,
 			build=build,
-			recipients=recipients,
+			supplier_recipients=supplier_recipients,
 			settings=settings,
 			templates=templates,
 		)
@@ -113,10 +105,10 @@ def _send(site, po):
 	return module.send_to_supplier(po.name)
 
 
-def test_a_supplier_with_no_to_address_is_refused_and_nothing_is_sent(site):
-	site.recipients.po_email_to = ""
+def test_a_po_with_nobody_to_send_to_is_refused_and_nothing_is_sent(site):
+	site.supplier_recipients.return_value = Recipients(to=(), cc=("c@dyaco.example",))
 	po = _po()
-	with pytest.raises(Refused, match="no email address"):
+	with pytest.raises(Refused, match="Set the PO's Supplier Contact, or mark a Contact of supplier"):
 		_send(site, po)
 	site.make.assert_not_called()
 	po.db_set.assert_not_called()
@@ -142,9 +134,7 @@ def test_a_user_who_cannot_write_the_po_is_stopped_before_anything_is_built(site
 
 def test_the_excel_goes_to_the_to_list_with_the_cc_list_from_the_fixed_account(site):
 	site.settings["fixed_email"] = "Purchasing Outgoing"
-	site.frappe.db.get_value.side_effect = lambda doctype, *args, **kwargs: (
-		"purchasing@example.com" if doctype == "Email Account" else site.recipients
-	)
+	site.frappe.db.get_value.return_value = "purchasing@example.com"
 	po = _po()
 	_send(site, po)
 	kwargs = site.make.call_args.kwargs
@@ -217,12 +207,3 @@ def test_with_no_default_email_template_the_send_is_refused_and_names_customize_
 	site.build.assert_not_called()
 	site.make.assert_not_called()
 	po.db_set.assert_not_called()
-
-
-def test_addresses_on_separate_lines_each_get_the_email(site):
-	site.recipients.po_email_to = "a@dyaco.example\r\nb@dyaco.example\n"
-	site.recipients.po_email_cc = "c@dyaco.example\nd@dyaco.example"
-	_send(site, _po())
-	kwargs = site.make.call_args.kwargs
-	assert kwargs["recipients"] == "a@dyaco.example, b@dyaco.example"
-	assert kwargs["cc"] == "c@dyaco.example, d@dyaco.example"

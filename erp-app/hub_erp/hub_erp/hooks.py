@@ -46,7 +46,6 @@ website_redirects = [
 # It runs in `validate`, after Frappe has copied a Role Profile's roles into the user, and after a
 # Module Profile's rows.
 doc_events = {
-	"Supplier": {"validate": "hub_erp.purchasing.recipients.validate_po_recipients"},
 	"User": {
 		"before_validate": [
 			"hub_erp.front_door.person_id.give_person_id",
@@ -59,7 +58,7 @@ doc_events = {
 	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
 }
 
-# Purchasing (purchasing/): a Supplier's PO email lists are checked on save. The Purchase Order form gets a
+# Purchasing (purchasing/): the Purchase Order form gets a
 # "Send to supplier" button, and the list and form show "Sent" for a draft that was sent. Frappe loads a
 # DocType's list script from each app in install order, so this one runs after ERPNext's and wraps its
 # indicator; the custom fields are made by `after_install` and `after_migrate` below.

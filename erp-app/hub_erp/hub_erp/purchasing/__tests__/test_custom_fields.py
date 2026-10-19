@@ -36,3 +36,26 @@ def test_the_usage_section_of_item_goes_after_the_reorder_rules(site):
 	fields = site.create.call_args.args[0][module.ITEM]
 	assert fields[0]["fieldname"] == "hub_erp_usage_section"
 	assert fields[0]["insert_after"] == "reorder_levels"
+
+
+def test_the_po_email_mark_is_one_select_on_contact_after_its_email(site):
+	module.apply_custom_fields()
+	(field,) = site.create.call_args.args[0][module.CONTACT]
+	assert (field["fieldname"], field["fieldtype"], field["options"], field["insert_after"]) == (
+		"purchase_order_email",
+		"Select",
+		"\nTo\nCC",
+		"email_id",
+	)
+
+
+def test_the_supplier_email_list_fields_an_earlier_version_made_are_dropped(site):
+	site.frappe.db.exists.side_effect = lambda doctype, name: name == "Supplier-po_email_to"
+	module.apply_custom_fields()
+	site.frappe.delete_doc.assert_called_once_with("Custom Field", "Supplier-po_email_to")
+
+
+def test_a_site_without_the_retired_fields_drops_nothing(site):
+	site.frappe.db.exists.return_value = False
+	module.apply_custom_fields()
+	site.frappe.delete_doc.assert_not_called()
