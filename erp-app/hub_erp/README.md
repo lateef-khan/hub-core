@@ -518,8 +518,11 @@ section with the same values.
 `purchasing/email_template.py` runs after it, on the same hooks. It makes one starting Email Template,
 "Purchase Order to Supplier" (for Purchase Order, with Jinja such as `{{ name }}`, `{{ supplier_name }}`,
 `{{ transaction_date }}` and `{{ schedule_date }}`), only when no Email Template has that name, and sets
-`po_email_template` to it only when the setting is empty. It never changes a template that exists, so edits
-to the subject or body last through every `bench migrate`; a setting that names another template stays.
+`po_email_template` to it only when the setting is empty. It does this once: after the first run it records
+the site default `hub_erp_po_email_template_made`, and from then on it never makes the template again, even
+when a user renames or deletes it, and never touches `po_email_template` again. It never changes a template
+that exists, so edits to the subject or body last through every `bench migrate`; a setting that names
+another template stays.
 
 **Send to supplier.** A draft Purchase Order (docstatus 0) shows the button. It saves an unsaved form
 first, then calls `hub_erp.purchasing.send_to_supplier.send_to_supplier`, which:
