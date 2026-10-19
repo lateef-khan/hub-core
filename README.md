@@ -39,6 +39,8 @@ build against the published `AgentCore.Hosting` package, as CI does. The build f
 CI cannot use it. Pack with `-p:UseLocalAgentCore=false`: a local-mode pack depends on the checkout
 at `../AgentCore`, not on the published package.
 
+To check an ERPNext change in a live site of your own, see [erp-app/test-site](erp-app/test-site/README.md): one ready-made starter snapshot, copied into a separate site per branch in a few minutes.
+
 The web package is in `web/` (see [web/README.md](web/README.md)). The ops kit's test is
 `tests/ops-kit/self-test.sh`; it needs copier, just, docker, shellcheck and jq.
 
