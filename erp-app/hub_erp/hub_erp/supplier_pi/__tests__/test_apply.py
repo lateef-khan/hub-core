@@ -24,11 +24,6 @@ def site():
 		frappe.get_installed_apps.return_value = ["frappe", "erpnext"]
 		frappe.db.get_default.side_effect = site.defaults.get
 		frappe.db.set_default.side_effect = site.defaults.__setitem__
-		site.settings = {"auto_insert_price_list_rate_if_missing": 1}
-		frappe.db.get_single_value.side_effect = lambda doctype, field: site.settings[field]
-		frappe.db.set_single_value.side_effect = lambda doctype, field, value: site.settings.update(
-			{field: value}
-		)
 		site.frappe = frappe
 		site.custom_fields = custom_fields
 		yield site

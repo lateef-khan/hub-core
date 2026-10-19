@@ -633,7 +633,8 @@ currency is converted the way ERPNext converts a line's price list rate. The tol
 A Missing on PI line has the PO line's item and unit, quantity 0 and rate 0. It goes away by itself once the
 PI has a line for the item, and keeps its decision and note while the PI lacks it. A quotation with Missing
 lines saves although ERPNext refuses a quantity of 0: `before_validate` lets those lines through (and still
-refuses 0 on every other line, unless Buying Settings allows it in Supplier Quotations).
+refuses 0 on every other line, unless Buying Settings allows it in Supplier Quotations: ERPNext's own
+`before_validate`, which runs first, reads that option into the quotation's `allow_zero_qty` flag).
 A draft with a Purchase Order shows "Check again" (`public/js/supplier_quotation.js`), which saves the form
 and checks it, or checks it again when nothing was changed. Applying the decisions to the PO and the Item
 Prices is the next piece.

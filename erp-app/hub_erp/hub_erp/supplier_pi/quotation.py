@@ -22,7 +22,8 @@ def before_validate(doc, method=None) -> None:
 	fill_item_codes(doc)
 	if not any(is_placeholder(row) for row in doc.items):
 		return
-	# ERPNext's own check of the zero quantity ran with the flag off; it still holds for the PI's own lines.
+	# ERPNext's before_validate has set the flag from Buying Settings; its zero check in validate skips the
+	# whole quotation once the flag is on, so the check stays here for the PI's own lines.
 	if not doc.flags.allow_zero_qty:
 		for row in doc.items:
 			if not is_placeholder(row) and not flt(row.qty):
