@@ -211,9 +211,6 @@ a table with no row. A Stock Entry Type the site lacks waits for the next run (`
   The site default `hub_erp_draft_po_notification_made` records the first run, so a Notification a user
   edited, renamed or deleted is never made or changed again. A site that has a Notification of that name
   already keeps it as it is. A site without the "Purchase User" role waits for the next run.
-- **Removed: `reminder_role`, `reminder_recipients`, DocType `Reminder Recipient`.** The Notification does their job.
-  Every install and migrate deletes the two Custom Fields, the values stored for them and the DocType when the
-  site still has them (`purchasing/retired.py`). Nothing read them, so a value a site held there is dropped.
 
 ## Usage
 
