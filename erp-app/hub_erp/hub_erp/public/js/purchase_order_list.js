@@ -12,7 +12,7 @@
 		if (doc.docstatus === 0) {
 			return doc.sent_to_supplier_on
 				? [__("Sent"), "purple", "docstatus,=,0|sent_to_supplier_on,is,set"]
-				: [__("Draft"), "red", "docstatus,=,0"];
+				: [__("Draft"), "red", "docstatus,=,0|sent_to_supplier_on,is,not set"];
 		}
 		return erpnext_indicator ? erpnext_indicator(doc) : undefined;
 	};
