@@ -252,11 +252,79 @@
           }
         }
       }
+    },
+    "/v1/me": {
+      "get": {
+        "tags": [
+          "Access"
+        ],
+        "operationId": "getMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
       "JsonElement": { },
+      "Me": {
+        "required": [
+          "id",
+          "name",
+          "email",
+          "banned",
+          "permissions",
+          "agent"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Their Person id: the `frappe` Social Logins row of their ERP user.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Their name, as the ERP has it."
+          },
+          "email": {
+            "type": "string",
+            "description": "Their email, as the ERP has it."
+          },
+          "banned": {
+            "type": "boolean",
+            "description": "Whether their ERP user is turned off or gone. A banned Caller holds nothing."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What they hold, the strongest first, as the Permissions' keys: a member's `[JsonStringEnumMemberName]` name when it has one, its name otherwise."
+          },
+          "agent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the Permission that runs the Agent they get, or `null`."
+          }
+        },
+        "description": "Who the Caller is and what they may do, for the web app to draw only what is allowed."
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -419,6 +487,9 @@
     },
     {
       "name": "Widget"
+    },
+    {
+      "name": "Access"
     }
   ]
 }

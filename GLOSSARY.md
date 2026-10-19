@@ -59,7 +59,7 @@ Whoever sends a request to the Hub: a Person or a Visitor. The Implementation de
 _Avoid_: user, principal, account
 
 **Permission**:
-A named right to use one Hub Core feature, such as reading threads. Hub Core names its Permissions; the Implementation decides which Callers hold them.
+A named right, such as running the admin Agent or opening the Desk. The Implementation names its Permissions (one enum) and says which ERP roles give them; Hub Core turns that into claims, policies and the Agent a Person chats with (ADR 0011).
 _Avoid_: role, scope, claim
 
 **Linked user**:

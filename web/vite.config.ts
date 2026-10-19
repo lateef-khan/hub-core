@@ -28,10 +28,24 @@ const shipTheme: Plugin = {
   },
 };
 
+// The loader another site adds to put the widget on its page. It is plain JavaScript that runs
+// before any bundle, so it ships as it is, next to the bundle, and the Implementation serves it.
+const shipEmbed: Plugin = {
+  name: "ship-embed",
+  generateBundle() {
+    this.emitFile({
+      type: "asset",
+      fileName: "embed.js",
+      source: readFileSync(new URL("./src/widget/embed.js", import.meta.url), "utf8"),
+    });
+  },
+};
+
 export default defineConfig({
   plugins: [
     react(),
     shipTheme,
+    shipEmbed,
     tailwindcss(),
     dts({
       tsconfigPath: "./tsconfig.app.json",
@@ -62,6 +76,8 @@ export default defineConfig({
   // Vitest reads this block, so the runner needs no config file of its own.
   test: {
     environment: "happy-dom",
+    // A test of the embed loader adds a frame; it must not go and fetch the widget page.
+    environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/shared/test/setup.ts"],
   },

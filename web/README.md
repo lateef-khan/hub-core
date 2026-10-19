@@ -1,7 +1,8 @@
 # @lateef-khan/hub-core-web
 
 The Hub web parts: the staff chat, the customer widget, and what they share. The Implementation
-owns the Vite app and mounts these parts; this package never knows how a Caller signs in.
+owns the Vite app and mounts these parts; this package never knows how a Caller signs in, except in `AuthGate`, the
+optional gate for a host that signs Callers in through the ERP.
 
 ## Use
 
@@ -29,6 +30,52 @@ Every Hub part reads `useHubAuth().fetch`, which adds the bearer token and retri
 
 Leave `getToken` out when the host signs Callers in with its own session cookie. Requests then go out
 as they are, with no `Authorization` header and no retry, and the browser attaches the cookie.
+
+## The sign-in gate
+
+A host that signs Callers in through the ERP and adds `AddErpAccess` on the .NET side (see the
+[Access section of the main README](../README.md#access)) needs no `HubAuthProvider` of its own. `AuthGate` is the
+gate and the provider in one:
+
+```tsx
+import { AuthGate, ChatApp } from "@lateef-khan/hub-core-web";
+import "@lateef-khan/hub-core-web/style.css";
+
+<AuthGate title="Acme">
+  <ChatApp assistantName="Acme" />
+</AuthGate>;
+```
+
+- It asks `GET /v1/me` before it draws anything. With no session (401) the page goes through the host's `/signin` and
+  comes back to where it was; `loginUrl` names another route (it takes `?returnUrl=`).
+- A Person the ERP turned off gets a plain notice, `<title> is closed to you`, and is not sent to sign in again.
+- It draws its children under a `HubAuthProvider` for the host's session cookie, with sign-out at `/signout`, so every Hub
+  part inside it works. `useSignedIn()` returns the `/v1/me` answer (id, name, email, `permissions`, `agent`) for the
+  host's own parts.
+- `authFetch` is `fetch` that sends a 401 through the sign-in. Use it for the host's own generated client (`fetch:
+authFetch` in its `createClientConfig`), so a session that ended there is handled the same way.
+
+A host that wants its own gate does not use `AuthGate` and keeps its own `HubAuthProvider`.
+
+## The embed script
+
+`@lateef-khan/hub-core-web/embed.js` is the one script another site adds to put the widget's bubble on its page. It is
+plain JavaScript that runs before any bundle, so the build does not bundle it: it ships as `dist/embed.js`. The Implementation
+serves it beside its widget page, because the script opens `widget.html` from its own folder:
+
+```html
+<script src="https://your-host/chat/embed.js" async></script>
+```
+
+Copy it into the web app's `public/` folder at build time, from the installed package, and serve the web app from
+`/chat/` (`public/` is not committed, so the copy is never a second source):
+
+```json
+"prebuild": "cp node_modules/@lateef-khan/hub-core-web/dist/embed.js public/embed.js"
+```
+
+The Visitor's key is kept on the embedding page as a first-party cookie, `hub_visitor` unless the tag names another:
+`<script src="..." data-visitor-cookie="acme_visitor" async>`.
 
 ## Styles
 

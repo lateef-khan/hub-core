@@ -6,6 +6,10 @@ export {
   NotSignedInError,
   useHubAuth,
 } from "./auth/hub-auth-provider";
+export { AuthGate, useSignedIn } from "./auth/auth-gate";
+export { authFetch, signInUrl } from "./auth/api/auth-fetch";
+export type { AuthGateProps } from "./auth/types/auth-gate-props.type";
+export type { Me } from "./api/types.gen";
 export type { HubAuth } from "./auth/types/hub-auth.type";
 export type { HubAuthProviderProps } from "./auth/types/hub-auth-provider-props.type";
 export type { HubCaller } from "./auth/types/hub-caller.type";

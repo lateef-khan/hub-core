@@ -28,27 +28,34 @@ public static class ErpSignInExtensions
     /// Social Logins row); a token without one fails the sign-in. Reads <see cref="ErpSignInOptions"/> from
     /// <c>Auth:Erp</c>. Makes the ERP's users readable (<see cref="ErpUsers"/>, <see cref="ErpAccessReader"/>, and
     /// <see cref="ErpPersonDirectory"/>, which the host registers with <c>UsePersonDirectory</c>), and
-    /// <c>MapHubCore</c> maps <c>/signin</c> and <c>/signout</c>. The host puts <c>UseErpSignInOnApi</c> in its pipeline. Hub Core
-    /// defines no permission model (ADR 0002): the host maps <see cref="ErpAccess.Roles"/> onto its own permissions.
+    /// <c>MapHubCore</c> maps <c>/signin</c> and <c>/signout</c>. The host puts <c>UseErpSignInOnApi</c> in its pipeline.
+    /// Which roles mean which rights is the company's (ADR 0002); <c>AddErpAccess</c> maps <see cref="ErpAccess.Roles"/> onto its Permissions.
     /// </summary>
     /// <param name="builder">The Hub Core builder.</param>
-    /// <param name="configure">Sets or overrides the options in code.</param>
+    /// <param name="configure">Sets or overrides the options in code. A second call adds nothing else, but its <paramref name="configure"/> still applies.</param>
     /// <returns>The same builder.</returns>
     public static IHubCoreBuilder AddErpSignIn(this IHubCoreBuilder builder, Action<ErpSignInOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        if (!builder.TryAddFeature(Feature))
+        var first = builder.TryAddFeature(Feature);
+        var services = builder.Services;
+        var options = services.AddOptions<ErpSignInOptions>();
+
+        if (first)
         {
-            return builder;
+            options.Bind(builder.Configuration.GetSection(ErpSignInOptions.SectionName));
         }
 
-        var services = builder.Services;
-        var options = services.AddOptions<ErpSignInOptions>().Bind(builder.Configuration.GetSection(ErpSignInOptions.SectionName));
-
+        // A later call still sets options, so another feature that adds the sign-in for itself cannot swallow the host's.
         if (configure is not null)
         {
             options.Configure(configure);
+        }
+
+        if (!first)
+        {
+            return builder;
         }
 
         options

@@ -237,3 +237,31 @@ static Microsoft.Extensions.DependencyInjection.PublicChatExtensions.AddPublicCh
 static Microsoft.Extensions.DependencyInjection.ThreadsExtensions.AddThreads(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
 Microsoft.Extensions.DependencyInjection.DeskLinkingExtensions
 static Microsoft.Extensions.DependencyInjection.DeskLinkingExtensions.AddDeskLinking(this HubCore.Builder.IHubCoreBuilder! builder) -> HubCore.Builder.IHubCoreBuilder!
+HubCore.Access.ErpAccessCache
+HubCore.Access.ErpAccessClaims
+HubCore.Access.ErpAccessOptions<TPermission>
+HubCore.Access.ErpAccessOptions<TPermission>.CacheLifetime.get -> System.TimeSpan
+HubCore.Access.ErpAccessOptions<TPermission>.CacheLifetime.set -> void
+HubCore.Access.ErpAccessOptions<TPermission>.ClientId.get -> string!
+HubCore.Access.ErpAccessOptions<TPermission>.ClientId.set -> void
+HubCore.Access.ErpAccessOptions<TPermission>.CookieName.get -> string!
+HubCore.Access.ErpAccessOptions<TPermission>.CookieName.set -> void
+HubCore.Access.ErpAccessOptions<TPermission>.DeskPermission.get -> TPermission?
+HubCore.Access.ErpAccessOptions<TPermission>.DeskPermission.set -> void
+HubCore.Access.ErpAccessOptions<TPermission>.Entries.get -> System.Collections.Generic.Dictionary<TPermission, string!>!
+HubCore.Access.ErpAccessOptions<TPermission>.ErpAccessOptions() -> void
+HubCore.Access.ErpAccessOptions<TPermission>.Roles.get -> System.Collections.Generic.Dictionary<string!, TPermission>!
+Microsoft.AspNetCore.Builder.PermissionEndpointExtensions
+Microsoft.Extensions.DependencyInjection.ErpAccessExtensions
+const HubCore.Access.ErpAccessCache.Tag = "hub:access" -> string!
+const HubCore.Access.ErpAccessClaims.BannedClaimType = "hub:banned" -> string!
+const HubCore.Access.ErpAccessClaims.IdentityType = "hub-access" -> string!
+const HubCore.Access.ErpAccessClaims.PermissionClaimType = "hub:permission" -> string!
+const HubCore.HubRoutes.MePattern = "/v1/me" -> string!
+static HubCore.Access.ErpAccessCache.KeyOf(System.Guid personId) -> string!
+static HubCore.Access.ErpAccessClaims.IsBanned(System.Security.Claims.ClaimsPrincipal! user) -> bool
+static HubCore.Access.ErpAccessClaims.PermissionsOf<TPermission>(System.Security.Claims.ClaimsPrincipal? user) -> System.Collections.Generic.IReadOnlySet<TPermission>!
+static HubCore.Access.ErpAccessClaims.PolicyOf<TPermission>(TPermission permission) -> string!
+static Microsoft.AspNetCore.Builder.PermissionEndpointExtensions.RequireAnyPermission<TBuilder, TPermission>(this TBuilder builder, params TPermission[]! permissions) -> TBuilder
+static Microsoft.AspNetCore.Builder.PermissionEndpointExtensions.RequirePermission<TBuilder, TPermission>(this TBuilder builder, TPermission permission) -> TBuilder
+static Microsoft.Extensions.DependencyInjection.ErpAccessExtensions.AddErpAccess<TPermission>(this HubCore.Builder.IHubCoreBuilder! builder, System.Action<HubCore.Access.ErpAccessOptions<TPermission>!>! configure) -> HubCore.Builder.IHubCoreBuilder!
