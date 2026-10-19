@@ -60,7 +60,7 @@ migrate of a site with ERPNext, and a second run saves nothing. It makes three C
 
 - Item Supplier `supplier_part_name`: what the supplier calls the part (Odoo `product_name`).
 - Item Supplier `min_order_qty`: the least that supplier sells in one order; 0 is no minimum (Odoo
-  `supplierinfo.min_qty`). It is only stored. Nothing reads it yet.
+  `supplierinfo.min_qty`). The ordering job raises a due part's quantity to it (see "Ordering").
 - Item `supplier_part_numbers`, read-only: every Supplier Part Number of the table, once each, in row
   order, joined with ", ". The Item `validate` hook (`doc_events`) rebuilds it on every save, so a
   removed row loses its number. It is empty when no row has a number. Each install and migrate
@@ -193,7 +193,7 @@ run changes nothing a user set.
 
 | Field | Default | Is |
 | --- | --- | --- |
-| `stock_warehouse` | empty | The warehouse, with the ones under it, that stock is counted in. The usage job needs it (see "Usage") |
+| `stock_warehouse` | empty | The warehouse, with the ones under it, that stock is counted in. The usage job and the ordering job need it (see "Usage", "Ordering") |
 | `usage_months` | 6 | Months of past outflow behind an item's monthly usage. Above 0 |
 | `cover_months` | 6 | Months of usage an order covers. Above 0 |
 | `usage_stock_entry_types` | one row, "Material Issue" | The Stock Entry Types that count as usage (child DocType `Usage Stock Entry Type`) |
