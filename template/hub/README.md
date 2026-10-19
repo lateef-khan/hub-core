@@ -28,7 +28,8 @@ touches them again.
 ## The settings
 
 `settings.just` holds copier's answers. Change one with
-`copier update --defaults --data <question>=<value>`, then commit:
+`copier update --defaults --vcs-ref=:current: --data <question>=<value>`, then commit. The
+`--vcs-ref=:current:` keeps `hub/` at the pin; without it copier moves to the newest tag:
 
 - `stack_name` (`STACK_NAME`): the prefix of every Docker name: `<stack>-edge`, `<stack>-db`,
   `<stack>-postgres`, the compose projects `<stack>-chatwoot` and `<stack>-chatwoot-prod`, and the
@@ -52,7 +53,7 @@ import '../hub/just/service.just'
 compose := "../hub/secrets/export.sh prod MYAPP_ .secrets.env && docker compose --file compose.yaml" + override + " --env-file .secrets.env"
 ```
 
-Add its folder to `stack_apps` (`copier update --defaults --data stack_apps="..."`) and a `mod` line
+Add its folder to `stack_apps` (`copier update --defaults --vcs-ref=:current: --data stack_apps="..."`) and a `mod` line
 to the root justfile.
 
 ## Extend Hub Core's recipes

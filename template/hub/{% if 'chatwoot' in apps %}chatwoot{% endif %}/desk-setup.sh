@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Makes or updates what the Hub needs in Chatwoot: the Chat and Phone API inboxes, the agent bot,
 # the service user in both inboxes, the teams in chatwoot/desk-teams.tsv, and the Hub's Platform
-# App. Then writes their ids and tokens into secrets/<env>.env (secrets/README.md, the Desk keys).
+# App. Then writes their ids and tokens into secrets/<env>.env (the Desk keys in
+# hub/secrets/hub.example.env).
 # Safe to run again: each row is found by its name before one is made.
 #
 # The bot is "<BRAND_SHORT_NAME> AI" and the Platform App "<BRAND_SHORT_NAME> Hub" (brand/brand.env).

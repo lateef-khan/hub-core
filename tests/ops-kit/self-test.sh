@@ -207,6 +207,13 @@ if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed an n
 printf '{ "dependencies": { "@lateef-khan/hub-core-web": "file:../hub-core/web" } }\n' > package.json
 hub/ci/check-version.sh >/dev/null
 rm package.json
+cp chatwoot/compose.override.yaml "$work/override"
+printf 'services:\n  chatwoot:\n    build:\n      args:\n        HUB_CORE_VERSION: "0.0.1"\n' > chatwoot/compose.override.yaml
+if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a HUB_CORE_VERSION build arg at another version"; fi
+echo 'build: (docker build "--build-arg" "HUB_CORE_VERSION=0.0.1" ".")' >> justfile
+cp "$work/override" chatwoot/compose.override.yaml
+if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a --build-arg HUB_CORE_VERSION at another version"; fi
+git checkout --quiet -- justfile
 
 step "A stack with the tunnel only"
 small="$work/small"

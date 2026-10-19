@@ -2,8 +2,9 @@
 # Fails when any part of the stack takes Hub Core at another version than the one pin,
 # HubCoreVersion in Directory.Build.props: the ops kit (_commit in .copier-answers.yml), a HubCore
 # NuGet reference with a version of its own, the @lateef-khan/hub-core-web npm package (a file: link
-# to a checkout is fine), and a hub-desk or hub-erp image with a fixed tag. The image builds take
-# the pin itself (HUB_CORE_VERSION, hub/just/hub-files.just). `just hub-core-bump` moves them all.
+# to a checkout is fine), a hub-desk or hub-erp image with a fixed tag, and a HUB_CORE_VERSION build
+# arg fixed to a version. The image builds take the pin itself (HUB_CORE_VERSION,
+# hub/just/hub-files.just). `just hub-core-bump` moves them all.
 #
 #   hub/ci/check-version.sh
 set -euo pipefail
@@ -32,6 +33,10 @@ done < <(git grep --untracked -nE '"@lateef-khan/hub-core-web": *"' -- "${code[@
 while IFS= read -r line; do
     miss "$line: a Hub Core image at another tag than $pin; use \${HUB_CORE_VERSION}."
 done < <(git grep --untracked -nE 'ghcr\.io/lateef-khan/hub-(desk|erp):[A-Za-z0-9]' -- "${code[@]}" | grep -vE "ghcr\.io/lateef-khan/hub-(desk|erp):$pin([^0-9.]|$)" || true)
+
+while IFS= read -r line; do
+    miss "$line: HUB_CORE_VERSION fixed to another version than $pin; let the recipes pass the pin."
+done < <(git grep --untracked -nE "HUB_CORE_VERSION[\"']?[[:space:]]*(:=|:-|[:=])[[:space:]]*[\"']?v?[0-9]" -- "${code[@]}" | grep -vE "HUB_CORE_VERSION[\"']?[[:space:]]*(:=|:-|[:=])[[:space:]]*[\"']?v?$pin([^0-9.]|$)" || true)
 
 if [ "$failed" -ne 0 ]; then
     exit 1
