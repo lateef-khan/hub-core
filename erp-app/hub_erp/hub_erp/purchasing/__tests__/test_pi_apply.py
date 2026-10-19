@@ -279,6 +279,18 @@ def test_applying_again_does_not_remove_a_po_line_no_pi_line_is_for(site):
 	assert result["open"] == ["BELT-9"]
 
 
+def test_a_line_added_to_the_po_and_the_pi_after_an_apply_is_taken_on_the_next_apply(site):
+	sq = settled_pi()
+	decided(sq.items[0], "")
+	apply(sq)
+	site.po.items.append(Row(item_code="FAN-2", qty=4, rate=8.0, price_list_rate=8.0))
+	sq.items.append(pi_row("r5", "FAN-2", 4, 8.0, 4, 8.0, "Match"))
+	decided(sq.items[0], "Accept")
+	result = apply(sq)
+	assert site.po.items[3].supplier_quotation_item == "r5"
+	assert result["confirmed"] is True
+
+
 def test_a_po_that_would_be_left_with_no_lines_is_refused(site):
 	sq = pi(
 		[
