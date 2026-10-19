@@ -128,5 +128,14 @@ app_include_js = ["/assets/hub_erp/js/sign_out_fan_out.js", "/assets/hub_erp/js/
 # still uses (s3/shared_objects.py). Both do nothing on a bench without the S3 app. Frappe serves hooks
 # from its Redis cache, so a process may never import this file; these hooks run in every request and
 # every background job. `bench execute` runs neither, so site setup calls `install()` itself.
-before_request = ["hub_erp.s3.object_acl.install", "hub_erp.s3.shared_objects.install"]
-before_job = ["hub_erp.s3.object_acl.install", "hub_erp.s3.shared_objects.install"]
+# The same hooks run supplier_pi/no_price_insert.py, which stops ERPNext adding an Item Price while a PI is validated.
+before_request = [
+	"hub_erp.s3.object_acl.install",
+	"hub_erp.s3.shared_objects.install",
+	"hub_erp.supplier_pi.no_price_insert.install",
+]
+before_job = [
+	"hub_erp.s3.object_acl.install",
+	"hub_erp.s3.shared_objects.install",
+	"hub_erp.supplier_pi.no_price_insert.install",
+]

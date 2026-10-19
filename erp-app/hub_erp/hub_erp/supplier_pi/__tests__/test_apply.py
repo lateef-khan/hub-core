@@ -61,13 +61,3 @@ def test_a_site_without_erpnext_is_left_alone(site):
 	site.frappe.get_installed_apps.return_value = ["frappe"]
 	assert module.apply_supplier_pi() == []
 	site.custom_fields.assert_not_called()
-
-
-def test_the_first_run_switches_the_automatic_item_price_off_and_a_later_run_leaves_it_as_the_user_set_it(
-	site,
-):
-	module.apply_supplier_pi()
-	assert site.settings["auto_insert_price_list_rate_if_missing"] == 0
-	site.settings["auto_insert_price_list_rate_if_missing"] = 1
-	module.apply_supplier_pi()
-	assert site.settings["auto_insert_price_list_rate_if_missing"] == 1

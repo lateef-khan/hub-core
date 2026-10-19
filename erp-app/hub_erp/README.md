@@ -653,10 +653,14 @@ the lines Item Code, Supplier Part Number, Quantity and Rate. Checked on a live 
   person can read and type it on the form (three Property Setters on Supplier Quotation Item
   `supplier_part_no`: `hidden` 0, `read_only` 0, `in_list_view` 1). Data Import offers it either way. The site
   default `hub_erp_pi_part_no_field_opened` records it, so a later change in Customize Form stays.
-- Stock Settings' "Auto insert Price List Rate if missing" is switched off once (site default
-  `hub_erp_pi_auto_insert_price_off`; a later change stays). ERPNext has it on, and it adds an Item Price at the
-  line's rate while a quotation is validated, so a PI would write unchecked prices into the list and then match
-  them.
+- ERPNext's "Auto insert Price List Rate if missing" (Stock Settings, on by default) adds an Item Price at a
+  line's rate while a Supplier Quotation is validated. For a PI that would write unchecked prices into the list
+  and then match them, so `supplier_pi/no_price_insert.py` makes that one step add nothing for a Supplier
+  Quotation that has a `purchase_order`, Data Import included. It wraps ERPNext's `insert_item_price` (before
+  every request and background job, as the S3 fixes are installed); the setting itself is not changed, and a
+  plain quotation, a Sales Order or a Purchase Order add their Item Price as before. A form asks ERPNext for a
+  line's details with only the quotation's name, so for it the saved quotation is read; an unsaved new
+  quotation is not yet a PI.
 
 ## Run the front door
 
