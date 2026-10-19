@@ -46,7 +46,6 @@ def _po(docstatus=0, supplier="Dyaco International"):
 		"supplier_name": supplier,
 		"transaction_date": "2026-10-18",
 		"schedule_date": "2026-12-01",
-		"contact_email": "orders@dyaco.example",
 	}
 	return SimpleNamespace(
 		docstatus=docstatus,
@@ -117,7 +116,6 @@ def _send(site, po):
 def test_a_supplier_with_no_to_address_is_refused_and_nothing_is_sent(site):
 	site.recipients.po_email_to = ""
 	po = _po()
-	po.contact_email = ""
 	with pytest.raises(Refused, match="no email address"):
 		_send(site, po)
 	site.make.assert_not_called()
@@ -228,9 +226,3 @@ def test_addresses_on_separate_lines_each_get_the_email(site):
 	kwargs = site.make.call_args.kwargs
 	assert kwargs["recipients"] == "a@dyaco.example, b@dyaco.example"
 	assert kwargs["cc"] == "c@dyaco.example, d@dyaco.example"
-
-
-def test_a_supplier_with_no_to_address_falls_back_to_the_pos_contact_email(site):
-	site.recipients.po_email_to = ""
-	_send(site, _po())
-	assert site.make.call_args.kwargs["recipients"] == "orders@dyaco.example"

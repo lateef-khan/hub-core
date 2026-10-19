@@ -527,12 +527,12 @@ choice. A template or a Property Setter that exists before the first run is left
 **Send to supplier.** A draft Purchase Order (docstatus 0) shows the button. It saves an unsaved form
 first, then calls `hub_erp.purchasing.send_to_supplier.send_to_supplier`, which:
 
-1. refuses unless the user can write the PO, the PO is a draft, there is an address to send to (the
-   supplier's `po_email_to`, else the PO's own `contact_email`), and Purchase Order has a Default Email
-   Template (the message names Customize Form > Purchase Order > Default Email Template);
+1. refuses unless the user can write the PO, the PO is a draft, the supplier's `po_email_to` is not empty,
+   and Purchase Order has a Default Email Template (the message names Customize Form > Purchase Order >
+   Default Email Template);
 2. builds the Excel and attaches it to the PO as a private file;
 3. renders the Default Email Template's subject and body (its HTML body when "Use HTML" is set) against the PO with
-   Frappe's own `get_email_template`, then mails it with `frappe.core.doctype.communication.email.make`: To = the list from step 1, CC = `po_email_cc`,
+   Frappe's own `get_email_template`, then mails it with `frappe.core.doctype.communication.email.make`: To = `po_email_to`, CC = `po_email_cc`,
    sender = the email address of Buying Settings' Fixed Outgoing Email Account when set, else the account
    Frappe picks;
 4. sets `sent_to_supplier_on` and `sent_to_supplier_by` and gives the PO a new `modified`, so a form opened before the send must reload before it can save.
