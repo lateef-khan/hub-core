@@ -725,7 +725,7 @@ and each test patches what it needs.
 
 ```sh
 cd erp-app/hub_erp
-python -m venv .venv && .venv/bin/pip install pytest jinja2 botocore openpyxl
+python -m venv .venv && .venv/bin/pip install -e ".[test]"
 .venv/bin/python -m pytest
 ```
 
