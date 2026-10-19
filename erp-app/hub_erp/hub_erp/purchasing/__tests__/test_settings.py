@@ -24,7 +24,7 @@ def _singles_read(stored: dict):
 
 	def get_value(doctype, filters, fieldname, order_by="creation"):
 		if doctype == "Singles" and order_by:
-			raise Exception("Unknown column 'creation' in 'ORDER BY'")
+			raise RuntimeError("Unknown column 'creation' in 'ORDER BY'")
 		return filters["field"] if filters["field"] in stored else None
 
 	return get_value
