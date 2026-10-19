@@ -1,0 +1,3 @@
+# The company's changes to Hub Core's compose files for chatwoot (hub/chatwoot/compose*.yaml). Every compose
+# command of `just chatwoot` reads this file last, so it can add a service, an environment key, a
+# port or a volume, or change a setting. Empty: Hub Core's files as they are.

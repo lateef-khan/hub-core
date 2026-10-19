@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+# The ops kit's self-test (copier.yml and template/). It makes a company repo from the template with
+# the sample answers in answers.yml, then checks what came out:
+#
+#   1. every justfile parses and evaluates (`just --list`, `just --evaluate`);
+#   2. every script passes `bash -n` and shellcheck;
+#   3. every compose file, dev and prod with the company's override, passes `docker compose config`
+#      with sample secrets from `just secrets init`, and every Docker name carries STACK_NAME;
+#   4. the ERPNext base hash changes with exactly its inputs;
+#   5. the drift check passes, and fails on an edited or added hub file;
+#   6. `just hub-core-bump` to a newer release rewrites hub/, moves the pin, and leaves every
+#      company-owned file as the company left it; the version check fails on a part at another version;
+#   7. a stack with only some of the apps gets only those.
+#
+# The template is this checkout's, uncommitted edits included, published as two releases (v0.0.1,
+# then v0.0.2 with a changed hub file and a changed starter file) in a git repo of its own. Needs
+# copier, just, docker (compose config only: no daemon work), shellcheck, jq and openssl.
+#
+#   tests/ops-kit/self-test.sh
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@invalid GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@invalid
+commit() { git -C "$1" add -A && git -C "$1" commit --quiet -m "$2"; }
+step() { echo "== $*"; }
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+step "The template as release v0.0.1"
+tpl="$work/hub-core"
+mkdir "$tpl"
+cp -r "$repo/copier.yml" "$repo/template" "$tpl/"
+git -C "$tpl" init --quiet
+commit "$tpl" "v0.0.1"
+git -C "$tpl" tag v0.0.1
+
+step "copier copy"
+acme="$work/acme"
+mkdir "$acme"
+git -C "$acme" init --quiet
+copier copy --quiet --defaults --vcs-ref v0.0.1 --data-file "$here/answers.yml" "$tpl" "$acme"
+cd "$acme"
+grep -q '<HubCoreVersion>0.0.1</HubCoreVersion>' Directory.Build.props || fail "Directory.Build.props does not pin 0.0.1"
+
+# The company's own app, `api`, on Hub Core's service recipes, as hub/README.md shows it.
+mkdir api
+cat > api/justfile <<'EOF'
+set allow-duplicate-recipes
+import '../hub/just/service.just'
+compose := "../hub/secrets/export.sh prod API_ .secrets.env && docker compose --file compose.yaml" + override + " --env-file .secrets.env"
+EOF
+cat > api/compose.yaml <<'EOF'
+name: ${STACK_NAME}-api
+services:
+  api:
+    image: nginx:alpine
+    environment:
+      TOKEN: ${TOKEN:?API_TOKEN must be set in secrets/prod.env}
+    networks: [edge]
+networks:
+  edge:
+    external: true
+    name: ${STACK_NAME}-edge
+EOF
+printf '\n# The company app.\nmod api\n' >> justfile
+printf '\n# you fill\nAPI_TOKEN=\n' >> secrets/company.example.env
+commit "$acme" "copier copy"
+
+step "Every justfile parses and evaluates"
+just --list >/dev/null
+for module in secrets server postgres chatwoot erpnext cloudflared api; do
+    just --list "$module" >/dev/null || fail "just --list $module"
+done
+for dir in secrets postgres chatwoot erpnext cloudflared api; do
+    (cd "$dir" && just --evaluate >/dev/null) || fail "just --evaluate in $dir"
+done
+(cd hub/server && just --justfile server.just --evaluate >/dev/null) || fail "just --evaluate hub/server/server.just"
+[ "$(just --evaluate STACK_NAME)" = acme ] || fail "STACK_NAME is not the answer"
+
+step "Every script passes bash -n and shellcheck"
+while IFS= read -r script; do
+    bash -n "$script" || fail "bash -n $script"
+done < <(git ls-files '*.sh')
+git ls-files -z '*.sh' | xargs -0 shellcheck
+
+step "just secrets init dev and prod, then tidy"
+just secrets init dev >/dev/null
+just secrets init prod >/dev/null
+for env in dev prod; do
+    for key in CHATWOOT_SECRET_KEY_BASE ERPNEXT_ENCRYPTION_KEY Auth__Erp__ClientSecret; do
+        grep -qE "^$key=.+" "secrets/$env.env" || fail "init $env did not generate $key"
+    done
+    [ "$(stat -c %a "secrets/$env.env")" = 600 ] || fail "secrets/$env.env is not mode 600"
+done
+grep -qE '^POSTGRES_SERVER_SUPERUSER_PASSWORD=.+' secrets/prod.env || fail "init prod did not generate the Postgres password"
+grep -qE '^API_TOKEN=$' secrets/prod.env || fail "init did not take the company's keys"
+cp secrets/dev.env "$work/dev.env"
+just secrets tidy dev >/dev/null
+cmp -s secrets/dev.env "$work/dev.env" || fail "tidy changed a file that init had just written"
+
+step "Every compose file, dev and prod, passes docker compose config"
+# The settings production requires, with sample values.
+for key in API_TOKEN CLOUDFLARE_TUNNEL_TOKEN \
+    CHATWOOT_FRONTEND_URL CHATWOOT_HUB_ORIGIN CHATWOOT_HUB_LOGIN_URL CHATWOOT_LOGOUT_REDIRECT_LINK \
+    CHATWOOT_MAILER_SENDER_EMAIL CHATWOOT_SMTP_ADDRESS CHATWOOT_SMTP_PORT CHATWOOT_SMTP_DOMAIN \
+    CHATWOOT_SMTP_ENABLE_STARTTLS_AUTO CHATWOOT_STORAGE_ENDPOINT CHATWOOT_STORAGE_REGION \
+    CHATWOOT_STORAGE_BUCKET_NAME CHATWOOT_STORAGE_ACCESS_KEY_ID CHATWOOT_STORAGE_SECRET_ACCESS_KEY; do
+    hub/secrets/set.sh prod "$key" sample
+done
+# Each app's own justfile gets a recipe that runs its real compose commands: the company's
+# extension point, and the company-owned change that the upgrade below must keep.
+for app in postgres chatwoot erpnext; do
+    printf '\n# The self-test.\n_compose-check:\n    {{dev}} config --quiet\n    {{prod}} config --quiet\n' >> "$app/justfile"
+done
+for app in cloudflared api; do
+    printf '\n# The self-test.\n_compose-check:\n    {{compose}} config --quiet\n' >> "$app/justfile"
+done
+printf 'services:\n  web:\n    environment:\n      ACME: "1"\n' >> chatwoot/compose.override.yaml
+for app in postgres chatwoot erpnext cloudflared api; do
+    just "$app" _compose-check || fail "docker compose config for $app"
+done
+# The names carry STACK_NAME and nothing else, so a stack keeps its volumes and networks.
+printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
+    "'[.name, .services.postgres.container_name, .services.postgres.image, .volumes.data.name, .networks.db.name] | join(\" \")'" >> postgres/justfile
+printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
+    "'[.name, .services.web.image, .services.web.environment.ACME, .networks.edge.name, .networks.db.name] | join(\" \")'" >> chatwoot/justfile
+[ "$(just postgres _names)" = "acme-postgres-prod acme-postgres acme-postgres:local acme-postgres-prod_data acme-db" ] \
+    || fail "the production Postgres names: $(just postgres _names)"
+[ "$(just chatwoot _names)" = "acme-chatwoot-prod acme-chatwoot:local 1 acme-edge acme-db" ] \
+    || fail "the production Chatwoot names, with the override: $(just chatwoot _names)"
+rm -f -- */.secrets.env
+
+step "The ERPNext base hash changes with apps.json, FRAPPE_BRANCH and the frappe_docker pin only"
+hash_dir="$work/hash"
+reset_hash() { rm -rf "$hash_dir"; mkdir "$hash_dir"; cp erpnext/apps.json hub/erpnext/compose.yaml "$hash_dir/"; }
+base_hash() { hub/erpnext/base-inputs-hash.sh "$hash_dir/apps.json" "$hash_dir/compose.yaml"; }
+expect_hash() { # expect_hash <same|different> <what changed>
+    local now; now="$(base_hash)"
+    if [ "$1" = same ] && [ "$now" != "$base" ]; then fail "$2 changed the hash"; fi
+    if [ "$1" = different ] && [ "$now" = "$base" ]; then fail "$2 did not change the hash"; fi
+    reset_hash
+}
+reset_hash
+base="$(base_hash)"
+[[ "$base" =~ ^[0-9a-f]{64}$ ]] || fail "not a sha256: $base"
+[ "$(cd erpnext && hub_hash="$(../hub/erpnext/base-inputs-hash.sh)" && echo "$hub_hash")" = "$base" ] || fail "the hash differs without its arguments"
+sed -i 's/"v16\.[0-9.]*"/"v16.0.0"/' "$hash_dir/apps.json"
+expect_hash different "an ERPNext tag in apps.json"
+sed -i 's|crm"|crm2"|' "$hash_dir/apps.json"
+expect_hash different "an app url in apps.json"
+sed -i 's/^\(\s*FRAPPE_BRANCH:\s*\)\S*/\1v16.0.0/' "$hash_dir/compose.yaml"
+expect_hash different "FRAPPE_BRANCH"
+sed -i 's|\(frappe_docker.git#\)[0-9a-f]*|\10000000000000000000000000000000000000000|' "$hash_dir/compose.yaml"
+expect_hash different "the frappe_docker pin"
+sed -i 's/^name: .*/name: other/; s/^# The image is built.*/# Another comment./' "$hash_dir/compose.yaml"
+expect_hash same "the project name and a comment in compose.yaml"
+
+step "The checks pass on a fresh copy"
+hub/ci/check-version.sh
+hub/ci/check-drift.sh
+
+step "The drift check fails on an edited hub file"
+echo "# edited" >> hub/postgres/postgres.just
+if hub/ci/check-drift.sh 2>/dev/null; then fail "the drift check passed an edited hub file"; fi
+git checkout --quiet -- hub/postgres/postgres.just
+touch hub/extra.just
+if hub/ci/check-drift.sh 2>/dev/null; then fail "the drift check passed an added hub file"; fi
+rm hub/extra.just
+
+step "The company edits its own files"
+echo "# Acme's own line." >> justfile
+echo "BRAND_TAGLINE=Acme's own key" >> brand/brand.env
+echo "# Acme's own team." >> chatwoot/desk-teams.tsv
+echo "# Acme's own step." >> .github/workflows/deploy.yml
+commit "$acme" "the company's edits"
+owned() { git ls-files | grep -v -e '^hub/' -e '^\.copier-answers\.yml$' -e '^Directory\.Build\.props$' | sort | xargs sha256sum; }
+owned > "$work/owned-before"
+
+step "The template as release v0.0.2: a hub file and a starter file change"
+echo "Release v0.0.2." >> "$tpl/template/hub/README.md"
+echo "# A line the v0.0.2 starter has." >> "$tpl/template/justfile.jinja"
+echo "# A line the v0.0.2 starter has." >> "$tpl/template/brand/brand.env.jinja"
+echo "# A line the v0.0.2 starter has." >> "$tpl/template/{% if 'postgres' in apps %}postgres{% endif %}/justfile"
+echo "# A line the v0.0.2 starter has." >> "$tpl/template/{% if 'chatwoot' in apps %}chatwoot{% endif %}/compose.override.yaml"
+commit "$tpl" "v0.0.2"
+git -C "$tpl" tag v0.0.2
+
+step "just hub-core-bump 0.0.2"
+just hub-core-bump 0.0.2
+commit "$acme" "Hub Core 0.0.2"
+grep -q '^Release v0.0.2\.$' hub/README.md || fail "the upgrade did not rewrite hub/README.md"
+grep -q '^_commit: v0.0.2$' .copier-answers.yml || fail "the answers do not record v0.0.2"
+grep -q '<HubCoreVersion>0.0.2</HubCoreVersion>' Directory.Build.props || fail "the pin is not 0.0.2"
+owned > "$work/owned-after"
+diff "$work/owned-before" "$work/owned-after" || fail "the upgrade changed a company-owned file"
+hub/ci/check-drift.sh
+
+step "The version check fails when a part takes another version"
+sed -i 's|<HubCoreVersion>0.0.2</HubCoreVersion>|<HubCoreVersion>0.0.1</HubCoreVersion>|' Directory.Build.props
+if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a pin that is not the ops kit's"; fi
+git checkout --quiet -- Directory.Build.props
+printf '{ "dependencies": { "@lateef-khan/hub-core-web": "0.0.1" } }\n' > package.json
+if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed an npm package at another version"; fi
+printf '{ "dependencies": { "@lateef-khan/hub-core-web": "file:../hub-core/web" } }\n' > package.json
+hub/ci/check-version.sh >/dev/null
+rm package.json
+
+step "A stack with the tunnel only"
+small="$work/small"
+mkdir "$small"
+git -C "$small" init --quiet
+copier copy --quiet --defaults --vcs-ref v0.0.2 --data stack_name=small --data 'apps=["cloudflared"]' "$tpl" "$small"
+cd "$small"
+for path in hub/postgres postgres hub/chatwoot chatwoot hub/erpnext erpnext; do
+    [ ! -e "$path" ] || fail "the small stack got $path, of an app it did not pick"
+done
+! grep -q '^CHATWOOT_' hub/secrets/hub.example.env || fail "the small stack's example has Chatwoot's keys"
+just --list >/dev/null
+just --list cloudflared >/dev/null
+
+echo "The ops kit's self-test passed."

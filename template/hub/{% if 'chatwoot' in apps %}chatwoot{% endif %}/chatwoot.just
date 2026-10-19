@@ -1,0 +1,130 @@
+# Chatwoot's (the Desk's) recipes. chatwoot/justfile imports this file: `just chatwoot <recipe>`.
+#
+# Local dev and production use different compose projects, so `down` can never touch the
+# production volumes. The image is the company's chatwoot/Dockerfile; it takes Hub Core's Desk
+# files at the pinned version (hub/just/hub-files.just).
+
+import '../just/app.just'
+import '../just/hub-files.just'
+
+# Each command first writes this app's settings and secrets from secrets/<env>.env into .secrets.env.
+# The admin token is only for `setup`, never the container's.
+dev := "../hub/secrets/export.sh dev CHATWOOT_ .secrets.env CHATWOOT_ADMIN_TOKEN && docker compose --project-directory . --file ../hub/chatwoot/compose.yaml" + override + " --env-file .secrets.env"
+prod := "../hub/secrets/export.sh prod CHATWOOT_ .secrets.env CHATWOOT_ADMIN_TOKEN && docker compose --project-directory . --file ../hub/chatwoot/compose.yaml --file ../hub/chatwoot/compose.prod.yaml" + override + " --env-file .secrets.env"
+
+# Local dev: start the shared database server, then Chatwoot, and wait.
+up: _edge (_build "dev")
+    cd ../postgres && just up
+    {{dev}} up --detach
+    just _wait "{{dev}}"
+    echo "Chatwoot is ready on http://localhost:$(grep -oP '^HOST_PORT=\K.+' .secrets.env || echo 53000)."
+
+# The shared database server keeps running.
+# Local dev: stop and delete everything local: redis, uploads, and Chatwoot's database.
+down:
+    {{dev}} down --volumes --remove-orphans
+    cd ../postgres && just drop chatwoot
+
+# Local dev: follow the logs.
+logs:
+    {{dev}} logs --follow --tail=100
+
+# Local dev: open a Rails console.
+console:
+    {{dev}} exec web bundle exec rails console
+
+# Writes their ids and tokens into secrets/<env>.env (hub/chatwoot/desk-setup.sh), then sets the brand
+# (hub/chatwoot/branding.sh). Safe to run again.
+# Make or update the Chat and Phone inboxes, agent bot, teams, and the Hub's Platform App.
+setup env="dev":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "{{env}}" = "prod" ]; then
+        compose='{{prod}}'
+    else
+        compose='{{dev}}'
+    fi
+    ../hub/chatwoot/desk-setup.sh {{env}} "$compose"
+    ../hub/chatwoot/branding.sh "$compose"
+
+# Makes one throwaway contact. The inbox identifier is the Chat inbox's, Desk__InboxIdentifier in
+# secrets/<env>.env.
+# Prove the public contact routes drop email and phone (Hub Core's hub_public_contact_guard.rb).
+check-contact-guard inbox_identifier url="http://localhost:53000":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    contacts="{{url}}/public/api/v1/inboxes/{{inbox_identifier}}/contacts"
+    key="contact-guard-check-$(date +%s)"
+    fields='{"email":"contact-guard-check@example.com","phone_number":"+13125550100"}'
+    created="$(curl --silent --fail-with-body --header 'Content-Type: application/json' \
+        --data "$(jq -c --arg key "$key" '. + {source_id: $key}' <<<"$fields")" "$contacts")"
+    updated="$(curl --silent --fail-with-body --request PATCH --header 'Content-Type: application/json' \
+        --data "$fields" "$contacts/$key")"
+    for answer in "$created" "$updated"; do
+        if [ "$(jq -r '.email // empty, .phone_number // empty' <<<"$answer")" != "" ]; then
+            echo "FAIL: Chatwoot kept an email or phone from the public API: $answer" >&2
+            exit 1
+        fi
+    done
+    echo "OK: the public contact routes dropped email and phone."
+
+# A signed-out visit must leave for the login URL (the Hub's /v1/hub/desk/open), and sign-out must
+# tell the frame's parent (Hub Core's hub_glue.rb). Run after every version change.
+# Prove the hub origin (ERPNext) can frame Desk.
+check-hub desk_url hub_origin login_url:
+    ../hub/chatwoot/check-hub.sh {{desk_url}} {{hub_origin}} {{login_url}}
+
+# Production: first start, or start after prod-down. Needs `just postgres prod-up` first.
+prod-up: _edge _db (_build "prod")
+    {{prod}} up --detach
+    just _wait "{{prod}}"
+
+# Production: rebuild, migrate, and restart web and worker only. Redis keeps running.
+prod-update: _edge _db (_build "prod")
+    {{prod}} up --detach migrate web worker
+    just _wait "{{prod}}"
+
+# Production: stop everything. Keeps the redis and upload volumes.
+prod-down:
+    {{prod}} down
+
+# Production: show the containers.
+prod-status:
+    {{prod}} ps
+
+# Production: follow the logs.
+prod-logs:
+    {{prod}} logs --follow --tail=100
+
+# Production: open a Rails console.
+prod-console:
+    {{prod}} exec web bundle exec rails console
+
+# Build the image, logged in to ghcr.io for Hub Core's Desk files (hub/registry/with-registry.sh).
+_build env:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "{{env}}" = "prod" ]; then
+        compose='{{prod}}'
+    else
+        compose='{{dev}}'
+    fi
+    ../hub/registry/with-registry.sh {{env}} bash -c "$compose build"
+
+# Production: the shared database server must answer first.
+_db:
+    @docker exec "$STACK_NAME-postgres" pg_isready --quiet --host=127.0.0.1 2>/dev/null || { echo "The database is not running. Start it first: just postgres prod-up" >&2; exit 1; }
+
+# Asks web from inside its container, because production has no port on the host.
+_wait compose:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for _ in $(seq 1 180); do
+        if {{compose}} exec -T web wget -q -O /dev/null http://127.0.0.1:3000/api >/dev/null 2>&1; then
+            echo "Chatwoot is ready."
+            exit 0
+        fi
+        sleep 1
+    done
+    echo "Chatwoot never answered. Try the logs recipe." >&2
+    exit 1

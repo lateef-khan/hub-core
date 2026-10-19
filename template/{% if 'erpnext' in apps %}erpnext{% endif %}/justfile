@@ -1,0 +1,9 @@
+# ERPNext, the front door: `just erpnext <recipe>`. The recipes are Hub Core's
+# (hub/erpnext/erpnext.just); the image is apps.json and image/Dockerfile.
+
+set allow-duplicate-recipes
+import '../hub/erpnext/erpnext.just'
+
+# The apps `just erpnext setup` installs on the site, in this order: the ones in apps.json, then the
+# ones image/Dockerfile adds. hub_erp comes before the company's own app, which needs it.
+site_apps := "erpnext crm erpnext_s3_integration hub_erp"

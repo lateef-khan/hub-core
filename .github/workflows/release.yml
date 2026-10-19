@@ -1,7 +1,9 @@
 name: release
 
 # Push a tag such as v0.1.0 to publish. The tag is the version of all six NuGet packages, of
-# the npm package, and the tag of the hub-desk and hub-erp files images on GHCR.
+# the npm package, and the tag of the hub-desk and hub-erp files images on GHCR. It is also the
+# version of the ops kit: a company takes copier.yml and template/ at the tag itself
+# (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag.
 on:
   push:
     tags:
@@ -192,3 +194,21 @@ jobs:
           image="ghcr.io/lateef-khan/hub-erp:$version"
           docker build -f erp-app/Dockerfile --build-arg "VERSION=$version" -t "$image" erp-app
           docker push "$image"
+
+  # The ops kit needs no upload: copier reads it from the tag. This runs its self-test at the tag, so
+  # a release whose kit is broken shows red.
+  ops-kit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: '1.58.0'
+
+      - name: Install copier
+        run: pipx install copier==9.19.1
+
+      - name: Self-test
+        run: tests/ops-kit/self-test.sh

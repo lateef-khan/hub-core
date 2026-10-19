@@ -1,0 +1,176 @@
+# ERPNext's recipes: the ERP, and the front door the Persons sign in to. erpnext/justfile imports
+# this file: `just erpnext <recipe>`. It sets `site_apps`, the apps to install on the site:
+#
+#   site_apps := "erpnext crm erpnext_s3_integration hub_erp acme_custom"
+#
+# Local dev and production use different compose projects, so `down` can never touch the
+# production volumes. The image is frappe_docker's with the company's erpnext/apps.json, plus the
+# company's erpnext/image/Dockerfile, which takes Hub Core's hub_erp app at the pinned version
+# (hub/just/hub-files.just).
+
+import '../just/app.just'
+import '../just/hub-files.just'
+
+# The hash of what the base image (frappe-image) bakes in: apps.json, FRAPPE_BRANCH, the frappe_docker pin.
+export BASE_INPUTS_HASH := `../hub/erpnext/base-inputs-hash.sh apps.json ../hub/erpnext/compose.yaml`
+
+# Each command first writes this app's settings and secrets from secrets/<env>.env into .secrets.env.
+dev := "../hub/secrets/export.sh dev ERPNEXT_ .secrets.env && docker compose --project-directory . --file ../hub/erpnext/compose.yaml" + override + " --env-file .secrets.env"
+prod := "../hub/secrets/export.sh prod ERPNEXT_ .secrets.env && docker compose --project-directory . --file ../hub/erpnext/compose.yaml --file ../hub/erpnext/compose.prod.yaml" + override + " --env-file .secrets.env"
+
+# The one site. compose.yaml sends every request to it.
+site := "erp"
+
+# The first build installs Frappe and the apps in apps.json from source (15-30 minutes).
+# Local dev: build, start, make the site, and wait.
+up: _edge (_build "dev")
+    {{dev}} up --detach
+    just setup dev
+    just _wait "{{dev}}"
+    echo "ERPNext is ready on http://localhost:$(grep -oP '^HOST_PORT=\K.+' .secrets.env || echo 53002)/login. User: Administrator."
+
+# Local dev: stop and delete everything local: the database, the site, and the job queue.
+down:
+    {{dev}} down --volumes --remove-orphans
+
+# Local dev: follow the logs.
+logs:
+    {{dev}} logs --follow --tail=100
+
+# Local dev: open a Python console on the site.
+console:
+    {{dev}} exec backend bench --site {{site}} console
+
+# Then runs hub_erp's site setup (wizard, brand, Hub API user, module access, S3 bucket, the Apps
+# screen's list) with the company app's steps (hub/erpnext/site.sh). Safe to run again.
+# Make the site the first time and install site_apps on it.
+setup env="dev":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "{{env}}" = "prod" ]; then
+        compose='{{prod}}'
+    else
+        compose='{{dev}}'
+    fi
+    ../hub/erpnext/site.sh {{env}} {{site}} "$compose" "{{site_apps}}"
+
+# The S3 app copies them to the bucket on its own schedule; this one stays on the server.
+# Production: back up the database and the files now.
+backup:
+    {{prod}} exec backend bench --site {{site}} backup --with-files
+
+# Production: first start, or start after prod-down. Makes the site the first time.
+prod-up: _edge (_build "prod")
+    {{prod}} up --detach
+    just setup prod
+    just _wait "{{prod}}"
+
+# Production: rebuild the image, migrate the site, and restart the app. The database and redis keep running.
+prod-update: _edge (_build "prod")
+    {{prod}} up --detach configurator migrate backend frontend websocket queue-short queue-long scheduler
+    just _wait "{{prod}}"
+
+# Production: stop everything. Keeps the database, site and queue volumes.
+prod-down:
+    {{prod}} down
+
+# Production: show the containers.
+prod-status:
+    {{prod}} ps --all
+
+# Production: follow the logs.
+prod-logs:
+    {{prod}} logs --follow --tail=100
+
+# Production: open a Python console on the site.
+prod-console:
+    {{prod}} exec backend bench --site {{site}} console
+
+# The recipes below run in the backend container of the stack named by ERPNEXT_TARGET: prod (the
+# default), or dev for the local stack (`ERPNEXT_TARGET=dev just erpnext bench list-apps`).
+target := env("ERPNEXT_TARGET", "prod")
+stack := if target == "dev" { dev } else { prod }
+
+# Each argument reaches bench as it was typed, so a quoted one stays one argument.
+# Run any bench command on the site: `just erpnext bench list-apps`.
+[positional-arguments]
+bench +args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tty=(); [ -t 0 ] || tty=(-T)
+    {{stack}} exec "${tty[@]}" backend bench --site {{site}} "$@"
+
+# prep: the roles of hub_erp_roles, the Person ids, the issuer and host_name at ERPNEXT_HOST_NAME. No
+# OAuth Client, so no one sees a change.
+# live: the same, then the OAuth Client for the Hub at ERPNEXT_HUB_URL, and the site keys hub_url
+# and desk_url (CHATWOOT_FRONTEND_URL) that show the app tiles.
+# Reads those keys and Auth__Erp__ClientSecret from secrets/<env>.env. The secret reaches the
+# container as an environment variable, never on a command line.
+# Make the ERP the front door, in two stages: prep or live (hub_erp's README, "Run the front door").
+front-door-setup stage:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{stage}}" in
+        prep|live) ;;
+        *) echo "The stage is prep or live." >&2; exit 1 ;;
+    esac
+    file="../secrets/{{target}}.env"
+    value() {
+        grep -m1 "^$1=" "$file" | cut -d= -f2- || true
+    }
+    need() {
+        [ -n "$(value "$1")" ] || { echo "$1 must be set in secrets/{{target}}.env." >&2; exit 1; }
+    }
+    need ERPNEXT_HOST_NAME
+    need Auth__Erp__ClientSecret
+    export FD_ERP_URL FD_CLIENT_SECRET FD_HUB_URL FD_DESK_URL
+    FD_ERP_URL="$(value ERPNEXT_HOST_NAME)"
+    FD_CLIENT_SECRET="$(value Auth__Erp__ClientSecret)"
+    kwargs="dict(erp_url=E['FD_ERP_URL'], client_secret=E['FD_CLIENT_SECRET'])"
+    names=(-e FD_ERP_URL -e FD_CLIENT_SECRET)
+    if [ "{{stage}}" = "live" ]; then
+        need ERPNEXT_HUB_URL
+        need CHATWOOT_FRONTEND_URL
+        FD_HUB_URL="$(value ERPNEXT_HUB_URL)"
+        FD_DESK_URL="$(value CHATWOOT_FRONTEND_URL)"
+        kwargs="dict(erp_url=E['FD_ERP_URL'], client_secret=E['FD_CLIENT_SECRET'], hub_url=E['FD_HUB_URL'], desk_url=E['FD_DESK_URL'])"
+        names+=(-e FD_HUB_URL -e FD_DESK_URL)
+    fi
+    # bench evaluates --kwargs as Python; E is the container's environment.
+    {{stack}} exec -T "${names[@]}" backend bench --site {{site}} execute \
+        hub_erp.front_door.setup.apply --kwargs "(lambda E: $kwargs)(__import__('os').environ)"
+
+# Refused while email-link sign-in is off. Administrator's way in is then `just erpnext bench browse
+# --user Administrator`, run on the server.
+# Email link is the only way in: password sign-in off, for Administrator too.
+lock-passwords:
+    {{stack}} exec -T backend bench --site {{site}} execute hub_erp.front_door.passwords.lock_passwords
+
+# Password sign-in on again (the rollback of lock-passwords).
+unlock-passwords:
+    {{stack}} exec -T backend bench --site {{site}} execute hub_erp.front_door.passwords.unlock_passwords
+
+# Build the images, logged in to ghcr.io for Hub Core's hub_erp files (hub/registry/with-registry.sh).
+_build env:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "{{env}}" = "prod" ]; then
+        compose='{{prod}}'
+    else
+        compose='{{dev}}'
+    fi
+    ../hub/registry/with-registry.sh {{env}} ../hub/erpnext/build.sh "$compose"
+
+# Asks the frontend from inside its container, because production has no port on the host.
+_wait compose:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for _ in $(seq 1 180); do
+        if {{compose}} exec -T frontend curl --fail --silent --output /dev/null http://127.0.0.1:8080/api/method/ping; then
+            echo "ERPNext is ready."
+            exit 0
+        fi
+        sleep 1
+    done
+    echo "ERPNext never answered. Try the logs recipe." >&2
+    exit 1

@@ -1,0 +1,16 @@
+# The stack's settings: copier's answers in .copier-answers.yml. Change one with
+# `copier update --defaults --data <question>=<value>`, never here.
+
+# The prefix of every Docker name the stack makes: networks, compose projects, containers, images.
+# Never change it on a running server: the volumes carry it.
+export STACK_NAME := "{{ stack_name }}"
+
+# Every app on the server, in start order. Each is a folder with its own justfile.
+stack_apps := "{{ stack_apps }}"
+
+# The ssh alias of the server (~/.ssh/config), and its folder, relative to the ssh user's home.
+server_host := "{{ server_host }}"
+server_dir := "{{ server_dir }}"
+
+# The paths the server needs. Only committed files under them ship (hub/server/server.just).
+server_paths := "justfile Directory.Build.props hub brand secrets " + stack_apps{% if server_extra_paths %} + " {{ server_extra_paths }}"{% endif %}

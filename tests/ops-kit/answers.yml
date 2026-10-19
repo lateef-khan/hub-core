@@ -1,0 +1,7 @@
+# A sample company for the ops kit's self-test (self-test.sh). `api` is the company's own app.
+stack_name: acme
+apps: [postgres, chatwoot, erpnext, cloudflared]
+stack_apps: postgres chatwoot erpnext api cloudflared
+server_host: acme-srv
+server_dir: acme
+server_extra_paths: api

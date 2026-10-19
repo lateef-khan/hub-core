@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+
+# Makes the site the first time, installs the apps on it, and calls Hub Core's hub_erp site setup,
+# which does the rest: the setup wizard, the brand, the Apps screen's list, the Hub's API user,
+# module access and the S3 bucket, then the company app's own steps (hub_erp_setup_steps). Then
+# hub_erp's email-link sign-in (the outgoing Email Account). Then writes the Hub API user's new key
+# to secrets/<env>.env. Safe to run again. The ERP's address and the Hub's roles are not here:
+# `hub_erp.front_door.setup.apply` does those (`just erpnext front-door-setup`).
+# Secrets reach the container as environment variables, never on a command line.
+#
+#   hub/erpnext/site.sh <dev|prod> <site> <docker compose command> <apps to install, in order>
+#
+# Runs in the company's erpnext/ folder, where the recipes write .secrets.env.
+
+# The bench commands are single-quoted on purpose: their $SITE and secrets expand in the container.
+# shellcheck disable=SC2016
+set -euo pipefail
+
+usage="usage: site.sh <dev|prod> <site> <docker compose command> <apps>"
+env="${1:?$usage}"
+site="${2:?$usage}"
+compose="${3:?$usage}"
+apps="${4:?$usage}"
+hub="$(cd "$(dirname "$0")/.." && pwd)"
+
+# Writes .secrets.env from secrets/<env>.env, and proves the stack is up.
+bash -c "$compose ps --quiet backend" | grep -q . || { echo "ERPNext is not running. Start it first." >&2; exit 1; }
+
+value() {
+    grep -m1 "^$1=" .secrets.env | cut -d= -f2- || true
+}
+
+# The ERPNEXT_* keys of secrets/<env>.env (their names in .secrets.env, with the prefix off) that
+# hub_erp reads. It checks them and says which one is missing.
+setup_keys=(
+    SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD SMTP_SENDER
+    S3_ENDPOINT_URL S3_REGION S3_BUCKET S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY
+)
+export DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY
+DB_ROOT_PASSWORD="$(value DB_ROOT_PASSWORD)"
+ADMIN_PASSWORD="$(value ADMIN_PASSWORD)"
+ENCRYPTION_KEY="$(value ENCRYPTION_KEY)"
+for key in DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY; do
+    if [ -z "${!key}" ]; then
+        echo "ERPNEXT_$key must be set in secrets/$env.env." >&2
+        exit 1
+    fi
+done
+for key in "${setup_keys[@]}"; do
+    export "$key=$(value "$key")"
+done
+
+# The brand (brand/brand.env): the name and the logo. hub_erp reads the logo from the container's
+# /tmp, so copy it in.
+export BRAND_NAME BRAND_LOGO_FILE
+BRAND_NAME="$("$hub/brand/value.sh" BRAND_NAME)"
+BRAND_LOGO_FILE="$("$hub/brand/value.sh" BRAND_LOGO_FILE)"
+brand_logo="../brand/logos/$BRAND_LOGO_FILE"
+[ -f "$brand_logo" ] || { echo "$brand_logo is missing (BRAND_LOGO_FILE in brand/brand.env)." >&2; exit 1; }
+
+# The Hub's API user: the Hub calls ERPNext with this key and secret (Auth__Erp__ApiKey,
+# Auth__Erp__ApiSecret in secrets/<env>.env). When the pair is not the user's, hub_erp makes a new
+# pair and prints it; any old pair stops working.
+secret_of() {
+    grep -m1 "^$1=" "../secrets/$env.env" | cut -d= -f2- || true
+}
+export HUB_API_KEY HUB_API_SECRET
+HUB_API_KEY="$(secret_of Auth__Erp__ApiKey)"
+HUB_API_SECRET="$(secret_of Auth__Erp__ApiSecret)"
+
+# HUB_ERP_ENV says which secrets/<env>.env the settings came from: only dev may leave some empty.
+export HUB_ERP_ENV="$env" BRAND_LOGO_PATH=/tmp/brand-logo
+passed_env=(DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY BRAND_NAME BRAND_LOGO_FILE BRAND_LOGO_PATH
+    HUB_API_KEY HUB_API_SECRET HUB_ERP_ENV "${setup_keys[@]}")
+
+# Runs a command in the backend container. Only the names of the settings are on the command line.
+bench() {
+    local flags
+    flags="$(printf ' -e %s' "${passed_env[@]}")"
+    bash -c "$compose exec -T$flags -e SITE=$site backend bash -c '$1'"
+}
+
+# The encryption key goes in before anything saves a password field, so every one is encrypted
+# with the key kept in secrets/<env>.env.
+if bench '[ -d sites/$SITE ]'; then
+    echo "Site $site exists."
+else
+    echo "Making site $site (a few minutes)..."
+    bench 'bench new-site "$SITE" --mariadb-user-host-login-scope=% --db-root-username=root \
+        --db-root-password="$DB_ROOT_PASSWORD" --admin-password="$ADMIN_PASSWORD"'
+    bench 'bench --site "$SITE" set-config encryption_key "$ENCRYPTION_KEY"'
+fi
+
+current_key="$(bench 'jq -r ".encryption_key // empty" sites/$SITE/site_config.json')"
+if [ "$current_key" != "$ENCRYPTION_KEY" ]; then
+    echo "The site's encryption key is not ERPNEXT_ENCRYPTION_KEY in secrets/$env.env." >&2
+    echo "Copy the site's key into secrets/$env.env. Changing the site's key loses every saved password." >&2
+    exit 1
+fi
+
+# The apps, in the company's order (site_apps in erpnext/justfile): the ones in apps.json, then the
+# ones its Dockerfile adds. hub_erp comes before the company's app, which needs it (required_apps):
+# a site made before the image had hub_erp gets it here. install-app skips none, so check first.
+for app in $apps; do
+    if bench 'bench --site "$SITE" list-apps' | grep -q "^$app\b"; then
+        echo "$app is installed."
+    else
+        bench "bench --site \"\$SITE\" install-app $app"
+    fi
+done
+
+# Everything else is hub_erp's site setup, with the company app's steps (hub_erp_setup_steps). Its
+# progress goes to stderr, which shows here. Its one line on stdout, when it has one, is the Hub API
+# user's new key.
+bash -c "$compose cp $brand_logo backend:/tmp/brand-logo"
+# `compose cp` makes the copy root's, and the sticky /tmp does not let the frappe user delete it,
+# so root removes it, even when the setup fails.
+status=0
+output="$(bench 'bench --site "$SITE" execute hub_erp.site_setup.run.run')" || status=$?
+bash -c "$compose exec -T -u root backend rm -f /tmp/brand-logo"
+[ "$status" -eq 0 ] || exit "$status"
+grep -v '^HUB_API_PAIR ' <<<"$output" || true
+new_pair="$(sed -n 's/^HUB_API_PAIR //p' <<<"$output")"
+if [ -n "$new_pair" ]; then
+    HUB_API_KEY="${new_pair%% *}"
+    HUB_API_SECRET="${new_pair#* }"
+fi
+"$hub/secrets/set.sh" "$env" Auth__Erp__ApiKey "$HUB_API_KEY"
+"$hub/secrets/set.sh" "$env" Auth__Erp__ApiSecret "$HUB_API_SECRET"
+if [ -n "$new_pair" ]; then
+    echo "Hub API user hub-api@erp.invalid: wrote its new key to Auth__Erp__ApiKey and Auth__Erp__ApiSecret in secrets/$env.env."
+else
+    echo "Hub API user hub-api@erp.invalid: its key is Auth__Erp__ApiKey in secrets/$env.env."
+fi
+
+# Email-link sign-in: the outgoing Email Account and the System Settings. Password sign-in stays on
+# here; hub_erp.front_door.passwords.lock_passwords turns it off at the cutover.
+bench 'bench --site "$SITE" execute hub_erp.front_door.email.apply_email'

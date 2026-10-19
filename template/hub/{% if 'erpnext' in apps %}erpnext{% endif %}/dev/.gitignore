@@ -1,0 +1,4 @@
+# The bench: Frappe, ERPNext, the sites and every app's own git checkout. Several GB.
+development/*
+!development/installer.py
+!development/.vscode/

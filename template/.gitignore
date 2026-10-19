@@ -1,0 +1,7 @@
+# Every app's secrets, one file per environment. Only the example and the recipes are kept.
+secrets/*
+!secrets/justfile
+!secrets/company.example.env
+# One app's settings and secrets, written from secrets/<env>.env before each compose command.
+.secrets.env
+.*.secrets.env

@@ -1,0 +1,55 @@
+# The company's ERPNext image: frappe_docker's image (Frappe and the apps in ../apps.json), plus the
+# Solufy S3 app, Hub Core's hub_erp app, the company's own Frappe app, and the frame header. Hub
+# Core's compose file (hub/erpnext/compose.yaml) passes in `frappe` (the image its frappe-image
+# service builds), HUB_CORE_VERSION (HubCoreVersion in ../../Directory.Build.props), and the
+# `hub-erpnext` context (hub/erpnext/).
+#
+# Hub Core ships its hub_erp app as a files-only image, ghcr.io/lateef-khan/hub-erp:<version>. It is
+# not a base image: the image below still starts from the frappe_docker build. Pulling it needs a
+# login, which the recipes do (hub/registry/with-registry.sh).
+
+ARG HUB_CORE_VERSION=unset
+# registry (default) or local: HUB_CORE_LOCAL=1 reads ../../hub-core/erp-app instead, with no login.
+ARG HUB_ERP_SOURCE=registry
+
+# Both sources give the same files: /hub_erp.
+FROM ghcr.io/lateef-khan/hub-erp:${HUB_CORE_VERSION} AS hub-erp-registry
+
+FROM scratch AS hub-erp-local
+COPY --from=hub-core hub_erp /hub_erp
+
+FROM hub-erp-${HUB_ERP_SOURCE} AS hub-erp
+
+FROM frappe
+
+# The Solufy S3 app, at one commit. It has no release tags, and `bench get-app` (what apps.json drives)
+# takes a branch or a tag but not a commit, so it is fetched here instead. Hub Core's hub_erp patches
+# this app (its README, "S3"), so move to a new commit only after reading what changed against those fixes.
+ARG ERPNEXT_S3_COMMIT=66f50ca3376dc8f26faad7392f9f67ddf82cce46
+RUN mkdir apps/erpnext_s3_integration \
+    && curl -fsSL "https://github.com/Solufy-ERPNext-Apps/erpnext_s3_integration/archive/${ERPNEXT_S3_COMMIT}.tar.gz" \
+        | tar -xz --strip-components=1 -C apps/erpnext_s3_integration \
+    && ./env/bin/pip install --no-cache-dir -e apps/erpnext_s3_integration
+
+# Hub Core's ERP side of the front door and the site setup. `just erpnext setup` and the migrate
+# service install it on the site.
+COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
+RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/hub_erp
+
+# The company's own app, which names hub_erp in required_apps and sets its hub_erp_* hooks (hub_erp's
+# README, "The company app's hooks"). Add it to site_apps in ../justfile, and to `bench build` below.
+# COPY --chown=frappe:root acme_custom apps/acme_custom
+# RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/acme_custom
+
+# frappe_docker's build ran before these apps were here, so list every app again and run Frappe's
+# asset build for each new one. The assets live in /home/frappe/frappe-bench/assets, and the
+# entrypoint links sites/assets to them on every start, so link it the same way for the build.
+RUN ls -1 apps > sites/apps.txt \
+    && ln -s /home/frappe/frappe-bench/assets sites/assets \
+    && bench build --app hub_erp \
+    && rm sites/assets
+
+# ERPNext is the front door and frames the other apps, and nothing frames ERPNext, so the frontend
+# writes Hub Core's security headers on start instead of the stock X-Frame-Options SAMEORIGIN.
+COPY --from=hub-erpnext nginx/security_headers.conf /templates/nginx/
+COPY --from=hub-erpnext --chmod=755 nginx/hub-nginx-entrypoint.sh /usr/local/bin/
