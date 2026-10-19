@@ -5,7 +5,8 @@ section on Buying Settings, and the read-only usage section on Item that the usa
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
 A section goes after the last field ERPNext itself declares, so a field another app adds is not pushed
-around.
+around. The usage section of Item goes after the reorder rules instead: Item's last field opens its
+Connections tab.
 """
 
 import frappe
@@ -22,12 +23,12 @@ LATER_RELEASE = "The job that uses this comes in a later release."
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of the three doctypes. Each section follows an ERPNext field (see `item_anchor`)."""
+	"""Makes the fields of the three doctypes. Each section follows an ERPNext field."""
 	create_custom_fields(
 		{
 			SUPPLIER_GROUP: after(supplier_group_fields(), last_native_field(SUPPLIER_GROUP)),
 			BUYING_SETTINGS: after(buying_settings_fields(), last_native_field(BUYING_SETTINGS)),
-			ITEM: after(item_fields(), item_anchor()),
+			ITEM: after(item_fields(), ITEM_ANCHOR),
 		}
 	)
 
@@ -47,15 +48,6 @@ def last_native_field(doctype: str) -> str:
 	return next(
 		df.fieldname for df in reversed(frappe.get_meta(doctype).fields) if df.fieldname not in custom
 	)
-
-
-def item_anchor() -> str:
-	"""Where the usage section of Item goes: after the reorder rules. Item's last field opens its
-	Connections tab, so the last native field would put the section there. If a later ERPNext renames the
-	rules, the section goes after Item's last field instead."""
-	if frappe.get_meta(ITEM).has_field(ITEM_ANCHOR):
-		return ITEM_ANCHOR
-	return last_native_field(ITEM)
 
 
 def supplier_group_fields() -> list[dict]:

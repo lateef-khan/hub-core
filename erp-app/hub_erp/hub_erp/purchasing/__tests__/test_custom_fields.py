@@ -37,8 +37,3 @@ def test_the_usage_section_of_item_goes_after_the_reorder_rules(site):
 	assert fields[0]["fieldname"] == "hub_erp_usage_section"
 	assert fields[0]["insert_after"] == "reorder_levels"
 
-
-def test_the_usage_section_of_item_falls_back_to_the_last_field_when_erpnext_drops_the_reorder_rules(site):
-	site.frappe.get_meta.return_value.has_field.return_value = False
-	module.apply_custom_fields()
-	assert site.create.call_args.args[0][module.ITEM][0]["insert_after"] == "buying_price_list"
