@@ -1,6 +1,6 @@
 name: release
 
-# Push a tag such as v0.1.0 to publish. The tag is the version of all six NuGet packages, of
+# Push a tag such as v0.1.0 to publish. The tag is the version of all seven NuGet packages, of
 # the npm package, and the tag of the hub-desk and hub-erp files images on GHCR. It is also the
 # version of the ops kit: a company takes copier.yml and template/ at the tag itself
 # (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag.
@@ -56,12 +56,12 @@ jobs:
         run: dotnet pack HubCore.slnx --no-build -c Release -p:UseLocalAgentCore=false -o artifacts
 
       # IsPackable decides what becomes a package; this asserts that decision rather than trusting
-      # it. The six ship as a set.
-      - name: Exactly six packages
+      # it. The seven ship as a set.
+      - name: Exactly seven packages
         run: |
           count=$(ls artifacts/*.nupkg | wc -l)
-          if [ "$count" -ne 6 ]; then
-            echo "Expected 6 packages, found $count:"
+          if [ "$count" -ne 7 ]; then
+            echo "Expected 7 packages, found $count:"
             ls artifacts/
             exit 1
           fi
