@@ -16,16 +16,18 @@ from hub_erp.purchasing.order_cycle import WEEKDAYS
 SUPPLIER_GROUP = "Supplier Group"
 BUYING_SETTINGS = "Buying Settings"
 ITEM = "Item"
+# The last field of Item's "Auto re-order" section, in its Inventory tab: the usage goes beside the reorder rules.
+ITEM_ANCHOR = "reorder_levels"
 LATER_RELEASE = "The job that uses this comes in a later release."
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of the three doctypes. Each section follows the last field ERPNext declares."""
+	"""Makes the fields of the three doctypes. Each section follows an ERPNext field (see `item_anchor`)."""
 	create_custom_fields(
 		{
 			SUPPLIER_GROUP: after(supplier_group_fields(), last_native_field(SUPPLIER_GROUP)),
 			BUYING_SETTINGS: after(buying_settings_fields(), last_native_field(BUYING_SETTINGS)),
-			ITEM: after(item_fields(), last_native_field(ITEM)),
+			ITEM: after(item_fields(), item_anchor()),
 		}
 	)
 
@@ -45,6 +47,15 @@ def last_native_field(doctype: str) -> str:
 	return next(
 		df.fieldname for df in reversed(frappe.get_meta(doctype).fields) if df.fieldname not in custom
 	)
+
+
+def item_anchor() -> str:
+	"""Where the usage section of Item goes: after the reorder rules. Item's last field opens its
+	Connections tab, so the last native field would put the section there. If a later ERPNext renames the
+	rules, the section goes after Item's last field instead."""
+	if frappe.get_meta(ITEM).has_field(ITEM_ANCHOR):
+		return ITEM_ANCHOR
+	return last_native_field(ITEM)
 
 
 def supplier_group_fields() -> list[dict]:
@@ -162,7 +173,6 @@ def item_fields() -> list[dict]:
 			"fieldtype": "Section Break",
 			"label": "Usage",
 			"collapsible": 1,
-			"depends_on": "eval:doc.is_stock_item",
 		},
 		{
 			"fieldname": "monthly_usage",
