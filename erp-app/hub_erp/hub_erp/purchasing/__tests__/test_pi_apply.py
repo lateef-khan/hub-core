@@ -166,7 +166,7 @@ def test_a_line_that_needs_a_decision_and_has_none_leaves_the_po_a_draft(site):
 	result = apply(sq)
 	motor = site.po.items[0]
 	assert (motor.rate, motor.price_list_rate) == (10.0, 10.0)
-	assert not hasattr(motor, "supplier_quotation")
+	assert motor.supplier_quotation_item == "r1"
 	assert result["open"] == ["MOTOR-1"]
 	assert result["confirmed"] is False
 	site.po.save.assert_called_once()
@@ -236,6 +236,47 @@ def test_applying_again_after_a_decision_keeps_the_added_line_once_and_confirms_
 	]
 	assert result == {"prices": 1, "lines": 1, "open": [], "confirmed": True}
 	site.po.submit.assert_called_once()
+
+
+def test_applying_again_keeps_the_line_of_an_undecided_pi_line_when_the_po_has_the_item_twice(site):
+	site.po.items.insert(2, Row(item_code="BELT-9", qty=1, rate=4.0, price_list_rate=4.0))
+	sq = pi(
+		[
+			pi_row("r1", "MOTOR-1", 10, 10.0, 10, 10.0, "Match"),
+			pi_row("r2", "BELT-9", 0, 0, 5, 4.0, "Missing on PI", "Remove from PO"),
+			pi_row("r3", "BELT-9", 1, 5.0, 1, 4.0, "Price over tolerance"),
+			pi_row("r4", "DECK-3", 2, 50.0, 2, 50.0, "Match"),
+		]
+	)
+	apply(sq)
+	apply(sq)
+	assert [(row.item_code, row.qty) for row in site.po.items] == [
+		("MOTOR-1", 10),
+		("BELT-9", 1),
+		("DECK-3", 2),
+	]
+	decided(sq.items[2], "Accept")
+	assert apply(sq)["confirmed"] is True
+	assert (site.po.items[1].supplier_quotation_item, site.po.items[1].rate) == ("r3", 5.0)
+
+
+def test_applying_again_does_not_remove_a_po_line_no_pi_line_is_for(site):
+	site.po.items.insert(2, Row(item_code="BELT-9", qty=1, rate=4.0, price_list_rate=4.0))
+	sq = pi(
+		[
+			pi_row("r1", "MOTOR-1", 10, 10.0, 10, 10.0, "Match"),
+			pi_row("r2", "BELT-9", 0, 0, 5, 4.0, "Missing on PI", "Remove from PO"),
+			pi_row("r4", "DECK-3", 2, 50.0, 2, 50.0, "Match"),
+		]
+	)
+	apply(sq)
+	result = apply(sq)
+	assert [(row.item_code, row.qty) for row in site.po.items] == [
+		("MOTOR-1", 10),
+		("BELT-9", 1),
+		("DECK-3", 2),
+	]
+	assert result["open"] == ["BELT-9"]
 
 
 def test_a_po_that_would_be_left_with_no_lines_is_refused(site):
