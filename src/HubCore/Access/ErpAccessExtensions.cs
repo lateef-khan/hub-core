@@ -51,7 +51,7 @@ public static class ErpAccessExtensions
 
         services.AddOptions<ErpAccessOptions<TPermission>>()
             .Configure(configure)
-            .Validate(Validate, "Hub Core: ErpAccess names an undefined Permission, or leaves a role, an entry, or the cookie name blank.")
+            .Validate(Validate, "Hub Core: ErpAccess names an undefined Permission, leaves a role or an entry blank, or sets a CacheLifetime of zero or less.")
             .ValidateOnStart();
 
         // The company's names go into the sign-in once every other setting is in, so the order of the calls does not matter.
