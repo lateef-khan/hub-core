@@ -174,10 +174,11 @@ jobs:
         with:
           python-version: '3.14'
 
+      # The test dependencies live in one place: the "test" extra of hub_erp's pyproject.toml. ci.yml reads the same list.
       - name: Tests
         working-directory: erp-app/hub_erp
         run: |
-          pip install pytest jinja2 botocore
+          pip install -e ".[test]"
           python -m pytest -q
 
       # hub_erp/__init__.py carries version 0.0.0; the tag is the version Frappe shows.
