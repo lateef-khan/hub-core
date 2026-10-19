@@ -35,6 +35,7 @@ copies it from a files-only image at build time.
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing") |
+| `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and its Auto re-order row (see "Usage") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
@@ -174,8 +175,8 @@ hub_erp).
 ## Purchasing settings
 
 The first part of the supplier and purchase order work: fields and settings. The usage job reads some of
-them (see "Usage"); the jobs that read the rest come in later releases, and those fields say so in their
-description. The fields that "Send to supplier" reads are in "Purchasing". No ERPNext field is hidden or
+them (see "Usage"), and the ordering job reads the order cycle (see "Ordering"); the jobs that read the
+rest come in later releases, and those fields say so in their description. The fields that "Send to supplier" reads are in "Purchasing". No ERPNext field is hidden or
 changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
 on a site with ERPNext, and site setup runs it again after the setup wizard (see "Site setup"). A second
 run changes nothing a user set.
@@ -187,7 +188,7 @@ run changes nothing a user set.
   none): the `order_weekday` that is a whole number of `order_every_weeks` weeks from the first
   `order_weekday` on or after `order_start_date`. It is empty while the cycle is not complete. The weekday
   and start date are required when `order_every_weeks` is above 0. The rule is the plain function
-  `purchasing.order_cycle.next_order_date`, for the daily job that comes later to use.
+  `purchasing.order_cycle.next_order_date`, which the ordering job uses again after it sets `last_order_date`.
 - **"Purchasing" section of Buying Settings**, after the last field ERPNext declares:
 
 | Field | Default | Is |
@@ -203,8 +204,8 @@ A default goes in only where nobody decided yet: a number or check with no store
 a table with no row. A Stock Entry Type the site lacks waits for the next run (`bench migrate` or site setup).
 
 - **"Draft Purchase Orders Ready" Notification.** The reminder is Frappe's own Notification, not a setting.
-  The first run makes it once: on Supplier Group, event Value Change of `last_order_date` (the daily job that
-  comes later sets that date when it has made a group's draft Purchase Orders), the bell ticked ("Send System
+  The first run makes it once: on Supplier Group, event Value Change of `last_order_date` (the ordering job
+  sets that date when it has made a group's draft Purchase Orders), the bell ticked ("Send System
   Notification"), the Email channel, and one recipient row, the role "Purchase User". The text links to the
   group's draft Purchase Orders. It is a normal Notification, not a standard one, so users change it in the
   Notification list at any time: the recipients, the CC, the text, the bell or the email, or switch it off.
@@ -213,8 +214,8 @@ a table with no row. A Stock Entry Type the site lacks waits for the next run (`
   already keeps it as it is. A site without the "Purchase User" role waits for the next run.
   It needs the site's outgoing Email Account, which the front door email setup (`front_door/email.py`)
   already makes; with none, Frappe's email step fails first and skips both the email and the bell.
-  The link filters on Purchase Order's own `supplier_group` field, which the later draft-PO job (H6/H7)
-  sets on the drafts it makes.
+  The link filters on Purchase Order's own `supplier_group` field, which the ordering job sets on the
+  drafts it makes (see "Ordering").
 
 ## Usage
 
@@ -272,6 +273,54 @@ is normal in the first months: ERPNext's reorder skips it, and it fills in as hi
 
 The lead time stays ERPNext's own `lead_time_days`, and `safety_stock` is not touched. Stock Settings'
 `auto_indent` (ERPNext's automatic reorder) is left as the site has it: the job only fills the rows in.
+
+## Ordering
+
+`ordering/` makes the draft Purchase Orders of a Supplier Group, on the group's order day. It extends
+ERPNext's own reorder: the Item Reorder rows that the usage job keeps (see "Usage") are its order points and
+quantities, and ERPNext's own Material Request code makes the drafts. It runs once a day (`scheduler_events`)
+for every Supplier Group whose `next_order_date` is today or earlier. The **Make drafts now** button on a
+saved Supplier Group runs the same function for that group in the background and shows a message when it
+is done. A group that fails is rolled back and written to the Error Log, and the other groups still run.
+
+**It refuses to run while Stock Settings' `auto_indent` (Auto Material Request) is on,** because ERPNext's
+own reorder would order the same parts from the same rows, and each part would be ordered twice. The button
+says so at once; the daily job writes the same message to the Error Log and does nothing. It also needs
+Buying Settings' `stock_warehouse`, and says so when it is empty. Turn `auto_indent` off in Stock Settings.
+
+**The parts of a group** are the enabled stock Items whose default supplier (the Item Defaults table, for the
+stock warehouse's company) is an enabled supplier whose Supplier Group is that group. Its order point and its
+quantity are the `warehouse_reorder_level` and `warehouse_reorder_qty` of the Item's Item Reorder row (the
+Purchase row inside the stock warehouse, lowest `idx` first), and its `warehouse` is where the order is
+for. A part without such a row has no shelf to order for and is left out.
+
+**The rule,** per part, with every Bin quantity added up over the stock warehouse and the warehouses under it:
+
+| Quantity | Is |
+| --- | --- |
+| `available` | `actual_qty` - `reserved_qty` |
+| `in_transit` | `ordered_qty` + `indented_qty` + the quantity on draft Purchase Orders that no Material Request line is behind (a draft line that came from a Material Request is already in `indented_qty`) |
+| `backorder` | `reserved_qty`: customer orders not yet delivered |
+| due | `available` + `in_transit` is below the order point |
+| quantity | the row's quantity (`cover_months` of usage) + `backorder`, raised to the larger of the Item Supplier row's `min_order_qty` and the Item's `min_order_qty`, then up to a whole unit when the Item's stock UOM must be whole |
+
+A backorder is ordered only when stock and what is on the way do not cover it, since it drives `available` +
+`in_transit` below 0 and the order point is never below 0. So a backorder of 10 with nothing on hand, 70 on the
+way and an order point of 60 orders nothing, and a part with no usage (order point 0, quantity 0) orders its
+backorder. A second run on the same day finds the first run's Material Request in `indented_qty` and orders
+nothing. A draft or sent Purchase Order line that was typed by hand counts as on the way too.
+
+**The drafts.** ERPNext's `create_material_request` (the function its own reorder uses) makes one submitted
+Material Request of type Purchase for the company, with each line's Required By at today + the Item's
+`lead_time_days`. Then each supplier's lines go to a draft Purchase Order. A supplier with an open draft that
+was not sent yet (no "Sent to supplier on") gets the lines added to its newest one, through ERPNext's
+`make_purchase_order` mapping; a sent draft is never changed. Every other supplier gets a new draft from
+ERPNext's `make_purchase_orders_by_supplier`. Every draft that got lines has its `supplier_group` set to the
+group of the run, since the "Draft Purchase Orders Ready" Notification links to the group's drafts by that field.
+
+**After the drafts,** the group's `last_order_date` is set to today and the group is saved, which works out
+`next_order_date` again and fires the Notification. A run that ordered nothing sets the two dates without
+saving the group, so no reminder says that drafts are ready when none were made.
 
 ## Site setup
 

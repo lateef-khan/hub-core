@@ -90,7 +90,7 @@ def supplier_group_fields() -> list[dict]:
 			"fieldtype": "Date",
 			"label": "Last Order Date",
 			"read_only": 1,
-			"description": "Set when the purchase orders for the group are made. " + LATER_RELEASE,
+			"description": "Set when the draft purchase orders for the group are made, by the daily job or by Make drafts now.",
 		},
 		{
 			"fieldname": "next_order_date",

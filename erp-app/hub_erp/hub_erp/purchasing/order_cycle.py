@@ -2,8 +2,8 @@
 """The order cycle of a Supplier Group: how often, on which weekday, counting from which date.
 
 `next_order_date` is the one date rule. The Supplier Group's `validate` hook uses it to fill the read-only
-`next_order_date` field, and the daily job that makes the purchase orders will use it again after it
-sets `last_order_date`.
+`next_order_date` field, and the ordering job (`ordering/job.py`) uses it again after it sets
+`last_order_date`.
 """
 
 from datetime import date, timedelta

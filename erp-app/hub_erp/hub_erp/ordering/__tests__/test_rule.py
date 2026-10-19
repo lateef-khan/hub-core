@@ -1,0 +1,99 @@
+# License: MIT
+
+import pytest
+
+from hub_erp.ordering.rule import quantity_to_order
+from hub_erp.ordering.types.order_part import OrderPart
+from hub_erp.ordering.types.stock_levels import StockLevels
+
+
+def part(order_point=60, reorder_qty=60, min_qty=0, must_be_whole=False):
+	"""The worked example of the design: 60 used over 6 months is 10 a month, so a level and a quantity of 60."""
+	return OrderPart("P1", "Dyaco", "Shelf A", order_point, reorder_qty, min_qty, must_be_whole)
+
+
+def test_nothing_on_hand_and_nothing_on_the_way_orders_the_cover():
+	assert quantity_to_order(part(), StockLevels()) == 60
+
+
+def test_stock_at_the_order_point_orders_nothing():
+	assert quantity_to_order(part(), StockLevels(actual=60)) == 0
+
+
+def test_stock_just_below_the_order_point_orders_the_whole_cover():
+	assert quantity_to_order(part(), StockLevels(actual=59)) == 60
+
+
+@pytest.mark.parametrize(
+	"on_the_way",
+	[
+		StockLevels(ordered=60),
+		StockLevels(indented=60),
+		StockLevels(on_draft_orders=60),
+		StockLevels(ordered=20, indented=20, on_draft_orders=20),
+	],
+)
+def test_what_is_on_the_way_counts_as_stock(on_the_way):
+	assert quantity_to_order(part(), on_the_way) == 0
+
+
+def test_a_backorder_that_stock_and_the_way_do_not_cover_adds_to_the_cover():
+	assert quantity_to_order(part(), StockLevels(reserved=10)) == 70
+
+
+def test_a_backorder_that_the_way_exactly_covers_orders_nothing():
+	# The report's example: backorder 10, nothing on hand, 70 on the way, order point 60.
+	assert quantity_to_order(part(), StockLevels(reserved=10, ordered=70)) == 0
+
+
+def test_a_backorder_that_the_way_does_not_quite_cover_orders_again():
+	assert quantity_to_order(part(), StockLevels(reserved=10, ordered=69)) == 70
+
+
+def test_a_part_with_no_usage_orders_its_backorder():
+	no_usage = part(order_point=0, reorder_qty=0)
+	assert quantity_to_order(no_usage, StockLevels(reserved=10)) == 10
+
+
+def test_a_part_with_no_usage_and_no_backorder_orders_nothing():
+	assert quantity_to_order(part(order_point=0, reorder_qty=0), StockLevels()) == 0
+
+
+@pytest.mark.parametrize(
+	"covered",
+	[
+		StockLevels(actual=10, reserved=10),
+		StockLevels(reserved=10, ordered=10),
+		StockLevels(reserved=10, indented=10),
+	],
+)
+def test_a_backorder_of_a_part_with_no_usage_is_not_ordered_when_covered(covered):
+	assert quantity_to_order(part(order_point=0, reorder_qty=0), covered) == 0
+
+
+def test_the_quantity_is_raised_to_the_suppliers_minimum():
+	assert quantity_to_order(part(min_qty=100), StockLevels()) == 100
+
+
+def test_a_quantity_above_the_minimum_is_left_as_it_is():
+	assert quantity_to_order(part(min_qty=50), StockLevels()) == 60
+
+
+def test_the_minimum_applies_to_a_backorder_of_a_part_with_no_usage():
+	assert quantity_to_order(part(order_point=0, reorder_qty=0, min_qty=25), StockLevels(reserved=10)) == 25
+
+
+def test_a_part_that_is_not_due_is_not_raised_to_the_minimum():
+	assert quantity_to_order(part(min_qty=100), StockLevels(actual=60)) == 0
+
+
+@pytest.mark.parametrize(("cover", "expected"), [(2.3, 3), (2.0, 2), (0.1 * 3, 1)])
+def test_a_unit_that_cannot_be_split_is_rounded_up_to_a_whole_one(cover, expected):
+	assert (
+		quantity_to_order(part(order_point=60, reorder_qty=cover, must_be_whole=True), StockLevels())
+		== expected
+	)
+
+
+def test_a_unit_that_can_be_split_keeps_its_fraction():
+	assert quantity_to_order(part(reorder_qty=2.3), StockLevels()) == 2.3

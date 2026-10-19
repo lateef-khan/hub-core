@@ -10,6 +10,12 @@ import sys
 from unittest.mock import MagicMock
 
 FRAPPE_MODULES = (
+	"erpnext",
+	"erpnext.stock",
+	"erpnext.stock.reorder_item",
+	"erpnext.stock.doctype",
+	"erpnext.stock.doctype.material_request",
+	"erpnext.stock.doctype.material_request.material_request",
 	"frappe",
 	"frappe.apps",
 	"frappe.core",
