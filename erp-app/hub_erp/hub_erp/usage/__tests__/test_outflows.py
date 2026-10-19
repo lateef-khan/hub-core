@@ -10,14 +10,14 @@ from unittest import mock
 import pytest
 
 from hub_erp.usage import outflows as module
+from hub_erp.usage.types.stock_warehouse import StockWarehouse
 from hub_erp.usage.types.usage_settings import UsageSettings
-from hub_erp.usage.types.warehouse_range import WarehouseRange
 
 START, END = date(2026, 4, 19), date(2026, 10, 19)
 
 # The Warehouse tree: "Stock" holds the shelves "A" and "B". "Production" is outside it.
 WAREHOUSES = [("Stock", 1, 6), ("A", 2, 3), ("B", 4, 5), ("Production", 7, 8)]
-STOCK = WarehouseRange(lft=1, rgt=6)
+STOCK = StockWarehouse(name="Stock", company="Acme", lft=1, rgt=6)
 
 
 def ledger_row(voucher_type, qty, warehouse="A", day="2026-08-01", item="P1", cancelled=0, no="V1", row="R1"):

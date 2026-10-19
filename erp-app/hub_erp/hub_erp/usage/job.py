@@ -1,5 +1,6 @@
 # License: MIT
-"""The usage job: writes each stock item's monthly usage and order point from the Stock Ledger.
+"""The usage job: writes each stock item's monthly usage from the Stock Ledger, and its reorder level and
+quantity into the Item's own Item Reorder table (`reorder.py`).
 
 It runs once a day (`hooks.py`), and the "Recompute usage" button on Buying Settings runs the same
 function in the background. An item with no outflow in the window gets 0 and 0. Only an item whose
@@ -11,13 +12,13 @@ from frappe import _
 from frappe.utils import getdate, now_datetime, nowdate
 
 from hub_erp.usage.outflows import outflows_in_window
+from hub_erp.usage.reorder import sync_reorder_rows
 from hub_erp.usage.rule import FLOAT_PRECISION, item_usage, months_before
 from hub_erp.usage.settings import read_usage_settings
-from hub_erp.usage.types.item_usage import ItemUsage
 
 ITEM = "Item"
 JOB_ID = "hub_erp_recompute_usage"
-FIELDS = ("monthly_usage", "order_point", "usage_from")
+FIELDS = ("monthly_usage", "usage_from")
 
 
 def recompute_usage() -> int:
@@ -31,10 +32,11 @@ def recompute_usage() -> int:
 		fields=["name", "lead_time_days", *FIELDS],
 	)
 	now = now_datetime()
-	written = 0
+	usages = {item.name: item_usage(outflows.get(item.name), item.lead_time_days, settings) for item in items}
+	written = set()
 	for item in items:
-		usage = item_usage(outflows.get(item.name), item.lead_time_days, settings)
-		if _stored(item) == usage:
+		usage = usages[item.name]
+		if _stored(item) == _kept(usage):
 			continue
 		frappe.db.set_value(
 			ITEM,
@@ -42,8 +44,10 @@ def recompute_usage() -> int:
 			{**{field: getattr(usage, field) for field in FIELDS}, "usage_updated_on": now},
 			update_modified=False,
 		)
-		written += 1
-	return written
+		written.add(item.name)
+	if settings.stock_warehouse is not None:
+		written |= sync_reorder_rows(settings.stock_warehouse, usages)
+	return len(written)
 
 
 @frappe.whitelist()
@@ -69,10 +73,14 @@ def recompute_and_tell() -> None:
 	)
 
 
-def _stored(item) -> ItemUsage:
-	"""The usage an item holds now, as the job would work it out, so equal values compare equal."""
-	return ItemUsage(
-		monthly_usage=round(item.monthly_usage or 0.0, FLOAT_PRECISION),
-		order_point=round(item.order_point or 0.0, FLOAT_PRECISION),
-		usage_from=getdate(item.usage_from) if item.usage_from else None,
+def _kept(usage) -> tuple:
+	"""The part of the usage that the Item itself holds."""
+	return (usage.monthly_usage, usage.usage_from)
+
+
+def _stored(item) -> tuple:
+	"""What an item holds now, rounded as the job rounds, so equal values compare equal."""
+	return (
+		round(item.monthly_usage or 0.0, FLOAT_PRECISION),
+		getdate(item.usage_from) if item.usage_from else None,
 	)

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from hub_erp.usage.types.warehouse_range import WarehouseRange
+from hub_erp.usage.types.stock_warehouse import StockWarehouse
 
 
 @dataclass(frozen=True)
@@ -15,4 +15,4 @@ class UsageSettings:
 	# The Stock Entry Types whose outflows count as usage.
 	stock_entry_types: tuple[str, ...]
 	# None: the site has no stock warehouse to count in, so nothing counts.
-	stock_warehouse: WarehouseRange | None
+	stock_warehouse: StockWarehouse | None

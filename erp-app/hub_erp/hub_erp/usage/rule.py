@@ -1,5 +1,5 @@
 # License: MIT
-"""The usage rule: an item's monthly usage and order point from what left the stock warehouse.
+"""The usage rule: an item's monthly usage and reorder level and quantity from what left the stock warehouse.
 
 Plain functions with no Frappe in them, so the job (`job.py`) and the tests use the same rule.
 """
@@ -27,15 +27,21 @@ def months_before(day: date, months: int) -> date:
 
 
 def item_usage(outflow: Outflow | None, lead_time_days: float, settings: UsageSettings) -> ItemUsage:
-	"""The usage of one item. `outflow` is None when nothing left the stock warehouse in the window."""
+	"""The usage of one item. `outflow` is None when nothing left the stock warehouse in the window.
+
+	The reorder quantity is `cover_months` of usage. The reorder level is the same, plus the usage during
+	the lead time when `add_lead_time_demand` is on.
+	"""
 	if outflow is None:
-		return ItemUsage(monthly_usage=0.0, order_point=0.0, usage_from=None)
+		return ItemUsage(monthly_usage=0.0, reorder_level=0.0, reorder_qty=0.0, usage_from=None)
 	monthly_usage = outflow.quantity / settings.usage_months
-	order_point = settings.cover_months * monthly_usage
+	reorder_qty = settings.cover_months * monthly_usage
+	reorder_level = reorder_qty
 	if settings.add_lead_time_demand:
-		order_point += monthly_usage * (lead_time_days or 0) / DAYS_IN_MONTH
+		reorder_level += monthly_usage * (lead_time_days or 0) / DAYS_IN_MONTH
 	return ItemUsage(
 		monthly_usage=round(monthly_usage, FLOAT_PRECISION),
-		order_point=round(order_point, FLOAT_PRECISION),
+		reorder_level=round(reorder_level, FLOAT_PRECISION),
+		reorder_qty=round(reorder_qty, FLOAT_PRECISION),
 		usage_from=outflow.first_date,
 	)

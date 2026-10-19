@@ -114,7 +114,7 @@ def buying_settings_fields() -> list[dict]:
 			"fieldtype": "Int",
 			"label": "Cover Months",
 			"default": "6",
-			"description": "How many months of usage an order covers. The order point is this many months of usage.",
+			"description": "How many months of usage an order covers: the reorder quantity of the item's Auto re-order row.",
 		},
 		{
 			"fieldname": "usage_stock_entry_types",
@@ -129,7 +129,7 @@ def buying_settings_fields() -> list[dict]:
 			"fieldtype": "Check",
 			"label": "Add Lead Time Demand",
 			"default": "0",
-			"description": "Add the usage during an item's lead time days to its order point.",
+			"description": "Add the usage during an item's lead time days to its reorder level.",
 		},
 		{
 			"fieldname": "reminder_role",
@@ -172,16 +172,8 @@ def item_fields() -> list[dict]:
 			"label": "Monthly Usage",
 			"read_only": 1,
 			"no_copy": 1,
-			"description": "The stock that left the stock warehouse in the last Usage Months, divided by Usage Months.",
-		},
-		{
-			"fieldname": "order_point",
-			"fieldtype": "Float",
-			"label": "Order Point",
-			"read_only": 1,
-			"no_copy": 1,
-			"description": "Cover Months of monthly usage, plus the usage during the lead time days when "
-			"Add Lead Time Demand is on.",
+			"description": "The stock that left the stock warehouse in the last Usage Months, divided by Usage Months. "
+			"The usage job also keeps the Auto re-order row for the stock warehouse from it.",
 		},
 		{
 			"fieldname": "hub_erp_usage_column",

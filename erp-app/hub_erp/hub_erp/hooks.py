@@ -73,7 +73,7 @@ after_migrate = [
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
 
-# The usage job (usage/) writes each stock item's monthly usage and order point from the Stock Ledger once a
+# The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a
 # day. Buying Settings has a "Recompute usage" button that runs the same function in the background.
 scheduler_events = {"daily": ["hub_erp.usage.job.recompute_usage"]}
 doctype_js = {"Buying Settings": "public/js/buying_settings.js"}

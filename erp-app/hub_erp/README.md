@@ -35,7 +35,7 @@ copies it from a files-only image at build time.
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults (see "Purchasing settings") |
-| `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage and order point from the Stock Ledger (see "Usage") |
+| `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and its Auto re-order row (see "Usage") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
 | `help_menu/` | The Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page hidden (Navbar Settings) |
@@ -195,7 +195,7 @@ run changes nothing a user set.
 | `usage_months` | 6 | Months of past outflow behind an item's monthly usage. Above 0 |
 | `cover_months` | 6 | Months of usage an order covers. Above 0 |
 | `usage_stock_entry_types` | one row, "Material Issue" | The Stock Entry Types that count as usage (child DocType `Usage Stock Entry Type`) |
-| `add_lead_time_demand` | off | Add the usage during an item's lead time to its order point |
+| `add_lead_time_demand` | off | Add the usage during an item's lead time to its reorder level |
 | `reminder_role` | "Purchase User" | The role whose users get the reminder bell |
 | `reminder_recipients` | none | The Users and Contacts who get the reminder email (child DocType `Reminder Recipient`) |
 | `pi_price_tolerance` | 5 (percent) | How far a supplier invoice price may be from the list. Not below 0 |
@@ -222,18 +222,39 @@ company's top warehouse), and is:
   Material Transfer counts only when its type is in the setting and it goes to a warehouse outside.
 
 A Stock Reconciliation, a purchase return and a cancelled row never count. A customer's return is not
-taken off the total. The job writes these read-only fields in the "Usage" section of Item, and only on an
-Item whose values change (its `modified` stays as it was):
+taken off the total.
+
+The job writes two things, and only on an Item whose values change (its `modified` stays as it was):
+
+- **Read-only fields** in the "Usage" section of Item:
 
 | Item field | Is |
 | --- | --- |
 | `monthly_usage` | the total outflow ÷ `usage_months` |
-| `order_point` | `cover_months` × `monthly_usage`, plus `monthly_usage` × `lead_time_days` ÷ 30.44 when `add_lead_time_demand` is on |
 | `usage_from` | the day of the first counted outflow in the window; empty with none |
 | `usage_updated_on` | when the job last changed these values |
 
-The lead time stays ERPNext's own `lead_time_days`, and `safety_stock` is not touched. In the first months
-every order point is small or 0, until history builds up.
+- **One Item Reorder row** per enabled stock Item, in ERPNext's own Auto re-order table
+  (`reorder_levels`). ERPNext's reorder rule reads it. The row has `warehouse_group` = the stock
+  warehouse, `material_request_type` = Purchase, and `warehouse` = the Item's default warehouse for the
+  stock warehouse's company (the Item Defaults table), or else Stock Settings' default warehouse. The
+  warehouse must be a shelf (not a group, not disabled) inside the stock warehouse; an Item with none gets
+  no row. The row's numbers are:
+
+| Row field | Is |
+| --- | --- |
+| `warehouse_reorder_qty` | `cover_months` × `monthly_usage` |
+| `warehouse_reorder_level` | the same, plus `monthly_usage` × `lead_time_days` ÷ 30.44 when `add_lead_time_demand` is on |
+
+The job finds its row by `warehouse_group` (the stock warehouse) and Purchase, and never touches any
+other row, so a user can add rows of their own. It writes the row straight to the database, not by saving
+the Item, and keeps to what the Item's save asks of a row: no other row with the same warehouse and
+request type, so an Item whose shelf another row already orders gets no row. If the stock warehouse
+setting changes, the old row stays as a row like any other, and the job makes a new one. A row of 0 and 0
+is normal in the first months: ERPNext's reorder skips it, and it fills in as history builds up.
+
+The lead time stays ERPNext's own `lead_time_days`, and `safety_stock` is not touched. Stock Settings'
+`auto_indent` (ERPNext's automatic reorder) is left as the site has it: the job only fills the rows in.
 
 ## Site setup
 
