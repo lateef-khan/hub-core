@@ -15,6 +15,12 @@ public static class HubRoutes
     /// <summary>The AG-UI route the signed-in chat runs its turns on. It names no entry: the entry Agent picker picks it.</summary>
     public const string ChatAgUiPattern = "/v1/chat/agui";
 
+    /// <summary>
+    /// <c>GET /v1/me</c>: who the signed-in Caller is and what they hold. <c>AddErpAccess</c> adds it, and a banned Caller
+    /// may still call it, so the web app can tell them why they get nothing.
+    /// </summary>
+    public const string MePattern = "/v1/me";
+
     /// <summary>The thread list.</summary>
     public const string ThreadsPattern = "/v1/threads";
 

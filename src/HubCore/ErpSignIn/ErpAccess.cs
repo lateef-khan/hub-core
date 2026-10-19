@@ -6,9 +6,9 @@ namespace HubCore.ErpSignIn;
 public sealed record ErpAccess(bool Banned, IReadOnlyList<string> Roles);
 
 /// <summary>
-/// Reads a Person's access from their ERP user. Hub Core defines no permission model (ADR 0002): the Implementation maps
-/// the <see cref="ErpAccess.Roles"/> onto its own permissions, and caches the answer as long as it can afford to be
-/// behind the ERP.
+/// Reads a Person's access from their ERP user: the ERP's word, with no Permission in it. <c>AddErpAccess</c> maps the
+/// <see cref="ErpAccess.Roles"/> onto the company's Permissions (ADR 0011) and caches the answer; a host that does its own
+/// mapping caches the answer as long as it can afford to be behind the ERP.
 /// </summary>
 /// <param name="users">The ERP's users.</param>
 public sealed class ErpAccessReader(ErpUsers users)

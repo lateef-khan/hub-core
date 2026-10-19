@@ -41,7 +41,7 @@ public sealed class ErpSignInTests
         Assert.Equal(HttpStatusCode.Redirect, toErp.StatusCode);
         var authorize = toErp.Headers.Location!;
         Assert.Equal($"{Authority}/api/method/frappe.integrations.oauth2.authorize", authorize.GetLeftPart(UriPartial.Path));
-        var query = Query(authorize);
+        var query = Browser.Query(authorize);
         Assert.Equal(("code", ClientId, "S256"), (query["response_type"], query["client_id"], query["code_challenge_method"]));
         Assert.Equal("http://localhost/signin-erp", query["redirect_uri"]);
         Assert.Equal(["openid", "email", "profile"], query["scope"].Split(' '));
@@ -72,7 +72,7 @@ public sealed class ErpSignInTests
         await using var site = await Site.StartAsync();
         site.Erp.Sub = "not-a-guid";
 
-        var query = Query((await site.Browser.GetAsync("/signin", navigate: true)).Headers.Location!);
+        var query = Browser.Query((await site.Browser.GetAsync("/signin", navigate: true)).Headers.Location!);
         var callback = await site.CallbackAsync(query);
 
         Assert.Equal(HttpStatusCode.BadRequest, callback.StatusCode);
@@ -84,7 +84,7 @@ public sealed class ErpSignInTests
     {
         await using var site = await Site.StartAsync(erpSecret: "another-secret-of-at-least-32-characters!!");
 
-        var query = Query((await site.Browser.GetAsync("/signin", navigate: true)).Headers.Location!);
+        var query = Browser.Query((await site.Browser.GetAsync("/signin", navigate: true)).Headers.Location!);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await site.CallbackAsync(query)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await site.Browser.GetAsync("/v1/who", navigate: false)).StatusCode);
@@ -100,7 +100,7 @@ public sealed class ErpSignInTests
     {
         await using var site = await Site.StartAsync(more: new() { ["Auth:Erp:DefaultReturnPath"] = "/start" });
 
-        var query = Query((await site.Browser.GetAsync("/signin" + (returnUrl is null ? string.Empty : "?returnUrl=" + Uri.EscapeDataString(returnUrl)), navigate: true)).Headers.Location!);
+        var query = Browser.Query((await site.Browser.GetAsync("/signin" + (returnUrl is null ? string.Empty : "?returnUrl=" + Uri.EscapeDataString(returnUrl)), navigate: true)).Headers.Location!);
         var callback = await site.CallbackAsync(query);
 
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
@@ -111,7 +111,7 @@ public sealed class ErpSignInTests
     public async Task TheSessionCookieIsHttpOnlyLaxAnAnHourLongAndSliding()
     {
         await using var site = await Site.StartAsync(more: new() { ["Auth:Erp:CookieName"] = "my_session", ["Auth:Erp:SecurePolicy"] = "Always" });
-        var query = Query((await site.Browser.GetAsync("/signin", navigate: true)).Headers.Location!);
+        var query = Browser.Query((await site.Browser.GetAsync("/signin", navigate: true)).Headers.Location!);
         var callback = await site.CallbackAsync(query);
 
         var cookie = callback.Headers.GetValues("Set-Cookie").Single(header => header.StartsWith("my_session=", StringComparison.Ordinal));
@@ -246,66 +246,6 @@ public sealed class ErpSignInTests
         Assert.Null(await directory.FindByEmailAsync("nobody@example.test", Cancel));
     }
 
-    private static Dictionary<string, string> Query(Uri uri)
-        => uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
-            .Select(pair => pair.Split('=', 2))
-            .ToDictionary(pair => Uri.UnescapeDataString(pair[0]), pair => Uri.UnescapeDataString(pair[1].Replace('+', ' ')));
-
-    /// <summary>A browser with a cookie jar.</summary>
-    private sealed class Browser(HttpClient client)
-    {
-        private readonly Dictionary<string, string> cookies = [];
-
-        public Task<HttpResponseMessage> GetAsync(string path, bool navigate)
-            => SendAsync(new HttpRequestMessage(HttpMethod.Get, path), navigate ? "navigate" : "cors", fetchSite: null);
-
-        public Task<HttpResponseMessage> PostAsync(string path, string? fetchSite)
-            => SendAsync(new HttpRequestMessage(HttpMethod.Post, path), "cors", fetchSite);
-
-        public async Task<string> TextAsync(string path)
-        {
-            var response = await GetAsync(path, navigate: false);
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            return await response.Content.ReadAsStringAsync(Cancel);
-        }
-
-        public async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, string fetchMode, string? fetchSite)
-        {
-            request.Headers.Add("Sec-Fetch-Mode", fetchMode);
-
-            if (fetchSite is not null)
-            {
-                request.Headers.Add("Sec-Fetch-Site", fetchSite);
-            }
-
-            if (cookies.Count > 0)
-            {
-                request.Headers.Add("Cookie", string.Join("; ", cookies.Select(cookie => $"{cookie.Key}={cookie.Value}")));
-            }
-
-            var response = await client.SendAsync(request, Cancel);
-
-            if (response.Headers.TryGetValues("Set-Cookie", out var set))
-            {
-                foreach (var header in set)
-                {
-                    var pair = header.Split(';')[0].Split('=', 2);
-
-                    if (pair[1].Length == 0 || header.Contains("expires=Thu, 01 Jan 1970", StringComparison.OrdinalIgnoreCase))
-                    {
-                        cookies.Remove(pair[0]);
-                    }
-                    else
-                    {
-                        cookies[pair[0]] = pair[1];
-                    }
-                }
-            }
-
-            return response;
-        }
-    }
-
     private sealed class Site(IHost host, FakeErp erp, Browser browser) : IAsyncDisposable
     {
         public FakeErp Erp { get; } = erp;
@@ -384,7 +324,7 @@ public sealed class ErpSignInTests
 
         public async Task SignInAsync()
         {
-            var query = Query((await Browser.GetAsync("/signin", navigate: true)).Headers.Location!);
+            var query = Browser.Query((await Browser.GetAsync("/signin", navigate: true)).Headers.Location!);
             await CompleteSignInAsync(query);
         }
 

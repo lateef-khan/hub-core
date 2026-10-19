@@ -6,6 +6,7 @@ using AgentCore.Application.Configuration.Parsing;
 using AgentCore.Application.Ports;
 using AgentCore.AspNetCore.DependencyInjection;
 
+using HubCore.Tests.Access;
 using HubCore.Tests.Desk;
 using HubCore.TestKit;
 using HubCore.TestKit.Fakes;
@@ -32,7 +33,8 @@ namespace HubCore.Tests.OpenApi;
 /// runs a real <c>Program</c>, and an Implementation's startup reads settings and secrets a build machine does not have.
 /// </para>
 /// <para>
-/// Only routes with an operation id are in the document: the Desk open route, the thread list and the widget settings.
+/// Only routes with an operation id are in the document: the Desk open route, the thread list, the widget settings and
+/// <c>GET /v1/me</c>.
 /// AgentCore's own AG-UI routes are left out by <c>AddHubOpenApi</c>: the AG-UI runtime reads them, and a generated
 /// client for them would be wrong rather than merely unused.
 /// </para>
@@ -61,6 +63,7 @@ public sealed class OpenApiDocumentTests
         "deleteThread",
         "getWidgetSettings",
         "goToHubApp",
+        "getMe",
     ];
 
     /// <summary>
@@ -149,7 +152,7 @@ public sealed class OpenApiDocumentTests
 
     private static async Task<string> BuildAsync()
     {
-        var settings = TestDesk.Settings(Settings(new Dictionary<string, string?> { ["PublicChat:Entry"] = "main" }));
+        var settings = TestDesk.Settings(Settings(new Dictionary<string, string?>(AccessSite.Settings("http://erp.test")) { ["PublicChat:Entry"] = "main" }));
 
         using var host = await new HostBuilder()
             .ConfigureWebHost(web => web
@@ -160,7 +163,13 @@ public sealed class OpenApiDocumentTests
                         .AddHubOpenApi()
                         .AddDeskLinking()
                         .AddThreads()
-                        .AddPublicChat();
+                        .AddPublicChat()
+                        .AddErpAccess<Tier>(options =>
+                        {
+                            options.Roles["Staff"] = Tier.Gold;
+                            options.Entries[Tier.Gold] = "main";
+                            options.ClientId = "hub";
+                        });
                     services.AddRouting();
 
                     // Present so the route builder reads these as injected services rather than as request bodies.

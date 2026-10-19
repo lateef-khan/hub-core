@@ -191,6 +191,7 @@ Features, each one a call on the builder:
 |---|---|
 | `AddDeskLinking()` | `GET /v1/hub/{app}/open` (see Linked apps below), the Desk sign-in, the Desk handoff alerts, and `LinkPerson` for the Desk and the Linked apps |
 | `AddErpSignIn()` | Signs Persons in through an ERP on Frappe, and reads the ERP's users (see ERP sign-in below): `/signin`, `/signout`, `ErpUsers`, `ErpAccessReader`, `ErpPersonDirectory`; the host adds `app.UseErpSignInOnApi()` |
+| `AddErpAccess<TPermission>(options)` | The access model on top of the ERP sign-in (see Access below): the Permissions an ERP user's roles give, as claims; one policy per Permission; `GET /v1/me`; and the entry Agent picker that runs the strongest Agent a Person holds |
 | `AddErpDeskSweep(role)` | Every five minutes, takes the Desk user of a Person whose ERP user is off, missing, or without the role out of the Chatwoot account (see ERP sign-in below) |
 | `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them |
 | `AddPublicChat()` | The Visitor's AG-UI route and the widget settings, and the Desk (it needs the Desk settings) |
@@ -253,7 +254,7 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 |---|---|---|
 | `ICallerReader` | Who is the Caller (`Person` or `Visitor`)? Default `ClaimsCallerReader` reads the `NameIdentifier`, `Email`, and `Name` claims and the Visitor principal | Desk linking, Threads |
 | `IPersonDirectory` | The Person's name and email by id or email | Desk linking; Handoffs with Phone |
-| `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat is then refused) | Threads |
+| `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat is then refused). `AddErpAccess` brings one, so a host that adds it writes none | Threads |
 | `ILinkedUserStore` | Reads and writes the Desk and Linked app users linked to a Person | Desk linking; Handoffs with Phone |
 | `IPhoneSystem` | Transfer a call, list extensions, find the email of a line's owner | Phone |
 | `IPhoneCallHandler` | Not registered by you: your Phone System client calls every registered handler, from a scope per call event | Handoffs with Phone |
@@ -264,8 +265,8 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 ## ERP sign-in
 
 An Implementation whose ERP runs on Frappe can make the ERP its front door (ADR 0009): staff sign in to
-the ERP, and the Hub takes the ERP's word for who they are. Hub Core never knows how roles map to rights (ADR 0002);
-the host does.
+the ERP, and the Hub takes the ERP's word for who they are. Hub Core never knows which roles mean
+which rights (ADR 0002 and 0011); the company gives that as data (see Access below).
 
 ```csharp
 builder.Services.AddHubCore(builder.Configuration)
@@ -274,7 +275,7 @@ builder.Services.AddHubCore(builder.Configuration)
     .AddErpDeskSweep("Support Team");
 
 app.UseRouting();
-app.UseErpSignInOnApi(user => user.HasClaim("banned", "true"));   // after UseRouting, before UseAuthorization
+app.UseErpSignInOnApi(ErpAccessClaims.IsBanned);                  // after UseRouting, before UseAuthorization (see Access below)
 app.UseAuthorization();
 app.MapHubCore();                                                  // maps /signin and /signout too
 ```
@@ -297,8 +298,8 @@ app.MapHubCore();                                                  // maps /sign
 - **Who the Person is and what they hold.** `ErpUsers` reads an ERP user by Person id through Frappe's REST API, as the
   API user in `ApiKey`/`ApiSecret`. That user needs read on `User` at permission levels 0 and 1; level 1 holds the
   roles. `hub_erp` makes that user and its one role. `ErpAccessReader.ReadAsync(personId)` answers
-  `ErpAccess(Banned, Roles)`: banned when the ERP user is off or missing. The host maps the roles onto its own permissions, and caches the answer for as long as it can be behind the
-  ERP (Spirit AI: five minutes). `ErpPersonDirectory` is the `IPersonDirectory` of the ERP's users.
+  `ErpAccess(Banned, Roles)`: banned when the ERP user is off or missing. `AddErpAccess` (see Access below) maps the roles onto the company's Permissions and caches the answer.
+  `ErpPersonDirectory` is the `IPersonDirectory` of the ERP's users.
 - **Sign-out.** `GET /signout` ends the Hub's session and goes to the ERP; with `?frame=1` it answers 204, for the ERP's
   own sign-out to load in a hidden frame.
 - **The Desk sweep.** Turning an ERP user off locks them out of the Hub and of new Desk sign-ins at once, but their Chatwoot user
@@ -307,6 +308,67 @@ app.MapHubCore();                                                  // maps /sign
   holds `role`, the Desk user leaves the account (Chatwoot drops their inbox memberships) and the Linked user is not
   ready. Their next Desk open, if the host's `hub:open:desk` policy lets them, puts them back (`LinkPerson`). When the
   ERP or Chatwoot cannot answer, nobody is taken out. Administrators and staff no Person holds are left alone.
+
+## Access
+
+`AddErpAccess<TPermission>` turns an ERP user's roles into the company's Permissions (ADR 0011). The company gives
+only its data: its Permissions as an enum, which ERP role gives which, which AgentCore entry each Agent
+Permission runs, and the names of its sign-in. Hub Core does the rest.
+
+```csharp
+public enum Permission { ChatAdmin, ChatStaff, ChatGuest, DeskAgent }   // strongest first
+
+builder.Services.AddHubCore(builder.Configuration)
+    .UsePersonDirectory<ErpPersonDirectory>()
+    .AddErpSignIn(options => options.ProtectedPathPrefixes = ["/v1", "/agui"])
+    .AddErpAccess<Permission>(options =>
+    {
+        options.Roles["Chat Admin"] = Permission.ChatAdmin;       // ERP role -> Permission
+        options.Roles["Chat Staff"] = Permission.ChatStaff;
+        options.Roles["Chat Guest"] = Permission.ChatGuest;
+        options.Roles["Support Team"] = Permission.DeskAgent;
+
+        options.Entries[Permission.ChatAdmin] = "admin";          // Permission -> AgentCore entry
+        options.Entries[Permission.ChatStaff] = "staff";
+        options.Entries[Permission.ChatGuest] = "guest";
+
+        options.CookieName = "acme_session";
+        options.ClientId = "acme-hub";
+        options.DeskPermission = Permission.DeskAgent;            // who may open the Desk
+    })
+    .AddErpDeskSweep("Support Team")
+    .AddThreads();
+
+app.UseRouting();
+app.UseErpSignInOnApi(ErpAccessClaims.IsBanned);                  // a banned Person is shut out of the API
+app.UseAuthorization();
+app.MapHubCore();                                                 // maps GET /v1/me too
+app.MapGet("/v1/reports", () => "...").RequirePermission(Permission.ChatAdmin);
+```
+
+- **Roles to Permissions.** `Roles` is the only place an ERP role is named. A role not listed means nothing to the Hub, and a
+  role's name is case-sensitive. A turned-off or missing ERP user is banned and holds nothing.
+- **Claims.** Hub Core reads the Person's ERP user once and puts the answer on the signed-in principal: one claim per
+  Permission (the member's name), or the banned claim. It trusts the answer for `CacheLifetime` (five minutes), so turning
+  a user off locks them out within that time. To make a change show at once, remove `ErpAccessCache.KeyOf(personId)`
+  (or everything by `ErpAccessCache.Tag`) from the `HybridCache`. Read the claims back with
+  `ErpAccessClaims.PermissionsOf<Permission>(user)`.
+- **Policies.** There is one authorization policy per Permission. `RequirePermission(permission)` and
+  `RequireAnyPermission(...)` ask for them on a route; `ErpAccessClaims.PolicyOf(permission)` names the policy for
+  `[Authorize]`. `DeskPermission` registers the `hub:open:desk` policy that `GET /v1/hub/desk/open` asks for; leave it unset
+  and any Person may open the Desk.
+- **The entry Agent picker.** The Agent a Person chats with is the one their strongest Permission in `Entries` runs. The
+  order of the enum is the order of strength, so declare the strongest first. A Person who holds none gets no Agent and the
+  chat is refused. A company that wants its own rule registers `UseEntryAgentPicker<T>()`, before or after `AddErpAccess`,
+  and it replaces this one. The host stops at startup when AgentCore's document declares no entry named in `Entries`.
+- **`GET /v1/me`** (`HubRoutes.MePattern`) answers `{ id, name, email, banned, permissions, agent }`: the Person's ERP name
+  and email, the Permissions they hold (the members' names), and the Permission that runs their Agent (`null` for none). It is
+  the one `/v1` route a banned Person still reaches, and answers `banned: true` for a user the ERP no longer has, so the web
+  page can tell them why instead of looping through the sign-in. The web package's `AuthGate` asks it.
+- **The sign-in.** `AddErpAccess` adds the ERP sign-in and the cache itself, so `AddErpSignIn` is needed only to set the
+  sign-in's own options, in either order. `ClientId` and `CookieName` go into the sign-in; `Auth:Erp:ClientId` in
+  configuration overrides the client id. Where the ERP is on https, the cookie gets the `__Host-` prefix, so the browser
+  refuses it from any other host or path, and is sent only over https. `/v1/me` is added to `BannedMayCall`.
 
 ## Linked apps
 
@@ -402,6 +464,13 @@ import "@lateef-khan/hub-core-web/style.css";
 - `HubAuthProvider` wraps the signed-in parts and takes the Implementation's `getToken`, `caller`,
   `signOut`, and `loginUrl`. Leave `getToken` out when the host signs Callers in with its own session
   cookie: requests then go out as they are, and the browser attaches the cookie.
+- `AuthGate` (`title`, `loginUrl`): the sign-in gate for a host that uses `AddErpAccess`. It asks `GET /v1/me`, sends a
+  signed-out page through the ERP's sign-in (`loginUrl`, default `/signin`) and back, tells a Person the ERP turned off that
+  `<title>` is closed to them, and draws its children with the session already handed to every Hub part, so the Hub parts go
+  straight inside it: `<AuthGate title="Acme"><ChatApp assistantName="Acme" /></AuthGate>`.
+- `embed.js`: the one script another site adds to put the widget on its page. It is plain JavaScript, shipped as
+  `@lateef-khan/hub-core-web/embed.js` (`dist/embed.js`); the Implementation serves it from the folder that holds its
+  `widget.html`. See [web/README.md](web/README.md#the-embed-script).
 - `ChatApp`: the staff chat and thread list (`assistantName`, `endpoint` — the AG-UI route, default the page's `data-agentcore-endpoint`, then `/v1/chat/agui`).
 - `WidgetApp`: the Visitor's chat; no provider needed (`welcome`, and `visitorKey` / `visitorHeader`
   if they differ from `hub.visitor` / `X-Hub-Visitor`).
