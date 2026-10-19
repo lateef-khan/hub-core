@@ -149,6 +149,21 @@ def test_when_the_stock_warehouse_becomes_its_parent_group_the_managed_row_moves
 	site.frappe.get_doc.assert_not_called()
 
 
+def test_a_duplicated_item_gets_its_own_numbers_in_the_flagged_row_it_copied(site):
+	site.rows = [row("R1", "P2", warehouse="Shelf A", level=60, qty=60, managed=1)]
+	site.item_defaults = [("P2", "Shelf B")]
+	assert module.sync_reorder_rows(STOCK, {"P2": NO_USAGE}) == ({"P2"}, set())
+	assert updated(site) == {
+		"R1": {
+			"warehouse_group": "Stock Room",
+			"warehouse": "Shelf B",
+			"warehouse_reorder_level": 0,
+			"warehouse_reorder_qty": 0,
+		}
+	}
+	site.frappe.get_doc.assert_not_called()
+
+
 def test_a_second_run_writes_nothing(site):
 	site.rows = [row("R1", "P1", level=60, qty=60, managed=1)]
 	site.item_defaults = [("P1", "Shelf A")]

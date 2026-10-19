@@ -248,7 +248,8 @@ The job writes two things, and only on an Item whose values change (its `modifie
 
 The job finds its row by the read-only **Set by usage job** check (`hub_erp_managed`, a custom field on
 Item Reorder) that it sets on the rows it makes, and never touches a row without it, so a user can add
-rows of their own. When the stock warehouse setting or the Item's shelf changes, the job moves its row in
+rows of their own. A duplicated Item keeps the check on its copied row, so the next run gives the copy its
+own numbers. When the stock warehouse setting or the Item's shelf changes, the job moves its row in
 place: it writes the new `warehouse_group` and `warehouse` with the numbers. An Item that has a row but no
 shelf any more keeps the row's warehouse and gets the new numbers. The job writes the row straight to the
 database, not by saving the Item, and keeps to what the Item's save asks of a row: no other row with the

@@ -209,7 +209,6 @@ def item_reorder_fields() -> list[dict]:
 			"fieldtype": "Check",
 			"label": "Set by usage job",
 			"read_only": 1,
-			"no_copy": 1,
 			"description": "The usage job keeps this row's warehouse, level and quantity. It never changes a row "
 			"without this check.",
 		},
