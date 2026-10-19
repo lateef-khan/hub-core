@@ -286,7 +286,8 @@ is done. A group that fails is rolled back and written to the Error Log, and the
 
 **It refuses to run while Stock Settings' `auto_indent` (Auto Material Request) is on,** because ERPNext's
 own reorder would order the same parts from the same rows, and each part would be ordered twice. The button
-says so at once; the daily job writes the same message to the Error Log and does nothing. It also needs
+says so at once; on a day a group is due, the daily job writes the same message to the Error Log and does
+nothing. It also needs
 Buying Settings' `stock_warehouse`, and says so when it is empty. Turn `auto_indent` off in Stock Settings.
 
 **The parts of a group** are the enabled stock Items whose default supplier (the Item Defaults table, for the

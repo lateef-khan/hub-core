@@ -128,10 +128,18 @@ def test_the_daily_job_runs_the_groups_whose_order_day_has_come(site):
 
 
 def test_the_daily_job_does_nothing_while_auto_indent_is_on_and_says_why(site):
+	site.frappe.get_all.return_value = ["Dyaco"]
 	site.frappe.db.get_single_value.return_value = 1
 	assert module.make_due_drafts() == 0
-	site.frappe.get_all.assert_not_called()
+	site.drafts.assert_not_called()
 	assert "Auto Material Request is on" in site.frappe.log_error.call_args.kwargs["message"]
+
+
+def test_the_daily_job_logs_nothing_when_no_group_is_due_even_while_auto_indent_is_on(site):
+	site.frappe.get_all.return_value = []
+	site.frappe.db.get_single_value.return_value = 1
+	assert module.make_due_drafts() == 0
+	site.frappe.log_error.assert_not_called()
 
 
 def test_a_group_that_fails_is_rolled_back_and_the_next_group_still_runs(site):

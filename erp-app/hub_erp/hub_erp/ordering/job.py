@@ -36,12 +36,14 @@ JOB_ID = "hub_erp_make_drafts"
 
 def make_due_drafts() -> int:
 	"""The daily job. Returns how many draft Purchase Orders it made or added lines to."""
+	today = getdate(nowdate())
+	groups = frappe.get_all(SUPPLIER_GROUP, filters={"next_order_date": ["<=", today]}, pluck="name")
+	if not groups:
+		return 0
 	reason = refusal()
 	if reason:
 		frappe.log_error(title="Draft Purchase Orders were not made", message=reason)
 		return 0
-	today = getdate(nowdate())
-	groups = frappe.get_all(SUPPLIER_GROUP, filters={"next_order_date": ["<=", today]}, pluck="name")
 	made = 0
 	for group in groups:
 		# One group that fails must not stop the others, and must not leave a half-made request behind.
