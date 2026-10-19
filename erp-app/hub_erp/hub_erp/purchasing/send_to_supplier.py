@@ -1,8 +1,9 @@
 # License: MIT
 """The "Send to supplier" button of a draft Purchase Order.
 
-It builds the PO's Excel (po_excel.py), attaches it to the PO, and emails it to the supplier's Contacts marked To,
-with the ones marked CC, and to the PO's own Contact as To unless that Contact is marked CC (recipients.py). The subject and body come from the Default Email Template of Purchase
+It builds the PO's Excel (po_excel.py), attaches it to the PO, and emails it to the supplier's Contacts
+marked To, with the ones marked CC, and to the PO's own Contact as To unless that Contact is marked CC
+(recipients.py). The subject and body come from the Default Email Template of Purchase
 Order (Customize Form), rendered against the PO by Frappe (email_template.py makes the starting one). The
 sender is Buying Settings' `fixed_email` account; without one, Frappe picks the outgoing account. Then it
 stamps the PO's read-only fields `sent_to_supplier_on` and `sent_to_supplier_by`. A sent PO is still a
