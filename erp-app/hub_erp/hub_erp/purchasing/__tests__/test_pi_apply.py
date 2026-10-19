@@ -154,7 +154,7 @@ def test_the_po_gets_the_pi_number_and_date_and_each_line_points_to_its_pi_line(
 def test_prices_go_to_the_suppliers_price_list_dated_from_the_pi(site):
 	apply(settled_pi())
 	for call in site.record_price.call_args_list:
-		assert call.args[1:] == ("Dyaco", "Cost", date(2026, 11, 1), "PI {0} ({1})".format("PI-77", "SQ-1"))
+		assert call.args[1:] == ("Dyaco", "Cost", date(2026, 11, 1), "PI {} ({})".format("PI-77", "SQ-1"))
 	site.check_price_list.assert_called_once_with("Cost", "USD")
 
 
@@ -261,7 +261,7 @@ def test_applying_again_keeps_the_line_of_an_undecided_pi_line_when_the_po_has_t
 	assert apply(sq)["confirmed"] is True
 	assert (site.po.items[1].supplier_quotation_item, site.po.items[1].rate) == ("r3", 5.0)
 	site.frappe.msgprint.assert_called_with(
-		"Nothing removed for {0}: Purchase Order {1} has no line of it with quantity {2} left.".format(
+		"Nothing removed for {}: Purchase Order {} has no line of it with quantity {} left.".format(
 			"BELT-9", "PUR-ORD-1", 5
 		)
 	)
