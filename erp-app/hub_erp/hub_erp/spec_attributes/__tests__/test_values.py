@@ -66,7 +66,7 @@ def test_a_numeric_attribute_is_checked_against_its_range_and_increment(erpnext)
 	erpnext.checks.validate_item_attribute_value.assert_not_called()
 
 
-@pytest.mark.parametrize("typed", ["4.0", "04", " 4.00 "])
+@pytest.mark.parametrize("typed", ["4.0", "04", " 4.00 ", 4, 4.0])
 def test_a_numeric_value_is_saved_in_one_form_so_equal_numbers_match(erpnext, typed):
 	power = row("Power", typed)
 	module.validate_spec_values(item(power))
@@ -74,6 +74,13 @@ def test_a_numeric_value_is_saved_in_one_form_so_equal_numbers_match(erpnext, ty
 	erpnext.checks.validate_is_incremental.assert_called_once_with(
 		erpnext.attributes["Power"], "Power", "4", "MTR-1"
 	)
+
+
+@pytest.mark.parametrize("typed", ["-0", "0.0", "-0.00"])
+def test_a_zero_is_saved_as_0(erpnext, typed):
+	power = row("Power", typed)
+	module.validate_spec_values(item(power))
+	assert power.attribute_value == "0"
 
 
 @pytest.mark.parametrize("typed", ["abc", "nan", "inf"])

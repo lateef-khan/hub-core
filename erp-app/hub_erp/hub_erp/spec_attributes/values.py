@@ -34,12 +34,12 @@ def validate_spec_values(doc, method=None) -> None:
 			validate_item_attribute_value(allowed, attribute.name, value, doc.name, from_variant=True)
 
 
-def numeric_value(attribute: str, value: str) -> str:
+def numeric_value(attribute: str, value) -> str:
 	"""The value as a plain number with no extra zeros. Throws for a value that is not a number."""
 	try:
-		number = Decimal(value.strip())
+		number = Decimal(str(value).strip())
 	except InvalidOperation:
 		number = None
 	if number is None or not number.is_finite():
 		frappe.throw(_("The value {0} of the attribute {1} is not a number.").format(value, attribute))
-	return format(number.normalize(), "f")
+	return format(number.normalize() + 0, "f")
