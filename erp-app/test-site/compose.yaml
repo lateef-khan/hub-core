@@ -90,6 +90,9 @@ services:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s
       retries: 30
+      # A busy machine can take minutes to start MariaDB on the copied snapshot. Failed checks
+      # in this time do not count; the first passing check still makes db healthy at once.
+      start_period: 300s
     volumes:
       - db:/var/lib/mysql
     restart: "no"
