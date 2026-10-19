@@ -105,7 +105,7 @@ def test_with_no_stock_warehouse_the_job_writes_nothing_and_says_why(site):
 	site.outflows.assert_not_called()
 	site.reorder.assert_not_called()
 	site.frappe.db.set_value.assert_not_called()
-	site.frappe.logger.return_value.warning.assert_called_once_with(
+	site.frappe.logger.return_value.error.assert_called_once_with(
 		"Buying Settings > Purchasing > Stock Warehouse is not set, so usage was not worked out."
 	)
 

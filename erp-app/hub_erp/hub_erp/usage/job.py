@@ -26,7 +26,7 @@ def recompute_usage() -> int:
 	"""Works out the usage of every enabled stock item. Returns how many items it wrote."""
 	settings = read_usage_settings()
 	if settings.stock_warehouse is None:
-		frappe.logger("hub_erp").warning(NOT_SET)
+		frappe.logger("hub_erp").error(NOT_SET)
 		return 0
 	today = getdate(nowdate())
 	outflows = outflows_in_window(settings, months_before(today, settings.usage_months), today)
