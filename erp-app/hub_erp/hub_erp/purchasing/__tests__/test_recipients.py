@@ -50,7 +50,12 @@ def site():
 				if name in wanted and mark in marks
 			]
 
+		def get_value(doctype, name, fieldname):
+			assert (doctype, fieldname) == ("Contact", "purchase_order_email")
+			return next((mark for contact, _email, mark, _linked in CONTACTS if contact == name), None)
+
 		frappe.get_all.side_effect = get_all
+		frappe.db.get_value.side_effect = get_value
 		yield frappe
 
 
@@ -58,12 +63,12 @@ class _FrappeDict(dict):
 	__getattr__ = dict.get
 
 
-def _po(supplier="Dyaco", contact_email=None):
-	return SimpleNamespace(supplier=supplier, contact_email=contact_email)
+def _po(supplier="Dyaco", contact_person=None, contact_email=None):
+	return SimpleNamespace(supplier=supplier, contact_person=contact_person, contact_email=contact_email)
 
 
 def test_a_po_with_only_its_own_contact_sends_to_it():
-	recipients = module.collect_recipients("ann@dyaco.example", [])
+	recipients = module.collect_recipients("ann@dyaco.example", None, [])
 	assert (recipients.to, recipients.cc) == (("ann@dyaco.example",), ())
 
 
@@ -78,9 +83,25 @@ def test_a_contact_marked_to_who_is_also_the_pos_own_contact_is_listed_once(site
 	assert recipients.to == ("ANN@dyaco.example", "bob@dyaco.example")
 
 
+def test_the_pos_own_contact_marked_cc_goes_to_cc_only():
+	recipients = module.collect_recipients(
+		"cy@dyaco.example", "CC", [("ann@dyaco.example", "To"), ("cy@dyaco.example", "CC")]
+	)
+	assert (recipients.to, recipients.cc) == (("ann@dyaco.example",), ("cy@dyaco.example",))
+
+
+def test_the_pos_own_contact_follows_its_mark_on_the_site(site):
+	marked_cc = module.supplier_recipients(_po(contact_person="Cy", contact_email="cy@dyaco.example"))
+	assert marked_cc.to == ("ann@dyaco.example", "bob@dyaco.example")
+	assert marked_cc.cc == ("cy@dyaco.example",)
+	blank = module.supplier_recipients(_po(contact_person="Di", contact_email="di@dyaco.example"))
+	assert blank.to == ("di@dyaco.example", "ann@dyaco.example", "bob@dyaco.example")
+	assert blank.cc == ("cy@dyaco.example",)
+
+
 def test_an_address_in_to_is_never_also_in_cc():
 	recipients = module.collect_recipients(
-		None, [("ann@dyaco.example", "To"), ("Ann@Dyaco.example", "CC"), ("cy@dyaco.example", "CC")]
+		None, None, [("ann@dyaco.example", "To"), ("Ann@Dyaco.example", "CC"), ("cy@dyaco.example", "CC")]
 	)
 	assert (recipients.to, recipients.cc) == (("ann@dyaco.example",), ("cy@dyaco.example",))
 

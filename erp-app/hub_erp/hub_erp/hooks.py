@@ -9,7 +9,7 @@ app_description = (
 app_email = ""
 app_license = "mit"
 
-# Purchasing (purchasing/) puts custom fields on ERPNext's Supplier, Purchase Order and Buying Settings, and
+# Purchasing (purchasing/) puts custom fields on ERPNext's Contact, Purchase Order and Buying Settings, and
 # its list script must load after ERPNext's own, so ERPNext installs first.
 required_apps = ["erpnext"]
 
@@ -73,7 +73,7 @@ doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
 # fills the Item's `supplier_part_numbers` from the Item Supplier rows.
 # `bench migrate` (every update) also applies the module map to the users that exist, so a change to the
 # company's `hub_erp_module_access` reaches them without anyone saving each user.
-# Purchasing (purchasing/) puts custom fields on ERPNext's Supplier Group, Buying Settings, Supplier and
+# Purchasing (purchasing/) puts custom fields on ERPNext's Supplier Group, Buying Settings, Contact and
 # Purchase Order, made on every install and migrate, with defaults that never overwrite a value a user set.
 after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",

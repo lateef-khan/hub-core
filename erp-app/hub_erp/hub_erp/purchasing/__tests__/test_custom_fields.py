@@ -47,15 +47,3 @@ def test_the_po_email_mark_is_one_select_on_contact_after_its_email(site):
 		"\nTo\nCC",
 		"email_id",
 	)
-
-
-def test_the_supplier_email_list_fields_an_earlier_version_made_are_dropped(site):
-	site.frappe.db.exists.side_effect = lambda doctype, name: name == "Supplier-po_email_to"
-	module.apply_custom_fields()
-	site.frappe.delete_doc.assert_called_once_with("Custom Field", "Supplier-po_email_to")
-
-
-def test_a_site_without_the_retired_fields_drops_nothing(site):
-	site.frappe.db.exists.return_value = False
-	module.apply_custom_fields()
-	site.frappe.delete_doc.assert_not_called()

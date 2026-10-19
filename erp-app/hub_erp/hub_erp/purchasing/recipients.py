@@ -2,9 +2,10 @@
 """Who "Send to supplier" mails: the PO's own contact, and the supplier's Contacts marked To or CC.
 
 ERPNext's Contacts hold the supplier's people. This app adds one field to Contact, `purchase_order_email`
-(blank, To or CC), and a Contact linked to the PO's supplier with it set is a recipient. The To list is the
-email of the PO's own Contact (`contact_email`, from its `contact_person`) and of every Contact marked To;
-the CC list is every Contact marked CC. An address is listed once, and one in To is never also in CC.
+(blank, To or CC), and a Contact linked to the PO's supplier with it set is a recipient. The mark wins: the
+To list is every Contact marked To, and the CC list is every Contact marked CC. The email of the PO's own
+Contact (`contact_email`, from its `contact_person`) is in CC when that Contact is marked CC, and in To
+otherwise. An address is listed once, and one in To is never also in CC.
 """
 
 import frappe
@@ -35,19 +36,27 @@ def supplier_recipients(po) -> Recipients:
 		if linked
 		else []
 	)
+	po_contact_mark = frappe.db.get_value(CONTACT, po.contact_person, FIELD) if po.contact_person else None
 	return collect_recipients(
 		po.contact_email,
+		po_contact_mark,
 		[(contact.email_id, contact.get(FIELD)) for contact in contacts],
 	)
 
 
 def collect_recipients(
-	po_contact_email: str | None, contacts: list[tuple[str | None, str | None]]
+	po_contact_email: str | None,
+	po_contact_mark: str | None,
+	contacts: list[tuple[str | None, str | None]],
 ) -> Recipients:
-	"""`contacts` holds each linked Contact's email and its `purchase_order_email`. A Contact with no email is skipped."""
-	to = _addresses(po_contact_email)
+	"""`contacts` holds each linked Contact's email and its `purchase_order_email`. A Contact with no email is skipped.
+
+	The PO's own Contact email goes to CC when `po_contact_mark` is CC, and to To otherwise.
+	"""
+	to = []
 	cc = []
-	for email, mark in contacts:
+	po_contact = (po_contact_email, CC if po_contact_mark == CC else TO)
+	for email, mark in [po_contact, *contacts]:
 		address = _addresses(email)
 		if mark == TO:
 			to.extend(address)

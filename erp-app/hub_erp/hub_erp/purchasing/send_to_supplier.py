@@ -1,8 +1,8 @@
 # License: MIT
 """The "Send to supplier" button of a draft Purchase Order.
 
-It builds the PO's Excel (po_excel.py), attaches it to the PO, and emails it to the PO's Contact and the
-supplier's Contacts marked To, with the ones marked CC (recipients.py). The subject and body come from the Default Email Template of Purchase
+It builds the PO's Excel (po_excel.py), attaches it to the PO, and emails it to the supplier's Contacts marked To,
+with the ones marked CC, and to the PO's own Contact as To unless that Contact is marked CC (recipients.py). The subject and body come from the Default Email Template of Purchase
 Order (Customize Form), rendered against the PO by Frappe (email_template.py makes the starting one). The
 sender is Buying Settings' `fixed_email` account; without one, Frappe picks the outgoing account. Then it
 stamps the PO's read-only fields `sent_to_supplier_on` and `sent_to_supplier_by`. A sent PO is still a
@@ -46,7 +46,7 @@ def _send(po) -> dict[str, str]:
 	if not recipients.to:
 		raise SendError(
 			frappe._(
-				"Nobody to send Purchase Order {0} to. Set the PO's Supplier Contact, or mark a Contact of supplier {1} as To in its 'Purchase Order email'."
+				"Nobody to send Purchase Order {0} to. Set the PO's Supplier Contact to one not marked CC, or mark a Contact of supplier {1} as To in its 'Purchase Order email'."
 			).format(po.name, po.supplier)
 		)
 	email_template = frappe.get_meta(PURCHASE_ORDER).default_email_template

@@ -108,7 +108,9 @@ def _send(site, po):
 def test_a_po_with_nobody_to_send_to_is_refused_and_nothing_is_sent(site):
 	site.supplier_recipients.return_value = Recipients(to=(), cc=("c@dyaco.example",))
 	po = _po()
-	with pytest.raises(Refused, match="Set the PO's Supplier Contact, or mark a Contact of supplier"):
+	with pytest.raises(
+		Refused, match="Set the PO's Supplier Contact to one not marked CC, or mark a Contact of supplier"
+	):
 		_send(site, po)
 	site.make.assert_not_called()
 	po.db_set.assert_not_called()

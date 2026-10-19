@@ -26,18 +26,13 @@ ITEM = "Item"
 # The last field of Item's "Auto re-order" section, in its Inventory tab: the usage goes beside the reorder rules.
 ITEM_ANCHOR = "reorder_levels"
 CONTACT = "Contact"
-# Custom Fields an earlier version of this app made and no longer wants: the PO email lists on Supplier.
-RETIRED_FIELDS = ("Supplier-po_email_to", "Supplier-po_email_cc")
 PURCHASE_ORDER = "Purchase Order"
 BLANK_TEMPLATE_URL = "/assets/hub_erp/files/po_excel_blank.xlsx"
 LATER_RELEASE = "The job that uses this comes in a later release."
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of every doctype and drops the retired ones. Each section follows an ERPNext field."""
-	for name in RETIRED_FIELDS:
-		if frappe.db.exists("Custom Field", name):
-			frappe.delete_doc("Custom Field", name)
+	"""Makes the fields of every doctype. Each section follows an ERPNext field."""
 	create_custom_fields(
 		{
 			SUPPLIER_GROUP: after(supplier_group_fields(), last_native_field(SUPPLIER_GROUP)),
