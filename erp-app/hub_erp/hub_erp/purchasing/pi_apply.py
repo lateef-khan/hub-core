@@ -65,7 +65,7 @@ def _apply(sq) -> dict:
 
 	prices = changed = 0
 	open_items = []
-	for line in lines:
+	for line in sorted(lines, key=lambda line: actions[line.name] is not Action.REMOVE):
 		action = actions[line.name]
 		if action is Action.OPEN:
 			open_items.append(line.item_code)

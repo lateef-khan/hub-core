@@ -296,6 +296,25 @@ def test_a_remove_line_added_to_the_pi_after_an_apply_removes_its_po_line_on_the
 	assert result["confirmed"] is True
 
 
+def test_a_remove_line_listed_after_a_line_of_the_same_item_removes_the_po_line_the_check_found(site):
+	site.po.items.insert(2, Row(item_code="BELT-9", qty=1, rate=4.0, price_list_rate=4.0))
+	sq = pi(
+		[
+			pi_row("r1", "MOTOR-1", 10, 10.0, 10, 10.0, "Match"),
+			pi_row("r2", "BELT-9", 1, 4.0, 1, 4.0, "Match"),
+			pi_row("r4", "DECK-3", 2, 50.0, 2, 50.0, "Match"),
+			pi_row("r3", "BELT-9", 0, 0, 5, 4.0, "Missing on PI", "Remove from PO"),
+		]
+	)
+	result = apply(sq)
+	assert [(row.item_code, row.qty, row.supplier_quotation_item) for row in site.po.items] == [
+		("MOTOR-1", 10, "r1"),
+		("BELT-9", 1, "r2"),
+		("DECK-3", 2, "r4"),
+	]
+	assert result["confirmed"] is True
+
+
 def test_a_line_added_to_the_po_and_the_pi_after_an_apply_is_taken_on_the_next_apply(site):
 	sq = settled_pi()
 	decided(sq.items[0], "")
