@@ -2,7 +2,8 @@
 """The "Send to supplier" button of a draft Purchase Order.
 
 It builds the PO's Excel (po_excel.py), attaches it to the PO, and emails it to the supplier's `po_email_to`
-list with the `po_email_cc` list. The sender is Buying Settings' `fixed_email` account; without one, Frappe
+list with the `po_email_cc` list. The subject and body come from the Email Template named in Buying Settings
+`po_email_template`, rendered against the PO by Frappe (email_template.py makes the starting one). The sender is Buying Settings' `fixed_email` account; without one, Frappe
 picks the outgoing account. Then it stamps the PO's read-only fields `sent_to_supplier_on` and
 `sent_to_supplier_by`. A sent PO is still a draft, and a second send is allowed: it sends again and stamps
 again. The Excel has no prices.
@@ -10,6 +11,7 @@ again. The Excel has no prices.
 
 import frappe
 from frappe.core.doctype.communication.email import make
+from frappe.email.doctype.email_template.email_template import get_email_template
 from frappe.utils import getdate, now_datetime, split_emails
 from frappe.utils.file_manager import save_file
 
@@ -20,6 +22,7 @@ from hub_erp.purchasing.types.send_error import SendError
 PURCHASE_ORDER = "Purchase Order"
 BUYING_SETTINGS = "Buying Settings"
 TEMPLATE_SETTING = "po_excel_template"
+EMAIL_TEMPLATE_SETTING = "po_email_template"
 SENDER_SETTING = "fixed_email"
 # The Item Supplier field Hub ERP's supplier part numbers add. Without it the column stays empty.
 PART_NAME_FIELD = "supplier_part_name"
@@ -46,18 +49,29 @@ def _send(po) -> dict[str, str]:
 				po.supplier
 			)
 		)
+	email_template = frappe.db.get_single_value(BUYING_SETTINGS, EMAIL_TEMPLATE_SETTING)
+	if not email_template:
+		raise SendError(
+			frappe._(
+				"Buying Settings has no 'PO email template'. Choose an Email Template there, then send again."
+			)
+		)
+	sender = _sender()
+	email = get_email_template(email_template, po.as_dict(), sender)
 	excel = build_po_excel(_read_template(), build_sheet(po, _part_names(po)))
 	attachment = save_file(f"{po.name}.xlsx", excel, PURCHASE_ORDER, po.name, is_private=1)
 	make(
 		doctype=PURCHASE_ORDER,
 		name=po.name,
-		subject=frappe._("Purchase Order {0}").format(po.name),
-		content=frappe._("Please find purchase order {0} attached.").format(po.name),
+		subject=email["subject"],
+		content=email["message"],
 		recipients=recipients.po_email_to,
 		cc=recipients.po_email_cc,
-		sender=_sender(),
+		sender=sender,
 		attachments=[attachment.name],
 		send_email=True,
+		email_template=email_template,
+		raw_html=bool(email["use_html"]),
 	)
 	sent = {"sent_to_supplier_on": now_datetime(), "sent_to_supplier_by": frappe.session.user}
 	# A new `modified`, so a form opened before the send must reload before it can save over the stamp.

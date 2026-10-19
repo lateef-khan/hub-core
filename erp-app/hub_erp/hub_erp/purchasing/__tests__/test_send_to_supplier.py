@@ -4,6 +4,7 @@ from datetime import date
 from types import SimpleNamespace
 from unittest import mock
 
+import jinja2
 import pytest
 
 from hub_erp.purchasing import send_to_supplier as module
@@ -32,16 +33,20 @@ def _po(docstatus=0, supplier="Dyaco International"):
 			schedule_date=None,
 		),
 	]
+	fields = {
+		"name": "PUR-ORD-2026-00007",
+		"supplier_name": supplier,
+		"transaction_date": "2026-10-18",
+		"schedule_date": "2026-12-01",
+	}
 	return SimpleNamespace(
-		name="PUR-ORD-2026-00007",
 		docstatus=docstatus,
 		supplier=supplier,
-		supplier_name=supplier,
-		transaction_date="2026-10-18",
-		schedule_date="2026-12-01",
 		items=rows,
 		check_permission=mock.MagicMock(),
 		db_set=mock.MagicMock(),
+		as_dict=lambda: dict(fields),
+		**fields,
 	)
 
 
@@ -57,19 +62,42 @@ def site():
 			module, "split_emails", side_effect=lambda text: (text or "").split(",") if text else []
 		),
 		mock.patch.object(module, "getdate", side_effect=date.fromisoformat),
+		mock.patch.object(module, "get_email_template") as get_email_template,
 	):
 		frappe._.side_effect = lambda message: message
 		frappe.throw.side_effect = lambda message: (_ for _ in ()).throw(Refused(message))
 		frappe.session.user = "buyer@example.com"
 		frappe.get_meta.return_value.has_field.return_value = False
-		frappe.db.get_single_value.return_value = None
+		# Buying Settings, and the Email Templates a user can edit. Frappe renders a template against the PO;
+		# here Jinja does, with the PO's fields as the context.
+		settings = {"po_email_template": "Purchase Order to Supplier", "fixed_email": None}
+		templates = {
+			"Purchase Order to Supplier": ("Purchase Order {{ name }}", "<p>Dear {{ supplier_name }}</p>")
+		}
+		frappe.db.get_single_value.side_effect = lambda doctype, field: settings.get(field)
+
+		def render(name, doc, sender=None):
+			subject, response = templates[name]
+			return {
+				"subject": jinja2.Template(subject).render(doc),
+				"message": jinja2.Template(response).render(doc),
+				"use_html": 0,
+			}
+
+		get_email_template.side_effect = render
 		recipients = SimpleNamespace(
 			po_email_to="a@dyaco.example,b@dyaco.example", po_email_cc="c@dyaco.example"
 		)
 		frappe.db.get_value.return_value = recipients
 		save_file.return_value = SimpleNamespace(name="FILE-1")
 		yield SimpleNamespace(
-			frappe=frappe, make=make, save_file=save_file, build=build, recipients=recipients
+			frappe=frappe,
+			make=make,
+			save_file=save_file,
+			build=build,
+			recipients=recipients,
+			settings=settings,
+			templates=templates,
 		)
 
 
@@ -106,9 +134,7 @@ def test_a_user_who_cannot_write_the_po_is_stopped_before_anything_is_built(site
 
 
 def test_the_excel_goes_to_the_to_list_with_the_cc_list_from_the_fixed_account(site):
-	site.frappe.db.get_single_value.side_effect = lambda doctype, field: (
-		"Purchasing Outgoing" if field == "fixed_email" else None
-	)
+	site.settings["fixed_email"] = "Purchasing Outgoing"
 	site.frappe.db.get_value.side_effect = lambda doctype, *args, **kwargs: (
 		"purchasing@example.com" if doctype == "Email Account" else site.recipients
 	)
@@ -147,3 +173,40 @@ def test_the_sheet_has_the_pos_lines_the_suppliers_part_names_and_the_header_dat
 		("BELT-9", "", date(2026, 12, 1)),
 	]
 	assert sheet.lines[1].supplier_part_no == ""
+
+
+def test_the_subject_and_body_are_the_email_templates_rendered_against_the_po(site):
+	_send(site, _po())
+	kwargs = site.make.call_args.kwargs
+	assert kwargs["subject"] == "Purchase Order PUR-ORD-2026-00007"
+	assert kwargs["content"] == "<p>Dear Dyaco International</p>"
+	assert kwargs["email_template"] == "Purchase Order to Supplier"
+	assert kwargs["raw_html"] is False
+
+
+def test_editing_the_template_changes_the_sent_text(site):
+	site.templates["Purchase Order to Supplier"] = (
+		"Order {{ name }} for {{ supplier_name }}",
+		"Please ship by {{ schedule_date }}.",
+	)
+	_send(site, _po())
+	kwargs = site.make.call_args.kwargs
+	assert kwargs["subject"] == "Order PUR-ORD-2026-00007 for Dyaco International"
+	assert kwargs["content"] == "Please ship by 2026-12-01."
+
+
+def test_choosing_another_template_in_buying_settings_sends_that_one(site):
+	site.templates["Short order"] = ("PO {{ name }}", "See the Excel.")
+	site.settings["po_email_template"] = "Short order"
+	_send(site, _po())
+	assert site.make.call_args.kwargs["subject"] == "PO PUR-ORD-2026-00007"
+
+
+def test_with_no_email_template_set_the_send_is_refused_and_names_the_setting(site):
+	site.settings["po_email_template"] = None
+	po = _po()
+	with pytest.raises(Refused, match="PO email template"):
+		_send(site, po)
+	site.build.assert_not_called()
+	site.make.assert_not_called()
+	po.db_set.assert_not_called()

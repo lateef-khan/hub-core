@@ -78,6 +78,7 @@ after_install = [
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.purchasing.apply.apply_purchasing",
 	"hub_erp.purchasing.fields.apply_purchasing_fields",
+	"hub_erp.purchasing.email_template.apply_po_email_template",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -85,6 +86,7 @@ after_migrate = [
 	"hub_erp.purchasing.apply.apply_purchasing",
 	"hub_erp.module_access.apply.apply_to_all_users",
 	"hub_erp.purchasing.fields.apply_purchasing_fields",
+	"hub_erp.purchasing.email_template.apply_po_email_template",
 ]
 
 # The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a

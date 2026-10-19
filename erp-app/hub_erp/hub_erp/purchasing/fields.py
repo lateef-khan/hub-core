@@ -6,6 +6,8 @@
   (send_to_supplier.py). A draft PO that has them is "Sent"; one that has not is "Draft".
 - Buying Settings `po_excel_template` (Attach), in the "Purchasing" section: the Excel layout "Send to
   supplier" fills. Empty: the blank template hub_erp ships (po_excel.py).
+- Buying Settings `po_email_template` (Link Email Template), after it: the subject and body of the email.
+  email_template.py makes the starting template and fills this in.
 
 No native field is changed, hidden or made read-only. Each Custom Field is a document, made once and
 saved again only when a value differs (`ensure_document`).
@@ -91,6 +93,18 @@ def purchasing_fields() -> list[dict]:
 			"description": (
 				'The .xlsx that "Send to supplier" fills with the PO lines: one header row, matched by header '
 				f"text. Empty: the blank template ({BLANK_TEMPLATE_URL})."
+			),
+		},
+		{
+			"dt": BUYING_SETTINGS,
+			"fieldname": "po_email_template",
+			"label": "PO email template",
+			"fieldtype": "Link",
+			"options": "Email Template",
+			"insert_after": "po_excel_template",
+			"description": (
+				'The Email Template that "Send to supplier" renders against the Purchase Order for the '
+				"email's subject and body. Jinja can use the PO's fields, such as {{ name }} and {{ supplier_name }}."
 			),
 		},
 	]

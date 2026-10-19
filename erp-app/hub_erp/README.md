@@ -508,18 +508,27 @@ Excel that goes with it, and a "Sent" state. It adds fields and a button and cha
 | Supplier, Settings tab | `po_email_to`, `po_email_cc` | Small Text. The To and CC lists of the PO email: addresses separated by commas or new lines. Saving the Supplier checks each address with Frappe's own validation. Neither is mandatory. The native `email_id` is not touched |
 | Purchase Order, top section | `sent_to_supplier_on` (Datetime), `sent_to_supplier_by` (Link User) | Read-only, not copied by Duplicate or Amend, shown only once set. "Send to supplier" fills them |
 | Buying Settings, section "Purchasing" (`hub_erp_purchasing_section`) | `po_excel_template` (Attach) | The .xlsx that "Send to supplier" fills. Empty: the blank template hub_erp ships |
+| Buying Settings, same section | `po_email_template` (Link Email Template) | The Email Template whose subject and body the PO email uses. Empty: "Send to supplier" refuses and names this setting |
 
 `purchasing/fields.py` makes the fields as Custom Fields, on `after_install` and every `bench migrate`
 (each saves only when a value differs). The "Purchasing" section goes after the last field ERPNext
 itself defines in Buying Settings. Any other piece of hub_erp that puts a setting there declares the same
 section with the same values.
 
+`purchasing/email_template.py` runs after it, on the same hooks. It makes one starting Email Template,
+"Purchase Order to Supplier" (for Purchase Order, with Jinja such as `{{ name }}`, `{{ supplier_name }}`,
+`{{ transaction_date }}` and `{{ schedule_date }}`), only when no Email Template has that name, and sets
+`po_email_template` to it only when the setting is empty. It never changes a template that exists, so edits
+to the subject or body last through every `bench migrate`; a setting that names another template stays.
+
 **Send to supplier.** A draft Purchase Order (docstatus 0) shows the button. It saves an unsaved form
 first, then calls `hub_erp.purchasing.send_to_supplier.send_to_supplier`, which:
 
-1. refuses unless the user can write the PO, the PO is a draft, and the supplier's `po_email_to` is not empty;
+1. refuses unless the user can write the PO, the PO is a draft, the supplier's `po_email_to` is not empty,
+   and Buying Settings names a `po_email_template`;
 2. builds the Excel and attaches it to the PO as a private file;
-3. mails it with `frappe.core.doctype.communication.email.make`: To = `po_email_to`, CC = `po_email_cc`,
+3. renders the Email Template's subject and body (its HTML body when "Use HTML" is set) against the PO with
+   Frappe's own `get_email_template`, then mails it with `frappe.core.doctype.communication.email.make`: To = `po_email_to`, CC = `po_email_cc`,
    sender = the email address of Buying Settings' Fixed Outgoing Email Account when set, else the account
    Frappe picks;
 4. sets `sent_to_supplier_on` and `sent_to_supplier_by` and gives the PO a new `modified`, so a form opened before the send must reload before it can save.
