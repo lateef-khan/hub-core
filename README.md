@@ -349,20 +349,21 @@ app.MapGet("/v1/reports", () => "...").RequirePermission(Permission.ChatAdmin);
 - **Roles to Permissions.** `Roles` is the only place an ERP role is named. A role not listed means nothing to the Hub, and a
   role's name is case-sensitive. A turned-off or missing ERP user is banned and holds nothing.
 - **Claims.** Hub Core reads the Person's ERP user once and puts the answer on the signed-in principal: one claim per
-  Permission (the member's name), or the banned claim. It trusts the answer for `CacheLifetime` (five minutes), so turning
+  Permission (its key: the `[JsonStringEnumMemberName]` name when the member has one, the member's name otherwise), or the
+  banned claim. It trusts the answer for `CacheLifetime` (five minutes), so turning
   a user off locks them out within that time. To make a change show at once, remove `ErpAccessCache.KeyOf(personId)`
   (or everything by `ErpAccessCache.Tag`) from the `HybridCache`. Read the claims back with
   `ErpAccessClaims.PermissionsOf<Permission>(user)`.
 - **Policies.** There is one authorization policy per Permission. `RequirePermission(permission)` and
   `RequireAnyPermission(...)` ask for them on a route; `ErpAccessClaims.PolicyOf(permission)` names the policy for
-  `[Authorize]`. `DeskPermission` registers the `hub:open:desk` policy that `GET /v1/hub/desk/open` asks for; leave it unset
+  `[Authorize]` (`permission:` and the Permission's key). `DeskPermission` registers the `hub:open:desk` policy that `GET /v1/hub/desk/open` asks for; leave it unset
   and any Person may open the Desk.
 - **The entry Agent picker.** The Agent a Person chats with is the one their strongest Permission in `Entries` runs. The
   order of the enum is the order of strength, so declare the strongest first. A Person who holds none gets no Agent and the
   chat is refused. A company that wants its own rule registers `UseEntryAgentPicker<T>()`, before or after `AddErpAccess`,
   and it replaces this one. The host stops at startup when AgentCore's document declares no entry named in `Entries`.
 - **`GET /v1/me`** (`HubRoutes.MePattern`) answers `{ id, name, email, banned, permissions, agent }`: the Person's ERP name
-  and email, the Permissions they hold (the members' names), and the Permission that runs their Agent (`null` for none). It is
+  and email, the Permissions they hold (their keys), and the key of the Permission that runs their Agent (`null` for none). It is
   the one `/v1` route a banned Person still reaches, and answers `banned: true` for a user the ERP no longer has, so the web
   page can tell them why instead of looping through the sign-in. The web package's `AuthGate` asks it.
 - **The sign-in.** `AddErpAccess` adds the ERP sign-in and the cache itself, so `AddErpSignIn` is needed only to set the

@@ -13,7 +13,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 import type { Me } from "@/api/types.gen";
 
-import { goSignIn, signInUrl } from "./api/auth-fetch";
+import { goSignIn, setAuthFetchLoginUrl, signInUrl } from "./api/auth-fetch";
 import { ME_PATH, SIGN_IN_PATH, SIGN_OUT_PATH } from "./auth.constant";
 import { HubAuthProvider } from "./hub-auth-provider";
 import type { AuthGateProps } from "./types/auth-gate-props.type";
@@ -38,6 +38,7 @@ export function AuthGate({ title, loginUrl = SIGN_IN_PATH, children }: AuthGateP
 
   useEffect(() => {
     let live = true;
+    const restoreLoginUrl = setAuthFetchLoginUrl(loginUrl);
 
     async function check() {
       try {
@@ -64,6 +65,7 @@ export function AuthGate({ title, loginUrl = SIGN_IN_PATH, children }: AuthGateP
 
     return () => {
       live = false;
+      restoreLoginUrl();
     };
   }, [loginUrl]);
 

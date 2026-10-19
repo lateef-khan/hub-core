@@ -172,4 +172,20 @@ describe("authFetch", () => {
       "/signin?returnUrl=%2Fchat%2Ft-1%3Fx%3D1%23top",
     );
   });
+
+  test("sends a refused session to the sign-in route the mounted AuthGate names", async () => {
+    answerMe(200);
+    render(
+      <AuthGate title="Acme" loginUrl="/erp/signin">
+        <WhoAmI />
+      </AuthGate>,
+    );
+    await screen.findByText("Dana");
+    answerMe(401, {});
+
+    await expect(authFetch("/v1/x")).rejects.toBeInstanceOf(NotSignedInError);
+    expect(navigation.replace).toHaveBeenCalledWith(
+      "/erp/signin?returnUrl=%2Fchat%2Ft-1%3Fx%3D1%23top",
+    );
+  });
 });

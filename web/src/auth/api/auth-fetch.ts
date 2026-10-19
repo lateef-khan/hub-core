@@ -7,6 +7,19 @@ import { SIGN_IN_PATH } from "../auth.constant";
  * attached here: a 401 only means the session ended, and the way back is a trip through the ERP.
  */
 
+let loginUrlInUse = SIGN_IN_PATH;
+
+/**
+ * Points {@link authFetch} at the sign-in route the mounted `AuthGate` names. The returned function
+ * puts the default back, for when the gate leaves.
+ */
+export function setAuthFetchLoginUrl(loginUrl: string): () => void {
+  loginUrlInUse = loginUrl;
+  return () => {
+    loginUrlInUse = SIGN_IN_PATH;
+  };
+}
+
 /** The host's sign-in, told where to send the Person back to. It goes through the ERP. */
 export function signInUrl(returnTo: string, loginUrl: string = SIGN_IN_PATH): string {
   return `${loginUrl}?returnUrl=${encodeURIComponent(returnTo)}`;
@@ -26,7 +39,7 @@ export async function authFetch(input: RequestInfo | URL, init?: RequestInit): P
   const response = await fetch(input, init);
 
   if (response.status === 401) {
-    goSignIn();
+    goSignIn(loginUrlInUse);
     throw new NotSignedInError("Your session ended.");
   }
 

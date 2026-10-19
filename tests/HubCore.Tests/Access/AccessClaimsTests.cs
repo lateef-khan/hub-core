@@ -29,6 +29,23 @@ public sealed class AccessClaimsTests
     }
 
     [Fact]
+    public async Task APermissionClaimCarriesTheNamedKeyWhenTheMemberHasOneAndTheMemberNameOtherwise()
+    {
+        var person = Guid.NewGuid();
+        await using var site = await AccessSite.StartAsync();
+        site.AddUser(person, "Ann Lee", enabled: true, "Role-Silver", "Billing Team");
+
+        var user = await TransformAsync(site, SignedIn(person));
+
+        var keys = user.Identities
+            .Single(identity => identity.AuthenticationType == ErpAccessClaims.IdentityType)
+            .FindAll(ErpAccessClaims.PermissionClaimType)
+            .Select(claim => claim.Value);
+        Assert.Equal(["Billing", "tier.silver"], keys.Order(StringComparer.Ordinal));
+        Assert.Equal([Tier.Silver, Tier.Billing], ErpAccessClaims.PermissionsOf<Tier>(user).Order());
+    }
+
+    [Fact]
     public async Task ABannedPersonGetsTheBannedClaimAndNoPermission()
     {
         var person = Guid.NewGuid();
@@ -101,18 +118,20 @@ public sealed class AccessClaimsTests
     }
 
     [Fact]
-    public void OnlyTheAccessIdentitysClaimsCountAndAKeyTheCodeNoLongerHasOrANumberIsIgnored()
+    public void OnlyTheAccessIdentitysClaimsCountAndAKeyTheCodeDoesNotHaveOrANumberIsIgnored()
     {
         var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ErpAccessClaims.PermissionClaimType, "Gold")], "erp"));
         user.AddIdentity(new ClaimsIdentity(
             [
                 new Claim(ErpAccessClaims.PermissionClaimType, "Billing"),
+                new Claim(ErpAccessClaims.PermissionClaimType, "tier.silver"),
+                new Claim(ErpAccessClaims.PermissionClaimType, "Silver"),
                 new Claim(ErpAccessClaims.PermissionClaimType, "Platinum"),
                 new Claim(ErpAccessClaims.PermissionClaimType, "1"),
             ],
             ErpAccessClaims.IdentityType));
 
-        Assert.Equal([Tier.Billing], ErpAccessClaims.PermissionsOf<Tier>(user));
+        Assert.Equal([Tier.Silver, Tier.Billing], ErpAccessClaims.PermissionsOf<Tier>(user).Order());
         Assert.Empty(ErpAccessClaims.PermissionsOf<Tier>(null));
     }
 

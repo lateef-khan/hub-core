@@ -75,7 +75,7 @@ public sealed class EntryAgentPickerTests
     {
         await using var scope = provider.CreateAsyncScope();
         var user = new ClaimsPrincipal(new ClaimsIdentity(
-            held.Select(tier => new Claim(ErpAccessClaims.PermissionClaimType, tier.ToString())),
+            held.Select(tier => new Claim(ErpAccessClaims.PermissionClaimType, TierAccess.KeyOf(tier))),
             ErpAccessClaims.IdentityType));
 
         return await scope.ServiceProvider.GetRequiredService<IEntryAgentPicker>().PickAsync(user, Cancel);

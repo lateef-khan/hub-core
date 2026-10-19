@@ -52,6 +52,19 @@ public sealed class PolicyTests
     }
 
     [Theory]
+    [InlineData(Tier.Silver, "permission:tier.silver")]
+    [InlineData(Tier.Gold, "permission:Gold")]
+    public async Task APolicyIsNamedByThePermissionsKey(Tier tier, string name)
+    {
+        await using var site = await AccessSite.StartAsync();
+
+        var policy = await site.Services.GetRequiredService<IAuthorizationPolicyProvider>().GetPolicyAsync(name);
+
+        Assert.Equal(name, ErpAccessClaims.PolicyOf(tier));
+        Assert.NotNull(policy);
+    }
+
+    [Theory]
     [InlineData(Tier.Billing, true)]
     [InlineData(Tier.Gold, false)]
     public async Task OnlyThePersonWithTheDeskPermissionMayOpenTheDesk(Tier held, bool mayOpen)
@@ -75,5 +88,5 @@ public sealed class PolicyTests
     }
 
     private static ClaimsPrincipal Holding(Tier tier)
-        => new(new ClaimsIdentity([new Claim(ErpAccessClaims.PermissionClaimType, tier.ToString())], ErpAccessClaims.IdentityType));
+        => new(new ClaimsIdentity([new Claim(ErpAccessClaims.PermissionClaimType, TierAccess.KeyOf(tier))], ErpAccessClaims.IdentityType));
 }

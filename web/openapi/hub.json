@@ -313,14 +313,14 @@
             "items": {
               "type": "string"
             },
-            "description": "What they hold, as the Permissions' names, the strongest first."
+            "description": "What they hold, the strongest first, as the Permissions' keys: a member's `[JsonStringEnumMemberName]` name when it has one, its name otherwise."
           },
           "agent": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The Permission that runs the Agent they get, or `null`."
+            "description": "The key of the Permission that runs the Agent they get, or `null`."
           }
         },
         "description": "Who the Caller is and what they may do, for the web app to draw only what is allowed."

@@ -24,8 +24,8 @@ public sealed class MeTests
         var me = await response.Content.ReadFromJsonAsync<Me>(Cancel);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal((person, "Ann Lee", $"{person:N}@example.test", false, "Silver"), (me!.Id, me.Name, me.Email, me.Banned, me.Agent));
-        Assert.Equal(["Silver", "Billing"], me.Permissions);
+        Assert.Equal((person, "Ann Lee", $"{person:N}@example.test", false, "tier.silver"), (me!.Id, me.Name, me.Email, me.Banned, me.Agent));
+        Assert.Equal(["tier.silver", "Billing"], me.Permissions);
     }
 
     [Fact]
