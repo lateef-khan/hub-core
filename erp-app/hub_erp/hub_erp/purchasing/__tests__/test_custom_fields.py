@@ -36,12 +36,3 @@ def test_the_usage_section_of_item_goes_after_the_reorder_rules(site):
 	fields = site.create.call_args.args[0][module.ITEM]
 	assert fields[0]["fieldname"] == "hub_erp_usage_section"
 	assert fields[0]["insert_after"] == "reorder_levels"
-
-
-def test_item_reorder_gets_a_read_only_check_for_the_row_the_usage_job_keeps(site):
-	module.apply_custom_fields()
-	fields = site.create.call_args.args[0][module.ITEM_REORDER]
-	assert [(f["fieldname"], f["fieldtype"], f["label"]) for f in fields] == [
-		("hub_erp_managed", "Check", "Set by usage job")
-	]
-	assert (fields[0]["read_only"], fields[0].get("no_copy", 0), fields[0].get("hidden", 0)) == (1, 0, 0)

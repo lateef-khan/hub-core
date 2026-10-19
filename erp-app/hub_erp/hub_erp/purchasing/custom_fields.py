@@ -1,7 +1,6 @@
 # License: MIT
 """The custom fields of the purchasing settings: the order cycle on Supplier Group, the purchasing
-section on Buying Settings, the read-only usage section on Item that the usage job fills, and the
-read-only check on Item Reorder that marks the row the usage job keeps.
+section on Buying Settings, and the read-only usage section on Item that the usage job fills.
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
@@ -18,20 +17,18 @@ from hub_erp.purchasing.order_cycle import WEEKDAYS
 SUPPLIER_GROUP = "Supplier Group"
 BUYING_SETTINGS = "Buying Settings"
 ITEM = "Item"
-ITEM_REORDER = "Item Reorder"
 # The last field of Item's "Auto re-order" section, in its Inventory tab: the usage goes beside the reorder rules.
 ITEM_ANCHOR = "reorder_levels"
 LATER_RELEASE = "The job that uses this comes in a later release."
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of the four doctypes. Each section follows an ERPNext field."""
+	"""Makes the fields of the three doctypes. Each section follows an ERPNext field."""
 	create_custom_fields(
 		{
 			SUPPLIER_GROUP: after(supplier_group_fields(), last_native_field(SUPPLIER_GROUP)),
 			BUYING_SETTINGS: after(buying_settings_fields(), last_native_field(BUYING_SETTINGS)),
 			ITEM: after(item_fields(), ITEM_ANCHOR),
-			ITEM_REORDER: after(item_reorder_fields(), last_native_field(ITEM_REORDER)),
 		}
 	)
 
@@ -176,7 +173,8 @@ def item_fields() -> list[dict]:
 			"read_only": 1,
 			"no_copy": 1,
 			"description": "The stock that left the stock warehouse in the last Usage Months, divided by Usage Months. "
-			"The usage job also keeps the Auto re-order row for the stock warehouse from it.",
+			"The usage job also sets the Auto re-order row with request type Purchase for the item's own shelf "
+			"from it. For numbers of your own, use another shelf or request type.",
 		},
 		{
 			"fieldname": "hub_erp_usage_column",
@@ -197,19 +195,5 @@ def item_fields() -> list[dict]:
 			"read_only": 1,
 			"no_copy": 1,
 			"description": "When the usage job last changed these values.",
-		},
-	]
-
-
-def item_reorder_fields() -> list[dict]:
-	"""The check that tells the Item Reorder row the usage job keeps from the rows a user adds."""
-	return [
-		{
-			"fieldname": "hub_erp_managed",
-			"fieldtype": "Check",
-			"label": "Set by usage job",
-			"read_only": 1,
-			"description": "The usage job keeps this row's warehouse, level and quantity. It never changes a row "
-			"without this check.",
 		},
 	]
