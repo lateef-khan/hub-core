@@ -45,9 +45,17 @@ services:
     <<: [*frappe, *after-configurator]
 
   # nginx in front of backend and websocket. Every request goes to the site `erp`, whatever the host
-  # name. Docker picks a free host port, on 127.0.0.1 only.
+  # name. Docker picks a free host port, on 127.0.0.1 only. nginx looks up backend and websocket once,
+  # when it starts, and exits if either name is not there yet, so it starts after them.
   frontend:
     <<: [*frappe, *after-configurator]
+    depends_on:
+      configurator:
+        condition: service_completed_successfully
+      backend:
+        condition: service_started
+      websocket:
+        condition: service_started
     command: ["nginx-entrypoint.sh"]
     environment:
       BACKEND: backend:8000
