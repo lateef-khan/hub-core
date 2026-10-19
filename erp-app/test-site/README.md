@@ -70,7 +70,7 @@ images (`docker image rm hubcore-erp-starter:<name> hubcore-erp-starter-base:<na
 ## What `snapshot` does
 
 1. Builds `hubcore-erp-starter:<name>` from the pinned frappe_docker commit (Frappe and the apps in
-   `apps.json`, from source, without the Docker cache), plus the S3 app. This is 15-30 minutes, and
+   `apps.json`, from source, without the Docker cache), plus the S3 app. This is most of the time, and
    is skipped when that image exists.
 2. In a scratch stack named `hubcore-snapshot-build`, makes the site `erp` with ERPNext, and runs
    Frappe's setup wizard from code (`neutral_setup.py`).

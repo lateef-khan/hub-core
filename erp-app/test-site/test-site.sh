@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Throwaway ERPNext test sites, started from one ready-made starter snapshot.
 #
-#   test-site.sh snapshot [--force]       build the starter snapshot once (15-45 minutes)
+#   test-site.sh snapshot [--force]       build the starter snapshot once per ERPNext/Frappe version
 #   test-site.sh start <name> [app...]    a new, separate site from the snapshot (a few minutes)
 #   test-site.sh bench <name> <args...>   run `bench --site erp <args>` in that site
 #   test-site.sh stop <name>              delete exactly that site's containers, volumes, network, image
