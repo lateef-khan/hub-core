@@ -1,6 +1,6 @@
 # License: MIT
-"""The custom fields of the purchasing settings: the order cycle on Supplier Group, and the purchasing
-section on Buying Settings.
+"""The custom fields of the purchasing settings: the order cycle on Supplier Group, the purchasing
+section on Buying Settings, and the read-only usage section on Item that the usage job fills.
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
@@ -15,15 +15,17 @@ from hub_erp.purchasing.order_cycle import WEEKDAYS
 
 SUPPLIER_GROUP = "Supplier Group"
 BUYING_SETTINGS = "Buying Settings"
+ITEM = "Item"
 LATER_RELEASE = "The job that uses this comes in a later release."
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of both doctypes. Each section follows the last field ERPNext declares."""
+	"""Makes the fields of the three doctypes. Each section follows the last field ERPNext declares."""
 	create_custom_fields(
 		{
 			SUPPLIER_GROUP: after(supplier_group_fields(), last_native_field(SUPPLIER_GROUP)),
 			BUYING_SETTINGS: after(buying_settings_fields(), last_native_field(BUYING_SETTINGS)),
+			ITEM: after(item_fields(), last_native_field(ITEM)),
 		}
 	)
 
@@ -95,37 +97,36 @@ def buying_settings_fields() -> list[dict]:
 			"options": "Warehouse",
 			"label": "Stock Warehouse",
 			"description": "The warehouse, with all the warehouses under it, that purchasing counts stock in. "
-			"Empty: the company's top warehouse. " + LATER_RELEASE,
+			"Empty: the company's top warehouse.",
 		},
 		{
 			"fieldname": "usage_months",
 			"fieldtype": "Int",
 			"label": "Usage Months",
 			"default": "6",
-			"description": "How many months of past stock outflow make the monthly usage of an item. "
-			+ LATER_RELEASE,
+			"description": "How many months of past stock outflow make the monthly usage of an item.",
 		},
 		{
 			"fieldname": "cover_months",
 			"fieldtype": "Int",
 			"label": "Cover Months",
 			"default": "6",
-			"description": "How many months of usage an order covers. " + LATER_RELEASE,
+			"description": "How many months of usage an order covers. The order point is this many months of usage.",
 		},
 		{
 			"fieldname": "usage_stock_entry_types",
 			"fieldtype": "Table MultiSelect",
 			"options": "Usage Stock Entry Type",
 			"label": "Usage Stock Entry Types",
-			"description": "The Stock Entry Types that count as usage. " + LATER_RELEASE,
+			"description": "The Stock Entry Types whose stock outflow counts as usage. A Material Transfer counts only "
+			"when it moves stock to a warehouse outside the stock warehouse.",
 		},
 		{
 			"fieldname": "add_lead_time_demand",
 			"fieldtype": "Check",
 			"label": "Add Lead Time Demand",
 			"default": "0",
-			"description": "Add the usage during an item's lead time days to its order point. "
-			+ LATER_RELEASE,
+			"description": "Add the usage during an item's lead time days to its order point.",
 		},
 		{
 			"fieldname": "reminder_role",
@@ -149,5 +150,55 @@ def buying_settings_fields() -> list[dict]:
 			"default": "5",
 			"description": "How far, in percent, a supplier's invoice price may be from the price list and "
 			"still be accepted. " + LATER_RELEASE,
+		},
+	]
+
+
+def item_fields() -> list[dict]:
+	"""The usage section of Item. The usage job (`usage/job.py`) writes it; nobody types in it."""
+	return [
+		{
+			"fieldname": "hub_erp_usage_section",
+			"fieldtype": "Section Break",
+			"label": "Usage",
+			"collapsible": 1,
+			"depends_on": "eval:doc.is_stock_item",
+		},
+		{
+			"fieldname": "monthly_usage",
+			"fieldtype": "Float",
+			"label": "Monthly Usage",
+			"read_only": 1,
+			"no_copy": 1,
+			"description": "The stock that left the stock warehouse in the last Usage Months, divided by Usage Months.",
+		},
+		{
+			"fieldname": "order_point",
+			"fieldtype": "Float",
+			"label": "Order Point",
+			"read_only": 1,
+			"no_copy": 1,
+			"description": "Cover Months of monthly usage, plus the usage during the lead time days when "
+			"Add Lead Time Demand is on.",
+		},
+		{
+			"fieldname": "hub_erp_usage_column",
+			"fieldtype": "Column Break",
+		},
+		{
+			"fieldname": "usage_from",
+			"fieldtype": "Date",
+			"label": "Usage From",
+			"read_only": 1,
+			"no_copy": 1,
+			"description": "The day of the first stock outflow in the usage window. Empty: no outflow in it.",
+		},
+		{
+			"fieldname": "usage_updated_on",
+			"fieldtype": "Datetime",
+			"label": "Usage Updated On",
+			"read_only": 1,
+			"no_copy": 1,
+			"description": "When the usage job last changed these values.",
 		},
 	]

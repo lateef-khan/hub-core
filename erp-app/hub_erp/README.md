@@ -35,6 +35,7 @@ copies it from a files-only image at build time.
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults (see "Purchasing settings") |
+| `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage and order point from the Stock Ledger (see "Usage") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
 | `help_menu/` | The Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page hidden (Navbar Settings) |
@@ -172,9 +173,9 @@ hub_erp).
 
 ## Purchasing settings
 
-The first part of the supplier and purchase order work. It only adds fields and settings. The jobs that
-read them come in later releases, and every field says so in its description. No ERPNext field is hidden
-or changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
+The first part of the supplier and purchase order work: fields and settings. The usage job reads some of
+them (see "Usage"); the jobs that read the rest come in later releases, and those fields say so in their
+description. No ERPNext field is hidden or changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
 on a site with ERPNext, and site setup runs it again after the setup wizard (see "Site setup"). A second
 run changes nothing a user set.
 
@@ -201,6 +202,38 @@ run changes nothing a user set.
 
 A default goes in only where nobody decided yet: a number or check with no stored value (a saved 0 stays),
 a table with no row, an empty role. A type or role the site lacks waits for the next run (`bench migrate` or site setup).
+
+## Usage
+
+`usage/` works out how fast each part is used, from ERPNext's own stock. It is modelled on Odoo 19's
+`product.product.monthly_demand`: it counts the stock that leaves the stock warehouse, and not a move
+inside it, scrap, or a return. It runs once a day (`scheduler_events`), and the **Recompute usage** button
+on Buying Settings runs the same function in the background (with the settings as saved) and shows a
+message when it is done. It runs whether or not the site has stock movements yet: a part with none gets 0.
+
+For each enabled stock Item, it adds up the **outflows** of the last `usage_months` months (today
+included) in one grouped query over the Stock Ledger Entry. A row counts when it is not cancelled, has
+`actual_qty` below 0, and sits in the `stock_warehouse` or a warehouse under it (empty: the default
+company's top warehouse), and is:
+
+- a Delivery Note, a Sales Invoice that updates stock, or a POS Invoice row; or
+- a Stock Entry row whose Stock Entry Type is in `usage_stock_entry_types`. A row whose Stock Entry moves
+  the stock to a warehouse inside the stock warehouse is a move between shelves and never counts. So a
+  Material Transfer counts only when its type is in the setting and it goes to a warehouse outside.
+
+A Stock Reconciliation, a purchase return and a cancelled row never count. A customer's return is not
+taken off the total. The job writes these read-only fields in the "Usage" section of Item, and only on an
+Item whose values change (its `modified` stays as it was):
+
+| Item field | Is |
+| --- | --- |
+| `monthly_usage` | the total outflow ÷ `usage_months` |
+| `order_point` | `cover_months` × `monthly_usage`, plus `monthly_usage` × `lead_time_days` ÷ 30.44 when `add_lead_time_demand` is on |
+| `usage_from` | the day of the first counted outflow in the window; empty with none |
+| `usage_updated_on` | when the job last changed these values |
+
+The lead time stays ERPNext's own `lead_time_days`, and `safety_stock` is not touched. In the first months
+every order point is small or 0, until history builds up.
 
 ## Site setup
 
