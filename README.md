@@ -449,9 +449,9 @@ What it writes:
   committed, so the server deploy (`git archive`) ships it.
 - **The starter files are the company's.** Copier writes each one only when it is missing, then never
   touches it again: the root `justfile`, `Directory.Build.props` (`HubCoreVersion`, the one pin),
-  `.gitignore`, `brand/brand.env`, `secrets/justfile` and `secrets/company.example.env`, each app's
+  `.gitignore`, `brand/brand.env` and `brand/README.md`, `secrets/justfile` and `secrets/company.example.env`, each app's
   `justfile` and `compose.override.yaml`, `postgres/databases.tsv`, `chatwoot/Dockerfile` and
-  `desk-teams.tsv`, `erpnext/apps.json` and `erpnext/image/Dockerfile`, and `.github/workflows/deploy.yml`.
+  `desk-teams.tsv`, `erpnext/apps.json`, `erpnext/image/Dockerfile` and `.dockerignore`, and `.github/workflows/deploy.yml`.
 
 Each app's justfile imports Hub Core's recipes and can replace any of them; every app has the same
 names (`up`, `down`, `logs` for local dev, `prod-up`, `prod-update`, `prod-down`, `prod-status`,
