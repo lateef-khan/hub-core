@@ -56,6 +56,10 @@ doc_events = {
 	"Item": {"validate": "hub_erp.item_suppliers.part_numbers.fill_supplier_part_numbers"},
 	"Supplier Group": {"validate": "hub_erp.purchasing.order_cycle.validate_supplier_group"},
 	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
+	"Supplier Quotation": {
+		"before_validate": "hub_erp.supplier_pi.quotation.before_validate",
+		"validate": "hub_erp.supplier_pi.quotation.validate",
+	},
 }
 
 # Purchasing (purchasing/): the Purchase Order form gets a
@@ -66,6 +70,7 @@ doctype_js = {
 	"Purchase Order": "public/js/purchase_order.js",
 	"Buying Settings": "public/js/buying_settings.js",
 	"Supplier Group": "public/js/supplier_group.js",
+	"Supplier Quotation": "public/js/supplier_quotation.js",
 }
 doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
 
@@ -80,13 +85,20 @@ after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.purchasing.apply.apply_purchasing",
+	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.purchasing.apply.apply_purchasing",
+	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
+
+# The supplier's PI (supplier_pi/) lives on ERPNext's Supplier Quotation: a quotation with a `purchase_order` is a
+# supplier invoice, checked on every save against the price list and the PO. `before_validate` fills a line's
+# Item from the supplier part number; `validate` runs after ERPNext's own and checks the lines. The custom
+# fields are made by the `after_install` and `after_migrate` hooks above.
 
 # The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a
 # day. Buying Settings has a "Recompute usage" button that runs the same function in the background.
@@ -121,5 +133,14 @@ app_include_js = ["/assets/hub_erp/js/sign_out_fan_out.js", "/assets/hub_erp/js/
 # still uses (s3/shared_objects.py). Both do nothing on a bench without the S3 app. Frappe serves hooks
 # from its Redis cache, so a process may never import this file; these hooks run in every request and
 # every background job. `bench execute` runs neither, so site setup calls `install()` itself.
-before_request = ["hub_erp.s3.object_acl.install", "hub_erp.s3.shared_objects.install"]
-before_job = ["hub_erp.s3.object_acl.install", "hub_erp.s3.shared_objects.install"]
+# The same hooks run supplier_pi/no_price_insert.py, which stops ERPNext adding an Item Price while a PI is validated.
+before_request = [
+	"hub_erp.s3.object_acl.install",
+	"hub_erp.s3.shared_objects.install",
+	"hub_erp.supplier_pi.no_price_insert.install",
+]
+before_job = [
+	"hub_erp.s3.object_acl.install",
+	"hub_erp.s3.shared_objects.install",
+	"hub_erp.supplier_pi.no_price_insert.install",
+]
