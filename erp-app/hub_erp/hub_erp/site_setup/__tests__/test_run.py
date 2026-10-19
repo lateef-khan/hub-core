@@ -31,6 +31,7 @@ STEPS = (
 	"keep_shared_objects",
 	"complete_setup_wizard",
 	"turn_off_onboarding",
+	"apply_purchasing",
 	"hide_frappe_help_items",
 	"apply_brand",
 	"apply_external_apps",
