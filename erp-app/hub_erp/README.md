@@ -33,6 +33,7 @@ copies it from a files-only image at build time.
 | `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
+| `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults (see "Purchasing settings") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
@@ -48,6 +49,29 @@ copies it from a files-only image at build time.
 | `shared/` | `ensure_document`, `entry_point` (for `bench execute`), the environment reader and the hook reader |
 
 Everything it changes in ERPNext is made by its code, never by hand, and a second run changes nothing.
+
+## Supplier part numbers
+
+An Item can have many suppliers: each is a row of the Item's Suppliers table (ERPNext's Item Supplier),
+with ERPNext's own Supplier and Supplier Part Number. `apply_item_suppliers` runs on every install and
+migrate of a site with ERPNext, and a second run saves nothing. It makes three Custom Fields:
+
+- Item Supplier `supplier_part_name`: what the supplier calls the part (Odoo `product_name`).
+- Item Supplier `min_order_qty`: the least that supplier sells in one order; 0 is no minimum (Odoo
+  `supplierinfo.min_qty`). It is only stored. Nothing reads it yet.
+- Item `supplier_part_numbers`, read-only: every Supplier Part Number of the table, once each, in row
+  order, joined with ", ". The Item `validate` hook (`doc_events`) rebuilds it on every save, so a
+  removed row loses its number. It is empty when no row has a number. Each install and migrate
+  also writes it on every Item whose stored value differs from its rows, such as an Item made before
+  this field existed. It writes only that field, with no save and no new modified time.
+
+It also adds `supplier_part_numbers` to the Item's search fields (a Property Setter on `search_fields`),
+so ERPNext's Item search (`item_query`, the Item link field) finds an Item by any supplier's number.
+It reads the list the site has now, ERPNext's `item_name,description,item_group,customer_code` or the
+one a user set in Customize Form, and adds only the one name. It removes none. It adds the name only
+once: the site default `hub_erp_supplier_part_numbers_search_field_added` records that it did. A user
+who then removes the name in Customize Form keeps it removed. Suppliers and numbers are
+data: add Item Supplier rows by hand or with Data Import of Item.
 
 ## The company app's hooks
 
@@ -113,8 +137,9 @@ hub_erp_company in the company app's hooks.py.`), before it changes anything.
 Frappe's own hooks follow Frappe's rules:
 
 - **`doc_events` all run.** This app's User `before_validate` gives the Person id and, with
-  `hub_erp_first_name_usernames`, the username; its User `validate` sets the blocked modules. The
-  company app may add its own handlers for User; all run.
+  `hub_erp_first_name_usernames`, the username; its User `validate` sets the blocked modules; its Item
+  `validate` fills `supplier_part_numbers`. The company app may add its own handlers for User or Item;
+  all run.
 - **`boot_session`, `extend_bootinfo`, `after_migrate`, `before_request`, `before_job` and
   `app_include_js` all run,** this app's first, since the company app installs after it.
 - **Templates: the last installed app wins.** This app's `templates/emails/login_with_email_link.html`
