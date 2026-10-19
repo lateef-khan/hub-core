@@ -136,8 +136,9 @@ hub_erp_company in the company app's hooks.py.`), before it changes anything.
 Frappe's own hooks follow Frappe's rules:
 
 - **`doc_events` all run.** This app's User `before_validate` gives the Person id and, with
-  `hub_erp_first_name_usernames`, the username; its User `validate` sets the blocked modules. The
-  company app may add its own handlers for User; all run.
+  `hub_erp_first_name_usernames`, the username; its User `validate` sets the blocked modules; its Item
+  `validate` fills `supplier_part_numbers`. The company app may add its own handlers for User or Item;
+  all run.
 - **`boot_session`, `extend_bootinfo`, `after_migrate`, `before_request`, `before_job` and
   `app_include_js` all run,** this app's first, since the company app installs after it.
 - **Templates: the last installed app wins.** This app's `templates/emails/login_with_email_link.html`
