@@ -34,7 +34,7 @@ copies it from a files-only image at build time.
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
-| `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing") |
+| `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and its Auto re-order row (see "Usage") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
@@ -197,12 +197,23 @@ run changes nothing a user set.
 | `cover_months` | 6 | Months of usage an order covers. Above 0 |
 | `usage_stock_entry_types` | one row, "Material Issue" | The Stock Entry Types that count as usage (child DocType `Usage Stock Entry Type`) |
 | `add_lead_time_demand` | off | Add the usage during an item's lead time to its reorder level |
-| `reminder_role` | "Purchase User" | The role whose users get the reminder bell |
-| `reminder_recipients` | none | The Users and Contacts who get the reminder email (child DocType `Reminder Recipient`) |
 | `pi_price_tolerance` | 5 (percent) | How far a supplier invoice price may be from the list. Not below 0 |
 
 A default goes in only where nobody decided yet: a number or check with no stored value (a saved 0 stays),
-a table with no row, an empty role. A type or role the site lacks waits for the next run (`bench migrate` or site setup).
+a table with no row. A Stock Entry Type the site lacks waits for the next run (`bench migrate` or site setup).
+
+- **"Draft Purchase Orders Ready" Notification.** The reminder is Frappe's own Notification, not a setting.
+  The first run makes it once: on Supplier Group, event Value Change of `last_order_date` (the daily job that
+  comes later sets that date when it has made a group's draft Purchase Orders), the bell ticked ("Send System
+  Notification"), the Email channel, and one recipient row, the role "Purchase User". The text links to the
+  group's draft Purchase Orders. It is a normal Notification, not a standard one, so users change it in the
+  Notification list at any time: the recipients, the CC, the text, the bell or the email, or switch it off.
+  The site default `hub_erp_draft_po_notification_made` records the first run, so a Notification a user
+  edited, renamed or deleted is never made or changed again. A site that has a Notification of that name
+  already keeps it as it is. A site without the "Purchase User" role waits for the next run.
+- **Removed: `reminder_role`, `reminder_recipients`, DocType `Reminder Recipient`.** The Notification does their job.
+  Every install and migrate deletes the two Custom Fields, the values stored for them and the DocType when the
+  site still has them (`purchasing/retired.py`). Nothing read them, so a value a site held there is dropped.
 
 ## Usage
 

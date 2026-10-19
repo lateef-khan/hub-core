@@ -3,7 +3,7 @@
 
 Buying Settings is ERPNext's own settings page. This app adds a section to it (`custom_fields.py`) for the
 purchasing jobs that follow. Each setting is the user's to change at any time. The defaults go in only
-where the user has not decided yet: a field with no stored value, an empty table, an empty role.
+where the user has not decided yet: a field with no stored value, an empty table.
 """
 
 import frappe
@@ -14,12 +14,10 @@ BUYING_SETTINGS = "Buying Settings"
 DEFAULT_USAGE_MONTHS = 6
 DEFAULT_COVER_MONTHS = 6
 DEFAULT_PI_PRICE_TOLERANCE = 5
-DEFAULT_REMINDER_ROLE = "Purchase User"
 DEFAULT_USAGE_STOCK_ENTRY_TYPE = "Material Issue"
 
 USAGE_STOCK_ENTRY_TYPES = "usage_stock_entry_types"
 USAGE_STOCK_ENTRY_TYPE_ROW = "Usage Stock Entry Type"
-REMINDER_ROLE = "reminder_role"
 
 # A value with no row in `tabSingles` is one nobody has saved yet. A saved 0 is a row, so it stays.
 SCALAR_DEFAULTS = {
@@ -48,8 +46,6 @@ def apply_defaults() -> list[str]:
 	written = [name for name, value in SCALAR_DEFAULTS.items() if _set_unsaved(name, value)]
 	if _set_usage_stock_entry_type():
 		written.append(USAGE_STOCK_ENTRY_TYPES)
-	if _set_reminder_role():
-		written.append(REMINDER_ROLE)
 	return written
 
 
@@ -81,14 +77,4 @@ def _set_usage_stock_entry_type() -> bool:
 			"stock_entry_type": DEFAULT_USAGE_STOCK_ENTRY_TYPE,
 		}
 	).db_insert()
-	return True
-
-
-def _set_reminder_role() -> bool:
-	"""Sets "Purchase User" when the role field is empty. A role the site lacks is left for the next run."""
-	if frappe.db.get_single_value(BUYING_SETTINGS, REMINDER_ROLE):
-		return False
-	if not frappe.db.exists("Role", DEFAULT_REMINDER_ROLE):
-		return False
-	frappe.db.set_single_value(BUYING_SETTINGS, REMINDER_ROLE, DEFAULT_REMINDER_ROLE)
 	return True
