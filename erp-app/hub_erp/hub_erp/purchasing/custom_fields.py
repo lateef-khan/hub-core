@@ -148,7 +148,7 @@ def buying_settings_fields() -> list[dict]:
 			"label": "PI Price Tolerance",
 			"default": "5",
 			"description": "How far, in percent, a supplier's invoice price may be from the price list and "
-			"still be accepted. " + LATER_RELEASE,
+			"still be accepted. The check of a Supplier Quotation that has a Purchase Order uses it.",
 		},
 		{
 			"fieldname": "po_excel_template",
