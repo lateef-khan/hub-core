@@ -13,6 +13,11 @@ class Refused(Exception):
 	pass
 
 
+class Row(SimpleNamespace):
+	def get(self, field, default=None):
+		return getattr(self, field, default)
+
+
 class Po:
 	"""A draft Purchase Order with the three lines of the worked example."""
 
@@ -22,9 +27,9 @@ class Po:
 		self.supplier = supplier
 		self.schedule_date = "2026-12-01"
 		self.items = [
-			SimpleNamespace(item_code="MOTOR-1", qty=10, rate=10.0, price_list_rate=10.0),
-			SimpleNamespace(item_code="BELT-9", qty=5, rate=4.0, price_list_rate=4.0),
-			SimpleNamespace(item_code="DECK-3", qty=2, rate=50.0, price_list_rate=50.0),
+			Row(item_code="MOTOR-1", qty=10, rate=10.0, price_list_rate=10.0),
+			Row(item_code="BELT-9", qty=5, rate=4.0, price_list_rate=4.0),
+			Row(item_code="DECK-3", qty=2, rate=50.0, price_list_rate=50.0),
 		]
 		self.check_permission = mock.MagicMock()
 		self.save = mock.MagicMock()
@@ -37,7 +42,7 @@ class Po:
 		self.items.remove(row)
 
 	def append(self, field, values):
-		row = SimpleNamespace(qty=0, rate=0, price_list_rate=0, **values)
+		row = Row(qty=0, rate=0, price_list_rate=0, **values)
 		self.items.append(row)
 		return row
 
@@ -205,6 +210,32 @@ def test_not_on_po_with_add_to_po_adds_a_line_and_missing_on_pi_with_remove_from
 	]
 	assert site.po.items[2].schedule_date == "2026-12-01"
 	assert result["confirmed"] is True
+
+
+def decided(row, decision):
+	result = row.get("result")
+	row.get = lambda field, default=None: {"result": result, "decision": decision}.get(field, default)
+
+
+def test_applying_again_after_a_decision_keeps_the_added_line_once_and_confirms_the_po(site):
+	sq = pi(
+		[
+			pi_row("r1", "MOTOR-1", 10, 11.0, 10, 10.0, "Price over tolerance"),
+			pi_row("r2", "BELT-9", 0, 0, 5, 4.0, "Missing on PI", "Remove from PO"),
+			pi_row("r3", "DECK-3", 2, 50.0, 2, 50.0, "Match"),
+			pi_row("r4", "FAN-2", 4, 8.0, 0, 0, "Not on PO", "Add to PO"),
+		]
+	)
+	assert apply(sq)["confirmed"] is False
+	decided(sq.items[0], "Accept")
+	result = apply(sq)
+	assert [(row.item_code, row.qty, row.rate, row.supplier_quotation_item) for row in site.po.items] == [
+		("MOTOR-1", 10, 11.0, "r1"),
+		("DECK-3", 2, 50.0, "r3"),
+		("FAN-2", 4, 8.0, "r4"),
+	]
+	assert result == {"prices": 1, "lines": 1, "open": [], "confirmed": True}
+	site.po.submit.assert_called_once()
 
 
 def test_a_po_that_would_be_left_with_no_lines_is_refused(site):

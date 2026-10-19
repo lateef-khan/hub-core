@@ -43,7 +43,8 @@ def plan_price_change(rows: list[PriceRow], rate: float, pi_date: date) -> Price
 		if (row.valid_from is None or row.valid_from < pi_date)
 		and (row.valid_upto is None or row.valid_upto >= pi_date)
 	]
-	if any(_same(row.rate, rate) for row in in_force):
+	current = max(in_force, key=lambda row: row.valid_from or date.min, default=None)
+	if current is not None and _same(current.rate, rate):
 		return None
 	later = [row.valid_from for row in rows if row.valid_from and row.valid_from > pi_date]
 	day = timedelta(days=1)

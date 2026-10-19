@@ -52,6 +52,14 @@ def test_a_price_that_is_already_the_one_in_force_writes_nothing():
 	assert module.plan_price_change([OLD], 10.0, date(2026, 11, 1)) is None
 
 
+def test_a_price_that_only_an_older_open_row_has_is_written_over_the_newest_one():
+	undated = PriceRow("IP-0", 9.0, None, None)
+	change = module.plan_price_change([undated, OLD], 9.0, date(2026, 11, 1))
+	rows = apply_change([undated, OLD], change)
+	assert price_on(rows, date(2026, 10, 31)) == 10.0
+	assert price_on(rows, date(2026, 11, 1)) == 9.0
+
+
 def test_applying_the_same_pi_twice_writes_the_price_once():
 	first = module.plan_price_change([OLD], 11.0, date(2026, 11, 1))
 	rows = apply_change([OLD], first)

@@ -58,6 +58,7 @@ def _apply(sq) -> dict:
 	price_list = price_list_for(sq.supplier)
 	check_price_list(price_list, sq.currency)
 	note = frappe._("PI {0} ({1})").format(sq.quotation_number, sq.name)
+	pi_lines = set(actions)
 	free_rows: dict[str, list] = {}
 	for row in po.get(PO_ITEMS):
 		free_rows.setdefault(row.item_code, []).append(row)
@@ -68,12 +69,13 @@ def _apply(sq) -> dict:
 		action = actions[line.name]
 		if action is Action.OPEN:
 			open_items.append(line.item_code)
-			_take_row(free_rows, line.item_code)
+			_take_row(free_rows, line, pi_lines)
 			continue
-		row = _po_row(po, free_rows, line, action)
+		row = _po_row(po, free_rows, line, action, pi_lines)
 		if action is Action.REMOVE:
-			po.remove(row)
-			changed += 1
+			if row is not None:
+				po.remove(row)
+				changed += 1
 			continue
 		before = (row.qty, row.rate)
 		if action in (Action.ACCEPT, Action.ADD):
@@ -123,14 +125,18 @@ def _draft_po(sq):
 	return po
 
 
-def _po_row(po, free_rows: dict[str, list], line: PiLine, action: Action):
-	"""The PO line a PI line is for: a new one to add, else the next one of the same item not taken yet."""
+def _po_row(po, free_rows: dict[str, list], line: PiLine, action: Action, pi_lines: set[str]):
+	"""The PO line a PI line is for: the one an earlier Apply linked to it, else for a line to add a new one,
+	else the next one of the same item no PI line has. None: a line to remove that is gone already."""
 	if action is Action.ADD:
-		return po.append(
-			PO_ITEMS, {"item_code": line.item_code, "uom": line.uom, "schedule_date": po.schedule_date}
-		)
-	row = _take_row(free_rows, line.item_code)
-	if row is None:
+		row = _linked_row(free_rows, line)
+		if row is None:
+			row = po.append(
+				PO_ITEMS, {"item_code": line.item_code, "uom": line.uom, "schedule_date": po.schedule_date}
+			)
+		return row
+	row = _take_row(free_rows, line, pi_lines)
+	if row is None and action is not Action.REMOVE:
 		raise PiApplyError(
 			frappe._("{0} is not on Purchase Order {1} any more. Run the check again.").format(
 				line.item_code, po.name
@@ -139,10 +145,26 @@ def _po_row(po, free_rows: dict[str, list], line: PiLine, action: Action):
 	return row
 
 
-def _take_row(free_rows: dict[str, list], item_code: str):
-	"""The next PO line of the item that no PI line has taken, or None."""
-	rows = free_rows.get(item_code)
-	return rows.pop(0) if rows else None
+def _take_row(free_rows: dict[str, list], line: PiLine, pi_lines: set[str]):
+	"""The PO line an earlier Apply linked to `line`, else the next one of the item that no line of this PI
+	has, or None."""
+	row = _linked_row(free_rows, line)
+	if row is None:
+		row = _pop_first(free_rows, line, lambda row: row.get("supplier_quotation_item") not in pi_lines)
+	return row
+
+
+def _linked_row(free_rows: dict[str, list], line: PiLine):
+	"""The PO line an earlier Apply linked to `line`, or None."""
+	return _pop_first(free_rows, line, lambda row: row.get("supplier_quotation_item") == line.name)
+
+
+def _pop_first(free_rows: dict[str, list], line: PiLine, wanted):
+	rows = free_rows.get(line.item_code) or []
+	row = next((row for row in rows if wanted(row)), None)
+	if row is not None:
+		rows.remove(row)
+	return row
 
 
 def _pi_line(row) -> PiLine:
