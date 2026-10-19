@@ -94,6 +94,7 @@ public sealed class EfLinkedUserStore<TContext>(TContext db) : ILinkedUserStore
         {
             row.ExternalId = linkedUser.ExternalId;
             row.Ready = linkedUser.Ready;
+            db.Entry(row).State = EntityState.Modified;
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -106,7 +107,7 @@ public sealed class EfLinkedUserStore<TContext>(TContext db) : ILinkedUserStore
             return null;
         }
 
-        if (db.ChangeTracker.Entries<LinkedUserRow>().FirstOrDefault(e => e.Entity.UserId == read.UserId && e.Entity.App == read.App) is not { } entry)
+        if (Rows.Local.FindEntryUntyped([read.UserId, read.App]) is not { } entry)
         {
             Rows.Attach(read);
             return read;

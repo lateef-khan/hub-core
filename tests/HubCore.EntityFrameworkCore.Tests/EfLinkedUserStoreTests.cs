@@ -180,6 +180,50 @@ public sealed class EfLinkedUserStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task ALinkReplacedByAnotherRequestIsSavedOverWhole()
+    {
+        var person = NewPerson();
+        await using var db = _database.Open();
+        var store = new EfLinkedUserStore<ImplementationDbContext>(db);
+        await store.SaveAsync(new LinkedUser(person, Desk, "desk-5", Ready: false), Cancel);
+        var read = (await store.GetAsync(person, Desk, Cancel))!;
+
+        await using (var other = _database.Open())
+        {
+            var otherStore = new EfLinkedUserStore<ImplementationDbContext>(other);
+            await otherStore.DeleteAsync(person, Desk, Cancel);
+            await otherStore.SaveAsync(new LinkedUser(person, Desk, "desk-7", Ready: false), Cancel);
+        }
+
+        await store.SaveAsync(read with { Ready = true }, Cancel);
+
+        await using var check = _database.Open();
+        Assert.Equal(new LinkedUser(person, Desk, "desk-5", Ready: true), await new EfLinkedUserStore<ImplementationDbContext>(check).GetAsync(person, Desk, Cancel));
+    }
+
+    [Fact]
+    public async Task ARereadRefreshesOnlyTheReplacedLinkAmongTheTrackedOnes()
+    {
+        var person = NewPerson();
+        var other = NewPerson();
+        await using var db = _database.Open();
+        var store = new EfLinkedUserStore<ImplementationDbContext>(db);
+        await store.SaveAsync(new LinkedUser(person, Desk, "d1", Ready: false), Cancel);
+        await store.SaveAsync(new LinkedUser(person, Erp, "e1", Ready: false), Cancel);
+        await store.SaveAsync(new LinkedUser(other, Desk, "d2", Ready: false), Cancel);
+
+        await using (var request = _database.Open())
+        {
+            await new EfLinkedUserStore<ImplementationDbContext>(request).SaveAsync(new LinkedUser(person, Erp, "e9", Ready: true), Cancel);
+        }
+
+        Assert.Equal(
+            [new LinkedUser(person, Desk, "d1", Ready: false), new LinkedUser(person, Erp, "e9", Ready: true)],
+            [.. (await store.ListAsync(person, Cancel)).OrderBy(l => l.App)]);
+        Assert.Equal(new LinkedUser(other, Desk, "d2", Ready: false), await store.GetAsync(other, Desk, Cancel));
+    }
+
+    [Fact]
     public async Task ALinkSavedFirstByAnotherRequestForAnUppercasePersonIdIsSavedOver()
     {
         var person = NewPerson().ToUpperInvariant();
