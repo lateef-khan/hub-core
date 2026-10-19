@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace HubCore.EntityFrameworkCore.Tests;
 
@@ -26,8 +27,8 @@ internal sealed class LinkedUserDatabase : IDisposable
         db.Database.EnsureCreated();
     }
 
-    public ImplementationDbContext Open()
-        => new(new DbContextOptionsBuilder<ImplementationDbContext>().UseSqlite(_connection).Options);
+    public ImplementationDbContext Open(params IInterceptor[] interceptors)
+        => new(new DbContextOptionsBuilder<ImplementationDbContext>().UseSqlite(_connection).AddInterceptors(interceptors).Options);
 
     public void Dispose() => _connection.Dispose();
 }

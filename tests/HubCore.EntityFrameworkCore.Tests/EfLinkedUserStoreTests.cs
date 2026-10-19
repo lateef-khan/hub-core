@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 using Xunit;
 
@@ -156,6 +157,46 @@ public sealed class EfLinkedUserStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task ALinkReplacedByAnotherRequestIsReadWithItsNewValues()
+    {
+        var person = NewPerson();
+        await using var db = _database.Open();
+        var store = new EfLinkedUserStore<ImplementationDbContext>(db);
+        await store.SaveAsync(new LinkedUser(person, Desk, "desk-5", Ready: false), Cancel);
+        Assert.NotNull(await store.GetAsync(person, Desk, Cancel));
+
+        await using (var other = _database.Open())
+        {
+            var otherStore = new EfLinkedUserStore<ImplementationDbContext>(other);
+            await otherStore.DeleteAsync(person, Desk, Cancel);
+            await otherStore.SaveAsync(new LinkedUser(person, Desk, "desk-7", Ready: false), Cancel);
+        }
+
+        var replaced = new LinkedUser(person, Desk, "desk-7", Ready: false);
+        Assert.Equal(replaced, await store.GetAsync(person, Desk, Cancel));
+        Assert.Equal([replaced], await store.ListAsync(person, Cancel));
+        Assert.Equal(replaced, await store.FindByExternalIdAsync(Desk, "desk-7", Cancel));
+        Assert.Null(await store.FindByExternalIdAsync(Desk, "desk-5", Cancel));
+    }
+
+    [Fact]
+    public async Task ALinkSavedFirstByAnotherRequestForAnUppercasePersonIdIsSavedOver()
+    {
+        var person = NewPerson().ToUpperInvariant();
+        await using var first = _database.Open();
+        var firstStore = new EfLinkedUserStore<ImplementationDbContext>(first);
+
+        // The other request saves between this save's lookup and its insert, so the insert clashes.
+        await using var second = _database.Open(new BeforeFirstSave(
+            () => firstStore.SaveAsync(new LinkedUser(person, Desk, "d1", Ready: false), Cancel)));
+        var result = await new EfLinkedUserStore<ImplementationDbContext>(second).SaveAsync(new LinkedUser(person, Desk, "d1", Ready: true), Cancel);
+
+        Assert.Equal(LinkResult.Saved, result);
+        await using var check = _database.Open();
+        Assert.Equal(new LinkedUser(person.ToLowerInvariant(), Desk, "d1", Ready: true), await new EfLinkedUserStore<ImplementationDbContext>(check).GetAsync(person, Desk, Cancel));
+    }
+
+    [Fact]
     public async Task ADeletedLinkedUserIsGoneAndTheOtherAppsStay()
     {
         var person = NewPerson();
@@ -200,4 +241,20 @@ public sealed class EfLinkedUserStoreTests : IDisposable
     }
 
     private static string NewPerson() => Guid.NewGuid().ToString();
+
+    private sealed class BeforeFirstSave(Func<Task> run) : SaveChangesInterceptor
+    {
+        private Func<Task>? _run = run;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Exchange(ref _run, null) is { } action)
+            {
+                await action();
+            }
+
+            return result;
+        }
+    }
 }

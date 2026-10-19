@@ -18,7 +18,7 @@ public sealed class EfLinkedUserStore<TContext>(TContext db) : ILinkedUserStore
     /// <inheritdoc />
     public async Task<LinkedUser?> GetAsync(string personId, string app, CancellationToken cancellationToken)
         => Guid.TryParse(personId, out var id)
-            ? ToPort(await Rows.SingleOrDefaultAsync(l => l.UserId == id && l.App == app, cancellationToken).ConfigureAwait(false))
+            ? ToPort(Track(await Rows.AsNoTracking().SingleOrDefaultAsync(l => l.UserId == id && l.App == app, cancellationToken).ConfigureAwait(false)))
             : null;
 
     /// <inheritdoc />
@@ -29,16 +29,17 @@ public sealed class EfLinkedUserStore<TContext>(TContext db) : ILinkedUserStore
             return [];
         }
 
-        var rows = await Rows.Where(l => l.UserId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var rows = await Rows.AsNoTracking().Where(l => l.UserId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        return [.. rows.Select(row => ToPort(row)!)];
+        return [.. rows.Select(row => ToPort(Track(row))!)];
     }
 
     /// <inheritdoc />
     public async Task<LinkedUser?> FindByExternalIdAsync(string app, string externalId, CancellationToken cancellationToken)
-        => ToPort(await Rows
+        => ToPort(Track(await Rows
+            .AsNoTracking()
             .SingleOrDefaultAsync(l => l.App == app && l.ExternalId == externalId, cancellationToken)
-            .ConfigureAwait(false));
+            .ConfigureAwait(false)));
 
     /// <inheritdoc />
     /// <exception cref="DbUpdateConcurrencyException">The row was read in this scope and removed before the save.</exception>
@@ -59,7 +60,7 @@ public sealed class EfLinkedUserStore<TContext>(TContext db) : ILinkedUserStore
             Forget(ex);
 
             if (await FindByExternalIdAsync(linkedUser.App, linkedUser.ExternalId, cancellationToken).ConfigureAwait(false) is { } holder
-                && holder.PersonId != linkedUser.PersonId)
+                && Guid.Parse(holder.PersonId) != personId)
             {
                 return LinkResult.TakenByAnotherPerson;
             }
@@ -96,6 +97,25 @@ public sealed class EfLinkedUserStore<TContext>(TContext db) : ILinkedUserStore
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private LinkedUserRow? Track(LinkedUserRow? read)
+    {
+        if (read is null)
+        {
+            return null;
+        }
+
+        if (db.ChangeTracker.Entries<LinkedUserRow>().FirstOrDefault(e => e.Entity.UserId == read.UserId && e.Entity.App == read.App) is not { } entry)
+        {
+            Rows.Attach(read);
+            return read;
+        }
+
+        entry.OriginalValues.SetValues(read);
+        entry.CurrentValues.SetValues(read);
+        entry.State = EntityState.Unchanged;
+        return entry.Entity;
     }
 
     private static void Forget(DbUpdateException failed)
