@@ -54,7 +54,10 @@ def apply_defaults() -> list[str]:
 
 
 def _set_unsaved(fieldname: str, value) -> bool:
-	if frappe.db.get_value("Singles", {"doctype": BUYING_SETTINGS, "field": fieldname}, "field"):
+	# `tabSingles` has no `creation` column, so the read must not use the default order.
+	if frappe.db.get_value(
+		"Singles", {"doctype": BUYING_SETTINGS, "field": fieldname}, "field", order_by=None
+	):
 		return False
 	frappe.db.set_single_value(BUYING_SETTINGS, fieldname, value)
 	return True
