@@ -37,7 +37,12 @@ JOB_ID = "hub_erp_make_drafts"
 def make_due_drafts() -> int:
 	"""The daily job. Returns how many draft Purchase Orders it made or added lines to."""
 	today = getdate(nowdate())
-	groups = frappe.get_all(SUPPLIER_GROUP, filters={"next_order_date": ["<=", today]}, pluck="name")
+	# Frappe reads an empty date as 0001-01-01 in a "<=" filter, so a group with no order cycle needs the "is set".
+	groups = frappe.get_all(
+		SUPPLIER_GROUP,
+		filters=[["next_order_date", "is", "set"], ["next_order_date", "<=", today]],
+		pluck="name",
+	)
 	if not groups:
 		return 0
 	reason = refusal()

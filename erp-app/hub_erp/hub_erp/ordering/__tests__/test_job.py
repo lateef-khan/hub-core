@@ -123,7 +123,10 @@ def test_the_run_refuses_with_no_stock_warehouse(site):
 def test_the_daily_job_runs_the_groups_whose_order_day_has_come(site):
 	site.frappe.get_all.return_value = ["Dyaco", "Others"]
 	assert module.make_due_drafts() == 2
-	assert site.frappe.get_all.call_args.kwargs["filters"] == {"next_order_date": ["<=", TODAY]}
+	assert site.frappe.get_all.call_args.kwargs["filters"] == [
+		["next_order_date", "is", "set"],
+		["next_order_date", "<=", TODAY],
+	]
 	assert site.frappe.db.commit.call_count == 2
 
 
