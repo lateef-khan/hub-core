@@ -3,8 +3,8 @@
 nothing. They are Odoo's no-variant attributes (`product.template.attribute.line` of an attribute with
 `create_variant='no_variant'`): descriptive values on a part that make no variants.
 
-- Item `spec_attributes` (Item Spec Attribute: `attribute` and `attribute_value`), in the Details tab after the
-  barcodes. Item's own `attributes` table is the variant table and is not touched.
+- Item `spec_attributes` (Item Spec Attribute: `attribute` and `attribute_value`), at the end of the Details tab,
+  after the description. Item's own `attributes` table is the variant table and is not touched.
 - Item Group `spec_attributes` (Item Group Spec Attribute: `attribute`): the attributes every Item of the group
   and of its sub-groups is expected to have (`expected.py`). It is a setting: users change it at any time.
 
@@ -21,12 +21,14 @@ from hub_erp.spec_attributes.expected import SPEC_ATTRIBUTES
 ERPNEXT_APP = "erpnext"
 ITEM = "Item"
 ITEM_GROUP = "Item Group"
-# The last field of Item's Details tab, before the Inventory tab opens.
-ITEM_ANCHOR = "barcodes"
+# The last field of Item's Details tab, before the Accounting tab opens. The Item table goes in that field's
+# section with no Section Break of its own: Frappe moves a custom Section Break after the next field that is
+# not a Section Break, and there that is the Accounting Tab Break, so the section would open the Accounting tab.
+ITEM_ANCHOR = "description"
 
 
 def apply_spec_attributes() -> None:
-	"""The `after_install` and `after_migrate` hook: makes the two tables, each in a section of its own."""
+	"""The `after_install` and `after_migrate` hook: makes the two tables, Item Group's in a section of its own."""
 	if ERPNEXT_APP not in frappe.get_installed_apps():
 		return
 	create_custom_fields(
@@ -36,7 +38,7 @@ def apply_spec_attributes() -> None:
 					"Item Spec Attribute",
 					"The values of this part that make no variants, such as a size or a color. "
 					"The Item Attribute says which values are allowed.",
-				),
+				)[1:],
 				ITEM_ANCHOR,
 			),
 			ITEM_GROUP: after(
