@@ -36,6 +36,11 @@ export function pageKey(filters, sorting, pageSize) {
 	return [ROOT, "page", clean, clean.compare_with ? {} : sortArgs(sorting), pageSize];
 }
 
+// Whether a `pageKey` is a compare's.
+export function isCompareKey(key) {
+	return !!(key && key[2] && key[2].compare_with);
+}
+
 // The part of the filters `get_children` reads: Item Group, Search and the filters of other apps choose the top
 // rows only. The rows under a row depend on the warehouse the stock is counted in, and on Show disabled.
 export function childFilters(filters) {

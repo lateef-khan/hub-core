@@ -135,7 +135,7 @@ import { FlexRender, columnSizingFeature, rowSortingFeature, tableFeatures, useT
 import { numberText, visibleColumns } from "./columns.js";
 import { CHANGES, CHANGE_COLUMN, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
 import { needsNextPage, nextPageParam } from "./paging.js";
-import { childFilters, childrenKey, cleanFilters, pageKey, sortArgs } from "./query_keys.js";
+import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey, sortArgs } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
 
 // `store` is shared with the Desk page: its filter controls write `filters` and the Rows per call dialog writes
@@ -187,8 +187,9 @@ const query = useInfiniteQuery({
 	},
 	getNextPageParam: nextPageParam,
 	staleTime: FRESH_MS,
-	// While another filter or sort loads, the rows on screen stay. Not in a compare: they would not be its rows.
-	placeholderData: (previous) => (comparing.value ? undefined : previous),
+	// While another filter or sort loads, the rows on screen stay. Not into or out of a compare: they would not be its rows.
+	placeholderData: (previous, previousQuery) =>
+		comparing.value || isCompareKey(previousQuery?.queryKey) ? undefined : previous,
 });
 
 const pages = computed(() => query.data.value?.pages || []);

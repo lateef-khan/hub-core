@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hashKey } from "@tanstack/query-core";
-import { childFilters, childrenKey, cleanFilters, pageKey, sortArgs } from "../query_keys.js";
+import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey, sortArgs } from "../query_keys.js";
 
 const same = (a, b) => expect(hashKey(a)).toBe(hashKey(b));
 const different = (a, b) => expect(hashKey(a)).not.toBe(hashKey(b));
@@ -83,5 +83,14 @@ describe("a compare", () => {
 
 	it("still sorts the plain list of a BOM", () => {
 		different(pageKey({ bom: "B" }, [], 100), pageKey({ bom: "B" }, [{ id: "item_name", desc: false }], 100));
+	});
+});
+
+describe("isCompareKey", () => {
+	it("is true only for the key of a compare", () => {
+		expect(isCompareKey(pageKey({ bom: "B2", compare_with: "B1" }, [], 100))).toBe(true);
+		expect(isCompareKey(pageKey({ bom: "B2" }, [], 100))).toBe(false);
+		expect(isCompareKey(pageKey({ compare_with: "B1" }, [], 100))).toBe(false);
+		expect(isCompareKey(undefined)).toBe(false);
 	});
 });
