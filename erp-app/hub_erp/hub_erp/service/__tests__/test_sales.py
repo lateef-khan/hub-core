@@ -180,19 +180,6 @@ def test_a_credit_note_for_a_plan_voids_that_plan(site):
 	assert site.coverage.void_by_source.call_args.args[:2] == ("Sales Invoice", "SINV-1")
 	assert site.coverage.void_by_source.call_args.kwargs == {
 		"coverage_item": "PLAN-2Y",
-		"serial_no": None,
-		"source_detail": None,
-	}
-
-
-def test_a_credit_note_for_one_of_two_plan_lines_voids_only_the_plan_of_its_unit(site):
-	credit = document(
-		"Sales Invoice", [line("PLAN-2Y", covers_serial_no="SN-1")], is_return=1, return_against="SINV-1"
-	)
-	module.on_sales_invoice_submit(credit)
-	assert site.coverage.void_by_source.call_args.kwargs == {
-		"coverage_item": "PLAN-2Y",
-		"serial_no": "SN-1",
 		"source_detail": None,
 	}
 
@@ -236,41 +223,6 @@ def test_a_stock_return_invoice_voids_the_units_it_takes_back(site):
 def test_cancelling_a_document_voids_the_coverage_it_made(site):
 	module.on_cancel(document("Delivery Note"))
 	assert site.coverage.void_by_source.call_args.args[:2] == ("Delivery Note", "DOC-1")
-
-
-def sale_state(site, docstatus=1, credit_rows=()):
-	"""The source's docstatus, and the submitted credit note rows: (credit note, the invoice line it returns)."""
-	site.frappe.db.get_value.side_effect = lambda doctype, name, field: docstatus
-	site.frappe.get_all.side_effect = lambda doctype, filters, **_: [
-		credit for credit, line in credit_rows if line == filters["sales_invoice_item"]
-	]
-
-
-def test_a_draft_of_a_cancelled_invoice_may_not_be_submitted(site):
-	sale_state(site, docstatus=2)
-	assert (
-		module.ended_source("Sales Invoice", "SINV-1", "SII-1", "PLAN-2Y")
-		== "Sales Invoice SINV-1 was cancelled."
-	)
-
-
-def test_with_two_plans_on_an_invoice_only_the_refunded_line_draft_is_refused(site):
-	sale_state(site, credit_rows=[("CN-1", "SII-1")])
-	assert module.ended_source("Sales Invoice", "SINV-1", "SII-1", "PLAN-2Y") == (
-		"its plan line for PLAN-2Y on Sales Invoice SINV-1 was refunded on Sales Invoice CN-1."
-	)
-	assert module.ended_source("Sales Invoice", "SINV-1", "SII-2", "PLAN-2Y") is None
-
-
-def test_a_price_change_credit_note_leaves_an_amended_standard_coverage_free_to_submit(site):
-	sale_state(site, credit_rows=[("CN-1", "SII-1")])
-	assert module.ended_source("Sales Invoice", "SINV-1", "SII-1", "TREADMILL") is None
-
-
-def test_a_draft_of_a_live_sale_may_be_submitted(site):
-	sale_state(site)
-	assert module.ended_source("Sales Invoice", "SINV-1", "SII-1", "PLAN-2Y") is None
-	assert module.ended_source(None, None, None, "PLAN-2Y") is None
 
 
 def test_each_coverage_names_the_line_that_made_it(site):

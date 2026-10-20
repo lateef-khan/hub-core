@@ -129,18 +129,18 @@ def void_by_source(
 	source_name: str,
 	reason: str,
 	coverage_item: str | None = None,
-	serial_no: str | None = None,
 	source_detail: str | None = None,
 ) -> list[str]:
-	"""Voids the submitted coverage a document made, or only the part of it for `coverage_item`, `serial_no`
-	and the document's line `source_detail`."""
+	"""Voids the submitted coverage a document made, or only the part of it for `coverage_item` and the
+	document's line `source_detail`. The drafts it matches never became coverage: they are deleted, and Frappe
+	keeps them in Deleted Document."""
 	filters = {"source_doctype": source_doctype, "source_name": source_name}
 	if coverage_item:
 		filters["coverage_item"] = coverage_item
-	if serial_no:
-		filters["serial_no"] = serial_no
 	if source_detail:
 		filters["source_detail"] = source_detail
+	for name in frappe.get_all(WARRANTY_COVERAGE, filters={**filters, "docstatus": 0}, pluck="name"):
+		frappe.delete_doc(WARRANTY_COVERAGE, name, ignore_permissions=True)
 	return _void_all(filters, reason)
 
 

@@ -1142,14 +1142,17 @@ deleted, and Amend works.
 - The unit is covered until the **latest** end date of its coverage. Two coverages never add up.
 - A **sales return** (a Delivery Note return, or a Sales Invoice return that updates stock) voids every coverage of the
   units it takes back, standard and plan (Q7 of the design: a refund ends the coverage). A credit note for a plan line voids the plan coverage
-  that line made (its `sales_invoice_item` is the coverage's `source_detail`), of the unit in its `covers_serial_no`.
+  that line made: a credit row's `sales_invoice_item` (ERPNext fills it when the credit note is made from the invoice) is the
+  coverage's `source_detail`. A credit row with no `sales_invoice_item` (a credit note typed by hand) refunds **every** plan of
+  that Item on the invoice, whatever unit it covers.
   A unit that was not returned keeps its coverage when it changes hands: coverage follows the serial.
   Cancelling the return does not bring the coverage back; amend the voided coverage.
-- **Cancelling** a Delivery Note or a Sales Invoice voids the coverage it made. A draft coverage it made is kept (nothing is
-  deleted), but its submit is refused with the name of the cancelled document. So is the submit of a plan's draft after a credit
-  note refunds the very line that made it; another plan line on the same invoice still submits. A credit note never refuses
-  the submit of a standard coverage (a price change, then an amended coverage, still submits). The desk's "Cancel All" dialog leaves Warranty Coverage out (`auto_cancel_exempted_doctypes`),
-  since the cancel voids it with a reason.
+- **Cancelling** a Delivery Note or a Sales Invoice voids the coverage it made. The desk's "Cancel All" dialog leaves Warranty
+  Coverage out (`auto_cancel_exempted_doctypes`), since the cancel voids it with a reason.
+- **Drafts.** A submitted coverage is never deleted; it is voided with a reason. A *draft* coverage never became coverage: when
+  its document is cancelled, or a credit note refunds its plan line (by the same rule as above, so a row with no
+  `sales_invoice_item` takes every draft of that plan on the invoice), the draft is deleted. Frappe keeps it in **Deleted
+  Document**, where it can be restored.
 - A coverage is made by the system whatever the user's rights are, so a Stock User's delivery still makes it.
 
 **The Serial No copy** (`coverage.restamp`). After every coverage change, after every Stock Ledger Entry of the serial (a
@@ -1167,7 +1170,7 @@ delivery) gets its dates back.
 | --- | --- |
 | `resolve(serial_no, on_date=None)` | A `CoverageAnswer`: `parts_covered_until`, `labor_covered_until`, `parts_covered`, `labor_covered` on that day, and the names of the coverages that cover it. Only submitted coverage that has started counts. Every screen uses this one rule |
 | `register(*, coverage_item, start_date, serial_no=None, customer=None, parts_end_date=None, labor_end_date=None, source_doctype=None, source_name=None, source_detail=None, submit=True)` | Makes a coverage and returns its name, for example from the sync of another system's invoices. With `submit=False` it stays a draft |
-| `void(name, reason)`, `void_serial(serial_no, reason)`, `void_by_source(source_doctype, source_name, reason, coverage_item=None, serial_no=None, source_detail=None)` | Cancels coverage with a reason |
+| `void(name, reason)`, `void_serial(serial_no, reason)`, `void_by_source(source_doctype, source_name, reason, coverage_item=None, source_detail=None)` | Cancels coverage with a reason. `void_by_source` also deletes the matching drafts |
 | `move(from_serial, to_serial, reason, source_doctype=None, source_name=None)` | A replacement unit takes over the coverage of the unit it replaces, with the **same end dates**; the old coverage is voided. The new coverage's source is the given document (empty when none). The RMA that follows uses it |
 
 **The start date hook.** A company that starts the warranty some other day names a function in its `hooks.py`:

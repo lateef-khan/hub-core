@@ -7,7 +7,6 @@ from frappe.utils import getdate, nowdate
 
 from hub_erp.service import rule
 from hub_erp.service.coverage import item_values, restamp
-from hub_erp.service.sales import ended_source
 
 
 class WarrantyCoverage(Document):
@@ -52,9 +51,6 @@ class WarrantyCoverage(Document):
 	def before_submit(self):
 		if not self.serial_no:
 			frappe.throw(_("Set the Serial No of the unit before submitting: a coverage is for one unit."))
-		ended = ended_source(self.source_doctype, self.source_name, self.source_detail, self.coverage_item)
-		if ended:
-			frappe.throw(_("This coverage cannot be submitted: {0}").format(ended))
 
 	def on_submit(self):
 		restamp(self.serial_no)

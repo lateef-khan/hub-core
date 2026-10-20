@@ -12,13 +12,23 @@ TODAY = date(2026, 10, 20)
 
 
 def coverage_row(
-	name, docstatus=1, start=date(2026, 1, 1), parts=date(2027, 1, 1), labor=None, customer="Acme"
+	name,
+	docstatus=1,
+	start=date(2026, 1, 1),
+	parts=date(2027, 1, 1),
+	labor=None,
+	customer="Acme",
+	coverage_item="TREADMILL",
+	source_detail=None,
 ):
 	return SimpleNamespace(
 		name=name,
 		docstatus=docstatus,
 		serial_no="SN-1",
-		coverage_item="TREADMILL",
+		coverage_item=coverage_item,
+		source_doctype="Sales Invoice",
+		source_name="SINV-1",
+		source_detail=source_detail,
 		customer=customer,
 		start_date=start,
 		parts_end_date=parts,
@@ -51,7 +61,12 @@ def site():
 		wanted = (
 			filters["docstatus"][1] if isinstance(filters["docstatus"], tuple) else (filters["docstatus"],)
 		)
-		rows = [row for row in site.rows if row.docstatus in wanted]
+		rows = [
+			row
+			for row in site.rows
+			if row.docstatus in wanted
+			and all(getattr(row, field) == value for field, value in filters.items() if field != "docstatus")
+		]
 		return [getattr(row, pluck) for row in rows] if pluck else rows
 
 	with (
@@ -162,12 +177,53 @@ def test_a_company_that_starts_the_replacement_again_gets_dates_from_the_item(si
 	assert kwargs["source_name"] is None
 
 
-def test_voiding_a_document_coverage_keeps_its_drafts_and_cancels_the_submitted(site):
+def deleted(site):
+	return [call.args[1] for call in site.frappe.delete_doc.call_args_list]
+
+
+def test_cancelling_a_document_deletes_its_drafts_and_voids_the_submitted(site):
 	site.rows = [coverage_row("WC-1"), coverage_row("WC-2", docstatus=0)]
 	with mock.patch.object(module, "void") as void:
 		assert module.void_by_source("Sales Invoice", "SINV-1", "Cancelled") == ["WC-1"]
-	site.frappe.delete_doc.assert_not_called()
+	assert deleted(site) == ["WC-2"]
 	void.assert_called_once_with("WC-1", "Cancelled")
+
+
+def plans_on_one_invoice():
+	return [
+		coverage_row("WC-1", coverage_item="PLAN-2Y", source_detail="SII-1"),
+		coverage_row("WC-2", coverage_item="PLAN-2Y", source_detail="SII-2"),
+		coverage_row("WC-3", docstatus=0, coverage_item="PLAN-2Y", source_detail="SII-3"),
+		coverage_row("WC-4", docstatus=0, coverage_item="PLAN-2Y", source_detail="SII-4"),
+		coverage_row("WC-5", coverage_item="TREADMILL", source_detail="SII-5"),
+	]
+
+
+def test_a_refunded_plan_line_deletes_only_its_own_draft(site):
+	site.rows = plans_on_one_invoice()
+	with mock.patch.object(module, "void") as void:
+		assert module.void_by_source("Sales Invoice", "SINV-1", "Refunded", "PLAN-2Y", "SII-3") == []
+	assert deleted(site) == ["WC-3"]
+	void.assert_not_called()
+
+
+def test_a_refunded_plan_line_voids_only_its_own_coverage(site):
+	site.rows = plans_on_one_invoice()
+	with mock.patch.object(module, "void") as void:
+		assert module.void_by_source("Sales Invoice", "SINV-1", "Refunded", "PLAN-2Y", "SII-1") == ["WC-1"]
+	assert deleted(site) == []
+	void.assert_called_once_with("WC-1", "Refunded")
+
+
+def test_a_credit_row_with_no_invoice_line_refunds_every_plan_of_that_item(site):
+	site.rows = plans_on_one_invoice()
+	with mock.patch.object(module, "void") as void:
+		assert module.void_by_source("Sales Invoice", "SINV-1", "Refunded", "PLAN-2Y", None) == [
+			"WC-1",
+			"WC-2",
+		]
+	assert deleted(site) == ["WC-3", "WC-4"]
+	assert [call.args[0] for call in void.call_args_list] == ["WC-1", "WC-2"]
 
 
 def test_the_daily_job_ends_old_coverage_and_restamps_the_unit(site):

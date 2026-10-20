@@ -11,10 +11,11 @@
   line's `covers_serial_no`, or of the one unit on the invoice. With no unit it is a draft for a person to
   finish. One plan line covers one unit: sell two plans as two lines.
 - A sales return (a Delivery Note return, or a Sales Invoice return that updates stock) voids every coverage
-  of the units it takes back. A credit note for a plan line voids that plan of the unit the line covers. A
+  of the units it takes back. A credit note for a plan line voids the plan coverage that
+  line made (`source_detail`), or, for a row with no invoice line, every plan of that Item on the invoice. A
   second owner of a unit that was not returned keeps the coverage: it follows the serial.
-- Cancelling a document voids the coverage it made. A draft it made stays, but can no longer be submitted;
-  nor can the draft of a plan a credit note refunded (`ended_source`).
+- Cancelling a document voids the coverage it made. The draft coverage it made, or that a refunded plan line
+  made, is deleted (`coverage.void_by_source`).
 """
 
 import frappe
@@ -29,7 +30,6 @@ from hub_erp.service.start_date import PLAN, STANDARD, start_date_for
 WARRANTY_COVERAGE = "Warranty Coverage"
 DELIVERY_NOTE = "Delivery Note"
 SALES_INVOICE = "Sales Invoice"
-SALES_INVOICE_ITEM = "Sales Invoice Item"
 DELIVERY_NOTE_ITEM = "Delivery Note Item"
 PACKED_ITEM = "Packed Item"
 
@@ -64,29 +64,6 @@ def on_cancel(doc, method=None) -> None:
 	"""The `on_cancel` hook of Delivery Note and Sales Invoice: the coverage the document made is void."""
 	coverage.void_by_source(
 		doc.doctype, doc.name, _("{0} {1} was cancelled").format(_(doc.doctype), doc.name)
-	)
-
-
-def ended_source(source_doctype, source_name, source_detail, coverage_item) -> str | None:
-	"""Why a coverage made by a sale may no longer be submitted: the sale was cancelled, or a credit note
-	refunded the plan line that made it (`source_detail`). None: it may be."""
-	if source_doctype not in (DELIVERY_NOTE, SALES_INVOICE) or not source_name:
-		return None
-	if frappe.db.get_value(source_doctype, source_name, "docstatus") == 2:
-		return _("{0} {1} was cancelled.").format(_(source_doctype), source_name)
-	if source_doctype != SALES_INVOICE or not source_detail:
-		return None
-	if not coverage.item_values(coverage_item).is_warranty_plan:
-		return None
-	refunds = frappe.get_all(
-		SALES_INVOICE_ITEM,
-		filters={"parenttype": SALES_INVOICE, "sales_invoice_item": source_detail, "docstatus": 1},
-		pluck="parent",
-	)
-	if not refunds:
-		return None
-	return _("its plan line for {0} on {1} {2} was refunded on {1} {3}.").format(
-		coverage_item, _(SALES_INVOICE), source_name, refunds[0]
 	)
 
 
@@ -235,7 +212,6 @@ def _void_refunded_plans(doc) -> None:
 			doc.return_against,
 			reason,
 			coverage_item=row.item_code,
-			serial_no=row.get("covers_serial_no"),
 			source_detail=row.get("sales_invoice_item"),
 		)
 
