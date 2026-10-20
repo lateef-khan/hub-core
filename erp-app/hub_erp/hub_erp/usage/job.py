@@ -1,13 +1,14 @@
 # License: MIT
-"""The usage job: writes each stock item's monthly usage from the Stock Ledger, and its reorder level and
-quantity into the Item's own Item Reorder table (`reorder.py`).
+"""The usage job: writes each stock item's monthly usage from the Stock Ledger, and, in the reorder mode
+"Monthly usage", its reorder level and quantity into the Item's own Item Reorder table (`reorder.py`). In the
+mode "ERPNext default" it writes the usage only and leaves every Item Reorder row as the user has it.
 
 It runs once a day (`hooks.py`), and the "Recompute usage" button on Buying Settings runs the same
 function in the background. An item with no outflow in the window gets 0 and 0. Only an item whose
 values change is written, and its `modified` stays as it was.
 
-An item past its End of Life is left alone. A retiring item (Allow Purchase off) keeps its usage, but the
-job deletes the Purchase row it keeps for it, since ERPNext would otherwise reorder it (see
+An item past its End of Life is left alone. A retiring item (Allow Purchase off) keeps its usage; in the reorder mode "Monthly
+usage" the job also deletes the Purchase row it keeps for it, since ERPNext would otherwise reorder it (see
 `retiring/rule.py`).
 """
 
@@ -56,8 +57,9 @@ def recompute_usage() -> int:
 			update_modified=False,
 		)
 		written.add(item.name)
-	buying = {name: usage for name, usage in usages.items() if name not in retiring}
-	written |= sync_reorder_rows(settings.stock_warehouse, buying, retiring)
+	if settings.reorder_from_usage:
+		buying = {name: usage for name, usage in usages.items() if name not in retiring}
+		written |= sync_reorder_rows(settings.stock_warehouse, buying, retiring)
 	return len(written)
 
 

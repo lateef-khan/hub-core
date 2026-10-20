@@ -123,11 +123,11 @@ after_migrate = [
 # free stock, and its `before_update_after_submit` hook refuses what ERPNext's Update Items adds beyond it.
 # The usage and ordering jobs below leave a retiring part, and one past its End of Life, alone.
 
-# The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a
-# day. Buying Settings has a "Recompute usage" button that runs the same function in the background.
+# The usage job (usage/) writes each stock item's monthly usage from the Stock Ledger once a day, and, in the
+# reorder mode "Monthly usage", its reorder level. Buying Settings has a "Recompute usage" button that runs the same function in the background.
 #
 # The ordering job (ordering/) makes the draft Purchase Orders of each Supplier Group whose next order date has
-# come, from the Item Reorder rows the usage job keeps. The "Make drafts now" button on Supplier Group runs
+# come, from the Item Reorder rows (typed by hand, or kept by the usage job). The "Make drafts now" button on Supplier Group runs
 # it for one group in the background.
 scheduler_events = {"daily": ["hub_erp.usage.job.recompute_usage", "hub_erp.ordering.job.make_due_drafts"]}
 

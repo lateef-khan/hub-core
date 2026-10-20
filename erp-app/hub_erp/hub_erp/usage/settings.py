@@ -3,7 +3,13 @@
 
 import frappe
 
-from hub_erp.purchasing.settings import BUYING_SETTINGS, DEFAULT_COVER_MONTHS, DEFAULT_USAGE_MONTHS
+from hub_erp.purchasing.settings import (
+	BUYING_SETTINGS,
+	DEFAULT_COVER_MONTHS,
+	DEFAULT_REORDER_MODE,
+	DEFAULT_USAGE_MONTHS,
+	REORDER_MODE_USAGE,
+)
 from hub_erp.usage.types.stock_warehouse import StockWarehouse
 from hub_erp.usage.types.usage_settings import UsageSettings
 
@@ -16,6 +22,7 @@ def read_usage_settings() -> UsageSettings:
 		add_lead_time_demand=bool(settings.add_lead_time_demand),
 		stock_entry_types=tuple(row.stock_entry_type for row in settings.usage_stock_entry_types or []),
 		stock_warehouse=_stock_warehouse(settings.stock_warehouse),
+		reorder_from_usage=(settings.reorder_mode or DEFAULT_REORDER_MODE) == REORDER_MODE_USAGE,
 	)
 
 

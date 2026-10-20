@@ -13,7 +13,7 @@ when stock and what is on the way do not cover it: it drives `available + in_tra
 point is never below 0. So a part with no usage (order point 0) is ordered exactly when a backorder is not
 covered, and one that is covered (a backorder of 10, nothing on hand, 70 on the way, order point 60) is not.
 
-When due, the quantity is `cover_months` of usage (the Item Reorder row's quantity) plus the uncovered
+When due, the quantity is the Item Reorder row's quantity (typed, or `cover_months` of usage) plus the uncovered
 backorder (the part that stock and what is on the way do not cover), raised to the supplier's minimum, and to a whole unit when the UOM cannot be split.
 """
 
