@@ -1131,18 +1131,22 @@ deleted, and Amend works.
 - A **Delivery Note** makes one standard coverage for each serial it delivers whose Item has a warranty period or a labor
   period, when `warranty_starts_on` is Delivery date. A **Sales Invoice** that updates stock does the same. A Sales Invoice
   that does not update stock does it for the serials on the Delivery Notes it bills, when the setting is Invoice date (a line
-  billed for part of a Delivery Note line takes that many units, the ones without coverage first). The start is the posting date of
-  the document that makes it. The parts of a Product Bundle (Packed Items) count.
+  billed for part of a Delivery Note line takes that many units, the ones without coverage first). With Invoice date, a Delivery
+  Note made from an invoice billed before it makes the coverage of those lines, from that invoice's posting date. Otherwise the
+  start is the posting date of the document that makes it. The parts of a Product Bundle (Packed Items) count.
 - A **plan line** (an Item with `is_warranty_plan`) on a Sales Invoice makes a plan coverage of the unit in `covers_serial_no`, or,
   when that is empty, of the one unit on the invoice. It starts when the unit's standard warranty started (else on the invoice
   date). With no unit, or with more than one, it is a **draft** with no serial for a person to finish. One plan line covers one unit:
   sell two plans as two lines.
 - The unit is covered until the **latest** end date of its coverage. Two coverages never add up.
 - A **sales return** (a Delivery Note return, or a Sales Invoice return that updates stock) voids every coverage of the
-  units it takes back, standard and plan (Q7 of the design: a refund ends the coverage). A credit note for a plan line voids that plan.
+  units it takes back, standard and plan (Q7 of the design: a refund ends the coverage). A credit note for a plan line voids that plan of the unit
+  in the line's `covers_serial_no` (all of that plan on the invoice when it is empty).
   A unit that was not returned keeps its coverage when it changes hands: coverage follows the serial.
   Cancelling the return does not bring the coverage back; amend the voided coverage.
-- **Cancelling** a Delivery Note or a Sales Invoice voids the coverage it made.
+- **Cancelling** a Delivery Note or a Sales Invoice voids the coverage it made, and deletes the draft coverage it made (a
+  draft never became coverage). The desk's "Cancel All" dialog leaves Warranty Coverage out (`auto_cancel_exempted_doctypes`),
+  since the cancel voids it with a reason.
 - A coverage is made by the system whatever the user's rights are, so a Stock User's delivery still makes it.
 
 **The Serial No copy** (`coverage.restamp`). After every coverage change, after every Stock Ledger Entry of the serial (a
@@ -1160,8 +1164,8 @@ delivery) gets its dates back.
 | --- | --- |
 | `resolve(serial_no, on_date=None)` | A `CoverageAnswer`: `parts_covered_until`, `labor_covered_until`, `parts_covered`, `labor_covered` on that day, and the names of the coverages that cover it. Only submitted coverage that has started counts. Every screen uses this one rule |
 | `register(*, coverage_item, start_date, serial_no=None, customer=None, parts_end_date=None, labor_end_date=None, source_doctype=None, source_name=None, submit=True)` | Makes a coverage and returns its name, for example from the sync of another system's invoices. With `submit=False` it stays a draft |
-| `void(name, reason)`, `void_serial(serial_no, reason)`, `void_by_source(source_doctype, source_name, reason)` | Cancels coverage with a reason |
-| `move(from_serial, to_serial, reason, source_doctype=None, source_name=None)` | A replacement unit takes over the coverage of the unit it replaces, with the **same end dates**; the old coverage is voided. The RMA that follows uses it |
+| `void(name, reason)`, `void_serial(serial_no, reason)`, `void_by_source(source_doctype, source_name, reason, coverage_item=None, serial_no=None)` | Cancels coverage with a reason. `void_by_source` also deletes the drafts the document made |
+| `move(from_serial, to_serial, reason, source_doctype=None, source_name=None)` | A replacement unit takes over the coverage of the unit it replaces, with the **same end dates**; the old coverage is voided. The new coverage's source is the given document (empty when none). The RMA that follows uses it |
 
 **The start date hook.** A company that starts the warranty some other day names a function in its `hooks.py`:
 

@@ -84,6 +84,10 @@ doc_events = {
 	"*": {"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit"},
 }
 
+# The desk's "Cancel All" dialog of a Delivery Note or Sales Invoice leaves out the Warranty Coverage it made: a
+# coverage needs a void reason, and the document's own `on_cancel` above voids it with one.
+auto_cancel_exempted_doctypes = ["Warranty Coverage"]
+
 # Purchasing (purchasing/): the Supplier Quotation form gets an "Apply" button for a supplier's PI, the
 # Purchase Order form gets a "Send to supplier" button, and the list and form show "Sent" for a draft that
 # was sent. Frappe loads a DocType's list script from each app in install order, so this one runs after

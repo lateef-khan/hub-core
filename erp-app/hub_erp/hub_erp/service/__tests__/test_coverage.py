@@ -46,12 +46,13 @@ def serial(**values):
 def site():
 	site = mock.Mock(rows=[], serial=serial(), written={})
 
-	def get_all(doctype, filters=None, **_):
+	def get_all(doctype, filters=None, pluck=None, **_):
 		assert doctype == module.WARRANTY_COVERAGE
 		wanted = (
 			filters["docstatus"][1] if isinstance(filters["docstatus"], tuple) else (filters["docstatus"],)
 		)
-		return [row for row in site.rows if row.docstatus in wanted]
+		rows = [row for row in site.rows if row.docstatus in wanted]
+		return [getattr(row, pluck) for row in rows] if pluck else rows
 
 	with (
 		mock.patch.object(module, "frappe") as frappe,
@@ -157,8 +158,16 @@ def test_a_company_that_starts_the_replacement_again_gets_dates_from_the_item(si
 	assert kwargs["start_date"] == date(2026, 10, 1)
 	assert kwargs["parts_end_date"] is None
 	assert kwargs["labor_end_date"] is None
-	assert kwargs["source_doctype"] == module.WARRANTY_COVERAGE
-	assert kwargs["source_name"] == "WC-1"
+	assert kwargs["source_doctype"] is None
+	assert kwargs["source_name"] is None
+
+
+def test_voiding_a_document_coverage_deletes_its_drafts_and_cancels_the_submitted(site):
+	site.rows = [coverage_row("WC-1"), coverage_row("WC-2", docstatus=0)]
+	with mock.patch.object(module, "void") as void:
+		assert module.void_by_source("Sales Invoice", "SINV-1", "Cancelled") == ["WC-1"]
+	site.frappe.delete_doc.assert_called_once_with(module.WARRANTY_COVERAGE, "WC-2", ignore_permissions=True)
+	void.assert_called_once_with("WC-1", "Cancelled")
 
 
 def test_the_daily_job_ends_old_coverage_and_restamps_the_unit(site):

@@ -177,7 +177,42 @@ def test_a_credit_note_for_a_plan_voids_that_plan(site):
 	module.on_sales_invoice_submit(credit)
 	site.coverage.void_by_source.assert_called_once()
 	assert site.coverage.void_by_source.call_args.args[:2] == ("Sales Invoice", "SINV-1")
-	assert site.coverage.void_by_source.call_args.kwargs == {"coverage_item": "PLAN-2Y"}
+	assert site.coverage.void_by_source.call_args.kwargs == {"coverage_item": "PLAN-2Y", "serial_no": None}
+
+
+def test_a_credit_note_for_one_of_two_plan_lines_voids_only_the_plan_of_its_unit(site):
+	credit = document(
+		"Sales Invoice", [line("PLAN-2Y", covers_serial_no="SN-1")], is_return=1, return_against="SINV-1"
+	)
+	module.on_sales_invoice_submit(credit)
+	assert site.coverage.void_by_source.call_args.kwargs == {"coverage_item": "PLAN-2Y", "serial_no": "SN-1"}
+
+
+def test_an_invoice_with_a_free_text_line_submits_and_makes_no_plan(site):
+	module.on_sales_invoice_submit(document("Sales Invoice", [line(None)]))
+	site.coverage.register.assert_not_called()
+
+
+def test_a_credit_note_with_a_free_text_line_voids_nothing(site):
+	module.on_sales_invoice_submit(
+		document("Sales Invoice", [line(None)], is_return=1, return_against="SINV-1")
+	)
+	site.coverage.void_by_source.assert_not_called()
+
+
+def test_with_the_invoice_date_setting_a_delivery_made_from_an_invoice_starts_on_the_invoice_date(site):
+	site.starts_on = INVOICE_DATE
+	site.frappe.db.get_value.side_effect = lambda doctype, name, field: {
+		("Sales Invoice", "SINV-1", "posting_date"): "2026-10-02"
+	}[(doctype, name, field)]
+	delivery = document(
+		"Delivery Note",
+		[line(bundle="B-2", name="DNI-1", against_sales_invoice="SINV-1"), line(bundle="B-1", name="DNI-2")],
+	)
+	module.on_delivery_note_submit(delivery)
+	assert [(k["serial_no"], k["start_date"], k["source_name"]) for k in registered(site)] == [
+		("SN-3", date(2026, 10, 2), "DOC-1")
+	]
 
 
 def test_a_stock_return_invoice_voids_the_units_it_takes_back(site):

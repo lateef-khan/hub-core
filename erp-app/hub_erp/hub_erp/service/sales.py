@@ -4,15 +4,16 @@
 - A Delivery Note makes the standard coverage of each serial it delivers whose Item has a warranty period,
   when the setting "Warranty Starts On" is Delivery date. A Sales Invoice that updates stock does the same,
   and a Sales Invoice that does not makes it for the serials of its Delivery Notes when the setting is
-  Invoice date. The start date is the posting date of the document that makes it, unless a company app
-  answers the start date hook (`start_date.py`).
+  Invoice date. With Invoice date, a Delivery Note made from an invoice billed before it makes the coverage
+  of those lines, from that invoice's posting date. The start date is the posting date of the document that
+  makes it, unless a company app answers the start date hook (`start_date.py`).
 - A Sales Invoice line for a plan Item (`is_warranty_plan`) makes a plan coverage of the unit named in the
   line's `covers_serial_no`, or of the one unit on the invoice. With no unit it is a draft for a person to
   finish. One plan line covers one unit: sell two plans as two lines.
 - A sales return (a Delivery Note return, or a Sales Invoice return that updates stock) voids every coverage
-  of the units it takes back. A credit note for a plan line voids that plan. A second owner of a unit that was
-  not returned keeps the coverage: it follows the serial.
-- Cancelling a document voids the coverage it made.
+  of the units it takes back. A credit note for a plan line voids that plan of the unit the line covers. A
+  second owner of a unit that was not returned keeps the coverage: it follows the serial.
+- Cancelling a document voids the coverage it made, and deletes the draft coverage it made.
 """
 
 import frappe
@@ -26,6 +27,7 @@ from hub_erp.service.start_date import PLAN, STANDARD, start_date_for
 
 WARRANTY_COVERAGE = "Warranty Coverage"
 DELIVERY_NOTE = "Delivery Note"
+SALES_INVOICE = "Sales Invoice"
 DELIVERY_NOTE_ITEM = "Delivery Note Item"
 PACKED_ITEM = "Packed Item"
 
@@ -36,6 +38,10 @@ def on_delivery_note_submit(doc, method=None) -> None:
 		_void_returned_units(doc)
 	elif warranty_starts_on() == DELIVERY_DATE:
 		_register_standard(doc, _delivered_units(doc))
+	else:
+		for invoice, units in _invoiced_units(doc).items():
+			posted = frappe.db.get_value(SALES_INVOICE, invoice, "posting_date")
+			_register_standard(doc, units, getdate(posted))
 
 
 def on_sales_invoice_submit(doc, method=None) -> None:
@@ -74,6 +80,20 @@ def _delivered_units(doc) -> list[tuple[str, str]]:
 	return _units(doc.get("items") or []) + _units(doc.get("packed_items") or [])
 
 
+def _invoiced_units(doc) -> dict[str, list[tuple[str, str]]]:
+	"""The units a Delivery Note delivers on lines made from a Sales Invoice billed before it, by invoice."""
+	by_invoice: dict[str, list[tuple[str, str]]] = {}
+	for row in doc.get("items") or []:
+		invoice = row.get("against_sales_invoice")
+		if not invoice:
+			continue
+		packed = [
+			item for item in doc.get("packed_items") or [] if item.get("parent_detail_docname") == row.name
+		]
+		by_invoice.setdefault(invoice, []).extend(_units([row]) + _units(packed))
+	return by_invoice
+
+
 def _billed_units(doc, limited: bool = True) -> list[tuple[str, str]]:
 	"""The units a Sales Invoice that does not update stock bills: those of the Delivery Note lines it bills.
 
@@ -108,7 +128,7 @@ def _has_standard(item_code: str, serial_no: str) -> bool:
 	)
 
 
-def _register_standard(doc, units: list[tuple[str, str]]) -> None:
+def _register_standard(doc, units: list[tuple[str, str]], start=None) -> None:
 	for item_code, serial_no in units:
 		item = coverage.item_values(item_code)
 		if item.is_warranty_plan or not rule.periods_of(item).any:
@@ -132,7 +152,7 @@ def _register_standard(doc, units: list[tuple[str, str]]) -> None:
 				kind=STANDARD,
 				voucher_doctype=doc.doctype,
 				voucher_name=doc.name,
-				default=getdate(doc.posting_date),
+				default=start or getdate(doc.posting_date),
 			),
 			source_doctype=doc.doctype,
 			source_name=doc.name,
@@ -144,9 +164,8 @@ def _register_plans(doc) -> None:
 	units = {serial_no for _item, serial_no in _delivered_units(doc) + _billed_units(doc, limited=False)}
 	if len(units) == 1:
 		sole_unit = next(iter(units))
-	for row in doc.get("items") or []:
-		item = coverage.item_values(row.item_code)
-		if not item.is_warranty_plan or not rule.periods_of(item).any:
+	for row in _plan_rows(doc):
+		if not rule.periods_of(coverage.item_values(row.item_code)).any:
 			continue
 		serial_no = row.get("covers_serial_no") or sole_unit
 		start = getdate(doc.posting_date)
@@ -180,6 +199,20 @@ def _void_refunded_plans(doc) -> None:
 	if not doc.return_against:
 		return
 	reason = _("Refunded on {0} {1}").format(_(doc.doctype), doc.name)
-	for row in doc.get("items") or []:
-		if coverage.item_values(row.item_code).is_warranty_plan:
-			coverage.void_by_source(doc.doctype, doc.return_against, reason, coverage_item=row.item_code)
+	for row in _plan_rows(doc):
+		coverage.void_by_source(
+			doc.doctype,
+			doc.return_against,
+			reason,
+			coverage_item=row.item_code,
+			serial_no=row.get("covers_serial_no"),
+		)
+
+
+def _plan_rows(doc) -> list:
+	"""The lines of plan Items. A line with no Item (free text) is not one."""
+	return [
+		row
+		for row in doc.get("items") or []
+		if row.get("item_code") and coverage.item_values(row.item_code).is_warranty_plan
+	]

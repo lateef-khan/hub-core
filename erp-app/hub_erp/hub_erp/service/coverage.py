@@ -123,12 +123,21 @@ def void_serial(serial_no: str, reason: str) -> list[str]:
 
 
 def void_by_source(
-	source_doctype: str, source_name: str, reason: str, coverage_item: str | None = None
+	source_doctype: str,
+	source_name: str,
+	reason: str,
+	coverage_item: str | None = None,
+	serial_no: str | None = None,
 ) -> list[str]:
-	"""Voids the submitted coverage a document made, or only the part of it for `coverage_item`."""
+	"""Voids the submitted coverage a document made, or only the part of it for `coverage_item` (and
+	`serial_no`). A draft it made never became coverage, so it is deleted and cannot be submitted later."""
 	filters = {"source_doctype": source_doctype, "source_name": source_name}
 	if coverage_item:
 		filters["coverage_item"] = coverage_item
+	if serial_no:
+		filters["serial_no"] = serial_no
+	for name in frappe.get_all(WARRANTY_COVERAGE, filters={**filters, "docstatus": 0}, pluck="name"):
+		frappe.delete_doc(WARRANTY_COVERAGE, name, ignore_permissions=True)
 	return _void_all(filters, reason)
 
 
@@ -165,8 +174,8 @@ def move(
 				customer=old.customer,
 				parts_end_date=old.parts_end_date if keeps_dates else None,
 				labor_end_date=old.labor_end_date if keeps_dates else None,
-				source_doctype=source_doctype or WARRANTY_COVERAGE,
-				source_name=source_name or old.name,
+				source_doctype=source_doctype,
+				source_name=source_name,
 			)
 		)
 		void(old.name, _("{0}: moved to {1}").format(reason, to_serial))
