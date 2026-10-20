@@ -9,7 +9,7 @@ import frappe
 
 SETTINGS = "Parts Explorer Settings"
 # What the DocType's field holds until someone saves another value.
-DEFAULT_MAX_ROWS = 500
+DEFAULT_MAX_ROWS = 2000
 
 
 def max_rows_per_call() -> int:

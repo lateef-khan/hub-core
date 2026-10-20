@@ -55,17 +55,3 @@ def test_get_page_sends_the_page_with_its_totals_and_the_sites_limit():
 		"max_page_length": 500,
 	}
 
-
-def test_get_child_page_reads_the_node_from_its_json_text():
-	node = {"key": "item:M1", "kind": "machine", "item_code": "M1"}
-	with (
-		mock.patch.object(module, "rows") as rows,
-		mock.patch.object(module, "settings") as settings,
-		mock.patch.object(module.filter_bar, "extra_filters", return_value=[]),
-		mock.patch.object(module, "frappe") as frappe,
-	):
-		frappe.parse_json.return_value = node
-		settings.max_rows_per_call.return_value = 500
-		rows.child_page.return_value = Page(rows=[], total=0, next_start=None)
-		module.get_child_page('{"key": "item:M1"}', None, 20, 10)
-	rows.child_page.assert_called_once_with(node, Filters(), [], 20, 10)

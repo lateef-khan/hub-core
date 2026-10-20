@@ -37,29 +37,13 @@ def get_page(
 	answer); no `page_length` asks for that many. `sort_by` is a column in `items.SORT_FIELDS`, else the call is
 	refused; with a BOM and no `sort_by`, the lines come in the BOM's order.
 
-	Returns `rows` (each with `has_children`: it can open to `get_children` or `get_child_page`), `total` (the
+	Returns `rows` (each with `has_children`: it can open to `get_children`), `total` (the
 	top rows in all pages), `next_start` (the `start` of the next page, None on the last), `expanded` (the rows
 	already hold the matching rows under each top row, see `types/page.py`) and `max_page_length`.
 	"""
 	extra = filter_bar.extra_filters()
 	found = rows.page(
 		filter_bar.parse_filters(filters, extra), extra, int(start or 0), page_length, sort_by, sort_order
-	)
-	return _page_dict(found)
-
-
-@frappe.whitelist()
-def get_child_page(
-	node: str | dict,
-	filters: str | dict | None = None,
-	start: int | str = 0,
-	page_length: int | str | None = None,
-) -> dict:
-	"""One page of the rows under a node (see `get_children`), without "Loading..." rows. For a node with many
-	lines. The answer is the same as `get_page`'s."""
-	extra = filter_bar.extra_filters()
-	found = rows.child_page(
-		frappe.parse_json(node), filter_bar.parse_filters(filters, extra), extra, int(start or 0), page_length
 	)
 	return _page_dict(found)
 

@@ -8,7 +8,7 @@
  ],
  "fields": [
   {
-   "default": "500",
+   "default": "2000",
    "description": "The most rows the Parts Explorer sends in one call. Each user picks a page size in the page; it can not go above this. Raise it for a fast database, lower it for a slow one.",
    "fieldname": "max_rows_per_call",
    "fieldtype": "Int",

@@ -35,7 +35,7 @@ copies it from a files-only image at build time.
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
-| `parts_explorer/` | The Script Report "Parts Explorer" and its whitelisted calls `get_page`, `get_child_page`, `get_rows`, `get_children` and `search_boms`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a site limit on the rows of a call (Parts Explorer Settings), and a hook for filters from other apps (see "Parts Explorer") |
+| `parts_explorer/` | The Script Report "Parts Explorer" and its whitelisted calls `get_page`, `get_rows`, `get_children` and `search_boms`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a site limit on the rows of a call (Parts Explorer Settings), and a hook for filters from other apps (see "Parts Explorer") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
@@ -211,7 +211,7 @@ may be merged. An Item with no value in any row has no match.
 A parts grid in place of a report for each question: the **Parts Explorer** Script Report (module Hub ERP, in
 `hub_erp/report/`), built on ERPNext's own Query Report grid (Frappe DataTable), so it has the tree, the filter box on
 each column, sort, export, print, Add Column and Save As. The code is in `parts_explorer/`: one row builder behind
-the report and the whitelisted calls (`parts_explorer/api.py`): `get_rows` for the report, and `get_page`, `get_child_page` and `get_children` for a grid that loads more rows as the user scrolls (see "Paged rows").
+the report and the whitelisted calls (`parts_explorer/api.py`): `get_rows` for the report, and `get_page` and `get_children` for a grid that loads more rows as the user scrolls (see "Paged rows").
 
 **Filters** (the filter bar):
 
@@ -277,8 +277,7 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   `page_length` asks for the limit.
 - Every row has `has_children`: true for a machine, a line with a sub-BOM, and a part with alternatives, so the client
   shows an arrow with no "Loading..." row. `get_children(node, filters)` returns the rows under such a row (it still
-  sends "Loading..." rows under rows that can open); `get_child_page(node, filters, start, page_length)` returns them a
-  page at a time, with no "Loading..." rows, for a node with very many lines.
+  sends "Loading..." rows under rows that can open).
 
 Stock (Stock, Reserved, Back Order, Available, On Order), Alternatives, Attachments and the default BOM are worked out for
 the rows of the page only, with one query of each kind. That is why **the server sorts only by a column of the Item
@@ -289,7 +288,7 @@ paging avoids. `sort_by` is checked against that list, never put in the query as
 sort off. With no `sort_by` the Items come by code and the lines of a BOM in the BOM's own order; with a BOM, `sort_by`
 sorts the top lines on the server too.
 
-**Parts Explorer Settings** (a Single, System Manager): **Max rows per call**, default 500. No call sends more rows than
+**Parts Explorer Settings** (a Single, System Manager): **Max rows per call**, default 2000. No call sends more rows than
 that. There is no fixed row cap in the code. Each user's own page size is a user setting that the page stores; it can not go
 above this limit.
 

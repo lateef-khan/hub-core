@@ -416,17 +416,6 @@ class TestPartsExplorerPagesLive(IntegrationTestCase):
 		# Widget 1 is PG-045, which is not in the BOM; the BOM's lowest name is Widget 21 (PG-025).
 		assert by_name["rows"][0]["item_code"] == "PG-025" and by_name["rows"][0]["qty"] == 25
 
-	def test_a_machine_opens_to_its_bom_lines_in_pages_too(self):
-		machine = api.get_page({"search": "Gadget machine"})["rows"][0]
-		opened = api.get_children(machine, {})
-		assert len(opened) == 25
-		first = api.get_child_page(machine, {}, 0, PAGE_LIMIT)
-		assert (first["total"], first["next_start"], len(first["rows"])) == (25, PAGE_LIMIT, PAGE_LIMIT)
-		assert [row["item_code"] for row in first["rows"]] == [
-			row["item_code"] for row in opened[:PAGE_LIMIT]
-		]
-		assert api.get_child_page(machine, {}, 20, PAGE_LIMIT)["next_start"] is None
-
 	def test_the_list_follows_the_users_permissions_in_the_rows_and_in_the_total(self):
 		email = "pg-stock@example.com"
 		if not frappe.db.exists("User", email):

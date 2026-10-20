@@ -173,30 +173,6 @@ def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]
 	opens shows everything under it. Show disabled still applies. A node with something to open has a
 	"Loading..." row under it.
 	"""
-	scope, rows = _child_rows(node, filters, extra, today)
-	return _with_placeholders(_fill(scope, rows))
-
-
-def child_page(
-	node: dict,
-	filters: Filters,
-	extra: list,
-	start: int = 0,
-	page_length: int | str | None = None,
-	today=None,
-) -> Page:
-	"""The same rows as `children`, one page of them, with no "Loading..." rows (a row says if it `has_children`).
-	For a node with very many lines. Stock is worked out for the rows of the page only."""
-	scope, rows = _child_rows(node, filters, extra, today)
-	start, length = max(0, int(start or 0)), settings.page_length(page_length)
-	shown = rows[start : start + length]
-	return Page(
-		rows=_fill(scope, shown), total=len(rows), next_start=_next_start(start, len(shown), len(rows))
-	)
-
-
-def _child_rows(node: dict, filters: Filters, extra: list, today) -> tuple[Scope, list[Row]]:
-	"""The rows under a node, not filled in yet."""
 	kind, key, item_code = node.get("kind"), node["key"], node["item_code"]
 	indent = int(node.get("indent") or 0) + 1
 	opened = replace(filters, bom="", item_group="", search="", extra={})
@@ -216,7 +192,7 @@ def _child_rows(node: dict, filters: Filters, extra: list, today) -> tuple[Scope
 			Row(key=f"alt:{key}/{code}", kind=ALTERNATIVE, indent=indent, item_code=code, parent_key=key)
 			for code in read_alternatives([item_code], filters.show_disabled).get(item_code, [])
 		]
-	return scope, rows
+	return _with_placeholders(_fill(scope, rows))
 
 
 def _group_names(group: str) -> frozenset[str]:

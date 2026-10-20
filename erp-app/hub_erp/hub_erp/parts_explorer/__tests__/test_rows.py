@@ -505,24 +505,6 @@ def test_a_bom_page_with_a_search_pages_the_top_lines_and_keeps_the_matches_belo
 	]
 
 
-def test_the_children_of_a_node_come_in_pages_with_no_loading_rows(site):
-	site.machines = {"M1": "BOM-M1-002"}
-	site.boms["BOM-M1-002"] = [line("1", "BOLT", 4), line("2", "NUT", 1), line("3", "MOTOR", 2)]
-	site.alternatives = {"M1": ["BOLT-SS"]}
-	site.items["BOLT-SS"] = part("BOLT-SS")
-	node = {"key": "item:M1", "kind": "machine", "item_code": "M1", "indent": 0}
-	first = module.child_page(node, Filters(), [], 0, 2)
-	assert [(row.kind, row.item_code, row.indent) for row in first.rows] == [
-		("line", "BOLT", 1),
-		("line", "NUT", 1),
-	]
-	assert (first.total, first.next_start) == (4, 2)
-	last = module.child_page(node, Filters(), [], 2, 2)
-	assert [(row.kind, row.item_code) for row in last.rows] == [("line", "MOTOR"), ("alternative", "BOLT-SS")]
-	assert last.next_start is None
-	assert site.stock_reads == [["BOLT", "NUT"], ["BOLT-SS", "MOTOR"]]
-
-
 def test_the_report_call_still_lists_the_items_that_match_up_to_the_sites_limit(site):
 	many_parts(site, 4)
 	site.limit = 3
