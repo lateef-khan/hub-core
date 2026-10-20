@@ -852,7 +852,7 @@ erp-app/
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/
       public/                 the Desk scripts and the app drawer icons, served at /assets/hub_erp/
-      hub_erp/                the Frappe Module "Hub ERP": the external apps' and purchasing settings' DocTypes, and a page
+      hub_erp/                the Frappe Module "Hub ERP": the external apps', purchasing settings' and spec attributes' DocTypes, a page and a report
       <feature>/              front_door, hub_api, site_setup, branding, module_access, external_apps, purchasing, ...
         <thing>.py            the code
         types/<type_name>.py  the feature's types, one type per file
