@@ -35,7 +35,7 @@ copies it from a files-only image at build time.
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
-| `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing") |
+| `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and its Auto re-order row (see "Usage") |
@@ -718,8 +718,8 @@ lines saves although ERPNext refuses a quantity of 0: `before_validate` lets tho
 refuses 0 on every other line, unless Buying Settings allows it in Supplier Quotations: ERPNext's own
 `before_validate`, which runs first, reads that option into the quotation's `allow_zero_qty` flag).
 A draft with a Purchase Order shows "Check again" (`public/js/supplier_quotation.js`), which saves the form
-and checks it, or checks it again when nothing was changed. Applying the decisions to the PO and the Item
-Prices is the next piece.
+and checks it, or checks it again when nothing was changed. The "Apply" button applies the decisions to the
+PO and the Item Prices (see "Apply a supplier's PI").
 
 **4. Data Import.** The PI comes in with ERPNext's own Data Import of Supplier Quotation; no code reshapes
 the file. Pick the columns Supplier, Company, Date, Quotation Number (the PI number), Purchase Order, and for
@@ -744,6 +744,52 @@ the lines Item Code, Supplier Part Number, Quantity and Rate. Checked on a live 
   plain quotation, a Sales Order or a Purchase Order add their Item Price as before. A form asks ERPNext for a
   line's details with only the quotation's name, so for it the saved quotation is read; an unsaved new
   quotation is not yet a PI.
+
+## Apply a supplier's PI
+
+A supplier's PI is an ERPNext **Supplier Quotation** (see "Supplier PI"). The
+check writes, on each line, `result`, `po_qty` and `list_rate`; a person chooses a `decision` for the lines
+that need one; the quotation's `purchase_order` names the draft PO it is for. The **Apply** button
+(`public/js/supplier_quotation_apply.js`; `purchasing/pi_apply.py`) then settles the PO. It needs the PI
+number (the quotation's `quotation_number`), a draft PO of the same supplier, and the user's write right on the PO. The Supplier
+Quotation may be a draft or submitted, and Apply does not change it.
+
+Apply refuses while any line's `decision` is **Ask supplier**, and nothing is written. Otherwise each line
+gets one of these (`purchasing/pi_decisions.py`). Apply needs each item on one line of the PO and one line
+of the PI. ERPNext refuses an item twice in one document only while Buying Settings' "Allow Item to be added
+multiple times in a transaction" (`allow_multiple_items`) is off. ERPNext's setup wizard turns that setting
+on, so a user may put one part on two lines. When an item is on two lines of the PO or of the PI, Apply
+refuses and names the item, before it writes anything. Merge the lines into one, then apply again.
+
+| Line | Result and decision | Apply does |
+| --- | --- | --- |
+| Taken | `Match` or `Price within tolerance`, no decision | Records the price, sets the PO line's rate, points the PO line to the PI line. The quantity is not touched |
+| Accepted | Decision `Accept` | The same, and sets the PO line's quantity to the PI's |
+| Added | `Not on PO` and `Add to PO` | Adds a PO line (item, unit, quantity, rate, the PO's required-by date) and does the same |
+| Removed | `Missing on PI` and `Remove from PO` | Removes the item's PO line |
+| Open | Anything else (for example `Price over tolerance` with no decision) | Leaves the line and its PO line as they are, and the PO line not pointed to the PI |
+
+A PI line must be in the unit of its PO line, else Apply refuses and names both units: Apply converts
+no quantity or price.
+
+**Prices.** A price is never overwritten: each accepted price is a new **Item Price** row on the supplier's
+price list (the supplier's Default Price List, else Buying Settings' buying price list, the one the check
+reads), for the item, the line's UOM and the supplier, with `valid_from` = the PI's `transaction_date`.
+The supplier's row that was in force on that date gets `valid_upto` = the day before, saved as a document, so
+ERPNext keeps a Version. ERPNext's lookup takes the newest row valid on the date, so a date before the PI finds
+the old price and a date from the PI on finds the new one. A price that is the one in force already writes
+nothing, so pressing Apply again is safe. A different price on a day that already has one is refused. A PI
+dated before a later price ends its own row the day before that price starts. The price list must be an enabled
+buying list in the PI's currency, else Apply refuses. ERPNext's `before_save` puts the supplier in an Item
+Price's `reference`, so the PI goes in `note` ("PI <number> (<quotation>)"). Stock Settings'
+`update_existing_price_list_rate` is left as it is.
+
+**The PO.** Apply writes the PI's number and date in the PO's `order_confirmation_no` and
+`order_confirmation_date`, and the quotation and its line in each settled PO line's `supplier_quotation` and
+`supplier_quotation_item`. ERPNext checks those links when the PO is saved (same supplier, currency, item,
+UOM and conversion factor). When no line is open and every PO line has a PI line,
+Apply submits the PO: **Confirmed**. Otherwise it saves the draft, and the message names the items still to
+decide; decide, then press Apply again. It all runs in one request, so a refusal leaves nothing behind.
 
 ## Run the front door
 

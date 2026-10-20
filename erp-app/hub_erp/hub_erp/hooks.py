@@ -68,15 +68,18 @@ doc_events = {
 	},
 }
 
-# Purchasing (purchasing/): the Purchase Order form gets a
-# "Send to supplier" button, and the list and form show "Sent" for a draft that was sent. Frappe loads a
-# DocType's list script from each app in install order, so this one runs after ERPNext's and wraps its
-# indicator; the custom fields are made by `after_install` and `after_migrate` below.
+# Purchasing (purchasing/): the Supplier Quotation form gets an "Apply" button for a supplier's PI, the
+# Purchase Order form gets a "Send to supplier" button, and the list and form show "Sent" for a draft that
+# was sent. Frappe loads a DocType's list script from each app in install order, so this one runs after
+# ERPNext's and wraps its indicator; the custom fields are made by `after_install` and `after_migrate` below.
 doctype_js = {
 	"Purchase Order": "public/js/purchase_order.js",
 	"Buying Settings": "public/js/buying_settings.js",
 	"Supplier Group": "public/js/supplier_group.js",
-	"Supplier Quotation": "public/js/supplier_quotation.js",
+	"Supplier Quotation": [
+		"public/js/supplier_quotation.js",
+		"public/js/supplier_quotation_apply.js",
+	],
 }
 doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
 
