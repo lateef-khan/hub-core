@@ -34,6 +34,12 @@ export function keepChange(entries, kind) {
 	return kind ? entries.filter((entry) => entry.row && entry.row.change === kind) : entries;
 }
 
+// Whether every row of the picked kind is loaded, by the counts of all pages (`changes`): later pages hold none.
+export function allOfKindLoaded(rows, kind, changes) {
+	if (!kind || !changes) return false;
+	return rows.filter((row) => row && row.change === kind).length >= (changes[kind] || 0);
+}
+
 // Whether this cell of a changed line changed: it then shows the old value and the new one.
 export function isEdited(row, columnId) {
 	return !!row && row.change === "changed" && !!row.previous && columnId in row.previous;

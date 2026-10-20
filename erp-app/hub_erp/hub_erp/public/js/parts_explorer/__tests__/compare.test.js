@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "../compare.js";
+import { allOfKindLoaded, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "../compare.js";
 import { needsNextPage, nextPageParam } from "../paging.js";
 
 // The rows of a compare worked out by hand (see test_rows.py): MOTOR added, WASHER removed, BOLT changed (Qty 4 -> 6).
@@ -85,5 +85,23 @@ describe("changedFields", () => {
 	it("names the sub-BOM by its BOM Item field", () => {
 		expect(changedFields(bolt)).toEqual(["qty", "bom_no"]);
 		expect(changedFields(motor)).toEqual([]);
+	});
+});
+
+describe("allOfKindLoaded", () => {
+	const changes = { added: 1, removed: 1, changed: 1, unchanged: 1 };
+
+	it("is true once the loaded rows hold every row of the picked kind, so later pages are not asked for", () => {
+		expect(allOfKindLoaded([motor], "added", changes)).toBe(true);
+		expect(needsNextPage({ lastDrawn: 0, rowCount: 1, hasNextPage: !allOfKindLoaded([motor], "added", changes), busy: false })).toBe(false);
+	});
+
+	it("is false while rows of the picked kind are still on later pages", () => {
+		expect(allOfKindLoaded([motor], "removed", changes)).toBe(false);
+	});
+
+	it("is false with no chip picked, or before the counts arrive", () => {
+		expect(allOfKindLoaded([motor, washer, bolt, nut], "", changes)).toBe(false);
+		expect(allOfKindLoaded([motor], "added", undefined)).toBe(false);
 	});
 });

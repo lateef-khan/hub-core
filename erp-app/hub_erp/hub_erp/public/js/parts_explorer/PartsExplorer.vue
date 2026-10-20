@@ -133,7 +133,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/vue-query";
 import { useVirtualizer } from "@tanstack/vue-virtual";
 import { FlexRender, columnSizingFeature, rowSortingFeature, tableFeatures, useTable } from "@tanstack/vue-table";
 import { numberText, visibleColumns } from "./columns.js";
-import { CHANGES, CHANGE_COLUMN, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
+import { CHANGES, CHANGE_COLUMN, allOfKindLoaded, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
 import { needsNextPage, nextPageParam } from "./paging.js";
 import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey, sortArgs } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
@@ -201,6 +201,12 @@ const pageHoldsChildren = computed(() => !!pages.value[0]?.expanded);
 // A compare: the fields of the BOM itself that differ (quantity, costs and so on).
 const bomFields = computed(() => pages.value[0]?.header || []);
 const entries = computed(() => keepChange(flatten(topRows.value, children, open), comparing.value ? changeFilter.value : ""));
+// Whether there are rows to load: with a chip picked, not once all rows of its kind are loaded.
+const hasMore = computed(
+	() =>
+		query.hasNextPage.value &&
+		!(comparing.value && allOfKindLoaded(topRows.value, changeFilter.value, pages.value[0]?.changes))
+);
 
 const table = useTable({
 	features,
@@ -220,7 +226,7 @@ const tableRows = computed(() => table.getRowModel().rows);
 const scroller = ref(null);
 const virtualizer = useVirtualizer(
 	computed(() => ({
-		count: entries.value.length + (query.hasNextPage.value ? 1 : 0),
+		count: entries.value.length + (hasMore.value ? 1 : 0),
 		getScrollElement: () => scroller.value,
 		estimateSize: () => ROW_HEIGHT,
 		getItemKey: (index) => (index < entries.value.length ? entries.value[index].key : "more"),
@@ -237,12 +243,12 @@ const lastDrawn = computed(() => {
 // Ask for the next page when the drawn rows reach the end of what is loaded. Also when the rows do not fill the
 // screen yet, or a page just arrived and the user is still at the end.
 watch(
-	() => [lastDrawn.value, entries.value.length, query.hasNextPage.value, query.isFetching.value],
+	() => [lastDrawn.value, entries.value.length, hasMore.value, query.isFetching.value],
 	([drawn], previous) => {
 		const wanted = needsNextPage({
 			lastDrawn: drawn,
 			rowCount: entries.value.length,
-			hasNextPage: query.hasNextPage.value,
+			hasNextPage: hasMore.value,
 			busy: query.isFetching.value,
 			failed: query.isFetchNextPageError.value,
 			scrolled: !previous || drawn !== previous[0],
