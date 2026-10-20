@@ -176,9 +176,9 @@ hub_erp).
 ## Purchasing settings
 
 The first part of the supplier and purchase order work: fields and settings. The usage job reads some of
-them (see "Usage"), and the ordering job reads the order cycle (see "Ordering"); the jobs that read the
-rest come in later releases, and those fields say so in their description. The fields that "Send to supplier" reads are in "Purchasing". No ERPNext field is hidden or
-changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
+them (see "Usage"), the ordering job reads the order cycle (see "Ordering"), and the Supplier PI check reads
+the price tolerance (see "Supplier PI"). The fields that "Send to supplier" reads are in "Purchasing". No
+ERPNext field is hidden or changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
 on a site with ERPNext, and site setup runs it again after the setup wizard (see "Site setup"). A second
 run changes nothing a user set.
 

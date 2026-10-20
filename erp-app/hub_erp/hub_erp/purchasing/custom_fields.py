@@ -28,7 +28,6 @@ ITEM_ANCHOR = "reorder_levels"
 CONTACT = "Contact"
 PURCHASE_ORDER = "Purchase Order"
 BLANK_TEMPLATE_URL = "/assets/hub_erp/files/po_excel_blank.xlsx"
-LATER_RELEASE = "The job that uses this comes in a later release."
 
 
 def apply_custom_fields() -> None:
