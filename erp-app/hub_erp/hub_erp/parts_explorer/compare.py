@@ -4,7 +4,8 @@
 ERPNext's `get_bom_diff(bom1, bom2)` (the BOM Comparison Tool's call) reads both BOMs and says what changed
 from `bom1` to `bom2`: lines only `bom2` has (`added`), lines only `bom1` has (`removed`), lines in both whose
 fields differ (`row_changed`, with the fields) and the fields of the BOM itself (`changed`). It matches lines on
-`item_code`, so a part listed twice in one BOM is one line to it. The grid asks for it with the older BOM as
+`item_code`: each line of `bom2` is diffed with the last line of `bom1` that has its part, and `row_changed`
+gives the line's place in `bom2`. The grid asks for it with the older BOM as
 `bom1` and the chosen BOM as `bom2`, then uses the two BOMs' own lines for the values: the diff's old and new
 values are text formatted for the screen.
 
@@ -34,11 +35,10 @@ def read_diff(older: str, newer: str) -> dict:
 def compare(diff: dict, older_lines: list[dict], newer_lines: list[dict]) -> Comparison:
 	"""What `diff` says, for the BOM Item rows `older_lines` and `newer_lines` (as `boms.read_lines` gives them)."""
 	older_by_item = {line["item_code"]: line for line in older_lines}
-	newer_by_item = {line["item_code"]: line for line in newer_lines}
 	changed = {}
-	for table, _index, item_code, fields in diff["row_changed"]:
+	for table, index, item_code, fields in diff["row_changed"]:
 		if table == LINES:
-			older, newer = older_by_item[item_code], newer_by_item[item_code]
+			older, newer = older_by_item[item_code], newer_lines[index]
 			changed[newer["name"]] = {
 				COLUMN_OF.get(name, name): older.get(name) for name, _was, _now in fields
 			}

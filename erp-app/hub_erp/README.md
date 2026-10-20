@@ -253,8 +253,8 @@ of other apps cut the lines of a compare as they cut any lines.
 The previous version of a BOM is the same item's newest *submitted* BOM that was made before it, by its Created time (not
 the number in its name; two BOMs made at the same moment go by name). When the chosen BOM changes, **Compare with** starts
 over at the previous version of the new BOM. A saved **BOM** form has a **Compare with previous version** button that
-opens the Parts Explorer this way. Limits: ERPNext matches lines on the item code, so a part listed twice in one BOM is one
-line; and a compare reads the two BOMs' own lines, so it does not open their sub-BOMs. Comparing needs read permission on both BOMs.
+opens the Parts Explorer this way. Limits: ERPNext matches lines on the item code, so each line of a part listed twice is compared
+with the older BOM's last line of that part; and a compare reads the two BOMs' own lines, so it does not open their sub-BOMs. Comparing needs read permission on both BOMs.
 
 **Columns**: Item, Item Name, every BOM Item field that is **In List View** (a field a company adds to BOM Item shows with
 no code here; Customize Form turns one off), Qty, Status, Item Group, UOM, Brand, then:

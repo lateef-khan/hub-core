@@ -32,7 +32,7 @@ def _message(chosen, count: int, header: list | None = None) -> str:
 		notes.append(_("Choose a BOM to compare {0} with.").format(frappe.bold(chosen.compare_with)))
 	elif chosen.compare_with and not count:
 		notes.append(
-			_("No line differs between {0} and {1}.").format(
+			_("No line that passes the filters differs between {0} and {1}.").format(
 				frappe.bold(chosen.bom), frappe.bold(chosen.compare_with)
 			)
 		)

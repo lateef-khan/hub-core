@@ -67,6 +67,20 @@ def test_a_changed_sub_bom_is_named_by_the_column_that_shows_it():
 	assert module.compare(diff, older, newer).changed == {"n1": {"bom": "BOM-MOTOR-001"}}
 
 
+def test_a_part_listed_twice_marks_the_line_at_the_place_the_diff_gives():
+	# ERPNext diffs each newer line with the last older line of its part: line A (1) with o1 (2) changed,
+	# line B (2) with o1 (2) is the same. The diff gives line A's place, 0.
+	older = [bom_line("o1", "BOLT", 2)]
+	newer = [bom_line("nA", "BOLT", 1), bom_line("nB", "BOLT", 2)]
+	diff = {
+		"added": [],
+		"removed": [],
+		"row_changed": [("items", 0, "BOLT", [["qty", "2.000", "1.000"], ["amount", "4", "2"]])],
+		"changed": [],
+	}
+	assert module.compare(diff, older, newer).changed == {"nA": {"qty": 2, "amount": 4}}
+
+
 def test_only_the_lines_of_the_bom_count_not_its_operations():
 	found = module.compare(DIFF, OLDER, NEWER)
 	assert "x1" not in found.added
