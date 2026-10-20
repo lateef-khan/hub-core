@@ -8,7 +8,10 @@ What the top rows are depends on the filters:
   other apps keep a line that passes, and the rows above it.
 - **No BOM, but an Item Group or Search:** the Items that match. An Item with a default BOM is a *machine*; it
   opens to that BOM.
-- **Nothing chosen:** no rows. The Item table is too big to list.
+- **Nothing chosen:** no rows from `build`, the report's call. `page` lists every Item.
+
+`page` is the grid's call: one page of the top rows, sorted and counted on the server, with stock worked out for
+the rows of that page only. Each row says if it `has_children`, so the browser shows an arrow with no placeholder.
 
 `on_demand` leaves out what is under a node and sends one "Loading..." row in its place, for the browser to
 swap with `children(node)` when the user opens the node. A node is a machine, a line with a sub-BOM, or a
@@ -24,13 +27,16 @@ from frappe import _
 from frappe.utils import getdate
 
 from hub_erp.ordering.types.stock_levels import StockLevels
+from hub_erp.parts_explorer import settings
 from hub_erp.parts_explorer.boms import BOM, read_bom_quantity, read_lines
 from hub_erp.parts_explorer.columns import line_fields
 from hub_erp.parts_explorer.filters import line_matches
 from hub_erp.parts_explorer.items import (
+	SORT_FIELDS,
 	count_attachments,
-	find_items,
+	count_items,
 	item_status,
+	list_items,
 	read_alternatives,
 	read_default_boms,
 	read_items,
@@ -38,11 +44,10 @@ from hub_erp.parts_explorer.items import (
 from hub_erp.parts_explorer.stock import back_order, read_stock_levels, resolve_warehouse
 from hub_erp.parts_explorer.types.filters import Filters
 from hub_erp.parts_explorer.types.item_info import ItemInfo
+from hub_erp.parts_explorer.types.page import Page
 from hub_erp.parts_explorer.types.row import ALTERNATIVE, ITEM, LINE, MACHINE, PLACEHOLDER, Row
 from hub_erp.parts_explorer.types.scope import Scope
 
-# The most Items listed when no BOM is chosen.
-ROW_LIMIT = 2000
 # How many BOM levels are opened under each other. A BOM that contains itself stops sooner.
 MAX_DEPTH = 10
 
@@ -65,7 +70,8 @@ def make_scope(filters: Filters, extra: list, today=None) -> Scope:
 
 
 def build(filters: Filters, extra: list, on_demand: bool = False, today=None) -> list[Row]:
-	"""The top rows for the filters."""
+	"""The top rows for the filters, all at once. With no BOM, the first Items the site's limit allows
+	(`settings.max_rows_per_call`)."""
 	check_access(filters.bom)
 	scope = make_scope(filters, extra, today)
 	if filters.bom:
@@ -79,14 +85,118 @@ def build(filters: Filters, extra: list, on_demand: bool = False, today=None) ->
 	return _with_placeholders(rows) if on_demand else rows
 
 
+def page(
+	filters: Filters,
+	extra: list,
+	start: int = 0,
+	page_length: int | str | None = None,
+	sort_by: str | None = None,
+	sort_order: str = "asc",
+	today=None,
+) -> Page:
+	"""One page of the top rows, for the grid that scrolls.
+
+	- **No BOM:** every Item the user may read (the Item Group and Search narrow it; Show disabled applies), sorted
+	  by `sort_by`, one page of them, and how many there are in all. A filter of another app needs a BOM, so with one
+	  and no BOM the page is empty.
+	- **A BOM chosen:** the BOM's own lines, in the BOM's order or sorted by `sort_by`. With Item Group, Search or a
+	  filter of another app the matching parts below the lines come too (see `Page.expanded`); a page counts top
+	  lines.
+
+	`page_length` is cut to the site's limit. Stock, counts and the default BOM are worked out for the rows of the
+	page only, so `sort_by` is one of `SORT_FIELDS`; anything else is refused.
+	"""
+	field, descending = check_sort(sort_by, sort_order)
+	check_access(filters.bom)
+	scope = make_scope(filters, extra, today)
+	start, length = max(0, int(start or 0)), settings.page_length(page_length)
+	if filters.bom:
+		return _bom_page(scope, start, length, field, descending)
+	if filters.extra:
+		return Page(rows=[], total=0, next_start=None)
+	args = (scope.groups, filters.search, filters.show_disabled)
+	items = list_items(*args, field or "item_code", descending, start, length)
+	total = count_items(*args)
+	return Page(
+		rows=_fill(scope, _top_rows(scope, items)),
+		total=total,
+		next_start=_next_start(start, len(items), total),
+	)
+
+
+def check_sort(sort_by: str | None, sort_order: str) -> tuple[str | None, bool]:
+	"""The column to sort by (None: the natural order) and whether it is descending. Refuses a column the server
+	can not sort by, and any order but asc and desc."""
+	order = str(sort_order or "asc").lower()
+	if order not in ("asc", "desc"):
+		frappe.throw(_("Sort order must be asc or desc."))
+	if sort_by and sort_by not in SORT_FIELDS:
+		frappe.throw(_("The server can not sort by {0}.").format(sort_by))
+	return sort_by or None, order == "desc"
+
+
+def _next_start(start: int, shown: int, total: int) -> int | None:
+	return start + shown if start + shown < total else None
+
+
+def _bom_page(scope: Scope, start: int, length: int, field: str | None, descending: bool) -> Page:
+	filters = scope.filters
+	expanded = bool(filters.item_group or filters.search or filters.extra)
+	found = _bom_rows(scope, filters.bom, 0, "", 1.0, (filters.bom,), explode=expanded)
+	# Each top line with the rows under it.
+	groups: list[list[Row]] = []
+	for row in found:
+		if row.indent == 0:
+			groups.append([])
+		groups[-1].append(row)
+	if field:
+		attribute = SORT_FIELDS[field]
+		groups.sort(
+			key=lambda group: str(getattr(scope.items[group[0].item_code], attribute) or "").casefold(),
+			reverse=descending,
+		)
+	shown = groups[start : start + length]
+	return Page(
+		rows=_fill(scope, [row for group in shown for row in group]),
+		total=len(groups),
+		next_start=_next_start(start, len(shown), len(groups)),
+		expanded=expanded,
+	)
+
+
 def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]:
 	"""The rows under one node, as sent by `build(on_demand=True)`: `node` has the row's `key`, `kind`,
 	`item_code`, `indent`, `bom` and `stock_qty`.
 
 	A machine's default BOM lines, or the sub-BOM lines of a line, then the part's alternatives. They are not
 	cut by Item Group, Search or the filters of other apps: those choose the top rows, and a node the user
-	opens shows everything under it. Show disabled still applies.
+	opens shows everything under it. Show disabled still applies. A node with something to open has a
+	"Loading..." row under it.
 	"""
+	scope, rows = _child_rows(node, filters, extra, today)
+	return _with_placeholders(_fill(scope, rows))
+
+
+def child_page(
+	node: dict,
+	filters: Filters,
+	extra: list,
+	start: int = 0,
+	page_length: int | str | None = None,
+	today=None,
+) -> Page:
+	"""The same rows as `children`, one page of them, with no "Loading..." rows (a row says if it `has_children`).
+	For a node with very many lines. Stock is worked out for the rows of the page only."""
+	scope, rows = _child_rows(node, filters, extra, today)
+	start, length = max(0, int(start or 0)), settings.page_length(page_length)
+	shown = rows[start : start + length]
+	return Page(
+		rows=_fill(scope, shown), total=len(rows), next_start=_next_start(start, len(shown), len(rows))
+	)
+
+
+def _child_rows(node: dict, filters: Filters, extra: list, today) -> tuple[Scope, list[Row]]:
+	"""The rows under a node, not filled in yet."""
 	kind, key, item_code = node.get("kind"), node["key"], node["item_code"]
 	indent = int(node.get("indent") or 0) + 1
 	opened = replace(filters, bom="", item_group="", search="", extra={})
@@ -106,7 +216,7 @@ def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]
 			Row(key=f"alt:{key}/{code}", kind=ALTERNATIVE, indent=indent, item_code=code, parent_key=key)
 			for code in read_alternatives([item_code], filters.show_disabled).get(item_code, [])
 		]
-	return _with_placeholders(_fill(scope, rows))
+	return scope, rows
 
 
 def _group_names(group: str) -> frozenset[str]:
@@ -191,8 +301,21 @@ def _bom_rows(
 
 
 def _item_rows(scope: Scope) -> list[Row]:
+	"""The first Items that match, by code, as many as the site's limit allows."""
 	filters = scope.filters
-	items = find_items(scope.groups, filters.search, filters.show_disabled, ROW_LIMIT)
+	items = list_items(
+		scope.groups,
+		filters.search,
+		filters.show_disabled,
+		"item_code",
+		False,
+		0,
+		settings.max_rows_per_call(),
+	)
+	return _top_rows(scope, items)
+
+
+def _top_rows(scope: Scope, items: list[ItemInfo]) -> list[Row]:
 	scope.items.update({item.name: item for item in items})
 	return [
 		Row(
@@ -220,6 +343,8 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 		item = items[row.item_code]
 		stock = levels.get(item.name, StockLevels())
 		is_machine = row.kind == ITEM and item.name in machines
+		bom = machines[item.name] if is_machine else row.bom
+		count = 0 if row.kind == ALTERNATIVE else len(alternatives.get(item.name, ()))
 		filled.append(
 			replace(
 				row,
@@ -235,9 +360,10 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 				back_order=back_order(stock),
 				available=stock.available,
 				on_order=stock.ordered,
-				alternatives=0 if row.kind == ALTERNATIVE else len(alternatives.get(item.name, ())),
+				alternatives=count,
 				attachments=attachments.get(item.name, 0),
-				bom=machines[item.name] if is_machine else row.bom,
+				bom=bom,
+				has_children=row.kind != ALTERNATIVE and bool(bom or count),
 			)
 		)
 	return filled
@@ -248,7 +374,7 @@ def _with_placeholders(rows: list[Row]) -> list[Row]:
 	with_placeholders = []
 	for row in rows:
 		with_placeholders.append(row)
-		if row.kind != ALTERNATIVE and (row.bom or row.alternatives):
+		if row.has_children:
 			with_placeholders.append(
 				Row(
 					key=f"placeholder:{row.key}",

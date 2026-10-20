@@ -26,6 +26,17 @@ ITEM_FIELDS = [
 	"image",
 ]
 
+# The columns the server can sort the Items by, and the Item field each one is. These are fields of the Item itself.
+# The stock columns, Alternatives and Attachments are worked out only for the rows of a page, so sorting by one of
+# them would mean working them out for every Item first.
+SORT_FIELDS = {
+	"item_code": "name",
+	"item_name": "item_name",
+	"item_group": "item_group",
+	"brand": "brand",
+	"stock_uom": "stock_uom",
+}
+
 # Both directions of a two-way pair count. Each part appears once for each of its alternatives.
 ALTERNATIVES_QUERY = """
 SELECT pair.item_code AS item_code, pair.alternative_item_code AS alternative
@@ -70,22 +81,45 @@ def read_items(item_codes: list[str]) -> dict[str, ItemInfo]:
 	return {row["name"]: _info(row) for row in rows}
 
 
-def find_items(item_groups, search: str, show_disabled: bool, limit: int) -> list[ItemInfo]:
-	"""The Items in one of the groups (every group when `item_groups` is None) whose code or name has the
-	search text, by code. Disabled ones only when `show_disabled`."""
+def _item_filters(item_groups, search: str, show_disabled: bool) -> dict:
+	"""The `frappe.get_list` arguments for the Items in one of the groups (every group when `item_groups` is None)
+	whose code or name has the search text. Disabled ones only when `show_disabled`."""
 	filters = {} if show_disabled else {"disabled": 0}
 	if item_groups is not None:
 		filters["item_group"] = ["in", sorted(item_groups)]
 	or_filters = [["name", "like", f"%{search}%"], ["item_name", "like", f"%{search}%"]] if search else None
-	rows = frappe.get_all(
+	return {"filters": filters, "or_filters": or_filters}
+
+
+def list_items(
+	item_groups, search: str, show_disabled: bool, sort_by: str, descending: bool, start: int, limit: int
+) -> list[ItemInfo]:
+	"""One page of the Items the user may read that match, sorted by one of `SORT_FIELDS` (then by code, so the
+	pages never overlap)."""
+	direction = "desc" if descending else "asc"
+	order_by = f"`tab{ITEM}`.`{SORT_FIELDS[sort_by]}` {direction}"
+	if sort_by != "item_code":
+		order_by += f", `tab{ITEM}`.`name` {direction}"
+	rows = frappe.get_list(
 		ITEM,
-		filters=filters,
-		or_filters=or_filters,
+		**_item_filters(item_groups, search, show_disabled),
 		fields=ITEM_FIELDS,
-		order_by="name asc",
+		order_by=order_by,
+		offset=start,
 		limit=limit,
 	)
 	return [_info(row) for row in rows]
+
+
+def count_items(item_groups, search: str, show_disabled: bool) -> int:
+	"""How many Items the user may read match: the total of the pages of `list_items`."""
+	found = frappe.get_list(
+		ITEM,
+		**_item_filters(item_groups, search, show_disabled),
+		fields=[{"COUNT": "name", "as": "total"}],
+		order_by=None,
+	)
+	return int(found[0]["total"]) if found else 0
 
 
 def item_status(item: ItemInfo, today: date) -> str:

@@ -54,6 +54,34 @@ class Site:
 		self.alternatives = {}
 		self.machines = {}
 		self.listed = []
+		# The site's "Max rows per call".
+		self.limit = 500
+		# The parts whose stock was read, one list for each read.
+		self.stock_reads = []
+		# What was asked of the Item list: `(groups, search, show_disabled, sort_by, descending, start, limit)`.
+		self.item_asks = []
+
+
+SORT_ATTRIBUTES = {
+	"item_code": "name",
+	"item_name": "item_name",
+	"item_group": "item_group",
+	"brand": "brand",
+	"stock_uom": "stock_uom",
+}
+
+
+def list_items(site, groups, search, show_disabled, sort_by, descending, start, limit):
+	"""The Item list of the site: the parts in `site.listed`, sorted and cut as the database would."""
+	site.item_asks.append((groups, search, show_disabled, sort_by, descending, start, limit))
+	attribute = SORT_ATTRIBUTES[sort_by]
+	ordered = sorted(site.listed, key=lambda item: (getattr(item, attribute), item.name), reverse=descending)
+	return ordered[start : start + limit]
+
+
+def read_stock(site, codes):
+	site.stock_reads.append(list(codes))
+	return {c: site.levels[c] for c in codes if c in site.levels}
 
 
 @pytest.fixture
@@ -79,12 +107,10 @@ def site():
 			"read_items",
 			side_effect=lambda codes: {c: site.items[c] for c in codes if c in site.items},
 		),
-		mock.patch.object(module, "find_items", side_effect=lambda *_args: site.listed),
-		mock.patch.object(
-			module,
-			"read_stock_levels",
-			side_effect=lambda codes, _w: {c: site.levels[c] for c in codes if c in site.levels},
-		),
+		mock.patch.object(module, "list_items", side_effect=lambda *ask: list_items(site, *ask)),
+		mock.patch.object(module, "count_items", side_effect=lambda *_ask: len(site.listed)),
+		mock.patch.object(module.settings, "max_rows_per_call", side_effect=lambda: site.limit),
+		mock.patch.object(module, "read_stock_levels", side_effect=lambda codes, _w: read_stock(site, codes)),
 		mock.patch.object(
 			module,
 			"read_alternatives",
@@ -99,6 +125,7 @@ def site():
 	):
 		resolve.return_value = StockWarehouse("Stores - TC", "Test Company", 2, 3)
 		frappe.get_all.return_value = ["Machines", "Fasteners"]
+		frappe.throw.side_effect = ValueError
 		frappe.db.get_value.return_value = (1, 2)
 		frappe.has_permission.return_value = True
 		site.frappe = frappe
@@ -227,8 +254,8 @@ def test_without_a_bom_the_items_that_match_are_listed_and_one_with_a_default_bo
 	site.machines = {"M1": "BOM-M1-002"}
 	rows = build(site, item_group="Machines")
 	assert [(row.key, row.kind, row.bom) for row in rows] == [
-		("item:M1", "machine", "BOM-M1-002"),
 		("item:BOLT", "item", ""),
+		("item:M1", "machine", "BOM-M1-002"),
 	]
 
 
@@ -317,3 +344,188 @@ def test_a_user_who_may_not_read_boms_is_stopped_before_anything_is_read(site):
 	with pytest.raises(PermissionError):
 		build(site, bom="BOM-M-001")
 	site.frappe.has_permission.assert_called_with("BOM", "read", doc="BOM-M-001", throw=True)
+
+
+def many_parts(site, count=5):
+	"""`count` parts, P1 to P<count>, with names that sort the other way round: P1 is "E", P2 is "D"..."""
+	site.listed = [part(f"P{n}", item_name=chr(ord("F") - n)) for n in range(1, count + 1)]
+	site.items.update({item.name: item for item in site.listed})
+
+
+def page(site, start=0, page_length=None, sort_by=None, sort_order="asc", **filters):
+	return module.page(Filters(**filters), [], start, page_length, sort_by, sort_order)
+
+
+def test_with_nothing_chosen_a_page_lists_every_item_and_counts_them_all(site):
+	many_parts(site)
+	found = page(site, page_length=2)
+	assert [row.item_code for row in found.rows] == ["P1", "P2"]
+	assert (found.total, found.next_start, found.expanded) == (5, 2, False)
+	# Nothing chosen is no filter: every group, no search, disabled Items off.
+	assert site.item_asks == [(None, "", False, "item_code", False, 0, 2)]
+
+
+def test_the_next_pages_go_on_where_the_last_stopped_and_the_last_has_no_next_start(site):
+	many_parts(site)
+	second = page(site, start=2, page_length=2)
+	last = page(site, start=4, page_length=2)
+	assert [row.item_code for row in second.rows] == ["P3", "P4"] and second.next_start == 4
+	assert [row.item_code for row in last.rows] == ["P5"] and last.next_start is None
+	assert page(site, start=9, page_length=2).rows == []
+
+
+def test_the_page_length_is_cut_to_the_sites_limit_and_a_missing_one_is_the_limit(site):
+	many_parts(site)
+	site.limit = 3
+	assert len(page(site, page_length=1000).rows) == 3
+	assert len(page(site).rows) == 3
+	assert len(page(site, page_length=0).rows) == 1
+
+
+def test_a_page_is_sorted_by_the_column_the_server_can_sort(site):
+	many_parts(site)
+	assert [row.item_code for row in page(site, sort_by="item_name").rows] == ["P5", "P4", "P3", "P2", "P1"]
+	rows = page(site, page_length=2, sort_by="item_name", sort_order="DESC").rows
+	assert [row.item_code for row in rows] == ["P1", "P2"]
+	assert site.item_asks[-1][3:5] == ("item_name", True)
+
+
+@pytest.mark.parametrize("sort_by", ["stock", "available", "alternatives", "item_name; DROP TABLE tabItem"])
+def test_a_page_refuses_a_column_the_server_can_not_sort_by(site, sort_by):
+	many_parts(site)
+	with pytest.raises(ValueError):
+		page(site, sort_by=sort_by)
+	assert site.item_asks == []
+
+
+def test_a_page_refuses_an_order_that_is_not_asc_or_desc(site):
+	with pytest.raises(ValueError):
+		page(site, sort_order="sideways")
+
+
+def test_a_page_passes_the_search_group_and_show_disabled_to_the_item_list(site):
+	many_parts(site)
+	page(site, item_group="Fasteners", search="bolt", show_disabled=True)
+	assert site.item_asks == [
+		(frozenset({"Machines", "Fasteners"}), "bolt", True, "item_code", False, 0, 500)
+	]
+
+
+def test_stock_is_worked_out_only_for_the_parts_of_the_page(site):
+	many_parts(site, 9)
+	site.levels = {"P3": StockLevels(actual=7, reserved=2, ordered=1), "P9": StockLevels(actual=1)}
+	found = page(site, start=2, page_length=2)
+	assert site.stock_reads == [["P3", "P4"]]
+	assert [(row.item_code, row.stock, row.available, row.on_order) for row in found.rows] == [
+		("P3", 7, 5, 1),
+		("P4", 0, 0, 0),
+	]
+
+
+def test_a_row_says_it_can_open_when_it_is_a_machine_or_has_alternatives(site):
+	many_parts(site, 3)
+	site.machines = {"P1": "BOM-P1-001"}
+	site.alternatives = {"P2": ["P3"]}
+	assert [(row.item_code, row.has_children) for row in page(site).rows] == [
+		("P1", True),
+		("P2", True),
+		("P3", False),
+	]
+
+
+def test_a_page_has_no_loading_rows(site):
+	many_parts(site, 2)
+	site.machines = {"P1": "BOM-P1-001"}
+	assert [row.kind for row in page(site).rows] == ["machine", "item"]
+
+
+def test_a_filter_of_another_app_without_a_bom_gives_an_empty_page(site):
+	many_parts(site)
+	found = module.page(Filters(extra={"dyaco_no": "7"}), [], 0, None)
+	assert (found.rows, found.total, found.next_start) == ([], 0, None)
+	assert site.item_asks == []
+
+
+def test_a_page_stops_a_user_who_may_not_read_boms_before_it_lists(site):
+	many_parts(site)
+	site.frappe.has_permission.side_effect = PermissionError
+	with pytest.raises(PermissionError):
+		page(site)
+	assert site.item_asks == []
+
+
+def test_a_bom_page_lists_the_lines_in_the_boms_order_with_their_sub_bom_marked_to_open(site):
+	site.boms["BOM-M-001"] = [
+		line("1", "NUT", 2),
+		line("2", "MOTOR", 1, bom_no="BOM-MOTOR-001"),
+		line("3", "BOLT", 4),
+	]
+	site.alternatives = {"BOLT": ["BOLT-SS"]}
+	found = page(site, bom="BOM-M-001")
+	assert shown(found.rows) == [("NUT", 0, 2), ("MOTOR", 0, 1), ("BOLT", 0, 4)]
+	assert [row.has_children for row in found.rows] == [False, True, True]
+	assert (found.total, found.next_start, found.expanded) == (3, None, False)
+
+
+def test_a_bom_page_is_cut_to_the_page_length_and_reads_stock_for_those_lines_only(site):
+	site.boms["BOM-M-001"] = [line(str(n), code, n) for n, code in enumerate(["NUT", "BOLT", "MOTOR"], 1)]
+	found = page(site, page_length=2, bom="BOM-M-001")
+	assert [row.item_code for row in found.rows] == ["NUT", "BOLT"]
+	assert (found.total, found.next_start) == (3, 2)
+	assert site.stock_reads == [["BOLT", "NUT"]]
+	assert [row.item_code for row in page(site, start=2, page_length=2, bom="BOM-M-001").rows] == ["MOTOR"]
+
+
+def test_a_bom_page_can_be_sorted_by_a_column_of_the_item(site):
+	site.boms["BOM-M-001"] = [line("1", "NUT", 2), line("2", "BOLT", 1), line("3", "MOTOR", 3)]
+	assert [row.item_code for row in page(site, sort_by="item_code", bom="BOM-M-001").rows] == [
+		"BOLT",
+		"MOTOR",
+		"NUT",
+	]
+	desc = page(site, page_length=2, sort_by="item_group", sort_order="desc", bom="BOM-M-001")
+	# MOTOR is in Spare Parts, which sorts after Fasteners; NUT and BOLT keep the BOM's order.
+	assert [row.item_code for row in desc.rows] == ["MOTOR", "NUT"]
+
+
+def test_a_bom_page_with_a_search_pages_the_top_lines_and_keeps_the_matches_below_each(site):
+	site.boms["BOM-M-001"] = [
+		line("1", "MOTOR", 2, bom_no="BOM-MOTOR-001"),
+		line("2", "BOLT", 1, bom_no="BOM-BOLT-001"),
+		line("3", "OLD", 1),
+	]
+	site.boms["BOM-MOTOR-001"] = [line("4", "NUT", 2)]
+	site.boms["BOM-BOLT-001"] = [line("5", "NUT", 3)]
+	first = page(site, page_length=1, bom="BOM-M-001", search="nut")
+	assert shown(first.rows) == [("MOTOR", 0, 2), ("NUT", 1, 4)]
+	assert (first.total, first.next_start, first.expanded) == (2, 1, True)
+	assert shown(page(site, start=1, page_length=1, bom="BOM-M-001", search="nut").rows) == [
+		("BOLT", 0, 1),
+		("NUT", 1, 3),
+	]
+
+
+def test_the_children_of_a_node_come_in_pages_with_no_loading_rows(site):
+	site.machines = {"M1": "BOM-M1-002"}
+	site.boms["BOM-M1-002"] = [line("1", "BOLT", 4), line("2", "NUT", 1), line("3", "MOTOR", 2)]
+	site.alternatives = {"M1": ["BOLT-SS"]}
+	site.items["BOLT-SS"] = part("BOLT-SS")
+	node = {"key": "item:M1", "kind": "machine", "item_code": "M1", "indent": 0}
+	first = module.child_page(node, Filters(), [], 0, 2)
+	assert [(row.kind, row.item_code, row.indent) for row in first.rows] == [
+		("line", "BOLT", 1),
+		("line", "NUT", 1),
+	]
+	assert (first.total, first.next_start) == (4, 2)
+	last = module.child_page(node, Filters(), [], 2, 2)
+	assert [(row.kind, row.item_code) for row in last.rows] == [("line", "MOTOR"), ("alternative", "BOLT-SS")]
+	assert last.next_start is None
+	assert site.stock_reads == [["BOLT", "NUT"], ["BOLT-SS", "MOTOR"]]
+
+
+def test_the_report_call_still_lists_the_items_that_match_up_to_the_sites_limit(site):
+	many_parts(site, 4)
+	site.limit = 3
+	rows = build(site, search="P")
+	assert [row.item_code for row in rows] == ["P1", "P2", "P3"]
+	assert site.item_asks == [(None, "P", False, "item_code", False, 0, 3)]

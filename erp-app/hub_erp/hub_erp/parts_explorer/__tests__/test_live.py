@@ -24,7 +24,8 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
-from hub_erp.parts_explorer import api, boms, rows
+from hub_erp.hub_erp.report.parts_explorer import parts_explorer as report
+from hub_erp.parts_explorer import api, boms, rows, settings
 from hub_erp.parts_explorer.types.filters import Filters
 
 COMPANY = "Test Company"
@@ -304,6 +305,168 @@ class TestPartsExplorerLive(IntegrationTestCase):
 
 		found = rows.build(Filters(bom=self.m1_bom, warehouse=SHELF, extra={"only_qty": 2}), [Only()])
 		assert [(row.item_code, row.qty) for row in found if row.indent == 0] == [("PX-SUB", 2)]
+
+
+PAGE_GROUP = "PG Pages"
+PAGE_LIMIT = 10
+PAGE_PARTS = 45
+
+
+def all_pages(**ask):
+	"""Every page of `get_page`, followed by `next_start`, as the grid scrolls: a list of the answers."""
+	pages, start = [], 0
+	while start is not None:
+		pages.append(api.get_page(start=start, **ask))
+		start = pages[-1]["next_start"]
+	return pages
+
+
+class TestPartsExplorerPagesLive(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value(settings.SETTINGS, "max_rows_per_call", PAGE_LIMIT)
+		make_group(PAGE_GROUP, "All Item Groups")
+		# PG-001 to PG-045. The names run the other way: PG-001 is "Widget 45", so the name order is not the code order.
+		for number in range(1, PAGE_PARTS + 1):
+			make_item(f"PG-{number:03d}", PAGE_GROUP, f"Widget {PAGE_PARTS + 1 - number}", is_stock_item=0)
+		make_item("PG-OFF", PAGE_GROUP, "Widget off", is_stock_item=0, disabled=1)
+		make_item("PG-MACHINE", "All Item Groups", "Gadget machine", is_stock_item=0)
+		make_item("PG-ALT", PAGE_GROUP, "Gadget with a twin", is_stock_item=0, allow_alternative_item=1)
+		make_item("PG-ALT-2", PAGE_GROUP, "Gadget twin", is_stock_item=0, allow_alternative_item=1)
+		frappe.get_doc(
+			{"doctype": "Item Alternative", "item_code": "PG-ALT", "alternative_item_code": "PG-ALT-2"}
+		).insert()
+		# 25 lines, in an order that is neither the code order nor the name order.
+		cls.bom = make_bom("PG-MACHINE", [(f"PG-{number:03d}", number) for number in range(25, 0, -1)]).name
+		make_item("PG-STOCKED", PAGE_GROUP, "Gadget in stock")
+		receive("PG-STOCKED", 8)
+
+	def test_a_site_limit_cuts_the_page_length_a_user_asks_for(self):
+		page = api.get_page({"item_group": PAGE_GROUP}, page_length=1000)
+		assert len(page["rows"]) == PAGE_LIMIT and page["max_page_length"] == PAGE_LIMIT
+		assert len(api.get_page({"item_group": PAGE_GROUP}, page_length=3)["rows"]) == 3
+		assert len(api.get_page({"item_group": PAGE_GROUP})["rows"]) == PAGE_LIMIT
+
+	def test_with_nothing_chosen_the_pages_together_list_every_enabled_item_once(self):
+		pages = all_pages(filters={})
+		codes = [row["item_code"] for page in pages for row in page["rows"]]
+		everything = frappe.get_all("Item", filters={"disabled": 0}, pluck="name")
+		assert len(codes) == len(set(codes)) and sorted(codes) == sorted(everything)
+		assert {page["total"] for page in pages} == {len(everything)}
+		assert len(pages) == -(-len(everything) // PAGE_LIMIT) and len(pages) > 3
+		assert pages[-1]["next_start"] is None and all(page["next_start"] for page in pages[:-1])
+
+	def test_show_disabled_adds_the_disabled_items_to_the_list(self):
+		off = frappe.db.count("Item", {"disabled": 1})
+		on = frappe.db.count("Item", {"disabled": 0})
+		assert api.get_page({"show_disabled": 0})["total"] == on
+		assert api.get_page({"show_disabled": 1})["total"] == on + off
+
+	def test_the_server_sorts_before_it_cuts_the_page(self):
+		for sort_by, order in (("item_name", "desc"), ("item_name", "asc"), ("item_code", "desc")):
+			column = {"item_code": "name"}.get(sort_by, sort_by)
+			expected = frappe.get_all(
+				"Item",
+				filters={"disabled": 0},
+				order_by=f"{column} {order}, name {order}",
+				pluck="name",
+				limit=PAGE_LIMIT,
+				offset=PAGE_LIMIT,
+			)
+			page = api.get_page({}, PAGE_LIMIT, PAGE_LIMIT, sort_by, order)
+			assert [row["item_code"] for row in page["rows"]] == expected
+
+	def test_the_server_refuses_to_sort_by_a_column_it_does_not_have_in_the_page(self):
+		for sort_by in ("stock", "available", "item_name; DROP TABLE tabItem"):
+			with self.assertRaises(frappe.ValidationError):
+				api.get_page({}, 0, 10, sort_by, "asc")
+		with self.assertRaises(frappe.ValidationError):
+			api.get_page({}, 0, 10, "item_name", "up")
+
+	def test_search_and_item_group_narrow_the_list_and_the_total_on_the_server(self):
+		page = api.get_page({"item_group": PAGE_GROUP, "search": "Widget 4"})
+		# Widget 4, and Widget 40 to 45; "Widget off" is disabled.
+		assert page["total"] == 7 and len(page["rows"]) == 7
+		by_code = api.get_page({"search": "PG-04"}, page_length=100)
+		assert sorted(row["item_code"] for row in by_code["rows"]) == [f"PG-04{n}" for n in range(6)]
+
+	def test_a_page_has_the_stock_of_its_own_rows_and_says_which_rows_can_open(self):
+		rows_by_code = {
+			row["item_code"]: row
+			for row in api.get_page({"search": "Gadget", "warehouse": SHELF}, page_length=100)["rows"]
+		}
+		assert (
+			rows_by_code["PG-STOCKED"]["stock"] == 8 and rows_by_code["PG-STOCKED"]["has_children"] is False
+		)
+		assert (
+			rows_by_code["PG-MACHINE"]["kind"] == "machine" and rows_by_code["PG-MACHINE"]["bom"] == self.bom
+		)
+		assert rows_by_code["PG-MACHINE"]["has_children"] is True
+		assert rows_by_code["PG-ALT"]["has_children"] is True and rows_by_code["PG-ALT"]["alternatives"] == 1
+		assert not any(row["kind"] == "placeholder" for row in rows_by_code.values())
+
+	def test_a_bom_is_paged_by_its_top_lines_and_sorted_by_the_server(self):
+		natural = all_pages(filters={"bom": self.bom})
+		assert [page["total"] for page in natural] == [25, 25, 25]
+		codes = [row["item_code"] for page in natural for row in page["rows"]]
+		assert codes == [f"PG-{number:03d}" for number in range(25, 0, -1)]
+		by_name = api.get_page({"bom": self.bom}, 0, PAGE_LIMIT, "item_name", "asc")
+		# Widget 1 is PG-045, which is not in the BOM; the BOM's lowest name is Widget 21 (PG-025).
+		assert by_name["rows"][0]["item_code"] == "PG-025" and by_name["rows"][0]["qty"] == 25
+
+	def test_a_machine_opens_to_its_bom_lines_in_pages_too(self):
+		machine = api.get_page({"search": "Gadget machine"})["rows"][0]
+		opened = api.get_children(machine, {})
+		assert len(opened) == 25
+		first = api.get_child_page(machine, {}, 0, PAGE_LIMIT)
+		assert (first["total"], first["next_start"], len(first["rows"])) == (25, PAGE_LIMIT, PAGE_LIMIT)
+		assert [row["item_code"] for row in first["rows"]] == [
+			row["item_code"] for row in opened[:PAGE_LIMIT]
+		]
+		assert api.get_child_page(machine, {}, 20, PAGE_LIMIT)["next_start"] is None
+
+	def test_the_list_follows_the_users_permissions_in_the_rows_and_in_the_total(self):
+		email = "pg-stock@example.com"
+		if not frappe.db.exists("User", email):
+			frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": email,
+					"first_name": "PG",
+					"send_welcome_email": 0,
+					"roles": [{"role": "Stock User"}, {"role": "Manufacturing User"}],
+				}
+			).insert()
+			frappe.get_doc(
+				{"doctype": "User Permission", "user": email, "allow": "Item Group", "for_value": PAGE_GROUP}
+			).insert()
+		frappe.clear_cache(user=email)
+		inside = frappe.db.count("Item", {"item_group": PAGE_GROUP, "disabled": 0})
+		everywhere = frappe.db.count("Item", {"disabled": 0})
+		assert inside < everywhere
+		frappe.set_user(email)
+		try:
+			pages = all_pages(filters={})
+		finally:
+			frappe.set_user("Administrator")
+		codes = [row["item_code"] for page in pages for row in page["rows"]]
+		assert len(codes) == inside and {page["total"] for page in pages} == {inside}
+		assert {frappe.db.get_value("Item", code, "item_group") for code in codes} == {PAGE_GROUP}
+
+	def test_the_script_report_still_lists_the_items_up_to_the_sites_limit(self):
+		columns, data, message = report.execute({"item_group": PAGE_GROUP})
+		assert columns[0]["fieldname"] == "item_code" and len(data) == PAGE_LIMIT
+		assert f"first {PAGE_LIMIT} items" in message
+		_, bom_data, _ = report.execute({"bom": self.bom})
+		assert len(bom_data) == 25
+
+	def test_the_limit_must_be_at_least_one(self):
+		doc = frappe.get_doc(settings.SETTINGS)
+		doc.max_rows_per_call = 0
+		with self.assertRaises(frappe.ValidationError):
+			doc.save()
 
 
 class TestBomVersionsLive(IntegrationTestCase):

@@ -7,17 +7,61 @@ its JSON text (see `filters.py`).
 
 import frappe
 
-from hub_erp.parts_explorer import boms, rows
+from hub_erp.parts_explorer import boms, rows, settings
 from hub_erp.parts_explorer import filters as filter_bar
+from hub_erp.parts_explorer.types.page import Page
 from hub_erp.parts_explorer.types.row import Row
 
 
 @frappe.whitelist()
 def get_rows(filters: str | dict | None = None, on_demand: int | str | bool = 0) -> list[dict]:
-	"""The top rows for the filters. With `on_demand`, a "Loading..." row stands under each node that can open."""
+	"""All the top rows for the filters at once (the Script Report's call; the grid uses `get_page`). With
+	`on_demand`, a "Loading..." row stands under each node that can open."""
 	extra = filter_bar.extra_filters()
 	found = rows.build(filter_bar.parse_filters(filters, extra), extra, bool(int(on_demand or 0)))
 	return _as_dicts(found)
+
+
+@frappe.whitelist()
+def get_page(
+	filters: str | dict | None = None,
+	start: int | str = 0,
+	page_length: int | str | None = None,
+	sort_by: str | None = None,
+	sort_order: str = "asc",
+) -> dict:
+	"""One page of the top rows, for the grid that loads more as the user scrolls.
+
+	With no BOM chosen it lists every Item the user may read (Item Group, Search and Show disabled narrow it). With
+	a BOM it lists the BOM's lines. `page_length` is cut to the site's "Max rows per call" (`max_page_length` in the
+	answer); no `page_length` asks for that many. `sort_by` is a column in `items.SORT_FIELDS`, else the call is
+	refused; with a BOM and no `sort_by`, the lines come in the BOM's order.
+
+	Returns `rows` (each with `has_children`: it can open to `get_children` or `get_child_page`), `total` (the
+	top rows in all pages), `next_start` (the `start` of the next page, None on the last), `expanded` (the rows
+	already hold the matching rows under each top row, see `types/page.py`) and `max_page_length`.
+	"""
+	extra = filter_bar.extra_filters()
+	found = rows.page(
+		filter_bar.parse_filters(filters, extra), extra, int(start or 0), page_length, sort_by, sort_order
+	)
+	return _page_dict(found)
+
+
+@frappe.whitelist()
+def get_child_page(
+	node: str | dict,
+	filters: str | dict | None = None,
+	start: int | str = 0,
+	page_length: int | str | None = None,
+) -> dict:
+	"""One page of the rows under a node (see `get_children`), without "Loading..." rows. For a node with many
+	lines. The answer is the same as `get_page`'s."""
+	extra = filter_bar.extra_filters()
+	found = rows.child_page(
+		frappe.parse_json(node), filter_bar.parse_filters(filters, extra), extra, int(start or 0), page_length
+	)
+	return _page_dict(found)
 
 
 @frappe.whitelist()
@@ -36,6 +80,16 @@ def search_boms(doctype, txt, searchfield, start, page_len, filters=None):
 	`2026-10`, `2026-10-15`), each item's BOMs newest first, with Version, Created and State."""
 	rows.check_access()
 	return boms.search_boms(txt, start, page_len, frappe.parse_json(filters) if filters else None)
+
+
+def _page_dict(found: Page) -> dict:
+	return {
+		"rows": _as_dicts(found.rows),
+		"total": found.total,
+		"next_start": found.next_start,
+		"expanded": found.expanded,
+		"max_page_length": settings.max_rows_per_call(),
+	}
 
 
 def _as_dicts(found: list[Row]) -> list[dict]:

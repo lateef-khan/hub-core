@@ -35,7 +35,7 @@ copies it from a files-only image at build time.
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
-| `parts_explorer/` | The Script Report "Parts Explorer" and its whitelisted calls `get_rows`, `get_children` and `search_boms`: the parts of a BOM or an Item Group, with a tree, stock, Reserved, Back Order, Available and On Order, and a hook for filters from other apps (see "Parts Explorer") |
+| `parts_explorer/` | The Script Report "Parts Explorer" and its whitelisted calls `get_page`, `get_child_page`, `get_rows`, `get_children` and `search_boms`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a site limit on the rows of a call (Parts Explorer Settings), and a hook for filters from other apps (see "Parts Explorer") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
@@ -211,7 +211,7 @@ may be merged. An Item with no value in any row has no match.
 A parts grid in place of a report for each question: the **Parts Explorer** Script Report (module Hub ERP, in
 `hub_erp/report/`), built on ERPNext's own Query Report grid (Frappe DataTable), so it has the tree, the filter box on
 each column, sort, export, print, Add Column and Save As. The code is in `parts_explorer/`: one row builder behind
-the report and three whitelisted calls (`parts_explorer/api.py`) for a part picker on an order form, which comes next.
+the report and the whitelisted calls (`parts_explorer/api.py`): `get_rows` for the report, and `get_page`, `get_child_page` and `get_children` for a grid that loads more rows as the user scrolls (see "Paged rows").
 
 **Filters** (the filter bar):
 
@@ -230,8 +230,10 @@ the report and three whitelisted calls (`parts_explorer/api.py`) for a part pick
 
 With a **BOM chosen** the grid lists its lines, and under a line with a sub-BOM, that BOM's lines, at every level, with
 the quantity multiplied down (as ERPNext's BOM Explorer does). Item Group, Search and the filters of other apps keep a line
-that passes, and the rows above it. With **no BOM**, it lists the Items of the Item Group and Search (at most 2000); an
-Item with a default BOM is a *machine* and its BOM column links to that BOM. With nothing chosen it lists nothing.
+that passes, and the rows above it. With **no BOM**, it lists the Items of the Item Group and Search; an Item with a
+default BOM is a *machine* and its BOM column links to that BOM. The report lists at most the site's **Max rows per
+call** (see "Paged rows") and says so when it is cut. With nothing chosen the report lists nothing; the grid's `get_page`
+lists every Item.
 
 **Columns**: Item, Item Name, every BOM Item field that is **In List View** (a field a company adds to BOM Item shows with
 no code here; Customize Form turns one off), Qty, Status, Item Group, UOM, Brand, then:
@@ -251,7 +253,7 @@ attached to the Item, and its image when it is not one of them. **Actions** link
 Ledger, and the Sales Order list filtered to the item and to orders not fully delivered. **BOM** is the sub-BOM of a
 line, or the default BOM of a machine, and opens that BOM.
 
-**On-demand rows.** `get_rows(filters, on_demand=1)` leaves out what is under a node and sends one `placeholder` row
+**On-demand rows (the report's and the DataTable picker's calls).** `get_rows(filters, on_demand=1)` leaves out what is under a node and sends one `placeholder` row
 ("Loading...") in its place; `get_children(node, filters)` returns the rows under a node: a machine's default BOM lines,
 or a line's sub-BOM lines, then the part's alternatives. A node the user opens shows everything under it: Item Group,
 Search and the filters of other apps choose the top rows only. When a BOM is chosen with one of those filters,
@@ -259,6 +261,37 @@ Search and the filters of other apps choose the top rows only. When a BOM is cho
 lines above it. Each row has a stable `key` (`item:<item>`,
 `bom:<BOM>/line:<BOM Item>`, `alt:<parent key>/<item>`), a `kind` (`machine`, `item`, `line`, `alternative`,
 `placeholder`), an `indent` and a `parent_key`. The report itself loads everything at once, with no placeholders.
+
+**Paged rows.** `get_page(filters, start, page_length, sort_by, sort_order)` is the call of a grid that loads more
+rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total, next_start, expanded, max_page_length}`:
+
+- **No BOM, nothing else chosen:** every Item the user may read (Show disabled applies), a generic item search. The Item
+  Group and Search narrow it. A filter of another app needs a BOM, so with one and no BOM the page is empty. The Items
+  are read with `frappe.get_list`, so User Permissions and the Item's role permissions cut both the rows and `total`.
+  An Item with a default BOM is a *machine*.
+- **A BOM chosen:** the BOM's own lines. With Item Group, Search or a filter of another app, each top line comes with
+  the matching lines under it (`expanded` is true), as the report does; `total` and `next_start` count top lines.
+- `start` is where the page begins, `total` is how many top rows match in all pages, and `next_start` is where the next
+  page begins (None on the last page: the client has no "load more" to ask).
+- `page_length` is the user's page size. It is cut to the site's limit, and `max_page_length` says what that is. No
+  `page_length` asks for the limit.
+- Every row has `has_children`: true for a machine, a line with a sub-BOM, and a part with alternatives, so the client
+  shows an arrow with no "Loading..." row. `get_children(node, filters)` returns the rows under such a row (it still
+  sends "Loading..." rows under rows that can open); `get_child_page(node, filters, start, page_length)` returns them a
+  page at a time, with no "Loading..." rows, for a node with very many lines.
+
+Stock (Stock, Reserved, Back Order, Available, On Order), Alternatives, Attachments and the default BOM are worked out for
+the rows of the page only, with one query of each kind. That is why **the server sorts only by a column of the Item
+itself**: Item (`item_code`), Item Name (`item_name`), Item Group (`item_group`), Brand (`brand`) and UOM
+(`stock_uom`). Sorting by a stock column or a count would mean working it out for every Item first, which is what
+paging avoids. `sort_by` is checked against that list, never put in the query as text; any other column is refused
+(`sort_order` is `asc` or `desc`). A client sorts those other columns only among the rows it has loaded, or turns their
+sort off. With no `sort_by` the Items come by code and the lines of a BOM in the BOM's own order; with a BOM, `sort_by`
+sorts the top lines on the server too.
+
+**Parts Explorer Settings** (a Single, System Manager): **Max rows per call**, default 500. No call sends more rows than
+that. There is no fixed row cap in the code. Each user's own page size is a user setting that the page stores; it can not go
+above this limit.
 
 **Access.** Each call needs read permission on BOM and Item, and on the chosen BOM; the report is for the roles in its
 record (Stock, Purchase and Manufacturing users and managers, and System Manager).
