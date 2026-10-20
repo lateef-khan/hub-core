@@ -14,6 +14,11 @@ export function cleanFilters(filters) {
 		}
 		clean[name] = typeof value === "string" ? value.trim() : value;
 	}
+	// Compare with and Show unchanged mean something only with a BOM and a BOM to compare it with.
+	if (!(clean.bom && clean.compare_with)) {
+		delete clean.compare_with;
+		delete clean.show_unchanged;
+	}
 	return clean;
 }
 
@@ -25,8 +30,10 @@ export function sortArgs(sorting) {
 }
 
 // One list of top rows: the filters, the sort and the page size. A page of another size is another list.
+// A compare comes whole in its own order, so the sort is not part of its key.
 export function pageKey(filters, sorting, pageSize) {
-	return [ROOT, "page", cleanFilters(filters), sortArgs(sorting), pageSize];
+	const clean = cleanFilters(filters);
+	return [ROOT, "page", clean, clean.compare_with ? {} : sortArgs(sorting), pageSize];
 }
 
 // The part of the filters `get_children` reads: Item Group, Search and the filters of other apps choose the top

@@ -103,3 +103,10 @@ def test_a_list_view_field_named_like_one_of_the_grids_own_columns_does_not_repe
 	fields = [{"fieldname": "stock", "label": "Stock", "fieldtype": "Float", "options": None}]
 	names = [c["fieldname"] for c in module.report_columns(fields)]
 	assert names.count("stock") == 1
+
+
+def test_a_compare_puts_the_change_column_first_and_a_plain_grid_has_none():
+	names = [c["fieldname"] for c in module.report_columns([])]
+	assert "change" not in names
+	compare = [c["fieldname"] for c in module.report_columns([], compare=True)]
+	assert compare == ["change", *names]

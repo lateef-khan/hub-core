@@ -4,6 +4,40 @@
 			<span>{{ statusText }}</span>
 			<span v-if="query.isFetching.value" class="pe-busy">{{ __("Loading...") }}</span>
 		</div>
+		<div v-if="comparing && changeRows.length" class="pe-compare">
+			<div class="pe-chips">
+				<button
+					v-for="chip in chips"
+					:key="chip.kind"
+					class="btn btn-xs pe-chip"
+					:class="[`pe-chip-${chip.colour}`, { active: changeFilter === chip.kind }]"
+					:disabled="!chip.count"
+					:aria-pressed="changeFilter === chip.kind"
+					@click="toggleChange(chip.kind)"
+				>
+					{{ chip.text }}
+				</button>
+			</div>
+			<details v-if="bomFields.length" class="pe-header-diff">
+				<summary>{{ __("{0} fields of the BOM itself differ", [bomFields.length]) }}</summary>
+				<table class="table table-bordered">
+					<thead>
+						<tr>
+							<th></th>
+							<th>{{ props.store.filters.compare_with }}</th>
+							<th>{{ props.store.filters.bom }}</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr v-for="field in bomFields" :key="field.fieldname">
+							<td>{{ field.label }}</td>
+							<td>{{ field.older }}</td>
+							<td>{{ field.newer }}</td>
+						</tr>
+					</tbody>
+				</table>
+			</details>
+		</div>
 		<div ref="scroller" class="pe-scroll">
 			<div class="pe-table" role="treegrid" :style="{ width: totalWidth + 'px' }">
 				<div class="pe-head" role="row">
@@ -12,13 +46,13 @@
 						:key="header.id"
 						class="pe-th"
 						role="columnheader"
-						:aria-sort="ariaSort(header.column.getIsSorted())"
+						:aria-sort="comparing ? undefined : ariaSort(header.column.getIsSorted())"
 						:class="{ 'pe-num': header.column.columnDef.meta.numeric, 'pe-sortable': header.column.getCanSort() }"
 						:style="{ width: header.getSize() + 'px' }"
 						@click="header.column.getCanSort() && header.column.toggleSorting()"
 					>
 						<FlexRender :header="header" />
-						<span class="pe-sort">{{ sortMark(header.column.getIsSorted()) }}</span>
+						<span class="pe-sort">{{ comparing ? "" : sortMark(header.column.getIsSorted()) }}</span>
 					</div>
 				</div>
 				<div class="pe-body" :style="{ height: virtualizer.getTotalSize() + 'px' }">
@@ -43,7 +77,7 @@
 								:key="cell.id"
 								class="pe-td"
 								role="gridcell"
-								:class="{ 'pe-num': cell.column.columnDef.meta.numeric }"
+								:class="cellClass(cell, entries[item.index].row)"
 								:style="{ width: cell.column.getSize() + 'px' }"
 							>
 								<template v-if="cell.column.id === 'item_code'">
@@ -61,6 +95,17 @@
 									<span v-if="entries[item.index].row.kind === 'machine'" class="indicator-pill blue pe-pill">{{ __("BOM") }}</span>
 									<span v-if="entries[item.index].row.kind === 'alternative'" class="indicator-pill orange pe-pill">{{ __("Alt") }}</span>
 								</template>
+								<span
+									v-else-if="cell.column.id === CHANGE_COLUMN"
+									class="pe-change-label"
+									:title="changeTitle(entries[item.index].row)"
+								>
+									{{ changeLabel(entries[item.index].row) }}
+								</span>
+								<span v-else-if="isEdited(entries[item.index].row, cell.column.id)" class="pe-edit">
+									<span class="pe-was">{{ previousText(cell, entries[item.index].row) }}</span> →
+									{{ cellText(cell) }}
+								</span>
 								<a v-else-if="cell.column.id === 'bom' && cell.getValue()" :href="docLink('BOM', cell.getValue())">
 									{{ cell.getValue() }}
 								</a>
@@ -87,7 +132,8 @@ import { computed, reactive, ref, watch } from "vue";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/vue-query";
 import { useVirtualizer } from "@tanstack/vue-virtual";
 import { FlexRender, columnSizingFeature, rowSortingFeature, tableFeatures, useTable } from "@tanstack/vue-table";
-import { numberText } from "./columns.js";
+import { numberText, visibleColumns } from "./columns.js";
+import { CHANGES, CHANGE_COLUMN, changedFields, countChanges, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
 import { needsNextPage, nextPageParam } from "./paging.js";
 import { childFilters, childrenKey, cleanFilters, pageKey, sortArgs } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
@@ -109,17 +155,24 @@ const FRESH_MS = 5 * 60 * 1000;
 const queryClient = useQueryClient();
 
 const features = tableFeatures({ rowSortingFeature, columnSizingFeature });
-const columnDefs = props.columns.map((column) => ({
-	id: column.id,
-	header: column.header,
-	size: column.size,
-	enableSorting: column.sortable,
-	accessorFn: (entry) => (entry.row ? entry.row[column.id] : undefined),
-	meta: column,
-}));
+// A compare adds the Change column. It comes whole in its own order, so it is not sorted.
+const comparing = computed(() => isComparing(props.store.filters));
+const shownColumns = computed(() => visibleColumns(props.columns, comparing.value));
+const columnDefs = computed(() =>
+	shownColumns.value.map((column) => ({
+		id: column.id,
+		header: column.header,
+		size: column.size,
+		enableSorting: column.sortable,
+		accessorFn: (entry) => (entry.row ? entry.row[column.id] : undefined),
+		meta: column,
+	}))
+);
 
 // The server sorts. The sort is part of the page query's key, so a sort seen before comes from the cache.
 const sorting = ref([]);
+// The kind of change a chip picked ("" shows all), in a compare.
+const changeFilter = ref("");
 // The rows the user opened ({row key: true}), and the rows under them ({row key: rows | LOADING}).
 const open = reactive({});
 const children = reactive({});
@@ -144,7 +197,10 @@ const topRows = computed(() => pages.value.flatMap((page) => page.rows));
 const topCount = computed(() => topRows.value.filter((row) => !row.indent).length);
 const total = computed(() => pages.value[0]?.total ?? 0);
 const pageHoldsChildren = computed(() => !!pages.value[0]?.expanded);
-const entries = computed(() => flatten(topRows.value, children, open));
+// A compare: the fields of the BOM itself that differ (quantity, costs and so on).
+const bomFields = computed(() => pages.value[0]?.header || []);
+const changeRows = computed(() => (comparing.value ? topRows.value.filter((row) => row.change) : []));
+const entries = computed(() => keepChange(flatten(topRows.value, children, open), comparing.value ? changeFilter.value : ""));
 
 const table = useTable({
 	features,
@@ -152,6 +208,7 @@ const table = useTable({
 	data: entries,
 	getRowId: (entry) => entry.key,
 	manualSorting: true,
+	enableSorting: computed(() => !comparing.value),
 	state: computed(() => ({ sorting: sorting.value })),
 	onSortingChange: (update) => {
 		sorting.value = typeof update === "function" ? update(sorting.value) : update;
@@ -205,6 +262,7 @@ watch(
 	() => [JSON.stringify(cleanFilters(props.store.filters)), props.store.refreshes],
 	() => {
 		generation++;
+		changeFilter.value = "";
 		for (const key of Object.keys(open)) delete open[key];
 		for (const key of Object.keys(children)) delete children[key];
 		scrollToTop();
@@ -248,14 +306,32 @@ async function toggle(row) {
 	}
 }
 
-const totalWidth = computed(() => props.columns.reduce((sum, column) => sum + column.size, 0));
+const totalWidth = computed(() => shownColumns.value.reduce((sum, column) => sum + column.size, 0));
+
+// A chip for each kind of change: `+3 added`. A click shows only that kind, a second click all again.
+const chips = computed(() => {
+	const counts = countChanges(changeRows.value);
+	const labels = { added: __("added"), removed: __("removed"), changed: __("changed") };
+	return CHANGES.map(({ kind, sign, colour }) => ({ kind, colour, count: counts[kind], text: `${sign}${counts[kind]} ${labels[kind]}` }));
+});
+
+function toggleChange(kind) {
+	changeFilter.value = changeFilter.value === kind ? "" : kind;
+	scrollToTop();
+}
 
 const statusText = computed(() => {
 	const warehouse = pages.value[0]?.stock_warehouse;
 	const stock = warehouse
 		? __("Stock is counted in {0} and the warehouses under it.", [warehouse])
 		: __("Stock is counted in every warehouse.");
-	return `${__("{0} of {1} loaded", [numberText(topCount.value), numberText(total.value)])}. ${stock}`;
+	const { bom, compare_with } = props.store.filters;
+	if (comparing.value) {
+		return `${__("What changed from {0} to {1}: {2} lines", [compare_with, bom, numberText(total.value)])}. ${stock}`;
+	}
+	// Compare with needs a BOM; without one the grid lists the Items as usual.
+	const hint = compare_with && !bom ? ` ${__("Choose a BOM to compare {0} with.", [compare_with])}` : "";
+	return `${__("{0} of {1} loaded", [numberText(topCount.value), numberText(total.value)])}. ${stock}${hint}`;
 });
 
 const moreText = computed(() =>
@@ -267,6 +343,9 @@ const emptyText = computed(() => {
 	if (query.isError.value) return __("The parts could not be loaded. Use Refresh to try again.");
 	if (query.isPending.value) return "";
 	const filters = cleanFilters(props.store.filters);
+	if (comparing.value) {
+		return __("No line that passes the filters differs between {0} and {1}.", [filters.bom, filters.compare_with]);
+	}
 	const named = (props.store.extraFilters || []).filter((field) => filters[field.fieldname]);
 	if (named.length && !filters.bom) {
 		return __("Choose a BOM to use the {0} filter.", [named.map((field) => field.label).join(", ")]);
@@ -282,13 +361,39 @@ const docLink = (doctype, name) => `/app/${frappe.router.slug(doctype)}/${encode
 const itemLink = (code) => docLink("Item", code);
 
 function cellText(cell) {
-	const value = cell.getValue();
-	const { fieldtype } = cell.column.columnDef.meta;
+	return formatCell(cell.getValue(), cell.column.columnDef.meta.fieldtype);
+}
+
+function formatCell(value, fieldtype) {
 	if (value === null || value === undefined || value === "") return "";
 	if (fieldtype === "Currency") return format_currency(value);
 	if (fieldtype === "Check") return value ? "✓" : "";
 	if (["Float", "Int", "Percent"].includes(fieldtype)) return numberText(value);
 	return value;
+}
+
+// The cell's value in the older BOM, for a changed line.
+function previousText(cell, row) {
+	const text = formatCell(row.previous[cell.column.id], cell.column.columnDef.meta.fieldtype);
+	return text || "–";
+}
+
+// `+ added`, `− removed`, `~ changed`: what the Change column says about a line. Blank for a line that did not change.
+function changeLabel(row) {
+	const found = CHANGES.find((change) => change.kind === row.change);
+	if (!found) return "";
+	return `${found.sign} ${{ added: __("added"), removed: __("removed"), changed: __("changed") }[found.kind]}`;
+}
+
+// Hovering the Change cell of a changed line lists every field that changed, also the ones with no column.
+function changeTitle(row) {
+	return changedFields(row).map(fieldLabel).join(", ");
+}
+
+// A column's label, else the label BOM Item gives the field.
+function fieldLabel(fieldname) {
+	const column = props.columns.find((c) => c.id === fieldname);
+	return column ? column.header : __(frappe.meta.get_label("BOM Item", fieldname));
 }
 
 // Short stock is red, as in the report.
@@ -299,7 +404,16 @@ function valueClass(cell, row) {
 
 function rowClass(entry) {
 	if (!entry) return "pe-loader";
-	return { "pe-child": entry.depth > 0 };
+	return { "pe-child": entry.depth > 0, [`pe-${entry.row?.change}`]: !!entry.row?.change };
+}
+
+function cellClass(cell, row) {
+	const id = cell.column.id;
+	return {
+		"pe-num": cell.column.columnDef.meta.numeric,
+		"pe-edited": isEdited(row, id),
+		"pe-struck": isStruck(row, id),
+	};
 }
 
 defineExpose({ query });
@@ -404,6 +518,55 @@ defineExpose({ query });
 .pe-wide {
 	width: 100%;
 	border-right: 0;
+}
+.pe-compare {
+	display: flex;
+	flex-direction: column;
+	gap: var(--margin-sm);
+}
+.pe-chips {
+	display: flex;
+	gap: var(--margin-sm);
+}
+.pe-chip {
+	border: 1px solid transparent;
+}
+.pe-chip-green {
+	background: var(--bg-green);
+	color: var(--text-on-green);
+}
+.pe-chip-red {
+	background: var(--bg-red);
+	color: var(--text-on-red);
+}
+.pe-chip-yellow {
+	background: var(--bg-yellow);
+	color: var(--text-on-yellow);
+}
+.pe-chip.active {
+	border-color: currentColor;
+	font-weight: var(--weight-bold);
+}
+.pe-header-diff table {
+	width: auto;
+	margin: var(--margin-sm) 0 0;
+}
+.pe-added {
+	background: var(--bg-green);
+}
+.pe-removed {
+	background: var(--bg-red);
+}
+.pe-edited {
+	background: var(--bg-yellow);
+}
+.pe-struck,
+.pe-was {
+	text-decoration: line-through;
+	color: var(--text-muted);
+}
+.pe-edit {
+	white-space: nowrap;
 }
 .pe-empty {
 	position: absolute;

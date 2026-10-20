@@ -62,3 +62,26 @@ describe("childrenKey", () => {
 		expect(childFilters({})).toEqual({ warehouse: "", show_disabled: 0 });
 	});
 });
+
+describe("a compare", () => {
+	const bom = { bom: "BOM-M-002", compare_with: "BOM-M-001" };
+
+	it("is another question than the BOM alone, and Show unchanged is another again", () => {
+		different(pageKey({ bom: "BOM-M-002" }, [], 100), pageKey(bom, [], 100));
+		different(pageKey(bom, [], 100), pageKey({ ...bom, show_unchanged: 1 }, [], 100));
+		different(pageKey(bom, [], 100), pageKey({ ...bom, compare_with: "BOM-M-000" }, [], 100));
+	});
+
+	it("is the same question whatever the sort, as it comes whole in its own order", () => {
+		same(pageKey(bom, [], 100), pageKey(bom, [{ id: "item_name", desc: true }], 100));
+	});
+
+	it("means nothing without a BOM: Compare with and Show unchanged are left out", () => {
+		same(pageKey({ compare_with: "BOM-M-001", show_unchanged: 1 }, [], 100), pageKey({}, [], 100));
+		expect(cleanFilters({ bom: "B", show_unchanged: 1 })).toEqual({ bom: "B" });
+	});
+
+	it("still sorts the plain list of a BOM", () => {
+		different(pageKey({ bom: "B" }, [], 100), pageKey({ bom: "B" }, [{ id: "item_name", desc: false }], 100));
+	});
+});

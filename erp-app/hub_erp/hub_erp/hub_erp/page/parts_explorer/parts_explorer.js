@@ -2,6 +2,7 @@
 // The Parts Explorer page: Desk's own page head and filter controls, and under them the Vue grid
 // (public/js/parts_explorer.bundle.js), which loads rows from the server as the user scrolls.
 // The filters other apps add come from `frappe.boot.hub_erp_parts_filters` (hub_erp_parts_filters hook).
+// With a BOM and "Compare with", the grid shows what changed from the second BOM to the first.
 
 const API = "hub_erp.parts_explorer.api";
 // The page's user settings (Desk keeps them per user, by this name).
@@ -13,10 +14,21 @@ frappe.pages["parts-explorer"].on_page_load = function (wrapper) {
 		title: __("Parts Explorer"),
 		single_column: true,
 	});
-	wrapper.parts_explorer = { page, grid: null };
+	// `quiet`: the page is setting several controls at once and reads the grid's filters once, after.
+	// `bomItem`: the item of the chosen BOM, for the Compare with list.
+	const state = (wrapper.parts_explorer = { page, grid: null, quiet: false, bomItem: "" });
 
 	const extraFilters = frappe.boot.hub_erp_parts_filters || [];
-	const names = ["search", "item_group", "warehouse", "bom", "show_disabled", ...extraFilters.map((field) => field.fieldname)];
+	const names = [
+		"search",
+		"item_group",
+		"warehouse",
+		"bom",
+		"compare_with",
+		"show_unchanged",
+		"show_disabled",
+		...extraFilters.map((field) => field.fieldname),
+	];
 	const read = () => {
 		const filters = {};
 		for (const name of names) {
@@ -26,7 +38,11 @@ frappe.pages["parts-explorer"].on_page_load = function (wrapper) {
 		return filters;
 	};
 	// The grid starts after its columns arrive; the controls can change before that.
-	const changed = () => wrapper.parts_explorer.grid && (wrapper.parts_explorer.grid.store.filters = read());
+	const changed = () => {
+		if (!state.quiet && state.grid) state.grid.store.filters = read();
+	};
+	state.changed = changed;
+	state.read = read;
 
 	page.add_field({ fieldname: "search", label: __("Search"), fieldtype: "Data", change: changed });
 	page.add_field({ fieldname: "item_group", label: __("Item Group"), fieldtype: "Link", options: "Item Group", change: changed });
@@ -38,15 +54,29 @@ frappe.pages["parts-explorer"].on_page_load = function (wrapper) {
 		options: "BOM",
 		// Item code, item name, BOM number or the day it was made; shows Version, Created and State.
 		get_query: () => ({ query: `${API}.search_boms` }),
+		change: () => bom_changed(wrapper),
+	});
+	page.add_field({
+		fieldname: "compare_with",
+		label: __("Compare with"),
+		fieldtype: "Link",
+		options: "BOM",
+		// The other BOMs of the item of the chosen BOM, newest first.
+		get_query: () => ({ query: `${API}.search_boms`, filters: state.bomItem ? { item: state.bomItem } : {} }),
 		change: changed,
 	});
+	page.add_field({ fieldname: "show_unchanged", label: __("Show unchanged"), fieldtype: "Check", change: changed });
 	page.add_field({ fieldname: "show_disabled", label: __("Show disabled"), fieldtype: "Check", change: changed });
 	for (const field of extraFilters) {
 		page.add_field({ ...field, change: changed });
 	}
 
-	page.set_secondary_action(__("Refresh"), () => wrapper.parts_explorer.grid && wrapper.parts_explorer.grid.refresh(), "refresh");
+	page.set_secondary_action(__("Refresh"), () => state.grid && state.grid.refresh(), "refresh");
+	page.add_inner_button(__("Compare with previous version"), () => compare_with_previous(wrapper));
 	page.add_menu_item(__("Rows per call"), () => ask_page_size(wrapper));
+
+	// The labels of the BOM Item fields that a changed line names, such as Amount and Rate.
+	frappe.model.with_doctype("BOM Item");
 
 	// Vue empties the element it mounts on, so it gets its own, below Desk's filter row.
 	const host = $('<div class="parts-explorer"></div>').appendTo(page.main).get(0);
@@ -54,7 +84,7 @@ frappe.pages["parts-explorer"].on_page_load = function (wrapper) {
 	const settings = frappe.model.user_settings.get(SETTINGS);
 	Promise.all([frappe.xcall(`${API}.get_columns`), settings, frappe.require("parts_explorer.bundle.js")]).then(([columns, saved]) => {
 		frappe.model.user_settings[SETTINGS] = saved;
-		wrapper.parts_explorer.grid = hub_erp.parts_explorer.mount(host, {
+		state.grid = hub_erp.parts_explorer.mount(host, {
 			columns,
 			filters: read(),
 			pageSize: saved.page_size,
@@ -64,13 +94,66 @@ frappe.pages["parts-explorer"].on_page_load = function (wrapper) {
 };
 
 frappe.pages["parts-explorer"].on_page_show = function (wrapper) {
-	// A link to /app/parts-explorer?bom=... (or frappe.set_route with route options) fills the controls.
-	const { page } = wrapper.parts_explorer;
-	for (const [name, value] of Object.entries(frappe.route_options || {})) {
-		if (page.fields_dict[name]) page.fields_dict[name].set_value(value);
-	}
+	// A link to /app/parts-explorer?bom=...&compare_with=... (or frappe.set_route with route options) fills the
+	// controls. All of them are set before the grid reads them, so it asks the server once.
+	const state = wrapper.parts_explorer;
+	const options = Object.entries(frappe.route_options || {}).filter(([name]) => state.page.fields_dict[name]);
 	frappe.route_options = null;
+	if (!options.length) return;
+	state.quiet = true;
+	Promise.all(options.map(([name, value]) => state.page.fields_dict[name].set_value(value)))
+		.then(() => remember_bom_item(state))
+		.finally(() => {
+			state.quiet = false;
+			state.changed();
+		});
 };
+
+// The item of the chosen BOM, for the Compare with list.
+function remember_bom_item(state) {
+	const bom = state.page.fields_dict.bom.get_value();
+	if (!bom) {
+		state.bomItem = "";
+		return Promise.resolve();
+	}
+	return frappe.db.get_value("BOM", bom, "item").then((r) => (state.bomItem = (r.message || {}).item || ""));
+}
+
+// A BOM to compare with belongs to the BOM it was chosen beside, so a new BOM brings its own previous version.
+function bom_changed(wrapper) {
+	const state = wrapper.parts_explorer;
+	if (state.quiet) return;
+	const bom = state.page.fields_dict.bom.get_value();
+	const compare = state.page.fields_dict.compare_with;
+	if (!bom || !compare.get_value()) {
+		remember_bom_item(state).then(state.changed);
+		return;
+	}
+	// The Compare with list (and its check of the value) holds only BOMs of the item, so it must be the new item first.
+	Promise.all([frappe.xcall(`${API}.previous_bom`, { bom }), remember_bom_item(state)]).then(([previous]) =>
+		set_compare_with(state, previous)
+	);
+}
+
+function compare_with_previous(wrapper) {
+	const state = wrapper.parts_explorer;
+	const bom = state.page.fields_dict.bom.get_value();
+	if (!bom) {
+		frappe.msgprint(__("Choose a BOM first."));
+		return;
+	}
+	Promise.all([frappe.xcall(`${API}.previous_bom`, { bom }), remember_bom_item(state)]).then(([previous]) => {
+		if (!previous) {
+			frappe.msgprint(__("{0} is the first version of its item: there is no earlier BOM to compare it with.", [bom]));
+		}
+		set_compare_with(state, previous);
+	});
+}
+
+// Sets the control, then reads the filters once more in case it already held that value and fired nothing.
+function set_compare_with(state, previous) {
+	state.page.fields_dict.compare_with.set_value(previous || "").then(state.changed);
+}
 
 // The page size is a user setting. The site's "Max rows per call" (Parts Explorer Settings) is the most it can be.
 function ask_page_size(wrapper) {

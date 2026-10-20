@@ -6,8 +6,9 @@ its JSON text (see `filters.py`).
 """
 
 import frappe
+from frappe import _
 
-from hub_erp.parts_explorer import boms, rows, settings
+from hub_erp.parts_explorer import boms, compare, rows, settings
 from hub_erp.parts_explorer import filters as filter_bar
 from hub_erp.parts_explorer.columns import report_columns
 from hub_erp.parts_explorer.stock import resolve_warehouse
@@ -39,9 +40,13 @@ def get_page(
 	answer); no `page_length` asks for that many. `sort_by` is a column in `items.SORT_FIELDS`, else the call is
 	refused; with a BOM and no `sort_by`, the lines come in the BOM's order.
 
+	With a BOM and `compare_with` (the filters), it lists the lines that differ between the two BOMs, whole in one
+	page, marked in each row's `change` and `previous`; `header` lists the fields of the BOM itself that differ.
+
 	Returns `rows` (each with `has_children`: it can open to `get_children`), `total` (the
 	top rows in all pages), `next_start` (the `start` of the next page, None on the last), `expanded` (the rows
-	already hold the matching rows under each top row, see `types/page.py`), `max_page_length`, and
+	already hold the matching rows under each top row, see `types/page.py`), `header` (a compare's BOM fields that
+	differ: `fieldname`, `label`, `older`, `newer`), `max_page_length`, and
 	`stock_warehouse` (the warehouse the stock columns count, blank for every warehouse).
 	"""
 	extra = filter_bar.extra_filters()
@@ -52,10 +57,10 @@ def get_page(
 
 @frappe.whitelist()
 def get_columns() -> list[dict]:
-	"""The grid's columns: the report's, without its Actions column. The BOM Item fields that are "In List View" are
+	"""The grid's columns: the report's, with the Change column of a compare, without its Actions column. The BOM Item fields that are "In List View" are
 	among them, so a field a company adds shows with no code."""
 	rows.check_access()
-	return [column for column in report_columns() if column["fieldname"] != "actions"]
+	return [column for column in report_columns(compare=True) if column["fieldname"] != "actions"]
 
 
 @frappe.whitelist()
@@ -76,6 +81,14 @@ def search_boms(doctype, txt, searchfield, start, page_len, filters=None):
 	return boms.search_boms(txt, start, page_len, frappe.parse_json(filters) if filters else None)
 
 
+@frappe.whitelist()
+def previous_bom(bom: str) -> str:
+	"""The same item's newest submitted BOM made before `bom` (by Created), or blank when `bom` is the first.
+	The Compare with filter starts from it."""
+	rows.check_access(bom)
+	return compare.previous_version(bom)
+
+
 def _page_dict(found: Page, warehouse: str = "") -> dict:
 	stock_warehouse = resolve_warehouse(warehouse)
 	return {
@@ -83,9 +96,21 @@ def _page_dict(found: Page, warehouse: str = "") -> dict:
 		"total": found.total,
 		"next_start": found.next_start,
 		"expanded": found.expanded,
+		"header": _header_dicts(found.header),
 		"max_page_length": settings.max_rows_per_call(),
 		"stock_warehouse": stock_warehouse.name if stock_warehouse else "",
 	}
+
+
+def _header_dicts(header: list) -> list[dict]:
+	"""The fields of the BOM itself that differ in a compare, with the label the user reads."""
+	if not header:
+		return []
+	meta = frappe.get_meta("BOM")
+	return [
+		{"fieldname": name, "label": _(meta.get_label(name)), "older": was, "newer": now}
+		for name, was, now in header
+	]
 
 
 def _as_dicts(found: list[Row]) -> list[dict]:

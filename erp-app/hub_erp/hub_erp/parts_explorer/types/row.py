@@ -9,6 +9,11 @@ LINE = "line"
 ALTERNATIVE = "alternative"
 PLACEHOLDER = "placeholder"
 
+# What a compare says about a line.
+ADDED = "added"
+REMOVED = "removed"
+CHANGED = "changed"
+
 
 @dataclass(frozen=True)
 class Row:
@@ -53,6 +58,11 @@ class Row:
 	allow_alternative_item: bool = False
 	# The values of the BOM Item fields that are "In List View" (such as Dyaco No.), by field name.
 	line_values: dict[str, Any] = field(default_factory=dict)
+	# In a compare: ADDED (only in the chosen BOM), REMOVED (only in the BOM compared with, so the row shows that
+	# BOM's line) or CHANGED. Blank for a line that did not change, and when nothing is compared.
+	change: str = ""
+	# On a CHANGED line: the value each changed field had in the BOM compared with, by column name.
+	previous: dict[str, Any] = field(default_factory=dict)
 
 	def to_dict(self) -> dict:
 		"""The row as the report and the API send it. The row's own fields win over a BOM Item field of the same name."""
