@@ -146,9 +146,8 @@ class TestAgentAccessLive(IntegrationTestCase):
 		assert frappe.db.get_value("Quotation", draft.name, "docstatus") == 0
 		with as_user(PERSON):
 			draft.reload().submit()
-		with as_user(USER):
-			with self.assertRaises(frappe.PermissionError):
-				draft.reload().cancel()
+		with as_user(USER), self.assertRaises(frappe.PermissionError):
+			draft.reload().cancel()
 		assert frappe.db.get_value("Quotation", draft.name, "docstatus") == 1
 
 	def test_the_agent_cannot_change_a_submitted_record_a_person_can(self):
