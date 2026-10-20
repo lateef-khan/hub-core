@@ -111,7 +111,7 @@ def _move_cycle_on(group_name: str, today: date, notify: bool) -> None:
 @frappe.whitelist()
 def enqueue_make_drafts(group: str) -> None:
 	"""The "Make drafts now" button: runs the job for one group in the background, and tells the user when it is done."""
-	frappe.has_permission(SUPPLIER_GROUP, "write", throw=True)
+	frappe.has_permission(SUPPLIER_GROUP, "write", doc=group, throw=True)
 	reason = refusal()
 	if reason:
 		frappe.throw(reason)

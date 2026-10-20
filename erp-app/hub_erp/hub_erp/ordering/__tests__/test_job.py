@@ -111,6 +111,19 @@ def test_the_button_refuses_while_auto_indent_is_on(site):
 	site.frappe.enqueue.assert_not_called()
 
 
+def test_the_button_refuses_a_group_the_user_may_not_write(site):
+	def has_permission(doctype, ptype, doc=None, throw=False):
+		if doc != "Dyaco":
+			raise PermissionError
+
+	site.frappe.has_permission.side_effect = has_permission
+	with pytest.raises(PermissionError):
+		module.enqueue_make_drafts("Others")
+	site.frappe.enqueue.assert_not_called()
+	module.enqueue_make_drafts("Dyaco")
+	site.frappe.enqueue.assert_called_once()
+
+
 def test_the_run_refuses_with_no_stock_warehouse(site):
 	with (
 		mock.patch.object(module, "read_usage_settings", return_value=UsageSettings(6, 6, False, (), None)),
