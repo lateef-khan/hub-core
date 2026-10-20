@@ -1,0 +1,30 @@
+// License: MIT
+// The grid's columns, from the columns the server sends (`api.get_columns`).
+
+// The columns the server can sort by: the Item's own fields (`items.SORT_FIELDS` on the server, which refuses any
+// other). UOM is left out on purpose: the column shows a BOM line's own UOM, the server sorts the Item's stock UOM.
+export const SORT_COLUMNS = ["item_code", "item_name", "item_group", "brand"];
+
+const NUMBER_TYPES = ["Float", "Int", "Currency", "Percent"];
+
+// The Item column also holds the tree's indent, the arrow and the BOM and Alt marks.
+const ITEM_COLUMN_WIDTH = 320;
+
+// `{id, header, size, numeric, sortable, fieldtype, options}` for each server column.
+export function toColumns(serverColumns) {
+	return serverColumns.map((column) => ({
+		id: column.fieldname,
+		header: column.label,
+		size: column.fieldname === "item_code" ? ITEM_COLUMN_WIDTH : column.width || 120,
+		numeric: NUMBER_TYPES.includes(column.fieldtype),
+		sortable: SORT_COLUMNS.includes(column.fieldname),
+		fieldtype: column.fieldtype,
+		options: column.options || "",
+	}));
+}
+
+// The figure for a number cell: no trailing zeros ("12", "2.5"), up to three decimals, grouped by the browser's locale.
+export function numberText(value) {
+	if (value === null || value === undefined || value === "") return "";
+	return Number(value).toLocaleString(undefined, { maximumFractionDigits: 3 });
+}

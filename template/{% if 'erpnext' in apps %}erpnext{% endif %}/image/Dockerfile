@@ -44,9 +44,14 @@ RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/hub_erp
 # frappe_docker's build ran before these apps were here, so list every app again and run Frappe's
 # asset build for each new one. The assets live in /home/frappe/frappe-bench/assets, and the
 # entrypoint links sites/assets to them on every start, so link it the same way for the build.
+#
+# hub_erp's Desk bundles import TanStack packages (hub_erp's package.json), and Frappe installs an app's packages
+# only when the app has a build script, so install them here, from the lockfile. The TanStack Query build uses
+# `for await`, which Frappe's default es2017 target cannot compile, so build hub_erp for es2020.
 RUN ls -1 apps > sites/apps.txt \
     && ln -s /home/frappe/frappe-bench/assets sites/assets \
-    && bench build --app hub_erp \
+    && (cd apps/hub_erp && npm ci --omit=dev --ignore-scripts --no-audit --no-fund) \
+    && ESBUILD_TARGET=es2020 bench build --app hub_erp \
     && rm sites/assets
 
 # ERPNext is the front door and frames the other apps, and nothing frames ERPNext, so the frontend

@@ -9,6 +9,8 @@ import frappe
 
 from hub_erp.parts_explorer import boms, rows, settings
 from hub_erp.parts_explorer import filters as filter_bar
+from hub_erp.parts_explorer.columns import report_columns
+from hub_erp.parts_explorer.stock import resolve_warehouse
 from hub_erp.parts_explorer.types.page import Page
 from hub_erp.parts_explorer.types.row import Row
 
@@ -39,13 +41,21 @@ def get_page(
 
 	Returns `rows` (each with `has_children`: it can open to `get_children`), `total` (the
 	top rows in all pages), `next_start` (the `start` of the next page, None on the last), `expanded` (the rows
-	already hold the matching rows under each top row, see `types/page.py`) and `max_page_length`.
+	already hold the matching rows under each top row, see `types/page.py`), `max_page_length`, and
+	`stock_warehouse` (the warehouse the stock columns count, blank for every warehouse).
 	"""
 	extra = filter_bar.extra_filters()
-	found = rows.page(
-		filter_bar.parse_filters(filters, extra), extra, int(start or 0), page_length, sort_by, sort_order
-	)
-	return _page_dict(found)
+	chosen = filter_bar.parse_filters(filters, extra)
+	found = rows.page(chosen, extra, int(start or 0), page_length, sort_by, sort_order)
+	return _page_dict(found, chosen.warehouse)
+
+
+@frappe.whitelist()
+def get_columns() -> list[dict]:
+	"""The grid's columns: the report's, without its Actions column. The BOM Item fields that are "In List View" are
+	among them, so a field a company adds shows with no code."""
+	rows.check_access()
+	return [column for column in report_columns() if column["fieldname"] != "actions"]
 
 
 @frappe.whitelist()
@@ -66,13 +76,15 @@ def search_boms(doctype, txt, searchfield, start, page_len, filters=None):
 	return boms.search_boms(txt, start, page_len, frappe.parse_json(filters) if filters else None)
 
 
-def _page_dict(found: Page) -> dict:
+def _page_dict(found: Page, warehouse: str = "") -> dict:
+	stock_warehouse = resolve_warehouse(warehouse)
 	return {
 		"rows": _as_dicts(found.rows),
 		"total": found.total,
 		"next_start": found.next_start,
 		"expanded": found.expanded,
 		"max_page_length": settings.max_rows_per_call(),
+		"stock_warehouse": stock_warehouse.name if stock_warehouse else "",
 	}
 
 
