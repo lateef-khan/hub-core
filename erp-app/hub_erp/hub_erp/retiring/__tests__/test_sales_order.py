@@ -39,6 +39,7 @@ def site():
 		},
 		bins=[SimpleNamespace(item_code="P1", warehouse="Shelf A", actual_qty=10, reserved_qty=4)],
 		order_rows=[],
+		packed_rows=[],
 		order_status={},
 	)
 
@@ -50,6 +51,21 @@ def site():
 				if name in filters["name"][1]
 				and flags["is_purchase_item"] == filters["is_purchase_item"]
 				and flags["is_stock_item"] == filters["is_stock_item"]
+			]
+		if doctype == "Sales Order Item" and "name" in filters:
+			return [
+				row
+				for row in state.order_rows
+				if row.name in filters["name"][1]
+				and row.delivered_by_supplier == filters["delivered_by_supplier"]
+			]
+		if doctype == "Packed Item":
+			return [
+				row
+				for row in state.packed_rows
+				if row.parent != filters["parent"][1]
+				and row.item_code in filters["item_code"][1]
+				and row.warehouse in filters["warehouse"][1]
 			]
 		if doctype == "Sales Order Item":
 			return [
@@ -133,10 +149,11 @@ def test_a_fraction_of_a_unit_is_shown_as_it_is(site):
 	)
 
 
-def saved_row(parent, qty, delivered=0, drop_ship=0):
+def saved_row(parent, qty, delivered=0, drop_ship=0, item_code="P1", name=None):
 	return SimpleNamespace(
+		name=name,
 		parent=parent,
-		item_code="P1",
+		item_code=item_code,
 		warehouse="Shelf A",
 		qty=qty,
 		delivered_qty=delivered,
@@ -206,3 +223,29 @@ def test_update_items_counts_only_what_is_not_yet_delivered(site, submitted):
 
 	update(line(1, "P1", 8, delivered=2))
 	assert "7 ordered, 6 available" in updated(site, update, line(1, "P1", 9, delivered=2))
+
+
+def test_update_items_counts_the_parts_of_another_orders_product_bundle(site):
+	# 10 on hand. SO-OTHER holds 2 of bundle B, each with 2 P1: the Bin reserves 4, and SO-MINE reserves
+	# nothing, so 6 are free. A bundle line half delivered, or a drop-shipped one, would reserve less.
+	site.order_status = {"SO-OTHER": "To Deliver and Bill"}
+	site.packed_rows = [
+		SimpleNamespace(
+			parent="SO-OTHER",
+			parent_item="B",
+			parent_detail_docname="SO-OTHER-1",
+			item_code="P1",
+			warehouse="Shelf A",
+			qty=4,
+		)
+	]
+
+	def update(*lines):
+		site.order_rows = [
+			saved_row("SO-OTHER", 2, item_code="B", name="SO-OTHER-1"),
+			*(saved_row("SO-MINE", r.qty) for r in lines),
+		]
+		module.refuse_added_retiring_parts_beyond_stock(order(*lines))
+
+	update(line(1, "P1", 6))
+	assert "7 ordered, 6 available" in updated(site, update, line(1, "P1", 7))
