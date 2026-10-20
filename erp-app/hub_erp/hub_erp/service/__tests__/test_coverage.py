@@ -1,0 +1,172 @@
+# License: MIT
+
+from datetime import date
+from types import SimpleNamespace
+from unittest import mock
+
+import pytest
+
+from hub_erp.service import coverage as module
+
+TODAY = date(2026, 10, 20)
+
+
+def coverage_row(
+	name, docstatus=1, start=date(2026, 1, 1), parts=date(2027, 1, 1), labor=None, customer="Acme"
+):
+	return SimpleNamespace(
+		name=name,
+		docstatus=docstatus,
+		serial_no="SN-1",
+		coverage_item="TREADMILL",
+		customer=customer,
+		start_date=start,
+		parts_end_date=parts,
+		labor_end_date=labor,
+	)
+
+
+class Serial(dict):
+	__getattr__ = dict.get
+
+
+def serial(**values):
+	return Serial(
+		name="SN-1",
+		warehouse=None,
+		warranty_expiry_date=None,
+		amc_expiry_date=None,
+		maintenance_status=None,
+		customer=None,
+		**values,
+	)
+
+
+@pytest.fixture
+def site():
+	site = mock.Mock(rows=[], serial=serial(), written={})
+
+	def get_all(doctype, filters=None, **_):
+		assert doctype == module.WARRANTY_COVERAGE
+		wanted = (
+			filters["docstatus"][1] if isinstance(filters["docstatus"], tuple) else (filters["docstatus"],)
+		)
+		return [row for row in site.rows if row.docstatus in wanted]
+
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "nowdate", return_value=str(TODAY)),
+		mock.patch.object(module, "getdate", side_effect=lambda value: date.fromisoformat(str(value))),
+		mock.patch.object(
+			module, "_maintenance_status", side_effect=lambda warranty, amc: f"status:{warranty}"
+		),
+	):
+		frappe.get_all.side_effect = get_all
+		frappe.db.get_value.side_effect = lambda *_a, **_k: site.serial
+		frappe.db.set_value.side_effect = lambda doctype, name, field, value=None, **_k: site.written.update(
+			field if isinstance(field, dict) else {field: value}
+		)
+		site.frappe = frappe
+		yield site
+
+
+def test_a_unit_with_no_coverage_is_left_as_erpnext_has_it(site):
+	assert module.restamp("SN-1") is False
+	site.frappe.db.set_value.assert_not_called()
+
+
+def test_a_submitted_coverage_is_copied_to_the_serial_no(site):
+	site.rows = [coverage_row("WC-1", labor=date(2026, 4, 1))]
+	assert module.restamp("SN-1") is True
+	assert site.written == {
+		"warranty_expiry_date": date(2027, 1, 1),
+		"maintenance_status": "status:2027-01-01",
+		"customer": "Acme",
+	}
+
+
+def test_a_second_restamp_writes_nothing(site):
+	site.rows = [coverage_row("WC-1")]
+	site.serial = serial(**{})
+	site.serial.update(
+		warranty_expiry_date=date(2027, 1, 1), maintenance_status="status:2027-01-01", customer="Acme"
+	)
+	assert module.restamp("SN-1") is False
+
+
+def test_a_unit_whose_coverage_is_all_void_has_no_date(site):
+	site.rows = [coverage_row("WC-1", docstatus=2)]
+	site.serial = serial()
+	site.serial.update(warranty_expiry_date=date(2027, 1, 1), maintenance_status="Under Warranty")
+	assert module.restamp("SN-1") is True
+	assert site.written == {"warranty_expiry_date": None, "maintenance_status": "status:None"}
+
+
+def test_a_unit_in_stock_with_no_coverage_left_has_no_customer(site):
+	site.rows = [coverage_row("WC-1", docstatus=2)]
+	site.serial = serial()
+	site.serial.update(warehouse="Stores", customer="Acme")
+	module.restamp("SN-1")
+	assert site.written["customer"] is None
+
+
+def test_resolve_counts_only_submitted_coverage(site):
+	site.rows = [coverage_row("WC-1"), coverage_row("WC-2", docstatus=2, parts=date(2030, 1, 1))]
+	answer = module.resolve("SN-1", "2026-06-01")
+	assert answer.parts_covered_until == date(2027, 1, 1)
+	assert answer.coverages == ("WC-1",)
+
+
+def test_void_gives_the_reason_and_cancels(site):
+	coverage = site.frappe.get_doc.return_value
+	module.void("WC-1", "Returned")
+	assert coverage.void_reason == "Returned"
+	coverage.cancel.assert_called_once_with()
+
+
+def test_a_replacement_keeps_the_old_end_dates(site):
+	site.rows = [coverage_row("WC-1", parts=date(2027, 1, 1), labor=date(2026, 4, 1))]
+	with (
+		mock.patch.object(module, "register", return_value="WC-9") as register,
+		mock.patch.object(module, "void") as void,
+		mock.patch.object(module, "start_date_for", side_effect=lambda **kw: kw["default"]),
+	):
+		assert module.move("SN-1", "SN-2", "Replaced by RMA-1", "RMA", "RMA-1") == ["WC-9"]
+	register.assert_called_once_with(
+		coverage_item="TREADMILL",
+		start_date=date(2026, 1, 1),
+		serial_no="SN-2",
+		customer="Acme",
+		parts_end_date=date(2027, 1, 1),
+		labor_end_date=date(2026, 4, 1),
+		source_doctype="RMA",
+		source_name="RMA-1",
+	)
+	assert void.call_args.args[0] == "WC-1"
+
+
+def test_a_company_that_starts_the_replacement_again_gets_dates_from_the_item(site):
+	site.rows = [coverage_row("WC-1", labor=date(2026, 4, 1))]
+	with (
+		mock.patch.object(module, "register", return_value="WC-9") as register,
+		mock.patch.object(module, "void"),
+		mock.patch.object(module, "start_date_for", return_value=date(2026, 10, 1)),
+	):
+		module.move("SN-1", "SN-2", "Replaced")
+	kwargs = register.call_args.kwargs
+	assert kwargs["start_date"] == date(2026, 10, 1)
+	assert kwargs["parts_end_date"] is None
+	assert kwargs["labor_end_date"] is None
+	assert kwargs["source_doctype"] == module.WARRANTY_COVERAGE
+	assert kwargs["source_name"] == "WC-1"
+
+
+def test_the_daily_job_ends_old_coverage_and_restamps_the_unit(site):
+	rows = [coverage_row("WC-1", parts=date(2026, 10, 19))]
+	site.frappe.get_all.side_effect = lambda doctype, **kwargs: {
+		module.WARRANTY_COVERAGE: rows if kwargs.get("fields") else [],
+		module.SERIAL_NO: [serial()],
+	}[doctype]
+	assert module.restamp_all() == 1
+	assert site.written["status"] == "Expired"
+	assert site.written["warranty_expiry_date"] == date(2026, 10, 19)

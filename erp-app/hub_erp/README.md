@@ -41,6 +41,7 @@ copies it from a files-only image at build time.
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
+| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Service`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
@@ -132,6 +133,7 @@ hub_erp_external_apps = [
 | `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
 | `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see "External apps"). None: no external apps |
 | `hub_erp_parts_filters` | list | `parts_explorer` | Filters the company adds to the Parts Explorer: dotted paths to objects with `fieldname`, `label`, `fieldtype` and `matches(line, value)` (see "Parts Explorer"). None: the base filters only |
+| `hub_erp_warranty_start_date` | one function | `service` | A function that picks the day a unit's coverage starts: `warranty_start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_)` returns a date, or None to keep `default` (see "Service: warranty coverage"). None: the setting "Warranty Starts On" decides |
 
 Frappe gathers a hook key from every installed app, in install order. For a list key, this app takes
 the values of every app together, each once; the setup steps and the external apps keep that order,
@@ -1091,6 +1093,93 @@ Price's `reference`, so the PI goes in `note` ("PI <number> (<quotation>)"). Sto
 UOM and conversion factor). When no line is open and every PO line has a PI line,
 Apply submits the PO: **Confirmed**. Otherwise it saves the draft, and the message names the items still to
 decide; decide, then press Apply again. It all runs in one request, so a refusal leaves nothing behind.
+
+## Service: warranty coverage
+
+The first part of the service side (warranty, warranty claims, field service, RMA). A company starts from it
+and adds its own rules. ERPNext keeps a unit's warranty in two dates on the **Serial No**, and they do not
+last: any return erases them, a second delivery starts them again, and nothing records an extended warranty.
+So the coverage is its own record, a submitted **Warranty Coverage**, and the Serial No's fields are only a
+copy of it. ERPNext's own Warranty Claim reads that copy and keeps working. No ERPNext field is hidden or
+changed. `service/` is the module **Service**; a company that sets `hub_erp_module_access` adds `Service` to the
+roles that may see it.
+
+**Warranty Coverage** (submittable, `WC-.YYYY.-`). Submit makes it active; cancel voids it, with a reason; nothing is
+deleted, and Amend works.
+
+| Field | Is |
+| --- | --- |
+| `serial_no`, `item_code`, `customer` | The unit, its product and its owner. A coverage is for one unit; it cannot be submitted without `serial_no` |
+| `coverage_item` | What gives the coverage: the product itself for its standard warranty, or the plan Item that was sold. The Item Group of a plan Item is its type, so there is no list of types |
+| `start_date`, `parts_end_date`, `labor_end_date` | With neither end date typed, they are the `coverage_item`'s periods counted from `start_date`. Editable on a draft |
+| `source_doctype`, `source_name` | The Delivery Note, Sales Invoice or other document that made it. Empty: made by hand |
+| `status` | Read-only: Active until the later end date has passed, then Expired (the daily job); Void after a cancel |
+| `void_reason` | Needed to cancel: type it on the submitted coverage, save, then cancel. `coverage.void` sets it for you |
+
+**Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
+
+| Where | Field | Is |
+| --- | --- | --- |
+| Item, after `warranty_period` | `warranty_labor_period` (Data) | Days of labor covered. Blank: the same as `warranty_period`; 0: labor is not covered |
+| Item | `is_warranty_plan` (Check), `plan_parts_period` (Int), `plan_labor_period` (Data) | An extended warranty plan, sold on a Sales Invoice. Its periods are **totals from the start of the unit's warranty**, not extra days. Blank labor: the same as parts |
+| Sales Invoice Item, after `item_name` | `covers_serial_no` (Link Serial No), and a hidden `is_warranty_plan` | The unit a plan line covers |
+| Support Settings, section "Warranty and Service" | `warranty_starts_on` (Delivery date, the default, or Invoice date) | Which document starts a standard warranty. The default goes in only where nobody saved the setting |
+| Company, after `default_expense_account` | `warranty_expense_account` (Link Account, Expense) | Where the cost of parts given under warranty is posted. Nothing reads it yet |
+
+**What makes and voids coverage** (`service/sales.py`):
+
+- A **Delivery Note** makes one standard coverage for each serial it delivers whose Item has a warranty period or a labor
+  period, when `warranty_starts_on` is Delivery date. A **Sales Invoice** that updates stock does the same. A Sales Invoice
+  that does not update stock does it for the serials on the Delivery Notes it bills, when the setting is Invoice date (a line
+  billed for part of a Delivery Note line takes that many units, the ones without coverage first). The start is the posting date of
+  the document that makes it. The parts of a Product Bundle (Packed Items) count.
+- A **plan line** (an Item with `is_warranty_plan`) on a Sales Invoice makes a plan coverage of the unit in `covers_serial_no`, or,
+  when that is empty, of the one unit on the invoice. It starts when the unit's standard warranty started (else on the invoice
+  date). With no unit, or with more than one, it is a **draft** with no serial for a person to finish. One plan line covers one unit:
+  sell two plans as two lines.
+- The unit is covered until the **latest** end date of its coverage. Two coverages never add up.
+- A **sales return** (a Delivery Note return, or a Sales Invoice return that updates stock) voids every coverage of the
+  units it takes back, standard and plan (Q7 of the design: a refund ends the coverage). A credit note for a plan line voids that plan.
+  A unit that was not returned keeps its coverage when it changes hands: coverage follows the serial.
+  Cancelling the return does not bring the coverage back; amend the voided coverage.
+- **Cancelling** a Delivery Note or a Sales Invoice voids the coverage it made.
+- A coverage is made by the system whatever the user's rights are, so a Stock User's delivery still makes it.
+
+**The Serial No copy** (`coverage.restamp`). After every coverage change, after every Stock Ledger Entry of the serial (a
+`doc_events` hook on Stock Ledger Entry, which runs after ERPNext's own update of the Serial No), and in a daily job
+(`coverage.restamp_all`, which also ends the coverage whose last day has passed), the Serial No gets
+`warranty_expiry_date` (the latest end date of its submitted coverage; empty when none is left), `maintenance_status` (by
+ERPNext's own rule, so it is never blank or stale) and `customer` (the customer of the coverage that started last). A unit that has
+never had a coverage is left as ERPNext has it, so units delivered before this app was installed keep their dates. `modified`
+of the Serial No does not change. So a unit that is received into stock and sent back (ERPNext erases its dates on any move that is not a
+delivery) gets its dates back.
+
+**The API for a company app** (`hub_erp.service.coverage`):
+
+| Function | Does |
+| --- | --- |
+| `resolve(serial_no, on_date=None)` | A `CoverageAnswer`: `parts_covered_until`, `labor_covered_until`, `parts_covered`, `labor_covered` on that day, and the names of the coverages that cover it. Only submitted coverage that has started counts. Every screen uses this one rule |
+| `register(*, coverage_item, start_date, serial_no=None, customer=None, parts_end_date=None, labor_end_date=None, source_doctype=None, source_name=None, submit=True)` | Makes a coverage and returns its name, for example from the sync of another system's invoices. With `submit=False` it stays a draft |
+| `void(name, reason)`, `void_serial(serial_no, reason)`, `void_by_source(source_doctype, source_name, reason)` | Cancels coverage with a reason |
+| `move(from_serial, to_serial, reason, source_doctype=None, source_name=None)` | A replacement unit takes over the coverage of the unit it replaces, with the **same end dates**; the old coverage is voided. The RMA that follows uses it |
+
+**The start date hook.** A company that starts the warranty some other day names a function in its `hooks.py`:
+
+```python
+hub_erp_warranty_start_date = ["acme_custom.warranty.start_date"]
+
+# acme_custom/warranty.py
+def start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_):
+	return None  # a date to start then, or None to keep `default`
+```
+
+`kind` is `standard` (the Item's own warranty), `plan` (a sold plan) or `move` (a replacement unit; a date other than `default`,
+the old start, makes the new coverage start again from that date, from the Item's periods, instead of keeping the old end dates).
+`default` is the posting date of the document that makes the coverage. The last installed app's function is called. The setting
+decides *which* document makes the standard coverage; the hook only changes the date.
+
+**Permissions.** Warranty Coverage may be read by Stock User, Sales User and Maintenance User, and created, changed,
+submitted and cancelled by System Manager, Stock Manager, Sales Manager and Support Team.
 
 ## Run the front door
 
