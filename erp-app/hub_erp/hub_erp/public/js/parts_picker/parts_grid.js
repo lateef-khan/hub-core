@@ -46,6 +46,7 @@ export class PartsGrid {
 		this.forget_filtered_rows();
 		if (this.close_unloaded()) datatable.rowmanager.refreshRows();
 		this.sync_ticks();
+		this.load_shown();
 	}
 
 	bind(datatable) {
@@ -71,18 +72,23 @@ export class PartsGrid {
 		this.datatable.datamanager._filteredRows = undefined;
 	}
 
-	// The keys of the nodes that still have a "Loading..." row. That row is the node's last child: rows already
-	// under the node (an exploded sub-BOM) come before it.
-	unloaded_keys() {
-		return new Set(this.data.filter((row) => row.kind === PLACEHOLDER).map((row) => row.parent_key));
-	}
-
-	placeholder_index(key) {
-		return this.data.findIndex((row) => row.kind === PLACEHOLDER && row.parent_key === key);
-	}
-
+	// A node is not loaded while its only child is a "Loading..." row: it stays closed until it is opened.
 	is_unloaded(row_index) {
-		return this.placeholder_index(this.data[row_index].key) >= 0;
+		const next = this.data[row_index + 1];
+		return !!next && next.kind === PLACEHOLDER && next.parent_key === this.data[row_index].key;
+	}
+
+	unloaded_keys() {
+		return new Set(this.data.filter((_row, index) => this.is_unloaded(index)).map((row) => row.key));
+	}
+
+	// In an exploded tree a node already shows its sub-BOM rows, and its "Loading..." row (its alternatives) comes
+	// after them. The node stays open, so those alternatives load at once.
+	load_shown() {
+		const keys = this.data
+			.filter((row, index) => row.kind === PLACEHOLDER && this.data[index - 1].key !== row.parent_key)
+			.map((row) => row.parent_key);
+		return this.load(keys, false);
 	}
 
 	// Closes each node whose children are still a "Loading..." row. True when it closed one.
@@ -108,39 +114,46 @@ export class PartsGrid {
 		const index = Number(cell.dataset.rowIndex);
 		if (!this.is_unloaded(index)) return;
 		event.stopPropagation();
-		this.load(index);
+		this.load([this.data[index].key], true);
 	}
 
-	load(index) {
-		const node = this.data[index];
-		const placeholder = this.data[this.placeholder_index(node.key)];
-		if (this.loading.has(node.key)) return Promise.resolve();
-		this.loading.add(node.key);
-		const args = {
-			node: JSON.stringify(Object.fromEntries(NODE_FIELDS.map((field) => [field, node[field]]))),
-			filters: JSON.stringify(this.get_filters()),
-			alternatives_only: placeholder.alternatives_only ? 1 : 0,
-		};
-		return frappe
-			.xcall(CHILDREN_METHOD, args)
-			.then((children) => {
-				// The host may have drawn new rows while the call ran.
-				const at = this.placeholder_index(node.key);
-				if (at < 0) return;
-				this.swap(node.key, at, children);
+	// Fetches what is under each node of `keys`, and puts it in place of the node's "Loading..." row, in one redraw.
+	// `open`: open those nodes.
+	load(keys, open) {
+		keys = keys.filter((key) => !this.loading.has(key));
+		if (!keys.length) return Promise.resolve();
+		keys.forEach((key) => this.loading.add(key));
+		const filters = JSON.stringify(this.get_filters());
+		const placeholder_at = (rows, key) => rows.findIndex((row) => row.kind === PLACEHOLDER && row.parent_key === key);
+		const calls = keys.map((key) => {
+			const node = this.data.find((row) => row.key === key);
+			const placeholder = this.data[placeholder_at(this.data, key)];
+			const args = {
+				node: JSON.stringify(Object.fromEntries(NODE_FIELDS.map((field) => [field, node[field]]))),
+				filters,
+				alternatives_only: placeholder.alternatives_only ? 1 : 0,
+			};
+			return frappe.xcall(CHILDREN_METHOD, args);
+		});
+		return Promise.all(calls)
+			.then((results) => {
+				// The host may have drawn new rows while the calls ran.
+				let rows = this.data;
+				const loaded = [];
+				keys.forEach((key, index) => {
+					const at = placeholder_at(rows, key);
+					if (at < 0) return;
+					rows = [...rows.slice(0, at), ...results[index], ...rows.slice(at + 1)];
+					loaded.push(key);
+				});
+				if (loaded.length) this.replace(rows, open ? loaded : []);
 			})
-			.finally(() => this.loading.delete(node.key));
-	}
-
-	// Puts `children` in place of the "Loading..." row at `at`, and opens the node `key`.
-	swap(key, at, children) {
-		const data = this.data;
-		this.replace([...data.slice(0, at), ...children, ...data.slice(at + 1)], key);
+			.finally(() => keys.forEach((key) => this.loading.delete(key)));
 	}
 
 	// Redraws the table with `rows`, keeping what the user has set: open nodes, column filters, column widths,
-	// scroll. `open` is the key of a node to open.
-	replace(rows, open) {
+	// scroll. `open` is the keys of the nodes to open.
+	replace(rows, open = []) {
 		const datatable = this.datatable;
 		const manager = datatable.datamanager;
 		const columns = datatable.columnmanager;
@@ -148,7 +161,7 @@ export class PartsGrid {
 		for (const row of manager.rows) {
 			if (row.meta.isLeaf === false) closed.set(manager.data[row.meta.rowIndex].key, row.meta.isTreeNodeClose);
 		}
-		if (open) closed.set(open, false);
+		open.forEach((key) => closed.set(key, false));
 		const filters = columns.getAppliedFilters();
 		const filter_shown = columns.isFilterShown;
 		const widths = new Map(manager.getColumns().map((column) => [column.id, column.width]));
