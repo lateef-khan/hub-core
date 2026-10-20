@@ -13,7 +13,7 @@ class OrderPart:
 	warehouse: str
 	# The row's `warehouse_reorder_level`: the stock at which the part is ordered.
 	order_point: float
-	# The row's `warehouse_reorder_qty`: `cover_months` of usage.
+	# The row's `warehouse_reorder_qty`: how much to order (typed, or `cover_months` of usage).
 	reorder_qty: float
 	# The least the supplier sells: the larger of the Item Supplier row's and the Item's `min_order_qty`.
 	min_qty: float

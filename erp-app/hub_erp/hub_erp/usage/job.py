@@ -1,6 +1,7 @@
 # License: MIT
-"""The usage job: writes each stock item's monthly usage from the Stock Ledger, and its reorder level and
-quantity into the Item's own Item Reorder table (`reorder.py`).
+"""The usage job: writes each stock item's monthly usage from the Stock Ledger, and, in the reorder mode
+"Monthly usage", its reorder level and quantity into the Item's own Item Reorder table (`reorder.py`). In the
+mode "ERPNext default" it writes the usage only and leaves every Item Reorder row as the user has it.
 
 It runs once a day (`hooks.py`), and the "Recompute usage" button on Buying Settings runs the same
 function in the background. An item with no outflow in the window gets 0 and 0. Only an item whose
@@ -49,7 +50,8 @@ def recompute_usage() -> int:
 			update_modified=False,
 		)
 		written.add(item.name)
-	written |= sync_reorder_rows(settings.stock_warehouse, usages)
+	if settings.reorder_from_usage:
+		written |= sync_reorder_rows(settings.stock_warehouse, usages)
 	return len(written)
 
 
