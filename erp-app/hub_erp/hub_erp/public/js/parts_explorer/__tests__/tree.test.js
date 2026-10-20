@@ -44,6 +44,21 @@ describe("flatten", () => {
 		expect(flatten([machine], {}, { "item:MACHINE": true })).toHaveLength(1);
 	});
 
+	it("puts the rows an open row opens to after the rows of the page that sit below it", () => {
+		const motor = row("bom:B1/line:1", 0, { has_children: true });
+		const nut = row("bom:B1/line:1/line:2", 1);
+		const bolt = row("bom:B1/line:3", 0);
+		const alternative = row("alt:bom:B1/line:1/MOTOR-B", 1);
+		const entries = flatten([motor, nut, bolt], { [motor.key]: [alternative] }, { [motor.key]: true });
+		expect(entries.map((entry) => entry.key)).toEqual([motor.key, nut.key, alternative.key, bolt.key]);
+		expect(entries[2].parent).toBe(motor);
+	});
+
+	it("names the row each entry opened under, and none for a top row", () => {
+		const entries = flatten([machine], { "item:MACHINE": [partA, partC] }, { "item:MACHINE": true });
+		expect(entries.map((entry) => entry.parent && entry.parent.key)).toEqual([null, "item:MACHINE", "item:MACHINE"]);
+	});
+
 	it("takes the depth from the row's indent, so a page that holds nested rows keeps its shape", () => {
 		const entries = flatten([row("bom:B1/line:1"), row("bom:B1/line:1/line:2", 1), row("bom:B1/line:1/line:3", 2)], {}, {});
 		expect(entries.map((entry) => entry.depth)).toEqual([0, 1, 2]);
@@ -52,12 +67,13 @@ describe("flatten", () => {
 
 describe("canOpen", () => {
 	it("opens a row with children", () => {
-		expect(canOpen({ has_children: true }, false)).toBe(true);
-		expect(canOpen({ has_children: false }, false)).toBe(false);
+		expect(canOpen({ has_children: true })).toBe(true);
+		expect(canOpen({ has_children: false })).toBe(false);
 	});
 
-	it("opens nothing when the page already holds the rows under each top row", () => {
-		expect(canOpen({ has_children: true }, true)).toBe(false);
+	it("opens a row of a page that holds the rows below each top row only when the server says it has children", () => {
+		expect(canOpen({ has_children: true, alternatives_only: true })).toBe(true);
+		expect(canOpen({ has_children: false, alternatives_only: true })).toBe(false);
 	});
 });
 

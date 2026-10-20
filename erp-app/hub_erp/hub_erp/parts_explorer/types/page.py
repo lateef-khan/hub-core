@@ -17,6 +17,7 @@ class Page:
 	next_start: int | None
 	# True when each top row is followed by its matching rows below (a BOM chosen with Item Group, Search or a filter of
 	# another app). Such a page is counted in top rows: `total` and `next_start` do not count the rows under them.
+	# Its rows open only to their alternatives (`Row.alternatives_only`).
 	expanded: bool = False
 	# In a compare: the fields of the BOM itself that differ, `(fieldname, older, newer)`.
 	header: list[tuple[str, Any, Any]] = field(default_factory=list)

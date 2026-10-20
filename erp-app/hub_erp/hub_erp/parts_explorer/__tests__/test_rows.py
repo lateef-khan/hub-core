@@ -505,6 +505,49 @@ def test_a_bom_page_with_a_search_pages_the_top_lines_and_keeps_the_matches_belo
 	]
 
 
+def test_in_a_bom_page_with_a_search_a_row_opens_only_to_its_alternatives_because_the_sub_boms_are_open(site):
+	site.boms["BOM-M-001"] = [
+		line("1", "MOTOR", 2, bom_no="BOM-MOTOR-001"),
+		line("2", "BOLT", 1),
+	]
+	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
+	site.alternatives = {"MOTOR": ["MOTOR-2"], "BOLT": ["BOLT-SS"]}
+	found = page(site, bom="BOM-M-001", search="name")
+	# MOTOR has a sub-BOM and alternatives, NUT has neither, BOLT has alternatives only.
+	assert [(row.item_code, row.has_children, row.alternatives_only) for row in found.rows] == [
+		("MOTOR", True, True),
+		("NUT", False, True),
+		("BOLT", True, True),
+	]
+	# Without a filter the sub-BOM is not open: MOTOR opens to its BOM and alternatives.
+	plain = page(site, bom="BOM-M-001")
+	assert [(row.item_code, row.has_children, row.alternatives_only) for row in plain.rows] == [
+		("MOTOR", True, False),
+		("BOLT", True, False),
+	]
+
+
+def test_children_with_alternatives_only_skip_the_sub_bom_that_is_open_already(site):
+	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
+	site.alternatives = {"MOTOR": ["MOTOR-2"]}
+	site.items["MOTOR-2"] = part("MOTOR-2")
+	node = {
+		"key": "bom:M/line:2",
+		"kind": "line",
+		"item_code": "MOTOR",
+		"indent": 0,
+		"bom": "BOM-MOTOR-001",
+		"stock_qty": 2,
+	}
+	both = module.children(node, Filters(search="name"), [])
+	assert [(row.kind, row.item_code, row.indent) for row in both] == [
+		("line", "NUT", 1),
+		("alternative", "MOTOR-2", 1),
+	]
+	rows = module.children(node, Filters(search="name"), [], alternatives_only=True)
+	assert [(row.kind, row.item_code, row.indent) for row in rows] == [("alternative", "MOTOR-2", 1)]
+
+
 def test_the_report_call_still_lists_the_items_that_match_up_to_the_sites_limit(site):
 	many_parts(site, 4)
 	site.limit = 3

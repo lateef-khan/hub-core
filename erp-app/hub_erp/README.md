@@ -227,6 +227,19 @@ row seen before asks the server nothing (Refresh forgets them). A column header 
 columns (see "Paged rows"). The grid is styled with Desk's own CSS variables, so it follows light and dark mode. It
 does not use Frappe UI.
 
+- **Picking parts.** The first column of the grid is a tick box. A part is picked once, whichever row of it was ticked,
+  and every row of that part shows the tick; the picks are kept by item code, outside the rows, so they stay across
+  scrolling, paging, a sort, a filter change and Refresh. The **Picked** tray (a Vue component beside the grid) lists the
+  picks, each with the quantity to type, the stock UOM, where it came from (`from <BOM>`, or `alternative for <part>`)
+  and a button to take it out; it opens with a new pick, and Hide leaves a **Picked (n)** button above the grid. A part
+  is first picked with its BOM quantity in the part's stock UOM; an alternative takes the quantity of the line it stands
+  for; a part with no BOM line starts at 1. The page's **Make** menu (Sales Order, Material Request, Purchase Order)
+  opens a new order with the picks, through `public/js/parts_explorer/add_to_table.js`: each part goes in through
+  ERPNext's own `item_code` trigger (the price, warehouse and the rest fill in as when a person types the part), then
+  its row's UOM is set to the stock UOM and the quantity written, so the Item's Sales UOM or Purchase UOM does not turn
+  a tray quantity of 10 Nos into 10 Boxes. A Sales Order asks for the Customer first. A quantity of 0 or less is
+  refused, and a part that is on two rows of the order is left alone and named. `hub_erp.parts_explorer.make_order` and
+  `add_to_table` are on the bundle for a page that picks parts.
 - **Rows per call** (page menu) is the user's page size. It is a user setting (`parts-explorer`, `page_size`), 100 until
   the user sets one, and the site's **Max rows per call** is the most it can be.
 - The page opens with its controls filled from `frappe.route_options` (`frappe.set_route("parts-explorer", {bom: "..."})`,
@@ -309,7 +322,7 @@ attached to the Item, and its image when it is not one of them. **Actions** link
 Ledger, and the Sales Order list filtered to the item and to orders not fully delivered. **BOM** is the sub-BOM of a
 line, or the default BOM of a machine, and opens that BOM.
 
-**On-demand rows (the report's and the DataTable picker's calls).** `get_rows(filters, on_demand=1)` leaves out what is under a node and sends one `placeholder` row
+**On-demand rows (the report's call).** `get_rows(filters, on_demand=1)` leaves out what is under a node and sends one `placeholder` row
 ("Loading...") in its place; `get_children(node, filters)` returns the rows under a node: a machine's default BOM lines,
 or a line's sub-BOM lines, then the part's alternatives. A node the user opens shows everything under it: Item Group,
 Search and the filters of other apps choose the top rows only. When a BOM is chosen with one of those filters,
@@ -327,14 +340,17 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   are read with `frappe.get_list`, so User Permissions and the Item's role permissions cut both the rows and `total`.
   An Item with a default BOM is a *machine*.
 - **A BOM chosen:** the BOM's own lines. With Item Group, Search or a filter of another app, each top line comes with
-  the matching lines under it (`expanded` is true), as the report does; `total` and `next_start` count top lines.
+  the matching lines under it (`expanded` is true), as the report does; `total` and `next_start` count top lines. The
+  sub-BOMs are open in such a page, so a row there opens only to the alternatives of its part: its `has_children` is
+  true only for a part with alternatives, and `alternatives_only` is true. Send that to `get_children`.
 - `start` is where the page begins, `total` is how many top rows match in all pages, and `next_start` is where the next
   page begins (None on the last page: the client has no "load more" to ask).
 - `page_length` is the user's page size. It is cut to the site's limit, and `max_page_length` says what that is. No
   `page_length` asks for the limit.
 - Every row has `has_children`: true for a machine, a line with a sub-BOM, and a part with alternatives, so the client
-  shows an arrow with no "Loading..." row. `get_children(node, filters)` returns the rows under such a row (it still
-  sends "Loading..." rows under rows that can open).
+  shows an arrow with no "Loading..." row. `get_children(node, filters, alternatives_only)` returns the rows under such a
+  row (it still sends "Loading..." rows under rows that can open). With `alternatives_only` (the row says so) it returns
+  the alternatives only, because the part's sub-BOM is open in the page already.
 
 `get_page` also answers `stock_warehouse`: the warehouse the stock columns count in, blank for every warehouse, which the page
 shows above the grid. `get_columns()` answers the grid's columns: the report's, with the Change column of a compare first, without its Actions

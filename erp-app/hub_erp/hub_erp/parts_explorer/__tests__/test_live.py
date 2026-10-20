@@ -262,6 +262,16 @@ class TestPartsExplorerLive(IntegrationTestCase):
 			("PX-BOLT", 6),
 		]
 
+	def test_a_page_of_a_bom_with_a_search_has_the_sub_bom_open_so_its_rows_open_only_to_alternatives(self):
+		found = api.get_page({"bom": self.m1_bom, "warehouse": SHELF, "search": "bolt"})
+		assert found["expanded"] is True
+		bolt = found["rows"][0]
+		assert (bolt["item_code"], bolt["has_children"], bolt["alternatives_only"]) == ("PX-BOLT", True, True)
+		below = api.get_children(bolt, {"warehouse": SHELF, "search": "bolt"}, 1)
+		assert [(row["kind"], row["item_code"], row["indent"]) for row in below] == [
+			("alternative", "PX-BOLT-SS", 1)
+		]
+
 	def test_a_user_who_may_not_read_boms_gets_nothing_from_the_calls(self):
 		# Sales User can read Items but not BOMs (bom.json).
 		email = "px-sales@example.com"
