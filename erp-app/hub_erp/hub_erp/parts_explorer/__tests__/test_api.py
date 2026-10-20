@@ -54,4 +54,3 @@ def test_get_page_sends_the_page_with_its_totals_and_the_sites_limit():
 		"expanded": False,
 		"max_page_length": 500,
 	}
-
