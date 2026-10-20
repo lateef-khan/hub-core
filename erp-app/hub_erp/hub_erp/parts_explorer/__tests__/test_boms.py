@@ -1,5 +1,7 @@
 # License: MIT
 
+import re
+import sqlite3
 from datetime import datetime
 from unittest import mock
 
@@ -90,7 +92,7 @@ def test_the_search_returns_the_name_and_the_label():
 def test_every_word_must_match_the_name_the_item_or_the_start_of_the_date():
 	_found, call = search("f63 2026-10")
 	query, params = call.args
-	assert query.count("CAST(bom.creation AS CHAR) LIKE") == 2
+	assert query.count("CAST(`tabBOM`.creation AS CHAR) LIKE") == 2
 	assert params["word0"] == "%f63%" and params["start0"] == "f63%"
 	assert params["word1"] == "%2026-10%" and params["start1"] == "2026-10%"
 	assert (params["start"], params["page_len"]) == (20, 10)
@@ -111,5 +113,31 @@ def test_only_submitted_boms_unless_the_filter_says_otherwise():
 def test_the_filters_limit_the_item_and_other_names_are_ignored():
 	_found, call = search("", {"item": "F63", "creation": "x; DROP TABLE"})
 	query, params = call.args
-	assert "AND bom.item = %(item)s" in query and params["item"] == "F63"
+	assert "AND `tabBOM`.item = %(item)s" in query and params["item"] == "F63"
 	assert "creation = " not in query and "creation" not in params
+
+
+def test_the_permission_conditions_run_against_the_bom_table_and_keep_its_rows():
+	db = sqlite3.connect(":memory:")
+	db.row_factory = sqlite3.Row
+	db.execute(
+		"CREATE TABLE `tabBOM` (name, item, item_name, creation, docstatus, is_default, is_active, company)"
+	)
+	db.executemany(
+		"INSERT INTO `tabBOM` VALUES (?, ?, ?, ?, 1, 1, 1, ?)",
+		[
+			("BOM-F63-001", "F63", "Sole F63", "2026-10-15 09:30:00", "Test Company"),
+			("BOM-F80-001", "F80", "Sole F80", "2026-10-16 09:30:00", "Other Company"),
+		],
+	)
+
+	def sql(query, params, as_dict):
+		return [dict(row) for row in db.execute(re.sub(r"%\((\w+)\)s", r":\1", query), params)]
+
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "get_match_cond", return_value=USER_PERMISSIONS),
+	):
+		frappe.db.sql.side_effect = sql
+		found = module.search_boms("sole", 0, 10, {"is_active": 1})
+	assert found == [("BOM-F63-001", "F63 Sole F63 · v001 · 2026-10-15 · Default")]

@@ -25,18 +25,18 @@ VERSION_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?$")
 # `%(name)s` parameters only. Each search word must be in the BOM name, its item code, its item name, or the start
 # of its Created time (`2026`, `2026-10`, `2026-10-15`).
 SEARCH_QUERY = """
-SELECT bom.name, bom.item, bom.item_name, bom.creation, bom.docstatus, bom.is_default, bom.is_active
-FROM `tabBOM` bom
-WHERE bom.docstatus = %(docstatus)s
+SELECT `tabBOM`.name, `tabBOM`.item, `tabBOM`.item_name, `tabBOM`.creation, `tabBOM`.docstatus, `tabBOM`.is_default, `tabBOM`.is_active
+FROM `tabBOM`
+WHERE `tabBOM`.docstatus = %(docstatus)s
 	{conditions}
 	{match_conditions}
-ORDER BY bom.item, bom.creation DESC, bom.name DESC
+ORDER BY `tabBOM`.item, `tabBOM`.creation DESC, `tabBOM`.name DESC
 LIMIT %(page_len)s OFFSET %(start)s
 """
 
 WORD_CONDITION = """AND (
-		bom.name LIKE %(word{index})s OR bom.item LIKE %(word{index})s OR bom.item_name LIKE %(word{index})s
-		OR CAST(bom.creation AS CHAR) LIKE %(start{index})s
+		`tabBOM`.name LIKE %(word{index})s OR `tabBOM`.item LIKE %(word{index})s OR `tabBOM`.item_name LIKE %(word{index})s
+		OR CAST(`tabBOM`.creation AS CHAR) LIKE %(start{index})s
 	)"""
 
 FILTER_FIELDS = ("item", "is_active", "is_default", "docstatus")
@@ -98,7 +98,7 @@ def search_boms(txt: str, start: int, page_len: int, filters) -> list[tuple[str,
 					params["docstatus"] = int(filters[fieldname])
 				else:
 					params[fieldname] = filters[fieldname]
-					conditions.append(f"AND bom.{fieldname} = %({fieldname})s")
+					conditions.append(f"AND `tabBOM`.{fieldname} = %({fieldname})s")
 	for index, word in enumerate((txt or "").split()):
 		params[f"word{index}"] = f"%{word}%"
 		params[f"start{index}"] = f"{word}%"
