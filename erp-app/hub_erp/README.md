@@ -238,8 +238,8 @@ does not use Frappe UI.
   ERPNext's own `item_code` trigger (the price, warehouse and the rest fill in as when a person types the part), then
   its row's UOM is set to the stock UOM and the quantity written, so the Item's Sales UOM or Purchase UOM does not turn
   a tray quantity of 10 Nos into 10 Boxes. A Sales Order asks for the Customer first. A quantity of 0 or less is
-  refused, and a part that is on two rows of the order is left alone and named. `hub_erp.parts_explorer.make_order` and
-  `add_to_table` are on the bundle for a page that picks parts.
+  refused, and a part that is on two rows of the order is left alone and named. `hub_erp.parts_explorer.make_order` is on
+  the bundle for a page that picks parts.
 - **Rows per call** (page menu) is the user's page size. It is a user setting (`parts-explorer`, `page_size`), 100 until
   the user sets one, and the site's **Max rows per call** is the most it can be.
 - The page opens with its controls filled from `frappe.route_options` (`frappe.set_route("parts-explorer", {bom: "..."})`,
