@@ -1,0 +1,42 @@
+// License: MIT
+// The cache keys of the grid's queries. TanStack Query keeps an answer by its key, so the same filters and sort
+// must give the same key, and any change must give another.
+
+export const ROOT = "parts-explorer";
+
+// The filters that change what a call answers, with the blank ones left out: no Search, an empty Search and
+// Show disabled off are the same question. Order does not matter (TanStack hashes object keys in order).
+export function cleanFilters(filters) {
+	const clean = {};
+	for (const [name, value] of Object.entries(filters || {})) {
+		if (value === "" || value === null || value === undefined || value === 0 || value === "0" || value === false) {
+			continue;
+		}
+		clean[name] = typeof value === "string" ? value.trim() : value;
+	}
+	return clean;
+}
+
+// TanStack Table's sorting state ([{id, desc}], at most one column) as the call's `sort_by` and `sort_order`.
+// No sorting: no `sort_by`, so the server keeps its own order (the BOM's order, or Item code).
+export function sortArgs(sorting) {
+	const first = (sorting || [])[0];
+	return first ? { sort_by: first.id, sort_order: first.desc ? "desc" : "asc" } : {};
+}
+
+// One list of top rows: the filters, the sort and the page size. A page of another size is another list.
+export function pageKey(filters, sorting, pageSize) {
+	return [ROOT, "page", cleanFilters(filters), sortArgs(sorting), pageSize];
+}
+
+// The part of the filters `get_children` reads: Item Group, Search and the filters of other apps choose the top
+// rows only. The rows under a row depend on the warehouse the stock is counted in, and on Show disabled.
+export function childFilters(filters) {
+	const { warehouse, show_disabled } = cleanFilters(filters);
+	return { warehouse: warehouse || "", show_disabled: show_disabled ? 1 : 0 };
+}
+
+// The rows under one row: they do not depend on the sort, only on the row, its BOM and `childFilters`.
+export function childrenKey(row, filters) {
+	return [ROOT, "children", row.key, row.bom || "", childFilters(filters)];
+}

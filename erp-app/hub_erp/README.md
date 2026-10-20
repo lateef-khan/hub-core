@@ -35,7 +35,7 @@ copies it from a files-only image at build time.
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
-| `parts_explorer/` | The Script Report "Parts Explorer" and its whitelisted calls `get_page`, `get_rows`, `get_children` and `search_boms`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a site limit on the rows of a call (Parts Explorer Settings), and a hook for filters from other apps (see "Parts Explorer") |
+| `parts_explorer/` | The Desk page "Parts Explorer" (a Vue grid in `public/js/parts_explorer/`) and the Script Report of the same name, and the whitelisted calls `get_page`, `get_columns`, `get_rows`, `get_children` and `search_boms`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a site limit on the rows of a call (Parts Explorer Settings), and a hook for filters from other apps (see "Parts Explorer") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
@@ -209,10 +209,34 @@ may be merged. An Item with no value in any row has no match.
 
 ## Parts Explorer
 
-A parts grid in place of a report for each question: the **Parts Explorer** Script Report (module Hub ERP, in
-`hub_erp/report/`), built on ERPNext's own Query Report grid (Frappe DataTable), so it has the tree, the filter box on
-each column, sort, export, print, Add Column and Save As. The code is in `parts_explorer/`: one row builder behind
-the report and the whitelisted calls (`parts_explorer/api.py`): `get_rows` for the report, and `get_page` and `get_children` for a grid that loads more rows as the user scrolls (see "Paged rows").
+A parts grid in place of a report for each question. It is a Desk page, **Parts Explorer** (`/app/parts-explorer`,
+module Hub ERP), and the older **Parts Explorer** Script Report (module Hub ERP, in `hub_erp/report/`), built on
+ERPNext's own Query Report grid (Frappe DataTable), which stays until the page replaces it. The code is in
+`parts_explorer/`: one row builder behind the report and the whitelisted calls (`parts_explorer/api.py`): `get_rows` for
+the report, and `get_page`, `get_columns` and `get_children` for the page's grid, which loads more rows as the user
+scrolls (see "Paged rows"). Both show in the Hub ERP sidebar.
+
+**The page.** `hub_erp/page/parts_explorer/` has Desk's own page head and filter controls (Search, Item Group,
+Warehouse, BOM, Show disabled, and the filters other apps add). Under them is a Vue grid (`public/js/parts_explorer.bundle.js`,
+`public/js/parts_explorer/`) built on TanStack Table, Virtual and Query. It draws only the rows on screen, asks the server
+for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
+part with alternatives) with `get_children`, and keeps every answer it has read: going back to a filter, a sort or an open
+row seen before asks the server nothing (Refresh forgets them). A column header sorts on the server, for the Item's own
+columns (see "Paged rows"). The grid is styled with Desk's own CSS variables, so it follows light and dark mode. It
+does not use Frappe UI.
+
+- **Rows per call** (page menu) is the user's page size. It is a user setting (`parts-explorer`, `page_size`), 100 until
+  the user sets one, and the site's **Max rows per call** is the most it can be.
+- The page opens with its controls filled from `frappe.route_options` (`frappe.set_route("parts-explorer")` after
+  setting `frappe.route_options = {bom: "..."}`).
+- The pure logic (the order of the rows, the cache keys, when to ask for the next page, the columns) is in plain
+  JavaScript with tests: `npm test` in `erp-app/hub_erp` (Vitest).
+- **Build.** The bundle imports `@tanstack/vue-table`, `@tanstack/vue-virtual` and `@tanstack/vue-query`, pinned in
+  `package.json` and `package-lock.json`. Vue is Frappe's own copy (`frappe/node_modules`, 3.3.x), so `package.json`
+  does not list it, and `.npmrc` stops npm from installing a second one as a peer. TanStack Query's build uses
+  `for await`, which Frappe's default es2017 target can not compile, so hub_erp is built with `ESBUILD_TARGET=es2020`
+  (every browser Frappe v16 supports runs it). Frappe installs an app's npm packages only when the app has a build script,
+  so the image installs them itself (see "Install it in the ERPNext image").
 
 **Filters** (the filter bar):
 
@@ -280,6 +304,9 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   shows an arrow with no "Loading..." row. `get_children(node, filters)` returns the rows under such a row (it still
   sends "Loading..." rows under rows that can open).
 
+`get_page` also answers `stock_warehouse`: the warehouse the stock columns count in, blank for every warehouse, which the page
+shows above the grid. `get_columns()` answers the grid's columns: the report's, without its Actions column.
+
 Stock (Stock, Reserved, Back Order, Available, On Order), Alternatives, Attachments and the default BOM are worked out for
 the rows of the page only, with one query of each kind. That is why **the server sorts only by a column of the Item
 itself**: Item (`item_code`), Item Name (`item_name`), Item Group (`item_group`), Brand (`brand`) and UOM
@@ -316,7 +343,7 @@ dyaco_no = DyacoNo()
 hub_erp_parts_filters = ["acme_custom.parts.number_filter.dyaco_no"]
 ```
 
-`hub_erp`'s `extend_bootinfo` puts the field list in `frappe.boot.hub_erp_parts_filters`, and the report shows a filter box
+`hub_erp`'s `extend_bootinfo` puts the field list in `frappe.boot.hub_erp_parts_filters`, and the report and the page show a filter box
 for each. A line shows when `matches` is true for the typed value; a blank box leaves the filter off. The filter works on
 BOM lines, so it needs a BOM chosen: without one, the grid says so.
 
@@ -1159,10 +1186,14 @@ RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/acme_custom
 # every start, so link it the same way for the build.
 RUN ls -1 apps > sites/apps.txt \
     && ln -s /home/frappe/frappe-bench/assets sites/assets \
-    && bench build --app hub_erp \
+    && (cd apps/hub_erp && npm ci --omit=dev --ignore-scripts --no-audit --no-fund) \
+    && ESBUILD_TARGET=es2020 bench build --app hub_erp \
     && bench build --app acme_custom \
     && rm sites/assets
 ```
+
+The `npm ci` line and `ESBUILD_TARGET=es2020` are for the Parts Explorer page's grid (see "Parts Explorer"): without
+them the bundle does not build. The ops kit's image Dockerfile has both.
 
 Build it with the version:
 
@@ -1220,6 +1251,7 @@ ruff, and builds the files image.
 erp-app/
   Dockerfile                  the files image (ghcr.io/lateef-khan/hub-erp)
   hub_erp/                    the app (pyproject.toml, this README)
+    package.json  .npmrc      the Desk bundles' npm packages (TanStack) and the JavaScript tests (Vitest)
     conftest.py               puts a mock in place of frappe when it is not installed
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/

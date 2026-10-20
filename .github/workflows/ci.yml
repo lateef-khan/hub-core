@@ -149,6 +149,17 @@ jobs:
         working-directory: erp-app/hub_erp
         run: ruff format --check . && ruff check .
 
+      # The Parts Explorer grid's plain-JavaScript logic (public/js/parts_explorer/__tests__), tested with Vitest.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: erp-app/hub_erp/package-lock.json
+
+      - name: JavaScript tests
+        working-directory: erp-app/hub_erp
+        run: npm ci --ignore-scripts && npm test
+
       # The release job pushes this image. A company's ERPNext Dockerfile copies /hub_erp out of it
       # (erp-app/hub_erp/README.md).
       - name: Build the files image
