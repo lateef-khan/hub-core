@@ -312,18 +312,23 @@ The Parts Explorer's grid is a part picker, `hub_erp.parts` (`public/js/parts_pi
   of the line it replaces; a part with no BOM line starts at 1).
 - **On-demand rows.** A click on the arrow of a node with a "Loading..." row calls `get_children` and swaps the rows in. The
   open and closed nodes (by row key), column filters, column widths and scroll stay. "Expand all" and "Set level" open
-  nodes that are loaded and leave the others closed. Loading a node resets a column sort.
+  nodes that are loaded and leave the others closed. In an exploded tree (a BOM with a filter), a node stays open and the
+  "Loading..." row after its sub-BOM rows loads at once, with no click. Rows that come back after the report has drawn new
+  rows are dropped. Loading a node resets a column sort.
 - **Orders.** The report has **Make Sales Order**, **Make Material Request** and **Make Purchase Order**. A Sales Order
   asks for the Customer first (ERPNext removes an item row from a Sales Order with none). Then the new form opens and
   `hub_erp.parts.add_to_table(frm, picks)` fills its Items one at a time through ERPNext's own `item_code` trigger, as
-  when a person types the part: rate, UOM and warehouse come from ERPNext. A part already on one row has its Qty set; a
-  part on two rows or more is left alone and named in a message; an empty first row is used before a new one is added.
+  when a person types the part: rate and warehouse come from ERPNext. The row's UOM is then set to the part's stock UOM,
+  then its Qty, because the tray's Qty is in the stock UOM (the item trigger puts the Item's Sales UOM or Purchase UOM on
+  the row). A part already on one row has its UOM and Qty set; a part on two rows or more is left alone and named in a
+  message; an empty first row is used before a new one is added.
   The picks stay in the tray.
 - **Export** keeps working as before. It asks the server for the rows again, so it exports the whole tree whatever the user
   opened, in the order the server sends. The tick column is not exported.
 
 `hub_erp.parts.attach(report, { tray, orders })` makes the grid of any Query Report a picker; the report's script turns on
-`checkboxColumn` and calls the returned `render(datatable)` after each draw. The grid uses DataTable's inner parts
+`checkboxColumn` and calls the returned `render(datatable)` after each draw. Frappe shares one Query Report page for every
+report, so the tray and the export change act only while that report shows. The grid uses DataTable's inner parts
 (`datamanager.rows`, `rowmanager.checkMap`, `columnmanager`), which are not a public API: they are all in
 `public/js/parts_picker/parts_grid.js`; check it after a Frappe update. The picker on an order form is not built yet.
 
