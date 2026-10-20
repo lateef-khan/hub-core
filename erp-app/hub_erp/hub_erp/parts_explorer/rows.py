@@ -15,15 +15,22 @@ swap with `children(node)` when the user opens the node. A node is a machine, a 
 part with alternatives. Without `on_demand` the alternatives are only counted. When a BOM is chosen with Item
 Group, Search or a filter of another app, `on_demand` sends the same rows as without it, so a part deep in a
 sub-BOM is found.
+
+**A compare** (`compare_with` as well as a BOM): the lines of the two BOMs' own, not their sub-BOMs, each marked
+`added`, `removed`, `changed` or, for a line that is the same, nothing; see `compare.py`. They come added first,
+then removed, then changed, then the lines that did not change (only with `show_unchanged`), each in its BOM's
+order. Item Group, Search and the filters of other apps cut them like any other lines. There are no
+"Loading..." rows: a compare is always sent whole.
 """
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 import frappe
 from frappe import _
 from frappe.utils import getdate
 
 from hub_erp.ordering.types.stock_levels import StockLevels
+from hub_erp.parts_explorer import compare
 from hub_erp.parts_explorer.boms import BOM, read_bom_quantity, read_lines
 from hub_erp.parts_explorer.columns import line_fields
 from hub_erp.parts_explorer.filters import line_matches
@@ -36,9 +43,20 @@ from hub_erp.parts_explorer.items import (
 	read_items,
 )
 from hub_erp.parts_explorer.stock import back_order, read_stock_levels, resolve_warehouse
+from hub_erp.parts_explorer.types.comparison import Comparison
 from hub_erp.parts_explorer.types.filters import Filters
 from hub_erp.parts_explorer.types.item_info import ItemInfo
-from hub_erp.parts_explorer.types.row import ALTERNATIVE, ITEM, LINE, MACHINE, PLACEHOLDER, Row
+from hub_erp.parts_explorer.types.row import (
+	ADDED,
+	ALTERNATIVE,
+	CHANGED,
+	ITEM,
+	LINE,
+	MACHINE,
+	PLACEHOLDER,
+	REMOVED,
+	Row,
+)
 from hub_erp.parts_explorer.types.scope import Scope
 
 # The most Items listed when no BOM is chosen.
@@ -64,8 +82,18 @@ def make_scope(filters: Filters, extra: list, today=None) -> Scope:
 	)
 
 
+@dataclass(frozen=True)
+class Compared:
+	"""The rows of a compare, and the fields of the BOM itself that differ."""
+
+	rows: list[Row]
+	header: list[tuple[str, object, object]]
+
+
 def build(filters: Filters, extra: list, on_demand: bool = False, today=None) -> list[Row]:
 	"""The top rows for the filters."""
+	if filters.bom and filters.compare_with:
+		return build_compare(filters, extra, today).rows
 	check_access(filters.bom)
 	scope = make_scope(filters, extra, today)
 	if filters.bom:
@@ -77,6 +105,37 @@ def build(filters: Filters, extra: list, on_demand: bool = False, today=None) ->
 		rows = _item_rows(scope)
 	rows = _fill(scope, rows)
 	return _with_placeholders(rows) if on_demand else rows
+
+
+def build_compare(filters: Filters, extra: list, today=None) -> Compared:
+	"""The lines of `filters.bom` and of `filters.compare_with`, marked with what changed from the second to the first."""
+	check_access(filters.bom)
+	check_access(filters.compare_with)
+	scope = make_scope(filters, extra, today)
+	older_lines, newer_lines = read_lines(filters.compare_with), read_lines(filters.bom)
+	found = compare.compare(compare.read_diff(filters.compare_with, filters.bom), older_lines, newer_lines)
+	_load_items(scope, [line["item_code"] for line in (*older_lines, *newer_lines)])
+	marked: dict[str, list[Row]] = {ADDED: [], REMOVED: [], CHANGED: [], "": []}
+	for bom, lines in ((filters.bom, newer_lines), (filters.compare_with, older_lines)):
+		for line in lines:
+			change = _change_of(bom == filters.bom, line["name"], found)
+			if change is None or not (change or filters.show_unchanged):
+				continue
+			row, item, values = _line_row(scope, line, bom, 0, "", 1.0)
+			if _passes(scope, item, line, values):
+				marked[change].append(
+					replace(row, change=change, previous=found.changed.get(line["name"], {}))
+				)
+	rows = [*marked[ADDED], *marked[REMOVED], *marked[CHANGED], *marked[""]]
+	return Compared(rows=_fill(scope, rows), header=found.header)
+
+
+def _change_of(in_chosen_bom: bool, name: str, found: Comparison) -> str | None:
+	"""What the compare says about one BOM Item row: ADDED, CHANGED, blank for a line that is the same, or REMOVED.
+	None for a row of the older BOM that was not removed: the chosen BOM has its line."""
+	if in_chosen_bom:
+		return ADDED if name in found.added else CHANGED if name in found.changed else ""
+	return REMOVED if name in found.removed else None
 
 
 def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]:
@@ -144,6 +203,32 @@ def _passes(scope: Scope, item: ItemInfo, line: dict, values: dict) -> bool:
 	return True
 
 
+def _line_row(
+	scope: Scope, line: dict, bom: str, indent: int, parent_key: str, multiplier: float
+) -> tuple[Row, ItemInfo, dict]:
+	"""One BOM Item row as a grid row, with its Item and its list view values. The Items must be loaded."""
+	item = scope.items[line["item_code"]]
+	key = f"{parent_key}/bom:{bom}/line:{line['name']}" if parent_key else f"bom:{bom}/line:{line['name']}"
+	values = {fieldname: line.get(fieldname) for fieldname in scope.line_fields}
+	row = Row(
+		key=key,
+		kind=LINE,
+		indent=indent,
+		item_code=item.name,
+		parent_key=parent_key,
+		item_name=item.item_name or line.get("item_name") or "",
+		qty=multiplier * float(line["qty"] or 0),
+		stock_qty=multiplier * float(line["stock_qty"] or 0),
+		uom=line.get("uom") or item.stock_uom,
+		bom=line.get("bom_no") or "",
+		bom_item=line["name"],
+		line_bom=bom,
+		allow_alternative_item=bool(line.get("allow_alternative_item")),
+		line_values=values,
+	)
+	return row, item, values
+
+
 def _bom_rows(
 	scope: Scope, bom: str, indent: int, parent_key: str, multiplier: float, path: tuple, explode: bool
 ) -> list[Row]:
@@ -152,29 +237,7 @@ def _bom_rows(
 	_load_items(scope, [line["item_code"] for line in lines])
 	rows: list[Row] = []
 	for line in lines:
-		item = scope.items[line["item_code"]]
-		key = (
-			f"{parent_key}/bom:{bom}/line:{line['name']}" if parent_key else f"bom:{bom}/line:{line['name']}"
-		)
-		qty = multiplier * float(line["qty"] or 0)
-		stock_qty = multiplier * float(line["stock_qty"] or 0)
-		values = {fieldname: line.get(fieldname) for fieldname in scope.line_fields}
-		row = Row(
-			key=key,
-			kind=LINE,
-			indent=indent,
-			item_code=item.name,
-			parent_key=parent_key,
-			item_name=item.item_name or line.get("item_name") or "",
-			qty=qty,
-			stock_qty=stock_qty,
-			uom=line.get("uom") or item.stock_uom,
-			bom=line.get("bom_no") or "",
-			bom_item=line["name"],
-			line_bom=bom,
-			allow_alternative_item=bool(line.get("allow_alternative_item")),
-			line_values=values,
-		)
+		row, item, values = _line_row(scope, line, bom, indent, parent_key, multiplier)
 		below: list[Row] = []
 		if (
 			explode
@@ -183,8 +246,8 @@ def _bom_rows(
 			and row.bom not in path
 			and frappe.has_permission(BOM, "read", doc=row.bom)
 		):
-			sub_multiplier = stock_qty / read_bom_quantity(row.bom)
-			below = _bom_rows(scope, row.bom, indent + 1, key, sub_multiplier, (*path, row.bom), explode)
+			sub_multiplier = row.stock_qty / read_bom_quantity(row.bom)
+			below = _bom_rows(scope, row.bom, indent + 1, row.key, sub_multiplier, (*path, row.bom), explode)
 		if below or _passes(scope, item, line, values):
 			rows += [row, *below]
 	return rows

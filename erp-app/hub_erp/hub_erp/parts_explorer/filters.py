@@ -18,7 +18,7 @@ from hub_erp.shared.company_hooks import hook_functions
 
 HOOK = "hub_erp_parts_filters"
 BOOT_KEY = "hub_erp_parts_filters"
-BASE_FIELDS = ("bom", "item_group", "warehouse", "search", "show_disabled")
+BASE_FIELDS = ("bom", "item_group", "warehouse", "search", "show_disabled", "compare_with", "show_unchanged")
 
 
 def extra_filters() -> list:
@@ -55,6 +55,8 @@ def parse_filters(raw: Any, extra: list | None = None) -> Filters:
 		warehouse=_text(values.get("warehouse")),
 		search=_text(values.get("search")),
 		show_disabled=bool(int(values.get("show_disabled") or 0)),
+		compare_with=_text(values.get("compare_with")),
+		show_unchanged=bool(int(values.get("show_unchanged") or 0)),
 		extra={
 			entry.fieldname: values[entry.fieldname]
 			for entry in extra

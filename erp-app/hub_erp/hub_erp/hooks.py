@@ -73,6 +73,7 @@ doc_events = {
 # was sent. Frappe loads a DocType's list script from each app in install order, so this one runs after
 # ERPNext's and wraps its indicator; the custom fields are made by `after_install` and `after_migrate` below.
 doctype_js = {
+	"BOM": "public/js/bom.js",
 	"Purchase Order": "public/js/purchase_order.js",
 	"Buying Settings": "public/js/buying_settings.js",
 	"Supplier Group": "public/js/supplier_group.js",
@@ -138,6 +139,7 @@ override_whitelisted_methods = {
 extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.parts_explorer.filters.extend_boot"]
 
 # The Parts Explorer (parts_explorer/) lists parts with their stock, as a Script Report and a few whitelisted calls.
+# The BOM form gets a "Compare with previous version" button that opens it in compare mode (`doctype_js` above).
 # An app adds a filter to it with `hub_erp_parts_filters` (see "Parts Explorer" in the README); the same
 # `extend_bootinfo` puts those filters in `frappe.boot.hub_erp_parts_filters` for the report's script.
 

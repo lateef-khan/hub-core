@@ -7,7 +7,7 @@ its JSON text (see `filters.py`).
 
 import frappe
 
-from hub_erp.parts_explorer import boms, rows
+from hub_erp.parts_explorer import boms, compare, rows
 from hub_erp.parts_explorer import filters as filter_bar
 from hub_erp.parts_explorer.types.row import Row
 
@@ -36,6 +36,14 @@ def search_boms(doctype, txt, searchfield, start, page_len, filters=None):
 	`2026-10`, `2026-10-15`), each item's BOMs newest first, with Version, Created and State."""
 	rows.check_access()
 	return boms.search_boms(txt, start, page_len, frappe.parse_json(filters) if filters else None)
+
+
+@frappe.whitelist()
+def previous_bom(bom: str) -> str:
+	"""The same item's newest submitted BOM made before `bom` (by Created), or blank when `bom` is the first.
+	The Compare with filter starts from it."""
+	rows.check_access(bom)
+	return compare.previous_version(bom)
 
 
 def _as_dicts(found: list[Row]) -> list[dict]:
