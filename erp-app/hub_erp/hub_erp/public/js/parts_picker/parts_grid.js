@@ -29,6 +29,7 @@ export class PartsGrid {
 		this.set_data = set_data || (() => {});
 		this.datatable = null;
 		this.loading = new Set();
+		this.generation = 0;
 		this.syncing = false;
 		this.clicking = false;
 		this.header_click = false;
@@ -42,6 +43,7 @@ export class PartsGrid {
 	// Call it after the host has drawn rows in `datatable`, for the first time and after each server refresh.
 	render(datatable) {
 		if (this.datatable !== datatable) this.bind(datatable);
+		this.generation++;
 		this.loading.clear();
 		this.forget_filtered_rows();
 		if (this.close_unloaded()) datatable.rowmanager.refreshRows();
@@ -123,6 +125,7 @@ export class PartsGrid {
 		keys = keys.filter((key) => !this.loading.has(key));
 		if (!keys.length) return Promise.resolve();
 		keys.forEach((key) => this.loading.add(key));
+		const generation = this.generation;
 		const filters = JSON.stringify(this.get_filters());
 		const placeholder_at = (rows, key) => rows.findIndex((row) => row.kind === PLACEHOLDER && row.parent_key === key);
 		const calls = keys.map((key) => {
@@ -137,7 +140,8 @@ export class PartsGrid {
 		});
 		return Promise.all(calls)
 			.then((results) => {
-				// The host may have drawn new rows while the calls ran.
+				// The host may have drawn new rows, with other filters, while the calls ran.
+				if (generation !== this.generation) return;
 				let rows = this.data;
 				const loaded = [];
 				keys.forEach((key, index) => {
@@ -148,7 +152,7 @@ export class PartsGrid {
 				});
 				if (loaded.length) this.replace(rows, open ? loaded : []);
 			})
-			.finally(() => keys.forEach((key) => this.loading.delete(key)));
+			.finally(() => generation === this.generation && keys.forEach((key) => this.loading.delete(key)));
 	}
 
 	// Redraws the table with `rows`, keeping what the user has set: open nodes, column filters, column widths,
