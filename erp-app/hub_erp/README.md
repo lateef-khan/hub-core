@@ -343,7 +343,7 @@ dyaco_no = DyacoNo()
 hub_erp_parts_filters = ["acme_custom.parts.number_filter.dyaco_no"]
 ```
 
-`hub_erp`'s `extend_bootinfo` puts the field list in `frappe.boot.hub_erp_parts_filters`, and the report shows a filter box
+`hub_erp`'s `extend_bootinfo` puts the field list in `frappe.boot.hub_erp_parts_filters`, and the report and the page show a filter box
 for each. A line shows when `matches` is true for the typed value; a blank box leaves the filter off. The filter works on
 BOM lines, so it needs a BOM chosen: without one, the grid says so.
 
