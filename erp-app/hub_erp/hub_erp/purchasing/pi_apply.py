@@ -154,8 +154,9 @@ def _draft_po(sq):
 
 
 def _add_row(po, line: PiLine):
+	# qty 0: Apply sets the item's accepted total on it next.
 	return po.append(
-		PO_ITEMS, {"item_code": line.item_code, "uom": line.uom, "schedule_date": po.schedule_date}
+		PO_ITEMS, {"item_code": line.item_code, "uom": line.uom, "qty": 0, "schedule_date": po.schedule_date}
 	)
 
 

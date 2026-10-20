@@ -45,7 +45,8 @@ class Po:
 		self.items.remove(row)
 
 	def append(self, field, values):
-		row = Row(qty=0, rate=0, price_list_rate=0, **values)
+		# As ERPNext does, a field not given is empty (None), not 0.
+		row = Row(**{"qty": None, "rate": None, "price_list_rate": None, **values})
 		self.items.append(row)
 		return row
 
