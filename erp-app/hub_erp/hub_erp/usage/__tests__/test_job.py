@@ -145,7 +145,7 @@ def test_a_retiring_item_keeps_its_usage_but_its_reorder_row_is_deleted(site):
 		"usage_from": date(2026, 5, 1),
 		"usage_updated_on": NOW,
 	}
-	warehouse, usages, retiring = site.reorder.call_args.args
+	_warehouse, usages, retiring = site.reorder.call_args.args
 	assert (set(usages), retiring) == ({"P2"}, {"P1"})
 
 
