@@ -37,6 +37,7 @@ FRAPPE_MODULES = (
 	"frappe.utils.modules",
 	"frappe.utils.password",
 	"frappe.desk",
+	"frappe.desk.reportview",
 	"frappe.desk.page",
 	"frappe.desk.page.setup_wizard",
 	"frappe.desk.page.setup_wizard.setup_wizard",

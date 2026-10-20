@@ -11,6 +11,7 @@ import re
 
 import frappe
 from frappe import _
+from frappe.desk.reportview import get_match_cond
 
 from hub_erp.parts_explorer.types.bom_version import BomVersion
 
@@ -28,6 +29,7 @@ SELECT bom.name, bom.item, bom.item_name, bom.creation, bom.docstatus, bom.is_de
 FROM `tabBOM` bom
 WHERE bom.docstatus = %(docstatus)s
 	{conditions}
+	{match_conditions}
 ORDER BY bom.item, bom.creation DESC, bom.name DESC
 LIMIT %(page_len)s OFFSET %(start)s
 """
@@ -85,7 +87,7 @@ def search_boms(txt: str, start: int, page_len: int, filters) -> list[tuple[str,
 	"""The BOM picker's choices: `(BOM name, label)`, each item's BOMs newest Created first.
 
 	Only submitted BOMs, unless `filters` says another `docstatus`. `filters` may also limit `item`,
-	`is_active` and `is_default`.
+	`is_active` and `is_default`. The user's BOM permissions (User Permissions and the like) apply.
 	"""
 	params = {"docstatus": SUBMITTED, "start": int(start), "page_len": int(page_len)}
 	conditions = []
@@ -101,7 +103,8 @@ def search_boms(txt: str, start: int, page_len: int, filters) -> list[tuple[str,
 		params[f"word{index}"] = f"%{word}%"
 		params[f"start{index}"] = f"{word}%"
 		conditions.append(WORD_CONDITION.format(index=index))
-	rows = frappe.db.sql(SEARCH_QUERY.format(conditions="\n\t".join(conditions)), params, as_dict=True)
+	query = SEARCH_QUERY.format(conditions="\n\t".join(conditions), match_conditions=get_match_cond(BOM))
+	rows = frappe.db.sql(query, params, as_dict=True)
 	return [(bom.name, label(bom)) for bom in map(describe, rows)]
 
 

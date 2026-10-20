@@ -68,10 +68,17 @@ def test_the_choice_leaves_out_a_version_a_renamed_bom_does_not_have():
 	assert module.label(bom) == "F63 · 2026-10-15 · Active"
 
 
+USER_PERMISSIONS = " and (`tabBOM`.`company` in ('Test Company'))"
+
+
 def search(txt, filters=None):
-	with mock.patch.object(module, "frappe") as frappe:
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "get_match_cond", return_value=USER_PERMISSIONS) as match,
+	):
 		frappe.db.sql.return_value = [bom_row()]
 		found = module.search_boms(txt, 20, 10, filters)
+	match.assert_called_once_with("BOM")
 	return found, frappe.db.sql.call_args
 
 
@@ -87,6 +94,11 @@ def test_every_word_must_match_the_name_the_item_or_the_start_of_the_date():
 	assert params["word0"] == "%f63%" and params["start0"] == "f63%"
 	assert params["word1"] == "%2026-10%" and params["start1"] == "2026-10%"
 	assert (params["start"], params["page_len"]) == (20, 10)
+
+
+def test_the_search_keeps_to_the_boms_the_user_may_read():
+	_found, call = search("f63")
+	assert USER_PERMISSIONS in call.args[0]
 
 
 def test_only_submitted_boms_unless_the_filter_says_otherwise():

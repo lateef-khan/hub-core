@@ -28,6 +28,8 @@ class Row:
 	item_name: str = ""
 	# The BOM line's quantity (multiplied down through sub-BOMs), in `uom`. Blank on rows that are not lines.
 	qty: float | None = None
+	# The same quantity in `stock_uom`: what the line's sub-BOM is scaled by.
+	stock_qty: float | None = None
 	status: str = ""
 	item_group: str = ""
 	# The line's own UOM; the Item's stock UOM on other rows.

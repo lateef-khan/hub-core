@@ -253,7 +253,9 @@ line, or the default BOM of a machine, and opens that BOM.
 **On-demand rows.** `get_rows(filters, on_demand=1)` leaves out what is under a node and sends one `placeholder` row
 ("Loading...") in its place; `get_children(node, filters)` returns the rows under a node: a machine's default BOM lines,
 or a line's sub-BOM lines, then the part's alternatives. A node the user opens shows everything under it: Item Group,
-Search and the filters of other apps choose the top rows only. Each row has a stable `key` (`item:<item>`,
+Search and the filters of other apps choose the top rows only. When a BOM is chosen with one of those filters,
+`on_demand` is not used: the call sends every level, like the report, so a part deep in a sub-BOM is found with the
+lines above it. Each row has a stable `key` (`item:<item>`,
 `bom:<BOM>/line:<BOM Item>`, `alt:<parent key>/<item>`), a `kind` (`machine`, `item`, `line`, `alternative`,
 `placeholder`), an `indent` and a `parent_key`. The report itself loads everything at once, with no placeholders.
 

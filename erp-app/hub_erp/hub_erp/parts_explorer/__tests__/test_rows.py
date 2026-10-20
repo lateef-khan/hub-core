@@ -32,7 +32,15 @@ def part(name, group="Fasteners", **values):
 
 
 def line(name, item_code, qty, bom_no=None, **values):
-	return {"name": name, "item_code": item_code, "qty": qty, "uom": "Nos", "bom_no": bom_no, **values}
+	return {
+		"name": name,
+		"item_code": item_code,
+		"qty": qty,
+		"stock_qty": qty,
+		"uom": "Nos",
+		"bom_no": bom_no,
+		**values,
+	}
 
 
 class Site:
@@ -148,6 +156,13 @@ def test_a_sub_bom_that_makes_more_than_one_scales_its_lines_by_the_share_needed
 	assert shown(build(site, bom="BOM-M-001")) == [("MOTOR", 0, 5), ("NUT", 1, 20)]
 
 
+def test_a_sub_bom_under_a_line_in_another_uom_scales_by_the_lines_stock_quantity(site):
+	site.boms["BOM-M-001"] = [line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001", uom="Box", stock_qty=20)]
+	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 3)]
+	# 2 Box of 10 motors each is 20 motors, and each motor uses 3 nuts: 60, as ERPNext's BOM Explorer shows.
+	assert shown(build(site, bom="BOM-M-001")) == [("MOTOR", 0, 2), ("NUT", 1, 60)]
+
+
 def test_a_bom_that_contains_itself_is_opened_once(site):
 	site.boms["BOM-M-001"] = [line("1", "MOTOR", 1, bom_no="BOM-M-001")]
 	assert shown(build(site, bom="BOM-M-001")) == [("MOTOR", 0, 1)]
@@ -251,6 +266,16 @@ def test_on_demand_leaves_a_loading_row_under_each_node_that_can_open(site):
 	assert rows[1].key == "placeholder:bom:BOM-M-001/line:1" and rows[1].parent_key == rows[0].key
 
 
+def test_on_demand_with_a_search_finds_a_part_inside_a_sub_bom_with_the_lines_above_it(site):
+	site.boms["BOM-M-001"] = [line("1", "BOLT", 1), line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001")]
+	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
+	rows = module.build(Filters(bom="BOM-M-001", search="nut"), [], on_demand=True)
+	assert [(row.kind, row.item_code, row.indent, row.qty) for row in rows] == [
+		("line", "MOTOR", 0, 2),
+		("line", "NUT", 1, 4),
+	]
+
+
 def test_children_of_a_machine_are_the_lines_of_its_default_bom(site):
 	site.machines = {"M1": "BOM-M1-002"}
 	site.boms["BOM-M1-002"] = [line("1", "BOLT", 4), line("2", "OLD", 1)]
@@ -262,7 +287,7 @@ def test_children_of_a_machine_are_the_lines_of_its_default_bom(site):
 	]
 
 
-def test_children_of_a_line_with_a_sub_bom_scale_by_the_line_quantity(site):
+def test_children_of_a_line_with_a_sub_bom_scale_by_the_lines_stock_quantity(site):
 	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
 	node = {
 		"key": "bom:M/line:2",
@@ -270,8 +295,10 @@ def test_children_of_a_line_with_a_sub_bom_scale_by_the_line_quantity(site):
 		"item_code": "MOTOR",
 		"indent": 0,
 		"bom": "BOM-MOTOR-001",
-		"qty": 5,
+		"qty": 1,
+		"stock_qty": 5,
 	}
+	# 1 Box of 5 motors, 2 nuts each.
 	assert shown(module.children(node, Filters(), [])) == [("NUT", 1, 10)]
 
 

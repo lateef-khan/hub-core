@@ -12,7 +12,9 @@ What the top rows are depends on the filters:
 
 `on_demand` leaves out what is under a node and sends one "Loading..." row in its place, for the browser to
 swap with `children(node)` when the user opens the node. A node is a machine, a line with a sub-BOM, or a
-part with alternatives. Without `on_demand` the alternatives are only counted.
+part with alternatives. Without `on_demand` the alternatives are only counted. When a BOM is chosen with Item
+Group, Search or a filter of another app, `on_demand` sends the same rows as without it, so a part deep in a
+sub-BOM is found.
 """
 
 from dataclasses import replace
@@ -67,6 +69,7 @@ def build(filters: Filters, extra: list, on_demand: bool = False, today=None) ->
 	check_access(filters.bom)
 	scope = make_scope(filters, extra, today)
 	if filters.bom:
+		on_demand = on_demand and not (filters.item_group or filters.search or filters.extra)
 		rows = _bom_rows(scope, filters.bom, 0, "", 1.0, (filters.bom,), explode=not on_demand)
 	elif filters.extra or not (filters.item_group or filters.search):
 		return []
@@ -78,7 +81,7 @@ def build(filters: Filters, extra: list, on_demand: bool = False, today=None) ->
 
 def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]:
 	"""The rows under one node, as sent by `build(on_demand=True)`: `node` has the row's `key`, `kind`,
-	`item_code`, `indent`, `bom` and `qty`.
+	`item_code`, `indent`, `bom` and `stock_qty`.
 
 	A machine's default BOM lines, or the sub-BOM lines of a line, then the part's alternatives. They are not
 	cut by Item Group, Search or the filters of other apps: those choose the top rows, and a node the user
@@ -96,8 +99,7 @@ def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]
 	scope = make_scope(opened, extra, today)
 	rows: list[Row] = []
 	if bom:
-		sub_quantity = read_bom_quantity(bom)
-		multiplier = float(node.get("qty") or 1) / sub_quantity if kind == LINE else 1.0
+		multiplier = float(node.get("stock_qty") or 1) / read_bom_quantity(bom) if kind == LINE else 1.0
 		rows += _bom_rows(scope, bom, indent, key, multiplier, (bom,), explode=False)
 	if kind != ALTERNATIVE:
 		rows += [
@@ -155,6 +157,7 @@ def _bom_rows(
 			f"{parent_key}/bom:{bom}/line:{line['name']}" if parent_key else f"bom:{bom}/line:{line['name']}"
 		)
 		qty = multiplier * float(line["qty"] or 0)
+		stock_qty = multiplier * float(line["stock_qty"] or 0)
 		values = {fieldname: line.get(fieldname) for fieldname in scope.line_fields}
 		row = Row(
 			key=key,
@@ -164,6 +167,7 @@ def _bom_rows(
 			parent_key=parent_key,
 			item_name=item.item_name or line.get("item_name") or "",
 			qty=qty,
+			stock_qty=stock_qty,
 			uom=line.get("uom") or item.stock_uom,
 			bom=line.get("bom_no") or "",
 			bom_item=line["name"],
@@ -174,7 +178,7 @@ def _bom_rows(
 		below: list[Row] = []
 		if explode and row.bom and len(path) < MAX_DEPTH and row.bom not in path:
 			if frappe.has_permission(BOM, "read", doc=row.bom):
-				sub_multiplier = qty / read_bom_quantity(row.bom)
+				sub_multiplier = stock_qty / read_bom_quantity(row.bom)
 				below = _bom_rows(scope, row.bom, indent + 1, key, sub_multiplier, (*path, row.bom), explode)
 		if below or _passes(scope, item, line, values):
 			rows += [row, *below]
