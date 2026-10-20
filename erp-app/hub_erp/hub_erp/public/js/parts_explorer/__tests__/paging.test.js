@@ -33,6 +33,11 @@ describe("needsNextPage", () => {
 		expect(needsNextPage({ ...base, rowCount: 5, lastDrawn: 4 })).toBe(true);
 	});
 
+	it("does not ask again after a failed call until the user scrolls", () => {
+		expect(needsNextPage({ ...base, lastDrawn: 99, failed: true })).toBe(false);
+		expect(needsNextPage({ ...base, lastDrawn: 99, failed: true, scrolled: true })).toBe(true);
+	});
+
 	it("does not ask before anything is drawn", () => {
 		expect(needsNextPage({ ...base, lastDrawn: -1 })).toBe(false);
 	});

@@ -12,8 +12,10 @@ export function nextPageParam(lastPage) {
 	return lastPage && lastPage.next_start != null ? lastPage.next_start : undefined;
 }
 
-// Ask for the next page when the drawn rows reach the last LOOKAHEAD_ROWS of what is loaded.
-export function needsNextPage({ lastDrawn, rowCount, hasNextPage, busy }) {
+// Ask for the next page when the drawn rows reach the last LOOKAHEAD_ROWS of what is loaded. After a call for the
+// next page fails, ask again only when the user scrolls, so a failing server is not asked again and again.
+export function needsNextPage({ lastDrawn, rowCount, hasNextPage, busy, failed = false, scrolled = false }) {
+	if (failed && !scrolled) return false;
 	return !!hasNextPage && !busy && lastDrawn >= 0 && lastDrawn >= rowCount - LOOKAHEAD_ROWS;
 }
 

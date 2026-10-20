@@ -73,7 +73,7 @@
 								<span v-else :class="valueClass(cell, entries[item.index].row)">{{ cellText(cell) }}</span>
 							</div>
 						</template>
-						<div v-else class="pe-td pe-wide text-muted">{{ __("Loading more...") }}</div>
+						<div v-else class="pe-td pe-wide text-muted">{{ moreText }}</div>
 					</div>
 				</div>
 			</div>
@@ -181,12 +181,14 @@ const lastDrawn = computed(() => {
 // screen yet, or a page just arrived and the user is still at the end.
 watch(
 	() => [lastDrawn.value, entries.value.length, query.hasNextPage.value, query.isFetching.value],
-	() => {
+	([drawn], previous) => {
 		const wanted = needsNextPage({
-			lastDrawn: lastDrawn.value,
+			lastDrawn: drawn,
 			rowCount: entries.value.length,
 			hasNextPage: query.hasNextPage.value,
 			busy: query.isFetching.value,
+			failed: query.isFetchNextPageError.value,
+			scrolled: !previous || drawn !== previous[0],
 		});
 		if (wanted) query.fetchNextPage();
 	}
@@ -256,8 +258,14 @@ const statusText = computed(() => {
 	return `${__("{0} of {1} loaded", [numberText(topCount.value), numberText(total.value)])}. ${stock}`;
 });
 
+const moreText = computed(() =>
+	query.isFetchNextPageError.value ? __("The next rows could not be loaded. Scroll to try again.") : __("Loading more...")
+);
+
 const emptyText = computed(() => {
-	if (query.isPending.value || query.isFetching.value || entries.value.length) return "";
+	if (query.isFetching.value || entries.value.length) return "";
+	if (query.isError.value) return __("The parts could not be loaded. Use Refresh to try again.");
+	if (query.isPending.value) return "";
 	const filters = cleanFilters(props.store.filters);
 	const named = (props.store.extraFilters || []).filter((field) => filters[field.fieldname]);
 	if (named.length && !filters.bom) {
