@@ -1122,7 +1122,7 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 | Where | Field | Is |
 | --- | --- | --- |
 | Item, after `warranty_period` | `warranty_labor_period` (Data) | Days of labor covered. Blank: the same as `warranty_period`; 0: labor is not covered |
-| Item | `is_warranty_plan` (Check), `plan_parts_period` (Int), `plan_labor_period` (Data) | An extended warranty plan, sold on a Sales Invoice. Its periods are **totals from the start of the unit's warranty**, not extra days. Blank labor: the same as parts |
+| Item, Sales tab, after `max_discount` | `is_warranty_plan` (Check), `plan_parts_period` (Int), `plan_labor_period` (Data) | An extended warranty plan, sold on a Sales Invoice. Its periods are **totals from the start of the unit's warranty**, not extra days. Blank labor: the same as parts |
 | Sales Invoice Item, after `item_name` | `covers_serial_no` (Link Serial No), and a hidden `is_warranty_plan` | The unit a plan line covers |
 | Support Settings, section "Warranty and Service" | `warranty_starts_on` (Delivery date, the default, or Invoice date) | Which document starts a standard warranty. The default goes in only where nobody saved the setting |
 | Company, after `default_expense_account` | `warranty_expense_account` (Link Account, Expense) | Where the cost of parts given under warranty is posted. Nothing reads it yet |
