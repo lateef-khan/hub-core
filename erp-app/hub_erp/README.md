@@ -431,7 +431,8 @@ good: they stop the sale too.
   the free stock, so a raised line or a new row past that is refused, and a lowered or unchanged line passes.
   Not checked: an order for a part that is not a stock item, a line with no warehouse, a line a supplier
   delivers, and a retiring part sold only as a part of a Product Bundle. The parts of other orders' Product
-  Bundles are counted in what they reserve.
+  Bundles are counted in what they reserve, and on Update Items the parts of the order's own Product Bundles
+  are counted against its lines.
 
 **Open orders.** ERPNext's Allow Purchase check also stops the Purchase Receipt and the Purchase Invoice of a
 Purchase Order placed before, and the submit of a draft, because the part is no longer a purchase item. So

@@ -12,6 +12,7 @@ def line(
 	idx, item_code, qty, warehouse="Shelf A", stock_qty=None, conversion_factor=1, drop_ship=0, delivered=0
 ):
 	return SimpleNamespace(
+		name=None,
 		idx=idx,
 		item_code=item_code,
 		warehouse=warehouse,
@@ -23,8 +24,8 @@ def line(
 	)
 
 
-def order(*lines, name="SO-MINE"):
-	fields = {"items": list(lines)}
+def order(*lines, name="SO-MINE", packed_items=()):
+	fields = {"items": list(lines), "packed_items": list(packed_items)}
 	return SimpleNamespace(name=name, get=lambda field, default=None: fields.get(field, default))
 
 
@@ -249,3 +250,26 @@ def test_update_items_counts_the_parts_of_another_orders_product_bundle(site):
 
 	update(line(1, "P1", 6))
 	assert "7 ordered, 6 available" in updated(site, update, line(1, "P1", 7))
+
+
+def test_update_items_counts_the_orders_own_product_bundle_against_its_lines(site):
+	# 10 on hand. SO-MINE packs 4 P1 in 2 of bundle B, and has a direct line of 2: the Bin reserves 6, and no
+	# other order reserves P1. The direct line may take 10 - 4 = 6, so 8 (4 + 8 = 12) is refused.
+	site.bins[0].reserved_qty = 6
+	bundle = line(1, "B", 2)
+	bundle.name = "SO-MINE-1"
+	packed = SimpleNamespace(
+		parent="SO-MINE",
+		parent_item="B",
+		parent_detail_docname="SO-MINE-1",
+		item_code="P1",
+		warehouse="Shelf A",
+		qty=4,
+	)
+
+	def update(direct):
+		site.order_rows = [saved_row("SO-MINE", direct.qty)]
+		module.refuse_added_retiring_parts_beyond_stock(order(bundle, direct, packed_items=[packed]))
+
+	update(line(2, "P1", 6))
+	assert "Row 2: 8 ordered, 6 available in Shelf A." in updated(site, update, line(2, "P1", 8))

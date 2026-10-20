@@ -41,16 +41,33 @@ def refuse_added_retiring_parts_beyond_stock(doc, method=None) -> None:
 
 	Update Items writes the new rows to the database before this save, and updates the Bin after it. So neither
 	the saved order nor its rows hold the old quantity, but the Bin's `reserved_qty` does: what the order
-	reserves is the Bin's `reserved_qty` minus what the other orders reserve. A lowered or unchanged line
-	always passes."""
+	reserves is the Bin's `reserved_qty` minus what the other orders reserve. The parts of the order's own
+	Product Bundles keep their share, so it is not room for its lines. A lowered or unchanged line always
+	passes."""
 	lines = _retiring_lines(doc, _undelivered_quantity)
 	if not lines:
 		return
 	others = _reserved_by_other_orders(doc.name, lines)
+	bundled = _reserved_by_own_bundles(doc)
 	available = {}
 	for pair, (actual, reserved) in _bins(lines).items():
-		available[pair] = max(actual - reserved, 0.0) + reserved - others.get(pair, 0.0)
+		available[pair] = (
+			max(actual - reserved, 0.0) + reserved - others.get(pair, 0.0) - bundled.get(pair, 0.0)
+		)
 	_refuse_shortfalls(lines, available)
+
+
+def _reserved_by_own_bundles(doc) -> dict[tuple[str, str], float]:
+	"""The undelivered stock quantity of each part and warehouse in the order's own Product Bundles, from
+	its Packed Items, which Update Items builds again before this save."""
+	bundles = {row.name: row for row in doc.get("items") or [] if not row.delivered_by_supplier}
+	reserved: dict[tuple[str, str], float] = {}
+	for row in doc.get("packed_items") or []:
+		if row.item_code != row.parent_item and row.parent_detail_docname in bundles:
+			pair = (row.item_code, row.warehouse)
+			share = _undelivered_share(bundles[row.parent_detail_docname])
+			reserved[pair] = reserved.get(pair, 0.0) + flt(row.qty) * share
+	return reserved
 
 
 def _stock_rows(doc) -> list:
