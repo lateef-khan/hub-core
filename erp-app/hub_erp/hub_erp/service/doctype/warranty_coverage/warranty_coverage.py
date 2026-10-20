@@ -20,6 +20,8 @@ class WarrantyCoverage(Document):
 		self.fill_end_dates()
 		self.check_dates()
 		self.status = self.status_now() if self.docstatus == 1 else None
+		if self.docstatus == 0:
+			self.void_reason = None
 
 	def fill_end_dates(self):
 		"""With neither end date typed, they are the Item's periods counted from the start date."""

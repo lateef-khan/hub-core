@@ -1115,7 +1115,7 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 | `source_doctype`, `source_name` | The Delivery Note, Sales Invoice or other document that made it. Empty: made by hand |
 | `source_detail` | Read-only: the line of that document that made it (a Delivery Note Item or Sales Invoice Item name, like ERPNext's `so_detail`). A credit note row's `sales_invoice_item` is matched against it |
 | `status` | Read-only: Active until the later end date has passed, then Expired (the daily job); Void after a cancel |
-| `void_reason` | Needed to cancel: type it on the submitted coverage, save, then cancel. `coverage.void` sets it for you |
+| `void_reason` | Needed to cancel: type it on the submitted coverage, save, then cancel. `coverage.void` sets it for you. A draft has none, so an amended coverage asks for a new reason |
 
 **Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
 
