@@ -30,7 +30,7 @@ def apply_custom_fields() -> None:
 	"""Makes the fields of every doctype. Each follows an ERPNext field."""
 	create_custom_fields(
 		{
-			ITEM: after(item_fields(), "warranty_period"),
+			ITEM: after(item_fields(), "warranty_period") + after(item_plan_fields(), "max_discount"),
 			SALES_INVOICE_ITEM: after(sales_invoice_item_fields(), "item_name"),
 			SUPPORT_SETTINGS: after(support_settings_fields(), last_native_field(SUPPORT_SETTINGS)),
 			COMPANY: after(company_fields(), "default_expense_account"),
@@ -48,6 +48,12 @@ def item_fields() -> list[dict]:
 			"description": "Days of labor covered, from the start date. Blank: the same as the Warranty Period. "
 			"0: labor is not covered.",
 		},
+	]
+
+
+def item_plan_fields() -> list[dict]:
+	"""On the Sales tab: a plan is a sales Item and usually not a stock Item, so the Inventory tab is hidden."""
+	return [
 		{
 			"fieldname": "is_warranty_plan",
 			"fieldtype": "Check",
