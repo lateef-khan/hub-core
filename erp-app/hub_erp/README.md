@@ -317,7 +317,8 @@ lines above it. Each row has a stable `key` (`item:<item>`,
 `placeholder`), an `indent` and a `parent_key`. The report itself loads everything at once, with no placeholders.
 
 **Paged rows.** `get_page(filters, start, page_length, sort_by, sort_order)` is the call of a grid that loads more
-rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total, next_start, expanded, max_page_length}`:
+rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total, next_start, expanded, header, changes, max_page_length}`
+(`header` and `changes` are for a compare, see "Compare two BOMs"):
 
 - **No BOM, nothing else chosen:** every Item the user may read (Show disabled applies), a generic item search. The Item
   Group and Search narrow it. A filter of another app needs a BOM, so with one and no BOM the page is empty. The Items
@@ -334,7 +335,8 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   sends "Loading..." rows under rows that can open).
 
 `get_page` also answers `stock_warehouse`: the warehouse the stock columns count in, blank for every warehouse, which the page
-shows above the grid. `get_columns()` answers the grid's columns: the report's, without its Actions column.
+shows above the grid. `get_columns()` answers the grid's columns: the report's, with the Change column of a compare first, without its Actions
+column; the grid shows Change only in a compare.
 
 Stock (Stock, Reserved, Back Order, Available, On Order), Alternatives, Attachments and the default BOM are worked out for
 the rows of the page only, with one query of each kind. That is why **the server sorts only by a column of the Item

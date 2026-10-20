@@ -181,7 +181,12 @@ def _compared(scope: Scope) -> Compared:
 				marked[change].append(
 					replace(row, change=change, previous=found.changed.get(line["name"], {}))
 				)
-	rows = [*marked[ADDED], *marked[REMOVED], *marked[CHANGED], *(marked[""] if filters.show_unchanged else [])]
+	rows = [
+		*marked[ADDED],
+		*marked[REMOVED],
+		*marked[CHANGED],
+		*(marked[""] if filters.show_unchanged else []),
+	]
 	changes = {ADDED: len(marked[ADDED]), REMOVED: len(marked[REMOVED]), CHANGED: len(marked[CHANGED])}
 	return Compared(rows=rows, header=found.header, changes={**changes, UNCHANGED: len(marked[""])})
 
