@@ -43,6 +43,8 @@ class Row:
 	on_order: float = 0.0
 	alternatives: int = 0
 	attachments: int = 0
+	# Whether `children` has rows under this one: a machine, a line with a sub-BOM, or a part with alternatives.
+	has_children: bool = False
 	# On a line, its sub-BOM. On a machine, its default BOM. This is the BOM that opens under the row.
 	bom: str = ""
 	# The BOM Item row a line is, and the BOM it is in.
