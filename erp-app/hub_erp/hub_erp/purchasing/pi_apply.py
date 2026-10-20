@@ -144,8 +144,8 @@ def _add_row(po, line: PiLine):
 
 
 def _check_one_line_per_item(rows, where: str) -> None:
-	"""ERPNext keeps an item on one line of a PO or a PI (Buying Settings' `allow_multiple_items`, off by
-	default), and Apply pairs one PI line with one PO line."""
+	"""Apply pairs one PI line with one PO line. ERPNext's setup wizard turns Buying Settings'
+	`allow_multiple_items` on, so a PO or a PI may hold an item on two lines; refuse those."""
 	seen = set()
 	for row in rows:
 		if row.item_code in seen:

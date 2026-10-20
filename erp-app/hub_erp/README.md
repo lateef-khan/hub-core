@@ -755,10 +755,11 @@ number (the quotation's `quotation_number`), a draft PO of the same supplier, an
 Quotation may be a draft or submitted, and Apply does not change it.
 
 Apply refuses while any line's `decision` is **Ask supplier**, and nothing is written. Otherwise each line
-gets one of these (`purchasing/pi_decisions.py`). An item is on one line of the PO and one line of the PI:
-ERPNext refuses an item twice in one document while Buying Settings' "Allow Item to be added multiple times
-in a transaction" (`allow_multiple_items`) is off, as it is by default. When that setting is on and an item
-is on two lines of the PO or of the PI, Apply refuses and names the item, before it writes anything.
+gets one of these (`purchasing/pi_decisions.py`). Apply needs each item on one line of the PO and one line
+of the PI. ERPNext refuses an item twice in one document only while Buying Settings' "Allow Item to be added
+multiple times in a transaction" (`allow_multiple_items`) is off. ERPNext's setup wizard turns that setting
+on, so a user may put one part on two lines. When an item is on two lines of the PO or of the PI, Apply
+refuses and names the item, before it writes anything. Merge the lines into one, then apply again.
 
 | Line | Result and decision | Apply does |
 | --- | --- | --- |
