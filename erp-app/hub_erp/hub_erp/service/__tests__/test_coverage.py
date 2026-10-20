@@ -162,11 +162,11 @@ def test_a_company_that_starts_the_replacement_again_gets_dates_from_the_item(si
 	assert kwargs["source_name"] is None
 
 
-def test_voiding_a_document_coverage_deletes_its_drafts_and_cancels_the_submitted(site):
+def test_voiding_a_document_coverage_keeps_its_drafts_and_cancels_the_submitted(site):
 	site.rows = [coverage_row("WC-1"), coverage_row("WC-2", docstatus=0)]
 	with mock.patch.object(module, "void") as void:
 		assert module.void_by_source("Sales Invoice", "SINV-1", "Cancelled") == ["WC-1"]
-	site.frappe.delete_doc.assert_called_once_with(module.WARRANTY_COVERAGE, "WC-2", ignore_permissions=True)
+	site.frappe.delete_doc.assert_not_called()
 	void.assert_called_once_with("WC-1", "Cancelled")
 
 

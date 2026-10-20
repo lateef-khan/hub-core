@@ -67,6 +67,7 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "coverage") as coverage,
+		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "warranty_starts_on", side_effect=lambda: site.starts_on),
 		mock.patch.object(module, "getdate", side_effect=lambda value: date.fromisoformat(str(value))),
 		mock.patch.object(module, "get_serial_nos", side_effect=lambda bundle: BUNDLES.get(bundle, [])),
@@ -227,3 +228,36 @@ def test_a_stock_return_invoice_voids_the_units_it_takes_back(site):
 def test_cancelling_a_document_voids_the_coverage_it_made(site):
 	module.on_cancel(document("Delivery Note"))
 	assert site.coverage.void_by_source.call_args.args[:2] == ("Delivery Note", "DOC-1")
+
+
+def sale_state(site, docstatus=1, credit_rows=()):
+	site.frappe.db.get_value.side_effect = lambda doctype, name, field: docstatus
+	site.frappe.get_all.side_effect = lambda doctype, **_: (
+		["CN-1"] if doctype == "Sales Invoice" and credit_rows else list(credit_rows)
+	)
+
+
+def test_a_draft_of_a_cancelled_invoice_may_not_be_submitted(site):
+	sale_state(site, docstatus=2)
+	assert (
+		module.ended_source("Sales Invoice", "SINV-1", "PLAN-2Y", "SN-1")
+		== "Sales Invoice SINV-1 was cancelled."
+	)
+
+
+def test_a_draft_plan_refunded_by_a_credit_note_may_not_be_submitted(site):
+	sale_state(site, credit_rows=[Row(parent="CN-1", covers_serial_no=None)])
+	assert module.ended_source("Sales Invoice", "SINV-1", "PLAN-2Y", "SN-1") == (
+		"PLAN-2Y was refunded on Sales Invoice CN-1."
+	)
+
+
+def test_a_credit_note_for_another_unit_plan_leaves_the_draft_free_to_submit(site):
+	sale_state(site, credit_rows=[Row(parent="CN-1", covers_serial_no="SN-2")])
+	assert module.ended_source("Sales Invoice", "SINV-1", "PLAN-2Y", "SN-1") is None
+
+
+def test_a_draft_of_a_live_sale_may_be_submitted(site):
+	sale_state(site)
+	assert module.ended_source("Sales Invoice", "SINV-1", "PLAN-2Y", "SN-1") is None
+	assert module.ended_source(None, None, "PLAN-2Y", "SN-1") is None

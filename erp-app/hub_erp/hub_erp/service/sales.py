@@ -13,7 +13,8 @@
 - A sales return (a Delivery Note return, or a Sales Invoice return that updates stock) voids every coverage
   of the units it takes back. A credit note for a plan line voids that plan of the unit the line covers. A
   second owner of a unit that was not returned keeps the coverage: it follows the serial.
-- Cancelling a document voids the coverage it made, and deletes the draft coverage it made.
+- Cancelling a document voids the coverage it made. A draft it made stays, but can no longer be submitted;
+  nor can the draft of a plan a credit note refunded (`ended_source`).
 """
 
 import frappe
@@ -28,6 +29,7 @@ from hub_erp.service.start_date import PLAN, STANDARD, start_date_for
 WARRANTY_COVERAGE = "Warranty Coverage"
 DELIVERY_NOTE = "Delivery Note"
 SALES_INVOICE = "Sales Invoice"
+SALES_INVOICE_ITEM = "Sales Invoice Item"
 DELIVERY_NOTE_ITEM = "Delivery Note Item"
 PACKED_ITEM = "Packed Item"
 
@@ -63,6 +65,30 @@ def on_cancel(doc, method=None) -> None:
 	coverage.void_by_source(
 		doc.doctype, doc.name, _("{0} {1} was cancelled").format(_(doc.doctype), doc.name)
 	)
+
+
+def ended_source(source_doctype, source_name, coverage_item, serial_no) -> str | None:
+	"""Why a coverage made by a sale may no longer be submitted: the sale was cancelled, or a credit note
+	refunded its plan line. None: it may be."""
+	if source_doctype not in (DELIVERY_NOTE, SALES_INVOICE) or not source_name:
+		return None
+	if frappe.db.get_value(source_doctype, source_name, "docstatus") == 2:
+		return _("{0} {1} was cancelled.").format(_(source_doctype), source_name)
+	if source_doctype != SALES_INVOICE:
+		return None
+	credit_notes = frappe.get_all(
+		SALES_INVOICE, filters={"is_return": 1, "return_against": source_name, "docstatus": 1}, pluck="name"
+	)
+	if not credit_notes:
+		return None
+	for row in frappe.get_all(
+		SALES_INVOICE_ITEM,
+		filters={"parenttype": SALES_INVOICE, "parent": ("in", credit_notes), "item_code": coverage_item},
+		fields=["parent", "covers_serial_no"],
+	):
+		if not row.covers_serial_no or row.covers_serial_no == serial_no:
+			return _("{0} was refunded on {1} {2}.").format(coverage_item, _(SALES_INVOICE), row.parent)
+	return None
 
 
 def _units(rows) -> list[tuple[str, str]]:
