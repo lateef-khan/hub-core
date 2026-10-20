@@ -45,9 +45,9 @@ export function setQty(picks, itemCode, qty) {
 	if (pick) pick.qty = qty;
 }
 
-// The picks whose quantity is not more than 0: the order buttons refuse them.
+// The picks (a list) whose quantity is not more than 0: the order buttons refuse them.
 export function invalidPicks(picks) {
-	return [...picks.values()].filter((pick) => !(pick.qty > 0));
+	return picks.filter((pick) => !(pick.qty > 0));
 }
 
 // TanStack Table's `rowSelection` ({row key: true}) for the rows on screen: a row is ticked when its part is picked.

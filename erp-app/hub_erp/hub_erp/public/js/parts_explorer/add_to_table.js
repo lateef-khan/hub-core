@@ -1,5 +1,6 @@
 // License: MIT
 // Puts picked parts into the item table of a form, and makes a new order from them.
+import { invalidPicks } from "./picks.js";
 
 // From this many picks, a progress bar shows: each one is a server call.
 const PROGRESS_FROM = 5;
@@ -13,7 +14,8 @@ const PARTY = { "Sales Order": { fieldname: "customer", label: "Customer" } };
 // the price, UOM and warehouse fill in as when a person types the part (the way Frappe's "Add Multiple" does).
 // A part on one row of the table has its UOM and quantity set; a part on two rows or more is left alone, and named.
 // The quantity is in the part's stock UOM (the tray's UOM), so the row's UOM is set to it before the quantity: the
-// item trigger puts the Item's Sales UOM or Purchase UOM on the row.
+// item trigger puts the Item's Sales UOM or Purchase UOM on the row. A trigger may not return its server call (the
+// Material Request's does not), so the UOM and quantity wait until every open call is back.
 export function add_to_table(frm, picks, options = {}) {
 	const { table_field = "items", item_field = "item_code", qty_field = "qty", uom_field = "uom" } = options;
 	const grid = frm.fields_dict[table_field].grid;
@@ -47,6 +49,7 @@ export function add_to_table(frm, picks, options = {}) {
 		added++;
 		return ready
 			.then(() => frappe.model.set_value(row.doctype, row.name, item_field, pick.item_code))
+			.then(() => frappe.after_ajax())
 			.then(() => set_qty(row, pick));
 	});
 
@@ -68,7 +71,7 @@ export function make_order(doctype, picks) {
 		frappe.msgprint(__("Tick at least one part first."));
 		return Promise.resolve();
 	}
-	const bad = picks.filter((pick) => !(pick.qty > 0));
+	const bad = invalidPicks(picks);
 	if (bad.length) {
 		frappe.msgprint(__("Qty must be more than 0: {0}", [bad.map((pick) => pick.item_code).join(", ")]));
 		return Promise.resolve();

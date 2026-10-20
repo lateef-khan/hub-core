@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { add_to_table, make_order } from "../add_to_table.js";
 
 // A form with an items table, and Desk's `frappe.model.set_value` writing into it. `calls` is every write, in order.
-function setup({ rows = [] } = {}) {
+// `late`, when given, is the UOM a trigger writes from a server call it does not return, as the Material Request's does.
+function setup({ rows = [], late } = {}) {
 	const calls = [];
+	const open = [];
 	const frm = {
 		doc: { items: rows },
 		fields_dict: {
@@ -26,9 +28,18 @@ function setup({ rows = [] } = {}) {
 				calls.push([name, field, value]);
 				const row = frm.doc.items.find((candidate) => candidate.name === name);
 				row[field] = value;
+				if (late && field === "item_code") {
+					open.push(
+						new Promise((resolve) => setTimeout(resolve, 5)).then(() => {
+							calls.push([name, "uom", late]);
+							row.uom = late;
+						})
+					);
+				}
 				return Promise.resolve();
 			},
 		},
+		after_ajax: () => Promise.all(open.splice(0)),
 		run_serially: (tasks) => tasks.reduce((chain, task) => chain.then(task), Promise.resolve()),
 		timeout: () => Promise.resolve(),
 		show_alert: vi.fn(),
@@ -53,6 +64,13 @@ describe("add_to_table", () => {
 			["new0", "uom", "Nos"],
 			["new0", "qty", 4],
 		]);
+	});
+
+	it("waits for a trigger's late server call before it sets the UOM and quantity", async () => {
+		const { frm } = setup({ late: "Box" });
+		await add_to_table(frm, [pick("BOLT", 10)]);
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		expect(frm.doc.items[0]).toMatchObject({ item_code: "BOLT", uom: "Nos", qty: 10 });
 	});
 
 	it("uses the empty first row of a new document before it makes another", async () => {

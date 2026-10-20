@@ -72,7 +72,7 @@ describe("picks", () => {
 		addPick(picks, entry(line("GEAR", 2)));
 		setQty(picks, "NUT", 0);
 		setQty(picks, "GEAR", NaN);
-		expect(invalidPicks(picks).map((pick) => pick.item_code)).toEqual(["NUT", "GEAR"]);
+		expect(invalidPicks([...picks.values()]).map((pick) => pick.item_code)).toEqual(["NUT", "GEAR"]);
 	});
 });
 
