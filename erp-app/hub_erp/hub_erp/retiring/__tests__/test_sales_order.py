@@ -62,9 +62,7 @@ def site():
 			]
 		if doctype == "Sales Order":
 			return [
-				name
-				for name in filters["name"][1]
-				if state.order_status[name] not in filters["status"][1]
+				name for name in filters["name"][1] if state.order_status[name] not in filters["status"][1]
 			]
 		return [row for row in state.bins if row.item_code in filters["item_code"][1]]
 
@@ -200,7 +198,10 @@ def test_update_items_counts_only_what_is_not_yet_delivered(site, submitted):
 	site.order_status["SO-OTHER"] = "To Deliver and Bill"
 
 	def update(*lines):
-		site.order_rows = [saved_row("SO-OTHER", 6, delivered=2), *(saved_row("SO-MINE", r.qty) for r in lines)]
+		site.order_rows = [
+			saved_row("SO-OTHER", 6, delivered=2),
+			*(saved_row("SO-MINE", r.qty) for r in lines),
+		]
 		module.refuse_added_retiring_parts_beyond_stock(order(*lines))
 
 	update(line(1, "P1", 8, delivered=2))

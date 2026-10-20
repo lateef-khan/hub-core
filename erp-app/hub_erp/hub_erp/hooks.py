@@ -120,7 +120,8 @@ after_migrate = [
 
 # A retiring part is an Item with Allow Purchase off (retiring/). The Item `validate` hook above warns when
 # Purchase Orders for it are still open. The Sales Order `validate` hook refuses a line beyond the part's
-# free stock, and its `before_update_after_submit` hook refuses what ERPNext's Update Items adds beyond it. The usage and ordering jobs below leave a retiring part, and one past its End of Life, alone.
+# free stock, and its `before_update_after_submit` hook refuses what ERPNext's Update Items adds beyond it.
+# The usage and ordering jobs below leave a retiring part, and one past its End of Life, alone.
 
 # The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a
 # day. Buying Settings has a "Recompute usage" button that runs the same function in the background.

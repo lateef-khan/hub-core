@@ -130,7 +130,10 @@ def _reserved_by_other_orders(name: str, lines: list[OrderLine]) -> dict[tuple[s
 	reserving = set(
 		frappe.get_all(
 			SALES_ORDER,
-			filters={"name": ["in", sorted({row.parent for row in rows})], "status": ["not in", NOT_RESERVING]},
+			filters={
+				"name": ["in", sorted({row.parent for row in rows})],
+				"status": ["not in", NOT_RESERVING],
+			},
 			pluck="name",
 		)
 	)
