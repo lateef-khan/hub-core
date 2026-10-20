@@ -1,0 +1,12 @@
+#nullable enable
+HubCore.EntityFrameworkCore.EfLinkedUserStore<TContext>
+HubCore.EntityFrameworkCore.EfLinkedUserStore<TContext>.DeleteAsync(string! personId, string! app, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.EntityFrameworkCore.EfLinkedUserStore<TContext>.EfLinkedUserStore(TContext! db) -> void
+HubCore.EntityFrameworkCore.EfLinkedUserStore<TContext>.FindByExternalIdAsync(string! app, string! externalId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.LinkedUser?>!
+HubCore.EntityFrameworkCore.EfLinkedUserStore<TContext>.GetAsync(string! personId, string! app, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.LinkedUser?>!
+HubCore.EntityFrameworkCore.EfLinkedUserStore<TContext>.ListAsync(string! personId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HubCore.LinkedUser!>!>!
+HubCore.EntityFrameworkCore.EfLinkedUserStore<TContext>.SaveAsync(HubCore.LinkedUser! linkedUser, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<HubCore.LinkResult>!
+Microsoft.EntityFrameworkCore.LinkedUserModelBuilderExtensions
+Microsoft.Extensions.DependencyInjection.EfLinkedUserStoreExtensions
+static Microsoft.EntityFrameworkCore.LinkedUserModelBuilderExtensions.ApplyHubCoreLinkedUsers(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder, string? schema = null) -> Microsoft.EntityFrameworkCore.ModelBuilder!
+static Microsoft.Extensions.DependencyInjection.EfLinkedUserStoreExtensions.UseEfLinkedUserStore<TContext>(this HubCore.Builder.IHubCoreBuilder! builder, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped) -> HubCore.Builder.IHubCoreBuilder!

@@ -15,12 +15,13 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 | `HubCore.Abstractions` | The ports and the records they use |
 | `HubCore` | The Hub logic (depends on the three below it) |
 | `HubCore.Chatwoot` | Chatwoot client SDK |
+| `HubCore.EntityFrameworkCore` | Optional: a Linked user store on Entity Framework Core, in the Implementation's own `DbContext` and schema (see [Linked users in a database](#linked-users-in-a-database)) |
 | `HubCore.Frappe` | Client SDK for a Frappe site, such as ERPNext or Frappe CRM |
 | `HubCore.Twenty.SignIn` | Client SDK for the CRM sign-in add-on of the Twenty fork (users only) |
 | `HubCore.TestKit` | Test helpers: a fake of each port, a fake sign-in, and stand-ins for the wire, the clock, the logger, the cache and the models |
 | `@lateef-khan/hub-core-web` | The Hub web components (npm) |
 
-The six NuGet packages and the npm package share one version, taken from the release tag
+The seven NuGet packages and the npm package share one version, taken from the release tag
 (`v0.1.0` gives `0.1.0`). So do two files-only images on GHCR: `hub-desk`, the Hub files for the
 company's Chatwoot image, and `hub-erp`, the `hub_erp` Frappe app for its ERPNext image. So does the
 ops kit, the server tooling a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
@@ -259,12 +260,36 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 | `ICallerReader` | Who is the Caller (`Person` or `Visitor`)? Default `ClaimsCallerReader` reads the `NameIdentifier`, `Email`, and `Name` claims and the Visitor principal | Desk linking, Threads |
 | `IPersonDirectory` | The Person's name and email by id or email | Desk linking; Handoffs with Phone |
 | `IEntryAgentPicker` | Which AgentCore entry the Caller chats with, or none (the chat is then refused). `AddErpAccess` brings one, so a host that adds it writes none | Threads |
-| `ILinkedUserStore` | Reads and writes the Desk and Linked app users linked to a Person | Desk linking; Handoffs with Phone |
+| `ILinkedUserStore` | Reads and writes the Desk and Linked app users linked to a Person. `HubCore.EntityFrameworkCore` brings one (see [Linked users in a database](#linked-users-in-a-database)) | Desk linking; Handoffs with Phone |
 | `IPhoneSystem` | Transfer a call, list extensions, find the email of a line's owner | Phone |
 | `IPhoneCallHandler` | Not registered by you: your Phone System client calls every registered handler, from a scope per call event | Handoffs with Phone |
 | `ILinkedApp` | Optional: one outside app a Person opens signed in (see Linked apps below) | none |
 
 `HubCore.TestKit` has fakes of each port. Reference the package in an Implementation's test project.
+
+### Linked users in a database
+
+`ILinkedUserStore` is yours to fill, and `HubCore.EntityFrameworkCore` fills it for an Implementation that
+keeps its data with Entity Framework Core. It is optional: no other Hub Core package uses it. You keep the
+database, the schema name, the `DbContext` and the migrations (ADR 0005). Hub Core ships none of them.
+
+Map the table into your own model, naming your schema, then register the store on your context:
+
+```csharp
+// In your DbContext
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+    => modelBuilder.ApplyHubCoreLinkedUsers(schema: "myschema");
+
+// In Program.cs, next to AddDbContext<MyDbContext>(...)
+builder.Services.AddHubCore(builder.Configuration)
+    .UseEfLinkedUserStore<MyDbContext>();
+```
+
+Then add a migration of your own (`dotnet ef migrations add LinkedUsers`). It creates `linked_user` with
+the columns `user_id`, `app`, `external_id` and `ready`, the key `(user_id, app)`, and a unique index on
+`(app, external_id)`. Those are the two rules of the port. If you want a check constraint on `app` or a
+foreign key from `user_id` to your user table, add it to that migration. A Person's id must be a GUID; the
+store treats any other id as a Person with no Linked user.
 
 ## ERP sign-in
 
