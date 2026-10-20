@@ -53,7 +53,13 @@ doc_events = {
 		],
 		"validate": "hub_erp.module_access.apply.set_blocked_modules",
 	},
-	"Item": {"validate": "hub_erp.item_suppliers.part_numbers.fill_supplier_part_numbers"},
+	"Item": {
+		"validate": [
+			"hub_erp.item_suppliers.part_numbers.fill_supplier_part_numbers",
+			"hub_erp.spec_attributes.expected.add_expected_rows",
+			"hub_erp.spec_attributes.values.validate_spec_values",
+		]
+	},
 	"Supplier Group": {"validate": "hub_erp.purchasing.order_cycle.validate_supplier_group"},
 	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
 	"Supplier Quotation": {
@@ -80,16 +86,20 @@ doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
 # company's `hub_erp_module_access` reaches them without anyone saving each user.
 # Purchasing (purchasing/) puts custom fields on ERPNext's Supplier Group, Buying Settings, Contact and
 # Purchase Order, made on every install and migrate, with defaults that never overwrite a value a user set.
+# Spec attributes (spec_attributes/) put a table of descriptive attributes on Item and a table of the expected
+# ones on Item Group; the Item `validate` hooks above fill the expected rows and check the values.
 after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.purchasing.apply.apply_purchasing",
+	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
 	"hub_erp.purchasing.apply.apply_purchasing",
+	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]

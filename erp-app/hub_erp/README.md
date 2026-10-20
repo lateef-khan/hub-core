@@ -34,6 +34,7 @@ copies it from a files-only image at build time.
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
+| `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing") |
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and its Auto re-order row (see "Usage") |
@@ -140,8 +141,8 @@ Frappe's own hooks follow Frappe's rules:
 
 - **`doc_events` all run.** This app's User `before_validate` gives the Person id and, with
   `hub_erp_first_name_usernames`, the username; its User `validate` sets the blocked modules; its Item
-  `validate` fills `supplier_part_numbers`. The company app may add its own handlers for User or Item;
-  all run.
+  `validate` fills `supplier_part_numbers` and the spec attribute rows, and checks their values. The
+  company app may add its own handlers for User or Item; all run.
 - **`boot_session`, `extend_bootinfo`, `after_migrate`, `before_request`, `before_job` and
   `app_include_js` all run,** this app's first, since the company app installs after it.
 - **Templates: the last installed app wins.** This app's `templates/emails/login_with_email_link.html`
@@ -171,6 +172,35 @@ no step to run by hand. It changes two things, and a second run saves nothing:
 A company that wants the pop-up, or CRM's "About", must not install hub_erp, or must undo the setting in
 its own app after hub_erp's `after_migrate` (its hook runs later, since the company app installs after
 hub_erp).
+
+## Spec attributes
+
+A part has descriptive values, such as a size or a color, that make no variants. ERPNext's Item `attributes`
+table is the variant table: it is shown only for a template or a variant, and it is locked once stock exists.
+So hub_erp adds its own tables and reuses ERPNext's Item Attribute for the attributes and their values.
+`apply_spec_attributes` makes them on every install and migrate of a site with ERPNext; a second run changes
+nothing. Item's `attributes` table is not touched.
+
+- **Item** `spec_attributes` (Item Spec Attribute: `attribute`, a Link to Item Attribute, and
+  `attribute_value`), at the end of the Details tab, after the description.
+- **Item Group** `spec_attributes` (Item Group Spec Attribute: `attribute`): the attributes the Items of the
+  group, and of its sub-groups, are expected to have. It is a setting. Nothing is listed until a user lists it.
+
+On every Item save (`validate`):
+
+1. The Item gets an empty row for each attribute listed on its Item Group or on a group above it that the Item
+   has no row for. A row is never removed: a row a user typed, and a row left by a move to another group, stay.
+2. Each row with a value is checked with ERPNext's own checks for a variant (`item_variant.py`): a numeric
+   Item Attribute needs a number inside its range and increment (`validate_is_incremental`); any other needs a
+   value of its list (`validate_item_attribute_value`). A numeric value that is not a number is refused, and a
+   number is saved in one form (`4.0` and `04` are saved as `4`), so the report finds equal numbers. A row with
+   no value passes, and so does any listed value when Item Variant Settings allows renaming attribute values.
+   These checks do not look at stock, so an Item with stock can still change its values.
+
+The Query Report **Same Spec Items** (module Hub ERP, in `hub_erp/report/`) takes an Item and lists the other
+enabled Items of the same Item Group that have the same attribute values: the same set of attributes with a
+value, and the same value for each. A row with no value counts as not set. It is the finder for parts that
+may be merged. An Item with no value in any row has no match.
 
 ## Purchasing settings
 
@@ -822,7 +852,7 @@ erp-app/
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/
       public/                 the Desk scripts and the app drawer icons, served at /assets/hub_erp/
-      hub_erp/                the Frappe Module "Hub ERP": the external apps' and purchasing settings' DocTypes, and a page
+      hub_erp/                the Frappe Module "Hub ERP": the external apps', purchasing settings' and spec attributes' DocTypes, a page and a report
       <feature>/              front_door, hub_api, site_setup, branding, module_access, external_apps, purchasing, ...
         <thing>.py            the code
         types/<type_name>.py  the feature's types, one type per file
