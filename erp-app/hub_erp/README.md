@@ -718,8 +718,8 @@ lines saves although ERPNext refuses a quantity of 0: `before_validate` lets tho
 refuses 0 on every other line, unless Buying Settings allows it in Supplier Quotations: ERPNext's own
 `before_validate`, which runs first, reads that option into the quotation's `allow_zero_qty` flag).
 A draft with a Purchase Order shows "Check again" (`public/js/supplier_quotation.js`), which saves the form
-and checks it, or checks it again when nothing was changed. Applying the decisions to the PO and the Item
-Prices is the next piece.
+and checks it, or checks it again when nothing was changed. The "Apply" button applies the decisions to the
+PO and the Item Prices (see "Apply a supplier's PI").
 
 **4. Data Import.** The PI comes in with ERPNext's own Data Import of Supplier Quotation; no code reshapes
 the file. Pick the columns Supplier, Company, Date, Quotation Number (the PI number), Purchase Order, and for
