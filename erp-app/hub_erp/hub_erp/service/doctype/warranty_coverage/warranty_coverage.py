@@ -52,7 +52,7 @@ class WarrantyCoverage(Document):
 	def before_submit(self):
 		if not self.serial_no:
 			frappe.throw(_("Set the Serial No of the unit before submitting: a coverage is for one unit."))
-		ended = ended_source(self.source_doctype, self.source_name, self.coverage_item, self.serial_no)
+		ended = ended_source(self.source_doctype, self.source_name, self.source_detail, self.coverage_item)
 		if ended:
 			frappe.throw(_("This coverage cannot be submitted: {0}").format(ended))
 

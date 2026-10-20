@@ -81,6 +81,7 @@ def register(
 	labor_end_date: date | str | None = None,
 	source_doctype: str | None = None,
 	source_name: str | None = None,
+	source_detail: str | None = None,
 	submit: bool = True,
 ) -> str:
 	"""Makes a Warranty Coverage and returns its name.
@@ -100,6 +101,7 @@ def register(
 			"labor_end_date": labor_end_date,
 			"source_doctype": source_doctype,
 			"source_name": source_name,
+			"source_detail": source_detail,
 		}
 	)
 	coverage.flags.ignore_permissions = True
@@ -128,14 +130,17 @@ def void_by_source(
 	reason: str,
 	coverage_item: str | None = None,
 	serial_no: str | None = None,
+	source_detail: str | None = None,
 ) -> list[str]:
-	"""Voids the submitted coverage a document made, or only the part of it for `coverage_item` (and
-	`serial_no`)."""
+	"""Voids the submitted coverage a document made, or only the part of it for `coverage_item`, `serial_no`
+	and the document's line `source_detail`."""
 	filters = {"source_doctype": source_doctype, "source_name": source_name}
 	if coverage_item:
 		filters["coverage_item"] = coverage_item
 	if serial_no:
 		filters["serial_no"] = serial_no
+	if source_detail:
+		filters["source_detail"] = source_detail
 	return _void_all(filters, reason)
 
 

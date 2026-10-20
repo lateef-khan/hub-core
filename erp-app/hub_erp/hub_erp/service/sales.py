@@ -67,48 +67,48 @@ def on_cancel(doc, method=None) -> None:
 	)
 
 
-def ended_source(source_doctype, source_name, coverage_item, serial_no) -> str | None:
+def ended_source(source_doctype, source_name, source_detail, coverage_item) -> str | None:
 	"""Why a coverage made by a sale may no longer be submitted: the sale was cancelled, or a credit note
-	refunded its plan line. None: it may be."""
+	refunded the plan line that made it (`source_detail`). None: it may be."""
 	if source_doctype not in (DELIVERY_NOTE, SALES_INVOICE) or not source_name:
 		return None
 	if frappe.db.get_value(source_doctype, source_name, "docstatus") == 2:
 		return _("{0} {1} was cancelled.").format(_(source_doctype), source_name)
-	if source_doctype != SALES_INVOICE:
+	if source_doctype != SALES_INVOICE or not source_detail:
 		return None
-	credit_notes = frappe.get_all(
-		SALES_INVOICE, filters={"is_return": 1, "return_against": source_name, "docstatus": 1}, pluck="name"
-	)
-	if not credit_notes:
+	if not coverage.item_values(coverage_item).is_warranty_plan:
 		return None
-	for row in frappe.get_all(
+	refunds = frappe.get_all(
 		SALES_INVOICE_ITEM,
-		filters={"parenttype": SALES_INVOICE, "parent": ("in", credit_notes), "item_code": coverage_item},
-		fields=["parent", "covers_serial_no"],
-	):
-		if not row.covers_serial_no or row.covers_serial_no == serial_no:
-			return _("{0} was refunded on {1} {2}.").format(coverage_item, _(SALES_INVOICE), row.parent)
-	return None
+		filters={"parenttype": SALES_INVOICE, "sales_invoice_item": source_detail, "docstatus": 1},
+		pluck="parent",
+	)
+	if not refunds:
+		return None
+	return _("its plan line for {0} on {1} {2} was refunded on {1} {3}.").format(
+		coverage_item, _(SALES_INVOICE), source_name, refunds[0]
+	)
 
 
-def _units(rows) -> list[tuple[str, str]]:
-	"""The (item code, serial no) of every unit in the bundles of `rows`."""
+def _units(rows) -> list[tuple[str, str, str]]:
+	"""The (item code, serial no, line) of every unit in the bundles of `rows`. The line of a Packed Item is
+	the line of its Product Bundle."""
 	return [
-		(row.item_code, serial_no)
+		(row.item_code, serial_no, row.get("parent_detail_docname") or row.get("name"))
 		for row in rows
 		for serial_no in get_serial_nos(row.get("serial_and_batch_bundle"))
 	]
 
 
-def _delivered_units(doc) -> list[tuple[str, str]]:
+def _delivered_units(doc) -> list[tuple[str, str, str]]:
 	"""The units a Delivery Note, or a Sales Invoice that updates stock, delivers. The parts of a Product
 	Bundle are on its Packed Items."""
 	return _units(doc.get("items") or []) + _units(doc.get("packed_items") or [])
 
 
-def _invoiced_units(doc) -> dict[str, list[tuple[str, str]]]:
+def _invoiced_units(doc) -> dict[str, list[tuple[str, str, str]]]:
 	"""The units a Delivery Note delivers on lines made from a Sales Invoice billed before it, by invoice."""
-	by_invoice: dict[str, list[tuple[str, str]]] = {}
+	by_invoice: dict[str, list[tuple[str, str, str]]] = {}
 	for row in doc.get("items") or []:
 		invoice = row.get("against_sales_invoice")
 		if not invoice:
@@ -120,11 +120,12 @@ def _invoiced_units(doc) -> dict[str, list[tuple[str, str]]]:
 	return by_invoice
 
 
-def _billed_units(doc, limited: bool = True) -> list[tuple[str, str]]:
+def _billed_units(doc, limited: bool = True) -> list[tuple[str, str, str]]:
 	"""The units a Sales Invoice that does not update stock bills: those of the Delivery Note lines it bills.
 
 	A line billed for part of a Delivery Note line takes that many units, first the ones with no standard
-	coverage yet, so the next invoice takes the rest. `limited` off takes every unit of the line."""
+	coverage yet, so the next invoice takes the rest. `limited` off takes every unit of the line. The line of
+	each unit is the invoice's own line."""
 	units = []
 	for row in doc.get("items") or []:
 		if not row.get("dn_detail"):
@@ -134,15 +135,16 @@ def _billed_units(doc, limited: bool = True) -> list[tuple[str, str]]:
 		)
 		if line is None:
 			continue
-		line_units = sorted(_units([line]), key=lambda unit: _has_standard(*unit))
-		units += line_units[: cint(row.get("stock_qty") or row.qty)] if limited else line_units
-		units += _units(
+		line_units = sorted(_units([line]), key=lambda unit: _has_standard(unit[0], unit[1]))
+		line_units = line_units[: cint(row.get("stock_qty") or row.qty)] if limited else line_units
+		line_units += _units(
 			frappe.get_all(
 				PACKED_ITEM,
 				filters={"parenttype": DELIVERY_NOTE, "parent_detail_docname": row.dn_detail},
 				fields=["item_code", "serial_and_batch_bundle"],
 			)
 		)
+		units += [(item_code, serial_no, row.name) for item_code, serial_no, _line in line_units]
 	return units
 
 
@@ -154,8 +156,8 @@ def _has_standard(item_code: str, serial_no: str) -> bool:
 	)
 
 
-def _register_standard(doc, units: list[tuple[str, str]], start=None) -> None:
-	for item_code, serial_no in units:
+def _register_standard(doc, units: list[tuple[str, str, str]], start=None) -> None:
+	for item_code, serial_no, source_detail in units:
 		item = coverage.item_values(item_code)
 		if item.is_warranty_plan or not rule.periods_of(item).any:
 			continue
@@ -182,12 +184,13 @@ def _register_standard(doc, units: list[tuple[str, str]], start=None) -> None:
 			),
 			source_doctype=doc.doctype,
 			source_name=doc.name,
+			source_detail=source_detail,
 		)
 
 
 def _register_plans(doc) -> None:
 	sole_unit = None
-	units = {serial_no for _item, serial_no in _delivered_units(doc) + _billed_units(doc, limited=False)}
+	units = {unit[1] for unit in _delivered_units(doc) + _billed_units(doc, limited=False)}
 	if len(units) == 1:
 		sole_unit = next(iter(units))
 	for row in _plan_rows(doc):
@@ -211,14 +214,15 @@ def _register_plans(doc) -> None:
 			start_date=start,
 			source_doctype=doc.doctype,
 			source_name=doc.name,
+			source_detail=row.name,
 			submit=bool(serial_no),
 		)
 
 
 def _void_returned_units(doc) -> None:
 	reason = _("Returned on {0} {1}").format(_(doc.doctype), doc.name)
-	for _item, serial_no in _delivered_units(doc):
-		coverage.void_serial(serial_no, reason)
+	for unit in _delivered_units(doc):
+		coverage.void_serial(unit[1], reason)
 
 
 def _void_refunded_plans(doc) -> None:
@@ -232,6 +236,7 @@ def _void_refunded_plans(doc) -> None:
 			reason,
 			coverage_item=row.item_code,
 			serial_no=row.get("covers_serial_no"),
+			source_detail=row.get("sales_invoice_item"),
 		)
 
 

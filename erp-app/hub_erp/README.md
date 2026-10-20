@@ -1113,6 +1113,7 @@ deleted, and Amend works.
 | `coverage_item` | What gives the coverage: the product itself for its standard warranty, or the plan Item that was sold. The Item Group of a plan Item is its type, so there is no list of types |
 | `start_date`, `parts_end_date`, `labor_end_date` | With neither end date typed, they are the `coverage_item`'s periods counted from `start_date`. Editable on a draft |
 | `source_doctype`, `source_name` | The Delivery Note, Sales Invoice or other document that made it. Empty: made by hand |
+| `source_detail` | Read-only: the line of that document that made it (a Delivery Note Item or Sales Invoice Item name, like ERPNext's `so_detail`). A credit note row's `sales_invoice_item` is matched against it |
 | `status` | Read-only: Active until the later end date has passed, then Expired (the daily job); Void after a cancel |
 | `void_reason` | Needed to cancel: type it on the submitted coverage, save, then cancel. `coverage.void` sets it for you |
 
@@ -1140,13 +1141,14 @@ deleted, and Amend works.
   sell two plans as two lines.
 - The unit is covered until the **latest** end date of its coverage. Two coverages never add up.
 - A **sales return** (a Delivery Note return, or a Sales Invoice return that updates stock) voids every coverage of the
-  units it takes back, standard and plan (Q7 of the design: a refund ends the coverage). A credit note for a plan line voids that plan of the unit
-  in the line's `covers_serial_no` (all of that plan on the invoice when it is empty).
+  units it takes back, standard and plan (Q7 of the design: a refund ends the coverage). A credit note for a plan line voids the plan coverage
+  that line made (its `sales_invoice_item` is the coverage's `source_detail`), of the unit in its `covers_serial_no`.
   A unit that was not returned keeps its coverage when it changes hands: coverage follows the serial.
   Cancelling the return does not bring the coverage back; amend the voided coverage.
 - **Cancelling** a Delivery Note or a Sales Invoice voids the coverage it made. A draft coverage it made is kept (nothing is
   deleted), but its submit is refused with the name of the cancelled document. So is the submit of a plan's draft after a credit
-  note refunds that plan line. The desk's "Cancel All" dialog leaves Warranty Coverage out (`auto_cancel_exempted_doctypes`),
+  note refunds the very line that made it; another plan line on the same invoice still submits. A credit note never refuses
+  the submit of a standard coverage (a price change, then an amended coverage, still submits). The desk's "Cancel All" dialog leaves Warranty Coverage out (`auto_cancel_exempted_doctypes`),
   since the cancel voids it with a reason.
 - A coverage is made by the system whatever the user's rights are, so a Stock User's delivery still makes it.
 
@@ -1164,8 +1166,8 @@ delivery) gets its dates back.
 | Function | Does |
 | --- | --- |
 | `resolve(serial_no, on_date=None)` | A `CoverageAnswer`: `parts_covered_until`, `labor_covered_until`, `parts_covered`, `labor_covered` on that day, and the names of the coverages that cover it. Only submitted coverage that has started counts. Every screen uses this one rule |
-| `register(*, coverage_item, start_date, serial_no=None, customer=None, parts_end_date=None, labor_end_date=None, source_doctype=None, source_name=None, submit=True)` | Makes a coverage and returns its name, for example from the sync of another system's invoices. With `submit=False` it stays a draft |
-| `void(name, reason)`, `void_serial(serial_no, reason)`, `void_by_source(source_doctype, source_name, reason, coverage_item=None, serial_no=None)` | Cancels coverage with a reason |
+| `register(*, coverage_item, start_date, serial_no=None, customer=None, parts_end_date=None, labor_end_date=None, source_doctype=None, source_name=None, source_detail=None, submit=True)` | Makes a coverage and returns its name, for example from the sync of another system's invoices. With `submit=False` it stays a draft |
+| `void(name, reason)`, `void_serial(serial_no, reason)`, `void_by_source(source_doctype, source_name, reason, coverage_item=None, serial_no=None, source_detail=None)` | Cancels coverage with a reason |
 | `move(from_serial, to_serial, reason, source_doctype=None, source_name=None)` | A replacement unit takes over the coverage of the unit it replaces, with the **same end dates**; the old coverage is voided. The new coverage's source is the given document (empty when none). The RMA that follows uses it |
 
 **The start date hook.** A company that starts the warranty some other day names a function in its `hooks.py`:

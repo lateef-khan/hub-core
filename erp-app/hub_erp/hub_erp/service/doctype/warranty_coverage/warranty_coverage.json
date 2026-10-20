@@ -24,6 +24,7 @@
   "source_doctype",
   "column_break_source",
   "source_name",
+  "source_detail",
   "section_void",
   "void_reason",
   "amended_from"
@@ -164,6 +165,14 @@
    "options": "source_doctype"
   },
   {
+   "description": "The line of the source document that made this coverage.",
+   "fieldname": "source_detail",
+   "fieldtype": "Data",
+   "label": "Source Line",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "collapsible": 1,
    "depends_on": "eval:doc.docstatus > 0",
    "fieldname": "section_void",
@@ -191,7 +200,7 @@
  "index_web_pages_for_search": 0,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-20 12:00:00.000000",
+ "modified": "2026-10-20 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Service",
  "name": "Warranty Coverage",

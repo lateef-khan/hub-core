@@ -178,7 +178,11 @@ def test_a_credit_note_for_a_plan_voids_that_plan(site):
 	module.on_sales_invoice_submit(credit)
 	site.coverage.void_by_source.assert_called_once()
 	assert site.coverage.void_by_source.call_args.args[:2] == ("Sales Invoice", "SINV-1")
-	assert site.coverage.void_by_source.call_args.kwargs == {"coverage_item": "PLAN-2Y", "serial_no": None}
+	assert site.coverage.void_by_source.call_args.kwargs == {
+		"coverage_item": "PLAN-2Y",
+		"serial_no": None,
+		"source_detail": None,
+	}
 
 
 def test_a_credit_note_for_one_of_two_plan_lines_voids_only_the_plan_of_its_unit(site):
@@ -186,7 +190,11 @@ def test_a_credit_note_for_one_of_two_plan_lines_voids_only_the_plan_of_its_unit
 		"Sales Invoice", [line("PLAN-2Y", covers_serial_no="SN-1")], is_return=1, return_against="SINV-1"
 	)
 	module.on_sales_invoice_submit(credit)
-	assert site.coverage.void_by_source.call_args.kwargs == {"coverage_item": "PLAN-2Y", "serial_no": "SN-1"}
+	assert site.coverage.void_by_source.call_args.kwargs == {
+		"coverage_item": "PLAN-2Y",
+		"serial_no": "SN-1",
+		"source_detail": None,
+	}
 
 
 def test_an_invoice_with_a_free_text_line_submits_and_makes_no_plan(site):
@@ -231,33 +239,59 @@ def test_cancelling_a_document_voids_the_coverage_it_made(site):
 
 
 def sale_state(site, docstatus=1, credit_rows=()):
+	"""The source's docstatus, and the submitted credit note rows: (credit note, the invoice line it returns)."""
 	site.frappe.db.get_value.side_effect = lambda doctype, name, field: docstatus
-	site.frappe.get_all.side_effect = lambda doctype, **_: (
-		["CN-1"] if doctype == "Sales Invoice" and credit_rows else list(credit_rows)
-	)
+	site.frappe.get_all.side_effect = lambda doctype, filters, **_: [
+		credit for credit, line in credit_rows if line == filters["sales_invoice_item"]
+	]
 
 
 def test_a_draft_of_a_cancelled_invoice_may_not_be_submitted(site):
 	sale_state(site, docstatus=2)
 	assert (
-		module.ended_source("Sales Invoice", "SINV-1", "PLAN-2Y", "SN-1")
+		module.ended_source("Sales Invoice", "SINV-1", "SII-1", "PLAN-2Y")
 		== "Sales Invoice SINV-1 was cancelled."
 	)
 
 
-def test_a_draft_plan_refunded_by_a_credit_note_may_not_be_submitted(site):
-	sale_state(site, credit_rows=[Row(parent="CN-1", covers_serial_no=None)])
-	assert module.ended_source("Sales Invoice", "SINV-1", "PLAN-2Y", "SN-1") == (
-		"PLAN-2Y was refunded on Sales Invoice CN-1."
+def test_with_two_plans_on_an_invoice_only_the_refunded_line_draft_is_refused(site):
+	sale_state(site, credit_rows=[("CN-1", "SII-1")])
+	assert module.ended_source("Sales Invoice", "SINV-1", "SII-1", "PLAN-2Y") == (
+		"its plan line for PLAN-2Y on Sales Invoice SINV-1 was refunded on Sales Invoice CN-1."
 	)
+	assert module.ended_source("Sales Invoice", "SINV-1", "SII-2", "PLAN-2Y") is None
 
 
-def test_a_credit_note_for_another_unit_plan_leaves_the_draft_free_to_submit(site):
-	sale_state(site, credit_rows=[Row(parent="CN-1", covers_serial_no="SN-2")])
-	assert module.ended_source("Sales Invoice", "SINV-1", "PLAN-2Y", "SN-1") is None
+def test_a_price_change_credit_note_leaves_an_amended_standard_coverage_free_to_submit(site):
+	sale_state(site, credit_rows=[("CN-1", "SII-1")])
+	assert module.ended_source("Sales Invoice", "SINV-1", "SII-1", "TREADMILL") is None
 
 
 def test_a_draft_of_a_live_sale_may_be_submitted(site):
 	sale_state(site)
-	assert module.ended_source("Sales Invoice", "SINV-1", "PLAN-2Y", "SN-1") is None
-	assert module.ended_source(None, None, "PLAN-2Y", "SN-1") is None
+	assert module.ended_source("Sales Invoice", "SINV-1", "SII-1", "PLAN-2Y") is None
+	assert module.ended_source(None, None, None, "PLAN-2Y") is None
+
+
+def test_each_coverage_names_the_line_that_made_it(site):
+	invoice = document(
+		"Sales Invoice",
+		[line(bundle="B-2", name="SII-1"), line("PLAN-2Y", name="SII-2", covers_serial_no="SN-3")],
+		update_stock=1,
+	)
+	module.on_sales_invoice_submit(invoice)
+	assert [(k["coverage_item"], k["source_detail"]) for k in registered(site)] == [
+		("TREADMILL", "SII-1"),
+		("PLAN-2Y", "SII-2"),
+	]
+
+
+def test_a_credit_note_voids_only_the_plan_its_line_made(site):
+	credit = document(
+		"Sales Invoice",
+		[line("PLAN-2Y", sales_invoice_item="SII-2")],
+		is_return=1,
+		return_against="SINV-1",
+	)
+	module.on_sales_invoice_submit(credit)
+	assert site.coverage.void_by_source.call_args.kwargs["source_detail"] == "SII-2"
