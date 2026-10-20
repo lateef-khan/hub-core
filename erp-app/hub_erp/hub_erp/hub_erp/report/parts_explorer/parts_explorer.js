@@ -124,9 +124,9 @@ function remember_bom_item(report) {
 	const bom = report.get_filter_value("bom");
 	if (!bom) {
 		bom_item = "";
-		return;
+		return Promise.resolve();
 	}
-	frappe.db.get_value("BOM", bom, "item").then((r) => (bom_item = (r.message || {}).item || ""));
+	return frappe.db.get_value("BOM", bom, "item").then((r) => (bom_item = (r.message || {}).item || ""));
 }
 
 // A BOM to compare with belongs to the BOM it was chosen beside, so a new BOM brings its own previous version.
@@ -137,7 +137,10 @@ function on_bom_change(report) {
 		report.refresh();
 		return;
 	}
-	frappe.xcall(PREVIOUS_BOM, { bom }).then((previous) => set_compare_with(report, previous));
+	// The Compare with list (and its check of the value) holds only BOMs of bom_item, so it must be the new item first.
+	Promise.all([frappe.xcall(PREVIOUS_BOM, { bom }), remember_bom_item(report)]).then(([previous]) =>
+		set_compare_with(report, previous)
+	);
 }
 
 function compare_with_previous(report) {
@@ -225,6 +228,9 @@ const COMPARE_STYLE = `
 	.dt-cell:has(.parts-added) { background: var(--green-50); }
 	.dt-cell:has(.parts-removed) { background: var(--red-50); }
 	.dt-cell:has(.parts-edited) { background: var(--yellow-50); }
+	.parts-edited { white-space: nowrap; }
+	.parts-edited:has(div) { display: block; text-align: right; }
+	.parts-edited div { display: inline; }
 	.parts-struck, .parts-was { text-decoration: line-through; color: var(--text-muted); }
 	.report-summary:has(.parts-chip) { display: flex; justify-content: flex-start; gap: var(--margin-sm); padding: var(--padding-sm) 0; }
 	.parts-chip { border: 1px solid transparent; }
