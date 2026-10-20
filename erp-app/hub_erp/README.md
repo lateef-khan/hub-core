@@ -1104,8 +1104,8 @@ copy of it. ERPNext's own Warranty Claim reads that copy and keeps working. No E
 changed. `service/` is the module **Service**; a company that sets `hub_erp_module_access` adds `Service` to the
 roles that may see it.
 
-**Warranty Coverage** (submittable, `WC-.YYYY.-`). Submit makes it active; cancel voids it, with a reason; nothing is
-deleted, and Amend works.
+**Warranty Coverage** (submittable, `WC-.YYYY.-`). Submit makes it active; cancel voids it, with a reason; a submitted
+coverage is never deleted (see "Drafts" below), and Amend works.
 
 | Field | Is |
 | --- | --- |
