@@ -747,7 +747,7 @@ the lines Item Code, Supplier Part Number, Quantity and Rate. Checked on a live 
 
 ## Apply a supplier's PI
 
-A supplier's PI is an ERPNext **Supplier Quotation** (the import and the check come in their own release). The
+A supplier's PI is an ERPNext **Supplier Quotation** (see "Supplier PI"). The
 check writes, on each line, `result`, `po_qty` and `list_rate`; a person chooses a `decision` for the lines
 that need one; the quotation's `purchase_order` names the draft PO it is for. The **Apply** button
 (`public/js/supplier_quotation_apply.js`; `purchasing/pi_apply.py`) then settles the PO. It needs the PI

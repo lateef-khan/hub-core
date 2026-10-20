@@ -76,7 +76,10 @@ doctype_js = {
 	"Purchase Order": "public/js/purchase_order.js",
 	"Buying Settings": "public/js/buying_settings.js",
 	"Supplier Group": "public/js/supplier_group.js",
-	"Supplier Quotation": ["public/js/supplier_quotation.js", "public/js/supplier_quotation_apply.js"],
+	"Supplier Quotation": [
+		"public/js/supplier_quotation.js",
+		"public/js/supplier_quotation_apply.js",
+	],
 }
 doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
 

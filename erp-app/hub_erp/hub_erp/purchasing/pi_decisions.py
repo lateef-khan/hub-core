@@ -2,7 +2,7 @@
 """What Apply does with each line of a supplier's PI, from what the PI check wrote on it.
 
 The check (a Supplier Quotation Item's `result`) and the person (its `decision`) share these words with the
-PI check's own code. A line is:
+PI check (`supplier_pi/rule.py`). A line is:
 
 - taken as it is when the check found nothing to decide: the price matches the price list or is within the
   tolerance. The price is recorded and the PO line points to the PI line; the quantity is not touched;
@@ -15,16 +15,19 @@ PI check's own code. A line is:
 from enum import Enum
 
 from hub_erp.purchasing.types.pi_line import PiLine
+from hub_erp.supplier_pi.rule import (
+	ACCEPT,
+	ADD_TO_PO,
+	ASK_SUPPLIER,
+	MATCH,
+	MISSING_ON_PI,
+	NOT_ON_PO,
+	PRICE_WITHIN_TOLERANCE,
+	REMOVE_FROM_PO,
+)
 
-ASK_SUPPLIER = "Ask supplier"
-ACCEPT = "Accept"
-ADD_TO_PO = "Add to PO"
-REMOVE_FROM_PO = "Remove from PO"
-
-NOT_ON_PO = "Not on PO"
-MISSING_ON_PI = "Missing on PI"
 # The checks that need no decision: ERPNext's price for the supplier is the PI's, give or take the tolerance.
-SELF_ACCEPTED = ("Match", "Price within tolerance")
+SELF_ACCEPTED = (MATCH, PRICE_WITHIN_TOLERANCE)
 
 
 class Action(Enum):

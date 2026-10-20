@@ -1,7 +1,7 @@
 # License: MIT
 """The "Apply" button of a supplier's PI, which is a Supplier Quotation.
 
-The PI check (a separate release) wrote, on each line, what it found (`result`, `po_qty`, `list_rate`) and
+The PI check (`supplier_pi/`) wrote, on each line, what it found (`result`, `po_qty`, `list_rate`) and
 the person chose what to do about the lines that need it (`decision`). Apply then, for the Purchase Order
 the PI is for (the Supplier Quotation's `purchase_order`, a draft):
 
