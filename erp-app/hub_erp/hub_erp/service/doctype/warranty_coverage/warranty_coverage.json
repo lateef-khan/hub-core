@@ -1,0 +1,298 @@
+{
+ "actions": [],
+ "allow_import": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-10-20 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "serial_no",
+  "item_code",
+  "item_name",
+  "column_break_unit",
+  "customer",
+  "customer_name",
+  "status",
+  "section_coverage",
+  "coverage_item",
+  "start_date",
+  "column_break_ends",
+  "parts_end_date",
+  "labor_end_date",
+  "section_source",
+  "source_doctype",
+  "column_break_source",
+  "source_name",
+  "source_detail",
+  "section_void",
+  "void_reason",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "default": "WC-.YYYY.-",
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "no_copy": 1,
+   "options": "WC-.YYYY.-",
+   "print_hide": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "The unit this coverage is for. A plan sold before the unit is known stays a draft until this is set.",
+   "fieldname": "serial_no",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Serial No",
+   "no_copy": 1,
+   "options": "Serial No",
+   "search_index": 1
+  },
+  {
+   "description": "The product that is covered.",
+   "fetch_from": "serial_no.item_code",
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Item Code",
+   "options": "Item",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "item_code.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_unit",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "serial_no.customer",
+   "fetch_if_empty": 1,
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Customer",
+   "options": "Customer",
+   "search_index": 1
+  },
+  {
+   "fetch_from": "customer.customer_name",
+   "fieldname": "customer_name",
+   "fieldtype": "Data",
+   "label": "Customer Name",
+   "read_only": 1
+  },
+  {
+   "description": "Active until the later end date has passed, then Expired. Cancelling a coverage voids it.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "no_copy": 1,
+   "options": "\nActive\nExpired\nVoid",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_coverage",
+   "fieldtype": "Section Break",
+   "label": "Coverage"
+  },
+  {
+   "description": "What gives the coverage: the product itself for its standard warranty, or the plan Item that was sold.",
+   "fieldname": "coverage_item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Coverage Item",
+   "options": "Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Start Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_ends",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The last day parts are covered. Worked out from the Item's periods when both end dates are empty.",
+   "fieldname": "parts_end_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Parts End Date"
+  },
+  {
+   "description": "The last day labor is covered.",
+   "fieldname": "labor_end_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Labor End Date"
+  },
+  {
+   "fieldname": "section_source",
+   "fieldtype": "Section Break",
+   "label": "Source"
+  },
+  {
+   "description": "The document that made this coverage. Empty: made by hand.",
+   "fieldname": "source_doctype",
+   "fieldtype": "Link",
+   "label": "Source Type",
+   "no_copy": 1,
+   "options": "DocType"
+  },
+  {
+   "fieldname": "column_break_source",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "source_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Source",
+   "no_copy": 1,
+   "options": "source_doctype"
+  },
+  {
+   "description": "The line of the source document that made this coverage.",
+   "fieldname": "source_detail",
+   "fieldtype": "Data",
+   "label": "Source Line",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "depends_on": "eval:doc.docstatus > 0",
+   "fieldname": "section_void",
+   "fieldtype": "Section Break",
+   "label": "Void"
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Why this coverage is cancelled. Cancelling needs it: type it, save, then cancel.",
+   "fieldname": "void_reason",
+   "fieldtype": "Small Text",
+   "label": "Void Reason",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Warranty Coverage",
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-10-20 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Service",
+ "name": "Warranty Coverage",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "cancel": 1,
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "cancel": 1,
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Stock Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "cancel": 1,
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "cancel": 1,
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Support Team",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Stock User",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Maintenance User",
+   "share": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "serial_no,customer,coverage_item",
+ "show_title_field_in_link": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

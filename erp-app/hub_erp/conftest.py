@@ -12,7 +12,10 @@ from unittest.mock import MagicMock
 FRAPPE_MODULES = (
 	"erpnext",
 	"erpnext.stock",
+	"erpnext.stock.doctype.serial_no",
+	"erpnext.stock.doctype.serial_no.serial_no",
 	"erpnext.stock.reorder_item",
+	"erpnext.stock.serial_batch_bundle",
 	"erpnext.stock.doctype",
 	"erpnext.stock.doctype.material_request",
 	"erpnext.stock.doctype.material_request.material_request",

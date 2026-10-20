@@ -23,6 +23,7 @@ required_apps = ["erpnext"]
 #   hub_erp_module_access  the modules each role shows (module_access/); none: users' modules are left alone
 #   hub_erp_first_name_usernames  True: a new user's username is their first name (usernames/)
 #   hub_erp_external_apps  the apps the drawer opens in a frame inside ERPNext (external_apps/)
+#   hub_erp_warranty_start_date  a function that picks the day a unit's coverage starts (service/start_date.py)
 
 # The "Login with email link" email carries `/signin?key=...`, not Frappe's own `/api/method/...` address
 # (front_door/sign_in_link.py, and the email template in templates/emails/). The redirect sends the visitor,
@@ -71,8 +72,21 @@ doc_events = {
 		"before_validate": "hub_erp.supplier_pi.quotation.before_validate",
 		"validate": "hub_erp.supplier_pi.quotation.validate",
 	},
+	"Delivery Note": {
+		"on_submit": "hub_erp.service.sales.on_delivery_note_submit",
+		"on_cancel": "hub_erp.service.sales.on_cancel",
+	},
+	"Sales Invoice": {
+		"on_submit": "hub_erp.service.sales.on_sales_invoice_submit",
+		"on_cancel": "hub_erp.service.sales.on_cancel",
+	},
+	"Stock Ledger Entry": {"on_submit": "hub_erp.service.stock.restamp_moved_serials"},
 	"*": {"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit"},
 }
+
+# The desk's "Cancel All" dialog of a Delivery Note or Sales Invoice leaves out the Warranty Coverage it made: a
+# coverage needs a void reason, and the document's own `on_cancel` above voids it with one.
+auto_cancel_exempted_doctypes = ["Warranty Coverage"]
 
 # Purchasing (purchasing/): the Supplier Quotation form gets an "Apply" button for a supplier's PI, the
 # Purchase Order form gets a "Send to supplier" button, and the list and form show "Sent" for a draft that
@@ -105,6 +119,7 @@ after_install = [
 	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
+	"hub_erp.service.apply.apply_service",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -113,6 +128,7 @@ after_migrate = [
 	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
+	"hub_erp.service.apply.apply_service",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
 
@@ -137,7 +153,18 @@ after_migrate = [
 # The ordering job (ordering/) makes the draft Purchase Orders of each Supplier Group whose next order date has
 # come, from the Item Reorder rows (typed by hand, or kept by the usage job). The "Make drafts now" button on Supplier Group runs
 # it for one group in the background.
-scheduler_events = {"daily": ["hub_erp.usage.job.recompute_usage", "hub_erp.ordering.job.make_due_drafts"]}
+#
+# Coverage (service/) is a Warranty Coverage per unit and source, in the module "Service". A Delivery Note or a
+# Sales Invoice makes the standard coverage and the plan coverage; a sales return voids it; each stock movement
+# of a serial and a daily job put the Serial No's warranty dates, maintenance status and customer back from it.
+# The custom fields and the setting are made by `after_install` and `after_migrate` above (see the README).
+scheduler_events = {
+	"daily": [
+		"hub_erp.usage.job.recompute_usage",
+		"hub_erp.ordering.job.make_due_drafts",
+		"hub_erp.service.coverage.restamp_all",
+	]
+}
 
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the
 # Hub's icons (app_drawer/). `boot_session` brands the boot's `app_data`; the override brands `get_apps`
