@@ -52,8 +52,8 @@ class Row:
 	attachments: int = 0
 	# Whether `children` has rows under this one: a machine, a line with a sub-BOM, or a part with alternatives.
 	has_children: bool = False
-	# Set on every row of a page that holds the matching rows below each top line: the row's sub-BOM is open in the
-	# page already, so it opens only to its part's alternatives (`get_children(alternatives_only=1)`).
+	# Set on a row of a page that holds the matching rows below each top line, when rows below it are in the page:
+	# its sub-BOM is open already, so it opens only to its part's alternatives (`get_children(alternatives_only=1)`).
 	alternatives_only: bool = False
 	# On a line, its sub-BOM. On a machine, its default BOM. This is the BOM that opens under the row.
 	bom: str = ""

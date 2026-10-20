@@ -340,9 +340,10 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   are read with `frappe.get_list`, so User Permissions and the Item's role permissions cut both the rows and `total`.
   An Item with a default BOM is a *machine*.
 - **A BOM chosen:** the BOM's own lines. With Item Group, Search or a filter of another app, each top line comes with
-  the matching lines under it (`expanded` is true), as the report does; `total` and `next_start` count top lines. The
-  sub-BOMs are open in such a page, so a row there opens only to the alternatives of its part: its `has_children` is
-  true only for a part with alternatives, and `alternatives_only` is true. Send that to `get_children`.
+  the matching lines under it (`expanded` is true), as the report does; `total` and `next_start` count top lines. A row
+  with matching lines under it in such a page has its sub-BOM open, so it opens only to the alternatives of its part:
+  its `has_children` is true only for a part with alternatives, and `alternatives_only` is true. Send that to
+  `get_children`. A row with no lines under it in the page opens as in any other page.
 - `start` is where the page begins, `total` is how many top rows match in all pages, and `next_start` is where the next
   page begins (None on the last page: the client has no "load more" to ask).
 - `page_length` is the user's page size. It is cut to the site's limit, and `max_page_length` says what that is. No

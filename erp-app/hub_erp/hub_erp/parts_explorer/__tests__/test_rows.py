@@ -513,11 +513,11 @@ def test_in_a_bom_page_with_a_search_a_row_opens_only_to_its_alternatives_becaus
 	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
 	site.alternatives = {"MOTOR": ["MOTOR-2"], "BOLT": ["BOLT-SS"]}
 	found = page(site, bom="BOM-M-001", search="name")
-	# MOTOR has a sub-BOM and alternatives, NUT has neither, BOLT has alternatives only.
+	# MOTOR's sub-BOM is open below it. NUT has nothing to open; BOLT opens to its alternatives as in any page.
 	assert [(row.item_code, row.has_children, row.alternatives_only) for row in found.rows] == [
 		("MOTOR", True, True),
-		("NUT", False, True),
-		("BOLT", True, True),
+		("NUT", False, False),
+		("BOLT", True, False),
 	]
 	# Without a filter the sub-BOM is not open: MOTOR opens to its BOM and alternatives.
 	plain = page(site, bom="BOM-M-001")
@@ -525,6 +525,13 @@ def test_in_a_bom_page_with_a_search_a_row_opens_only_to_its_alternatives_becaus
 		("MOTOR", True, False),
 		("BOLT", True, False),
 	]
+
+
+def test_in_a_bom_page_with_a_search_a_row_with_no_matches_below_it_still_opens_to_its_sub_bom(site):
+	site.boms["BOM-M-001"] = [line("1", "MOTOR", 2, bom_no="BOM-MOTOR-001"), line("2", "BOLT", 1)]
+	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
+	found = page(site, bom="BOM-M-001", search="motor")
+	assert [(row.item_code, row.has_children, row.alternatives_only) for row in found.rows] == [("MOTOR", True, False)]
 
 
 def test_children_with_alternatives_only_skip_the_sub_bom_that_is_open_already(site):

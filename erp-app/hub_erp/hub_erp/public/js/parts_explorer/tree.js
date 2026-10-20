@@ -5,8 +5,8 @@
 export const LOADING = "loading";
 
 // A row that can open: the server says it has rows under it. On a page that already holds the matching rows under
-// each top row (`expanded` in the answer of `get_page`) the server says so only for a part with alternatives, and
-// the row opens to those alone (`alternatives_only`).
+// each top row (`expanded` in the answer of `get_page`), a row with rows under it in the page opens only to its
+// part's alternatives (`alternatives_only`).
 export function canOpen(row) {
 	return !!row.has_children;
 }
