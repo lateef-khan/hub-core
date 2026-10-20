@@ -259,7 +259,7 @@ const statusText = computed(() => {
 });
 
 const moreText = computed(() =>
-	query.isFetchNextPageError.value ? __("The next rows could not be loaded. Scroll to try again.") : __("Loading more...")
+	query.isFetchNextPageError.value ? __("The next rows could not be loaded. Scroll or use Refresh to try again.") : __("Loading more...")
 );
 
 const emptyText = computed(() => {
