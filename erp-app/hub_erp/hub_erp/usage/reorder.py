@@ -27,21 +27,31 @@ REORDER_LEVELS = "reorder_levels"
 PURCHASE = "Purchase"
 
 
-def sync_reorder_rows(stock_warehouse: StockWarehouse, usages: dict[str, ItemUsage]) -> set[str]:
-	"""Brings each item's Purchase row in the stock warehouse to its usage. Returns the items it wrote."""
+def sync_reorder_rows(
+	stock_warehouse: StockWarehouse,
+	usages: dict[str, ItemUsage],
+	retiring: frozenset[str] | set[str] = frozenset(),
+) -> set[str]:
+	"""Brings each item's Purchase row in the stock warehouse to its usage, and deletes the rows of the
+	`retiring` items. Returns the items it wrote."""
 	inside, shelves = _warehouses(stock_warehouse)
 	fallback_shelf = frappe.db.get_single_value("Stock Settings", "default_warehouse")
 	item_shelves = _item_default_shelves(stock_warehouse.company)
 	rows = _rows_by_item()
 	written = set()
+	for item in retiring:
+		owned = _owned_rows(rows.get(item, []), inside)
+		for row in owned:
+			frappe.db.delete(ITEM_REORDER, {"name": row.name})
+		if owned:
+			frappe.clear_document_cache(ITEM, item)
+			written.add(item)
 	for item, usage in usages.items():
 		shelf = next((w for w in (item_shelves.get(item), fallback_shelf) if w in shelves), None)
 		if shelf is None:
 			continue
 		item_rows = rows.get(item, [])
-		owned = [
-			row for row in item_rows if row.material_request_type == PURCHASE and row.warehouse in inside
-		]
+		owned = _owned_rows(item_rows, inside)
 		values = {
 			"warehouse_group": stock_warehouse.name,
 			"warehouse": shelf,
@@ -73,6 +83,11 @@ def _warehouses(stock_warehouse: StockWarehouse) -> tuple[set[str], set[str]]:
 		{w.name for w in warehouses},
 		{w.name for w in warehouses if not w.is_group and not w.disabled},
 	)
+
+
+def _owned_rows(item_rows: list, inside: set[str]) -> list:
+	"""The item's rows that belong to the job: request type Purchase, in a warehouse inside the stock warehouse."""
+	return [row for row in item_rows if row.material_request_type == PURCHASE and row.warehouse in inside]
 
 
 def _item_default_shelves(company: str) -> dict[str, str]:

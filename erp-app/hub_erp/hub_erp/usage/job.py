@@ -6,12 +6,17 @@ mode "ERPNext default" it writes the usage only and leaves every Item Reorder ro
 It runs once a day (`hooks.py`), and the "Recompute usage" button on Buying Settings runs the same
 function in the background. An item with no outflow in the window gets 0 and 0. Only an item whose
 values change is written, and its `modified` stays as it was.
+
+An item past its End of Life is left alone. A retiring item (Allow Purchase off) keeps its usage; in the reorder mode "Monthly
+usage" the job also deletes the Purchase row it keeps for it, since ERPNext would otherwise reorder it (see
+`retiring/rule.py`).
 """
 
 import frappe
 from frappe import _
 from frappe.utils import getdate, now_datetime, nowdate
 
+from hub_erp.retiring.rule import is_past_end_of_life
 from hub_erp.usage.outflows import outflows_in_window
 from hub_erp.usage.reorder import sync_reorder_rows
 from hub_erp.usage.rule import FLOAT_PRECISION, item_usage, months_before
@@ -34,8 +39,10 @@ def recompute_usage() -> int:
 	items = frappe.get_all(
 		ITEM,
 		filters={"is_stock_item": 1, "disabled": 0},
-		fields=["name", "lead_time_days", *FIELDS],
+		fields=["name", "lead_time_days", "is_purchase_item", "end_of_life", *FIELDS],
 	)
+	items = [item for item in items if not is_past_end_of_life(item.end_of_life, today)]
+	retiring = {item.name for item in items if not item.is_purchase_item}
 	now = now_datetime()
 	usages = {item.name: item_usage(outflows.get(item.name), item.lead_time_days, settings) for item in items}
 	written = set()
@@ -51,7 +58,8 @@ def recompute_usage() -> int:
 		)
 		written.add(item.name)
 	if settings.reorder_from_usage:
-		written |= sync_reorder_rows(settings.stock_warehouse, usages)
+		buying = {name: usage for name, usage in usages.items() if name not in retiring}
+		written |= sync_reorder_rows(settings.stock_warehouse, buying, retiring)
 	return len(written)
 
 

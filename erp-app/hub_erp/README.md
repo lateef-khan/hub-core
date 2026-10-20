@@ -37,6 +37,7 @@ copies it from a files-only image at build time.
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
+| `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
@@ -259,7 +260,7 @@ message when it is done. It runs whether or not the site has stock movements yet
 It needs `stock_warehouse`: while that is empty, the job writes nothing (no usage, no reorder row) and
 logs that the setting is not set, and the button refuses with a message to set it first.
 
-For each enabled stock Item, it adds up the **outflows** of the last `usage_months` months (the "Usage Window
+For each enabled stock Item that is not past its End of Life, it adds up the **outflows** of the last `usage_months` months (the "Usage Window
 (Months)" setting, a rolling window back from today, today
 included) in one grouped query over the Stock Ledger Entry. A row counts when it is not cancelled, has
 `actual_qty` below 0, and sits in the `stock_warehouse` or a warehouse under it, and is:
@@ -283,7 +284,7 @@ The first it always writes. The second depends on the **Reorder Mode** setting (
 | `usage_from` | the day of the first counted outflow in the window; empty with none |
 | `usage_updated_on` | when the job last changed these values |
 
-- **One Item Reorder row** per enabled stock Item (reorder mode "Monthly usage" only), in ERPNext's own Auto re-order table
+- **One Item Reorder row** per enabled stock Item that can still be bought (Allow Purchase on; see "Retiring a part"; reorder mode "Monthly usage" only), in ERPNext's own Auto re-order table
   (`reorder_levels`). ERPNext's reorder rule reads it. The row has `warehouse_group` = the stock
   warehouse, `material_request_type` = Purchase, and `warehouse` = the Item's default warehouse for the
   stock warehouse's company (the Item Defaults table), or else Stock Settings' default warehouse. The
@@ -322,6 +323,12 @@ other such rows; so Buying Settings warns on that save, and a row typed by hand 
 request type or a warehouse outside the stock warehouse. For the ordering job to see a typed row it needs
 request type Purchase and a warehouse inside the stock warehouse.
 
+In the reorder mode "Monthly usage", an Item with Allow Purchase off still gets its usage, but the job deletes
+the rows it owns for it, so no reorder rule picks the part. An Item whose End of Life is today or earlier is
+left alone in both modes: nothing is written to it, and its rows stay as they are. In the mode "ERPNext
+default" the job never touches a row, so a retiring part keeps the rows the user typed; the ordering job
+still leaves it out.
+
 The lead time stays ERPNext's own `lead_time_days`, and `safety_stock` is not touched. Stock Settings'
 `auto_indent` (ERPNext's automatic reorder) is left as the site has it: the job only fills the rows in.
 
@@ -344,7 +351,9 @@ Buying Settings' `stock_warehouse`, and says so when it is empty. Turn `auto_ind
 stock warehouse's company) is an enabled supplier whose Supplier Group is that group. Its order point and its
 quantity are the `warehouse_reorder_level` and `warehouse_reorder_qty` of the Item's Item Reorder row (the
 Purchase row inside the stock warehouse, lowest `idx` first, typed or written by the job: the ordering job reads
-the row and does not care which), and its `warehouse` is where the order is for. A part without such a row has no shelf to order for and is left out.
+the row and does not care which), and its `warehouse` is where the order is for. A part without such a row has no shelf to order for and is left out. So is a retiring part
+(Allow Purchase off) and a part whose End of Life is today or earlier: ERPNext refuses either on a Purchase
+Order, and one such part in a group would otherwise roll back the whole group's drafts.
 
 **The rule,** per part, with every Bin quantity added up over the stock warehouse and the warehouses under it:
 
@@ -375,6 +384,63 @@ group of the run, since the "Draft Purchase Orders Ready" Notification links to 
 **After the drafts,** the group's `last_order_date` is set to today and the group is saved, which works out
 `next_order_date` again and fires the Notification. A run that ordered nothing sets the two dates without
 saving the group, so no reminder says that drafts are ready when none were made.
+
+## Retiring a part
+
+A retiring part is one the company still sells but no longer buys. ERPNext has the switch built in: untick
+**Allow Purchase** (`is_purchase_item`) on the Item. Hub Core adds no field for it.
+
+**How to retire a part**
+
+1. Receive and bill the open Purchase Orders for the part first (see "Open orders" below).
+2. Open the Item and untick **Allow Purchase**. Leave **Allow Sales** on, **Disabled** off, and **End of Life**
+   as it is.
+3. Save. If a Purchase Order for the part is still open, the form lists it in a warning. The save still goes
+   through.
+
+**What each built-in does**
+
+| On the Item | Sales Order | Purchase Order, Supplier Quotation, Purchase Receipt, Purchase Invoice | Usage and ordering jobs |
+| --- | --- | --- | --- |
+| **Allow Purchase** off | allowed, up to the free stock (below) | refused by ERPNext | the ordering job leaves the part out; the usage job still works out its usage, and, in the reorder mode "Monthly usage", deletes the Item Reorder rows it keeps for it |
+| **Disabled** on | refused by ERPNext | refused | both jobs leave the part out |
+| **End of Life** today or earlier | refused by ERPNext | refused | both jobs leave the part out |
+| **Allow Sales** off | refused by ERPNext | allowed | no change |
+
+Only Allow Purchase off keeps the part for sale. Disabled and End of Life are for a part that is gone for
+good: they stop the sale too.
+
+**What Hub Core adds**
+
+- *The ordering job* (see "Ordering") leaves out a part with Allow Purchase off and a part past its End of
+  Life. ERPNext's Material Request accepts the first and rejects the second, and its Purchase Order rejects
+  both; before this, one such part made the whole Supplier Group's draft run roll back.
+- *The usage job* (see "Usage"), in the reorder mode "Monthly usage", deletes the Purchase row it keeps in the Item's Auto re-order table for a part
+  with Allow Purchase off, since ERPNext's own automatic reorder does not read the switch. It leaves a part
+  past its End of Life alone. A row of another request type, or for a warehouse outside the stock warehouse,
+  is not the job's and stays.
+- *The Item form* warns when Allow Purchase is turned off for a part that is on a draft Purchase Order, or on a
+  submitted one that is still to receive, to bill, or on hold. The warning names the orders (the first 20) and
+  does not block the save.
+- *The Sales Order* refuses a line for a retiring part whose quantity is more than the free stock in the
+  line's own warehouse: the Bin's `actual_qty` - `reserved_qty` (what other Sales Orders have not delivered).
+  The message names the part, the rows, the quantity ordered and the quantity available. The lines of one
+  part in one warehouse are added up. It is checked when the order is saved and when it is submitted, so a
+  part with 10 on hand and 4 reserved takes 6 more, and a seventh is refused. ERPNext's "Update Items" on a
+  submitted order is checked too: the order may hold what it already reserves (its undelivered quantity) plus
+  the free stock, so a raised line or a new row past that is refused, and a lowered or unchanged line passes.
+  Not checked: an order for a part that is not a stock item, a line with no warehouse, a line a supplier
+  delivers, and a retiring part sold only as a part of a Product Bundle. The parts of other orders' Product
+  Bundles are counted in what they reserve, and the parts of the order's own Product Bundles are counted
+  against its lines, on save and submit and on Update Items alike.
+
+**Open orders.** ERPNext's Allow Purchase check also stops the Purchase Receipt and the Purchase Invoice of a
+Purchase Order placed before, and the submit of a draft, because the part is no longer a purchase item. So
+retire a part only after its open orders are received and billed. If the part is on one by mistake, turn Allow
+Purchase on again, finish the order, and retire the part again.
+
+**When it was retired.** The Item keeps a Version history (Item has Track Changes on). The Version that changes
+Allow Purchase from 1 to 0 shows who unticked it and when. It is in the Item's timeline, and in the Version list.
 
 ## Site setup
 
