@@ -1,0 +1,253 @@
+# License: MIT
+"""The row builder: the one function behind the Parts Explorer report and its API.
+
+What the top rows are depends on the filters:
+
+- **A BOM is chosen:** its lines, and under a line that has a sub-BOM, that BOM's lines, all levels (the way
+  ERPNext's BOM Explorer walks them, with the quantity multiplied down). Item Group, Search and the filters of
+  other apps keep a line that passes, and the rows above it.
+- **No BOM, but an Item Group or Search:** the Items that match. An Item with a default BOM is a *machine*; it
+  opens to that BOM.
+- **Nothing chosen:** no rows. The Item table is too big to list.
+
+`on_demand` leaves out what is under a node and sends one "Loading..." row in its place, for the browser to
+swap with `children(node)` when the user opens the node. A node is a machine, a line with a sub-BOM, or a
+part with alternatives. Without `on_demand` the alternatives are only counted.
+"""
+
+from dataclasses import replace
+
+import frappe
+from frappe import _
+from frappe.utils import getdate
+
+from hub_erp.ordering.types.stock_levels import StockLevels
+from hub_erp.parts_explorer.boms import BOM, read_bom_quantity, read_lines
+from hub_erp.parts_explorer.columns import line_fields
+from hub_erp.parts_explorer.filters import line_matches
+from hub_erp.parts_explorer.items import (
+	count_attachments,
+	find_items,
+	item_status,
+	read_alternatives,
+	read_default_boms,
+	read_items,
+)
+from hub_erp.parts_explorer.stock import back_order, read_stock_levels, resolve_warehouse
+from hub_erp.parts_explorer.types.filters import Filters
+from hub_erp.parts_explorer.types.item_info import ItemInfo
+from hub_erp.parts_explorer.types.row import ALTERNATIVE, ITEM, LINE, MACHINE, PLACEHOLDER, Row
+from hub_erp.parts_explorer.types.scope import Scope
+
+# The most Items listed when no BOM is chosen.
+ROW_LIMIT = 2000
+# How many BOM levels are opened under each other. A BOM that contains itself stops sooner.
+MAX_DEPTH = 10
+
+
+def check_access(bom: str = "") -> None:
+	"""Stops a user who may not read BOMs and Items, or the chosen BOM."""
+	frappe.has_permission(BOM, "read", doc=bom or None, throw=True)
+	frappe.has_permission("Item", "read", throw=True)
+
+
+def make_scope(filters: Filters, extra: list, today=None) -> Scope:
+	return Scope(
+		filters=filters,
+		extra=extra,
+		groups=_group_names(filters.item_group) if filters.item_group else None,
+		warehouse=resolve_warehouse(filters.warehouse),
+		today=today or getdate(),
+		line_fields=[field["fieldname"] for field in line_fields()],
+	)
+
+
+def build(filters: Filters, extra: list, on_demand: bool = False, today=None) -> list[Row]:
+	"""The top rows for the filters."""
+	check_access(filters.bom)
+	scope = make_scope(filters, extra, today)
+	if filters.bom:
+		rows = _bom_rows(scope, filters.bom, 0, "", 1.0, (filters.bom,), explode=not on_demand)
+	elif filters.extra or not (filters.item_group or filters.search):
+		return []
+	else:
+		rows = _item_rows(scope)
+	rows = _fill(scope, rows)
+	return _with_placeholders(rows) if on_demand else rows
+
+
+def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]:
+	"""The rows under one node, as sent by `build(on_demand=True)`: `node` has the row's `key`, `kind`,
+	`item_code`, `indent`, `bom` and `qty`.
+
+	A machine's default BOM lines, or the sub-BOM lines of a line, then the part's alternatives. They are not
+	cut by Item Group, Search or the filters of other apps: those choose the top rows, and a node the user
+	opens shows everything under it. Show disabled still applies.
+	"""
+	kind, key, item_code = node.get("kind"), node["key"], node["item_code"]
+	indent = int(node.get("indent") or 0) + 1
+	opened = replace(filters, bom="", item_group="", search="", extra={})
+	bom = ""
+	if kind == MACHINE:
+		bom = read_default_boms([item_code]).get(item_code, "")
+	elif kind == LINE:
+		bom = node.get("bom") or ""
+	check_access(bom)
+	scope = make_scope(opened, extra, today)
+	rows: list[Row] = []
+	if bom:
+		sub_quantity = read_bom_quantity(bom)
+		multiplier = float(node.get("qty") or 1) / sub_quantity if kind == LINE else 1.0
+		rows += _bom_rows(scope, bom, indent, key, multiplier, (bom,), explode=False)
+	if kind != ALTERNATIVE:
+		rows += [
+			Row(key=f"alt:{key}/{code}", kind=ALTERNATIVE, indent=indent, item_code=code, parent_key=key)
+			for code in read_alternatives([item_code], filters.show_disabled).get(item_code, [])
+		]
+	return _with_placeholders(_fill(scope, rows))
+
+
+def _group_names(group: str) -> frozenset[str]:
+	"""The group and every group under it (the Item Group tree's `lft` and `rgt`)."""
+	place = frappe.db.get_value("Item Group", group, ["lft", "rgt"])
+	if not place:
+		return frozenset()
+	names = frappe.get_all(
+		"Item Group", filters={"lft": [">=", place[0]], "rgt": ["<=", place[1]]}, pluck="name"
+	)
+	return frozenset(names)
+
+
+def _load_items(scope: Scope, item_codes: list[str]) -> None:
+	scope.items.update(read_items([code for code in dict.fromkeys(item_codes) if code not in scope.items]))
+
+
+def _passes(scope: Scope, item: ItemInfo, line: dict, values: dict) -> bool:
+	"""Whether a BOM line is kept by the filters: Show disabled, Item Group, the filters of other apps, Search."""
+	filters = scope.filters
+	if item.disabled and not filters.show_disabled:
+		return False
+	if scope.groups is not None and item.item_group not in scope.groups:
+		return False
+	if not line_matches(filters, line, scope.extra):
+		return False
+	if filters.search:
+		text = filters.search.lower()
+		haystack = [
+			item.name,
+			item.item_name,
+			*(str(value) for value in values.values() if value not in (None, "")),
+		]
+		return any(text in part.lower() for part in haystack)
+	return True
+
+
+def _bom_rows(
+	scope: Scope, bom: str, indent: int, parent_key: str, multiplier: float, path: tuple, explode: bool
+) -> list[Row]:
+	"""The lines of one BOM as rows, each followed by its sub-BOM's rows when `explode`."""
+	lines = read_lines(bom)
+	_load_items(scope, [line["item_code"] for line in lines])
+	rows: list[Row] = []
+	for line in lines:
+		item = scope.items[line["item_code"]]
+		key = (
+			f"{parent_key}/bom:{bom}/line:{line['name']}" if parent_key else f"bom:{bom}/line:{line['name']}"
+		)
+		qty = multiplier * float(line["qty"] or 0)
+		values = {fieldname: line.get(fieldname) for fieldname in scope.line_fields}
+		row = Row(
+			key=key,
+			kind=LINE,
+			indent=indent,
+			item_code=item.name,
+			parent_key=parent_key,
+			item_name=item.item_name or line.get("item_name") or "",
+			qty=qty,
+			uom=line.get("uom") or item.stock_uom,
+			bom=line.get("bom_no") or "",
+			bom_item=line["name"],
+			line_bom=bom,
+			allow_alternative_item=bool(line.get("allow_alternative_item")),
+			line_values=values,
+		)
+		below: list[Row] = []
+		if explode and row.bom and len(path) < MAX_DEPTH and row.bom not in path:
+			if frappe.has_permission(BOM, "read", doc=row.bom):
+				sub_multiplier = qty / read_bom_quantity(row.bom)
+				below = _bom_rows(scope, row.bom, indent + 1, key, sub_multiplier, (*path, row.bom), explode)
+		if below or _passes(scope, item, line, values):
+			rows += [row, *below]
+	return rows
+
+
+def _item_rows(scope: Scope) -> list[Row]:
+	filters = scope.filters
+	items = find_items(scope.groups, filters.search, filters.show_disabled, ROW_LIMIT)
+	scope.items.update({item.name: item for item in items})
+	return [
+		Row(
+			key=f"item:{item.name}",
+			kind=ITEM,
+			indent=0,
+			item_code=item.name,
+			item_name=item.item_name,
+		)
+		for item in items
+	]
+
+
+def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
+	"""Item fields, Status, stock, counts and the default BOM, for all the rows with one query of each kind."""
+	codes = sorted({row.item_code for row in rows})
+	_load_items(scope, codes)
+	items = {code: scope.items[code] for code in codes}
+	levels = read_stock_levels(codes, scope.warehouse)
+	alternatives = read_alternatives(codes, scope.filters.show_disabled)
+	attachments = count_attachments(items)
+	machines = read_default_boms(sorted({row.item_code for row in rows if row.kind == ITEM}))
+	filled = []
+	for row in rows:
+		item = items[row.item_code]
+		stock = levels.get(item.name, StockLevels())
+		is_machine = row.kind == ITEM and item.name in machines
+		filled.append(
+			replace(
+				row,
+				kind=MACHINE if is_machine else row.kind,
+				item_name=row.item_name or item.item_name,
+				status=item_status(item, scope.today),
+				item_group=item.item_group,
+				uom=row.uom or item.stock_uom,
+				stock_uom=item.stock_uom,
+				brand=item.brand,
+				stock=stock.actual,
+				reserved=stock.reserved,
+				back_order=back_order(stock),
+				available=stock.available,
+				on_order=stock.ordered,
+				alternatives=0 if row.kind == ALTERNATIVE else len(alternatives.get(item.name, ())),
+				attachments=attachments.get(item.name, 0),
+				bom=machines[item.name] if is_machine else row.bom,
+			)
+		)
+	return filled
+
+
+def _with_placeholders(rows: list[Row]) -> list[Row]:
+	"""One "Loading..." row under each row that has something to open."""
+	with_placeholders = []
+	for row in rows:
+		with_placeholders.append(row)
+		if row.kind != ALTERNATIVE and (row.bom or row.alternatives):
+			with_placeholders.append(
+				Row(
+					key=f"placeholder:{row.key}",
+					kind=PLACEHOLDER,
+					indent=row.indent + 1,
+					item_code="",
+					parent_key=row.key,
+					item_name=_("Loading..."),
+				)
+			)
+	return with_placeholders
