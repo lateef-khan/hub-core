@@ -16,3 +16,5 @@ class UsageSettings:
 	stock_entry_types: tuple[str, ...]
 	# None: the setting is empty, so the usage job does nothing.
 	stock_warehouse: StockWarehouse | None
+	# True: the job writes the Item Reorder rows (reorder mode "Monthly usage"). False: it leaves them to the user.
+	reorder_from_usage: bool = True

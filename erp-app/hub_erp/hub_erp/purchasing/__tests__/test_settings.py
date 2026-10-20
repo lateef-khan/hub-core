@@ -36,6 +36,7 @@ def written(site):
 def test_a_fresh_site_gets_every_default(site):
 	assert module.apply_defaults() == [
 		"usage_months",
+		"reorder_mode",
 		"cover_months",
 		"add_lead_time_demand",
 		"pi_price_tolerance",
@@ -43,6 +44,7 @@ def test_a_fresh_site_gets_every_default(site):
 	]
 	assert written(site) == {
 		"usage_months": 6,
+		"reorder_mode": "Monthly usage",
 		"cover_months": 6,
 		"add_lead_time_demand": 0,
 		"pi_price_tolerance": 5,
@@ -53,7 +55,13 @@ def test_a_fresh_site_gets_every_default(site):
 def test_a_value_a_user_saved_is_never_overwritten(site):
 	"""A saved 0 is a stored row, so the tolerance default of 5 stays out."""
 	site.db.get_value.side_effect = _singles_read(
-		{"usage_months": 3, "cover_months": 2, "add_lead_time_demand": 1, "pi_price_tolerance": 0}
+		{
+			"usage_months": 3,
+			"reorder_mode": 1,
+			"cover_months": 2,
+			"add_lead_time_demand": 1,
+			"pi_price_tolerance": 0,
+		}
 	)
 	site.db.exists.side_effect = lambda doctype, *_: True
 	assert module.apply_defaults() == []
@@ -71,6 +79,7 @@ def test_a_default_whose_record_is_missing_waits_for_the_next_run(site):
 	site.db.exists.side_effect = lambda *_: False
 	assert module.apply_defaults() == [
 		"usage_months",
+		"reorder_mode",
 		"cover_months",
 		"add_lead_time_demand",
 		"pi_price_tolerance",
@@ -98,5 +107,23 @@ def test_buying_settings_without_the_purchasing_fields_yet_saves(site):
 	site.throw.assert_not_called()
 
 
-def _buying_settings(values: dict, has_fields: bool = True) -> SimpleNamespace:
-	return SimpleNamespace(get=values.get, meta=SimpleNamespace(has_field=lambda _: has_fields))
+@pytest.mark.parametrize(
+	("mode", "changed", "warned"),
+	[
+		("Monthly usage", True, True),
+		("Monthly usage", False, False),
+		("ERPNext default", True, False),
+	],
+)
+def test_switching_to_monthly_usage_warns_about_the_rows_the_job_then_owns(site, mode, changed, warned):
+	values = {"usage_months": 6, "cover_months": 6, "reorder_mode": mode}
+	module.validate_buying_settings(_buying_settings(values, mode_changed=changed))
+	assert site.msgprint.called is warned
+
+
+def _buying_settings(values: dict, has_fields: bool = True, mode_changed: bool = False) -> SimpleNamespace:
+	return SimpleNamespace(
+		get=values.get,
+		meta=SimpleNamespace(has_field=lambda _: has_fields),
+		has_value_changed=lambda fieldname: mode_changed,
+	)

@@ -3,8 +3,9 @@
 
 The parts are the enabled stock Items whose default supplier, in the Item Defaults table of the stock
 warehouse's company, is an enabled supplier of the group. Each part's order point and quantity are the
-numbers in the Item's own Item Reorder row that the usage job keeps (`usage/reorder.py`): the row with request
-type Purchase and a warehouse inside the stock warehouse, the lowest `idx` first. A part without such a row
+numbers in the Item's own Item Reorder row: the row with request type Purchase and a warehouse inside the stock
+warehouse, the lowest `idx` first. The numbers are the user's own (reorder mode "ERPNext default") or the ones the
+usage job keeps (`usage/reorder.py`, mode "Monthly usage"); this module reads the row and does not care which. A part without such a row
 has no shelf to order for, and is left out.
 
 All stock is added up over the stock warehouse and the warehouses under it (`lft` and `rgt` of the Warehouse

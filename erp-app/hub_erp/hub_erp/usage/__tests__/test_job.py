@@ -1,5 +1,6 @@
 # License: MIT
 
+from dataclasses import replace
 from datetime import date, datetime
 from types import SimpleNamespace
 from unittest import mock
@@ -43,7 +44,7 @@ def site():
 		mock.patch.object(module, "now_datetime", return_value=NOW),
 	):
 		outflows.return_value = {"P1": Outflow(60, date(2026, 5, 1))}
-		yield SimpleNamespace(frappe=frappe, outflows=outflows, reorder=reorder)
+		yield SimpleNamespace(frappe=frappe, outflows=outflows, reorder=reorder, settings=settings)
 
 
 def written(site):
@@ -74,6 +75,17 @@ def test_the_reorder_rows_get_the_usage_of_every_enabled_stock_item(site):
 		"P1": (60, 60),
 		"P2": (0, 0),
 	}
+
+
+def test_in_the_erpnext_default_mode_the_usage_is_written_and_the_reorder_rows_are_left_alone(site):
+	site.frappe.get_all.return_value = [item("P1"), item("P2")]
+	by_hand = replace(site.settings, reorder_from_usage=False)
+	with mock.patch.object(module, "read_usage_settings", return_value=by_hand):
+		assert module.recompute_usage() == 1
+	assert written(site) == {
+		"P1": {"monthly_usage": 10, "usage_from": date(2026, 5, 1), "usage_updated_on": NOW}
+	}
+	site.reorder.assert_not_called()
 
 
 def test_an_item_counts_once_when_both_the_item_and_its_reorder_row_changed(site):

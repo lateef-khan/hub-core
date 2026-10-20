@@ -109,3 +109,10 @@ def test_a_unit_that_cannot_be_split_is_rounded_up_to_a_whole_one(cover, expecte
 
 def test_a_unit_that_can_be_split_keeps_its_fraction():
 	assert quantity_to_order(part(reorder_qty=2.3), StockLevels()) == 2.3
+
+
+def test_a_row_typed_by_hand_is_ordered_like_a_computed_one():
+	# ERPNext default mode: the user typed a level of 20 and a quantity of 50, whatever the usage is.
+	typed = part(order_point=20, reorder_qty=50)
+	assert quantity_to_order(typed, StockLevels(actual=19)) == 50
+	assert quantity_to_order(typed, StockLevels(actual=20)) == 0

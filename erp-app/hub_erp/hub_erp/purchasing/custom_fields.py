@@ -19,6 +19,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from hub_erp.purchasing.order_cycle import WEEKDAYS
+from hub_erp.purchasing.settings import DEFAULT_REORDER_MODE, REORDER_MODE_ERPNEXT, REORDER_MODE_USAGE
 
 SUPPLIER_GROUP = "Supplier Group"
 BUYING_SETTINGS = "Buying Settings"
@@ -115,16 +116,29 @@ def buying_settings_fields() -> list[dict]:
 		{
 			"fieldname": "usage_months",
 			"fieldtype": "Int",
-			"label": "Usage Months",
+			"label": "Usage Window (Months)",
 			"default": "6",
-			"description": "How many months of past stock outflow make the monthly usage of an item.",
+			"description": "The rolling window of the monthly usage: the last this-many months back from today. "
+			"The monthly usage of an item is the stock that left in the window, divided by this number.",
+		},
+		{
+			"fieldname": "reorder_mode",
+			"fieldtype": "Select",
+			"label": "Reorder Mode",
+			"options": f"{REORDER_MODE_ERPNEXT}\n{REORDER_MODE_USAGE}",
+			"default": DEFAULT_REORDER_MODE,
+			"description": f"{REORDER_MODE_ERPNEXT}: the usage job does not write the Auto re-order rows of the items. "
+			"You type them, and ERPNext's reorder and the ordering job read them. "
+			f"{REORDER_MODE_USAGE}: the usage job writes the reorder quantity, Cover Months of monthly usage, "
+			"into each stock item's Auto re-order row. Rows the job wrote earlier are not removed when the mode changes.",
 		},
 		{
 			"fieldname": "cover_months",
 			"fieldtype": "Int",
 			"label": "Cover Months",
 			"default": "6",
-			"description": "How many months of usage an order covers: the reorder quantity of the item's Auto re-order row.",
+			"description": "How many months of usage an order covers: the reorder quantity of the item's Auto re-order row. "
+			f"Used in the {REORDER_MODE_USAGE} reorder mode.",
 		},
 		{
 			"fieldname": "usage_stock_entry_types",
@@ -139,7 +153,8 @@ def buying_settings_fields() -> list[dict]:
 			"fieldtype": "Check",
 			"label": "Add Lead Time Demand",
 			"default": "0",
-			"description": "Add the usage during an item's lead time days to its reorder level.",
+			"description": "Add the usage during an item's lead time days to its reorder level. "
+			f"Used in the {REORDER_MODE_USAGE} reorder mode.",
 		},
 		{
 			"fieldname": "pi_price_tolerance",
@@ -211,10 +226,11 @@ def item_fields() -> list[dict]:
 			"label": "Monthly Usage",
 			"read_only": 1,
 			"no_copy": 1,
-			"description": "The stock that left the stock warehouse in the last Usage Months, divided by Usage Months. "
-			"The usage job also keeps from it the item's one Auto re-order row with request type Purchase and a "
-			"warehouse inside the stock warehouse. For numbers of your own, use another request type or a "
-			"warehouse outside the stock warehouse.",
+			"description": "The stock that left the stock warehouse in the Usage Window (Months), divided by that number. "
+			f"In the {REORDER_MODE_USAGE} reorder mode the usage job also keeps from it the item's one Auto re-order "
+			"row with request type Purchase and a warehouse inside the stock warehouse; for numbers of your own "
+			f"there, use another request type or a warehouse outside it. In the {REORDER_MODE_ERPNEXT} mode the "
+			"job leaves the Auto re-order rows to you.",
 		},
 		{
 			"fieldname": "hub_erp_usage_column",
