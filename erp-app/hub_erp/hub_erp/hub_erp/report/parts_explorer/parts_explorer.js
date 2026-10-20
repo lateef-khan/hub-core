@@ -1,8 +1,11 @@
 // License: MIT
 // Parts Explorer: the parts of a BOM, or of an Item Group, with stock, a tree, and the filters of other apps.
 // The filters other apps add come from `frappe.boot.hub_erp_parts_filters` (hub_erp_parts_filters hook).
+// The grid is a part picker (public/js/parts_picker.bundle.js, `hub_erp.parts`): tick parts, then make a Sales
+// Order, Material Request or Purchase Order from them. A node of the tree loads when it is opened.
 
 const PARTS_EXPLORER = "Parts Explorer";
+const ORDERS = ["Sales Order", "Material Request", "Purchase Order"];
 
 const link = (route, text) => `<a href="/app/${route}">${text}</a>`;
 
@@ -41,9 +44,29 @@ frappe.query_reports[PARTS_EXPLORER] = {
 		...(frappe.boot.hub_erp_parts_filters || []),
 	],
 
+	// The picker is loaded when the report opens; a refresh runs this again and adds the buttons again.
+	onload(report) {
+		frappe.require("parts_picker.bundle.js", () => {
+			hub_erp.parts.attach(report, { tray: true, orders: ORDERS });
+		});
+	},
+
+	// The tick column is on from the first draw, before the picker has loaded; the picker looks after the ticks.
+	get_datatable_options(options) {
+		return { ...options, checkboxColumn: true, checkedRowStatus: false };
+	},
+
+	after_datatable_render(datatable) {
+		const picker = frappe.query_report.parts_picker;
+		if (picker) picker.render(datatable);
+	},
+
 	formatter(value, row, column, data, default_formatter) {
 		if (column.fieldname === "actions") {
 			return data && data.item_code ? row_actions(data) : "";
+		}
+		if (data && data.kind === "placeholder") {
+			return column.fieldname === "item_name" ? `<span class="text-muted">${__("Loading...")}</span>` : "";
 		}
 		value = default_formatter(value, row, column, data);
 		if (!data) {

@@ -13,8 +13,9 @@ What the top rows are depends on the filters:
 `on_demand` leaves out what is under a node and sends one "Loading..." row in its place, for the browser to
 swap with `children(node)` when the user opens the node. A node is a machine, a line with a sub-BOM, or a
 part with alternatives. Without `on_demand` the alternatives are only counted. When a BOM is chosen with Item
-Group, Search or a filter of another app, `on_demand` sends the same rows as without it, so a part deep in a
-sub-BOM is found.
+Group, Search or a filter of another app, `on_demand` still opens every sub-BOM, so a part deep in a sub-BOM
+is found; the "Loading..." row then stands only under a part with alternatives, after the rows of its
+sub-BOM, and loads just the alternatives (`children(alternatives_only=True)`).
 """
 
 from dataclasses import replace
@@ -68,24 +69,28 @@ def build(filters: Filters, extra: list, on_demand: bool = False, today=None) ->
 	"""The top rows for the filters."""
 	check_access(filters.bom)
 	scope = make_scope(filters, extra, today)
+	exploded = False
 	if filters.bom:
-		on_demand = on_demand and not (filters.item_group or filters.search or filters.extra)
-		rows = _bom_rows(scope, filters.bom, 0, "", 1.0, (filters.bom,), explode=not on_demand)
+		exploded = on_demand and bool(filters.item_group or filters.search or filters.extra)
+		rows = _bom_rows(scope, filters.bom, 0, "", 1.0, (filters.bom,), explode=exploded or not on_demand)
 	elif filters.extra or not (filters.item_group or filters.search):
 		return []
 	else:
 		rows = _item_rows(scope)
 	rows = _fill(scope, rows)
-	return _with_placeholders(rows) if on_demand else rows
+	return _with_placeholders(rows, exploded) if on_demand else rows
 
 
-def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]:
+def children(
+	node: dict, filters: Filters, extra: list, today=None, alternatives_only: bool = False
+) -> list[Row]:
 	"""The rows under one node, as sent by `build(on_demand=True)`: `node` has the row's `key`, `kind`,
 	`item_code`, `indent`, `bom` and `stock_qty`.
 
 	A machine's default BOM lines, or the sub-BOM lines of a line, then the part's alternatives. They are not
 	cut by Item Group, Search or the filters of other apps: those choose the top rows, and a node the user
-	opens shows everything under it. Show disabled still applies.
+	opens shows everything under it. Show disabled still applies. With `alternatives_only` the part's sub-BOM
+	is already open in the rows (a BOM chosen with Item Group or Search), so only the alternatives come back.
 	"""
 	kind, key, item_code = node.get("kind"), node["key"], node["item_code"]
 	indent = int(node.get("indent") or 0) + 1
@@ -93,7 +98,7 @@ def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]
 	bom = ""
 	if kind == MACHINE:
 		bom = read_default_boms([item_code]).get(item_code, "")
-	elif kind == LINE:
+	elif kind == LINE and not alternatives_only:
 		bom = node.get("bom") or ""
 	check_access(bom)
 	scope = make_scope(opened, extra, today)
@@ -106,7 +111,7 @@ def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]
 			Row(key=f"alt:{key}/{code}", kind=ALTERNATIVE, indent=indent, item_code=code, parent_key=key)
 			for code in read_alternatives([item_code], filters.show_disabled).get(item_code, [])
 		]
-	return _with_placeholders(_fill(scope, rows))
+	return _with_placeholders(_fill(scope, rows), False)
 
 
 def _group_names(group: str) -> frozenset[str]:
@@ -243,20 +248,29 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 	return filled
 
 
-def _with_placeholders(rows: list[Row]) -> list[Row]:
-	"""One "Loading..." row under each row that has something to open."""
-	with_placeholders = []
+def _with_placeholders(rows: list[Row], exploded: bool) -> list[Row]:
+	"""One "Loading..." row under each row that has something to open, after the rows already under it.
+
+	`exploded`: the sub-BOMs are already open in `rows`, so a row opens only to its alternatives.
+	"""
+	with_placeholders: list[Row] = []
+	waiting: list[Row] = []
 	for row in rows:
+		while waiting and row.indent <= waiting[-1].indent - 1:
+			with_placeholders.append(waiting.pop())
 		with_placeholders.append(row)
-		if row.kind != ALTERNATIVE and (row.bom or row.alternatives):
-			with_placeholders.append(
-				Row(
-					key=f"placeholder:{row.key}",
-					kind=PLACEHOLDER,
-					indent=row.indent + 1,
-					item_code="",
-					parent_key=row.key,
-					item_name=_("Loading..."),
-				)
+		if row.kind == ALTERNATIVE or not (row.alternatives if exploded else row.bom or row.alternatives):
+			continue
+		waiting.append(
+			Row(
+				key=f"placeholder:{row.key}",
+				kind=PLACEHOLDER,
+				indent=row.indent + 1,
+				item_code="",
+				parent_key=row.key,
+				item_name=_("Loading..."),
+				alternatives_only=exploded,
 			)
+		)
+	with_placeholders.extend(reversed(waiting))
 	return with_placeholders

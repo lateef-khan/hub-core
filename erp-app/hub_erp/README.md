@@ -210,7 +210,7 @@ may be merged. An Item with no value in any row has no match.
 A parts grid in place of a report for each question: the **Parts Explorer** Script Report (module Hub ERP, in
 `hub_erp/report/`), built on ERPNext's own Query Report grid (Frappe DataTable), so it has the tree, the filter box on
 each column, sort, export, print, Add Column and Save As. The code is in `parts_explorer/`: one row builder behind
-the report and three whitelisted calls (`parts_explorer/api.py`) for a part picker on an order form, which comes next.
+the report and three whitelisted calls (`parts_explorer/api.py`). The grid is a part picker (see "Part picker").
 
 **Filters** (the filter bar):
 
@@ -253,11 +253,14 @@ line, or the default BOM of a machine, and opens that BOM.
 **On-demand rows.** `get_rows(filters, on_demand=1)` leaves out what is under a node and sends one `placeholder` row
 ("Loading...") in its place; `get_children(node, filters)` returns the rows under a node: a machine's default BOM lines,
 or a line's sub-BOM lines, then the part's alternatives. A node the user opens shows everything under it: Item Group,
-Search and the filters of other apps choose the top rows only. When a BOM is chosen with one of those filters,
-`on_demand` is not used: the call sends every level, like the report, so a part deep in a sub-BOM is found with the
-lines above it. Each row has a stable `key` (`item:<item>`,
-`bom:<BOM>/line:<BOM Item>`, `alt:<parent key>/<item>`), a `kind` (`machine`, `item`, `line`, `alternative`,
-`placeholder`), an `indent` and a `parent_key`. The report itself loads everything at once, with no placeholders.
+Search and the filters of other apps choose the top rows only. When a BOM is chosen with one of those filters, every
+sub-BOM is still opened in the rows, so a part deep in a sub-BOM is found with the lines above it; the "Loading..." row then
+stands only under a part with alternatives, after the rows of its sub-BOM, and carries `alternatives_only`, which the browser
+passes back to `get_children(node, filters, alternatives_only=1)` so only the alternatives come. Each row has a stable `key`
+(`item:<item>`, `bom:<BOM>/line:<BOM Item>`, `alt:<parent key>/<item>`), a `kind` (`machine`, `item`, `line`, `alternative`,
+`placeholder`), an `indent` and a `parent_key`. The report page runs the report with on-demand rows (the request is
+`frappe.desk.query_report.run`); every other run (an export, an Auto Email, a background job) gets the whole tree, with
+the alternatives counted and no placeholders.
 
 **Access.** Each call needs read permission on BOM and Item, and on the chosen BOM; the report is for the roles in its
 record (Stock, Purchase and Manufacturing users and managers, and System Manager).
@@ -286,10 +289,43 @@ hub_erp_parts_filters = ["acme_custom.parts.number_filter.dyaco_no"]
 for each. A line shows when `matches` is true for the typed value; a blank box leaves the filter off. The filter works on
 BOM lines, so it needs a BOM chosen: without one, the grid says so.
 
-**Checking it on a site.** `parts_explorer/__tests__/test_live.py` makes Items, stock, a part-delivered Sales Order, Purchase
+**Checking it on a site.** The picker has no JS test setup in this repo, so it is checked by driving the report in a browser on
+a test site: tick, open a node, change a filter, and the right rows stay ticked; then make an order from the picks.
+`parts_explorer/__tests__/test_live.py` makes Items, stock, a part-delivered Sales Order, Purchase
 Orders, BOMs and an amended BOM on a real ERPNext site and checks the numbers worked out by hand. It is skipped where Frappe is
 not installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site erp set-config allow_tests true`, then
 `bench --site erp run-tests --module hub_erp.parts_explorer.__tests__.test_live`.
+
+## Part picker
+
+The Parts Explorer's grid is a part picker, `hub_erp.parts` (`public/js/parts_picker.bundle.js`; the report loads it with
+`frappe.require`, so no other page pays for it).
+
+- **Tick boxes.** Every row can be ticked: a machine, a BOM line, an alternative, a row that loaded on demand. A tick is a
+  *pick of the part*, kept by item code in `hub_erp.parts.Picks`, not by the row number DataTable uses (DataTable does not
+  clear a tick when rows are swapped, so after a filter change or an opened node it would sit on another part). After each
+  draw the grid ticks every row whose part is picked, so the same part ticked in two places is one pick, and a pick
+  survives a new search. A tick on a "Loading..." row is undone.
+- **Tray.** The "Picked" panel at the right of the page lists each pick with its Qty to type, its stock UOM, where it came
+  from ("from BOM-F63-002", "alternative for 1001234"), and a button to remove it. A quantity of 0 or less is outlined and
+  refused by the order buttons. The first Qty is the BOM line's quantity in the stock UOM (an alternative takes the quantity
+  of the line it replaces; a part with no BOM line starts at 1).
+- **On-demand rows.** A click on the arrow of a node with a "Loading..." row calls `get_children` and swaps the rows in. The
+  open and closed nodes (by row key), column filters, column widths and scroll stay. "Expand all" and "Set level" open
+  nodes that are loaded and leave the others closed. Loading a node resets a column sort.
+- **Orders.** The report has **Make Sales Order**, **Make Material Request** and **Make Purchase Order**. A Sales Order
+  asks for the Customer first (ERPNext removes an item row from a Sales Order with none). Then the new form opens and
+  `hub_erp.parts.add_to_table(frm, picks)` fills its Items one at a time through ERPNext's own `item_code` trigger, as
+  when a person types the part: rate, UOM and warehouse come from ERPNext. A part already on one row has its Qty set; a
+  part on two rows or more is left alone and named in a message; an empty first row is used before a new one is added.
+  The picks stay in the tray.
+- **Export** keeps working as before. It asks the server for the rows again, so it exports the whole tree whatever the user
+  opened, in the order the server sends. The tick column is not exported.
+
+`hub_erp.parts.attach(report, { tray, orders })` makes the grid of any Query Report a picker; the report's script turns on
+`checkboxColumn` and calls the returned `render(datatable)` after each draw. The grid uses DataTable's inner parts
+(`datamanager.rows`, `rowmanager.checkMap`, `columnmanager`), which are not a public API: they are all in
+`public/js/parts_picker/parts_grid.js`; check it after a Frappe update. The picker on an order form is not built yet.
 
 ## Purchasing settings
 

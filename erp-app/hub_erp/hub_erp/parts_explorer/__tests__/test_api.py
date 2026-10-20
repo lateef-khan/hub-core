@@ -32,3 +32,16 @@ def test_the_bom_picker_checks_access_before_it_searches():
 		except PermissionError:
 			pass
 	boms.search_boms.assert_not_called()
+
+
+def test_get_children_passes_the_alternatives_only_flag_of_the_loading_row():
+	with (
+		mock.patch.object(module, "rows") as rows,
+		mock.patch.object(module.filter_bar, "extra_filters", return_value=[]),
+		mock.patch.object(module.filter_bar, "frappe") as frappe,
+	):
+		frappe.parse_json.side_effect = lambda value: value if isinstance(value, dict) else {}
+		rows.children.return_value = [row()]
+		found = module.get_children({"key": "bom:M/line:1", "item_code": "BOLT"}, "{}", "1")
+	assert rows.children.call_args.kwargs == {"alternatives_only": True}
+	assert found[0]["item_code"] == "BOLT"

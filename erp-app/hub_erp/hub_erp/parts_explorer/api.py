@@ -21,11 +21,19 @@ def get_rows(filters: str | dict | None = None, on_demand: int | str | bool = 0)
 
 
 @frappe.whitelist()
-def get_children(node: str | dict, filters: str | dict | None = None) -> list[dict]:
+def get_children(
+	node: str | dict, filters: str | dict | None = None, alternatives_only: int | str | bool = 0
+) -> list[dict]:
 	"""The rows under one node: a machine's default BOM lines, or the sub-BOM lines of a line, then the
-	alternatives of the part. `node` is one row of `get_rows` (its `key`, `kind`, `item_code`, `indent`, `bom`, `stock_qty`)."""
+	alternatives of the part. `node` is one row of `get_rows` (its `key`, `kind`, `item_code`, `indent`, `bom`, `stock_qty`).
+	With `alternatives_only` (the "Loading..." row says so), only the alternatives: the sub-BOM is open already."""
 	extra = filter_bar.extra_filters()
-	found = rows.children(frappe.parse_json(node), filter_bar.parse_filters(filters, extra), extra)
+	found = rows.children(
+		frappe.parse_json(node),
+		filter_bar.parse_filters(filters, extra),
+		extra,
+		alternatives_only=bool(int(alternatives_only or 0)),
+	)
 	return _as_dicts(found)
 
 

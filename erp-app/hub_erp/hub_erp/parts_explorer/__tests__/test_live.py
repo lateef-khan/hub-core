@@ -261,6 +261,23 @@ class TestPartsExplorerLive(IntegrationTestCase):
 			("PX-BOLT", 6),
 		]
 
+	def test_on_demand_with_a_search_opens_the_sub_bom_and_loads_only_the_alternatives_of_a_part(self):
+		top = rows.build(Filters(warehouse=SHELF, bom=self.m1_bom, search="bolt"), [], on_demand=True)
+		# The sub-BOM is open (PX-BOLT is in it), so PX-SUB stays as the parent of its bolt. Only a part with
+		# alternatives has a "Loading..." row, after the rows of its sub-BOM: PX-BOLT in the BOM and in the sub-BOM.
+		assert [(row.kind, row.item_code, row.indent, row.alternatives_only) for row in top] == [
+			("line", "PX-BOLT", 0, False),
+			("placeholder", "", 1, True),
+			("line", "PX-SUB", 0, False),
+			("line", "PX-BOLT", 1, False),
+			("placeholder", "", 2, True),
+		]
+		bolt = top[0].to_dict()
+		below = rows.children(
+			bolt, Filters(warehouse=SHELF, bom=self.m1_bom, search="bolt"), [], alternatives_only=True
+		)
+		assert [(row.kind, row.item_code, row.indent) for row in below] == [("alternative", "PX-BOLT-SS", 1)]
+
 	def test_a_user_who_may_not_read_boms_gets_nothing_from_the_calls(self):
 		# Sales User can read Items but not BOMs (bom.json).
 		email = "px-sales@example.com"

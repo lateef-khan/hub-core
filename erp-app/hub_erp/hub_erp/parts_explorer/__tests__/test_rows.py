@@ -276,6 +276,50 @@ def test_on_demand_with_a_search_finds_a_part_inside_a_sub_bom_with_the_lines_ab
 	]
 
 
+def test_on_demand_with_a_search_leaves_a_loading_row_only_under_a_part_with_alternatives(site):
+	site.boms["BOM-M-001"] = [
+		line("1", "BOLT", 1),
+		line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001"),
+		line("3", "NUT", 1),
+	]
+	site.boms["BOM-MOTOR-001"] = [line("4", "NUT", 2)]
+	site.alternatives = {"BOLT": ["BOLT-SS"], "MOTOR": ["MOTOR-2"]}
+	rows = module.build(Filters(bom="BOM-M-001", search="name"), [], on_demand=True)
+	# MOTOR has a sub-BOM, open already: its "Loading..." row is for the alternatives, and comes after the sub-BOM rows.
+	assert [(row.kind, row.item_code, row.indent, row.alternatives_only) for row in rows] == [
+		("line", "BOLT", 0, False),
+		("placeholder", "", 1, True),
+		("line", "MOTOR", 0, False),
+		("line", "NUT", 1, False),
+		("placeholder", "", 1, True),
+		("line", "NUT", 0, False),
+	]
+	assert rows[4].parent_key == rows[2].key
+
+
+def test_on_demand_without_a_filter_sends_loading_rows_that_load_everything_under_the_node(site):
+	site.boms["BOM-M-001"] = [line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001")]
+	site.alternatives = {"MOTOR": ["MOTOR-2"]}
+	rows = module.build(Filters(bom="BOM-M-001"), [], on_demand=True)
+	assert [(row.kind, row.alternatives_only) for row in rows] == [("line", False), ("placeholder", False)]
+
+
+def test_children_with_alternatives_only_skip_the_sub_bom_that_is_open_already(site):
+	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
+	site.alternatives = {"MOTOR": ["MOTOR-2"]}
+	site.items["MOTOR-2"] = part("MOTOR-2")
+	node = {
+		"key": "bom:M/line:2",
+		"kind": "line",
+		"item_code": "MOTOR",
+		"indent": 0,
+		"bom": "BOM-MOTOR-001",
+		"stock_qty": 2,
+	}
+	rows = module.children(node, Filters(search="name"), [], alternatives_only=True)
+	assert [(row.kind, row.item_code, row.indent) for row in rows] == [("alternative", "MOTOR-2", 1)]
+
+
 def test_children_of_a_machine_are_the_lines_of_its_default_bom(site):
 	site.machines = {"M1": "BOM-M1-002"}
 	site.boms["BOM-M1-002"] = [line("1", "BOLT", 4), line("2", "OLD", 1)]

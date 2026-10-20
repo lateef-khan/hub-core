@@ -49,6 +49,8 @@ class Row:
 	bom_item: str = ""
 	line_bom: str = ""
 	allow_alternative_item: bool = False
+	# On a "Loading..." row: the part's sub-BOM is already open in the rows, so the row loads only the alternatives.
+	alternatives_only: bool = False
 	# The values of the BOM Item fields that are "In List View" (such as Dyaco No.), by field name.
 	line_values: dict[str, Any] = field(default_factory=dict)
 
