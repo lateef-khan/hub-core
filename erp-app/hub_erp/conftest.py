@@ -37,6 +37,7 @@ FRAPPE_MODULES = (
 	"frappe.utils.modules",
 	"frappe.utils.password",
 	"frappe.desk",
+	"frappe.desk.reportview",
 	"frappe.desk.page",
 	"frappe.desk.page.setup_wizard",
 	"frappe.desk.page.setup_wizard.setup_wizard",
@@ -55,3 +56,4 @@ if not _frappe_is_installed():
 		sys.modules[_name] = MagicMock(name=_name)
 	# `@frappe.whitelist(...)` must hand back the function, not a mock, so a test can call it.
 	sys.modules["frappe"].whitelist = lambda *_args, **_kwargs: lambda fn: fn
+	sys.modules["frappe"].validate_and_sanitize_search_inputs = lambda fn: fn

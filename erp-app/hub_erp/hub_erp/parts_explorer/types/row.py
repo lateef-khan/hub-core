@@ -1,0 +1,58 @@
+# License: MIT
+
+from dataclasses import dataclass, field, fields
+from typing import Any
+
+MACHINE = "machine"
+ITEM = "item"
+LINE = "line"
+ALTERNATIVE = "alternative"
+PLACEHOLDER = "placeholder"
+
+
+@dataclass(frozen=True)
+class Row:
+	"""One row of the grid.
+
+	`key` is stable for the row's place in the tree, so the browser can keep a row open or ticked after a
+	refresh: `item:<item>` (a machine or an item listed at the top), `bom:<BOM>/line:<BOM Item>` (a BOM line;
+	a line under a sub-BOM starts with its parent's key), `alt:<parent key>/<item>` (an alternative), and
+	`placeholder:<parent key>` (the "Loading..." row under a node whose children are not sent yet).
+	"""
+
+	key: str
+	kind: str
+	indent: int
+	item_code: str
+	parent_key: str = ""
+	item_name: str = ""
+	# The BOM line's quantity (multiplied down through sub-BOMs), in `uom`. Blank on rows that are not lines.
+	qty: float | None = None
+	# The same quantity in `stock_uom`: what the line's sub-BOM is scaled by.
+	stock_qty: float | None = None
+	status: str = ""
+	item_group: str = ""
+	# The line's own UOM; the Item's stock UOM on other rows.
+	uom: str = ""
+	stock_uom: str = ""
+	brand: str = ""
+	stock: float = 0.0
+	reserved: float = 0.0
+	back_order: float = 0.0
+	available: float = 0.0
+	on_order: float = 0.0
+	alternatives: int = 0
+	attachments: int = 0
+	# On a line, its sub-BOM. On a machine, its default BOM. This is the BOM that opens under the row.
+	bom: str = ""
+	# The BOM Item row a line is, and the BOM it is in.
+	bom_item: str = ""
+	line_bom: str = ""
+	allow_alternative_item: bool = False
+	# The values of the BOM Item fields that are "In List View" (such as Dyaco No.), by field name.
+	line_values: dict[str, Any] = field(default_factory=dict)
+
+	def to_dict(self) -> dict:
+		"""The row as the report and the API send it. The row's own fields win over a BOM Item field of the same name."""
+		own = {f.name: getattr(self, f.name) for f in fields(self) if f.name != "line_values"}
+		return {**self.line_values, **own}

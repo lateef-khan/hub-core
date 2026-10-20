@@ -35,6 +35,7 @@ copies it from a files-only image at build time.
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
+| `parts_explorer/` | The Script Report "Parts Explorer" and its whitelisted calls `get_rows`, `get_children` and `search_boms`: the parts of a BOM or an Item Group, with a tree, stock, Reserved, Back Order, Available and On Order, and a hook for filters from other apps (see "Parts Explorer") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
@@ -129,6 +130,7 @@ hub_erp_external_apps = [
 | `hub_erp_module_access` | dict of lists | `module_access` | Each role, and the modules it shows (the lines of each app's `modules.txt`). `All` lists the modules every user sees. List a module only System Manager should see under `System Manager`, so setup does not report it as unmapped. None: nothing here changes a user's modules (see "Module access") |
 | `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
 | `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see "External apps"). None: no external apps |
+| `hub_erp_parts_filters` | list | `parts_explorer` | Filters the company adds to the Parts Explorer: dotted paths to objects with `fieldname`, `label`, `fieldtype` and `matches(line, value)` (see "Parts Explorer"). None: the base filters only |
 
 Frappe gathers a hook key from every installed app, in install order. For a list key, this app takes
 the values of every app together, each once; the setup steps and the external apps keep that order,
@@ -203,6 +205,92 @@ The Query Report **Same Spec Items** (module Hub ERP, in `hub_erp/report/`) take
 enabled Items of the same Item Group that have the same attribute values: the same set of attributes with a
 value, and the same value for each. A row with no value counts as not set. It is the finder for parts that
 may be merged. An Item with no value in any row has no match.
+
+## Parts Explorer
+
+A parts grid in place of a report for each question: the **Parts Explorer** Script Report (module Hub ERP, in
+`hub_erp/report/`), built on ERPNext's own Query Report grid (Frappe DataTable), so it has the tree, the filter box on
+each column, sort, export, print, Add Column and Save As. The code is in `parts_explorer/`: one row builder behind
+the report and three whitelisted calls (`parts_explorer/api.py`) for a part picker on an order form, which comes next.
+
+**Filters** (the filter bar):
+
+- **BOM** finds a BOM by its item code, item name, BOM number or the day it was made (`2026`, `2026-10`,
+  `2026-10-15`; several words must all match). Each choice reads `F63 Sole F63 · v002 · 2026-10-15 · Default`: ERPNext's
+  BOM has no date field, so the grid shows the **Version** (the number in ERPNext's name `BOM-<item>-<NNN>`; an amended
+  BOM is `001 (amended 1)`), **Created** (the BOM's `creation` day) and **State** (Default, Active, Inactive, Draft or
+  Cancelled). Each item's BOMs are listed newest Created first: Created is always right, even for a BOM that was renamed.
+  Only submitted BOMs are listed.
+- **Item Group** takes the group and every group under it, so "Machines" finds every kind of machine.
+- **Warehouse**: stock is counted in it and the warehouses under it. Blank: the Buying Settings stock warehouse; with
+  none set, every warehouse. The note above the grid says which.
+- **Search** looks in the item code, the item name and the BOM Item fields of the list view, on the server, so it also
+  finds lines that no column filter can see.
+- **Show disabled** (off, as in the Item list).
+
+With a **BOM chosen** the grid lists its lines, and under a line with a sub-BOM, that BOM's lines, at every level, with
+the quantity multiplied down (as ERPNext's BOM Explorer does). Item Group, Search and the filters of other apps keep a line
+that passes, and the rows above it. With **no BOM**, it lists the Items of the Item Group and Search (at most 2000); an
+Item with a default BOM is a *machine* and its BOM column links to that BOM. With nothing chosen it lists nothing.
+
+**Columns**: Item, Item Name, every BOM Item field that is **In List View** (a field a company adds to BOM Item shows with
+no code here; Customize Form turns one off), Qty, Status, Item Group, UOM, Brand, then:
+
+| Column | Is | From ERPNext |
+| --- | --- | --- |
+| Stock | What is on the shelf | Bin `actual_qty` |
+| Reserved | Customer Sales Orders not yet delivered | Bin `reserved_qty`: submitted orders, not on hold or closed, undelivered quantity |
+| Back Order | Customer orders that stock on hand cannot fill now | `max(0, Reserved - Stock)` |
+| Available | Stock not promised to a customer; negative when short | `Stock - Reserved` |
+| On Order | Ordered from suppliers, not yet received | Bin `ordered_qty`: submitted Purchase Orders; drafts and Material Requests are not counted |
+
+All are summed over the warehouse and the warehouses under it. **Status** is the Item list's own rule: Disabled, Expired
+(past `end_of_life`), Template, Variant, else Enabled. **Alternatives** counts the part's ERPNext Item Alternative rows
+(both ways for a two-way pair; a disabled alternative only with Show disabled). **Attachments** counts the files
+attached to the Item, and its image when it is not one of them. **Actions** links to the Item, Item Where Used, Stock
+Ledger, and the Sales Order list filtered to the item and to orders not fully delivered. **BOM** is the sub-BOM of a
+line, or the default BOM of a machine, and opens that BOM.
+
+**On-demand rows.** `get_rows(filters, on_demand=1)` leaves out what is under a node and sends one `placeholder` row
+("Loading...") in its place; `get_children(node, filters)` returns the rows under a node: a machine's default BOM lines,
+or a line's sub-BOM lines, then the part's alternatives. A node the user opens shows everything under it: Item Group,
+Search and the filters of other apps choose the top rows only. When a BOM is chosen with one of those filters,
+`on_demand` is not used: the call sends every level, like the report, so a part deep in a sub-BOM is found with the
+lines above it. Each row has a stable `key` (`item:<item>`,
+`bom:<BOM>/line:<BOM Item>`, `alt:<parent key>/<item>`), a `kind` (`machine`, `item`, `line`, `alternative`,
+`placeholder`), an `indent` and a `parent_key`. The report itself loads everything at once, with no placeholders.
+
+**Access.** Each call needs read permission on BOM and Item, and on the chosen BOM; the report is for the roles in its
+record (Stock, Purchase and Manufacturing users and managers, and System Manager).
+
+**Filters from other apps.** An app adds a filter with the `hub_erp_parts_filters` hook, a list of dotted paths:
+
+```python
+# acme_custom/parts/number_filter.py
+class DyacoNo:
+	fieldname = "dyaco_no"
+	label = "Dyaco No."
+	fieldtype = "Data"  # also `options` for a Link or a Select
+
+	def matches(self, line, value):
+		"""`line` is the BOM Item row as a dict, custom fields too."""
+		return value in [number.strip() for number in (line.get("dyaco_no") or "").split(",")]
+
+
+dyaco_no = DyacoNo()
+
+# hooks.py
+hub_erp_parts_filters = ["acme_custom.parts.number_filter.dyaco_no"]
+```
+
+`hub_erp`'s `extend_bootinfo` puts the field list in `frappe.boot.hub_erp_parts_filters`, and the report shows a filter box
+for each. A line shows when `matches` is true for the typed value; a blank box leaves the filter off. The filter works on
+BOM lines, so it needs a BOM chosen: without one, the grid says so.
+
+**Checking it on a site.** `parts_explorer/__tests__/test_live.py` makes Items, stock, a part-delivered Sales Order, Purchase
+Orders, BOMs and an amended BOM on a real ERPNext site and checks the numbers worked out by hand. It is skipped where Frappe is
+not installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site erp set-config allow_tests true`, then
+`bench --site erp run-tests --module hub_erp.parts_explorer.__tests__.test_live`.
 
 ## Purchasing settings
 

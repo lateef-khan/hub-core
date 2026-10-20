@@ -145,7 +145,11 @@ override_whitelisted_methods = {
 # The apps ERPNext opens in a frame (`hub_erp_external_apps`, such as Desk) get their own tiles in the same
 # drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after Frappe reads
 # the cached boot, so a change to the list reaches a signed-in user on the next load.
-extend_bootinfo = "hub_erp.external_apps.apps.extend_boot"
+extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.parts_explorer.filters.extend_boot"]
+
+# The Parts Explorer (parts_explorer/) lists parts with their stock, as a Script Report and a few whitelisted calls.
+# An app adds a filter to it with `hub_erp_parts_filters` (see "Parts Explorer" in the README); the same
+# `extend_bootinfo` puts those filters in `frappe.boot.hub_erp_parts_filters` for the report's script.
 
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
 # signs the user out (see "External apps" in the README). The other hides Frappe's own links (About, Frappe
