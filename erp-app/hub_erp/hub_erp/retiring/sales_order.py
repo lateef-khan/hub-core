@@ -29,10 +29,11 @@ NOT_RESERVING = ("Closed", "On Hold")
 def refuse_retiring_parts_beyond_stock(doc, method=None) -> None:
 	"""The `validate` hook of Sales Order: throws when a line takes more of a retiring part than is free.
 
-	A line with no warehouse, or one that a supplier delivers, takes no stock."""
+	A line with no warehouse, or one that a supplier delivers, takes no stock. The parts of the order's own
+	Product Bundles take theirs first, so they are not room for its lines."""
 	lines = _retiring_lines(doc, _stock_quantity)
 	if lines:
-		_refuse_shortfalls(lines, _free_stock(lines))
+		_refuse_shortfalls(lines, _free_stock(lines, _reserved_by_own_bundles(doc)))
 
 
 def refuse_added_retiring_parts_beyond_stock(doc, method=None) -> None:
@@ -207,8 +208,12 @@ def _undelivered_share(row) -> float:
 	return max(flt(row.qty) - flt(row.delivered_qty), 0.0) / flt(row.qty) if flt(row.qty) else 0.0
 
 
-def _free_stock(lines: list[OrderLine]) -> dict[tuple[str, str], float]:
-	return {pair: actual - reserved for pair, (actual, reserved) in _bins(lines).items()}
+def _free_stock(
+	lines: list[OrderLine], bundled: dict[tuple[str, str], float]
+) -> dict[tuple[str, str], float]:
+	return {
+		pair: actual - reserved - bundled.get(pair, 0.0) for pair, (actual, reserved) in _bins(lines).items()
+	}
 
 
 def _message(short: list[Shortfall]) -> str:

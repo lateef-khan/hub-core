@@ -150,6 +150,25 @@ def test_a_fraction_of_a_unit_is_shown_as_it_is(site):
 	)
 
 
+def test_the_orders_own_product_bundle_is_counted_against_its_lines_on_save(site):
+	# 10 on hand, 0 reserved. The order packs 4 P1 in 2 of bundle B, so a direct line of 8 (4 + 8 = 12) is
+	# refused: 10 - 4 = 6 are left for it.
+	site.bins[0].reserved_qty = 0
+	bundle = line(1, "B", 2)
+	bundle.name = "SO-MINE-1"
+	packed = SimpleNamespace(
+		parent="SO-MINE",
+		parent_item="B",
+		parent_detail_docname="SO-MINE-1",
+		item_code="P1",
+		warehouse="Shelf A",
+		qty=4,
+	)
+	module.refuse_retiring_parts_beyond_stock(order(bundle, line(2, "P1", 6), packed_items=[packed]))
+	message = refused(site, order(bundle, line(2, "P1", 8), packed_items=[packed]))
+	assert "Row 2: 8 ordered, 6 available in Shelf A." in message
+
+
 def saved_row(parent, qty, delivered=0, drop_ship=0, item_code="P1", name=None):
 	return SimpleNamespace(
 		name=name,
