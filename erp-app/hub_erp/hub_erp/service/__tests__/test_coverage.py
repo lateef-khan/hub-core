@@ -103,7 +103,7 @@ def test_a_submitted_coverage_is_copied_to_the_serial_no(site):
 
 def test_a_second_restamp_writes_nothing(site):
 	site.rows = [coverage_row("WC-1")]
-	site.serial = serial(**{})
+	site.serial = serial()
 	site.serial.update(
 		warranty_expiry_date=date(2027, 1, 1), maintenance_status="status:2027-01-01", customer="Acme"
 	)

@@ -1178,6 +1178,7 @@ delivery) gets its dates back.
 ```python
 hub_erp_warranty_start_date = ["acme_custom.warranty.start_date"]
 
+
 # acme_custom/warranty.py
 def start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_):
 	return None  # a date to start then, or None to keep `default`
