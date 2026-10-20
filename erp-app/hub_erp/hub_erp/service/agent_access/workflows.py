@@ -1,0 +1,88 @@
+# License: MIT
+"""The review Workflows of Warranty Claim and Task: where an agent's draft waits for a person.
+
+A record that cannot be submitted has no Submit for the agent to be refused, so it gets a Workflow. Every new
+record starts in "Proposed", and only a person's role can move it out (Frappe checks the transition's role on
+every save and on `apply_workflow`). The agent has none of those roles. Transitions do not allow self
+approval, so whoever made a record is not the one who accepts it.
+
+ERPNext's own `status` fields are not touched: a state sets no `status`, and each state names only the roles
+that edit in it (Workflow "Only Allow Edit For", which the edit guard enforces for the agent).
+
+The Workflows are setup data, made once for a DocType that has none. A company changes them in the Workflow
+form, and a second run does not put them back. One that already has a Workflow of its own keeps it.
+"""
+
+from dataclasses import dataclass
+
+import frappe
+
+from hub_erp.shared.ensure_document import ensure_document
+
+PROPOSED = "Proposed"
+ACTION = "Approve"
+STATE_FIELD = "workflow_state"
+
+
+@dataclass(frozen=True)
+class ReviewWorkflow:
+	document_type: str
+	accepted_state: str
+	reviewers: tuple[str, ...]
+
+
+# ERPNext's own roles that make these records. A company that dispatches with a role of its own edits the
+# Workflow. Warranty Claim: "Support Team" is not in ERPNext's permissions for it, so its users need that grant.
+WORKFLOWS = (
+	ReviewWorkflow("Warranty Claim", "Open", ("Maintenance User", "Support Team")),
+	ReviewWorkflow("Task", "Scheduled", ("Projects User",)),
+)
+
+
+def apply_workflows() -> list[str]:
+	"""Makes each Workflow that its DocType lacks. Returns the DocTypes it made one for."""
+	made = []
+	for spec in WORKFLOWS:
+		if not frappe.db.exists("DocType", spec.document_type):
+			continue
+		if frappe.db.exists("Workflow", {"document_type": spec.document_type}):
+			continue
+		make_workflow(spec)
+		made.append(spec.document_type)
+	return made
+
+
+def make_workflow(spec: ReviewWorkflow) -> None:
+	for state in (PROPOSED, spec.accepted_state):
+		ensure_document("Workflow State", state, {"workflow_state_name": state})
+	ensure_document("Workflow Action Master", ACTION, {"workflow_action_name": ACTION})
+	frappe.get_doc(
+		{
+			"doctype": "Workflow",
+			"workflow_name": f"{spec.document_type} Review",
+			"document_type": spec.document_type,
+			"is_active": 1,
+			"workflow_state_field": STATE_FIELD,
+			"override_status": 0,
+			"send_email_alert": 0,
+			"states": [
+				{"state": state, "doc_status": "0", "allow_edit": role}
+				for state in (PROPOSED, spec.accepted_state)
+				for role in spec.reviewers
+			],
+			"transitions": [
+				{
+					"state": PROPOSED,
+					"action": ACTION,
+					"next_state": spec.accepted_state,
+					"allowed": role,
+					"allow_self_approval": 0,
+				}
+				for role in spec.reviewers
+			],
+		}
+	).insert()
+	# Frappe puts every record that was there before into the first state. Those were made by people.
+	frappe.db.set_value(
+		spec.document_type, {STATE_FIELD: PROPOSED}, STATE_FIELD, spec.accepted_state, update_modified=False
+	)
