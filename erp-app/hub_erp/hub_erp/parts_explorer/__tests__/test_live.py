@@ -262,12 +262,20 @@ class TestPartsExplorerLive(IntegrationTestCase):
 			("PX-BOLT", 6),
 		]
 
-	def test_a_page_of_a_bom_with_a_search_has_the_sub_bom_open_so_its_rows_open_only_to_alternatives(self):
+	def test_a_page_of_a_bom_with_a_search_opens_a_row_with_its_sub_bom_open_only_to_alternatives(self):
 		found = api.get_page({"bom": self.m1_bom, "warehouse": SHELF, "search": "bolt"})
 		assert found["expanded"] is True
+		assert [
+			(row["item_code"], row["indent"], row["has_children"], row["alternatives_only"]) for row in found["rows"]
+		] == [
+			("PX-BOLT", 0, True, False),
+			("PX-SUB", 0, False, True),  # its sub-BOM is open below it, and it has no alternatives
+			("PX-BOLT", 1, True, False),
+		]
+		sub = found["rows"][1]
+		assert api.get_children(sub, {"warehouse": SHELF, "search": "bolt"}, 1) == []
 		bolt = found["rows"][0]
-		assert (bolt["item_code"], bolt["has_children"], bolt["alternatives_only"]) == ("PX-BOLT", True, True)
-		below = api.get_children(bolt, {"warehouse": SHELF, "search": "bolt"}, 1)
+		below = api.get_children(bolt, {"warehouse": SHELF, "search": "bolt"}, 0)
 		assert [(row["kind"], row["item_code"], row["indent"]) for row in below] == [
 			("alternative", "PX-BOLT-SS", 1)
 		]
