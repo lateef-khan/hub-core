@@ -43,6 +43,18 @@ def test_the_agent_may_not_edit_in_a_state_that_names_only_people(site):
 	site.throw.assert_called_once()
 
 
+def test_the_refusal_is_a_permission_error_that_names_the_record_and_its_state(site):
+	site.db.get_value.return_value = "Proposed"
+	site.bold.side_effect = lambda text: text
+	doc = _doc()
+	doc.name = "TASK-0001"
+	with mock.patch.object(edit_guard, "_", side_effect=lambda text: text):
+		edit_guard.refuse_agent_edit(doc)
+	message, error = site.throw.call_args.args
+	assert error is site.PermissionError
+	assert message.startswith("TASK-0001 is Proposed:")
+
+
 def test_a_record_with_no_state_counts_as_the_first_state(site):
 	site.db.get_value.return_value = None
 	edit_guard.refuse_agent_edit(_doc())

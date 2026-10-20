@@ -584,6 +584,9 @@ states name people, so the agent cannot change a claim or a Task after it makes 
 It adds a Comment instead. A company that wants the agent to refine its own drafts adds `Hub Agent` as an
 editor of "Proposed" in the Workflow. A person's save, and the first save of a new record, are not touched.
 A submitted record needs no guard: Frappe lets only a user with Submit change it.
+The agent cannot draft a child Task under a parent Task that is in a human-only state ("Proposed" or
+"Scheduled"): when the child is saved, ERPNext saves the parent again, and the guard refuses that save. A
+person sets the parent link.
 
 **Trail.** The record's `owner` is the agent. Track Changes is turned on, with a Property Setter, for Warranty
 Claim, Task, Quotation, Material Request and Timesheet, where ERPNext has it off, so every edit has a Version
