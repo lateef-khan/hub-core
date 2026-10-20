@@ -37,7 +37,7 @@ copies it from a files-only image at build time.
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
-| `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`) (see "Retiring a part") |
+| `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and its Auto re-order row (see "Usage") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
@@ -404,9 +404,11 @@ good: they stop the sale too.
   line's own warehouse: the Bin's `actual_qty` - `reserved_qty` (what other Sales Orders have not delivered).
   The message names the part, the rows, the quantity ordered and the quantity available. The lines of one
   part in one warehouse are added up. It is checked when the order is saved and when it is submitted, so a
-  part with 10 on hand and 4 reserved takes 6 more, and a seventh is refused. Not checked: an order for a part
-  that is not a stock item, a line with no warehouse, a line a supplier delivers, and ERPNext's "Update Items"
-  on a submitted order.
+  part with 10 on hand and 4 reserved takes 6 more, and a seventh is refused. ERPNext's "Update Items" on a
+  submitted order is checked too: the order may hold what it already reserves (its undelivered quantity) plus
+  the free stock, so a raised line or a new row past that is refused, and a lowered or unchanged line passes.
+  Not checked: an order for a part that is not a stock item, a line with no warehouse, and a line a supplier
+  delivers.
 
 **Open orders.** ERPNext's Allow Purchase check also stops the Purchase Receipt and the Purchase Invoice of a
 Purchase Order placed before, and the submit of a draft, because the part is no longer a purchase item. So

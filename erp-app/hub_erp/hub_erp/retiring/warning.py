@@ -34,21 +34,13 @@ def _open_orders(item_code: str) -> list[tuple[str, int]]:
 	"""The Purchase Orders with a line of the Item that is a draft, or submitted and not done: (name, docstatus)."""
 	orders = frappe.get_all(
 		PURCHASE_ORDER,
-		filters={
-			"name": [
-				"in",
-				frappe.get_all(PURCHASE_ORDER_ITEM, filters={"item_code": item_code}, pluck="parent"),
-			],
-			"docstatus": ["<", 2],
-		},
-		fields=["name", "docstatus", "status"],
+		filters=[[PURCHASE_ORDER_ITEM, "item_code", "=", item_code], ["docstatus", "<", 2]],
+		or_filters=[["docstatus", "=", 0], ["status", "in", list(OPEN_STATUSES)]],
+		fields=["name", "docstatus", "creation"],
 		order_by="creation",
+		distinct=True,
 	)
-	return [
-		(order.name, order.docstatus)
-		for order in orders
-		if order.docstatus == 0 or order.status in OPEN_STATUSES
-	]
+	return [(order.name, order.docstatus) for order in orders]
 
 
 def _message(item_code: str, orders: list[tuple[str, int]]) -> str:

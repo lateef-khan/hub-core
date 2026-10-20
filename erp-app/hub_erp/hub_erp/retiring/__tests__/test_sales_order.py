@@ -8,21 +8,26 @@ import pytest
 from hub_erp.retiring import sales_order as module
 
 
-def line(idx, item_code, qty, warehouse="Shelf A", stock_qty=None, conversion_factor=1, drop_ship=0):
+def line(
+	idx, item_code, qty, warehouse="Shelf A", stock_qty=None, conversion_factor=1, drop_ship=0, delivered=0
+):
 	return SimpleNamespace(
 		idx=idx,
 		item_code=item_code,
 		warehouse=warehouse,
 		qty=qty,
+		delivered_qty=delivered,
 		stock_qty=qty * conversion_factor if stock_qty is None else stock_qty,
 		conversion_factor=conversion_factor,
 		delivered_by_supplier=drop_ship,
 	)
 
 
-def order(*lines, action="save"):
-	fields = {"items": list(lines), "_action": action}
-	return SimpleNamespace(get=lambda name, default=None: fields.get(name, default))
+def order(*lines, before=None):
+	fields = {"items": list(lines)}
+	return SimpleNamespace(
+		get=lambda name, default=None: fields.get(name, default), get_doc_before_save=lambda: before
+	)
 
 
 @pytest.fixture
@@ -109,12 +114,52 @@ def test_a_line_with_no_warehouse_takes_no_stock(site):
 	site.frappe.throw.assert_not_called()
 
 
-def test_update_items_on_a_submitted_order_is_not_checked(site):
-	module.refuse_retiring_parts_beyond_stock(order(line(1, "P1", 50), action="update_after_submit"))
-	site.frappe.throw.assert_not_called()
-
-
 def test_a_fraction_of_a_unit_is_shown_as_it_is(site):
 	assert "2.5 ordered, 0 available in Shelf B" in refused(
 		site, order(line(1, "P1", 2.5, warehouse="Shelf B"))
 	)
+
+
+@pytest.fixture
+def submitted(site):
+	"""The site, where a submitted order already reserves 3 of the 4 + 3 = 7 reserved P1: 10 - 7 = 3 free, so
+	the order may hold 3 + 3 = 6."""
+	site.bins[0].reserved_qty = 7
+	return order(line(1, "P1", 3))
+
+
+def updated(site, doc):
+	with pytest.raises(RuntimeError):
+		module.refuse_added_retiring_parts_beyond_stock(doc)
+	return site.frappe.throw.call_args.args[0]
+
+
+def test_update_items_may_raise_a_line_up_to_the_free_stock(site, submitted):
+	module.refuse_added_retiring_parts_beyond_stock(order(line(1, "P1", 6), before=submitted))
+	site.frappe.throw.assert_not_called()
+
+
+def test_update_items_refuses_a_line_raised_past_the_free_stock(site, submitted):
+	message = updated(site, order(line(1, "P1", 7), before=submitted))
+	assert "Row 1: 7 ordered, 6 available in Shelf A." in message
+
+
+def test_update_items_refuses_a_new_row_past_the_free_stock(site, submitted):
+	message = updated(site, order(line(1, "P1", 3), line(2, "P1", 4), before=submitted))
+	assert "Row 1, 2: 7 ordered, 6 available in Shelf A." in message
+
+
+def test_update_items_passes_a_lowered_or_unchanged_line_when_the_stock_is_oversold(site, submitted):
+	# 2 on hand - 7 reserved: nothing is free, but the order keeps what it holds.
+	site.bins[0].actual_qty = 2
+	module.refuse_added_retiring_parts_beyond_stock(order(line(1, "P1", 3), before=submitted))
+	module.refuse_added_retiring_parts_beyond_stock(order(line(1, "P1", 2), before=submitted))
+	site.frappe.throw.assert_not_called()
+
+
+def test_update_items_counts_only_what_is_not_yet_delivered(site):
+	# 2 of the 5 are delivered: the order reserves 3 of the 4 + 3 = 7, and 3 are free. 9 - 2 = 7 > 6.
+	site.bins[0].reserved_qty = 7
+	before = order(line(1, "P1", 5, delivered=2))
+	module.refuse_added_retiring_parts_beyond_stock(order(line(1, "P1", 8, delivered=2), before=before))
+	assert "7 ordered, 6 available" in updated(site, order(line(1, "P1", 9, delivered=2), before=before))

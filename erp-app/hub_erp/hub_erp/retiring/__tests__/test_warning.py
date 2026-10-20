@@ -37,9 +37,11 @@ def site():
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "get_link_to_form", side_effect=lambda doctype, name: f"[{name}]"),
 	):
-		frappe.get_all.side_effect = lambda doctype, **_kwargs: (
-			state.orders if doctype == "Purchase Order" else ["PO"]
-		)
+		frappe.get_all.side_effect = lambda doctype, or_filters, **_kwargs: [
+			order
+			for order in state.orders
+			if order.docstatus == or_filters[0][2] or order.status in or_filters[1][2]
+		]
 		frappe.bold.side_effect = lambda text: f"<b>{text}</b>"
 		state.frappe = frappe
 		yield state

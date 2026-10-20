@@ -61,7 +61,10 @@ doc_events = {
 			"hub_erp.retiring.warning.warn_of_open_orders",
 		]
 	},
-	"Sales Order": {"validate": "hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock"},
+	"Sales Order": {
+		"validate": "hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
+		"before_update_after_submit": "hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
+	},
 	"Supplier Group": {"validate": "hub_erp.purchasing.order_cycle.validate_supplier_group"},
 	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
 	"Supplier Quotation": {
@@ -117,7 +120,7 @@ after_migrate = [
 
 # A retiring part is an Item with Allow Purchase off (retiring/). The Item `validate` hook above warns when
 # Purchase Orders for it are still open. The Sales Order `validate` hook refuses a line beyond the part's
-# free stock. The usage and ordering jobs below leave a retiring part, and one past its End of Life, alone.
+# free stock, and its `before_update_after_submit` hook refuses what ERPNext's Update Items adds beyond it. The usage and ordering jobs below leave a retiring part, and one past its End of Life, alone.
 
 # The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a
 # day. Buying Settings has a "Recompute usage" button that runs the same function in the background.
