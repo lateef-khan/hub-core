@@ -13,7 +13,7 @@ What the top rows are depends on the filters:
   `added`, `removed`, `changed` or, for a line that is the same, nothing; see `compare.py`. They come added first,
   then removed, then changed, then the lines that did not change (only with `show_unchanged`), each in its BOM's
   order. Item Group, Search and the filters of other apps cut them like any other lines. `page` sends a compare
-  whole, in one page: two BOMs' own lines are few.
+  a page at a time in that order, with how many lines of each kind there are in all pages.
 
 `page` is the grid's call: one page of the top rows, sorted and counted on the server, with stock worked out for
 the rows of that page only. Each row says if it `has_children`, so the browser shows an arrow with no placeholder.
@@ -60,6 +60,7 @@ from hub_erp.parts_explorer.types.row import (
 	MACHINE,
 	PLACEHOLDER,
 	REMOVED,
+	UNCHANGED,
 	Row,
 )
 from hub_erp.parts_explorer.types.scope import Scope
@@ -87,10 +88,13 @@ def make_scope(filters: Filters, extra: list, today=None) -> Scope:
 
 @dataclass(frozen=True)
 class Compared:
-	"""The rows of a compare, and the fields of the BOM itself that differ."""
+	"""The rows of a compare (stock and counts not worked out yet), the fields of the BOM itself that differ, and how
+	many lines of each kind pass the filters: `added`, `removed`, `changed` and `unchanged` (also without
+	`show_unchanged`)."""
 
 	rows: list[Row]
 	header: list[tuple[str, object, object]]
+	changes: dict[str, int]
 
 
 def build(filters: Filters, extra: list, on_demand: bool = False, today=None) -> list[Row]:
@@ -123,7 +127,8 @@ def page(
 	- **No BOM:** every Item the user may read (the Item Group and Search narrow it; Show disabled applies), sorted
 	  by `sort_by`, one page of them, and how many there are in all. A filter of another app needs a BOM, so with one
 	  and no BOM the page is empty.
-	- **A BOM chosen with Compare with:** the lines that differ between the two BOMs, whole (see `build_compare`).
+	- **A BOM chosen with Compare with:** one page of the lines that differ between the two BOMs, in the compare's
+	  order (see `build_compare`), and how many of each kind there are in all pages (`Page.changes`).
 	- **A BOM chosen:** the BOM's own lines, in the BOM's order or sorted by `sort_by`. With Item Group, Search or a
 	  filter of another app the matching parts below the lines come too (see `Page.expanded`); a page counts top
 	  lines.
@@ -136,7 +141,7 @@ def page(
 	scope = make_scope(filters, extra, today)
 	start, length = max(0, int(start or 0)), settings.page_length(page_length)
 	if filters.bom and filters.compare_with:
-		return _compare_page(filters, extra, today)
+		return _compare_page(scope, start, length)
 	if filters.bom:
 		return _bom_page(scope, start, length, field, descending)
 	if filters.extra:
@@ -154,8 +159,14 @@ def page(
 def build_compare(filters: Filters, extra: list, today=None) -> Compared:
 	"""The lines of `filters.bom` and of `filters.compare_with`, marked with what changed from the second to the first."""
 	check_access(filters.bom)
+	return _compared(make_scope(filters, extra, today))
+
+
+def _compared(scope: Scope) -> Compared:
+	filters = scope.filters
 	check_access(filters.compare_with)
-	scope = make_scope(filters, extra, today)
+	if filters.bom == filters.compare_with:
+		frappe.throw(_("Choose a BOM other than {0} to compare it with.").format(filters.bom))
 	older_lines, newer_lines = read_lines(filters.compare_with), read_lines(filters.bom)
 	found = compare.compare(compare.read_diff(filters.compare_with, filters.bom), older_lines, newer_lines)
 	_load_items(scope, [line["item_code"] for line in (*older_lines, *newer_lines)])
@@ -163,22 +174,30 @@ def build_compare(filters: Filters, extra: list, today=None) -> Compared:
 	for bom, lines in ((filters.bom, newer_lines), (filters.compare_with, older_lines)):
 		for line in lines:
 			change = _change_of(bom == filters.bom, line["name"], found)
-			if change is None or not (change or filters.show_unchanged):
+			if change is None:
 				continue
 			row, item, values = _line_row(scope, line, bom, 0, "", 1.0)
 			if _passes(scope, item, line, values):
 				marked[change].append(
 					replace(row, change=change, previous=found.changed.get(line["name"], {}))
 				)
-	rows = [*marked[ADDED], *marked[REMOVED], *marked[CHANGED], *marked[""]]
-	return Compared(rows=_fill(scope, rows), header=found.header)
+	rows = [*marked[ADDED], *marked[REMOVED], *marked[CHANGED], *(marked[""] if filters.show_unchanged else [])]
+	changes = {ADDED: len(marked[ADDED]), REMOVED: len(marked[REMOVED]), CHANGED: len(marked[CHANGED])}
+	return Compared(rows=rows, header=found.header, changes={**changes, UNCHANGED: len(marked[""])})
 
 
-def _compare_page(filters: Filters, extra: list, today=None) -> Page:
-	"""A compare as one page that holds all its rows. `expanded`: nothing opens under a row of a compare."""
-	compared = build_compare(filters, extra, today)
-	rows = [replace(row, has_children=False) for row in compared.rows]
-	return Page(rows=rows, total=len(rows), next_start=None, expanded=True, header=compared.header)
+def _compare_page(scope: Scope, start: int, length: int) -> Page:
+	"""One page of a compare, with stock for its rows only. `expanded`: nothing opens under a row of a compare."""
+	compared = _compared(scope)
+	shown = compared.rows[start : start + length]
+	return Page(
+		rows=[replace(row, has_children=False) for row in _fill(scope, shown)],
+		total=len(compared.rows),
+		next_start=_next_start(start, len(shown), len(compared.rows)),
+		expanded=True,
+		header=compared.header,
+		changes=compared.changes,
+	)
 
 
 def _change_of(in_chosen_bom: bool, name: str, found: Comparison) -> str | None:

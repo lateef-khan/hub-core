@@ -40,13 +40,15 @@ def get_page(
 	answer); no `page_length` asks for that many. `sort_by` is a column in `items.SORT_FIELDS`, else the call is
 	refused; with a BOM and no `sort_by`, the lines come in the BOM's order.
 
-	With a BOM and `compare_with` (the filters), it lists the lines that differ between the two BOMs, whole in one
-	page, marked in each row's `change` and `previous`; `header` lists the fields of the BOM itself that differ.
+	With a BOM and `compare_with` (the filters), it lists the lines that differ between the two BOMs, a page at a time
+	in the compare's order, marked in each row's `change` and `previous`; `header` lists the fields of the BOM itself
+	that differ, and `changes` how many lines of each kind there are in all pages.
 
 	Returns `rows` (each with `has_children`: it can open to `get_children`), `total` (the
 	top rows in all pages), `next_start` (the `start` of the next page, None on the last), `expanded` (the rows
 	already hold the matching rows under each top row, see `types/page.py`), `header` (a compare's BOM fields that
-	differ: `fieldname`, `label`, `older`, `newer`), `max_page_length`, and
+	differ: `fieldname`, `label`, `older`, `newer`), `changes` (a compare's `added`, `removed`, `changed` and
+	`unchanged` counts), `max_page_length`, and
 	`stock_warehouse` (the warehouse the stock columns count, blank for every warehouse).
 	"""
 	extra = filter_bar.extra_filters()
@@ -97,6 +99,7 @@ def _page_dict(found: Page, warehouse: str = "") -> dict:
 		"next_start": found.next_start,
 		"expanded": found.expanded,
 		"header": _header_dicts(found.header),
+		"changes": found.changes,
 		"max_page_length": settings.max_rows_per_call(),
 		"stock_warehouse": stock_warehouse.name if stock_warehouse else "",
 	}

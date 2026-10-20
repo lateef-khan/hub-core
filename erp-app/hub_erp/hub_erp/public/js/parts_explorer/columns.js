@@ -25,9 +25,13 @@ export function toColumns(serverColumns) {
 	}));
 }
 
+// In a compare a changed Qty reads `old → new`, so its column is wider.
+const COMPARE_WIDTHS = { qty: 130 };
+
 // The columns to draw: the Change column is only there in a compare.
 export function visibleColumns(columns, comparing) {
-	return comparing ? columns : columns.filter((column) => column.id !== CHANGE_COLUMN);
+	if (!comparing) return columns.filter((column) => column.id !== CHANGE_COLUMN);
+	return columns.map((column) => (column.id in COMPARE_WIDTHS ? { ...column, size: COMPARE_WIDTHS[column.id] } : column));
 }
 
 // The figure for a number cell: no trailing zeros ("12", "2.5"), up to three decimals, grouped by the browser's locale.

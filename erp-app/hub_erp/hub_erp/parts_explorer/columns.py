@@ -90,7 +90,7 @@ def report_columns(fields: list[dict] | None = None, compare: bool = False) -> l
 		column("item_code", _("Item"), "Link", 160, "Item"),
 		column("item_name", _("Item Name"), "Data", 220),
 		*(column(f["fieldname"], f["label"], f["fieldtype"], 110, f["options"]) for f in others),
-		column("qty", _("Qty"), "Float", 130 if compare else 80),
+		column("qty", _("Qty"), "Float", 80),
 		column("status", _("Status"), "Data", 90),
 		column("item_group", _("Item Group"), "Link", 140, "Item Group"),
 		column("uom", _("UOM"), "Link", 80, "UOM"),

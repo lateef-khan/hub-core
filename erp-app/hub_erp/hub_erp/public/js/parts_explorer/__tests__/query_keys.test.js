@@ -72,7 +72,7 @@ describe("a compare", () => {
 		different(pageKey(bom, [], 100), pageKey({ ...bom, compare_with: "BOM-M-000" }, [], 100));
 	});
 
-	it("is the same question whatever the sort, as it comes whole in its own order", () => {
+	it("is the same question whatever the sort, as it comes in its own order", () => {
 		same(pageKey(bom, [], 100), pageKey(bom, [{ id: "item_name", desc: true }], 100));
 	});
 

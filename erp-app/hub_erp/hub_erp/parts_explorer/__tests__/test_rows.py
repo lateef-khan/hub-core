@@ -555,7 +555,8 @@ def test_a_changed_line_carries_the_old_value_and_a_removed_line_is_the_older_bo
 
 
 def test_a_removed_line_still_shows_its_stock(site):
-	washer = compared(site).rows[1]
+	with compare_site(site):
+		washer = module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-001"), []).rows[1]
 	assert washer.stock == 200
 
 
@@ -601,10 +602,41 @@ def test_a_compare_page_holds_all_the_rows_and_nothing_opens_under_them(site):
 	assert found.header == [("quantity", "1.000", "2.000")]
 
 
-def test_a_compare_page_is_not_cut_to_the_page_length(site):
+def test_a_compare_larger_than_a_page_comes_a_page_at_a_time_in_its_order_with_the_counts_of_all_pages(site):
+	pages = []
+	start = 0
 	with compare_site(site):
-		found = module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-001"), [], page_length=1)
-	assert len(found.rows) == 3
+		while start is not None:
+			found = module.page(
+				Filters(bom="BOM-M-002", compare_with="BOM-M-001", show_unchanged=True), [], start, 3
+			)
+			pages.append(found)
+			start = found.next_start
+	assert [[(row.item_code, row.change) for row in found.rows] for found in pages] == [
+		[("MOTOR", "added"), ("WASHER", "removed"), ("BOLT", "changed")],
+		[("NUT", "")],
+	]
+	assert [(found.total, found.next_start) for found in pages] == [(4, 3), (4, None)]
+	counts = {"added": 1, "removed": 1, "changed": 1, "unchanged": 1}
+	assert [found.changes for found in pages] == [counts, counts]
+	assert site.stock_reads == [["BOLT", "MOTOR", "WASHER"], ["NUT"]]
+
+
+def test_a_compare_page_is_cut_to_the_sites_limit(site):
+	site.limit = 2
+	with compare_site(site):
+		found = module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-001"), [], page_length=50)
+	assert [row.item_code for row in found.rows] == ["MOTOR", "WASHER"]
+	assert (found.total, found.next_start) == (3, 2)
+
+
+def test_a_compare_counts_the_lines_that_did_not_change_also_when_they_are_not_shown(site):
+	assert compared(site).changes == {"added": 1, "removed": 1, "changed": 1, "unchanged": 1}
+
+
+def test_a_bom_can_not_be_compared_with_itself(site):
+	with compare_site(site), pytest.raises(ValueError):
+		module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-002"), [])
 
 
 def test_compare_with_alone_is_a_plain_page_of_the_items(site):

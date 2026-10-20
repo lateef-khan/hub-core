@@ -265,8 +265,9 @@ lists every Item.
 **Compare two BOMs.** Choose a BOM, then a second one in **Compare with** (or press **Compare with previous version**
 above the grid). The grid then shows what changed *from* the second BOM *to* the first, in the same columns, with a
 **Change** column first. ERPNext's own `get_bom_diff` (the BOM Comparison Tool's call) says what differs; the grid
-reads each line's values from the two BOMs themselves. A compare comes whole in one call, in the order below, and is
-not sorted by a column header: two BOMs' own lines are few.
+reads each line's values from the two BOMs themselves. A compare is paged like any list (the user's page size, cut to
+the site's **Max rows per call**; the next page comes as the user scrolls, with stock worked out for that page only). It
+keeps the order below across pages, and is not sorted by a column header.
 
 | Change | Is | Looks like |
 | --- | --- | --- |
@@ -276,7 +277,8 @@ not sorted by a column header: two BOMs' own lines are few.
 | blank | The same in both | Plain; listed after the others, and only with **Show unchanged** |
 
 Above the grid, a chip for each kind (`+3 added`, `−1 removed`, `~2 changed`) shows only that kind; a second click shows all
-again. A note lists the fields of the BOM itself that differ (quantity, costs and so on), closed until opened. Item Group,
+again. The server counts the chips over all pages (`changes` in `get_page`, with `unchanged` too), so they are right
+before every page is loaded; a picked chip loads the pages that hold its kind. A note lists the fields of the BOM itself that differ (quantity, costs and so on), closed until opened. Item Group,
 Search and the filters of other apps cut the lines of a compare as they cut any lines; when they cut all of them, the grid
 says that no line that passes the filters differs.
 

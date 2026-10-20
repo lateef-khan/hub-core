@@ -23,16 +23,13 @@ export function isComparing(filters) {
 	return !!(filters && filters.bom && filters.compare_with);
 }
 
-// `{added, removed, changed}`: how many rows of each kind.
-export function countChanges(rows) {
-	const counts = { added: 0, removed: 0, changed: 0 };
-	for (const row of rows) {
-		if (row && row.change in counts) counts[row.change]++;
-	}
-	return counts;
+// A chip for each kind of change, from the counts the server sends for all pages of a compare (`changes`).
+export function changeChips(changes) {
+	return CHANGES.map(({ kind, sign, colour }) => ({ kind, sign, colour, count: (changes && changes[kind]) || 0 }));
 }
 
-// The entries of the kind the user picked with a chip. No kind: all of them.
+// The loaded entries of the kind the user picked with a chip. No kind: all of them. The grid asks for more pages
+// while the kept entries do not fill the screen.
 export function keepChange(entries, kind) {
 	return kind ? entries.filter((entry) => entry.row && entry.row.change === kind) : entries;
 }

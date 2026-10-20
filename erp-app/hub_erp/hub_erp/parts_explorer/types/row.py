@@ -13,6 +13,8 @@ PLACEHOLDER = "placeholder"
 ADDED = "added"
 REMOVED = "removed"
 CHANGED = "changed"
+# The count of the lines that are the same in both BOMs.
+UNCHANGED = "unchanged"
 
 
 @dataclass(frozen=True)

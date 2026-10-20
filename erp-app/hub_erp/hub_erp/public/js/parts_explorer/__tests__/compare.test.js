@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { changedFields, countChanges, isComparing, isEdited, isStruck, keepChange } from "../compare.js";
+import { changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "../compare.js";
+import { needsNextPage, nextPageParam } from "../paging.js";
 
 // The rows of a compare worked out by hand (see test_rows.py): MOTOR added, WASHER removed, BOLT changed (Qty 4 -> 6).
 const motor = { key: "m", item_code: "MOTOR", change: "added", previous: {} };
@@ -17,9 +18,39 @@ describe("isComparing", () => {
 	});
 });
 
-describe("countChanges", () => {
-	it("counts each kind and not the lines that did not change", () => {
-		expect(countChanges([motor, washer, bolt, nut, { ...bolt, key: "b2" }])).toEqual({ added: 1, removed: 1, changed: 2 });
+describe("changeChips", () => {
+	it("takes the counts of all pages from the server, in the order added, removed, changed", () => {
+		const chips = changeChips({ added: 150, removed: 2, changed: 0, unchanged: 40 });
+		expect(chips.map((chip) => [chip.kind, chip.sign, chip.count])).toEqual([
+			["added", "+", 150],
+			["removed", "−", 2],
+			["changed", "~", 0],
+		]);
+	});
+
+	it("counts nothing before the first page arrives", () => {
+		expect(changeChips(undefined).map((chip) => chip.count)).toEqual([0, 0, 0]);
+	});
+});
+
+describe("a compare larger than one page", () => {
+	// Page 1 of a compare with page size 2: the server sends the added lines first, the removed ones on later pages.
+	const firstPage = { rows: [motor, { ...motor, key: "m2" }], total: 3, next_start: 2, changes: { added: 2, removed: 1, changed: 0 } };
+	const loaded = firstPage.rows.map((row) => ({ key: row.key, row, depth: 0 }));
+
+	it("counts the chips from the server, not from the rows loaded so far", () => {
+		expect(changeChips(firstPage.changes).find((chip) => chip.kind === "removed").count).toBe(1);
+	});
+
+	it("asks for the next page when the removed chip is picked before the removed lines are loaded", () => {
+		const kept = keepChange(loaded, "removed");
+		expect(kept).toEqual([]);
+		// The virtualizer then draws only the "Loading more..." row, at index 0.
+		expect(needsNextPage({ lastDrawn: 0, rowCount: kept.length, hasNextPage: nextPageParam(firstPage) !== undefined, busy: false })).toBe(true);
+	});
+
+	it("stops on the last page", () => {
+		expect(nextPageParam({ ...firstPage, next_start: null })).toBeUndefined();
 	});
 });
 

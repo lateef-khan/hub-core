@@ -30,7 +30,7 @@ export function sortArgs(sorting) {
 }
 
 // One list of top rows: the filters, the sort and the page size. A page of another size is another list.
-// A compare comes whole in its own order, so the sort is not part of its key.
+// A compare comes in its own order, so the sort is not part of its key.
 export function pageKey(filters, sorting, pageSize) {
 	const clean = cleanFilters(filters);
 	return [ROOT, "page", clean, clean.compare_with ? {} : sortArgs(sorting), pageSize];

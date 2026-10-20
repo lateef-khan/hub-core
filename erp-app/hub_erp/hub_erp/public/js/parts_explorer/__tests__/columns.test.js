@@ -51,6 +51,16 @@ describe("visibleColumns", () => {
 		expect(visibleColumns(columns, false).map((column) => column.id)).toEqual(["item_code"]);
 	});
 
+	it("makes Qty wider only in a compare, where a changed Qty reads old → new", () => {
+		const withQty = toColumns([
+			{ fieldname: "change", label: "Change", fieldtype: "Data", width: 100 },
+			{ fieldname: "qty", label: "Qty", fieldtype: "Float", width: 80 },
+		]);
+		const qtyWidth = (comparing) => visibleColumns(withQty, comparing).find((column) => column.id === "qty").size;
+		expect(qtyWidth(false)).toBe(80);
+		expect(qtyWidth(true)).toBe(130);
+	});
+
 	it("does not let the user sort by Change", () => {
 		expect(columns[0].sortable).toBe(false);
 	});

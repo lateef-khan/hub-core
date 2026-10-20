@@ -20,3 +20,6 @@ class Page:
 	expanded: bool = False
 	# In a compare: the fields of the BOM itself that differ, `(fieldname, older, newer)`.
 	header: list[tuple[str, Any, Any]] = field(default_factory=list)
+	# In a compare: how many lines of each kind pass the filters in all pages, `added`, `removed`, `changed` and
+	# `unchanged` (counted also when they are not shown).
+	changes: dict[str, int] = field(default_factory=dict)

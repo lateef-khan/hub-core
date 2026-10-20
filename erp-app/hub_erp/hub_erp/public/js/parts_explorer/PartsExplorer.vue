@@ -4,7 +4,7 @@
 			<span>{{ statusText }}</span>
 			<span v-if="query.isFetching.value" class="pe-busy">{{ __("Loading...") }}</span>
 		</div>
-		<div v-if="comparing && changeRows.length" class="pe-compare">
+		<div v-if="comparing && chips.some((chip) => chip.count)" class="pe-compare">
 			<div class="pe-chips">
 				<button
 					v-for="chip in chips"
@@ -133,7 +133,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/vue-query";
 import { useVirtualizer } from "@tanstack/vue-virtual";
 import { FlexRender, columnSizingFeature, rowSortingFeature, tableFeatures, useTable } from "@tanstack/vue-table";
 import { numberText, visibleColumns } from "./columns.js";
-import { CHANGES, CHANGE_COLUMN, changedFields, countChanges, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
+import { CHANGES, CHANGE_COLUMN, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
 import { needsNextPage, nextPageParam } from "./paging.js";
 import { childFilters, childrenKey, cleanFilters, pageKey, sortArgs } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
@@ -155,7 +155,7 @@ const FRESH_MS = 5 * 60 * 1000;
 const queryClient = useQueryClient();
 
 const features = tableFeatures({ rowSortingFeature, columnSizingFeature });
-// A compare adds the Change column. It comes whole in its own order, so it is not sorted.
+// A compare adds the Change column. It comes in its own order, so it is not sorted.
 const comparing = computed(() => isComparing(props.store.filters));
 const shownColumns = computed(() => visibleColumns(props.columns, comparing.value));
 const columnDefs = computed(() =>
@@ -187,8 +187,8 @@ const query = useInfiniteQuery({
 	},
 	getNextPageParam: nextPageParam,
 	staleTime: FRESH_MS,
-	// While another filter or sort loads, the rows on screen stay.
-	placeholderData: (previous) => previous,
+	// While another filter or sort loads, the rows on screen stay. Not in a compare: they would not be its rows.
+	placeholderData: (previous) => (comparing.value ? undefined : previous),
 });
 
 const pages = computed(() => query.data.value?.pages || []);
@@ -199,7 +199,6 @@ const total = computed(() => pages.value[0]?.total ?? 0);
 const pageHoldsChildren = computed(() => !!pages.value[0]?.expanded);
 // A compare: the fields of the BOM itself that differ (quantity, costs and so on).
 const bomFields = computed(() => pages.value[0]?.header || []);
-const changeRows = computed(() => (comparing.value ? topRows.value.filter((row) => row.change) : []));
 const entries = computed(() => keepChange(flatten(topRows.value, children, open), comparing.value ? changeFilter.value : ""));
 
 const table = useTable({
@@ -308,11 +307,10 @@ async function toggle(row) {
 
 const totalWidth = computed(() => shownColumns.value.reduce((sum, column) => sum + column.size, 0));
 
-// A chip for each kind of change: `+3 added`. A click shows only that kind, a second click all again.
+// A chip for each kind of change: `+3 added`, counted in all pages. A click shows only that kind, a second click all again.
 const chips = computed(() => {
-	const counts = countChanges(changeRows.value);
 	const labels = { added: __("added"), removed: __("removed"), changed: __("changed") };
-	return CHANGES.map(({ kind, sign, colour }) => ({ kind, colour, count: counts[kind], text: `${sign}${counts[kind]} ${labels[kind]}` }));
+	return changeChips(pages.value[0]?.changes).map((chip) => ({ ...chip, text: `${chip.sign}${chip.count} ${labels[chip.kind]}` }));
 });
 
 function toggleChange(kind) {
@@ -327,7 +325,8 @@ const statusText = computed(() => {
 		: __("Stock is counted in every warehouse.");
 	const { bom, compare_with } = props.store.filters;
 	if (comparing.value) {
-		return `${__("What changed from {0} to {1}: {2} lines", [compare_with, bom, numberText(total.value)])}. ${stock}`;
+		if (!pages.value.length) return "";
+		return `${__("What changed from {0} to {1}: {2} of {3} lines loaded", [compare_with, bom, numberText(topCount.value), numberText(total.value)])}. ${stock}`;
 	}
 	// Compare with needs a BOM; without one the grid lists the Items as usual.
 	const hint = compare_with && !bom ? ` ${__("Choose a BOM to compare {0} with.", [compare_with])}` : "";

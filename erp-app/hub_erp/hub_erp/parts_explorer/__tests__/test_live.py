@@ -551,8 +551,6 @@ class TestBomCompareLive(IntegrationTestCase):
 			("PX-C-BOLT", "changed", 6),
 		]
 		assert found[2].previous["qty"] == 4
-		# The nut is the same in both, so it is left out. A removed line still shows its stock.
-		assert found[1].stock == 200
 
 	def test_the_lines_that_did_not_change_follow_when_asked_for(self):
 		found = self.compared(show_unchanged=True).rows
@@ -571,15 +569,21 @@ class TestBomCompareLive(IntegrationTestCase):
 		by_qty = {row.qty: row.change for row in found if row.change != "removed"}
 		assert by_qty == {1: "changed", 2: ""}
 
-	def test_the_page_sends_a_compare_whole_with_the_fields_of_the_bom_itself(self):
-		page = api.get_page(
-			json.dumps({"bom": self.second, "compare_with": self.first, "warehouse": SHELF}), 0, 1
-		)
-		assert [row["change"] for row in page["rows"]] == ["added", "removed", "changed"]
-		assert (page["total"], page["next_start"], page["expanded"]) == (3, None, True)
-		assert not any(row["has_children"] for row in page["rows"])
-		assert page["rows"][2]["previous"]["qty"] == 4
-		assert all(field["label"] and "fieldname" in field for field in page["header"])
+	def test_the_page_sends_a_compare_a_page_at_a_time_with_the_counts_and_the_fields_of_the_bom_itself(self):
+		chosen = json.dumps({"bom": self.second, "compare_with": self.first, "warehouse": SHELF})
+		pages = [api.get_page(chosen, 0, 2), api.get_page(chosen, 2, 2)]
+		found = [row for page in pages for row in page["rows"]]
+		assert [row["change"] for row in found] == ["added", "removed", "changed"]
+		assert [(page["total"], page["next_start"], page["expanded"]) for page in pages] == [
+			(3, 2, True),
+			(3, None, True),
+		]
+		assert pages[1]["changes"] == {"added": 1, "removed": 1, "changed": 1, "unchanged": 1}
+		assert not any(row["has_children"] for row in found)
+		assert found[2]["previous"]["qty"] == 4
+		# The nut is the same in both, so it is left out. A removed line still shows its stock.
+		assert found[1]["stock"] == 200
+		assert all(field["label"] and "fieldname" in field for field in pages[0]["header"])
 		plain = api.get_page(json.dumps({"bom": self.second, "warehouse": SHELF}))
 		assert {row["change"] for row in plain["rows"]} == {""} and plain["header"] == []
 
