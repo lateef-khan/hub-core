@@ -330,6 +330,38 @@ def test_two_pi_lines_of_an_item_on_one_po_line_settle_it(site):
 	assert result["confirmed"] is True
 
 
+@pytest.mark.parametrize(
+	("first", "second", "rates"),
+	[
+		(
+			("r2", "BELT-9", 5, 10.0, 6, 10.0, "Match"),
+			("r3", "BELT-9", 1, 10.2, 6, 10.0, "Price within tolerance"),
+			"10.0, 10.2",
+		),
+		(
+			("r2", "BELT-9", 5, 10.0, 6, 10.0, "Qty differs from the PO", "Accept"),
+			("r3", "BELT-9", 2, 11.0, 6, 10.0, "Qty differs from the PO", "Accept"),
+			"10.0, 11.0",
+		),
+	],
+)
+def test_pi_lines_of_one_item_at_different_prices_are_refused_before_any_price_is_written(
+	site, first, second, rates
+):
+	sq = pi(
+		[
+			pi_row("r1", "MOTOR-1", 10, 11.0, 10, 10.0, "Price over tolerance", "Accept"),
+			pi_row(*first),
+			pi_row(*second),
+		]
+	)
+	with pytest.raises(module.PiApplyError, match=f"The PI lines of BELT-9 have different prices: {rates}"):
+		apply(sq)
+	site.record_price.assert_not_called()
+	site.po.save.assert_not_called()
+	site.po.submit.assert_not_called()
+
+
 def test_an_undecided_line_holds_every_po_line_of_its_item_unlinked(site):
 	belt_twice(site)
 	sq = pi(

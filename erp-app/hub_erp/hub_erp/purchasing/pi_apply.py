@@ -68,6 +68,10 @@ def _apply(sq) -> dict:
 	for row in po.get(PO_ITEMS):
 		po_groups.setdefault(row.item_code, []).append(row)
 
+	for item_code, group in pi_groups.items():
+		if not {Action.OPEN, Action.REMOVE} & {actions[line.name] for line in group}:
+			_check_one_rate(item_code, group)
+
 	prices = changed = 0
 	open_items = []
 	for item_code, group in pi_groups.items():
@@ -102,15 +106,13 @@ def _apply(sq) -> dict:
 			changed += len(rows) - 1
 			rows = rows[:1]
 			rows[0].qty = qty
-		linked = group[0]
-		for line in group:
-			if line.rate:
-				prices += record_price(line, sq.supplier, price_list, pi_date, note)
-				linked = line
+		line = group[0]
+		if line.rate:
+			prices += record_price(line, sq.supplier, price_list, pi_date, note)
 		for row in rows:
-			if linked.rate:
-				row.price_list_rate = row.rate = linked.rate
-			_link(row, sq, linked)
+			if line.rate:
+				row.price_list_rate = row.rate = line.rate
+			_link(row, sq, line)
 		changed += sum((row.qty, row.rate) != before.get(id(row)) for row in rows)
 
 	# A PO line the PI has no line for is still waiting for one.
@@ -155,6 +157,17 @@ def _add_row(po, line: PiLine):
 	return po.append(
 		PO_ITEMS, {"item_code": line.item_code, "uom": line.uom, "schedule_date": po.schedule_date}
 	)
+
+
+def _check_one_rate(item_code: str, group: list[PiLine]) -> None:
+	"""The item's PO lines take one price, so its PI lines must all have the same one."""
+	rates = sorted({line.rate for line in group})
+	if len(rates) > 1:
+		raise PiApplyError(
+			frappe._(
+				"The PI lines of {0} have different prices: {1}. Give them one price, then apply."
+			).format(item_code, ", ".join(str(rate) for rate in rates))
+		)
 
 
 def _check_unit(row, line: PiLine) -> None:

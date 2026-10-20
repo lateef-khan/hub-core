@@ -767,7 +767,8 @@ the PO, are one group: one open line holds the item, and an accepted quantity is
 | Open | Anything else (for example `Price over tolerance` with no decision) | Leaves the item's PI and PO lines as they are, and the PO lines not pointed to the PI |
 
 A PI line must be in the unit of the item's PO lines, else Apply refuses and names both units: Apply converts
-no quantity or price.
+no quantity or price. The PI lines of one item must all have one price, else Apply refuses before it writes any price and
+names the prices.
 
 **Prices.** A price is never overwritten: each accepted price is a new **Item Price** row on the supplier's
 price list (the supplier's Default Price List, else Buying Settings' buying price list, the one the check
