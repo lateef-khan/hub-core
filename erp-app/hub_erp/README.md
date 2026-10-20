@@ -756,12 +756,13 @@ Quotation may be a draft or submitted, and Apply does not change it.
 
 Apply refuses while any line's `decision` is **Ask supplier**, and nothing is written. Otherwise each line
 gets one of these (`purchasing/pi_decisions.py`). As in the check, all the lines of one item, on the PI and on
-the PO, are one group: one open line holds the item, and an accepted quantity is the item's total.
+the PO, are one group: one open line holds the item, and the item's total goes on one PO line, as ERPNext
+points a PI line to one PO line only.
 
 | Line | Result and decision | Apply does |
 | --- | --- | --- |
-| Taken | `Match` or `Price within tolerance`, no decision | Records the price, sets the rate of each PO line of the item, points each to the PI line. The quantities are not touched |
-| Accepted | Decision `Accept` | The same. When the item's total on the PO is not the PI's, one PO line gets the PI's total and the item's other PO lines are removed |
+| Taken | `Match` or `Price within tolerance`, no decision | Records the price. One PO line of the item gets the item's total on the PO and the rate, and points to the PI line. The item's other PO lines are removed |
+| Accepted | Decision `Accept` | The same, but the one PO line gets the PI's total |
 | Added | `Not on PO` and `Add to PO` | Adds a PO line (item, unit, quantity, rate, the PO's required-by date) and does the same |
 | Removed | `Missing on PI` and `Remove from PO` | Removes every PO line of the item |
 | Open | Anything else (for example `Price over tolerance` with no decision) | Leaves the item's PI and PO lines as they are, and the PO lines not pointed to the PI |

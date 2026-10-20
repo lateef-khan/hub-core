@@ -7,7 +7,7 @@ the PI is for (the Supplier Quotation's `purchase_order`, a draft):
 
 - writes each accepted price as a new dated Item Price (pi_prices.py);
 - sets the PO lines' rate, and quantity, to the accepted ones, and adds or removes the items the person said to.
-  As in the check, all the lines of one item are one group: an accepted quantity is the item's total, on one
+  As in the check, all the lines of one item are one group: the item's total, accepted or kept, goes on one
   PO line;
 - points each PO line to its PI line (`supplier_quotation` and `supplier_quotation_item`), and writes the PI's
   number and date in the PO's `order_confirmation_no` and `order_confirmation_date`;
@@ -98,22 +98,23 @@ def _apply(sq) -> dict:
 		for line in group:
 			for row in rows:
 				_check_unit(row, line)
-		qty = sum(line.qty for line in group)
-		if group_actions & {Action.ACCEPT, Action.ADD} and qty != sum(row.qty for row in rows):
-			# The accepted total goes on one PO line, and the item's other PO lines go.
-			for row in rows[1:]:
-				po.remove(row)
-			changed += len(rows) - 1
-			rows = rows[:1]
-			rows[0].qty = qty
+		# The item's total, the accepted one or the PO's, goes on one PO line, and its other PO lines go:
+		# ERPNext links a PI line to one PO line only.
+		if group_actions & {Action.ACCEPT, Action.ADD}:
+			qty = sum(line.qty for line in group)
+		else:
+			qty = sum(row.qty for row in rows)
+		row = rows[0]
+		for extra in rows[1:]:
+			po.remove(extra)
+		changed += len(rows) - 1
+		row.qty = qty
 		line = group[0]
 		if line.rate:
 			prices += record_price(line, sq.supplier, price_list, pi_date, note)
-		for row in rows:
-			if line.rate:
-				row.price_list_rate = row.rate = line.rate
-			_link(row, sq, line)
-		changed += sum((row.qty, row.rate) != before.get(id(row)) for row in rows)
+			row.price_list_rate = row.rate = line.rate
+		_link(row, sq, line)
+		changed += (row.qty, row.rate) != before.get(id(row))
 
 	# A PO line the PI has no line for is still waiting for one.
 	open_items += [item_code for item_code in po_groups]

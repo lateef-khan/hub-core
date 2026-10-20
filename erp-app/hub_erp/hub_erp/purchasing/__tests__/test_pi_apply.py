@@ -35,8 +35,14 @@ class Po:
 			Row(item_code="DECK-3", qty=2, rate=50.0, price_list_rate=50.0),
 		]
 		self.check_permission = mock.MagicMock()
-		self.save = mock.MagicMock()
-		self.submit = mock.MagicMock()
+		self.save = mock.MagicMock(side_effect=self.validate)
+		self.submit = mock.MagicMock(side_effect=self.validate)
+
+	def validate(self):
+		# As ERPNext does: two PO lines may not point to one PI line.
+		links = [row.supplier_quotation_item for row in self.items if row.get("supplier_quotation_item")]
+		if len(links) != len(set(links)):
+			raise Refused("Duplicate row with same Supplier Quotation Item")
 
 	def get(self, field):
 		return self.items
@@ -275,7 +281,7 @@ def test_remove_from_po_removes_every_po_line_of_the_item(site):
 	assert result == {"prices": 1, "lines": 2, "open": [], "confirmed": True}
 
 
-def test_a_matching_pi_line_settles_every_po_line_of_the_item(site):
+def test_a_matching_pi_line_puts_the_items_po_total_on_one_po_line(site):
 	belt_twice(site)
 	sq = pi(
 		[
@@ -285,12 +291,13 @@ def test_a_matching_pi_line_settles_every_po_line_of_the_item(site):
 		]
 	)
 	result = apply(sq)
-	belts = [row for row in site.po.items if row.item_code == "BELT-9"]
-	assert [(row.qty, row.rate, row.supplier_quotation_item) for row in belts] == [
-		(5, 4.0, "r2"),
-		(1, 4.0, "r2"),
+	assert [(row.item_code, row.qty, row.rate, row.supplier_quotation_item) for row in site.po.items] == [
+		("MOTOR-1", 10, 10.0, "r1"),
+		("BELT-9", 6, 4.0, "r2"),
+		("DECK-3", 2, 50.0, "r3"),
 	]
-	assert result == {"prices": 1, "lines": 0, "open": [], "confirmed": True}
+	assert result == {"prices": 1, "lines": 2, "open": [], "confirmed": True}
+	site.po.submit.assert_called_once()
 
 
 def test_an_accepted_quantity_is_the_items_total_on_one_po_line(site):
@@ -381,7 +388,8 @@ def test_an_undecided_line_holds_every_po_line_of_its_item_unlinked(site):
 	assert result["open"] == ["BELT-9"]
 	decided(sq.items[1], "Accept")
 	assert apply(sq)["confirmed"] is True
-	assert [(row.rate, row.supplier_quotation_item) for row in belts] == [(5.0, "r2"), (5.0, "r2")]
+	belts = [row for row in site.po.items if row.item_code == "BELT-9"]
+	assert [(row.qty, row.rate, row.supplier_quotation_item) for row in belts] == [(6, 5.0, "r2")]
 
 
 def test_a_pi_line_in_another_unit_than_its_po_line_is_refused(site):
