@@ -93,6 +93,7 @@ auto_cancel_exempted_doctypes = ["Warranty Coverage"]
 # was sent. Frappe loads a DocType's list script from each app in install order, so this one runs after
 # ERPNext's and wraps its indicator; the custom fields are made by `after_install` and `after_migrate` below.
 doctype_js = {
+	"BOM": "public/js/bom.js",
 	"Purchase Order": "public/js/purchase_order.js",
 	"Buying Settings": "public/js/buying_settings.js",
 	"Supplier Group": "public/js/supplier_group.js",
@@ -185,6 +186,8 @@ extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.parts_expl
 # The Parts Explorer (parts_explorer/) lists parts with their stock, as a Script Report and a few whitelisted calls.
 # An app adds a filter to it with `hub_erp_parts_filters` (see "Parts Explorer" in the README); the same
 # `extend_bootinfo` puts those filters in `frappe.boot.hub_erp_parts_filters` for the report's script.
+# The BOM form gets a "Compare with previous version" button that opens the Parts Explorer page in compare mode
+# (`doctype_js` above).
 
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
 # signs the user out (see "External apps" in the README). The other hides Frappe's own links (About, Frappe

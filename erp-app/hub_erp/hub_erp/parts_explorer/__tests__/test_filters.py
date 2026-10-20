@@ -35,6 +35,12 @@ def test_the_filters_come_from_json_text_or_a_dict_and_blanks_are_off():
 	)
 
 
+def test_the_bom_to_compare_with_and_show_unchanged_come_with_the_filters():
+	found = parse({"bom": "BOM-F63-002", "compare_with": " BOM-F63-001 ", "show_unchanged": 1})
+	assert found == Filters(bom="BOM-F63-002", compare_with="BOM-F63-001", show_unchanged=True)
+	assert parse({"bom": "BOM-F63-002"}) == Filters(bom="BOM-F63-002")
+
+
 def test_no_filters_at_all_is_an_empty_filter_bar():
 	assert parse(None) == Filters()
 	assert parse("") == Filters()

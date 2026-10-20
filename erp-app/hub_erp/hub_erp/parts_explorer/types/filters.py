@@ -13,5 +13,9 @@ class Filters:
 	warehouse: str = ""
 	search: str = ""
 	show_disabled: bool = False
+	# A second BOM to compare the chosen one with: the grid then shows what changed from it to `bom`. Needs `bom`.
+	compare_with: str = ""
+	# In a compare, also list the lines that did not change.
+	show_unchanged: bool = False
 	# The values of the filters other apps add (`hub_erp_parts_filters`), by field name. Blank ones are left out.
 	extra: dict[str, Any] = field(default_factory=dict)

@@ -511,3 +511,135 @@ def test_the_report_call_still_lists_the_items_that_match_up_to_the_sites_limit(
 	rows = build(site, search="P")
 	assert [row.item_code for row in rows] == ["P1", "P2", "P3"]
 	assert site.item_asks == [(None, "P", False, "item_code", False, 0, 3)]
+
+
+# A compare, worked out by hand. BOM-M-001 is the older BOM, BOM-M-002 the one chosen.
+#   BOLT   4 -> 6   changed (old Qty 4)
+#   NUT    2 -> 2   same
+#   MOTOR  (new) 1  added
+#   WASHER 8 (gone) removed
+def compare_site(site):
+	site.items["WASHER"] = part("WASHER")
+	site.boms["BOM-M-001"] = [line("o1", "BOLT", 4), line("o2", "NUT", 2), line("o4", "WASHER", 8)]
+	site.boms["BOM-M-002"] = [line("n1", "BOLT", 6), line("n2", "NUT", 2), line("n3", "MOTOR", 1)]
+	site.levels = {"WASHER": StockLevels(actual=200)}
+	diff = {
+		"added": [["items", {"name": "n3", "item_code": "MOTOR"}]],
+		"removed": [["items", {"name": "o4", "item_code": "WASHER"}]],
+		"row_changed": [("items", 0, "BOLT", [["qty", "4.000", "6.000"]])],
+		"changed": [["quantity", "1.000", "2.000"]],
+	}
+	return mock.patch.object(module.compare, "read_diff", return_value=diff)
+
+
+def compared(site, **filters):
+	with compare_site(site):
+		return module.build_compare(Filters(bom="BOM-M-002", compare_with="BOM-M-001", **filters), [])
+
+
+def test_a_compare_lists_the_added_then_the_removed_then_the_changed_lines(site):
+	rows = compared(site).rows
+	assert [(row.item_code, row.change, row.qty) for row in rows] == [
+		("MOTOR", "added", 1),
+		("WASHER", "removed", 8),
+		("BOLT", "changed", 6),
+	]
+
+
+def test_a_changed_line_carries_the_old_value_and_a_removed_line_is_the_older_boms(site):
+	motor, washer, bolt = compared(site).rows
+	assert bolt.previous == {"qty": 4}
+	assert (motor.previous, washer.previous) == ({}, {})
+	assert washer.key == "bom:BOM-M-001/line:o4" and washer.line_bom == "BOM-M-001"
+	assert bolt.key == "bom:BOM-M-002/line:n1" and bolt.line_bom == "BOM-M-002"
+
+
+def test_a_removed_line_still_shows_its_stock(site):
+	with compare_site(site):
+		washer = module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-001"), []).rows[1]
+	assert washer.stock == 200
+
+
+def test_the_lines_that_did_not_change_come_last_and_only_when_asked_for(site):
+	assert "NUT" not in [row.item_code for row in compared(site).rows]
+	rows = compared(site, show_unchanged=True).rows
+	assert [(row.item_code, row.change) for row in rows] == [
+		("MOTOR", "added"),
+		("WASHER", "removed"),
+		("BOLT", "changed"),
+		("NUT", ""),
+	]
+
+
+def test_search_cuts_the_lines_of_a_compare_like_any_other_lines(site):
+	rows = compared(site, show_unchanged=True, search="nut").rows
+	assert [row.item_code for row in rows] == ["NUT"]
+
+
+def test_the_fields_of_the_bom_itself_that_differ_come_with_the_rows(site):
+	assert compared(site).header == [("quantity", "1.000", "2.000")]
+
+
+def test_the_user_must_be_able_to_read_both_boms(site):
+	with compare_site(site):
+
+		def refuse_the_older_bom(doctype, ptype, doc=None, **kw):
+			if doc == "BOM-M-001":
+				raise PermissionError
+
+		site.frappe.has_permission.side_effect = refuse_the_older_bom
+		with pytest.raises(PermissionError):
+			module.build_compare(Filters(bom="BOM-M-002", compare_with="BOM-M-001"), [])
+
+
+def test_a_compare_page_holds_all_the_rows_and_nothing_opens_under_them(site):
+	site.alternatives = {"BOLT": ["NUT"]}
+	with compare_site(site):
+		found = module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-001"), [])
+	assert [row.change for row in found.rows] == ["added", "removed", "changed"]
+	assert (found.total, found.next_start, found.expanded) == (3, None, True)
+	assert not any(row.has_children for row in found.rows)
+	assert found.header == [("quantity", "1.000", "2.000")]
+
+
+def test_a_compare_larger_than_a_page_comes_a_page_at_a_time_in_its_order_with_the_counts_of_all_pages(site):
+	pages = []
+	start = 0
+	with compare_site(site):
+		while start is not None:
+			found = module.page(
+				Filters(bom="BOM-M-002", compare_with="BOM-M-001", show_unchanged=True), [], start, 3
+			)
+			pages.append(found)
+			start = found.next_start
+	assert [[(row.item_code, row.change) for row in found.rows] for found in pages] == [
+		[("MOTOR", "added"), ("WASHER", "removed"), ("BOLT", "changed")],
+		[("NUT", "")],
+	]
+	assert [(found.total, found.next_start) for found in pages] == [(4, 3), (4, None)]
+	counts = {"added": 1, "removed": 1, "changed": 1, "unchanged": 1}
+	assert [found.changes for found in pages] == [counts, counts]
+	assert site.stock_reads == [["BOLT", "MOTOR", "WASHER"], ["NUT"]]
+
+
+def test_a_compare_page_is_cut_to_the_sites_limit(site):
+	site.limit = 2
+	with compare_site(site):
+		found = module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-001"), [], page_length=50)
+	assert [row.item_code for row in found.rows] == ["MOTOR", "WASHER"]
+	assert (found.total, found.next_start) == (3, 2)
+
+
+def test_a_compare_counts_the_lines_that_did_not_change_also_when_they_are_not_shown(site):
+	assert compared(site).changes == {"added": 1, "removed": 1, "changed": 1, "unchanged": 1}
+
+
+def test_a_bom_can_not_be_compared_with_itself(site):
+	with compare_site(site), pytest.raises(ValueError):
+		module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-002"), [])
+
+
+def test_compare_with_alone_is_a_plain_page_of_the_items(site):
+	site.listed = [site.items["BOLT"]]
+	found = module.page(Filters(compare_with="BOM-M-001"), [])
+	assert [row.item_code for row in found.rows] == ["BOLT"] and not found.header

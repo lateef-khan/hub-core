@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hashKey } from "@tanstack/query-core";
-import { childFilters, childrenKey, cleanFilters, pageKey, sortArgs } from "../query_keys.js";
+import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey, sortArgs } from "../query_keys.js";
 
 const same = (a, b) => expect(hashKey(a)).toBe(hashKey(b));
 const different = (a, b) => expect(hashKey(a)).not.toBe(hashKey(b));
@@ -60,5 +60,37 @@ describe("childrenKey", () => {
 	it("sends the two filters get_children reads", () => {
 		expect(childFilters({ warehouse: "Stores - TC", show_disabled: 1, search: "x" })).toEqual({ warehouse: "Stores - TC", show_disabled: 1 });
 		expect(childFilters({})).toEqual({ warehouse: "", show_disabled: 0 });
+	});
+});
+
+describe("a compare", () => {
+	const bom = { bom: "BOM-M-002", compare_with: "BOM-M-001" };
+
+	it("is another question than the BOM alone, and Show unchanged is another again", () => {
+		different(pageKey({ bom: "BOM-M-002" }, [], 100), pageKey(bom, [], 100));
+		different(pageKey(bom, [], 100), pageKey({ ...bom, show_unchanged: 1 }, [], 100));
+		different(pageKey(bom, [], 100), pageKey({ ...bom, compare_with: "BOM-M-000" }, [], 100));
+	});
+
+	it("is the same question whatever the sort, as it comes in its own order", () => {
+		same(pageKey(bom, [], 100), pageKey(bom, [{ id: "item_name", desc: true }], 100));
+	});
+
+	it("means nothing without a BOM: Compare with and Show unchanged are left out", () => {
+		same(pageKey({ compare_with: "BOM-M-001", show_unchanged: 1 }, [], 100), pageKey({}, [], 100));
+		expect(cleanFilters({ bom: "B", show_unchanged: 1 })).toEqual({ bom: "B" });
+	});
+
+	it("still sorts the plain list of a BOM", () => {
+		different(pageKey({ bom: "B" }, [], 100), pageKey({ bom: "B" }, [{ id: "item_name", desc: false }], 100));
+	});
+});
+
+describe("isCompareKey", () => {
+	it("is true only for the key of a compare", () => {
+		expect(isCompareKey(pageKey({ bom: "B2", compare_with: "B1" }, [], 100))).toBe(true);
+		expect(isCompareKey(pageKey({ bom: "B2" }, [], 100))).toBe(false);
+		expect(isCompareKey(pageKey({ compare_with: "B1" }, [], 100))).toBe(false);
+		expect(isCompareKey(undefined)).toBe(false);
 	});
 });

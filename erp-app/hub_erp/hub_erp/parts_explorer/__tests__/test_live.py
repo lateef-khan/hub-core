@@ -25,7 +25,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
 from hub_erp.hub_erp.report.parts_explorer import parts_explorer as report
-from hub_erp.parts_explorer import api, boms, rows, settings
+from hub_erp.parts_explorer import api, boms, compare, rows, settings
 from hub_erp.parts_explorer.types.filters import Filters
 
 COMPANY = "Test Company"
@@ -496,3 +496,115 @@ class TestBomVersionsLive(IntegrationTestCase):
 	def test_a_date_finds_the_boms_made_in_that_month(self):
 		assert [name for name, _ in boms.search_boms("2026-03", 0, 20, {"item": "PX-V"})] == [self.names[1]]
 		assert [name for name, _ in boms.search_boms("versioned 2026-05", 0, 20, None)] == [self.names[2]]
+
+
+class TestBomCompareLive(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		frappe.set_user("Administrator")
+		make_group("PX Machines", "All Item Groups")
+		make_group("PX Fasteners", "All Item Groups")
+		make_item("PX-C-BOLT", "PX Fasteners", "Bolt M8")
+		make_item("PX-C-NUT", "PX Fasteners", "Nut M8")
+		make_item("PX-C-WASHER", "PX Fasteners", "Washer M8")
+		make_item("PX-C-MOTOR", "PX Machines", "Motor")
+		make_item("PX-C", "PX Machines", "Compared Machine", is_stock_item=0)
+		make_item("PX-C2", "PX Machines", "Machine with a part twice", is_stock_item=0)
+		receive("PX-C-WASHER", 200)
+		# 001: 4 bolts, 2 nuts, 8 washers. 002: 6 bolts, 2 nuts, 1 motor. 003 is 002 made again.
+		cls.first = make_bom(
+			"PX-C", [("PX-C-BOLT", 4), ("PX-C-NUT", 2), ("PX-C-WASHER", 8)], created="2026-01-10 09:00:00"
+		).name
+		cls.second = make_bom(
+			"PX-C", [("PX-C-BOLT", 6), ("PX-C-NUT", 2), ("PX-C-MOTOR", 1)], created="2026-03-02 09:00:00"
+		).name
+		cls.third = make_bom(
+			"PX-C", [("PX-C-BOLT", 6), ("PX-C-NUT", 2), ("PX-C-MOTOR", 1)], created="2026-05-05 09:00:00"
+		).name
+
+	def compared(self, **filters):
+		return rows.build_compare(
+			Filters(bom=self.second, compare_with=self.first, warehouse=SHELF, **filters), []
+		)
+
+	def test_the_previous_version_is_the_item_s_bom_made_just_before(self):
+		assert (self.first, self.second, self.third) == ("BOM-PX-C-001", "BOM-PX-C-002", "BOM-PX-C-003")
+		assert compare.previous_version(self.third) == self.second
+		assert compare.previous_version(self.second) == self.first
+		assert compare.previous_version(self.first) == ""
+
+	def test_the_previous_version_goes_by_created_not_by_the_number_in_the_name(self):
+		# 001 made after 003: by Created, 003 now comes first and 002 is the one before 001.
+		frappe.db.set_value("BOM", self.first, "creation", "2026-09-01 09:00:00", update_modified=False)
+		try:
+			assert compare.previous_version(self.first) == self.third
+			assert compare.previous_version(self.second) == ""
+		finally:
+			frappe.db.set_value("BOM", self.first, "creation", "2026-01-10 09:00:00", update_modified=False)
+
+	def test_the_added_removed_and_changed_lines_come_with_the_old_quantity(self):
+		found = self.compared().rows
+		assert [(row.item_code, row.change, row.qty) for row in found] == [
+			("PX-C-MOTOR", "added", 1),
+			("PX-C-WASHER", "removed", 8),
+			("PX-C-BOLT", "changed", 6),
+		]
+		assert found[2].previous["qty"] == 4
+
+	def test_the_lines_that_did_not_change_follow_when_asked_for(self):
+		found = self.compared(show_unchanged=True).rows
+		assert [(row.item_code, row.change) for row in found][-1] == ("PX-C-NUT", "")
+
+	def test_two_boms_with_the_same_lines_differ_in_nothing(self):
+		found = rows.build_compare(Filters(bom=self.third, compare_with=self.second), [])
+		assert found.rows == []
+
+	def test_a_part_listed_twice_marks_the_line_that_changed_not_the_last_one_with_the_part(self):
+		# ERPNext diffs each line of the newer BOM with the last older line of its part: A (1 bolt) against
+		# the older 2 bolts is a change, B (2 bolts) against them is the same.
+		older = make_bom("PX-C2", [("PX-C-BOLT", 2)], created="2026-06-01 09:00:00").name
+		newer = make_bom("PX-C2", [("PX-C-BOLT", 1), ("PX-C-BOLT", 2)], created="2026-06-02 09:00:00").name
+		found = rows.build_compare(Filters(bom=newer, compare_with=older, show_unchanged=True), []).rows
+		by_qty = {row.qty: row.change for row in found if row.change != "removed"}
+		assert by_qty == {1: "changed", 2: ""}
+
+	def test_the_page_sends_a_compare_a_page_at_a_time_with_the_counts_and_the_fields_of_the_bom_itself(self):
+		chosen = json.dumps({"bom": self.second, "compare_with": self.first, "warehouse": SHELF})
+		pages = [api.get_page(chosen, 0, 2), api.get_page(chosen, 2, 2)]
+		found = [row for page in pages for row in page["rows"]]
+		assert [row["change"] for row in found] == ["added", "removed", "changed"]
+		assert [(page["total"], page["next_start"], page["expanded"]) for page in pages] == [
+			(3, 2, True),
+			(3, None, True),
+		]
+		assert pages[1]["changes"] == {"added": 1, "removed": 1, "changed": 1, "unchanged": 1}
+		assert not any(row["has_children"] for row in found)
+		assert found[2]["previous"]["qty"] == 4
+		# The nut is the same in both, so it is left out. A removed line still shows its stock.
+		assert found[1]["stock"] == 200
+		assert all(field["label"] and "fieldname" in field for field in pages[0]["header"])
+		plain = api.get_page(json.dumps({"bom": self.second, "warehouse": SHELF}))
+		assert {row["change"] for row in plain["rows"]} == {""} and plain["header"] == []
+
+	def test_the_grids_columns_have_the_change_column_first(self):
+		assert api.get_columns()[0]["fieldname"] == "change"
+
+	def test_a_user_who_may_not_read_boms_cannot_ask_for_the_previous_version(self):
+		email = "px-sales@example.com"
+		if not frappe.db.exists("User", email):
+			frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": email,
+					"first_name": "PX",
+					"send_welcome_email": 0,
+					"roles": [{"role": "Sales User"}],
+				}
+			).insert()
+		frappe.set_user(email)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				api.previous_bom(self.second)
+		finally:
+			frappe.set_user("Administrator")

@@ -1,6 +1,8 @@
 // License: MIT
 // The grid's columns, from the columns the server sends (`api.get_columns`).
 
+import { CHANGE_COLUMN } from "./compare.js";
+
 // The columns the server can sort by: the Item's own fields (`items.SORT_FIELDS` on the server, which refuses any
 // other). UOM is left out on purpose: the column shows a BOM line's own UOM, the server sorts the Item's stock UOM.
 export const SORT_COLUMNS = ["item_code", "item_name", "item_group", "brand"];
@@ -21,6 +23,15 @@ export function toColumns(serverColumns) {
 		fieldtype: column.fieldtype,
 		options: column.options || "",
 	}));
+}
+
+// In a compare a changed Qty reads `old → new`, so its column is wider.
+const COMPARE_WIDTHS = { qty: 130 };
+
+// The columns to draw: the Change column is only there in a compare.
+export function visibleColumns(columns, comparing) {
+	if (!comparing) return columns.filter((column) => column.id !== CHANGE_COLUMN);
+	return columns.map((column) => (column.id in COMPARE_WIDTHS ? { ...column, size: COMPARE_WIDTHS[column.id] } : column));
 }
 
 // The figure for a number cell: no trailing zeros ("12", "2.5"), up to three decimals, grouped by the browser's locale.

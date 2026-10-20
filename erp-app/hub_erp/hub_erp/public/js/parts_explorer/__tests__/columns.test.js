@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { numberText, toColumns } from "../columns.js";
+import { numberText, toColumns, visibleColumns } from "../columns.js";
 
 describe("toColumns", () => {
 	const found = toColumns([
@@ -37,5 +37,31 @@ describe("numberText", () => {
 	it("is blank for no value", () => {
 		expect(numberText(null)).toBe("");
 		expect(numberText("")).toBe("");
+	});
+});
+
+describe("visibleColumns", () => {
+	const columns = toColumns([
+		{ fieldname: "change", label: "Change", fieldtype: "Data", width: 100 },
+		{ fieldname: "item_code", label: "Item", fieldtype: "Link", width: 160 },
+	]);
+
+	it("has the Change column only in a compare, and then first", () => {
+		expect(visibleColumns(columns, true).map((column) => column.id)).toEqual(["change", "item_code"]);
+		expect(visibleColumns(columns, false).map((column) => column.id)).toEqual(["item_code"]);
+	});
+
+	it("makes Qty wider only in a compare, where a changed Qty reads old → new", () => {
+		const withQty = toColumns([
+			{ fieldname: "change", label: "Change", fieldtype: "Data", width: 100 },
+			{ fieldname: "qty", label: "Qty", fieldtype: "Float", width: 80 },
+		]);
+		const qtyWidth = (comparing) => visibleColumns(withQty, comparing).find((column) => column.id === "qty").size;
+		expect(qtyWidth(false)).toBe(80);
+		expect(qtyWidth(true)).toBe(130);
+	});
+
+	it("does not let the user sort by Change", () => {
+		expect(columns[0].sortable).toBe(false);
 	});
 });

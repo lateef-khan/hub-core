@@ -35,7 +35,7 @@ copies it from a files-only image at build time.
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
-| `parts_explorer/` | The Desk page "Parts Explorer" (a Vue grid in `public/js/parts_explorer/`) and the Script Report of the same name, and the whitelisted calls `get_page`, `get_columns`, `get_rows`, `get_children` and `search_boms`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a site limit on the rows of a call (Parts Explorer Settings), and a hook for filters from other apps (see "Parts Explorer") |
+| `parts_explorer/` | The Desk page "Parts Explorer" (a Vue grid in `public/js/parts_explorer/`) and the Script Report of the same name, and the whitelisted calls `get_page`, `get_columns`, `get_rows`, `get_children`, `search_boms` and `previous_bom`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a compare of two BOMs, a site limit on the rows of a call (Parts Explorer Settings), and a hook for filters from other apps (see "Parts Explorer") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
@@ -219,7 +219,7 @@ the report, and `get_page`, `get_columns` and `get_children` for the page's grid
 scrolls (see "Paged rows"). Both show in the Hub ERP sidebar.
 
 **The page.** `hub_erp/page/parts_explorer/` has Desk's own page head and filter controls (Search, Item Group,
-Warehouse, BOM, Show disabled, and the filters other apps add). Under them is a Vue grid (`public/js/parts_explorer.bundle.js`,
+Warehouse, BOM, Compare with, Show unchanged, Show disabled, and the filters other apps add). Under them is a Vue grid (`public/js/parts_explorer.bundle.js`,
 `public/js/parts_explorer/`) built on TanStack Table, Virtual and Query. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
 part with alternatives) with `get_children`, and keeps every answer it has read: going back to a filter, a sort or an open
@@ -229,8 +229,9 @@ does not use Frappe UI.
 
 - **Rows per call** (page menu) is the user's page size. It is a user setting (`parts-explorer`, `page_size`), 100 until
   the user sets one, and the site's **Max rows per call** is the most it can be.
-- The page opens with its controls filled from `frappe.route_options` (`frappe.set_route("parts-explorer")` after
-  setting `frappe.route_options = {bom: "..."}`).
+- The page opens with its controls filled from `frappe.route_options` (`frappe.set_route("parts-explorer", {bom: "..."})`,
+  or a link to `/app/parts-explorer?bom=...&compare_with=...`). All of them are set before the grid asks the server, so it
+  asks once.
 - The pure logic (the order of the rows, the cache keys, when to ask for the next page, the columns) is in plain
   JavaScript with tests: `npm test` in `erp-app/hub_erp` (Vitest).
 - **Build.** The bundle imports `@tanstack/vue-table`, `@tanstack/vue-virtual` and `@tanstack/vue-query`, pinned in
@@ -253,6 +254,7 @@ does not use Frappe UI.
   none set, every warehouse. The note above the grid says which.
 - **Search** looks in the item code, the item name and the BOM Item fields of the list view, on the server, so it also
   finds lines that no column filter can see.
+- **Compare with** and **Show unchanged**: see "Compare two BOMs" below.
 - **Show disabled** (off, as in the Item list).
 
 With a **BOM chosen** the grid lists its lines, and under a line with a sub-BOM, that BOM's lines, at every level, with
@@ -261,6 +263,33 @@ that passes, and the rows above it. With **no BOM**, it lists the Items of the I
 default BOM is a *machine* and its BOM column links to that BOM. The report lists at most the site's **Max rows per
 call** (see "Paged rows") and says so when it is cut. With nothing chosen the report lists nothing; the grid's `get_page`
 lists every Item.
+
+**Compare two BOMs.** Choose a BOM, then a second one in **Compare with** (or press **Compare with previous version**
+above the grid). The grid then shows what changed *from* the second BOM *to* the first, in the same columns, with a
+**Change** column first. ERPNext's own `get_bom_diff` (the BOM Comparison Tool's call) says what differs; the grid
+reads each line's values from the two BOMs themselves. A compare is paged like any list (the user's page size, cut to
+the site's **Max rows per call**; the next page comes as the user scrolls, with stock worked out for that page only). It
+keeps the order below across pages, and is not sorted by a column header.
+
+| Change | Is | Looks like |
+| --- | --- | --- |
+| `added` | A part only the chosen BOM has | Green row |
+| `removed` | A part only the other BOM has. The row is that BOM's line, and still shows the part's stock | Red row, struck through, stock plain |
+| `changed` | A part both have, with a field that differs | The cells that changed are amber and read `old → new`. Hover the Change cell for every field that changed, also the ones with no column (Amount, Rate) |
+| blank | The same in both | Plain; listed after the others, and only with **Show unchanged** |
+
+Above the grid, a chip for each kind (`+3 added`, `−1 removed`, `~2 changed`) shows only that kind; a second click shows all
+again. The server counts the chips over all pages (`changes` in `get_page`, with `unchanged` too), so they are right
+before every page is loaded; a picked chip loads the pages that hold its kind. A note lists the fields of the BOM itself that differ (quantity, costs and so on), closed until opened. Item Group,
+Search and the filters of other apps cut the lines of a compare as they cut any lines; when they cut all of them, the grid
+says that no line that passes the filters differs.
+
+The previous version of a BOM is the same item's newest *submitted* BOM that was made before it, by its Created time (not
+the number in its name; two BOMs made at the same moment go by name). When the chosen BOM changes, **Compare with** starts
+over at the previous version of the new BOM. A saved **BOM** form has a **Compare with previous version** button that
+opens the page this way. Limits: ERPNext matches lines on the item code, so a part listed twice in one BOM is diffed
+against the last line of the other BOM that has the part (the line that changed is the one marked); and a compare reads
+the two BOMs' own lines, so it does not open their sub-BOMs. Comparing needs read permission on both BOMs.
 
 **Columns**: Item, Item Name, every BOM Item field that is **In List View** (a field a company adds to BOM Item shows with
 no code here; Customize Form turns one off), Qty, Status, Item Group, UOM, Brand, then:
@@ -290,7 +319,8 @@ lines above it. Each row has a stable `key` (`item:<item>`,
 `placeholder`), an `indent` and a `parent_key`. The report itself loads everything at once, with no placeholders.
 
 **Paged rows.** `get_page(filters, start, page_length, sort_by, sort_order)` is the call of a grid that loads more
-rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total, next_start, expanded, max_page_length}`:
+rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total, next_start, expanded, header, changes, max_page_length}`
+(`header` and `changes` are for a compare, see "Compare two BOMs"):
 
 - **No BOM, nothing else chosen:** every Item the user may read (Show disabled applies), a generic item search. The Item
   Group and Search narrow it. A filter of another app needs a BOM, so with one and no BOM the page is empty. The Items
@@ -307,7 +337,8 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   sends "Loading..." rows under rows that can open).
 
 `get_page` also answers `stock_warehouse`: the warehouse the stock columns count in, blank for every warehouse, which the page
-shows above the grid. `get_columns()` answers the grid's columns: the report's, without its Actions column.
+shows above the grid. `get_columns()` answers the grid's columns: the report's, with the Change column of a compare first, without its Actions
+column; the grid shows Change only in a compare.
 
 Stock (Stock, Reserved, Back Order, Available, On Order), Alternatives, Attachments and the default BOM are worked out for
 the rows of the page only, with one query of each kind. That is why **the server sorts only by a column of the Item
@@ -350,7 +381,7 @@ for each. A line shows when `matches` is true for the typed value; a blank box l
 BOM lines, so it needs a BOM chosen: without one, the grid says so.
 
 **Checking it on a site.** `parts_explorer/__tests__/test_live.py` makes Items, stock, a part-delivered Sales Order, Purchase
-Orders, BOMs and an amended BOM on a real ERPNext site and checks the numbers worked out by hand. It is skipped where Frappe is
+Orders, BOMs, an amended BOM and three versions of one BOM to compare, on a real ERPNext site and checks the numbers worked out by hand. It is skipped where Frappe is
 not installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site erp set-config allow_tests true`, then
 `bench --site erp run-tests --module hub_erp.parts_explorer.__tests__.test_live`.
 

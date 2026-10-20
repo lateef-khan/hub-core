@@ -64,3 +64,41 @@ def test_get_page_sends_the_page_with_its_totals_and_the_sites_limit():
 		"max_page_length": 500,
 		"stock_warehouse": "Stores - TC",
 	}
+
+
+def test_the_previous_version_is_asked_of_the_compare_after_the_access_check():
+	with mock.patch.object(module, "rows") as rows, mock.patch.object(module, "compare") as compare:
+		compare.previous_version.return_value = "BOM-F63-001"
+		assert module.previous_bom("BOM-F63-002") == "BOM-F63-001"
+	rows.check_access.assert_called_once_with("BOM-F63-002")
+
+
+def test_no_previous_version_is_not_asked_for_when_the_user_may_not_read_the_bom():
+	with mock.patch.object(module, "rows") as rows, mock.patch.object(module, "compare") as compare:
+		rows.check_access.side_effect = PermissionError
+		try:
+			module.previous_bom("BOM-F63-002")
+		except PermissionError:
+			pass
+	compare.previous_version.assert_not_called()
+
+
+def test_a_compare_page_sends_the_fields_of_the_bom_itself_that_differ_with_their_labels():
+	with (
+		mock.patch.object(module, "rows") as rows,
+		mock.patch.object(module, "settings"),
+		mock.patch.object(module, "resolve_warehouse", return_value=None),
+		mock.patch.object(module, "_", side_effect=lambda text: f"<{text}>"),
+		mock.patch.object(module.filter_bar, "extra_filters", return_value=[]),
+		mock.patch.object(module, "frappe") as frappe,
+	):
+		frappe.parse_json.return_value = {"bom": "BOM-F63-002", "compare_with": "BOM-F63-001"}
+		frappe.get_meta.return_value.get_label.return_value = "Quantity"
+		rows.page.return_value = Page(
+			rows=[row()], total=1, next_start=None, expanded=True, header=[("quantity", "1.000", "2.000")]
+		)
+		found = module.get_page("{}")
+	assert found["header"] == [
+		{"fieldname": "quantity", "label": "<Quantity>", "older": "1.000", "newer": "2.000"}
+	]
+	assert found["stock_warehouse"] == ""

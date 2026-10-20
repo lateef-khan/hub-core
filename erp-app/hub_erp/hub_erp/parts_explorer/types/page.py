@@ -1,6 +1,7 @@
 # License: MIT
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 from hub_erp.parts_explorer.types.row import Row
 
@@ -17,3 +18,8 @@ class Page:
 	# True when each top row is followed by its matching rows below (a BOM chosen with Item Group, Search or a filter of
 	# another app). Such a page is counted in top rows: `total` and `next_start` do not count the rows under them.
 	expanded: bool = False
+	# In a compare: the fields of the BOM itself that differ, `(fieldname, older, newer)`.
+	header: list[tuple[str, Any, Any]] = field(default_factory=list)
+	# In a compare: how many lines of each kind pass the filters in all pages, `added`, `removed`, `changed` and
+	# `unchanged` (counted also when they are not shown).
+	changes: dict[str, int] = field(default_factory=dict)

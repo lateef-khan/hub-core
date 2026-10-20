@@ -58,11 +58,13 @@ def column(fieldname: str, label: str, fieldtype: str, width: int, options: str 
 	}
 
 
-def report_columns(fields: list[dict] | None = None) -> list[dict]:
+def report_columns(fields: list[dict] | None = None, compare: bool = False) -> list[dict]:
 	"""Item, Item Name, the BOM Item list view fields, Qty, Status, Item Group, UOM, Brand, the stock columns, the
-	counts, BOM, and the Actions column that the report's script fills with links."""
+	counts, BOM, and the Actions column that the report's script fills with links. With `compare`, Change comes first:
+	its value is `added`, `removed`, `changed` or blank."""
 	fields = line_fields() if fields is None else fields
 	own = {
+		"change",
 		"item_code",
 		"item_name",
 		"qty",
@@ -84,6 +86,7 @@ def report_columns(fields: list[dict] | None = None) -> list[dict]:
 	money = [field for field in fields if field["fieldtype"] == "Currency"]
 	others = [field for field in fields if field["fieldtype"] != "Currency"]
 	return [
+		*([column("change", _("Change"), "Data", 100)] if compare else []),
 		column("item_code", _("Item"), "Link", 160, "Item"),
 		column("item_name", _("Item Name"), "Data", 220),
 		*(column(f["fieldname"], f["label"], f["fieldtype"], 110, f["options"]) for f in others),
