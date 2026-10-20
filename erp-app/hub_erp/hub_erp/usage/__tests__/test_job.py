@@ -18,9 +18,14 @@ NOW = datetime(2026, 10, 19, 3, 0)
 STOCK = StockWarehouse(name="Stock", company="Acme", lft=1, rgt=6)
 
 
-def item(name, lead_time_days=0, monthly_usage=0, usage_from=None):
+def item(name, lead_time_days=0, monthly_usage=0, usage_from=None, is_purchase_item=1, end_of_life=None):
 	return SimpleNamespace(
-		name=name, lead_time_days=lead_time_days, monthly_usage=monthly_usage, usage_from=usage_from
+		name=name,
+		lead_time_days=lead_time_days,
+		monthly_usage=monthly_usage,
+		usage_from=usage_from,
+		is_purchase_item=is_purchase_item,
+		end_of_life=end_of_life,
 	)
 
 
@@ -68,8 +73,8 @@ def test_an_item_gets_its_usage_and_an_item_with_no_outflow_stays_at_zero(site):
 def test_the_reorder_rows_get_the_usage_of_every_enabled_stock_item(site):
 	site.frappe.get_all.return_value = [item("P1"), item("P2")]
 	module.recompute_usage()
-	warehouse, usages = site.reorder.call_args.args
-	assert warehouse == STOCK
+	warehouse, usages, retiring = site.reorder.call_args.args
+	assert (warehouse, retiring) == (STOCK, set())
 	assert {name: (u.reorder_level, u.reorder_qty) for name, u in usages.items()} == {
 		"P1": (60, 60),
 		"P2": (0, 0),
@@ -129,3 +134,35 @@ def test_only_enabled_stock_items_are_read(site):
 	site.frappe.get_all.return_value = []
 	module.recompute_usage()
 	assert site.frappe.get_all.call_args.kwargs["filters"] == {"is_stock_item": 1, "disabled": 0}
+
+
+def test_a_retiring_item_keeps_its_usage_but_its_reorder_row_is_deleted(site):
+	site.frappe.get_all.return_value = [item("P1", is_purchase_item=0), item("P2")]
+	module.recompute_usage()
+	# 60 over 6 months is 10 a month, written to the Item as for any other.
+	assert written(site)["P1"] == {
+		"monthly_usage": 10,
+		"usage_from": date(2026, 5, 1),
+		"usage_updated_on": NOW,
+	}
+	warehouse, usages, retiring = site.reorder.call_args.args
+	assert (set(usages), retiring) == ({"P2"}, {"P1"})
+
+
+def test_an_item_past_its_end_of_life_is_left_alone(site):
+	site.frappe.get_all.return_value = [
+		item("P1", end_of_life=date(2026, 10, 18)),
+		item("P2", end_of_life=date(2026, 10, 19)),
+		item("P3", end_of_life="0000-00-00"),
+	]
+	module.recompute_usage()
+	# The End of Life of today counts as past, as in ERPNext. Only P3 is read, and it has no outflow.
+	assert written(site) == {}
+	assert set(site.reorder.call_args.args[1]) == {"P3"}
+
+
+def test_an_item_whose_end_of_life_is_ahead_is_kept(site):
+	site.frappe.get_all.return_value = [item("P1", end_of_life=date(2026, 10, 20))]
+	module.recompute_usage()
+	assert set(written(site)) == {"P1"}
+	assert set(site.reorder.call_args.args[1]) == {"P1"}

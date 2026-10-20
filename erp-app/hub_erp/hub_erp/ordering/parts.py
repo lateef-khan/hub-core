@@ -2,7 +2,9 @@
 """Reads what the order rule (`rule.py`) needs from the site: the parts of a Supplier Group, and the stock of every part.
 
 The parts are the enabled stock Items whose default supplier, in the Item Defaults table of the stock
-warehouse's company, is an enabled supplier of the group. Each part's order point and quantity are the
+warehouse's company, is an enabled supplier of the group. A retiring part (Allow Purchase off) and a part
+past its End of Life are left out: ERPNext refuses to put either on a Purchase Order, which would roll back the
+whole group's drafts (see `retiring/rule.py`). Each part's order point and quantity are the
 numbers in the Item's own Item Reorder row that the usage job keeps (`usage/reorder.py`): the row with request
 type Purchase and a warehouse inside the stock warehouse, the lowest `idx` first. A part without such a row
 has no shelf to order for, and is left out.
@@ -14,9 +16,11 @@ tree), so the shelves count as one.
 from dataclasses import replace
 
 import frappe
+from frappe.utils import getdate, nowdate
 
 from hub_erp.ordering.types.order_part import OrderPart
 from hub_erp.ordering.types.stock_levels import StockLevels
+from hub_erp.retiring.rule import is_orderable
 from hub_erp.usage.types.stock_warehouse import StockWarehouse
 
 ITEM = "Item"
@@ -29,6 +33,8 @@ SELECT
 	item.name AS item_code,
 	item.stock_uom AS stock_uom,
 	item.min_order_qty AS item_min_order_qty,
+	item.is_purchase_item AS is_purchase_item,
+	item.end_of_life AS end_of_life,
 	item_default.default_supplier AS supplier
 FROM `tabItem` item
 INNER JOIN `tabItem Default` item_default
@@ -88,7 +94,14 @@ GROUP BY line.item_code
 def read_parts(group: str, stock_warehouse: StockWarehouse) -> list[OrderPart]:
 	"""The parts of the group's suppliers that have an Item Reorder row to order for."""
 	place = {"lft": stock_warehouse.lft, "rgt": stock_warehouse.rgt}
-	rows = frappe.db.sql(PARTS_QUERY, {"company": stock_warehouse.company, "group": group}, as_dict=True)
+	today = getdate(nowdate())
+	rows = [
+		row
+		for row in frappe.db.sql(
+			PARTS_QUERY, {"company": stock_warehouse.company, "group": group}, as_dict=True
+		)
+		if is_orderable(row["is_purchase_item"], row["end_of_life"], today)
+	]
 	if not rows:
 		return []
 	reorder = {}

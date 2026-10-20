@@ -215,3 +215,29 @@ def test_an_item_with_no_shelf_keeps_its_rows(site):
 	assert module.sync_reorder_rows(STOCK, {"P1": USAGE}) == set()
 	site.frappe.db.set_value.assert_not_called()
 	site.frappe.db.delete.assert_not_called()
+
+
+def test_the_purchase_rows_of_a_retiring_item_in_the_stock_warehouse_are_deleted(site):
+	site.rows = [
+		row("R1", "P1", warehouse="Shelf A", level=60, qty=60, idx=1),
+		row("R2", "P1", warehouse="Shelf B", level=5, qty=5, idx=2),
+	]
+	assert module.sync_reorder_rows(STOCK, {}, {"P1"}) == {"P1"}
+	assert deleted(site) == ["R1", "R2"]
+	site.frappe.get_doc.assert_not_called()
+	site.frappe.db.set_value.assert_not_called()
+
+
+def test_a_retiring_item_keeps_the_rows_that_are_not_the_jobs(site):
+	site.rows = [
+		row("U1", "P1", warehouse="Far Shelf", group="Far Room", level=5, qty=5, idx=1),
+		row("U2", "P1", warehouse="Shelf A", kind="Material Issue", level=7, qty=7, idx=2),
+	]
+	assert module.sync_reorder_rows(STOCK, {}, {"P1"}) == set()
+	site.frappe.db.delete.assert_not_called()
+
+
+def test_a_retiring_item_with_no_row_gets_none_and_counts_as_unwritten(site):
+	site.item_defaults = [("P1", "Shelf A")]
+	assert module.sync_reorder_rows(STOCK, {}, {"P1"}) == set()
+	site.frappe.get_doc.assert_not_called()
