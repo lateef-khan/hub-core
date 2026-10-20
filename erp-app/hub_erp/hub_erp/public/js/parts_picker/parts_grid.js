@@ -1,9 +1,10 @@
 // License: MIT
 // PartsGrid drives one Frappe DataTable that shows parts as a tree:
 //
-// - On-demand rows. The server sends a "Loading..." row under each row that can open. A click on that row's arrow
-//   fetches what is under it (`get_children`) and swaps it in. DataTable has no event for opening a node, and draws
-//   an arrow only when child rows exist, so the grid listens for the click itself.
+// - On-demand rows. The server sends a "Loading..." row under each row that can open, after any rows already under
+//   it. A click on that row's arrow fetches what is under it (`get_children`) and swaps it in for the "Loading..."
+//   row. DataTable has no event for opening a node, and draws an arrow only when child rows exist, so the grid
+//   listens for the click itself.
 // - Open and closed nodes are kept, by row key, when the rows are swapped.
 // - Ticks are kept by part, in `Picks`. DataTable keeps a tick by row number and does not clear it when rows are
 //   swapped (`datatable.refresh`), so after any refresh a tick would sit on a different part. After each render
@@ -70,16 +71,26 @@ export class PartsGrid {
 		this.datatable.datamanager._filteredRows = undefined;
 	}
 
+	// The keys of the nodes that still have a "Loading..." row. That row is the node's last child: rows already
+	// under the node (an exploded sub-BOM) come before it.
+	unloaded_keys() {
+		return new Set(this.data.filter((row) => row.kind === PLACEHOLDER).map((row) => row.parent_key));
+	}
+
+	placeholder_index(key) {
+		return this.data.findIndex((row) => row.kind === PLACEHOLDER && row.parent_key === key);
+	}
+
 	is_unloaded(row_index) {
-		const next = this.data[row_index + 1];
-		return !!next && next.kind === PLACEHOLDER;
+		return this.placeholder_index(this.data[row_index].key) >= 0;
 	}
 
 	// Closes each node whose children are still a "Loading..." row. True when it closed one.
 	close_unloaded() {
+		const unloaded = this.unloaded_keys();
 		let changed = false;
 		for (const row of this.datatable.datamanager.rows) {
-			if (row.meta.isLeaf === false && !row.meta.isTreeNodeClose && this.is_unloaded(row.meta.rowIndex)) {
+			if (row.meta.isLeaf === false && !row.meta.isTreeNodeClose && unloaded.has(this.data[row.meta.rowIndex].key)) {
 				row.meta.isTreeNodeClose = true;
 				changed = true;
 			}
@@ -102,7 +113,7 @@ export class PartsGrid {
 
 	load(index) {
 		const node = this.data[index];
-		const placeholder = this.data[index + 1];
+		const placeholder = this.data[this.placeholder_index(node.key)];
 		if (this.loading.has(node.key)) return Promise.resolve();
 		this.loading.add(node.key);
 		const args = {
@@ -114,17 +125,17 @@ export class PartsGrid {
 			.xcall(CHILDREN_METHOD, args)
 			.then((children) => {
 				// The host may have drawn new rows while the call ran.
-				const at = this.data.findIndex((row) => row.key === node.key);
-				if (at < 0 || !this.is_unloaded(at)) return;
-				this.swap(at, children);
+				const at = this.placeholder_index(node.key);
+				if (at < 0) return;
+				this.swap(node.key, at, children);
 			})
 			.finally(() => this.loading.delete(node.key));
 	}
 
-	// Puts `children` in place of the "Loading..." row under row `index`, and opens that row.
-	swap(index, children) {
+	// Puts `children` in place of the "Loading..." row at `at`, and opens the node `key`.
+	swap(key, at, children) {
 		const data = this.data;
-		this.replace([...data.slice(0, index + 1), ...children, ...data.slice(index + 2)], data[index].key);
+		this.replace([...data.slice(0, at), ...children, ...data.slice(at + 1)], key);
 	}
 
 	// Redraws the table with `rows`, keeping what the user has set: open nodes, column filters, column widths,
@@ -154,10 +165,11 @@ export class PartsGrid {
 				}))
 			);
 			this.forget_filtered_rows();
+			const unloaded = this.unloaded_keys();
 			for (const row of manager.rows) {
 				if (row.meta.isLeaf !== false) continue;
 				const key = manager.data[row.meta.rowIndex].key;
-				row.meta.isTreeNodeClose = closed.has(key) ? closed.get(key) : this.is_unloaded(row.meta.rowIndex);
+				row.meta.isTreeNodeClose = closed.has(key) ? closed.get(key) : unloaded.has(key);
 			}
 			datatable.rowmanager.refreshRows();
 			if (filter_shown) columns.toggleFilter(true);

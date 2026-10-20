@@ -37,9 +37,11 @@ function source_text(source) {
 export class Tray {
 	// picks   Picks
 	// parent  the element the tray is added to
-	constructor({ picks, parent }) {
+	// active  () => whether the page shows the grid; the tray is hidden on other pages
+	constructor({ picks, parent, active = () => true }) {
 		this.picks = picks;
 		this.parent = parent;
+		this.active = active;
 		if (!document.getElementById(STYLE_ID)) {
 			const style = document.createElement("style");
 			style.id = STYLE_ID;
@@ -58,6 +60,7 @@ export class Tray {
 		this.element.addEventListener("click", (event) => this.on_click(event));
 		this.element.addEventListener("change", (event) => this.on_change(event));
 		picks.on((change) => this.on_picks(change));
+		frappe.router.on("change", () => this.render());
 		this.render();
 	}
 
@@ -80,12 +83,13 @@ export class Tray {
 
 	render() {
 		const picks = this.picks.list();
-		this.element.hidden = !picks.length || !!this.hidden_by_user;
+		const shown = picks.length > 0 && this.active();
+		this.element.hidden = !shown || !!this.hidden_by_user;
 		// Room beside the grid, so the tray does not cover its last columns.
 		const was_open = this.parent.classList.contains("parts-tray-open");
 		this.parent.classList.toggle("parts-tray-open", !this.element.hidden);
 		if (was_open === this.element.hidden) window.dispatchEvent(new Event("resize"));
-		this.toggle.hidden = !picks.length || !this.hidden_by_user;
+		this.toggle.hidden = !shown || !this.hidden_by_user;
 		this.toggle.textContent = __("Picked ({0})", [picks.length]);
 		this.element.innerHTML = `
 			<div class="parts-tray__head">

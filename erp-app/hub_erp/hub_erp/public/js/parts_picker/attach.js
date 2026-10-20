@@ -17,6 +17,12 @@ export function attach(report, options = {}) {
 	const { tray = true, orders = [] } = options;
 	let controller = report.parts_picker;
 	if (!controller) {
+		// `report` and its page are shared by every Query Report: the picker acts only while this report shows.
+		const name = report.report_name;
+		const active = () => {
+			const route = frappe.get_route();
+			return route[0] === "query-report" && route[1] === name;
+		};
 		const picks = new Picks();
 		const grid = new PartsGrid({
 			picks,
@@ -28,7 +34,7 @@ export function attach(report, options = {}) {
 		controller = {
 			picks,
 			grid,
-			tray: tray ? new Tray({ picks, parent: report.page.wrapper[0] }) : null,
+			tray: tray ? new Tray({ picks, parent: report.page.wrapper[0], active }) : null,
 			render: (datatable) => grid.render(datatable),
 		};
 		report.parts_picker = controller;
@@ -36,8 +42,8 @@ export function attach(report, options = {}) {
 		// the whole tree (no "Loading..." rows), so the places no longer match: export all of it.
 		const visible = report.get_validated_visible_indexes.bind(report);
 		report.get_validated_visible_indexes = () => {
-			visible();
-			return [];
+			const indexes = visible();
+			return active() ? [] : indexes;
 		};
 		if (report.datatable) controller.render(report.datatable);
 	}

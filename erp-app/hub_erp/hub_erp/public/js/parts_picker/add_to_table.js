@@ -11,14 +11,20 @@ const PARTY = { "Sales Order": { fieldname: "customer", label: "Customer" } };
 
 // Adds the picks to `frm`'s table, one at a time. The item goes in through ERPNext's own `item_code` trigger, so
 // the price, UOM and warehouse fill in as when a person types the part (the way Frappe's "Add Multiple" does).
-// A part on one row of the table has its quantity set; a part on two rows or more is left alone, and named.
+// A part on one row of the table has its UOM and quantity set; a part on two rows or more is left alone, and named.
+// The quantity is in the part's stock UOM (the tray's UOM), so the row's UOM is set to it before the quantity: the
+// item trigger puts the Item's Sales UOM or Purchase UOM on the row.
 export function add_to_table(frm, picks, options = {}) {
-	const { table_field = "items", item_field = "item_code", qty_field = "qty" } = options;
+	const { table_field = "items", item_field = "item_code", qty_field = "qty", uom_field = "uom" } = options;
 	const grid = frm.fields_dict[table_field].grid;
 	const crowded = [];
 	let added = 0;
 	const show_progress = picks.length >= PROGRESS_FROM;
 
+	const set_qty = (row, pick) =>
+		(pick.stock_uom ? frappe.model.set_value(row.doctype, row.name, uom_field, pick.stock_uom) : Promise.resolve()).then(
+			() => frappe.model.set_value(row.doctype, row.name, qty_field, pick.qty)
+		);
 	const rows_of = (item_code) => (frm.doc[table_field] || []).filter((row) => row[item_field] === item_code);
 	const tasks = picks.map((pick, index) => () => {
 		show_progress && frappe.show_progress(__("Adding parts"), index + 1, picks.length, pick.item_code, true);
@@ -29,7 +35,7 @@ export function add_to_table(frm, picks, options = {}) {
 		}
 		if (rows.length === 1) {
 			added++;
-			return frappe.model.set_value(rows[0].doctype, rows[0].name, qty_field, pick.qty);
+			return set_qty(rows[0], pick);
 		}
 		// A new document starts with one empty row; use it before making another.
 		let row = (frm.doc[table_field] || []).find((candidate) => !candidate[item_field]);
@@ -41,7 +47,7 @@ export function add_to_table(frm, picks, options = {}) {
 		added++;
 		return ready
 			.then(() => frappe.model.set_value(row.doctype, row.name, item_field, pick.item_code))
-			.then(() => frappe.model.set_value(row.doctype, row.name, qty_field, pick.qty));
+			.then(() => set_qty(row, pick));
 	});
 
 	return frappe.run_serially(tasks).then(() => {
