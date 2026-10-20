@@ -12,8 +12,9 @@ from hub_erp.service.coverage import item_values, restamp
 class WarrantyCoverage(Document):
 	"""One unit's coverage: parts until one date, labor until another, from one source.
 
-	Submit makes it active; cancel voids it, with a reason. Nothing is deleted. The unit's Serial No keeps a
-	copy of the latest end date (`coverage.restamp`)."""
+	Submit makes it active; cancel voids it, with a reason. A submitted coverage is never deleted. A draft is
+	deleted when its source is cancelled or its plan line refunded (`coverage.void_by_source`); Frappe keeps it
+	in Deleted Document. The unit's Serial No keeps a copy of the latest end date (`coverage.restamp`)."""
 
 	def validate(self):
 		self.fill_end_dates()
