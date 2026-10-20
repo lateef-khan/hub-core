@@ -23,11 +23,9 @@ def line(
 	)
 
 
-def order(*lines, before=None):
+def order(*lines, name="SO-MINE"):
 	fields = {"items": list(lines)}
-	return SimpleNamespace(
-		get=lambda name, default=None: fields.get(name, default), get_doc_before_save=lambda: before
-	)
+	return SimpleNamespace(name=name, get=lambda field, default=None: fields.get(field, default))
 
 
 @pytest.fixture
@@ -40,6 +38,8 @@ def site():
 			"P2": {"is_purchase_item": 1, "is_stock_item": 1},
 		},
 		bins=[SimpleNamespace(item_code="P1", warehouse="Shelf A", actual_qty=10, reserved_qty=4)],
+		order_rows=[],
+		order_status={},
 	)
 
 	def get_all(doctype, filters=None, **_kwargs):
@@ -50,6 +50,21 @@ def site():
 				if name in filters["name"][1]
 				and flags["is_purchase_item"] == filters["is_purchase_item"]
 				and flags["is_stock_item"] == filters["is_stock_item"]
+			]
+		if doctype == "Sales Order Item":
+			return [
+				row
+				for row in state.order_rows
+				if row.parent != filters["parent"][1]
+				and row.item_code in filters["item_code"][1]
+				and row.warehouse in filters["warehouse"][1]
+				and row.delivered_by_supplier == filters["delivered_by_supplier"]
+			]
+		if doctype == "Sales Order":
+			return [
+				name
+				for name in filters["name"][1]
+				if state.order_status[name] not in filters["status"][1]
 			]
 		return [row for row in state.bins if row.item_code in filters["item_code"][1]]
 
@@ -120,46 +135,73 @@ def test_a_fraction_of_a_unit_is_shown_as_it_is(site):
 	)
 
 
+def saved_row(parent, qty, delivered=0, drop_ship=0):
+	return SimpleNamespace(
+		parent=parent,
+		item_code="P1",
+		warehouse="Shelf A",
+		qty=qty,
+		delivered_qty=delivered,
+		conversion_factor=1,
+		delivered_by_supplier=drop_ship,
+	)
+
+
 @pytest.fixture
 def submitted(site):
-	"""The site, where a submitted order already reserves 3 of the 4 + 3 = 7 reserved P1: 10 - 7 = 3 free, so
-	the order may hold 3 + 3 = 6."""
+	"""The site, where SO-MINE reserves 3 P1 of the Bin's 4 + 3 = 7 reserved: 10 - 7 = 3 free, so SO-MINE may
+	hold 3 + 3 = 6. SO-OTHER reserves the other 4. A closed order and a drop-shipped line reserve nothing.
+	Update Items has written SO-MINE's new rows when the hook runs, but not yet the Bin."""
 	site.bins[0].reserved_qty = 7
-	return order(line(1, "P1", 3))
+	site.order_status = {"SO-OTHER": "To Deliver and Bill", "SO-CLOSED": "Closed"}
+
+	def update(*lines):
+		site.order_rows = [
+			saved_row("SO-OTHER", 4),
+			saved_row("SO-CLOSED", 9),
+			*(saved_row("SO-MINE", row.qty, row.delivered_qty) for row in lines),
+		]
+		module.refuse_added_retiring_parts_beyond_stock(order(*lines))
+
+	return update
 
 
-def updated(site, doc):
+def updated(site, update, *lines):
 	with pytest.raises(RuntimeError):
-		module.refuse_added_retiring_parts_beyond_stock(doc)
+		update(*lines)
 	return site.frappe.throw.call_args.args[0]
 
 
 def test_update_items_may_raise_a_line_up_to_the_free_stock(site, submitted):
-	module.refuse_added_retiring_parts_beyond_stock(order(line(1, "P1", 6), before=submitted))
+	submitted(line(1, "P1", 6))
 	site.frappe.throw.assert_not_called()
 
 
 def test_update_items_refuses_a_line_raised_past_the_free_stock(site, submitted):
-	message = updated(site, order(line(1, "P1", 7), before=submitted))
+	message = updated(site, submitted, line(1, "P1", 7))
 	assert "Row 1: 7 ordered, 6 available in Shelf A." in message
 
 
 def test_update_items_refuses_a_new_row_past_the_free_stock(site, submitted):
-	message = updated(site, order(line(1, "P1", 3), line(2, "P1", 4), before=submitted))
+	message = updated(site, submitted, line(1, "P1", 3), line(2, "P1", 4))
 	assert "Row 1, 2: 7 ordered, 6 available in Shelf A." in message
 
 
 def test_update_items_passes_a_lowered_or_unchanged_line_when_the_stock_is_oversold(site, submitted):
 	# 2 on hand - 7 reserved: nothing is free, but the order keeps what it holds.
 	site.bins[0].actual_qty = 2
-	module.refuse_added_retiring_parts_beyond_stock(order(line(1, "P1", 3), before=submitted))
-	module.refuse_added_retiring_parts_beyond_stock(order(line(1, "P1", 2), before=submitted))
+	submitted(line(1, "P1", 3))
+	submitted(line(1, "P1", 2))
 	site.frappe.throw.assert_not_called()
 
 
-def test_update_items_counts_only_what_is_not_yet_delivered(site):
-	# 2 of the 5 are delivered: the order reserves 3 of the 4 + 3 = 7, and 3 are free. 9 - 2 = 7 > 6.
-	site.bins[0].reserved_qty = 7
-	before = order(line(1, "P1", 5, delivered=2))
-	module.refuse_added_retiring_parts_beyond_stock(order(line(1, "P1", 8, delivered=2), before=before))
-	assert "7 ordered, 6 available" in updated(site, order(line(1, "P1", 9, delivered=2), before=before))
+def test_update_items_counts_only_what_is_not_yet_delivered(site, submitted):
+	# SO-OTHER has 6, 2 of them delivered: it still reserves 4, so SO-MINE may hold 6. 9 - 2 = 7 > 6.
+	site.order_status["SO-OTHER"] = "To Deliver and Bill"
+
+	def update(*lines):
+		site.order_rows = [saved_row("SO-OTHER", 6, delivered=2), *(saved_row("SO-MINE", r.qty) for r in lines)]
+		module.refuse_added_retiring_parts_beyond_stock(order(*lines))
+
+	update(line(1, "P1", 8, delivered=2))
+	assert "7 ordered, 6 available" in updated(site, update, line(1, "P1", 9, delivered=2))

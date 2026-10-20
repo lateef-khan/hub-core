@@ -18,6 +18,10 @@ from hub_erp.retiring.types.shortfall import Shortfall
 
 ITEM = "Item"
 BIN = "Bin"
+SALES_ORDER = "Sales Order"
+SALES_ORDER_ITEM = "Sales Order Item"
+# The statuses in which ERPNext stops counting a Sales Order in the Bin's `reserved_qty`.
+NOT_RESERVING = ("Closed", "On Hold")
 
 
 def refuse_retiring_parts_beyond_stock(doc, method=None) -> None:
@@ -33,17 +37,17 @@ def refuse_added_retiring_parts_beyond_stock(doc, method=None) -> None:
 	"""The `before_update_after_submit` hook of Sales Order (ERPNext's Update Items): throws when the lines take
 	more of a retiring part than is free, plus what the order already reserves.
 
-	The Bin's `reserved_qty` holds the order's own undelivered quantity from before the save, so that quantity
-	is free for the order. A lowered or unchanged line always passes."""
+	Update Items writes the new rows to the database before this save, and updates the Bin after it. So neither
+	the saved order nor its rows hold the old quantity, but the Bin's `reserved_qty` does: what the order
+	reserves is the Bin's `reserved_qty` minus what the other orders reserve. A lowered or unchanged line
+	always passes."""
 	lines = _retiring_lines(doc, _undelivered_quantity)
 	if not lines:
 		return
-	free = _free_stock(lines)
-	reserved = _reserved_by(doc.get_doc_before_save())
-	available = {
-		pair: max(free.get(pair, 0.0), 0.0) + reserved.get(pair, 0.0)
-		for pair in {(line.item_code, line.warehouse) for line in lines}
-	}
+	others = _reserved_by_other_orders(doc.name, lines)
+	available = {}
+	for pair, (actual, reserved) in _bins(lines).items():
+		available[pair] = max(actual - reserved, 0.0) + reserved - others.get(pair, 0.0)
 	_refuse_shortfalls(lines, available)
 
 
@@ -93,15 +97,8 @@ def _undelivered_quantity(row) -> float:
 	return max(flt(row.qty) - flt(row.delivered_qty), 0.0) * flt(row.conversion_factor or 1)
 
 
-def _reserved_by(doc) -> dict[tuple[str, str], float]:
-	reserved: dict[tuple[str, str], float] = {}
-	for row in _stock_rows(doc):
-		pair = (row.item_code, row.warehouse)
-		reserved[pair] = reserved.get(pair, 0.0) + _undelivered_quantity(row)
-	return reserved
-
-
-def _free_stock(lines: list[OrderLine]) -> dict[tuple[str, str], float]:
+def _bins(lines: list[OrderLine]) -> dict[tuple[str, str], tuple[float, float]]:
+	"""The Bin's `actual_qty` and `reserved_qty` of each part and warehouse."""
 	bins = frappe.get_all(
 		BIN,
 		filters={
@@ -110,7 +107,43 @@ def _free_stock(lines: list[OrderLine]) -> dict[tuple[str, str], float]:
 		},
 		fields=["item_code", "warehouse", "actual_qty", "reserved_qty"],
 	)
-	return {(row.item_code, row.warehouse): flt(row.actual_qty) - flt(row.reserved_qty) for row in bins}
+	return {(row.item_code, row.warehouse): (flt(row.actual_qty), flt(row.reserved_qty)) for row in bins}
+
+
+def _reserved_by_other_orders(name: str, lines: list[OrderLine]) -> dict[tuple[str, str], float]:
+	"""The undelivered stock quantity of each part and warehouse on the other submitted Sales Orders that
+	ERPNext counts in the Bin's `reserved_qty`."""
+	rows = frappe.get_all(
+		SALES_ORDER_ITEM,
+		filters={
+			"parenttype": SALES_ORDER,
+			"parent": ["!=", name],
+			"docstatus": 1,
+			"item_code": ["in", sorted({line.item_code for line in lines})],
+			"warehouse": ["in", sorted({line.warehouse for line in lines})],
+			"delivered_by_supplier": 0,
+		},
+		fields=["parent", "item_code", "warehouse", "qty", "delivered_qty", "conversion_factor"],
+	)
+	if not rows:
+		return {}
+	reserving = set(
+		frappe.get_all(
+			SALES_ORDER,
+			filters={"name": ["in", sorted({row.parent for row in rows})], "status": ["not in", NOT_RESERVING]},
+			pluck="name",
+		)
+	)
+	reserved: dict[tuple[str, str], float] = {}
+	for row in rows:
+		if row.parent in reserving:
+			pair = (row.item_code, row.warehouse)
+			reserved[pair] = reserved.get(pair, 0.0) + _undelivered_quantity(row)
+	return reserved
+
+
+def _free_stock(lines: list[OrderLine]) -> dict[tuple[str, str], float]:
+	return {pair: actual - reserved for pair, (actual, reserved) in _bins(lines).items()}
 
 
 def _message(short: list[Shortfall]) -> str:
