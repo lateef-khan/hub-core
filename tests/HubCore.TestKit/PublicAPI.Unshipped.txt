@@ -6,7 +6,7 @@ HubCore.TestKit.AnsweringHandler.Requests.get -> System.Collections.Generic.List
 HubCore.TestKit.CapturingLogger<T>
 HubCore.TestKit.CapturingLogger<T>.BeginScope<TState>(TState state) -> System.IDisposable?
 HubCore.TestKit.CapturingLogger<T>.CapturingLogger() -> void
-HubCore.TestKit.CapturingLogger<T>.Entries.get -> System.Collections.Generic.List<(Microsoft.Extensions.Logging.LogLevel Level, string! Message, System.Exception? Exception)>!
+HubCore.TestKit.CapturingLogger<T>.Entries.get -> System.Collections.Generic.IReadOnlyList<(Microsoft.Extensions.Logging.LogLevel Level, string! Message, System.Exception? Exception)>!
 HubCore.TestKit.CapturingLogger<T>.IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) -> bool
 HubCore.TestKit.CapturingLogger<T>.Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, System.Exception? exception, System.Func<TState, System.Exception?, string!>! formatter) -> void
 HubCore.TestKit.CapturingLoggerProvider
