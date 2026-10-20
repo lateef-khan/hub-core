@@ -275,6 +275,7 @@ class DyacoNo:
 		"""`line` is the BOM Item row as a dict, custom fields too."""
 		return value in [number.strip() for number in (line.get("dyaco_no") or "").split(",")]
 
+
 dyaco_no = DyacoNo()
 
 # hooks.py

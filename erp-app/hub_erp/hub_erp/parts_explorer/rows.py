@@ -176,10 +176,15 @@ def _bom_rows(
 			line_values=values,
 		)
 		below: list[Row] = []
-		if explode and row.bom and len(path) < MAX_DEPTH and row.bom not in path:
-			if frappe.has_permission(BOM, "read", doc=row.bom):
-				sub_multiplier = stock_qty / read_bom_quantity(row.bom)
-				below = _bom_rows(scope, row.bom, indent + 1, key, sub_multiplier, (*path, row.bom), explode)
+		if (
+			explode
+			and row.bom
+			and len(path) < MAX_DEPTH
+			and row.bom not in path
+			and frappe.has_permission(BOM, "read", doc=row.bom)
+		):
+			sub_multiplier = stock_qty / read_bom_quantity(row.bom)
+			below = _bom_rows(scope, row.bom, indent + 1, key, sub_multiplier, (*path, row.bom), explode)
 		if below or _passes(scope, item, line, values):
 			rows += [row, *below]
 	return rows

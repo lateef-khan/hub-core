@@ -9,6 +9,7 @@ Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 Everything the tests make is rolled back at the end.
 """
 
+import json
 import unittest
 from unittest import mock
 
@@ -285,7 +286,7 @@ class TestPartsExplorerLive(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 	def test_the_api_takes_the_filters_as_json_text_like_the_browser_sends_them(self):
-		found = api.get_rows('{"bom": "%s", "warehouse": "%s"}' % (self.m1_bom, SHELF))
+		found = api.get_rows(json.dumps({"bom": self.m1_bom, "warehouse": SHELF}))
 		assert [(row["item_code"], row["indent"]) for row in found][:3] == [
 			("PX-BOLT", 0),
 			("PX-NUT", 0),
