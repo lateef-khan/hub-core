@@ -28,7 +28,6 @@ ITEM_ANCHOR = "reorder_levels"
 CONTACT = "Contact"
 PURCHASE_ORDER = "Purchase Order"
 BLANK_TEMPLATE_URL = "/assets/hub_erp/files/po_excel_blank.xlsx"
-LATER_RELEASE = "The job that uses this comes in a later release."
 
 
 def apply_custom_fields() -> None:
@@ -90,7 +89,7 @@ def supplier_group_fields() -> list[dict]:
 			"fieldtype": "Date",
 			"label": "Last Order Date",
 			"read_only": 1,
-			"description": "Set when the purchase orders for the group are made. " + LATER_RELEASE,
+			"description": "Set when the draft purchase orders for the group are made, by the daily job or by Make drafts now.",
 		},
 		{
 			"fieldname": "next_order_date",

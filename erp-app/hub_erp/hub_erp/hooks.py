@@ -75,6 +75,7 @@ doc_events = {
 doctype_js = {
 	"Purchase Order": "public/js/purchase_order.js",
 	"Buying Settings": "public/js/buying_settings.js",
+	"Supplier Group": "public/js/supplier_group.js",
 	"Supplier Quotation": "public/js/supplier_quotation.js",
 }
 doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
@@ -111,7 +112,11 @@ after_migrate = [
 
 # The usage job (usage/) writes each stock item's monthly usage and reorder level from the Stock Ledger once a
 # day. Buying Settings has a "Recompute usage" button that runs the same function in the background.
-scheduler_events = {"daily": ["hub_erp.usage.job.recompute_usage"]}
+#
+# The ordering job (ordering/) makes the draft Purchase Orders of each Supplier Group whose next order date has
+# come, from the Item Reorder rows the usage job keeps. The "Make drafts now" button on Supplier Group runs
+# it for one group in the background.
+scheduler_events = {"daily": ["hub_erp.usage.job.recompute_usage", "hub_erp.ordering.job.make_due_drafts"]}
 
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the
 # Hub's icons (app_drawer/). `boot_session` brands the boot's `app_data`; the override brands `get_apps`

@@ -1,8 +1,8 @@
 # License: MIT
 """The "Draft Purchase Orders Ready" Notification, made once by `apply.apply_purchasing`.
 
-The job that makes a Supplier Group's draft Purchase Orders will set the group's `last_order_date` when it is
-done. This Notification fires on that change: the users with the buyers' role get a bell entry (and an email)
+The ordering job (`ordering/job.py`) sets a Supplier Group's `last_order_date` when it has made the group's draft
+Purchase Orders. This Notification fires on that change: the users with the buyers' role get a bell entry (and an email)
 that points to the group's draft Purchase Orders. It is the ordinary Frappe Notification, not a standard one, so
 users change it in the Notification list at any time: who gets it, the text, the bell or the email, the CC.
 
@@ -11,7 +11,7 @@ records it, so a Notification a user edited, renamed or deleted is never made or
 
 It needs the site's outgoing Email Account, which the front door email setup (`front_door/email.py`) already
 makes; with none, Frappe's email step fails first and skips both the email and the bell. The link filters on
-Purchase Order's own `supplier_group` field, which the later draft-PO job (H6/H7) sets on the drafts it makes.
+Purchase Order's own `supplier_group` field, which the ordering job sets on the drafts it makes.
 """
 
 import frappe
