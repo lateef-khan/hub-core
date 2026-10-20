@@ -6,13 +6,15 @@ the person chose what to do about the lines that need it (`decision`). Apply the
 the PI is for (the Supplier Quotation's `purchase_order`, a draft):
 
 - writes each accepted price as a new dated Item Price (pi_prices.py);
-- sets the PO line's quantity and rate to the accepted ones, and adds or removes the lines the person said to;
+- sets the PO lines' rate, and quantity, to the accepted ones, and adds or removes the items the person said to.
+  As in the check, all the lines of one item are one group: an accepted quantity is the item's total, on one
+  PO line;
 - points each PO line to its PI line (`supplier_quotation` and `supplier_quotation_item`), and writes the PI's
   number and date in the PO's `order_confirmation_no` and `order_confirmation_date`;
 - submits the PO (Confirmed) when every line is settled.
 
-Apply refuses while any line says "Ask supplier". A line that needs a decision and has none is left as it
-is, and the PO stays a draft: choose, and press Apply again. Pressing it again is safe: it writes nothing
+Apply refuses while any line says "Ask supplier". An item with a line that needs a decision and has none is
+left as it is, and the PO stays a draft: choose, and press Apply again. Pressing it again is safe: it writes nothing
 twice. Everything runs in one request, so a refusal part-way leaves no change behind. The Supplier
 Quotation itself is not changed, and may be a draft or submitted.
 
@@ -58,39 +60,61 @@ def _apply(sq) -> dict:
 	price_list = price_list_for(sq.supplier)
 	check_price_list(price_list, sq.currency)
 	note = frappe._("PI {0} ({1})").format(sq.quotation_number, sq.name)
-	free_rows: dict[str, list] = {}
+	# The check counts an item's PI lines, and its PO lines, as one: so does Apply.
+	pi_groups: dict[str, list[PiLine]] = {}
+	for line in lines:
+		pi_groups.setdefault(line.item_code, []).append(line)
+	po_groups: dict[str, list] = {}
 	for row in po.get(PO_ITEMS):
-		free_rows.setdefault(row.item_code, []).append(row)
-	pi_lines = set(actions)
+		po_groups.setdefault(row.item_code, []).append(row)
 
 	prices = changed = 0
 	open_items = []
-	# Open lines hold their PO lines first and lines to remove take theirs last, so no line takes another's.
-	order = {Action.OPEN: 0, Action.REMOVE: 2}
-	for line in sorted(lines, key=lambda line: order.get(actions[line.name], 1)):
-		action = actions[line.name]
-		if action is Action.OPEN:
-			# Holds its PO line for this run, unlinked: ERPNext refuses a link to a PI line of another rate.
-			open_items.append(line.item_code)
-			_take_row(free_rows, line, pi_lines, claim_free=True)
+	for item_code, group in pi_groups.items():
+		group_actions = {actions[line.name] for line in group}
+		rows = po_groups.pop(item_code, [])
+		if Action.OPEN in group_actions:
+			# Its PO lines stay as they are, unlinked: ERPNext refuses a link to a PI line of another rate.
+			open_items.append(item_code)
 			continue
-		row = _po_row(po, free_rows, line, action, pi_lines)
-		if action is Action.REMOVE:
-			if row is not None:
+		if Action.REMOVE in group_actions:
+			for row in rows:
 				po.remove(row)
-				changed += 1
+			changed += len(rows)
 			continue
-		before = (row.qty, row.rate)
-		if action in (Action.ACCEPT, Action.ADD):
-			row.qty = line.qty
-		if line.rate:
-			prices += record_price(line, sq.supplier, price_list, pi_date, note)
-			row.price_list_rate = row.rate = line.rate
-		_link(row, sq, line)
-		changed += (row.qty, row.rate) != before
+		before = {id(row): (row.qty, row.rate) for row in rows}
+		if not rows and Action.ADD in group_actions:
+			rows = [_add_row(po, group[0])]
+		elif not rows:
+			raise PiApplyError(
+				frappe._("{0} is not on Purchase Order {1} any more. Run the check again.").format(
+					item_code, po.name
+				)
+			)
+		for line in group:
+			for row in rows:
+				_check_unit(row, line)
+		qty = sum(line.qty for line in group)
+		if group_actions & {Action.ACCEPT, Action.ADD} and qty != sum(row.qty for row in rows):
+			# The accepted total goes on one PO line, and the item's other PO lines go.
+			for row in rows[1:]:
+				po.remove(row)
+			changed += len(rows) - 1
+			rows = rows[:1]
+			rows[0].qty = qty
+		linked = group[0]
+		for line in group:
+			if line.rate:
+				prices += record_price(line, sq.supplier, price_list, pi_date, note)
+				linked = line
+		for row in rows:
+			if linked.rate:
+				row.price_list_rate = row.rate = linked.rate
+			_link(row, sq, linked)
+		changed += sum((row.qty, row.rate) != before.get(id(row)) for row in rows)
 
 	# A PO line the PI has no line for is still waiting for one.
-	open_items += [row.item_code for rows in free_rows.values() for row in rows]
+	open_items += [item_code for item_code in po_groups]
 	confirmed = not open_items
 	if confirmed and not po.get(PO_ITEMS):
 		raise PiApplyError(
@@ -127,48 +151,20 @@ def _draft_po(sq):
 	return po
 
 
-def _po_row(po, free_rows: dict[str, list], line: PiLine, action: Action, pi_lines: set[str]):
-	"""The PO line a PI line is for (see `_take_row`), else for a line to add a new one. A line to remove
-	takes only a line of the quantity the check found on the PO; None: there is none left to remove."""
-	if action is Action.ADD:
-		row = _take_row(free_rows, line, pi_lines, claim_free=False)
-		if row is None:
-			row = po.append(
-				PO_ITEMS, {"item_code": line.item_code, "uom": line.uom, "schedule_date": po.schedule_date}
-			)
-		return row
-	row = _take_row(free_rows, line, pi_lines, claim_free=True, exact_qty=action is Action.REMOVE)
-	if row is None and action is Action.REMOVE:
-		frappe.msgprint(
-			frappe._(
-				"Nothing removed for {0}: Purchase Order {1} has no line of it with quantity {2} left."
-			).format(line.item_code, po.name, line.po_qty)
-		)
-	elif row is None:
+def _add_row(po, line: PiLine):
+	return po.append(
+		PO_ITEMS, {"item_code": line.item_code, "uom": line.uom, "schedule_date": po.schedule_date}
+	)
+
+
+def _check_unit(row, line: PiLine) -> None:
+	"""ERPNext links a PO line only to a PI line in the same unit, and Apply converts no quantity or price."""
+	if row.uom != line.uom:
 		raise PiApplyError(
-			frappe._("{0} is not on Purchase Order {1} any more. Run the check again.").format(
-				line.item_code, po.name
-			)
+			frappe._(
+				"{0} is in {1} on the PI and in {2} on the Purchase Order. Put the PI line in {2}, then apply."
+			).format(line.item_code, line.uom, row.uom)
 		)
-	return row
-
-
-def _take_row(
-	free_rows: dict[str, list], line: PiLine, pi_lines: set[str], claim_free: bool, exact_qty: bool = False
-):
-	"""The PO line an earlier Apply linked to `line`, else with `claim_free` the next line of the same item
-	that no line of this PI is linked to: one of the quantity the check found (`po_qty`) first, and with
-	`exact_qty` only such a one. None if there is none."""
-	rows = free_rows.get(line.item_code) or []
-	row = next((row for row in rows if row.get("supplier_quotation_item") == line.name), None)
-	if row is None and claim_free:
-		unclaimed = [row for row in rows if row.get("supplier_quotation_item") not in pi_lines]
-		row = next((row for row in unclaimed if row.qty == line.po_qty), None)
-		if row is None and not exact_qty:
-			row = next(iter(unclaimed), None)
-	if row is not None:
-		rows.remove(row)
-	return row
 
 
 def _link(row, sq, line: PiLine) -> None:
