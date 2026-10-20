@@ -71,6 +71,7 @@ doc_events = {
 		"before_validate": "hub_erp.supplier_pi.quotation.before_validate",
 		"validate": "hub_erp.supplier_pi.quotation.validate",
 	},
+	"*": {"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit"},
 }
 
 # Purchasing (purchasing/): the Supplier Quotation form gets an "Apply" button for a supplier's PI, the
@@ -103,6 +104,7 @@ after_install = [
 	"hub_erp.purchasing.apply.apply_purchasing",
 	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
+	"hub_erp.service.agent_access.apply.apply_agent_access",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -110,6 +112,7 @@ after_migrate = [
 	"hub_erp.purchasing.apply.apply_purchasing",
 	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
+	"hub_erp.service.agent_access.apply.apply_agent_access",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
 
@@ -117,6 +120,11 @@ after_migrate = [
 # supplier invoice, checked on every save against the price list and the PO. `before_validate` fills a line's
 # Item from the supplier part number; `validate` runs after ERPNext's own and checks the lines. The custom
 # fields are made by the `after_install` and `after_migrate` hooks above.
+
+# The AI agent (service/agent_access/) is its own user with the role `Hub Agent`, which may open drafts and never
+# submit, cancel or delete. The `after_install` and `after_migrate` hooks above set up its role, rights, user and
+# review Workflows. The `"*"` `validate` hook keeps it out of a record a person has taken over: Frappe reads a
+# Workflow state's "Only Allow Edit For" only in the browser.
 
 # A retiring part is an Item with Allow Purchase off (retiring/). The Item `validate` hook above warns when
 # Purchase Orders for it are still open. The Sales Order `validate` hook refuses a line beyond the part's
