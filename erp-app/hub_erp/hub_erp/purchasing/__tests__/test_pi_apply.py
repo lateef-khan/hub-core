@@ -262,134 +262,20 @@ def test_a_remove_line_added_to_the_pi_after_an_apply_removes_its_po_line_on_the
 	assert result["confirmed"] is True
 
 
-def belt_twice(site):
-	"""The PO has BELT-9 on two lines: X of 5 and Y of 1, so 6 in all."""
-	site.po.items.insert(2, Row(item_code="BELT-9", qty=1, rate=4.0, price_list_rate=4.0))
-
-
-def test_remove_from_po_removes_every_po_line_of_the_item(site):
-	belt_twice(site)
-	sq = pi(
-		[
-			pi_row("r1", "MOTOR-1", 10, 10.0, 10, 10.0, "Match"),
-			pi_row("r3", "DECK-3", 2, 50.0, 2, 50.0, "Match"),
-			pi_row("r2", "BELT-9", 0, 0, 6, 4.0, "Missing on PI", "Remove from PO"),
-		]
-	)
-	result = apply(sq)
-	assert [row.item_code for row in site.po.items] == ["MOTOR-1", "DECK-3"]
-	assert result == {"prices": 1, "lines": 2, "open": [], "confirmed": True}
-
-
-def test_a_matching_pi_line_puts_the_items_po_total_on_one_po_line(site):
-	belt_twice(site)
-	sq = pi(
-		[
-			pi_row("r1", "MOTOR-1", 10, 10.0, 10, 10.0, "Match"),
-			pi_row("r2", "BELT-9", 6, 4.0, 6, 4.0, "Match"),
-			pi_row("r3", "DECK-3", 2, 50.0, 2, 50.0, "Match"),
-		]
-	)
-	result = apply(sq)
-	assert [(row.item_code, row.qty, row.rate, row.supplier_quotation_item) for row in site.po.items] == [
-		("MOTOR-1", 10, 10.0, "r1"),
-		("BELT-9", 6, 4.0, "r2"),
-		("DECK-3", 2, 50.0, "r3"),
-	]
-	assert result == {"prices": 1, "lines": 2, "open": [], "confirmed": True}
-	site.po.submit.assert_called_once()
-
-
-def test_an_accepted_quantity_is_the_items_total_on_one_po_line(site):
-	belt_twice(site)
-	sq = pi(
-		[
-			pi_row("r1", "MOTOR-1", 10, 10.0, 10, 10.0, "Match"),
-			pi_row("r2", "BELT-9", 7, 4.0, 6, 4.0, "Qty differs from the PO", "Accept"),
-			pi_row("r3", "DECK-3", 2, 50.0, 2, 50.0, "Match"),
-		]
-	)
-	result = apply(sq)
-	assert [(row.item_code, row.qty) for row in site.po.items] == [
-		("MOTOR-1", 10),
-		("BELT-9", 7),
-		("DECK-3", 2),
-	]
-	assert site.po.items[1].supplier_quotation_item == "r2"
-	assert result == {"prices": 1, "lines": 2, "open": [], "confirmed": True}
-	assert apply(sq)["lines"] == 0
-
-
-def test_two_pi_lines_of_an_item_on_one_po_line_settle_it(site):
-	sq = pi(
-		[
-			pi_row("r1", "MOTOR-1", 10, 10.0, 10, 10.0, "Match"),
-			pi_row("r2", "BELT-9", 4, 4.0, 5, 4.0, "Match"),
-			pi_row("r3", "BELT-9", 1, 4.0, 5, 4.0, "Match"),
-			pi_row("r4", "DECK-3", 2, 50.0, 2, 50.0, "Match"),
-		]
-	)
-	result = apply(sq)
-	assert [(row.item_code, row.qty, row.rate) for row in site.po.items] == [
-		("MOTOR-1", 10, 10.0),
-		("BELT-9", 5, 4.0),
-		("DECK-3", 2, 50.0),
-	]
-	assert result["confirmed"] is True
-
-
-@pytest.mark.parametrize(
-	("first", "second", "rates"),
-	[
-		(
-			("r2", "BELT-9", 5, 10.0, 6, 10.0, "Match"),
-			("r3", "BELT-9", 1, 10.2, 6, 10.0, "Price within tolerance"),
-			"10.0, 10.2",
-		),
-		(
-			("r2", "BELT-9", 5, 10.0, 6, 10.0, "Qty differs from the PO", "Accept"),
-			("r3", "BELT-9", 2, 11.0, 6, 10.0, "Qty differs from the PO", "Accept"),
-			"10.0, 11.0",
-		),
-	],
-)
-def test_pi_lines_of_one_item_at_different_prices_are_refused_before_any_price_is_written(
-	site, first, second, rates
-):
-	sq = pi(
-		[
-			pi_row("r1", "MOTOR-1", 10, 11.0, 10, 10.0, "Price over tolerance", "Accept"),
-			pi_row(*first),
-			pi_row(*second),
-		]
-	)
-	with pytest.raises(module.PiApplyError, match=f"The PI lines of BELT-9 have different prices: {rates}"):
+@pytest.mark.parametrize("on_po", [True, False])
+def test_an_item_on_two_lines_is_refused_before_anything_is_written(site, on_po):
+	sq = settled_pi()
+	if on_po:
+		site.po.items.insert(2, Row(item_code="BELT-9", qty=1, rate=4.0, price_list_rate=4.0))
+		where = "Purchase Order PUR-ORD-1"
+	else:
+		sq.items.insert(2, pi_row("r4", "BELT-9", 1, 4.0, 5, 4.0, "Match"))
+		where = "the PI"
+	with pytest.raises(module.PiApplyError, match=f"BELT-9 is on more than one line of {where}"):
 		apply(sq)
 	site.record_price.assert_not_called()
 	site.po.save.assert_not_called()
 	site.po.submit.assert_not_called()
-
-
-def test_an_undecided_line_holds_every_po_line_of_its_item_unlinked(site):
-	belt_twice(site)
-	sq = pi(
-		[
-			pi_row("r1", "MOTOR-1", 10, 10.0, 10, 10.0, "Match"),
-			pi_row("r2", "BELT-9", 6, 5.0, 6, 4.0, "Price over tolerance"),
-			pi_row("r3", "DECK-3", 2, 50.0, 2, 50.0, "Match"),
-		]
-	)
-	result = apply(sq)
-	belts = [row for row in site.po.items if row.item_code == "BELT-9"]
-	assert [(row.qty, row.rate, row.get("supplier_quotation_item")) for row in belts] == [
-		(5, 4.0, None),
-		(1, 4.0, None),
-	]
-	assert result["open"] == ["BELT-9"]
-	decided(sq.items[1], "Accept")
-	assert apply(sq)["confirmed"] is True
-	belts = [row for row in site.po.items if row.item_code == "BELT-9"]
-	assert [(row.qty, row.rate, row.supplier_quotation_item) for row in belts] == [(6, 5.0, "r2")]
 
 
 def test_a_pi_line_in_another_unit_than_its_po_line_is_refused(site):

@@ -6,15 +6,15 @@ the person chose what to do about the lines that need it (`decision`). Apply the
 the PI is for (the Supplier Quotation's `purchase_order`, a draft):
 
 - writes each accepted price as a new dated Item Price (pi_prices.py);
-- sets the PO lines' rate, and quantity, to the accepted ones, and adds or removes the items the person said to.
-  As in the check, all the lines of one item are one group: the item's total, accepted or kept, goes on one
-  PO line;
+- sets the PO line's quantity and rate to the accepted ones, and adds or removes the lines the person said to.
+  An item is on one line of the PO and one line of the PI, as ERPNext keeps it; Apply refuses an item on more
+  lines;
 - points each PO line to its PI line (`supplier_quotation` and `supplier_quotation_item`), and writes the PI's
   number and date in the PO's `order_confirmation_no` and `order_confirmation_date`;
 - submits the PO (Confirmed) when every line is settled.
 
-Apply refuses while any line says "Ask supplier". An item with a line that needs a decision and has none is
-left as it is, and the PO stays a draft: choose, and press Apply again. Pressing it again is safe: it writes nothing
+Apply refuses while any line says "Ask supplier". A line that needs a decision and has none is left as it
+is, with its PO line, and the PO stays a draft: choose, and press Apply again. Pressing it again is safe: it writes nothing
 twice. Everything runs in one request, so a refusal part-way leaves no change behind. The Supplier
 Quotation itself is not changed, and may be a draft or submitted.
 
@@ -60,64 +60,46 @@ def _apply(sq) -> dict:
 	price_list = price_list_for(sq.supplier)
 	check_price_list(price_list, sq.currency)
 	note = frappe._("PI {0} ({1})").format(sq.quotation_number, sq.name)
-	# The check counts an item's PI lines, and its PO lines, as one: so does Apply.
-	pi_groups: dict[str, list[PiLine]] = {}
-	for line in lines:
-		pi_groups.setdefault(line.item_code, []).append(line)
-	po_groups: dict[str, list] = {}
-	for row in po.get(PO_ITEMS):
-		po_groups.setdefault(row.item_code, []).append(row)
-
-	for item_code, group in pi_groups.items():
-		if not {Action.OPEN, Action.REMOVE} & {actions[line.name] for line in group}:
-			_check_one_rate(item_code, group)
+	_check_one_line_per_item(lines, frappe._("the PI"))
+	_check_one_line_per_item(po.get(PO_ITEMS), frappe._("Purchase Order {0}").format(po.name))
+	free_rows = {row.item_code: row for row in po.get(PO_ITEMS)}
 
 	prices = changed = 0
 	open_items = []
-	for item_code, group in pi_groups.items():
-		group_actions = {actions[line.name] for line in group}
-		rows = po_groups.pop(item_code, [])
-		if Action.OPEN in group_actions:
-			# Its PO lines stay as they are, unlinked: ERPNext refuses a link to a PI line of another rate.
-			open_items.append(item_code)
+	for line in lines:
+		action = actions[line.name]
+		row = free_rows.pop(line.item_code, None)
+		if action is Action.OPEN:
+			# Its PO line stays as it is, unlinked: ERPNext refuses a link to a PI line of another rate.
+			open_items.append(line.item_code)
 			continue
-		if Action.REMOVE in group_actions:
-			for row in rows:
+		if action is Action.REMOVE:
+			if row is not None:
 				po.remove(row)
-			changed += len(rows)
+				changed += 1
 			continue
-		before = {id(row): (row.qty, row.rate) for row in rows}
-		if not rows and Action.ADD in group_actions:
-			rows = [_add_row(po, group[0])]
-		elif not rows:
+		before = None
+		if row is not None:
+			before = (row.qty, row.rate)
+		elif action is Action.ADD:
+			row = _add_row(po, line)
+		else:
 			raise PiApplyError(
 				frappe._("{0} is not on Purchase Order {1} any more. Run the check again.").format(
-					item_code, po.name
+					line.item_code, po.name
 				)
 			)
-		for line in group:
-			for row in rows:
-				_check_unit(row, line)
-		# The item's total, the accepted one or the PO's, goes on one PO line, and its other PO lines go:
-		# ERPNext links a PI line to one PO line only.
-		if group_actions & {Action.ACCEPT, Action.ADD}:
-			qty = sum(line.qty for line in group)
-		else:
-			qty = sum(row.qty for row in rows)
-		row = rows[0]
-		for extra in rows[1:]:
-			po.remove(extra)
-		changed += len(rows) - 1
-		row.qty = qty
-		line = group[0]
+		_check_unit(row, line)
+		if action in (Action.ACCEPT, Action.ADD):
+			row.qty = line.qty
 		if line.rate:
 			prices += record_price(line, sq.supplier, price_list, pi_date, note)
 			row.price_list_rate = row.rate = line.rate
 		_link(row, sq, line)
-		changed += (row.qty, row.rate) != before.get(id(row))
+		changed += (row.qty, row.rate) != before
 
 	# A PO line the PI has no line for is still waiting for one.
-	open_items += [item_code for item_code in po_groups]
+	open_items += list(free_rows)
 	confirmed = not open_items
 	if confirmed and not po.get(PO_ITEMS):
 		raise PiApplyError(
@@ -155,21 +137,24 @@ def _draft_po(sq):
 
 
 def _add_row(po, line: PiLine):
-	# qty 0: Apply sets the item's accepted total on it next.
+	# qty 0: Apply sets the PI's quantity on it next.
 	return po.append(
 		PO_ITEMS, {"item_code": line.item_code, "uom": line.uom, "qty": 0, "schedule_date": po.schedule_date}
 	)
 
 
-def _check_one_rate(item_code: str, group: list[PiLine]) -> None:
-	"""The item's PO lines take one price, so its PI lines must all have the same one."""
-	rates = sorted({line.rate for line in group})
-	if len(rates) > 1:
-		raise PiApplyError(
-			frappe._(
-				"The PI lines of {0} have different prices: {1}. Give them one price, then apply."
-			).format(item_code, ", ".join(str(rate) for rate in rates))
-		)
+def _check_one_line_per_item(rows, where: str) -> None:
+	"""ERPNext keeps an item on one line of a PO or a PI (Buying Settings' `allow_multiple_items`, off by
+	default), and Apply pairs one PI line with one PO line."""
+	seen = set()
+	for row in rows:
+		if row.item_code in seen:
+			raise PiApplyError(
+				frappe._("{0} is on more than one line of {1}. Put it on one line, then apply.").format(
+					row.item_code, where
+				)
+			)
+		seen.add(row.item_code)
 
 
 def _check_unit(row, line: PiLine) -> None:

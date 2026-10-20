@@ -755,21 +755,21 @@ number (the quotation's `quotation_number`), a draft PO of the same supplier, an
 Quotation may be a draft or submitted, and Apply does not change it.
 
 Apply refuses while any line's `decision` is **Ask supplier**, and nothing is written. Otherwise each line
-gets one of these (`purchasing/pi_decisions.py`). As in the check, all the lines of one item, on the PI and on
-the PO, are one group: one open line holds the item, and the item's total goes on one PO line, as ERPNext
-points a PI line to one PO line only.
+gets one of these (`purchasing/pi_decisions.py`). An item is on one line of the PO and one line of the PI:
+ERPNext refuses an item twice in one document while Buying Settings' "Allow Item to be added multiple times
+in a transaction" (`allow_multiple_items`) is off, as it is by default. When that setting is on and an item
+is on two lines of the PO or of the PI, Apply refuses and names the item, before it writes anything.
 
 | Line | Result and decision | Apply does |
 | --- | --- | --- |
-| Taken | `Match` or `Price within tolerance`, no decision | Records the price. One PO line of the item gets the item's total on the PO and the rate, and points to the PI line. The item's other PO lines are removed |
-| Accepted | Decision `Accept` | The same, but the one PO line gets the PI's total |
+| Taken | `Match` or `Price within tolerance`, no decision | Records the price, sets the PO line's rate, points the PO line to the PI line. The quantity is not touched |
+| Accepted | Decision `Accept` | The same, and sets the PO line's quantity to the PI's |
 | Added | `Not on PO` and `Add to PO` | Adds a PO line (item, unit, quantity, rate, the PO's required-by date) and does the same |
-| Removed | `Missing on PI` and `Remove from PO` | Removes every PO line of the item |
-| Open | Anything else (for example `Price over tolerance` with no decision) | Leaves the item's PI and PO lines as they are, and the PO lines not pointed to the PI |
+| Removed | `Missing on PI` and `Remove from PO` | Removes the item's PO line |
+| Open | Anything else (for example `Price over tolerance` with no decision) | Leaves the line and its PO line as they are, and the PO line not pointed to the PI |
 
-A PI line must be in the unit of the item's PO lines, else Apply refuses and names both units: Apply converts
-no quantity or price. The PI lines of one item must all have one price, else Apply refuses before it writes any price and
-names the prices.
+A PI line must be in the unit of its PO line, else Apply refuses and names both units: Apply converts
+no quantity or price.
 
 **Prices.** A price is never overwritten: each accepted price is a new **Item Price** row on the supplier's
 price list (the supplier's Default Price List, else Buying Settings' buying price list, the one the check
