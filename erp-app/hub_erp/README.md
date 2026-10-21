@@ -227,7 +227,7 @@ a document. `apply_typed_attachments` runs on every install and migrate; a secon
 - `File Document Type` (module Hub ERP) is the list of kinds. Its name is the kind. System Manager has full
   rights, a Desk User may read, add and rename a kind. Website users cannot read it. A site starts with Owner manual,
   Service manual, Spec sheet, Photo, Drawing, Certificate, Safety data sheet and Contract, made once: a kind
-  staff delete or rename is not made again. A site made before the last three get only those three, once.
+  staff delete or rename is not made again. A site made before the last three gets only those three, once.
   Add a kind in the list, or with the "+ Create a new File Document Type" row of the `document_type` field.
 - The form sidebar's "Attach File" opens a small dialog first, with Document Type and Language, then Frappe's
   own uploader. Both are optional. Each file the uploader saves gets the two values (written to the File right
