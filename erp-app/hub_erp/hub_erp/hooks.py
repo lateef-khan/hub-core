@@ -149,7 +149,8 @@ after_migrate = [
 # `labor_covered`). The claim's `before_validate` hook fills the two checks when it is new or its unit changes;
 # the Issue's Connections list its claims. The forms show the coverage sentence (`doctype_js` above). The custom
 # fields and the Warranty Claim Part DocType are made by the `after_install` and `after_migrate` hooks above; they
-# also turn on ERPNext's SLA tracking where nobody has decided.
+# also turn on ERPNext's SLA tracking the first time, and `patches.txt` turns it on once on a site that had the
+# service side before.
 override_doctype_dashboards = {"Issue": ["hub_erp.service.claims.issue_dashboard"]}
 
 # The AI agent (service/agent_access/) is its own user with the role `Hub Agent`, which may open drafts and never
