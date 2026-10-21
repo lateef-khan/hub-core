@@ -168,12 +168,20 @@ class TestImportLive(IntegrationTestCase):
 			job.import_from_pdf(doc.name)
 		assert enqueue.called
 
-	def test_a_drawing_that_links_to_another_records_private_file_is_not_read(self):
-		other = make_imported_view("XI-10", self.bom)
-		doc = make_view("XI-11", "XI-M1", bom=self.bom)
-		frappe.db.set_value("Exploded View", doc.name, "drawing", other.drawing)
-		with self.assertRaises(frappe.ValidationError):
-			job._import(frappe.get_doc("Exploded View", doc.name))
+	def test_a_drawing_that_links_to_a_private_file_the_user_cannot_read_is_not_read(self):
+		"""Saving the link makes a File row on the view that the user owns. The first row's permission still decides."""
+		secret = save_file("XI-secret.pdf", pdfs.make_pdf(), None, None, is_private=1)
+		make_view("XI-11", "XI-M1", bom=self.bom)
+		make_user("xi-editor@example.com", "Item Manager")
+		try:
+			frappe.set_user("xi-editor@example.com")
+			doc = frappe.get_doc("Exploded View", "XI-11")
+			doc.drawing = secret.file_url
+			doc.save()
+			with self.assertRaises(frappe.PermissionError):
+				job._import(frappe.get_doc("Exploded View", "XI-11"))
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_staff_who_cannot_change_the_view_cannot_start_the_import(self):
 		doc = make_imported_view("XI-6", self.bom)

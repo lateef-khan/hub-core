@@ -83,19 +83,21 @@ def _import(doc) -> None:
 
 
 def _read_pdf(doc) -> bytes:
-	"""The bytes of the file on Drawing (PDF), from disk or from S3: `get_content` serves both. Only a file attached to
-	this view is read, so a link to another record's private file reads nothing. Frappe turns a file that reads as text
-	into a string unless it is given no encodings to try, and a PDF is bytes."""
-	files = frappe.get_all(
-		FILE,
-		filters={"file_url": doc.drawing, "attached_to_doctype": EXPLODED_VIEW, "attached_to_name": doc.name},
-		pluck="name",
-		order_by="creation desc",
-		limit=1,
-	)
+	"""The bytes of the file on Drawing (PDF), from disk or from S3: `get_content` serves both. The user must be able to
+	read every File row of that URL: saving a link to another record's private file makes a row the user owns, and the
+	original row's permission must still decide. Frappe turns a file that reads as text into a string unless it is
+	given no encodings to try, and a PDF is bytes."""
+	files = [
+		frappe.get_doc(FILE, name)
+		for name in frappe.get_all(
+			FILE, filters={"file_url": doc.drawing}, pluck="name", order_by="creation desc"
+		)
+	]
 	if not files:
-		frappe.throw(_("The file {0} is not attached to this Exploded View.").format(doc.drawing))
-	return frappe.get_doc(FILE, files[0]).get_content(encodings=())
+		frappe.throw(_("The file {0} is not in the file list.").format(doc.drawing))
+	for file in files:
+		file.check_permission("read")
+	return files[0].get_content(encodings=())
 
 
 def _known_numbers(doc, field: str) -> set:

@@ -107,3 +107,12 @@ def test_an_image_only_pdf_is_refused_as_not_supported():
 	picture = "q 200 0 0 100 0 0 cm BI /W 1 /H 1 /CS /G /BPC 8 /F /AHx ID 80> EI Q"
 	with pytest.raises(pdf_page.PdfError, match="Not supported: image-only PDF"):
 		importer.run(pdfs.make_pdf(picture), read_shape=read_shape)
+
+
+def test_a_scan_with_a_text_layer_is_refused_too():
+	"""A scanner's searchable PDF: the picture, with its OCR text written over it. The SVG would be a blank page."""
+	content = (
+		"q 200 0 0 100 0 0 cm BI /W 1 /H 1 /CS /G /BPC 8 /F /AHx ID 80> EI Q\nBT /F1 6 Tf 20 70 Td (95) Tj ET"
+	)
+	with pytest.raises(pdf_page.PdfError, match="Not supported: image-only PDF"):
+		importer.run(pdfs.make_pdf(content), read_shape=read_shape)

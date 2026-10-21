@@ -4,7 +4,8 @@
 `run` reads the PDF's first page and gives back the SVG, the motion PNG and the callouts, each with its box, its
 leader ends and a suggested number. The vector data comes first: the text layer when the numbers are text, else the
 callouts' outline shapes, whose boxes are exact. OCR reads only what the vector data cannot say, and only as a suggestion.
-A page with neither (an image-only PDF, such as a scan) is not supported, and the import says so.
+A page with no drawn lines (an image-only PDF, such as a scan, even with a text layer) is not supported, and the import
+says so.
 
 The BOM's numbers (`known`) help the OCR: a read that is not a BOM number is tried again at other sizes, and a slip of
 one character ("719" for 79) is put right when one BOM number is meant. The raw read stays beside the suggestion.
@@ -56,9 +57,9 @@ def run(source: bytes, known: frozenset | set = frozenset(), read_shape: ShapeRe
 	how a callout's outlines are read, `read_shape(paths, box, dpi=, padding=, digits_only=) -> str`; the default draws
 	them and asks tesseract, and is used only when tesseract is in the image."""
 	page = pdf_page.read_page(source)
-	if not page.paths and not page.text_chars:
+	if not page.paths:
 		raise pdf_page.PdfError(
-			"Not supported: image-only PDF. The page has no drawn lines and no text to read callouts from."
+			"Not supported: image-only PDF. The page has no drawn lines to make the drawing from."
 		)
 	known = {callout_key(number) for number in known}
 	found = co.find_text_callouts(page)
