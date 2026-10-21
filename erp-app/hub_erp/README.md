@@ -1319,7 +1319,7 @@ Desk (Chatwoot) stays where the conversation is.
 | `action` | `Add` (a part for the customer) or `Remove` (the faulty part that comes out). The two do different things in the billing part, so this one is a fixed list |
 | `item_code`, `item_name`, `qty`, `serial_no` | The part. A quantity must be more than 0 |
 | `warehouse` | Where an Added part is taken from, or a Removed part is put |
-| `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. A row added in the form starts as the claim's `parts_covered`; change it per row |
+| `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row |
 | `task` | The visit (a Task) that used or removed the part. The visit part of the service side fills it |
 | `sales_order_item`, `stock_entry` | Read-only. Filled when the part is billed or received (the billing part) |
 

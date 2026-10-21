@@ -68,7 +68,7 @@
   },
   {
    "default": "0",
-   "description": "Given under warranty, so it is sold at rate 0. A new row starts as the claim's Parts Covered.",
+   "description": "Given under warranty, so it is sold at rate 0.",
    "fieldname": "covered",
    "fieldtype": "Check",
    "in_list_view": 1,

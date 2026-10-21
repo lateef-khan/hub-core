@@ -8,6 +8,7 @@ const COVERAGE_CHECKS = ["parts_covered", "labor_covered"];
 function lock_coverage_checks(frm) {
 	const locked = frm.is_new() || frm.doc.serial_no !== frm.saved_serial_no;
 	COVERAGE_CHECKS.forEach((field) => frm.set_df_property(field, "read_only", locked ? 1 : 0));
+	return locked;
 }
 
 frappe.ui.form.on("Warranty Claim", {
@@ -18,9 +19,9 @@ frappe.ui.form.on("Warranty Claim", {
 	},
 
 	serial_no(frm) {
-		lock_coverage_checks(frm);
+		const locked = lock_coverage_checks(frm);
 		hub_erp.service.show_coverage(frm, frm.doc.complaint_date).then((answer) => {
-			if (!answer) return;
+			if (!answer || !locked) return;
 			frm.set_value("parts_covered", answer.parts_covered);
 			frm.set_value("labor_covered", answer.labor_covered);
 		});

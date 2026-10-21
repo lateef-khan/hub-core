@@ -95,4 +95,5 @@ def make_warranty_claim(source_name: str, target_doc=None):
 def issue_dashboard(data):
 	"""The `override_doctype_dashboards` hook of Issue: its Connections list the claims made from it."""
 	data.setdefault("transactions", []).append({"label": _("Service"), "items": [WARRANTY_CLAIM]})
+	data.setdefault("non_standard_fieldnames", {})[WARRANTY_CLAIM] = "issue"
 	return data
