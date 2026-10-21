@@ -225,7 +225,7 @@ a document. `apply_typed_attachments` runs on every install and migrate; a secon
   is not in one language. It is not named `language` because Frappe fills a new record's field of that name from
   the user's language default, so every new File would say `en`.
 - `File Document Type` (module Hub ERP) is the list of kinds. Its name is the kind. System Manager has full
-  rights, a Desk User may add and rename a kind, and everyone may read it. A site starts with Owner manual,
+  rights, a Desk User may read, add and rename a kind. Website users cannot read it. A site starts with Owner manual,
   Service manual, Spec sheet, Photo and Drawing, made once: a kind staff delete or rename is not made again.
   Add a kind in the list, or with the "+ Create a new File Document Type" row of the `document_type` field.
 - The form sidebar's "Attach File" opens a small dialog first, with Document Type and Language, then Frappe's

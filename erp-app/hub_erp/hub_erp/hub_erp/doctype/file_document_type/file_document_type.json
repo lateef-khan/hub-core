@@ -52,10 +52,6 @@
    "read": 1,
    "role": "Desk User",
    "write": 1
-  },
-  {
-   "read": 1,
-   "role": "All"
   }
  ],
  "quick_entry": 1,
