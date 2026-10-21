@@ -26,6 +26,11 @@ def warranty_starts_on() -> str:
 	return frappe.db.get_single_value(SUPPORT_SETTINGS, "warranty_starts_on") or DEFAULT_STARTS_ON
 
 
+def field_service_project() -> str | None:
+	"""The Project a new visit goes under, or none."""
+	return frappe.db.get_single_value(SUPPORT_SETTINGS, "field_service_project") or None
+
+
 def apply_defaults() -> list[str]:
 	"""Fills the defaults the first time. Returns the settings it wrote; a second run writes none."""
 	# A value with no row in `tabSingles` is one nobody has saved yet. `tabSingles` has no `creation`

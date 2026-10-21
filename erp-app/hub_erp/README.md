@@ -1461,7 +1461,7 @@ Desk (Chatwoot) stays where the conversation is.
 | `item_code`, `item_name`, `qty`, `serial_no` | The part. A quantity must be more than 0 |
 | `warehouse` | Where an Added part is taken from, or a Removed part is put |
 | `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row |
-| `task` | The visit (a Task) that used or removed the part. The visit part of the service side fills it |
+| `task` | The visit (a Task) that used or removed the part. It must be a Task of this claim (see "Service: the visit") |
 | `sales_order_item`, `stock_entry` | Read-only. Filled when the part is billed or received (the billing part) |
 
 **What happens**
@@ -1557,6 +1557,65 @@ claims, visits).
 
 **Checking it on a site.** `service/__tests__/test_live_installed_base.py` receives and delivers serial units, installs them,
 returns one, and reads both reports: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_installed_base`.
+
+## Service: the visit
+
+The third part of the service side. A technician's trip to a unit is ERPNext's **Task**, not a Maintenance Visit: a Task has
+a calendar, an Assign To, a Timesheet and a status, so a repair and a planned service use one calendar and one time path.
+ERPNext's own "Maintenance Visit" buttons stay. No ERPNext field is hidden or changed.
+
+**Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
+
+| Where | Field | Is |
+| --- | --- | --- |
+| Support Settings, section "Warranty and Service" | `field_service_project` (Link Project) | The Project a new visit goes under. Empty (the default): the visit has no Project |
+| Task, section "Service Visit", after `description` | `warranty_claim` (Link Warranty Claim) | The order this visit serves |
+| | `maintenance_schedule_detail` (Link, read-only) | The planned visit of a Maintenance Schedule this Task serves |
+| | `customer`, `service_address`, `territory` | Where the visit is. Fetched from the claim when empty, so a person can change them. `territory` is for an Assignment Rule that sends the visit to a technician |
+| | `serial_no`, `item_code` | The unit (fetched from the claim when empty) and its product (read-only) |
+| Task, section "Visit Result" | `completion_status` (Partially Completed or Fully Completed), `work_done`, `signed_by`, `customer_signature` | How the visit ended. `completion_status` is needed when a visit of a claim or of a schedule row is Completed |
+
+The visit's window is the Task's own `exp_start_date` and `exp_end_date`; its time is the Timesheets on the Task.
+
+**Make a visit**
+
+- **Warranty Claim**: Create > **Task** on a saved claim that is not Closed or Cancelled (`visits.make_task`; the server refuses a Cancelled claim). It opens a Task with
+  the claim's customer, address, unit, territory, Issue and complaint, under `field_service_project`. A claim can have many visits.
+  The claim's **Connections** list them. A part row's `task` can name only a visit of this claim.
+- **Maintenance Schedule**: Create > **Task** on a submitted schedule that still has a Pending row asks which row, then opens a
+  planned visit for it (`visits.make_task_from_schedule`), dated on the row's scheduled date. A row has one open Task at a time,
+  and a row that is done makes none. A row for more than one unit makes a Task with no unit.
+- Neither Task is saved until a person saves it. The AI agent can make one the same way; it starts in the Task's review Workflow
+  state **Proposed** (see "Agent access").
+
+**What a saved Task does** (`visits.on_task_update`, a `doc_events` hook; it moves the claim and the row only when status, completion
+status or one of the two links changed):
+
+| Task | Warranty Claim |
+| --- | --- |
+| Working | Work In Progress |
+| Completed, Partially Completed | Work In Progress |
+| Completed, Fully Completed | Closed, with `resolution_date` (now), `resolved_by` (the Task's Completed By, else the user who saved) and `resolution_details` (the Task's Work Done) |
+| Any other status, Cancelled included | No change |
+
+A claim that was Closed and goes back to Work In Progress loses its three resolution fields. A Cancelled claim is not touched. The
+hook writes the claim directly, as ERPNext's visit does, since the person who completes a visit may not edit claims.
+
+For a Maintenance Schedule row, Completed writes the Task's Completion Status and its Completed On date to the row's
+`completion_status` and `actual_date`, as ERPNext's Maintenance Visit does. A Task that leaves Completed puts the row back to
+Pending. A Task that never completed its row does not touch it, so a Maintenance Visit's result stays.
+
+A correction of a Completed Task moves no status (`visits.refresh_result`). A new Completed On goes to its row's `actual_date`. A
+new Work Done goes to the claim's `resolution_details` only when the claim is Closed and this Task is the one that closed it (the
+claim's latest Fully Completed Task, by Completed On), so an older visit never overwrites the closing visit's text.
+
+**The claim cannot be Cancelled while a Task of it is open** (a status other than Completed or Cancelled). A Warranty Claim is not
+submittable, so ERPNext's own rule for visits never runs on it; a `validate` hook says the same for Tasks.
+
+**Labor.** A technician logs time on the Task in a Timesheet. A **new** Timesheet row on a claim's Task is billable (`is_billable`)
+unless the claim's Labor Covered is set (`visits.default_billable`, a `before_validate` hook of Timesheet). It runs once, when the
+row is new: after that save the person's choice stays. A Task with no claim keeps ERPNext's default. The billing part of the service
+side adds the billable rows to the invoice.
 
 ## Run the front door
 
