@@ -73,14 +73,17 @@ def site():
 		warehouse.return_value = SimpleNamespace(name="Stores - TC")
 		frappe.db.get_single_value.return_value = "Standard Selling"
 
-		def get_list(doctype, **kwargs):
+		item_prices = [price("BOLT", 1.25)]
+
+		def get_list(doctype, filters, **kwargs):
 			if doctype == parts.ITEM:
 				return [{"name": "BOLT", "stock_uom": "Nos"}, {"name": "NUT", "stock_uom": "Nos"}]
-			return [price("BOLT", 1.25)]
+			unset = [field for field, value in filters.items() if value == ["is", "not set"]]
+			return [row for row in item_prices if not any(row.get(field) for field in unset)]
 
 		frappe.get_list.side_effect = get_list
 		levels.return_value = {"BOLT": SimpleNamespace(actual=8.0, reserved=2.0)}
-		yield SimpleNamespace(frappe=frappe, levels=levels, warehouse=warehouse)
+		yield SimpleNamespace(frappe=frappe, levels=levels, warehouse=warehouse, item_prices=item_prices)
 
 
 def test_a_part_with_stock_and_a_price_comes_with_both(site):
@@ -98,6 +101,15 @@ def test_a_part_with_no_bin_and_no_price_has_zero_stock_and_no_price(site):
 	info = parts.read_part_info(["NUT"], TODAY)["NUT"]
 	assert info["price"] is None
 	assert (info["actual"], info["available"]) == (0.0, 0.0)
+
+
+def test_a_customer_supplier_or_batch_price_is_not_the_parts_price(site):
+	site.item_prices += [
+		price("BOLT", 0.90, customer="ACME", valid_from=date(2026, 6, 1)),
+		price("BOLT", 0.80, supplier="BOLTCO", valid_from=date(2026, 6, 1)),
+		price("BOLT", 0.70, batch_no="B-001", valid_from=date(2026, 6, 1)),
+	]
+	assert parts.read_part_info(["BOLT"], TODAY)["BOLT"]["price"] == 1.25
 
 
 def test_a_user_who_may_not_read_prices_still_gets_the_stock(site):
@@ -141,13 +153,19 @@ def drawings():
 			{"name": "F63", "title": "F63", "item": "F63", "bom": None},
 		]
 
-		def get_all(doctype, **kwargs):
-			if doctype == parts.BOM_ITEM:
-				return [{"dyaco_no": "7"}, {"dyaco_no": " 8 "}, {"dyaco_no": "7"}, {"dyaco_no": None}]
-			return ["7", "9"]
-
-		frappe.get_all.side_effect = get_all
+		frappe.get_all.side_effect = gt85_rows(["7", " 8 ", "7", None], ["7", "9"])
 		yield frappe
+
+
+def gt85_rows(numbers, drawn):
+	"""A `get_all` with BOM-GT85's BOLT lines carrying `numbers` and drawing GT85's hotspots for `drawn`."""
+
+	def get_all(doctype, **kwargs):
+		if doctype == parts.BOM_ITEM:
+			return [{"parent": "BOM-GT85", "dyaco_no": number} for number in numbers]
+		return [{"parent": "GT85", "callout_number": number} for number in drawn]
+
+	return get_all
 
 
 def test_a_part_is_on_the_drawings_whose_bom_has_it_with_a_hotspot_for_its_number(drawings):
@@ -155,9 +173,7 @@ def test_a_part_is_on_the_drawings_whose_bom_has_it_with_a_hotspot_for_its_numbe
 
 
 def test_the_callouts_are_the_boms_numbers_once_each_in_the_boms_order(drawings):
-	drawings.get_all.side_effect = lambda doctype, **kwargs: (
-		[{"dyaco_no": "9"}, {"dyaco_no": "7"}, {"dyaco_no": "9"}] if doctype == parts.BOM_ITEM else ["7", "9"]
-	)
+	drawings.get_all.side_effect = gt85_rows(["9", "7", "9"], ["7", "9"])
 	assert parts.drawings_for_part("BOLT")[0]["callouts"] == ["9", "7"]
 
 
@@ -167,9 +183,7 @@ def test_no_drawing_shows_a_part_when_the_site_has_no_callout_field(drawings):
 
 
 def test_a_part_whose_numbers_have_no_hotspot_is_on_no_drawing(drawings):
-	drawings.get_all.side_effect = lambda doctype, **kwargs: (
-		[{"dyaco_no": "8"}] if doctype == parts.BOM_ITEM else ["7", "9"]
-	)
+	drawings.get_all.side_effect = gt85_rows(["8"], ["7", "9"])
 	assert parts.drawings_for_part("BOLT") == []
 
 

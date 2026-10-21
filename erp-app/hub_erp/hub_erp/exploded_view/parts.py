@@ -66,7 +66,14 @@ def read_part_info(item_codes: list[str], today) -> dict[str, dict]:
 	if price_list and stock_uoms and not price_hidden:
 		rows = frappe.get_list(
 			ITEM_PRICE,
-			filters={"item_code": ["in", list(stock_uoms)], "price_list": price_list, "selling": 1},
+			filters={
+				"item_code": ["in", list(stock_uoms)],
+				"price_list": price_list,
+				"selling": 1,
+				"customer": ["is", "not set"],
+				"supplier": ["is", "not set"],
+				"batch_no": ["is", "not set"],
+			},
 			fields=list(PRICE_FIELDS),
 			order_by="valid_from desc",
 		)
@@ -116,34 +123,48 @@ def drawings_for_part(item_code: str) -> list[dict]:
 	field = settings.callout_field()
 	if not field:
 		return []
-	found = []
+	boms = {}
 	for view in frappe.get_list(EXPLODED_VIEW, fields=["name", "title", "item", "bom"], order_by="title asc"):
 		bom = view_bom(view)
-		if not bom:
-			continue
-		lines = frappe.get_all(
-			BOM_ITEM,
-			filters={"parent": bom, "parenttype": BOM, "item_code": item_code},
-			fields=[field],
-			order_by="idx asc",
-			parent_doctype=BOM,
+		if bom:
+			boms[view["name"]] = (view, bom)
+	if not boms:
+		return []
+	lines = frappe.get_all(
+		BOM_ITEM,
+		filters={
+			"parent": ["in", list({bom for _view, bom in boms.values()})],
+			"parenttype": BOM,
+			"item_code": item_code,
+		},
+		fields=["parent", field],
+		order_by="idx asc",
+		parent_doctype=BOM,
+	)
+	numbers_by_bom: dict[str, dict] = {}
+	for line in lines:
+		number = rule.callout_key(line.get(field))
+		if number:
+			numbers_by_bom.setdefault(line["parent"], {})[number] = None
+	wanted = {name: list(numbers_by_bom[bom]) for name, (_view, bom) in boms.items() if bom in numbers_by_bom}
+	if not wanted:
+		return []
+	drawn = {
+		(row["parent"], row["callout_number"])
+		for row in frappe.get_all(
+			HOTSPOT,
+			filters={
+				"parent": ["in", list(wanted)],
+				"parenttype": EXPLODED_VIEW,
+				"callout_number": ["in", list({n for numbers in wanted.values() for n in numbers})],
+			},
+			fields=["parent", "callout_number"],
+			parent_doctype=EXPLODED_VIEW,
 		)
-		numbers = [n for n in dict.fromkeys(rule.callout_key(line.get(field)) for line in lines) if n]
-		if not numbers:
-			continue
-		drawn = set(
-			frappe.get_all(
-				HOTSPOT,
-				filters={
-					"parent": view["name"],
-					"parenttype": EXPLODED_VIEW,
-					"callout_number": ["in", numbers],
-				},
-				pluck="callout_number",
-				parent_doctype=EXPLODED_VIEW,
-			)
-		)
-		callouts = [number for number in numbers if number in drawn]
+	}
+	found = []
+	for name, numbers in wanted.items():
+		callouts = [number for number in numbers if (name, number) in drawn]
 		if callouts:
-			found.append({"view": view["name"], "title": view["title"], "callouts": callouts})
+			found.append({"view": name, "title": boms[name][0]["title"], "callouts": callouts})
 	return found
