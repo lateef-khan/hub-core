@@ -17,6 +17,7 @@ FRAPPE_MODULES = (
 	"erpnext.stock.get_item_details",
 	"erpnext.stock.reorder_item",
 	"erpnext.stock.serial_batch_bundle",
+	"erpnext.stock.utils",
 	"erpnext.stock.doctype",
 	"erpnext.stock.doctype.material_request",
 	"erpnext.stock.doctype.material_request.material_request",

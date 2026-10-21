@@ -71,6 +71,21 @@ def resolve(serial_no: str, on_date: date | str | None = None) -> CoverageAnswer
 	return rule.answer(_rows(serial_no, (1,)), getdate(on_date or nowdate()))
 
 
+def resolve_many(serial_nos: list[str], on_date: date | str | None = None) -> dict[str, CoverageAnswer]:
+	"""`resolve` for many units at once, in a few queries: a screen that lists units asks this."""
+	day = getdate(on_date or nowdate())
+	rows: dict[str, list] = {}
+	for start in range(0, len(serial_nos), CHUNK):
+		for row in frappe.get_all(
+			WARRANTY_COVERAGE,
+			filters={"serial_no": ("in", serial_nos[start : start + CHUNK]), "docstatus": 1},
+			fields=ROW_FIELDS,
+			order_by="creation asc",
+		):
+			rows.setdefault(row.serial_no, []).append(row)
+	return {serial_no: rule.answer(rows.get(serial_no, []), day) for serial_no in serial_nos}
+
+
 def register(
 	*,
 	coverage_item: str,

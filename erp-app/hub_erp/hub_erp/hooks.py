@@ -24,6 +24,8 @@ required_apps = ["erpnext"]
 #   hub_erp_first_name_usernames  True: a new user's username is their first name (usernames/)
 #   hub_erp_external_apps  the apps the drawer opens in a frame inside ERPNext (external_apps/)
 #   hub_erp_warranty_start_date  a function that picks the day a unit's coverage starts (service/start_date.py)
+#   hub_erp_service_history  the functions that add events to a unit's Service History (service/history.py); hub_erp's own
+#                         are named below
 
 # The "Login with email link" email carries `/signin?key=...`, not Frappe's own `/api/method/...` address
 # (front_door/sign_in_link.py, and the email template in templates/emails/). The redirect sends the visitor,
@@ -84,6 +86,10 @@ doc_events = {
 	"Warranty Claim": {
 		"before_validate": "hub_erp.service.claims.fill_coverage",
 		"validate": "hub_erp.service.claims.check_parts",
+	},
+	"Installation Note": {
+		"on_submit": "hub_erp.service.installation.on_installation_note_submit",
+		"on_cancel": "hub_erp.service.installation.on_installation_note_cancel",
 	},
 	"*": {"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit"},
 }
@@ -182,6 +188,20 @@ scheduler_events = {
 		"hub_erp.service.coverage.restamp_all",
 	]
 }
+
+# Installed base (service/): an Installation Note records, on each unit's Serial No, where and when the unit was
+# installed (`doc_events` above); a stock movement that takes the unit from that customer clears it again. The
+# Script Reports "Installed Base" (a customer's units) and "Service History" (one unit's events) read them. The
+# Service History asks every function under `hub_erp_service_history`: these are the events ERPNext and this app have today. A
+# later part of the service side, or a company app, adds its own function to the list.
+hub_erp_service_history = [
+	"hub_erp.service.history_sources.stock_moves",
+	"hub_erp.service.history_sources.coverage",
+	"hub_erp.service.history_sources.installation",
+	"hub_erp.service.history_sources.issues",
+	"hub_erp.service.history_sources.warranty_claims",
+	"hub_erp.service.history_sources.maintenance_visits",
+]
 
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the
 # Hub's icons (app_drawer/). `boot_session` brands the boot's `app_data`; the override brands `get_apps`

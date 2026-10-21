@@ -1,0 +1,164 @@
+# License: MIT
+"""The sources of a unit's service history that ERPNext and this app have today (`history.py`)."""
+
+import frappe
+from frappe import _
+from frappe.utils import cstr, strip_html
+
+from hub_erp.service.types.history_event import HistoryEvent
+
+SERIAL_NO = "Serial No"
+SHORT = 140
+
+
+def shorten(text: str | None, length: int = SHORT) -> str:
+	"""`text` as one plain line, cut at `length` characters with an ellipsis."""
+	plain = " ".join(strip_html(cstr(text)).split())
+	return plain if len(plain) <= length else plain[: length - 1].rstrip() + "…"
+
+
+def stock_moves(serial_no: str) -> list[HistoryEvent]:
+	"""Each stock movement of the unit: a delivery, a receipt, a return, a transfer."""
+	entries = frappe.get_all(
+		"Serial and Batch Entry",
+		filters={"serial_no": serial_no, "is_cancelled": 0},
+		fields=["voucher_type", "voucher_no", "type_of_transaction", "posting_datetime", "warehouse"],
+		order_by="posting_datetime asc",
+	)
+	return [
+		HistoryEvent(
+			when=entry.posting_datetime,
+			kind=_("Stock Out") if entry.type_of_transaction == "Outward" else _("Stock In"),
+			doctype=entry.voucher_type,
+			name=entry.voucher_no,
+			detail=entry.warehouse,
+		)
+		for entry in entries
+		if frappe.has_permission(entry.voucher_type, "read", entry.voucher_no)
+	]
+
+
+def installation(serial_no: str) -> list[HistoryEvent]:
+	"""The installation the Serial No records (`installation.py`)."""
+	unit = frappe.db.get_value(
+		SERIAL_NO, serial_no, ["installation_date", "installation_note", "installed_at"], as_dict=True
+	)
+	if not unit or not unit.installation_date:
+		return []
+	linked = unit.installation_note and frappe.has_permission(
+		"Installation Note", "read", unit.installation_note
+	)
+	return [
+		HistoryEvent(
+			when=unit.installation_date,
+			kind=_("Installed"),
+			doctype="Installation Note" if linked else None,
+			name=unit.installation_note if linked else None,
+			detail=unit.installed_at,
+		)
+	]
+
+
+def coverage(serial_no: str) -> list[HistoryEvent]:
+	"""Each submitted or voided Warranty Coverage of the unit, from its start date."""
+	if not frappe.has_permission("Warranty Coverage", "read"):
+		return []
+	rows = frappe.get_list(
+		"Warranty Coverage",
+		filters={"serial_no": serial_no, "docstatus": ("in", (1, 2))},
+		fields=["name", "coverage_item", "start_date", "parts_end_date", "labor_end_date", "status"],
+		order_by="start_date asc, creation asc",
+	)
+	return [
+		HistoryEvent(
+			when=row.start_date,
+			kind=_("Coverage"),
+			doctype="Warranty Coverage",
+			name=row.name,
+			status=row.status,
+			detail=_("{0}: parts until {1}, labor until {2}").format(
+				row.coverage_item,
+				frappe.format(row.parts_end_date, "Date") if row.parts_end_date else _("none"),
+				frappe.format(row.labor_end_date, "Date") if row.labor_end_date else _("none"),
+			),
+		)
+		for row in rows
+	]
+
+
+def warranty_claims(serial_no: str) -> list[HistoryEvent]:
+	"""Each Warranty Claim of the unit that was not cancelled."""
+	if not frappe.has_permission("Warranty Claim", "read"):
+		return []
+	rows = frappe.get_list(
+		"Warranty Claim",
+		filters={"serial_no": serial_no, "docstatus": ("<", 2)},
+		fields=["name", "complaint_date", "status", "complaint"],
+		order_by="complaint_date asc, creation asc",
+	)
+	return [
+		HistoryEvent(
+			when=row.complaint_date,
+			kind=_("Warranty Claim"),
+			doctype="Warranty Claim",
+			name=row.name,
+			status=row.status,
+			detail=shorten(row.complaint),
+		)
+		for row in rows
+	]
+
+
+def maintenance_visits(serial_no: str) -> list[HistoryEvent]:
+	"""Each Maintenance Visit that names the unit in one of its purposes."""
+	if not frappe.has_permission("Maintenance Visit", "read"):
+		return []
+	work = frappe.get_all(
+		"Maintenance Visit Purpose",
+		filters={"serial_no": serial_no, "parenttype": "Maintenance Visit"},
+		fields=["parent", "work_done"],
+	)
+	if not work:
+		return []
+	done = {row.parent: row.work_done for row in work}
+	rows = frappe.get_list(
+		"Maintenance Visit",
+		filters={"name": ("in", list(done)), "docstatus": ("<", 2)},
+		fields=["name", "mntc_date", "status", "completion_status"],
+		order_by="mntc_date asc, creation asc",
+	)
+	return [
+		HistoryEvent(
+			when=row.mntc_date,
+			kind=_("Maintenance Visit"),
+			doctype="Maintenance Visit",
+			name=row.name,
+			status=row.completion_status or row.status,
+			detail=shorten(done[row.name]),
+		)
+		for row in rows
+	]
+
+
+def issues(serial_no: str) -> list[HistoryEvent]:
+	"""Each Issue that names the unit in its `serial_no` (`custom_fields.py`). A site that has not migrated yet
+	has no such field, and this source finds nothing."""
+	if not (frappe.has_permission("Issue", "read") and frappe.get_meta("Issue").has_field("serial_no")):
+		return []
+	rows = frappe.get_list(
+		"Issue",
+		filters={"serial_no": serial_no},
+		fields=["name", "opening_date", "status", "subject"],
+		order_by="opening_date asc, creation asc",
+	)
+	return [
+		HistoryEvent(
+			when=row.opening_date,
+			kind=_("Issue"),
+			doctype="Issue",
+			name=row.name,
+			status=row.status,
+			detail=shorten(row.subject),
+		)
+		for row in rows
+	]

@@ -43,7 +43,7 @@ copies it from a files-only image at build time.
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, and the Item form's list of its drawings (see "Exploded View") |
-| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Service`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order") |
+| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Service`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
@@ -136,6 +136,7 @@ hub_erp_external_apps = [
 | `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see "External apps"). None: no external apps |
 | `hub_erp_parts_filters` | list | `parts_explorer` | Filters the company adds to the Parts Explorer: dotted paths to objects with `fieldname`, `label`, `fieldtype` and `matches(line, value)` (see "Parts Explorer"). None: the base filters only |
 | `hub_erp_warranty_start_date` | one function | `service` | A function that picks the day a unit's coverage starts: `warranty_start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_)` returns a date, or None to keep `default` (see "Service: warranty coverage"). None: the setting "Warranty Starts On" decides |
+| `hub_erp_service_history` | list of functions | `service` | Functions that add events to a unit's Service History: `service_history(serial_no)` returns a list of `HistoryEvent` (see "Service: installed base"). hub_erp's own sources are named under this key in its `hooks.py`; yours run with them. None: only those |
 
 Frappe gathers a hook key from every installed app, in install order. For a list key, this app takes
 the values of every app together, each once; the setup steps and the external apps keep that order,
@@ -1263,6 +1264,7 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 | Sales Invoice Item, after `item_name` | `covers_serial_no` (Link Serial No), and a hidden `is_warranty_plan` | The unit a plan line covers |
 | Support Settings, section "Warranty and Service" | `warranty_starts_on` (Delivery date, the default, or Invoice date) | Which document starts a standard warranty. The default goes in only where nobody saved the setting |
 | Company, after `default_expense_account` | `warranty_expense_account` (Link Account, Expense) | Where the cost of parts given under warranty is posted. Nothing reads it yet |
+| Serial No, after `customer` | `installed_at` (Link Address), `installation_date` (Date), `installation_note` (Link Installation Note, read-only) | Where and when the unit was installed (see "Service: installed base") |
 
 **What makes and voids coverage** (`service/sales.py`):
 
@@ -1378,6 +1380,77 @@ Desk (Chatwoot) stays where the conversation is.
 - **The AI agent** opens the claim as a draft like any other record: it starts in the review Workflow state **Proposed**, and a person
   moves it on (see "Agent access"). Its parts rows go with it.
 - A Warranty Claim is not submittable in ERPNext, and still is not. Its `status` is ERPNext's own.
+
+## Service: installed base
+
+A customer's installed base is the units they own, and a unit's service history is everything that happened to it. Both are
+built on the **Serial No** and read what ERPNext and this app already keep; no new DocType.
+
+**Where and when a unit was installed.** ERPNext's **Installation Note** (made from a Delivery Note) records the day and the
+address a unit was set up, and nothing reads it back. On submit, each unit in the note gets `installed_at` (the note's
+address, if it has one), `installation_date` and `installation_note` on its Serial No (`service/installation.py`; the
+fields are in "Service: warranty coverage" above). They are plain fields: a company that does not use Installation Notes can
+type them.
+
+- A unit installed again keeps the **later** date: a note older than the unit's record does not replace it.
+- **Cancelling** the note puts back the unit's latest other submitted Installation Note for its customer, by the same rule
+  (a note with no address leaves the address as it is), and clears the fields when there is none.
+- A unit that **leaves the customer the note was for** loses the record: a Stock Ledger Entry of the unit (the same hook that
+  restamps the coverage, `service/stock.py`) clears it when the unit is back in a warehouse or its `customer` is no longer
+  the note's customer, so a unit returned to stock, or delivered to another customer, is not shown as installed at the old
+  address. A unit sent in for repair without a stock movement (the RMA) keeps it.
+- A record typed by hand has no `installation_note`, and nothing clears it.
+
+**Installed Base** (Script Report, module `Service`, on Serial No). Choose a **Customer** (and, if you like, an **Item**): one row
+per unit that names the customer, with Item, `Installed At`, `Installation Date`, `Warranty Status` (the Serial No's
+`maintenance_status`) and `Parts Covered Until` and `Labor Covered Until` (`coverage.resolve_many`, the same rule as
+`resolve`).
+
+**Service History** (Script Report, module `Service`, on Serial No). Choose a **Serial No**: a line about the unit and its
+coverage today, then its events, newest day first:
+
+| Event | Is from |
+| --- | --- |
+| Stock In, Stock Out | Each stock movement of the unit (the voucher is the Document: a Purchase Receipt, a Delivery Note, a Stock Entry, a return) |
+| Coverage | Each submitted or voided Warranty Coverage, on its start date, with its parts and labor end dates |
+| Installed | The unit's installation record, linked to its Installation Note |
+| Issue | Each Issue that names the unit in its `serial_no` (see "Service: intake and order") |
+| Warranty Claim | Each Warranty Claim of the unit that was not cancelled |
+| Maintenance Visit | Each Maintenance Visit that names the unit in one of its purposes, with the work done |
+
+A user sees only the events of documents they may read: a source whose
+DocType they cannot read gives nothing.
+
+**Adding events (the hook `hub_erp_service_history`).** Each source is a function in a `hooks.py` that takes the Serial No and
+returns a list of `HistoryEvent` (`hub_erp.service.types.history_event`: `when`, `kind`, and optionally `doctype`, `name`,
+`status`, `detail`). hub_erp lists its own sources under the same key (`service/history_sources.py`), so a later part of the
+service side (the Task visits, the RMA) adds a function and one line, and so does a company app:
+
+```python
+hub_erp_service_history = ["acme_custom.history.shipments"]
+
+
+# acme_custom/history.py
+from hub_erp.service.types.history_event import HistoryEvent
+
+
+def shipments(serial_no):
+	rows = frappe.get_list(
+		"Acme Shipment", filters={"serial_no": serial_no}, fields=["name", "ship_date", "status"]
+	)
+	return [
+		HistoryEvent(when=r.ship_date, kind="Shipment", doctype="Acme Shipment", name=r.name, status=r.status)
+		for r in rows
+	]
+```
+
+Read with `frappe.get_list` (and check `frappe.has_permission` first) so the user's rights apply. List events oldest first
+within a source. The report sorts by day, newest first; on one day the source that comes later in the hook list is shown
+first, so a source that adds a step of the unit's life goes where that step falls (stock, coverage, installation, issues,
+claims, visits).
+
+**Checking it on a site.** `service/__tests__/test_live_installed_base.py` receives and delivers serial units, installs them,
+returns one, and reads both reports: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_installed_base`.
 
 ## Run the front door
 
