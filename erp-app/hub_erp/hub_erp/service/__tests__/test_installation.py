@@ -25,7 +25,7 @@ def note(inst_date="2026-10-20", address="Acme - Billing", serials=("SN-1\nSN-2"
 
 @pytest.fixture
 def site():
-	site = mock.Mock(units={}, written={})
+	site = mock.Mock(units={}, written={}, notes=[])
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "getdate", side_effect=lambda value: date.fromisoformat(str(value))),
@@ -38,9 +38,28 @@ def site():
 		frappe.db.get_value.side_effect = lambda doctype, name, field, **_: (
 			site.units.get(name, {}).get(field) if isinstance(field, str) else Row(site.units.get(name, {}))
 		)
-		frappe.db.set_value.side_effect = lambda doctype, name, values: site.written.setdefault(
-			name, {}
-		).update(values)
+
+		def set_value(doctype, name, values):
+			site.written.setdefault(name, {}).update(values)
+			site.units.setdefault(name, {}).update(values)
+
+		def get_all(doctype, filters, **_):
+			if doctype == module.SERIAL_NO:
+				return [
+					n
+					for n, u in site.units.items()
+					if u.get("installation_note") == filters["installation_note"]
+				]
+			if doctype == "Installation Note Item":
+				return [
+					Row(parent=n["name"], serial_no=n["serials"])
+					for n in site.notes
+					if n["docstatus"] == 1 and n["name"] != filters["parent"][1]
+				]
+			return [Row(n) for n in site.notes if n["name"] in filters["name"][1]]
+
+		frappe.db.set_value.side_effect = set_value
+		frappe.get_all.side_effect = get_all
 		site.frappe = frappe
 		yield site
 
@@ -74,11 +93,68 @@ def test_an_older_note_does_not_replace_a_later_installation(site):
 	assert list(site.written) == ["SN-2"]
 
 
-def test_cancelling_the_note_clears_the_units_it_made_the_record_of(site):
-	site.frappe.get_all.return_value = ["SN-1", "SN-2"]
+def test_cancelling_the_only_note_of_a_unit_clears_its_record(site):
+	site.units = {"SN-1": {"installation_note": "MAT-INS-1"}, "SN-2": {"installation_note": "MAT-INS-1"}}
+	site.notes = [{"name": "MAT-INS-1", "inst_date": "2026-10-20", "serials": "SN-1\nSN-2", "docstatus": 2}]
 	module.on_installation_note_cancel(note())
 	assert site.written == {"SN-1": module.EMPTY, "SN-2": module.EMPTY}
-	assert site.frappe.get_all.call_args.kwargs["filters"] == {"installation_note": "MAT-INS-1"}
+
+
+def test_cancelling_the_later_note_puts_back_the_earlier_one(site):
+	site.notes = [
+		{
+			"name": "N1",
+			"inst_date": "2026-10-01",
+			"customer_address": "Acme - Gym",
+			"serials": "SN-1",
+			"docstatus": 1,
+		},
+		{
+			"name": "N0",
+			"inst_date": "2026-09-01",
+			"customer_address": "Acme - Old",
+			"serials": "SN-1",
+			"docstatus": 1,
+		},
+		{"name": "SN-10-NOTE", "inst_date": "2026-10-03", "serials": "SN-10", "docstatus": 1},
+		{
+			"name": "N2",
+			"inst_date": "2026-10-05",
+			"customer_address": "Acme - Shop",
+			"serials": "SN-1",
+			"docstatus": 2,
+		},
+	]
+	site.units = {
+		"SN-1": {"customer": "Acme", "installation_note": "N2"},
+		"N1": {"customer": "Acme"},
+	}
+	module.on_installation_note_cancel(SimpleNamespace(name="N2"))
+	assert site.written == {
+		"SN-1": {"installed_at": "Acme - Gym", "installation_date": "2026-10-01", "installation_note": "N1"}
+	}
+
+
+def test_an_earlier_note_for_a_customer_the_unit_left_is_not_put_back(site):
+	site.notes = [
+		{
+			"name": "N1",
+			"inst_date": "2026-10-01",
+			"customer_address": "Acme - Gym",
+			"serials": "SN-1",
+			"docstatus": 1,
+		},
+		{
+			"name": "N2",
+			"inst_date": "2026-10-05",
+			"customer_address": "Beta - Gym",
+			"serials": "SN-1",
+			"docstatus": 2,
+		},
+	]
+	site.units = {"SN-1": {"customer": "Beta", "installation_note": "N2"}, "N1": {"customer": "Acme"}}
+	module.on_installation_note_cancel(SimpleNamespace(name="N2"))
+	assert site.written == {"SN-1": module.EMPTY}
 
 
 def test_a_unit_that_left_the_customer_of_its_note_loses_the_record(site):

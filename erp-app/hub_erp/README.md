@@ -1393,7 +1393,8 @@ fields are in "Service: warranty coverage" above). They are plain fields: a comp
 type them.
 
 - A unit installed again keeps the **later** date: a note older than the unit's record does not replace it.
-- **Cancelling** the note clears the fields it filled.
+- **Cancelling** the note puts back the unit's latest other submitted Installation Note, by the same rule, and clears the
+  fields when there is none.
 - A unit that **leaves the customer the note was for** loses the record: a Stock Ledger Entry of the unit (the same hook that
   restamps the coverage, `service/stock.py`) clears it when the unit is back in a warehouse or its `customer` is no longer
   the note's customer, so a unit returned to stock, or delivered to another customer, is not shown as installed at the old
@@ -1403,7 +1404,7 @@ type them.
 **Installed Base** (Script Report, module `Service`, on Serial No). Choose a **Customer** (and, if you like, an **Item**): one row
 per unit that names the customer, with Item, `Installed At`, `Installation Date`, `Warranty Status` (the Serial No's
 `maintenance_status`) and `Parts Covered Until` and `Labor Covered Until` (`coverage.resolve_many`, the same rule as
-`resolve`). The Customer form has a **View > Installed Base** button that opens it.
+`resolve`).
 
 **Service History** (Script Report, module `Service`, on Serial No). Choose a **Serial No**: a line about the unit and its
 coverage today, then its events, newest day first:
@@ -1417,7 +1418,7 @@ coverage today, then its events, newest day first:
 | Warranty Claim | Each Warranty Claim of the unit that was not cancelled |
 | Maintenance Visit | Each Maintenance Visit that names the unit in one of its purposes, with the work done |
 
-The Serial No form has a **Service History** button. A user sees only the events of documents they may read: a source whose
+A user sees only the events of documents they may read: a source whose
 DocType they cannot read gives nothing.
 
 **Adding events (the hook `hub_erp_service_history`).** Each source is a function in a `hooks.py` that takes the Serial No and

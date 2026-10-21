@@ -8,7 +8,8 @@ list of Serial Nos (`report/installed_base/`).
 
 - A unit installed again keeps the later installation date: a note older than the unit's record does not
   replace it.
-- Cancelling the note that made the record clears it.
+- Cancelling the note that made the record puts back the latest other submitted note of the unit, by the same
+  rule, and clears the record when there is none.
 - A unit that leaves the customer the note was for (back in a warehouse, or delivered to another customer) loses
   the record, since it is no longer installed there (`forget_if_moved`, called after each stock movement).
 - A record typed by hand has no `installation_note`, and this code leaves it alone.
@@ -44,9 +45,41 @@ def on_installation_note_submit(doc, method=None) -> None:
 
 
 def on_installation_note_cancel(doc, method=None) -> None:
-	"""The `on_cancel` hook of Installation Note: the units it made the record of lose it."""
+	"""The `on_cancel` hook of Installation Note: the units it made the record of get the record of their latest
+	other submitted note, or lose it when there is none."""
 	for serial_no in frappe.get_all(SERIAL_NO, filters={"installation_note": doc.name}, pluck="name"):
-		frappe.db.set_value(SERIAL_NO, serial_no, EMPTY)
+		values = dict(EMPTY)
+		latest = latest_note(serial_no, doc.name)
+		if latest:
+			values.update(
+				installed_at=latest.customer_address,
+				installation_date=latest.inst_date,
+				installation_note=latest.name,
+			)
+		frappe.db.set_value(SERIAL_NO, serial_no, values)
+		forget_if_moved(serial_no)
+
+
+def latest_note(serial_no: str, cancelled: str):
+	"""The submitted Installation Note of the unit, other than `cancelled`, that `replaces` keeps, or None."""
+	rows = frappe.get_all(
+		"Installation Note Item",
+		filters={"serial_no": ["like", f"%{serial_no}%"], "docstatus": 1, "parent": ["!=", cancelled]},
+		fields=["parent", "serial_no"],
+	)
+	names = sorted({row.parent for row in rows if serial_no in get_valid_serial_nos(row.serial_no)})
+	if not names:
+		return None
+	latest = None
+	for note in frappe.get_all(
+		INSTALLATION_NOTE,
+		filters={"name": ["in", names]},
+		fields=["name", "inst_date", "customer_address"],
+		order_by="creation asc",
+	):
+		if latest is None or replaces(latest.inst_date, note.inst_date):
+			latest = note
+	return latest
 
 
 def forget_if_moved(serial_no: str) -> None:

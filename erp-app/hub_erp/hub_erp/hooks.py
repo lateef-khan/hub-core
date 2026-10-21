@@ -113,8 +113,6 @@ doctype_js = {
 		"public/js/supplier_quotation.js",
 		"public/js/supplier_quotation_apply.js",
 	],
-	"Serial No": "public/js/serial_no.js",
-	"Customer": "public/js/customer.js",
 }
 doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
 
@@ -193,9 +191,8 @@ scheduler_events = {
 
 # Installed base (service/): an Installation Note records, on each unit's Serial No, where and when the unit was
 # installed (`doc_events` above); a stock movement that takes the unit from that customer clears it again. The
-# Script Reports "Installed Base" (a customer's units) and "Service History" (one unit's events) read them; the
-# Customer form and the Serial No form get a button that opens each (`doctype_js` above). The Service History
-# asks every function under `hub_erp_service_history`: these are the events ERPNext and this app have today. A
+# Script Reports "Installed Base" (a customer's units) and "Service History" (one unit's events) read them. The
+# Service History asks every function under `hub_erp_service_history`: these are the events ERPNext and this app have today. A
 # later part of the service side, or a company app, adds its own function to the list.
 hub_erp_service_history = [
 	"hub_erp.service.history_sources.stock_moves",
