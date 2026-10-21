@@ -8,16 +8,18 @@
 // is saved. Both are optional: Continue with nothing picked attaches a plain file. A file attached to an
 // Attach field, or dropped onto the form, skips the dialog; set its type on the File record.
 //
-// This leans on `frappe.ui.form.Attachments.new_attachment` and `attachment_uploaded` (Frappe 16,
-// public/js/frappe/form/sidebar/attachments.js). When Frappe is upgraded, attach a file from a form's
-// sidebar and check the dialog shows and the File gets its type.
+// The values go only to the uploader that Continue opens: while `new_attachment` builds it, `FileUploader`
+// is swapped for a subclass that writes them after each saved file, then put back. Nothing is kept on the
+// form, so a later drop or another document never gets them.
+//
+// This leans on `frappe.ui.form.Attachments.new_attachment` building `frappe.ui.FileUploader` with an
+// `on_success` (Frappe 16, public/js/frappe/form/sidebar/attachments.js). When Frappe is upgraded, attach a
+// file from a form's sidebar and check the dialog shows and the File gets its type.
 (() => {
 	const Attachments = frappe.ui.form.Attachments;
 	const original_new_attachment = Attachments.prototype.new_attachment;
-	const original_attachment_uploaded = Attachments.prototype.attachment_uploaded;
 
 	Attachments.prototype.new_attachment = function (fieldname) {
-		this.typed_values = null;
 		if (fieldname) return original_new_attachment.call(this, fieldname);
 		this.max_reached(true);
 
@@ -40,24 +42,31 @@
 			primary_action_label: __("Continue"),
 			primary_action: (values) => {
 				dialog.hide();
-				this.typed_values = Object.fromEntries(
+				const typed_values = Object.fromEntries(
 					Object.entries(values).filter(([, value]) => value)
 				);
-				original_new_attachment.call(this);
-				cur_dialog?.$wrapper.one("hidden.bs.modal", () => {
-					this.typed_values = null;
-				});
+				if (!Object.keys(typed_values).length) return original_new_attachment.call(this);
+
+				const FileUploader = frappe.ui.FileUploader;
+				frappe.ui.FileUploader = class extends FileUploader {
+					constructor(opts = {}) {
+						const on_success = opts.on_success;
+						super({
+							...opts,
+							on_success: (file_doc, ...rest) => {
+								on_success?.(file_doc, ...rest);
+								if (file_doc?.name) frappe.db.set_value("File", file_doc.name, typed_values);
+							},
+						});
+					}
+				};
+				try {
+					original_new_attachment.call(this);
+				} finally {
+					frappe.ui.FileUploader = FileUploader;
+				}
 			},
 		});
 		dialog.show();
-	};
-
-	Attachments.prototype.attachment_uploaded = function (attachment) {
-		const values = this.typed_values;
-		const result = original_attachment_uploaded.apply(this, arguments);
-		if (attachment?.name && values && Object.keys(values).length) {
-			frappe.db.set_value("File", attachment.name, values);
-		}
-		return result;
 	};
 })();
