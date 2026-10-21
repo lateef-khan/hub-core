@@ -81,6 +81,10 @@ doc_events = {
 		"on_cancel": "hub_erp.service.sales.on_cancel",
 	},
 	"Stock Ledger Entry": {"on_submit": "hub_erp.service.stock.restamp_moved_serials"},
+	"Warranty Claim": {
+		"before_validate": "hub_erp.service.claims.fill_coverage",
+		"validate": "hub_erp.service.claims.check_parts",
+	},
 	"*": {"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit"},
 }
 
@@ -94,6 +98,8 @@ auto_cancel_exempted_doctypes = ["Warranty Coverage"]
 # ERPNext's and wraps its indicator; the custom fields are made by `after_install` and `after_migrate` below.
 doctype_js = {
 	"BOM": "public/js/bom.js",
+	"Issue": ["public/js/service_coverage.js", "public/js/issue.js"],
+	"Warranty Claim": ["public/js/service_coverage.js", "public/js/warranty_claim.js"],
 	"Purchase Order": "public/js/purchase_order.js",
 	"Buying Settings": "public/js/buying_settings.js",
 	"Supplier Group": "public/js/supplier_group.js",
@@ -137,6 +143,14 @@ after_migrate = [
 # supplier invoice, checked on every save against the price list and the PO. `before_validate` fills a line's
 # Item from the supplier part number; `validate` runs after ERPNext's own and checks the lines. The custom
 # fields are made by the `after_install` and `after_migrate` hooks above.
+
+# Intake and order (service/claims.py): an Issue names the unit (`serial_no`) and has a "Warranty Claim" button; the
+# Warranty Claim has a table of parts, the Issue it serves and what the unit's coverage says (`parts_covered`,
+# `labor_covered`). The claim's `before_validate` hook fills the two checks when it is new or its unit changes;
+# the Issue's Connections list its claims. The forms show the coverage sentence (`doctype_js` above). The custom
+# fields and the Warranty Claim Part DocType are made by the `after_install` and `after_migrate` hooks above; they
+# also turn on ERPNext's SLA tracking where nobody has decided.
+override_doctype_dashboards = {"Issue": ["hub_erp.service.claims.issue_dashboard"]}
 
 # The AI agent (service/agent_access/) is its own user with the role `Hub Agent`, which may open drafts and never
 # submit, cancel or delete. The `after_install` and `after_migrate` hooks above set up its role, rights, user and

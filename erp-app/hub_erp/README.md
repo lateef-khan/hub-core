@@ -42,7 +42,7 @@ copies it from a files-only image at build time.
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, and the Item form's list of its drawings (see "Exploded View") |
-| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Service`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage") |
+| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Service`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
@@ -1295,6 +1295,53 @@ decides *which* document makes the standard coverage; the hook only changes the 
 
 **Permissions.** Warranty Coverage may be read by Stock User, Sales User and Maintenance User, and created, changed,
 submitted and cancelled by System Manager, Stock Manager, Sales Manager and Support Team.
+
+## Service: intake and order
+
+The second part of the service side. A customer's report is ERPNext's **Issue**; the order to put the unit right is
+ERPNext's **Warranty Claim** (Odoo's repair order). Both now know the unit and what its coverage says (see "Service:
+warranty coverage"). No ERPNext field is hidden or changed, and no Frappe Helpdesk: Issue is the ERP's ticket, and the
+Desk (Chatwoot) stays where the conversation is.
+
+**Custom fields** (made by `service.apply.apply_service` on every install and migrate, with the coverage fields above):
+
+| Where | Field | Is |
+| --- | --- | --- |
+| Issue, after `issue_type` | `serial_no` (Link Serial No), `item_code` (Link Item, read-only: the unit's product) | The unit the customer reports on |
+| Warranty Claim, after `customer` | `issue` (Link Issue), `sales_order` (Link Sales Order) | The report this claim serves, and the order that bills it (the billing part fills it). Neither is needed: a claim can start without an Issue |
+| Warranty Claim, after `amc_expiry_date` | `parts_covered`, `labor_covered` (Check) | What the unit's coverage says, a person's to change |
+| Warranty Claim, after those | `parts` (Table of **Warranty Claim Part**) | The parts to add to the unit or take out of it |
+
+**Warranty Claim Part** (a child table, module Service), Odoo's repair line:
+
+| Field | Is |
+| --- | --- |
+| `action` | `Add` (a part for the customer) or `Remove` (the faulty part that comes out). The two do different things in the billing part, so this one is a fixed list |
+| `item_code`, `item_name`, `qty`, `serial_no` | The part. A quantity must be more than 0 |
+| `warehouse` | Where an Added part is taken from, or a Removed part is put |
+| `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. A row added in the form starts as the claim's `parts_covered`; change it per row |
+| `task` | The visit (a Task) that used or removed the part. The visit part of the service side fills it |
+| `sales_order_item`, `stock_entry` | Read-only. Filled when the part is billed or received (the billing part) |
+
+**What happens**
+
+- **Coverage on the forms.** An Issue or a Warranty Claim with a `serial_no` shows one sentence at the top, from
+  `coverage.resolve`: "Parts covered until 20-10-2027. Labor coverage ended on 01-01-2026." The claim asks for the day of its
+  Issue Date; the Issue, for today. It is a whitelisted call, `hub_erp.service.claims.coverage_of(serial_no, on_date)`, open to a user who
+  may read Issues or Warranty Claims (Support Team and Maintenance User have no right on Serial No in ERPNext).
+- **Parts Covered and Labor Covered.** A claim that is **new**, or whose `serial_no` **changes**, takes the answer of the
+  coverage on its Issue Date (`claims.fill_coverage`, a `before_validate` hook of Warranty Claim). The form shows the same answer as
+  soon as the unit is typed. Every later save keeps what a person set. To open a claim as not covered on a covered unit, save it
+  and then untick the check. A claim with no unit keeps the checks as typed.
+- **Warranty Claim button.** Create > **Warranty Claim** on a saved Issue that is not Closed (`claims.make_warranty_claim`, like
+  ERPNext's "Task" button). It opens a claim with the Issue's customer, unit, company, text (`description`, else `subject`) and sender,
+  and keeps the `issue` link. An Issue with no customer takes the customer of the unit's coverage. The claim is not saved until the person
+  saves it. The Issue's **Connections** list the claims made from it.
+- **SLA.** The first install or migrate of the service side turns on ERPNext's **Track Service Level Agreement** in Support Settings,
+  together with the Warranty Starts On default (while nobody has saved that one); after that the switch stays as the user leaves it. A Service Level Agreement is data a company makes: ERPNext lets one apply to Issue and to Warranty Claim.
+- **The AI agent** opens the claim as a draft like any other record: it starts in the review Workflow state **Proposed**, and a person
+  moves it on (see "Agent access"). Its parts rows go with it.
+- A Warranty Claim is not submittable in ERPNext, and still is not. Its `status` is ERPNext's own.
 
 ## Run the front door
 
