@@ -88,6 +88,7 @@ doc_events = {
 		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Sales Invoice": {
+		"validate": "hub_erp.service.rma.events.check_sales_invoice",
 		"on_submit": [
 			"hub_erp.service.sales.on_sales_invoice_submit",
 			"hub_erp.service.rma.events.on_sales_invoice_submit",

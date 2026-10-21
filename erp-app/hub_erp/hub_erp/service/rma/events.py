@@ -17,8 +17,11 @@ document, the hook below tells the line, and the RMA works out its status again.
 - A Warranty Claim saved by anyone works the status out again, since a Repair line is done only when its claim
   is Closed.
 - Cancelling or deleting any of these documents makes the line forget it (`forget`).
+- A Sales Invoice that updates stock cannot deliver a replacement order row (`check_sales_invoice`): a replacement
+  goes out on a Delivery Note, whose hook moves the coverage.
 """
 
+import frappe
 from erpnext.stock.serial_batch_bundle import get_serial_nos
 from frappe import _
 
@@ -41,6 +44,21 @@ def on_delivery_note_submit(doc, method=None) -> None:
 		_received(doc)
 	else:
 		_replacement_delivered(doc)
+
+
+def check_sales_invoice(doc, method=None) -> None:
+	"""The `validate` hook of Sales Invoice: a row that delivers an RMA replacement order row is refused."""
+	if not doc.update_stock or doc.is_return:
+		return
+	rows = {row.so_detail: row.idx for row in doc.get("items") or [] if row.get("so_detail")}
+	if not rows:
+		return
+	for line in lines.lines_where(sales_order_item=("in", list(rows))):
+		frappe.throw(
+			_("Row {0}: Deliver an RMA replacement on a Delivery Note ({1}).").format(
+				rows[line.sales_order_item], line.parent
+			)
+		)
 
 
 def on_sales_invoice_submit(doc, method=None) -> None:

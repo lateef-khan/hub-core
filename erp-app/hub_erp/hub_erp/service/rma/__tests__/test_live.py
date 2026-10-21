@@ -336,6 +336,25 @@ class TestRMALive(IntegrationTestCase):
 		]
 		assert serial(new_unit).warranty_expiry_date == before.parts_end_date
 
+	def test_a_sales_invoice_that_updates_stock_cannot_deliver_a_replacement(self):
+		units, _delivery = sell("RMA-P5", posting_date=SOLD_ON)
+		rma = make_rma("Replace", units[0])
+		order = draft(actions.make_replacement_order(rma.name))
+		order.submit()
+		new_unit = "RMA-P5-NEW"
+		stock_in(ITEM, [new_unit])
+		invoice = frappe.get_attr("erpnext.selling.doctype.sales_order.sales_order.make_sales_invoice")(
+			order.name
+		)
+		invoice.update_stock = 1
+		invoice.items[0].update(
+			{"warehouse": warehouse(), "use_serial_batch_fields": 1, "serial_no": new_unit}
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "Deliver an RMA replacement on a Delivery Note"):
+			invoice.insert()
+		assert line(rma).returned_on is None
+		assert coverage_of(new_unit) == []
+
 	def test_a_delivery_note_finishes_only_the_lines_whose_order_rows_it_delivers(self):
 		units, _delivery = sell("RMA-P2", count=2, posting_date=SOLD_ON)
 		before = coverage_of(units[1])[0]

@@ -1680,6 +1680,8 @@ Sales Order and Warranty Claim):
   old coverage is voided with "Replaced under RMA-…". A company that wants the new unit to start again answers the start date hook with the kind `move`
   (see "Service: warranty coverage"). This hook runs before the sale's own, so the new unit does not also get a second standard coverage; a replacement of a unit that had no
   coverage gets the Item's standard coverage as any delivery does.
+- A replacement goes out on a Delivery Note. A Sales Invoice that updates stock is refused when a row delivers a replacement order row
+  ("Deliver an RMA replacement on a Delivery Note"), since only the Delivery Note moves the coverage.
 - A Warranty Claim saved by anyone works the status out again; a Repair line is done only when its claim is Closed.
 - Cancelling or deleting any of these documents makes the line forget it, so its button can make the document again. Cancelling the Delivery Note of a
   replacement voids the coverage the new unit took over and does not give the old unit its coverage back: both units have none for a while. When the order
