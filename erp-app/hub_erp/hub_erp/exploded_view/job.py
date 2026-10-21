@@ -116,7 +116,12 @@ def hide_unreadable_drawing(doc) -> None:
 		return
 	unattached = frappe.get_all(
 		FILE,
-		filters={"file_url": doc.drawing, "attached_to_doctype": None, "attached_to_name": None, "attached_to_field": None},
+		filters={
+			"file_url": doc.drawing,
+			"attached_to_doctype": None,
+			"attached_to_name": None,
+			"attached_to_field": None,
+		},
 		pluck="name",
 	)
 	if all(frappe.has_permission(FILE, "read", doc=frappe.get_doc(FILE, name)) for name in unattached):
