@@ -13,11 +13,10 @@ frappe.ui.form.on("Exploded View", {
 	},
 	refresh(frm) {
 		if (frm.is_new()) return;
-		const running = ["Queued", "Running"].includes(frm.doc.import_status);
-		if (frm.doc.drawing && !frm.is_dirty() && !running) {
+		if (frm.doc.drawing && !frm.is_dirty()) {
 			frm.add_custom_button(__("Import from PDF"), () => import_from_pdf(frm));
 		}
-		if (running) {
+		if (["Queued", "Running"].includes(frm.doc.import_status)) {
 			frm.dashboard.set_headline(__("The import is {0}. The page shows the result when it is done.", [__(frm.doc.import_status)]));
 		}
 		if ((frm.doc.hotspots || []).length) {

@@ -18,7 +18,6 @@ from dataclasses import dataclass, field
 UNREAD = "?"
 FROM_TEXT = "Text layer"
 FROM_OUTLINE = "Outlines and OCR"
-FROM_PAGE_OCR = "Page OCR"
 
 # A callout number is digits, with the "-" of a range of parts: "95" or "11-3".
 NUMBER = re.compile(r"^\d{1,4}(?:-\d{1,3})*$")
@@ -190,7 +189,7 @@ def find_text_callouts(page) -> list[Callout]:
 def _continues(last, char) -> bool:
 	height = max(last[4] - last[2], 1.0)
 	same_line = abs(char[2] - last[2]) <= 0.3 * height
-	return same_line and 0 <= char[1] - last[3] <= 0.5 * height
+	return same_line and -0.1 * height <= char[1] - last[3] <= 0.5 * height
 
 
 def _close(run, callouts) -> None:

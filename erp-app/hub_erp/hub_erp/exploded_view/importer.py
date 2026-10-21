@@ -4,7 +4,7 @@
 `run` reads the PDF's first page and gives back the SVG, the motion PNG and the callouts, each with its box, its
 leader ends and a suggested number. The vector data comes first: the text layer when the numbers are text, else the
 callouts' outline shapes, whose boxes are exact. OCR reads only what the vector data cannot say, and only as a suggestion.
-A scan, which has no vector data, is read whole by OCR.
+A page with neither (an image-only PDF, such as a scan) is not supported, and the import says so.
 
 The BOM's numbers (`known`) help the OCR: a read that is not a BOM number is tried again at other sizes, and a slip of
 one character ("719" for 79) is put right when one BOM number is meant. The raw read stays beside the suggestion.
@@ -56,6 +56,10 @@ def run(source: bytes, known: frozenset | set = frozenset(), read_shape: ShapeRe
 	how a callout's outlines are read, `read_shape(paths, box, dpi=, padding=, digits_only=) -> str`; the default draws
 	them and asks tesseract, and is used only when tesseract is in the image."""
 	page = pdf_page.read_page(source)
+	if not page.paths and not page.text_chars:
+		raise pdf_page.PdfError(
+			"Not supported: image-only PDF. The page has no drawn lines and no text to read callouts from."
+		)
 	known = {callout_key(number) for number in known}
 	found = co.find_text_callouts(page)
 	outlines = [callout for callout in co.find_outline_callouts(page) if not _overlaps_any(callout, found)]
@@ -63,7 +67,7 @@ def run(source: bytes, known: frozenset | set = frozenset(), read_shape: ShapeRe
 	result = Result(
 		width=page.width,
 		height=page.height,
-		svg=svg.build(page, png),
+		svg=svg.build(page),
 		png=png,
 		png_size=tuple(size),
 		page_count=page.page_count,
@@ -77,9 +81,6 @@ def run(source: bytes, known: frozenset | set = frozenset(), read_shape: ShapeRe
 		result.ocr_ran = True
 		result.skipped = _read_outlines(outlines, known, reader)
 		outlines = [callout for callout in outlines if callout.text != _DROP]
-	if not found and not outlines and read_shape is None and ocr.available():
-		outlines = _read_scan(source)
-		result.ocr_ran = True
 	result.callouts = sorted(
 		found + outlines, key=lambda callout: (round(callout.box[1] / 6), callout.box[0])
 	)
@@ -184,24 +185,6 @@ def _signature(callout) -> tuple:
 def _map(function, items) -> list:
 	with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
 		return list(pool.map(function, items))
-
-
-def _read_scan(source: bytes) -> list:
-	"""Callouts read from a picture of the whole page, for a PDF with no vector callouts and no text layer."""
-	image = raster.render(source, ocr.PAGE_DPI / 72)
-	found = []
-	for text, left, top, right, bottom in ocr.read_page(image):
-		number = co.number_of(text)
-		if number:
-			found.append(
-				co.Callout(
-					box=(left, top, right - left, bottom - top),
-					text=number,
-					ocr_text=text,
-					source=co.FROM_PAGE_OCR,
-				)
-			)
-	return found
 
 
 # --- The hotspot rows, and the report ---------------------------------------------------------------------------

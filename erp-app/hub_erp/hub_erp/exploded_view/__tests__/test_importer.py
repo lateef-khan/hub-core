@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from hub_erp.exploded_view import importer
+from hub_erp.exploded_view import importer, pdf_page
 from hub_erp.exploded_view.__tests__ import pdfs
 
 # The text the fake reader gives for the box that starts at this height from the top.
@@ -102,9 +102,8 @@ def test_a_wide_shape_read_as_words_is_a_note_and_is_left_out():
 	assert result.skipped == 1 and len(result.callouts) == 4
 
 
-def test_a_page_with_no_vector_paths_is_a_scan_and_its_svg_holds_the_picture(monkeypatch):
-	"""Otherwise the SVG would be blank. A PNG file starts with the bytes that give `iVBORw0KGgo` in base64."""
-	monkeypatch.setattr(importer.ocr, "available", lambda: False)
-	result = importer.run(pdfs.make_pdf(" "))
-	assert result.callouts == []
-	assert '<image width="200" height="100" href="data:image/png;base64,iVBORw0KGgo' in result.svg
+def test_an_image_only_pdf_is_refused_as_not_supported():
+	"""A page that is one picture (a scan) has no drawn lines and no text: there is nothing to read callouts from."""
+	picture = "q 200 0 0 100 0 0 cm BI /W 1 /H 1 /CS /G /BPC 8 /F /AHx ID 80> EI Q"
+	with pytest.raises(pdf_page.PdfError, match="Not supported: image-only PDF"):
+		importer.run(pdfs.make_pdf(picture), read_shape=read_shape)

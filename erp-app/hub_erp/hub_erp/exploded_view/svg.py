@@ -10,7 +10,6 @@ are in the same points, fit on it with no scaling. It holds only the page's vect
 page are left out, and the import report says how many (`pdf_page.Page`).
 """
 
-import base64
 from collections import defaultdict
 from xml.sax.saxutils import quoteattr
 
@@ -21,19 +20,13 @@ JOINS = ("miter", "round", "bevel")
 PAPER_SHARE = 0.9
 
 
-def build(page, picture: bytes = b"") -> str:
-	"""The SVG text of `page` (a `pdf_page.Page`). A page with no vector paths is a scan, and its SVG would be blank:
-	`picture`, the PNG of the page, is then set in it, so the drawing for the web is the scan itself."""
+def build(page) -> str:
+	"""The SVG text of `page` (a `pdf_page.Page`)."""
 	size = f'viewBox="0 0 {_n(page.width)} {_n(page.height)}" width="{_n(page.width)}" height="{_n(page.height)}"'
 	out = [
 		f'<svg xmlns="http://www.w3.org/2000/svg" {size}>',
 		'<rect width="100%" height="100%" fill="#fff"/>',
 	]
-	if picture and not page.paths:
-		encoded = base64.b64encode(picture).decode("ascii")
-		out.append(
-			f'<image width="{_n(page.width)}" height="{_n(page.height)}" href="data:image/png;base64,{encoded}"/>'
-		)
 	run = defaultdict(list)
 	for path in page.paths:
 		if _is_paper(path, page):

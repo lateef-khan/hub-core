@@ -1,11 +1,9 @@
 # License: MIT
-"""The page as a picture, for two uses.
+"""The page as a picture.
 
 The **motion PNG** is shown while the viewer's camera moves: a browser that has to redraw a 3 MB SVG at every frame
 stalls, but it can scale a PNG at 60 frames a second. The sharp SVG comes back when the camera stops. It is grey, not
 colour, and its long side is `MOTION_LONG_SIDE` pixels (the GT85 drawing: 3572 by 2526 pixels, 584 KB).
-
-The other picture is the page at a fixed resolution for OCR, when the page is a scan.
 """
 
 import io

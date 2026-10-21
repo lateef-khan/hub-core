@@ -6,6 +6,7 @@
 # outline, as no two different numbers do). Three have a thin leader line (0.24 wide) that starts at the box. The
 # fourth has none. A thick frame (0.72 wide) is drawn
 # nearby and does not touch a box. A box twice as tall is a title and is not a callout.
+# A page may also write text in Helvetica, the font `/F1`.
 CALLOUTS = """
 20 70 6 6 re f
 20 50 7 6 re f
@@ -27,7 +28,8 @@ def make_pdf(content: str = CALLOUTS, width: int = 200, height: int = 100, rotat
 	objects = [
 		b"<< /Type /Catalog /Pages 2 0 R >>",
 		b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-		f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Rotate {rotate} /Contents 4 0 R >>".encode(),
+		f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Rotate {rotate} /Contents 4 0 R "
+		"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>".encode(),
 		b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
 	]
 	out = bytearray(b"%PDF-1.4\n")

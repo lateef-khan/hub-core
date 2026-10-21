@@ -584,7 +584,8 @@ The SVG and the PNG are private files of the record. A viewer for guests will ha
    shapes). The shape's **box is exact**. Shapes side by side on one line are one callout. Its digits are read by
    **tesseract** as a suggestion: the shape is drawn alone, black on white at 360 dpi, so the part lines that touch the
    number are not in the picture. Callouts with the same outline name the same number, so each outline is read once.
-3. A page with neither (a scan) is read whole by tesseract: the words that are callout numbers.
+3. A page with neither (an image-only PDF, such as a scan) is not supported. The import fails, and the report says
+   "Not supported: image-only PDF".
 
 *Leader lines.* A leader's end is the far end of a line that starts at the callout's box. A drawing usually draws leaders
 thinner than part lines, so the stroke width whose lines most often start at a callout is taken as the leaders'. When

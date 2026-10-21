@@ -39,6 +39,13 @@ def test_with_no_thin_lines_the_part_lines_that_start_at_the_callouts_are_the_le
 	assert found[0].anchors == [[50, 27]]
 
 
+def test_a_range_of_parts_in_the_text_layer_is_one_callout():
+	"""The dash and the tilde sit lower than the digits, but they are on the same line of text."""
+	content = "BT /F1 6 Tf 20 70 Td (11-3) Tj ET\nBT /F1 6 Tf 20 50 Td (11~3) Tj ET"
+	found = callouts.find_text_callouts(pdf_page.read_page(pdfs.make_pdf(content)))
+	assert [callout.text for callout in found] == ["11-3", "11-3"]
+
+
 def test_a_tilde_is_a_dash_and_a_note_beside_a_number_is_left_out():
 	assert callouts.number_of("11~3") == "11-3"
 	assert callouts.number_of(" 9 5 ") == "95"

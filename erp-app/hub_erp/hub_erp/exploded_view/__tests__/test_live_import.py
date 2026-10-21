@@ -152,11 +152,28 @@ class TestImportLive(IntegrationTestCase):
 			job.import_from_pdf(doc.name)
 		assert enqueue.call_args.args == (job.JOB,) and enqueue.call_args.kwargs["name"] == doc.name
 		assert frappe.db.get_value("Exploded View", doc.name, "import_status") == "Queued"
-		with self.assertRaises(frappe.ValidationError):
+		with (
+			mock.patch.object(job, "is_job_enqueued", return_value=True),
+			self.assertRaises(frappe.ValidationError),
+		):
 			job.import_from_pdf(doc.name)  # already queued
 		make_view("XI-5", "XI-M1")
 		with self.assertRaises(frappe.ValidationError):
 			job.import_from_pdf("XI-5")
+
+	def test_a_status_left_running_by_a_job_that_died_does_not_block_a_new_import(self):
+		doc = make_imported_view("XI-9", self.bom)
+		frappe.db.set_value("Exploded View", doc.name, "import_status", "Running")
+		with mock.patch.object(frappe, "enqueue") as enqueue:
+			job.import_from_pdf(doc.name)
+		assert enqueue.called
+
+	def test_a_drawing_that_links_to_another_records_private_file_is_not_read(self):
+		other = make_imported_view("XI-10", self.bom)
+		doc = make_view("XI-11", "XI-M1", bom=self.bom)
+		frappe.db.set_value("Exploded View", doc.name, "drawing", other.drawing)
+		with self.assertRaises(frappe.ValidationError):
+			job._import(frappe.get_doc("Exploded View", doc.name))
 
 	def test_staff_who_cannot_change_the_view_cannot_start_the_import(self):
 		doc = make_imported_view("XI-6", self.bom)

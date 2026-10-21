@@ -223,8 +223,8 @@ def _read_text_chars(page, to_page) -> list:
 			character = text.get_text_range(index, 1)
 			if not character.strip():
 				continue
-			l, b, r, t = text.get_charbox(index)
-			(x0, y0), (x1, y1) = to_page(l, b), to_page(r, t)
+			left, bottom, right, top = text.get_charbox(index, loose=True)
+			(x0, y0), (x1, y1) = to_page(left, bottom), to_page(right, top)
 			chars.append((character, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)))
 	finally:
 		text.close()

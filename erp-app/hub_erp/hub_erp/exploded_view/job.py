@@ -10,6 +10,7 @@ a person has checked (the Checked box) is kept as it is when the import runs aga
 import frappe
 from erpnext.stock.get_item_details import get_default_bom
 from frappe import _
+from frappe.utils.background_jobs import is_job_enqueued
 from frappe.utils.file_manager import save_file
 
 from hub_erp.exploded_view import importer, rule, settings, view
@@ -30,14 +31,15 @@ def import_from_pdf(name: str) -> None:
 		frappe.throw(_("Attach the PDF to Drawing (PDF), and save, first."))
 	if not doc.drawing.lower().endswith(".pdf"):
 		frappe.throw(_("Drawing (PDF) must be a PDF file."))
-	if doc.import_status in ("Queued", "Running"):
-		frappe.throw(_("An import of this drawing is already {0}.").format(doc.import_status.lower()))
+	job_id = f"{EVENT}::{name}"
+	if is_job_enqueued(job_id):
+		frappe.throw(_("An import of this drawing is already queued or running."))
 	_set(name, import_status="Queued")
 	frappe.enqueue(
 		JOB,
 		queue="long",
 		timeout=TIMEOUT_SECONDS,
-		job_id=f"{EVENT}::{name}",
+		job_id=job_id,
 		deduplicate=True,
 		enqueue_after_commit=True,
 		name=name,
@@ -81,13 +83,18 @@ def _import(doc) -> None:
 
 
 def _read_pdf(doc) -> bytes:
-	"""The bytes of the file on Drawing (PDF), from disk or from S3: `get_content` serves both. Frappe turns a file that
-	reads as text into a string unless it is given no encodings to try, and a PDF is bytes."""
+	"""The bytes of the file on Drawing (PDF), from disk or from S3: `get_content` serves both. Only a file attached to
+	this view is read, so a link to another record's private file reads nothing. Frappe turns a file that reads as text
+	into a string unless it is given no encodings to try, and a PDF is bytes."""
 	files = frappe.get_all(
-		FILE, filters={"file_url": doc.drawing}, pluck="name", order_by="creation desc", limit=1
+		FILE,
+		filters={"file_url": doc.drawing, "attached_to_doctype": EXPLODED_VIEW, "attached_to_name": doc.name},
+		pluck="name",
+		order_by="creation desc",
+		limit=1,
 	)
 	if not files:
-		frappe.throw(_("The file {0} is not in the file list.").format(doc.drawing))
+		frappe.throw(_("The file {0} is not attached to this Exploded View.").format(doc.drawing))
 	return frappe.get_doc(FILE, files[0]).get_content(encodings=())
 
 
