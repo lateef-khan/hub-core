@@ -711,10 +711,14 @@ good: they stop the sale too.
   part with 10 on hand and 4 reserved takes 6 more, and a seventh is refused. ERPNext's "Update Items" on a
   submitted order is checked too: the order may hold what it already reserves (its undelivered quantity) plus
   the free stock, so a raised line or a new row past that is refused, and a lowered or unchanged line passes.
-  Not checked: an order for a part that is not a stock item, a line with no warehouse, a line a supplier
-  delivers, and a retiring part sold only as a part of a Product Bundle. The parts of other orders' Product
-  Bundles are counted in what they reserve, and the parts of the order's own Product Bundles are counted
-  against its lines, on save and submit and on Update Items alike.
+  A Product Bundle line is no stock item, but the parts ERPNext packs for it (the order's Packed Items) take
+  stock like a line of their own. So a retiring part packed in a bundle is checked the same way, with the
+  bundle's quantity times the part's quantity in it, and together with the order's other lines of the part,
+  direct or in another bundle. The message then says that some of the rows are Product Bundles that pack the
+  part, and the row is the bundle's. The parts of other orders' Product Bundles are counted in what they
+  reserve. All of it holds on save and submit and on Update Items alike.
+  Not checked: an order for a part that is not a stock item, a line with no warehouse, a line or bundle line a
+  supplier delivers, and a bundle part with no warehouse.
 
 **Open orders.** ERPNext's Allow Purchase check also stops the Purchase Receipt and the Purchase Invoice of a
 Purchase Order placed before, and the submit of a draft, because the part is no longer a purchase item. So
