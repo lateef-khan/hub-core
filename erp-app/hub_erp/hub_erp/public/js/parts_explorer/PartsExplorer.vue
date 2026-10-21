@@ -453,7 +453,7 @@ function fieldLabel(fieldname) {
 	return column ? column.header : __(frappe.meta.get_label("BOM Item", fieldname));
 }
 
-// Short stock is red, as in the report.
+// Short stock is red.
 function valueClass(cell, row) {
 	const id = cell.column.id;
 	return { "pe-short": (id === "back_order" && row.back_order > 0) || (id === "available" && row.available < 0) };

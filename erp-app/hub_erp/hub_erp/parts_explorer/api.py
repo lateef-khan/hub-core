@@ -10,19 +10,10 @@ from frappe import _
 
 from hub_erp.parts_explorer import boms, compare, rows, settings
 from hub_erp.parts_explorer import filters as filter_bar
-from hub_erp.parts_explorer.columns import report_columns
+from hub_erp.parts_explorer.columns import grid_columns
 from hub_erp.parts_explorer.stock import resolve_warehouse
 from hub_erp.parts_explorer.types.page import Page
 from hub_erp.parts_explorer.types.row import Row
-
-
-@frappe.whitelist()
-def get_rows(filters: str | dict | None = None, on_demand: int | str | bool = 0) -> list[dict]:
-	"""All the top rows for the filters at once (the Script Report's call; the grid uses `get_page`). With
-	`on_demand`, a "Loading..." row stands under each node that can open."""
-	extra = filter_bar.extra_filters()
-	found = rows.build(filter_bar.parse_filters(filters, extra), extra, bool(int(on_demand or 0)))
-	return _as_dicts(found)
 
 
 @frappe.whitelist()
@@ -59,10 +50,10 @@ def get_page(
 
 @frappe.whitelist()
 def get_columns() -> list[dict]:
-	"""The grid's columns: the report's, with the Change column of a compare, without its Actions column. The BOM Item fields that are "In List View" are
+	"""The grid's columns, with the Change column of a compare. The BOM Item fields that are "In List View" are
 	among them, so a field a company adds shows with no code."""
 	rows.check_access()
-	return [column for column in report_columns(compare=True) if column["fieldname"] != "actions"]
+	return grid_columns(compare=True)
 
 
 @frappe.whitelist()
@@ -70,7 +61,7 @@ def get_children(
 	node: str | dict, filters: str | dict | None = None, alternatives_only: int | str | bool = 0
 ) -> list[dict]:
 	"""The rows under one node: a machine's default BOM lines, or the sub-BOM lines of a line, then the
-	alternatives of the part. `node` is one row of `get_rows` (its `key`, `kind`, `item_code`, `indent`, `bom`, `stock_qty`).
+	alternatives of the part. `node` is one row of `get_page` (its `key`, `kind`, `item_code`, `indent`, `bom`, `stock_qty`).
 	With `alternatives_only` (a row of a page with `expanded` says so), only the alternatives: the sub-BOM is open already."""
 	extra = filter_bar.extra_filters()
 	found = rows.children(

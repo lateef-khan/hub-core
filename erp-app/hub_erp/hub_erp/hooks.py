@@ -183,9 +183,9 @@ override_whitelisted_methods = {
 # the cached boot, so a change to the list reaches a signed-in user on the next load.
 extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.parts_explorer.filters.extend_boot"]
 
-# The Parts Explorer (parts_explorer/) lists parts with their stock, as a Script Report and a few whitelisted calls.
+# The Parts Explorer (parts_explorer/) lists parts with their stock, as a Desk page and a few whitelisted calls.
 # An app adds a filter to it with `hub_erp_parts_filters` (see "Parts Explorer" in the README); the same
-# `extend_bootinfo` puts those filters in `frappe.boot.hub_erp_parts_filters` for the report's script.
+# `extend_bootinfo` puts those filters in `frappe.boot.hub_erp_parts_filters` for the page's script.
 # The BOM form gets a "Compare with previous version" button that opens the Parts Explorer page in compare mode
 # (`doctype_js` above).
 

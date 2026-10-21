@@ -24,7 +24,6 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
-from hub_erp.hub_erp.report.parts_explorer import parts_explorer as report
 from hub_erp.parts_explorer import api, boms, compare, rows, settings
 from hub_erp.parts_explorer.types.filters import Filters
 
@@ -297,7 +296,7 @@ class TestPartsExplorerLive(IntegrationTestCase):
 		frappe.set_user(email)
 		try:
 			with self.assertRaises(frappe.PermissionError):
-				api.get_rows({"item_group": "PX Machines"})
+				api.get_page({"item_group": "PX Machines"})
 			with self.assertRaises(frappe.PermissionError):
 				api.get_children({"key": "item:PX-M1", "kind": "machine", "item_code": "PX-M1"})
 			with self.assertRaises(frappe.PermissionError):
@@ -306,7 +305,7 @@ class TestPartsExplorerLive(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 	def test_the_api_takes_the_filters_as_json_text_like_the_browser_sends_them(self):
-		found = api.get_rows(json.dumps({"bom": self.m1_bom, "warehouse": SHELF}))
+		found = api.get_page(json.dumps({"bom": self.m1_bom, "warehouse": SHELF}))["rows"]
 		assert [(row["item_code"], row["indent"]) for row in found][:3] == [
 			("PX-BOLT", 0),
 			("PX-NUT", 0),
@@ -462,13 +461,6 @@ class TestPartsExplorerPagesLive(IntegrationTestCase):
 		codes = [row["item_code"] for page in pages for row in page["rows"]]
 		assert len(codes) == inside and {page["total"] for page in pages} == {inside}
 		assert {frappe.db.get_value("Item", code, "item_group") for code in codes} == {PAGE_GROUP}
-
-	def test_the_script_report_still_lists_the_items_up_to_the_sites_limit(self):
-		columns, data, message = report.execute({"item_group": PAGE_GROUP})
-		assert columns[0]["fieldname"] == "item_code" and len(data) == PAGE_LIMIT
-		assert f"first {PAGE_LIMIT} items" in message
-		_, bom_data, _ = report.execute({"bom": self.bom})
-		assert len(bom_data) == 25
 
 	def test_the_limit_must_be_at_least_one(self):
 		doc = frappe.get_doc(settings.SETTINGS)

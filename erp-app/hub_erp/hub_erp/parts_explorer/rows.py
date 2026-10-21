@@ -1,5 +1,5 @@
 # License: MIT
-"""The row builder: the one function behind the Parts Explorer report and its API.
+"""The row builder behind the Parts Explorer page's calls.
 
 What the top rows are depends on the filters:
 
@@ -8,7 +8,7 @@ What the top rows are depends on the filters:
   other apps keep a line that passes, and the rows above it.
 - **No BOM, but an Item Group or Search:** the Items that match. An Item with a default BOM is a *machine*; it
   opens to that BOM.
-- **Nothing chosen:** no rows from `build`, the report's call. `page` lists every Item.
+- **Nothing chosen:** no rows from `build`, the whole-tree call. `page` lists every Item.
 - **A compare** (`compare_with` as well as a BOM): the lines of the two BOMs' own, not their sub-BOMs, each marked
   `added`, `removed`, `changed` or, for a line that is the same, nothing; see `compare.py`. They come added first,
   then removed, then changed, then the lines that did not change (only with `show_unchanged`), each in its BOM's

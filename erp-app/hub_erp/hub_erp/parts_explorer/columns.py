@@ -9,7 +9,7 @@ BOM_ITEM = "BOM Item"
 BOM = "BOM"
 # BOM Item fields the grid already shows in a column of its own.
 OWN_FIELDS = {"item_code", "item_name", "qty", "uom", "bom_no"}
-# What a BOM Item field becomes in a report column. A type not listed here has no column.
+# What a BOM Item field becomes in a grid column. A type not listed here has no column.
 COLUMN_TYPES = {
 	"Data": "Data",
 	"Link": "Link",
@@ -58,9 +58,9 @@ def column(fieldname: str, label: str, fieldtype: str, width: int, options: str 
 	}
 
 
-def report_columns(fields: list[dict] | None = None, compare: bool = False) -> list[dict]:
+def grid_columns(fields: list[dict] | None = None, compare: bool = False) -> list[dict]:
 	"""Item, Item Name, the BOM Item list view fields, Qty, Status, Item Group, UOM, Brand, the stock columns, the
-	counts, BOM, and the Actions column that the report's script fills with links. With `compare`, Change comes first:
+	counts and BOM. With `compare`, Change comes first:
 	its value is `added`, `removed`, `changed` or blank."""
 	fields = line_fields() if fields is None else fields
 	own = {
@@ -80,7 +80,6 @@ def report_columns(fields: list[dict] | None = None, compare: bool = False) -> l
 		"alternatives",
 		"attachments",
 		"bom",
-		"actions",
 	}
 	fields = [field for field in fields if field["fieldname"] not in own]
 	money = [field for field in fields if field["fieldtype"] == "Currency"]
@@ -104,5 +103,4 @@ def report_columns(fields: list[dict] | None = None, compare: bool = False) -> l
 		column("attachments", _("Attachments"), "Int", 100),
 		column("bom", _("BOM"), "Link", 170, BOM),
 		*(column(f["fieldname"], f["label"], f["fieldtype"], 110, f["options"]) for f in money),
-		column("actions", _("Actions"), "Data", 260),
 	]
