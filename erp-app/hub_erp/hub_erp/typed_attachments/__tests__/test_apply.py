@@ -10,9 +10,9 @@ from hub_erp.typed_attachments import apply as module
 class Site:
 	"""A site's File Document Type list and its defaults."""
 
-	def __init__(self, types=()):
+	def __init__(self, types=(), defaults=None):
 		self.types = set(types)
-		self.defaults = {}
+		self.defaults = dict(defaults or {})
 		self.made = []
 
 	def exists(self, doctype, name):
@@ -45,13 +45,22 @@ def site(request):
 
 def test_a_new_site_starts_with_the_common_types(site):
 	module.apply_typed_attachments()
-	assert site.made == ["Owner manual", "Service manual", "Spec sheet", "Photo", "Drawing"]
+	assert site.made == [
+		"Owner manual",
+		"Service manual",
+		"Spec sheet",
+		"Photo",
+		"Drawing",
+		"Certificate",
+		"Safety data sheet",
+		"Contract",
+	]
 
 
 def test_a_second_run_makes_nothing(site):
 	module.apply_typed_attachments()
 	assert module.apply_typed_attachments() == []
-	assert len(site.made) == 5
+	assert len(site.made) == 8
 
 
 def test_a_type_that_staff_deleted_is_not_made_again(site):
@@ -65,3 +74,15 @@ def test_a_type_that_staff_deleted_is_not_made_again(site):
 def test_a_type_the_site_already_has_is_left_as_it_is(site):
 	module.apply_typed_attachments()
 	assert "Spec sheet" not in site.made
+
+
+@pytest.mark.parametrize(
+	"site",
+	[{"types": ["Owner manual", "Spec sheet"], "defaults": {"hub_erp_file_document_types_seeded": "1"}}],
+	indirect=True,
+)
+def test_a_site_that_ran_the_first_batch_gets_only_the_new_types_once(site):
+	assert module.apply_typed_attachments() == ["Certificate", "Safety data sheet", "Contract"]
+	site.types.discard("Contract")
+	assert module.apply_typed_attachments() == []
+	assert "Contract" not in site.types

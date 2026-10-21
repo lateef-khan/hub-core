@@ -20,11 +20,17 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 FILE = "File"
 FILE_DOCUMENT_TYPE = "File Document Type"
-# A site default hub_erp sets once it has made the starting types.
+# A site default holding the number of the last batch of starting types hub_erp made ("1" on a site that
+# only had the first batch).
 TYPES_SEEDED = "hub_erp_file_document_types_seeded"
 
-# The types a new site starts with. Staff add to them, rename them and delete them in the list.
-STARTING_TYPES = ("Owner manual", "Service manual", "Spec sheet", "Photo", "Drawing")
+# The types a site starts with, in batches. Each batch is made once, so a site that already ran an earlier
+# batch gets only the later ones. Staff add to the types, rename them and delete them in the list.
+STARTING_TYPE_BATCHES = (
+	("Owner manual", "Service manual", "Spec sheet", "Photo", "Drawing"),
+	("Certificate", "Safety data sheet", "Contract"),
+)
+STARTING_TYPES = tuple(name for batch in STARTING_TYPE_BATCHES for name in batch)
 
 CUSTOM_FIELDS = {
 	FILE: [
@@ -58,13 +64,14 @@ def apply_typed_attachments() -> list[str]:
 
 
 def seed_types() -> list[str]:
-	"""Makes the starting types once. After the first run it never makes one again."""
-	if frappe.db.get_default(TYPES_SEEDED):
-		return []
+	"""Makes each batch of starting types once. A batch a site already ran is never made again."""
+	seeded = int(frappe.db.get_default(TYPES_SEEDED) or 0)
 	made = []
-	for name in STARTING_TYPES:
-		if not frappe.db.exists(FILE_DOCUMENT_TYPE, name):
-			frappe.get_doc({"doctype": FILE_DOCUMENT_TYPE, "document_type": name}).insert()
-			made.append(name)
-	frappe.db.set_default(TYPES_SEEDED, "1")
+	for batch in STARTING_TYPE_BATCHES[seeded:]:
+		for name in batch:
+			if not frappe.db.exists(FILE_DOCUMENT_TYPE, name):
+				frappe.get_doc({"doctype": FILE_DOCUMENT_TYPE, "document_type": name}).insert()
+				made.append(name)
+	if seeded < len(STARTING_TYPE_BATCHES):
+		frappe.db.set_default(TYPES_SEEDED, str(len(STARTING_TYPE_BATCHES)))
 	return made
