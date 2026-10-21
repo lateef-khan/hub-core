@@ -48,10 +48,10 @@ def listing():
 		yield page
 
 
-def test_page_one_of_a_plain_search_gets_the_exact_part_in_front_and_keeps_its_length(listing):
+def test_page_one_of_a_plain_search_gets_the_exact_part_in_front_and_keeps_every_hit(listing):
 	result = module.get_product_filter_data({"search": "5512"})
 
-	assert codes(result["items"]) == ["5512", "A-5512"]
+	assert codes(result["items"]) == ["5512", "A-5512", "B-5512"]
 	assert result["items_count"] == 9
 
 
@@ -59,6 +59,22 @@ def test_a_later_page_does_not_get_the_part_added(listing):
 	result = module.get_product_filter_data({"search": "5512", "start": 6})
 
 	assert codes(result["items"]) == ["A-5512", "B-5512"]
+
+
+def test_a_later_page_of_a_plain_search_drops_the_part_page_one_shows(listing):
+	listing["items"].insert(1, {"item_code": "5512"})
+
+	result = module.get_product_filter_data({"search": "5512", "start": 6})
+
+	assert codes(result["items"]) == ["A-5512", "B-5512"]
+
+
+def test_a_later_page_of_a_filtered_search_keeps_the_part_in_front(listing):
+	listing["items"].append({"item_code": "5512"})
+
+	result = module.get_product_filter_data({"search": "5512", "start": 6, "item_group": "Rollers"})
+
+	assert codes(result["items"]) == ["5512", "A-5512", "B-5512"]
 
 
 def test_a_category_filter_does_not_get_the_part_added(listing):

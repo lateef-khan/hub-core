@@ -279,7 +279,8 @@ Webshop finds a part by `like %term%` on its code, name and long description and
 stand in for Webshop's (`override_whitelisted_methods`): the listing page's `get_product_filter_data` and the
 search box's `search`. Each runs Webshop's call and puts the published part whose code is exactly the typed
 text first (ignoring case). On the first page of a plain search (no category, field or attribute filter) that
-does not hold the part, it is added at the front and the page's last part is dropped. The part goes through
+does not hold the part, it is added at the front and every hit stays, so that page may hold one more part than
+its length. A later page of a plain search drops the part, since the first page shows it. The part goes through
 Webshop's own query, so its price, stock and cart state look like the rest.
 
 A company app must not override `erpnext.accounts.doctype.payment_request.payment_request.make_payment_request`,

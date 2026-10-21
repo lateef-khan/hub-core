@@ -9,8 +9,8 @@ in hooks.py), run it, and then put the published part whose code is the typed te
 
 - `get_product_filter_data`: the listing page's search (webshop/webshop/api.py:12). The part is moved to the
   front of the page that holds it. On the first page of a plain search (no category, field or attribute filter)
-  that does not hold it, the part is added at the front and the page's last part is dropped, so the page keeps
-  its length.
+  that does not hold it, the part is added at the front and every hit stays, so the page may hold one more part
+  than its length. A later page of a plain search drops the part, since the first page shows it.
 - `search`: the search box's drop-down (webshop/templates/pages/product_search.py:67), the same way.
 
 The match is the database's: a code compared with `=`, so it ignores case like the rest of the shop. A part
@@ -60,10 +60,13 @@ def get_product_filter_data(query_args=None):
 	if not term or not isinstance(result, dict) or result.get("exc"):
 		return result
 	items = put_exact_first(result.get("items") or [], term)
-	if not _has_exact(items, term) and _is_plain_first_page(args):
-		part = _listing_row(term)
-		if part:
-			items = [part, *items][: max(len(items), 1)]
+	if _is_plain(args):
+		if _as_int(args.get("start")):
+			items = [item for item in items if not _has_exact([item], term)]
+		elif not _has_exact(items, term):
+			part = _listing_row(term)
+			if part:
+				items = [part, *items]
 	return {**result, "items": items}
 
 
@@ -87,10 +90,9 @@ def _has_exact(rows: Sequence, term: str) -> bool:
 	return any((row.get("item_code") or "").casefold() == term.casefold() for row in rows)
 
 
-def _is_plain_first_page(args: dict) -> bool:
+def _is_plain(args: dict) -> bool:
 	return not (
-		_as_int(args.get("start"))
-		or args.get("item_group")
+		args.get("item_group")
 		or any((args.get("field_filters") or {}).values())
 		or any((args.get("attribute_filters") or {}).values())
 	)
