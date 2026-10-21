@@ -142,19 +142,46 @@ def test_the_call_takes_the_codes_as_json_text():
 @pytest.fixture
 def drawings():
 	"""Two drawings: GT85's names BOM-GT85, the other's has no BOM of its own and its Item has no default one.
-	The BOM-GT85 line of BOLT has callouts 7 and 8 (and a second line with 7), the drawing has hotspots 7 and 9."""
+	The BOM-GT85 line of BOLT has callouts 7 and 8 (and a second line with 7), the drawing has hotspots 7 and 9.
+	A third record, BARE, also names BOM-GT85 but has no PDF."""
 	with (
 		mock.patch.object(parts, "frappe") as frappe,
 		mock.patch.object(parts, "get_default_bom", return_value=None),
 		mock.patch.object(parts.settings, "callout_field", return_value="dyaco_no"),
 	):
-		frappe.get_list.return_value = [
-			{"name": "GT85", "title": "GT85", "item": "GT85", "bom": "BOM-GT85"},
-			{"name": "F63", "title": "F63", "item": "F63", "bom": None},
-		]
+		frappe.get_list.side_effect = exploded_views(
+			[
+				{"name": "BARE", "title": "BARE", "item": "GT85", "bom": "BOM-GT85", "drawing": None},
+				{"name": "F63", "title": "F63", "item": "F63", "bom": None, "drawing": "/files/f63.pdf"},
+				{
+					"name": "GT85",
+					"title": "GT85",
+					"item": "GT85",
+					"bom": "BOM-GT85",
+					"drawing": "/files/gt85.pdf",
+				},
+			]
+		)
 
 		frappe.get_all.side_effect = gt85_rows(["7", " 8 ", "7", None], ["7", "9"])
 		yield frappe
+
+
+def exploded_views(records):
+	"""A `get_list` over `records` that keeps the rows matching its `filters` (a value, or `["is", "set"]`)."""
+
+	def matches(record, filters):
+		return all(
+			bool(record[field]) if value == ["is", "set"] else record[field] == value
+			for field, value in filters.items()
+		)
+
+	def get_list(doctype, filters=None, fields=(), **kwargs):
+		return [
+			{field: record[field] for field in fields} for record in records if matches(record, filters or {})
+		]
+
+	return get_list
 
 
 def gt85_rows(numbers, drawn, default_boms=()):
@@ -196,6 +223,18 @@ def test_a_user_who_may_not_read_drawings_gets_none_and_no_error(drawings):
 	assert parts.drawings_for_part("BOLT") == []
 	assert parts.drawings_for_bom("BOM-GT85") == []
 	drawings.get_list.assert_not_called()
+
+
+def test_a_record_with_no_pdf_is_on_no_part_link(drawings):
+	def get_all(doctype, **kwargs):
+		if doctype == parts.BOM:
+			return []
+		if doctype == parts.BOM_ITEM:
+			return [{"parent": "BOM-GT85", "dyaco_no": "7"}]
+		return [{"parent": parent, "callout_number": "7"} for parent in kwargs["filters"]["parent"][1]]
+
+	drawings.get_all.side_effect = get_all
+	assert parts.drawings_for_part("BOLT") == [{"view": "GT85", "title": "GT85", "callouts": ["7"]}]
 
 
 def test_a_bom_has_the_drawings_that_name_it(drawings):

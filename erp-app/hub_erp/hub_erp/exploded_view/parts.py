@@ -121,14 +121,17 @@ def view_boms(views: list[dict]) -> dict[str, str]:
 
 
 def drawings_for_bom(bom: str) -> list[dict]:
-	"""The drawings the user may read whose BOM is `bom` (see `view_boms`): `[{"view", "title"}]`, by title."""
+	"""The drawings (with a PDF) the user may read whose BOM is `bom` (see `view_boms`): `[{"view", "title"}]`, by title."""
 	if not frappe.has_permission(EXPLODED_VIEW, "read"):
 		return []
 	item = frappe.db.get_value(BOM, bom, "item")
 	if not item:
 		return []
 	views = frappe.get_list(
-		EXPLODED_VIEW, filters={"item": item}, fields=["name", "title", "item", "bom"], order_by="title asc"
+		EXPLODED_VIEW,
+		filters={"item": item, "drawing": ["is", "set"]},
+		fields=["name", "title", "item", "bom"],
+		order_by="title asc",
 	)
 	boms = view_boms(views)
 	return [{"view": view["name"], "title": view["title"]} for view in views if boms.get(view["name"]) == bom]
@@ -141,7 +144,12 @@ def drawings_for_part(item_code: str) -> list[dict]:
 	field = settings.callout_field()
 	if not field or not frappe.has_permission(EXPLODED_VIEW, "read"):
 		return []
-	views = frappe.get_list(EXPLODED_VIEW, fields=["name", "title", "item", "bom"], order_by="title asc")
+	views = frappe.get_list(
+		EXPLODED_VIEW,
+		filters={"drawing": ["is", "set"]},
+		fields=["name", "title", "item", "bom"],
+		order_by="title asc",
+	)
 	boms = view_boms(views)
 	if not boms:
 		return []
