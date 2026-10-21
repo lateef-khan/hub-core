@@ -43,7 +43,7 @@ copies it from a files-only image at build time.
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
-| `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, and the Item form's list of its drawings (see "Exploded View") |
+| `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Service`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Service`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
@@ -536,9 +536,9 @@ not installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site 
 
 ## Exploded View
 
-A parts drawing of a machine, with a hotspot at each numbered callout. A viewer (a later part) lets a person click a
-callout and see the parts it names. This part is the record, the join and the importer; it has no viewer and no
-editor, and no page on the website. The module is **Hub ERP**.
+A parts drawing of a machine, with a hotspot at each numbered callout. The viewer (see "The viewer" below) lets a person
+click a callout and see the parts it names. The record, the join, the importer and the Desk viewer are here; there is no
+editor and no page on the website yet. The module is **Hub ERP**.
 
 **Exploded View.** Named by its `title` (unique, for example `GT85-YT101`).
 
@@ -652,6 +652,60 @@ shop page that will show views to guests is a later part.
 
 **Item form.** The Item's "Connections" lists its Drawings (`override_doctype_dashboards` in `hooks.py`), with a count
 and a New button that fills the Item.
+
+### The viewer
+
+The Desk page **Exploded View** (`/app/exploded-view-viewer/<Exploded View>`, and `?callout=<number>` to fly to a callout)
+shows the drawing with a box at every callout. A click on a box, a search hit, or the ‹ › buttons (for a number drawn in
+several places) flies the camera to the callout and fills the side panel with the BOM lines that carry the number:
+name, part code (a link to the Item), quantity in the machine, and ERPNext's price and stock. It is for the roles that
+may read an Exploded View. Where it opens from:
+
+- the **Exploded View** form: the "Open in the viewer" button (once the record has a drawing);
+- the **Item** form: "See it on the drawing", when a drawing's BOM has the Item with a callout number that the drawing
+  has a hotspot for. It opens the viewer at that callout, and is a list when the part is on more than one drawing;
+- the **BOM** form: "Open the drawing", for the drawing whose BOM it is.
+
+**Camera.** `{centre, scale}` in PDF points. `flyTo` is the one transition for every move: it starts from where the camera
+is now (even mid-flight), follows the smooth zoom path of van Wijk and Nuij (the one d3-zoom uses, so position and scale
+move together and a long trip pulls back a little), eases in and out with no overshoot, and takes 480 to 950 ms by
+distance. A new move cancels the one running. Zoom out stops at the whole drawing, zoom in at 10 pixels per point (or 12
+times the overview if that is more), and the centre stops 40 pixels past the paper edge. With "reduce motion" on, a move is
+one step. Drag pans, the wheel and a pinch zoom, a double click zooms in; Esc is the whole drawing, `+` `-` zoom and `/` is
+search (keys work while the viewer has focus).
+
+**Search** matches the callout number, the part code and the part name of the first BOM line; the exact callout comes first,
+then the exact code, then callouts and codes that start with the text. `11~3` is read as `11-3`, as the drawing writes it.
+
+**Price and stock** come from ERPNext when a callout is picked, never from the drawing: the price is the Item Price of the
+Selling Settings price list that holds today (a quantity break and a price in another UOM are not used), and the stock is the Bin
+quantity in the Buying Settings stock warehouse (every warehouse when none is set), less what customer orders have
+reserved. No price shows "No price", never a made-up one. `get_part_info(item_codes)` gives both, `drawings_for_part(item_code)`
+and `drawings_for_bom(bom)` find the drawings for the buttons above.
+
+**The drawing.** The viewer draws the source PDF in the browser with pdf.js (Apache-2.0, `pdfjs-dist`). Everything that knows the
+drawing is a PDF is in `public/js/exploded_view/drawing.js`: `openDrawing(view)` returns the page size, a picture of the
+whole page (`motion`, drawn once at 3 pixels per point, which the browser only scales while the camera moves) and
+`sharpen(region, pixelsPerPoint)` (the part on the stage drawn at its size, laid over the motion picture 250 ms after the camera
+stops, only when the camera is closer than the motion picture reaches). The importer's SVG and PNG
+plug in by changing that one function. The page is read from the file on the record (`drawing`), by the user's own session, so a
+private file works.
+
+**Mounting it elsewhere.** `frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"])`, then
+`hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale})`, where `view` is the answer of
+`get_view` and `partInfo(itemCodes)` a promise of `get_part_info`'s answer. It returns `select(callout)`, `reset()`, `camera()`,
+`whenReady` and `destroy()`. The style takes every colour, radius and shadow from the site's theme variables
+(`--primary`, `--fg-color`, `--border-color`, `--text-muted`, `--card-border-radius` and so on), so a theme restyles it.
+
+**Speed** (the GT85-YT101 drawing: one A3 page, 54,867 paths, 342 callouts; headless Chrome, no GPU, on a busy build machine): a
+move takes 59 to 66 frames over 1.1 s, a median frame of 16.7 ms and a worst frame of 17 to 67 ms (one slow frame, on the first move);
+drawing the sharp picture at 10x takes about 190 ms and costs no frame above 34 ms. Opening the drawing is the slow part:
+pdf.js draws the whole page once, which took 4 to 8 s with the page frozen in half-second steps, behind a "Drawing the page…" note.
+The importer's ready-made PNG or SVG (`drawing.js`) is meant to remove that wait.
+
+**Known limits.** The red stamp's Chinese text on the GT85-YT101 drawing is not drawn: pdf.js needs its character maps for it
+(`cMapUrl`), which the bundle does not carry. The highlight is the callout and its leader end, not the part's outline (the PDF has no
+part shapes). The shop page `/parts-diagram/<view>` and the hotspot editor are later parts.
 
 ## Purchasing settings
 

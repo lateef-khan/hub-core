@@ -1,0 +1,547 @@
+// License: MIT
+// The cinematic 2D viewer of an Exploded View: the drawing, a hotspot at each callout, a camera that flies to a callout,
+// search, and a side panel with the callout's parts. It is plain DOM with no framework and no Frappe call of its own,
+// so Desk and the shop can both mount it. See `mountViewer`.
+import { clamp, frame, limits, overview, toDrawing, zoomAt } from "./camera.js";
+import { openDrawing } from "./drawing.js";
+import { createFlight } from "./flight.js";
+import { neighbour, prepare } from "./hotspots.js";
+import { priceText, quantityText, stockStatus } from "./panel.js";
+import { buildIndex, search } from "./search.js";
+
+const SVG = "http://www.w3.org/2000/svg";
+// How long the camera must be still before the sharp picture is drawn, and the margin it is drawn with (of the stage).
+export const SETTLE_MS = 250;
+const SHARP_MARGIN = 0.15;
+// A drag shorter than this many pixels is a click.
+const DRAG_PX = 5;
+// The box of a hotspot is drawn this many points larger, so a small callout is easier to hit.
+const HIT_PAD = 2.2;
+
+function h(tag, attrs = {}, ...children) {
+	const node = document.createElement(tag);
+	for (const [name, value] of Object.entries(attrs)) {
+		if (value === null || value === undefined || value === false) continue;
+		if (name === "class") node.className = value;
+		else if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+		else node.setAttribute(name, value === true ? "" : value);
+	}
+	node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+	return node;
+}
+
+function svg(tag, attrs, parent) {
+	const node = document.createElementNS(SVG, tag);
+	for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+	if (parent) parent.appendChild(node);
+	return node;
+}
+
+/**
+ * Mounts the viewer in `host`. `options`:
+ * - `view`: the answer of `hub_erp.exploded_view.api.get_view`;
+ * - `partInfo(itemCodes)`: a promise of the answer of `get_part_info` for the codes (price and stock);
+ * - `itemUrl(itemCode)`: the address of a part's page (default: Desk's Item form);
+ * - `callout`: a callout number to fly to once the drawing is up;
+ * - `onSelect(callout|null)`: called when the selection changes;
+ * - `translate(text)`: the translation of a message, `{0}` marks a value (default: as is);
+ * - `locale`: the language for numbers and prices.
+ * Returns `{select(callout, place), reset(), camera(), whenReady, destroy()}`. `whenReady` resolves when the drawing is
+ * on the stage (or rejects with why it could not be).
+ */
+export function mountViewer(host, options) {
+	const { view } = options;
+	const translate = options.translate || ((text) => text);
+	const t = (text, ...values) => translate(text).replace(/\{(\d+)\}/g, (_m, i) => values[i] ?? "");
+	const itemUrl = options.itemUrl || ((code) => `/app/item/${encodeURIComponent(code)}`);
+	const locale = options.locale;
+	const { hotspots, byCallout } = prepare(view);
+	const index = buildIndex(byCallout);
+	const abort = new AbortController();
+	const listen = (target, type, fn, extra = {}) => target.addEventListener(type, fn, { ...extra, signal: abort.signal });
+	const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+	// ---- the page ----
+	const title = h("div", { class: "ev-title" }, view.title || view.item, h("small", {}, ""));
+	const input = h("input", {
+		type: "search",
+		placeholder: t("Search a callout, part code or name"),
+		autocomplete: "off",
+		role: "combobox",
+		"aria-expanded": "false",
+		"aria-label": t("Search a callout, part code or name"),
+	});
+	const results = h("div", { class: "ev-results", role: "listbox" });
+	const zoomIn = h("button", { class: "ev-tool", type: "button", "aria-label": t("Zoom in"), title: t("Zoom in") }, "+");
+	const zoomOut = h("button", { class: "ev-tool", type: "button", "aria-label": t("Zoom out"), title: t("Zoom out") }, "−");
+	const resetButton = h("button", { class: "ev-tool", type: "button", "aria-label": t("Whole drawing"), title: t("Whole drawing (Esc)") }, "⤢");
+	const world = h("div", { class: "ev-world" });
+	const overlay = svg("svg", { class: "ev-overlay", viewBox: `0 0 ${view.page_width} ${view.page_height}` });
+	const state = h("div", { class: "ev-badge" });
+	const tip = h("div", { class: "ev-tip" });
+	const loading = h("div", { class: "ev-loading", role: "status" }, t("Drawing the page…"));
+	const stage = h("div", { class: "ev-stage" }, world, h("div", { class: "ev-badges" }, state), tip, loading, h("div", { class: "ev-hint" }, t("Drag to move · scroll to zoom · Esc for the whole drawing")));
+	const side = h("aside", { class: "ev-side" });
+	const root = h(
+		"div",
+		{ class: "ev-viewer", tabindex: "-1" },
+		h(
+			"div",
+			{ class: "ev-main" },
+			h("div", { class: "ev-head" }, title, h("div", { class: "ev-search" }, input, results), h("div", { class: "ev-tools" }, zoomOut, zoomIn, resetButton)),
+			stage
+		),
+		side
+	);
+	host.replaceChildren(root);
+	title.querySelector("small").textContent = ` ${t("{0} callouts on {1} parts", hotspots.length, byCallout.size)}`;
+
+	// ---- the camera ----
+	let page = { width: view.page_width, height: view.page_height };
+	let box = { width: 0, height: 0 };
+	let camera = { cx: page.width / 2, cy: page.height / 2, k: 1 };
+	let drawing = null;
+	let selected = null;
+	let sharp = null;
+	let settleTimer = null;
+	let destroyed = false;
+
+	const bounds = () => ({ stage: box, page });
+	const flight = createFlight({
+		read: () => camera,
+		write: (next) => apply(next),
+		bounds,
+		reducedMotion: () => motionQuery.matches,
+		now: () => performance.now(),
+		request: (fn) => requestAnimationFrame(fn),
+		cancel: (id) => cancelAnimationFrame(id),
+	});
+
+	function measure() {
+		const rect = stage.getBoundingClientRect();
+		box = { width: rect.width, height: rect.height };
+	}
+
+	function apply(next) {
+		camera = next;
+		world.style.transform = `translate(${box.width / 2 - camera.cx * camera.k}px, ${box.height / 2 - camera.cy * camera.k}px) scale(${camera.k})`;
+		dropSharp();
+		clearTimeout(settleTimer);
+		settleTimer = setTimeout(sharpen, SETTLE_MS);
+		showState();
+	}
+
+	// "Callout 37 · 3.2×": what is selected and how far in the camera is, as a multiple of the whole drawing.
+	function showState() {
+		const zoom = box.width ? camera.k / limits(box, page).fit : 1;
+		state.replaceChildren(
+			h("strong", {}, selected ? t("Callout {0}", selected.callout) : t("Whole drawing")),
+			` · ${zoom.toFixed(1)}×`
+		);
+	}
+
+	function set(next) {
+		flight.stop();
+		apply(clamp(next, box, page));
+	}
+
+	// While the camera moves only the motion picture shows. When it has been still a moment, the part the stage shows is
+	// drawn at the size it is shown and laid over it.
+	function dropSharp() {
+		if (sharp) {
+			sharp.task?.cancel();
+			sharp.canvas?.remove();
+			sharp = null;
+		}
+	}
+
+	function sharpen() {
+		if (destroyed || !drawing || !box.width) return;
+		const dpr = window.devicePixelRatio || 1;
+		const pxPerPt = camera.k * dpr;
+		// The motion picture already has this many pixels per point; no need to draw more.
+		if (pxPerPt <= drawing.motionScale * 1.05) return;
+		const [left, top] = toDrawing(camera, box, 0, 0);
+		const [right, bottom] = toDrawing(camera, box, box.width, box.height);
+		const grow = SHARP_MARGIN * Math.max(right - left, bottom - top);
+		const mine = { canvas: null, task: drawing.sharpen({ x0: left - grow, y0: top - grow, x1: right + grow, y1: bottom + grow }, pxPerPt) };
+		sharp = mine;
+		mine.task.promise.then(
+			(done) => {
+				if (sharp !== mine || destroyed) return;
+				const { canvas } = done;
+				Object.assign(canvas.style, { left: `${done.x}px`, top: `${done.y}px`, width: `${done.width}px`, height: `${done.height}px` });
+				canvas.className = "ev-sharp";
+				world.insertBefore(canvas, overlay);
+				mine.canvas = canvas;
+			},
+			() => {} // cancelled: the camera moved on
+		);
+	}
+
+	// ---- the overlay: a box at each callout, and what the selection draws ----
+	overlay.setAttribute("width", page.width);
+	overlay.setAttribute("height", page.height);
+	const veil = svg("path", { class: "ev-veil" }, overlay);
+	const hitLayer = svg("g", {}, overlay);
+	const selectionLayer = svg("g", {}, overlay);
+	for (const hotspot of hotspots) {
+		const { box: b } = hotspot;
+		hotspot.rect = svg("rect", { class: "ev-hit", x: b.x - HIT_PAD, y: b.y - HIT_PAD, width: b.w + 2 * HIT_PAD, height: b.h + 2 * HIT_PAD, rx: 1.6, "data-index": hotspot.index }, hitLayer);
+	}
+
+	function drawSelection(hotspot) {
+		selectionLayer.replaceChildren();
+		for (const other of hotspots) other.rect.classList.remove("active", "same");
+		if (!hotspot) {
+			veil.classList.remove("on");
+			return;
+		}
+		for (const other of byCallout.get(hotspot.callout)) other.rect.classList.add("same");
+		hotspot.rect.classList.replace("same", "active");
+		const cx = hotspot.box.x + hotspot.box.w / 2;
+		const cy = hotspot.box.y + hotspot.box.h / 2;
+		for (const [ax, ay] of hotspot.anchors) {
+			svg("path", { class: "ev-leader", d: `M${cx} ${cy}L${ax} ${ay}` }, selectionLayer);
+			svg("circle", { class: "ev-ring", cx: ax, cy: ay, r: 3 }, selectionLayer);
+			svg("circle", { class: "ev-anchor", cx: ax, cy: ay, r: 1.6 }, selectionLayer);
+		}
+		svg("circle", { class: "ev-ring", cx, cy, r: Math.max(hotspot.box.w, hotspot.box.h) / 2 + 3 }, selectionLayer);
+		// De-emphasise the rest of the drawing: a veil with a hole around the part's area.
+		const r = hotspot.region;
+		const m = 14;
+		veil.setAttribute("d", `M-2000 -2000H${page.width + 2000}V${page.height + 2000}H-2000Z M${r.x0 - m} ${r.y0 - m}V${r.y1 + m}H${r.x1 + m}V${r.y0 - m}Z`);
+		veil.classList.add("on");
+	}
+
+	function select(hotspot) {
+		selected = hotspot;
+		drawSelection(hotspot);
+		// A stage with no size (its tab is hidden) has no camera; the resize that shows it puts the camera on the selection.
+		if (hotspot) {
+			if (box.width) flight.flyTo(frame(hotspot.region, box, page));
+			showPart(hotspot);
+		} else {
+			if (box.width) flight.flyTo(overview(box, page));
+			showOverview();
+		}
+		showState();
+		options.onSelect?.(hotspot ? hotspot.callout : null);
+	}
+
+	// ---- the side panel ----
+	let infoRequest = 0;
+
+	function showOverview() {
+		infoRequest++;
+		const counted = view.callout_field ? "" : t("The site has not chosen the BOM Item field that holds the callout number (Exploded View Settings), so no callout has parts.");
+		side.replaceChildren(
+			h("div", { class: "ev-eyebrow" }, t("Select a callout")),
+			h("div", { class: "ev-name" }, t("Find a spare part")),
+			h("div", { class: "ev-desc" }, t("Click a number on the drawing, or search by callout number, part code or name.")),
+			counted && h("div", { class: "ev-note" }, counted),
+			h("div", { class: "ev-source" }, t("Drawing {0} · BOM {1}", view.title || view.name, view.bom || "–"))
+		);
+	}
+
+	function showPart(hotspot) {
+		const lines = hotspot.lines;
+		const places = byCallout.get(hotspot.callout);
+		const place = places.indexOf(hotspot) + 1;
+		const sheet = h("div", { class: "ev-sheet" });
+		const children = [h("div", { class: "ev-eyebrow" }, t("Callout {0}", hotspot.callout))];
+		if (!lines.length) {
+			children.push(
+				h("div", { class: "ev-name" }, t("Not on the BOM")),
+				h("div", { class: "ev-desc" }, view.callout_field ? t("No line of BOM {0} has callout number {1}.", view.bom || "–", hotspot.callout) : t("No BOM field is chosen for the callout number."))
+			);
+		} else {
+			const first = lines[0];
+			children.push(h("div", { class: "ev-name" }, first.item_name || first.item_code), sheet);
+		}
+		if (places.length > 1) {
+			children.push(
+				h(
+					"div",
+					{ class: "ev-places" },
+					h("button", { type: "button", class: "ev-step", "aria-label": t("Previous place on the drawing"), onclick: () => select(neighbour(byCallout, hotspot, -1)) }, "‹"),
+					h("span", {}, t("Drawn {0} times ({1} of {0})", places.length, place)),
+					h("button", { type: "button", class: "ev-step", "aria-label": t("Next place on the drawing"), onclick: () => select(neighbour(byCallout, hotspot, 1)) }, "›")
+				)
+			);
+		}
+		children.push(
+			h(
+				"div",
+				{ class: "ev-actions" },
+				lines.length && h("a", { class: "ev-primary", href: itemUrl(lines[0].item_code) }, t("Open the Item")),
+				h("button", { type: "button", class: "ev-secondary", onclick: () => select(null) }, t("Whole drawing"))
+			)
+		);
+		side.replaceChildren(...children);
+		if (lines.length) fillSheet(sheet, lines);
+	}
+
+	// One block per BOM line: its name, code and quantity at once, and ERPNext's price and stock when they arrive. An answer
+	// for a callout the user has left is dropped.
+	function fillSheet(sheet, lines) {
+		const ticket = ++infoRequest;
+		const blocks = lines.map((line, i) => {
+			const live = h("span", { class: "ev-live wait" }, h("i"), t("Asking ERPNext…"));
+			const price = h("span", {}, "…");
+			const block = h(
+				"div",
+				{ class: "ev-line" },
+				i > 0 && h("div", { class: "ev-line-name" }, line.item_name || line.item_code),
+				live,
+				h("div", { class: "ev-rows" }, row(t("Part code"), h("a", { href: itemUrl(line.item_code) }, line.item_code)), row(t("Quantity in the machine"), `${quantityText(line.qty, locale)} ${line.uom || ""}`.trim()), row(t("Price"), price))
+			);
+			return { line, live, price, block };
+		});
+		sheet.replaceChildren(...blocks.map((entry) => entry.block));
+		const done = (entry, info) => {
+			const status = stockStatus(info);
+			const text = {
+				in: t("In stock ({0})", quantityText(status.quantity, locale)),
+				reserved: t("All stock is promised to orders"),
+				out: t("Out of stock"),
+				unknown: t("Stock not available"),
+			}[status.kind];
+			entry.live.className = `ev-live ${status.kind === "in" ? "ok" : status.kind === "unknown" ? "wait" : "bad"}`;
+			entry.live.replaceChildren(h("i"), `${text} · ${t("ERPNext, live")}`);
+			entry.price.textContent = priceText(info, locale) || (info?.price_hidden ? t("Not shown to you") : t("No price"));
+		};
+		const codes = lines.map((line) => line.item_code);
+		Promise.resolve(options.partInfo(codes)).then(
+			(answer) => ticket === infoRequest && blocks.forEach((entry) => done(entry, answer?.[entry.line.item_code])),
+			() => ticket === infoRequest && blocks.forEach((entry) => done(entry, null))
+		);
+	}
+
+	function row(label, value) {
+		return h("div", { class: "ev-row" }, h("span", {}, label), h("span", {}, value));
+	}
+
+	// ---- search ----
+	let hits = [];
+	let cursor = 0;
+
+	function closeResults() {
+		results.classList.remove("open");
+		input.setAttribute("aria-expanded", "false");
+	}
+
+	function showResults() {
+		hits = search(index, input.value);
+		cursor = 0;
+		if (!input.value.trim()) return closeResults();
+		results.replaceChildren(
+			...(hits.length
+				? hits.map((entry, i) =>
+						h(
+							"div",
+							{ class: "ev-result", role: "option", "data-hit": i, "aria-selected": String(i === 0) },
+							h("b", {}, entry.callout),
+							h("span", {}, entry.name || t("Not on the BOM"), h("br"), h("em", {}, `${entry.code ? `${entry.code} · ` : ""}${t("drawn {0}×", entry.places)}`))
+						)
+					)
+				: [h("div", { class: "ev-result ev-none" }, t("No callout matches “{0}”.", input.value))])
+		);
+		results.classList.add("open");
+		input.setAttribute("aria-expanded", "true");
+	}
+
+	function pick(i) {
+		const entry = hits[i];
+		if (!entry) return;
+		closeResults();
+		input.blur();
+		select(byCallout.get(entry.callout)[0]);
+	}
+
+	listen(input, "input", showResults);
+	listen(input, "keydown", (event) => {
+		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			event.preventDefault();
+			cursor = (cursor + (event.key === "ArrowDown" ? 1 : hits.length - 1)) % Math.max(1, hits.length);
+			results.querySelectorAll("[data-hit]").forEach((node, i) => node.setAttribute("aria-selected", String(i === cursor)));
+		} else if (event.key === "Enter") {
+			event.preventDefault();
+			pick(cursor);
+		} else if (event.key === "Escape") {
+			event.stopPropagation();
+			closeResults();
+		}
+	});
+	listen(results, "pointerdown", (event) => {
+		const node = event.target.closest("[data-hit]");
+		if (node) {
+			event.preventDefault();
+			pick(Number(node.dataset.hit));
+		}
+	});
+	listen(input, "blur", () => setTimeout(closeResults, 120));
+
+	// ---- input: click, drag, wheel, pinch, keys ----
+	const pointers = new Map();
+	let downAt = null;
+	let moved = false;
+	let pinch = null;
+	const local = (event) => {
+		const rect = stage.getBoundingClientRect();
+		return [event.clientX - rect.left, event.clientY - rect.top];
+	};
+
+	listen(stage, "pointerdown", (event) => {
+		try {
+			stage.setPointerCapture(event.pointerId);
+		} catch {
+			// a synthetic pointer cannot be captured
+		}
+		root.focus({ preventScroll: true });
+		pointers.set(event.pointerId, local(event));
+		if (pointers.size === 1) {
+			downAt = local(event);
+			moved = false;
+		} else if (pointers.size === 2) {
+			const [a, b] = [...pointers.values()];
+			pinch = { distance: Math.hypot(a[0] - b[0], a[1] - b[1]), k: camera.k };
+			moved = true;
+		}
+	});
+	listen(stage, "pointermove", (event) => {
+		const point = local(event);
+		if (!pointers.has(event.pointerId)) return hover(event, point);
+		const previous = pointers.get(event.pointerId);
+		pointers.set(event.pointerId, point);
+		if (pointers.size === 2 && pinch) {
+			const [a, b] = [...pointers.values()];
+			const distance = Math.hypot(a[0] - b[0], a[1] - b[1]);
+			flight.stop();
+			set(zoomAt(camera, box, page, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (pinch.k * distance) / pinch.distance / camera.k));
+			return;
+		}
+		if (!moved && Math.hypot(point[0] - downAt[0], point[1] - downAt[1]) > DRAG_PX) {
+			moved = true;
+			stage.classList.add("dragging");
+		}
+		if (moved) set({ k: camera.k, cx: camera.cx - (point[0] - previous[0]) / camera.k, cy: camera.cy - (point[1] - previous[1]) / camera.k });
+	});
+	const release = (event) => {
+		pointers.delete(event.pointerId);
+		if (pointers.size < 2) pinch = null;
+		if (pointers.size) return;
+		stage.classList.remove("dragging");
+		if (!moved && event.type === "pointerup") {
+			const node = document.elementFromPoint(event.clientX, event.clientY);
+			const at = node?.closest?.(".ev-hit");
+			if (at) select(hotspots[Number(at.getAttribute("data-index"))]);
+		}
+	};
+	listen(stage, "pointerup", release);
+	listen(stage, "pointercancel", release);
+	listen(
+		stage,
+		"wheel",
+		(event) => {
+			event.preventDefault();
+			const [sx, sy] = local(event);
+			set(zoomAt(camera, box, page, sx, sy, Math.exp(-event.deltaY * 0.0016)));
+		},
+		{ passive: false }
+	);
+	listen(stage, "dblclick", (event) => {
+		const [sx, sy] = local(event);
+		const [x, y] = toDrawing(camera, box, sx, sy);
+		flight.flyTo({ cx: x, cy: y, k: camera.k * 2 });
+	});
+	function hover(event, point) {
+		const rect = event.target.closest?.(".ev-hit");
+		if (!rect) return tip.classList.remove("show");
+		const hotspot = hotspots[Number(rect.getAttribute("data-index"))];
+		const line = hotspot.lines[0];
+		tip.textContent = `${hotspot.callout} · ${line ? line.item_name || line.item_code : t("Not on the BOM")}`;
+		tip.style.left = `${point[0]}px`;
+		tip.style.top = `${point[1]}px`;
+		tip.classList.add("show");
+	}
+	listen(stage, "pointerleave", () => tip.classList.remove("show"));
+	zoomIn.onclick = () => flight.flyTo({ ...camera, k: camera.k * 1.8 });
+	zoomOut.onclick = () => flight.flyTo({ ...camera, k: camera.k / 1.8 });
+	resetButton.onclick = () => select(null);
+	listen(root, "keydown", (event) => {
+		if (event.target === input) return;
+		if (event.key === "Escape") select(null);
+		else if (event.key === "+" || event.key === "=") zoomIn.click();
+		else if (event.key === "-") zoomOut.click();
+		else if (event.key === "/") {
+			event.preventDefault();
+			input.focus();
+		}
+	});
+
+	// ---- start ----
+	const observer = new ResizeObserver(() => {
+		measure();
+		if (!box.width) return;
+		if (selected) flight.flyTo(frame(selected.region, box, page), { instant: true });
+		else set(overview(box, page));
+	});
+	observer.observe(stage);
+	measure();
+	if (box.width) set(overview(box, page));
+	showOverview();
+
+	async function open() {
+		try {
+			const opened = await openDrawing(view);
+			if (destroyed) return opened.destroy();
+			drawing = opened;
+			// The world is the record's page in points; the motion picture is scaled to it.
+			page = { width: opened.width, height: opened.height };
+			opened.motionScale = opened.motion.width / opened.width;
+			Object.assign(opened.motion.style, { width: `${opened.width}px`, height: `${opened.height}px` });
+			opened.motion.className = "ev-motion";
+			Object.assign(world.style, { width: `${opened.width}px`, height: `${opened.height}px` });
+			world.append(opened.motion, overlay);
+			await opened.ready;
+			loading.remove();
+			if (box.width) {
+				if (selected) flight.flyTo(frame(selected.region, box, page), { instant: true });
+				else set(overview(box, page));
+			}
+			const wanted = options.callout && byCallout.get(String(options.callout).trim());
+			if (wanted) select(wanted[0]);
+		} catch (error) {
+			loading.className = "ev-loading ev-failed";
+			loading.textContent = t("The drawing could not be opened: {0}", error?.message || error);
+			throw error;
+		}
+	}
+	const whenReady = open();
+
+	return {
+		select: (callout, place = 0) => {
+			const places = byCallout.get(String(callout).trim());
+			if (places) select(places[Math.min(place, places.length - 1)]);
+			return Boolean(places);
+		},
+		reset: () => select(null),
+		camera: () => ({ ...camera }),
+		selected: () => (selected ? selected.callout : null),
+		whenReady,
+		destroy() {
+			destroyed = true;
+			abort.abort();
+			observer.disconnect();
+			flight.stop();
+			clearTimeout(settleTimer);
+			dropSharp();
+			host.replaceChildren();
+			return whenReady.then(
+				() => drawing?.destroy(),
+				() => {}
+			);
+		},
+	};
+}

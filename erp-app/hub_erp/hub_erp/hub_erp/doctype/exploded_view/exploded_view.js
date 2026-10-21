@@ -8,6 +8,10 @@ frappe.ui.form.on("Exploded View", {
 			if (data.name === frm.doc.name) frm.reload_doc();
 		});
 	},
+	refresh(frm) {
+		if (frm.is_new() || !frm.doc.drawing) return;
+		frm.add_custom_button(__("Open in the viewer"), () => frappe.set_route("exploded-view-viewer", frm.doc.name));
+	},
 	item(frm) {
 		frm.set_value("bom", null);
 	},

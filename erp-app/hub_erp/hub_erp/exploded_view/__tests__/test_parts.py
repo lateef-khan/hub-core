@@ -1,0 +1,184 @@
+# License: MIT
+
+from datetime import date
+from types import SimpleNamespace
+from unittest import mock
+
+import pytest
+
+from hub_erp.exploded_view import api, parts
+
+TODAY = date(2026, 10, 21)
+UOMS = {"BOLT": "Nos", "OIL": "Nos"}
+
+
+def price(code, rate, **values):
+	return {
+		"item_code": code,
+		"price_list_rate": rate,
+		"currency": "USD",
+		"uom": None,
+		"valid_from": None,
+		"valid_upto": None,
+		"min_qty": 0,
+		**values,
+	}
+
+
+def test_the_latest_valid_from_that_holds_today_is_the_price():
+	rows = [
+		price("BOLT", 1.0, valid_from=date(2026, 1, 1)),
+		price("BOLT", 1.5, valid_from=date(2026, 6, 1)),
+		price("BOLT", 2.0, valid_from=date(2027, 1, 1)),
+	]
+	assert parts.pick_prices(rows, UOMS, TODAY) == {"BOLT": {"price": 1.5, "currency": "USD"}}
+
+
+def test_a_price_that_has_ended_is_not_a_price():
+	rows = [price("BOLT", 1.0, valid_upto=date(2026, 10, 20))]
+	assert parts.pick_prices(rows, UOMS, TODAY) == {}
+
+
+def test_a_price_that_ends_today_still_holds():
+	rows = [price("BOLT", 1.0, valid_upto=TODAY)]
+	assert parts.pick_prices(rows, UOMS, TODAY) == {"BOLT": {"price": 1.0, "currency": "USD"}}
+
+
+def test_a_row_with_no_dates_holds_but_a_dated_one_wins():
+	rows = [price("BOLT", 9.0), price("BOLT", 1.5, valid_from=date(2026, 6, 1))]
+	assert parts.pick_prices(rows, UOMS, TODAY)["BOLT"]["price"] == 1.5
+
+
+def test_a_quantity_break_is_not_the_price_of_one():
+	rows = [price("BOLT", 0.8, min_qty=100), price("BOLT", 1.0, min_qty=1)]
+	assert parts.pick_prices(rows, UOMS, TODAY)["BOLT"]["price"] == 1.0
+
+
+def test_only_a_price_in_the_stock_uom_counts():
+	rows = [price("OIL", 40.0, uom="Box"), price("OIL", 4.0, uom="Nos")]
+	assert parts.pick_prices(rows, UOMS, TODAY)["OIL"]["price"] == 4.0
+
+
+def test_a_zero_price_is_a_price():
+	assert parts.pick_prices([price("BOLT", 0)], UOMS, TODAY) == {"BOLT": {"price": 0.0, "currency": "USD"}}
+
+
+@pytest.fixture
+def site():
+	with (
+		mock.patch.object(parts, "frappe") as frappe,
+		mock.patch.object(parts, "read_stock_levels") as levels,
+		mock.patch.object(parts, "resolve_warehouse") as warehouse,
+	):
+		warehouse.return_value = SimpleNamespace(name="Stores - TC")
+		frappe.db.get_single_value.return_value = "Standard Selling"
+
+		def get_list(doctype, **kwargs):
+			if doctype == parts.ITEM:
+				return [{"name": "BOLT", "stock_uom": "Nos"}, {"name": "NUT", "stock_uom": "Nos"}]
+			return [price("BOLT", 1.25)]
+
+		frappe.get_list.side_effect = get_list
+		levels.return_value = {"BOLT": SimpleNamespace(actual=8.0, reserved=2.0)}
+		yield SimpleNamespace(frappe=frappe, levels=levels, warehouse=warehouse)
+
+
+def test_a_part_with_stock_and_a_price_comes_with_both(site):
+	info = parts.read_part_info(["BOLT"], TODAY)["BOLT"]
+	assert (info["price"], info["currency"], info["price_list"]) == (1.25, "USD", "Standard Selling")
+	assert (info["actual"], info["reserved"], info["available"], info["warehouse"]) == (
+		8.0,
+		2.0,
+		6.0,
+		"Stores - TC",
+	)
+
+
+def test_a_part_with_no_bin_and_no_price_has_zero_stock_and_no_price(site):
+	info = parts.read_part_info(["NUT"], TODAY)["NUT"]
+	assert info["price"] is None
+	assert (info["actual"], info["available"]) == (0.0, 0.0)
+
+
+def test_a_user_who_may_not_read_prices_still_gets_the_stock(site):
+	site.frappe.has_permission.side_effect = lambda doctype, *args, **kwargs: doctype != parts.ITEM_PRICE
+	info = parts.read_part_info(["BOLT"], TODAY)["BOLT"]
+	assert (info["price"], info["price_hidden"], info["available"]) == (None, True, 6.0)
+
+
+def test_free_stock_is_never_below_zero(site):
+	site.levels.return_value = {"BOLT": SimpleNamespace(actual=1.0, reserved=4.0)}
+	assert parts.read_part_info(["BOLT"], TODAY)["BOLT"]["available"] == 0.0
+
+
+def test_a_code_the_user_may_not_read_is_left_out(site):
+	assert "GHOST" not in parts.read_part_info(["BOLT", "GHOST"], TODAY)
+
+
+def test_no_codes_need_no_call(site):
+	assert parts.read_part_info([], TODAY) == {}
+	site.frappe.get_list.assert_not_called()
+
+
+def test_the_call_takes_the_codes_as_json_text():
+	with mock.patch.object(api.parts, "read_part_info", return_value={}) as read:
+		api.get_part_info('["A", "B"]')
+	api.frappe.parse_json.assert_called_once_with('["A", "B"]')
+	assert read.call_args.args[0] is api.frappe.parse_json.return_value
+
+
+@pytest.fixture
+def drawings():
+	"""Two drawings: GT85's names BOM-GT85, the other's has no BOM of its own and its Item has no default one.
+	The BOM-GT85 line of BOLT has callouts 7 and 8 (and a second line with 7), the drawing has hotspots 7 and 9."""
+	with (
+		mock.patch.object(parts, "frappe") as frappe,
+		mock.patch.object(parts, "get_default_bom", return_value=None),
+		mock.patch.object(parts.settings, "callout_field", return_value="dyaco_no"),
+	):
+		frappe.get_list.return_value = [
+			{"name": "GT85", "title": "GT85", "item": "GT85", "bom": "BOM-GT85"},
+			{"name": "F63", "title": "F63", "item": "F63", "bom": None},
+		]
+
+		def get_all(doctype, **kwargs):
+			if doctype == parts.BOM_ITEM:
+				return [{"dyaco_no": "7"}, {"dyaco_no": " 8 "}, {"dyaco_no": "7"}, {"dyaco_no": None}]
+			return ["7", "9"]
+
+		frappe.get_all.side_effect = get_all
+		yield frappe
+
+
+def test_a_part_is_on_the_drawings_whose_bom_has_it_with_a_hotspot_for_its_number(drawings):
+	assert parts.drawings_for_part("BOLT") == [{"view": "GT85", "title": "GT85", "callouts": ["7"]}]
+
+
+def test_the_callouts_are_the_boms_numbers_once_each_in_the_boms_order(drawings):
+	drawings.get_all.side_effect = lambda doctype, **kwargs: (
+		[{"dyaco_no": "9"}, {"dyaco_no": "7"}, {"dyaco_no": "9"}] if doctype == parts.BOM_ITEM else ["7", "9"]
+	)
+	assert parts.drawings_for_part("BOLT")[0]["callouts"] == ["9", "7"]
+
+
+def test_no_drawing_shows_a_part_when_the_site_has_no_callout_field(drawings):
+	with mock.patch.object(parts.settings, "callout_field", return_value=""):
+		assert parts.drawings_for_part("BOLT") == []
+
+
+def test_a_part_whose_numbers_have_no_hotspot_is_on_no_drawing(drawings):
+	drawings.get_all.side_effect = lambda doctype, **kwargs: (
+		[{"dyaco_no": "8"}] if doctype == parts.BOM_ITEM else ["7", "9"]
+	)
+	assert parts.drawings_for_part("BOLT") == []
+
+
+def test_a_bom_has_the_drawings_that_name_it(drawings):
+	drawings.db.get_value.return_value = "GT85"
+	assert parts.drawings_for_bom("BOM-GT85") == [{"view": "GT85", "title": "GT85"}]
+
+
+def test_a_drawing_with_no_bom_of_its_own_belongs_to_its_items_default_bom(drawings):
+	drawings.db.get_value.return_value = "F63"
+	with mock.patch.object(parts, "get_default_bom", return_value="BOM-F63-DEFAULT"):
+		assert parts.drawings_for_bom("BOM-F63-DEFAULT") == [{"view": "F63", "title": "F63"}]

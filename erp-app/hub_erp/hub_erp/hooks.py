@@ -147,6 +147,7 @@ doctype_js = {
 	"Delivery Note": "public/js/rma_buttons.js",
 	"Sales Invoice": "public/js/rma_buttons.js",
 	"Serial No": "public/js/rma_buttons.js",
+	"Item": "public/js/item.js",
 	"Warranty Claim": ["public/js/service_coverage.js", "public/js/warranty_claim.js"],
 	"Maintenance Schedule": "public/js/maintenance_schedule.js",
 	"Purchase Order": "public/js/purchase_order.js",
@@ -296,7 +297,9 @@ extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.parts_expl
 
 # The Exploded View (exploded_view/) is a drawing of a machine with hotspots at its callouts. `get_view` joins the
 # hotspots to the lines of the machine's BOM by the BOM Item field named in Exploded View Settings. The Item form
-# lists its drawings under "Connections" (`override_doctype_dashboards`).
+# lists its drawings under "Connections" (`override_doctype_dashboards`). The viewer is the Desk page
+# `exploded-view-viewer` (page/) and the bundle exploded_view.bundle.js; the Item form's "See it on the drawing" and the
+# BOM form's "Open the drawing" (`doctype_js` above) open it.
 # The Issue lists its Warranty Claims there too, and the Warranty Claim its visits (service/claims.py and
 # service/visits.py). All go in this one dict: a second assignment would replace the first.
 override_doctype_dashboards = {
