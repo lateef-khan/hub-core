@@ -106,6 +106,31 @@ def _read_pdf(doc) -> bytes:
 	return files[0].get_content(encodings=())
 
 
+def hide_unreadable_drawing(doc) -> None:
+	"""Runs on save, before Frappe's attach hook (`attach_files_to_document`). That hook attaches an unattached File of
+	the Drawing (PDF) URL to the view, and then the view's permission would let the user read a private file they could
+	not read before. So when the user cannot read such a File, the hook sees no Drawing (PDF), and `show_drawing` puts
+	it back after the hook. The File stays unattached, and `_read_pdf` refuses the import. A File row of the view's own
+	is no way out: Frappe serves a private URL to whoever can read any File row of it."""
+	if not doc.drawing:
+		return
+	unattached = frappe.get_all(
+		FILE,
+		filters={"file_url": doc.drawing, "attached_to_doctype": None, "attached_to_name": None, "attached_to_field": None},
+		pluck="name",
+	)
+	if all(frappe.has_permission(FILE, "read", doc=frappe.get_doc(FILE, name)) for name in unattached):
+		return
+	doc.flags.hidden_drawing = doc.drawing
+	doc.drawing = None
+
+
+def show_drawing(doc) -> None:
+	"""Puts back the Drawing (PDF) that `hide_unreadable_drawing` hid from the attach hook."""
+	if doc.flags.hidden_drawing:
+		doc.drawing = doc.flags.pop("hidden_drawing")
+
+
 def _known_numbers(doc, field: str) -> set:
 	"""The callout numbers of the BOM the view names (its Item's default BOM when it names none), as text."""
 	bom = doc.bom or get_default_bom(doc.item)

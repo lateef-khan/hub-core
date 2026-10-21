@@ -20,6 +20,16 @@ class ExplodedView(Document):
 		self.check_bom()
 		self.check_hotspots()
 
+	def on_update(self):
+		from hub_erp.exploded_view import job  # here, not at the top: job loads the PDF libraries
+
+		job.hide_unreadable_drawing(self)
+
+	def on_change(self):
+		from hub_erp.exploded_view import job
+
+		job.show_drawing(self)
+
 	def check_bom(self):
 		if not self.bom:
 			return
