@@ -69,8 +69,10 @@ def on_stock_entry_submit(doc, method=None) -> None:
 
 def forget(doc, method=None) -> None:
 	"""The `on_cancel` and `on_trash` hook of every document an RMA line points at: the line forgets it, so its
-	button can make the document again. The coverage a replacement took over stays moved: a cancel does not give
-	the old unit its coverage back."""
+	button can make the document again. Cancelling the Delivery Note of a replacement voids the coverage the new
+	unit took over (`sales.on_cancel`) and does not give the old unit its coverage back: both units have none.
+	When the order row is delivered again, the new unit takes the end dates of the coverage the first move
+	voided (`coverage.move`)."""
 	note = _("{0} {1} was cancelled or deleted.").format(_(doc.doctype), doc.name)
 	for line in lines.lines_where(receipt_doctype=doc.doctype, receipt_name=doc.name):
 		lines.record(line, BLANK_RECEIPT, note)

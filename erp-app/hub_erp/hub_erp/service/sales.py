@@ -140,7 +140,6 @@ def _register_standard(doc, units: list[tuple[str, str, str]], start=None) -> No
 			continue
 		made_here = {
 			"serial_no": serial_no,
-			"coverage_item": item_code,
 			"source_doctype": doc.doctype,
 			"source_name": doc.name,
 			"docstatus": 1,

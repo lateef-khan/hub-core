@@ -357,6 +357,33 @@ class TestRMALive(IntegrationTestCase):
 		second = line(rma, 1)
 		assert (second.returned_on, second.replacement_serial_no, second.delivery_note) == (None, None, None)
 
+	def test_a_replacement_delivered_again_after_a_cancel_keeps_the_old_end_dates(self):
+		units, _delivery = sell("RMA-P3")
+		before = coverage_of(units[0])[0]
+		rma = make_rma("Replace", units[0])
+		order = draft(actions.make_replacement_order(rma.name))
+		order.submit()
+		first, second = "RMA-P3-NEW1", "RMA-P3-NEW2"
+		stock_in(ITEM, [first, second])
+		make_note = frappe.get_attr("erpnext.selling.doctype.sales_order.sales_order.make_delivery_note")
+
+		note = make_note(order.name)
+		note.items[0].update({"use_serial_batch_fields": 1, "serial_no": first})
+		note.insert().submit()
+		note.cancel()
+		assert (coverage_of(units[0]), coverage_of(first)) == ([], [])
+		assert line(rma).returned_on is None
+
+		again = make_note(order.name)
+		again.items[0].update({"use_serial_batch_fields": 1, "serial_no": second})
+		again.insert().submit()
+		assert line(rma).replacement_serial_no == second
+		assert [(c.parts_end_date, c.labor_end_date, c.start_date) for c in coverage_of(second)] == [
+			(before.parts_end_date, before.labor_end_date, before.start_date)
+		]
+		assert coverage_of(units[0]) == []
+		assert frappe.db.get_value("Warranty Coverage", before.name, "docstatus") == 2
+
 	def test_a_repair_line_that_becomes_a_refund_after_it_arrived_can_still_be_received(self):
 		units, _delivery = sell("RMA-X2")
 		rma = make_rma("Repair", units[0])
