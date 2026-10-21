@@ -678,7 +678,7 @@ search (keys work while the viewer has focus).
 then the exact code, then callouts and codes that start with the text. `11~3` is read as `11-3`, as the drawing writes it.
 
 **Price and stock** come from ERPNext when a callout is picked, never from the drawing: the price is the Item Price of the
-Selling Settings price list that holds today (a quantity break and a price in another UOM are not used), and the stock is the Bin
+Selling Settings price list that holds today (a quantity break, a price in another UOM, and a price for one customer, supplier or batch are not used), and the stock is the Bin
 quantity in the Buying Settings stock warehouse (every warehouse when none is set), less what customer orders have
 reserved. No price shows "No price", never a made-up one. `get_part_info(item_codes)` gives both, `drawings_for_part(item_code)`
 and `drawings_for_bom(bom)` find the drawings for the buttons above.
