@@ -158,11 +158,11 @@ def make_replacement_order(name: str, rows=None) -> list[dict]:
 			row.discount_percentage = 0
 	order.run_method("calculate_taxes_and_totals")
 	order.insert()
-	for line in picked:
+	for line, row in zip(picked, order.items, strict=True):
 		_record(
 			rma,
 			line,
-			{"sales_order": order.name},
+			{"sales_order": order.name, "sales_order_item": row.name},
 			_("Sales Order {0} is the replacement.").format(order.name),
 		)
 	return [_made(order)]

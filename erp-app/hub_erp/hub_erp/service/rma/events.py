@@ -11,8 +11,9 @@ document, the hook below tells the line, and the RMA works out its status again.
 - A return Sales Invoice sets the line's `credit_note`: the one a button made, or the one ERPNext makes when a
   return Delivery Note is submitted with Issue Credit Note (it is found through the Delivery Note). A credit
   note that returns no unit voids the coverage of the unit, as a return that takes it back does.
-- A Delivery Note that delivers a replacement order sets `returned_on` and `replacement_serial_no`, and takes the
-  coverage of the old unit over to the new one (`coverage.move`).
+- A Delivery Note that delivers the order row a line's replacement button made sets `returned_on`,
+  `replacement_serial_no` and `delivery_note`, and takes the coverage of the old unit over to the new one
+  (`coverage.move`).
 - A Warranty Claim saved by anyone works the status out again, since a Repair line is done only when its claim
   is Closed.
 - Cancelling or deleting any of these documents makes the line forget it (`forget`).
@@ -29,7 +30,7 @@ SALES_INVOICE = "Sales Invoice"
 STOCK_ENTRY = "Stock Entry"
 PURCHASE_RECEIPT = "Purchase Receipt"
 BLANK_RECEIPT = {"receipt_doctype": None, "receipt_name": None, "received_qty": 0, "received_on": None}
-BLANK_REPLACEMENT = {"returned_on": None, "replacement_serial_no": None}
+BLANK_REPLACEMENT = {"returned_on": None, "replacement_serial_no": None, "delivery_note": None}
 
 
 def on_delivery_note_submit(doc, method=None) -> None:
@@ -76,9 +77,8 @@ def forget(doc, method=None) -> None:
 	for field in ("credit_note", "sales_order", "warranty_claim", "supplier_return"):
 		for line in lines.lines_where(**{field: doc.name}):
 			lines.record(line, {field: None}, note)
-	serials = [serial_no for serial_no, _item_code in _units(doc)] if not doc.get("is_return") else []
-	if serials:
-		for line in lines.lines_where(replacement_serial_no=("in", serials)):
+	if doc.doctype == DELIVERY_NOTE:
+		for line in lines.lines_where(delivery_note=doc.name):
 			lines.record(line, BLANK_REPLACEMENT, note)
 
 
@@ -86,15 +86,6 @@ def on_claim_update(doc, method=None) -> None:
 	"""The `on_update` hook of Warranty Claim: a Closed claim can finish its Repair line."""
 	for line in lines.lines_where(warranty_claim=doc.name):
 		lines.refresh(line.parent)
-
-
-def _units(doc) -> list[tuple[str, str]]:
-	"""The (serial no, item code) of every unit in the bundles of the document's lines."""
-	return [
-		(serial_no, row.item_code)
-		for row in doc.get("items") or []
-		for serial_no in get_serial_nos(row.get("serial_and_batch_bundle"))
-	]
 
 
 def _received(doc) -> None:
@@ -113,29 +104,25 @@ def _credit_noted(line, invoice) -> None:
 
 
 def _replacement_delivered(doc) -> None:
-	"""A Delivery Note that delivers a replacement order sends the new unit out: the line is done, and the new
-	unit takes over the old one's coverage."""
-	orders = {
-		row.get("against_sales_order") for row in doc.get("items") or [] if row.get("against_sales_order")
-	}
-	if not orders:
+	"""A Delivery Note that delivers the order row a line's replacement button made sends the new unit out: the
+	line is done, and the new unit takes over the old one's coverage."""
+	rows = {row.so_detail: row for row in doc.get("items") or [] if row.get("so_detail")}
+	if not rows:
 		return
-	delivered = [
-		(row.item_code, serial_no, row.against_sales_order)
-		for row in doc.get("items") or []
-		for serial_no in get_serial_nos(row.get("serial_and_batch_bundle"))
-		if row.get("against_sales_order") in orders
-	]
-	for line in lines.lines_where(sales_order=("in", list(orders)), returned_on=("is", "not set")):
-		new_unit = next((unit for unit in delivered if unit[0] == line.item_code), None)
-		if new_unit is not None:
-			delivered.remove(new_unit)
-		values = {"returned_on": doc.posting_date, "replacement_serial_no": new_unit[1] if new_unit else None}
+	for line in lines.lines_where(sales_order_item=("in", list(rows)), returned_on=("is", "not set")):
+		new_unit = next(
+			iter(get_serial_nos(rows[line.sales_order_item].get("serial_and_batch_bundle"))), None
+		)
+		values = {
+			"returned_on": doc.posting_date,
+			"replacement_serial_no": new_unit,
+			"delivery_note": doc.name,
+		}
 		lines.record(line, values, _("{0} {1} delivered the replacement.").format(_(doc.doctype), doc.name))
 		if line.serial_no and new_unit:
 			coverage.move(
 				line.serial_no,
-				new_unit[1],
+				new_unit,
 				_("Replaced under {0}").format(line.parent),
 				source_doctype=doc.doctype,
 				source_name=doc.name,

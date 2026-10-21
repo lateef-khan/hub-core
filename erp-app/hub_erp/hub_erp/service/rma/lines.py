@@ -56,7 +56,16 @@ def lines_where(**filters) -> list:
 	return frappe.get_all(
 		RMA_ITEM,
 		filters={**filters, "parenttype": RMA, "docstatus": 1},
-		fields=["name", "parent", "serial_no", "item_code", "qty", "rma_type", "warranty_claim"],
+		fields=[
+			"name",
+			"parent",
+			"serial_no",
+			"item_code",
+			"qty",
+			"rma_type",
+			"warranty_claim",
+			"sales_order_item",
+		],
 		parent_doctype=RMA,
 		order_by="idx asc",
 	)

@@ -11,6 +11,7 @@
   "qty",
   "rma_type",
   "outcome",
+  "receive_unit",
   "section_sale",
   "against_doctype",
   "against_name",
@@ -24,7 +25,9 @@
   "credit_note",
   "column_break_progress",
   "sales_order",
+  "sales_order_item",
   "replacement_serial_no",
+  "delivery_note",
   "warranty_claim",
   "returned_on",
   "supplier_return"
@@ -82,6 +85,14 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Outcome",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fetch_from": "rma_type.receive_unit",
+   "fieldname": "receive_unit",
+   "fieldtype": "Check",
+   "label": "Receive The Unit",
    "read_only": 1
   },
   {
@@ -181,11 +192,30 @@
   },
   {
    "allow_on_submit": 1,
+   "fieldname": "sales_order_item",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Replacement Order Item",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
    "fieldname": "replacement_serial_no",
    "fieldtype": "Link",
    "label": "Replacement Serial No",
    "no_copy": 1,
    "options": "Serial No",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "The Delivery Note that sent the replacement out.",
+   "fieldname": "delivery_note",
+   "fieldtype": "Link",
+   "label": "Replacement Delivery Note",
+   "no_copy": 1,
+   "options": "Delivery Note",
    "read_only": 1
   },
   {

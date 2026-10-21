@@ -1642,7 +1642,7 @@ changed.
   from (`against_doctype`, `against_name`, filled from the unit's stock history, and yours to change), and `coverage`, the sentence
   `coverage.resolve` gives for the unit on the request date. From "Progress" on the fields are read-only and filled by the buttons and the
   documents they make: `received_qty`, `received_on`, `receipt_doctype`/`receipt_name`, `credit_note`, `sales_order`, `replacement_serial_no`,
-  `warranty_claim`, `returned_on`, `supplier_return`. They can change on a submitted RMA; so can `rma_type`, from Repair to Replace or Refund,
+  `delivery_note`, `warranty_claim`, `returned_on`, `supplier_return`. They can change on a submitted RMA; so can `rma_type`, from Repair to Replace or Refund,
   while the claim is open and the unit has not gone back (OCA's `rma_repair` rule).
 
 **Status** follows the lines: *Draft*, then *Authorized* on submit, *Partly Received* while some units are still to come in, *Received*,
@@ -1676,7 +1676,7 @@ Sales Order and Warranty Claim):
 - A return Delivery Note, a return Sales Invoice that updates stock, or a Stock Entry that was the line's receipt sets `received_qty` and `received_on` when it is submitted.
 - A return Sales Invoice sets `credit_note`: the one a button made, or the one ERPNext made when the return Delivery Note was submitted. A credit note that takes
   no unit back also **voids the unit's coverage**, as a return that takes it back does (`sales.py`; the refund voids the coverage, Q7 of the design).
-- A Delivery Note that delivers the replacement order sets `returned_on` and `replacement_serial_no` and calls `coverage.move`: the new unit **keeps the old unit's end dates**, the
+- A Delivery Note that delivers the order row made for a line (its `so_detail`) sets `returned_on`, `replacement_serial_no` and `delivery_note` and calls `coverage.move`: the new unit **keeps the old unit's end dates**, the
   old coverage is voided with "Replaced under RMA-…". A company that wants the new unit to start again answers the start date hook with the kind `move`
   (see "Service: warranty coverage"). This hook runs before the sale's own, so the new unit does not also get a second standard coverage; a replacement of a unit that had no
   coverage gets the Item's standard coverage as any delivery does.

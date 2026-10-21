@@ -331,6 +331,44 @@ class TestRMALive(IntegrationTestCase):
 		]
 		assert serial(new_unit).warranty_expiry_date == before.parts_end_date
 
+	def test_a_delivery_note_finishes_only_the_lines_whose_order_rows_it_delivers(self):
+		units, _delivery = sell("RMA-P2", count=2)
+		before = coverage_of(units[1])[0]
+		rma = make_rma("Replace", *units)
+		order = draft(actions.make_replacement_order(rma.name))
+		order.items[1].item_code = NEW_ITEM
+		order.save().submit()
+		new_unit = "RMA-P2-NEW"
+		stock_in(NEW_ITEM, [new_unit])
+		note = frappe.get_attr("erpnext.selling.doctype.sales_order.sales_order.make_delivery_note")(
+			order.name
+		)
+		note.set("items", [note.items[1]])
+		note.items[0].update({"use_serial_batch_fields": 1, "serial_no": new_unit})
+		note.insert().submit()
+
+		first, second = line(rma), line(rma, 1)
+		assert (first.returned_on, first.replacement_serial_no) == (None, None)
+		assert (second.replacement_serial_no, second.delivery_note) == (new_unit, note.name)
+		assert len(coverage_of(units[0])) == 1
+		assert [c.parts_end_date for c in coverage_of(new_unit)] == [before.parts_end_date]
+
+		note.cancel()
+		second = line(rma, 1)
+		assert (second.returned_on, second.replacement_serial_no, second.delivery_note) == (None, None, None)
+
+	def test_a_repair_line_that_becomes_a_refund_after_it_arrived_can_still_be_received(self):
+		units, _delivery = sell("RMA-X2")
+		rma = make_rma("Repair", units[0])
+		actions.mark_received(rma.name)
+		doc = frappe.get_doc("RMA", rma.name)
+		doc.items[0].rma_type = "Refund"
+		doc.save()
+		row = line(rma)
+		assert (row.received_on, row.receive_unit) == (None, 1)
+		assert draft(actions.receive(rma.name)).doctype == "Delivery Note"
+		assert _fails(actions.return_to_supplier, rma.name)
+
 	def test_a_repair_keeps_the_unit_out_of_stock_and_is_done_when_the_claim_is_closed_and_the_unit_is_back(
 		self,
 	):

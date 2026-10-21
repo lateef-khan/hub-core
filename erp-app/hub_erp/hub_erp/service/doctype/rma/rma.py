@@ -30,6 +30,11 @@ class RMA(Document):
 			row = self.get("items", {"name": old.name})
 			if row and row[0].rma_type != old.rma_type:
 				self.check_change(old, row[0])
+				if (
+					lines.type_values(old.rma_type).outcome in rule.CUSTOMER_KEPT
+					and lines.type_values(row[0].rma_type).outcome not in rule.CUSTOMER_KEPT
+				):
+					row[0].received_qty, row[0].received_on = 0, None
 		for row in self.items:
 			self.fill_type(row)
 		self.status = lines.status_for(self)
