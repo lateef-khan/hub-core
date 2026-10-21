@@ -1,0 +1,80 @@
+# License: MIT
+"""The custom fields of the RMA side, made on every install and migrate with the other service fields.
+
+- Warranty Claim `rma`: the RMA a repair claim was made for.
+- Shipment `rma`: the RMA a parcel belongs to, in either direction.
+- Purchase Receipt `supplier_rma_no`: the supplier's own number for a return to them.
+- Support Settings `rma_receipt_stock_entry_type`: the Stock Entry Type that takes a replaced unit in.
+"""
+
+from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+from hub_erp.purchasing.custom_fields import after
+
+WARRANTY_CLAIM = "Warranty Claim"
+SHIPMENT = "Shipment"
+PURCHASE_RECEIPT = "Purchase Receipt"
+SUPPORT_SETTINGS = "Support Settings"
+
+
+def apply_rma_custom_fields() -> None:
+	create_custom_fields(
+		{
+			WARRANTY_CLAIM: after(claim_fields(), "sales_order"),
+			SHIPMENT: after(shipment_fields(), "shipment_delivery_note"),
+			PURCHASE_RECEIPT: after(purchase_receipt_fields(), "supplier_delivery_note"),
+			SUPPORT_SETTINGS: after(support_settings_fields(), "warranty_starts_on"),
+		}
+	)
+
+
+def claim_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "rma",
+			"fieldtype": "Link",
+			"options": "RMA",
+			"label": "RMA",
+			"no_copy": 1,
+			"search_index": 1,
+			"description": "The return this repair claim was made for.",
+		}
+	]
+
+
+def shipment_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "rma",
+			"fieldtype": "Link",
+			"options": "RMA",
+			"label": "RMA",
+			"no_copy": 1,
+			"description": "The return this parcel belongs to, on its way in or back.",
+		}
+	]
+
+
+def purchase_receipt_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "supplier_rma_no",
+			"fieldtype": "Data",
+			"label": "Supplier RMA No",
+			"depends_on": "eval:doc.is_return",
+			"no_copy": 1,
+			"description": "The supplier's own number for this return.",
+		}
+	]
+
+
+def support_settings_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "rma_receipt_stock_entry_type",
+			"fieldtype": "Link",
+			"options": "Stock Entry Type",
+			"label": "RMA Receipt Stock Entry Type",
+			"description": "The Stock Entry Type that takes a replaced unit into stock. Empty: Material Receipt.",
+		}
+	]

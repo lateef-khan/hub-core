@@ -69,6 +69,8 @@ doc_events = {
 	"Sales Order": {
 		"validate": "hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
 		"before_update_after_submit": "hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
+		"on_cancel": "hub_erp.service.rma.events.forget",
+		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Supplier Group": {"validate": "hub_erp.purchasing.order_cycle.validate_supplier_group"},
 	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
@@ -77,12 +79,30 @@ doc_events = {
 		"validate": "hub_erp.supplier_pi.quotation.validate",
 	},
 	"Delivery Note": {
-		"on_submit": "hub_erp.service.sales.on_delivery_note_submit",
-		"on_cancel": "hub_erp.service.sales.on_cancel",
+		# The RMA's hook is first: a replacement unit takes the old unit's coverage before the sale looks for one to make.
+		"on_submit": [
+			"hub_erp.service.rma.events.on_delivery_note_submit",
+			"hub_erp.service.sales.on_delivery_note_submit",
+		],
+		"on_cancel": ["hub_erp.service.sales.on_cancel", "hub_erp.service.rma.events.forget"],
+		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Sales Invoice": {
-		"on_submit": "hub_erp.service.sales.on_sales_invoice_submit",
-		"on_cancel": "hub_erp.service.sales.on_cancel",
+		"on_submit": [
+			"hub_erp.service.sales.on_sales_invoice_submit",
+			"hub_erp.service.rma.events.on_sales_invoice_submit",
+		],
+		"on_cancel": ["hub_erp.service.sales.on_cancel", "hub_erp.service.rma.events.forget"],
+		"on_trash": "hub_erp.service.rma.events.forget",
+	},
+	"Stock Entry": {
+		"on_submit": "hub_erp.service.rma.events.on_stock_entry_submit",
+		"on_cancel": "hub_erp.service.rma.events.forget",
+		"on_trash": "hub_erp.service.rma.events.forget",
+	},
+	"Purchase Receipt": {
+		"on_cancel": "hub_erp.service.rma.events.forget",
+		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Stock Ledger Entry": {"on_submit": "hub_erp.service.stock.restamp_moved_serials"},
 	"Warranty Claim": {
@@ -92,6 +112,8 @@ doc_events = {
 			"hub_erp.service.visits.check_part_visits",
 			"hub_erp.service.visits.refuse_cancel_with_open_task",
 		],
+		"on_update": "hub_erp.service.rma.events.on_claim_update",
+		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Installation Note": {
 		"on_submit": "hub_erp.service.installation.on_installation_note_submit",
@@ -115,7 +137,10 @@ auto_cancel_exempted_doctypes = ["Warranty Coverage"]
 # ERPNext's and wraps its indicator; the custom fields are made by `after_install` and `after_migrate` below.
 doctype_js = {
 	"BOM": "public/js/bom.js",
-	"Issue": ["public/js/service_coverage.js", "public/js/issue.js"],
+	"Issue": ["public/js/service_coverage.js", "public/js/issue.js", "public/js/rma_buttons.js"],
+	"Delivery Note": "public/js/rma_buttons.js",
+	"Sales Invoice": "public/js/rma_buttons.js",
+	"Serial No": "public/js/rma_buttons.js",
 	"Warranty Claim": ["public/js/service_coverage.js", "public/js/warranty_claim.js"],
 	"Maintenance Schedule": "public/js/maintenance_schedule.js",
 	"Purchase Order": "public/js/purchase_order.js",
@@ -173,6 +198,13 @@ after_migrate = [
 # fields and the Warranty Claim Part DocType are made by the `after_install` and `after_migrate` hooks above; they
 # also turn on ERPNext's SLA tracking the first time, and `patches.txt` turns it on once on a site that had the
 # service side before. The Issue's Connections come from `override_doctype_dashboards` below.
+
+# RMA (service/rma/): a return authorization with a line per unit and an RMA Type per line (Refund, Replace, Repair or
+# Return). Its buttons make drafts of ERPNext's own documents (a sales return, a Stock Entry, a Sales Order, a Warranty
+# Claim, a Purchase Receipt return) and write their names on the line; the `doc_events` above tell the line when a person
+# submits or cancels them. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one
+# (`doctype_js` above). The custom fields (Warranty Claim `rma`, Shipment `rma`, Purchase Receipt `supplier_rma_no`, a
+# Support Settings entry) and the three starting RMA Types are made by the `after_install` and `after_migrate` hooks.
 
 # The AI agent (service/agent_access/) is its own user with the role `Hub Agent`, which may open drafts and never
 # submit, cancel or delete. The `after_install` and `after_migrate` hooks above set up its role, rights, user and
