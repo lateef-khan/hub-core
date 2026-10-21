@@ -5,6 +5,7 @@ import { createApp, reactive } from "vue";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import PartsExplorer from "./parts_explorer/PartsExplorer.vue";
 import { toColumns } from "./parts_explorer/columns.js";
+import { make_order } from "./parts_explorer/add_to_table.js";
 import { pageSizeFor } from "./parts_explorer/paging.js";
 
 // Rows and rows-under-a-row are kept for this long after the grid stops showing them, so going back to a filter or
@@ -21,6 +22,9 @@ function mount(host, options) {
 		extraFilters: options.extraFilters || [],
 		maxPageLength: 0,
 		refreshes: 0,
+		// The parts the user ticked, by item code (see picks.js), and whether the user hid the Picked tray.
+		picks: new Map(),
+		trayHidden: false,
 	});
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { gcTime: KEEP_MS, refetchOnWindowFocus: false, retry: false } },
@@ -30,6 +34,8 @@ function mount(host, options) {
 	app.mount(host);
 	return {
 		store,
+		// The picked parts, in the order they were picked: `{item_code, item_name, qty, stock_uom, source}`.
+		picked: () => [...store.picks.values()].map((pick) => ({ ...pick })),
 		// Forget what is cached and read the first page again (the stock changed).
 		refresh: () => {
 			store.refreshes++;
@@ -42,3 +48,4 @@ function mount(host, options) {
 frappe.provide("hub_erp.parts_explorer");
 hub_erp.parts_explorer.mount = mount;
 hub_erp.parts_explorer.pageSizeFor = pageSizeFor;
+hub_erp.parts_explorer.make_order = make_order;

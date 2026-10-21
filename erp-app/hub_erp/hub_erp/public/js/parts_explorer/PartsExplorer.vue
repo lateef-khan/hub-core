@@ -1,129 +1,143 @@
 <template>
 	<div class="pe">
-		<div class="pe-status text-muted">
-			<span>{{ statusText }}</span>
-			<span v-if="query.isFetching.value" class="pe-busy">{{ __("Loading...") }}</span>
-		</div>
-		<div v-if="comparing && chips.some((chip) => chip.count)" class="pe-compare">
-			<div class="pe-chips">
-				<button
-					v-for="chip in chips"
-					:key="chip.kind"
-					class="btn btn-xs pe-chip"
-					:class="[`pe-chip-${chip.colour}`, { active: changeFilter === chip.kind }]"
-					:disabled="!chip.count"
-					:aria-pressed="changeFilter === chip.kind"
-					@click="toggleChange(chip.kind)"
-				>
-					{{ chip.text }}
+		<div class="pe-main">
+			<div class="pe-status text-muted">
+				<span>{{ statusText }}</span>
+				<span v-if="query.isFetching.value" class="pe-busy">{{ __("Loading...") }}</span>
+				<button v-if="trayHidden" class="btn btn-default btn-xs pe-tray-show" @click="store.trayHidden = false">
+					{{ __("Picked ({0})", [store.picks.size]) }}
 				</button>
 			</div>
-			<details v-if="bomFields.length" class="pe-header-diff">
-				<summary>{{ __("{0} fields of the BOM itself differ", [bomFields.length]) }}</summary>
-				<table class="table table-bordered">
-					<thead>
-						<tr>
-							<th></th>
-							<th>{{ props.store.filters.compare_with }}</th>
-							<th>{{ props.store.filters.bom }}</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr v-for="field in bomFields" :key="field.fieldname">
-							<td>{{ field.label }}</td>
-							<td>{{ field.older }}</td>
-							<td>{{ field.newer }}</td>
-						</tr>
-					</tbody>
-				</table>
-			</details>
-		</div>
-		<div ref="scroller" class="pe-scroll">
-			<div class="pe-table" role="treegrid" :style="{ width: totalWidth + 'px' }">
-				<div class="pe-head" role="row">
-					<div
-						v-for="header in table.getHeaderGroups()[0].headers"
-						:key="header.id"
-						class="pe-th"
-						role="columnheader"
-						:aria-sort="comparing ? undefined : ariaSort(header.column.getIsSorted())"
-						:class="{ 'pe-num': header.column.columnDef.meta.numeric, 'pe-sortable': header.column.getCanSort() }"
-						:style="{ width: header.getSize() + 'px' }"
-						@click="header.column.getCanSort() && header.column.toggleSorting()"
+			<div v-if="comparing && chips.some((chip) => chip.count)" class="pe-compare">
+				<div class="pe-chips">
+					<button
+						v-for="chip in chips"
+						:key="chip.kind"
+						class="btn btn-xs pe-chip"
+						:class="[`pe-chip-${chip.colour}`, { active: changeFilter === chip.kind }]"
+						:disabled="!chip.count"
+						:aria-pressed="changeFilter === chip.kind"
+						@click="toggleChange(chip.kind)"
 					>
-						<FlexRender :header="header" />
-						<span class="pe-sort">{{ comparing ? "" : sortMark(header.column.getIsSorted()) }}</span>
-					</div>
+						{{ chip.text }}
+					</button>
 				</div>
-				<div class="pe-body" :style="{ height: virtualizer.getTotalSize() + 'px' }">
-					<div
-						v-for="item in virtualizer.getVirtualItems()"
-						:key="item.key"
-						class="pe-tr"
-						role="row"
-						:class="rowClass(entries[item.index])"
-						:aria-level="entries[item.index] ? entries[item.index].depth + 1 : undefined"
-						:aria-expanded="ariaExpanded(entries[item.index])"
-						:style="{ transform: `translateY(${item.start}px)`, height: item.size + 'px' }"
-					>
-						<template v-if="entries[item.index] && entries[item.index].loading">
-							<div class="pe-td pe-wide text-muted" :style="{ paddingLeft: indent(entries[item.index].depth) + 'px' }">
-								{{ __("Loading...") }}
-							</div>
-						</template>
-						<template v-else-if="entries[item.index]">
-							<div
-								v-for="cell in tableRows[item.index].getAllCells()"
-								:key="cell.id"
-								class="pe-td"
-								role="gridcell"
-								:class="cellClass(cell, entries[item.index].row)"
-								:style="{ width: cell.column.getSize() + 'px' }"
-							>
-								<template v-if="cell.column.id === 'item_code'">
-									<span class="pe-indent" :style="{ width: entries[item.index].depth * INDENT_PX + 'px' }"></span>
-									<button
-										v-if="canOpen(entries[item.index].row, pageHoldsChildren)"
-										class="pe-toggle btn btn-xs btn-default"
-										:aria-label="open[entries[item.index].key] ? __('Close') : __('Open')"
-										@click="toggle(entries[item.index].row)"
-									>
-										{{ open[entries[item.index].key] ? "▾" : "▸" }}
-									</button>
-									<span v-else class="pe-toggle-gap"></span>
-									<a :href="itemLink(entries[item.index].row.item_code)">{{ entries[item.index].row.item_code }}</a>
-									<span v-if="entries[item.index].row.kind === 'machine'" class="indicator-pill blue pe-pill">{{ __("BOM") }}</span>
-									<span v-if="entries[item.index].row.kind === 'alternative'" class="indicator-pill orange pe-pill">{{ __("Alt") }}</span>
-								</template>
-								<span
-									v-else-if="cell.column.id === CHANGE_COLUMN"
-									class="pe-change-label"
-									:title="changeTitle(entries[item.index].row)"
-								>
-									{{ changeLabel(entries[item.index].row) }}
-								</span>
-								<span v-else-if="isEdited(entries[item.index].row, cell.column.id)" class="pe-edit">
-									<span class="pe-was">{{ previousText(cell, entries[item.index].row) }}</span> →
-									{{ cellText(cell) }}
-								</span>
-								<a v-else-if="cell.column.id === 'bom' && cell.getValue()" :href="docLink('BOM', cell.getValue())">
-									{{ cell.getValue() }}
-								</a>
-								<a
-									v-else-if="cell.column.columnDef.meta.fieldtype === 'Link' && cell.getValue()"
-									:href="docLink(cell.column.columnDef.meta.options, cell.getValue())"
-								>
-									{{ cell.getValue() }}
-								</a>
-								<span v-else :class="valueClass(cell, entries[item.index].row)">{{ cellText(cell) }}</span>
-							</div>
-						</template>
-						<div v-else class="pe-td pe-wide text-muted">{{ moreText }}</div>
-					</div>
-				</div>
+				<details v-if="bomFields.length" class="pe-header-diff">
+					<summary>{{ __("{0} fields of the BOM itself differ", [bomFields.length]) }}</summary>
+					<table class="table table-bordered">
+						<thead>
+							<tr>
+								<th></th>
+								<th>{{ props.store.filters.compare_with }}</th>
+								<th>{{ props.store.filters.bom }}</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr v-for="field in bomFields" :key="field.fieldname">
+								<td>{{ field.label }}</td>
+								<td>{{ field.older }}</td>
+								<td>{{ field.newer }}</td>
+							</tr>
+						</tbody>
+					</table>
+				</details>
 			</div>
-			<div v-if="emptyText" class="pe-empty text-muted">{{ emptyText }}</div>
+			<div ref="scroller" class="pe-scroll">
+				<div class="pe-table" role="treegrid" :style="{ width: totalWidth + 'px' }">
+					<div class="pe-head" role="row">
+						<div
+							v-for="header in table.getHeaderGroups()[0].headers"
+							:key="header.id"
+							class="pe-th"
+							role="columnheader"
+							:aria-sort="comparing ? undefined : ariaSort(header.column.getIsSorted())"
+							:class="{ 'pe-num': header.column.columnDef.meta.numeric, 'pe-sortable': header.column.getCanSort() }"
+							:style="{ width: header.getSize() + 'px' }"
+							@click="header.column.getCanSort() && header.column.toggleSorting()"
+						>
+							<FlexRender :header="header" />
+							<span class="pe-sort">{{ comparing ? "" : sortMark(header.column.getIsSorted()) }}</span>
+						</div>
+					</div>
+					<div class="pe-body" :style="{ height: virtualizer.getTotalSize() + 'px' }">
+						<div
+							v-for="item in virtualizer.getVirtualItems()"
+							:key="item.key"
+							class="pe-tr"
+							role="row"
+							:class="rowClass(entries[item.index])"
+							:aria-level="entries[item.index] ? entries[item.index].depth + 1 : undefined"
+							:aria-expanded="ariaExpanded(entries[item.index])"
+							:style="{ transform: `translateY(${item.start}px)`, height: item.size + 'px' }"
+						>
+							<template v-if="entries[item.index] && entries[item.index].loading">
+								<div class="pe-td pe-wide text-muted" :style="{ paddingLeft: indent(entries[item.index].depth) + 'px' }">
+									{{ __("Loading...") }}
+								</div>
+							</template>
+							<template v-else-if="entries[item.index]">
+								<div
+									v-for="cell in tableRows[item.index].getAllCells()"
+									:key="cell.id"
+									class="pe-td"
+									role="gridcell"
+									:class="cellClass(cell, entries[item.index].row)"
+									:style="{ width: cell.column.getSize() + 'px' }"
+								>
+									<input
+										v-if="cell.column.id === SELECT"
+										type="checkbox"
+										class="pe-check"
+										:checked="tableRows[item.index].getIsSelected()"
+										:aria-label="__('Pick {0}', [entries[item.index].row.item_code])"
+										@change="tableRows[item.index].toggleSelected()"
+									/>
+									<template v-else-if="cell.column.id === 'item_code'">
+										<span class="pe-indent" :style="{ width: entries[item.index].depth * INDENT_PX + 'px' }"></span>
+										<button
+											v-if="canOpen(entries[item.index].row)"
+											class="pe-toggle btn btn-xs btn-default"
+											:aria-label="open[entries[item.index].key] ? __('Close') : __('Open')"
+											@click="toggle(entries[item.index].row)"
+										>
+											{{ open[entries[item.index].key] ? "▾" : "▸" }}
+										</button>
+										<span v-else class="pe-toggle-gap"></span>
+										<a :href="itemLink(entries[item.index].row.item_code)">{{ entries[item.index].row.item_code }}</a>
+										<span v-if="entries[item.index].row.kind === 'machine'" class="indicator-pill blue pe-pill">{{ __("BOM") }}</span>
+										<span v-if="entries[item.index].row.kind === 'alternative'" class="indicator-pill orange pe-pill">{{ __("Alt") }}</span>
+									</template>
+									<span
+										v-else-if="cell.column.id === CHANGE_COLUMN"
+										class="pe-change-label"
+										:title="changeTitle(entries[item.index].row)"
+									>
+										{{ changeLabel(entries[item.index].row) }}
+									</span>
+									<span v-else-if="isEdited(entries[item.index].row, cell.column.id)" class="pe-edit">
+										<span class="pe-was">{{ previousText(cell, entries[item.index].row) }}</span> →
+										{{ cellText(cell) }}
+									</span>
+									<a v-else-if="cell.column.id === 'bom' && cell.getValue()" :href="docLink('BOM', cell.getValue())">
+										{{ cell.getValue() }}
+									</a>
+									<a
+										v-else-if="cell.column.columnDef.meta.fieldtype === 'Link' && cell.getValue()"
+										:href="docLink(cell.column.columnDef.meta.options, cell.getValue())"
+									>
+										{{ cell.getValue() }}
+									</a>
+									<span v-else :class="valueClass(cell, entries[item.index].row)">{{ cellText(cell) }}</span>
+								</div>
+							</template>
+							<div v-else class="pe-td pe-wide text-muted">{{ moreText }}</div>
+						</div>
+					</div>
+				</div>
+				<div v-if="emptyText" class="pe-empty text-muted">{{ emptyText }}</div>
+			</div>
 		</div>
+		<PickedTray v-if="store.picks.size && !store.trayHidden" :store="store" />
 	</div>
 </template>
 
@@ -131,15 +145,25 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/vue-query";
 import { useVirtualizer } from "@tanstack/vue-virtual";
-import { FlexRender, columnSizingFeature, rowSortingFeature, tableFeatures, useTable } from "@tanstack/vue-table";
+import {
+	FlexRender,
+	columnSizingFeature,
+	rowSelectionFeature,
+	rowSortingFeature,
+	tableFeatures,
+	useTable,
+} from "@tanstack/vue-table";
+import PickedTray from "./PickedTray.vue";
 import { numberText, visibleColumns } from "./columns.js";
 import { CHANGES, CHANGE_COLUMN, allOfKindLoaded, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
+import { applySelection, selectionOf } from "./picks.js";
 import { needsNextPage, nextPageParam } from "./paging.js";
 import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey, sortArgs } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
 
 // `store` is shared with the Desk page: its filter controls write `filters` and the Rows per call dialog writes
-// `pageSize`; the grid writes back `maxPageLength` (the site's limit) for the dialog.
+// `pageSize`; the grid writes back `maxPageLength` (the site's limit) for the dialog. The picks (a Map by item code)
+// are in the store too: the Make buttons of the page read them.
 const props = defineProps({
 	store: { type: Object, required: true },
 	// The columns from `get_columns`, as `columns.toColumns` shapes them.
@@ -149,25 +173,36 @@ const props = defineProps({
 const __ = window.__;
 const API = "hub_erp.parts_explorer.api";
 const ROW_HEIGHT = 33;
+// The tick column.
+const SELECT = "select";
+const SELECT_WIDTH = 36;
 const INDENT_PX = 18;
 // Rows stay fresh for this long: scrolling back or opening a node again asks the server nothing.
 const FRESH_MS = 5 * 60 * 1000;
 const queryClient = useQueryClient();
 
-const features = tableFeatures({ rowSortingFeature, columnSizingFeature });
+const features = tableFeatures({ rowSortingFeature, rowSelectionFeature, columnSizingFeature });
 // A compare adds the Change column. It comes in its own order, so it is not sorted.
 const comparing = computed(() => isComparing(props.store.filters));
 const shownColumns = computed(() => visibleColumns(props.columns, comparing.value));
-const columnDefs = computed(() =>
-	shownColumns.value.map((column) => ({
+const columnDefs = computed(() => [
+	{
+		id: SELECT,
+		header: "",
+		size: SELECT_WIDTH,
+		enableSorting: false,
+		accessorFn: () => undefined,
+		meta: { numeric: false, fieldtype: "" },
+	},
+	...shownColumns.value.map((column) => ({
 		id: column.id,
 		header: column.header,
 		size: column.size,
 		enableSorting: column.sortable,
 		accessorFn: (entry) => (entry.row ? entry.row[column.id] : undefined),
 		meta: column,
-	}))
-);
+	})),
+]);
 
 // The server sorts. The sort is part of the page query's key, so a sort seen before comes from the cache.
 const sorting = ref([]);
@@ -197,7 +232,6 @@ const topRows = computed(() => pages.value.flatMap((page) => page.rows));
 // `total` counts top rows, so a page that holds the rows under each top row is counted by its top rows too.
 const topCount = computed(() => topRows.value.filter((row) => !row.indent).length);
 const total = computed(() => pages.value[0]?.total ?? 0);
-const pageHoldsChildren = computed(() => !!pages.value[0]?.expanded);
 // A compare: the fields of the BOM itself that differ (quantity, costs and so on).
 const bomFields = computed(() => pages.value[0]?.header || []);
 const entries = computed(() => keepChange(flatten(topRows.value, children, open), comparing.value ? changeFilter.value : ""));
@@ -207,6 +241,17 @@ const hasMore = computed(
 		query.hasNextPage.value &&
 		!(comparing.value && allOfKindLoaded(topRows.value, changeFilter.value, pages.value[0]?.changes))
 );
+// A row is ticked when its part is picked, whichever row of the part the user ticked: a sort, a refresh or rows
+// that come and go as the user scrolls leave the picks alone.
+const selection = computed(() => selectionOf(props.store.picks, entries.value));
+const trayHidden = computed(() => props.store.picks.size > 0 && props.store.trayHidden);
+// A new pick opens the tray again; the user can hide it and the picks stay.
+watch(
+	() => props.store.picks.size,
+	(size, before) => {
+		if (size > before) props.store.trayHidden = false;
+	}
+);
 
 const table = useTable({
 	features,
@@ -215,7 +260,12 @@ const table = useTable({
 	getRowId: (entry) => entry.key,
 	manualSorting: true,
 	enableSorting: computed(() => !comparing.value),
-	state: computed(() => ({ sorting: sorting.value })),
+	enableRowSelection: (tableRow) => !!tableRow.original.row,
+	state: computed(() => ({ sorting: sorting.value, rowSelection: selection.value })),
+	onRowSelectionChange: (update) => {
+		const before = selection.value;
+		applySelection(props.store.picks, entries.value, before, typeof update === "function" ? update(before) : update);
+	},
 	onSortingChange: (update) => {
 		sorting.value = typeof update === "function" ? update(sorting.value) : update;
 		scrollToTop();
@@ -299,6 +349,7 @@ async function toggle(row) {
 				frappe.xcall(`${API}.get_children`, {
 					node: nodeOf(row),
 					filters: childFilters(props.store.filters),
+					alternatives_only: row.alternatives_only ? 1 : 0,
 				}),
 			staleTime: FRESH_MS,
 		});
@@ -312,7 +363,7 @@ async function toggle(row) {
 	}
 }
 
-const totalWidth = computed(() => shownColumns.value.reduce((sum, column) => sum + column.size, 0));
+const totalWidth = computed(() => shownColumns.value.reduce((sum, column) => sum + column.size, SELECT_WIDTH));
 
 // A chip for each kind of change: `+3 added`, counted in all pages. A click shows only that kind, a second click all again.
 const chips = computed(() => {
@@ -361,7 +412,7 @@ const emptyText = computed(() => {
 
 const sortMark = (state) => (state === "asc" ? "↑" : state === "desc" ? "↓" : "");
 const ariaSort = (state) => (state === "asc" ? "ascending" : state === "desc" ? "descending" : undefined);
-const ariaExpanded = (entry) => (entry && entry.row && canOpen(entry.row, pageHoldsChildren.value) ? !!open[entry.key] : undefined);
+const ariaExpanded = (entry) => (entry && entry.row && canOpen(entry.row) ? !!open[entry.key] : undefined);
 const indent = (depth) => depth * INDENT_PX + 22;
 const docLink = (doctype, name) => `/app/${frappe.router.slug(doctype)}/${encodeURIComponent(name)}`;
 const itemLink = (code) => docLink("Item", code);
@@ -428,13 +479,27 @@ defineExpose({ query });
 <style>
 .pe {
 	display: flex;
+	align-items: flex-start;
+	gap: var(--margin-md);
+}
+.pe-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
 	flex-direction: column;
 	gap: var(--margin-sm);
 }
 .pe-status {
 	display: flex;
-	justify-content: space-between;
+	align-items: center;
+	gap: var(--margin-sm);
 	font-size: var(--text-sm);
+}
+.pe-status > :first-child {
+	flex: 1;
+}
+.pe-check {
+	margin: 0;
 }
 .pe-scroll {
 	position: relative;

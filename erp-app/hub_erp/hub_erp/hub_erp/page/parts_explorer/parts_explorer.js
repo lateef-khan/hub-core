@@ -1,6 +1,7 @@
 // License: MIT
 // The Parts Explorer page: Desk's own page head and filter controls, and under them the Vue grid
-// (public/js/parts_explorer.bundle.js), which loads rows from the server as the user scrolls.
+// (public/js/parts_explorer.bundle.js), which loads rows from the server as the user scrolls. The grid is a part
+// picker: the user ticks parts, and Make > Sales Order / Material Request / Purchase Order opens a new order with them.
 // The filters other apps add come from `frappe.boot.hub_erp_parts_filters` (hub_erp_parts_filters hook).
 // With a BOM and "Compare with", the grid shows what changed from the second BOM to the first.
 
@@ -73,6 +74,13 @@ frappe.pages["parts-explorer"].on_page_load = function (wrapper) {
 
 	page.set_secondary_action(__("Refresh"), () => state.grid && state.grid.refresh(), "refresh");
 	page.add_inner_button(__("Compare with previous version"), () => compare_with_previous(wrapper));
+	for (const doctype of ["Sales Order", "Material Request", "Purchase Order"]) {
+		page.add_inner_button(
+			__(doctype),
+			() => state.grid && hub_erp.parts_explorer.make_order(doctype, state.grid.picked()),
+			__("Make")
+		);
+	}
 	page.add_menu_item(__("Rows per call"), () => ask_page_size(wrapper));
 
 	// The labels of the BOM Item fields that a changed line names, such as Amount and Rate.

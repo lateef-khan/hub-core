@@ -102,3 +102,18 @@ def test_a_compare_page_sends_the_fields_of_the_bom_itself_that_differ_with_thei
 		{"fieldname": "quantity", "label": "<Quantity>", "older": "1.000", "newer": "2.000"}
 	]
 	assert found["stock_warehouse"] == ""
+
+
+def test_get_children_passes_the_alternatives_only_flag_of_the_row_it_opens():
+	with (
+		mock.patch.object(module, "rows") as rows,
+		mock.patch.object(module.filter_bar, "extra_filters", return_value=[]),
+		mock.patch.object(module.filter_bar, "frappe") as frappe,
+	):
+		frappe.parse_json.side_effect = lambda value: value if isinstance(value, dict) else {}
+		rows.children.return_value = [row()]
+		found = module.get_children({"key": "bom:M/line:1", "item_code": "BOLT"}, "{}", "1")
+		assert rows.children.call_args.kwargs == {"alternatives_only": True}
+		module.get_children({"key": "bom:M/line:1", "item_code": "BOLT"}, "{}")
+		assert rows.children.call_args.kwargs == {"alternatives_only": False}
+	assert found[0]["item_code"] == "BOLT"

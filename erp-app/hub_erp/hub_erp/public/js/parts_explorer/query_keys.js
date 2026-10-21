@@ -48,7 +48,8 @@ export function childFilters(filters) {
 	return { warehouse: warehouse || "", show_disabled: show_disabled ? 1 : 0 };
 }
 
-// The rows under one row: they do not depend on the sort, only on the row, its BOM and `childFilters`.
+// The rows under one row: they do not depend on the sort, only on the row, its BOM, whether its BOM is open in the
+// page already (`alternatives_only`) and `childFilters`.
 export function childrenKey(row, filters) {
-	return [ROOT, "children", row.key, row.bom || "", childFilters(filters)];
+	return [ROOT, "children", row.key, row.bom || "", !!row.alternatives_only, childFilters(filters)];
 }

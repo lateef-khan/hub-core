@@ -131,7 +131,8 @@ def page(
 	  order (see `build_compare`), and how many of each kind there are in all pages (`Page.changes`).
 	- **A BOM chosen:** the BOM's own lines, in the BOM's order or sorted by `sort_by`. With Item Group, Search or a
 	  filter of another app the matching parts below the lines come too (see `Page.expanded`); a page counts top
-	  lines.
+	  lines. A row with matching rows below it has its sub-BOM open, so it opens only to its alternatives
+	  (`alternatives_only`).
 
 	`page_length` is cut to the site's limit. Stock, counts and the default BOM are worked out for the rows of the
 	page only, so `sort_by` is one of `SORT_FIELDS`; anything else is refused.
@@ -245,22 +246,40 @@ def _bom_page(scope: Scope, start: int, length: int, field: str | None, descendi
 			reverse=descending,
 		)
 	shown = groups[start : start + length]
+	filled = _fill(scope, [row for group in shown for row in group])
 	return Page(
-		rows=_fill(scope, [row for group in shown for row in group]),
+		rows=_alternatives_only(filled) if expanded else filled,
 		total=len(groups),
 		next_start=_next_start(start, len(shown), len(groups)),
 		expanded=expanded,
 	)
 
 
-def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]:
+def _alternatives_only(rows: list[Row]) -> list[Row]:
+	"""The rows of a page that holds the matching rows below each top line. A row with rows below it in the page has
+	its sub-BOM open already, so it opens only to its part's alternatives (`children(alternatives_only=True)`). A row
+	with none below it opens as in any other page."""
+	opened = {row.parent_key for row in rows}
+	return [
+		replace(row, has_children=row.kind != ALTERNATIVE and row.alternatives > 0, alternatives_only=True)
+		if row.key in opened
+		else row
+		for row in rows
+	]
+
+
+def children(
+	node: dict, filters: Filters, extra: list, today=None, alternatives_only: bool = False
+) -> list[Row]:
 	"""The rows under one node, as sent by `build(on_demand=True)`: `node` has the row's `key`, `kind`,
 	`item_code`, `indent`, `bom` and `stock_qty`.
 
 	A machine's default BOM lines, or the sub-BOM lines of a line, then the part's alternatives. They are not
 	cut by Item Group, Search or the filters of other apps: those choose the top rows, and a node the user
 	opens shows everything under it. Show disabled still applies. A node with something to open has a
-	"Loading..." row under it.
+	"Loading..." row under it. With `alternatives_only` the part's sub-BOM is open in the rows already (a row
+	with matching rows below it, in a BOM chosen with Item Group, Search or a filter of another app, see
+	`Page.expanded`), so only the alternatives come back.
 	"""
 	kind, key, item_code = node.get("kind"), node["key"], node["item_code"]
 	indent = int(node.get("indent") or 0) + 1
@@ -268,7 +287,7 @@ def children(node: dict, filters: Filters, extra: list, today=None) -> list[Row]
 	bom = ""
 	if kind == MACHINE:
 		bom = read_default_boms([item_code]).get(item_code, "")
-	elif kind == LINE:
+	elif kind == LINE and not alternatives_only:
 		bom = node.get("bom") or ""
 	check_access(bom)
 	scope = make_scope(opened, extra, today)

@@ -57,6 +57,10 @@ describe("childrenKey", () => {
 		different(childrenKey({ key: "bom:B/line:1", bom: "BOM-A-001" }, {}), childrenKey({ key: "bom:B/line:1", bom: "BOM-A-002" }, {}));
 	});
 
+	it("changes with whether the row opens to its alternatives only", () => {
+		different(childrenKey({ key: "bom:B/line:1", bom: "BOM-A-001", alternatives_only: true }, {}), childrenKey({ key: "bom:B/line:1", bom: "BOM-A-001" }, {}));
+	});
+
 	it("sends the two filters get_children reads", () => {
 		expect(childFilters({ warehouse: "Stores - TC", show_disabled: 1, search: "x" })).toEqual({ warehouse: "Stores - TC", show_disabled: 1 });
 		expect(childFilters({})).toEqual({ warehouse: "", show_disabled: 0 });

@@ -4,10 +4,11 @@
 
 export const LOADING = "loading";
 
-// A row that can open: the server says it has rows under it. A page that already holds the matching rows under each
-// top row (`expanded` in the answer of `get_page`) opens nothing: those rows are in the page.
-export function canOpen(row, pageHoldsChildren) {
-	return !!row.has_children && !pageHoldsChildren;
+// A row that can open: the server says it has rows under it. On a page that already holds the matching rows under
+// each top row (`expanded` in the answer of `get_page`), a row with rows under it in the page opens only to its
+// part's alternatives (`alternatives_only`).
+export function canOpen(row) {
+	return !!row.has_children;
 }
 
 // What `get_children` needs to know about a row (see `rows.children` on the server).
@@ -18,21 +19,33 @@ export function nodeOf(row) {
 
 // `topRows`: the rows of the pages loaded, in order. `children`: the rows under a row's key once they arrive, or
 // LOADING while they are on the way. `open`: the keys of the rows the user opened ({key: true}).
-// Returns one entry for each row to draw: `{key, row, depth}`. A row that is opened and not yet answered is
-// followed by one `{key, row: null, depth, loading: true}` entry for its "Loading..." line.
+// Returns one entry for each row to draw: `{key, row, depth, parent}`, `parent` being the row it opened under (null
+// for a top row). A row that is opened and not yet answered is followed by one `{key, row: null, depth, loading: true}`
+// entry for its "Loading..." line.
+// A page that holds the matching rows below each top row has rows of a deeper `indent` among its top rows. The rows
+// an open row opens to come after those, so they do not look like children of the row above them.
 export function flatten(topRows, children, open) {
 	const entries = [];
-	const walk = (row) => {
-		const depth = row.indent || 0;
-		entries.push({ key: row.key, row, depth });
+	const walk = (row, parent = null) => {
+		entries.push({ key: row.key, row, depth: row.indent || 0, parent });
 		if (!open[row.key]) return;
+		underneath(row);
+	};
+	const underneath = (row) => {
 		const found = children[row.key];
 		if (found === LOADING) {
-			entries.push({ key: `loading:${row.key}`, row: null, depth: depth + 1, loading: true });
+			entries.push({ key: `loading:${row.key}`, row: null, depth: (row.indent || 0) + 1, loading: true });
 		} else if (Array.isArray(found)) {
-			found.forEach(walk);
+			found.forEach((child) => walk(child, row));
 		}
 	};
-	topRows.forEach(walk);
+	// The open top rows whose own rows wait for the rows of the page that sit below them.
+	const waiting = [];
+	for (const row of topRows) {
+		while (waiting.length && (row.indent || 0) <= (waiting[waiting.length - 1].indent || 0)) underneath(waiting.pop());
+		entries.push({ key: row.key, row, depth: row.indent || 0, parent: null });
+		if (open[row.key]) waiting.push(row);
+	}
+	while (waiting.length) underneath(waiting.pop());
 	return entries;
 }
