@@ -531,7 +531,9 @@ def test_in_a_bom_page_with_a_search_a_row_with_no_matches_below_it_still_opens_
 	site.boms["BOM-M-001"] = [line("1", "MOTOR", 2, bom_no="BOM-MOTOR-001"), line("2", "BOLT", 1)]
 	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
 	found = page(site, bom="BOM-M-001", search="motor")
-	assert [(row.item_code, row.has_children, row.alternatives_only) for row in found.rows] == [("MOTOR", True, False)]
+	assert [(row.item_code, row.has_children, row.alternatives_only) for row in found.rows] == [
+		("MOTOR", True, False)
+	]
 
 
 def test_children_with_alternatives_only_skip_the_sub_bom_that_is_open_already(site):

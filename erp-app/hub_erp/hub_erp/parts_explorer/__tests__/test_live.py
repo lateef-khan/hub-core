@@ -266,7 +266,8 @@ class TestPartsExplorerLive(IntegrationTestCase):
 		found = api.get_page({"bom": self.m1_bom, "warehouse": SHELF, "search": "bolt"})
 		assert found["expanded"] is True
 		assert [
-			(row["item_code"], row["indent"], row["has_children"], row["alternatives_only"]) for row in found["rows"]
+			(row["item_code"], row["indent"], row["has_children"], row["alternatives_only"])
+			for row in found["rows"]
 		] == [
 			("PX-BOLT", 0, True, False),
 			("PX-SUB", 0, False, True),  # its sub-BOM is open below it, and it has no alternatives
