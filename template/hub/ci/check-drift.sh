@@ -26,18 +26,18 @@ git -C "$work/fresh" add .copier-answers.yml
 git -C "$work/fresh" -c user.name=check -c user.email=check@invalid commit --quiet -m answers
 (cd "$work/fresh" && copier recopy --quiet --defaults --overwrite --skip-tasks --vcs-ref "$ref")
 
-(cd "$work/fresh" && find hub -type f | sort) > "$work/want"
-git ls-files --cached --others --exclude-standard -- hub | sort -u > "$work/have"
+(cd "$work/fresh" && find hub -type f | LC_ALL=C sort) > "$work/want"
+git ls-files --cached --others --exclude-standard -- hub | LC_ALL=C sort -u > "$work/have"
 
 failed=0
 while IFS= read -r file; do
     echo "drift: $file is missing; Hub Core's template at $ref has it." >&2
     failed=1
-done < <(comm -23 "$work/want" "$work/have")
+done < <(LC_ALL=C comm -23 "$work/want" "$work/have")
 while IFS= read -r file; do
     echo "drift: $file is not in Hub Core's template at $ref." >&2
     failed=1
-done < <(comm -13 "$work/want" "$work/have")
+done < <(LC_ALL=C comm -13 "$work/want" "$work/have")
 while IFS= read -r file; do
     if [ ! -e "$file" ]; then
         echo "drift: $file is deleted." >&2
@@ -50,7 +50,7 @@ while IFS= read -r file; do
         echo "drift: $file has another mode than in Hub Core's template at $ref." >&2
         failed=1
     fi
-done < <(comm -12 "$work/want" "$work/have")
+done < <(LC_ALL=C comm -12 "$work/want" "$work/have")
 
 if [ "$failed" -ne 0 ]; then
     echo "hub/ is Hub Core's, and it drifted. Put it back with \`copier recopy --defaults --overwrite --vcs-ref $ref\`," >&2
