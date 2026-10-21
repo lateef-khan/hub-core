@@ -44,6 +44,9 @@
 					Object.entries(values).filter(([, value]) => value)
 				);
 				original_new_attachment.call(this);
+				cur_dialog?.$wrapper.one("hidden.bs.modal", () => {
+					this.typed_values = null;
+				});
 			},
 		});
 		dialog.show();

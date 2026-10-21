@@ -197,7 +197,7 @@ extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.parts_expl
 override_doctype_dashboards = {"Item": "hub_erp.exploded_view.dashboard.extend_item_dashboard"}
 
 # Typed attachments (typed_attachments/): two Custom Fields on Frappe's File, `document_type` (a Link to the list
-# `File Document Type`) and `language`, made by the `after_install` and `after_migrate` hooks above. The form
+# `File Document Type`) and `file_language`, made by the `after_install` and `after_migrate` hooks above. The form
 # sidebar's "Attach File" asks for them first (public/js/typed_attachments.js, in `app_include_js` below).
 
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
