@@ -1,8 +1,12 @@
 # License: MIT
-"""The "Warranty and Service" section of Support Settings: its default.
+"""The "Warranty and Service" section of Support Settings: its default, and the SLA tracking that turns on with it.
 
 Support Settings is ERPNext's own settings page. This app adds a section to it (`custom_fields.py`). The
-setting is the user's to change at any time; the default goes in only where the user has not decided yet.
+setting is the user's to change at any time; the defaults go in only the first time, while nobody has saved
+"Warranty Starts On". SLA tracking is ERPNext's own switch (`track_service_level_agreement`, off until someone
+turns it on): a Service Level Agreement on Issue or Warranty Claim does nothing while it is off. ERPNext saves
+that switch as 0 when the site is made, so a saved 0 cannot tell us that nobody decided; this field can. A site that
+saved this field before SLA tracking came with it gets the switch once from `patches/turn_on_sla_tracking.py`.
 """
 
 import frappe
@@ -12,6 +16,9 @@ SUPPORT_SETTINGS = "Support Settings"
 DELIVERY_DATE = "Delivery date"
 INVOICE_DATE = "Invoice date"
 DEFAULT_STARTS_ON = DELIVERY_DATE
+TRACK_SLA = "track_service_level_agreement"
+STARTS_ON = "warranty_starts_on"
+DEFAULTS = {STARTS_ON: DEFAULT_STARTS_ON, TRACK_SLA: 1}
 
 
 def warranty_starts_on() -> str:
@@ -20,12 +27,13 @@ def warranty_starts_on() -> str:
 
 
 def apply_defaults() -> list[str]:
-	"""Fills what the user has not set. Returns the settings it wrote; a second run writes none."""
+	"""Fills the defaults the first time. Returns the settings it wrote; a second run writes none."""
 	# A value with no row in `tabSingles` is one nobody has saved yet. `tabSingles` has no `creation`
 	# column, so the read must not use the default order.
 	if frappe.db.get_value(
-		"Singles", {"doctype": SUPPORT_SETTINGS, "field": "warranty_starts_on"}, "field", order_by=None
+		"Singles", {"doctype": SUPPORT_SETTINGS, "field": STARTS_ON}, "field", order_by=None
 	):
 		return []
-	frappe.db.set_single_value(SUPPORT_SETTINGS, "warranty_starts_on", DEFAULT_STARTS_ON)
-	return ["warranty_starts_on"]
+	for field, value in DEFAULTS.items():
+		frappe.db.set_single_value(SUPPORT_SETTINGS, field, value)
+	return list(DEFAULTS)

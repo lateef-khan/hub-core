@@ -2,3 +2,4 @@
 
 [post_model_sync]
 hub_erp.patches.remove_parts_explorer_report
+hub_erp.service.patches.turn_on_sla_tracking

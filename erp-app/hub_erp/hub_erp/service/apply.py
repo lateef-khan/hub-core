@@ -1,7 +1,8 @@
 # License: MIT
 """Makes the service fields and their defaults on every install and migrate of hub_erp (`hooks.py`).
 
-It does nothing on a site without ERPNext: Item, Sales Invoice, Support Settings and Company are ERPNext's.
+It does nothing on a site without ERPNext: Item, Sales Invoice, Support Settings,
+Company, Issue and Warranty Claim are ERPNext's.
 """
 
 import frappe

@@ -10,6 +10,9 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
 - Sales Invoice Item `covers_serial_no`: the unit a plan line covers.
 - Support Settings `warranty_starts_on`: Delivery date or Invoice date (`settings.py`).
 - Company `warranty_expense_account`: where the cost of covered parts goes (used by the billing that follows).
+- Issue `serial_no`, `item_code`: the unit a customer reports on (`claims.py`).
+- Warranty Claim `issue`, `sales_order`: the Issue it serves and the Sales Order that bills it. `parts_covered`,
+  `labor_covered`: what the unit's coverage says, a person's to change. `parts`: the Warranty Claim Part rows.
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
@@ -24,6 +27,8 @@ ITEM = "Item"
 SALES_INVOICE_ITEM = "Sales Invoice Item"
 SUPPORT_SETTINGS = "Support Settings"
 COMPANY = "Company"
+ISSUE = "Issue"
+WARRANTY_CLAIM = "Warranty Claim"
 
 
 def apply_custom_fields() -> None:
@@ -34,6 +39,9 @@ def apply_custom_fields() -> None:
 			SALES_INVOICE_ITEM: after(sales_invoice_item_fields(), "item_name"),
 			SUPPORT_SETTINGS: after(support_settings_fields(), last_native_field(SUPPORT_SETTINGS)),
 			COMPANY: after(company_fields(), "default_expense_account"),
+			ISSUE: after(issue_fields(), "issue_type"),
+			WARRANTY_CLAIM: after(claim_link_fields(), "customer")
+			+ after(claim_coverage_fields(), "amc_expiry_date"),
 		}
 	)
 
@@ -130,4 +138,76 @@ def company_fields() -> list[dict]:
 			"link_filters": '[["Account", "root_type", "=", "Expense"], ["Account", "is_group", "=", 0]]',
 			"description": "Where the cost of parts given under warranty is posted.",
 		}
+	]
+
+
+def issue_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "serial_no",
+			"fieldtype": "Link",
+			"options": "Serial No",
+			"label": "Serial No",
+			"search_index": 1,
+			"description": "The unit the customer reports on. The form shows what its coverage says.",
+		},
+		{
+			"fieldname": "item_code",
+			"fieldtype": "Link",
+			"options": "Item",
+			"label": "Item Code",
+			"fetch_from": "serial_no.item_code",
+			"read_only": 1,
+		},
+	]
+
+
+def claim_link_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "issue",
+			"fieldtype": "Link",
+			"options": "Issue",
+			"label": "Issue",
+			"no_copy": 1,
+			"search_index": 1,
+			"description": "The customer's report this claim serves. A claim can also start without one.",
+		},
+		{
+			"fieldname": "sales_order",
+			"fieldtype": "Link",
+			"options": "Sales Order",
+			"label": "Sales Order",
+			"no_copy": 1,
+			"description": "The order that bills the parts and labor of this claim.",
+		},
+	]
+
+
+def claim_coverage_fields() -> list[dict]:
+	"""The coverage section and the parts table, in the issue details of ERPNext's Warranty Claim."""
+	return [
+		{"fieldname": "section_service_coverage", "fieldtype": "Section Break", "label": "Coverage"},
+		{
+			"fieldname": "parts_covered",
+			"fieldtype": "Check",
+			"label": "Parts Covered",
+			"description": "From the unit's coverage on the Issue Date when the claim is new or its Serial No "
+			"changes. Change it when the company decides otherwise.",
+		},
+		{"fieldname": "column_break_service_coverage", "fieldtype": "Column Break"},
+		{
+			"fieldname": "labor_covered",
+			"fieldtype": "Check",
+			"label": "Labor Covered",
+			"description": "The same, for the technician's time.",
+		},
+		{"fieldname": "section_service_parts", "fieldtype": "Section Break", "label": "Parts"},
+		{
+			"fieldname": "parts",
+			"fieldtype": "Table",
+			"options": "Warranty Claim Part",
+			"label": "Parts",
+			"no_copy": 1,
+		},
 	]
