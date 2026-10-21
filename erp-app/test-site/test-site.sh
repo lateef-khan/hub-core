@@ -25,7 +25,11 @@ say() { echo "== $*"; }
 
 # TEST_SITE_DOCKER_HOST=ssh://<host> gives this script's docker calls to Docker on <host>. Only this
 # script's own processes see DOCKER_HOST: the caller's shell and docker context stay as they are.
-# Empty or unset: nothing changes.
+# Empty or unset: nothing changes. When it is unset (not when it is set to empty), the first line of
+# ~/.config/hub-core-test-site/docker-host is used, if that file exists: a machine's own setting.
+if [ -z "${TEST_SITE_DOCKER_HOST+x}" ] && [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hub-core-test-site/docker-host" ]; then
+    read -r TEST_SITE_DOCKER_HOST <"${XDG_CONFIG_HOME:-$HOME/.config}/hub-core-test-site/docker-host" || true
+fi
 REMOTE=
 if [ -n "${TEST_SITE_DOCKER_HOST:-}" ]; then
     [[ "$TEST_SITE_DOCKER_HOST" == ssh://?* ]] || die "TEST_SITE_DOCKER_HOST must look like ssh://[user@]host[:port]."

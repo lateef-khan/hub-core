@@ -58,6 +58,7 @@ erp-app/test-site/test-site.sh stop mybranch
 
 Set `TEST_SITE_DOCKER_HOST` to `ssh://<host>` (a name from `~/.ssh/config` works) and this script's
 Docker commands run on that machine: `export TEST_SITE_DOCKER_HOST=ssh://build-box`. Empty or unset, they run here.
+To set it for a machine once, put the same `ssh://<host>` line in `~/.config/hub-core-test-site/docker-host` (under `$XDG_CONFIG_HOME` if set); it is used only when the variable is unset, so `TEST_SITE_DOCKER_HOST=` forces local.
 The images, containers and volumes live there, and the snapshot files stay here. `start` opens an ssh tunnel, so
 `http://127.0.0.1:<port>` works here as before; `stop` closes it. If the shell that ran `start` is gone, `tunnel <name>` opens it again.
 
