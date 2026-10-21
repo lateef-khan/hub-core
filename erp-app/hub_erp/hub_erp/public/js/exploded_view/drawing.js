@@ -20,6 +20,12 @@ export function pixelsPerPoint(wanted, width, height) {
 	return Math.min(wanted, MAX_SIDE / Math.max(width, height));
 }
 
+/** The pdf.js viewport scale that draws a PDF page `pdfWidth` points wide at `pxPerPt` pixels per point of the record's
+ * page, `recordWidth` points wide. */
+export function viewportScale(pxPerPt, recordWidth, pdfWidth) {
+	return (pxPerPt * recordWidth) / pdfWidth;
+}
+
 function canvasOf(width, height) {
 	const canvas = document.createElement("canvas");
 	canvas.width = Math.max(1, Math.ceil(width));
@@ -43,12 +49,10 @@ export async function openDrawing(view) {
 	const own = page.getViewport({ scale: 1 });
 	const width = view.page_width || own.width;
 	const height = view.page_height || own.height;
-	// Points of the record's page to points of the PDF's page: the two match unless the record was typed by hand.
-	const toPdf = own.width / width;
 
 	function draw(canvas, pxPerPt, x0, y0) {
 		const viewport = page.getViewport({
-			scale: pxPerPt * toPdf,
+			scale: viewportScale(pxPerPt, width, own.width),
 			offsetX: -x0 * pxPerPt,
 			offsetY: -y0 * pxPerPt,
 		});

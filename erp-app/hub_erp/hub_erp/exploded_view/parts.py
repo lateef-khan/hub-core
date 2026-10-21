@@ -100,20 +100,36 @@ def read_part_info(item_codes: list[str], today) -> dict[str, dict]:
 	return info
 
 
-def view_bom(view: dict) -> str:
-	"""The BOM a view's callouts name: its own, else its Item's default (blank when it has neither)."""
-	return view.get("bom") or get_default_bom(view["item"]) or ""
+def view_boms(views: list[dict]) -> dict[str, str]:
+	"""The BOM each view's callouts name, `{view name: bom}`: its own, else its Item's default (a view with neither is
+	left out). The default BOMs come from one query; an Item that has none there asks ERPNext, which also tries the
+	Item's template."""
+	items = list({view["item"] for view in views if not view.get("bom")})
+	defaults = {}
+	if items:
+		for row in frappe.get_all(
+			BOM,
+			filters={"item": ["in", items], "is_default": 1, "is_active": 1, "docstatus": 1},
+			fields=["item", "name"],
+		):
+			defaults.setdefault(row["item"], row["name"])
+		for item in items:
+			if item not in defaults:
+				defaults[item] = get_default_bom(item) or ""
+	boms = {view["name"]: view.get("bom") or defaults[view["item"]] for view in views}
+	return {name: bom for name, bom in boms.items() if bom}
 
 
 def drawings_for_bom(bom: str) -> list[dict]:
-	"""The drawings the user may read whose BOM is `bom` (see `view_bom`): `[{"view", "title"}]`, by title."""
+	"""The drawings the user may read whose BOM is `bom` (see `view_boms`): `[{"view", "title"}]`, by title."""
 	item = frappe.db.get_value(BOM, bom, "item")
 	if not item:
 		return []
 	views = frappe.get_list(
 		EXPLODED_VIEW, filters={"item": item}, fields=["name", "title", "item", "bom"], order_by="title asc"
 	)
-	return [{"view": view["name"], "title": view["title"]} for view in views if view_bom(view) == bom]
+	boms = view_boms(views)
+	return [{"view": view["name"], "title": view["title"]} for view in views if boms.get(view["name"]) == bom]
 
 
 def drawings_for_part(item_code: str) -> list[dict]:
@@ -123,17 +139,15 @@ def drawings_for_part(item_code: str) -> list[dict]:
 	field = settings.callout_field()
 	if not field:
 		return []
-	boms = {}
-	for view in frappe.get_list(EXPLODED_VIEW, fields=["name", "title", "item", "bom"], order_by="title asc"):
-		bom = view_bom(view)
-		if bom:
-			boms[view["name"]] = (view, bom)
+	views = frappe.get_list(EXPLODED_VIEW, fields=["name", "title", "item", "bom"], order_by="title asc")
+	boms = view_boms(views)
 	if not boms:
 		return []
+	titles = {view["name"]: view["title"] for view in views}
 	lines = frappe.get_all(
 		BOM_ITEM,
 		filters={
-			"parent": ["in", list({bom for _view, bom in boms.values()})],
+			"parent": ["in", list(set(boms.values()))],
 			"parenttype": BOM,
 			"item_code": item_code,
 		},
@@ -146,7 +160,7 @@ def drawings_for_part(item_code: str) -> list[dict]:
 		number = rule.callout_key(line.get(field))
 		if number:
 			numbers_by_bom.setdefault(line["parent"], {})[number] = None
-	wanted = {name: list(numbers_by_bom[bom]) for name, (_view, bom) in boms.items() if bom in numbers_by_bom}
+	wanted = {name: list(numbers_by_bom[bom]) for name, bom in boms.items() if bom in numbers_by_bom}
 	if not wanted:
 		return []
 	drawn = {
@@ -166,5 +180,5 @@ def drawings_for_part(item_code: str) -> list[dict]:
 	for name, numbers in wanted.items():
 		callouts = [number for number in numbers if (name, number) in drawn]
 		if callouts:
-			found.append({"view": name, "title": boms[name][0]["title"], "callouts": callouts})
+			found.append({"view": name, "title": titles[name], "callouts": callouts})
 	return found

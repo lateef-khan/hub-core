@@ -157,10 +157,13 @@ def drawings():
 		yield frappe
 
 
-def gt85_rows(numbers, drawn):
-	"""A `get_all` with BOM-GT85's BOLT lines carrying `numbers` and drawing GT85's hotspots for `drawn`."""
+def gt85_rows(numbers, drawn, default_boms=()):
+	"""A `get_all` with BOM-GT85's BOLT lines carrying `numbers`, drawing GT85's hotspots for `drawn`, and the default
+	BOMs `default_boms` (`(item, bom)` pairs)."""
 
 	def get_all(doctype, **kwargs):
+		if doctype == parts.BOM:
+			return [{"item": item, "name": bom} for item, bom in default_boms]
 		if doctype == parts.BOM_ITEM:
 			return [{"parent": "BOM-GT85", "dyaco_no": number} for number in numbers]
 		return [{"parent": "GT85", "callout_number": number} for number in drawn]
@@ -196,3 +199,10 @@ def test_a_drawing_with_no_bom_of_its_own_belongs_to_its_items_default_bom(drawi
 	drawings.db.get_value.return_value = "F63"
 	with mock.patch.object(parts, "get_default_bom", return_value="BOM-F63-DEFAULT"):
 		assert parts.drawings_for_bom("BOM-F63-DEFAULT") == [{"view": "F63", "title": "F63"}]
+
+
+def test_a_default_bom_the_bom_query_finds_needs_no_call_per_drawing(drawings):
+	drawings.db.get_value.return_value = "F63"
+	drawings.get_all.side_effect = gt85_rows([], [], default_boms=[("F63", "BOM-F63")])
+	assert parts.drawings_for_bom("BOM-F63") == [{"view": "F63", "title": "F63"}]
+	parts.get_default_bom.assert_not_called()
