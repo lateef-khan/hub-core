@@ -134,14 +134,17 @@ def _has_standard(item_code: str, serial_no: str) -> bool:
 
 
 def _register_standard(doc, units: list[tuple[str, str, str]], start=None) -> None:
+	"""A unit that already has a submitted coverage from this document, or from the Delivery Note it bills (such
+	as the coverage a replacement took over), gets no second one."""
+	sources = [doc.name] + [row.delivery_note for row in doc.get("items") or [] if row.get("delivery_note")]
 	for item_code, serial_no, source_detail in units:
 		item = coverage.item_values(item_code)
 		if item.is_warranty_plan or not rule.periods_of(item).any:
 			continue
 		made_here = {
 			"serial_no": serial_no,
-			"source_doctype": doc.doctype,
-			"source_name": doc.name,
+			"source_doctype": ("in", (doc.doctype, DELIVERY_NOTE)),
+			"source_name": ("in", sources),
 			"docstatus": 1,
 		}
 		if frappe.db.exists(WARRANTY_COVERAGE, made_here):

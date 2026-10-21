@@ -1684,7 +1684,7 @@ Sales Order and Warranty Claim):
 - Cancelling or deleting any of these documents makes the line forget it, so its button can make the document again. Cancelling the Delivery Note of a
   replacement voids the coverage the new unit took over and does not give the old unit its coverage back: both units have none for a while. When the order
   row is delivered again, `coverage.move` gives the new unit the end dates of the coverage it voided under "Replaced under RMA-…" (that coverage stays
-  voided), and the delivery does not also give the unit a standard coverage.
+  voided), and neither the delivery nor an invoice that bills it gives the unit a standard coverage too.
 
 **Make RMA.** *RMA* under **Create** on an Issue, a submitted Delivery Note or Sales Invoice (one line per unit), and a Serial No (`actions.make_rma`). It opens an unsaved
 RMA with the customer, company, Issue and the sale of each unit (`lines.sale_of` reads the unit's last outward Delivery Note or Sales Invoice from its Serial and Batch Bundles). The

@@ -36,6 +36,8 @@ ITEM = "RMA-TREADMILL"
 NEW_ITEM = "RMA-TREADMILL-NEW"
 CLERK = "rma-clerk@example.com"
 DISABLED_TYPE = "RMA Old Type"
+# A sale long enough ago that a fresh warranty from today would end on another day than the old unit's.
+SOLD_ON = add_days(nowdate(), -90)
 
 
 @contextmanager
@@ -106,7 +108,7 @@ def serials(prefix, count):
 	return [f"{prefix}-{n}" for n in range(1, count + 1)]
 
 
-def stock_in(item, serial_nos, doctype="Stock Entry", supplier=None):
+def stock_in(item, serial_nos, doctype="Stock Entry", supplier=None, posting_date=None):
 	"""The units come into stock: a Purchase Receipt (so the Serial No remembers it) or a Material Receipt."""
 	if doctype == "Purchase Receipt":
 		doc = frappe.get_doc(
@@ -144,16 +146,19 @@ def stock_in(item, serial_nos, doctype="Stock Entry", supplier=None):
 				],
 			}
 		)
+	doc.update({"set_posting_time": int(bool(posting_date)), "posting_date": posting_date or nowdate()})
 	doc.insert().submit()
 	return doc
 
 
-def deliver(item, serial_nos, customer=CUSTOMER):
+def deliver(item, serial_nos, customer=CUSTOMER, posting_date=None):
 	note = frappe.get_doc(
 		{
 			"doctype": "Delivery Note",
 			"customer": customer,
 			"company": COMPANY,
+			"set_posting_time": int(bool(posting_date)),
+			"posting_date": posting_date or nowdate(),
 			"items": [
 				{
 					"item_code": item,
@@ -170,11 +175,11 @@ def deliver(item, serial_nos, customer=CUSTOMER):
 	return note
 
 
-def sell(prefix, count=1, doctype="Stock Entry"):
-	"""`count` new units, bought, in stock and delivered to the customer."""
+def sell(prefix, count=1, doctype="Stock Entry", posting_date=None):
+	"""`count` new units, bought, in stock and delivered to the customer (on `posting_date`, default today)."""
 	units = serials(prefix, count)
-	stock_in(ITEM, units, doctype)
-	return units, deliver(ITEM, units)
+	stock_in(ITEM, units, doctype, posting_date=posting_date)
+	return units, deliver(ITEM, units, posting_date=posting_date)
 
 
 def make_rma(rma_type, *serial_nos, submit=True, **values):
@@ -298,7 +303,7 @@ class TestRMALive(IntegrationTestCase):
 		assert serial(units[0]).status == "Delivered"
 
 	def test_a_replacement_takes_the_old_unit_in_and_sends_a_new_one_with_the_old_end_dates(self):
-		units, _delivery = sell("RMA-P1")
+		units, _delivery = sell("RMA-P1", posting_date=SOLD_ON)
 		before = coverage_of(units[0])[0]
 		rma = make_rma("Replace", units[0])
 
@@ -332,7 +337,7 @@ class TestRMALive(IntegrationTestCase):
 		assert serial(new_unit).warranty_expiry_date == before.parts_end_date
 
 	def test_a_delivery_note_finishes_only_the_lines_whose_order_rows_it_delivers(self):
-		units, _delivery = sell("RMA-P2", count=2)
+		units, _delivery = sell("RMA-P2", count=2, posting_date=SOLD_ON)
 		before = coverage_of(units[1])[0]
 		rma = make_rma("Replace", *units)
 		order = draft(actions.make_replacement_order(rma.name))
@@ -358,7 +363,7 @@ class TestRMALive(IntegrationTestCase):
 		assert (second.returned_on, second.replacement_serial_no, second.delivery_note) == (None, None, None)
 
 	def test_a_replacement_delivered_again_after_a_cancel_keeps_the_old_end_dates(self):
-		units, _delivery = sell("RMA-P3")
+		units, _delivery = sell("RMA-P3", posting_date=SOLD_ON)
 		before = coverage_of(units[0])[0]
 		rma = make_rma("Replace", units[0])
 		order = draft(actions.make_replacement_order(rma.name))
@@ -383,6 +388,30 @@ class TestRMALive(IntegrationTestCase):
 		]
 		assert coverage_of(units[0]) == []
 		assert frappe.db.get_value("Warranty Coverage", before.name, "docstatus") == 2
+
+	def test_billing_a_replacement_when_the_warranty_starts_on_the_invoice_gives_it_no_second_coverage(self):
+		frappe.db.set_single_value("Support Settings", "warranty_starts_on", "Invoice date")
+		make_invoice = frappe.get_attr("erpnext.stock.doctype.delivery_note.delivery_note.make_sales_invoice")
+		units, delivery = sell("RMA-P4", posting_date=SOLD_ON)
+		sale = make_invoice(delivery.name)
+		sale.update({"set_posting_time": 1, "posting_date": SOLD_ON})
+		sale.insert().submit()
+		before = coverage_of(units[0])[0]
+		rma = make_rma("Replace", units[0])
+		order = draft(actions.make_replacement_order(rma.name))
+		order.submit()
+		new_unit = "RMA-P4-NEW"
+		stock_in(ITEM, [new_unit])
+		note = frappe.get_attr("erpnext.selling.doctype.sales_order.sales_order.make_delivery_note")(
+			order.name
+		)
+		note.items[0].update({"use_serial_batch_fields": 1, "serial_no": new_unit})
+		note.insert().submit()
+
+		make_invoice(note.name).insert().submit()
+		assert [(c.parts_end_date, c.start_date) for c in coverage_of(new_unit)] == [
+			(before.parts_end_date, before.start_date)
+		]
 
 	def test_a_repair_line_that_becomes_a_refund_after_it_arrived_can_still_be_received(self):
 		units, _delivery = sell("RMA-X2")
