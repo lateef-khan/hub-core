@@ -178,10 +178,16 @@ class TestImportLive(IntegrationTestCase):
 			doc = frappe.get_doc("Exploded View", "XI-11")
 			doc.drawing = secret.file_url
 			doc.save()
-			with self.assertRaises(frappe.PermissionError):
-				job._import(frappe.get_doc("Exploded View", "XI-11"))
+			with mock.patch.object(frappe.db, "commit"), mock.patch.object(frappe.db, "rollback"):
+				job.run_import("XI-11")
 		finally:
 			frappe.set_user("Administrator")
+		doc = frappe.get_doc("Exploded View", "XI-11")
+		assert doc.import_status == "Failed"
+		assert doc.import_report == (
+			"The import failed: This PDF is also attached to a record you cannot read. Ask an administrator, or "
+			"upload a copy saved under a new file name."
+		)
 
 	def test_staff_who_cannot_change_the_view_cannot_start_the_import(self):
 		doc = make_imported_view("XI-6", self.bom)

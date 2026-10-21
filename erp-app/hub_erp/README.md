@@ -577,6 +577,10 @@ The job reads page 1 of the PDF and writes, on the record:
 
 The SVG and the PNG are private files of the record. A viewer for guests will have to serve them through its own call.
 
+The import reads the PDF only when the user can read every File row with its URL. Frappe gives the same private URL to
+the same bytes uploaded twice, so a PDF that is also attached to a record the user cannot read is refused: the status
+is Failed, and the report says to ask an administrator or to upload a copy saved under a new file name.
+
 *Finding the callouts.* The vector data comes first, and OCR only reads what the vector data cannot say:
 
 1. If the page has a **text layer**, a run of characters that is a callout number is a callout with exact text.

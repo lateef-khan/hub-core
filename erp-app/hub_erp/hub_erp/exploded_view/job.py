@@ -95,8 +95,14 @@ def _read_pdf(doc) -> bytes:
 	]
 	if not files:
 		frappe.throw(_("The file {0} is not in the file list.").format(doc.drawing))
-	for file in files:
-		file.check_permission("read")
+	if not all(frappe.has_permission(FILE, "read", doc=file) for file in files):
+		frappe.throw(
+			_(
+				"This PDF is also attached to a record you cannot read. Ask an administrator, or upload a copy "
+				"saved under a new file name."
+			),
+			frappe.PermissionError,
+		)
 	return files[0].get_content(encodings=())
 
 
