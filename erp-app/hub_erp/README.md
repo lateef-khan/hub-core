@@ -1482,8 +1482,8 @@ The visit's window is the Task's own `exp_start_date` and `exp_end_date`; its ti
 - Neither Task is saved until a person saves it. The AI agent can make one the same way; it starts in the Task's review Workflow
   state **Proposed** (see "Agent access").
 
-**What a saved Task does** (`visits.on_task_update`, a `doc_events` hook; it does nothing when none of status, completion status
-and the two links changed, so an edit of only Work Done or Completed On does not move the claim or the row again):
+**What a saved Task does** (`visits.on_task_update`, a `doc_events` hook; it moves the claim and the row only when status, completion
+status or one of the two links changed):
 
 | Task | Warranty Claim |
 | --- | --- |
@@ -1498,6 +1498,10 @@ hook writes the claim directly, as ERPNext's visit does, since the person who co
 For a Maintenance Schedule row, Completed writes the Task's Completion Status and its Completed On date to the row's
 `completion_status` and `actual_date`, as ERPNext's Maintenance Visit does. A Task that leaves Completed puts the row back to
 Pending. A Task that never completed its row does not touch it, so a Maintenance Visit's result stays.
+
+A correction of a Completed Task moves no status (`visits.refresh_result`). A new Completed On goes to its row's `actual_date`. A
+new Work Done goes to the claim's `resolution_details` only when the claim is Closed and this Task is the one that closed it (the
+claim's latest Fully Completed Task, by Completed On), so an older visit never overwrites the closing visit's text.
 
 **The claim cannot be Cancelled while a Task of it is open** (a status other than Completed or Cancelled). A Warranty Claim is not
 submittable, so ERPNext's own rule for visits never runs on it; a `validate` hook says the same for Tasks.

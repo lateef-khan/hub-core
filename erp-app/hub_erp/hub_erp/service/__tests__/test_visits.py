@@ -153,26 +153,56 @@ def test_a_save_that_changes_nothing_the_visit_moves_does_not_write(site):
 	site.db.set_value.assert_not_called()
 
 
-@pytest.mark.parametrize(
-	("completion_status", "edit"),
-	[
-		("Partially Completed", {"work_done": "Typo fixed"}),
-		("Fully Completed", {"completed_on": date(2026, 10, 19)}),
-	],
-)
-def test_an_edit_of_a_completed_visits_text_or_date_moves_nothing(site, completion_status, edit):
-	claim_is(site, "Closed")
+def corrected(completion_status, warranty_claim="SER-WRN-1", **edit):
 	fields = {
+		"name": "TASK-1",
+		"warranty_claim": warranty_claim,
 		"status": "Completed",
 		"completion_status": completion_status,
-		"work_done": "Belt replaced",
-		"completed_on": date(2026, 10, 20),
+		"work_done": None,
+		"completed_on": date(2026, 10, 21),
 		"maintenance_schedule_detail": "ROW-1",
 	}
 	saved = task(**{**fields, **edit})
 	saved.get_doc_before_save = lambda: task(**fields)
-	module.on_task_update(saved)
+	return saved
+
+
+@pytest.mark.parametrize(
+	("completion_status", "closed_by"),
+	[("Partially Completed", "TASK-1"), ("Fully Completed", "TASK-2")],
+)
+def test_work_done_typed_on_a_visit_that_did_not_close_the_claim_moves_nothing(
+	site, completion_status, closed_by
+):
+	claim_is(site, "Closed")
+	site.get_all.return_value = [closed_by]
+	module.on_task_update(corrected(completion_status, work_done="Typo fixed"))
 	site.db.set_value.assert_not_called()
+
+
+def test_work_done_typed_after_the_closing_visit_completed_reaches_the_claim(site):
+	claim_is(site, "Closed")
+	site.get_all.return_value = ["TASK-1"]
+	module.on_task_update(corrected("Fully Completed", work_done="Belt replaced"))
+	site.db.set_value.assert_called_once_with(
+		"Warranty Claim", "SER-WRN-1", "resolution_details", "Belt replaced"
+	)
+
+
+def test_work_done_typed_after_completing_leaves_a_claim_that_is_open_again_alone(site):
+	claim_is(site, "Work In Progress")
+	site.get_all.return_value = ["TASK-1"]
+	module.on_task_update(corrected("Fully Completed", work_done="Belt replaced"))
+	site.db.set_value.assert_not_called()
+
+
+def test_completed_on_corrected_on_a_planned_visit_moves_its_row_date_only(site):
+	saved = corrected("Fully Completed", warranty_claim=None, completed_on=date(2026, 10, 20))
+	module.on_task_update(saved)
+	site.db.set_value.assert_called_once_with(
+		"Maintenance Schedule Detail", "ROW-1", "actual_date", date(2026, 10, 20)
+	)
 
 
 def test_a_save_that_changes_the_status_moves_the_claim_and_the_row(site):

@@ -7,11 +7,13 @@ serve every kind of field work.
 - "Task" on a submitted Maintenance Schedule (`make_task_from_schedule`) opens a planned visit for one of its
   pending rows, dated on the row. ERPNext's own "Maintenance Visit" buttons stay.
 - A Task moves what it serves when its status, completion status or link changes (`on_task_update`), as ERPNext's
-  Maintenance Visit does when it is submitted. An edit of only its Work Done or Completed On moves nothing:
+  Maintenance Visit does when it is submitted:
   - the Warranty Claim: Working, or Completed and Partially Completed, is Work In Progress; Completed and Fully
     Completed is Closed, with the date, the user who closed it and the Task's Work Done; Cancelled changes nothing;
   - the Maintenance Schedule row: Completed takes the Task's Completion Status and the Completed On date; a Task
     that leaves Completed puts the row back to Pending.
+- A Completed visit whose Work Done or Completed On is corrected moves no status (`refresh_result`): the row takes
+  the new date, and the claim takes the new Work Done when this visit is the one that closed it.
 - A Completed visit of a claim or of a schedule row needs its Completion Status (`require_completion_status`).
 - A Warranty Claim cannot be made Cancelled while one of its Tasks is open (`refuse_cancel_with_open_task`). Warranty
   Claim is not submittable, so ERPNext's own rule for visits, in `on_cancel`, never runs on it.
@@ -120,11 +122,43 @@ def on_task_update(doc, method=None) -> None:
 	"""The `on_update` hook of Task: moves the Warranty Claim and the Maintenance Schedule row it serves."""
 	before = doc.get_doc_before_save()
 	if before and all(before.get(field) == doc.get(field) for field in WATCHED):
+		if doc.status == COMPLETED:
+			refresh_result(doc, before)
 		return
 	if doc.warranty_claim:
 		update_claim(doc)
 	if doc.maintenance_schedule_detail:
 		update_schedule_row(doc)
+
+
+def refresh_result(task, before) -> None:
+	"""A correction of a Completed visit's Completed On or Work Done reaches what the visit wrote. Only the visit
+	that closed the claim, its latest Fully Completed one, writes its Work Done there, so an older visit never
+	overwrites it."""
+	if task.maintenance_schedule_detail and task.completed_on != before.get("completed_on"):
+		frappe.db.set_value(
+			SCHEDULE_ROW, task.maintenance_schedule_detail, "actual_date", task.completed_on or today()
+		)
+	if (
+		task.warranty_claim
+		and task.completion_status == FULL
+		and task.work_done != before.get("work_done")
+		and frappe.db.get_value(WARRANTY_CLAIM, task.warranty_claim, "status") == CLOSED
+		and closing_task(task.warranty_claim) == task.name
+	):
+		frappe.db.set_value(WARRANTY_CLAIM, task.warranty_claim, "resolution_details", task.work_done)
+
+
+def closing_task(claim: str) -> str | None:
+	"""The claim's latest Fully Completed visit."""
+	latest = frappe.get_all(
+		TASK,
+		filters={"warranty_claim": claim, "status": COMPLETED, "completion_status": FULL},
+		order_by="completed_on desc, creation desc",
+		limit=1,
+		pluck="name",
+	)
+	return latest[0] if latest else None
 
 
 def update_claim(task) -> None:
