@@ -150,8 +150,7 @@ after_migrate = [
 # the Issue's Connections list its claims. The forms show the coverage sentence (`doctype_js` above). The custom
 # fields and the Warranty Claim Part DocType are made by the `after_install` and `after_migrate` hooks above; they
 # also turn on ERPNext's SLA tracking the first time, and `patches.txt` turns it on once on a site that had the
-# service side before.
-override_doctype_dashboards = {"Issue": ["hub_erp.service.claims.issue_dashboard"]}
+# service side before. The Issue's Connections come from `override_doctype_dashboards` below.
 
 # The AI agent (service/agent_access/) is its own user with the role `Hub Agent`, which may open drafts and never
 # submit, cancel or delete. The `after_install` and `after_migrate` hooks above set up its role, rights, user and
@@ -207,7 +206,12 @@ extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.parts_expl
 # The Exploded View (exploded_view/) is a drawing of a machine with hotspots at its callouts. `get_view` joins the
 # hotspots to the lines of the machine's BOM by the BOM Item field named in Exploded View Settings. The Item form
 # lists its drawings under "Connections" (`override_doctype_dashboards`).
-override_doctype_dashboards = {"Item": "hub_erp.exploded_view.dashboard.extend_item_dashboard"}
+# The Issue lists its Warranty Claims there too (service/claims.py). Both go in this one dict: a second
+# assignment would replace the first.
+override_doctype_dashboards = {
+	"Item": "hub_erp.exploded_view.dashboard.extend_item_dashboard",
+	"Issue": ["hub_erp.service.claims.issue_dashboard"],
+}
 
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
 # signs the user out (see "External apps" in the README). The other hides Frappe's own links (About, Frappe
