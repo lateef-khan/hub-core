@@ -2,7 +2,7 @@
 
 import pytest
 
-from hub_erp.ordering.rule import quantity_to_order
+from hub_erp.ordering.rule import quantity_in_uom, quantity_to_order
 from hub_erp.ordering.types.order_part import OrderPart
 from hub_erp.ordering.types.stock_levels import StockLevels
 
@@ -116,3 +116,19 @@ def test_a_row_typed_by_hand_is_ordered_like_a_computed_one():
 	typed = part(order_point=20, reorder_qty=50)
 	assert quantity_to_order(typed, StockLevels(actual=19)) == 50
 	assert quantity_to_order(typed, StockLevels(actual=20)) == 0
+
+
+@pytest.mark.parametrize(
+	("quantity", "factor", "whole", "expected"),
+	[
+		(25, 10, False, 2.5),
+		(25, 10, True, 3),
+		(20, 10, True, 2),
+		(25, None, True, 25),
+		(1, 3, False, 0.333333333),
+	],
+)
+def test_a_quantity_is_counted_in_the_uom_of_the_row_and_rounded_up_when_that_uom_cannot_be_split(
+	quantity, factor, whole, expected
+):
+	assert quantity_in_uom(quantity, factor, whole) == expected

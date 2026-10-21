@@ -41,7 +41,7 @@ def site():
 		mock.patch.object(module, "read_usage_settings", return_value=USAGE_SETTINGS),
 		mock.patch.object(module, "read_parts", side_effect=lambda *_: state.parts),
 		mock.patch.object(module, "read_stock_levels", side_effect=lambda *_: state.levels),
-		mock.patch.object(module, "make_draft_orders", return_value=(["MAT-1"], ["PO-1"])) as drafts,
+		mock.patch.object(module, "make_draft_orders", return_value=(["MAT-1"], ["PO-1"], 1)) as drafts,
 		mock.patch.object(module, "validate_supplier_group"),
 		mock.patch.object(module, "getdate", side_effect=lambda value: value),
 		mock.patch.object(module, "nowdate", return_value=TODAY),
@@ -58,6 +58,11 @@ def test_only_the_parts_that_are_due_go_to_the_material_request(site):
 	lines = site.drafts.call_args.args[2]
 	assert [(line.part.item_code, line.quantity) for line in lines] == [("P1", 60)]
 	assert (result.parts_ordered, result.purchase_orders) == (1, ("PO-1",))
+
+
+def test_a_part_the_drafts_skipped_is_not_counted_as_ordered(site):
+	site.drafts.return_value = (["MAT-1"], ["PO-1"], 0)
+	assert module.make_group_drafts("Dyaco", TODAY).parts_ordered == 0
 
 
 def test_a_part_with_no_bin_is_counted_as_having_nothing(site):
@@ -160,7 +165,7 @@ def test_the_daily_job_logs_nothing_when_no_group_is_due_even_while_auto_indent_
 
 def test_a_group_that_fails_is_rolled_back_and_the_next_group_still_runs(site):
 	site.frappe.get_all.return_value = ["Broken", "Dyaco"]
-	site.drafts.side_effect = [ValueError("no"), (["MAT-2"], ["PO-2"])]
+	site.drafts.side_effect = [ValueError("no"), (["MAT-2"], ["PO-2"], 1)]
 	assert module.make_due_drafts() == 1
 	site.frappe.db.rollback.assert_called_once_with()
 	assert site.frappe.log_error.call_args.kwargs["title"] == "Draft Purchase Orders for Broken were not made"

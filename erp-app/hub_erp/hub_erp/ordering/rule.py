@@ -33,3 +33,11 @@ def quantity_to_order(part: OrderPart, levels: StockLevels) -> float:
 		return 0.0
 	quantity = round(max(quantity, part.min_qty), FLOAT_PRECISION)
 	return float(ceil(quantity)) if part.must_be_whole else quantity
+
+
+def quantity_in_uom(quantity: float, conversion_factor: float | None, must_be_whole: bool) -> float:
+	"""A quantity in the stock UOM, as a Purchase Order row of another UOM counts it, as ERPNext's own reorder does."""
+	converted = quantity / (conversion_factor or 1.0)
+	return (
+		float(ceil(round(converted, FLOAT_PRECISION))) if must_be_whole else round(converted, FLOAT_PRECISION)
+	)
