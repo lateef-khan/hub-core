@@ -141,8 +141,8 @@ def maintenance_visits(serial_no: str) -> list[HistoryEvent]:
 
 
 def issues(serial_no: str) -> list[HistoryEvent]:
-	"""Each Issue that names the unit. ERPNext's Issue has no serial field; the intake part of the service side
-	adds one (`serial_no`), and until a site has it this source finds nothing."""
+	"""Each Issue that names the unit in its `serial_no` (`custom_fields.py`). A site that has not migrated yet
+	has no such field, and this source finds nothing."""
 	if not (frappe.has_permission("Issue", "read") and frappe.get_meta("Issue").has_field("serial_no")):
 		return []
 	rows = frappe.get_list(

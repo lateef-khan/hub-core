@@ -1414,7 +1414,7 @@ coverage today, then its events, newest day first:
 | Stock In, Stock Out | Each stock movement of the unit (the voucher is the Document: a Purchase Receipt, a Delivery Note, a Stock Entry, a return) |
 | Coverage | Each submitted or voided Warranty Coverage, on its start date, with its parts and labor end dates |
 | Installed | The unit's installation record, linked to its Installation Note |
-| Issue | Each Issue that names the unit. ERPNext's Issue has no serial field; the intake part of the service side adds `serial_no`, and until a site has the field this finds nothing |
+| Issue | Each Issue that names the unit in its `serial_no` (see "Service: intake and order") |
 | Warranty Claim | Each Warranty Claim of the unit that was not cancelled |
 | Maintenance Visit | Each Maintenance Visit that names the unit in one of its purposes, with the work done |
 
