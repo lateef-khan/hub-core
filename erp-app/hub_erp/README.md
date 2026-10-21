@@ -589,8 +589,10 @@ refuses to submit the Purchase Order for more than that line asks ("over limit")
 would no longer match the draft. So the job raises that line by the same stock quantity: it saves the submitted request
 with changed quantities, works out the Bin's `indented_qty`, the request's `per_ordered` and its status again, and
 writes a comment on the request ("The ordering job raised the line of ... from ... to ... to match the draft
-Purchase Order ..."). A row typed by hand has no line, so no request is touched. Parts the draft does not hold
-still get new rows, as before.
+Purchase Order ..."). A row typed by hand has no line, so no request is touched. Only a row whose warehouse is
+inside the stock warehouse grows, because the next run counts no other row as on the way. If the draft holds the
+part only in a warehouse outside it, the part is skipped for that run and an Error Log names the part, the draft
+and the row's warehouse. Parts the draft does not hold still get new rows, as before.
 
 **After the drafts,** the group's `last_order_date` is set to today and the group is saved, which works out
 `next_order_date` again and fires the Notification. A run that ordered nothing sets the two dates without

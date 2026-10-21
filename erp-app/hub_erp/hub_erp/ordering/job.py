@@ -88,7 +88,7 @@ def make_group_drafts(group: str, today: date) -> GroupDrafts:
 		quantity = quantity_to_order(part, stock)
 		if quantity > 0:
 			lines.append(OrderLine(part, quantity, stock.projected))
-	requests, orders = make_draft_orders(group, stock_warehouse.company, lines) if lines else ([], [])
+	requests, orders = make_draft_orders(group, stock_warehouse, lines) if lines else ([], [])
 	_move_cycle_on(group, today, notify=bool(orders))
 	return GroupDrafts(group, len(lines), tuple(requests), tuple(orders))
 

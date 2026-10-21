@@ -14,7 +14,9 @@
    in that row's UOM, and the row keeps its warehouse and Required By. Such a part is left out of the new
    Material Request. If the row came from a Material Request line, that line is raised by the same stock
    quantity (`_raise_request_line`), because the Purchase Order cannot be submitted for more than its line asks. A row
-   typed by hand has no line to raise.
+   typed by hand has no line to raise. Only a row whose warehouse is inside the stock warehouse grows: the next run
+   counts no other row as on the way (`parts.py`). If the draft holds the part only outside it, the part is
+   skipped for this run, and an Error Log names the part, the draft and the row's warehouse.
 4. Each draft that got lines has its `supplier_group` set to the group of the run: the Notification "Draft
    Purchase Orders Ready" links to the group's drafts by that field.
 """
@@ -29,6 +31,7 @@ from frappe import _
 
 from hub_erp.ordering.rule import quantity_in_uom
 from hub_erp.ordering.types.order_line import OrderLine
+from hub_erp.usage.types.stock_warehouse import StockWarehouse
 
 PURCHASE_ORDER = "Purchase Order"
 ITEM_FIELDS = [
@@ -43,17 +46,26 @@ ITEM_FIELDS = [
 ]
 
 
-def make_draft_orders(group: str, company: str, lines: list[OrderLine]) -> tuple[list[str], list[str]]:
+def make_draft_orders(
+	group: str, stock_warehouse: StockWarehouse, lines: list[OrderLine]
+) -> tuple[list[str], list[str]]:
 	"""Returns the names of the Material Requests made and of the draft Purchase Orders that got lines."""
+	company = stock_warehouse.company
 	supplier_of = {line.part.item_code: line.part.supplier for line in lines}
 	open_drafts = {
 		supplier: frappe.get_doc(PURCHASE_ORDER, name)
 		for supplier, name in _open_drafts(company, sorted(set(supplier_of.values()))).items()
 	}
+	inside = _warehouses_inside(stock_warehouse) if open_drafts else set()
 	held, requested = [], []
 	for line in lines:
 		draft = open_drafts.get(line.part.supplier)
-		(held if draft and _row_of(draft, line.part.item_code) else requested).append(line)
+		if not draft or not _row_of(draft, line.part.item_code, None):
+			requested.append(line)
+		elif _row_of(draft, line.part.item_code, inside):
+			held.append(line)
+		else:
+			_log_row_outside(draft, line.part.item_code, stock_warehouse.name)
 	request = _material_request(company, requested) if requested else None
 	rows_by_supplier: dict[str, list] = {}
 	for row in request.items if request else []:
@@ -66,7 +78,7 @@ def make_draft_orders(group: str, company: str, lines: list[OrderLine]) -> tuple
 		if not added and supplier not in rows_by_supplier:
 			continue
 		for line in added:
-			_add_to_row(draft, line)
+			_add_to_row(draft, line, inside)
 		if supplier in rows_by_supplier:
 			draft = make_purchase_order(
 				request.name,
@@ -148,14 +160,46 @@ def _new_drafts(request: str, rows_by_supplier: dict[str, list]) -> list[str]:
 	)
 
 
-def _row_of(draft, item_code: str):
-	"""The first row of the draft that holds the item."""
-	return next((row for row in draft.items if row.item_code == item_code), None)
+def _warehouses_inside(stock_warehouse: StockWarehouse) -> set[str]:
+	"""The stock warehouse and every warehouse under it, as `parts.py` counts them."""
+	return set(
+		frappe.get_all(
+			"Warehouse",
+			filters={"lft": [">=", stock_warehouse.lft], "rgt": ["<=", stock_warehouse.rgt]},
+			pluck="name",
+		)
+	)
 
 
-def _add_to_row(draft, line: OrderLine) -> None:
+def _row_of(draft, item_code: str, inside: set[str] | None):
+	"""The first row of the draft that holds the item, in a warehouse of `inside` (any warehouse when None)."""
+	return next(
+		(
+			row
+			for row in draft.items
+			if row.item_code == item_code and (inside is None or row.warehouse in inside)
+		),
+		None,
+	)
+
+
+def _log_row_outside(draft, item_code: str, stock_warehouse: str) -> None:
+	row = _row_of(draft, item_code, None)
+	frappe.log_error(
+		title=_("Draft Purchase Order {0} was not given {1}").format(draft.name, item_code),
+		message=_(
+			"The draft Purchase Order {0} holds {1} in the warehouse {2}, which is not inside the stock "
+			"warehouse {3}. The ordering job does not count that row as on the way, so it did not grow it or "
+			"add a second row. {1} was skipped for this run. Move the row into {3}, or send the draft."
+		).format(draft.name, item_code, row.warehouse, stock_warehouse),
+		reference_doctype=PURCHASE_ORDER,
+		reference_name=draft.name,
+	)
+
+
+def _add_to_row(draft, line: OrderLine, inside: set[str]) -> None:
 	"""Adds the line's quantity to the draft's row of the same item. The row keeps its UOM, warehouse and Required By."""
-	row = _row_of(draft, line.part.item_code)
+	row = _row_of(draft, line.part.item_code, inside)
 	whole = bool(frappe.db.get_value("UOM", row.uom, "must_be_whole_number", cache=True))
 	extra = quantity_in_uom(line.quantity, row.conversion_factor, whole)
 	if row.material_request_item:
