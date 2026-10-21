@@ -153,6 +153,28 @@ def test_a_save_that_changes_nothing_the_visit_moves_does_not_write(site):
 	site.db.set_value.assert_not_called()
 
 
+@pytest.mark.parametrize(
+	("completion_status", "edit"),
+	[
+		("Partially Completed", {"work_done": "Typo fixed"}),
+		("Fully Completed", {"completed_on": date(2026, 10, 19)}),
+	],
+)
+def test_an_edit_of_a_completed_visits_text_or_date_moves_nothing(site, completion_status, edit):
+	claim_is(site, "Closed")
+	fields = {
+		"status": "Completed",
+		"completion_status": completion_status,
+		"work_done": "Belt replaced",
+		"completed_on": date(2026, 10, 20),
+		"maintenance_schedule_detail": "ROW-1",
+	}
+	saved = task(**{**fields, **edit})
+	saved.get_doc_before_save = lambda: task(**fields)
+	module.on_task_update(saved)
+	site.db.set_value.assert_not_called()
+
+
 def test_a_save_that_changes_the_status_moves_the_claim_and_the_row(site):
 	claim_is(site, "Open")
 	saved = task(status="Completed", completion_status="Fully Completed", maintenance_schedule_detail="ROW-1")

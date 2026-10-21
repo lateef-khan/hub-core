@@ -1482,8 +1482,8 @@ The visit's window is the Task's own `exp_start_date` and `exp_end_date`; its ti
 - Neither Task is saved until a person saves it. The AI agent can make one the same way; it starts in the Task's review Workflow
   state **Proposed** (see "Agent access").
 
-**What a saved Task does** (`visits.on_task_update`, a `doc_events` hook; it does nothing when none of status, completion status,
-work done, completed on and the two links changed):
+**What a saved Task does** (`visits.on_task_update`, a `doc_events` hook; it does nothing when none of status, completion status
+and the two links changed, so an edit of only Work Done or Completed On does not move the claim or the row again):
 
 | Task | Warranty Claim |
 | --- | --- |

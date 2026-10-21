@@ -6,8 +6,8 @@ serve every kind of field work.
   under the Project named in Support Settings (`field_service_project`). A claim can have many visits.
 - "Task" on a submitted Maintenance Schedule (`make_task_from_schedule`) opens a planned visit for one of its
   pending rows, dated on the row. ERPNext's own "Maintenance Visit" buttons stay.
-- A Task moves what it serves when it is saved (`on_task_update`), as ERPNext's Maintenance Visit does when it is
-  submitted:
+- A Task moves what it serves when its status, completion status or link changes (`on_task_update`), as ERPNext's
+  Maintenance Visit does when it is submitted. An edit of only its Work Done or Completed On moves nothing:
   - the Warranty Claim: Working, or Completed and Partially Completed, is Work In Progress; Completed and Fully
     Completed is Closed, with the date, the user who closed it and the Task's Work Done; Cancelled changes nothing;
   - the Maintenance Schedule row: Completed takes the Task's Completion Status and the Completed On date; a Task
@@ -41,8 +41,6 @@ PENDING = "Pending"
 WATCHED = (
 	"status",
 	"completion_status",
-	"work_done",
-	"completed_on",
 	"warranty_claim",
 	"maintenance_schedule_detail",
 )
