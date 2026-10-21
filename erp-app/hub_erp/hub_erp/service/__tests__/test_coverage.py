@@ -235,3 +235,17 @@ def test_the_daily_job_ends_old_coverage_and_restamps_the_unit(site):
 	assert module.restamp_all() == 1
 	assert site.written["status"] == "Expired"
 	assert site.written["warranty_expiry_date"] == date(2026, 10, 19)
+
+
+def test_resolve_many_answers_each_unit_in_one_query_and_a_unit_with_no_coverage_is_uncovered(site):
+	other = coverage_row("WC-2", parts=date(2027, 6, 1))
+	other.serial_no = "SN-2"
+	site.frappe.get_all.side_effect = lambda *_a, **_k: [coverage_row("WC-1"), other]
+	answers = module.resolve_many(["SN-1", "SN-2", "SN-3"])
+	assert {sn: answer.parts_covered_until for sn, answer in answers.items()} == {
+		"SN-1": date(2027, 1, 1),
+		"SN-2": date(2027, 6, 1),
+		"SN-3": None,
+	}
+	assert answers["SN-3"].parts_covered is False
+	assert site.frappe.get_all.call_count == 1

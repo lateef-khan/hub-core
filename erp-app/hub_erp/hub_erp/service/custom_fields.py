@@ -13,6 +13,8 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
 - Issue `serial_no`, `item_code`: the unit a customer reports on (`claims.py`).
 - Warranty Claim `issue`, `sales_order`: the Issue it serves and the Sales Order that bills it. `parts_covered`,
   `labor_covered`: what the unit's coverage says, a person's to change. `parts`: the Warranty Claim Part rows.
+- Serial No `installed_at`, `installation_date`, `installation_note`: where and when the unit was installed,
+  filled from the Installation Note (`installation.py`); the installed base is a list of these units.
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
@@ -29,6 +31,7 @@ SUPPORT_SETTINGS = "Support Settings"
 COMPANY = "Company"
 ISSUE = "Issue"
 WARRANTY_CLAIM = "Warranty Claim"
+SERIAL_NO = "Serial No"
 
 
 def apply_custom_fields() -> None:
@@ -42,6 +45,7 @@ def apply_custom_fields() -> None:
 			ISSUE: after(issue_fields(), "issue_type"),
 			WARRANTY_CLAIM: after(claim_link_fields(), "customer")
 			+ after(claim_coverage_fields(), "amc_expiry_date"),
+			SERIAL_NO: after(serial_no_fields(), "customer"),
 		}
 	)
 
@@ -209,5 +213,33 @@ def claim_coverage_fields() -> list[dict]:
 			"options": "Warranty Claim Part",
 			"label": "Parts",
 			"no_copy": 1,
+		},
+	]
+
+
+def serial_no_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "installed_at",
+			"fieldtype": "Link",
+			"options": "Address",
+			"label": "Installed At",
+			"description": "Where the unit is installed. Filled from the address of its Installation Note.",
+		},
+		{
+			"fieldname": "installation_date",
+			"fieldtype": "Date",
+			"label": "Installation Date",
+			"description": "The day the unit was installed. Filled from its Installation Note.",
+		},
+		{
+			"fieldname": "installation_note",
+			"fieldtype": "Link",
+			"options": "Installation Note",
+			"label": "Installation Note",
+			"read_only": 1,
+			"no_copy": 1,
+			"description": "The note that filled the two fields above. The record is cleared when the unit leaves "
+			"its customer. A record typed by hand has none.",
 		},
 	]

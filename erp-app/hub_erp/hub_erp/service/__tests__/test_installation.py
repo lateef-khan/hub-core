@@ -1,0 +1,114 @@
+# License: MIT
+
+from datetime import date
+from types import SimpleNamespace
+from unittest import mock
+
+import pytest
+
+from hub_erp.service import installation as module
+
+
+class Row(dict):
+	__getattr__ = dict.get
+
+
+def note(inst_date="2026-10-20", address="Acme - Billing", serials=("SN-1\nSN-2",), customer="Acme"):
+	return SimpleNamespace(
+		name="MAT-INS-1",
+		customer=customer,
+		customer_address=address,
+		inst_date=inst_date,
+		items=[SimpleNamespace(serial_no=serial) for serial in serials],
+	)
+
+
+@pytest.fixture
+def site():
+	site = mock.Mock(units={}, written={})
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "getdate", side_effect=lambda value: date.fromisoformat(str(value))),
+		mock.patch.object(
+			module,
+			"get_valid_serial_nos",
+			side_effect=lambda text: [line.strip() for line in text.split("\n") if line.strip()],
+		),
+	):
+		frappe.db.get_value.side_effect = lambda doctype, name, field, **_: (
+			site.units.get(name, {}).get(field) if isinstance(field, str) else Row(site.units.get(name, {}))
+		)
+		frappe.db.set_value.side_effect = lambda doctype, name, values: site.written.setdefault(
+			name, {}
+		).update(values)
+		site.frappe = frappe
+		yield site
+
+
+def test_an_installation_replaces_a_record_unless_the_record_is_later():
+	with mock.patch.object(module, "getdate", side_effect=lambda value: date.fromisoformat(str(value))):
+		assert module.replaces(None, "2026-10-20") is True
+		assert module.replaces("2026-10-20", "2026-10-20") is True
+		assert module.replaces("2026-10-20", "2026-11-01") is True
+		assert module.replaces("2026-10-20", "2026-10-19") is False
+
+
+def test_a_submitted_note_records_the_address_date_and_note_on_every_unit_in_it(site):
+	module.on_installation_note_submit(note())
+	record = {
+		"installation_date": "2026-10-20",
+		"installation_note": "MAT-INS-1",
+		"installed_at": "Acme - Billing",
+	}
+	assert site.written == {"SN-1": record, "SN-2": record}
+
+
+def test_a_note_with_no_address_leaves_the_address_as_it_is(site):
+	module.on_installation_note_submit(note(address=None, serials=("SN-1",)))
+	assert site.written == {"SN-1": {"installation_date": "2026-10-20", "installation_note": "MAT-INS-1"}}
+
+
+def test_an_older_note_does_not_replace_a_later_installation(site):
+	site.units = {"SN-1": {"installation_date": date(2026, 11, 5)}}
+	module.on_installation_note_submit(note(serials=("SN-1\nSN-2",)))
+	assert list(site.written) == ["SN-2"]
+
+
+def test_cancelling_the_note_clears_the_units_it_made_the_record_of(site):
+	site.frappe.get_all.return_value = ["SN-1", "SN-2"]
+	module.on_installation_note_cancel(note())
+	assert site.written == {"SN-1": module.EMPTY, "SN-2": module.EMPTY}
+	assert site.frappe.get_all.call_args.kwargs["filters"] == {"installation_note": "MAT-INS-1"}
+
+
+def test_a_unit_that_left_the_customer_of_its_note_loses_the_record(site):
+	site.units = {
+		"SN-1": {"customer": None, "installation_note": "MAT-INS-1"},
+		"MAT-INS-1": {"customer": "Acme"},
+	}
+	module.forget_if_moved("SN-1")
+	assert site.written == {"SN-1": module.EMPTY}
+
+
+def test_a_unit_delivered_to_another_customer_loses_the_record(site):
+	site.units = {
+		"SN-1": {"customer": "Beta", "installation_note": "MAT-INS-1"},
+		"MAT-INS-1": {"customer": "Acme"},
+	}
+	module.forget_if_moved("SN-1")
+	assert site.written == {"SN-1": module.EMPTY}
+
+
+def test_a_unit_still_with_its_customer_keeps_the_record(site):
+	site.units = {
+		"SN-1": {"customer": "Acme", "installation_note": "MAT-INS-1"},
+		"MAT-INS-1": {"customer": "Acme"},
+	}
+	module.forget_if_moved("SN-1")
+	assert site.written == {}
+
+
+def test_a_record_typed_by_hand_is_never_cleared(site):
+	site.units = {"SN-1": {"customer": None, "warehouse": None, "installation_note": None}}
+	module.forget_if_moved("SN-1")
+	assert site.written == {}
