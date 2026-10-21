@@ -3,12 +3,11 @@
 
 What the top rows are depends on the filters:
 
-- **A BOM is chosen:** its lines, and under a line that has a sub-BOM, that BOM's lines, all levels (the way
-  ERPNext's BOM Explorer walks them, with the quantity multiplied down). Item Group, Search and the filters of
-  other apps keep a line that passes, and the rows above it.
-- **No BOM, but an Item Group or Search:** the Items that match. An Item with a default BOM is a *machine*; it
-  opens to that BOM.
-- **Nothing chosen:** no rows from `build`, the whole-tree call. `page` lists every Item.
+- **A BOM is chosen:** its lines. A line that has a sub-BOM opens to that BOM's lines, with the quantity multiplied
+  down. With Item Group, Search or a filter of another app, every level is searched (the way ERPNext's BOM
+  Explorer walks them): a line that passes is kept, and the rows above it.
+- **No BOM:** every Item, or with an Item Group or Search the Items that match. An Item with a default BOM is a
+  *machine*; it opens to that BOM.
 - **A compare** (`compare_with` as well as a BOM): the lines of the two BOMs' own, not their sub-BOMs, each marked
   `added`, `removed`, `changed` or, for a line that is the same, nothing; see `compare.py`. They come added first,
   then removed, then changed, then the lines that did not change (only with `show_unchanged`), each in its BOM's
@@ -18,11 +17,8 @@ What the top rows are depends on the filters:
 `page` is the grid's call: one page of the top rows, sorted and counted on the server, with stock worked out for
 the rows of that page only. Each row says if it `has_children`, so the browser shows an arrow with no placeholder.
 
-`on_demand` leaves out what is under a node and sends one "Loading..." row in its place, for the browser to
-swap with `children(node)` when the user opens the node. A node is a machine, a line with a sub-BOM, or a
-part with alternatives. Without `on_demand` the alternatives are only counted. When a BOM is chosen with Item
-Group, Search or a filter of another app, `on_demand` sends the same rows as without it, so a part deep in a
-sub-BOM is found.
+`children(node)` sends the rows under a node when the user opens it, with one "Loading..." row under each of them
+that can open. A node is a machine, a line with a sub-BOM, or a part with alternatives.
 """
 
 from dataclasses import dataclass, replace
@@ -95,22 +91,6 @@ class Compared:
 	rows: list[Row]
 	header: list[tuple[str, object, object]]
 	changes: dict[str, int]
-
-
-def build(filters: Filters, extra: list, on_demand: bool = False, today=None) -> list[Row]:
-	"""The top rows for the filters, all at once. With no BOM, the first Items the site's limit allows
-	(`settings.max_rows_per_call`)."""
-	check_access(filters.bom)
-	scope = make_scope(filters, extra, today)
-	if filters.bom:
-		on_demand = on_demand and not (filters.item_group or filters.search or filters.extra)
-		rows = _bom_rows(scope, filters.bom, 0, "", 1.0, (filters.bom,), explode=not on_demand)
-	elif filters.extra or not (filters.item_group or filters.search):
-		return []
-	else:
-		rows = _item_rows(scope)
-	rows = _fill(scope, rows)
-	return _with_placeholders(rows) if on_demand else rows
 
 
 def page(
@@ -271,7 +251,7 @@ def _alternatives_only(rows: list[Row]) -> list[Row]:
 def children(
 	node: dict, filters: Filters, extra: list, today=None, alternatives_only: bool = False
 ) -> list[Row]:
-	"""The rows under one node, as sent by `build(on_demand=True)`: `node` has the row's `key`, `kind`,
+	"""The rows under one node, as sent by `page` or `children`: `node` has the row's `key`, `kind`,
 	`item_code`, `indent`, `bom` and `stock_qty`.
 
 	A machine's default BOM lines, or the sub-BOM lines of a line, then the part's alternatives. They are not
@@ -386,21 +366,6 @@ def _bom_rows(
 		if below or _passes(scope, item, line, values):
 			rows += [row, *below]
 	return rows
-
-
-def _item_rows(scope: Scope) -> list[Row]:
-	"""The first Items that match, by code, as many as the site's limit allows."""
-	filters = scope.filters
-	items = list_items(
-		scope.groups,
-		filters.search,
-		filters.show_disabled,
-		"item_code",
-		False,
-		0,
-		settings.max_rows_per_call(),
-	)
-	return _top_rows(scope, items)
 
 
 def _top_rows(scope: Scope, items: list[ItemInfo]) -> list[Row]:

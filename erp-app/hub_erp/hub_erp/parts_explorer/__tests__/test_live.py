@@ -175,7 +175,7 @@ class TestPartsExplorerLive(IntegrationTestCase):
 		cls.m1_bom = make_bom("PX-M1", [("PX-BOLT", 4), ("PX-NUT", 4), ("PX-SUB", 2, cls.sub_bom)]).name
 
 	def rows_for(self, **filters):
-		return rows.build(Filters(warehouse=SHELF, **filters), [])
+		return rows.page(Filters(warehouse=SHELF, **filters), []).rows
 
 	def by_item(self, found):
 		return {row.item_code: row for row in found}
@@ -198,8 +198,8 @@ class TestPartsExplorerLive(IntegrationTestCase):
 		# On Order 7: the draft Purchase Order of 100 is not counted.
 		assert (nut.stock, nut.reserved, nut.back_order, nut.available, nut.on_order) == (2, 4, 2, -2, 7)
 
-	def test_the_bom_lists_its_lines_with_the_sub_bom_opened_and_the_quantity_multiplied_down(self):
-		found = self.rows_for(bom=self.m1_bom)
+	def test_a_search_opens_the_sub_bom_under_its_line_with_the_quantity_multiplied_down(self):
+		found = self.rows_for(bom=self.m1_bom, search="px")
 		assert [(row.item_code, row.indent, row.qty) for row in found] == [
 			("PX-BOLT", 0, 4),
 			("PX-NUT", 0, 4),
@@ -233,12 +233,11 @@ class TestPartsExplorerLive(IntegrationTestCase):
 			"PX-OLD"
 		].status == ("Disabled")
 
-	def test_on_demand_sends_a_placeholder_and_children_gives_the_rows_under_it(self):
-		top = rows.build(Filters(warehouse=SHELF, item_group="PX Machines"), [], on_demand=True)
-		assert [(row.kind, row.item_code) for row in top] == [
-			("machine", "PX-M1"),
-			("placeholder", ""),
-			("item", "PX-M2"),
+	def test_children_gives_the_rows_under_a_machine_with_a_placeholder_under_each_that_can_open(self):
+		top = self.rows_for(item_group="PX Machines")
+		assert [(row.kind, row.item_code, row.has_children) for row in top] == [
+			("machine", "PX-M1", True),
+			("item", "PX-M2", False),
 		]
 		machine = top[0].to_dict()
 		below = rows.children(machine, Filters(warehouse=SHELF), [])
@@ -321,7 +320,7 @@ class TestPartsExplorerLive(IntegrationTestCase):
 			def matches(self, line, value):
 				return line["qty"] == float(value)
 
-		found = rows.build(Filters(bom=self.m1_bom, warehouse=SHELF, extra={"only_qty": 2}), [Only()])
+		found = rows.page(Filters(bom=self.m1_bom, warehouse=SHELF, extra={"only_qty": 2}), [Only()]).rows
 		assert [(row.item_code, row.qty) for row in found if row.indent == 0] == [("PX-SUB", 2)]
 
 

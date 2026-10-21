@@ -136,13 +136,18 @@ def shown(rows):
 	return [(row.item_code, row.indent, row.qty) for row in rows]
 
 
-def build(site, **filters):
-	return module.build(Filters(**filters), [])
+def top_rows(site, **filters):
+	return module.page(Filters(**filters), []).rows
+
+
+def opened(site, bom):
+	"""The rows of a BOM with every level open: a Search that every part's name matches."""
+	return top_rows(site, bom=bom, search="name")
 
 
 def test_a_bom_lists_its_lines_with_their_quantity_uom_and_dyaco_no(site):
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 4, dyaco_no="7"), line("2", "NUT", 2, uom="Box")]
-	rows = build(site, bom="BOM-M-001")
+	rows = top_rows(site, bom="BOM-M-001")
 	assert shown(rows) == [("BOLT", 0, 4), ("NUT", 0, 2)]
 	assert [row.uom for row in rows] == ["Nos", "Box"]
 	assert rows[0].to_dict()["dyaco_no"] == "7"
@@ -155,21 +160,21 @@ def test_stock_columns_come_from_the_bin_sums(site):
 		"BOLT": StockLevels(actual=13, reserved=4, ordered=20),
 		"NUT": StockLevels(actual=2, reserved=4, ordered=7),
 	}
-	bolt, nut = build(site, bom="BOM-M-001")
+	bolt, nut = top_rows(site, bom="BOM-M-001")
 	assert (bolt.stock, bolt.reserved, bolt.back_order, bolt.available, bolt.on_order) == (13, 4, 0, 9, 20)
 	assert (nut.stock, nut.reserved, nut.back_order, nut.available, nut.on_order) == (2, 4, 2, -2, 7)
 
 
 def test_a_part_with_no_bin_has_zero_stock(site):
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 4)]
-	row = build(site, bom="BOM-M-001")[0]
+	row = top_rows(site, bom="BOM-M-001")[0]
 	assert (row.stock, row.reserved, row.back_order, row.available, row.on_order) == (0, 0, 0, 0, 0)
 
 
 def test_a_sub_bom_opens_under_its_line_with_the_quantity_multiplied_down(site):
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 4), line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001")]
 	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2), line("4", "BOLT", 3)]
-	rows = build(site, bom="BOM-M-001")
+	rows = opened(site, "BOM-M-001")
 	# 2 motors x 2 nuts, and 2 motors x 3 bolts.
 	assert shown(rows) == [("BOLT", 0, 4), ("MOTOR", 0, 2), ("NUT", 1, 4), ("BOLT", 1, 6)]
 	assert rows[2].key == "bom:BOM-M-001/line:2/bom:BOM-MOTOR-001/line:3"
@@ -180,31 +185,31 @@ def test_a_sub_bom_that_makes_more_than_one_scales_its_lines_by_the_share_needed
 	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 8)]
 	site.bom_quantity["BOM-MOTOR-001"] = 2
 	# 5 motors from a BOM of 2 motors that uses 8 nuts: 5 / 2 x 8 = 20.
-	assert shown(build(site, bom="BOM-M-001")) == [("MOTOR", 0, 5), ("NUT", 1, 20)]
+	assert shown(opened(site, "BOM-M-001")) == [("MOTOR", 0, 5), ("NUT", 1, 20)]
 
 
 def test_a_sub_bom_under_a_line_in_another_uom_scales_by_the_lines_stock_quantity(site):
 	site.boms["BOM-M-001"] = [line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001", uom="Box", stock_qty=20)]
 	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 3)]
 	# 2 Box of 10 motors each is 20 motors, and each motor uses 3 nuts: 60, as ERPNext's BOM Explorer shows.
-	assert shown(build(site, bom="BOM-M-001")) == [("MOTOR", 0, 2), ("NUT", 1, 60)]
+	assert shown(opened(site, "BOM-M-001")) == [("MOTOR", 0, 2), ("NUT", 1, 60)]
 
 
 def test_a_bom_that_contains_itself_is_opened_once(site):
 	site.boms["BOM-M-001"] = [line("1", "MOTOR", 1, bom_no="BOM-M-001")]
-	assert shown(build(site, bom="BOM-M-001")) == [("MOTOR", 0, 1)]
+	assert shown(opened(site, "BOM-M-001")) == [("MOTOR", 0, 1)]
 
 
 def test_a_sub_bom_the_user_may_not_read_stays_closed(site):
 	site.boms["BOM-M-001"] = [line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001")]
 	site.frappe.has_permission.side_effect = lambda doctype, ptype, doc=None, **kw: doc != "BOM-MOTOR-001"
-	assert shown(build(site, bom="BOM-M-001")) == [("MOTOR", 0, 2)]
+	assert shown(opened(site, "BOM-M-001")) == [("MOTOR", 0, 2)]
 
 
 def test_a_line_with_a_disabled_item_shows_only_when_asked(site):
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 1), line("2", "OLD", 1)]
-	assert [row.item_code for row in build(site, bom="BOM-M-001")] == ["BOLT"]
-	rows = build(site, bom="BOM-M-001", show_disabled=True)
+	assert [row.item_code for row in top_rows(site, bom="BOM-M-001")] == ["BOLT"]
+	rows = top_rows(site, bom="BOM-M-001", show_disabled=True)
 	assert [(row.item_code, row.status) for row in rows] == [("BOLT", "Enabled"), ("OLD", "Disabled")]
 
 
@@ -214,26 +219,30 @@ def test_search_keeps_the_lines_with_the_text_in_the_code_the_name_or_a_list_vie
 		line("2", "NUT", 1, dyaco_no="7"),
 		line("3", "MOTOR", 1),
 	]
-	assert [row.item_code for row in build(site, bom="BOM-M-001", search="nut")] == ["NUT"]
-	assert [row.item_code for row in build(site, bom="BOM-M-001", search="NAME")] == ["BOLT", "NUT", "MOTOR"]
-	assert [row.item_code for row in build(site, bom="BOM-M-001", search="53-31")] == ["BOLT"]
+	assert [row.item_code for row in top_rows(site, bom="BOM-M-001", search="nut")] == ["NUT"]
+	assert [row.item_code for row in top_rows(site, bom="BOM-M-001", search="NAME")] == [
+		"BOLT",
+		"NUT",
+		"MOTOR",
+	]
+	assert [row.item_code for row in top_rows(site, bom="BOM-M-001", search="53-31")] == ["BOLT"]
 
 
 def test_a_line_that_does_not_match_stays_as_the_parent_of_one_that_does(site):
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 1), line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001")]
 	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
-	assert shown(build(site, bom="BOM-M-001", search="nut")) == [("MOTOR", 0, 2), ("NUT", 1, 4)]
+	assert shown(top_rows(site, bom="BOM-M-001", search="nut")) == [("MOTOR", 0, 2), ("NUT", 1, 4)]
 
 
 def test_item_group_includes_the_groups_under_it(site):
 	site.frappe.get_all.return_value = ["Spare Parts", "Fasteners"]
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 1), line("2", "MOTOR", 1)]
-	assert [row.item_code for row in build(site, bom="BOM-M-001", item_group="Spare Parts")] == [
+	assert [row.item_code for row in top_rows(site, bom="BOM-M-001", item_group="Spare Parts")] == [
 		"BOLT",
 		"MOTOR",
 	]
 	site.frappe.get_all.return_value = ["Fasteners"]
-	assert [row.item_code for row in build(site, bom="BOM-M-001", item_group="Fasteners")] == ["BOLT"]
+	assert [row.item_code for row in top_rows(site, bom="BOM-M-001", item_group="Fasteners")] == ["BOLT"]
 
 
 def test_a_filter_of_another_app_keeps_the_lines_it_matches(site):
@@ -244,7 +253,7 @@ def test_a_filter_of_another_app_keeps_the_lines_it_matches(site):
 			return line["dyaco_no"] == value
 
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 1, dyaco_no="7"), line("2", "NUT", 1, dyaco_no="8")]
-	rows = module.build(Filters(bom="BOM-M-001", extra={"dyaco_no": "7"}), [Only()])
+	rows = module.page(Filters(bom="BOM-M-001", extra={"dyaco_no": "7"}), [Only()]).rows
 	assert [row.item_code for row in rows] == ["BOLT"]
 
 
@@ -252,55 +261,18 @@ def test_without_a_bom_the_items_that_match_are_listed_and_one_with_a_default_bo
 	site.listed = [part("M1", "Machines"), part("BOLT")]
 	site.items.update({item.name: item for item in site.listed})
 	site.machines = {"M1": "BOM-M1-002"}
-	rows = build(site, item_group="Machines")
+	rows = top_rows(site, item_group="Machines")
 	assert [(row.key, row.kind, row.bom) for row in rows] == [
 		("item:BOLT", "item", ""),
 		("item:M1", "machine", "BOM-M1-002"),
 	]
 
 
-def test_nothing_chosen_lists_nothing(site):
-	assert build(site) == []
-
-
-def test_a_filter_of_another_app_needs_a_bom(site):
-	site.listed = [part("BOLT")]
-	assert module.build(Filters(item_group="Fasteners", extra={"dyaco_no": "7"}), []) == []
-
-
 def test_the_alternative_and_attachment_counts_are_per_part(site):
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 1), line("2", "NUT", 1)]
 	site.alternatives = {"BOLT": ["BOLT-SS", "BOLT-ZN"]}
-	bolt, nut = build(site, bom="BOM-M-001")
+	bolt, nut = top_rows(site, bom="BOM-M-001")
 	assert (bolt.alternatives, bolt.attachments, nut.alternatives, nut.attachments) == (2, 1, 0, 0)
-
-
-def test_on_demand_leaves_a_loading_row_under_each_node_that_can_open(site):
-	site.boms["BOM-M-001"] = [
-		line("1", "BOLT", 1),
-		line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001"),
-		line("3", "NUT", 1),
-	]
-	site.alternatives = {"BOLT": ["BOLT-SS"]}
-	rows = module.build(Filters(bom="BOM-M-001"), [], on_demand=True)
-	assert [(row.kind, row.item_code, row.indent) for row in rows] == [
-		("line", "BOLT", 0),
-		("placeholder", "", 1),
-		("line", "MOTOR", 0),
-		("placeholder", "", 1),
-		("line", "NUT", 0),
-	]
-	assert rows[1].key == "placeholder:bom:BOM-M-001/line:1" and rows[1].parent_key == rows[0].key
-
-
-def test_on_demand_with_a_search_finds_a_part_inside_a_sub_bom_with_the_lines_above_it(site):
-	site.boms["BOM-M-001"] = [line("1", "BOLT", 1), line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001")]
-	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
-	rows = module.build(Filters(bom="BOM-M-001", search="nut"), [], on_demand=True)
-	assert [(row.kind, row.item_code, row.indent, row.qty) for row in rows] == [
-		("line", "MOTOR", 0, 2),
-		("line", "NUT", 1, 4),
-	]
 
 
 def test_children_of_a_machine_are_the_lines_of_its_default_bom(site):
@@ -342,7 +314,7 @@ def test_children_then_list_the_alternatives_of_the_part_each_a_leaf(site):
 def test_a_user_who_may_not_read_boms_is_stopped_before_anything_is_read(site):
 	site.frappe.has_permission.side_effect = PermissionError
 	with pytest.raises(PermissionError):
-		build(site, bom="BOM-M-001")
+		top_rows(site, bom="BOM-M-001")
 	site.frappe.has_permission.assert_called_with("BOM", "read", doc="BOM-M-001", throw=True)
 
 
@@ -555,14 +527,6 @@ def test_children_with_alternatives_only_skip_the_sub_bom_that_is_open_already(s
 	]
 	rows = module.children(node, Filters(search="name"), [], alternatives_only=True)
 	assert [(row.kind, row.item_code, row.indent) for row in rows] == [("alternative", "MOTOR-2", 1)]
-
-
-def test_the_report_call_still_lists_the_items_that_match_up_to_the_sites_limit(site):
-	many_parts(site, 4)
-	site.limit = 3
-	rows = build(site, search="P")
-	assert [row.item_code for row in rows] == ["P1", "P2", "P3"]
-	assert site.item_asks == [(None, "P", False, "item_code", False, 0, 3)]
 
 
 # A compare, worked out by hand. BOM-M-001 is the older BOM, BOM-M-002 the one chosen.
