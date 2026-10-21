@@ -15,6 +15,10 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
   `labor_covered`: what the unit's coverage says, a person's to change. `parts`: the Warranty Claim Part rows.
 - Serial No `installed_at`, `installation_date`, `installation_note`: where and when the unit was installed,
   filled from the Installation Note (`installation.py`); the installed base is a list of these units.
+- Support Settings `field_service_project`: the Project a new visit Task goes under (`visits.py`).
+- Task: the visit (`visits.py`). Where it is (`customer`, `service_address`, `territory`), the unit (`serial_no`,
+  `item_code`), what it serves (`warranty_claim`, `maintenance_schedule_detail`), and how it ended
+  (`completion_status`, `work_done`, `signed_by`, `customer_signature`).
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
@@ -32,6 +36,9 @@ COMPANY = "Company"
 ISSUE = "Issue"
 WARRANTY_CLAIM = "Warranty Claim"
 SERIAL_NO = "Serial No"
+TASK = "Task"
+
+COMPLETION_STATUSES = ("Partially Completed", "Fully Completed")
 
 
 def apply_custom_fields() -> None:
@@ -46,6 +53,7 @@ def apply_custom_fields() -> None:
 			WARRANTY_CLAIM: after(claim_link_fields(), "customer")
 			+ after(claim_coverage_fields(), "amc_expiry_date"),
 			SERIAL_NO: after(serial_no_fields(), "customer"),
+			TASK: after(task_fields(), "description"),
 		}
 	)
 
@@ -128,6 +136,14 @@ def support_settings_fields() -> list[dict]:
 			"default": DEFAULT_STARTS_ON,
 			"description": f"{DELIVERY_DATE}: the standard warranty of a unit starts on the day of its Delivery Note. "
 			f"{INVOICE_DATE}: on the day of the Sales Invoice that bills it.",
+		},
+		{
+			"fieldname": "field_service_project",
+			"fieldtype": "Link",
+			"options": "Project",
+			"label": "Field Service Project",
+			"description": "The Project a new visit (a Task made from a Warranty Claim or a Maintenance Schedule) goes "
+			"under. Empty: the visit has no Project.",
 		},
 	]
 
@@ -242,4 +258,93 @@ def serial_no_fields() -> list[dict]:
 			"description": "The note that filled the two fields above. The record is cleared when the unit leaves "
 			"its customer. A record typed by hand has none.",
 		},
+	]
+
+
+def task_fields() -> list[dict]:
+	"""The visit, in two sections after the Task's description: where and what it serves, and how it ended."""
+	required_when_done = (
+		'eval:doc.status == "Completed" && (doc.warranty_claim || doc.maintenance_schedule_detail)'
+	)
+	return [
+		{"fieldname": "section_service_visit", "fieldtype": "Section Break", "label": "Service Visit"},
+		{
+			"fieldname": "warranty_claim",
+			"fieldtype": "Link",
+			"options": "Warranty Claim",
+			"label": "Warranty Claim",
+			"search_index": 1,
+			"no_copy": 1,
+			"description": "The order this visit serves. A Completed visit closes it.",
+		},
+		{
+			"fieldname": "maintenance_schedule_detail",
+			"fieldtype": "Link",
+			"options": "Maintenance Schedule Detail",
+			"label": "Maintenance Schedule Row",
+			"search_index": 1,
+			"no_copy": 1,
+			"read_only": 1,
+			"description": "The planned visit of a Maintenance Schedule this Task serves. A Completed visit marks the row done.",
+		},
+		{
+			"fieldname": "customer",
+			"fieldtype": "Link",
+			"options": "Customer",
+			"label": "Customer",
+			"fetch_from": "warranty_claim.customer",
+			"fetch_if_empty": 1,
+		},
+		{"fieldname": "column_break_service_visit", "fieldtype": "Column Break"},
+		{
+			"fieldname": "serial_no",
+			"fieldtype": "Link",
+			"options": "Serial No",
+			"label": "Serial No",
+			"fetch_from": "warranty_claim.serial_no",
+			"fetch_if_empty": 1,
+		},
+		{
+			"fieldname": "item_code",
+			"fieldtype": "Link",
+			"options": "Item",
+			"label": "Item Code",
+			"fetch_from": "serial_no.item_code",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "service_address",
+			"fieldtype": "Link",
+			"options": "Address",
+			"label": "Service Address",
+			"fetch_from": "warranty_claim.customer_address",
+			"fetch_if_empty": 1,
+		},
+		{
+			"fieldname": "territory",
+			"fieldtype": "Link",
+			"options": "Territory",
+			"label": "Territory",
+			"fetch_from": "warranty_claim.territory",
+			"fetch_if_empty": 1,
+			"description": "For an Assignment Rule that sends the visit to a technician.",
+		},
+		{"fieldname": "section_service_result", "fieldtype": "Section Break", "label": "Visit Result"},
+		{
+			"fieldname": "completion_status",
+			"fieldtype": "Select",
+			"options": "\n" + "\n".join(COMPLETION_STATUSES),
+			"label": "Completion Status",
+			"mandatory_depends_on": required_when_done,
+			"description": "Fully Completed closes the Warranty Claim. Partially Completed keeps it open.",
+		},
+		{
+			"fieldname": "work_done",
+			"fieldtype": "Small Text",
+			"label": "Work Done",
+			"description": "Copied to the Warranty Claim's Resolution Details when the visit is Fully Completed.",
+		},
+		{"fieldname": "column_break_service_result", "fieldtype": "Column Break"},
+		{"fieldname": "signed_by", "fieldtype": "Data", "label": "Signed By"},
+		{"fieldname": "customer_signature", "fieldtype": "Signature", "label": "Customer Signature"},
 	]

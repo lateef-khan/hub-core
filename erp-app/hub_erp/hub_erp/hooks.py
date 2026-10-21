@@ -85,12 +85,21 @@ doc_events = {
 	"Stock Ledger Entry": {"on_submit": "hub_erp.service.stock.restamp_moved_serials"},
 	"Warranty Claim": {
 		"before_validate": "hub_erp.service.claims.fill_coverage",
-		"validate": "hub_erp.service.claims.check_parts",
+		"validate": [
+			"hub_erp.service.claims.check_parts",
+			"hub_erp.service.visits.check_part_visits",
+			"hub_erp.service.visits.refuse_cancel_with_open_task",
+		],
 	},
 	"Installation Note": {
 		"on_submit": "hub_erp.service.installation.on_installation_note_submit",
 		"on_cancel": "hub_erp.service.installation.on_installation_note_cancel",
 	},
+	"Task": {
+		"validate": "hub_erp.service.visits.require_completion_status",
+		"on_update": "hub_erp.service.visits.on_task_update",
+	},
+	"Timesheet": {"before_validate": "hub_erp.service.visits.default_billable"},
 	"*": {"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit"},
 }
 
@@ -106,6 +115,7 @@ doctype_js = {
 	"BOM": "public/js/bom.js",
 	"Issue": ["public/js/service_coverage.js", "public/js/issue.js"],
 	"Warranty Claim": ["public/js/service_coverage.js", "public/js/warranty_claim.js"],
+	"Maintenance Schedule": "public/js/maintenance_schedule.js",
 	"Purchase Order": "public/js/purchase_order.js",
 	"Buying Settings": "public/js/buying_settings.js",
 	"Supplier Group": "public/js/supplier_group.js",
@@ -164,6 +174,12 @@ after_migrate = [
 # submit, cancel or delete. The `after_install` and `after_migrate` hooks above set up its role, rights, user and
 # review Workflows. The `"*"` `validate` hook keeps it out of a record a person has taken over: Frappe reads a
 # Workflow state's "Only Allow Edit For" only in the browser.
+
+# The visit (service/visits.py) is ERPNext's Task: the Warranty Claim form has a "Task" button, a submitted Maintenance
+# Schedule has one for each pending row, and a saved Task moves the claim (Work In Progress, Closed) or the schedule
+# row it serves (`doc_events` above). The claim cannot be Cancelled while a Task of it is open, and a new Timesheet row on its
+# Task is billable unless the claim's labor is covered. The Task custom fields and the Field Service Project setting are
+# made by the `after_install` and `after_migrate` hooks above.
 
 # A retiring part is an Item with Allow Purchase off (retiring/). The Item `validate` hook above warns when
 # Purchase Orders for it are still open. The Sales Order `validate` hook refuses a line beyond the part's
@@ -228,11 +244,12 @@ extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.parts_expl
 # The Exploded View (exploded_view/) is a drawing of a machine with hotspots at its callouts. `get_view` joins the
 # hotspots to the lines of the machine's BOM by the BOM Item field named in Exploded View Settings. The Item form
 # lists its drawings under "Connections" (`override_doctype_dashboards`).
-# The Issue lists its Warranty Claims there too (service/claims.py). Both go in this one dict: a second
-# assignment would replace the first.
+# The Issue lists its Warranty Claims there too, and the Warranty Claim its visits (service/claims.py and
+# service/visits.py). All go in this one dict: a second assignment would replace the first.
 override_doctype_dashboards = {
 	"Item": "hub_erp.exploded_view.dashboard.extend_item_dashboard",
 	"Issue": ["hub_erp.service.claims.issue_dashboard"],
+	"Warranty Claim": ["hub_erp.service.visits.claim_dashboard"],
 }
 
 # Typed attachments (typed_attachments/): two Custom Fields on Frappe's File, `document_type` (a Link to the list
