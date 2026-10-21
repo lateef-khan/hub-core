@@ -1,0 +1,192 @@
+{
+ "actions": [],
+ "autoname": "field:title",
+ "creation": "2026-10-21 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "published",
+  "column_break_machine",
+  "item",
+  "bom",
+  "section_drawing",
+  "drawing",
+  "drawing_svg",
+  "drawing_png",
+  "column_break_page",
+  "page_width",
+  "page_height",
+  "section_hotspots",
+  "hotspots"
+ ],
+ "fields": [
+  {
+   "description": "The name of the drawing, for example GT85-YT101. It is the name of the record.",
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "0",
+   "description": "A published drawing may be shown on the website. It needs a drawing for the web and a page size.",
+   "fieldname": "published",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Published"
+  },
+  {
+   "fieldname": "column_break_machine",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The machine the drawing shows.",
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Item",
+   "options": "Item",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "The BOM whose lines the callouts name. Empty: the Item's default BOM.",
+   "fieldname": "bom",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "BOM",
+   "options": "BOM"
+  },
+  {
+   "fieldname": "section_drawing",
+   "fieldtype": "Section Break",
+   "label": "Drawing"
+  },
+  {
+   "description": "The source PDF.",
+   "fieldname": "drawing",
+   "fieldtype": "Attach",
+   "label": "Drawing (PDF)"
+  },
+  {
+   "description": "The drawing for the web, made from the PDF.",
+   "fieldname": "drawing_svg",
+   "fieldtype": "Attach",
+   "label": "Drawing (SVG)"
+  },
+  {
+   "description": "A picture of the drawing that is shown while the camera moves.",
+   "fieldname": "drawing_png",
+   "fieldtype": "Attach Image",
+   "label": "Drawing (PNG)"
+  },
+  {
+   "fieldname": "column_break_page",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The PDF page's width in points (72 points are one inch). Every hotspot number is in the space of this page.",
+   "fieldname": "page_width",
+   "fieldtype": "Float",
+   "label": "Page Width",
+   "non_negative": 1
+  },
+  {
+   "description": "The PDF page's height in points.",
+   "fieldname": "page_height",
+   "fieldtype": "Float",
+   "label": "Page Height",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "section_hotspots",
+   "fieldtype": "Section Break",
+   "label": "Hotspots"
+  },
+  {
+   "fieldname": "hotspots",
+   "fieldtype": "Table",
+   "label": "Hotspots",
+   "options": "Exploded View Hotspot"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-10-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hub ERP",
+ "name": "Exploded View",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Item Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Manufacturing Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Stock Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Stock User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Manufacturing User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Sales User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Purchase User"
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "item,bom",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

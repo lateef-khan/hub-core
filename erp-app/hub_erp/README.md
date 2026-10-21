@@ -41,6 +41,7 @@ copies it from a files-only image at build time.
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
+| `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, and the Item form's list of its drawings (see "Exploded View") |
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Service`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
@@ -401,6 +402,48 @@ BOM lines, so it needs a BOM chosen: without one, the grid says so.
 Orders, BOMs, an amended BOM and three versions of one BOM to compare, on a real ERPNext site and checks the numbers worked out by hand. It is skipped where Frappe is
 not installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site erp set-config allow_tests true`, then
 `bench --site erp run-tests --module hub_erp.parts_explorer.__tests__.test_live`.
+
+## Exploded View
+
+A parts drawing of a machine, with a hotspot at each numbered callout. A viewer (a later part) lets a person click a
+callout and see the parts it names. This part is the record and the join; it has no importer, no viewer and no
+editor, and no page on the website. The module is **Hub ERP**.
+
+**Exploded View.** Named by its `title` (unique, for example `GT85-YT101`).
+
+| Field | Holds |
+| --- | --- |
+| `item` | The machine (an Item) |
+| `bom` | The BOM whose lines the callouts name. Empty: the Item's default BOM (ERPNext's `get_default_bom`). It must be a BOM of `item` and not cancelled |
+| `drawing` | The source PDF (Attach) |
+| `drawing_svg`, `drawing_png` | The drawing for the web, and a picture shown while the camera moves (made by the importer, or attached by hand) |
+| `page_width`, `page_height` | The PDF page in points (72 to the inch). Every hotspot number is in the space of this page; hotspots need both |
+| `published` | May be shown on the website. Needs `drawing_svg` and the page size |
+| `hotspots` | Table of **Exploded View Hotspot** |
+
+**Exploded View Hotspot.** `callout_number` (Data: the number printed at the callout), `x`, `y`, `w`, `h` (the box in
+points from the page's top left; `w` and `h` above 0), and `anchors` (JSON: where the leader line ends). Many hotspots may
+share a number; the drawing's 95 can be drawn 18 times.
+
+**The callout field.** Hub Core does not know which BOM Item field holds the number. **Exploded View Settings** has
+"BOM Item field that holds the callout number": a list of the BOM Item fields that hold text or a whole number (Data,
+Int, Small Text, Select), so a company's own custom field is among them. A company sets it in its own setup, for
+example to `dyaco_no`. Empty by default, and then no hotspot gets a line. Saving a field that is not in the list is
+refused.
+
+**`hub_erp.exploded_view.api.get_view(name)`** (whitelisted, for signed-in staff, not for guests). It returns the
+view's fields, `bom` (the one used), `callout_field`, and `hotspots` in order. Each hotspot has its box, its `anchors`
+as data, and `lines`: the lines of the BOM whose callout field equals the hotspot's number (compared as text, spaces
+trimmed), in the BOM's order. One number may have several lines, and a callout that names no line has an empty `lines`.
+A line has `name`, `idx`, `item_code`, `item_name`, `qty`, `uom` and `bom_no`. The caller needs the right to read
+the view and its BOM. The call also sends a view that is not published.
+
+**Rights.** System Manager, Item Manager and Manufacturing Manager create, change and delete. Stock Manager, Stock
+User, Manufacturing User, Sales User and Purchase User read. Track Changes is on. There is no guest call: a
+guest call for published views belongs to the shop page that will show them.
+
+**Item form.** The Item's "Connections" lists its Drawings (`override_doctype_dashboards` in `hooks.py`), with a count
+and a New button that fills the Item.
 
 ## Purchasing settings
 

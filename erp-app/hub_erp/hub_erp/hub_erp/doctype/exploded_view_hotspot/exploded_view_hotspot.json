@@ -1,0 +1,77 @@
+{
+ "actions": [],
+ "creation": "2026-10-21 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "callout_number",
+  "x",
+  "y",
+  "w",
+  "h",
+  "anchors"
+ ],
+ "fields": [
+  {
+   "description": "The number printed at the callout. It is matched to the BOM lines by the BOM Item field named in Exploded View Settings.",
+   "fieldname": "callout_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Callout Number",
+   "reqd": 1
+  },
+  {
+   "description": "The left edge of the box, in PDF points from the page's left edge.",
+   "fieldname": "x",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "X",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "description": "The top edge of the box, in PDF points from the page's top edge.",
+   "fieldname": "y",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Y",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "w",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Width",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "h",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Height",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Where the callout's leader line ends on the part, as JSON in the same PDF points.",
+   "fieldname": "anchors",
+   "fieldtype": "JSON",
+   "label": "Anchors"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-10-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hub ERP",
+ "name": "Exploded View Hotspot",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

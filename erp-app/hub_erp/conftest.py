@@ -14,6 +14,7 @@ FRAPPE_MODULES = (
 	"erpnext.stock",
 	"erpnext.stock.doctype.serial_no",
 	"erpnext.stock.doctype.serial_no.serial_no",
+	"erpnext.stock.get_item_details",
 	"erpnext.stock.reorder_item",
 	"erpnext.stock.serial_batch_bundle",
 	"erpnext.stock.doctype",
