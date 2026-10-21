@@ -65,7 +65,7 @@ def open_draft(site, **drafts):
 
 
 def test_suppliers_without_an_open_draft_get_one_new_draft_each_from_erpnexts_own_function(site):
-	requests, orders = module.make_draft_orders(
+	requests, orders, _ = module.make_draft_orders(
 		"Group A", STOCK, [line("P1", "Dyaco"), line("P2", "Acme Ltd")]
 	)
 	assert (requests, orders) == (["MAT-1"], ["PO-1", "PO-2"])
@@ -84,7 +84,7 @@ def test_a_supplier_with_an_open_draft_gets_its_lines_added_to_that_draft(site):
 	draft = site.into_draft.return_value
 	draft.name = "PO-OPEN"
 	site.by_supplier.return_value = ["PO-2"]
-	_, orders = module.make_draft_orders("Group A", STOCK, [line("P1", "Dyaco"), line("P2", "Acme Ltd")])
+	_, orders, _ = module.make_draft_orders("Group A", STOCK, [line("P1", "Dyaco"), line("P2", "Acme Ltd")])
 	assert sorted(orders) == ["PO-2", "PO-OPEN"]
 	assert site.by_supplier.call_args.args[1] == [
 		{"material_request_item": "MAT-1-2", "item_code": "P2", "qty": 60, "supplier": "Acme Ltd"}
@@ -156,7 +156,7 @@ def request_line(name, qty):
 def test_a_part_the_open_draft_holds_grows_its_row_and_makes_no_second_one_and_no_request(site):
 	held = po_row("P1", 30)
 	draft = draft_with(site, held)
-	requests, orders = module.make_draft_orders("Group A", STOCK, [line("P1", "Dyaco", quantity=70)])
+	requests, orders, _ = module.make_draft_orders("Group A", STOCK, [line("P1", "Dyaco", quantity=70)])
 	assert (requests, orders) == ([], ["PO-OPEN"])
 	assert held.qty == 100
 	assert draft.items == [held]
@@ -236,10 +236,10 @@ def test_a_part_the_draft_holds_only_outside_the_stock_warehouse_is_skipped_and_
 	draft = draft_with(site, held)
 	site.into_draft.return_value = draft
 	site.request.items = [row("MAT-1-2", "P2")]
-	_, orders = module.make_draft_orders(
+	_, orders, ordered = module.make_draft_orders(
 		"Group A", STOCK, [line("P1", "Dyaco", quantity=60), line("P2", "Dyaco")]
 	)
-	assert orders == ["PO-OPEN"]
+	assert (orders, ordered) == (["PO-OPEN"], 1)
 	assert held.qty == 30
 	(company_items,) = site.create.call_args.args[0]["Purchase"].items()
 	assert [item["item_code"] for item in company_items[1]] == ["P2"]
@@ -260,7 +260,7 @@ def test_a_part_the_draft_does_not_hold_is_still_added_as_a_new_row_beside_a_gro
 	site.into_draft.return_value = draft
 	# Only the part the draft does not hold is in the new Material Request.
 	site.request.items = [row("MAT-1-2", "P2")]
-	_, orders = module.make_draft_orders(
+	_, orders, _ = module.make_draft_orders(
 		"Group A", STOCK, [line("P1", "Dyaco", quantity=60), line("P2", "Dyaco")]
 	)
 	assert orders == ["PO-OPEN"]

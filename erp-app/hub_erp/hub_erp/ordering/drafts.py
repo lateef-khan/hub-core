@@ -48,8 +48,9 @@ ITEM_FIELDS = [
 
 def make_draft_orders(
 	group: str, stock_warehouse: StockWarehouse, lines: list[OrderLine]
-) -> tuple[list[str], list[str]]:
-	"""Returns the names of the Material Requests made and of the draft Purchase Orders that got lines."""
+) -> tuple[list[str], list[str], int]:
+	"""Returns the names of the Material Requests made and of the draft Purchase Orders that got lines, and
+	how many of the lines were ordered (a part skipped for a row outside the stock warehouse is not)."""
 	company = stock_warehouse.company
 	supplier_of = {line.part.item_code: line.part.supplier for line in lines}
 	open_drafts = {
@@ -92,7 +93,7 @@ def make_draft_orders(
 		orders.append(draft.name)
 	for name in orders:
 		frappe.db.set_value(PURCHASE_ORDER, name, "supplier_group", group, update_modified=False)
-	return [request.name] if request else [], orders
+	return [request.name] if request else [], orders, len(held) + len(requested)
 
 
 def _material_request(company: str, lines: list[OrderLine]):
