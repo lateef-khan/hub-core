@@ -1,0 +1,68 @@
+# License: MIT
+"""One Exploded View as the viewer reads it: the drawing, its hotspots, and the BOM lines each hotspot names."""
+
+import json
+
+import frappe
+from erpnext.stock.get_item_details import get_default_bom
+from frappe import _
+
+from hub_erp.exploded_view import rule, settings
+
+EXPLODED_VIEW = "Exploded View"
+BOM = "BOM"
+VIEW_FIELDS = (
+	"name",
+	"title",
+	"item",
+	"drawing",
+	"page_width",
+	"page_height",
+)
+HOTSPOT_FIELDS = ("name", "callout_number", "x", "y", "w", "h")
+
+
+def read_view(name: str) -> dict:
+	"""The view `name` as a dict: its fields, `bom` (the one it names, else the Item's default BOM, blank when it
+	has none), `callout_field` (the setting), and `hotspots` in order, each with its `anchors` as data and its
+	`lines`, the BOM lines that carry its number (see `rule.join`). Throws unless the user may read the view and
+	its BOM."""
+	view = frappe.get_doc(EXPLODED_VIEW, name)
+	view.check_permission("read")
+	bom = view.bom or get_default_bom(view.item) or ""
+	field = settings.callout_field()
+	lines = read_lines(bom, field) if bom and field else []
+	hotspots = [
+		{**{key: row.get(key) for key in HOTSPOT_FIELDS}, "anchors": _anchors(row.anchors)}
+		for row in view.hotspots
+	]
+	return {
+		**{key: view.get(key) for key in VIEW_FIELDS},
+		"bom": bom,
+		"callout_field": field,
+		"hotspots": rule.join(hotspots, lines, field),
+	}
+
+
+def read_lines(bom: str, field: str) -> list[dict]:
+	"""The lines of `bom`, with the callout number's field. Throws if the user may not read the BOM, or the
+	setting names a field BOM Item no longer has."""
+	frappe.has_permission(BOM, "read", doc=bom, throw=True)
+	if not frappe.get_meta(settings.BOM_ITEM).has_field(field):
+		frappe.throw(
+			_("Exploded View Settings names the field {0}, which BOM Item does not have.").format(field)
+		)
+	return frappe.get_all(
+		settings.BOM_ITEM,
+		filters={"parent": bom, "parenttype": BOM},
+		fields=sorted({*rule.LINE_FIELDS, field}),
+		order_by="idx asc",
+		parent_doctype=BOM,
+	)
+
+
+def _anchors(value):
+	"""The anchors as data: a JSON field arrives as text from a form and as data from the database."""
+	if isinstance(value, str):
+		return json.loads(value) if value.strip() else None
+	return value

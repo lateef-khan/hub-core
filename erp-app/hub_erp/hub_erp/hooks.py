@@ -189,6 +189,11 @@ extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.parts_expl
 # The BOM form gets a "Compare with previous version" button that opens the Parts Explorer page in compare mode
 # (`doctype_js` above).
 
+# The Exploded View (exploded_view/) is a drawing of a machine with hotspots at its callouts. `get_view` joins the
+# hotspots to the lines of the machine's BOM by the BOM Item field named in Exploded View Settings. The Item form
+# lists its drawings under "Connections" (`override_doctype_dashboards`).
+override_doctype_dashboards = {"Item": "hub_erp.exploded_view.dashboard.extend_item_dashboard"}
+
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
 # signs the user out (see "External apps" in the README). The other hides Frappe's own links (About, Frappe
 # Support, documentation); site setup hides the Help menu rows (help_menu/). See "Frappe's own links".
