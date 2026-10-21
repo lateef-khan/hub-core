@@ -131,9 +131,19 @@ def test_a_completed_visit_marks_its_schedule_row_with_the_completion_and_the_da
 	assert written(site) == {"completion_status": "Fully Completed", "actual_date": date(2026, 10, 20)}
 
 
-def test_a_visit_that_is_not_completed_puts_its_schedule_row_back_to_pending(site):
-	module.update_schedule_row(task(status="Cancelled", maintenance_schedule_detail="ROW-1"))
+def test_a_visit_that_leaves_completed_puts_its_schedule_row_back_to_pending(site):
+	saved = task(status="Cancelled", maintenance_schedule_detail="ROW-1")
+	saved.get_doc_before_save = lambda: task(status="Completed", maintenance_schedule_detail="ROW-1")
+	module.update_schedule_row(saved)
 	assert written(site) == {"completion_status": "Pending", "actual_date": None}
+
+
+@pytest.mark.parametrize("before", [None, "Open", "Working"])
+def test_a_visit_that_never_completed_leaves_its_schedule_row_alone(site, before):
+	saved = task(status="Cancelled", maintenance_schedule_detail="ROW-1")
+	saved.get_doc_before_save = lambda: before and task(status=before, maintenance_schedule_detail="ROW-1")
+	module.update_schedule_row(saved)
+	site.db.set_value.assert_not_called()
 
 
 def test_a_save_that_changes_nothing_the_visit_moves_does_not_write(site):
@@ -145,7 +155,7 @@ def test_a_save_that_changes_nothing_the_visit_moves_does_not_write(site):
 
 def test_a_save_that_changes_the_status_moves_the_claim_and_the_row(site):
 	claim_is(site, "Open")
-	saved = task(status="Working", maintenance_schedule_detail="ROW-1")
+	saved = task(status="Completed", completion_status="Fully Completed", maintenance_schedule_detail="ROW-1")
 	saved.get_doc_before_save = lambda: task(status="Open", maintenance_schedule_detail="ROW-1")
 	module.on_task_update(saved)
 	assert [call.args[0] for call in site.db.set_value.call_args_list] == [
@@ -154,17 +164,29 @@ def test_a_save_that_changes_the_status_moves_the_claim_and_the_row(site):
 	]
 
 
+def claim(status, before="Open"):
+	doc = Record(name="SER-WRN-1", status=status)
+	doc.get_doc_before_save = lambda: before and Record(name="SER-WRN-1", status=before)
+	return doc
+
+
 def test_a_claim_with_an_open_task_cannot_be_cancelled(site):
 	site.get_all.return_value = ["TASK-1", "TASK-2"]
 	with pytest.raises(RuntimeError):
-		module.refuse_cancel_with_open_task(Record(name="SER-WRN-1", status="Cancelled"))
+		module.refuse_cancel_with_open_task(claim("Cancelled"))
 	assert "TASK-1, TASK-2" in site.throw.call_args.args[0].format("TASK-1, TASK-2")
 
 
 def test_a_claim_that_stays_open_or_has_no_open_task_may_be_saved(site):
-	module.refuse_cancel_with_open_task(Record(name="SER-WRN-1", status="Open"))
+	module.refuse_cancel_with_open_task(claim("Open"))
 	site.get_all.return_value = []
-	module.refuse_cancel_with_open_task(Record(name="SER-WRN-1", status="Cancelled"))
+	module.refuse_cancel_with_open_task(claim("Cancelled"))
+	site.throw.assert_not_called()
+
+
+def test_a_claim_that_is_already_cancelled_may_be_saved_with_an_open_task(site):
+	site.get_all.return_value = ["TASK-1"]
+	module.refuse_cancel_with_open_task(claim("Cancelled", before="Cancelled"))
 	site.throw.assert_not_called()
 
 
@@ -220,6 +242,7 @@ def test_a_part_row_must_name_a_visit_of_this_claim(site):
 def test_the_task_made_from_a_claim_carries_its_customer_address_unit_and_text(site):
 	claim = Record(
 		name="SER-WRN-1",
+		status="Open",
 		company="Acme",
 		complaint="Belt slips",
 		customer="Customer",
@@ -246,6 +269,29 @@ def test_the_task_made_from_a_claim_carries_its_customer_address_unit_and_text(s
 		"ISS-1",
 	)
 	assert made.description == "Belt slips"
+
+
+@pytest.mark.parametrize(("status", "made"), [("Cancelled", False), ("Closed", True)])
+def test_only_a_cancelled_claim_makes_no_task(site, status, made):
+	claim = Record(
+		name="SER-WRN-1",
+		status=status,
+		complaint=None,
+		company="Acme",
+		customer="Customer",
+		customer_address=None,
+		serial_no=None,
+		item_code=None,
+		territory=None,
+	)
+	claim.check_permission = mock.Mock()
+	site.get_doc.return_value = claim
+	site.new_doc.return_value = Record()
+	if made:
+		assert module.make_task("SER-WRN-1").warranty_claim == "SER-WRN-1"
+	else:
+		with pytest.raises(RuntimeError):
+			module.make_task("SER-WRN-1")
 
 
 def schedule(**row):

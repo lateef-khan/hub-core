@@ -1473,7 +1473,7 @@ The visit's window is the Task's own `exp_start_date` and `exp_end_date`; its ti
 
 **Make a visit**
 
-- **Warranty Claim**: Create > **Task** on a saved claim that is not Closed or Cancelled (`visits.make_task`). It opens a Task with
+- **Warranty Claim**: Create > **Task** on a saved claim that is not Closed or Cancelled (`visits.make_task`; the server refuses a Cancelled claim). It opens a Task with
   the claim's customer, address, unit, territory, Issue and complaint, under `field_service_project`. A claim can have many visits.
   The claim's **Connections** list them. A part row's `task` can name only a visit of this claim.
 - **Maintenance Schedule**: Create > **Task** on a submitted schedule that still has a Pending row asks which row, then opens a
@@ -1496,7 +1496,8 @@ A claim that was Closed and goes back to Work In Progress loses its three resolu
 hook writes the claim directly, as ERPNext's visit does, since the person who completes a visit may not edit claims.
 
 For a Maintenance Schedule row, Completed writes the Task's Completion Status and its Completed On date to the row's
-`completion_status` and `actual_date`, as ERPNext's Maintenance Visit does. Any other status puts the row back to Pending.
+`completion_status` and `actual_date`, as ERPNext's Maintenance Visit does. A Task that leaves Completed puts the row back to
+Pending. A Task that never completed its row does not touch it, so a Maintenance Visit's result stays.
 
 **The claim cannot be Cancelled while a Task of it is open** (a status other than Completed or Cancelled). A Warranty Claim is not
 submittable, so ERPNext's own rule for visits never runs on it; a `validate` hook says the same for Tasks.

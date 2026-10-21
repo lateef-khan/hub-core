@@ -10,10 +10,10 @@ serve every kind of field work.
   submitted:
   - the Warranty Claim: Working, or Completed and Partially Completed, is Work In Progress; Completed and Fully
     Completed is Closed, with the date, the user who closed it and the Task's Work Done; Cancelled changes nothing;
-  - the Maintenance Schedule row: Completed takes the Task's Completion Status and the Completed On date; any other
-    status puts the row back to Pending.
+  - the Maintenance Schedule row: Completed takes the Task's Completion Status and the Completed On date; a Task
+    that leaves Completed puts the row back to Pending.
 - A Completed visit of a claim or of a schedule row needs its Completion Status (`require_completion_status`).
-- A Warranty Claim cannot be Cancelled while one of its Tasks is open (`refuse_cancel_with_open_task`). Warranty
+- A Warranty Claim cannot be made Cancelled while one of its Tasks is open (`refuse_cancel_with_open_task`). Warranty
   Claim is not submittable, so ERPNext's own rule for visits, in `on_cancel`, never runs on it.
 - A new Timesheet row on a claim's Task is billable unless the claim's labor is covered (`default_billable`), a
   default a person can change after the first save.
@@ -55,6 +55,8 @@ def make_task(source_name: str, target_doc=None):
 	claim = frappe.get_doc(WARRANTY_CLAIM, source_name)
 	claim.check_permission("read")
 	frappe.has_permission(TASK, "create", throw=True)
+	if claim.status == CANCELLED:
+		frappe.throw(_("{0} is Cancelled.").format(claim.name))
 	task = frappe.new_doc(TASK)
 	task.update(
 		{
@@ -150,16 +152,16 @@ def update_claim(task) -> None:
 
 
 def update_schedule_row(task) -> None:
-	"""A Completed visit marks its row as ERPNext's Maintenance Visit does; any other status puts it back."""
-	done = task.status == COMPLETED
-	frappe.db.set_value(
-		SCHEDULE_ROW,
-		task.maintenance_schedule_detail,
-		{
-			"completion_status": task.completion_status if done else PENDING,
-			"actual_date": (task.completed_on or today()) if done else None,
-		},
-	)
+	"""A Completed visit marks its row as ERPNext's Maintenance Visit does; a visit that leaves Completed puts
+	it back."""
+	if task.status == COMPLETED:
+		values = {"completion_status": task.completion_status, "actual_date": task.completed_on or today()}
+	else:
+		before = task.get_doc_before_save()
+		if not before or before.status != COMPLETED:
+			return
+		values = {"completion_status": PENDING, "actual_date": None}
+	frappe.db.set_value(SCHEDULE_ROW, task.maintenance_schedule_detail, values)
 
 
 def require_completion_status(doc, method=None) -> None:
@@ -174,8 +176,9 @@ def require_completion_status(doc, method=None) -> None:
 
 
 def refuse_cancel_with_open_task(doc, method=None) -> None:
-	"""The `validate` hook of Warranty Claim."""
-	if doc.status != CANCELLED or doc.is_new():
+	"""The `validate` hook of Warranty Claim: it runs when the claim moves to Cancelled."""
+	before = doc.get_doc_before_save()
+	if doc.status != CANCELLED or not before or before.status == CANCELLED:
 		return
 	open_tasks = frappe.get_all(
 		TASK, filters={"warranty_claim": doc.name, "status": ["not in", [COMPLETED, CANCELLED]]}, pluck="name"
