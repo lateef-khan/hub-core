@@ -1435,8 +1435,13 @@ from hub_erp.service.types.history_event import HistoryEvent
 
 
 def shipments(serial_no):
-	rows = frappe.get_list("Acme Shipment", filters={"serial_no": serial_no}, fields=["name", "ship_date", "status"])
-	return [HistoryEvent(when=r.ship_date, kind="Shipment", doctype="Acme Shipment", name=r.name, status=r.status) for r in rows]
+	rows = frappe.get_list(
+		"Acme Shipment", filters={"serial_no": serial_no}, fields=["name", "ship_date", "status"]
+	)
+	return [
+		HistoryEvent(when=r.ship_date, kind="Shipment", doctype="Acme Shipment", name=r.name, status=r.status)
+		for r in rows
+	]
 ```
 
 Read with `frappe.get_list` (and check `frappe.has_permission` first) so the user's rights apply. List events oldest first

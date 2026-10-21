@@ -100,7 +100,7 @@ def test_a_coverage_event_says_when_parts_and_labor_end(site):
 	]  # fmt: skip
 	[event] = module.coverage("SN-1")
 	assert (event.when, event.name, event.status) == (date(2026, 2, 1), "WC-1", "Active")
-	assert event.detail == "{0}: parts until {1}, labor until {2}".format("TREADMILL", "2027-02-01", "none")
+	assert event.detail == "TREADMILL: parts until 2027-02-01, labor until none"
 
 
 def test_a_source_the_user_may_not_read_gives_nothing(site):

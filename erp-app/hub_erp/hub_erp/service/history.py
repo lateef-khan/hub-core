@@ -24,4 +24,5 @@ def events_for(serial_no: str) -> list[HistoryEvent]:
 	are listed in the order a unit's life goes (stock, coverage, installation, issues, claims, visits), and a
 	source gives its own events oldest first."""
 	events = [event for source in hook_functions(HOOK_KEY) for event in source(serial_no)]
-	return sorted(reversed(events), key=lambda event: getdate(event.when), reverse=True)
+	events.reverse()
+	return sorted(events, key=lambda event: getdate(event.when), reverse=True)
