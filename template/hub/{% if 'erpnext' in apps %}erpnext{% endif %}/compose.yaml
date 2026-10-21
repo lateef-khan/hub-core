@@ -82,15 +82,16 @@ services:
     restart: "no"
 
   # Upgrades the site's schema after an image update, then exits. Before `just erpnext setup` has
-  # made the site there is nothing to migrate. First it installs hub_erp on a site made before the
-  # image had it: the company's app needs it (required_apps), and `bench migrate` installs no new
-  # app. install-app does nothing for an app the site has.
+  # made the site there is nothing to migrate. First it installs hub_erp and the shop (webshop, which
+  # brings payments) on a site made before the image had them: the company's app needs hub_erp
+  # (required_apps), hub_erp needs webshop, and `bench migrate` installs no new app. install-app does
+  # nothing for an app the site has.
   migrate:
     <<: *erpnext
     entrypoint: ["bash", "-c"]
     command:
       - >
-        if [ -d sites/erp ]; then bench --site erp install-app hub_erp && bench --site erp migrate; else echo "No site yet. Run: just setup"; fi
+        if [ -d sites/erp ]; then bench --site erp install-app hub_erp && bench --site erp install-app webshop && bench --site erp migrate; else echo "No site yet. Run: just setup"; fi
     depends_on:
       configurator:
         condition: service_completed_successfully

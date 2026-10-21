@@ -38,6 +38,7 @@ from hub_erp.s3.s3_settings import load_s3_settings
 from hub_erp.s3.shared_objects import install as keep_shared_objects
 from hub_erp.shared.company_hooks import hook_functions
 from hub_erp.shared.entry_point import entry_point
+from hub_erp.shop.apply import apply_shop
 from hub_erp.site_setup.company_settings import load_company_settings
 from hub_erp.site_setup.wizard import complete_setup_wizard
 
@@ -79,6 +80,7 @@ def setup_site(environ: Mapping[str, str]) -> ApiPair | None:
 		_say("Setup wizard: the site finished it already.")
 	_say(f"Onboarding: {'turned off' if turn_off_onboarding() else 'off already'}.")
 	_say(f"Purchasing: set the defaults of {_names(apply_purchasing())}.")
+	_say(f"Shop: wrote {_names(apply_shop())}.")
 	_say(f"Help menu: hid {_names(hide_frappe_help_items())}.")
 	_say(f"Brand: {brand.name}; saved {_names(apply_brand(brand))}.")
 	saved = apply_external_apps(external_apps)

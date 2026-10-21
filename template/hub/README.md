@@ -65,7 +65,7 @@ the same name in the app's justfile replaces Hub Core's, and the others still wo
 set allow-duplicate-recipes
 import '../hub/erpnext/erpnext.just'
 
-site_apps := "erpnext crm erpnext_s3_integration hub_erp acme_custom"
+site_apps := "erpnext crm payments webshop erpnext_s3_integration hub_erp acme_custom"
 
 # The company's own recipe, next to Hub Core's.
 parts-load dir env="dev":
