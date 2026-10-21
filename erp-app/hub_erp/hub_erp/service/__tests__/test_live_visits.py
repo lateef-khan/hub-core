@@ -25,8 +25,6 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, add_to_date, now_datetime, nowdate
 
 from hub_erp.service import claims, visits
-from hub_erp.service.agent_access.rights import USER as AGENT
-from hub_erp.service.apply import apply_service
 from hub_erp.service.__tests__.test_live_claims import (
 	COMPANY,
 	CUSTOMER,
@@ -40,6 +38,8 @@ from hub_erp.service.__tests__.test_live_claims import (
 	make_issue,
 	make_masters,
 )
+from hub_erp.service.agent_access.rights import USER as AGENT
+from hub_erp.service.apply import apply_service
 
 PLANNER = "SC Planner"
 PROJECT_NAME = "SC Field Service"
