@@ -122,6 +122,8 @@ def view_boms(views: list[dict]) -> dict[str, str]:
 
 def drawings_for_bom(bom: str) -> list[dict]:
 	"""The drawings the user may read whose BOM is `bom` (see `view_boms`): `[{"view", "title"}]`, by title."""
+	if not frappe.has_permission(EXPLODED_VIEW, "read"):
+		return []
 	item = frappe.db.get_value(BOM, bom, "item")
 	if not item:
 		return []
@@ -137,7 +139,7 @@ def drawings_for_part(item_code: str) -> list[dict]:
 	line of its BOM is the part and carries a callout number (the setting's field) that the drawing has a hotspot for.
 	`callouts` are those numbers, in the BOM's order."""
 	field = settings.callout_field()
-	if not field:
+	if not field or not frappe.has_permission(EXPLODED_VIEW, "read"):
 		return []
 	views = frappe.get_list(EXPLODED_VIEW, fields=["name", "title", "item", "bom"], order_by="title asc")
 	boms = view_boms(views)

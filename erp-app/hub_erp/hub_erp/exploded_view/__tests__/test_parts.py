@@ -190,6 +190,14 @@ def test_a_part_whose_numbers_have_no_hotspot_is_on_no_drawing(drawings):
 	assert parts.drawings_for_part("BOLT") == []
 
 
+def test_a_user_who_may_not_read_drawings_gets_none_and_no_error(drawings):
+	drawings.has_permission.return_value = False
+	drawings.db.get_value.return_value = "GT85"
+	assert parts.drawings_for_part("BOLT") == []
+	assert parts.drawings_for_bom("BOM-GT85") == []
+	drawings.get_list.assert_not_called()
+
+
 def test_a_bom_has_the_drawings_that_name_it(drawings):
 	drawings.db.get_value.return_value = "GT85"
 	assert parts.drawings_for_bom("BOM-GT85") == [{"view": "GT85", "title": "GT85"}]
