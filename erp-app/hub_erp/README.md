@@ -689,7 +689,7 @@ good: they stop the sale too.
   direct or in another bundle. The message then says that some of the rows are Product Bundles that pack the
   part, and the row is the bundle's. The parts of other orders' Product Bundles are counted in what they
   reserve. All of it holds on save and submit and on Update Items alike.
-  Not checked: an order for a part that is not a stock item, a line with no warehouse, a bundle line a
+  Not checked: an order for a part that is not a stock item, a line with no warehouse, a line or bundle line a
   supplier delivers, and a bundle part with no warehouse.
 
 **Open orders.** ERPNext's Allow Purchase check also stops the Purchase Receipt and the Purchase Invoice of a
