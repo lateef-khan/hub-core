@@ -192,6 +192,28 @@ def test_a_row_made_from_a_request_line_raises_that_line_by_the_same_quantity(si
 	)
 
 
+def test_a_row_whose_uom_was_changed_raises_its_request_line_by_the_stock_quantity(site):
+	# The row was mapped in Nos, then changed to Box (10 Nos) by hand: 3 Box are 30 Nos of stock.
+	held = po_row("P1", 6.0, material_request_item="MAT-OLD-1", conversion_factor=10.0)
+	draft_with(site, held)
+	old_line = request_line("MAT-OLD-1", 60.0)
+	site.requests["MAT-OLD"] = SimpleNamespace(
+		doctype="Material Request",
+		name="MAT-OLD",
+		items=[old_line],
+		flags=SimpleNamespace(),
+		save=mock.Mock(),
+		_update_percent_field=mock.Mock(),
+		update_requested_qty=mock.Mock(),
+		add_comment=mock.Mock(),
+	)
+	site.frappe.db.get_value.side_effect = lambda doctype, *args, **kwargs: (
+		"MAT-OLD" if doctype == "Material Request Item" else True
+	)
+	module.make_draft_orders("Group A", "Acme", [line("P1", "Dyaco", quantity=25)])
+	assert (held.qty, old_line.qty, old_line.stock_qty) == (9.0, 90.0, 90.0)
+
+
 def test_a_row_typed_by_hand_grows_without_touching_a_request(site):
 	held = po_row("P1", 30)
 	draft_with(site, held)

@@ -586,7 +586,7 @@ be entered multiple times." The quantity is added to the row the draft has, in t
 conversion factor, up to a whole unit when that UOM cannot be split). The row keeps its warehouse and Required By.
 The part is left out of the new Material Request. Where the row was made from a Material Request line, ERPNext
 refuses to submit the Purchase Order for more than that line asks ("over limit"), and the Bin's `indented_qty`
-would no longer match the draft. So the job raises that line by the same quantity: it saves the submitted request
+would no longer match the draft. So the job raises that line by the same stock quantity: it saves the submitted request
 with changed quantities, works out the Bin's `indented_qty`, the request's `per_ordered` and its status again, and
 writes a comment on the request ("The ordering job raised the line of ... from ... to ... to match the draft
 Purchase Order ..."). A row typed by hand has no line, so no request is touched. Parts the draft does not hold

@@ -12,8 +12,8 @@
 3. A part the open draft already holds is not added as a second row: ERPNext refuses the same item twice in
    one Purchase Order ("Same item cannot be entered multiple times."). Its quantity is added to the row it has,
    in that row's UOM, and the row keeps its warehouse and Required By. Such a part is left out of the new
-   Material Request. If the row came from a Material Request line, that line is raised by the same quantity
-   (`_raise_request_line`), because the Purchase Order cannot be submitted for more than its line asks. A row
+   Material Request. If the row came from a Material Request line, that line is raised by the same stock
+   quantity (`_raise_request_line`), because the Purchase Order cannot be submitted for more than its line asks. A row
    typed by hand has no line to raise.
 4. Each draft that got lines has its `supplier_group` set to the group of the run: the Notification "Draft
    Purchase Orders Ready" links to the group's drafts by that field.
@@ -159,12 +159,12 @@ def _add_to_row(draft, line: OrderLine) -> None:
 	whole = bool(frappe.db.get_value("UOM", row.uom, "must_be_whole_number", cache=True))
 	extra = quantity_in_uom(line.quantity, row.conversion_factor, whole)
 	if row.material_request_item:
-		_raise_request_line(row.material_request_item, extra, draft.name)
+		_raise_request_line(row.material_request_item, extra * (row.conversion_factor or 1.0), draft.name)
 	row.qty = (row.qty or 0) + extra
 
 
-def _raise_request_line(line_name: str, extra: float, order: str) -> None:
-	"""Raises a submitted Material Request line by `extra`, so the Purchase Order row made from it can grow.
+def _raise_request_line(line_name: str, stock_extra: float, order: str) -> None:
+	"""Raises a submitted Material Request line by `stock_extra` in the stock UOM, so the Purchase Order row made from it can grow.
 
 	ERPNext has no "Update Items" for a Material Request, so this saves the submitted request with the flag
 	ERPNext sets to save a submitted document, then works out again what a save does not: the Bin's
@@ -174,8 +174,8 @@ def _raise_request_line(line_name: str, extra: float, order: str) -> None:
 	request = frappe.get_doc("Material Request", parent)
 	line = next(item for item in request.items if item.name == line_name)
 	before = line.qty
-	line.qty = (before or 0) + extra
-	line.stock_qty = line.qty * (line.conversion_factor or 1.0)
+	line.stock_qty = (line.stock_qty or 0) + stock_extra
+	line.qty = line.stock_qty / (line.conversion_factor or 1.0)
 	request.flags.ignore_validate_update_after_submit = True
 	request.save()
 	request._update_percent_field(
