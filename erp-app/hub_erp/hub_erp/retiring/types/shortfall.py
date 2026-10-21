@@ -15,3 +15,5 @@ class Shortfall:
 	available: float
 	# The rows of the order that take it.
 	rows: tuple[int, ...]
+	# True when some of those rows are Product Bundles that pack the part.
+	in_bundle: bool = False

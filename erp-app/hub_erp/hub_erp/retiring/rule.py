@@ -37,14 +37,19 @@ def shortfalls(lines: Iterable[OrderLine], available: Mapping[tuple[str, str], f
 	"""The (part, warehouse) pairs the lines take more from than `available` holds, in order of first row.
 
 	`available` maps (item code, warehouse) to the free stock; a pair it lacks has none. The lines of one
-	part in one warehouse are added up, since together they take the stock."""
-	taken: dict[tuple[str, str], tuple[float, list[int]]] = {}
+	part in one warehouse are added up, since together they take the stock. So are the parts a Product Bundle
+	line packs, and the part's own lines."""
+	taken: dict[tuple[str, str], tuple[float, list[int], bool]] = {}
 	for line in lines:
-		quantity, rows = taken.setdefault((line.item_code, line.warehouse), (0.0, []))
-		taken[(line.item_code, line.warehouse)] = (quantity + line.quantity, [*rows, line.row])
+		quantity, rows, in_bundle = taken.setdefault((line.item_code, line.warehouse), (0.0, [], False))
+		taken[(line.item_code, line.warehouse)] = (
+			quantity + line.quantity,
+			[*rows, line.row],
+			in_bundle or line.bundled,
+		)
 	short = []
-	for (item_code, warehouse), (quantity, rows) in taken.items():
+	for (item_code, warehouse), (quantity, rows, in_bundle) in taken.items():
 		free = max(available.get((item_code, warehouse), 0.0), 0.0)
 		if round(quantity, QUANTITY_PRECISION) > round(free, QUANTITY_PRECISION):
-			short.append(Shortfall(item_code, warehouse, quantity, free, tuple(rows)))
+			short.append(Shortfall(item_code, warehouse, quantity, free, tuple(rows), in_bundle))
 	return short
