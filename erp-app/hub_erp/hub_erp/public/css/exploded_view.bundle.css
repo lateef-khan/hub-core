@@ -442,9 +442,9 @@
 	cursor: pointer;
 }
 .ev-primary {
-	color: var(--fg-color);
-	background: var(--primary);
-	border: 1px solid var(--primary);
+	color: var(--neutral);
+	background: var(--btn-primary);
+	border: 1px solid var(--btn-primary);
 }
 .ev-secondary {
 	color: var(--text-color);
@@ -452,7 +452,7 @@
 	border: 1px solid var(--border-color);
 }
 .ev-primary:hover {
-	color: var(--fg-color);
+	color: var(--neutral);
 	text-decoration: none;
 	opacity: 0.88;
 }

@@ -274,7 +274,7 @@ export function mountViewer(host, options) {
 			h(
 				"div",
 				{ class: "ev-actions" },
-				lines.length && h("a", { class: "ev-primary", href: itemUrl(lines[0].item_code) }, t("Open the Item")),
+				lines.length > 0 && h("a", { class: "ev-primary", href: itemUrl(lines[0].item_code) }, t("Open the Item")),
 				h("button", { type: "button", class: "ev-secondary", onclick: () => select(null) }, t("Whole drawing"))
 			)
 		);
