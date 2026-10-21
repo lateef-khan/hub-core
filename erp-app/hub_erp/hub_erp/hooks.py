@@ -121,6 +121,7 @@ after_install = [
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service",
+	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -130,6 +131,7 @@ after_migrate = [
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service",
+	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
 
@@ -194,10 +196,18 @@ extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.parts_expl
 # lists its drawings under "Connections" (`override_doctype_dashboards`).
 override_doctype_dashboards = {"Item": "hub_erp.exploded_view.dashboard.extend_item_dashboard"}
 
+# Typed attachments (typed_attachments/): two Custom Fields on Frappe's File, `document_type` (a Link to the list
+# `File Document Type`) and `language`, made by the `after_install` and `after_migrate` hooks above. The form
+# sidebar's "Attach File" asks for them first (public/js/typed_attachments.js, in `app_include_js` below).
+
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
 # signs the user out (see "External apps" in the README). The other hides Frappe's own links (About, Frappe
 # Support, documentation); site setup hides the Help menu rows (help_menu/). See "Frappe's own links".
-app_include_js = ["/assets/hub_erp/js/sign_out_fan_out.js", "/assets/hub_erp/js/hide_frappe_links.js"]
+app_include_js = [
+	"/assets/hub_erp/js/sign_out_fan_out.js",
+	"/assets/hub_erp/js/hide_frappe_links.js",
+	"/assets/hub_erp/js/typed_attachments.js",
+]
 
 # Uploads to S3 go up with no ACL (s3/object_acl.py), and deleting a File keeps an S3 object another File
 # still uses (s3/shared_objects.py). Both do nothing on a bench without the S3 app. Frappe serves hooks
