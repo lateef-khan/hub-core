@@ -11,6 +11,10 @@ from unittest.mock import MagicMock
 
 FRAPPE_MODULES = (
 	"erpnext",
+	"erpnext.accounts",
+	"erpnext.accounts.doctype",
+	"erpnext.accounts.doctype.payment_request",
+	"erpnext.accounts.doctype.payment_request.payment_request",
 	"erpnext.stock",
 	"erpnext.stock.doctype.serial_no",
 	"erpnext.stock.doctype.serial_no.serial_no",
@@ -46,6 +50,19 @@ FRAPPE_MODULES = (
 	"frappe.desk.page",
 	"frappe.desk.page.setup_wizard",
 	"frappe.desk.page.setup_wizard.setup_wizard",
+	"webshop",
+	"webshop.templates",
+	"webshop.templates.pages",
+	"webshop.templates.pages.product_search",
+	"webshop.webshop",
+	"webshop.webshop.api",
+	"webshop.webshop.doctype",
+	"webshop.webshop.doctype.override_doctype",
+	"webshop.webshop.doctype.override_doctype.payment_request",
+	"webshop.webshop.product_data_engine",
+	"webshop.webshop.product_data_engine.query",
+	"webshop.webshop.shopping_cart",
+	"webshop.webshop.shopping_cart.cart",
 )
 
 
@@ -62,3 +79,7 @@ if not _frappe_is_installed():
 	# `@frappe.whitelist(...)` must hand back the function, not a mock, so a test can call it.
 	sys.modules["frappe"].whitelist = lambda *_args, **_kwargs: lambda fn: fn
 	sys.modules["frappe"].validate_and_sanitize_search_inputs = lambda fn: fn
+	# hub_erp's Payment Request class extends Webshop's, so the stand-in must be a class.
+	sys.modules["webshop.webshop.doctype.override_doctype.payment_request"].PaymentRequest = type(
+		"PaymentRequest", (), {"set_as_paid": lambda self: "paid"}
+	)

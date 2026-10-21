@@ -31,8 +31,10 @@ erp-app/test-site/test-site.sh stop mybranch
   has a container, volume, network or image whose name begins with it.
 - Each `app` is the folder of a Frappe app, the one that holds `<app>/hooks.py`: `erp-app/hub_erp`,
   or SpiritAI's `erpnext/image/spirit_custom`. The apps are installed in the order given. ERPNext
-  itself is always installed.
-- `start` builds an image from the snapshot's code plus your folders (`pip install -e`, npm packages without the test tools, Frappe's asset build for
+  itself is always installed. Webshop and Payments are in the snapshot's code (they are in the ops kit's
+  `apps.json`), and `hub_erp` installs them, since it requires `webshop`.
+- `start` builds an image from the snapshot's code plus your folders (`pip install -e`, which also installs the
+  app's own Python packages, such as the ones an app like `payments` needs; npm packages without the test tools, Frappe's asset build for
   es2020 like the company image), copies the snapshot's database and sites folder into volumes of its own,
   starts the containers, runs `bench install-app` for each app, then `bench migrate`. It prints the
   URL, the user and password (`Administrator` / `admin`), and the bench command.

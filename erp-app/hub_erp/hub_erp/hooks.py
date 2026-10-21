@@ -10,8 +10,10 @@ app_email = ""
 app_license = "mit"
 
 # Purchasing (purchasing/) puts custom fields on ERPNext's Contact, Purchase Order and Buying Settings, and
-# its list script must load after ERPNext's own, so ERPNext installs first.
-required_apps = ["erpnext"]
+# its list script must load after ERPNext's own, so ERPNext installs first. The shop (shop/) overrides Webshop's
+# Payment Request class and search, and Frappe lets the app that comes last in the installed apps win, so
+# Webshop and the Payments app it sits on install first too.
+required_apps = ["erpnext", "payments", "webshop"]
 
 # The company app sets its own values in its hooks.py, under these keys (see the README):
 #   hub_erp_roles          the roles that may sign in to the Hub (front_door/setup.py)
@@ -134,6 +136,7 @@ after_install = [
 	"hub_erp.service.agent_access.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
+	"hub_erp.shop.apply.apply_shop",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -144,6 +147,7 @@ after_migrate = [
 	"hub_erp.service.agent_access.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
+	"hub_erp.shop.apply.apply_shop",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
 
@@ -212,7 +216,18 @@ boot_session = "hub_erp.app_drawer.app_brands.extend_boot"
 override_whitelisted_methods = {
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
 	"erpnext_s3_integration.api.get_file": "hub_erp.s3.private_files.get_file",
+	"erpnext.accounts.doctype.payment_request.payment_request.make_payment_request": "hub_erp.shop.payment.make_payment_request",
+	"webshop.webshop.api.get_product_filter_data": "hub_erp.shop.search.get_product_filter_data",
+	"webshop.templates.pages.product_search.search": "hub_erp.shop.search.search",
 }
+
+# The shop (shop/) is Webshop made ready to sell parts. The `after_install` and `after_migrate` hooks above apply its
+# site defaults (shop/defaults.py) and its look, the Website Theme "Hub Shop" (shop/theme.py), and keep Webshop
+# before hub_erp in the installed apps (shop/app_order.py). Its overrides: a customer's Pay button and Webshop's
+# Payment Request class, which Frappe 16 refuses a customer (shop/payment.py), and exact-code-first search
+# (shop/search.py). The script opens the product list in grid view.
+override_doctype_class = {"Payment Request": "hub_erp.shop.payment.PaymentRequest"}
+web_include_js = ["/assets/hub_erp/js/shop_grid_view.js"]
 
 # The apps ERPNext opens in a frame (`hub_erp_external_apps`, such as Desk) get their own tiles in the same
 # drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after Frappe reads

@@ -33,6 +33,7 @@ copies it from a files-only image at build time.
 | `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
+| `shop/` | The shop, on Frappe's Webshop (`required_apps` brings `webshop` and its `payments`): on every install and migrate, the site defaults of a shop, the Website Theme "Hub Shop", and the order of the installed apps; the Pay button and `set_as_paid` fixes for Frappe 16; search that puts the exact part code first; the script that opens the product list as a grid (see "Shop") |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `typed_attachments/` | A kind and a language for any attached file: the Custom Fields `document_type` and `file_language` on Frappe's File, the DocType `File Document Type` (the list of kinds, in `hub_erp/`), and `public/js/typed_attachments.js`, which asks for both before a form's sidebar attaches a file (see "Typed attachments") |
@@ -182,6 +183,110 @@ no step to run by hand. It changes two things, and a second run saves nothing:
 A company that wants the pop-up, or CRM's "About", must not install hub_erp, or must undo the setting in
 its own app after hub_erp's `after_migrate` (its hook runs later, since the company app installs after
 hub_erp).
+
+## Shop
+
+The shop is Frappe's Webshop (the `webshop` app, which needs the `payments` app for its gateways), made ready to
+sell parts. `hub_erp` names `payments` and `webshop` in `required_apps`, so `install-app hub_erp` installs them
+first, and the ops kit's `apps.json` builds both into the image (`webshop` and `payments` on their `version-16`
+branches). A site that had `hub_erp` before the image brought Webshop gets it from the ops kit's `migrate`
+service (`install-app webshop`). `hooks.py` runs `shop.apply.apply_shop` as `after_install` and `after_migrate`
+(and as a site setup step, after the purchasing defaults). It does nothing on a site without Webshop.
+
+Customers have accounts and sign in with an email link. There is **no guest checkout**, and nothing here
+turns it on or off: Webshop sends a guest who adds to the cart to the login page
+(`webshop/public/js/shopping_cart.js:81-87`) unless Webshop Settings, "Redirect on Action" names another page.
+Tax and shipping are ERPNext's Tax Rules and Shipping Rules, and the payment gateway is a Payment Gateway
+Account (PayPal Settings, Stripe Settings) that the company sets up. This app holds none of those, and no
+gateway keys.
+
+### Site defaults of the shop (`shop/defaults.py`)
+
+Written once. A site default records that a group was applied (`hub_erp_shop_settings_applied`,
+`hub_erp_shop_portal_menu_slimmed`), so a person who changes a value afterwards keeps the change.
+
+| Group | Writes |
+| --- | --- |
+| Settings | Portal Settings `default_role` = `Customer` (only while empty); Website Settings `disable_signup` off, so a customer can make an account (Frappe ships it on); System Settings `login_with_email_link` on |
+| Portal menu | Portal Settings' menu rows for Projects, Quotations, Issues, Timesheets and Material Request are ticked off. Orders, Invoices, Shipments, Addresses and the supplier rows stay. Frappe fills the menu in its migrate step, so a menu with no rows yet is slimmed by the next run |
+
+### The shop look (`shop/theme.py`)
+
+The Website Theme **Hub Shop**: a white page, a frosted white header, black pill buttons, soft grey cards, a
+quiet footer and pure black as the one accent. It is a theme, so it is data a company can change; it is not
+a custom page. Nothing in it names a company, a logo or a colour of one.
+
+- The SCSS is in `shop/theme/overrides.scss` (Bootstrap variables, compiled before Bootstrap) and
+  `shop/theme/custom.scss` (the rules). Each install and migrate writes the two files into the theme record, and
+  saves the theme (Frappe compiles it on save) only when a file differs. Edit the files, not the record.
+- The colours are four Color records (`Shop Black`, `Shop Ink`, `Shop Grey`, `Shop White`), made once. A
+  company that wants another accent points the theme's Primary Color at its own Color record, or changes the
+  record's value. This step never writes either back. The buttons, the checkboxes and the login page use
+  `$primary`, so they follow. Frappe 16's login components reset `$primary` to its own near-black
+  (`frappe/public/scss/espresso/_colors.scss:26`) after the theme's Primary Color is read, so `overrides.scss`
+  keeps the Color's value in `$hub-primary` and `custom.scss` puts it back.
+- Website Settings, "Website Theme" is set to Hub Shop only while it is empty or Frappe's "Standard". A theme a
+  person chose stays.
+- No Google Font: the theme's Google Font field is empty, because it makes each visitor's browser call
+  `fonts.googleapis.com`. The font stack is the system's, then the Inter that Frappe bundles.
+- Webshop's own stylesheet loads after the theme and reads Frappe's CSS variables (`--gray-100`,
+  `--card-border-radius`, `--text-muted`, ...); `custom.scss` sets those, so Webshop's markup is not changed.
+  Frappe 16's login components (`es-button`, `es-input`) load after the theme, so their rules use `!important`.
+  Add to Cart draws a black icon on a black button unless `--icon-stroke` is white, which `custom.scss` sets.
+- `public/js/shop_grid_view.js` (`web_include_js`) opens the product list as a grid: Webshop reads the view
+  from the browser's `localStorage` and shows a list when nothing is stored
+  (`webshop/www/all-products/index.js:8`). A visitor who picked a view keeps it.
+
+### Paying on Frappe 16 (`shop/payment.py`)
+
+Two of Webshop's steps fail for a customer on Frappe 16. Both are carried here as overrides. They are not
+sent upstream: the captain decided the shop's payment code stays in Hub Core.
+
+1. **The Pay button gives 403.** Webshop's order page links to ERPNext's `make_payment_request`
+   (`webshop/templates/pages/order.html:41`). Since ERPNext commit `a5c83dd11e` (2026-02-16, "fix: better
+   permissions on make payment request") the method needs the Create right on Payment Request and the Read
+   right on the order (`erpnext/accounts/doctype/payment_request/payment_request.py:589-590`). A customer has
+   neither: the Customer role has no Payment Request right, and customers see orders through the portal rule
+   (`has_website_permission`), not through Desk rights. Desk read rights on Sales Order are not safe to give,
+   since a customer could then read orders through the REST API.
+   `hub_erp.shop.payment.make_payment_request` stands in for ERPNext's method
+   (`override_whitelisted_methods`). A user who passes ERPNext's two checks gets ERPNext's method with all
+   their arguments. Anyone else gets a Payment Request only for a Sales Order or Sales Invoice that the portal
+   rule lets them read, made with raised rights, with these arguments and no others: `dt`, `dn`,
+   `submit_doc=1`, `order_type="Shopping Cart"`. A Purchase Order, which a supplier can read through the same
+   rule, is refused.
+2. **A paid order stays unpaid.** The gateway page calls the Payment Request's `on_payment_authorized` in the
+   customer's session (`payments/templates/pages/stripe_checkout.py:71-85`, `make_payment`). Webshop's override
+   calls `set_as_paid()` (`webshop/webshop/doctype/override_doctype/payment_request.py:39`), which makes a
+   Payment Entry, and that needs account rights a customer lacks. The gateway wraps the call in `except
+   Exception: frappe.log_error(...)` (`payments/payment_gateways/doctype/stripe_settings/stripe_settings.py:251-256`),
+   so the card is charged, the customer sees "payment success", and the request stays "Requested" with no
+   Payment Entry (frappe/payments issue 204). `hub_erp.shop.payment.PaymentRequest` extends Webshop's class
+   (`override_doctype_class`) and runs `set_as_paid` with raised rights.
+
+Both raise rights the way Webshop's `place_order` does: `system_permissions()`
+(`webshop/webshop/shopping_cart/cart.py:25-48`, used at `:125`).
+
+Frappe lets the app that comes last in the installed apps win a hook that two apps set, so Webshop's own
+`Payment Request` class would win over this one on a site that got `hub_erp` first and Webshop later. Each
+install and migrate puts `payments` and `webshop` just before `hub_erp` in that list when they are after it
+(`shop/app_order.py`; Desk's "Update Hooks Resolution Order" button writes the same list). The other apps
+keep their order.
+
+### Search (`shop/search.py`)
+
+Webshop finds a part by `like %term%` on its code, name and long description and lists the hits by ranking
+(`webshop/webshop/product_data_engine/query.py:200-221`), so a part code may not be on the first page. Two calls
+stand in for Webshop's (`override_whitelisted_methods`): the listing page's `get_product_filter_data` and the
+search box's `search`. Each runs Webshop's call and puts the published part whose code is exactly the typed
+text first (ignoring case). On the first page of a plain search (no category, field or attribute filter) that
+does not hold the part, it is added at the front and every hit stays, so that page may hold one more part than
+its length. A later page of a plain search drops the part, since the first page shows it. The part goes through
+Webshop's own query, so its price, stock and cart state look like the rest.
+
+A company app must not override `erpnext.accounts.doctype.payment_request.payment_request.make_payment_request`,
+`webshop.webshop.api.get_product_filter_data` or `webshop.templates.pages.product_search.search`. One that does
+replaces this app's function, so its own must call this app's.
 
 ## Spec attributes
 
@@ -815,13 +920,14 @@ company steps. A missing or wrong one stops it before it changes anything. Then 
 | 1 | `site_setup/wizard.py` | Finishes Frappe's first-run wizard with Frappe's own `setup_complete`: language, time zone, country, currency and the Company, from `hub_erp_company`. The fiscal year is the one that holds the day it runs: it starts on `fiscal_year_start` and ends the day before the next start (default: the calendar year). The chart of accounts is `chart_of_accounts` (default `Standard`). A site that finished it is left alone |
 | 2 | `onboarding/` | Onboarding off: the step boxes on a module's page, and form tours. The wizard turns it on, so this runs after it, every time |
 | 3 | `purchasing/` | On a site with ERPNext: the purchasing fields and defaults (see "Purchasing settings"), and the starting PO Email Template once (see "Purchasing"). The wizard makes the "Material Issue" Stock Entry Type, so this runs after it |
-| 4 | `help_menu/` | Hides the Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
-| 5 | `branding/` | The brand (see "Brand") |
-| 6 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see "External apps"). Without it: the record holds no app |
-| 7 | `hub_api/` | The Hub's API user and its role (see "Run the front door") |
-| 8 | `module_access/` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
-| 9 | `s3/` | With the S3 app installed and `S3_BUCKET` set: the bucket. Without the app: skipped, and it says so |
-| 10 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
+| 4 | `shop/` | On a site with Webshop: the shop's site defaults, the Website Theme "Hub Shop" and the order of the installed apps (see "Shop") |
+| 5 | `help_menu/` | Hides the Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
+| 6 | `branding/` | The brand (see "Brand") |
+| 7 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see "External apps"). Without it: the record holds no app |
+| 8 | `hub_api/` | The Hub's API user and its role (see "Run the front door") |
+| 9 | `module_access/` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
+| 10 | `s3/` | With the S3 app installed and `S3_BUCKET` set: the bucket. Without the app: skipped, and it says so |
+| 11 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
 
 Each step changes only what differs, so a second run changes nothing. The wizard runs once per site,
 so a change to `hub_erp_company` does not reach a site that finished it: change the Company in
@@ -1530,7 +1636,8 @@ COPY --from=hub-core hub_erp /hub_erp
 
 FROM hub-erp-${HUB_ERP_SOURCE} AS hub-erp
 
-# The company's frappe_docker image: Frappe and the apps in its apps.json.
+# The company's frappe_docker image: Frappe and the apps in its apps.json. hub_erp requires webshop, which
+# requires payments, so apps.json lists both (on their version-16 branches), after erpnext.
 FROM frappe
 
 COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp

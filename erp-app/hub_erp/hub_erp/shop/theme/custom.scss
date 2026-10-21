@@ -1,0 +1,81 @@
+// Hub Shop: white and black, pill buttons, one accent (the theme's Primary Color).
+// Frappe puts this after the website styles of every app. Webshop's own sheet loads after the theme and
+// reads the CSS variables below, so setting them restyles the shop with no markup change.
+// The Primary Color of the theme (see overrides.scss). Frappe's template writes --primary from $primary after this
+// file, so putting $primary back here makes every rule below, and the template's own, use it.
+$primary: $hub-primary;
+
+:root {
+	--font-stack: -apple-system, BlinkMacSystemFont, "SF Pro Text", "InterVariable", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	--text-muted: #6e6e73;
+	--text-light: #6e6e73;
+	--border-color: #e8e8ed;
+	--table-border-color: #e8e8ed;
+	--gray-50: #fbfbfd;
+	--gray-100: #f5f5f7;
+	--gray-200: #e8e8ed;
+	--card-border-radius: 1.25rem;
+	--border-radius: 0.75rem;
+	--radius-md: 12px;
+	--radius-lg: 18px;
+	--body-bg-color: #ffffff;
+	--product-bg-color: #ffffff;
+	--navbar-height: 56px;
+}
+
+body { -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -0.03em; font-weight: 600; }
+
+// Header: white, blurred, one hairline.
+.navbar.navbar-light, .navbar {
+	background: rgba(255, 255, 255, 0.82) !important;
+	backdrop-filter: saturate(180%) blur(20px);
+	border-bottom: 1px solid var(--border-color);
+	min-height: var(--navbar-height);
+}
+.navbar .nav-link { color: var(--text-color) !important; font-size: 0.875rem; opacity: 0.8; }
+.navbar .nav-link:hover, .navbar .active > .nav-link { opacity: 1; }
+
+// Buttons: black pill, grey pill for the secondary one. Frappe 16's own `.btn.btn-primary` (two classes, after
+// Bootstrap) sets the colour from --btn-primary and the corners from --radius, so these use two classes too.
+.btn { font-weight: 500; letter-spacing: -0.01em; box-shadow: none !important; border-radius: 980px; }
+.btn.btn-primary, .btn.btn-primary:focus { background-color: $primary; border-color: $primary; color: #fff; }
+.btn.btn-primary:hover { background-color: lighten($primary, 20%); border-color: lighten($primary, 20%); }
+.btn.btn-default, .btn.btn-secondary, .btn.btn-light { background-color: var(--gray-100); border-color: transparent; color: var(--text-color); }
+.btn.btn-default:hover, .btn.btn-secondary:hover { background-color: var(--gray-200); }
+
+// Cards (listing, product page, cart): no border, big radius, soft surface.
+.card, .product-container, .item-card .card, .list-row, .cart-container .card, .frappe-card {
+	border: 0 !important;
+	border-radius: var(--card-border-radius) !important;
+	background: var(--gray-100);
+	box-shadow: none !important;
+}
+.item-card .card { overflow: hidden; transition: transform .2s ease; }
+.item-card .card:hover { transform: translateY(-2px); }
+.card-img-container, .list-image, .website-image { background: transparent; border: 0 !important; }
+
+.product-title, .product-category { letter-spacing: -0.01em; }
+.product-price, .item-price { font-weight: 600; font-size: 1.25rem; }
+
+.filters-section .form-check-input, .filters-section input[type=checkbox] { accent-color: $primary; }
+.filters-title, .filter-label { text-transform: none; letter-spacing: -0.01em; }
+
+.search-field input, #search-box { border-radius: 980px; background: var(--gray-100); border-color: transparent; }
+
+// Footer: quiet, light grey.
+.web-footer { background: var(--gray-100); border-top: 0; }
+.web-footer, .web-footer a { color: var(--text-muted); font-size: 0.8125rem; }
+
+.section-carousel .carousel-item img { border-radius: 0; }
+
+// Add to Cart: Frappe's icons draw with --icon-stroke, which is black on a black button.
+.btn-primary .icon, .btn-primary svg { --icon-stroke: #fff; stroke: #fff; }
+.product-image, .product-image.border { border: 0 !important; background: var(--gray-100); border-radius: var(--card-border-radius) !important; overflow: hidden; }
+.product-container { padding: 1.5rem; }
+
+// Login page: Frappe 16's "es-" components load after the theme, so the rules need !important.
+.es-button { border-radius: 980px !important; font-weight: 500; }
+.es-button[data-variant="solid"] { background: $primary !important; }
+.es-input, .es-input input, .page-card input.form-control { border-radius: 12px !important; }
+.page-card { max-width: 380px; }

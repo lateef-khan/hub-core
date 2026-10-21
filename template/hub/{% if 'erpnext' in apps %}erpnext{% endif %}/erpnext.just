@@ -1,7 +1,7 @@
 # ERPNext's recipes: the ERP, and the front door the Persons sign in to. erpnext/justfile imports
 # this file: `just erpnext <recipe>`. It sets `site_apps`, the apps to install on the site:
 #
-#   site_apps := "erpnext crm erpnext_s3_integration hub_erp acme_custom"
+#   site_apps := "erpnext crm payments webshop erpnext_s3_integration hub_erp acme_custom"
 #
 # Local dev and production use different compose projects, so `down` can never touch the
 # production volumes. The image is frappe_docker's with the company's erpnext/apps.json, plus the
