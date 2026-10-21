@@ -135,6 +135,37 @@ def test_cancelling_the_later_note_puts_back_the_earlier_one(site):
 	}
 
 
+def test_cancelling_a_note_keeps_the_address_a_later_note_with_no_address_left(site):
+	site.notes = [
+		{
+			"name": "N1",
+			"inst_date": "2026-10-01",
+			"customer_address": "Acme - Gym",
+			"serials": "SN-1",
+			"docstatus": 1,
+		},
+		{
+			"name": "N2",
+			"inst_date": "2026-10-05",
+			"customer_address": None,
+			"serials": "SN-1",
+			"docstatus": 1,
+		},
+		{
+			"name": "N3",
+			"inst_date": "2026-10-09",
+			"customer_address": "Acme - Shop",
+			"serials": "SN-1",
+			"docstatus": 2,
+		},
+	]
+	site.units = {"SN-1": {"customer": "Acme", "installation_note": "N3"}, "N2": {"customer": "Acme"}}
+	module.on_installation_note_cancel(SimpleNamespace(name="N3"))
+	assert site.written == {
+		"SN-1": {"installed_at": "Acme - Gym", "installation_date": "2026-10-05", "installation_note": "N2"}
+	}
+
+
 def test_an_earlier_note_for_a_customer_the_unit_left_is_not_put_back(site):
 	site.notes = [
 		{

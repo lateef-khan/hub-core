@@ -61,7 +61,9 @@ def on_installation_note_cancel(doc, method=None) -> None:
 
 
 def latest_note(serial_no: str, cancelled: str):
-	"""The submitted Installation Note of the unit, other than `cancelled`, that `replaces` keeps, or None."""
+	"""The submitted Installation Note of the unit, other than `cancelled`, that `replaces` keeps, or None.
+
+	Its address is the one the notes left on submit: a note with no address keeps the one before it."""
 	rows = frappe.get_all(
 		"Installation Note Item",
 		filters={"serial_no": ["like", f"%{serial_no}%"], "docstatus": 1, "parent": ["!=", cancelled]},
@@ -78,6 +80,8 @@ def latest_note(serial_no: str, cancelled: str):
 		order_by="creation asc",
 	):
 		if latest is None or replaces(latest.inst_date, note.inst_date):
+			if latest and not note.customer_address:
+				note.customer_address = latest.customer_address
 			latest = note
 	return latest
 
