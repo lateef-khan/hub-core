@@ -1,0 +1,70 @@
+# License: MIT
+"""Typed attachments: every file attached to any document can say what kind of file it is and what language
+it is in. Applied on every install and migrate of hub_erp (`hooks.py`); a second run saves nothing.
+
+Frappe's own File record already holds the link to its document: `attached_to_doctype`, `attached_to_name`
+and `attached_to_field` (frappe/core/doctype/file/file.json), which the form sidebar lists by
+(`frappe.desk.form.load.get_attachments`). So the type is two Custom Fields on File, and no new record links
+a file to a document:
+
+- File `document_type`: a Link to the staff-extendable list `File Document Type`.
+- File `file_language`: a Link to Frappe's Language. Blank means the file is not in one language. It is not
+  named `language`: Frappe fills a new record's field of that name from the user's language default (`en`).
+
+The list starts with a few common types, once. A type that staff delete or rename is not made again.
+The dialog that picks the type before a file is attached is `public/js/typed_attachments.js`.
+"""
+
+import frappe
+from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+FILE = "File"
+FILE_DOCUMENT_TYPE = "File Document Type"
+# A site default hub_erp sets once it has made the starting types.
+TYPES_SEEDED = "hub_erp_file_document_types_seeded"
+
+# The types a new site starts with. Staff add to them, rename them and delete them in the list.
+STARTING_TYPES = ("Owner manual", "Service manual", "Spec sheet", "Photo", "Drawing")
+
+CUSTOM_FIELDS = {
+	FILE: [
+		{
+			"fieldname": "document_type",
+			"fieldtype": "Link",
+			"label": "Document Type",
+			"options": FILE_DOCUMENT_TYPE,
+			"insert_after": "attached_to_field",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"description": "What kind of file this is. Staff add types in the File Document Type list.",
+		},
+		{
+			"fieldname": "file_language",
+			"fieldtype": "Link",
+			"label": "Language",
+			"options": "Language",
+			"insert_after": "document_type",
+			"in_standard_filter": 1,
+			"description": "The language of the file. Blank: not in one language.",
+		},
+	]
+}
+
+
+def apply_typed_attachments() -> list[str]:
+	"""The `after_install` and `after_migrate` hook of hub_erp. Returns the types it made, or an empty list."""
+	create_custom_fields(CUSTOM_FIELDS)
+	return seed_types()
+
+
+def seed_types() -> list[str]:
+	"""Makes the starting types once. After the first run it never makes one again."""
+	if frappe.db.get_default(TYPES_SEEDED):
+		return []
+	made = []
+	for name in STARTING_TYPES:
+		if not frappe.db.exists(FILE_DOCUMENT_TYPE, name):
+			frappe.get_doc({"doctype": FILE_DOCUMENT_TYPE, "document_type": name}).insert()
+			made.append(name)
+	frappe.db.set_default(TYPES_SEEDED, "1")
+	return made

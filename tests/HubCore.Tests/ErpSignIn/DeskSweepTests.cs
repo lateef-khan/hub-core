@@ -115,7 +115,7 @@ public sealed class DeskSweepTests
 
         await world.StartHostedServicesAsync();
 
-        Assert.True(await world.WaitForDeleteAsync());
+        Assert.True(await world.WaitForDeleteAsync(userId: 3));
         Assert.Equal(new LinkedUser(Bob, HubApps.Desk, "3", Ready: false), world.Links.All.Single(l => l.ExternalId == "3"));
     }
 
@@ -193,14 +193,16 @@ public sealed class DeskSweepTests
             }
         }
 
-        public async Task<bool> WaitForDeleteAsync()
+        public async Task<bool> WaitForDeleteAsync(int userId)
         {
-            for (var wait = 0; wait < 100 && chatwoot.Deletes.Count == 0; wait++)
+            var body = $$"""{"user_id":{{userId}}}""";
+
+            for (var wait = 0; wait < 100 && !chatwoot.Deletes.ToArray().Any(d => d.Body == body); wait++)
             {
                 await Task.Delay(50, Cancel);
             }
 
-            return chatwoot.Deletes.Count > 0;
+            return chatwoot.Deletes.ToArray().Any(d => d.Body == body);
         }
 
         public ValueTask DisposeAsync() => provider.DisposeAsync();
