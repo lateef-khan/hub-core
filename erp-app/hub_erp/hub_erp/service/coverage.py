@@ -171,10 +171,14 @@ def move(
 
 	The new coverage keeps the old end dates (a replacement is not a new sale). A company app that wants it to
 	start again answers the start date hook (`start_date.py`) with another day for the kind "move".
+
+	When `from_serial` has no submitted coverage left because an earlier move with the same `reason` voided it
+	(the replacement's delivery was cancelled, and it is delivered again), the new coverage takes the dates of
+	the coverage that move voided, which stays voided.
 	"""
 	item_code = frappe.db.get_value(SERIAL_NO, to_serial, "item_code")
 	moved = []
-	for old in _rows(from_serial, (1,)):
+	for old in _rows(from_serial, (1,)) or _moved_before(from_serial, reason):
 		start = start_date_for(
 			serial_no=to_serial,
 			item_code=item_code,
@@ -196,8 +200,22 @@ def move(
 				source_name=source_name,
 			)
 		)
-		void(old.name, _("{0}: moved to {1}").format(reason, to_serial))
+		if old.docstatus == 1:
+			void(old.name, _("{0}: moved to {1}").format(reason, to_serial))
 	return moved
+
+
+def _moved_before(serial_no: str, reason: str) -> list:
+	return frappe.get_all(
+		WARRANTY_COVERAGE,
+		filters={
+			"serial_no": serial_no,
+			"docstatus": 2,
+			"void_reason": ("like", _("{0}: moved to {1}").format(reason, "%")),
+		},
+		fields=ROW_FIELDS,
+		order_by="creation asc",
+	)
 
 
 def restamp(serial_no: str) -> bool:
