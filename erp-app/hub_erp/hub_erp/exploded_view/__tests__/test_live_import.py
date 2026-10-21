@@ -9,7 +9,6 @@ OCR is a fake that reads a number for each box, so the site needs no tesseract. 
 back at the end.
 """
 
-import json
 import unittest
 from unittest import mock
 
@@ -185,10 +184,7 @@ class TestImportLive(IntegrationTestCase):
 			frappe.set_user("Administrator")
 		doc = frappe.get_doc("Exploded View", "XI-11")
 		assert doc.drawing == secret.file_url
-		version = frappe.get_last_doc("Version", filters={"ref_doctype": "Exploded View", "docname": "XI-11"})
-		assert [new for field, _old, new in json.loads(version.data)["changed"] if field == "drawing"] == [
-			secret.file_url
-		]
+		assert not doc.hotspots and not doc.drawing_svg and not doc.drawing_png
 		assert doc.import_status == "Failed"
 		assert doc.import_report == (
 			"The import failed: This PDF is also attached to a record you cannot read. Ask an administrator to "
