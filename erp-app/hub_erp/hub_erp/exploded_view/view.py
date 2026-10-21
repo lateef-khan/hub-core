@@ -15,10 +15,7 @@ VIEW_FIELDS = (
 	"name",
 	"title",
 	"item",
-	"published",
 	"drawing",
-	"drawing_svg",
-	"drawing_png",
 	"page_width",
 	"page_height",
 )

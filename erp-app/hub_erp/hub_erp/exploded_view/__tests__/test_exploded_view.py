@@ -39,8 +39,6 @@ def view(controller, **values):
 		{
 			"item": "GT85",
 			"bom": None,
-			"published": 0,
-			"drawing_svg": None,
 			"page_width": 842,
 			"page_height": 595,
 			"hotspots": [],
@@ -85,14 +83,6 @@ def test_anchors_typed_as_text_must_be_json(controller):
 	view(controller, hotspots=[hotspot(anchors="[[1, 2], [3, 4]]")]).validate()
 	with pytest.raises(ValueError):
 		view(controller, hotspots=[hotspot(anchors="[[1, 2")]).validate()
-
-
-def test_a_published_view_needs_its_svg_and_page_size(controller):
-	with pytest.raises(ValueError):
-		view(controller, published=1).validate()
-	with pytest.raises(ValueError):
-		view(controller, published=1, drawing_svg="/files/a.svg", page_width=0).validate()
-	view(controller, published=1, drawing_svg="/files/a.svg").validate()
 
 
 def test_the_bom_must_be_one_of_the_views_item(controller):

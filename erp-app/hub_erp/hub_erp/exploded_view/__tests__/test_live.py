@@ -202,11 +202,6 @@ class TestExplodedViewLive(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			make_view("XV-9", "XV-M1", page_width=0, hotspots=[box("7")])
 
-	def test_a_published_view_needs_its_svg(self):
-		with self.assertRaises(frappe.ValidationError):
-			make_view("XV-10", "XV-M1", published=1)
-		make_view("XV-11", "XV-M1", published=1, drawing_svg="/files/xv.svg")
-
 	def test_the_item_form_lists_its_exploded_views(self):
 		make_view("XV-12", "XV-M2")
 		make_view("XV-13", "XV-M2")

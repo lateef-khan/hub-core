@@ -6,14 +6,11 @@
  "engine": "InnoDB",
  "field_order": [
   "title",
-  "published",
   "column_break_machine",
   "item",
   "bom",
   "section_drawing",
   "drawing",
-  "drawing_svg",
-  "drawing_png",
   "column_break_page",
   "page_width",
   "page_height",
@@ -29,15 +26,6 @@
    "label": "Title",
    "reqd": 1,
    "unique": 1
-  },
-  {
-   "default": "0",
-   "description": "A published drawing may be shown on the website. It needs a drawing for the web and a page size.",
-   "fieldname": "published",
-   "fieldtype": "Check",
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "label": "Published"
   },
   {
    "fieldname": "column_break_machine",
@@ -72,18 +60,6 @@
    "fieldname": "drawing",
    "fieldtype": "Attach",
    "label": "Drawing (PDF)"
-  },
-  {
-   "description": "The drawing for the web, made from the PDF.",
-   "fieldname": "drawing_svg",
-   "fieldtype": "Attach",
-   "label": "Drawing (SVG)"
-  },
-  {
-   "description": "A picture of the drawing that is shown while the camera moves.",
-   "fieldname": "drawing_png",
-   "fieldtype": "Attach Image",
-   "label": "Drawing (PNG)"
   },
   {
    "fieldname": "column_break_page",

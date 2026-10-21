@@ -30,10 +30,7 @@ def view_doc(**values):
 			"title": "GT85",
 			"item": "GT85",
 			"bom": "BOM-GT85-001",
-			"published": 1,
-			"drawing": None,
-			"drawing_svg": "/files/gt85.svg",
-			"drawing_png": None,
+			"drawing": "/files/gt85.pdf",
 			"page_width": 842,
 			"page_height": 595,
 			"hotspots": [hotspot("7"), hotspot("8", anchors="[[1, 2]]")],
@@ -80,7 +77,7 @@ def test_a_hotspot_comes_with_the_bom_lines_that_carry_its_number(site):
 
 def test_a_view_comes_with_its_drawing_page_and_the_setting(site):
 	found = module.read_view("GT85")
-	assert found["drawing_svg"] == "/files/gt85.svg"
+	assert found["drawing"] == "/files/gt85.pdf"
 	assert (found["page_width"], found["page_height"]) == (842, 595)
 	assert found["callout_field"] == "dyaco_no" and found["bom"] == "BOM-GT85-001"
 

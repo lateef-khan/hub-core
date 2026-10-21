@@ -416,9 +416,7 @@ editor, and no page on the website. The module is **Hub ERP**.
 | `item` | The machine (an Item) |
 | `bom` | The BOM whose lines the callouts name. Empty: the Item's default BOM (ERPNext's `get_default_bom`). It must be a BOM of `item` and not cancelled |
 | `drawing` | The source PDF (Attach) |
-| `drawing_svg`, `drawing_png` | The drawing for the web, and a picture shown while the camera moves (made by the importer, or attached by hand) |
 | `page_width`, `page_height` | The PDF page in points (72 to the inch). Every hotspot number is in the space of this page; hotspots need both |
-| `published` | May be shown on the website. Needs `drawing_svg` and the page size |
 | `hotspots` | Table of **Exploded View Hotspot** |
 
 **Exploded View Hotspot.** `callout_number` (Data: the number printed at the callout), `x`, `y`, `w`, `h` (the box in
@@ -436,11 +434,11 @@ view's fields, `bom` (the one used), `callout_field`, and `hotspots` in order. E
 as data, and `lines`: the lines of the BOM whose callout field equals the hotspot's number (compared as text, spaces
 trimmed), in the BOM's order. One number may have several lines, and a callout that names no line has an empty `lines`.
 A line has `name`, `idx`, `item_code`, `item_name`, `qty`, `uom` and `bom_no`. The caller needs the right to read
-the view and its BOM. The call also sends a view that is not published.
+the view and its BOM.
 
 **Rights.** System Manager, Item Manager and Manufacturing Manager create, change and delete. Stock Manager, Stock
-User, Manufacturing User, Sales User and Purchase User read. Track Changes is on. There is no guest call: a
-guest call for published views belongs to the shop page that will show them.
+User, Manufacturing User, Sales User and Purchase User read. Track Changes is on. There is no guest call: the
+shop page that will show views to guests is a later part.
 
 **Item form.** The Item's "Connections" lists its Drawings (`override_doctype_dashboards` in `hooks.py`), with a count
 and a New button that fills the Item.

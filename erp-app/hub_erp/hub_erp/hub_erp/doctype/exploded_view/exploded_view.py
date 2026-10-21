@@ -12,14 +12,13 @@ CANCELLED = 2
 
 
 class ExplodedView(Document):
-	"""A drawing of a machine (a PDF, with a picture of it for the web) and the hotspots on it. Each hotspot is
+	"""A drawing of a machine (a PDF) and the hotspots on it. Each hotspot is
 	a box on the page, in PDF points, that carries the number printed at one callout. The numbers are matched to
 	the lines of the machine's BOM by the BOM Item field named in Exploded View Settings (`view.read_view`)."""
 
 	def validate(self):
 		self.check_bom()
 		self.check_hotspots()
-		self.check_published()
 
 	def check_bom(self):
 		if not self.bom:
@@ -57,9 +56,3 @@ class ExplodedView(Document):
 						row.idx, row.callout_number
 					)
 				)
-
-	def check_published(self):
-		if self.published and not (
-			self.drawing_svg and (self.page_width or 0) > 0 and (self.page_height or 0) > 0
-		):
-			frappe.throw(_("A published drawing needs its SVG and the page width and height."))
