@@ -579,9 +579,27 @@ was not sent yet (no "Sent to supplier on") gets the lines added to its newest o
 ERPNext's `make_purchase_orders_by_supplier`. Every draft that got lines has its `supplier_group` set to the
 group of the run, since the "Draft Purchase Orders Ready" Notification links to the group's drafts by that field.
 
+**A part the open draft already holds** (it was due again before the draft was sent, or **Make drafts now** ran
+twice) is not added as a second row, because ERPNext refuses the same item twice in one Purchase Order when
+Buying Settings' "Allow Item to be added multiple times in a transaction" is off (its default): "Same item cannot
+be entered multiple times." The quantity is added to the row the draft has, in that row's UOM (the stock UOM quantity divided by the row's
+conversion factor, up to a whole unit when that UOM cannot be split). The row keeps its warehouse and Required By.
+The part is left out of the new Material Request. Where the row was made from a Material Request line, ERPNext
+refuses to submit the Purchase Order for more than that line asks ("over limit"), and the Bin's `indented_qty`
+would no longer match the draft. So the job raises that line by the same quantity: it saves the submitted request
+with changed quantities, works out the Bin's `indented_qty`, the request's `per_ordered` and its status again, and
+writes a comment on the request ("The ordering job raised the line of ... from ... to ... to match the draft
+Purchase Order ..."). A row typed by hand has no line, so no request is touched. Parts the draft does not hold
+still get new rows, as before.
+
 **After the drafts,** the group's `last_order_date` is set to today and the group is saved, which works out
 `next_order_date` again and fires the Notification. A run that ordered nothing sets the two dates without
 saving the group, so no reminder says that drafts are ready when none were made.
+
+**Checking it on a site.** `ordering/__tests__/test_live.py` makes a Supplier Group, Items and draft Purchase Orders, runs
+`make_group_drafts`, and sets "Allow Item to be added multiple times" off (the test site's setup wizard turns it on, which
+hides the duplicate-item error). It is skipped where Frappe is not installed. On a test site: `bench --site erp set-config
+allow_tests true`, then `bench --site erp run-tests --module hub_erp.ordering.__tests__.test_live`.
 
 ## Retiring a part
 

@@ -9,7 +9,13 @@
    (no `sent_to_supplier_on`) gets the lines added to its newest one, with ERPNext's `make_purchase_order`
    (the mapping behind the Material Request's "Purchase Order" button). A sent draft is never changed. Every
    other supplier gets a new draft from ERPNext's `make_purchase_orders_by_supplier`, one per supplier.
-3. Each draft that got lines has its `supplier_group` set to the group of the run: the Notification "Draft
+3. A part the open draft already holds is not added as a second row: ERPNext refuses the same item twice in
+   one Purchase Order ("Same item cannot be entered multiple times."). Its quantity is added to the row it has,
+   in that row's UOM, and the row keeps its warehouse and Required By. Such a part is left out of the new
+   Material Request. If the row came from a Material Request line, that line is raised by the same quantity
+   (`_raise_request_line`), because the Purchase Order cannot be submitted for more than its line asks. A row
+   typed by hand has no line to raise.
+4. Each draft that got lines has its `supplier_group` set to the group of the run: the Notification "Draft
    Purchase Orders Ready" links to the group's drafts by that field.
 """
 
@@ -21,6 +27,7 @@ from erpnext.stock.doctype.material_request.material_request import (
 from erpnext.stock.reorder_item import create_material_request
 from frappe import _
 
+from hub_erp.ordering.rule import quantity_in_uom
 from hub_erp.ordering.types.order_line import OrderLine
 
 PURCHASE_ORDER = "Purchase Order"
@@ -38,19 +45,42 @@ ITEM_FIELDS = [
 
 def make_draft_orders(group: str, company: str, lines: list[OrderLine]) -> tuple[list[str], list[str]]:
 	"""Returns the names of the Material Requests made and of the draft Purchase Orders that got lines."""
-	request = _material_request(company, lines)
 	supplier_of = {line.part.item_code: line.part.supplier for line in lines}
+	open_drafts = {
+		supplier: frappe.get_doc(PURCHASE_ORDER, name)
+		for supplier, name in _open_drafts(company, sorted(set(supplier_of.values()))).items()
+	}
+	held, requested = [], []
+	for line in lines:
+		draft = open_drafts.get(line.part.supplier)
+		(held if draft and _row_of(draft, line.part.item_code) else requested).append(line)
+	request = _material_request(company, requested) if requested else None
 	rows_by_supplier: dict[str, list] = {}
-	for row in request.items:
+	for row in request.items if request else []:
 		rows_by_supplier.setdefault(supplier_of[row.item_code], []).append(row)
-	open_drafts = _open_drafts(company, list(rows_by_supplier))
-	orders = _new_drafts(request.name, {s: r for s, r in rows_by_supplier.items() if s not in open_drafts})
-	for supplier, name in open_drafts.items():
+	orders = _new_drafts(
+		request.name if request else "", {s: r for s, r in rows_by_supplier.items() if s not in open_drafts}
+	)
+	for supplier, draft in open_drafts.items():
+		added = [line for line in held if line.part.supplier == supplier]
+		if not added and supplier not in rows_by_supplier:
+			continue
+		for line in added:
+			_add_to_row(draft, line)
 		if supplier in rows_by_supplier:
-			orders.append(_add_to_draft(request.name, name, supplier, rows_by_supplier[supplier]))
+			draft = make_purchase_order(
+				request.name,
+				target_doc=draft,
+				args={
+					"supplier": supplier,
+					"filtered_children": [row.name for row in rows_by_supplier[supplier]],
+				},
+			)
+		draft.save()
+		orders.append(draft.name)
 	for name in orders:
 		frappe.db.set_value(PURCHASE_ORDER, name, "supplier_group", group, update_modified=False)
-	return [request.name], orders
+	return [request.name] if request else [], orders
 
 
 def _material_request(company: str, lines: list[OrderLine]):
@@ -118,11 +148,50 @@ def _new_drafts(request: str, rows_by_supplier: dict[str, list]) -> list[str]:
 	)
 
 
-def _add_to_draft(request: str, order: str, supplier: str, rows: list) -> str:
-	draft = make_purchase_order(
-		request,
-		target_doc=frappe.get_doc(PURCHASE_ORDER, order),
-		args={"supplier": supplier, "filtered_children": [row.name for row in rows]},
+def _row_of(draft, item_code: str):
+	"""The first row of the draft that holds the item."""
+	return next((row for row in draft.items if row.item_code == item_code), None)
+
+
+def _add_to_row(draft, line: OrderLine) -> None:
+	"""Adds the line's quantity to the draft's row of the same item. The row keeps its UOM, warehouse and Required By."""
+	row = _row_of(draft, line.part.item_code)
+	whole = bool(frappe.db.get_value("UOM", row.uom, "must_be_whole_number", cache=True))
+	extra = quantity_in_uom(line.quantity, row.conversion_factor, whole)
+	if row.material_request_item:
+		_raise_request_line(row.material_request_item, extra, draft.name)
+	row.qty = (row.qty or 0) + extra
+
+
+def _raise_request_line(line_name: str, extra: float, order: str) -> None:
+	"""Raises a submitted Material Request line by `extra`, so the Purchase Order row made from it can grow.
+
+	ERPNext has no "Update Items" for a Material Request, so this saves the submitted request with the flag
+	ERPNext sets to save a submitted document, then works out again what a save does not: the Bin's
+	`indented_qty`, and the request's `per_ordered` and status. A comment on the request says what was done.
+	"""
+	parent = frappe.db.get_value("Material Request Item", line_name, "parent")
+	request = frappe.get_doc("Material Request", parent)
+	line = next(item for item in request.items if item.name == line_name)
+	before = line.qty
+	line.qty = (before or 0) + extra
+	line.stock_qty = line.qty * (line.conversion_factor or 1.0)
+	request.flags.ignore_validate_update_after_submit = True
+	request.save()
+	request._update_percent_field(
+		{
+			"target_dt": "Material Request Item",
+			"target_parent_dt": request.doctype,
+			"target_parent_field": "per_ordered",
+			"target_ref_field": "stock_qty",
+			"target_field": "ordered_qty",
+			"name": request.name,
+		}
 	)
-	draft.save()
-	return draft.name
+	request.update_requested_qty([line_name])
+	request.add_comment(
+		"Comment",
+		_(
+			"The ordering job raised the line of {0} from {1} to {2} to match the draft Purchase Order {3}."
+		).format(line.item_code, before, line.qty, order),
+	)
