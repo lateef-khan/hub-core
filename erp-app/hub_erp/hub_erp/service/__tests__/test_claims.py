@@ -110,12 +110,12 @@ def test_the_coverage_is_shown_only_to_a_user_who_reads_issues_or_claims(site):
 	site.coverage.resolve.assert_not_called()
 
 
-def test_the_claim_made_from_an_issue_has_the_customer_of_the_unit_when_the_issue_has_none(site):
+def test_the_claim_made_from_an_issue_keeps_its_link_customer_and_text(site):
 	issue = SimpleNamespace(
 		name="ISS-1",
 		serial_no="SN-1",
 		item_code="TREADMILL",
-		customer=None,
+		customer="Issue customer",
 		company="Acme",
 		description=None,
 		subject="Belt <slips>",
@@ -123,13 +123,11 @@ def test_the_claim_made_from_an_issue_has_the_customer_of_the_unit_when_the_issu
 	)
 	site.frappe.get_doc.return_value = issue
 	issue.check_permission = mock.Mock()
-	site.frappe.db.get_value.return_value = "Customer of the unit"
 	new = claim(new=True)
 	new.update = lambda values: new.__dict__.update(values)
 	site.frappe.new_doc.return_value = new
 	with mock.patch.object(module, "escape_html", side_effect=lambda text: text.replace("<", "&lt;")):
 		made = module.make_warranty_claim("ISS-1")
-	assert made.customer == "Customer of the unit"
+	assert made.customer == "Issue customer"
 	assert made.issue == "ISS-1"
 	assert made.complaint == "Belt &lt;slips>"
-	site.frappe.db.get_value.assert_called_once_with("Serial No", "SN-1", "customer")

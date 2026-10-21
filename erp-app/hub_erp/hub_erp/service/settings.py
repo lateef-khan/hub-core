@@ -5,7 +5,8 @@ Support Settings is ERPNext's own settings page. This app adds a section to it (
 setting is the user's to change at any time; the defaults go in only the first time, while nobody has saved
 "Warranty Starts On". SLA tracking is ERPNext's own switch (`track_service_level_agreement`, off until someone
 turns it on): a Service Level Agreement on Issue or Warranty Claim does nothing while it is off. ERPNext saves
-that switch as 0 when the site is made, so a saved 0 cannot tell us that nobody decided; this field can.
+that switch as 0 when the site is made, so a saved 0 cannot tell us that nobody decided; this field can. A site that
+saved this field before SLA tracking came with it gets the switch once from `patches/turn_on_sla_tracking.py`.
 """
 
 import frappe

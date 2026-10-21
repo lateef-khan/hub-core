@@ -169,10 +169,6 @@ class TestClaimsLive(IntegrationTestCase):
 		connections = frappe.get_meta("Issue").get_dashboard_data()
 		assert "Warranty Claim" in [item for group in connections.transactions for item in group["items"]]
 
-	def test_the_claim_made_from_an_issue_with_no_customer_has_the_customer_of_the_unit(self):
-		issue = make_issue(serial_no=UNIT, customer=None, raised_by="someone@example.com").insert()
-		assert claims.make_warranty_claim(issue.name).customer == CUSTOMER
-
 	def test_a_new_claim_takes_what_the_coverage_says_and_a_person_can_change_it(self):
 		new = make_claim(serial_no=UNIT).insert()
 		assert (new.parts_covered, new.labor_covered) == (1, 0)

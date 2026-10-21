@@ -1331,14 +1331,17 @@ Desk (Chatwoot) stays where the conversation is.
   may read Issues or Warranty Claims (Support Team and Maintenance User have no right on Serial No in ERPNext).
 - **Parts Covered and Labor Covered.** A claim that is **new**, or whose `serial_no` **changes**, takes the answer of the
   coverage on its Issue Date (`claims.fill_coverage`, a `before_validate` hook of Warranty Claim). The form shows the same answer as
-  soon as the unit is typed. Every later save keeps what a person set. To open a claim as not covered on a covered unit, save it
-  and then untick the check. A claim with no unit keeps the checks as typed.
+  soon as the unit is typed, and keeps the two checks read-only until the claim is first saved and while its `serial_no` has an
+  unsaved change. After that a person can change them, and every later save keeps what the person set. To mark a covered unit as
+  not covered, save the claim and then untick the check.
 - **Warranty Claim button.** Create > **Warranty Claim** on a saved Issue that is not Closed (`claims.make_warranty_claim`, like
   ERPNext's "Task" button). It opens a claim with the Issue's customer, unit, company, text (`description`, else `subject`) and sender,
-  and keeps the `issue` link. An Issue with no customer takes the customer of the unit's coverage. The claim is not saved until the person
+  and keeps the `issue` link. The claim is not saved until the person
   saves it. The Issue's **Connections** list the claims made from it.
-- **SLA.** The first install or migrate of the service side turns on ERPNext's **Track Service Level Agreement** in Support Settings,
-  together with the Warranty Starts On default (while nobody has saved that one); after that the switch stays as the user leaves it. A Service Level Agreement is data a company makes: ERPNext lets one apply to Issue and to Warranty Claim.
+- **SLA.** The first install of the service side turns on ERPNext's **Track Service Level Agreement** in Support Settings,
+  together with the Warranty Starts On default (while nobody has saved that one). A site that already had the service side gets the
+  switch once on its next migrate, from the patch `hub_erp.service.patches.turn_on_sla_tracking` (`patches.txt`). After that the
+  switch stays as the user leaves it. A Service Level Agreement is data a company makes: ERPNext lets one apply to Issue and to Warranty Claim.
 - **The AI agent** opens the claim as a draft like any other record: it starts in the review Workflow state **Proposed**, and a person
   moves it on (see "Agent access"). Its parts rows go with it.
 - A Warranty Claim is not submittable in ERPNext, and still is not. Its `status` is ERPNext's own.

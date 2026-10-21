@@ -6,7 +6,8 @@
 - "Warranty Claim" on an Issue (`make_warranty_claim`) opens a claim with the Issue's customer, unit and text.
 - A new claim, or one whose unit changes, takes the answer of the coverage for its two checks `parts_covered`
   and `labor_covered` (`fill_coverage`). They are the person's to change after that, as Odoo's
-  `under_warranty` is. The browser shows the same answer as soon as the unit is typed (`warranty_claim.js`).
+  `under_warranty` is. The browser shows the same answer as soon as the unit is typed, and keeps the checks
+  read-only until that answer is saved (`warranty_claim.js`).
 """
 
 import frappe
@@ -18,7 +19,6 @@ from hub_erp.service.types.coverage_answer import CoverageAnswer
 
 ISSUE = "Issue"
 WARRANTY_CLAIM = "Warranty Claim"
-SERIAL_NO = "Serial No"
 
 
 @frappe.whitelist()
@@ -72,9 +72,7 @@ def check_parts(doc, method=None) -> None:
 
 @frappe.whitelist()
 def make_warranty_claim(source_name: str, target_doc=None):
-	"""Opens a Warranty Claim for an Issue, like ERPNext's "Task" button. The claim keeps the `issue` link.
-
-	A claim needs a customer: the Issue's, else the one the unit's coverage last named."""
+	"""Opens a Warranty Claim for an Issue, like ERPNext's "Task" button. The claim keeps the `issue` link."""
 	issue = frappe.get_doc(ISSUE, source_name)
 	issue.check_permission("read")
 	frappe.has_permission(WARRANTY_CLAIM, "create", throw=True)
@@ -84,8 +82,7 @@ def make_warranty_claim(source_name: str, target_doc=None):
 			"issue": issue.name,
 			"serial_no": issue.serial_no,
 			"item_code": issue.item_code,
-			"customer": issue.customer
-			or (issue.serial_no and frappe.db.get_value(SERIAL_NO, issue.serial_no, "customer")),
+			"customer": issue.customer,
 			"company": issue.company or frappe.defaults.get_user_default("Company"),
 			"complaint": issue.description or escape_html(issue.subject or ""),
 			"complaint_raised_by": issue.raised_by,
