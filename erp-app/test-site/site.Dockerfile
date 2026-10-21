@@ -8,6 +8,15 @@
 ARG STARTER
 FROM ${STARTER}
 
+# tesseract reads the callout numbers when hub_erp's Exploded View imports a drawing PDF, as it does in the company
+# image (template/*erpnext*/image/Dockerfile). It is installed here and not in starter.Dockerfile, so adding it does
+# not change the snapshot's name: no 70 minute rebuild.
+USER root
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+USER frappe
+
 ARG APPS=""
 COPY --chown=frappe:root apps/ apps/
 RUN set -e; \

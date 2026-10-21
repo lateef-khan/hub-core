@@ -14,6 +14,12 @@
   "column_break_page",
   "page_width",
   "page_height",
+  "section_import",
+  "import_status",
+  "column_break_import",
+  "drawing_svg",
+  "drawing_png",
+  "import_report",
   "section_hotspots",
   "hotspots"
  ],
@@ -89,11 +95,53 @@
    "fieldtype": "Table",
    "label": "Hotspots",
    "options": "Exploded View Hotspot"
+  },
+  {
+   "fieldname": "section_import",
+   "fieldtype": "Section Break",
+   "label": "Import"
+  },
+  {
+   "description": "The state of the last \"Import from PDF\" run.",
+   "fieldname": "import_status",
+   "fieldtype": "Select",
+   "label": "Import Status",
+   "no_copy": 1,
+   "options": "\nQueued\nRunning\nDone\nFailed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_import",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The drawing for the web, made from the PDF at import: the page's lines and shapes in the PDF's points.",
+   "fieldname": "drawing_svg",
+   "fieldtype": "Attach",
+   "label": "Drawing (SVG)",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "description": "A picture of the page that a viewer shows while its camera moves.",
+   "fieldname": "drawing_png",
+   "fieldtype": "Attach Image",
+   "label": "Drawing (Motion PNG)",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "description": "What the last import found, and what to check: the callouts, the numbers OCR read, those with no BOM line, and the BOM numbers with no callout.",
+   "fieldname": "import_report",
+   "fieldtype": "Long Text",
+   "label": "Import Report",
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-21 12:00:00.000000",
+ "modified": "2026-10-21 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Exploded View",

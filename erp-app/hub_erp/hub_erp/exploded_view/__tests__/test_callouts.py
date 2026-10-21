@@ -1,0 +1,56 @@
+# License: MIT
+"""Finding callouts and their leader lines, on the hand-written PDF of `pdfs.py`."""
+
+import pytest
+
+from hub_erp.exploded_view import callouts, pdf_page
+from hub_erp.exploded_view.__tests__ import pdfs
+
+
+@pytest.fixture
+def page():
+	return pdf_page.read_page(pdfs.make_pdf())
+
+
+def test_the_small_black_boxes_are_callouts_and_the_larger_one_is_not(page):
+	found = callouts.find_outline_callouts(page)
+	assert [tuple(round(value) for value in callout.box) for callout in found] == [
+		(20, 24, 6, 6),
+		(20, 44, 7, 6),
+		(20, 64, 8, 6),
+		(20, 84, 9, 6),
+	]
+
+
+def test_the_leader_end_is_the_far_end_of_the_thin_line_that_starts_at_the_box(page):
+	found = callouts.find_outline_callouts(page)
+	width = callouts.attach_leaders(page, found)
+	assert width == pytest.approx(0.24)
+	assert [callout.anchors for callout in found] == [[[50, 27]], [[50, 37]], [[50, 77]], []]
+
+
+def test_with_no_thin_lines_the_part_lines_that_start_at_the_callouts_are_the_leaders():
+	"""A drawing may draw its leaders as thick as its part lines. Then the width that reaches most callouts is taken,
+	and a long edge that only passes a number is not a leader."""
+	content = pdfs.CALLOUTS.replace("0.24 w", "0.72 w") + "\n26 73 m 150 73 l S"
+	page = pdf_page.read_page(pdfs.make_pdf(content))
+	found = callouts.find_outline_callouts(page)
+	assert callouts.attach_leaders(page, found) == pytest.approx(0.72)
+	assert found[0].anchors == [[50, 27]]
+
+
+def test_a_tilde_is_a_dash_and_a_note_beside_a_number_is_left_out():
+	assert callouts.number_of("11~3") == "11-3"
+	assert callouts.number_of(" 9 5 ") == "95"
+	assert callouts.number_of("78(6PCS)") == "78"
+	assert callouts.number_of("Bearing seat") == ""
+	assert callouts.number_of("15 -(106PCS)") == ""
+
+
+def test_a_slip_of_one_character_is_put_right_when_one_bom_number_is_meant():
+	known = {"79", "77", "11"}
+	assert callouts.fit_to_bom("719", known) == "79"  # one character too many
+	assert callouts.fit_to_bom("T7", known) == "77"  # a letter for a digit
+	assert callouts.fit_to_bom("79", known) == "79"
+	assert callouts.fit_to_bom("5", known) == ""
+	assert callouts.fit_to_bom("711", {"71", "11"}) == ""  # two numbers fit: do not guess
