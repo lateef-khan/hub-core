@@ -390,6 +390,8 @@ class TestRMALive(IntegrationTestCase):
 		assert frappe.db.get_value("Warranty Coverage", before.name, "docstatus") == 2
 
 	def test_billing_a_replacement_when_the_warranty_starts_on_the_invoice_gives_it_no_second_coverage(self):
+		old = frappe.db.get_single_value("Support Settings", "warranty_starts_on")
+		self.addCleanup(frappe.db.set_single_value, "Support Settings", "warranty_starts_on", old)
 		frappe.db.set_single_value("Support Settings", "warranty_starts_on", "Invoice date")
 		make_invoice = frappe.get_attr("erpnext.stock.doctype.delivery_note.delivery_note.make_sales_invoice")
 		units, delivery = sell("RMA-P4", posting_date=SOLD_ON)
