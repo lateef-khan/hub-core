@@ -98,8 +98,8 @@ def _read_pdf(doc) -> bytes:
 	if not all(frappe.has_permission(FILE, "read", doc=file) for file in files):
 		frappe.throw(
 			_(
-				"This PDF is also attached to a record you cannot read. Ask an administrator, or upload a copy "
-				"saved under a new file name."
+				"This PDF is also attached to a record you cannot read. Ask an administrator to give you read "
+				"access, or to run the import."
 			),
 			frappe.PermissionError,
 		)

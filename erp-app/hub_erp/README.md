@@ -579,7 +579,8 @@ The SVG and the PNG are private files of the record. A viewer for guests will ha
 
 The import reads the PDF only when the user can read every File row with its URL. Frappe gives the same private URL to
 the same bytes uploaded twice, so a PDF that is also attached to a record the user cannot read is refused: the status
-is Failed, and the report says to ask an administrator or to upload a copy saved under a new file name.
+is Failed, and the report says: "This PDF is also attached to a record you cannot read. Ask an administrator to give
+you read access, or to run the import."
 
 *Finding the callouts.* The vector data comes first, and OCR only reads what the vector data cannot say:
 

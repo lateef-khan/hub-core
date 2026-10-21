@@ -185,8 +185,8 @@ class TestImportLive(IntegrationTestCase):
 		doc = frappe.get_doc("Exploded View", "XI-11")
 		assert doc.import_status == "Failed"
 		assert doc.import_report == (
-			"The import failed: This PDF is also attached to a record you cannot read. Ask an administrator, or "
-			"upload a copy saved under a new file name."
+			"The import failed: This PDF is also attached to a record you cannot read. Ask an administrator to "
+			"give you read access, or to run the import."
 		)
 
 	def test_staff_who_cannot_change_the_view_cannot_start_the_import(self):
