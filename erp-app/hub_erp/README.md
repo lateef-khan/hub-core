@@ -1417,7 +1417,7 @@ delivery) gets its dates back.
 | `resolve(serial_no, on_date=None)` | A `CoverageAnswer`: `parts_covered_until`, `labor_covered_until`, `parts_covered`, `labor_covered` on that day, and the names of the coverages that cover it. Only submitted coverage that has started counts. Every screen uses this one rule |
 | `register(*, coverage_item, start_date, serial_no=None, customer=None, parts_end_date=None, labor_end_date=None, source_doctype=None, source_name=None, source_detail=None, submit=True)` | Makes a coverage and returns its name, for example from the sync of another system's invoices. With `submit=False` it stays a draft |
 | `void(name, reason)`, `void_serial(serial_no, reason)`, `void_by_source(source_doctype, source_name, reason, coverage_item=None, source_detail=None)` | Cancels coverage with a reason. `void_by_source` also deletes the matching drafts |
-| `move(from_serial, to_serial, reason, source_doctype=None, source_name=None)` | A replacement unit takes over the coverage of the unit it replaces, with the **same end dates**; the old coverage is voided. The new coverage's source is the given document (empty when none). The RMA that follows uses it |
+| `move(from_serial, to_serial, reason, source_doctype=None, source_name=None)` | A replacement unit takes over the coverage of the unit it replaces, with the **same end dates**; the old coverage is voided. The new coverage's source is the given document (empty when none). When an earlier move with the same `reason` already voided the old coverage, the new unit takes that voided coverage's dates (it stays voided). The RMA uses it (see "Service: RMA") |
 
 **The start date hook.** A company that starts the warranty some other day names a function in its `hooks.py`:
 
