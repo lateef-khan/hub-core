@@ -17,6 +17,11 @@ def site():
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "now_datetime", return_value=datetime(2026, 10, 21, 10, 0)),
 		mock.patch.object(module, "today", return_value="2026-10-21"),
+		mock.patch.object(
+			module,
+			"getdate",
+			side_effect=lambda value: date.fromisoformat(str(value)) if value else date(2026, 10, 21),
+		),
 	):
 		frappe.session.user = "tech@example.com"
 		frappe.throw.side_effect = RuntimeError
@@ -194,6 +199,12 @@ def test_work_done_typed_after_completing_leaves_a_claim_that_is_open_again_alon
 	claim_is(site, "Work In Progress")
 	site.get_all.return_value = ["TASK-1"]
 	module.on_task_update(corrected("Fully Completed", work_done="Belt replaced"))
+	site.db.set_value.assert_not_called()
+
+
+def test_a_saved_completed_on_that_reads_back_as_a_date_is_not_a_correction(site):
+	saved = corrected("Fully Completed", warranty_claim=None, completed_on="2026-10-21")
+	module.on_task_update(saved)
 	site.db.set_value.assert_not_called()
 
 

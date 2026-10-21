@@ -23,7 +23,7 @@ serve every kind of field work.
 
 import frappe
 from frappe import _
-from frappe.utils import now_datetime, today
+from frappe.utils import getdate, now_datetime, today
 
 from hub_erp.service.settings import field_service_project
 
@@ -135,7 +135,7 @@ def refresh_result(task, before) -> None:
 	"""A correction of a Completed visit's Completed On or Work Done reaches what the visit wrote. Only the visit
 	that closed the claim, its latest Fully Completed one, writes its Work Done there, so an older visit never
 	overwrites it."""
-	if task.maintenance_schedule_detail and task.completed_on != before.get("completed_on"):
+	if task.maintenance_schedule_detail and getdate(task.completed_on) != getdate(before.get("completed_on")):
 		frappe.db.set_value(
 			SCHEDULE_ROW, task.maintenance_schedule_detail, "actual_date", task.completed_on or today()
 		)
