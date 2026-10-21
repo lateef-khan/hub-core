@@ -1393,8 +1393,8 @@ fields are in "Service: warranty coverage" above). They are plain fields: a comp
 type them.
 
 - A unit installed again keeps the **later** date: a note older than the unit's record does not replace it.
-- **Cancelling** the note puts back the unit's latest other submitted Installation Note, by the same rule (a note with no
-  address keeps the address before it), and clears the fields when there is none.
+- **Cancelling** the note puts back the unit's latest other submitted Installation Note for its customer, by the same rule
+  (a note with no address leaves the address as it is), and clears the fields when there is none.
 - A unit that **leaves the customer the note was for** loses the record: a Stock Ledger Entry of the unit (the same hook that
   restamps the coverage, `service/stock.py`) clears it when the unit is back in a warehouse or its `customer` is no longer
   the note's customer, so a unit returned to stock, or delivered to another customer, is not shown as installed at the old

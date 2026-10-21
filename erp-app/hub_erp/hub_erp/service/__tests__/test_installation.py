@@ -56,7 +56,11 @@ def site():
 					for n in site.notes
 					if n["docstatus"] == 1 and n["name"] != filters["parent"][1]
 				]
-			return [Row(n) for n in site.notes if n["name"] in filters["name"][1]]
+			return [
+				Row(n)
+				for n in site.notes
+				if n["name"] in filters["name"][1] and n.get("customer") == filters["customer"]
+			]
 
 		frappe.db.set_value.side_effect = set_value
 		frappe.get_all.side_effect = get_all
@@ -105,6 +109,7 @@ def test_cancelling_the_later_note_puts_back_the_earlier_one(site):
 		{
 			"name": "N1",
 			"inst_date": "2026-10-01",
+			"customer": "Acme",
 			"customer_address": "Acme - Gym",
 			"serials": "SN-1",
 			"docstatus": 1,
@@ -112,6 +117,7 @@ def test_cancelling_the_later_note_puts_back_the_earlier_one(site):
 		{
 			"name": "N0",
 			"inst_date": "2026-09-01",
+			"customer": "Acme",
 			"customer_address": "Acme - Old",
 			"serials": "SN-1",
 			"docstatus": 1,
@@ -135,11 +141,12 @@ def test_cancelling_the_later_note_puts_back_the_earlier_one(site):
 	}
 
 
-def test_cancelling_a_note_keeps_the_address_a_later_note_with_no_address_left(site):
+def test_cancelling_a_note_puts_back_only_a_note_of_the_unit_s_customer_and_keeps_the_address(site):
 	site.notes = [
 		{
 			"name": "N1",
-			"inst_date": "2026-10-01",
+			"inst_date": "2026-10-07",
+			"customer": "Acme",
 			"customer_address": "Acme - Gym",
 			"serials": "SN-1",
 			"docstatus": 1,
@@ -147,6 +154,7 @@ def test_cancelling_a_note_keeps_the_address_a_later_note_with_no_address_left(s
 		{
 			"name": "N2",
 			"inst_date": "2026-10-05",
+			"customer": "Beta",
 			"customer_address": None,
 			"serials": "SN-1",
 			"docstatus": 1,
@@ -154,16 +162,19 @@ def test_cancelling_a_note_keeps_the_address_a_later_note_with_no_address_left(s
 		{
 			"name": "N3",
 			"inst_date": "2026-10-09",
-			"customer_address": "Acme - Shop",
+			"customer": "Beta",
+			"customer_address": "Beta - Shop",
 			"serials": "SN-1",
 			"docstatus": 2,
 		},
 	]
-	site.units = {"SN-1": {"customer": "Acme", "installation_note": "N3"}, "N2": {"customer": "Acme"}}
-	module.on_installation_note_cancel(SimpleNamespace(name="N3"))
-	assert site.written == {
-		"SN-1": {"installed_at": "Acme - Gym", "installation_date": "2026-10-05", "installation_note": "N2"}
+	site.units = {
+		"SN-1": {"customer": "Beta", "installed_at": "Beta - Shop", "installation_note": "N3"},
+		"N2": {"customer": "Beta"},
 	}
+	module.on_installation_note_cancel(SimpleNamespace(name="N3"))
+	assert site.written == {"SN-1": {"installation_date": "2026-10-05", "installation_note": "N2"}}
+	assert site.units["SN-1"]["installed_at"] == "Beta - Shop"
 
 
 def test_an_earlier_note_for_a_customer_the_unit_left_is_not_put_back(site):
@@ -171,6 +182,7 @@ def test_an_earlier_note_for_a_customer_the_unit_left_is_not_put_back(site):
 		{
 			"name": "N1",
 			"inst_date": "2026-10-01",
+			"customer": "Acme",
 			"customer_address": "Acme - Gym",
 			"serials": "SN-1",
 			"docstatus": 1,
