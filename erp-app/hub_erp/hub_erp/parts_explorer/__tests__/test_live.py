@@ -24,7 +24,6 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
-from hub_erp.hub_erp.report.parts_explorer import parts_explorer as report
 from hub_erp.parts_explorer import api, boms, compare, rows, settings
 from hub_erp.parts_explorer.types.filters import Filters
 
@@ -176,7 +175,7 @@ class TestPartsExplorerLive(IntegrationTestCase):
 		cls.m1_bom = make_bom("PX-M1", [("PX-BOLT", 4), ("PX-NUT", 4), ("PX-SUB", 2, cls.sub_bom)]).name
 
 	def rows_for(self, **filters):
-		return rows.build(Filters(warehouse=SHELF, **filters), [])
+		return rows.page(Filters(warehouse=SHELF, **filters), []).rows
 
 	def by_item(self, found):
 		return {row.item_code: row for row in found}
@@ -199,8 +198,8 @@ class TestPartsExplorerLive(IntegrationTestCase):
 		# On Order 7: the draft Purchase Order of 100 is not counted.
 		assert (nut.stock, nut.reserved, nut.back_order, nut.available, nut.on_order) == (2, 4, 2, -2, 7)
 
-	def test_the_bom_lists_its_lines_with_the_sub_bom_opened_and_the_quantity_multiplied_down(self):
-		found = self.rows_for(bom=self.m1_bom)
+	def test_a_search_opens_the_sub_bom_under_its_line_with_the_quantity_multiplied_down(self):
+		found = self.rows_for(bom=self.m1_bom, search="px")
 		assert [(row.item_code, row.indent, row.qty) for row in found] == [
 			("PX-BOLT", 0, 4),
 			("PX-NUT", 0, 4),
@@ -234,12 +233,11 @@ class TestPartsExplorerLive(IntegrationTestCase):
 			"PX-OLD"
 		].status == ("Disabled")
 
-	def test_on_demand_sends_a_placeholder_and_children_gives_the_rows_under_it(self):
-		top = rows.build(Filters(warehouse=SHELF, item_group="PX Machines"), [], on_demand=True)
-		assert [(row.kind, row.item_code) for row in top] == [
-			("machine", "PX-M1"),
-			("placeholder", ""),
-			("item", "PX-M2"),
+	def test_children_gives_the_rows_under_a_machine_with_a_placeholder_under_each_that_can_open(self):
+		top = self.rows_for(item_group="PX Machines")
+		assert [(row.kind, row.item_code, row.has_children) for row in top] == [
+			("machine", "PX-M1", True),
+			("item", "PX-M2", False),
 		]
 		machine = top[0].to_dict()
 		below = rows.children(machine, Filters(warehouse=SHELF), [])
@@ -297,7 +295,7 @@ class TestPartsExplorerLive(IntegrationTestCase):
 		frappe.set_user(email)
 		try:
 			with self.assertRaises(frappe.PermissionError):
-				api.get_rows({"item_group": "PX Machines"})
+				api.get_page({"item_group": "PX Machines"})
 			with self.assertRaises(frappe.PermissionError):
 				api.get_children({"key": "item:PX-M1", "kind": "machine", "item_code": "PX-M1"})
 			with self.assertRaises(frappe.PermissionError):
@@ -306,7 +304,7 @@ class TestPartsExplorerLive(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 	def test_the_api_takes_the_filters_as_json_text_like_the_browser_sends_them(self):
-		found = api.get_rows(json.dumps({"bom": self.m1_bom, "warehouse": SHELF}))
+		found = api.get_page(json.dumps({"bom": self.m1_bom, "warehouse": SHELF}))["rows"]
 		assert [(row["item_code"], row["indent"]) for row in found][:3] == [
 			("PX-BOLT", 0),
 			("PX-NUT", 0),
@@ -322,7 +320,7 @@ class TestPartsExplorerLive(IntegrationTestCase):
 			def matches(self, line, value):
 				return line["qty"] == float(value)
 
-		found = rows.build(Filters(bom=self.m1_bom, warehouse=SHELF, extra={"only_qty": 2}), [Only()])
+		found = rows.page(Filters(bom=self.m1_bom, warehouse=SHELF, extra={"only_qty": 2}), [Only()]).rows
 		assert [(row.item_code, row.qty) for row in found if row.indent == 0] == [("PX-SUB", 2)]
 
 
@@ -462,13 +460,6 @@ class TestPartsExplorerPagesLive(IntegrationTestCase):
 		codes = [row["item_code"] for page in pages for row in page["rows"]]
 		assert len(codes) == inside and {page["total"] for page in pages} == {inside}
 		assert {frappe.db.get_value("Item", code, "item_group") for code in codes} == {PAGE_GROUP}
-
-	def test_the_script_report_still_lists_the_items_up_to_the_sites_limit(self):
-		columns, data, message = report.execute({"item_group": PAGE_GROUP})
-		assert columns[0]["fieldname"] == "item_code" and len(data) == PAGE_LIMIT
-		assert f"first {PAGE_LIMIT} items" in message
-		_, bom_data, _ = report.execute({"bom": self.bom})
-		assert len(bom_data) == 25
 
 	def test_the_limit_must_be_at_least_one(self):
 		doc = frappe.get_doc(settings.SETTINGS)

@@ -35,7 +35,7 @@ copies it from a files-only image at build time.
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
-| `parts_explorer/` | The Desk page "Parts Explorer" (a Vue grid in `public/js/parts_explorer/`) and the Script Report of the same name, and the whitelisted calls `get_page`, `get_columns`, `get_rows`, `get_children`, `search_boms` and `previous_bom`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a compare of two BOMs, a site limit on the rows of a call (Parts Explorer Settings), and a hook for filters from other apps (see "Parts Explorer") |
+| `parts_explorer/` | The Desk page "Parts Explorer" (a Vue grid in `public/js/parts_explorer/`) and the whitelisted calls `get_page`, `get_columns`, `get_children`, `search_boms` and `previous_bom`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a compare of two BOMs, a site limit on the rows of a call (Parts Explorer Settings), and a hook for filters from other apps (see "Parts Explorer") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
@@ -212,11 +212,10 @@ may be merged. An Item with no value in any row has no match.
 ## Parts Explorer
 
 A parts grid in place of a report for each question. It is a Desk page, **Parts Explorer** (`/app/parts-explorer`,
-module Hub ERP), and the older **Parts Explorer** Script Report (module Hub ERP, in `hub_erp/report/`), built on
-ERPNext's own Query Report grid (Frappe DataTable), which stays until the page replaces it. The code is in
-`parts_explorer/`: one row builder behind the report and the whitelisted calls (`parts_explorer/api.py`): `get_rows` for
-the report, and `get_page`, `get_columns` and `get_children` for the page's grid, which loads more rows as the user
-scrolls (see "Paged rows"). Both show in the Hub ERP sidebar.
+module Hub ERP). The code is in `parts_explorer/`: one row builder behind the whitelisted calls
+(`parts_explorer/api.py`): `get_page`, `get_columns` and `get_children` for the page's grid, which loads more rows as
+the user scrolls (see "Paged rows"). The page shows in the Hub ERP sidebar. The page replaced a Script Report of the
+same name; the patch `hub_erp.patches.remove_parts_explorer_report` deletes that Report's record on `bench migrate`.
 
 **The page.** `hub_erp/page/parts_explorer/` has Desk's own page head and filter controls (Search, Item Group,
 Warehouse, BOM, Compare with, Show unchanged, Show disabled, and the filters other apps add). Under them is a Vue grid (`public/js/parts_explorer.bundle.js`,
@@ -273,9 +272,8 @@ does not use Frappe UI.
 With a **BOM chosen** the grid lists its lines, and under a line with a sub-BOM, that BOM's lines, at every level, with
 the quantity multiplied down (as ERPNext's BOM Explorer does). Item Group, Search and the filters of other apps keep a line
 that passes, and the rows above it. With **no BOM**, it lists the Items of the Item Group and Search; an Item with a
-default BOM is a *machine* and its BOM column links to that BOM. The report lists at most the site's **Max rows per
-call** (see "Paged rows") and says so when it is cut. With nothing chosen the report lists nothing; the grid's `get_page`
-lists every Item.
+default BOM is a *machine* and its BOM column links to that BOM. With nothing chosen, `get_page` lists every Item,
+a page at a time, at most the site's **Max rows per call** (see "Paged rows") in one call.
 
 **Compare two BOMs.** Choose a BOM, then a second one in **Compare with** (or press **Compare with previous version**
 above the grid). The grid then shows what changed *from* the second BOM *to* the first, in the same columns, with a
@@ -318,18 +316,15 @@ no code here; Customize Form turns one off), Qty, Status, Item Group, UOM, Brand
 All are summed over the warehouse and the warehouses under it. **Status** is the Item list's own rule: Disabled, Expired
 (past `end_of_life`), Template, Variant, else Enabled. **Alternatives** counts the part's ERPNext Item Alternative rows
 (both ways for a two-way pair; a disabled alternative only with Show disabled). **Attachments** counts the files
-attached to the Item, and its image when it is not one of them. **Actions** links to the Item, Item Where Used, Stock
-Ledger, and the Sales Order list filtered to the item and to orders not fully delivered. **BOM** is the sub-BOM of a
+attached to the Item, and its image when it is not one of them. **BOM** is the sub-BOM of a
 line, or the default BOM of a machine, and opens that BOM.
 
-**On-demand rows (the report's call).** `get_rows(filters, on_demand=1)` leaves out what is under a node and sends one `placeholder` row
-("Loading...") in its place; `get_children(node, filters)` returns the rows under a node: a machine's default BOM lines,
+**Rows under a row.** A row that can open sends no rows below it; `get_children(node, filters)` returns the rows under a node: a machine's default BOM lines,
 or a line's sub-BOM lines, then the part's alternatives. A node the user opens shows everything under it: Item Group,
 Search and the filters of other apps choose the top rows only. When a BOM is chosen with one of those filters,
-`on_demand` is not used: the call sends every level, like the report, so a part deep in a sub-BOM is found with the
-lines above it. Each row has a stable `key` (`item:<item>`,
+the page sends every level, so a part deep in a sub-BOM is found with the lines above it. Each row has a stable `key` (`item:<item>`,
 `bom:<BOM>/line:<BOM Item>`, `alt:<parent key>/<item>`), a `kind` (`machine`, `item`, `line`, `alternative`,
-`placeholder`), an `indent` and a `parent_key`. The report itself loads everything at once, with no placeholders.
+`placeholder`), an `indent` and a `parent_key`.
 
 **Paged rows.** `get_page(filters, start, page_length, sort_by, sort_order)` is the call of a grid that loads more
 rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total, next_start, expanded, header, changes, max_page_length}`
@@ -340,7 +335,7 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   are read with `frappe.get_list`, so User Permissions and the Item's role permissions cut both the rows and `total`.
   An Item with a default BOM is a *machine*.
 - **A BOM chosen:** the BOM's own lines. With Item Group, Search or a filter of another app, each top line comes with
-  the matching lines under it (`expanded` is true), as the report does; `total` and `next_start` count top lines. A row
+  the matching lines under it (`expanded` is true); `total` and `next_start` count top lines. A row
   with matching lines under it in such a page has its sub-BOM open, so it opens only to the alternatives of its part:
   its `has_children` is true only for a part with alternatives, and `alternatives_only` is true. Send that to
   `get_children`. A row with no lines under it in the page opens as in any other page.
@@ -354,8 +349,8 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   the alternatives only, because the part's sub-BOM is open in the page already.
 
 `get_page` also answers `stock_warehouse`: the warehouse the stock columns count in, blank for every warehouse, which the page
-shows above the grid. `get_columns()` answers the grid's columns: the report's, with the Change column of a compare first, without its Actions
-column; the grid shows Change only in a compare.
+shows above the grid. `get_columns()` answers the grid's columns, with the Change column of a compare first; the grid shows Change only in a
+compare.
 
 Stock (Stock, Reserved, Back Order, Available, On Order), Alternatives, Attachments and the default BOM are worked out for
 the rows of the page only, with one query of each kind. That is why **the server sorts only by a column of the Item
@@ -370,7 +365,7 @@ sorts the top lines on the server too.
 that. There is no fixed row cap in the code. Each user's own page size is a user setting that the page stores; it can not go
 above this limit.
 
-**Access.** Each call needs read permission on BOM and Item, and on the chosen BOM; the report is for the roles in its
+**Access.** Each call needs read permission on BOM and Item, and on the chosen BOM; the page is for the roles in its
 record (Stock, Purchase and Manufacturing users and managers, and System Manager).
 
 **Filters from other apps.** An app adds a filter with the `hub_erp_parts_filters` hook, a list of dotted paths:
@@ -393,7 +388,7 @@ dyaco_no = DyacoNo()
 hub_erp_parts_filters = ["acme_custom.parts.number_filter.dyaco_no"]
 ```
 
-`hub_erp`'s `extend_bootinfo` puts the field list in `frappe.boot.hub_erp_parts_filters`, and the report and the page show a filter box
+`hub_erp`'s `extend_bootinfo` puts the field list in `frappe.boot.hub_erp_parts_filters`, and the page shows a filter box
 for each. A line shows when `matches` is true for the typed value; a blank box leaves the filter off. The filter works on
 BOM lines, so it needs a BOM chosen: without one, the grid says so.
 

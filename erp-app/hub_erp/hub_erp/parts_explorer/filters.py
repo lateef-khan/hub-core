@@ -5,7 +5,7 @@ An app adds a filter with the `hub_erp_parts_filters` hook: a list of dotted pat
 `fieldname`, a `label`, a `fieldtype` (and `options` for a Link or a Select), and a method
 `matches(line, value) -> bool`. `line` is the BOM Item row as a dict, every field, custom ones too. A BOM line
 shows only when `matches` is true for the value the user typed; a blank value leaves the filter off. The filter
-works on BOM lines, so it needs a BOM chosen. The report and the picker dialog show the filter from the list that
+works on BOM lines, so it needs a BOM chosen. The page and the picker dialog show the filter from the list that
 `extend_boot` puts in `frappe.boot.hub_erp_parts_filters`.
 """
 

@@ -70,6 +70,6 @@ class Row:
 	previous: dict[str, Any] = field(default_factory=dict)
 
 	def to_dict(self) -> dict:
-		"""The row as the report and the API send it. The row's own fields win over a BOM Item field of the same name."""
+		"""The row as the API sends it. The row's own fields win over a BOM Item field of the same name."""
 		own = {f.name: getattr(self, f.name) for f in fields(self) if f.name != "line_values"}
 		return {**self.line_values, **own}

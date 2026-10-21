@@ -71,12 +71,12 @@ def test_a_link_column_keeps_its_options():
 	assert found[0]["options"] == "Supplier"
 
 
-def test_the_columns_run_item_name_the_list_view_fields_then_the_numbers_and_end_with_actions():
+def test_the_columns_run_item_name_the_list_view_fields_then_the_numbers():
 	fields = [
 		{"fieldname": "dyaco_no", "label": "Dyaco No.", "fieldtype": "Data", "options": None},
 		{"fieldname": "rate", "label": "Rate", "fieldtype": "Currency", "options": None},
 	]
-	names = [c["fieldname"] for c in module.report_columns(fields)]
+	names = [c["fieldname"] for c in module.grid_columns(fields)]
 	assert names == [
 		"item_code",
 		"item_name",
@@ -95,18 +95,17 @@ def test_the_columns_run_item_name_the_list_view_fields_then_the_numbers_and_end
 		"attachments",
 		"bom",
 		"rate",
-		"actions",
 	]
 
 
 def test_a_list_view_field_named_like_one_of_the_grids_own_columns_does_not_repeat_it():
 	fields = [{"fieldname": "stock", "label": "Stock", "fieldtype": "Float", "options": None}]
-	names = [c["fieldname"] for c in module.report_columns(fields)]
+	names = [c["fieldname"] for c in module.grid_columns(fields)]
 	assert names.count("stock") == 1
 
 
 def test_a_compare_puts_the_change_column_first_and_a_plain_grid_has_none():
-	names = [c["fieldname"] for c in module.report_columns([])]
+	names = [c["fieldname"] for c in module.grid_columns([])]
 	assert "change" not in names
-	compare = [c["fieldname"] for c in module.report_columns([], compare=True)]
+	compare = [c["fieldname"] for c in module.grid_columns([], compare=True)]
 	assert compare == ["change", *names]
