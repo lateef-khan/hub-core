@@ -5,8 +5,9 @@
 #   test-site.sh start <name> [app...]    a new, separate site from the snapshot (a few minutes)
 #   test-site.sh bench <name> <args...>   run `bench --site erp <args>` in that site
 #   test-site.sh stop <name>              delete exactly that site's containers, volumes, network, image
+#   test-site.sh tunnel <name>            reopen the tunnel to a site on TEST_SITE_DOCKER_HOST
 #
-# See README.md. Needs docker (with compose), jq, tar and gzip.
+# See README.md. Needs docker (with compose), jq, tar and gzip (and ssh, with TEST_SITE_DOCKER_HOST).
 set -Eeuo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -21,6 +22,17 @@ cache="${TEST_SITE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/hub-core-test-site}"
 
 die() { echo "$*" >&2; exit 1; }
 say() { echo "== $*"; }
+
+# TEST_SITE_DOCKER_HOST=ssh://<host> gives this script's docker calls to Docker on <host>. Only this
+# script's own processes see DOCKER_HOST: the caller's shell and docker context stay as they are.
+# Empty or unset: nothing changes.
+REMOTE=
+if [ -n "${TEST_SITE_DOCKER_HOST:-}" ]; then
+    [[ "$TEST_SITE_DOCKER_HOST" == ssh://?* ]] || die "TEST_SITE_DOCKER_HOST must look like ssh://[user@]host[:port]."
+    REMOTE=1
+    unset DOCKER_CONTEXT
+    export DOCKER_HOST="$TEST_SITE_DOCKER_HOST"
+fi
 
 # One match of a glob (the ops kit's folders are named by copier expressions).
 one() {
@@ -111,6 +123,42 @@ wait_for_site() { # <name> <image>
         sleep 1
     done
     die "ERPNext never answered. Look at: docker logs $1-backend-1"
+}
+
+# A site on another machine has its web port on 127.0.0.1 of that machine. The tunnel makes the same
+# port answer here. ssh keeps it as a control master with its own socket, so `stop` closes exactly
+# that tunnel, and nothing else, with `ssh -O exit`. The socket's name holds the site and the host.
+tunnel_ssh() { # <ssh args...>: ssh to the Docker host (the ssh:// URL, minus any path)
+    local dest="${DOCKER_HOST#ssh://}"
+    ssh -o BatchMode=yes -S "$TUNNEL_SOCKET" "$@" "ssh://${dest%%/*}"
+}
+
+tunnel_init() { # <name>: sets TUNNEL_SOCKET
+    local dir="${XDG_RUNTIME_DIR:-/tmp}/hubcore-test-site-tunnels-$(id -u)"
+    mkdir -p -m 700 "$dir"
+    TUNNEL_SOCKET="$dir/$1.$(printf '%s' "$DOCKER_HOST" | cksum | cut -d' ' -f1).sock"
+}
+
+site_port() { # <name>: the web port Docker chose, on the Docker host
+    docker port "$1-frontend-1" 8080 | head -n 1 | sed 's/.*://'
+}
+
+tunnel_open() { # <name> <port>
+    [ -n "$REMOTE" ] || return 0
+    tunnel_init "$1"
+    if tunnel_ssh -O check 2>/dev/null; then
+        return 0
+    fi
+    rm -f "$TUNNEL_SOCKET" # a dead one: ssh would run without the control master if the file was there
+    tunnel_ssh -f -N -M -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L "127.0.0.1:$2:127.0.0.1:$2" \
+        || die "Cannot open the tunnel from 127.0.0.1:$2 to the Docker host. Is the port free here? Retry: $0 tunnel $1"
+}
+
+tunnel_close() { # <name>
+    [ -n "$REMOTE" ] || return 0
+    tunnel_init "$1"
+    tunnel_ssh -O exit 2>/dev/null || true
+    rm -f "$TUNNEL_SOCKET"
 }
 
 cmd_snapshot() {
@@ -246,15 +294,29 @@ $clash"
 
     local port
     port="$(site_compose "$name" "$image" port frontend 8080 | sed 's/.*://')"
+    tunnel_open "$name" "$port"
     cat <<MSG
 
 Site $name is ready in $((SECONDS - started)) s.
   URL:        http://127.0.0.1:$port/login   (user Administrator, password $ADMIN_PASSWORD)
   Apps:       erpnext${APP_NAMES[*]:+ ${APP_NAMES[*]}}
   Run bench:  $0 bench $name <bench command>      e.g. $0 bench $name list-apps
-              (same as: docker exec -w $BENCH_DIR $name-backend-1 bench --site $SITE <bench command>)
+              (same as: ${REMOTE:+DOCKER_HOST=$DOCKER_HOST }docker exec -w $BENCH_DIR $name-backend-1 bench --site $SITE <bench command>)
   Delete it:  $0 stop $name
 MSG
+    [ -z "$REMOTE" ] || echo "  Tunnel:     127.0.0.1:$port here -> the Docker host; reopen it with $0 tunnel $name; stop closes it"
+}
+
+cmd_tunnel() {
+    local name="${1:-}"
+    check_name "$name"
+    [ -n "$REMOTE" ] || die "tunnel is for a site on another machine. Set TEST_SITE_DOCKER_HOST=ssh://<host>."
+    [ -n "$(labelled ps "$name")" ] || die "No test site named $name."
+    local port
+    port="$(site_port "$name")"
+    [ -n "$port" ] || die "The site $name has no web port. Is it running?"
+    tunnel_open "$name" "$port"
+    echo "Tunnel open: http://127.0.0.1:$port/login"
 }
 
 cmd_bench() {
@@ -270,6 +332,7 @@ cmd_bench() {
 cmd_stop() {
     local name="${1:-}"
     check_name "$name"
+    tunnel_close "$name"
     if [ -z "$(labelled ps "$name")$(labelled network "$name")$(labelled volume "$name")$(labelled image "$name")" ]; then
         echo "No test site named $name. Nothing to delete."
         return 0
@@ -283,5 +346,6 @@ case "${1:-}" in
     start) shift; cmd_start "$@" ;;
     bench) shift; cmd_bench "$@" ;;
     stop) shift; cmd_stop "$@" ;;
-    *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    tunnel) shift; cmd_tunnel "$@" ;;
+    *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
