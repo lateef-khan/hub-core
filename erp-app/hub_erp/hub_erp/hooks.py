@@ -125,7 +125,12 @@ doc_events = {
 		"on_update": "hub_erp.service.visits.on_task_update",
 	},
 	"Timesheet": {"before_validate": "hub_erp.service.visits.default_billable"},
-	"*": {"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit"},
+	"*": {
+		"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit",
+		# After Frappe's own attach hook, and before the Version is written: the Exploded View puts back the Drawing (PDF)
+		# it hid from that hook.
+		"on_update": "hub_erp.hub_erp.doctype.exploded_view.exploded_view.show_drawing",
+	},
 }
 
 # The desk's "Cancel All" dialog of a Delivery Note or Sales Invoice leaves out the Warranty Coverage it made: a
