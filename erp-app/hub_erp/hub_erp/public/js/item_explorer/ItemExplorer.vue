@@ -538,7 +538,7 @@ defineExpose({ query });
 	min-height: 320px;
 	overflow: auto;
 	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius-md);
+	border-radius: var(--radius);
 	background: var(--fg-color);
 }
 .pe-table {

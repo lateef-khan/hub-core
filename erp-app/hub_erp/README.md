@@ -775,8 +775,10 @@ private file works.
 **Mounting it elsewhere.** `frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"])`, then
 `hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale})`, where `view` is the answer of
 `get_view` and `partInfo(itemCodes)` a promise of `get_part_info`'s answer. It returns `select(callout)`, `reset()`, `camera()`,
-`refreshActions()`, `whenReady` and `destroy()`. The option `onSelect(callout|null)` says when the selection changes. The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the panel; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The style takes every colour, radius and shadow from the site's theme variables
-(`--primary`, `--fg-color`, `--border-color`, `--text-muted`, `--card-border-radius` and so on), so a theme restyles it.
+`refreshActions()`, `whenReady` and `destroy()`. The option `onSelect(callout|null)` says when the selection changes. The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the panel; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The buttons are Desk's own (`btn btn-default`, `btn btn-primary`)
+and the stock is Desk's `indicator-pill` (`In stock: <qty>`, `Out of stock`). The rest of the style takes every colour, radius
+and shadow from the site's theme variables (`--primary`, `--fg-color`, `--border-color`, `--text-muted`, and Frappe 16's
+`--radius-sm`, `--radius`, `--radius-lg`), so a theme restyles it.
 
 **Speed** (the GT85-YT101 drawing: one A3 page, 54,867 paths, 342 callouts; headless Chrome, no GPU, on a busy build machine): a
 move takes 59 to 66 frames over 1.1 s, a median frame of 16.7 ms and a worst frame of 17 to 67 ms (one slow frame, on the first move);
