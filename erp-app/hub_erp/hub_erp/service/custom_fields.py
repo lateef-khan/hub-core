@@ -10,7 +10,8 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
 - Sales Invoice Item `covers_serial_no`: the unit a plan line covers.
 - Support Settings `warranty_starts_on`: Delivery date or Invoice date (`settings.py`).
 - Company `warranty_expense_account`: where the cost of free parts goes (`billing.set_warranty_expense_account`).
-- Issue `serial_no`, `item_code`: the unit a customer reports on (`claims.py`).
+- Issue `serial_no`, `item_code`: the unit a customer reports on (`claims.py`). `conversation_url`: the link to the
+  chat or call the case came from; the form has an "Open chat" button for it.
 - Warranty Claim `issue`, `sales_order`: the Issue it serves and the Sales Order that bills it. `parts_covered`,
   `labor_covered`: what the unit's coverage says, a person's to change. `parts`: the Warranty Claim Part rows.
 - Serial No `installed_at`, `installation_date`, `installation_note`: where and when the unit was installed,
@@ -182,6 +183,14 @@ def issue_fields() -> list[dict]:
 			"label": "Item Code",
 			"fetch_from": "serial_no.item_code",
 			"read_only": 1,
+		},
+		{
+			"fieldname": "conversation_url",
+			"fieldtype": "Data",
+			"options": "URL",
+			"label": "Conversation",
+			"description": "The link to the chat or call this case came from. The AI agent fills it when it opens "
+			"the Issue; the form's Open chat button opens it.",
 		},
 	]
 

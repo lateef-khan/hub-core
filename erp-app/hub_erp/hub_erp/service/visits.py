@@ -2,14 +2,16 @@
 """The visit: a technician's trip to a unit is ERPNext's Task, so one calendar, one assignment and one timesheet path
 serve every kind of field work.
 
-- "Task" on a Warranty Claim (`make_task`) opens a visit with the claim's customer, address, unit, territory and text,
-  under the Project named in Support Settings (`field_service_project`). A claim can have many visits.
+- "Service visit" on a Warranty Claim (`make_task`) opens a visit with the claim's customer, address, unit, territory and text,
+  under the Project named in Support Settings (`field_service_project`). A claim can have many visits. A claim
+  with no address or territory gives the visit the customer's primary address and territory (`customer_place`).
 - "Task" on a submitted Maintenance Schedule (`make_task_from_schedule`) opens a planned visit for one of its
   pending rows, dated on the row. ERPNext's own "Maintenance Visit" buttons stay.
 - A Task moves what it serves when its status, completion status or link changes (`on_task_update`), as ERPNext's
   Maintenance Visit does when it is submitted:
   - the Warranty Claim: Working, or Completed and Partially Completed, is Work In Progress; Completed and Fully
-    Completed is Closed, with the date, the user who closed it and the Task's Work Done; Cancelled changes nothing;
+    Completed is Closed, with the date, the user who closed it and the Task's Work Done, and its Issue is Resolved
+    when this was the Issue's last open claim (`claims.resolve_issue_of`); Cancelled changes nothing;
   - the Maintenance Schedule row: Completed takes the Task's Completion Status and the Completed On date; a Task
     that leaves Completed puts the row back to Pending.
 - A Completed visit whose Work Done or Completed On is corrected moves no status (`refresh_result`): the row takes
@@ -25,6 +27,7 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, now_datetime, today
 
+from hub_erp.service import claims
 from hub_erp.service.settings import field_service_project
 
 TASK = "Task"
@@ -57,6 +60,7 @@ def make_task(source_name: str, target_doc=None):
 	frappe.has_permission(TASK, "create", throw=True)
 	if claim.status == CANCELLED:
 		frappe.throw(_("{0} is Cancelled.").format(claim.name))
+	address, territory = customer_place(claim.customer, claim.customer_address, claim.territory)
 	task = frappe.new_doc(TASK)
 	task.update(
 		{
@@ -67,13 +71,24 @@ def make_task(source_name: str, target_doc=None):
 			"issue": claim.get("issue"),
 			"warranty_claim": claim.name,
 			"customer": claim.customer,
-			"service_address": claim.customer_address,
+			"service_address": address,
 			"serial_no": claim.serial_no,
 			"item_code": claim.item_code,
-			"territory": claim.territory,
+			"territory": territory,
 		}
 	)
 	return task
+
+
+def customer_place(customer: str | None, address: str | None, territory: str | None) -> tuple:
+	"""The visit's address and territory: the ones given, else the customer's primary address and territory. The
+	claim made from an Issue has neither, so a visit would start with no place to go to."""
+	if customer and not (address and territory):
+		primary, home = frappe.db.get_value(
+			"Customer", customer, ["customer_primary_address", "territory"]
+		) or (None, None)
+		return address or primary, territory or home
+	return address, territory
 
 
 @frappe.whitelist()
@@ -100,6 +115,7 @@ def make_task_from_schedule(source_name: str, row: str):
 			_("Row {0} of {1} already has the open Task {2}.").format(detail.idx, schedule.name, open_task)
 		)
 	serials = [serial for serial in (detail.serial_no or "").split("\n") if serial.strip()]
+	address, territory = customer_place(schedule.customer, schedule.customer_address, schedule.territory)
 	task = frappe.new_doc(TASK)
 	task.update(
 		{
@@ -108,10 +124,10 @@ def make_task_from_schedule(source_name: str, row: str):
 			"company": schedule.company,
 			"maintenance_schedule_detail": detail.name,
 			"customer": schedule.customer,
-			"service_address": schedule.customer_address,
+			"service_address": address,
 			"serial_no": serials[0].strip() if len(serials) == 1 else None,
 			"item_code": detail.item_code,
-			"territory": schedule.territory,
+			"territory": territory,
 			"exp_start_date": detail.scheduled_date,
 		}
 	)
@@ -181,6 +197,8 @@ def update_claim(task) -> None:
 	if status == CLOSED and values["status"] == WORK_IN_PROGRESS:
 		values.update(resolution_date=None, resolved_by=None, resolution_details=None)
 	frappe.db.set_value(WARRANTY_CLAIM, task.warranty_claim, values)
+	if values["status"] == CLOSED:
+		claims.resolve_issue_of(task.warranty_claim)
 
 
 def update_schedule_row(task) -> None:

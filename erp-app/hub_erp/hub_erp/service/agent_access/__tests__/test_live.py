@@ -30,6 +30,7 @@ from frappe.utils import add_days, nowdate
 from hub_erp.service.agent_access import workflows
 from hub_erp.service.agent_access.apply import apply_agent_access
 from hub_erp.service.agent_access.rights import ROLE, USER
+from hub_erp.service.patches import let_people_accept_their_own_review as patch
 
 COMPANY = "Test Company"
 PERSON = "ag-person@example.com"
@@ -199,17 +200,50 @@ class TestAgentAccessLive(IntegrationTestCase):
 					doc.save()
 			assert state_of(doc) == "Proposed", doc.doctype
 
-	def test_a_person_accepts_the_agents_draft_but_not_one_they_made_themselves(self):
+	def test_a_person_accepts_the_agents_draft_and_the_one_they_made_themselves(self):
 		with as_user(USER):
 			drafted = claim().insert()
 		with as_user(PERSON):
 			own = claim().insert()
-			with self.assertRaises(frappe.ValidationError):
-				apply_workflow(own, "Approve")
-			assert apply_workflow(drafted, "Approve").workflow_state == "Open"
-		with as_user(OTHER_PERSON):
 			assert apply_workflow(own, "Approve").workflow_state == "Open"
-		assert state_of(own) == "Open"
+			assert apply_workflow(drafted, "Approve").workflow_state == "Open"
+		assert state_of(own) == "Open" and state_of(drafted) == "Open"
+
+	def test_a_task_a_person_made_is_accepted_by_the_same_person(self):
+		with as_user(PERSON):
+			own = frappe.get_doc({"doctype": "Task", "subject": "Look at the belt"}).insert()
+			assert apply_workflow(own, "Approve").workflow_state == "Scheduled"
+
+	def test_the_workflows_let_people_accept_their_own_and_leave_the_status_to_the_title(self):
+		for document_type in ("Warranty Claim", "Task"):
+			workflow = frappe.get_doc("Workflow", f"{document_type} Review")
+			assert workflow.override_status == 1
+			assert {row.allow_self_approval for row in workflow.transitions} == {1}
+
+	def test_the_patch_brings_an_older_workflow_to_the_same_and_leaves_other_workflows_alone(self):
+		for document_type in ("Warranty Claim", "Task"):
+			name = f"{document_type} Review"
+			frappe.db.set_value("Workflow", name, "override_status", 0)
+			frappe.db.set_value("Workflow Transition", {"parent": name}, "allow_self_approval", 0)
+		frappe.clear_cache()
+		with as_user(PERSON):
+			own = claim().insert()
+			with self.assertRaises(frappe.ValidationError):
+				apply_workflow(own, "Approve")  # the old behaviour: the maker is refused
+		patch.execute()
+		frappe.clear_cache()
+		for document_type in ("Warranty Claim", "Task"):
+			workflow = frappe.get_doc("Workflow", f"{document_type} Review")
+			assert workflow.override_status == 1
+			assert {row.allow_self_approval for row in workflow.transitions} == {1}
+		with as_user(PERSON):
+			assert (
+				apply_workflow(frappe.get_doc("Warranty Claim", own.name), "Approve").workflow_state == "Open"
+			)
+		with as_user(USER):
+			agent_draft = claim().insert()
+			with self.assertRaises(WorkflowTransitionError):
+				apply_workflow(agent_draft, "Approve")
 
 	def test_the_agent_cannot_edit_an_accepted_claim_but_a_person_can(self):
 		with as_user(USER):

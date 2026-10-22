@@ -44,7 +44,7 @@ copies it from a files-only image at build time.
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
-| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
+| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, six shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
@@ -1203,10 +1203,17 @@ a Workflow ("Warranty Claim Review", "Task Review"):
 
 - Every new record starts in **Proposed**. Only a person's role moves it on: Maintenance User or Support
   Team for a claim (to **Open**), Projects User for a Task (to **Scheduled**). The agent has none of them.
-- The transitions have **Allow Self Approval** off, so whoever made a record does not accept it with the
-  Approve button. This holds for a person too: a second person accepts the first one's claim, or the company
-  ticks Allow Self Approval in the Workflow.
-- ERPNext's own `status` fields are not touched. A state sets no `status`.
+- The transitions have **Allow Self Approval** on, so a person who made a record accepts it with the Approve
+  button. The gate is the role, not who typed the record: the agent has none of those roles, so it can never
+  accept a draft, its own or any other. A company that wants two people on every claim unticks Allow Self
+  Approval in the Workflow. (A site made before this had it off: the patch
+  `hub_erp.service.patches.let_people_accept_their_own_review` turns it on once, in the two Workflows this app
+  made, and leaves any other Workflow alone.)
+- ERPNext's own `status` fields are not touched. A state sets no `status`. The Workflow has **Don't Override
+  Status** on, so a list and a form show the real status (Open, Work In Progress, Closed) and not the state.
+  "Proposed" shows only while a draft waits: the state is Proposed and the status is still Open
+  (`public/js/warranty_claim_list.js` and `task_list.js`, in `doctype_list_js`). A claim a visit closed never
+  reads "Proposed".
 - A record that was there before the Workflow starts in the accepted state, not in Proposed.
 - The Workflows are setup data: made once for a DocType that has none, and not put back after a company
   changes them. A DocType that already has a Workflow keeps it, and the agent is then only as limited as that
@@ -1231,7 +1238,8 @@ row. A DocType that already tracks changes, or that has a Property Setter for it
 
 **Checking it on a site.** `service/agent_access/__tests__/test_live.py` signs in as the agent and checks that
 it drafts, cannot submit, cancel or delete, cannot move a claim or a Task out of "Proposed", cannot edit an
-accepted claim or a submitted record, and that people can do each of those. It is skipped where Frappe is not
+accepted claim or a submitted record, and that people can do each of those, a person included accepting the claim
+or Task they made themselves. It is skipped where Frappe is not
 installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site erp set-config allow_tests true`,
 then `bench --site erp run-tests --module hub_erp.service.agent_access.__tests__.test_live`.
 
@@ -1816,7 +1824,7 @@ Desk (Chatwoot) stays where the conversation is.
 
 | Where | Field | Is |
 | --- | --- | --- |
-| Issue, after `issue_type` | `serial_no` (Link Serial No), `item_code` (Link Item, read-only: the unit's product) | The unit the customer reports on |
+| Issue, after `issue_type` | `serial_no` (Link Serial No), `item_code` (Link Item, read-only: the unit's product), `conversation_url` (Data, URL) | The unit the customer reports on, and the link to the chat or call the case came from (see "Service: the case screen") |
 | Warranty Claim, after `customer` | `issue` (Link Issue), `sales_order` (Link Sales Order) | The report this claim serves, and the order that bills it (a saved Sales Order made from the claim fills it; see "Service: parts and billing"). Neither is needed: a claim can start without an Issue |
 | Warranty Claim, after `amc_expiry_date` | `parts_covered`, `labor_covered` (Check) | What the unit's coverage says, a person's to change |
 | Warranty Claim, after those | `parts` (Table of **Warranty Claim Part**) | The parts to add to the unit or take out of it |
@@ -1947,8 +1955,8 @@ The visit's window is the Task's own `exp_start_date` and `exp_end_date`; its ti
 
 **Make a visit**
 
-- **Warranty Claim**: Create > **Task** on a saved claim that is not Closed or Cancelled (`visits.make_task`; the server refuses a Cancelled claim). It opens a Task with
-  the claim's customer, address, unit, territory, Issue and complaint, under `field_service_project`. A claim can have many visits.
+- **Warranty Claim**: Create > **Service visit** on a saved claim that is not Closed or Cancelled (`visits.make_task`; the server refuses a Cancelled claim). It opens a Task with
+  the claim's customer, address, unit, territory, Issue and complaint, under `field_service_project`. A claim that has no address or territory (the one made from an Issue has neither) gives the visit the customer's primary address and territory (`visits.customer_place`); a claim's own value wins. ERPNext's own **Maintenance Visit** button stays beside it, and the Issue's Create > Task is ERPNext's own. A claim can have many visits.
   The claim's **Connections** list them. A part row's `task` can name only a visit of this claim.
 - **Maintenance Schedule**: Create > **Task** on a submitted schedule that still has a Pending row asks which row, then opens a
   planned visit for it (`visits.make_task_from_schedule`), dated on the row's scheduled date. A row has one open Task at a time,
@@ -1963,7 +1971,7 @@ status or one of the two links changed):
 | --- | --- |
 | Working | Work In Progress |
 | Completed, Partially Completed | Work In Progress |
-| Completed, Fully Completed | Closed, with `resolution_date` (now), `resolved_by` (the Task's Completed By, else the user who saved) and `resolution_details` (the Task's Work Done) |
+| Completed, Fully Completed | Closed, with `resolution_date` (now), `resolved_by` (the Task's Completed By, else the user who saved) and `resolution_details` (the Task's Work Done) The claim's Issue then becomes Resolved when this was its last open claim (see "Service: the case screen") |
 | Any other status, Cancelled included | No change |
 
 A claim that was Closed and goes back to Work In Progress loses its three resolution fields. A Cancelled claim is not touched. The
@@ -2166,6 +2174,49 @@ is found once its contact is its primary contact.
 **Checking it on a site.** `service/desk/__tests__/test_live_front_door.py`: start a test site
 (`erp-app/test-site/test-site.sh start <name> erp-app/hub_erp`), then
 `bench --site erp run-tests --module hub_erp.service.desk.__tests__.test_live_front_door`.
+
+## Service: the case screen
+
+The agent's screen for one customer's report: the strip that shows who the customer is, what they own and what is open; a unit
+picker that offers only their units; the link to the chat; an Issue that closes itself when its work is done; and a title that
+tells the truth. No ERPNext field is hidden or changed.
+
+- **Customer at a glance.** A strip on the **Issue** form (in its dashboard, above the fields) and on the **Customer** form (at the top
+  of the Details tab, since a tabbed form keeps its dashboard in the Connections tab). Three columns, in Desk's own classes:
+  *Contact* (phone, email, address), *Units* (each unit of the customer with a green "Parts until ..." and "Labor until ..." pill, orange
+  once ended, gray when never covered, and "This case" on the unit of the Issue) and *Cases* (the open Issues, the latest finished
+  ones muted, and the counts of open claims, visits and returns). `public/js/customer_glance.js`, `customer.js` and `issue.js`.
+- **One call, for any screen.** The strip reads `hub_erp.service.customer_summary.get(customer)` (whitelisted, one request). A page
+  for the customer can call the same function, so the coverage of a unit and the list of open work have one source. It returns:
+
+  | Key | Is |
+  | --- | --- |
+  | `customer` | `name`, `customer_name`, `phone`, `email`, `address`, `territory`. From the Customer's own copies, else its primary Contact and Address |
+  | `units` | Each Serial No of the customer: `serial_no`, `item_code`, `item_name`, `installed_at`, `installation_date`, `parts_covered`, `labor_covered` (0 or 1), `parts_covered_until`, `labor_covered_until` (ISO date or none). The coverage is `coverage.resolve_many`, the rule every screen asks, for all units at once |
+  | `issues` | The open Issues (up to 20), then the latest 5 finished ones. `open` says which. `name`, `subject`, `status`, `serial_no`, `opening_date`, `modified` |
+  | `claims`, `rmas`, `visits` | The customer's open Warranty Claims, RMAs and visit Tasks (up to 20 each; a visit is a Task that serves a claim) |
+  | `hidden` | The DocTypes the caller may not read. Each is read with the caller's own rights (`frappe.get_list`, `has_permission`), so a part they may not read is empty and named here, and a screen can say so rather than show a false zero. Support Team alone cannot read Customer or Serial No in ERPNext, so it sees less; give the people at the case screen Stock User too |
+
+- **Serial No picker.** The Issue's Serial No offers only the units whose `customer` is the Issue's customer (`Serial No.customer`, which the
+  delivery and `coverage.restamp` keep). With no customer yet, it offers every unit.
+- **Conversation.** The Issue's custom field `conversation_url` (Data, URL) holds the link to the chat or call the case came from. The AI
+  agent fills it when it opens the Issue. The form shows an **Open chat** button for it (a web address only; it opens in a new tab).
+- **The Issue closes with its work.** When a claim becomes Closed, and no other claim of its Issue is still open (not Closed and not
+  Cancelled), the Issue becomes **Resolved** (`claims.resolve_issue_of`), with an Info comment on the Issue that names the claim. ERPNext closes
+  a Resolved Issue itself after the days in Support Settings. It runs when a visit closes the claim and when a person sets the claim to Closed in its
+  form. An Issue that is already Resolved or Closed stays, and a Closed claim that is saved again without a new status does not resolve an Issue
+  that someone reopened. The Issue is saved with the system's rights: the technician who completes a visit may not edit Issues.
+- **A person accepts their own claim or visit.** The review Workflows of Warranty Claim and Task allow self approval (see "Agent access"), so the
+  Approve button works for the person who made the record. The agent has none of the roles that approve, so its drafts stay for a person.
+- **The title is the real status.** The Workflows do not override the status, so a Warranty Claim reads Open, Work In Progress, Closed or Cancelled, and a
+  Task keeps ERPNext's own words. A draft that still waits reads **Proposed** (state Proposed, status Open), in the list and on the form. A claim that a
+  visit closed before anyone accepted it reads Closed, not Proposed.
+- **A visit starts with a place.** Create > **Service visit** on a claim gives the visit the claim's address and territory, else the customer's primary
+  address and territory (see "Service: the visit"). A planned visit from a Maintenance Schedule does the same.
+
+**Checking it.** `service/__tests__/test_customer_summary.py`, `test_claims.py` and `test_visits.py` check the logic with Frappe mocked. The Desk
+scripts are checked with vitest (`public/js/__tests__/`, run through `node:vm`, so a test reads the file that ships; `npm test`). `service/__tests__/test_live_case_screen.py`
+and `service/agent_access/__tests__/test_live.py` check the call, the Issue that resolves, the visit address and the self-approving Workflow on a test site.
 
 ## Run the front door
 

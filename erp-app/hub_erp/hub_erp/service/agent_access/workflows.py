@@ -3,11 +3,14 @@
 
 A record that cannot be submitted has no Submit for the agent to be refused, so it gets a Workflow. Every new
 record starts in "Proposed", and only a person's role can move it out (Frappe checks the transition's role on
-every save and on `apply_workflow`). The agent has none of those roles. Transitions do not allow self
-approval, so whoever made a record is not the one who accepts it.
+every save and on `apply_workflow`). The agent has none of those roles, so it can never accept a record, its
+own or anyone's. Transitions allow self approval, so a person who made a record can accept it: the gate is the
+role, not who typed it.
 
 ERPNext's own `status` fields are not touched: a state sets no `status`, and each state names only the roles
-that edit in it (Workflow "Only Allow Edit For", which the edit guard enforces for the agent).
+that edit in it (Workflow "Only Allow Edit For", which the edit guard enforces for the agent). The Workflow does
+not override the status either (`override_status`), so a list and a form show the real status; the screens say
+"Proposed" only while a draft waits (`warranty_claim_list.js`, `task_list.js`).
 
 The Workflows are setup data, made once for a DocType that has none. A company changes them in the Workflow
 form, and a second run does not put them back. One that already has a Workflow of its own keeps it.
@@ -63,7 +66,7 @@ def make_workflow(spec: ReviewWorkflow) -> None:
 			"document_type": spec.document_type,
 			"is_active": 1,
 			"workflow_state_field": STATE_FIELD,
-			"override_status": 0,
+			"override_status": 1,
 			"send_email_alert": 0,
 			"states": [
 				{"state": state, "doc_status": "0", "allow_edit": role}
@@ -76,7 +79,7 @@ def make_workflow(spec: ReviewWorkflow) -> None:
 					"action": ACTION,
 					"next_state": spec.accepted_state,
 					"allowed": role,
-					"allow_self_approval": 0,
+					"allow_self_approval": 1,
 				}
 				for role in spec.reviewers
 			],
