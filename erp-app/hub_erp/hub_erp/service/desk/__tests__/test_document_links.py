@@ -44,14 +44,3 @@ def test_only_the_missing_link_is_added(site):
 
 	assert module.apply_document_links() == ["Customer: Task"]
 
-
-def test_the_units_of_a_return_are_reached_through_the_table_of_the_return():
-	link = module.Connection("RMA Item", "serial_no", parent_doctype="RMA", table_fieldname="items")
-
-	assert module.row(link) == {
-		"link_doctype": "RMA Item",
-		"link_fieldname": "serial_no",
-		"is_child_table": 1,
-		"parent_doctype": "RMA",
-		"table_fieldname": "items",
-	}

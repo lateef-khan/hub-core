@@ -17,13 +17,11 @@ DOC_TYPE_LINK = "DocType Link"
 
 
 class Connection(NamedTuple):
-	"""A document that links to the DocType: `link_doctype` has the field `link_fieldname` that holds the link. A
-	line of a table (`table_fieldname` of `parent_doctype`) is reached through its parent."""
+	"""A document that links to the DocType: `link_doctype` has the field `link_fieldname` that holds the link. The
+	field may be on a line of one of its tables, as `serial_no` is on the RMA Item lines of an RMA."""
 
 	link_doctype: str
 	link_fieldname: str
-	parent_doctype: str | None = None
-	table_fieldname: str | None = None
 
 
 CONNECTIONS: dict[str, tuple[Connection, ...]] = {
@@ -38,7 +36,7 @@ CONNECTIONS: dict[str, tuple[Connection, ...]] = {
 		Connection("Warranty Claim", "serial_no"),
 		Connection("Task", "serial_no"),
 		Connection("Warranty Coverage", "serial_no"),
-		Connection("RMA Item", "serial_no", parent_doctype="RMA", table_fieldname="items"),
+		Connection("RMA", "serial_no"),
 	),
 }
 
@@ -73,16 +71,13 @@ def add_links(doctype: str, connections: list[Connection]) -> None:
 	form.doc_type = doctype
 	form.fetch_to_customize()
 	for connection in connections:
-		form.append("links", {**row(connection), "custom": 1, "group": GROUP})
+		form.append(
+			"links",
+			{
+				"link_doctype": connection.link_doctype,
+				"link_fieldname": connection.link_fieldname,
+				"custom": 1,
+				"group": GROUP,
+			},
+		)
 	form.save_customization()
-
-
-def row(connection: Connection) -> dict:
-	values = {"link_doctype": connection.link_doctype, "link_fieldname": connection.link_fieldname}
-	if connection.table_fieldname:
-		values |= {
-			"is_child_table": 1,
-			"parent_doctype": connection.parent_doctype,
-			"table_fieldname": connection.table_fieldname,
-		}
-	return values

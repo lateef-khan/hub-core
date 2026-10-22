@@ -62,6 +62,8 @@ def make_masters():
 				"customer": CUSTOMER,
 			}
 		).insert()
+	if not frappe.db.exists("RMA Type", "Repair"):
+		frappe.get_doc({"doctype": "RMA Type", "rma_type": "Repair", "outcome": "Repair"}).insert()
 
 
 def connections(doctype, name):
@@ -112,9 +114,18 @@ class TestFrontDoorLive(IntegrationTestCase):
 		frappe.get_doc(
 			{"doctype": "Issue", "subject": "Belt slips", "customer": CUSTOMER, "serial_no": UNIT}
 		).insert()
+		frappe.get_doc(
+			{
+				"doctype": "RMA",
+				"customer": CUSTOMER,
+				"company": COMPANY,
+				"items": [{"serial_no": UNIT, "rma_type": "Repair"}],
+			}
+		).insert()
 		unit = connections("Serial No", UNIT)
 		self.assertEqual(unit["Issue"], 1)
-		self.assertTrue({"Warranty Claim", "Task", "Warranty Coverage", "RMA"} <= unit.keys())
+		self.assertEqual(unit["RMA"], 1)
+		self.assertTrue({"Warranty Claim", "Task", "Warranty Coverage"} <= unit.keys())
 
 	def test_the_visit_sections_are_in_the_first_tab_of_the_task(self):
 		fieldnames = [df.fieldname for df in frappe.get_meta("Task").fields]
