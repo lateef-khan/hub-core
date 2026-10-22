@@ -28,7 +28,6 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, flt, now_datetime
 
 from hub_erp.service import billing
-from hub_erp.service.agent_access.rights import USER as AGENT
 from hub_erp.service.__tests__.test_live_claims import (
 	COMPANY,
 	CUSTOMER,
@@ -42,6 +41,7 @@ from hub_erp.service.__tests__.test_live_claims import (
 	make_item,
 	make_masters,
 )
+from hub_erp.service.agent_access.rights import USER as AGENT
 from hub_erp.service.apply import apply_service
 
 BELT = PART  # a stock part: 40.00 in stock, sold at 60.00
