@@ -13,7 +13,7 @@ def execute():
 	if not frappe.db.table_exists(OLD_TABLE):
 		return
 	groups = frappe.db.sql_list(
-		f"select item_group from `tab{OLD_TABLE}` where parent = %s and parenttype = %s and parentfield = 'item_groups' "  # noqa: S608
+		f"select item_group from `tab{OLD_TABLE}` where parent = %s and parenttype = %s and parentfield = 'item_groups' "
 		"order by idx",
 		(SETTINGS, SETTINGS),
 	)
