@@ -63,21 +63,23 @@ def get_product_filter_data(query_args=None):
 	result = webshop_get_product_filter_data(args)
 	if not isinstance(result, dict) or result.get("exc"):
 		return result
-	if machine_filter.machine_setup():
-		start = 0 if args.get("from_filters") else _as_int(args.get("start"))
-		result = {**result, "total_count": (result.get("items_count") or 0) + start}
+	start = 0 if args.get("from_filters") else _as_int(args.get("start"))
+	added = 0
 	term = (args.get("search") or "").strip()
-	if not term:
-		return result
-	items = put_exact_first(result.get("items") or [], term)
-	if _is_plain(args):
-		if _as_int(args.get("start")):
-			items = [item for item in items if not _has_exact([item], term)]
-		elif not _has_exact(items, term):
-			part = _listing_row(term)
-			if part:
-				items = [part, *items]
-	return {**result, "items": items}
+	if term:
+		items = put_exact_first(result.get("items") or [], term)
+		if _is_plain(args):
+			if start:
+				items = [item for item in items if not _has_exact([item], term)]
+			elif not _has_exact(items, term):
+				part = _listing_row(term)
+				if part:
+					items = [part, *items]
+					added = 1
+		result = {**result, "items": items}
+	if machine_filter.machine_setup():
+		result = {**result, "total_count": (result.get("items_count") or 0) + start + added}
+	return result
 
 
 @frappe.whitelist(allow_guest=True)

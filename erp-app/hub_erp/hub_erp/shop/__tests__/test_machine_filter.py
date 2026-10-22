@@ -413,7 +413,39 @@ def test_total_count_after_a_new_filter_starts_at_page_one(spirit, webshop):
 
 
 def test_total_count_is_there_with_a_search_term_too(spirit, webshop):
-	assert search.get_product_filter_data({"search": "belt"})["total_count"] == 169
+	with mock.patch.object(search, "_listing_row", return_value=None):
+		assert search.get_product_filter_data({"search": "belt"})["total_count"] == 169
+
+
+@pytest.fixture
+def exact_part():
+	"""The published part 5512 exists, and Webshop's own query builds its listing row."""
+	with (
+		mock.patch.object(
+			search, "_published_code", side_effect=lambda term: "5512" if term == "5512" else None
+		),
+		mock.patch.object(search, "_listing_row", return_value={"item_code": "5512"}),
+	):
+		yield
+
+
+@pytest.mark.parametrize(
+	("items", "items_count", "args", "total"),
+	[
+		([], 0, {"search": "5512"}, 1),
+		([{"item_code": "A-5512"}], 9, {"search": "5512"}, 10),
+		([{"item_code": "A-5512"}], 9, {"search": "5512", "start": 48, "from_filters": True}, 10),
+		([{"item_code": "A-5512"}, {"item_code": "5512"}], 9, {"search": "5512"}, 9),
+		([{"item_code": "A-5512"}], 9, {"search": "5512", "start": 48}, 57),
+	],
+)
+def test_total_count_holds_the_exact_part_the_page_adds(
+	spirit, webshop, exact_part, items, items_count, args, total
+):
+	webshop.return_value = {"items": items, "settings": {}, "items_count": items_count}
+	result = search.get_product_filter_data(args)
+	assert result["total_count"] == total
+	assert result["total_count"] >= len(result["items"])
 
 
 @pytest.mark.parametrize("args", [{}, {"start": 48}, {"field_filters": {"machine": ["M-1"]}}])
