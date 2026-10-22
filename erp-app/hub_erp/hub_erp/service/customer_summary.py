@@ -14,6 +14,8 @@ The lists are short on purpose: the open ones (up to `OPEN_LIMIT`) and a few of 
 (`RECENT_LIMIT`). The full lists are the Connections of the Customer.
 """
 
+import re
+
 import frappe
 from frappe import _
 
@@ -91,7 +93,7 @@ def contact_of(customer: str, hidden: list[str]) -> dict:
 		],
 		as_dict=True,
 	)
-	phone, email, address = row.mobile_no, row.email_id, row.primary_address
+	phone, email, address = row.mobile_no, row.email_id, one_line(row.primary_address)
 	if not (phone and email) and row.customer_primary_contact and frappe.has_permission(CONTACT, "read"):
 		person = frappe.db.get_value(
 			CONTACT, row.customer_primary_contact, ["mobile_no", "phone", "email_id"], as_dict=True
@@ -109,6 +111,11 @@ def contact_of(customer: str, hidden: list[str]) -> dict:
 		"address": address,
 		"territory": row.territory,
 	}
+
+
+def one_line(address: str | None) -> str | None:
+	"""ERPNext keeps the Customer's `primary_address` as HTML, one line of the address to each `<br>`."""
+	return re.sub(r"\s*<br\s*/?>\s*", ", ", address).strip(", ") or None if address else None
 
 
 def address_line(name: str) -> str | None:

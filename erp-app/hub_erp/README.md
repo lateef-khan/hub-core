@@ -1404,7 +1404,7 @@ hides no screen: each screen sits in an ERPNext sidebar (see "Where the screens 
 
 The app has one Frappe Module, **Hub ERP** (`modules.txt`). It has no sidebar, workspace page or drawer tile
 of its own. Its hook `code_only_modules` tells Frappe so and names the modules that carry its navigation:
-Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar that lists it.
+Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the sidebar that lists it.
 
 `navigation/placements.py` says where each screen goes, in the places ERPNext v16 keeps that kind of work:
 
@@ -1412,6 +1412,7 @@ Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar t
 | --- | --- | --- |
 | Stock | main screens, after Delivery Note | Item Explorer, Exploded View |
 | Stock | Reports | Same Spec Items |
+| Selling | main screens, after Customer | Customer 360 |
 | Quality | top, after Quality's own row | Service Desk (the Workspace) |
 | Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA |
 | Quality | Reports | Installed Base, Service History |
@@ -2194,8 +2195,8 @@ beyond one `validate` hook. `service.desk.apply.apply_service_desk` makes it on 
 changes nothing.
 
 **The Service Desk.** A public Workspace, `Service Desk`, with five Number Cards (Open cases, Past SLA, Open claims, Visits
-to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), six shortcuts
-(Find a customer, New case, Warranty claims, Visit calendar, Installed base, RMAs) and two quick lists (My open cases, My
+to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), seven shortcuts
+(Find a customer, Customer 360, New case, Warranty claims, Visit calendar, Installed base, RMAs) and two quick lists (My open cases, My
 visits: the ones assigned to the signed-in user). The roles `Support Team` and `Maintenance User` see it, and it is the
 Home Page of the role `Support Team`, so a person with that role lands on it after sign-in. It is the Workspace of Quality
 Management, not Hub ERP: Frappe opens a Workspace inside the sidebar of its module, and Hub ERP has none, so a Hub ERP
@@ -2323,7 +2324,7 @@ resolves the Issue: `bench --site erp run-tests --module hub_erp.service.__tests
 
 Desk pages that are built with frappe-ui share one project, `frontend/`: its own npm package (Vue, frappe-ui, Tailwind 3, Vite;
 `package-lock.json`), with one folder for each page in `src/pages/` and what they share in `src/shared/`. The technician's phone
-page (`src/pages/my_visits/`, see "Service: the phone page") is the first.
+page (`src/pages/my_visits/`, see "Service: the phone page") is the first, and the Customer 360 page (`src/pages/customer_360/`) the second.
 
 | Where | Is |
 | --- | --- |
@@ -2354,6 +2355,43 @@ page (`src/pages/my_visits/`, see "Service: the phone page") is the first.
 - **`@framework/ui`.** Frappe v16's own `apps/frappe/ui` is not used so far: it is a Vite-host package that builds on frappe-ui and pulls in
   its own dependencies (leaflet, cropperjs, vue-flow, CodeMirror), and none of its components (Link, FormLayout, Grid, ActivityTimeline,
   Composer) was on the first page. A page that needs one adds it to this project, with the dependencies it asks for.
+
+## Service: the Customer 360 page
+
+One page for one customer, in Desk's own frame: `/desk/customer-360/<Customer>` (the Desk Page `customer-360`, in `hub_erp/page/customer_360/`).
+It is reached from **Selling** (a row beside Customer), from the **Service Desk** Workspace (the shortcut "Customer 360"), and from
+the Customer form (**View > Customer 360**). A link may also say `?customer=<Customer>`.
+
+- **One search box.** A name, phone number (typed with or without spaces), email, serial no, or the number of a Sales Order, Delivery Note,
+  Sales Invoice, Issue, Warranty Claim or RMA. `hub_erp.service.customer_360.find(query)` answers after a pause in typing, from two letters on
+  (a phone is also searched by its digits from four on, in the hidden `phone_digits`). Each DocType is read with the caller's rights and one
+  the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name.
+- **The header.** Name, phone, email and address, and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
+  customer's latest case that has one; http and https only) and **New case** (a new Issue for the customer).
+- **Right now**: the open cases, the visits booked, the draft RMAs and the open Sales Orders, and the orders.
+  **Machines**: each unit with one coverage chip (Covered, Partly covered, Out of warranty, Not covered, with the dates in its tooltip), chips for the
+  open case, claim and RMA that name it, and one next step: **Make claim** for a unit with an open case and no claim, **Start RMA** for a unit with no
+  open work. **History**: the Service History of the customer's units (`service/history.py`, so every source a company app adds shows too), their
+  cases that name no unit, and their RMAs, by day, newest first (the latest 40 events of the first 25 units).
+- **Steps open a draft; the page saves nothing.** Make claim is `claims.make_warranty_claim` and Start RMA is `rma.actions.make_rma`, the calls of the
+  Create menu on the Issue and the Serial No, and the draft opens in its form. A step is offered only when the caller may create that document and, for
+  Start RMA, may read the Issues, Claims and RMAs that would say the unit is busy.
+- **One source.** `customer_360.get(customer)` is `customer_summary.get` (the call of the "Customer at a glance" strip, with its per-DocType rights and
+  `hidden` list) plus `machines`, `now`, `orders`, `chat_url` and `history`. A part the caller may not read is empty and named in `hidden`, and the page says so.
+  The Customer's address, which ERPNext keeps with `<br>` line breaks, reads as one line in both.
+- **Look and build.** A frappe-ui page, on the shared setup of `frontend/` (see "The frappe-ui pages"): `frontend/src/pages/customer_360/`, built into
+  `public/frontend/customer_360/` by `bench build`. Desk's page frame and head hold the app, and frappe-ui draws it: `TextInput`, `Avatar`, `Button`, `Badge`,
+  `Alert` and `Skeleton`, in frappe-ui's colours, which are the Espresso tokens Desk shares. No shop theme, no custom colours. Its logic (chips, links,
+  timeline, search, steps) is plain modules in `lib/` with tests; the components have tests too (`App.test.js`). `@framework/ui` is not used: none of
+  its components fits (its `ActivityTimeline` is the comments and versions of one document, and the History is a merge of events of many).
+  The Desk page (`customer_360.js`) gives the app `call` (`find`, `get`), `xcall` (a step asks any whitelisted method for its draft) and `openDraft`.
+  It shows the page with the route `[customer, count]`: the count makes the app read the customer again each time the page is shown, since a draft may have
+  been made and work may have moved.
+- **Existing sites.** The Service Desk Workspace is made once, so `service/patches/add_customer_360_shortcut.py` adds the shortcut to a site that has
+  it, unless the company deleted the Workspace or arranged it without "Find a customer".
+
+**Checking it.** `service/__tests__/test_customer_360.py` (Frappe mocked), `frontend/src/pages/customer_360/` (`npm test` in `frontend/`: the logic and the
+components) and `public/js/__tests__/customer.test.js` and `customer_360_page.test.js` (`npm test` here: the Desk scripts). On a test site: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_customer_360`.
 
 ## Run the front door
 
