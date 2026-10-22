@@ -302,7 +302,7 @@ export function createEditor({ spots, callouts, onChange, save }) {
 			selectedKey = hotspot ? (store.get()[hotspot.index]?.key ?? null) : null;
 			const spot = selectedSpot();
 			syncTools();
-			return spot ? selectedPanel(spot) : overviewPanel();
+			return (spot ? selectedPanel(spot) : overviewPanel()).filter((node) => node !== null && node !== undefined && node !== false);
 		},
 
 		selected() {
