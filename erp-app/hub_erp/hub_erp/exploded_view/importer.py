@@ -50,25 +50,40 @@ class Result:
 	annotations: int = 0
 	images: int = 0
 	path_count: int = 0
+	svg_is_picture: bool = False
 
 
-def run(source: bytes, known: frozenset | set = frozenset(), read_shape: ShapeReader | None = None) -> Result:
+def run(
+	source: bytes,
+	known: frozenset | set = frozenset(),
+	read_shape: ShapeReader | None = None,
+	max_svg_bytes: int = svg.MAX_BYTES,
+) -> Result:
 	"""Import the first page of the PDF in `source`. `known` are the callout numbers the BOM has. `read_shape` is
 	how a callout's outlines are read, `read_shape(paths, box, dpi=, padding=, digits_only=) -> str`; the default draws
-	them and asks tesseract, and is used only when tesseract is in the image."""
+	them and asks tesseract, and is used only when tesseract is in the image. The SVG is the page's picture when its
+	lines would make an SVG of more than `max_svg_bytes`."""
 	page = pdf_page.read_page(source)
 	if not page.paths:
 		raise pdf_page.PdfError(
 			"Not supported: image-only PDF. The page has no drawn lines to make the drawing from."
 		)
 	known = {callout_key(number) for number in known}
-	found = co.find_text_callouts(page)
-	outlines = [callout for callout in co.find_outline_callouts(page) if not _overlaps_any(callout, found)]
+	found = co.on_page(page, co.find_text_callouts(page))
+	outlines = [
+		callout
+		for callout in co.on_page(page, co.find_outline_callouts(page))
+		if not _overlaps_any(callout, found)
+	]
 	png, *size = raster.motion_png(source, page.width, page.height)
+	drawing = svg.build(page)
+	too_big = len(drawing) > max_svg_bytes
+	if too_big:
+		drawing = svg.picture(page, png)
 	result = Result(
 		width=page.width,
 		height=page.height,
-		svg=svg.build(page),
+		svg=drawing,
 		png=png,
 		png_size=tuple(size),
 		page_count=page.page_count,
@@ -76,12 +91,14 @@ def run(source: bytes, known: frozenset | set = frozenset(), read_shape: ShapeRe
 		annotations=page.annotation_count,
 		images=page.image_count,
 		path_count=len(page.paths),
+		svg_is_picture=too_big,
 	)
 	reader = read_shape or (_tesseract_reader if ocr.available() else None)
 	if outlines and reader:
 		result.ocr_ran = True
 		result.skipped = _read_outlines(outlines, known, reader)
 		outlines = [callout for callout in outlines if callout.text != _DROP]
+	co.clip_to_page(page, found + outlines)
 	result.callouts = sorted(
 		found + outlines, key=lambda callout: (round(callout.box[1] / 6), callout.box[0])
 	)
@@ -237,6 +254,11 @@ def describe(result: Result, known: set | frozenset, field_name: str = "") -> li
 		width = f" (stroke width {result.leader_width:g})" if result.leader_width else ""
 		lines.append(f"Leader lines: found for {anchored} of {len(callouts)} callouts{width}.")
 	lines += _match_lines(callouts, known, field_name)
+	if result.svg_is_picture:
+		lines.append(
+			f"The drawing's {result.path_count} lines are too many for an SVG file (a scan traced to tiny squares, for "
+			"example). The SVG is a picture of the page instead of its lines."
+		)
 	if result.text_objects or result.images or result.annotations:
 		lines.append(
 			f"Left out of the SVG: {result.text_objects} text objects, {result.images} pictures and "

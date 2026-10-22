@@ -826,7 +826,7 @@ The job reads page 1 of the PDF and writes, on the record:
 
 | What | How |
 | --- | --- |
-| `drawing_svg` | The page's drawn lines and shapes as one compact SVG, in the PDF's points (1 unit to 1 point, origin at the top left, the space of the hotspots). Paths of one look are joined, so the GT85 drawing's 54,864 paths are 5 elements and 3.9 MB. Text and pictures on the page are left out; the report counts them |
+| `drawing_svg` | The page's drawn lines and shapes as one compact SVG, in the PDF's points (1 unit to 1 point, origin at the top left, the space of the hotspots). Paths of one look are joined, so the GT85 drawing's 54,864 paths are 5 elements and 3.9 MB. Text and pictures on the page are left out; the report counts them. A page with too many lines for one file is one picture instead (see "What is not read") |
 | `drawing_png` | A grey picture of the page, 3600 pixels on its long side (about 640 KB), for a viewer to show while its camera moves |
 | `page_width`, `page_height` | The page in points |
 | `hotspots` | One row for each callout: the box, `anchors` (the leader line ends), the suggested number, `source`, `ocr_text`, and `checked` off |
@@ -859,6 +859,14 @@ access to BOMs, or to run the import."
 thinner than part lines, so the stroke width whose lines most often start at a callout is taken as the leaders'. When
 none stands out (the leaders are as thick as the part lines), the width that reaches most callouts is taken, and only
 lines up to 60 points long count.
+
+*What is not read.* A drawing may draw past the page's edge, where nobody sees it. A callout with less than half its box
+on the page is left out, and one with more is cut to the page, so a row never starts left of or above the page (an X or
+Y below 0 is refused when the row is saved). A filled shape with no area and no visible outline (a hairline some drawing
+programs write as a fill, by the hundred thousand) is not read: it is no digit, and an SVG does not draw it. When the
+page's lines would still make an SVG larger than the limit `save_file` allows (10 MB, or the site's `max_file_size`), as
+with a scan traced to one tiny square for each pixel, `drawing_svg` is one picture of the page at the same size and the
+report says so.
 
 *The number.* A tilde is a dash (`11~3` is `11-3`, as the BOM writes it). When the BOM has callout numbers, a read that
 is not one of them is read again: without the digit limit (a note such as `15 -(106PCS)` is text, and `78(6PCS)` is 78),

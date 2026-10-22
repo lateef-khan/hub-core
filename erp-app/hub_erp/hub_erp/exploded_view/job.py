@@ -11,7 +11,7 @@ import frappe
 from erpnext.stock.get_item_details import get_default_bom
 from frappe import _
 from frappe.utils.background_jobs import is_job_enqueued
-from frappe.utils.file_manager import save_file
+from frappe.utils.file_manager import get_max_file_size, save_file
 
 from hub_erp.exploded_view import importer, rule, settings, view
 
@@ -66,7 +66,8 @@ def _import(doc) -> None:
 	source = _read_pdf(doc)
 	field = settings.callout_field()
 	known = _known_numbers(doc, field)
-	result = importer.run(source, known)
+	# `save_file` refuses a file over this size: the SVG must fit it.
+	result = importer.run(source, known, max_svg_bytes=get_max_file_size())
 	checked = [row for row in doc.hotspots if row.checked]
 	fresh = importer.rows_beside(
 		[{"x": row.x, "y": row.y, "w": row.w, "h": row.h} for row in checked], importer.to_rows(result)

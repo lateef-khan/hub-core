@@ -2,6 +2,7 @@
 """The import as a whole, on the hand-written PDF of `pdfs.py`. OCR is a fake that "reads" a number for each box, so
 the test does not need tesseract; what it reads is written here."""
 
+import base64
 import json
 
 import pytest
@@ -116,3 +117,34 @@ def test_a_scan_with_a_text_layer_is_refused_too():
 	)
 	with pytest.raises(pdf_page.PdfError, match="Not supported: image-only PDF"):
 		importer.run(pdfs.make_pdf(content), read_shape=read_shape)
+
+
+def _reads_one(paths, box, dpi=None, padding=None, digits_only=True):
+	return "1"
+
+
+def test_every_row_has_a_box_on_the_page_and_a_width():
+	"""One callout 2 points left of the page, one 20 left of it, one mostly below it, and a hairline 0 wide and 6 tall: the
+	rows hold the four callouts of the page and the one that is cut by its edge, cut to the page. A row with a negative
+	number, or none, is refused when it is saved."""
+	content = pdfs.CALLOUTS + "\n-2 90 8 6 re f\n-20 50 8 6 re f\n100 -4 6 6 re f\n60 20 0 6 re f"
+	result = importer.run(pdfs.make_pdf(content), read_shape=_reads_one)
+	boxes = [(row["x"], row["y"], row["w"], row["h"]) for row in importer.to_rows(result)]
+	assert boxes == [(0, 4, 6, 6), (20, 24, 6, 6), (20, 44, 7, 6), (20, 64, 8, 6), (20, 84, 9, 6)]
+
+
+def test_a_drawing_with_too_many_lines_for_a_file_is_the_picture_of_its_page():
+	"""A limit of 100 bytes is less than the page's lines make. The SVG is then the page's picture at the page's size, with
+	the callouts found as before."""
+	result = importer.run(pdfs.make_pdf(), read_shape=read_shape, max_svg_bytes=100)
+	assert result.svg_is_picture
+	assert result.svg.startswith(
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" width="200" height="100">'
+	)
+	assert f'href="data:image/png;base64,{base64.b64encode(result.png).decode()}"' in result.svg
+	assert len(result.callouts) == 4
+	assert any("picture of the page" in line for line in importer.describe(result, set()))
+
+
+def test_a_drawing_that_fits_the_limit_keeps_its_lines(result):
+	assert not result.svg_is_picture and "<image" not in result.svg
