@@ -474,7 +474,7 @@ It changes only marked Website Items:
 It **never deletes** a Website Item. A Website Item that a person made is never published or unpublished by the
 rule, whether its Item is in the rule or not. A person takes a marked Website Item over by unticking its mark.
 Turning the rule off (deleting every row) does nothing to the Website Items it made: they stay listed until a person
-unpublishes them, or the list is filled again.
+unpublishes them, or a row is added again.
 
 Webshop already unpublishes the Website Item of an Item that is disabled, and publishes it again when the Item is
 enabled (`webshop/webshop/crud_events/item/update_website_item.py`), whatever the rule says. The rule's own hook runs

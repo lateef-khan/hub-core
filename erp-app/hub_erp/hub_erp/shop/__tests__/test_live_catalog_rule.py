@@ -325,7 +325,9 @@ class TestCatalogRuleLive(IntegrationTestCase):
 		group = make_group("CRG-O Parts")
 		frappe.clear_messages()
 		with self.assertRaises(frappe.ValidationError):
-			set_rows([{"item_groups": group, "parent_filters": json.dumps([["Item", "no_such_field", "=", 1]])}])
+			set_rows(
+				[{"item_groups": group, "parent_filters": json.dumps([["Item", "no_such_field", "=", 1]])}]
+			)
 
 		self.assertEqual(
 			[message["message"] for message in frappe.local.message_log],
