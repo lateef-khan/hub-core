@@ -297,8 +297,8 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 # show the real status of a claim and a Task, and "Proposed" only while a draft waits.
 #
 # The Customer 360 page (service/customer_360.py, page/customer_360/, frontend/src/pages/customer_360/): one search box, the customer's header,
-# and the cards Right now, Machines (each with its next step, which opens a draft) and History. It reads `customer_summary.get` and adds
-# what it needs. A row in the Selling sidebar (navigation/placements.py), a shortcut on the Service Desk and View > Customer 360 on the
+# and the cards Right now, Machines (each with its next step, which opens a draft) and History. It reads `customer_summary.summary_of`
+# with every open record and adds what it needs. A row in the Selling sidebar (navigation/placements.py), a shortcut on the Service Desk and View > Customer 360 on the
 # Customer form (`doctype_js` above) open it; the patch `add_customer_360_shortcut` puts the shortcut on a Workspace made before it.
 #
 # Coverage (service/) is a Warranty Coverage per unit and source, in the module "Hub ERP". A Delivery Note or a
