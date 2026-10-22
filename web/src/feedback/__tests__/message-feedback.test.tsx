@@ -195,6 +195,32 @@ test("a thumbs down sends the question, the answer and its sources, then the rea
   );
 });
 
+test("emptying the details of a thumbs down and sending saves the vote with no reasons and no note", async () => {
+  const sent = stubHost();
+  await answered();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Bad answer" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Wrong part" }));
+  fireEvent.change(screen.getByLabelText("Tell us more"), {
+    target: { value: "It is the 6mm belt" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(sent.filter((s) => s.method === "PUT")).toHaveLength(2));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Wrong part" }));
+  fireEvent.change(screen.getByLabelText("Tell us more"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  await waitFor(() => expect(sent.filter((s) => s.method === "PUT")).toHaveLength(3));
+  expect(sent.filter((s) => s.method === "PUT")[2]!.body).toMatchObject({
+    rating: "down",
+    reasons: [],
+    note: null,
+  });
+  expect(await screen.findByRole("button", { name: "Add details" })).toBeTruthy();
+});
+
 test("a vote given before shows as chosen when the thread is opened again", async () => {
   const history = [
     { id: "u-0", role: "user", content: [{ type: "text", text: "Which belt fits the F63?" }] },

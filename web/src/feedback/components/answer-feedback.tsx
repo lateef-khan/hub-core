@@ -84,9 +84,10 @@ export function AnswerFeedback({
             noteMaxLength={noteMaxLength}
             onSend={(reasons, note) => {
               setOpen(false);
-              const comment = encodeDetails({ reasons, note });
-              if (comment !== undefined)
-                aui.message().submitFeedback({ type: "negative", comment });
+              aui.message().submitFeedback({
+                type: "negative",
+                comment: encodeDetails({ reasons, note }),
+              });
             }}
             onCancel={() => setOpen(false)}
           />
