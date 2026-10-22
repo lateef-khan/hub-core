@@ -1,0 +1,7 @@
+/* License: MIT */
+/* The wrapper of a hub_erp custom Desk page. A Desk page body has no side padding of its own (list views pad their own parts),
+   so a custom page puts this class on the element that holds its content, and gets the sides of the Desk page head and filter
+   row above it. Desk loads this file on every page (`app_include_css`). Use it on every new custom page. */
+.hub-page {
+	padding: 0 var(--padding-md);
+}

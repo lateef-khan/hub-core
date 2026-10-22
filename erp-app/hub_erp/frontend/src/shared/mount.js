@@ -16,7 +16,7 @@ export const SCOPE = "hub-ui";
 // `Root` gets the Desk route after the page's name as its `route` prop: `[]` is the page's first screen, `["TASK-1"]` a
 // second one. Returns `show(route)`, which Desk's `on_page_show` calls, and `destroy`.
 export function mountPage(Root, host, options) {
-	host.classList.add(SCOPE);
+	host.classList.add(SCOPE, "hub-page");
 	// Nothing is drawn until the page says which screen (`show`), so a screen is not read twice at the start. `shown` counts the
 	// times the page shows a screen: the screen is made again, so a list is read again.
 	const state = reactive({ route: null, shown: 0 });

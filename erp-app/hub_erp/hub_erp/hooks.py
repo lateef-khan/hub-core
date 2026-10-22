@@ -296,6 +296,11 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 # Warranty Claim `on_update` hook above, and `visits.update_claim` for a visit). The two list scripts in `doctype_list_js`
 # show the real status of a claim and a Task, and "Proposed" only while a draft waits.
 #
+# The Customer 360 page (service/customer_360.py, page/customer_360/, frontend/src/pages/customer_360/): one search box, the customer's header,
+# and the cards Right now, Machines (each with its next step, which opens a draft) and History. It reads `customer_summary.summary_of`
+# with every open record and adds what it needs. A row in the Selling sidebar (navigation/placements.py), a shortcut on the Service Desk and View > Customer 360 on the
+# Customer form (`doctype_js` above) open it; the patch `add_customer_360_shortcut` puts the shortcut on a Workspace made before it.
+#
 # Coverage (service/) is a Warranty Coverage per unit and source, in the module "Hub ERP". A Delivery Note or a
 # Sales Invoice makes the standard coverage and the plan coverage; a sales return voids it; each stock movement
 # of a serial and a daily job put the Serial No's warranty dates, maintenance status and customer back from it.
@@ -409,6 +414,7 @@ code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
 # signs the user out (see "External apps" in the README). The other hides Frappe's own links (About, Frappe
 # Support, documentation); site setup hides the Help menu rows (help_menu/). See "Frappe's own links".
+app_include_css = ["/assets/hub_erp/css/hub_page.css"]
 app_include_js = [
 	"/assets/hub_erp/js/sign_out_fan_out.js",
 	"/assets/hub_erp/js/hide_frappe_links.js",

@@ -218,3 +218,13 @@ def test_a_caller_who_reads_none_of_the_customers_records_is_refused_and_learns_
 	with pytest.raises(RuntimeError):
 		module.get("Jane Alvarez")
 	site.frappe.db.exists.assert_not_called()
+
+
+def test_the_address_erpnext_keeps_with_line_breaks_reads_as_one_line(site):
+	site.frappe.db.get_value.return_value = customer_row(
+		primary_address="418 Barton Springs Rd<br>Austin, TX 78704<br>United States<br>"
+	)
+	assert (
+		module.get("Jane Alvarez")["customer"]["address"]
+		== "418 Barton Springs Rd, Austin, TX 78704, United States"
+	)
