@@ -30,11 +30,16 @@ def lines_by_callout(lines: Iterable[Mapping[str, Any]], field: str) -> dict[str
 	return groups
 
 
-def join(hotspots: Iterable[Mapping[str, Any]], lines: Iterable[Mapping[str, Any]], field: str) -> list[dict]:
-	"""Each hotspot with a `lines` list: the BOM lines whose `field` is the hotspot's callout number. A callout
-	with no line has an empty list. With no `field`, no hotspot has a line."""
-	groups = lines_by_callout(lines, field) if field else {}
+def attach(hotspots: Iterable[Mapping[str, Any]], groups: Mapping[str, list[dict]]) -> list[dict]:
+	"""Each hotspot with a `lines` list: the lines of `groups` (`lines_by_callout`) under the hotspot's callout number.
+	A callout with no line has an empty list."""
 	return [
 		{**hotspot, "lines": list(groups.get(callout_key(hotspot.get("callout_number")), []))}
 		for hotspot in hotspots
 	]
+
+
+def join(hotspots: Iterable[Mapping[str, Any]], lines: Iterable[Mapping[str, Any]], field: str) -> list[dict]:
+	"""Each hotspot with a `lines` list: the BOM lines whose `field` is the hotspot's callout number. A callout
+	with no line has an empty list. With no `field`, no hotspot has a line."""
+	return attach(hotspots, lines_by_callout(lines, field) if field else {})

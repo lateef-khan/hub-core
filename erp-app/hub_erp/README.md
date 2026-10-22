@@ -694,8 +694,8 @@ not installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site 
 ## Exploded View
 
 A parts drawing of a machine, with a hotspot at each numbered callout. The viewer (see "The viewer" below) lets a person
-click a callout and see the parts it names. The record, the join, the importer and the Desk viewer are here; there is no
-editor and no page on the website yet. The module is **Hub ERP**.
+click a callout and see the parts it names. The record, the join, the importer, the Desk viewer and the hotspot editor are here;
+there is no page on the website yet. The module is **Hub ERP**.
 
 **Exploded View.** Named by its `title` (unique, for example `GT85-YT101`).
 
@@ -803,12 +803,52 @@ trimmed), in the BOM's order. One number may have several lines, and a callout t
 A line has `name`, `idx`, `item_code`, `item_name`, `qty`, `uom`, `stock_qty` (the quantity in the part's stock UOM), `stock_uom` and `bom_no`. The caller needs the right to read
 the view and its BOM.
 
+**`get_view` also gives `callouts`**: every callout number of the BOM with its lines (`{"7": [{item_code, ...}]}`), also the
+numbers no hotspot has. The editor uses it to tell a number the BOM has from one it lacks, and to list the BOM numbers with no callout.
+
 **Rights.** System Manager, Item Manager and Manufacturing Manager create, change and delete. Stock Manager, Stock
 User, Manufacturing User, Sales User and Purchase User read. Track Changes is on. There is no guest call: the
 shop page that will show views to guests is a later part.
 
 **Item form.** The Item's "Connections" lists its Drawings (`override_doctype_dashboards` in `hooks.py`), with a count
 and a New button that fills the Item.
+
+### The hotspot editor
+
+The **Exploded View** form has a section **Edit on the Drawing**, shown once the record is saved and has a drawing and a page size
+(the import sets the size). It is the viewer of the next section with an editor on it: the same camera, search and theme
+variables. It changes the rows of the form's Hotspots table, so the record is saved like any record (the Save button of the
+editor, Ctrl+S, or the form's Save); nothing is written before that.
+
+| To | Do |
+| --- | --- |
+| Select a callout | Click its box. A search hit, the "Next unchecked" button and the number chips fly the camera to it; a click on a box does not move the camera |
+| Move it | Drag the box. The arrow keys move it 1 point, 10 with Shift |
+| Resize it | Drag one of the eight handles of the selected box. The opposite edge stays; a box stops at 2 points and at the page edge |
+| Add one | "Add callout" (or `a`), then click the drawing, or drag a box. A click makes a box of the median size of the boxes there are. A chip in "BOM numbers with no callout" does the same with that number already set |
+| Set the number | Type it in "Callout number" and press Enter. A tilde is a dash (`11~3` is `11-3`) and spaces round it go, as in the import |
+| Delete it | The Delete or Backspace key, or "Delete callout" |
+| Undo, redo | The tool buttons, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y (200 steps; saving forgets them) |
+
+A box you add, move, resize or renumber is marked **Checked**, so an import again keeps it. An added box has source "Editor" and no leader end (the editor does not draw leader ends: the callout is placed
+by its box). Colours on the drawing: a dashed box is not checked yet, red is a number no BOM line has, or no number at all. A callout with no number
+cannot be saved (the field is required). The side panel with nothing selected counts the callouts, the unchecked ones, the numbers not on the BOM, and
+lists the BOM numbers that no callout has.
+
+**Look.** The editor adds no look of its own. Its buttons are Desk's (`btn btn-default btn-sm`, `btn-primary` for Save and for the Add tool
+while it is on, `btn-danger` for Delete callout), its inputs are `form-control input-sm`, and the corners are Frappe 16's `--radius-lg` (pane and
+side panel), `--radius` and `--radius-sm`. In the form the pane takes the shape of the page (`--ev-aspect`, the page's width over its
+height, which the viewer sets), so the whole drawing fills it from the top on open, up to the height of the window.
+
+**The code** is in `public/js/exploded_view/`. The geometry is `boxes.js` (move, resize, draw, the handle under a point; every box stays on
+the page, with hundredths of a point), the callouts and their undo are `store.js`, how a number meets the BOM is `callouts.js`, and how the
+editor's callouts become the form's rows is `rows.js` (`planRows` says which rows to add, change and remove). They have no DOM and are tested with
+numbers worked out by hand (`__tests__/`). `editor.js` is the DOM part. The viewer is given the editor as `edit`; it hands it the pointer gestures on the
+drawing and the keys, and shows the editor's side panel and tool buttons. `exploded_view.js` of the doctype joins it to the form (`apply_spots`).
+To mount it elsewhere: `hub_erp.exploded_view.createEditor({spots, callouts, onChange, save})` and `mount(host, {view, edit})`, with
+`hub_erp.exploded_view.rows.{spotsFromRows, viewRows, planRows}`.
+
+**Not in the editor:** leader ends (the `anchors`) are kept as the import made them, never edited.
 
 ### The viewer
 
@@ -849,8 +889,8 @@ plug in by changing that one function. The page is read from the file on the rec
 private file works.
 
 **Mounting it elsewhere.** `frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"])`, then
-`hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale})`, where `view` is the answer of
-`get_view` and `partInfo(itemCodes)` a promise of `get_part_info`'s answer. It returns `select(callout)`, `reset()`, `camera()`,
+`hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale, edit})`, where `view` is the answer of
+`get_view`, `partInfo(itemCodes)` a promise of `get_part_info`'s answer, and `edit` the hotspot editor (see above). It returns `select(callout)`, `reset()`, `setHotspots(rows, keep)`, `camera()`,
 `refreshActions()`, `whenReady` and `destroy()`. The option `onSelect(callout|null)` says when the selection changes. The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the panel; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The buttons are Desk's own (`btn btn-default`, `btn btn-primary`)
 and the stock is Desk's `indicator-pill` (`In stock: <qty>`, `Out of stock`). The rest of the style takes every colour, radius
 and shadow from the site's theme variables (`--primary`, `--fg-color`, `--border-color`, `--text-muted`, and Frappe 16's
@@ -864,7 +904,7 @@ The importer's ready-made PNG or SVG (`drawing.js`) is meant to remove that wait
 
 **Known limits.** The red stamp's Chinese text on the GT85-YT101 drawing is not drawn: pdf.js needs its character maps for it
 (`cMapUrl`), which the bundle does not carry. The highlight is the callout and its leader end, not the part's outline (the PDF has no
-part shapes). The shop page `/parts-diagram/<view>` and the hotspot editor are later parts.
+part shapes). The shop page `/parts-diagram/<view>` is a later part.
 
 ## Purchasing settings
 
