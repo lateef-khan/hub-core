@@ -317,6 +317,7 @@ class TestRMALive(IntegrationTestCase):
 
 		order = draft(actions.make_replacement_order(rma.name))
 		assert order.doctype == "Sales Order" and order.items[0].rate == 0
+		assert order.items[0].given_under_warranty == 1
 		order.submit()
 		new_unit = "RMA-P1-NEW"
 		stock_in(ITEM, [new_unit])

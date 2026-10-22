@@ -9,7 +9,7 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
   days; the unit is covered until the latest end date (`rule.py`).
 - Sales Invoice Item `covers_serial_no`: the unit a plan line covers.
 - Support Settings `warranty_starts_on`: Delivery date or Invoice date (`settings.py`).
-- Company `warranty_expense_account`: where the cost of covered parts goes (used by the billing that follows).
+- Company `warranty_expense_account`: where the cost of free parts goes (`billing.set_warranty_expense_account`).
 - Issue `serial_no`, `item_code`: the unit a customer reports on (`claims.py`).
 - Warranty Claim `issue`, `sales_order`: the Issue it serves and the Sales Order that bills it. `parts_covered`,
   `labor_covered`: what the unit's coverage says, a person's to change. `parts`: the Warranty Claim Part rows.

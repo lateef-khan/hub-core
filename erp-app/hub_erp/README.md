@@ -44,7 +44,7 @@ copies it from a files-only image at build time.
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
-| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
+| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
 | `navigation/` | Where the screens are: `apply_navigation` (every install and migrate) writes each Hub ERP screen as a row in the site's layer of the ERPNext sidebar that holds that kind of work, Stock, Quality or Setup (see "Where the screens are") |
@@ -1624,7 +1624,7 @@ Desk (Chatwoot) stays where the conversation is.
 | Where | Field | Is |
 | --- | --- | --- |
 | Issue, after `issue_type` | `serial_no` (Link Serial No), `item_code` (Link Item, read-only: the unit's product) | The unit the customer reports on |
-| Warranty Claim, after `customer` | `issue` (Link Issue), `sales_order` (Link Sales Order) | The report this claim serves, and the order that bills it (the billing part fills it). Neither is needed: a claim can start without an Issue |
+| Warranty Claim, after `customer` | `issue` (Link Issue), `sales_order` (Link Sales Order) | The report this claim serves, and the order that bills it (a saved Sales Order made from the claim fills it; see "Service: parts and billing"). Neither is needed: a claim can start without an Issue |
 | Warranty Claim, after `amc_expiry_date` | `parts_covered`, `labor_covered` (Check) | What the unit's coverage says, a person's to change |
 | Warranty Claim, after those | `parts` (Table of **Warranty Claim Part**) | The parts to add to the unit or take out of it |
 
@@ -1632,12 +1632,12 @@ Desk (Chatwoot) stays where the conversation is.
 
 | Field | Is |
 | --- | --- |
-| `action` | `Add` (a part for the customer) or `Remove` (the faulty part that comes out). The two do different things in the billing part, so this one is a fixed list |
+| `action` | `Add` (a part for the customer) or `Remove` (the faulty part that comes out). The two do different things in "Service: parts and billing", so this one is a fixed list |
 | `item_code`, `item_name`, `qty`, `serial_no` | The part. A quantity must be more than 0 |
 | `warehouse` | Where an Added part is taken from, or a Removed part is put |
-| `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row |
+| `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row; in the form a new row starts with the claim's Parts Covered |
 | `task` | The visit (a Task) that used or removed the part. It must be a Task of this claim (see "Service: the visit") |
-| `sales_order_item`, `stock_entry` | Read-only. Filled when the part is billed or received (the billing part) |
+| `sales_order_item`, `stock_entry` | Read-only. Filled when the part is on a Sales Order, or received into stock (see "Service: parts and billing") |
 
 **What happens**
 
@@ -1789,8 +1789,58 @@ submittable, so ERPNext's own rule for visits never runs on it; a `validate` hoo
 
 **Labor.** A technician logs time on the Task in a Timesheet. A **new** Timesheet row on a claim's Task is billable (`is_billable`)
 unless the claim's Labor Covered is set (`visits.default_billable`, a `before_validate` hook of Timesheet). It runs once, when the
-row is new: after that save the person's choice stays. A Task with no claim keeps ERPNext's default. The billing part of the service
-side adds the billable rows to the invoice.
+row is new: after that save the person's choice stays. A Task with no claim keeps ERPNext's default. "Make Sales Invoice" on the claim adds the
+billable rows to the invoice (see "Service: parts and billing").
+
+## Service: parts and billing
+
+The fourth part of the service side: a claim's parts and time become ERPNext's own documents. No new DocType, and no ERPNext
+field is hidden or changed. Every button opens or makes a **draft**: a person has the final say by submitting it (the AI agent may
+press the buttons too; it cannot submit).
+
+**Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
+
+| Where | Field | Is |
+| --- | --- | --- |
+| Support Settings, section "Warranty and Service", after `rma_receipt_stock_entry_type` | `defective_parts_warehouse` (Link Warehouse) | Where "Receive removed parts" puts a faulty part, when its row names no warehouse |
+| | `removed_parts_stock_entry_type` (Link Stock Entry Type) | What takes a removed part in. Empty: Material Receipt |
+| | `labor_item` (Link Item, not a stock Item) | The service Item of the labor line on the invoice |
+| Quotation, Sales Order, Sales Invoice, after `customer_name` | `warranty_claim` (Link Warranty Claim, read-only) | The claim the document bills. ERPNext's mapper copies it from a Quotation to its Sales Order and from a Sales Order to its Sales Invoice |
+| Quotation Item, Sales Order Item, Delivery Note Item, Sales Invoice Item, after `item_name` | `warranty_claim_part` (hidden), `given_under_warranty` (Check, read-only) | The part row of the claim the line came from, and whether the line is free under the warranty. Both copy down the same chain |
+| Warranty Claim, after `parts` | `billing_summary` (HTML) | The line the form fills under the parts |
+
+The Company's `warranty_expense_account` (see "Service: warranty coverage") is where the cost of free parts goes.
+
+**The buttons** (Create menu of a saved Warranty Claim that is not Cancelled; each shows only when it has work to do):
+
+| Button | Makes |
+| --- | --- |
+| **Make Quotation** | A Quotation, not saved, with a line for each `Add` part that is on no live Quotation or Sales Order. ERPNext prices it (`set_missing_values`). A covered part is a free line: rate 0, 100% discount, `given_under_warranty`. Customer approval first: the Quotation's own Create > Sales Order carries its lines |
+| **Make Sales Order** | The same lines on a Sales Order, not saved |
+| **Make Sales Invoice** | A Sales Invoice, not saved. It bills what the claim's submitted Sales Orders still have unbilled (ERPNext's own Sales Order to Sales Invoice, so a line billed after a Delivery Note is billed as ERPNext does), and adds the **billable, unbilled time of the submitted Timesheets on the claim's visits**: each row in the invoice's own `timesheets` table, and one line of the Labor Item (hours, and their average rate). ERPNext marks the Timesheets Billed when the invoice is submitted. A claim with no Sales Order and no time has nothing to bill; with time and no Labor Item, the button says to set it |
+| **Receive removed parts** | One draft Stock Entry (type `removed_parts_stock_entry_type`, else Material Receipt) that takes each `Remove` part that is not in stock yet into the row's warehouse, else the Defective Parts Warehouse, at zero value (`allow_zero_valuation_rate`). Its name goes on each row's `stock_entry`. Cancelling or deleting the entry clears it, so the part can be received again. A Remove part must be a stock Item |
+
+A part row is on **at most one live document**: a part that is on a draft or submitted Sales Order, or on a Quotation that is not Lost
+or Expired, is left out of the next Quotation or Sales Order, and when every part is held the button says which documents hold
+them. Add another part and the button takes only that one. Time is billed once: a Timesheet row that an invoice billed is not billed
+again. A cover of **labor** is not a line: covered labor is not billable (`visits.default_billable`), so it is never invoiced.
+
+**What a saved Sales Order tells the claim** (`billing.on_order_update`, a `doc_events` hook): the claim's `sales_order` (the newest live
+order, unless the one it names is live) and each part row's `sales_order_item`. Cancelling or deleting the order puts them back.
+
+**Where the cost of a free line goes.** A Delivery Note or Sales Invoice line that is `given_under_warranty` with rate 0 gets the Company's
+`warranty_expense_account` as its `expense_account` (`billing.set_warranty_expense_account`, a `validate` hook). The Delivery Note
+then posts the parts' stock cost to that account, not to cost of goods sold. A Company with no such account keeps the default, and a
+message says so. A free replacement line of an RMA is marked the same way (see "Service: RMA"). A line whose rate someone raised above 0 is not free: it keeps
+the default account.
+
+**The totals line** under the parts (`billing.billing_summary`, a whitelisted call the form makes) shows, in the company's currency:
+*Warranty cost (covered parts)*: the quantity of each covered `Add` part times its stock cost (the valuation rate of the warehouse that has most of it, else the
+Item's valuation rate or last purchase rate); *Customer pays*: the uncovered `Add` parts at the price the Sales Order would give, plus the
+billable time of the claim's submitted Timesheets (parts and labor are shown apart). It counts all the claim's parts and time, billed or not.
+
+**Good to know.** A part with no price in the price list is a line at rate 0 for the person to fill in, as ERPNext does. The Warranty Claim form starts a new part
+row with the claim's **Parts Covered**; the server does not guess, so a row made through the API is covered only when it says so.
 
 ## Service: RMA
 
@@ -1875,8 +1925,8 @@ Issue's **Connections** list its RMAs.
 | Purchase Receipt, after `supplier_delivery_note` | `supplier_rma_no` (Data, shown on a return) | The supplier's own number for a return to them |
 | Support Settings, after `warranty_starts_on` | `rma_receipt_stock_entry_type` (Link Stock Entry Type) | What takes a replaced unit in. Empty: Material Receipt |
 
-**Left for the other parts of the service side.** The cost of a free replacement part goes to the Company's `warranty_expense_account` in the billing part; this one only
-sets the rate to 0. A company app adds its own RMA Types and Workflow states. Permissions: RMA and RMA Type may be read by Stock User, Sales User, Support Team and Maintenance User; RMA may
+**Left for the other parts of the service side.** A free replacement line is marked `given_under_warranty` and its rate is 0; the Delivery Note and the Sales Invoice post its cost to the Company's
+`warranty_expense_account` (see "Service: parts and billing"). A company app adds its own RMA Types and Workflow states. Permissions: RMA and RMA Type may be read by Stock User, Sales User, Support Team and Maintenance User; RMA may
 be created and changed by them (Stock User, Sales User, Maintenance User), and submitted and cancelled by System Manager, Stock Manager, Sales Manager and Support Team.
 
 **Checking it on a site.** `service/rma/__tests__/test_live.py` runs every outcome from request to done with ERPNext's own documents: start a test site

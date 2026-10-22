@@ -4,7 +4,10 @@
 // (`hub_erp.service.claims.fill_coverage`). The checks stay read-only until that save, so the save does not undo a
 // person's change; a person can change them after that. When the Serial No goes back to the saved one, the checks go
 // back to their saved values. A saved claim that is not Closed or Cancelled has Create > "Task", the visit
-// (hub_erp.service.visits.make_task).
+// (hub_erp.service.visits.make_task). A new part row starts Covered when the claim's Parts Covered is set.
+// A saved claim that is not Cancelled shows what it costs the warranty and what the customer pays under the parts, and
+// has Create > "Make Quotation", "Make Sales Order", "Make Sales Invoice" and "Receive removed parts" when each has
+// work to do (hub_erp.service.billing).
 const COVERAGE_CHECKS = ["parts_covered", "labor_covered"];
 
 function lock_coverage_checks(frm) {
@@ -13,7 +16,53 @@ function lock_coverage_checks(frm) {
 	return locked;
 }
 
+function show_billing(frm) {
+	const wrapper = frm.fields_dict.billing_summary && frm.fields_dict.billing_summary.$wrapper;
+	if (wrapper) wrapper.empty();
+	if (frm.is_new() || frm.doc.status === "Cancelled") return;
+	const name = frm.doc.name;
+	frappe.xcall("hub_erp.service.billing.billing_summary", { source_name: name }).then((summary) => {
+		if (frm.doc.name !== name) return;
+		const money = (value) => format_currency(value, summary.currency);
+		if (wrapper) {
+			const labor = summary.labor_hours
+				? __("{0} for {1} h", [money(summary.labor_amount), flt(summary.labor_hours, 2)])
+				: money(0);
+			wrapper.html(
+				`<p class="text-muted"><b>${__("Warranty cost (covered parts)")}:</b> ${money(summary.warranty_cost)}
+				&nbsp;·&nbsp; <b>${__("Customer pays")}:</b> ${money(summary.customer_pays)}
+				(${__("parts")} ${money(summary.parts_amount)}, ${__("labor")} ${labor})</p>`
+			);
+		}
+		const make = (label, method) =>
+			frm.add_custom_button(
+				label,
+				() => frappe.model.open_mapped_doc({ method: `hub_erp.service.billing.${method}`, frm: frm }),
+				__("Create")
+			);
+		if (summary.to_order) {
+			make(__("Make Quotation"), "make_quotation");
+			make(__("Make Sales Order"), "make_sales_order");
+		}
+		if (summary.can_invoice) make(__("Make Sales Invoice"), "make_sales_invoice");
+		if (summary.to_receive) {
+			frm.add_custom_button(
+				__("Receive removed parts"),
+				() =>
+					frappe
+						.xcall("hub_erp.service.billing.receive_removed_parts", { source_name: name })
+						.then((made) => frappe.set_route("Form", made[0].doctype, made[0].name)),
+				__("Create")
+			);
+		}
+	});
+}
+
 frappe.ui.form.on("Warranty Claim", {
+	parts_add(frm, cdt, cdn) {
+		frappe.model.set_value(cdt, cdn, "covered", frm.doc.parts_covered ? 1 : 0);
+	},
+
 	setup(frm) {
 		// A part's visit is a Task of this claim (hub_erp.service.visits.check_part_visits).
 		frm.set_query("task", "parts", () => ({ filters: { warranty_claim: frm.doc.name } }));
@@ -26,6 +75,7 @@ frappe.ui.form.on("Warranty Claim", {
 		}
 		lock_coverage_checks(frm);
 		hub_erp.service.show_coverage(frm, frm.doc.complaint_date);
+		show_billing(frm);
 		if (!frm.is_new() && !["Closed", "Cancelled"].includes(frm.doc.status)) {
 			frm.add_custom_button(
 				__("Task"),

@@ -69,8 +69,9 @@ doc_events = {
 	"Sales Order": {
 		"validate": "hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
 		"before_update_after_submit": "hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
-		"on_cancel": "hub_erp.service.rma.events.forget",
-		"on_trash": "hub_erp.service.rma.events.forget",
+		"on_update": "hub_erp.service.billing.on_order_update",
+		"on_cancel": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
+		"on_trash": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
 	},
 	"Supplier Group": {"validate": "hub_erp.purchasing.order_cycle.validate_supplier_group"},
 	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
@@ -79,6 +80,7 @@ doc_events = {
 		"validate": "hub_erp.supplier_pi.quotation.validate",
 	},
 	"Delivery Note": {
+		"validate": "hub_erp.service.billing.set_warranty_expense_account",
 		# The RMA's hook is first: a replacement unit takes the old unit's coverage before the sale looks for one to make.
 		"on_submit": [
 			"hub_erp.service.rma.events.on_delivery_note_submit",
@@ -88,7 +90,10 @@ doc_events = {
 		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Sales Invoice": {
-		"validate": "hub_erp.service.rma.events.check_sales_invoice",
+		"validate": [
+			"hub_erp.service.rma.events.check_sales_invoice",
+			"hub_erp.service.billing.set_warranty_expense_account",
+		],
 		"on_submit": [
 			"hub_erp.service.sales.on_sales_invoice_submit",
 			"hub_erp.service.rma.events.on_sales_invoice_submit",
@@ -98,8 +103,8 @@ doc_events = {
 	},
 	"Stock Entry": {
 		"on_submit": "hub_erp.service.rma.events.on_stock_entry_submit",
-		"on_cancel": "hub_erp.service.rma.events.forget",
-		"on_trash": "hub_erp.service.rma.events.forget",
+		"on_cancel": ["hub_erp.service.billing.on_entry_gone", "hub_erp.service.rma.events.forget"],
+		"on_trash": ["hub_erp.service.billing.on_entry_gone", "hub_erp.service.rma.events.forget"],
 	},
 	"Purchase Receipt": {
 		"on_cancel": "hub_erp.service.rma.events.forget",
@@ -225,6 +230,12 @@ after_migrate = [
 # row it serves (`doc_events` above). The claim cannot be Cancelled while a Task of it is open, and a new Timesheet row on its
 # Task is billable unless the claim's labor is covered. The Task custom fields and the Field Service Project setting are
 # made by the `after_install` and `after_migrate` hooks above.
+
+# Parts and billing (service/billing.py): the Warranty Claim form has Create > "Make Quotation", "Make Sales Order",
+# "Make Sales Invoice" and "Receive removed parts", and a totals line under its parts (`doctype_js` above). A saved Sales Order of a
+# claim tells the claim and its part rows (`doc_events` above); a Delivery Note or Sales Invoice line that is free under the warranty
+# posts its cost to the Company's Warranty Expense Account (`validate` above); a cancelled or deleted Stock Entry gives the part
+# back. The custom fields are made by the `after_install` and `after_migrate` hooks above.
 
 # A retiring part is an Item with Allow Purchase off (retiring/). The Item `validate` hook above warns when
 # Purchase Orders for it are still open. The Sales Order `validate` hook refuses a line beyond the part's

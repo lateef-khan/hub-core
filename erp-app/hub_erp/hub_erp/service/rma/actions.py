@@ -133,8 +133,8 @@ def make_credit_note(name: str, rows=None) -> list[dict]:
 def make_replacement_order(name: str, rows=None) -> list[dict]:
 	"""A Replace line: one draft Sales Order for the new units. A unit whose parts are covered is sold at rate 0;
 	the others at the price list's rate. The person can change the Item first: a replacement need not be the same
-	product. The cost of the free parts goes to the Company's warranty expense account in the billing part of
-	the service side, not here."""
+	product. A free line is marked `given_under_warranty`: the Delivery Note and the Sales Invoice post its cost
+	to the Company's Warranty Expense Account (`billing.set_warranty_expense_account`)."""
 	rma = _authorized(name)
 	picked = _pick(rma, rows, _can_replace, _("get a replacement order"))
 	frappe.has_permission(SALES_ORDER, "create", throw=True)
@@ -156,6 +156,7 @@ def make_replacement_order(name: str, rows=None) -> list[dict]:
 			row.rate = 0
 			row.price_list_rate = 0
 			row.discount_percentage = 0
+			row.given_under_warranty = 1
 	order.run_method("calculate_taxes_and_totals")
 	order.insert()
 	for line, row in zip(picked, order.items, strict=True):

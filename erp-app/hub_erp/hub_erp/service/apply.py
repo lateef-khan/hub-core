@@ -7,6 +7,7 @@ Company, Issue, Warranty Claim, Shipment and Purchase Receipt are ERPNext's.
 
 import frappe
 
+from hub_erp.service.billing_custom_fields import apply_billing_custom_fields
 from hub_erp.service.custom_fields import apply_custom_fields
 from hub_erp.service.rma.custom_fields import apply_rma_custom_fields
 from hub_erp.service.rma.seeds import seed_types
@@ -22,4 +23,5 @@ def apply_service() -> list[str]:
 		return []
 	apply_custom_fields()
 	apply_rma_custom_fields()
+	apply_billing_custom_fields()
 	return apply_defaults() + seed_types()
