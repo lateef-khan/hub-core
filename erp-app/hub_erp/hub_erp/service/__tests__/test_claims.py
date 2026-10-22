@@ -102,6 +102,21 @@ def test_a_part_row_needs_a_quantity(site):
 		module.check_parts(claim(parts=[SimpleNamespace(idx=2, item_code="BELT", qty=0)]))
 
 
+@pytest.mark.parametrize("url", ["https://chat.example.com/c/1", "http://chat.local", "", None])
+def test_the_conversation_may_be_empty_or_a_web_address(site, url):
+	module.check_conversation_url(SimpleNamespace(conversation_url=url, get=lambda _field: url))
+	site.frappe.throw.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	"url", ["javascript:alert(1)", "data:text/html,x", "ftp://x", "//evil.example", "plain text"]
+)
+def test_the_conversation_that_is_not_a_web_address_is_refused(site, url):
+	site.frappe.throw.side_effect = RuntimeError
+	with pytest.raises(RuntimeError):
+		module.check_conversation_url(SimpleNamespace(conversation_url=url, get=lambda _field: url))
+
+
 def test_the_coverage_is_shown_only_to_a_user_who_reads_issues_or_claims(site):
 	site.frappe.has_permission.return_value = False
 	site.frappe.throw.side_effect = RuntimeError
@@ -131,3 +146,76 @@ def test_the_claim_made_from_an_issue_keeps_its_link_customer_and_text(site):
 	assert made.customer == "Issue customer"
 	assert made.issue == "ISS-1"
 	assert made.complaint == "Belt &lt;slips>"
+
+
+def issue_doc(status="Open"):
+	issue = SimpleNamespace(name="ISS-1", status=status, flags=SimpleNamespace())
+	issue.save = mock.Mock()
+	issue.add_comment = mock.Mock()
+	return issue
+
+
+def claim_row(site, issue="ISS-1", status="Closed", other_open=None, issue_status="Open"):
+	"""The claim `WC-1` as the database has it, the other claim of its Issue that is open (or none), and the Issue."""
+	site.frappe.db.get_value.return_value = (issue, status)
+	site.frappe.db.exists.return_value = other_open
+	site.issue = issue_doc(issue_status)
+	site.frappe.get_doc.return_value = site.issue
+
+
+def test_the_last_claim_to_close_resolves_its_issue_with_the_systems_rights(site):
+	claim_row(site)
+	module.resolve_issue_of("WC-1")
+	assert site.issue.status == "Resolved"
+	assert site.issue.flags.ignore_permissions is True
+	site.issue.save.assert_called_once_with()
+	assert "WC-1" in site.issue.add_comment.call_args.args[1]
+
+
+def test_a_claim_document_does_the_same_as_its_name(site):
+	claim_row(site)
+	module.resolve_issue_of(SimpleNamespace(name="WC-1", has_value_changed=lambda fieldname: True))
+	assert site.issue.status == "Resolved"
+
+
+def test_a_closed_claim_edited_without_a_new_status_does_not_resolve_the_issue_again(site):
+	claim_row(site)
+	module.resolve_issue_of(SimpleNamespace(name="WC-1", has_value_changed=lambda fieldname: False))
+	site.issue.save.assert_not_called()
+
+
+def test_an_issue_with_another_open_claim_stays_open(site):
+	claim_row(site, other_open="WC-2")
+	module.resolve_issue_of("WC-1")
+	assert site.issue.status == "Open"
+	site.issue.save.assert_not_called()
+
+
+def test_the_other_claims_that_count_are_the_ones_not_closed_or_cancelled(site):
+	claim_row(site)
+	module.resolve_issue_of("WC-1")
+	site.frappe.db.exists.assert_called_once_with(
+		"Warranty Claim",
+		{"issue": "ISS-1", "name": ("!=", "WC-1"), "status": ("not in", ("Closed", "Cancelled"))},
+	)
+
+
+@pytest.mark.parametrize("status", ["Open", "Work In Progress", "Cancelled"])
+def test_a_claim_that_is_not_closed_leaves_its_issue_alone(site, status):
+	claim_row(site, status=status)
+	module.resolve_issue_of("WC-1")
+	site.issue.save.assert_not_called()
+
+
+def test_a_claim_with_no_issue_has_nothing_to_resolve(site):
+	claim_row(site, issue=None)
+	module.resolve_issue_of("WC-1")
+	site.frappe.get_doc.assert_not_called()
+
+
+@pytest.mark.parametrize("status", ["Resolved", "Closed"])
+def test_an_issue_that_is_already_done_is_not_saved_again(site, status):
+	claim_row(site, issue_status=status)
+	module.resolve_issue_of("WC-1")
+	site.issue.save.assert_not_called()
+	assert site.issue.status == status

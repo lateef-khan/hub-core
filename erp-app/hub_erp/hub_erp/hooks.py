@@ -120,6 +120,7 @@ doc_events = {
 		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Stock Ledger Entry": {"on_submit": "hub_erp.service.stock.restamp_moved_serials"},
+	"Issue": {"validate": "hub_erp.service.claims.check_conversation_url"},
 	"Warranty Claim": {
 		"before_validate": "hub_erp.service.claims.fill_coverage",
 		"validate": [
@@ -127,7 +128,10 @@ doc_events = {
 			"hub_erp.service.visits.check_part_visits",
 			"hub_erp.service.visits.refuse_cancel_with_open_task",
 		],
-		"on_update": "hub_erp.service.rma.events.on_claim_update",
+		"on_update": [
+			"hub_erp.service.rma.events.on_claim_update",
+			"hub_erp.service.claims.resolve_issue_of",
+		],
 		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Installation Note": {
@@ -157,7 +161,13 @@ auto_cancel_exempted_doctypes = ["Warranty Coverage"]
 # ERPNext's and wraps its indicator; the custom fields are made by `after_install` and `after_migrate` below.
 doctype_js = {
 	"BOM": "public/js/bom.js",
-	"Issue": ["public/js/service_coverage.js", "public/js/issue.js", "public/js/rma_buttons.js"],
+	"Issue": [
+		"public/js/service_coverage.js",
+		"public/js/customer_glance.js",
+		"public/js/issue.js",
+		"public/js/rma_buttons.js",
+	],
+	"Customer": ["public/js/customer_glance.js", "public/js/customer.js"],
 	"Delivery Note": "public/js/rma_buttons.js",
 	"Sales Invoice": "public/js/rma_buttons.js",
 	"Serial No": "public/js/rma_buttons.js",
@@ -172,7 +182,11 @@ doctype_js = {
 		"public/js/supplier_quotation_apply.js",
 	],
 }
-doctype_list_js = {"Purchase Order": "public/js/purchase_order_list.js"}
+doctype_list_js = {
+	"Purchase Order": "public/js/purchase_order_list.js",
+	"Warranty Claim": "public/js/warranty_claim_list.js",
+	"Task": "public/js/task_list.js",
+}
 
 # Site defaults every company wants (site_defaults/site_defaults.py): no update pop-up, and CRM's "About" hidden.
 # The same two hooks make the supplier fields of an Item (item_suppliers/apply.py). Its `validate` hook above
@@ -236,7 +250,7 @@ after_migrate = [
 # review Workflows. The `"*"` `validate` hook keeps it out of a record a person has taken over: Frappe reads a
 # Workflow state's "Only Allow Edit For" only in the browser.
 
-# The visit (service/visits.py) is ERPNext's Task: the Warranty Claim form has a "Task" button, a submitted Maintenance
+# The visit (service/visits.py) is ERPNext's Task: the Warranty Claim form has a "Service visit" button, a submitted Maintenance
 # Schedule has one for each pending row, and a saved Task moves the claim (Work In Progress, Closed) or the schedule
 # row it serves (`doc_events` above). The claim cannot be Cancelled while a Task of it is open, and a new Timesheet row on its
 # Task is billable unless the claim's labor is covered. The Task custom fields and the Field Service Project setting are
@@ -270,6 +284,11 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 # field that let Ctrl+K find a unit by its owner, a return by its customer, a claim by its unit, and a customer by a
 # phone number typed without spaces. The `after_install` and `after_migrate` hooks above make them; the `doc_events`
 # above fill `phone_digits`.
+#
+# The case screen (service/customer_summary.py): the "Customer at a glance" strip on the Issue and Customer forms reads one
+# whitelisted call. A Warranty Claim that becomes Closed resolves its Issue when it was the Issue's last open claim (the
+# Warranty Claim `on_update` hook above, and `visits.update_claim` for a visit). The two list scripts in `doctype_list_js`
+# show the real status of a claim and a Task, and "Proposed" only while a draft waits.
 #
 # Coverage (service/) is a Warranty Coverage per unit and source, in the module "Hub ERP". A Delivery Note or a
 # Sales Invoice makes the standard coverage and the plan coverage; a sales return voids it; each stock movement

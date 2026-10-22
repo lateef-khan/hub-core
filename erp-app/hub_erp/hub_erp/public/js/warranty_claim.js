@@ -3,8 +3,9 @@
 // or one whose Serial No changes, also gets the two Covered checks from that answer, as the server does when it saves
 // (`hub_erp.service.claims.fill_coverage`). The checks stay read-only until that save, so the save does not undo a
 // person's change; a person can change them after that. When the Serial No goes back to the saved one, the checks go
-// back to their saved values. A saved claim that is not Closed or Cancelled has Create > "Task", the visit
-// (hub_erp.service.visits.make_task). A new part row starts Covered when the claim's Parts Covered is set.
+// back to their saved values. A saved claim that is not Closed or Cancelled has Create > "Service visit", the visit
+// (hub_erp.service.visits.make_task); ERPNext's own "Maintenance Visit" button stays beside it. A new part row starts
+// Covered when the claim's Parts Covered is set.
 // A saved claim that is not Cancelled shows what it costs the warranty and what the customer pays under the parts, and
 // has Create > "Make Quotation", "Make Sales Order", "Make Sales Invoice" and "Receive removed parts" when each has
 // work to do (hub_erp.service.billing).
@@ -78,7 +79,7 @@ frappe.ui.form.on("Warranty Claim", {
 		show_billing(frm);
 		if (!frm.is_new() && !["Closed", "Cancelled"].includes(frm.doc.status)) {
 			frm.add_custom_button(
-				__("Task"),
+				__("Service visit"),
 				() =>
 					frappe.model.open_mapped_doc({
 						method: "hub_erp.service.visits.make_task",

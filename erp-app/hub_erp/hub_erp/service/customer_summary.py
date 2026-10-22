@@ -1,0 +1,213 @@
+# License: MIT
+"""What a service agent needs to know about a customer, in one call: `get(customer)`.
+
+The "Customer at a glance" strip on the Issue and Customer forms (`public/js/customer_glance.js`) shows it, and a
+later page for the customer uses the same call, so the coverage of a unit and the list of open work have one source.
+
+Every part is read with the caller's own rights (`frappe.get_list`, `has_permission`). A part the caller may not
+read is left out and named in `hidden`, so a screen can say so instead of showing a wrong zero. Coverage comes from
+`coverage.resolve_many`, one set of queries for all units, not one for each.
+
+A caller who reads none of Customer, Issue, Warranty Claim and Serial No is refused.
+
+The lists are short on purpose: the open ones (up to `OPEN_LIMIT`) and a few of the latest finished Issues
+(`RECENT_LIMIT`). The full lists are the Connections of the Customer.
+"""
+
+import frappe
+from frappe import _
+
+from hub_erp.service import coverage
+
+CUSTOMER = "Customer"
+SERIAL_NO = "Serial No"
+CONTACT = "Contact"
+ADDRESS = "Address"
+ISSUE = "Issue"
+WARRANTY_CLAIM = "Warranty Claim"
+RMA = "RMA"
+TASK = "Task"
+
+UNIT_LIMIT = 500
+OPEN_LIMIT = 20
+RECENT_LIMIT = 5
+
+ISSUE_DONE = ("Resolved", "Closed")
+CLAIM_DONE = ("Closed", "Cancelled")
+RMA_DONE = ("Completed", "Cancelled")
+TASK_DONE = ("Completed", "Cancelled")
+
+
+@frappe.whitelist()
+def get(customer: str) -> dict:
+	"""The customer's contact, units with their coverage, cases, claims, returns and visits.
+
+	Returns `customer`, `units`, `issues`, `claims`, `rmas`, `visits` and `hidden`. Each unit has `parts_covered`,
+	`labor_covered` and their `*_until` dates (ISO) from `coverage.resolve_many`, and `line`, the sentence the
+	forms show. A list is empty, and named in `hidden`, when the caller may not read that DocType.
+	"""
+	if not any(
+		frappe.has_permission(doctype, "read") for doctype in (CUSTOMER, ISSUE, WARRANTY_CLAIM, SERIAL_NO)
+	):
+		frappe.throw(
+			_(
+				"You need to read Customers, Issues, Warranty Claims or Serial Nos to see a customer's summary."
+			),
+			frappe.PermissionError,
+		)
+	if not frappe.db.exists(CUSTOMER, customer):
+		frappe.throw(_("Customer {0} does not exist.").format(customer), frappe.DoesNotExistError)
+	hidden = []
+	summary = {"customer": contact_of(customer, hidden)}
+	summary["units"] = units_of(customer, hidden)
+	summary["issues"] = issues_of(customer, hidden)
+	summary["claims"] = open_of(
+		WARRANTY_CLAIM, customer, CLAIM_DONE, ["name", "status", "serial_no", "issue"], hidden
+	)
+	summary["rmas"] = open_of(RMA, customer, RMA_DONE, ["name", "status", "issue"], hidden)
+	summary["visits"] = visits_of(customer, hidden)
+	summary["hidden"] = hidden
+	return summary
+
+
+def contact_of(customer: str, hidden: list[str]) -> dict:
+	"""The customer's name, phone, email and address as ERPNext keeps them on the Customer. A site where the
+	Customer's own copies are empty (they are filled when the Customer form is saved) gets them from the primary
+	Contact and Address, when the caller may read those."""
+	if not frappe.has_permission(CUSTOMER, "read", doc=customer):
+		hidden.append(CUSTOMER)
+		return {"name": customer}
+	row = frappe.db.get_value(
+		CUSTOMER,
+		customer,
+		[
+			"customer_name",
+			"mobile_no",
+			"email_id",
+			"primary_address",
+			"territory",
+			"customer_primary_contact",
+			"customer_primary_address",
+		],
+		as_dict=True,
+	)
+	phone, email, address = row.mobile_no, row.email_id, row.primary_address
+	if not (phone and email) and row.customer_primary_contact and frappe.has_permission(CONTACT, "read"):
+		person = frappe.db.get_value(
+			CONTACT, row.customer_primary_contact, ["mobile_no", "phone", "email_id"], as_dict=True
+		)
+		if person:
+			phone = phone or person.mobile_no or person.phone
+			email = email or person.email_id
+	if not address and row.customer_primary_address and frappe.has_permission(ADDRESS, "read"):
+		address = address_line(row.customer_primary_address)
+	return {
+		"name": customer,
+		"customer_name": row.customer_name,
+		"phone": phone,
+		"email": email,
+		"address": address,
+		"territory": row.territory,
+	}
+
+
+def address_line(name: str) -> str | None:
+	"""An Address on one line: "418 Barton Springs Rd, Austin, TX 78704"."""
+	row = frappe.db.get_value(
+		ADDRESS, name, ["address_line1", "address_line2", "city", "state", "pincode"], as_dict=True
+	)
+	if not row:
+		return None
+	region = " ".join(part for part in (row.state, row.pincode) if part)
+	return (
+		", ".join(part for part in (row.address_line1, row.address_line2, row.city, region) if part) or None
+	)
+
+
+def units_of(customer: str, hidden: list[str]) -> list[dict]:
+	"""The units that belong to the customer, each with what its coverage says today."""
+	if not frappe.has_permission(SERIAL_NO, "read"):
+		hidden.append(SERIAL_NO)
+		return []
+	rows = frappe.get_list(
+		SERIAL_NO,
+		filters={"customer": customer},
+		fields=["name", "item_code", "item_name", "installed_at", "installation_date"],
+		order_by="item_code asc, name asc",
+		limit=UNIT_LIMIT,
+	)
+	answers = coverage.resolve_many([row.name for row in rows])
+	units = []
+	for row in rows:
+		answer = answers[row.name]
+		units.append(
+			{
+				"serial_no": row.name,
+				"item_code": row.item_code,
+				"item_name": row.item_name,
+				"installed_at": row.installed_at,
+				"installation_date": row.installation_date,
+				"parts_covered": int(answer.parts_covered),
+				"labor_covered": int(answer.labor_covered),
+				"parts_covered_until": iso(answer.parts_covered_until),
+				"labor_covered_until": iso(answer.labor_covered_until),
+			}
+		)
+	return units
+
+
+def issues_of(customer: str, hidden: list[str]) -> list[dict]:
+	"""Every open Issue (up to `OPEN_LIMIT`), then the latest `RECENT_LIMIT` finished ones. `open` says which."""
+	if not frappe.has_permission(ISSUE, "read"):
+		hidden.append(ISSUE)
+		return []
+	fields = ["name", "subject", "status", "serial_no", "opening_date", "modified"]
+	issues = frappe.get_list(
+		ISSUE,
+		filters={"customer": customer, "status": ("not in", ISSUE_DONE)},
+		fields=fields,
+		order_by="modified desc",
+		limit=OPEN_LIMIT,
+	)
+	recent = frappe.get_list(
+		ISSUE,
+		filters={"customer": customer, "status": ("in", ISSUE_DONE)},
+		fields=fields,
+		order_by="modified desc",
+		limit=RECENT_LIMIT,
+	)
+	return [{**row, "open": True} for row in issues] + [{**row, "open": False} for row in recent]
+
+
+def open_of(
+	doctype: str, customer: str, done: tuple[str, ...], fields: list[str], hidden: list[str]
+) -> list[dict]:
+	"""The customer's records of `doctype` that are not in a `done` status."""
+	if not frappe.has_permission(doctype, "read"):
+		hidden.append(doctype)
+		return []
+	return frappe.get_list(
+		doctype,
+		filters={"customer": customer, "status": ("not in", done)},
+		fields=fields,
+		order_by="modified desc",
+		limit=OPEN_LIMIT,
+	)
+
+
+def visits_of(customer: str, hidden: list[str]) -> list[dict]:
+	"""The customer's open visits: Tasks that serve a Warranty Claim."""
+	if not frappe.has_permission(TASK, "read"):
+		hidden.append(TASK)
+		return []
+	return frappe.get_list(
+		TASK,
+		filters={"customer": customer, "warranty_claim": ("is", "set"), "status": ("not in", TASK_DONE)},
+		fields=["name", "subject", "status", "exp_start_date", "serial_no", "warranty_claim"],
+		order_by="exp_start_date asc, modified desc",
+		limit=OPEN_LIMIT,
+	)
+
+
+def iso(day) -> str | None:
+	return day.isoformat() if day else None

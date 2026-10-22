@@ -13,6 +13,7 @@ from hub_erp.service import visits as module
 def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "claims") as claims,
 		mock.patch.object(module, "field_service_project", return_value="Field service"),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "now_datetime", return_value=datetime(2026, 10, 21, 10, 0)),
@@ -25,6 +26,7 @@ def site():
 	):
 		frappe.session.user = "tech@example.com"
 		frappe.throw.side_effect = RuntimeError
+		frappe.claims = claims
 		yield frappe
 
 
@@ -90,6 +92,27 @@ def test_a_fully_completed_visit_closes_the_claim_with_its_date_user_and_work_do
 		"resolved_by": "tech@example.com",
 		"resolution_details": "Belt replaced",
 	}
+
+
+def test_a_fully_completed_visit_tells_the_issue_its_claim_is_closed(site):
+	claim_is(site, "Work In Progress")
+	module.update_claim(task(status="Completed", completion_status="Fully Completed"))
+	site.claims.resolve_issue_of.assert_called_once_with("SER-WRN-1")
+
+
+def test_a_visit_on_a_claim_that_is_already_closed_leaves_a_reopened_issue_alone(site):
+	claim_is(site, "Closed")
+	module.update_claim(task(status="Completed", completion_status="Fully Completed"))
+	site.claims.resolve_issue_of.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	"values", [{"status": "Working"}, {"status": "Completed", "completion_status": "Partially Completed"}]
+)
+def test_a_visit_that_leaves_the_claim_open_does_not_touch_the_issue(site, values):
+	claim_is(site, "Open")
+	module.update_claim(task(**values))
+	site.claims.resolve_issue_of.assert_not_called()
 
 
 def test_the_user_who_completed_the_visit_resolves_the_claim(site):
@@ -319,6 +342,7 @@ def test_the_task_made_from_a_claim_carries_its_customer_address_unit_and_text(s
 	claim.check_permission = mock.Mock()
 	site.new_doc.return_value = Record()
 	made = module.make_task("SER-WRN-1")
+	site.db.get_value.assert_not_called()  # the claim has both, so the customer is not asked
 	assert (made.warranty_claim, made.project, made.customer, made.service_address) == (
 		"SER-WRN-1",
 		"Field service",
@@ -350,11 +374,54 @@ def test_only_a_cancelled_claim_makes_no_task(site, status, made):
 	claim.check_permission = mock.Mock()
 	site.get_doc.return_value = claim
 	site.new_doc.return_value = Record()
+	site.db.get_value.return_value = (None, None)
 	if made:
 		assert module.make_task("SER-WRN-1").warranty_claim == "SER-WRN-1"
 	else:
 		with pytest.raises(RuntimeError):
 			module.make_task("SER-WRN-1")
+
+
+def test_a_claim_with_no_address_or_territory_gives_the_visit_the_customers_primary_ones(site):
+	claim = Record(
+		name="SER-WRN-1",
+		status="Open",
+		company="Acme",
+		complaint="Belt slips",
+		customer="Customer",
+		customer_address=None,
+		serial_no="SN-1",
+		item_code="TREADMILL",
+		territory=None,
+	)
+	claim.check_permission = mock.Mock()
+	site.get_doc.return_value = claim
+	site.new_doc.return_value = Record()
+	site.db.get_value.return_value = ("Customer-Billing", "South")
+	made = module.make_task("SER-WRN-1")
+	site.db.get_value.assert_called_once_with(
+		"Customer", "Customer", ["customer_primary_address", "territory"]
+	)
+	assert (made.service_address, made.territory) == ("Customer-Billing", "South")
+
+
+@pytest.mark.parametrize(
+	("given", "primary", "expected"),
+	[
+		(("Home", "North"), ("Billing", "South"), ("Home", "North")),
+		((None, "North"), ("Billing", "South"), ("Billing", "North")),
+		(("Home", None), ("Billing", "South"), ("Home", "South")),
+		((None, None), None, (None, None)),
+	],
+)
+def test_the_place_of_a_visit_is_the_claims_own_and_then_the_customers(site, given, primary, expected):
+	site.db.get_value.return_value = primary
+	assert module.customer_place("Customer", *given) == expected
+
+
+def test_a_visit_with_no_customer_has_only_the_place_it_was_given(site):
+	assert module.customer_place(None, None, "North") == (None, "North")
+	site.db.get_value.assert_not_called()
 
 
 def schedule(**row):

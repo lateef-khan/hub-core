@@ -8,7 +8,12 @@
   and `labor_covered` (`fill_coverage`). They are the person's to change after that, as Odoo's
   `under_warranty` is. The browser shows the same answer as soon as the unit is typed, and keeps the checks
   read-only until that answer is saved (`warranty_claim.js`).
+- The last claim of an Issue to be Closed resolves the Issue (`resolve_issue_of`), so the case does not stay open
+  after the work is done.
+- An Issue's Conversation (`conversation_url`) is an http or https web address (`check_conversation_url`).
 """
+
+from urllib.parse import urlsplit
 
 import frappe
 from frappe import _
@@ -19,6 +24,9 @@ from hub_erp.service.types.coverage_answer import CoverageAnswer
 
 ISSUE = "Issue"
 WARRANTY_CLAIM = "Warranty Claim"
+CLOSED = "Closed"
+CANCELLED = "Cancelled"
+RESOLVED = "Resolved"
 
 
 @frappe.whitelist()
@@ -70,6 +78,17 @@ def check_parts(doc, method=None) -> None:
 			frappe.throw(_("Row {0}: Qty of {1} must be more than 0.").format(row.idx, row.item_code))
 
 
+def check_conversation_url(doc, method=None) -> None:
+	"""The `validate` hook of Issue: the Conversation is empty or an http or https web address. Frappe shows a stored
+	URL as a link, so a `javascript:` value would run when a person clicks it."""
+	url = (doc.get("conversation_url") or "").strip()
+	if not url:
+		return
+	parts = urlsplit(url)
+	if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
+		frappe.throw(_("Conversation must be a web address that starts with http:// or https://."))
+
+
 @frappe.whitelist()
 def make_warranty_claim(source_name: str, target_doc=None):
 	"""Opens a Warranty Claim for an Issue, like ERPNext's "Task" button. The claim keeps the `issue` link."""
@@ -90,6 +109,34 @@ def make_warranty_claim(source_name: str, target_doc=None):
 	)
 	fill_coverage(claim)
 	return claim
+
+
+def resolve_issue_of(claim, method=None) -> None:
+	"""The `on_update` hook of Warranty Claim, and the call a visit makes when it closes the claim: when this claim
+	is Closed and no other claim of its Issue is still open, the Issue becomes Resolved. ERPNext then closes a
+	Resolved Issue by itself after the days in Support Settings. An Issue that is already Resolved or Closed stays.
+
+	`claim` is the document, or its name when the claim was closed straight in the database. A document that did
+	not just change its status is left alone, so reopening an Issue by hand is not undone by the next edit of a
+	Closed claim. The Issue is saved with the system's rights, since the person who closes the claim may not edit
+	Issues."""
+	if not isinstance(claim, str) and not claim.has_value_changed("status"):
+		return
+	name = claim if isinstance(claim, str) else claim.name
+	issue_name, status = frappe.db.get_value(WARRANTY_CLAIM, name, ["issue", "status"])
+	if not issue_name or status != CLOSED:
+		return
+	if frappe.db.exists(
+		WARRANTY_CLAIM, {"issue": issue_name, "name": ("!=", name), "status": ("not in", (CLOSED, CANCELLED))}
+	):
+		return
+	issue = frappe.get_doc(ISSUE, issue_name)
+	if issue.status in (RESOLVED, CLOSED):
+		return
+	issue.status = RESOLVED
+	issue.flags.ignore_permissions = True
+	issue.save()
+	issue.add_comment("Info", _("Resolved: its last Warranty Claim, {0}, is Closed.").format(name))
 
 
 def issue_dashboard(data):
