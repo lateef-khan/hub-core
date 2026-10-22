@@ -38,15 +38,12 @@ def test_the_plan_over_six_items():
 	website_items = {
 		"A": state("WI-A", True, True),  # in the rule, listed: nothing
 		"B": state("WI-B", False, True),  # in the rule, rule-made but hidden: publish
-		"C": state("WI-C", True, False),  # in the rule, made by a person: left alone
+		"C": state("WI-C", True, False),  # in the rule, made by a person: nothing
 		"E": state("WI-E", True, True),  # left the rule, rule-made: unpublish
 		"F": state("WI-F", True, False),  # not in the rule, made by a person: nothing
 	}
 
-	actions, left_alone = module.plan(wanted, website_items)
-
-	assert actions == {"B": "publish", "D": "create", "E": "unpublish"}
-	assert left_alone == 1
+	assert module.plan(wanted, website_items) == {"B": "publish", "D": "create", "E": "unpublish"}
 
 
 def test_an_empty_list_of_item_groups_is_a_rule_that_is_off():
@@ -81,7 +78,7 @@ def test_the_rule_is_the_groups_with_their_subgroups_and_the_shop_price_list():
 		subgroups.assert_called_once_with(["Belts"])
 
 
-def test_publish_all_counts_what_it_publishes_unpublishes_and_leaves_alone():
+def test_publish_all_counts_what_it_publishes_and_unpublishes():
 	website_items = {
 		"B": state("WI-B", False, True),
 		"C": state("WI-C", True, False),
@@ -96,13 +93,32 @@ def test_publish_all_counts_what_it_publishes_unpublishes_and_leaves_alone():
 	):
 		counts = module.publish_all()
 
-	assert counts == Counts(published=2, unpublished=1, left_alone=1)
+	assert counts == Counts(published=2, unpublished=1)
 	assert apply_action.call_args_list == [
 		mock.call("B", "publish", "WI-B"),
 		mock.call("D", "create", None),
 		mock.call("E", "unpublish", "WI-E"),
 	]
 	frappe.db.commit.assert_not_called()
+
+
+def test_an_item_that_fails_goes_to_the_error_log_and_the_job_goes_on():
+	def apply_action(item_code, action, website_item_name=None):
+		if item_code == "B":
+			raise ValueError("Already Published")
+
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "read_rule", return_value=RULE),
+		mock.patch.object(module, "wanted_items", return_value={"A", "B", "C"}),
+		mock.patch.object(module, "website_item_states", return_value={}),
+		mock.patch.object(module, "apply_action", side_effect=apply_action) as applied,
+	):
+		counts = module.publish_all()
+
+	assert [call.args[0] for call in applied.call_args_list] == ["A", "B", "C"]
+	assert counts == Counts(published=2, unpublished=0)
+	frappe.log_error.assert_called_once_with(title="Shop catalog rule failed for B")
 
 
 def test_publish_all_commits_every_hundred_items():

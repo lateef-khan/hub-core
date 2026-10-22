@@ -98,7 +98,7 @@ class TestCatalogRuleLive(IntegrationTestCase):
 		make_item("CRG-A-4", belts, disabled=1)
 		set_rule([top])
 
-		self.assertEqual(catalog_rule.publish_all(), Counts(published=2, unpublished=0, left_alone=0))
+		self.assertEqual(catalog_rule.publish_all(), Counts(published=2, unpublished=0))
 
 		self.assertEqual(website_item("CRG-A-1"), (1, 1))
 		self.assertEqual(website_item("CRG-A-2"), (1, 1))
@@ -138,7 +138,7 @@ class TestCatalogRuleLive(IntegrationTestCase):
 			).insert()
 		set_rule([group])
 
-		self.assertEqual(catalog_rule.publish_all(), Counts(published=0, unpublished=0, left_alone=1))
+		self.assertEqual(catalog_rule.publish_all(), Counts(published=0, unpublished=0))
 
 		self.assertEqual(website_item("CRG-C-1"), (0, 0), "in the rule, hidden by a person: stays hidden")
 		self.assertEqual(website_item("CRG-C-2"), (1, 0), "out of the rule, made by a person: stays listed")
@@ -246,17 +246,18 @@ class TestCatalogRuleLive(IntegrationTestCase):
 		finally:
 			frappe.db.set_single_value("Webshop Settings", "price_list", PRICE_LIST)
 
-	def test_the_job_writes_its_counts_on_the_settings(self):
+	def test_the_job_sends_its_counts_to_the_user(self):
 		group = make_group("CRG-K Parts")
 		make_item("CRG-K-1", group)
 		make_item("CRG-K-2", group)
 		set_rule([group])
 
-		with mock.patch.object(frappe.db, "commit"):  # a commit would end the test's savepoint
+		with (
+			mock.patch.object(frappe.db, "commit"),  # a commit would end the test's savepoint
+			mock.patch.object(frappe, "publish_realtime") as publish_realtime,
+		):
 			catalog_rule.publish_and_tell()
 
-		settings = frappe.get_doc(SETTINGS)
-		self.assertEqual(
-			(settings.last_published, settings.last_unpublished, settings.last_left_alone), (2, 0, 0)
+		publish_realtime.assert_called_once_with(
+			"msgprint", "Catalog published. 2 published, 0 unpublished.", user=frappe.session.user
 		)
-		self.assertTrue(settings.last_run_on)

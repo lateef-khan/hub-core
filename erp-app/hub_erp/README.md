@@ -356,7 +356,6 @@ makes and publishes them from a list of Item Groups, so a company says which Ite
 | --- | --- |
 | Publish item groups | The Item Groups whose Items the shop lists, and every subgroup below them. Empty: the rule is off, and nothing here runs |
 | Only items with a price | An Item is listed only when it has an Item Price greater than zero in the Price List of Webshop Settings. Saving the settings is refused while Webshop Settings has no Price List |
-| Last Publish now | When the last "Publish now" ran, and how many Website Items it published, unpublished and left as they were |
 
 An Item is **in the rule** when it is enabled, its Item Group is in the list (or under one), and, with the price box
 ticked, it has that price. Webshop's Website Item is the same record a person makes by hand, so the rule marks the
@@ -387,10 +386,10 @@ When it runs:
   Price List of Webshop Settings, and only with the price box ticked. A first price lists the Item, and a price set to
   zero or deleted unpublishes it.
 - **Publish now** (the button on the settings, a background job on the long queue): every Item, with a count of
-  Website Items published (made or published again), unpublished and left as they were (an Item in the rule whose
-  Website Item a person made). It commits every 100 Items, so a stopped run keeps its progress and the next run
-  finishes it; a second run changes nothing. The settings must be saved first: the job reads the saved rule. The
-  counts go on the settings and in a message to the person who pressed the button. A run of 200 Items took 3 seconds
+  Website Items published (made or published again) and unpublished. It commits every 100 Items, so a stopped run
+  keeps its progress and the next run finishes it; a second run changes nothing. An Item that fails goes to the
+  Error Log, and the run goes on to the next Item. The settings must be saved first: the job reads the saved rule.
+  The counts go in a message to the person who pressed the button. A run of 200 Items took 3 seconds
   on a test site, so a shop of 11,000 parts takes a few minutes.
 
 A failure in the save hooks goes to the Error Log and never stops a person saving an Item or a price. Nothing runs

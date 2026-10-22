@@ -28,7 +28,6 @@ from typing import NamedTuple
 
 import frappe
 from frappe import _
-from frappe.utils import now
 from webshop.webshop.doctype.website_item.website_item import make_website_item
 from webshop.webshop.redisearch_utils import insert_item_to_index
 
@@ -39,7 +38,6 @@ ITEM_GROUP = "Item Group"
 ITEM_PRICE = "Item Price"
 WEBSITE_ITEM = "Website Item"
 MARK = "published_by_catalog_rule"
-EVENT = "shop_catalog_publish_done"
 JOB = "hub_erp.shop.catalog_rule.publish_and_tell"
 JOB_ID = "hub_erp_shop_catalog_publish"
 TIMEOUT_SECONDS = 7200
@@ -66,7 +64,6 @@ class WebsiteItemState(NamedTuple):
 class Counts(NamedTuple):
 	published: int = 0
 	unpublished: int = 0
-	left_alone: int = 0
 
 
 def action_for(wanted: bool, website_item: WebsiteItemState | None) -> str | None:
@@ -82,18 +79,14 @@ def action_for(wanted: bool, website_item: WebsiteItemState | None) -> str | Non
 	return None
 
 
-def plan(wanted: set[str], website_items: dict[str, WebsiteItemState]) -> tuple[dict[str, str], int]:
-	"""The action for each Item that needs one, and how many wanted Items have a Website Item that a person made."""
+def plan(wanted: set[str], website_items: dict[str, WebsiteItemState]) -> dict[str, str]:
+	"""The action for each Item that needs one."""
 	actions = {}
-	left_alone = 0
 	for item_code in sorted(wanted | website_items.keys()):
-		state = website_items.get(item_code)
-		if state is not None and not state.marked and item_code in wanted:
-			left_alone += 1
-		action = action_for(item_code in wanted, state)
+		action = action_for(item_code in wanted, website_items.get(item_code))
 		if action:
 			actions[item_code] = action
-	return actions, left_alone
+	return actions
 
 
 def read_rule() -> Rule | None:
@@ -228,23 +221,28 @@ def on_price_change(doc, method=None) -> None:
 
 
 def publish_all() -> Counts:
-	"""The rule over every Item. Commits as it goes, so a stopped job keeps its progress, and a second run finishes it."""
+	"""The rule over every Item. Commits as it goes, so a stopped job keeps its progress, and a second run finishes it.
+	An Item that fails goes to the Error Log and the job goes on to the next one."""
 	rule = read_rule()
 	if rule is None:
 		return Counts()
-	actions, left_alone = plan(wanted_items(rule), website_item_states())
+	actions = plan(wanted_items(rule), website_item_states())
 	states = website_item_states(list(actions))
 	published = unpublished = 0
 	for done, (item_code, action) in enumerate(actions.items(), start=1):
 		state = states.get(item_code)
-		apply_action(item_code, action, state.name if state else None)
-		if action == UNPUBLISH:
-			unpublished += 1
+		try:
+			apply_action(item_code, action, state.name if state else None)
+		except Exception:  # noqa: BLE001 - see the docstring
+			frappe.log_error(title=f"Shop catalog rule failed for {item_code}")
 		else:
-			published += 1
+			if action == UNPUBLISH:
+				unpublished += 1
+			else:
+				published += 1
 		if done % COMMIT_EVERY == 0:
 			frappe.db.commit()
-	return Counts(published, unpublished, left_alone)
+	return Counts(published, unpublished)
 
 
 @frappe.whitelist()
@@ -259,21 +257,9 @@ def enqueue_publish_now() -> None:
 def publish_and_tell() -> None:
 	"""The background job runs as the user who pressed the button, so the message goes to them."""
 	counts = publish_all()
-	frappe.db.set_single_value(
-		SETTINGS,
-		{
-			"last_run_on": now(),
-			"last_published": counts.published,
-			"last_unpublished": counts.unpublished,
-			"last_left_alone": counts.left_alone,
-		},
-	)
 	frappe.db.commit()
-	frappe.publish_realtime(EVENT, user=frappe.session.user)
 	frappe.publish_realtime(
 		"msgprint",
-		_("Catalog published. {0} published, {1} unpublished, {2} left as they were.").format(
-			counts.published, counts.unpublished, counts.left_alone
-		),
+		_("Catalog published. {0} published, {1} unpublished.").format(counts.published, counts.unpublished),
 		user=frappe.session.user,
 	)

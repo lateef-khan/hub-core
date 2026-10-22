@@ -17,7 +17,5 @@ frappe.ui.form.on("Shop Catalog Settings", {
 					}),
 			});
 		}).addClass("btn-primary");
-		frappe.realtime.off("shop_catalog_publish_done");
-		frappe.realtime.on("shop_catalog_publish_done", () => frm.reload_doc());
 	},
 });
