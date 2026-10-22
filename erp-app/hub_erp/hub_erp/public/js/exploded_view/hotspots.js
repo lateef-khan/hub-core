@@ -2,6 +2,7 @@
 // The hotspots of a view (from `get_view`) made ready for the viewer: the area each one points at, and the hotspots
 // grouped by the callout number they carry. A callout number may be drawn in several places; its BOM lines are the same
 // at each (`lines`).
+import { hasBox } from "./boxes.js";
 
 /** The box of a hotspot grown to take in its leader ends: the area the camera frames. */
 export function regionOf(hotspot) {
@@ -19,7 +20,8 @@ export function regionOf(hotspot) {
 }
 
 /** The view's hotspots in order, each as `{index, callout, box, anchors, region, lines}`, and `byCallout`, a Map from a
- * callout number to its hotspots in the order they are drawn. */
+ * callout number to its hotspots in the order they are drawn. A hotspot with no box (`hasBox`) is in neither search nor
+ * `byCallout`, so nothing selects it. */
 export function prepare(view) {
 	const hotspots = view.hotspots.map((row, index) => {
 		const anchors = row.anchors || [];
@@ -33,7 +35,7 @@ export function prepare(view) {
 		};
 	});
 	const byCallout = new Map();
-	for (const hotspot of hotspots) {
+	for (const hotspot of hotspots.filter((spot) => hasBox(spot.box))) {
 		if (!byCallout.has(hotspot.callout)) byCallout.set(hotspot.callout, []);
 		byCallout.get(hotspot.callout).push(hotspot);
 	}

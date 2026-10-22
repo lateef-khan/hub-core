@@ -53,8 +53,14 @@ export function boxAround(point, size, page) {
 	return clampBox({ x: point[0] - size.w / 2, y: point[1] - size.h / 2, w: size.w, h: size.h }, page);
 }
 
-/** The width and height most boxes have: the median of each, so one odd box does not set it. */
-export function typicalSize(boxes) {
+/** True when `box` has a number for each of x, y, w and h (a row added in the form's grid has none yet). */
+export function hasBox(box) {
+	return [box.x, box.y, box.w, box.h].every(Number.isFinite);
+}
+
+/** The width and height most boxes have: the median of each, so one odd box does not set it. Rows with no box are left out. */
+export function typicalSize(all) {
+	const boxes = all.filter((box) => Number.isFinite(box.w) && Number.isFinite(box.h));
 	if (!boxes.length) return { ...FALLBACK_SIZE };
 	const median = (values) => {
 		const sorted = [...values].sort((a, b) => a - b);

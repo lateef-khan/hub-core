@@ -82,6 +82,12 @@ describe("typicalSize", () => {
 	it("is 8 by 6 points when there are no boxes", () => {
 		expect(typicalSize([])).toEqual({ w: 8, h: 6 });
 	});
+
+	it("leaves out a row added in the grid, which has no box yet", () => {
+		const empty = { x: undefined, y: undefined, w: undefined, h: undefined };
+		expect(typicalSize([empty])).toEqual({ w: 8, h: 6 });
+		expect(typicalSize([{ x: 0, y: 0, w: 6, h: 4 }, empty])).toEqual({ w: 6, h: 4 });
+	});
 });
 
 describe("handleAt", () => {

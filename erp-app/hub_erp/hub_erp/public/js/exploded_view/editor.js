@@ -3,7 +3,7 @@
 // given to the viewer (`mountViewer(host, {view, edit})`), which hands it the pointer gestures on the drawing and the keys,
 // and shows what it puts in the side panel and the tool row. The logic is in boxes.js (geometry), store.js (the
 // callouts and their undo), callouts.js (numbers against the BOM) and rows.js (the form's rows); this file is the DOM.
-import { boxAround, boxFromPoints, clampBox, handleAt, handlePoints, moveBox, resizeBox, typicalSize } from "./boxes.js";
+import { boxAround, boxFromPoints, clampBox, handleAt, hasBox, handlePoints, moveBox, resizeBox, typicalSize } from "./boxes.js";
 import { calloutKey, linesFor, tally, unusedNumbers } from "./callouts.js";
 import { h, svg } from "./dom.js";
 import { viewRows } from "./rows.js";
@@ -51,7 +51,8 @@ export function createEditor({ spots, callouts, onChange, save }) {
 	// ---- after every change ----
 	function refresh() {
 		const all = store.get();
-		const at = selectedKey ? all.findIndex((spot) => spot.key === selectedKey) : -1;
+		let at = selectedKey ? all.findIndex((spot) => spot.key === selectedKey) : -1;
+		if (at >= 0 && !hasBox(all[at])) at = -1;
 		if (at < 0) selectedKey = null;
 		api.setHotspots(viewRows(all, known), at < 0 ? null : at);
 		decorate();
@@ -134,7 +135,7 @@ export function createEditor({ spots, callouts, onChange, save }) {
 		const from = selectedKey ? all.findIndex((spot) => spot.key === selectedKey) : -1;
 		for (let step = 1; step <= all.length; step++) {
 			const i = (from + step) % all.length;
-			if (!all[i].checked) return selectIndex(i);
+			if (!all[i].checked && hasBox(all[i])) return selectIndex(i);
 		}
 	}
 

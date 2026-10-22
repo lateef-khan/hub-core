@@ -6,6 +6,7 @@ import { clamp, frame, limits, overview, toDrawing, zoomAt } from "./camera.js";
 import { openDrawing } from "./drawing.js";
 import { h, svg } from "./dom.js";
 import { createFlight } from "./flight.js";
+import { hasBox } from "./boxes.js";
 import { neighbour, prepare } from "./hotspots.js";
 import { priceText, quantityText, stockStatus } from "./panel.js";
 import { buildIndex, search } from "./search.js";
@@ -186,7 +187,8 @@ export function mountViewer(host, options) {
 		hitLayer.replaceChildren();
 		for (const hotspot of hotspots) {
 			const { box: b } = hotspot;
-			hotspot.rect = svg("rect", { class: "ev-hit", x: b.x - pad, y: b.y - pad, width: b.w + 2 * pad, height: b.h + 2 * pad, rx: 1.6, "data-index": hotspot.index }, hitLayer);
+			const at = hasBox(b) ? { x: b.x - pad, y: b.y - pad, width: b.w + 2 * pad, height: b.h + 2 * pad } : {};
+			hotspot.rect = svg("rect", { class: "ev-hit", ...at, rx: 1.6, "data-index": hotspot.index }, hitLayer);
 		}
 		title.querySelector("small").textContent = ` ${t("{0} callouts on {1} parts", hotspots.length, byCallout.size)}`;
 	}
