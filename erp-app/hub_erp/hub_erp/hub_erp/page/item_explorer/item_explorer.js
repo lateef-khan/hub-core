@@ -114,7 +114,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	frappe.model.with_doctype("BOM Item");
 
 	// Vue empties the element it mounts on, so it gets its own, below Desk's filter row. The Drawing pane is beside it.
-	const split = $('<div class="item-explorer-split"></div>').appendTo(page.main);
+	const split = $('<div class="item-explorer-split hub-page"></div>').appendTo(page.main);
 	const host = $('<div class="item-explorer"></div>').appendTo(split).get(0);
 	state.drawingHost = $('<div class="item-explorer-drawing" hidden></div>').appendTo(split).get(0);
 	// Desk loads a DocType's user settings with the DocType; a page's are read here.

@@ -28,6 +28,7 @@ describe("the page's app", () => {
 	it("is under the page's own class, so frappe-ui's styles reach only it", () => {
 		mountApp();
 		expect(host.classList.contains("hub-ui")).toBe(true);
+		expect(host.classList.contains("hub-page")).toBe(true);
 	});
 
 	it("shows the list for no task and the visit for a task", async () => {

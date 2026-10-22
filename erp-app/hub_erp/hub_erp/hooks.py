@@ -409,6 +409,7 @@ code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
 # signs the user out (see "External apps" in the README). The other hides Frappe's own links (About, Frappe
 # Support, documentation); site setup hides the Help menu rows (help_menu/). See "Frappe's own links".
+app_include_css = ["/assets/hub_erp/css/hub_page.css"]
 app_include_js = [
 	"/assets/hub_erp/js/sign_out_fan_out.js",
 	"/assets/hub_erp/js/hide_frappe_links.js",
