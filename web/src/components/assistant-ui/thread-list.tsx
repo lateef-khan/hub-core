@@ -65,7 +65,7 @@ export const ThreadListSearch = forwardRef<
         onChange={(event) => onValueChange(event.target.value)}
         aria-label="Search threads"
         placeholder="Search threads"
-        className={cn("h-8 ps-8 text-sm", className)}
+        className={cn("h-8 ps-8! text-sm", className)}
         {...props}
       />
     </div>
