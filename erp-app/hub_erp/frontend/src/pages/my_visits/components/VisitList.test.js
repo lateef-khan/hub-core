@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { fakeHost, mountWith, visitOf } from "../test-support.js";
+import { fakeHost, mountWith } from "../../../shared/test-support.js";
+import { visitOf } from "../test-support.js";
 import VisitList from "./VisitList.vue";
 
 const card = (values) => ({

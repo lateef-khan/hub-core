@@ -1,7 +1,8 @@
 import { flushPromises } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 
-import { fakeHost, mountWith, visitOf } from "../test-support.js";
+import { fakeHost, mountWith } from "../../../shared/test-support.js";
+import { visitOf } from "../test-support.js";
 import SignaturePad from "./SignaturePad.vue";
 import VisitView from "./VisitView.vue";
 

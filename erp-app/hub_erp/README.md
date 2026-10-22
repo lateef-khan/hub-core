@@ -2281,14 +2281,8 @@ timer, the signature and one Complete visit button). It is a Desk Page, `/desk/m
 Desk's own frame and head, and it has no data of its own. It reads and writes the Task's fields with the signed-in person's rights, so the
 claim and its Issue close by the hooks of "Service: the visit".
 
-- **The look.** Built with **frappe-ui** (Button, Badge, Alert, TextInput, Textarea, TabButtons, Skeleton), the component library of
-  Frappe's newer apps, whose colors, type and radii are the Espresso tokens Desk shares. No shop theme, no custom colors. Desk has
-  Bootstrap's styles, so Tailwind's reset is not used: `frontend/src/style.css` resets only what a frappe-ui component needs, every
-  utility is written under `.hub-visits`, and frappe-ui's overlays (a Select's list, a Dialog) teleport inside that element (the
-  portal target) and not to `body`. Nothing reaches the rest of Desk.
-- **`@framework/ui`.** Frappe v16's own `apps/frappe/ui` is not used: it is a Vite-host package that builds on frappe-ui and pulls in
-  its own dependencies (leaflet, cropperjs, vue-flow, CodeMirror), and none of its components (Link, FormLayout, Grid, ActivityTimeline,
-  Composer) is on these two screens. frappe-ui has every part they use.
+- **The look.** Built with **frappe-ui** (Button, Badge, Alert, TextInput, Textarea, TabButtons, Skeleton), in Desk's Espresso tokens; the
+  setup is shared with the other frappe-ui pages (see "The frappe-ui pages").
 - **List** (`phone_visit.my_visits`): the open Tasks that serve a Warranty Claim or a Maintenance Schedule row and are assigned to the
   caller (ERPNext's ToDo), in groups: Today, Earlier, Later, No day planned. Each card has the time window, the customer, the
   address on one line, the unit, and two chips for the claim's Parts and Labor coverage (what the claim says; a visit with no claim has no
@@ -2316,19 +2310,48 @@ claim and its Issue close by the hooks of "Service: the visit".
   reads the Customer and the Serial No. A site that already made the Service Desk gets the profile on its next migrate.
 - **Menu.** A row "My visits" in Quality, Maintenance, beside RMA (see "Where the screens are").
 
-**Build.** `frontend/` is its own npm package (Vue, frappe-ui, Tailwind 3, Vite; `package-lock.json`). Frappe's `bench build --app hub_erp`
-runs `yarn build` of an app that has a `build` script, after its own bundles, and `package.json` has one: `npm --prefix frontend ci
---include=dev && npm --prefix frontend run build`. Vite writes `hub_erp/public/frontend/my_visits/my_visits.js` and `.css` (one classic
-script and one stylesheet, git ignores them) and the page loads them with `frappe.require`, which adds the version for the cache. Both
-image builds already run `bench build --app hub_erp` (the ops kit's Dockerfile and `erp-app/test-site/site.Dockerfile`), so they need
-nothing new, but the build needs network, `yarn` (frappe_docker's image has it) and Node 20.19 or newer. Without `node_modules` in the app, Frappe runs
-`yarn install --frozen-lockfile` first and fails: run the app's `npm ci` as the image does. The unit tests (`npm test` in `frontend/`, Vitest, jsdom
-and Vue Test Utils) mock what Desk gives the app (`frontend/src/test-support.js`).
+**Build.** See "The frappe-ui pages (`frontend/`)" below.
 
 **Checking it.** `service/__tests__/test_phone_visit.py` checks the logic with Frappe mocked, and `frontend/src/**/*.test.js` the screens.
 `service/__tests__/test_live_phone_visit.py` checks the calls on a test site as a person with only the Technician roles: the list and
 its groups, the visit, the refusals, the timer's Timesheet row and its billable default, and a completed visit that closes the claim and
 resolves the Issue: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_phone_visit`.
+
+## The frappe-ui pages (`frontend/`)
+
+Desk pages that are built with frappe-ui share one project, `frontend/`: its own npm package (Vue, frappe-ui, Tailwind 3, Vite;
+`package-lock.json`), with one folder for each page in `src/pages/` and what they share in `src/shared/`. The technician's phone
+page (`src/pages/my_visits/`, see "Service: the phone page") is the first.
+
+| Where | Is |
+| --- | --- |
+| `src/pages/<page>/main.js` | The page's entry: it puts `window.hub_erp.<page>.mount(host, options)` on the window, with `mountPage(App, host, options)` |
+| `src/pages/<page>/` | The page's own components, helpers and tests (`*.test.js`) |
+| `src/shared/mount.js` | `mountPage`: gives the element the class `hub-ui`, provides what Desk gives the app (`host.js`), points frappe-ui's overlays at the element, and returns `show(route)` and `destroy` |
+| `src/shared/host.js`, `i18n.js` | What the app asks Desk for (`call`, `open`, `user`, `storage`, `go`, `now`), and Desk's `__` |
+| `src/shared/style.css` | The few rules of Tailwind's reset that a frappe-ui component leans on, inside `.hub-ui` |
+| `src/shared/test-setup.js`, `test-support.js` | What jsdom lacks, and fakes of Desk's side for component tests |
+| `tailwind.config.js`, `build.mjs` | The one Tailwind and Vite setup. Nothing in them names a page |
+
+- **The look.** frappe-ui's colors, type and radii are the Espresso tokens Desk shares. Desk has Bootstrap's styles, so Tailwind's
+  reset is not used, every utility is written under `.hub-ui`, and frappe-ui's overlays (a Select's list, a Dialog) teleport inside
+  the page's element (frappe-ui's portal target) and not to `body`. `container` and `prose`, class names Desk may use, are not generated.
+  No shop theme, no custom colors.
+- **Add a page.** Make `src/pages/<page>/main.js` (copy `my_visits/main.js`) and its components. Make the Desk page
+  (`hub_erp/hub_erp/page/<page>/`), whose script loads `/assets/hub_erp/frontend/<page>/<page>.css` and `.js` with `frappe.require`
+  (Frappe adds the version for the cache) and calls `hub_erp.<page>.mount(element, {call, open, user, ...})`, then
+  `show(frappe.get_route().slice(1))` on each `on_page_show`. Its calls are whitelisted functions in Python. `build.mjs` finds the page
+  by its folder, and the tests by their names.
+- **Build.** `node build.mjs` (`npm run build` here) builds each page to `hub_erp/public/frontend/<page>/<page>.js` and `.css`, one classic
+  script and one stylesheet; git ignores them. `node build.mjs <page>` builds one. Frappe's `bench build --app hub_erp` runs `yarn build`
+  of an app that has a `build` script, after its own bundles, and the app's `package.json` has one: `npm --prefix frontend ci
+  --include=dev && npm --prefix frontend run build`. Both image builds already run `bench build --app hub_erp` (the ops kit's
+  Dockerfile and `erp-app/test-site/site.Dockerfile`), so they need nothing new, but the build needs network, `yarn` (frappe_docker's image has
+  it) and Node 20.19 or newer. Without `node_modules` in the app, Frappe runs `yarn install --frozen-lockfile` first and fails: run the app's
+  `npm ci` as the image does. CI runs the tests (`npm ci && npm test` in `frontend/`, Vitest, jsdom and Vue Test Utils) and the build.
+- **`@framework/ui`.** Frappe v16's own `apps/frappe/ui` is not used so far: it is a Vite-host package that builds on frappe-ui and pulls in
+  its own dependencies (leaflet, cropperjs, vue-flow, CodeMirror), and none of its components (Link, FormLayout, Grid, ActivityTimeline,
+  Composer) was on the first page. A page that needs one adds it to this project, with the dependencies it asks for.
 
 ## Run the front door
 
@@ -2500,7 +2523,7 @@ erp-app/
   Dockerfile                  the files image (ghcr.io/lateef-khan/hub-erp)
   hub_erp/                    the app (pyproject.toml, this README)
     package.json  .npmrc      the Desk bundles' npm packages (TanStack) and the JavaScript tests (Vitest)
-    frontend/                 the frappe-ui pages: a Vite project with its own package.json, built by `npm run build` (see "Service: the phone page")
+    frontend/                 the frappe-ui pages: one Vite project, a folder for each page in src/pages/, built by `npm run build` (see "The frappe-ui pages")
     browser-check/            the shop machine filter in headless Chrome, against Webshop's script (`npm run check:shop`)
     conftest.py               puts a mock in place of frappe when it is not installed
     hub_erp/                  the Python package

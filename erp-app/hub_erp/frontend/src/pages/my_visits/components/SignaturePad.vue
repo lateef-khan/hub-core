@@ -24,7 +24,7 @@ keeps, or an empty text when the pad is empty. -->
 import { Button } from "frappe-ui";
 import { onMounted, ref } from "vue";
 
-import { __ } from "../i18n.js";
+import { __ } from "../../../shared/i18n.js";
 
 defineProps({ modelValue: { type: String, default: "" } });
 const emit = defineEmits(["update:modelValue"]);

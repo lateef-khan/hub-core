@@ -8,7 +8,7 @@ export default defineConfig({
 	test: {
 		environment: "jsdom",
 		include: ["src/**/*.test.js"],
-		setupFiles: ["./src/test-setup.js"],
+		setupFiles: ["./src/shared/test-setup.js"],
 		// frappe-ui is raw TypeScript and Vue source: Vite compiles it, as it does in the build.
 		server: { deps: { inline: ["frappe-ui"] } },
 	},

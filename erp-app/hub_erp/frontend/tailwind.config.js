@@ -1,7 +1,8 @@
 // License: MIT
-// frappe-ui's own preset (its colors, type and radii are Frappe's Espresso tokens). Desk has Bootstrap's styles, so the page
-// does not use Tailwind's reset: `src/style.css` resets what a frappe-ui component needs inside `.hub-visits`, and
-// every utility is written under that class, so nothing here reaches the rest of Desk.
+// Shared by every page of src/pages/. frappe-ui's own preset (its colors, type and radii are Frappe's Espresso tokens). Desk has
+// Bootstrap's styles, so the pages do not use Tailwind's reset: `src/shared/style.css` resets what a frappe-ui component needs
+// inside `.hub-ui` (the class `mountPage` gives each page's element), and every utility is written under that class, so nothing
+// here reaches the rest of Desk.
 import frappeUIPreset from "frappe-ui/tailwind";
 
 // Tailwind writes only the classes it finds in `content`. frappe-ui writes its classes in its own source, so that is scanned
@@ -15,8 +16,8 @@ export default {
 		"./src/**/*.{vue,js}",
 		`${FRAPPE_UI}/{components,composables}/**/*.{vue,js,ts}`,
 	],
-	// `container` and `prose` are class names Desk's own styles may use, and Tailwind does not put them under `.hub-visits`.
+	// `container` and `prose` are class names Desk's own styles may use, and Tailwind does not put them under `.hub-ui`.
 	corePlugins: { preflight: false, container: false },
 	blocklist: ["prose", "prose-v3"],
-	important: ".hub-visits",
+	important: ".hub-ui",
 };

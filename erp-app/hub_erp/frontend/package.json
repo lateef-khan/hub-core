@@ -2,9 +2,9 @@
   "name": "hub-erp-frontend",
   "private": true,
   "type": "module",
-  "description": "The Vue apps of hub_erp's Desk pages that are built with frappe-ui (the technician's phone page). Frappe's `bench build` runs `npm run build` here through ../package.json.",
+  "description": "The Vue apps of hub_erp's Desk pages that are built with frappe-ui, one folder for each in src/pages/. Frappe's `bench build` runs `npm run build` here through ../package.json.",
   "scripts": {
-    "build": "vite build",
+    "build": "node build.mjs",
     "test": "vitest run"
   },
   "dependencies": {

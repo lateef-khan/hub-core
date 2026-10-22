@@ -43,8 +43,8 @@
 import { Alert, Badge, Skeleton } from "frappe-ui";
 import { computed, onMounted, ref } from "vue";
 
-import { useHost } from "../context.js";
-import { __ } from "../i18n.js";
+import { useHost } from "../../../shared/host.js";
+import { __ } from "../../../shared/i18n.js";
 import { timeWindow } from "../lib/visit.js";
 import CoverageChips from "./CoverageChips.vue";
 

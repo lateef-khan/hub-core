@@ -1,7 +1,8 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { memoryStorage, visitOf } from "./test-support.js";
+import { memoryStorage } from "../../shared/test-support.js";
+import { visitOf } from "./test-support.js";
 
 // main.js puts `mount` on `window.hub_erp.my_visits`, as the Desk page finds it.
 import "./main.js";
@@ -26,7 +27,7 @@ const loaded = (call, method) => call.mock.calls.filter(([name]) => name === met
 describe("the page's app", () => {
 	it("is under the page's own class, so frappe-ui's styles reach only it", () => {
 		mountApp();
-		expect(host.classList.contains("hub-visits")).toBe(true);
+		expect(host.classList.contains("hub-ui")).toBe(true);
 	});
 
 	it("shows the list for no task and the visit for a task", async () => {
