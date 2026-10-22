@@ -10,6 +10,7 @@ forms it sits in, and by the page's crop box and rotation.
 """
 
 import ctypes
+import math
 from dataclasses import dataclass, field
 
 import pypdfium2 as pdfium
@@ -20,8 +21,8 @@ LINETO, BEZIERTO, MOVETO = 0, 1, 2
 FILL_NONE, FILL_EVEN_ODD = 0, 1
 # The deepest form (a drawing inside a drawing) the reader goes into.
 MAX_DEPTH = 15
-# A filled shape this small (square points) has no area.
-NO_AREA = 1e-6
+# A subpath whose points are all this close to one line, as a share of its length, has no area.
+FLAT = 1e-4
 
 
 @dataclass(frozen=True)
@@ -153,7 +154,7 @@ def _read_path(obj, to_page) -> Path | None:
 	if (
 		fill is not None
 		and (stroke is None or width.value <= 0)
-		and all(_area(sub) <= NO_AREA for sub in subpaths)
+		and all(_is_flat(sub) for sub in subpaths)
 	):
 		# A filled shape with no area (a straight line, a point) and no outline paints nothing in an SVG, which draws no
 		# line of width 0. Some drawing programs write hairlines as such fills, by the hundred thousand, and they are no
@@ -174,11 +175,14 @@ def _read_path(obj, to_page) -> Path | None:
 	)
 
 
-def _area(subpath) -> float:
-	"""The area (square points) of the polygon through a subpath's points, curve handles included: 0 when they all lie on
-	one line."""
+def _is_flat(subpath) -> bool:
+	"""Whether all of a subpath's points, curve handles included, lie on one line: then it has no area. A shape that crosses
+	itself (a bow-tie) has area, though its signed area is 0."""
 	points = [(command[i], command[i + 1]) for command in subpath for i in range(1, len(command) - 1, 2)]
-	return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1]))) / 2
+	x0, y0 = points[0]
+	fx, fy = max(points, key=lambda point: math.hypot(point[0] - x0, point[1] - y0))
+	length = math.hypot(fx - x0, fy - y0)
+	return all(abs((x - x0) * (fy - y0) - (y - y0) * (fx - x0)) <= FLAT * length * length for x, y in points)
 
 
 def _scale(matrices) -> float:
