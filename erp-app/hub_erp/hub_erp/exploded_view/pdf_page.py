@@ -150,9 +150,10 @@ def _read_path(obj, to_page) -> Path | None:
 	subpaths = _subpaths(obj, segment_count, place)
 	if not subpaths:
 		return None
-	if stroke is None and all(_area(sub) <= NO_AREA for sub in subpaths):
-		# A filled shape with no area (a straight line, a point) paints nothing in an SVG. Some drawing programs write
-		# hairlines as such fills, by the hundred thousand, and they are no callout's digits.
+	if (stroke is None or width.value <= 0) and all(_area(sub) <= NO_AREA for sub in subpaths):
+		# A filled shape with no area (a straight line, a point) and no outline paints nothing in an SVG, which draws no
+		# line of width 0. Some drawing programs write hairlines as such fills, by the hundred thousand, and they are no
+		# callout's digits.
 		return None
 	xs = [point for sub in subpaths for command in sub for point in command[1::2]]
 	ys = [point for sub in subpaths for command in sub for point in command[2::2]]

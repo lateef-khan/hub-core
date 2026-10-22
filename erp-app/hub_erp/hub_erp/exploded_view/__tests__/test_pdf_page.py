@@ -37,9 +37,12 @@ def test_a_file_that_is_not_a_pdf_is_refused_with_a_message():
 
 
 def test_a_filled_shape_with_no_area_is_left_out_and_a_line_with_no_length_is_not():
-	"""A rectangle 0 wide, and three points on one diagonal, paint nothing as a fill. A drawing program writes hairlines
-	like that. The stroked dot (a line from a point to itself, with a round cap) is drawn, so it stays."""
-	extra = "\n60 40 0 6 re f\n70 40 m 80 50 l 90 60 l f\n0 J 1 j 1 w 100 20 m 100 20 l S"
+	"""A rectangle 0 wide, three points on one diagonal, and a rectangle 0 wide with an outline of width 0 (which an SVG
+	does not draw) paint nothing. A drawing program writes hairlines like that. The stroked dot (a line from a point to
+	itself, with a round cap) is drawn, so it stays."""
+	extra = (
+		"\n60 40 0 6 re f\n70 40 m 80 50 l 90 60 l f\n0 w 120 40 0 6 re B\n0 J 1 j 1 w 100 20 m 100 20 l S"
+	)
 	page = pdf_page.read_page(pdfs.make_pdf(pdfs.CALLOUTS + extra))
 	assert len(page.paths) == len(pdf_page.read_page(pdfs.make_pdf()).paths) + 1
 	assert page.paths[-1].stroke is not None
