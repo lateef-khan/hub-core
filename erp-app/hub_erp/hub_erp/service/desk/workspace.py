@@ -82,8 +82,11 @@ QUICK_LISTS = (
 	},
 )
 
+CUSTOMER_360 = "customer-360"
+
 SHORTCUTS = (
 	{"label": "Find a customer", "type": "DocType", "link_to": "Customer", "doc_view": "List"},
+	{"label": "Customer 360", "type": "Page", "link_to": CUSTOMER_360},
 	{"label": "New case", "type": "DocType", "link_to": "Issue", "doc_view": "New"},
 	{"label": "Warranty claims", "type": "DocType", "link_to": "Warranty Claim", "doc_view": "List"},
 	{"label": "Visit calendar", "type": "DocType", "link_to": "Task", "doc_view": "Calendar"},

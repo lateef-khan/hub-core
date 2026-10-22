@@ -91,7 +91,7 @@ class TestFrontDoorLive(IntegrationTestCase):
 		self.assertEqual((workspace.module, workspace.public), ("Quality Management", 1))
 		self.assertEqual(len(workspace.number_cards), 5)
 		self.assertEqual(len(workspace.quick_lists), 2)
-		self.assertEqual(len(workspace.shortcuts), 6)
+		self.assertEqual(len(workspace.shortcuts), 7)
 		self.assertEqual(frappe.db.get_value("Role", "Support Team", "home_page"), "desk/service-desk")
 
 	def test_the_open_cases_card_counts_a_new_issue(self):
