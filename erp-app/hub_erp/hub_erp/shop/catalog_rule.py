@@ -257,11 +257,12 @@ def _apply_without_blocking(item_codes: list[str]) -> None:
 	"""A shop side effect must not stop a person saving an Item or a price: a failure goes to the Error Log, and
 	"Publish now" puts it right. What the rule wrote before the failure is rolled back, and the person's save stays."""
 	frappe.db.savepoint(SAVEPOINT)
+	messages_before = len(frappe.local.message_log)
 	try:
 		apply_to_items(item_codes)
 	except Exception:  # noqa: BLE001 - see the docstring
 		frappe.db.rollback(save_point=SAVEPOINT)
-		frappe.clear_last_message()
+		del frappe.local.message_log[messages_before:]
 		frappe.log_error(title=f"Shop catalog rule failed for {', '.join(item_codes)}")
 
 

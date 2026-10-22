@@ -333,6 +333,7 @@ def one_item():
 		mock.patch.object(module, "apply_to_items") as apply_to_items,
 	):
 		frappe.flags = SimpleNamespace(in_install=False, in_migrate=False, in_patch=False)
+		frappe.local.message_log = []
 		frappe.db.get_single_value.return_value = "Standard Selling"
 		yield SimpleNamespace(frappe=frappe, apply_to_items=apply_to_items)
 
@@ -382,14 +383,21 @@ def test_nothing_runs_during_a_migrate(one_item):
 	one_item.apply_to_items.assert_not_called()
 
 
-def test_a_failure_goes_to_the_error_log_and_shows_nothing_and_does_not_stop_the_save(one_item):
-	one_item.apply_to_items.side_effect = ValueError("boom")
+@pytest.mark.parametrize("rule_messages", [[], ["Item has no field custom_species"]])
+def test_a_failure_goes_to_the_error_log_and_shows_only_the_messages_of_the_save(one_item, rule_messages):
+	one_item.frappe.local.message_log.append("Valuation rate is zero")
+
+	def fail(item_codes):
+		one_item.frappe.local.message_log.extend(rule_messages)
+		raise ValueError("boom")
+
+	one_item.apply_to_items.side_effect = fail
 
 	module.on_item_update(SimpleNamespace(name="BELT-1"))
 
 	one_item.frappe.db.rollback.assert_called_once_with(save_point="catalog_rule_item")
 	one_item.frappe.log_error.assert_called_once()
-	one_item.frappe.clear_last_message.assert_called_once()
+	assert one_item.frappe.local.message_log == ["Valuation rate is zero"]
 
 
 def test_publish_now_refuses_while_the_rule_is_off():
