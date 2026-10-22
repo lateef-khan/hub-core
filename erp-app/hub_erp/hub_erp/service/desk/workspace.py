@@ -1,0 +1,181 @@
+# License: MIT
+"""The Service Desk: the Workspace a service agent lands on, with the Number Cards, quick lists and shortcuts on it.
+
+It is a public Workspace of Quality Management, shown to the roles that work cases and claims, and it is the home
+page of the ERPNext role `Support Team`. `apply.py` makes it once, so a company that moves a card or deletes the
+Workspace is not put back.
+"""
+
+import json
+from typing import NamedTuple
+
+import frappe
+
+from hub_erp.service.agent_access.rights import USER as AGENT_USER
+
+MODULE = "Hub ERP"
+# Frappe opens a Workspace inside the sidebar of its module, and Hub ERP has none (`code_only_modules` in hooks.py), so a
+# Workspace of Hub ERP opens inside whichever sidebar sorts first, Accounts. The Service Desk is a Workspace of Quality
+# Management, whose sidebar holds the service screens and a row for it (navigation/placements.py).
+WORKSPACE_MODULE = "Quality Management"
+WORKSPACE = "Service Desk"
+# `/desk/<slug of the Workspace>`. Frappe sends a user whose role has a home page here after sign-in.
+HOME_PAGE = "desk/service-desk"
+HOME_ROLE = "Support Team"
+# The roles that see the Workspace. ERPNext's `Support Team` works Issues, `Maintenance User` works Warranty Claims.
+ROLES = ("Support Team", "Maintenance User")
+
+OPEN_CASE = ["Open", "Replied"]
+OPEN_CLAIM = ["Open", "Work In Progress"]
+NOT_FINISHED = ["Completed", "Cancelled"]
+
+
+class Card(NamedTuple):
+	"""A Number Card and its width on the Workspace, in the 12 columns of a row."""
+
+	label: str
+	document_type: str
+	filters: list[list]
+	width: int = 2
+
+
+# The name of a Number Card is its label.
+CARDS = (
+	Card("Open cases", "Issue", [["Issue", "status", "in", OPEN_CASE]]),
+	Card(
+		"Past SLA",
+		"Issue",
+		[["Issue", "status", "in", OPEN_CASE], ["Issue", "agreement_status", "=", "Failed"]],
+	),
+	Card("Open claims", "Warranty Claim", [["Warranty Claim", "status", "in", OPEN_CLAIM]]),
+	Card(
+		"Visits to do",
+		"Task",
+		[["Task", "warranty_claim", "is", "set"], ["Task", "status", "not in", NOT_FINISHED]],
+	),
+	# The human review queue of the AI phone line: drafts the agent made that no person has taken yet.
+	Card(
+		"Agent drafts to review",
+		"Warranty Claim",
+		[["Warranty Claim", "workflow_state", "=", "Proposed"], ["Warranty Claim", "owner", "=", AGENT_USER]],
+		width=4,
+	),
+)
+
+# A quick list's filter is a JavaScript expression that the browser evaluates, so it can name the signed-in user.
+ASSIGNED_TO_ME = '["Issue", "_assign", "like", "%" + frappe.session.user + "%"]'
+VISITS_OF_ME = '["Task", "_assign", "like", "%" + frappe.session.user + "%"]'
+
+QUICK_LISTS = (
+	{
+		"label": "My open cases",
+		"document_type": "Issue",
+		"quick_list_filter": f'[["Issue", "status", "in", {json.dumps(OPEN_CASE)}], {ASSIGNED_TO_ME}]',
+	},
+	{
+		"label": "My visits",
+		"document_type": "Task",
+		"quick_list_filter": (
+			f'[["Task", "warranty_claim", "is", "set"], ["Task", "status", "not in", {json.dumps(NOT_FINISHED)}], '
+			f"{VISITS_OF_ME}]"
+		),
+	},
+)
+
+SHORTCUTS = (
+	{"label": "Find a customer", "type": "DocType", "link_to": "Customer", "doc_view": "List"},
+	{"label": "New case", "type": "DocType", "link_to": "Issue", "doc_view": "New"},
+	{"label": "Warranty claims", "type": "DocType", "link_to": "Warranty Claim", "doc_view": "List"},
+	{"label": "Visit calendar", "type": "DocType", "link_to": "Task", "doc_view": "Calendar"},
+	{
+		"label": "Installed base",
+		"type": "Report",
+		"link_to": "Installed Base",
+		"report_ref_doctype": "Serial No",
+	},
+	{"label": "RMAs", "type": "DocType", "link_to": "RMA", "doc_view": "List"},
+)
+
+
+def make_workspace_and_cards() -> list[str]:
+	"""Makes the cards and the Workspace that the site lacks, and gives `Support Team` the Workspace as its home
+	page when it has none. Returns what it made."""
+	made = [f"Number Card {card.label}" for card in CARDS if make_card(card)]
+	if not frappe.db.exists("Workspace", WORKSPACE):
+		make_workspace()
+		made.append(f"Workspace {WORKSPACE}")
+	if set_home_page():
+		made.append(f"home page of {HOME_ROLE}")
+	return made
+
+
+def make_card(card: Card) -> bool:
+	if frappe.db.exists("Number Card", card.label):
+		return False
+	frappe.get_doc(
+		{
+			"doctype": "Number Card",
+			"label": card.label,
+			"type": "Document Type",
+			"document_type": card.document_type,
+			"function": "Count",
+			"filters_json": json.dumps(card.filters),
+			"is_public": 1,
+			"show_percentage_stats": 0,
+			"module": MODULE,
+		}
+	).insert()
+	return True
+
+
+def make_workspace() -> None:
+	frappe.get_doc(
+		{
+			"doctype": "Workspace",
+			"name": WORKSPACE,
+			"title": WORKSPACE,
+			"label": WORKSPACE,
+			"module": WORKSPACE_MODULE,
+			"public": 1,
+			"is_hidden": 0,
+			"icon": "headset",
+			"content": json.dumps(content()),
+			"roles": [{"role": role} for role in ROLES],
+			"number_cards": [{"number_card_name": card.label, "label": card.label} for card in CARDS],
+			"quick_lists": list(QUICK_LISTS),
+			"shortcuts": list(SHORTCUTS),
+		}
+	).insert()
+
+
+def content() -> list[dict]:
+	"""The Workspace's layout: the cards in a row, the shortcuts, then the two lists side by side."""
+	blocks = [header("Service desk", "h4")]
+	blocks += [
+		{"id": f"card{n}", "type": "number_card", "data": {"number_card_name": card.label, "col": card.width}}
+		for n, card in enumerate(CARDS, 1)
+	]
+	blocks += [{"id": "gap1", "type": "spacer", "data": {"col": 12}}, header("Start here", "h5")]
+	blocks += [
+		{"id": f"shortcut{n}", "type": "shortcut", "data": {"shortcut_name": row["label"], "col": 4}}
+		for n, row in enumerate(SHORTCUTS, 1)
+	]
+	blocks += [{"id": "gap2", "type": "spacer", "data": {"col": 12}}, header("My work", "h5")]
+	blocks += [
+		{"id": f"list{n}", "type": "quick_list", "data": {"quick_list_name": row["label"], "col": 6}}
+		for n, row in enumerate(QUICK_LISTS, 1)
+	]
+	return blocks
+
+
+def header(text: str, size: str) -> dict:
+	html = f'<span class="{size}"><b>{text}</b></span>'
+	return {"id": f"header-{text}", "type": "header", "data": {"text": html, "col": 12}}
+
+
+def set_home_page() -> bool:
+	"""Sets the Workspace as the home page of `Support Team`, unless the role already has one. Returns True when it set it."""
+	if not frappe.db.exists("Role", HOME_ROLE) or frappe.db.get_value("Role", HOME_ROLE, "home_page"):
+		return False
+	frappe.db.set_value("Role", HOME_ROLE, "home_page", HOME_PAGE)
+	return True

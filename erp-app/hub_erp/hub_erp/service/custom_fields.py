@@ -38,6 +38,10 @@ WARRANTY_CLAIM = "Warranty Claim"
 SERIAL_NO = "Serial No"
 TASK = "Task"
 
+# The last field before the "Details" section. ERPNext's Task has a tab break right after `description`, so a field
+# placed there falls in the Dependencies tab; this places the visit in the first tab, with the planned window.
+TASK_ANCHOR = "is_milestone"
+
 COMPLETION_STATUSES = ("Partially Completed", "Fully Completed")
 
 
@@ -53,7 +57,7 @@ def apply_custom_fields() -> None:
 			WARRANTY_CLAIM: after(claim_link_fields(), "customer")
 			+ after(claim_coverage_fields(), "amc_expiry_date"),
 			SERIAL_NO: after(serial_no_fields(), "customer"),
-			TASK: after(task_fields(), "description"),
+			TASK: after(task_fields(), TASK_ANCHOR),
 		}
 	)
 
@@ -262,7 +266,7 @@ def serial_no_fields() -> list[dict]:
 
 
 def task_fields() -> list[dict]:
-	"""The visit, in two sections after the Task's description: where and what it serves, and how it ended."""
+	"""The visit, in two sections of the Task's first tab: where and what it serves, and how it ended."""
 	required_when_done = (
 		'eval:doc.status == "Completed" && (doc.warranty_claim || doc.maintenance_schedule_detail)'
 	)

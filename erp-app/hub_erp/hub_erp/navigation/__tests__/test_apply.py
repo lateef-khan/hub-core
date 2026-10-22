@@ -57,6 +57,21 @@ def test_the_rows_follow_the_row_they_name_inside_its_section():
 	assert all(row["added"] == 1 for row in arrangement[6:8])
 
 
+def test_the_service_agent_finds_the_desk_and_the_case_screens_in_quality():
+	arrangement = sidebar(*QUALITY_SIDEBAR)
+
+	module.insert_missing(arrangement, PLACEMENTS[QUALITY])
+
+	assert names(arrangement)[:2] == ["Quality", "Service Desk"]
+	assert arrangement[1]["link_type"] == "Workspace"
+	assert names(arrangement)[names(arrangement).index("Maintenance Visit") :][:4] == [
+		"Maintenance Visit",
+		"Issue",
+		"Task",
+		"Warranty Claim",
+	]
+
+
 def test_a_second_run_adds_nothing():
 	arrangement = sidebar(*QUALITY_SIDEBAR)
 	module.insert_missing(arrangement, WARRANTY_AND_RMA)
