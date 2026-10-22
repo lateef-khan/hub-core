@@ -7,7 +7,8 @@ coordinates are rounded to a tenth of a point. The same drawing is then 3 MB in 
 
 The SVG is in the page's space, 1 unit for 1 PDF point with the origin at the top left, so the hotspot boxes, which
 are in the same points, fit on it with no scaling. It holds only the page's vector paths: text and pictures on the
-page are left out, and the import report says how many (`pdf_page.Page`).
+page are left out, and the import report says how many (`pdf_page.Page`). A page with too many paths for one file is
+written as one picture instead (`picture`).
 """
 
 import base64

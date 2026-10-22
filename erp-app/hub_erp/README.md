@@ -816,7 +816,7 @@ The job reads page 1 of the PDF and writes, on the record:
 
 | What | How |
 | --- | --- |
-| `drawing_svg` | The page's drawn lines and shapes as one compact SVG, in the PDF's points (1 unit to 1 point, origin at the top left, the space of the hotspots). Paths of one look are joined, so the GT85 drawing's 54,864 paths are 5 elements and 3.9 MB. Text and pictures on the page are left out; the report counts them |
+| `drawing_svg` | The page's drawn lines and shapes as one compact SVG, in the PDF's points (1 unit to 1 point, origin at the top left, the space of the hotspots). Paths of one look are joined, so the GT85 drawing's 54,864 paths are 5 elements and 3.9 MB. Text and pictures on the page are left out; the report counts them. A page with too many lines for one file is one picture instead (see "What is not read") |
 | `drawing_png` | A grey picture of the page, 3600 pixels on its long side (about 640 KB), for a viewer to show while its camera moves |
 | `page_width`, `page_height` | The page in points |
 | `hotspots` | One row for each callout: the box, `anchors` (the leader line ends), the suggested number, `source`, `ocr_text`, and `checked` off |
