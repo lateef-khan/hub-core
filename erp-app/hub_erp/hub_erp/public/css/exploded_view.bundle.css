@@ -397,6 +397,154 @@
 	margin-top: 8px;
 }
 
+/* The hotspot editor (editor.js), in the Desk form. Same theme variables as the viewer. */
+.ev-host-form .ev-viewer {
+	--ev-height: max(520px, calc(100dvh - 260px));
+}
+.ev-tool.ev-tool-text {
+	width: auto;
+	padding: 0 12px;
+	font-size: var(--text-md, 0.9rem);
+	white-space: nowrap;
+}
+.ev-tool[aria-pressed="true"],
+.ev-tool.ev-tool-primary {
+	color: var(--neutral);
+	background: var(--btn-primary);
+	border-color: var(--btn-primary);
+}
+.ev-tool:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+.ev-tool:disabled:hover {
+	border-color: var(--border-color);
+}
+.ev-stage.editable .ev-hit {
+	cursor: move;
+}
+.ev-stage.adding,
+.ev-stage.adding .ev-hit {
+	cursor: crosshair;
+}
+.ev-stage.editable .ev-ring {
+	display: none;
+}
+.ev-stage.editing .ev-selection {
+	opacity: 0;
+}
+.ev-hit.unchecked {
+	stroke-dasharray: 1.6 1.1;
+}
+.ev-hit.lonely,
+.ev-hit.blank {
+	fill: var(--red-500);
+	fill-opacity: 0.18;
+	stroke: var(--red-500);
+	stroke-opacity: 0.9;
+}
+.ev-handles,
+.ev-drafts {
+	pointer-events: none;
+}
+.ev-outline {
+	fill: none;
+	stroke: var(--primary);
+}
+.ev-handle {
+	fill: var(--fg-color);
+	stroke: var(--primary);
+}
+.ev-draft {
+	fill: var(--primary);
+	fill-opacity: 0.12;
+	stroke: var(--primary);
+	stroke-dasharray: 4 3;
+}
+.ev-label {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	font-size: var(--text-xs, 0.75rem);
+	font-weight: 600;
+	color: var(--text-muted);
+}
+.ev-field {
+	width: 100%;
+	height: 34px;
+	padding: 0 10px;
+	font-size: var(--text-md, 0.9rem);
+	font-weight: 400;
+	color: var(--text-color);
+	background: var(--control-bg);
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md);
+}
+.ev-field:focus {
+	border-color: var(--primary);
+	outline: none;
+}
+.ev-box {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+.ev-check {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin: 0;
+	font-size: var(--text-md, 0.9rem);
+	color: var(--text-muted);
+	cursor: pointer;
+}
+.ev-check input {
+	margin-top: 3px;
+}
+.ev-note.ev-warn {
+	color: var(--text-on-red);
+	background: var(--bg-red);
+}
+.ev-bad {
+	color: var(--red-500);
+}
+.ev-danger {
+	color: var(--red-500);
+}
+.ev-unused {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.ev-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	max-height: 140px;
+	overflow-y: auto;
+}
+.ev-chip {
+	padding: 3px 10px;
+	font-size: var(--text-xs, 0.75rem);
+	font-weight: 600;
+	color: var(--text-color);
+	background: var(--fg-color);
+	border: 1px solid var(--border-color);
+	border-radius: 999px;
+	cursor: pointer;
+}
+.ev-chip:hover,
+.ev-chip:focus-visible {
+	border-color: var(--primary);
+	outline: none;
+}
+.ev-more {
+	align-self: center;
+	font-size: var(--text-xs, 0.75rem);
+	color: var(--text-muted);
+}
+
 @media (max-width: 760px) {
 	.ev-viewer {
 		display: flex;
