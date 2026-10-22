@@ -6,17 +6,12 @@ import {
   UserMessageAttachments,
 } from "@/components/assistant-ui/attachment";
 import { ComposerDraft } from "@/components/assistant-ui/draft";
-import {
-  AgentCoreFileUI,
-  isPicture,
-  SourcePart,
-  type AgentCoreSource,
-} from "@/components/assistant-ui/elements/agentcore-parts";
+import { AgentCoreFileUI, isPicture } from "@/components/assistant-ui/elements/agentcore-parts";
 import { CompactionNoteUI } from "@/components/assistant-ui/elements/compaction-note";
 import { DayDivider } from "@/components/assistant-ui/elements/day-separator";
 import { ErrorState } from "@/components/assistant-ui/elements/error-state";
 import { MessageTiming as MessageTimingStats } from "@/components/assistant-ui/elements/message-timing";
-import { Sources, type Source } from "@/components/assistant-ui/elements/sources";
+import { Sources } from "@/components/assistant-ui/elements/sources";
 import { StoppedRun } from "@/components/assistant-ui/elements/stopped-run";
 import { TypingIndicator } from "@/components/assistant-ui/elements/typing-indicator";
 import { FileLinkScope } from "@/threads/components/file-link-scope";
@@ -33,6 +28,7 @@ import {
   ReasoningTrigger,
 } from "@/components/assistant-ui/reasoning";
 import { Regenerate } from "@/components/assistant-ui/regenerate";
+import { MessageFeedback } from "@/feedback/components/message-feedback";
 import {
   AssistantNameContext,
   MessageSpeaker,
@@ -53,7 +49,8 @@ import {
   type ThreadMessageListHandle,
 } from "@/components/assistant-ui/ThreadMessageList";
 import type { OlderMessagesSource } from "@/shared/types/older-messages-source.type";
-import { isUntimed } from "@/shared/utils/turns.util";
+import { sourceCardsOf } from "@/shared/utils/source-cards.util";
+import { isUntimed, turnOf } from "@/shared/utils/turns.util";
 import { useMeasuredHeight } from "@/shared/hooks/use-measured-height";
 import { cn } from "@/lib/utils";
 import { useActionBarReload } from "@assistant-ui/core/react";
@@ -73,8 +70,6 @@ import {
   type AssistantState,
   type FileMessagePartComponent,
   type ImageMessagePartComponent,
-  type PartProviderMetadata,
-  type PartState,
   type ToolCallMessagePartComponent,
 } from "@assistant-ui/react";
 import {
@@ -645,48 +640,6 @@ const MessageTimingFooter: FC = () => {
 };
 
 /**
- * One provider-metadata bag, read defensively: the shape is ours by convention, not by type.
- */
-function metadataString(bag: PartProviderMetadata[string] | undefined, key: string): string {
-  const value = bag?.[key];
-  return typeof value === "string" ? value : "";
-}
-
-/**
- * Turns one cited part into the card `Sources` draws. A `url` source gets its hostname, the
- * closest thing a card grid built for web citations has to a "domain". A `document` source has no
- * URL at all — a knowledge card's locator (`p.27`) says more than its media type ever could, so
- * that leads, and the producer name (`knowledge`) is the fallback when a card has no locator.
- */
-function sourceCardOf(part: Extract<PartState, { type: "source" }>): Source {
-  if (part.sourceType === "url") {
-    // `title` is optional on the `url` variant of the wire type even though this app's own
-    // producer always sets it (see `foldSource`'s `title ?? id` fallback) — fall back the same
-    // way here so the type matches what is already true at runtime.
-    return { id: part.id, domain: new URL(part.url).hostname, title: part.title ?? part.id };
-  }
-
-  const agentcore = part.providerMetadata?.agentcore;
-  const locator = metadataString(agentcore, "locator");
-  const origin = metadataString(agentcore, "origin");
-
-  return { id: part.id, domain: locator || origin, title: part.title };
-}
-
-/** Turns one source AgentCore cited over AG-UI into the card `Sources` draws. */
-function agentCoreSourceCardOf(source: AgentCoreSource): Source {
-  if (source.source_type === "url" && source.url) {
-    return {
-      id: source.id,
-      domain: new URL(source.url).hostname,
-      title: source.title || source.id,
-    };
-  }
-
-  return { id: source.id, domain: source.locator || source.origin || "", title: source.title };
-}
-
-/**
  * `Sources` is a collection component — one "Sources N" toggle over a card grid — not a chip
  * meant to repeat per citation. So this reads the whole message's parts once and draws one grid,
  * instead of the switch below drawing one grid per part.
@@ -700,13 +653,7 @@ const MessageSources: FC = () => {
   const parts = useAuiState((s) => s.message.parts);
   const [open, setOpen] = useState(false);
 
-  const sources = parts.flatMap((part): Source[] => {
-    if (part.type === "source") return [sourceCardOf(part)];
-    if (part.type === "data" && part.name === SourcePart) {
-      return [agentCoreSourceCardOf(part.data as AgentCoreSource)];
-    }
-    return [];
-  });
+  const sources = sourceCardsOf(parts);
 
   if (sources.length === 0) return null;
 
@@ -773,9 +720,6 @@ const useContinuesTurn = () =>
     const turn = turnOf(s.message.id);
     return next?.role === "assistant" && turn !== null && turnOf(next.id) === turn;
   });
-
-/** The `turn-{k}` an AG-UI block id belongs to, or `null` for any other message. */
-const turnOf = (id: string) => /^(turn-\d+)\.\d+$/.exec(id)?.[1] ?? null;
 
 const AssistantMessage: FC = () => {
   const {
@@ -930,6 +874,7 @@ const AssistantActionBar: FC = () => {
         </TooltipIconButton>
       </ActionBarPrimitive.Copy>
       {canRetry ? <Regenerate /> : null}
+      {canRetry ? <MessageFeedback /> : null}
       <ActionBarMorePrimitive.Root>
         <ActionBarMorePrimitive.Trigger asChild>
           <TooltipIconButton tooltip="More" className="data-[state=open]:bg-accent">

@@ -31,6 +31,7 @@ internal sealed class ThreadWorld : IAsyncDisposable
     private ThreadWorld(IHost host, Conversations store, InMemoryBlobStore blobs)
     {
         _host = host;
+        Feedback = host.Services.GetService<IAnswerFeedbackStore>() as InMemoryAnswerFeedbackStore;
         Store = store;
         Words = store;
         Blobs = blobs;
@@ -39,6 +40,9 @@ internal sealed class ThreadWorld : IAsyncDisposable
         Anonymous = new ThreadCaller(host.GetTestClient(), who: null);
         Visitor = new ThreadCaller(host.GetTestClient(), ThreadTestHost.VisitorHeader("a-visitor-key"));
     }
+
+    /// <summary>The answer feedback store behind the routes, or <see langword="null"/> when the world was started without one.</summary>
+    public InMemoryAnswerFeedbackStore? Feedback { get; }
 
     public ThreadCaller Owner { get; }
 
@@ -56,7 +60,7 @@ internal sealed class ThreadWorld : IAsyncDisposable
 
     public InMemoryBlobStore Blobs { get; }
 
-    public static async Task<ThreadWorld> StartAsync()
+    public static async Task<ThreadWorld> StartAsync(bool withFeedback = false)
     {
         InMemoryBlobStore blobs = new();
         Conversations store = new(new InMemoryConversationStore(), blobs);
@@ -64,10 +68,17 @@ internal sealed class ThreadWorld : IAsyncDisposable
         var host = await ThreadTestHost.StartAsync(
             services =>
             {
-                services.AddHubCore(new ConfigurationBuilder().Build()).AddThreads();
+                var hub = services.AddHubCore(new ConfigurationBuilder().Build()).AddThreads();
+
+                if (withFeedback)
+                {
+                    hub.UseAnswerFeedbackStore<InMemoryAnswerFeedbackStore>(ServiceLifetime.Singleton);
+                }
+
                 services.AddSingleton<IEntryAgentPicker>(new FakeEntryAgentPicker("main"));
                 services.AddSingleton<IConversations>(store);
                 services.AddSingleton<IConversationTitler>(new SpellingTitler(store));
+
             },
             app =>
             {

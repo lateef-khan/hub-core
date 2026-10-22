@@ -8,6 +8,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { FetchLike } from "@/shared/types/fetch-like.type";
 import { useHubAuth } from "@/auth/hub-auth-provider";
+import { FeedbackProvider } from "@/feedback/components/feedback-provider";
 import { AgentCoreSidebar } from "@/chat/components/agent-core-sidebar";
 import { createThreadsApi } from "@/threads/api/threads-api";
 import { useAgUiThreadRuntime } from "@/threads/hooks/use-ag-ui-thread-runtime";
@@ -114,9 +115,11 @@ export function ChatApp({ assistantName, endpoint }: ChatAppProps) {
     <QueryClientProvider client={queryClient}>
       <AssistantRuntimeProvider runtime={runtime}>
         <TooltipProvider>
-          <SidebarProvider>
-            <Shell assistantName={assistantName} />
-          </SidebarProvider>
+          <FeedbackProvider>
+            <SidebarProvider>
+              <Shell assistantName={assistantName} />
+            </SidebarProvider>
+          </FeedbackProvider>
         </TooltipProvider>
       </AssistantRuntimeProvider>
     </QueryClientProvider>

@@ -45,5 +45,5 @@ test("the app lists the caller's threads with the signed-in fetch and names the 
 
   expect(await screen.findByText("Belt keeps slipping")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Helper" })).toBeTruthy();
-  expect(asked[0]).toEqual({ url: "/v1/threads", authorization: "Bearer test-token" });
+  expect(asked).toContainEqual({ url: "/v1/threads", authorization: "Bearer test-token" });
 });
