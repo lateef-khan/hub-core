@@ -7,6 +7,7 @@ import json
 
 import pytest
 
+from hub_erp.exploded_view import callouts as co
 from hub_erp.exploded_view import importer, ocr, pdf_page
 from hub_erp.exploded_view.__tests__ import pdfs
 
@@ -330,3 +331,25 @@ def test_a_drawing_with_too_many_lines_for_a_file_is_the_picture_of_its_page():
 
 def test_a_drawing_that_fits_the_limit_keeps_its_lines(result):
 	assert not result.svg_is_picture and "<image" not in result.svg
+
+
+def test_the_page_picture_reading_the_text_layer_numbers_does_not_drop_the_outline_callouts():
+	"""The text layer has ten BOM numbers, and the page picture reads them in the same places. The picture reads nothing
+	where the four black boxes are, but the text layer's numbers are no evidence against them: the boxes stay callouts."""
+	text = "\n".join(
+		f"BT /F1 6 Tf {110 + 15 * (index % 5)} {85 - 15 * (index // 5)} Td ({index + 1}) Tj ET"
+		for index in range(10)
+	)
+	pdf = pdfs.make_pdf(pdfs.CALLOUTS + "\n" + text)
+	layer = co.find_text_callouts(pdf_page.read_page(pdf))
+	assert len(layer) == 10
+
+	def read_words(image, dpi):
+		if image.width < image.height:
+			return []
+		return [word(callout.text, callout.box, dpi) for callout in layer]
+
+	known = {str(number) for number in range(1, 11)} | {"95", "11-3", "79", "42"}
+	result = importer.run(pdf, known=known, read_shape=read_shape, read_words=read_words)
+	assert result.not_callouts == 0
+	assert sorted(c.text for c in result.callouts) == sorted(known)

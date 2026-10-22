@@ -15,7 +15,7 @@ import pypdfium2 as pdfium
 from PIL import Image
 
 # A turn clockwise as Pillow does it: its ROTATE_90 turns a quarter anticlockwise.
-_TRANSPOSE = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}
+_TRANSPOSE = {90: Image.Transpose.ROTATE_270, 270: Image.Transpose.ROTATE_90}
 
 MOTION_LONG_SIDE = 3600
 # The most pixels of a page picture for OCR: an A3 page at 400 dpi is 31 million.

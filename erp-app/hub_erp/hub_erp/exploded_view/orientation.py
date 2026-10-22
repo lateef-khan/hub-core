@@ -38,8 +38,6 @@ def back(turn: int, width: float, height: float) -> Callable:
 	points."""
 	if turn == 90:
 		return lambda x, y: (y, height - x)
-	if turn == 180:
-		return lambda x, y: (width - x, height - y)
 	if turn == 270:
 		return lambda x, y: (width - y, x)
 	return lambda x, y: (x, y)

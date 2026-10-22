@@ -121,7 +121,7 @@ def run(
 		words = co.on_page(
 			work, _vote(words[turn] + _more_words(source, page.width, read_words, known, turn))
 		)
-		agree = not outlines or _agree(outlines, words, known)
+		agree = not outlines or _agree(outlines, found, words, known)
 		if not agree:
 			under = [outline for outline in outlines if _under_a_number(outline, words, known)]
 			result.not_callouts, outlines = len(outlines) - len(under), under
@@ -200,12 +200,17 @@ def _vote(reads) -> list:
 	return chosen
 
 
-def _agree(outlines, words, known) -> bool:
+def _agree(outlines, found, words, known) -> bool:
 	"""Whether the small black shapes are the drawing's callouts: at least `MIN_AGREEMENT` of the BOM numbers the page
-	picture reads are in the same place as one of them. A drawing whose numbers are drawn with lines may have many small
+	picture reads, leaving out those at a callout of the text layer (`found`), are in the same place as one of them. A drawing whose numbers are drawn with lines may have many small
 	black shapes that are no number (bolt heads, arrow heads), and they are where the picture reads nothing. With few
 	words to judge by, the shapes are taken."""
-	sure = [word for word in words if word.text in known] if known else words
+	sure = [
+		word
+		for word in words
+		if (not known or word.text in known)
+		and not any(_same_place(word.box, callout.box) for callout in found)
+	]
 	if len(sure) < MIN_WORDS_TO_JUDGE:
 		return True
 	agreeing = sum(1 for word in sure if any(_same_place(word.box, outline.box) for outline in outlines))

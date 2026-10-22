@@ -127,14 +127,19 @@ def read_words(image: Image.Image, dpi: int = PAGE_DPI) -> list[Word]:
 	buffer = io.BytesIO()
 	image.save(buffer, format="PNG")
 	environment = {**os.environ, "OMP_THREAD_LIMIT": "1"}
-	done = subprocess.run(
-		["tesseract", "stdin", "stdout", "--psm", SPARSE, "--dpi", str(dpi), *DIGITS, "tsv"],
-		input=buffer.getvalue(),
-		capture_output=True,
-		timeout=PAGE_TIMEOUT_SECONDS,
-		env=environment,
-		check=False,
-	)
+	try:
+		done = subprocess.run(
+			["tesseract", "stdin", "stdout", "--psm", SPARSE, "--dpi", str(dpi), *DIGITS, "tsv"],
+			input=buffer.getvalue(),
+			capture_output=True,
+			timeout=PAGE_TIMEOUT_SECONDS,
+			env=environment,
+			check=False,
+		)
+	except subprocess.TimeoutExpired:
+		return []
+	if done.returncode != 0:
+		return []
 	return parse_tsv(done.stdout.decode("utf-8", "replace"))
 
 
