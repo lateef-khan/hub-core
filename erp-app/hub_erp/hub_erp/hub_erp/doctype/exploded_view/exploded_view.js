@@ -34,6 +34,14 @@ frappe.ui.form.on("Exploded View", {
 		}
 		read_view(frm);
 	},
+	// A saved record is the start of the editor's undo: its rows have new names, and what was saved is not taken back by Ctrl+Z.
+	after_save(frm) {
+		const live = frm.ev_editor;
+		if (!live) return;
+		const rows = frm.doc.hotspots || [];
+		live.rowOf = new Map(rows.map((row) => [row.name, row.name]));
+		live.editor.reset(hub_erp.exploded_view.rows.spotsFromRows(rows));
+	},
 	on_hide(frm) {
 		unmount_editor(frm);
 	},
