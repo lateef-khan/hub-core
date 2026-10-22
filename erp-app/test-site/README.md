@@ -14,6 +14,7 @@ test-site.sh snapshot [--force]      build the starter snapshot (once per ERPNex
 test-site.sh start <name> [app...]   a new, separate site from the snapshot
 test-site.sh bench <name> <args...>  run `bench --site erp <args>` in that site
 test-site.sh stop <name>             delete that site
+test-site.sh tunnel <name>           reopen the tunnel to a site on another machine
 ```
 
 Needs docker with compose, jq, tar and gzip.
@@ -52,6 +53,14 @@ erp-app/test-site/test-site.sh stop mybranch
   has already run, so `hub_erp`'s own wizard step does nothing; change the Company or System Settings
   in ERPNext if a check needs other values. Fiscal Years cover the three years before and the five
   after the year the snapshot was built.
+
+## Run the sites on another machine
+
+Set `TEST_SITE_DOCKER_HOST` to `ssh://<host>` (a name from `~/.ssh/config` works) and this script's
+Docker commands run on that machine: `export TEST_SITE_DOCKER_HOST=ssh://build-box`. Empty or unset, they run here.
+To set it for a machine once, put the same `ssh://<host>` line in `~/.config/hub-core-test-site/docker-host` (under `$XDG_CONFIG_HOME` if set); it is used only when the variable is unset, so `TEST_SITE_DOCKER_HOST=` forces local.
+The images, containers and volumes live there, and the snapshot files stay here. `start` opens an ssh tunnel, so
+`http://127.0.0.1:<port>` works here as before; `stop` closes it. If the shell that ran `start` is gone, `tunnel <name>` opens it again.
 
 ## When to rebuild the snapshot
 
@@ -96,7 +105,7 @@ Measured on the 16-core, 14 GB build machine with other ERPNext sites running (l
 
 | File | What it is |
 |---|---|
-| `test-site.sh` | The four commands |
+| `test-site.sh` | The commands |
 | `compose.build.yaml`, `starter.Dockerfile` | Build the starter image |
 | `neutral_setup.py` | The setup wizard and the Fiscal Years |
 | `compose.yaml` | One test site's containers, volumes and network |
