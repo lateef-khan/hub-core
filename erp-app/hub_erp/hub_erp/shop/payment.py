@@ -53,13 +53,22 @@ def make_shop_payment_request(doctype: str | None, name: str | None):
 	the payment gateway's page. Raises PermissionError when the portal rule does not let the user read it."""
 	if doctype not in SHOP_ORDER_DOCTYPES or not name or not isinstance(name, str):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	order = frappe.get_doc(doctype, name)
 	if frappe.session.user == "Guest" or not frappe.has_website_permission(
-		frappe.get_doc(doctype, name), "read", frappe.session.user
+		order, "read", frappe.session.user
 	):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	# Only these four arguments: with raised rights, nothing else of the caller's reaches ERPNext.
+	# Only these arguments, and the payer's email from the order and not from the caller: with raised rights,
+	# nothing else of the caller's reaches ERPNext. Without it ERPNext uses the order's owner, and Webshop makes
+	# the order with raised rights, so the gateway would get "Administrator" as the payer's email.
 	with system_permissions():
-		return erpnext_make_payment_request(dt=doctype, dn=name, submit_doc=1, order_type=SHOP_ORDER_TYPE)
+		return erpnext_make_payment_request(
+			dt=doctype,
+			dn=name,
+			submit_doc=1,
+			order_type=SHOP_ORDER_TYPE,
+			recipient_id=order.get("contact_email"),
+		)
 
 
 def _passes_erpnext_checks(doctype, name) -> bool:

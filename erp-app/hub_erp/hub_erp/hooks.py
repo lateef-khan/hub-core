@@ -41,6 +41,12 @@ website_redirects = [
 		"redirect_http_status": 302,
 		"forward_query_parameters": True,
 	},
+	{
+		"source": "/guest-order",
+		"target": "/api/method/hub_erp.shop.guest.order_link.open_order",
+		"redirect_http_status": 302,
+		"forward_query_parameters": True,
+	},
 ]
 
 # Every user gets a Person id (a UUID) that the Hub keys them by (front_door/person_id.py).
@@ -247,8 +253,17 @@ scheduler_events = {
 		"hub_erp.usage.job.recompute_usage",
 		"hub_erp.ordering.job.make_due_drafts",
 		"hub_erp.service.coverage.restamp_all",
+		"hub_erp.shop.guest.cleanup.delete_stale_shoppers",
 	]
 }
+
+# Guest checkout (shop/guest/): a guest who adds to the cart is signed in as a throwaway Website User, so Webshop's
+# cart, order page and payment run unchanged. `place_order` above also puts the guest's email on the order, makes a
+# User for it and mails the signed order link (`/guest-order` in `website_redirects`). A guest who signs in later with
+# that email gets the guest orders linked to their account (`on_session_creation`); the daily job deletes shoppers
+# that never ordered. The on/off box, the guest Customer Group and the link's days are fields on Webshop Settings,
+# made by `after_install` and `after_migrate` above. The browser side is the last script of `web_include_js`.
+on_session_creation = ["hub_erp.shop.guest.claim.claim_guest_orders"]
 
 # Installed base (service/): an Installation Note records, on each unit's Serial No, where and when the unit was
 # installed (`doc_events` above); a stock movement that takes the unit from that customer clears it again. The
@@ -274,6 +289,7 @@ override_whitelisted_methods = {
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
 	"erpnext_s3_integration.api.get_file": "hub_erp.s3.private_files.get_file",
 	"erpnext.accounts.doctype.payment_request.payment_request.make_payment_request": "hub_erp.shop.payment.make_payment_request",
+	"webshop.webshop.shopping_cart.cart.place_order": "hub_erp.shop.guest.checkout.place_order",
 	"webshop.webshop.api.get_product_filter_data": "hub_erp.shop.search.get_product_filter_data",
 	"webshop.templates.pages.product_search.search": "hub_erp.shop.search.search",
 }
@@ -284,7 +300,7 @@ override_whitelisted_methods = {
 # Payment Request class, which Frappe 16 refuses a customer (shop/payment.py), and exact-code-first search
 # (shop/search.py). The script opens the product list in grid view.
 override_doctype_class = {"Payment Request": "hub_erp.shop.payment.PaymentRequest"}
-web_include_js = ["/assets/hub_erp/js/shop_grid_view.js"]
+web_include_js = ["/assets/hub_erp/js/shop_grid_view.js", "/assets/hub_erp/js/guest_checkout.js"]
 
 # The apps ERPNext opens in a frame (`hub_erp_external_apps`, such as Desk) get their own tiles in the same
 # drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after Frappe reads

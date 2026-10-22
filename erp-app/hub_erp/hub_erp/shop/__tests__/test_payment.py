@@ -24,7 +24,9 @@ def site():
 		frappe.throw.side_effect = lambda message, exc=Exception: (_ for _ in ()).throw(exc(message))
 		frappe.session.user = "buyer@example.com"
 		frappe.has_permission.return_value = False
-		frappe.get_doc.side_effect = lambda doctype, name: SimpleNamespace(doctype=doctype, name=name)
+		frappe.get_doc.side_effect = lambda doctype, name: SimpleNamespace(
+			doctype=doctype, name=name, get=lambda field: "payer@example.com"
+		)
 		frappe.has_website_permission.side_effect = lambda doc, ptype, user: doc.name == "SO-1"
 		erpnext.return_value = {"name": "ACC-PRQ-1"}
 		yield SimpleNamespace(frappe=frappe, erpnext=erpnext, raised=raised)
@@ -43,7 +45,11 @@ def test_a_customer_pays_an_order_the_portal_rule_lets_them_read_with_raised_rig
 	module.make_payment_request(dt="Sales Order", dn="SO-1")
 
 	site.erpnext.assert_called_once_with(
-		dt="Sales Order", dn="SO-1", submit_doc=1, order_type="Shopping Cart"
+		dt="Sales Order",
+		dn="SO-1",
+		submit_doc=1,
+		order_type="Shopping Cart",
+		recipient_id="payer@example.com",
 	)
 	site.raised.assert_called_once_with()
 
@@ -56,6 +62,7 @@ def test_a_customer_cannot_pass_other_arguments_to_the_raised_call(site):
 		"dn": "SO-1",
 		"submit_doc": 1,
 		"order_type": "Shopping Cart",
+		"recipient_id": "payer@example.com",
 	}
 
 

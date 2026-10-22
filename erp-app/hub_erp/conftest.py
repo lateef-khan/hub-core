@@ -41,11 +41,13 @@ FRAPPE_MODULES = (
 	"frappe.email.doctype.email_template.email_template",
 	"frappe.installer",
 	"frappe.permissions",
+	"frappe.rate_limiter",
 	"frappe.utils",
 	"frappe.utils.file_manager",
 	"frappe.utils.modules",
 	"frappe.utils.pdf",
 	"frappe.utils.password",
+	"frappe.utils.verified_command",
 	"frappe.desk",
 	"frappe.desk.reportview",
 	"frappe.desk.page",
@@ -80,6 +82,8 @@ if not _frappe_is_installed():
 	# `@frappe.whitelist(...)` must hand back the function, not a mock, so a test can call it.
 	sys.modules["frappe"].whitelist = lambda *_args, **_kwargs: lambda fn: fn
 	sys.modules["frappe"].validate_and_sanitize_search_inputs = lambda fn: fn
+	# `@rate_limit(...)` likewise hands back the function.
+	sys.modules["frappe.rate_limiter"].rate_limit = lambda *_args, **_kwargs: lambda fn: fn
 	# hub_erp's Payment Request class extends Webshop's, so the stand-in must be a class.
 	sys.modules["webshop.webshop.doctype.override_doctype.payment_request"].PaymentRequest = type(
 		"PaymentRequest", (), {"set_as_paid": lambda self: "paid"}
