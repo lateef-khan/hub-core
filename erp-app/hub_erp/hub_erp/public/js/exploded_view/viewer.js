@@ -572,7 +572,7 @@ export function mountViewer(host, options) {
 		hotspots: () => hotspots,
 		select,
 		setHotspots,
-		setSide: (nodes) => side.replaceChildren(...nodes),
+		setSide: (nodes) => side.replaceChildren(...nodes.filter((node) => node !== null && node !== undefined && node !== false)),
 		focus: () => root.focus({ preventScroll: true }),
 		busy: (on) => stage.classList.toggle("editing", on),
 		preview: (hotspot, b) => {
