@@ -108,7 +108,9 @@ def test_the_conversation_may_be_empty_or_a_web_address(site, url):
 	site.frappe.throw.assert_not_called()
 
 
-@pytest.mark.parametrize("url", ["javascript:alert(1)", "data:text/html,x", "ftp://x", "//evil.example", "plain text"])
+@pytest.mark.parametrize(
+	"url", ["javascript:alert(1)", "data:text/html,x", "ftp://x", "//evil.example", "plain text"]
+)
 def test_the_conversation_that_is_not_a_web_address_is_refused(site, url):
 	site.frappe.throw.side_effect = RuntimeError
 	with pytest.raises(RuntimeError):
