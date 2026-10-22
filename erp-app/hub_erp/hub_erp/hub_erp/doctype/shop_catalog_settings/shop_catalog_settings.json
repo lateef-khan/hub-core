@@ -1,0 +1,91 @@
+{
+ "actions": [],
+ "creation": "2026-10-22 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "rule_section",
+  "item_groups",
+  "only_items_with_a_price",
+  "last_run_section",
+  "last_run_on",
+  "last_published",
+  "last_unpublished",
+  "last_left_alone"
+ ],
+ "fields": [
+  {
+   "fieldname": "rule_section",
+   "fieldtype": "Section Break",
+   "label": "Catalog rule"
+  },
+  {
+   "description": "The shop lists the enabled Items of these Item Groups and of their subgroups. Empty: the rule is off, and the shop lists only the Website Items that people make by hand.",
+   "fieldname": "item_groups",
+   "fieldtype": "Table",
+   "label": "Publish item groups",
+   "options": "Shop Catalog Item Group"
+  },
+  {
+   "default": "0",
+   "description": "Lists an Item only when it has a price greater than zero in the Price List of Webshop Settings.",
+   "fieldname": "only_items_with_a_price",
+   "fieldtype": "Check",
+   "label": "Only items with a price"
+  },
+  {
+   "fieldname": "last_run_section",
+   "fieldtype": "Section Break",
+   "label": "Last Publish now"
+  },
+  {
+   "fieldname": "last_run_on",
+   "fieldtype": "Datetime",
+   "label": "Ran on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_published",
+   "fieldtype": "Int",
+   "label": "Published",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_unpublished",
+   "fieldtype": "Int",
+   "label": "Unpublished",
+   "read_only": 1
+  },
+  {
+   "description": "Items the rule wants listed that already have a Website Item that a person made. The rule does not touch those.",
+   "fieldname": "last_left_alone",
+   "fieldtype": "Int",
+   "label": "Left as they were",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-10-22 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hub ERP",
+ "name": "Shop Catalog Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,279 @@
+# License: MIT
+"""The catalog rule: which Items the shop lists, set in Shop Catalog Settings.
+
+Webshop lists an Item when it has a published Website Item. This rule makes and publishes those Website Items for the
+Items of the chosen Item Groups (and their subgroups), and with "Only items with a price" only for the Items that
+have a price in the shop's Price List (Webshop Settings). It builds on Webshop: `make_website_item` makes the record,
+and Webshop's own Item hook already unpublishes the Website Item of a disabled Item.
+
+What it does to a Website Item depends on who made it. The rule marks the ones it makes (`published_by_catalog_rule`,
+a field on Website Item):
+
+| Item                      | Website Item                    | The rule                                  |
+| ------------------------- | ------------------------------- | ----------------------------------------- |
+| in the rule               | none                            | makes it, marked, published               |
+| in the rule               | marked, unpublished             | publishes it                              |
+| not in the rule           | marked, published               | unpublishes it                            |
+| any                       | not marked (made by a person)   | nothing: it stays as the person left it   |
+
+It never deletes a Website Item. An empty list of Item Groups turns the rule off: it does nothing, on save and on
+"Publish now", so the Website Items it made stay as they are. A person takes a marked Website Item over by unticking its
+mark.
+
+It runs for one Item when the Item is saved or its price in the shop's Price List changes (`on_item_update`,
+`on_price_change`), and for every Item in the background on "Publish now" (`publish_now`).
+"""
+
+from typing import NamedTuple
+
+import frappe
+from frappe import _
+from frappe.utils import now
+from webshop.webshop.doctype.website_item.website_item import make_website_item
+from webshop.webshop.redisearch_utils import insert_item_to_index
+
+SETTINGS = "Shop Catalog Settings"
+WEBSHOP_SETTINGS = "Webshop Settings"
+ITEM = "Item"
+ITEM_GROUP = "Item Group"
+ITEM_PRICE = "Item Price"
+WEBSITE_ITEM = "Website Item"
+MARK = "published_by_catalog_rule"
+EVENT = "shop_catalog_publish_done"
+JOB = "hub_erp.shop.catalog_rule.publish_and_tell"
+JOB_ID = "hub_erp_shop_catalog_publish"
+TIMEOUT_SECONDS = 7200
+COMMIT_EVERY = 100
+
+CREATE = "create"
+PUBLISH = "publish"
+UNPUBLISH = "unpublish"
+
+
+class Rule(NamedTuple):
+	"""The Item Groups, subgroups included, and the Price List an Item must have a price in (None: no price needed)."""
+
+	item_groups: tuple[str, ...]
+	price_list: str | None
+
+
+class WebsiteItemState(NamedTuple):
+	name: str
+	published: bool
+	marked: bool
+
+
+class Counts(NamedTuple):
+	published: int = 0
+	unpublished: int = 0
+	left_alone: int = 0
+
+
+def action_for(wanted: bool, website_item: WebsiteItemState | None) -> str | None:
+	"""What the rule does to one Item's Website Item: CREATE, PUBLISH, UNPUBLISH, or None for nothing."""
+	if website_item is None:
+		return CREATE if wanted else None
+	if not website_item.marked:
+		return None
+	if wanted and not website_item.published:
+		return PUBLISH
+	if not wanted and website_item.published:
+		return UNPUBLISH
+	return None
+
+
+def plan(wanted: set[str], website_items: dict[str, WebsiteItemState]) -> tuple[dict[str, str], int]:
+	"""The action for each Item that needs one, and how many wanted Items have a Website Item that a person made."""
+	actions = {}
+	left_alone = 0
+	for item_code in sorted(wanted | website_items.keys()):
+		state = website_items.get(item_code)
+		if state is not None and not state.marked and item_code in wanted:
+			left_alone += 1
+		action = action_for(item_code in wanted, state)
+		if action:
+			actions[item_code] = action
+	return actions, left_alone
+
+
+def read_rule() -> Rule | None:
+	"""The saved rule, or None while it is off (no Item Group in the list)."""
+	settings = frappe.get_cached_doc(SETTINGS)
+	chosen = [row.item_group for row in settings.item_groups if row.item_group]
+	if not chosen:
+		return None
+	price_list = None
+	if settings.only_items_with_a_price:
+		price_list = frappe.db.get_single_value(WEBSHOP_SETTINGS, "price_list")
+		if not price_list:
+			frappe.throw(
+				_('Set the Price List in Webshop Settings first: "Only items with a price" reads it.')
+			)
+	return Rule(tuple(with_subgroups(chosen)), price_list)
+
+
+def with_subgroups(groups: list[str]) -> list[str]:
+	"""The groups and every group below them, from the Item Group tree's left and right numbers."""
+	names = set()
+	for lft, rgt in frappe.get_all(
+		ITEM_GROUP, filters={"name": ["in", groups]}, fields=["lft", "rgt"], as_list=True
+	):
+		names.update(
+			frappe.get_all(ITEM_GROUP, filters={"lft": [">=", lft], "rgt": ["<=", rgt]}, pluck="name")
+		)
+	return sorted(names)
+
+
+def wanted_items(rule: Rule) -> set[str]:
+	"""Every enabled Item of the rule's groups, with a price in the Price List when the rule asks for one."""
+	codes = set(
+		frappe.get_all(ITEM, filters={"disabled": 0, "item_group": ["in", rule.item_groups]}, pluck="name")
+	)
+	if rule.price_list:
+		codes &= priced_items(rule.price_list)
+	return codes
+
+
+def priced_items(price_list: str) -> set[str]:
+	return set(
+		frappe.get_all(
+			ITEM_PRICE, filters={"price_list": price_list, "price_list_rate": [">", 0]}, pluck="item_code"
+		)
+	)
+
+
+def is_wanted(rule: Rule, item_code: str) -> bool:
+	"""`wanted_items` for one Item."""
+	item = frappe.db.get_value(ITEM, item_code, ["disabled", "item_group"], as_dict=True)
+	if not item or item.disabled or item.item_group not in rule.item_groups:
+		return False
+	if rule.price_list:
+		return bool(
+			frappe.db.exists(
+				ITEM_PRICE,
+				{"price_list": rule.price_list, "item_code": item_code, "price_list_rate": [">", 0]},
+			)
+		)
+	return True
+
+
+def website_item_states(item_codes: list[str] | None = None) -> dict[str, WebsiteItemState]:
+	filters = {"item_code": ["in", item_codes]} if item_codes is not None else {}
+	rows = frappe.get_all(WEBSITE_ITEM, filters=filters, fields=["name", "item_code", "published", MARK])
+	return {row.item_code: WebsiteItemState(row.name, bool(row.published), bool(row[MARK])) for row in rows}
+
+
+def apply_action(item_code: str, action: str, website_item_name: str | None = None) -> None:
+	"""Makes, publishes or unpublishes one Website Item. It runs as whoever saved the Item, who may not be allowed to
+	make a Website Item, so the permission check is off for these records."""
+	if action == CREATE:
+		website_item = make_website_item(frappe.get_doc(ITEM, item_code), save=False)
+		website_item.set(MARK, 1)
+		website_item.flags.ignore_permissions = True
+		website_item.insert()
+		insert_item_to_index(website_item)
+		return
+	website_item = frappe.get_doc(WEBSITE_ITEM, website_item_name)
+	website_item.published = int(action == PUBLISH)
+	website_item.flags.ignore_permissions = True
+	website_item.save()
+
+
+def apply_to_items(item_codes: list[str]) -> None:
+	"""Brings the Website Items of these Items to the rule."""
+	rule = read_rule()
+	if rule is None:
+		return
+	states = website_item_states(item_codes)
+	for item_code in item_codes:
+		state = states.get(item_code)
+		action = action_for(is_wanted(rule, item_code), state)
+		if action:
+			apply_action(item_code, action, state.name if state else None)
+
+
+def _skip_for_bulk_work() -> bool:
+	return bool(frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch)
+
+
+def _apply_without_blocking(item_codes: list[str]) -> None:
+	"""A shop side effect must not stop a person saving an Item or a price: a failure goes to the Error Log, and
+	"Publish now" puts it right."""
+	try:
+		apply_to_items(item_codes)
+	except Exception:  # noqa: BLE001 - see the docstring
+		frappe.log_error(title=f"Shop catalog rule failed for {', '.join(item_codes)}")
+
+
+def on_item_update(doc, method=None) -> None:
+	"""The `on_update` hook of Item. Webshop's own hook runs first (it unpublishes the Website Item of a disabled Item)."""
+	if _skip_for_bulk_work():
+		return
+	_apply_without_blocking([doc.name])
+	# A new Website Item makes Webshop write the Item's `published_in_website`, which changes its `modified`. The form
+	# gets this doc back, so give it that time, or the person's next save is refused as "modified after you opened it".
+	doc.modified = frappe.db.get_value(ITEM, doc.name, "modified")
+
+
+def on_price_change(doc, method=None) -> None:
+	"""The `on_update` and `after_delete` hook of Item Price. A price in another Price List cannot change the rule."""
+	if _skip_for_bulk_work():
+		return
+	before = doc.get_doc_before_save()
+	touched = [doc] + ([before] if before else [])
+	shop_price_list = frappe.db.get_single_value(WEBSHOP_SETTINGS, "price_list")
+	if not shop_price_list or not any(price.price_list == shop_price_list for price in touched):
+		return
+	_apply_without_blocking(sorted({price.item_code for price in touched if price.item_code}))
+
+
+def publish_all() -> Counts:
+	"""The rule over every Item. Commits as it goes, so a stopped job keeps its progress, and a second run finishes it."""
+	rule = read_rule()
+	if rule is None:
+		return Counts()
+	actions, left_alone = plan(wanted_items(rule), website_item_states())
+	states = website_item_states(list(actions))
+	published = unpublished = 0
+	for done, (item_code, action) in enumerate(actions.items(), start=1):
+		state = states.get(item_code)
+		apply_action(item_code, action, state.name if state else None)
+		if action == UNPUBLISH:
+			unpublished += 1
+		else:
+			published += 1
+		if done % COMMIT_EVERY == 0:
+			frappe.db.commit()
+	return Counts(published, unpublished, left_alone)
+
+
+@frappe.whitelist()
+def enqueue_publish_now() -> None:
+	"""The "Publish now" button: runs `publish_all` in the background, and tells the user when it is done."""
+	frappe.has_permission(SETTINGS, "write", throw=True)
+	if read_rule() is None:
+		frappe.throw(_("The rule is off: add an Item Group to Publish item groups first."))
+	frappe.enqueue(JOB, queue="long", timeout=TIMEOUT_SECONDS, job_id=JOB_ID, deduplicate=True)
+
+
+def publish_and_tell() -> None:
+	"""The background job runs as the user who pressed the button, so the message goes to them."""
+	counts = publish_all()
+	frappe.db.set_single_value(
+		SETTINGS,
+		{
+			"last_run_on": now(),
+			"last_published": counts.published,
+			"last_unpublished": counts.unpublished,
+			"last_left_alone": counts.left_alone,
+		},
+	)
+	frappe.db.commit()
+	frappe.publish_realtime(EVENT, user=frappe.session.user)
+	frappe.publish_realtime(
+		"msgprint",
+		_("Catalog published. {0} published, {1} unpublished, {2} left as they were.").format(
+			counts.published, counts.unpublished, counts.left_alone
+		),
+		user=frappe.session.user,
+	)

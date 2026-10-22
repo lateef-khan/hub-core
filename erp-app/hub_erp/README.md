@@ -33,7 +33,7 @@ copies it from a files-only image at build time.
 | `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
-| `shop/` | The shop, on Frappe's Webshop (`required_apps` brings `webshop` and its `payments`): on every install and migrate, the site defaults of a shop, the Website Theme "Hub Shop", and the order of the installed apps; the Pay button and `set_as_paid` fixes for Frappe 16; search that puts the exact part code first; the script that opens the product list as a grid (see "Shop") |
+| `shop/` | The shop, on Frappe's Webshop (`required_apps` brings `webshop` and its `payments`): on every install and migrate, the site defaults of a shop, the Website Theme "Hub Shop", and the order of the installed apps; the Pay button and `set_as_paid` fixes for Frappe 16; search that puts the exact part code first; the script that opens the product list as a grid; the catalog rule, which says which Items the shop lists (Shop Catalog Settings, see "The catalog rule") |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `typed_attachments/` | A kind and a language for any attached file: the Custom Fields `document_type` and `file_language` on Frappe's File, the DocType `File Document Type` (the list of kinds, in `hub_erp/`), and `public/js/typed_attachments.js`, which asks for both before a form's sidebar attaches a file (see "Typed attachments") |
@@ -345,6 +345,58 @@ Webshop's own query, so its price, stock and cart state look like the rest.
 A company app must not override `erpnext.accounts.doctype.payment_request.payment_request.make_payment_request`,
 `webshop.webshop.api.get_product_filter_data` or `webshop.templates.pages.product_search.search`. One that does
 replaces this app's function, so its own must call this app's.
+
+### The catalog rule (`shop/catalog_rule.py`)
+
+Webshop lists an Item when it has a published Website Item, and nothing makes one except a person. The catalog rule
+makes and publishes them from a list of Item Groups, so a company says which Items its shop sells. It is a Single,
+**Shop Catalog Settings** (System Manager; Setup > Settings > Shop Catalog):
+
+| Field | Does |
+| --- | --- |
+| Publish item groups | The Item Groups whose Items the shop lists, and every subgroup below them. Empty: the rule is off, and nothing here runs |
+| Only items with a price | An Item is listed only when it has an Item Price greater than zero in the Price List of Webshop Settings. Saving the settings is refused while Webshop Settings has no Price List |
+| Last Publish now | When the last "Publish now" ran, and how many Website Items it published, unpublished and left as they were |
+
+An Item is **in the rule** when it is enabled, its Item Group is in the list (or under one), and, with the price box
+ticked, it has that price. Webshop's Website Item is the same record a person makes by hand, so the rule marks the
+ones it makes with a Custom Field on Website Item, **Published by the catalog rule** (`published_by_catalog_rule`).
+It changes only marked Website Items:
+
+| The Item | Its Website Item | The rule |
+| --- | --- | --- |
+| in the rule | none | makes it with the mark, published (Webshop's `make_website_item`) |
+| in the rule | marked, unpublished | publishes it |
+| not in the rule | marked, published | unpublishes it |
+| any | not marked: a person made it | nothing. It stays as the person left it, listed or hidden |
+
+It **never deletes** a Website Item. A Website Item that a person made is never published or unpublished by the
+rule, whether its Item is in the rule or not. A person takes a marked Website Item over by unticking its mark.
+Turning the rule off (emptying the list) does nothing to the Website Items it made: they stay listed until a person
+unpublishes them, or the list is filled again.
+
+Webshop already unpublishes the Website Item of an Item that is disabled, and publishes it again when the Item is
+enabled (`webshop/webshop/crud_events/item/update_website_item.py`), whatever the rule says. The rule's own hook runs
+after Webshop's, so a marked Website Item whose Item is enabled again out of the rule is unpublished again.
+
+When it runs:
+
+- **Item saved** (hook `on_update` on Item): the one Item is brought to the rule. A person who moves an Item out of a
+  listed group unpublishes its Website Item (the record stays); a new Item in a listed group is listed.
+- **Item Price saved or deleted** (hooks `on_update` and `after_delete` on Item Price): only for a price in the
+  Price List of Webshop Settings, and only with the price box ticked. A first price lists the Item, and a price set to
+  zero or deleted unpublishes it.
+- **Publish now** (the button on the settings, a background job on the long queue): every Item, with a count of
+  Website Items published (made or published again), unpublished and left as they were (an Item in the rule whose
+  Website Item a person made). It commits every 100 Items, so a stopped run keeps its progress and the next run
+  finishes it; a second run changes nothing. The settings must be saved first: the job reads the saved rule. The
+  counts go on the settings and in a message to the person who pressed the button. A run of 200 Items took 3 seconds
+  on a test site, so a shop of 11,000 parts takes a few minutes.
+
+A failure in the save hooks goes to the Error Log and never stops a person saving an Item or a price. Nothing runs
+during an install, a migrate or a patch. The rule does not change what Webshop does with the Item Group's own "Show in
+Website" box, and it does not filter by brand or machine: the shop's filters are Webshop's (and the machine filter is
+its own change).
 
 ## Spec attributes
 
@@ -1135,7 +1187,7 @@ company steps. A missing or wrong one stops it before it changes anything. Then 
 | 1 | `site_setup/wizard.py` | Finishes Frappe's first-run wizard with Frappe's own `setup_complete`: language, time zone, country, currency and the Company, from `hub_erp_company`. The fiscal year is the one that holds the day it runs: it starts on `fiscal_year_start` and ends the day before the next start (default: the calendar year). The chart of accounts is `chart_of_accounts` (default `Standard`). A site that finished it is left alone |
 | 2 | `onboarding/` | Onboarding off: the step boxes on a module's page, and form tours. The wizard turns it on, so this runs after it, every time |
 | 3 | `purchasing/` | On a site with ERPNext: the purchasing fields and defaults (see "Purchasing settings"), and the starting PO Email Template once (see "Purchasing"). The wizard makes the "Material Issue" Stock Entry Type, so this runs after it |
-| 4 | `shop/` | On a site with Webshop: the shop's site defaults, the Website Theme "Hub Shop" and the order of the installed apps (see "Shop") |
+| 4 | `shop/` | On a site with Webshop: the shop's site defaults, the Website Theme "Hub Shop", the catalog rule's mark on Website Item and the order of the installed apps (see "Shop") |
 | 5 | `help_menu/` | Hides the Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page: About, Frappe Support, Documentation, User Forum, Frappe School, Report an Issue. Keeps System Health and every other row |
 | 6 | `branding/` | The brand (see "Brand") |
 | 7 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see "External apps"). Without it: the record holds no app |
@@ -1236,7 +1288,7 @@ Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar t
 | Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA |
 | Quality | Reports | Installed Base, Service History |
 | Quality | Setup | RMA Type |
-| Setup | Settings | Item Explorer, Exploded View, External Apps, File Document Type |
+| Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, File Document Type |
 
 Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it
 keeps Maintenance Schedule and Maintenance Visit, so the warranty and service screens sit with them.
