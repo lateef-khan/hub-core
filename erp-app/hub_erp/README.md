@@ -395,6 +395,7 @@ does not use Frappe UI.
   - *Click a callout:* the grid rows of that callout's lines are highlighted (blue, with a bar on the left) and the grid
     scrolls to the first. A row that is not loaded yet is looked for: the grid reads the next pages until it comes. When it
     has all its rows and none is the part (a Search or Item Group filter hides it), the note above the drawing says so.
+    When a next page fails to load, the grid stops looking and the note says the same.
   - *Tick a row:* the drawing flies to the row's callout and the row stays where it is. A row that has no callout on this
     drawing (an Item listed alone, an alternative, a line of a sub-BOM) says so in the note. When a number is drawn in
     several places, the drawing flies to the first.
