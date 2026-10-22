@@ -46,6 +46,8 @@ def _check_filters(row, raw):
 	try:
 		return catalog_filters.check(raw)
 	except frappe.ValidationError as error:
+		# The same message again, with the row: the first one would show twice.
+		frappe.clear_last_message()
 		frappe.throw(_("Row {0}: {1}").format(row.idx, error))
 
 

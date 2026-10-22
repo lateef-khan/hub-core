@@ -321,6 +321,17 @@ class TestCatalogRuleLive(IntegrationTestCase):
 			with self.subTest(row=row), self.assertRaises(frappe.ValidationError):
 				set_rows([row])
 
+	def test_a_bad_filter_is_told_once_with_its_row(self):
+		group = make_group("CRG-O Parts")
+		frappe.clear_messages()
+		with self.assertRaises(frappe.ValidationError):
+			set_rows([{"item_groups": group, "parent_filters": json.dumps([["Item", "no_such_field", "=", 1]])}])
+
+		self.assertEqual(
+			[message["message"] for message in frappe.local.message_log],
+			["Row 1: Item has no field no_such_field."],
+		)
+
 	def test_the_settings_keep_the_groups_and_the_filters_in_one_form(self):
 		group = make_group("CRG-N Parts")
 		make_brand("CRG-N Spirit")
