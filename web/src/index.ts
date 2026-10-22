@@ -35,6 +35,8 @@ export { useThreadListOlderMessages } from "./threads/hooks/use-thread-list-olde
 export { createThreadsApi } from "./threads/api/threads-api";
 export type { ThreadsApi } from "./threads/types/threads-api.type";
 export { FeedbackProvider } from "./feedback/components/feedback-provider";
+export { createFeedbackSink } from "./feedback/feedback-sink";
+export type { FeedbackSink } from "./feedback/feedback-sink";
 export { TypingReporter } from "./handoff/components/typing-reporter";
 export { HostRefusedError } from "./shared/api-client";
 export type { FetchLike } from "./shared/types/fetch-like.type";

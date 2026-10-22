@@ -1,5 +1,5 @@
 import { HttpAgent } from "@ag-ui/client";
-import type { AttachmentAdapter } from "@assistant-ui/react";
+import type { AttachmentAdapter, FeedbackAdapter } from "@assistant-ui/react";
 import { useAgUiRuntime } from "@assistant-ui/react-ag-ui";
 import { useMemo } from "react";
 
@@ -108,7 +108,11 @@ const OneThread = {
 };
 
 /** The AG-UI runtime over a scripted fetch, for a test harness, on one thread named `thread-1`. */
-export function useScriptedAgUiRuntime(fetch: FetchLike, attachments?: AttachmentAdapter) {
+export function useScriptedAgUiRuntime(
+  fetch: FetchLike,
+  attachments?: AttachmentAdapter,
+  feedback?: FeedbackAdapter,
+) {
   const agent = useMemo(
     () => new HttpAgent({ url: "/v1/chat/agui", fetch: (url, init) => fetch(url, init) }),
     [fetch],
@@ -116,6 +120,10 @@ export function useScriptedAgUiRuntime(fetch: FetchLike, attachments?: Attachmen
 
   return useAgUiRuntime({
     agent,
-    adapters: { threadList: OneThread, ...(attachments ? { attachments } : {}) },
+    adapters: {
+      threadList: OneThread,
+      ...(attachments ? { attachments } : {}),
+      ...(feedback ? { feedback } : {}),
+    },
   });
 }

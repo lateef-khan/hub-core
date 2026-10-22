@@ -1,13 +1,16 @@
+import { ActionBarPrimitive, useAui } from "@assistant-ui/react";
 import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useState, type MouseEvent } from "react";
 
 import { TooltipIconButton } from "@/components/assistant-ui/tooltip-icon-button";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
-import { FeedbackReasons } from "../feedback-reasons.constant";
 import type { AnswerVote } from "../types/answer-vote.type";
+import { encodeDetails } from "../utils/feedback-details.util";
+
+import { ReasonBox } from "./reason-box";
 
 export type AnswerFeedbackProps = {
   /** What the Person voted, or `undefined` for no vote. */
@@ -16,10 +19,6 @@ export type AnswerFeedbackProps = {
   noteMaxLength: number;
   /** Whether the last change was refused by the host. */
   failed?: boolean;
-  /** A thumb was chosen. */
-  onRate: (rating: AnswerVote["rating"]) => void;
-  /** The Person said what was wrong with a bad answer. */
-  onDetails: (reasons: string[], note: string) => void;
   /** The Person took their vote back. */
   onClear: () => void;
 };
@@ -27,52 +26,56 @@ export type AnswerFeedbackProps = {
 /**
  * The thumbs under an answer, and the "What was wrong?" box a thumbs down opens.
  *
- * A thumb counts the moment it is pressed; the box only adds to a thumbs down. Pressing the thumb that is
- * already chosen takes the vote back.
+ * The thumbs are assistant-ui's own feedback buttons: a press reaches the runtime's feedback adapter, which keeps the
+ * vote (see `FeedbackProvider`). What is added here is the box, which sends the picks and the note through the same
+ * adapter, and taking a vote back by pressing the chosen thumb again. A thumb counts the moment it is pressed; the
+ * box only adds to a thumbs down.
  */
 export function AnswerFeedback({
   vote,
   noteMaxLength,
   failed = false,
-  onRate,
-  onDetails,
   onClear,
 }: AnswerFeedbackProps) {
+  const aui = useAui();
   const [open, setOpen] = useState(false);
 
-  const press = (rating: AnswerVote["rating"]) => {
+  // Pressing the thumb that is chosen takes the vote back instead of sending it again.
+  const press = (rating: AnswerVote["rating"]) => (event: MouseEvent) => {
     if (vote?.rating === rating) {
+      event.preventDefault();
       setOpen(false);
       onClear();
       return;
     }
 
-    onRate(rating);
     setOpen(rating === "down");
   };
 
   return (
     <div data-slot="answer-feedback" className="flex items-center gap-1">
-      <TooltipIconButton
-        tooltip="Good answer"
-        aria-pressed={vote?.rating === "up"}
-        className={cn(vote?.rating === "up" && "bg-accent text-accent-foreground")}
-        onClick={() => press("up")}
-      >
-        <ThumbsUpIcon />
-      </TooltipIconButton>
+      <ActionBarPrimitive.FeedbackPositive asChild onClick={press("up")}>
+        <TooltipIconButton
+          tooltip="Good answer"
+          aria-pressed={vote?.rating === "up"}
+          className={cn(vote?.rating === "up" && "bg-accent text-accent-foreground")}
+        >
+          <ThumbsUpIcon />
+        </TooltipIconButton>
+      </ActionBarPrimitive.FeedbackPositive>
 
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
           <span className="inline-flex">
-            <TooltipIconButton
-              tooltip="Bad answer"
-              aria-pressed={vote?.rating === "down"}
-              className={cn(vote?.rating === "down" && "bg-accent text-accent-foreground")}
-              onClick={() => press("down")}
-            >
-              <ThumbsDownIcon />
-            </TooltipIconButton>
+            <ActionBarPrimitive.FeedbackNegative asChild onClick={press("down")}>
+              <TooltipIconButton
+                tooltip="Bad answer"
+                aria-pressed={vote?.rating === "down"}
+                className={cn(vote?.rating === "down" && "bg-accent text-accent-foreground")}
+              >
+                <ThumbsDownIcon />
+              </TooltipIconButton>
+            </ActionBarPrimitive.FeedbackNegative>
           </span>
         </PopoverAnchor>
         <PopoverContent align="start" className="w-80 p-4">
@@ -81,7 +84,9 @@ export function AnswerFeedback({
             noteMaxLength={noteMaxLength}
             onSend={(reasons, note) => {
               setOpen(false);
-              onDetails(reasons, note);
+              const comment = encodeDetails({ reasons, note });
+              if (comment !== undefined)
+                aui.message().submitFeedback({ type: "negative", comment });
             }}
             onCancel={() => setOpen(false)}
           />
@@ -105,76 +110,5 @@ export function AnswerFeedback({
         </span>
       ) : null}
     </div>
-  );
-}
-
-type ReasonBoxProps = {
-  initial: AnswerVote | undefined;
-  noteMaxLength: number;
-  onSend: (reasons: string[], note: string) => void;
-  onCancel: () => void;
-};
-
-/** The quick picks and the free-text note under "What was wrong?". */
-function ReasonBox({ initial, noteMaxLength, onSend, onCancel }: ReasonBoxProps) {
-  const [reasons, setReasons] = useState<string[]>([...(initial?.reasons ?? [])]);
-  const [note, setNote] = useState(initial?.note ?? "");
-  const noteId = useId();
-
-  const toggle = (reason: string) =>
-    setReasons((held) =>
-      held.includes(reason) ? held.filter((r) => r !== reason) : [...held, reason],
-    );
-
-  return (
-    <form
-      aria-labelledby={`${noteId}-title`}
-      className="flex flex-col gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSend(reasons, note);
-      }}
-    >
-      <p id={`${noteId}-title`} className="text-sm font-medium">
-        What was wrong?
-      </p>
-
-      <div className="flex flex-wrap gap-1.5">
-        {FeedbackReasons.map((reason) => (
-          <Button
-            key={reason}
-            type="button"
-            size="xs"
-            variant={reasons.includes(reason) ? "default" : "outline"}
-            aria-pressed={reasons.includes(reason)}
-            onClick={() => toggle(reason)}
-          >
-            {reason}
-          </Button>
-        ))}
-      </div>
-
-      <label htmlFor={noteId} className="sr-only">
-        Tell us more
-      </label>
-      <textarea
-        id={noteId}
-        value={note}
-        maxLength={noteMaxLength}
-        rows={3}
-        placeholder="Tell us more (optional)"
-        onChange={(event) => setNote(event.target.value)}
-        className="border-input bg-transparent placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 w-full resize-none rounded-md border px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
-      />
-
-      <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" size="sm">
-          Send
-        </Button>
-      </div>
-    </form>
   );
 }

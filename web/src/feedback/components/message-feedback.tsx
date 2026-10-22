@@ -1,7 +1,6 @@
-import { useAui, useAuiState } from "@assistant-ui/react";
-import { useCallback } from "react";
+import { useAuiState } from "@assistant-ui/react";
 
-import { useFeedback } from "../feedback-context";
+import { useFeedback, type FeedbackContextValue } from "../feedback-context";
 import { useAnswerVote } from "../hooks/use-answer-vote";
 import { answerOf } from "../utils/answer-of.util";
 
@@ -18,46 +17,31 @@ export function MessageFeedback() {
   return feedback ? <Connected {...feedback} /> : null;
 }
 
-type Feedback = NonNullable<ReturnType<typeof useFeedback>>;
-
-function Connected(feedback: Feedback) {
+function Connected(feedback: FeedbackContextValue) {
   const messageId = useAuiState((s) => s.message.id);
   const answerId = useAuiState((s) => answerOf(s.thread.messages, messageId)?.answerId);
 
-  return answerId ? <Thumbs {...feedback} messageId={messageId} answerId={answerId} /> : null;
+  return answerId ? <Thumbs {...feedback} answerId={answerId} /> : null;
 }
 
 function Thumbs({
   api,
   settings,
-  messageId,
+  clear,
+  failedAnswerId,
   answerId,
-}: Feedback & { messageId: string; answerId: string }) {
-  const aui = useAui();
+}: FeedbackContextValue & { answerId: string }) {
   const threadId = useAuiState((s) => s.threadListItem.remoteId);
-
-  // Read the whole answer only when a vote is sent.
-  const read = useCallback(
-    () => answerOf(aui.thread().getState().messages, messageId),
-    [aui, messageId],
-  );
-
-  const { vote, failed, set } = useAnswerVote({
-    api,
-    settings,
-    threadId,
-    answerId,
-    read,
-  });
+  const vote = useAnswerVote(api, threadId, answerId);
 
   return (
     <AnswerFeedback
       vote={vote}
       noteMaxLength={settings.noteMaxLength}
-      failed={failed}
-      onRate={(rating) => set({ rating, reasons: [], note: "" })}
-      onDetails={(reasons, note) => set({ rating: "down", reasons, note })}
-      onClear={() => set(null)}
+      failed={failedAnswerId === answerId}
+      onClear={() => {
+        if (threadId) clear(threadId, answerId);
+      }}
     />
   );
 }

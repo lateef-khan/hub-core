@@ -8,6 +8,10 @@ import type { FeedbackApi } from "./types/feedback-api.type";
 export type FeedbackContextValue = {
   api: FeedbackApi;
   settings: FeedbackSettings;
+  /** Takes the Person's vote on an answer back. */
+  clear(threadId: string, answerId: string): void;
+  /** The answer whose last change the host refused, if any. */
+  failedAnswerId: string | undefined;
 };
 
 /** `null` where the host keeps no votes (or has not yet said): no thumbs are drawn. */

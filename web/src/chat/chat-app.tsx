@@ -8,6 +8,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { FetchLike } from "@/shared/types/fetch-like.type";
 import { useHubAuth } from "@/auth/hub-auth-provider";
+import { createFeedbackSink } from "@/feedback/feedback-sink";
 import { FeedbackProvider } from "@/feedback/components/feedback-provider";
 import { AgentCoreSidebar } from "@/chat/components/agent-core-sidebar";
 import { createThreadsApi } from "@/threads/api/threads-api";
@@ -89,6 +90,8 @@ function Shell({ assistantName }: { assistantName: string | undefined }) {
  */
 export function ChatApp({ assistantName, endpoint }: ChatAppProps) {
   const [route] = useState(() => endpoint ?? pageEndpoint());
+  // The runtime is made above the providers, so the thumbs hand their presses to it through this.
+  const [feedback] = useState(createFeedbackSink);
   const threads = useThreadListAdapter();
 
   // `useRemoteThreadListRuntime` calls this once per thread, so the runs name the open thread
@@ -96,7 +99,7 @@ export function ChatApp({ assistantName, endpoint }: ChatAppProps) {
   const [useThreadRuntime] = useState(
     () =>
       function useThreadRuntime() {
-        return useAgUiThreadRuntime(route);
+        return useAgUiThreadRuntime(route, feedback.adapter);
       },
   );
 
@@ -115,7 +118,7 @@ export function ChatApp({ assistantName, endpoint }: ChatAppProps) {
     <QueryClientProvider client={queryClient}>
       <AssistantRuntimeProvider runtime={runtime}>
         <TooltipProvider>
-          <FeedbackProvider>
+          <FeedbackProvider sink={feedback}>
             <SidebarProvider>
               <Shell assistantName={assistantName} />
             </SidebarProvider>

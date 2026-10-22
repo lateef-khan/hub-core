@@ -1,7 +1,7 @@
 import { AssistantRuntimeProvider, type ThreadMessage } from "@assistant-ui/react";
 import { useAui, type AssistantClient } from "@assistant-ui/store";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Thread } from "@/components/assistant-ui/thread";
@@ -9,6 +9,7 @@ import { aguiReply, runEnd, runStart, useScriptedAgUiRuntime, words } from "@/sh
 import { queryWrapper } from "@/shared/test/query.tsx";
 
 import { FeedbackProvider } from "../components/feedback-provider";
+import { createFeedbackSink } from "../feedback-sink";
 import { answerOf } from "../utils/answer-of.util";
 
 afterEach(() => {
@@ -57,8 +58,9 @@ function Capture({ onClient }: { onClient: (aui: AssistantClient) => void }) {
 }
 
 /** The chat on one thread, in which the Person has asked "Which belt fits the F63?" and the Agent has answered. */
-async function answered(inside: (children: ReactNode) => ReactNode = (children) => children) {
+async function answered({ feedback = true } = {}) {
   let captured: AssistantClient | undefined;
+  const sink = createFeedbackSink();
   const { wrapper } = queryWrapper();
   const reply = aguiReply([
     ...runStart(),
@@ -72,11 +74,17 @@ async function answered(inside: (children: ReactNode) => ReactNode = (children) 
   ]);
 
   function Harness() {
-    const runtime = useScriptedAgUiRuntime(() => Promise.resolve(reply));
+    const runtime = useScriptedAgUiRuntime(() => Promise.resolve(reply), undefined, sink.adapter);
     return (
       <AssistantRuntimeProvider runtime={runtime}>
         <Capture onClient={(aui) => (captured = aui)} />
-        {inside(<Thread />)}
+        {feedback ? (
+          <FeedbackProvider sink={sink}>
+            <Thread />
+          </FeedbackProvider>
+        ) : (
+          <Thread />
+        )}
       </AssistantRuntimeProvider>
     );
   }
@@ -87,13 +95,12 @@ async function answered(inside: (children: ReactNode) => ReactNode = (children) 
     captured!.thread.composer().send();
   });
   await screen.findByText("Use belt 123.");
+  return captured!;
 }
-
-const withFeedback = (children: ReactNode) => <FeedbackProvider>{children}</FeedbackProvider>;
 
 test("a host that keeps votes gets the thumbs under the answer", async () => {
   stubHost();
-  await answered(withFeedback);
+  await answered();
 
   expect(await screen.findByRole("button", { name: "Good answer" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Bad answer" })).toBeTruthy();
@@ -101,7 +108,7 @@ test("a host that keeps votes gets the thumbs under the answer", async () => {
 
 test("a host that keeps no votes gets no thumbs", async () => {
   stubHost({ keeps: false });
-  await answered(withFeedback);
+  await answered();
 
   await waitFor(() => expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy());
   expect(screen.queryByRole("button", { name: "Good answer" })).toBeNull();
@@ -110,15 +117,45 @@ test("a host that keeps no votes gets no thumbs", async () => {
 
 test("a chat with no feedback provider draws no thumbs", async () => {
   stubHost();
-  await answered();
+  await answered({ feedback: false });
 
   await waitFor(() => expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy());
   expect(screen.queryByRole("button", { name: "Good answer" })).toBeNull();
 });
 
+test("a press goes through assistant-ui's own feedback, and changing thumbs replaces the vote", async () => {
+  const sent = stubHost();
+  const aui = await answered();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Good answer" }));
+
+  await waitFor(() => expect(sent.filter((s) => s.method === "PUT")).toHaveLength(1));
+  const last = aui.thread().getState().messages.at(-1)!;
+  expect(last.metadata.submittedFeedback?.type).toBe("positive");
+  expect(screen.getByRole("button", { name: "Good answer" }).getAttribute("aria-pressed")).toBe(
+    "true",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Bad answer" }));
+
+  await waitFor(() => expect(sent.filter((s) => s.method === "PUT")).toHaveLength(2));
+  expect(sent.filter((s) => s.method === "PUT")[1]!.body).toMatchObject({ rating: "down" });
+  expect(sent.filter((s) => s.method === "PUT")[1]!.path).toBe(
+    sent.filter((s) => s.method === "PUT")[0]!.path,
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Good answer" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    ),
+  );
+  expect(screen.getByRole("button", { name: "Bad answer" }).getAttribute("aria-pressed")).toBe(
+    "true",
+  );
+});
+
 test("a thumbs down sends the question, the answer and its sources, then the reasons; pressing it again takes it back", async () => {
   const sent = stubHost();
-  await answered(withFeedback);
+  await answered();
 
   fireEvent.click(await screen.findByRole("button", { name: "Bad answer" }));
 
@@ -165,7 +202,7 @@ test("a vote given before shows as chosen when the thread is opened again", asyn
   ] as unknown as ThreadMessage[];
   const messageId = answerOf(history, "turn-0")!.answerId;
   stubHost({ votes: [{ messageId, rating: "up", reasons: [], note: null }] });
-  await answered(withFeedback);
+  await answered();
 
   const up = await screen.findByRole("button", { name: "Good answer" });
   await waitFor(() => expect(up.getAttribute("aria-pressed")).toBe("true"));
