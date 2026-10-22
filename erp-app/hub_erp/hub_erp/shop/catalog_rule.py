@@ -18,6 +18,11 @@ a field on Website Item):
 | not in the rule           | marked, published               | unpublishes it                            |
 | any                       | not marked (made by a person)   | nothing: it stays as the person left it   |
 
+With a Website Warehouse in the settings, the rule also puts it on the Website Items it makes, and on a marked one
+that has none (Webshop's stock read needs it: without one every part reads "Out of stock"). It never changes a
+warehouse that is already there, or any warehouse of a Website Item a person made. A group warehouse works: Webshop
+reads the stock of its child warehouses.
+
 It never deletes a Website Item. No rows turns the rule off: it does nothing, on save and on "Publish now", so the
 Website Items it made stay as they are. A person takes a marked Website Item over by unticking its mark.
 
@@ -55,6 +60,7 @@ NO_GROUP = "\x00"
 CREATE = "create"
 PUBLISH = "publish"
 UNPUBLISH = "unpublish"
+FILL_WAREHOUSE = "fill_warehouse"
 
 
 class Row(NamedTuple):
@@ -67,17 +73,19 @@ class Row(NamedTuple):
 
 
 class Rule(NamedTuple):
-	"""The rows (an Item is in the rule when any takes it) and the Price List an Item must have a price in (None: no
-	price needed)."""
+	"""The rows (an Item is in the rule when any takes it), the Price List an Item must have a price in (None: no price
+	needed), and the Website Warehouse for the Website Items the rule makes (None: the rule sets none)."""
 
 	rows: tuple[Row, ...]
 	price_list: str | None
+	website_warehouse: str | None = None
 
 
 class WebsiteItemState(NamedTuple):
 	name: str
 	published: bool
 	marked: bool
+	warehouse: str | None = None
 
 
 class Counts(NamedTuple):
@@ -86,8 +94,11 @@ class Counts(NamedTuple):
 	failed: int = 0
 
 
-def action_for(wanted: bool, website_item: WebsiteItemState | None) -> str | None:
-	"""What the rule does to one Item's Website Item: CREATE, PUBLISH, UNPUBLISH, or None for nothing."""
+def action_for(
+	wanted: bool, website_item: WebsiteItemState | None, website_warehouse: str | None = None
+) -> str | None:
+	"""What the rule does to one Item's Website Item: CREATE, PUBLISH, UNPUBLISH, FILL_WAREHOUSE (a marked one with no
+	warehouse, when the rule has one), or None for nothing."""
 	if website_item is None:
 		return CREATE if wanted else None
 	if not website_item.marked:
@@ -96,14 +107,18 @@ def action_for(wanted: bool, website_item: WebsiteItemState | None) -> str | Non
 		return PUBLISH
 	if not wanted and website_item.published:
 		return UNPUBLISH
+	if website_warehouse and not website_item.warehouse:
+		return FILL_WAREHOUSE
 	return None
 
 
-def plan(wanted: set[str], website_items: dict[str, WebsiteItemState]) -> dict[str, str]:
+def plan(
+	wanted: set[str], website_items: dict[str, WebsiteItemState], website_warehouse: str | None = None
+) -> dict[str, str]:
 	"""The action for each Item that needs one."""
 	actions = {}
 	for item_code in sorted(wanted | website_items.keys()):
-		action = action_for(item_code in wanted, website_items.get(item_code))
+		action = action_for(item_code in wanted, website_items.get(item_code), website_warehouse)
 		if action:
 			actions[item_code] = action
 	return actions
@@ -122,7 +137,7 @@ def read_rule() -> Rule | None:
 			frappe.throw(
 				_('Set the Price List in Webshop Settings first: "Only items with a price" reads it.')
 			)
-	return Rule(tuple(rows), price_list)
+	return Rule(tuple(rows), price_list, settings.website_warehouse or None)
 
 
 def _read_row(saved) -> Row | None:
@@ -216,22 +231,39 @@ def row_takes(row: Row, item_group: str, item_code: str) -> bool:
 
 def website_item_states(item_codes: list[str] | None = None) -> dict[str, WebsiteItemState]:
 	filters = {"item_code": ["in", item_codes]} if item_codes is not None else {}
-	rows = frappe.get_all(WEBSITE_ITEM, filters=filters, fields=["name", "item_code", "published", MARK])
-	return {row.item_code: WebsiteItemState(row.name, bool(row.published), bool(row[MARK])) for row in rows}
+	rows = frappe.get_all(
+		WEBSITE_ITEM,
+		filters=filters,
+		fields=["name", "item_code", "published", "website_warehouse", MARK],
+	)
+	return {
+		row.item_code: WebsiteItemState(row.name, bool(row.published), bool(row[MARK]), row.website_warehouse)
+		for row in rows
+	}
 
 
-def apply_action(item_code: str, action: str, website_item_name: str | None = None) -> None:
-	"""Makes, publishes or unpublishes one Website Item. It runs as whoever saved the Item, who may not be allowed to
+def apply_action(
+	item_code: str,
+	action: str,
+	website_item_name: str | None = None,
+	website_warehouse: str | None = None,
+) -> None:
+	"""Makes, publishes or unpublishes one Website Item, and gives it the rule's Website Warehouse when it has none. It runs as whoever saved the Item, who may not be allowed to
 	make a Website Item, so the permission check is off for these records."""
 	if action == CREATE:
 		website_item = make_website_item(frappe.get_doc(ITEM, item_code), save=False)
 		website_item.set(MARK, 1)
+		if website_warehouse:
+			website_item.website_warehouse = website_warehouse
 		website_item.flags.ignore_permissions = True
 		website_item.insert()
 		insert_item_to_index(website_item)
 		return
 	website_item = frappe.get_doc(WEBSITE_ITEM, website_item_name)
-	website_item.published = int(action == PUBLISH)
+	if action != FILL_WAREHOUSE:
+		website_item.published = int(action == PUBLISH)
+	if website_warehouse and not website_item.website_warehouse:
+		website_item.website_warehouse = website_warehouse
 	website_item.flags.ignore_permissions = True
 	website_item.save()
 
@@ -244,9 +276,9 @@ def apply_to_items(item_codes: list[str]) -> None:
 	states = website_item_states(item_codes)
 	for item_code in item_codes:
 		state = states.get(item_code)
-		action = action_for(is_wanted(rule, item_code), state)
+		action = action_for(is_wanted(rule, item_code), state, rule.website_warehouse)
 		if action:
-			apply_action(item_code, action, state.name if state else None)
+			apply_action(item_code, action, state.name if state else None, rule.website_warehouse)
 
 
 def _skip_for_bulk_work() -> bool:
@@ -296,13 +328,13 @@ def publish_all() -> Counts:
 	if rule is None:
 		return Counts()
 	states = website_item_states()
-	actions = plan(wanted_items(rule), states)
+	actions = plan(wanted_items(rule), states, rule.website_warehouse)
 	published = unpublished = failed = 0
 	for done, (item_code, action) in enumerate(actions.items(), start=1):
 		state = states.get(item_code)
 		frappe.db.savepoint(SAVEPOINT)
 		try:
-			apply_action(item_code, action, state.name if state else None)
+			apply_action(item_code, action, state.name if state else None, rule.website_warehouse)
 		except Exception:  # noqa: BLE001 - see the docstring
 			frappe.db.rollback(save_point=SAVEPOINT)
 			frappe.log_error(title=f"Shop catalog rule failed for {item_code}")
@@ -310,7 +342,7 @@ def publish_all() -> Counts:
 		else:
 			if action == UNPUBLISH:
 				unpublished += 1
-			else:
+			elif action != FILL_WAREHOUSE:
 				published += 1
 		if done % COMMIT_EVERY == 0:
 			frappe.db.commit()
