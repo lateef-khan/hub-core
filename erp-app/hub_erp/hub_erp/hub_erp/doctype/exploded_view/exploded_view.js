@@ -13,6 +13,9 @@ frappe.ui.form.on("Exploded View", {
 	},
 	refresh(frm) {
 		if (frm.is_new()) return;
+		if (frm.doc.drawing) {
+			frm.add_custom_button(__("Open in the viewer"), () => frappe.set_route("exploded-view-viewer", frm.doc.name));
+		}
 		if (frm.doc.drawing && !frm.is_dirty()) {
 			frm.add_custom_button(__("Import from PDF"), () => import_from_pdf(frm));
 		}

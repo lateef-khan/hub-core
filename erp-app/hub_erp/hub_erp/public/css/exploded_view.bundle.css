@@ -1,0 +1,490 @@
+/* License: MIT */
+/* The Exploded View viewer. It takes every colour, radius and shadow from the site's theme variables (Frappe's Desk and the
+   shop both define them), so the viewer follows the theme. The drawing itself is white paper. */
+.ev-viewer {
+	--ev-gap: 12px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 340px;
+	height: var(--ev-height, max(520px, calc(100dvh - 190px)));
+	min-height: 0;
+	color: var(--text-color);
+	background: var(--bg-color);
+	border-radius: var(--card-border-radius);
+	outline: none;
+}
+.ev-viewer *,
+.ev-viewer *::before,
+.ev-viewer *::after {
+	box-sizing: border-box;
+}
+.ev-main {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ev-gap);
+	min-width: 0;
+	min-height: 0;
+	padding: 0 var(--ev-gap) 0 0;
+}
+.ev-head {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--ev-gap);
+}
+.ev-title {
+	font-size: var(--text-2xl, 1.5rem);
+	font-weight: 600;
+	color: var(--heading-color);
+	line-height: 1.2;
+}
+.ev-title small {
+	font-size: var(--text-md, 0.9rem);
+	font-weight: 400;
+	color: var(--text-muted);
+}
+.ev-tools {
+	display: flex;
+	gap: 6px;
+}
+.ev-tool {
+	display: grid;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	font-size: 16px;
+	color: var(--text-color);
+	background: var(--fg-color);
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md);
+	cursor: pointer;
+}
+.ev-tool:hover,
+.ev-tool:focus-visible {
+	border-color: var(--primary);
+	outline: none;
+}
+.ev-search {
+	position: relative;
+	width: min(340px, 100%);
+}
+.ev-search input {
+	width: 100%;
+	height: 34px;
+	padding: 0 12px;
+	color: var(--text-color);
+	background: var(--control-bg);
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md);
+}
+.ev-search input:focus {
+	border-color: var(--primary);
+	outline: none;
+	box-shadow: var(--focus-default, none);
+}
+.ev-results {
+	position: absolute;
+	z-index: 20;
+	top: 38px;
+	left: 0;
+	right: 0;
+	display: none;
+	max-height: 320px;
+	padding: 4px;
+	overflow: auto;
+	background: var(--fg-color);
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md);
+	box-shadow: var(--shadow-md);
+}
+.ev-results.open {
+	display: block;
+}
+.ev-result {
+	display: grid;
+	grid-template-columns: 54px minmax(0, 1fr);
+	gap: 8px;
+	padding: 8px 9px;
+	border-radius: var(--border-radius);
+	cursor: pointer;
+}
+.ev-result[aria-selected="true"],
+.ev-result:hover {
+	background: var(--gray-100);
+}
+.ev-result b {
+	font-variant-numeric: tabular-nums;
+}
+.ev-result span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ev-result em {
+	font-style: normal;
+	font-size: var(--text-xs, 0.75rem);
+	color: var(--text-muted);
+}
+.ev-result.ev-none {
+	display: block;
+	color: var(--text-muted);
+	cursor: default;
+}
+
+/* The stage: the drawing and the hotspots move together inside .ev-world, which the camera scales. */
+.ev-stage {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	touch-action: none;
+	cursor: grab;
+	user-select: none;
+	isolation: isolate;
+	background: var(--fg-color);
+	border: 1px solid var(--border-color);
+	border-radius: var(--card-border-radius);
+}
+.ev-stage.dragging {
+	cursor: grabbing;
+}
+.ev-world {
+	position: absolute;
+	left: 0;
+	top: 0;
+	transform-origin: 0 0;
+	will-change: transform;
+}
+.ev-motion,
+.ev-sharp {
+	position: absolute;
+	left: 0;
+	top: 0;
+	display: block;
+	max-width: none;
+	max-height: none;
+	pointer-events: none;
+}
+.ev-overlay {
+	position: absolute;
+	left: 0;
+	top: 0;
+	overflow: visible;
+}
+.ev-hit {
+	fill: var(--primary);
+	fill-opacity: 0.1;
+	stroke: var(--primary);
+	stroke-opacity: 0.35;
+	stroke-width: 0.45;
+	cursor: pointer;
+	transition: fill-opacity 0.2s;
+}
+.ev-hit:hover {
+	fill-opacity: 0.3;
+	stroke-opacity: 0.9;
+}
+.ev-hit.same {
+	fill: var(--text-muted);
+	fill-opacity: 0.2;
+	stroke: var(--text-muted);
+	stroke-opacity: 0.7;
+}
+.ev-hit.active {
+	fill-opacity: 0;
+	stroke: var(--primary);
+	stroke-width: 0.8;
+	stroke-opacity: 1;
+}
+.ev-veil {
+	fill: var(--bg-color);
+	fill-rule: evenodd;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.45s;
+}
+.ev-veil.on {
+	opacity: 0.62;
+}
+.ev-leader {
+	fill: none;
+	stroke: var(--primary);
+	stroke-width: 1.1;
+	stroke-linecap: round;
+	stroke-dasharray: 3 2;
+	pointer-events: none;
+	animation: ev-dash 1.2s linear infinite;
+}
+.ev-anchor {
+	fill: var(--primary);
+	stroke: var(--fg-color);
+	stroke-width: 0.8;
+	pointer-events: none;
+}
+.ev-ring {
+	fill: none;
+	stroke: var(--primary);
+	stroke-width: 0.8;
+	pointer-events: none;
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: ev-pulse 1.8s ease-out infinite;
+}
+@keyframes ev-dash {
+	to {
+		stroke-dashoffset: -10;
+	}
+}
+@keyframes ev-pulse {
+	0% {
+		transform: scale(0.6);
+		opacity: 0.9;
+	}
+	100% {
+		transform: scale(2.4);
+		opacity: 0;
+	}
+}
+.ev-badges {
+	position: absolute;
+	z-index: 2;
+	top: 12px;
+	left: 14px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	pointer-events: none;
+}
+.ev-badge {
+	padding: 5px 9px;
+	font-size: var(--text-xs, 0.75rem);
+	color: var(--text-muted);
+	background: var(--fg-color);
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md);
+}
+.ev-badge strong {
+	color: var(--heading-color);
+}
+.ev-tip {
+	position: absolute;
+	z-index: 5;
+	padding: 4px 8px;
+	font-size: var(--text-xs, 0.75rem);
+	white-space: nowrap;
+	color: var(--fg-color);
+	background: var(--text-color);
+	border-radius: var(--border-radius);
+	opacity: 0;
+	pointer-events: none;
+	transform: translate(-50%, -130%);
+	transition: opacity 0.12s;
+}
+.ev-tip.show {
+	opacity: 1;
+}
+.ev-hint {
+	position: absolute;
+	z-index: 2;
+	left: 14px;
+	bottom: 10px;
+	font-size: var(--text-xs, 0.75rem);
+	color: var(--text-light);
+	pointer-events: none;
+}
+.ev-loading {
+	position: absolute;
+	z-index: 3;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	padding: 24px;
+	text-align: center;
+	color: var(--text-muted);
+	background: var(--fg-color);
+}
+.ev-loading.ev-failed {
+	color: var(--text-color);
+}
+
+/* The panel. */
+.ev-side {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	min-height: 0;
+	padding: 20px;
+	overflow: auto;
+	background: var(--fg-color);
+	border: 1px solid var(--border-color);
+	border-radius: var(--card-border-radius);
+}
+.ev-eyebrow {
+	font-size: var(--text-xs, 0.75rem);
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--text-muted);
+}
+.ev-name {
+	margin-top: -6px;
+	font-size: var(--text-2xl, 1.5rem);
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--heading-color);
+}
+.ev-desc,
+.ev-note,
+.ev-source {
+	font-size: var(--text-md, 0.9rem);
+	line-height: 1.55;
+	color: var(--text-muted);
+}
+.ev-note {
+	padding: 8px 10px;
+	background: var(--bg-color);
+	border-radius: var(--border-radius-md);
+}
+.ev-source {
+	margin-top: auto;
+	padding-top: 12px;
+	font-size: var(--text-xs, 0.75rem);
+	border-top: 1px solid var(--border-color);
+}
+.ev-sheet {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+.ev-line-name {
+	margin-bottom: 6px;
+	font-weight: 600;
+	color: var(--heading-color);
+}
+.ev-live {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 9px;
+	font-size: var(--text-xs, 0.75rem);
+	font-weight: 600;
+	border-radius: 999px;
+}
+.ev-live i {
+	width: 6px;
+	height: 6px;
+	background: currentColor;
+	border-radius: 50%;
+}
+.ev-live.ok {
+	color: var(--text-on-green);
+	background: var(--bg-green);
+}
+.ev-live.bad {
+	color: var(--text-on-red);
+	background: var(--bg-red);
+}
+.ev-live.wait {
+	color: var(--text-on-gray);
+	background: var(--bg-gray);
+}
+.ev-rows {
+	margin-top: 8px;
+	border-top: 1px solid var(--border-color);
+}
+.ev-row {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 10px 0;
+	font-size: var(--text-md, 0.9rem);
+}
+.ev-row span:first-child {
+	color: var(--text-muted);
+}
+.ev-row span:last-child {
+	font-weight: 600;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+.ev-places {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: var(--text-md, 0.9rem);
+	color: var(--text-muted);
+}
+.ev-step {
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	color: var(--text-color);
+	background: var(--fg-color);
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius);
+	cursor: pointer;
+}
+.ev-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-top: auto;
+}
+.ev-primary,
+.ev-secondary {
+	padding: 10px 14px;
+	font-weight: 600;
+	text-align: center;
+	text-decoration: none;
+	border-radius: 999px;
+	cursor: pointer;
+}
+.ev-primary {
+	color: var(--neutral);
+	background: var(--btn-primary);
+	border: 1px solid var(--btn-primary);
+}
+.ev-secondary {
+	color: var(--text-color);
+	background: var(--fg-color);
+	border: 1px solid var(--border-color);
+}
+.ev-primary:hover {
+	color: var(--neutral);
+	text-decoration: none;
+	opacity: 0.88;
+}
+
+@media (max-width: 760px) {
+	.ev-viewer {
+		display: flex;
+		flex-direction: column;
+		height: auto;
+	}
+	.ev-main {
+		height: 66dvh;
+		min-height: 420px;
+		padding: 0 0 var(--ev-gap);
+	}
+	.ev-search {
+		width: 100%;
+	}
+	.ev-hint {
+		display: none;
+	}
+	.ev-side {
+		min-height: 320px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.ev-leader,
+	.ev-ring {
+		animation: none;
+	}
+	.ev-veil,
+	.ev-hit {
+		transition: none;
+	}
+}

@@ -149,7 +149,8 @@ jobs:
         working-directory: erp-app/hub_erp
         run: ruff format --check . && ruff check .
 
-      # The Parts Explorer grid's plain-JavaScript logic (public/js/parts_explorer/__tests__), tested with Vitest.
+      # The plain-JavaScript logic of the Parts Explorer grid and the Exploded View viewer
+      # (public/js/parts_explorer/__tests__, public/js/exploded_view/__tests__), tested with Vitest.
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
