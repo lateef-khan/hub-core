@@ -826,7 +826,7 @@ The job reads page 1 of the PDF and writes, on the record:
 
 | What | How |
 | --- | --- |
-| `drawing_svg` | The page's drawn lines and shapes as one compact SVG, in the PDF's points (1 unit to 1 point, origin at the top left, the space of the hotspots). Paths of one look are joined, so the GT85 drawing's 54,864 paths are 5 elements and 3.9 MB. Text and pictures on the page are left out; the report counts them. A page with too many lines for one file is one picture instead (see "What is not read") |
+| `drawing_svg` | The page's drawn lines and shapes as one compact SVG, in the PDF's points (1 unit to 1 point, origin at the top left, the space of the hotspots). Paths of one look are joined, so the GT85 drawing's 54,864 paths are 5 elements and 3.9 MB. Text and pictures on the page are left out; the report counts them. A page with no drawn lines (a scan) has its picture in the SVG instead, and so does a page with too many lines for one file (see "What is not read") |
 | `drawing_png` | A grey picture of the page, 3600 pixels on its long side (about 640 KB), for a viewer to show while its camera moves |
 | `page_width`, `page_height` | The page in points |
 | `hotspots` | One row for each callout: the box, `anchors` (the leader line ends), the suggested number, `source`, `ocr_text`, and `checked` off |
@@ -852,8 +852,27 @@ access to BOMs, or to run the import."
    shapes). The shape's **box is exact**. Shapes side by side on one line are one callout. Its digits are read by
    **tesseract** as a suggestion: the shape is drawn alone, black on white at 360 dpi, so the part lines that touch the
    number are not in the picture. Callouts with the same outline name the same number, so each outline is read once.
-3. A page with no drawn lines (an image-only PDF, such as a scan, even one with a text layer) is not supported. The
-   import fails, and the report says "Not supported: image-only PDF".
+3. **The page as a picture.** The whole page is drawn grey at 300 dpi and tesseract finds the numbers on it (sparse
+   text, digits only), each with its box. A drawing whose numbers are drawn with lines (a CAD line font: about 300 of
+   Spirit's 700 drawings) has no shapes for step 2, and an image-only PDF (a scan) has no drawn lines at all; this read
+   is how their callouts are found. The page is read again at 200 and 400 dpi, as each read finds about two thirds of
+   the numbers and not the same two thirds, and where the reads disagree the number most of them read is taken. A BOM
+   number is taken at an OCR confidence of 30 or more, any other number only at 80 or more. These callouts are taken
+   when they name more of the BOM's numbers than steps 1 and 2 do (always on a scan), beside the ones those steps found.
+   An outline callout that OCR left unread, or read as a number the BOM does not have, takes the BOM number the page
+   picture has in the same place. Digits set far apart (each its own shape group) that the picture reads as one BOM
+   number are joined into one callout. And when fewer than 30 % of the picture's BOM numbers (leaving out those at a
+   step 1 callout) sit on a small black shape of their size, the shapes are not the callouts (bolt heads, or pieces of
+   numbers drawn with lines): only the shapes whose own read is the number the picture reads on them are kept, and the
+   report counts the others.
+4. **Sideways drawings.** Many A4 drawings are drawn on their side: every number reads from bottom to top, or top to
+   bottom. The page picture is read as it is and turned a quarter each way, and the turn whose read names the most BOM
+   numbers is the drawing's way up: it must name at least 5 more than the page as it is, and 1.5 times as many, so a
+   drawing the right way up is not turned. Steps 1 to 3 then read the page turned upright, and the boxes and leader ends
+   are turned back. The hotspots are always in the page's own space, the space the viewer draws the PDF in; the report
+   says the drawing was turned.
+5. A page with nothing on it (no drawn lines and no picture) is not supported. An image-only PDF needs tesseract: without
+   it the import fails, and the report says "Not supported here: image-only PDF".
 
 *Leader lines.* A leader's end is the far end of a line that starts at the callout's box. A drawing usually draws leaders
 thinner than part lines, so the stroke width whose lines most often start at a callout is taken as the leaders'. When
@@ -885,7 +904,8 @@ editor), fixes what is wrong and ticks `checked`, or uses "Hotspots > Mark all a
 checked hotspots stay as they are; the others are replaced, except that a new callout on top of a checked one is not
 added. The files are replaced.
 
-*Without tesseract* the import still places every box, with the number `?`, and the report says so.
+*Without tesseract* the import still places every box it finds in the vector data, with the number `?`, and the report
+says so. It does not turn a sideways drawing, and it does not read the page picture.
 
 *Libraries and licences.* Permissive only; nothing AGPL (not PyMuPDF or mutool). **pypdfium2** (BSD-3 and Apache-2.0,
 with PDFium) reads the vector data and draws the PNG, and **Pillow** (MIT-CMU) draws the digits for OCR. Both come with

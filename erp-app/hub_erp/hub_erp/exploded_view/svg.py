@@ -7,8 +7,8 @@ coordinates are rounded to a tenth of a point. The same drawing is then 3 MB in 
 
 The SVG is in the page's space, 1 unit for 1 PDF point with the origin at the top left, so the hotspot boxes, which
 are in the same points, fit on it with no scaling. It holds only the page's vector paths: text and pictures on the
-page are left out, and the import report says how many (`pdf_page.Page`). A page with too many paths for one file is
-written as one picture instead (`picture`).
+page are left out, and the import report says how many (`pdf_page.Page`). A page with too many paths for one file, or
+with no drawn lines at all (an image-only PDF, a scan), is written as one picture instead (`picture`).
 """
 
 import base64
@@ -47,9 +47,9 @@ def build(page) -> str:
 
 
 def picture(page, png: bytes) -> str:
-	"""The page as one picture (`png`, the page drawn) in an SVG of the same size and space as `build`'s. For a page whose
-	lines are too many to write: a scanned drawing traced to a million tiny squares, one for each pixel of the scan,
-	makes an SVG of tens of megabytes. Its lines are a picture already."""
+	"""The page as one picture (`png`, the page drawn) in an SVG of the same size and space as `build`'s. For a page with
+	no drawn lines (a scan), and for a page whose lines are too many to write: a scanned drawing traced to a million tiny
+	squares, one for each pixel of the scan, makes an SVG of tens of megabytes. Its lines are a picture already."""
 	data = base64.b64encode(png).decode()
 	return (
 		f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_n(page.width)} {_n(page.height)}" '

@@ -1,11 +1,13 @@
 # License: MIT
 """Finding the callouts of a drawing page, and the leader line that goes from each to its part.
 
-A callout is the number printed beside a part. It comes from one of two places, and the vector data comes first:
+A callout is the number printed beside a part. It comes from one of three places, and the vector data comes first:
 
 1. The page's **text layer**, when the numbers are real text. The text is exact.
 2. **Outlines**: a drawing program often turns each number into a filled black shape. The shape's box is exact
    (the position needs no guess), and its digits are read by OCR (`ocr.py`) as a suggestion.
+3. **The page as a picture**, for numbers drawn with lines or a page that is a scan: the words OCR finds on it
+   (`ocr.read_words`). Both the box and the number are OCR's.
 
 Everything here is plain functions over `pdf_page.Page`, with no Frappe and no OCR program in them.
 """
@@ -18,6 +20,7 @@ from dataclasses import dataclass, field
 UNREAD = "?"
 FROM_TEXT = "Text layer"
 FROM_OUTLINE = "Outlines and OCR"
+FROM_PICTURE = "Page picture and OCR"
 
 # A callout number is digits, with the "-" of a range of parts: "95" or "11-3".
 NUMBER = re.compile(r"^\d{1,4}(?:-\d{1,3})*$")
@@ -48,6 +51,10 @@ GRID = 16.0
 # A callout needs at least this share of its box on the page to be one: a drawing may draw past the page's edge, and
 # what is past the edge is not shown.
 MIN_ON_PAGE = 0.5
+# How sure OCR must be (0 to 100) of a word on the page picture: a BOM number is taken at less, as it is checked by
+# the BOM; any other number only when OCR is sure, and a hatch or a screw thread read as digits is not.
+MIN_CONFIDENCE_ON_BOM = 30.0
+MIN_CONFIDENCE = 80.0
 
 
 @dataclass
@@ -63,6 +70,7 @@ class Callout:
 	anchors: list = field(default_factory=list)
 	fixed: bool = False
 	paths: list = field(default_factory=list)
+	confidence: float = 0.0
 
 
 def normalise(text: str) -> str:
@@ -226,6 +234,27 @@ def _close(run, callouts) -> None:
 		return
 	box = _union([char[1:] for char in run])
 	callouts.append(Callout(box=_xywh(box), text=text, source=FROM_TEXT))
+
+
+# --- The page as a picture ----------------------------------------------------------------------------------
+
+
+def find_word_callouts(words, scale: float, known) -> list[Callout]:
+	"""Callouts from the words OCR found on a picture of the page drawn at `scale` pixels for each point: each word
+	that is a callout number, the BOM's numbers (`known`) at a lower confidence than others."""
+	callouts = []
+	for word in words:
+		number = number_of(word.text)
+		if not number:
+			continue
+		floor = MIN_CONFIDENCE_ON_BOM if number in known else MIN_CONFIDENCE
+		if word.confidence < floor:
+			continue
+		box = tuple(value / scale for value in word.box)
+		callouts.append(
+			Callout(box=box, text=number, ocr_text=word.text, source=FROM_PICTURE, confidence=word.confidence)
+		)
+	return callouts
 
 
 # --- Leader lines ---------------------------------------------------------------------------------------------
