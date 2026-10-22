@@ -40,4 +40,23 @@ public sealed class PhoneTransferOptionsTests
 
         Assert.Equal(department, options.DepartmentFor(asked));
     }
+
+    // A Refer transfer reaches the phone bridge as a SIP URI whose user part is the digits.
+    [Theory]
+    [InlineData(PhoneTransferVia.Refer, "sip.example.com", "sip:1101@sip.example.com")]
+    [InlineData(PhoneTransferVia.Refer, null, "tel:1101")]
+    [InlineData(PhoneTransferVia.Host, "sip.example.com", "tel:1101")]
+    public void TheReferDomainMakesTheLineASipUriOnlyWithRefer(PhoneTransferVia via, string? domain, string line)
+    {
+        var options = new PhoneTransferOptions { Via = via, ReferDomain = domain };
+        options.Departments["sales"] = "1101";
+
+        Assert.Equal(new Uri(line), options.LineFor("sales"));
+    }
+
+    [Fact]
+    public void ATestTargetOfDigitsFollowsTheReferDomainToo()
+    {
+        Assert.Equal(new Uri("sip:8610@sip.example.com"), new PhoneTransferOptions { Via = PhoneTransferVia.Refer, ReferDomain = "sip.example.com", TestTarget = "8610" }.LineFor(null));
+    }
 }

@@ -11,6 +11,13 @@ HubCore.Calls.PhoneTransferOptions.DepartmentFor(string? department) -> string!
 HubCore.Calls.PhoneTransferOptions.Departments.get -> System.Collections.Generic.Dictionary<string!, string!>!
 HubCore.Calls.PhoneTransferOptions.LineFor(string? department) -> System.Uri?
 HubCore.Calls.PhoneTransferOptions.PhoneTransferOptions() -> void
+HubCore.Calls.PhoneTransferOptions.ReferDomain.get -> string?
+HubCore.Calls.PhoneTransferOptions.ReferDomain.set -> void
+HubCore.Calls.PhoneTransferOptions.Via.get -> HubCore.Calls.PhoneTransferVia
+HubCore.Calls.PhoneTransferOptions.Via.set -> void
+HubCore.Calls.PhoneTransferVia
+HubCore.Calls.PhoneTransferVia.Host = 0 -> HubCore.Calls.PhoneTransferVia
+HubCore.Calls.PhoneTransferVia.Refer = 1 -> HubCore.Calls.PhoneTransferVia
 HubCore.Calls.PhoneTransferOptions.TestTarget.get -> string?
 HubCore.Calls.PhoneTransferOptions.TestTarget.set -> void
 HubCore.Desk.DeskIdentities

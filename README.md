@@ -558,7 +558,7 @@ Sections are bound from the `IConfiguration` given to `AddHubCore`. Environment 
 | `PublicChat` | `PublicPrefix`, `Pattern`, `Entry`, `VisitorHeader` (default `X-Hub-Visitor`), `Enabled`, rate limits | Public chat |
 | `VisitorPhone` | `DefaultRegion` | Handoffs |
 | `Callback` | `FallbackTeamId` | Handoffs |
-| `PhoneTransfer` | `Departments`, `TestTarget` | Phone |
+| `PhoneTransfer` | `Departments`, `TestTarget`, `Via` (`Host`, the default, or `Refer`: the AI session sends a SIP REFER and Hub Core registers no transfer handler), `ReferDomain` (with `Refer`, targets become `sip:<digits>@<ReferDomain>` instead of `tel:<digits>`) | Phone |
 | `Widget` | `AllowedOrigins`, `Path` | `UseWidgetFrameAncestors` |
 | `ProxyHeaders` | `Enabled`, `ClientIpHeader` | `AddProxyHeaders` |
 | `Cache` | `Redis` | `AddCache` |

@@ -66,6 +66,27 @@ public sealed class PhoneCallTransferTests
         Assert.Empty(chatwoot.Requests);
     }
 
+    [Fact]
+    public void ViaHostIsTheDefaultAndRegistersTheHostTransfer()
+    {
+        using var host = TestDeskHost.Start(Replay(), builder => builder.AddPhone(), phone: new FakePhoneSystem(takes: true));
+
+        Assert.NotNull(host.GetOrDefault<IChannelCommandHandler<TransferCommand, CallTransferOutcome>>());
+    }
+
+    // With Refer, AgentCore finds no handler and sends the SIP REFER itself.
+    [Fact]
+    public void ViaReferRegistersNoTransferHandler()
+    {
+        using var host = TestDeskHost.Start(
+            Replay(),
+            builder => builder.AddPhone(),
+            phone: new FakePhoneSystem(takes: true),
+            settings: new Dictionary<string, string?> { ["PhoneTransfer:Via"] = "Refer" });
+
+        Assert.Null(host.GetOrDefault<IChannelCommandHandler<TransferCommand, CallTransferOutcome>>());
+    }
+
     private static async Task<TestDeskHost> StartAsync(ReplayingHandler chatwoot, FakePhoneSystem phone)
     {
         var host = TestDeskHost.Start(chatwoot, builder => builder.AddPhone(), phone: phone);
