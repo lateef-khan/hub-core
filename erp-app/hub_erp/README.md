@@ -227,14 +227,20 @@ How it works, in the order the guest meets it:
    never depends on opening an email.
 4. **Later** (`order_link.py`). The order page and the email carry `/guest-order?order=...&exp=...&_signature=...`,
    signed with Frappe's `get_signed_params` (HMAC-SHA512 with the site secret), and it expires after the number of days
-   in Webshop Settings (60). It signs the browser in as the shopper that placed the order, which shows the order and
-   its Pay button. A bad, altered or expired link says "invalid or has expired". The link is a bearer secret: anyone
-   who holds it sees that guest's orders and nothing of any other customer.
+   in Webshop Settings (60). The link signs no one in. A guest sees that one order, read-only (status, items,
+   totals), and a Pay button while the order is unpaid and Webshop Settings has checkout on. The Pay button posts
+   to `shop/payment.py` `pay_guest_order`, which checks the signature again and makes the Payment Request for that
+   order only; after the payment the gateway comes back to the link. Someone signed in who may read the order goes
+   to its order page. Someone signed in who may not stays signed in and is asked to sign out first, so a link from a
+   stranger cannot swap their session. A bad, altered or expired link, or a signature for another order, says
+   "invalid or has expired". The link is a bearer secret: anyone who holds it sees and can pay that one order, and
+   nothing else of that guest or of any other customer.
 5. **Sign in later** (`claim.py`). When someone signs in with the email link (the proof of the mailbox), the guest
    Customers that carry their email get them as a Portal User, so Webshop shows the guest orders in their account.
    The Customers are not merged.
 6. **Clean-up** (`cleanup.py`, `daily`). A shopper older than 7 days with no order, no submitted Quotation, no Payment
-   Request and a cart that has not changed is deleted with its cart, Addresses, Contact and Customer.
+   Request and a cart that has not changed is deleted with its cart, Addresses, Contact and Customer. The job reads
+   past the shoppers it keeps, so shoppers that ordered never stop it; it deletes at most 200 a run.
 
 Settings, on Webshop Settings (a "Guest checkout" section made on install and migrate; the box is on until someone
 unticks it): **Allow Guest Checkout**, **Guest Customer Group** (empty keeps Webshop's Default Customer Group) and

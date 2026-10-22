@@ -19,28 +19,43 @@ BATCH = 200
 def delete_stale_shoppers(days: int = STALE_DAYS, limit: int = BATCH) -> list[str]:
 	"""The `daily` scheduler job. Returns the shoppers it deleted."""
 	cutoff = add_days(now_datetime(), -days)
-	users = frappe.get_all(
-		"User",
-		filters={"name": ["like", f"%@{SHOPPER_DOMAIN}"], "creation": ["<", cutoff]},
-		pluck="name",
-		order_by="creation asc",
-		limit=limit,
-	)
 	deleted = []
-	for user in users:
-		customer = shopper_customer(user)
-		if customer and not is_unused(customer, cutoff):
-			continue
-		try:
-			delete_shopper(user, customer)
-			frappe.db.commit()
-			deleted.append(user)
-		except Exception:  # noqa: BLE001 - one shopper that cannot be deleted must not stop the others
-			frappe.db.rollback()
-			frappe.log_error(
-				title=f"Guest shopper {user} could not be deleted", message=frappe.get_traceback()
-			)
+	# The shoppers kept so far stay ahead in the order, so the next page starts after them.
+	kept = 0
+	while len(deleted) < limit:
+		users = frappe.get_all(
+			"User",
+			filters={"name": ["like", f"%@{SHOPPER_DOMAIN}"], "creation": ["<", cutoff]},
+			pluck="name",
+			order_by="creation asc, name asc",
+			limit_start=kept,
+			limit=limit,
+		)
+		if not users:
+			break
+		for user in users:
+			if len(deleted) == limit:
+				break
+			if delete_if_stale(user, cutoff):
+				deleted.append(user)
+			else:
+				kept += 1
 	return deleted
+
+
+def delete_if_stale(user: str, cutoff) -> bool:
+	"""Deletes the shopper when it is unused. True when it was deleted."""
+	customer = shopper_customer(user)
+	if customer and not is_unused(customer, cutoff):
+		return False
+	try:
+		delete_shopper(user, customer)
+		frappe.db.commit()
+		return True
+	except Exception:  # noqa: BLE001 - one shopper that cannot be deleted must not stop the others
+		frappe.db.rollback()
+		frappe.log_error(title=f"Guest shopper {user} could not be deleted", message=frappe.get_traceback())
+		return False
 
 
 def is_unused(customer: str, cutoff) -> bool:

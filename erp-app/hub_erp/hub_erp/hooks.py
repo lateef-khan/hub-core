@@ -259,9 +259,9 @@ scheduler_events = {
 
 # Guest checkout (shop/guest/): a guest who adds to the cart is signed in as a throwaway Website User, so Webshop's
 # cart, order page and payment run unchanged. `place_order` above also puts the guest's email on the order, makes a
-# User for it and mails the signed order link (`/guest-order` in `website_redirects`). A guest who signs in later with
-# that email gets the guest orders linked to their account (`on_session_creation`); the daily job deletes shoppers
-# that never ordered. The on/off box, the guest Customer Group and the link's days are fields on Webshop Settings,
+# User for it and mails the signed order link (`/guest-order` in `website_redirects`), which shows the order and its
+# Pay step and signs no one in. A guest who signs in later with that email gets the guest orders linked to their
+# account (`on_session_creation`); the daily job deletes shoppers that never ordered. The on/off box, the guest Customer Group and the link's days are fields on Webshop Settings,
 # made by `after_install` and `after_migrate` above. The browser side is the last script of `web_include_js`.
 on_session_creation = ["hub_erp.shop.guest.claim.claim_guest_orders"]
 

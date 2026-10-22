@@ -109,3 +109,115 @@ def test_a_payment_entry_is_made_with_raised_rights():
 
 	assert result == "entry"
 	assert steps == ["raise", "set_as_paid", "restore"]
+
+
+@pytest.fixture
+def guest_link(site):
+	"""A Guest session with the signed link of SO-1, a guest's unpaid order, and a valid signature check."""
+	site.frappe.session.user = "Guest"
+	site.frappe.get_doc.side_effect = lambda doctype, name: SimpleNamespace(
+		doctype=doctype, name=name, get=lambda field: "guest@example.com"
+	)
+	with (
+		mock.patch.object(
+			module, "verified_order", side_effect=lambda order, exp: order == "SO-1"
+		) as verified,
+		mock.patch.object(module, "can_pay", return_value=True) as can_pay,
+		mock.patch.object(module, "refuse") as refuse,
+	):
+		yield SimpleNamespace(**vars(site), verified=verified, can_pay=can_pay, refuse=refuse)
+
+
+def test_a_guest_pays_the_links_order_with_raised_rights_and_the_orders_payer_email(guest_link):
+	result = module.pay_guest_order("SO-1", "123")
+
+	assert result == {"name": "ACC-PRQ-1"}
+	guest_link.erpnext.assert_called_once_with(
+		dt="Sales Order",
+		dn="SO-1",
+		submit_doc=1,
+		order_type="Shopping Cart",
+		recipient_id="guest@example.com",
+	)
+	guest_link.raised.assert_called_once_with()
+	guest_link.refuse.assert_not_called()
+
+
+def test_a_link_that_is_not_valid_makes_no_payment_request(guest_link):
+	"""A bad or expired signature, or another order than the link's: `verified_order` says no."""
+	module.pay_guest_order("SO-2", "123")
+
+	guest_link.verified.assert_called_once_with("SO-2", "123")
+	guest_link.refuse.assert_called_once_with()
+	guest_link.erpnext.assert_not_called()
+	guest_link.frappe.get_doc.assert_not_called()
+
+
+def test_an_order_that_cannot_be_paid_makes_no_payment_request(guest_link):
+	guest_link.can_pay.return_value = False
+
+	module.pay_guest_order("SO-1", "123")
+
+	guest_link.refuse.assert_called_once_with()
+	guest_link.erpnext.assert_not_called()
+
+
+def authorized_request():
+	"""A Payment Request by email for SO-1."""
+	request = module.PaymentRequest()
+	request.reference_doctype = "Sales Order"
+	request.reference_name = "SO-1"
+	request.payment_channel = "Email"
+	return request
+
+
+@pytest.fixture
+def authorized(site):
+	"""Webshop's `on_payment_authorized` and `set_as_paid` as recorders, and SO-1 a guest shopper's order."""
+	steps = []
+	base = module.WebshopPaymentRequest
+	with (
+		mock.patch.object(
+			base,
+			"on_payment_authorized",
+			lambda self, status=None: steps.append(("webshop", status)) or "/me",
+			create=True,
+		),
+		mock.patch.object(base, "set_as_paid", lambda self: steps.append("set_as_paid")),
+		mock.patch.object(module, "shopper_of_order", side_effect=lambda order: "abc@guest.invalid"),
+		mock.patch.object(
+			module, "order_link", side_effect=lambda order: f"https://shop.test/guest-order?order={order}"
+		),
+	):
+		site.frappe.local.session = SimpleNamespace(user="Guest")
+		yield SimpleNamespace(**vars(site), steps=steps)
+
+
+def test_a_guests_payment_in_a_guest_session_marks_the_order_paid_and_goes_back_to_the_link(authorized):
+	result = authorized_request().on_payment_authorized("Completed")
+
+	assert result == "https://shop.test/guest-order?order=SO-1"
+	assert authorized.steps == ["set_as_paid"]
+	authorized.raised.assert_called_once_with()
+
+
+@pytest.mark.parametrize(
+	"case",
+	["signed_in", "not_a_guests_order", "not_authorized", "phone", "invoice"],
+)
+def test_every_other_payment_goes_to_webshop_as_before(authorized, case):
+	request = authorized_request()
+	status = "Completed"
+	if case == "signed_in":
+		authorized.frappe.local.session.user = "buyer@example.com"
+	elif case == "not_a_guests_order":
+		module.shopper_of_order.side_effect = lambda order: None
+	elif case == "not_authorized":
+		status = "Failed"
+	elif case == "phone":
+		request.payment_channel = "Phone"
+	else:
+		request.reference_doctype = "Sales Invoice"
+
+	assert request.on_payment_authorized(status) == "/me"
+	assert authorized.steps == [("webshop", status)]
