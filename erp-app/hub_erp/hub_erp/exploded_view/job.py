@@ -10,6 +10,7 @@ a person has checked (the Checked box) is kept as it is when the import runs aga
 import frappe
 from erpnext.stock.get_item_details import get_default_bom
 from frappe import _
+from frappe.core.api.file import get_max_file_size
 from frappe.utils.background_jobs import is_job_enqueued
 from frappe.utils.file_manager import save_file
 
@@ -66,7 +67,7 @@ def _import(doc) -> None:
 	source = _read_pdf(doc)
 	field = settings.callout_field()
 	known = _known_numbers(doc, field)
-	result = importer.run(source, known)
+	result = importer.run(source, known, max_svg_bytes=get_max_file_size())
 	checked = [row for row in doc.hotspots if row.checked]
 	fresh = importer.rows_beside(
 		[{"x": row.x, "y": row.y, "w": row.w, "h": row.h} for row in checked], importer.to_rows(result)

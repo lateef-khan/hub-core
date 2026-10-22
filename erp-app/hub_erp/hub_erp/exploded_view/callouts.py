@@ -45,6 +45,9 @@ LEADER_MIN_RATIO = 0.03
 # When the leaders are as thick as the part lines, a part's long edge that passes a number is not a leader.
 LEADER_MAX_LENGTH_SAME_WIDTH = 60.0
 GRID = 16.0
+# A callout needs at least this share of its box on the page to be one: a drawing may draw past the page's edge, and
+# what is past the edge is not shown.
+MIN_ON_PAGE = 0.5
 
 
 @dataclass
@@ -91,6 +94,29 @@ def fit_to_bom(text: str, known: set) -> str:
 	candidates |= {text[:index] + text[index + 1 :] for index in range(len(text))}
 	found = {candidate for candidate in candidates if candidate in known}
 	return found.pop() if len(found) == 1 else ""
+
+
+def on_page(page, callouts) -> list[Callout]:
+	"""The callouts with at least `MIN_ON_PAGE` of their box on the page. The rest are drawn past the page's edge, where
+	nobody sees them."""
+	return [callout for callout in callouts if _share_on_page(page, callout.box) >= MIN_ON_PAGE]
+
+
+def clip_to_page(page, callouts) -> None:
+	"""Cut each callout's box (kept as it is when it lies on the page) to the page, so no box starts left of or above the
+	page, which a hotspot row cannot hold, or ends past its right or bottom edge. Callouts must be `on_page`."""
+	for callout in callouts:
+		x, y, width, height = callout.box
+		left, top = max(x, 0.0), max(y, 0.0)
+		right, bottom = min(x + width, page.width), min(y + height, page.height)
+		callout.box = (left, top, right - left, bottom - top)
+
+
+def _share_on_page(page, box) -> float:
+	x, y, width, height = box
+	across = max(0.0, min(x + width, page.width) - max(x, 0.0))
+	down = max(0.0, min(y + height, page.height) - max(y, 0.0))
+	return across * down / (width * height) if width * height else 0.0
 
 
 # --- Outlines -------------------------------------------------------------------------------------------------

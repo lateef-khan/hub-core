@@ -10,6 +10,7 @@ are in the same points, fit on it with no scaling. It holds only the page's vect
 page are left out, and the import report says how many (`pdf_page.Page`).
 """
 
+import base64
 from collections import defaultdict
 from xml.sax.saxutils import quoteattr
 
@@ -18,6 +19,8 @@ CAPS = ("butt", "round", "square")
 JOINS = ("miter", "round", "bevel")
 # A white shape this much of the page is the paper, and the SVG draws its own.
 PAPER_SHARE = 0.9
+# The most bytes a drawing's SVG may have: Frappe's default limit for a file (10 MB), which a site may change.
+MAX_BYTES = 10 * 1024 * 1024
 
 
 def build(page) -> str:
@@ -40,6 +43,19 @@ def build(page) -> str:
 	_flush(run, out)
 	out.append("</svg>")
 	return "".join(out)
+
+
+def picture(page, png: bytes) -> str:
+	"""The page as one picture (`png`, the page drawn) in an SVG of the same size and space as `build`'s. For a page whose
+	lines are too many to write: a scanned drawing traced to a million tiny squares, one for each pixel of the scan,
+	makes an SVG of tens of megabytes. Its lines are a picture already."""
+	data = base64.b64encode(png).decode()
+	return (
+		f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_n(page.width)} {_n(page.height)}" '
+		f'width="{_n(page.width)}" height="{_n(page.height)}">'
+		f'<image width="{_n(page.width)}" height="{_n(page.height)}" preserveAspectRatio="none" '
+		f'href="data:image/png;base64,{data}"/></svg>'
+	)
 
 
 def _is_paper(path, page) -> bool:
