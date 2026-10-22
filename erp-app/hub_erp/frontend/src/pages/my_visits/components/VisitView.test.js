@@ -251,4 +251,68 @@ describe("the timer", () => {
 		expect(host.calls).not.toContain("complete_visit");
 		expect(wrapper.text()).toContain("The visit was not completed.");
 	});
+
+	it("lets a timer the server refuses be discarded, and the visit then completes", async () => {
+		const completed = visitOf({ status: "Completed", completion_status: "Fully Completed", is_done: true });
+		const { host, wrapper } = await opened(undefined, {
+			start_visit: { status: "Working", started_at: "2026-10-20T02:16:00" },
+			log_time: () => {
+				throw new Error("One timer cannot be longer than 24 hours.");
+			},
+			complete_visit: completed,
+		});
+		await button(wrapper, "Start timer").trigger("click");
+		await flushPromises();
+
+		await button(wrapper, "Stop timer").trigger("click");
+		await flushPromises();
+		expect(wrapper.text()).toContain("The time was not written. Try again, or discard the timer and add the time on the Task form.");
+
+		await button(wrapper, "Discard timer").trigger("click");
+		await flushPromises();
+		expect(button(wrapper, "Start timer")).toBeDefined();
+		expect(button(wrapper, "Discard timer")).toBeUndefined();
+		expect(host.storage.getItem("hub_erp.my_visits.timer.dan@example.com.TASK-1")).toBeNull();
+
+		await fillFinish(wrapper);
+		await button(wrapper, "Complete visit").trigger("click");
+		await flushPromises();
+
+		expect(host.calls).toEqual(["get_visit", "start_visit", "log_time", "complete_visit"]);
+		expect(wrapper.find("[data-result]").exists()).toBe(true);
+	});
+
+	it("offers to discard a timer whose time was refused when Complete visit tries to write it", async () => {
+		const { host, wrapper } = await opened(undefined, {
+			start_visit: { status: "Working", started_at: "2026-10-20T02:16:00" },
+			log_time: () => {
+				throw new Error("One timer cannot be longer than 24 hours.");
+			},
+		});
+		await button(wrapper, "Start timer").trigger("click");
+		await flushPromises();
+		await fillFinish(wrapper);
+
+		await button(wrapper, "Complete visit").trigger("click");
+		await flushPromises();
+
+		expect(host.calls).not.toContain("complete_visit");
+		expect(wrapper.text()).toContain("The timer's time was not written.");
+		expect(button(wrapper, "Discard timer")).toBeDefined();
+	});
+
+	it("says so, and keeps Start timer, when the timer did not start", async () => {
+		const { wrapper } = await opened(undefined, {
+			start_visit: () => {
+				throw new Error("offline");
+			},
+		});
+
+		await button(wrapper, "Start timer").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.text()).toContain("The timer did not start. Try again.");
+		expect(button(wrapper, "Start timer")).toBeDefined();
+		expect(button(wrapper, "Discard timer")).toBeUndefined();
+	});
 });

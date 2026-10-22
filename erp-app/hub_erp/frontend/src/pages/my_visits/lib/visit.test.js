@@ -37,6 +37,12 @@ describe("timeWindow", () => {
 		expect(plain(timeWindow("2026-10-22 22:00:00", "2026-10-23 02:00:00", options))).toBe("10:00 PM - Fri, Oct 23 2:00 AM");
 	});
 
+	it("shows only the day, not 12:00 AM, for a visit planned on a day with no time", () => {
+		expect(plain(timeWindow("2026-10-24 00:00:00", null, { ...options, withDay: true }))).toBe("Sat, Oct 24");
+		expect(timeWindow("2026-10-22 00:00:00", null, options)).toBe("");
+		expect(plain(timeWindow("2026-10-22 00:00:00", "2026-10-22 02:00:00", options))).toBe("12:00 AM - 2:00 AM");
+	});
+
 	it("is empty for a visit with no start", () => {
 		expect(timeWindow(null, null)).toBe("");
 	});

@@ -70,6 +70,12 @@ Task fields the Desk form does (hub_erp/service/phone_visit.py), so the claim an
 						@click="running ? stopTimer() : startTimer()"
 					/>
 				</div>
+				<Alert
+					v-if="timerError"
+					theme="red"
+					:title="timerError"
+					:primary-action="running ? { label: __('Discard timer'), onClick: discardTimer } : undefined"
+				/>
 				<p class="text-xs text-ink-gray-5">{{ __("Logged on this visit") }}: {{ hoursLabel(visit.hours_logged) }}</p>
 			</section>
 
@@ -125,6 +131,7 @@ const loading = ref(true);
 const failed = ref(false);
 const busy = ref("");
 const error = ref("");
+const timerError = ref("");
 const completionStatus = ref("");
 const workDone = ref("");
 const signedBy = ref("");
@@ -168,11 +175,14 @@ async function load() {
 // The timer starts the visit: an Open visit becomes Working, and its claim Work In Progress.
 async function startTimer() {
 	busy.value = "timer";
+	timerError.value = "";
 	try {
 		const started = await host.call("start_visit", { task: props.task });
 		timer.start(started.started_at);
 		visit.value.status = started.status;
 		tick();
+	} catch {
+		timerError.value = __("The timer did not start. Try again.");
 	} finally {
 		busy.value = "";
 	}
@@ -180,21 +190,35 @@ async function startTimer() {
 
 async function stopTimer() {
 	busy.value = "timer";
+	timerError.value = "";
 	try {
 		const logged = await host.call("log_time", { task: props.task, started_at: timer.running().startedAt });
 		timer.clear();
 		visit.value.hours_logged = logged.hours_logged;
 		tick();
+		return true;
+	} catch {
+		timerError.value = __("The time was not written. Try again, or discard the timer and add the time on the Task form.");
+		return false;
 	} finally {
 		busy.value = "";
 	}
+}
+
+function discardTimer() {
+	timer.clear();
+	timerError.value = "";
+	tick();
 }
 
 // A running timer is written to the Timesheet first, so the visit's time is never lost to the button.
 async function complete() {
 	error.value = "";
 	try {
-		if (timer.running()) await stopTimer();
+		if (timer.running() && !(await stopTimer())) {
+			error.value = __("The visit was not completed. The timer's time was not written.");
+			return;
+		}
 		busy.value = "complete";
 		visit.value = await host.call(
 			"complete_visit",

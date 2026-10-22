@@ -18,6 +18,7 @@ export function timeWindow(start, end, { withDay = false, locale } = {}) {
 	const from = parseServerDateTime(start);
 	if (!from) return "";
 	const to = parseServerDateTime(end);
+	if (!to && !from.getHours() && !from.getMinutes() && !from.getSeconds()) return withDay ? from.toLocaleDateString(locale, DAY) : "";
 	const time = (date) => date.toLocaleTimeString(locale, TIME);
 	let text = to && to > from ? `${time(from)} - ${time(to)}` : time(from);
 	if (to && to.toDateString() !== from.toDateString()) text = `${time(from)} - ${to.toLocaleDateString(locale, DAY)} ${time(to)}`;
