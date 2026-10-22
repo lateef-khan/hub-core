@@ -23,7 +23,7 @@ public static class PhoneExtensions
     /// transfer to staff, which leaves the AI's summary in the call's conversation and opens it for staff first. It adds
     /// the Desk, reads <see cref="PhoneTransferOptions"/> from the <c>PhoneTransfer</c> section, and needs a Phone System
     /// and <c>Desk:PhoneInboxId</c>, the Phone inbox the calls are put in. The Implementation binds the tools with <c>UseHubTools</c>; the hook that puts each
-    /// call on its thread comes with this call. When <see cref="HandoffsExtensions.AddHandoffs"/> is also added, it adds the ring note and
+    /// call on its thread comes with this call. With <c>PhoneTransfer:Via</c> set to <c>Refer</c> it leaves the transfer to AgentCore's SIP REFER and registers no handler. When <see cref="HandoffsExtensions.AddHandoffs"/> is also added, it adds the ring note and
     /// the handler that gives the conversation to the member of staff who answers.
     /// <para>
     /// <c>MapHubCore</c> maps AgentCore's call route on <see cref="HubRoutes.PhoneCallPattern"/>, and WebSockets are on for
@@ -54,8 +54,14 @@ public static class PhoneExtensions
         builder.Services.AddScoped<CallLines>();
         builder.Services.AddSingleton<CallNotes>();
         builder.Services.AddScoped<TransferToStaffTool>();
-        builder.Services.AddSingleton<IChannelCommandHandler<TransferCommand, CallTransferOutcome>, PhoneCallTransfer>();
         builder.Services.AddOptions<PhoneTransferOptions>().Bind(builder.Configuration.GetSection(PhoneTransferOptions.SectionName));
+
+        // With Via=Refer no handler is registered, and AgentCore sends the SIP REFER from the AI session itself.
+        if (builder.Configuration.GetSection(PhoneTransferOptions.SectionName).Get<PhoneTransferOptions>()?.Via is not PhoneTransferVia.Refer)
+        {
+            builder.Services.AddSingleton<IChannelCommandHandler<TransferCommand, CallTransferOutcome>, PhoneCallTransfer>();
+        }
+
         builder.Services.AddHostedService<PhoneDepartmentCheck>();
         builder.Services.AddOptions<AgentCoreOptions>().Configure(options => options.UseHooks<ChatwootPhoneHook>());
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IStartupFilter, PhoneWebSocketsFilter>());

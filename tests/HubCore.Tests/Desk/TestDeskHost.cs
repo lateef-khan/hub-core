@@ -16,7 +16,7 @@ namespace HubCore.Tests.Desk;
 /// The Hub features wired as a host wires them, over a replaying Chatwoot, so a test also proves which identity each call
 /// acts as. Settings are those of <see cref="TestDesk"/> with the Chat inbox 2 and the Phone inbox 1, the inbox of the saved replies.
 /// </summary>
-internal sealed class TestDeskHost : IAsyncDisposable
+internal sealed class TestDeskHost : IAsyncDisposable, IDisposable
 {
     private readonly ServiceProvider _provider;
     private readonly AsyncServiceScope _scope;
@@ -82,6 +82,14 @@ internal sealed class TestDeskHost : IAsyncDisposable
     public T Get<T>()
         where T : notnull
         => _scope.ServiceProvider.GetRequiredService<T>();
+
+    /// <summary>Takes a service from the host's one scope, or <see langword="null"/> when none is registered.</summary>
+    public T? GetOrDefault<T>()
+        where T : class
+        => _scope.ServiceProvider.GetService<T>();
+
+    /// <summary>Disposes the host.</summary>
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
