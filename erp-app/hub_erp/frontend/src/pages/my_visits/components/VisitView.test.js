@@ -315,4 +315,20 @@ describe("the timer", () => {
 		expect(button(wrapper, "Start timer")).toBeDefined();
 		expect(button(wrapper, "Discard timer")).toBeUndefined();
 	});
+
+	it("lets a timer still running on a visit completed elsewhere be discarded", async () => {
+		const done = visitOf({ status: "Completed", completion_status: "Fully Completed", is_done: true });
+		const { host, wrapper } = await opened(done, {}, { now: () => 5_000 });
+		host.storage.setItem("hub_erp.my_visits.timer.dan@example.com.TASK-1", JSON.stringify({ startedAt: "2026-10-22T02:16:00", startedMs: 0 }));
+		await new Promise((resolve) => setTimeout(resolve, 1100));
+		expect(wrapper.get("[data-timer]").text()).toBe("0:00:05");
+
+		await button(wrapper, "Discard timer").trigger("click");
+		await flushPromises();
+
+		expect(host.storage.getItem("hub_erp.my_visits.timer.dan@example.com.TASK-1")).toBeNull();
+		expect(wrapper.get("[data-timer]").text()).toBe("0:00:00");
+		expect(button(wrapper, "Discard timer")).toBeUndefined();
+		expect(button(wrapper, "Start timer")).toBeUndefined();
+	});
 });

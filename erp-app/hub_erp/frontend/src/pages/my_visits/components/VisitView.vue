@@ -69,6 +69,7 @@ Task fields the Desk form does (hub_erp/service/phone_visit.py), so the claim an
 						:disabled="!visit.can_write"
 						@click="running ? stopTimer() : startTimer()"
 					/>
+					<Button v-else-if="running" size="lg" icon-left="lucide-x" :label="__('Discard timer')" @click="discardTimer" />
 				</div>
 				<Alert
 					v-if="timerError"
