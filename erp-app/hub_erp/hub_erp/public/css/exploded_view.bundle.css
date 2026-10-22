@@ -9,7 +9,7 @@
 	min-height: 0;
 	color: var(--text-color);
 	background: var(--bg-color);
-	border-radius: var(--card-border-radius);
+	border-radius: var(--radius-lg);
 	outline: none;
 }
 .ev-viewer *,
@@ -66,7 +66,7 @@
 	color: var(--text-color);
 	background: var(--control-bg);
 	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius-md);
+	border-radius: var(--radius);
 }
 .ev-search input:focus {
 	border-color: var(--primary);
@@ -85,7 +85,7 @@
 	overflow: auto;
 	background: var(--fg-color);
 	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius-md);
+	border-radius: var(--radius);
 	box-shadow: var(--shadow-md);
 }
 .ev-results.open {
@@ -96,7 +96,7 @@
 	grid-template-columns: 54px minmax(0, 1fr);
 	gap: 8px;
 	padding: 8px 9px;
-	border-radius: var(--border-radius);
+	border-radius: var(--radius-sm);
 	cursor: pointer;
 }
 .ev-result[aria-selected="true"],
@@ -135,7 +135,7 @@
 	isolation: isolate;
 	background: var(--fg-color);
 	border: 1px solid var(--border-color);
-	border-radius: var(--card-border-radius);
+	border-radius: var(--radius-lg);
 }
 .ev-stage.dragging {
 	cursor: grabbing;
@@ -253,7 +253,7 @@
 	color: var(--text-muted);
 	background: var(--fg-color);
 	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius-md);
+	border-radius: var(--radius);
 }
 .ev-badge strong {
 	color: var(--heading-color);
@@ -266,7 +266,7 @@
 	white-space: nowrap;
 	color: var(--fg-color);
 	background: var(--text-color);
-	border-radius: var(--border-radius);
+	border-radius: var(--radius-sm);
 	opacity: 0;
 	pointer-events: none;
 	transform: translate(-50%, -130%);
@@ -309,7 +309,7 @@
 	overflow: auto;
 	background: var(--fg-color);
 	border: 1px solid var(--border-color);
-	border-radius: var(--card-border-radius);
+	border-radius: var(--radius-lg);
 }
 .ev-eyebrow {
 	font-size: var(--text-xs, 0.75rem);
@@ -335,7 +335,7 @@
 .ev-note {
 	padding: 8px 10px;
 	background: var(--bg-color);
-	border-radius: var(--border-radius-md);
+	border-radius: var(--radius);
 }
 .ev-source {
 	margin-top: auto;
