@@ -2,8 +2,9 @@
 // The shop's machine filter (shop/machine_filter.py): Brand > Machine Type > Machine on the left of Webshop's product
 // list, and the search box over the list filters the list. It adds to Webshop's own list script and changes none of
 // its files: the picked machines travel in the page address as `field_filters={"machine": [...]}`, the way Webshop's
-// own filters do, so back, refresh and a link keep them. The box shows only when a company app names a tree
-// (`hub_erp_shop_machine_filter`); else the call answers `enabled: false` and the page stays Webshop's.
+// own filters do, so back, refresh and a link keep them. It does all this only when a company app names a tree
+// (`hub_erp_shop_machine_filter`). Webshop's list waits for that answer before it draws; when the call answers
+// `enabled: false`, nothing is changed and the page is Webshop's own, with its search drop-down and its paging.
 (() => {
 	if (!window.webshop || !webshop.ProductView) return;
 
@@ -11,96 +12,112 @@
 	const LISTING = "webshop.webshop.api.get_product_filter_data";
 	const params = () => frappe.utils.get_query_params();
 	const escape = (text) => frappe.utils.escape_html(String(text ?? ""));
+	const server = (method, args) => frappe.call({ method: API + method, args }).then((r) => r.message);
 
 	let view = null; // Webshop's ProductView, once the page has made it
 	const picked = new Map(); // machine code -> name
 
-	// --- Webshop's list: the search term, the machine pick and the count ---------------------------------------------
+	// The tree's top level, asked once; Webshop's first draw of the list waits for it.
+	let setup = null;
+	const ask = () =>
+		(setup ??= server("get_machine_nodes", {}).then(
+			(answer) => {
+				if (answer && answer.enabled) change_webshop();
+				return answer;
+			},
+			() => null
+		));
+
 	const View = webshop.ProductView.prototype;
-
-	const prepare_toolbar = View.prepare_toolbar;
-	View.prepare_toolbar = function () {
+	const make = View.make;
+	let ready = false;
+	View.make = function (from_filters) {
 		view = this;
-		prepare_toolbar.call(this);
-	};
-
-	// The search box filters the list in place (with the machines picked), in place of Webshop's drop-down of ten.
-	webshop.ProductSearch = class {
-		constructor() {
-			const box = $("#search-box");
-			box.val(view.search ?? params().search ?? "");
-			if (view.refocus) {
-				view.refocus = false;
-				box.trigger("focus");
-				const end = box.val().length;
-				box[0].setSelectionRange(end, end);
-			}
-			const apply = () => {
-				const term = box.val().trim();
-				if (term === (view.search ?? params().search ?? "")) return;
-				view.search = term;
-				view.refocus = true;
-				view.from_filters = true;
-				view.change_route_with_filters();
-			};
-			box.on("input", frappe.utils.debounce(apply, 350));
-			box.on("keydown", (event) => {
-				if (event.key === "Enter") {
-					event.preventDefault();
-					apply();
-				}
-			});
-		}
-	};
-
-	const get_query_filters = View.get_query_filters;
-	View.get_query_filters = function () {
-		const search = this.search ?? params().search ?? "";
-		return { ...get_query_filters.call(this), search: search || null };
-	};
-
-	// Webshop's version, with `search` kept in the address.
-	View.change_route_with_filters = function () {
-		const route_params = params();
-		let start = this.if_key_exists(route_params.start) || 0;
-		if (this.from_filters) start = 0;
-		const query_string = this.get_query_string({
-			start: start,
-			search: this.search ?? route_params.search,
-			field_filters: JSON.stringify(this.if_key_exists(this.field_filters)),
-			attribute_filters: JSON.stringify(this.if_key_exists(this.attribute_filters)),
+		if (ready) return make.call(this, from_filters);
+		ask().then(() => {
+			ready = true;
+			make.call(this, from_filters);
 		});
-		window.history.pushState("filters", "", `${location.pathname}?` + query_string);
-		$(".page_content input").prop("disabled", true);
-		this.make(true);
-		$(".page_content input").prop("disabled", false);
 	};
 
-	// The listing call also answers `total_count`; show "1-24 of 16,033 parts" where Webshop has an empty corner.
-	const call = frappe.call;
-	frappe.call = function (opts) {
-		if (opts && opts.method === LISTING && opts.callback) {
-			const original = opts.callback;
-			opts.callback = (result) => {
-				if (view && result && result.message) view.total_count = result.message.total_count;
-				original(result);
-			};
-		}
-		return call.call(this, opts);
-	};
-	const add_paging_section = View.add_paging_section;
-	View.add_paging_section = function (settings) {
-		add_paging_section.call(this, settings);
-		if (this.total_count == null || !this.products) return;
-		const start = cint(params().start || 0);
-		const shown = this.products.length;
-		const text = shown ? __("{0}-{1} of {2} parts", [start + 1, start + shown, format_number(this.total_count, null, 0)]) : "";
-		$(".product-paging-area .col-3").text(text).addClass("text-muted");
-	};
+	// --- Webshop's list: the search term, the machine pick and the count ---------------------------------------------
+	function change_webshop() {
+		// The search box filters the list in place (with the machines picked), in place of Webshop's drop-down of ten.
+		webshop.ProductSearch = class {
+			constructor() {
+				const box = $("#search-box");
+				box.val(view.search ?? params().search ?? "");
+				if (view.refocus) {
+					view.refocus = false;
+					box.trigger("focus");
+					const end = box.val().length;
+					box[0].setSelectionRange(end, end);
+				}
+				const apply = () => {
+					const term = box.val().trim();
+					if (term === (view.search ?? params().search ?? "")) return;
+					view.search = term;
+					view.refocus = true;
+					view.from_filters = true;
+					view.change_route_with_filters();
+				};
+				box.on("input", frappe.utils.debounce(apply, 350));
+				box.on("keydown", (event) => {
+					if (event.key === "Enter") {
+						event.preventDefault();
+						apply();
+					}
+				});
+			}
+		};
+
+		const get_query_filters = View.get_query_filters;
+		View.get_query_filters = function () {
+			const search = this.search ?? params().search ?? "";
+			return { ...get_query_filters.call(this), search: search || null };
+		};
+
+		// Webshop's version, with `search` kept in the address.
+		View.change_route_with_filters = function () {
+			const route_params = params();
+			let start = this.if_key_exists(route_params.start) || 0;
+			if (this.from_filters) start = 0;
+			const query_string = this.get_query_string({
+				start: start,
+				search: this.search ?? route_params.search,
+				field_filters: JSON.stringify(this.if_key_exists(this.field_filters)),
+				attribute_filters: JSON.stringify(this.if_key_exists(this.attribute_filters)),
+			});
+			window.history.pushState("filters", "", `${location.pathname}?` + query_string);
+			$(".page_content input").prop("disabled", true);
+			this.make(true);
+			$(".page_content input").prop("disabled", false);
+		};
+
+		// The listing call also answers `total_count`; show "1-24 of 16,033 parts" where Webshop has an empty corner.
+		const call = frappe.call;
+		frappe.call = function (opts) {
+			if (opts && opts.method === LISTING && opts.callback) {
+				const original = opts.callback;
+				opts.callback = (result) => {
+					if (view && result && result.message) view.total_count = result.message.total_count;
+					original(result);
+				};
+			}
+			return call.call(this, opts);
+		};
+		const add_paging_section = View.add_paging_section;
+		View.add_paging_section = function (settings) {
+			add_paging_section.call(this, settings);
+			if (this.total_count == null || !this.products) return;
+			const start = cint(params().start || 0);
+			const shown = this.products.length;
+			const text = shown ? __("{0}-{1} of {2} parts", [start + 1, start + shown, format_number(this.total_count, null, 0)]) : "";
+			$(".product-paging-area .col-3").text(text).addClass("text-muted");
+		};
+	}
 
 	// --- The box on the left -----------------------------------------------------------------------------------------
-	const server = (method, args) => frappe.call({ method: API + method, args }).then((r) => r.message);
-
 	function nodes_html(answer) {
 		if (answer.kind === "groups") {
 			return answer.nodes
@@ -160,7 +177,8 @@
 	}
 
 	async function build() {
-		const answer = await server("get_machine_nodes", {});
+		if (!$("#product-filters").length) return;
+		const answer = await ask();
 		if (!answer || !answer.enabled) return;
 		const box = $(`
 			<div class="mb-4 filter-block pb-5 machine-filter">

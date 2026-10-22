@@ -298,26 +298,34 @@ def webshop():
 		yield patched
 
 
-def test_the_listing_call_gives_webshop_the_parts_that_fit_the_machine(webshop):
-	with mock.patch.object(search, "scope", side_effect=lambda args: {**args, "scoped": True}) as scoped:
+def test_the_listing_call_gives_webshop_the_parts_that_fit_the_machine(spirit, webshop):
+	with mock.patch.object(module, "scope", side_effect=lambda args: {**args, "scoped": True}) as scoped:
 		search.get_product_filter_data(json.dumps({"field_filters": {"machine": ["M-1"]}}))
 	scoped.assert_called_once_with({"field_filters": {"machine": ["M-1"]}})
 	assert webshop.call_args.args[0]["scoped"] is True
 
 
-def test_total_count_on_page_one_is_the_parts_still_to_come(webshop):
+def test_total_count_on_page_one_is_the_parts_still_to_come(spirit, webshop):
 	assert search.get_product_filter_data({})["total_count"] == 169
 
 
-def test_total_count_on_a_later_page_adds_the_parts_before_it(webshop):
+def test_total_count_on_a_later_page_adds_the_parts_before_it(spirit, webshop):
 	# Webshop counts from the page on: 169 left after the first 48 is 217 parts.
 	assert search.get_product_filter_data({"start": 48})["total_count"] == 217
 
 
-def test_total_count_after_a_new_filter_starts_at_page_one(webshop):
+def test_total_count_after_a_new_filter_starts_at_page_one(spirit, webshop):
 	# A tick sends start of the old page but `from_filters`: Webshop lists from the first part.
 	assert search.get_product_filter_data({"start": 48, "from_filters": True})["total_count"] == 169
 
 
-def test_total_count_is_there_with_a_search_term_too(webshop):
+def test_total_count_is_there_with_a_search_term_too(spirit, webshop):
 	assert search.get_product_filter_data({"search": "belt"})["total_count"] == 169
+
+
+@pytest.mark.parametrize("args", [{}, {"start": 48}, {"field_filters": {"machine": ["M-1"]}}])
+def test_without_a_machine_filter_the_listing_is_what_webshop_answers(webshop, args):
+	with mock.patch.object(module, "machine_setup", return_value=None):
+		result = search.get_product_filter_data(args)
+	assert result == webshop.return_value
+	assert webshop.call_args.args[0] == args

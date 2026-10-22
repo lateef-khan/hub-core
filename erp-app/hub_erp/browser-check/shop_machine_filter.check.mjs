@@ -72,6 +72,7 @@ function nodes({ path, query, start }, enabled) {
 	};
 }
 
+// Without a machine filter, search.py adds no `total_count` and reads no `machine` key: the answer is Webshop's own.
 function listing(args, enabled) {
 	const filters = args.query_args.field_filters || {};
 	let codes = PARTS;
@@ -98,6 +99,11 @@ function server(method, args, enabled) {
 		return JSON.parse(args.codes).map((code) => ({ value: code, label: MACHINES[code][0] }));
 	}
 	if (method.endsWith("get_product_filter_data")) return listing(args, enabled);
+	if (method === "webshop.templates.pages.product_search.search") {
+		const term = args.query.toLowerCase();
+		const hits = PARTS.filter((code) => `${code} ${NAMES[code]}`.toLowerCase().includes(term)).slice(0, 10);
+		return { product_results: hits.map((code) => ({ item_code: code, web_item_name: NAMES[code], route: code.toLowerCase() })), category_results: [] };
+	}
 	if (method.endsWith("get_machines_for_part")) {
 		const rows = Object.entries(MACHINES).filter(([, machine]) => machine[3].includes(args.item_code));
 		return { total: rows.length, nodes: rows.map(([code, machine]) => machineRow(machine, code)), has_more: false };
@@ -292,6 +298,28 @@ await check("with no machine filter named, the page is Webshop's own", async () 
 	await page.waitForSelector("#products-grid-area .item-card");
 	assert.equal(await gridCards(page), 24);
 	assert.equal(await page.locator(".machine-filter, .mf-open").count(), 0);
+	assert.equal(await paging(page), "");
+	await page.context().close();
+});
+
+await check("with no machine filter named, the search box opens Webshop's drop-down and leaves the list alone", async () => {
+	const page = await open({ enabled: false });
+	await page.waitForSelector("#products-grid-area .item-card");
+	await page.fill("#search-box", "belt");
+	await page.waitForSelector("#search-results-container:not(.hidden) #product-scroll .dropdown-item");
+	assert.deepEqual(await page.locator("#product-scroll .dropdown-item a").allInnerTexts(), ["Belt", "Belt, long"]);
+	await page.waitForTimeout(500);
+	assert.equal(await gridCards(page), 24);
+	assert.equal(new URL(page.url()).searchParams.get("search"), null);
+	await page.context().close();
+});
+
+await check("with no machine filter named, Next is Webshop's own paging, with no count", async () => {
+	const page = await open({ enabled: false });
+	await page.waitForSelector(".btn-next:not([disabled])");
+	await Promise.all([page.waitForURL(/start=24/), page.locator(".btn-next").click()]);
+	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 6);
+	assert.equal(await page.locator(".btn-prev").isDisabled(), false);
 	assert.equal(await paging(page), "");
 	await page.context().close();
 });

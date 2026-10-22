@@ -8,7 +8,7 @@ Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
 The machines and parts:
 
-    Sole      Treadmills   MF-F63  holds MF-BELT, MF-DECK, MF-NUT
+    Sole      Treadmills   MF-F63  holds MF-BELT, MF-DECK, MF-NUT, and MF-NUT on a second line
     Sole      Treadmills   MF-F80  holds MF-BELT, MF-MOTOR
     Sole      Ellipticals  MF-E25  holds MF-NUT
     Spirit    Treadmills   MF-XT   holds MF-MOTOR
@@ -44,7 +44,7 @@ COMPANY = "Test Company"
 BELT, DECK, MOTOR, NUT = "MF-BELT", "MF-DECK", "MF-MOTOR", "MF-NUT"
 MACHINES = {
 	# code: (brand, group, parts)
-	"MF-F63": ("Sole", "MF Treadmills", [BELT, DECK, NUT]),
+	"MF-F63": ("Sole", "MF Treadmills", [BELT, DECK, NUT, NUT]),
 	"MF-F80": ("Sole", "MF Treadmills", [BELT, MOTOR]),
 	"MF-E25": ("Sole", "MF Ellipticals", [NUT]),
 	"MF-XT": ("Spirit", "MF Treadmills", [MOTOR]),
@@ -163,7 +163,11 @@ class TestMachineFilterLive(IntegrationTestCase):
 		# MF-F63 only: MF-OLD is disabled and MF-NEW's BOM with the deck is not the default.
 		self.assertEqual((answer["total"], [node["value"] for node in answer["nodes"]]), (1, ["MF-F63"]))
 		nut = module.get_machines_for_part(NUT)
-		self.assertEqual(nut["total"], 3)
+		# MF-F63 holds the nut on two lines and counts once.
+		self.assertEqual(
+			(nut["total"], sorted(node["value"] for node in nut["nodes"])),
+			(3, ["MF-E25", "MF-F63", "MF-NEW"]),
+		)
 
 	def test_a_part_that_is_not_published_fits_nothing(self):
 		frappe.db.set_value("Website Item", {"item_code": NUT}, "published", 0)

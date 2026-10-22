@@ -10,9 +10,9 @@ in hooks.py), run it, and then put the published part whose code is the typed te
 - `get_product_filter_data`: the listing page's search (webshop/webshop/api.py:12). The part is moved to the
   front of the page that holds it. On the first page of a plain search (no category, field or attribute filter)
   that does not hold it, the part is added at the front and every hit stays, so the page may hold one more part
-  than its length. A later page of a plain search drops the part, since the first page shows it. It also turns the
-  machines a visitor picked into a filter (`machine_filter.scope`) and adds `total_count`, the parts the whole
-  search has, which the page shows as "1-24 of N parts".
+  than its length. A later page of a plain search drops the part, since the first page shows it. When a company app
+  names a machine filter, it also turns the machines a visitor picked into a filter (`machine_filter.scope`) and adds
+  `total_count`, the parts the whole search has, which the page shows as "1-24 of N parts".
 - `search`: the search box's drop-down (webshop/templates/pages/product_search.py:67), the same way.
 
 The match is the database's: a code compared with `=`, so it ignores case like the rest of the shop. A part
@@ -27,7 +27,7 @@ from webshop.templates.pages.product_search import search as webshop_search
 from webshop.webshop.api import get_product_filter_data as webshop_get_product_filter_data
 from webshop.webshop.product_data_engine.query import ProductQuery
 
-from hub_erp.shop.machine_filter import scope
+from hub_erp.shop import machine_filter
 
 WEBSITE_ITEM = "Website Item"
 # The columns of a drop-down row (product_search.py:41-45).
@@ -57,14 +57,15 @@ def put_exact_first(rows: Sequence, term: str | None) -> list:
 
 @frappe.whitelist(allow_guest=True)
 def get_product_filter_data(query_args=None):
-	"""Stands in for Webshop's listing call. Returns what it returns, with the exact part first, the picked machines
-	(machine_filter.py) as a filter, and `total_count`, the parts the whole search has."""
-	args = scope(json.loads(query_args) if isinstance(query_args, str) else (query_args or {}))
+	"""Stands in for Webshop's listing call. Returns what it returns, with the exact part first. With a machine filter
+	(machine_filter.py), the picked machines are a filter too, and `total_count` is the parts the whole search has."""
+	args = machine_filter.scope(json.loads(query_args) if isinstance(query_args, str) else (query_args or {}))
 	result = webshop_get_product_filter_data(args)
 	if not isinstance(result, dict) or result.get("exc"):
 		return result
-	start = 0 if args.get("from_filters") else _as_int(args.get("start"))
-	result = {**result, "total_count": (result.get("items_count") or 0) + start}
+	if machine_filter.machine_setup():
+		start = 0 if args.get("from_filters") else _as_int(args.get("start"))
+		result = {**result, "total_count": (result.get("items_count") or 0) + start}
 	term = (args.get("search") or "").strip()
 	if not term:
 		return result

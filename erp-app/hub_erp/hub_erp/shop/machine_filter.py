@@ -158,7 +158,8 @@ def parts_fitting(machines: list[str]) -> list[str]:
 
 @frappe.whitelist(allow_guest=True)
 def get_machines_for_part(item_code, start=0):
-	"""The machines a published part fits: `total`, and a page of them (with their tree path), for the part's page."""
+	"""The machines a published part fits: `total`, and a page of them (with their tree path), for the part's page.
+	A machine whose BOM holds the part on more than one line counts once."""
 	setup = machine_setup()
 	if not setup or not frappe.db.exists("Website Item", {"item_code": item_code, "published": 1}):
 		return {"total": 0, "nodes": [], "has_more": False}
@@ -166,9 +167,10 @@ def get_machines_for_part(item_code, start=0):
 	item, rows = _machines(setup)
 	bom, line = frappe.qb.DocType("BOM"), frappe.qb.DocType("BOM Item")
 	rows = rows.join(line).on(line.parent == bom.name).where(line.item_code == item_code)
-	total = rows.select(Count("*")).run()[0][0]
+	total = rows.select(Count(item.name).distinct()).run()[0][0]
 	found = (
 		rows.select(*_machine_columns(item, levels))
+		.distinct()
 		.orderby(*[_level(item, field) for field in levels], item.item_name, item.name)
 		.limit(PAGE + 1)
 		.offset(max(cint(start), 0))

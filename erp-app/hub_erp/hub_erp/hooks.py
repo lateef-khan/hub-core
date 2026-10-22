@@ -330,7 +330,7 @@ override_whitelisted_methods = {
 # The machine filter (shop/machine_filter.py) is the Brand > Machine Type > Machine box on the left of the product list.
 # It is off until a company app names the object that says what the tree is, in `hub_erp_shop_machine_filter` (a
 # dotted path to an object with `label`, `levels` and `filters`; see "Machine filter" in the README). Its script and
-# styles load on every shop page and do nothing on a site where no app names one.
+# styles load on every shop page and change nothing (search, paging, listing) on a site where no app names one.
 override_doctype_class = {"Payment Request": "hub_erp.shop.payment.PaymentRequest"}
 web_include_js = [
 	"/assets/hub_erp/js/shop_grid_view.js",

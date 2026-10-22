@@ -378,7 +378,10 @@ machines = Machines()
 | `levels` | The Item fields the tree is made of, top to bottom. `("brand", "item_group")` is Brand > Machine Type > Machine. One level or three work the same. An Item with the field empty is listed under `-` |
 | `filters` | Item fields and values a machine must have. `{"disabled": 0}` shows the machines that are still sold. `{}` shows every machine |
 
-The last installed app's object wins. No app names one: the page is Webshop's own and nothing is drawn.
+The last installed app's object wins. No app names one: the page is Webshop's own and nothing is drawn. The
+script still loads, but it changes nothing: the search box keeps Webshop's drop-down of ten parts, the paging is
+Webshop's Prev and Next with no count, and the listing call answers what Webshop answers (with the exact-code-first
+order of `shop/search.py`).
 
 - **A machine** is an Item that has a default, active, submitted BOM. **A part fits a machine** when it is a line of
   that BOM. Nothing is copied and no job runs: the BOMs are read when a visitor ticks a machine, so a BOM submitted a
@@ -386,24 +389,26 @@ The last installed app's object wins. No app names one: the page is Webshop's ow
   A part that is not published as a Website Item is not in the list, as in Webshop's own.
 - **The call.** `get_product_filter_data` (`shop/search.py`, which stands in for Webshop's) first turns the ticked
   machines into `field_filters.item_code` (the parts that fit), then runs Webshop's own query, so its paging,
-  price, stock and cart state stay Webshop's. A pick with no part on it lists nothing. It adds `total_count`, the
-  parts the whole search has, which the page shows as "1-24 of 193 parts". A pick of more than 100 machines reads
+  price, stock and cart state stay Webshop's. A pick with no part on it lists nothing. With a machine filter named,
+  it adds `total_count`, the parts the whole search has, which the page shows as "1-24 of 193 parts". A pick of more than 100 machines reads
   the first 100.
 - **Whitelisted, guest allowed** (the shop is public): `get_machine_nodes(path, query, start)` (one level, or a page
   of machines, or a find across the whole tree), `get_machine_names(codes)` (the chips) and
   `get_machines_for_part(item_code, start)` (the "Fits N machines" list on a part's page, each a link that ticks that
-  machine). The field names come only from the hook; every value is a bound parameter.
+  machine; a machine whose BOM holds the part on two lines counts once). The field names come only from the hook; every value is a bound parameter.
 - **Indexes.** Machine to parts uses BOM `item`, then BOM Item `parent`. Part to machines uses BOM Item `item_code`,
   then the BOM. No new index. Measured with Spirit's data (30,850 Items, 734 machines, 106,978 BOM lines): 0.7 ms for
   the parts of one machine, 13 ms for 50.
 - **Multi-level BOMs** are not followed: a part counts only when it is a line of the machine's own BOM. A company with
   sub-assemblies adds ERPNext's `BOM Explosion Item` rows to `parts_fitting`.
 - **The script** (`public/js/shop_machine_filter.js`, `public/css/shop_machine_filter.css`, in `web_include_js` and
-  `web_include_css`) draws the box, makes the search box filter the list in place, writes "1-24 of N parts", adds a
-  button that opens the filter on a phone (Webshop hides the filters under 768 px and draws no button), and adds
-  "Fits N machines" to a part's page. It adds to Webshop's `ProductView` and changes none of Webshop's files, and
+  `web_include_css`) asks `get_machine_nodes` first, and Webshop's list waits for the answer before it draws. Only
+  when the answer is `enabled: true` does it draw the box, make the search box filter the list in place, write
+  "1-24 of N parts" and add a button that opens the filter on a phone (Webshop hides the filters under 768 px and
+  draws no button). On a part's page it adds "Fits N machines" (`get_machines_for_part` answers none when the filter
+  is off). It adds to Webshop's `ProductView` and changes none of Webshop's files, and
   it uses the theme's CSS variables, so it changes no theme file.
-- **Webshop updates.** The script changes four `ProductView` methods (`prepare_toolbar`, `get_query_filters`,
+- **Webshop updates.** The script changes four `ProductView` methods (`make`, `get_query_filters`,
   `change_route_with_filters`, `add_paging_section`), replaces `webshop.ProductSearch` and wraps `frappe.call` for the
   listing method. Webshop's `version-16` branch has no tags, so an update can break it without a notice. CI loads
   Webshop's newest `version-16` script with this one in headless Chrome, ticks a machine and counts the cards
