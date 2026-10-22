@@ -74,9 +74,9 @@ export function mountViewer(host, options) {
 		"aria-label": t("Search a callout, part code or name"),
 	});
 	const results = h("div", { class: "ev-results", role: "listbox" });
-	const zoomIn = h("button", { class: "ev-tool", type: "button", "aria-label": t("Zoom in"), title: t("Zoom in") }, "+");
-	const zoomOut = h("button", { class: "ev-tool", type: "button", "aria-label": t("Zoom out"), title: t("Zoom out") }, "−");
-	const resetButton = h("button", { class: "ev-tool", type: "button", "aria-label": t("Whole drawing"), title: t("Whole drawing (Esc)") }, "⤢");
+	const zoomIn = h("button", { class: "btn btn-default btn-sm ev-tool", type: "button", "aria-label": t("Zoom in"), title: t("Zoom in") }, "+");
+	const zoomOut = h("button", { class: "btn btn-default btn-sm ev-tool", type: "button", "aria-label": t("Zoom out"), title: t("Zoom out") }, "−");
+	const resetButton = h("button", { class: "btn btn-default btn-sm ev-tool", type: "button", "aria-label": t("Whole drawing"), title: t("Whole drawing (Esc)") }, "⤢");
 	const world = h("div", { class: "ev-world" });
 	const overlay = svg("svg", { class: "ev-overlay", viewBox: `0 0 ${view.page_width} ${view.page_height}` });
 	const state = h("div", { class: "ev-badge" });
@@ -247,7 +247,7 @@ export function mountViewer(host, options) {
 
 	function makeAction(line) {
 		if (!options.lineAction) return null;
-		const button = h("button", { type: "button", class: "ev-secondary ev-line-action" });
+		const button = h("button", { type: "button", class: "btn btn-default btn-sm ev-line-action" });
 		const action = { line, button };
 		button.addEventListener("click", () => {
 			options.lineAction.run(line);
@@ -292,9 +292,9 @@ export function mountViewer(host, options) {
 				h(
 					"div",
 					{ class: "ev-places" },
-					h("button", { type: "button", class: "ev-step", "aria-label": t("Previous place on the drawing"), onclick: () => select(neighbour(byCallout, hotspot, -1)) }, "‹"),
+					h("button", { type: "button", class: "btn btn-default btn-xs ev-step", "aria-label": t("Previous place on the drawing"), onclick: () => select(neighbour(byCallout, hotspot, -1)) }, "‹"),
 					h("span", {}, t("Drawn {0} times ({1} of {0})", places.length, place)),
-					h("button", { type: "button", class: "ev-step", "aria-label": t("Next place on the drawing"), onclick: () => select(neighbour(byCallout, hotspot, 1)) }, "›")
+					h("button", { type: "button", class: "btn btn-default btn-xs ev-step", "aria-label": t("Next place on the drawing"), onclick: () => select(neighbour(byCallout, hotspot, 1)) }, "›")
 				)
 			);
 		}
@@ -302,8 +302,8 @@ export function mountViewer(host, options) {
 			h(
 				"div",
 				{ class: "ev-actions" },
-				lines.length > 0 && h("a", { class: "ev-primary", href: itemUrl(lines[0].item_code) }, t("Open the Item")),
-				h("button", { type: "button", class: "ev-secondary", onclick: () => select(null) }, t("Whole drawing"))
+				lines.length > 0 && h("a", { class: "btn btn-primary btn-sm", href: itemUrl(lines[0].item_code) }, t("Open the Item")),
+				h("button", { type: "button", class: "btn btn-default btn-sm", onclick: () => select(null) }, t("Whole drawing"))
 			)
 		);
 		side.replaceChildren(...children);
@@ -315,7 +315,7 @@ export function mountViewer(host, options) {
 	function fillSheet(sheet, lines) {
 		const ticket = ++infoRequest;
 		const blocks = lines.map((line, i) => {
-			const live = h("span", { class: "ev-live wait" }, h("i"), t("Asking ERPNext…"));
+			const live = h("span", { class: "indicator-pill gray ev-live", title: t("Live stock from ERPNext") }, t("Asking ERPNext…"));
 			const price = h("span", {}, "…");
 			const block = h(
 				"div",
@@ -331,13 +331,13 @@ export function mountViewer(host, options) {
 		const done = (entry, info) => {
 			const status = stockStatus(info);
 			const text = {
-				in: t("In stock ({0})", quantityText(status.quantity, locale)),
+				in: t("In stock: {0}", quantityText(status.quantity, locale)),
 				reserved: t("All stock is promised to orders"),
 				out: t("Out of stock"),
 				unknown: t("Stock not available"),
 			}[status.kind];
-			entry.live.className = `ev-live ${status.kind === "in" ? "ok" : status.kind === "unknown" ? "wait" : "bad"}`;
-			entry.live.replaceChildren(h("i"), `${text} · ${t("ERPNext, live")}`);
+			entry.live.className = `indicator-pill ${status.kind === "in" ? "green" : status.kind === "unknown" ? "gray" : "red"} ev-live`;
+			entry.live.textContent = text;
 			entry.price.textContent = priceText(info, locale) || (info?.price_hidden ? t("Not shown to you") : t("No price"));
 		};
 		const codes = lines.map((line) => line.item_code);
