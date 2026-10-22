@@ -538,7 +538,7 @@ class TestCatalogRuleLive(IntegrationTestCase):
 				mock.call(
 					"msgprint",
 					{
-						"message": "Catalog published. 2 published, 0 unpublished.",
+						"message": "Catalog published. 2 published, 0 unpublished, 0 warehouse set.",
 						"indicator": "green",
 						"title": "Publish now",
 					},
@@ -560,7 +560,7 @@ class TestCatalogRuleLive(IntegrationTestCase):
 		receive("CRG-L-2", 5)
 		set_rule([group], warehouse=SHELF)
 
-		catalog_rule.publish_all()
+		self.assertEqual(catalog_rule.publish_all(), Counts(published=1, warehoused=1))
 
 		self.assertEqual(website_warehouse("CRG-L-2"), SHELF, "made with the warehouse")
 		self.assertEqual(shown_in_stock("CRG-L-2"), 1)

@@ -91,6 +91,7 @@ class WebsiteItemState(NamedTuple):
 class Counts(NamedTuple):
 	published: int = 0
 	unpublished: int = 0
+	warehoused: int = 0
 	failed: int = 0
 
 
@@ -329,7 +330,7 @@ def publish_all() -> Counts:
 		return Counts()
 	states = website_item_states()
 	actions = plan(wanted_items(rule), states, rule.website_warehouse)
-	published = unpublished = failed = 0
+	published = unpublished = warehoused = failed = 0
 	for done, (item_code, action) in enumerate(actions.items(), start=1):
 		state = states.get(item_code)
 		frappe.db.savepoint(SAVEPOINT)
@@ -342,11 +343,13 @@ def publish_all() -> Counts:
 		else:
 			if action == UNPUBLISH:
 				unpublished += 1
-			elif action != FILL_WAREHOUSE:
+			elif action == FILL_WAREHOUSE:
+				warehoused += 1
+			else:
 				published += 1
 		if done % COMMIT_EVERY == 0:
 			frappe.db.commit()
-	return Counts(published, unpublished, failed)
+	return Counts(published, unpublished, warehoused, failed)
 
 
 @frappe.whitelist()
@@ -363,8 +366,8 @@ def publish_and_tell() -> None:
 	is a warning."""
 	counts = publish_all()
 	frappe.db.commit()
-	message = _("Catalog published. {0} published, {1} unpublished.").format(
-		counts.published, counts.unpublished
+	message = _("Catalog published. {0} published, {1} unpublished, {2} warehouse set.").format(
+		counts.published, counts.unpublished, counts.warehoused
 	)
 	indicator = "green"
 	if counts.failed:

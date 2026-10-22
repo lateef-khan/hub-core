@@ -287,6 +287,26 @@ def test_publish_all_counts_what_it_publishes_and_unpublishes():
 	frappe.db.commit.assert_not_called()
 
 
+def test_publish_all_counts_the_website_items_it_gives_a_warehouse():
+	website_items = {
+		"A": state("WI-A", True, True),
+		"B": state("WI-B", False, True),
+		"C": WebsiteItemState("WI-C", True, True, "Other"),
+	}
+	with (
+		mock.patch.object(module, "frappe"),
+		mock.patch.object(
+			module, "read_rule", return_value=RULE._replace(website_warehouse="Spirit Warehouse")
+		),
+		mock.patch.object(module, "wanted_items", return_value={"A", "B", "C"}),
+		mock.patch.object(module, "website_item_states", return_value=website_items),
+		mock.patch.object(module, "apply_action"),
+	):
+		counts = module.publish_all()
+
+	assert counts == Counts(published=1, unpublished=0, warehoused=1)
+
+
 def test_an_item_that_fails_goes_to_the_error_log_and_the_job_goes_on():
 	def apply_action(item_code, action, website_item_name=None, website_warehouse=None):
 		if item_code == "B":
@@ -311,10 +331,14 @@ def test_an_item_that_fails_goes_to_the_error_log_and_the_job_goes_on():
 @pytest.mark.parametrize(
 	("counts", "message", "indicator"),
 	[
-		(Counts(published=2, unpublished=1), "Catalog published. 2 published, 1 unpublished.", "green"),
+		(
+			Counts(published=2, unpublished=1, warehoused=3),
+			"Catalog published. 2 published, 1 unpublished, 3 warehouse set.",
+			"green",
+		),
 		(
 			Counts(published=2, unpublished=0, failed=1),
-			"Catalog published. 2 published, 0 unpublished. 1 failed, see the Error Log.",
+			"Catalog published. 2 published, 0 unpublished, 0 warehouse set. 1 failed, see the Error Log.",
 			"orange",
 		),
 	],
