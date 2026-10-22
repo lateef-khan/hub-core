@@ -3,7 +3,8 @@
   "private": true,
   "description": "The packages hub_erp's Desk bundles import (public/js/*.bundle.js). Vue is Frappe's own copy, so it is not listed here.",
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:shop": "node browser-check/shop_machine_filter.check.mjs"
   },
   "dependencies": {
     "@tanstack/vue-query": "5.104.5",
@@ -12,6 +13,8 @@
     "pdfjs-dist": "6.4.299"
   },
   "devDependencies": {
+    "jquery": "3.7.1",
+    "playwright-core": "1.64.1",
     "vitest": "^3"
   }
 }
