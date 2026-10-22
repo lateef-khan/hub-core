@@ -366,7 +366,8 @@ hub_erp_shop_machine_filter = "acme_custom.shop.machines.machines"
 class Machines:
 	label = "Find parts for your machine"
 	levels = ("brand", "item_group")  # Item fields, top to bottom; the machine is the last level
-	filters = {"disabled": 0, "brand": ["Spirit", "Sole", "Xterra"]}  # Item filters a machine must also pass; {} for none
+	# Item filters a machine must also pass; {} for none
+	filters = {"disabled": 0, "brand": ["Spirit", "Sole", "Xterra"]}
 
 
 machines = Machines()
