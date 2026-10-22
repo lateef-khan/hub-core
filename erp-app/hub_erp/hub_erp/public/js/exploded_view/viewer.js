@@ -44,9 +44,11 @@ function svg(tag, attrs, parent) {
  * - `itemUrl(itemCode)`: the address of a part's page (default: Desk's Item form);
  * - `callout`: a callout number to fly to once the drawing is up;
  * - `onSelect(callout|null)`: called when the selection changes;
+ * - `lineAction`: a button under each BOM line of the panel, `{label, doneLabel, isDone(line), run(line)}`. `run` is called
+ *   with the line when the button is pressed; the button reads `doneLabel` and is off while `isDone(line)` is true;
  * - `translate(text)`: the translation of a message, `{0}` marks a value (default: as is);
  * - `locale`: the language for numbers and prices.
- * Returns `{select(callout, place), reset(), camera(), whenReady, destroy()}`. `whenReady` resolves when the drawing is
+ * Returns `{select(callout, place), reset(), camera(), refreshActions(), whenReady, destroy()}`. `whenReady` resolves when the drawing is
  * on the stage (or rejects with why it could not be).
  */
 export function mountViewer(host, options) {
@@ -231,9 +233,34 @@ export function mountViewer(host, options) {
 
 	// ---- the side panel ----
 	let infoRequest = 0;
+	// The line action buttons now in the panel, with their lines.
+	let actions = [];
+
+	// Sets a line action button to what `isDone` says. The caller calls it when the thing the action changes is changed
+	// elsewhere (`refreshActions`).
+	function paintAction({ line, button }) {
+		const done = Boolean(options.lineAction.isDone(line));
+		button.textContent = done ? options.lineAction.doneLabel : options.lineAction.label;
+		button.disabled = done;
+		button.setAttribute("aria-pressed", String(done));
+	}
+
+	function makeAction(line) {
+		if (!options.lineAction) return null;
+		const button = h("button", { type: "button", class: "ev-secondary ev-line-action" });
+		const action = { line, button };
+		button.addEventListener("click", () => {
+			options.lineAction.run(line);
+			paintAction(action);
+		});
+		paintAction(action);
+		actions.push(action);
+		return button;
+	}
 
 	function showOverview() {
 		infoRequest++;
+		actions = [];
 		const counted = view.callout_field ? "" : t("The site has not chosen the BOM Item field that holds the callout number (Exploded View Settings), so no callout has parts.");
 		side.replaceChildren(
 			h("div", { class: "ev-eyebrow" }, t("Select a callout")),
@@ -245,6 +272,7 @@ export function mountViewer(host, options) {
 	}
 
 	function showPart(hotspot) {
+		actions = [];
 		const lines = hotspot.lines;
 		const places = byCallout.get(hotspot.callout);
 		const place = places.indexOf(hotspot) + 1;
@@ -294,7 +322,8 @@ export function mountViewer(host, options) {
 				{ class: "ev-line" },
 				i > 0 && h("div", { class: "ev-line-name" }, line.item_name || line.item_code),
 				live,
-				h("div", { class: "ev-rows" }, row(t("Part code"), h("a", { href: itemUrl(line.item_code) }, line.item_code)), row(t("Quantity in the machine"), `${quantityText(line.qty, locale)} ${line.uom || ""}`.trim()), row(t("Price"), price))
+				h("div", { class: "ev-rows" }, row(t("Part code"), h("a", { href: itemUrl(line.item_code) }, line.item_code)), row(t("Quantity in the machine"), `${quantityText(line.qty, locale)} ${line.uom || ""}`.trim()), row(t("Price"), price)),
+				makeAction(line)
 			);
 			return { line, live, price, block };
 		});
@@ -527,6 +556,7 @@ export function mountViewer(host, options) {
 			return Boolean(places);
 		},
 		reset: () => select(null),
+		refreshActions: () => actions.forEach(paintAction),
 		camera: () => ({ ...camera }),
 		selected: () => (selected ? selected.callout : null),
 		whenReady,

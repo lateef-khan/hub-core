@@ -102,8 +102,8 @@ describe("the tick of a row", () => {
 	it("adds a part when its row is ticked, and takes it out when the row is cleared", () => {
 		const picks = new Map();
 		const entries = [entry(bolt), entry(nut)];
-		expect(applySelection(picks, entries, {}, { [bolt.key]: true })).toEqual({ added: ["BOLT"], removed: [] });
-		expect(applySelection(picks, entries, { [bolt.key]: true }, {})).toEqual({ added: [], removed: ["BOLT"] });
+		expect(applySelection(picks, entries, {}, { [bolt.key]: true })).toEqual({ added: ["BOLT"], removed: [], rows: [bolt] });
+		expect(applySelection(picks, entries, { [bolt.key]: true }, {})).toEqual({ added: [], removed: ["BOLT"], rows: [] });
 		expect(picks.size).toBe(0);
 	});
 

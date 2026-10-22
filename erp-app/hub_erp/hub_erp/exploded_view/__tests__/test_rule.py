@@ -55,7 +55,20 @@ def test_without_a_field_no_hotspot_has_a_line():
 def test_a_joined_hotspot_keeps_its_own_values_and_a_line_keeps_only_what_the_viewer_needs():
 	joined = rule.join(
 		[hotspot("7", x=12.5)],
-		[line(1, "BOLT", "7", qty=2, uom="Nos", item_name="Bolt", bom_no=None, cost=9)],
+		[
+			line(
+				1,
+				"BOLT",
+				"7",
+				qty=2,
+				uom="Box",
+				stock_qty=24,
+				stock_uom="Nos",
+				item_name="Bolt",
+				bom_no=None,
+				cost=9,
+			)
+		],
 		FIELD,
 	)
 	assert joined[0]["x"] == 12.5
@@ -66,7 +79,9 @@ def test_a_joined_hotspot_keeps_its_own_values_and_a_line_keeps_only_what_the_vi
 			"item_code": "BOLT",
 			"item_name": "Bolt",
 			"qty": 2,
-			"uom": "Nos",
+			"uom": "Box",
+			"stock_qty": 24,
+			"stock_uom": "Nos",
 			"bom_no": None,
 		}
 	]

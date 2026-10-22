@@ -154,6 +154,7 @@ class TestExplodedViewLive(IntegrationTestCase):
 		make_view("XV-2", "XV-M1", bom=self.bom, hotspots=[box("8")])
 		first = api.get_view("XV-2")["hotspots"][0]["lines"][0]
 		assert (first["item_code"], first["qty"], first["uom"]) == ("XV-NUT", 4, "Nos")
+		assert (first["stock_qty"], first["stock_uom"]) == (4, "Nos")
 
 	def test_a_view_with_no_bom_reads_the_default_bom_of_its_item(self):
 		make_view("XV-3", "XV-M2", hotspots=[box("7")])
