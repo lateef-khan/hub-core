@@ -61,19 +61,24 @@ export function selectionOf(picks, entries) {
 
 // Applies a change of `rowSelection` (what TanStack's `onRowSelectionChange` computed) to the picks. Only the rows
 // whose tick changed are looked at, and a row that is gone from `entries` changes nothing: a row scrolled out of the
-// loaded list keeps its tick. Returns the item codes that were added and removed.
+// loaded list keeps its tick. Returns the item codes that were added and removed, and `rows`, the grid rows that were
+// ticked to add them.
 export function applySelection(picks, entries, before, after) {
 	const added = [];
 	const removed = [];
+	const rows = [];
 	for (const entry of entries) {
 		if (!entry.row) continue;
 		const was = !!before[entry.key];
 		const now = !!after[entry.key];
 		if (was === now) continue;
-		if (now && addPick(picks, entry)) added.push(entry.row.item_code);
+		if (now && addPick(picks, entry)) {
+			added.push(entry.row.item_code);
+			rows.push(entry.row);
+		}
 		if (!now && removePick(picks, entry.row.item_code)) removed.push(entry.row.item_code);
 	}
-	return { added, removed };
+	return { added, removed, rows };
 }
 
 // Fills {0}, {1}... as Desk's `__` does.

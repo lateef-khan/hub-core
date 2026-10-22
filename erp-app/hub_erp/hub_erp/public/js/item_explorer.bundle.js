@@ -1,12 +1,13 @@
 // License: MIT
 // The Item Explorer's grid: a Vue app (TanStack Table, Virtual and Query) that the Desk page `item-explorer` mounts.
 // Vue is Frappe's own copy, found by the bundle build (see package.json).
-import { createApp, reactive } from "vue";
+import { createApp, reactive, watch } from "vue";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import ItemExplorer from "./item_explorer/ItemExplorer.vue";
 import { toColumns } from "./item_explorer/columns.js";
 import { make_order } from "./item_explorer/add_to_table.js";
 import { pageSizeFor } from "./item_explorer/paging.js";
+import { mountDrawingPane } from "./item_explorer/drawing_pane.js";
 
 // Rows and rows-under-a-row are kept for this long after the grid stops showing them, so going back to a filter or
 // a sort seen before costs no call.
@@ -25,6 +26,11 @@ function mount(host, options) {
 		// The parts the user ticked, by item code (see picks.js), and whether the user hid the Picked tray.
 		picks: new Map(),
 		trayHidden: false,
+		// The Drawing pane (drawing_link.js): the rows it asks the grid to highlight, whether the grid found one, and what the
+		// grid calls with the rows the user ticked.
+		focus: null,
+		focusFound: null,
+		onPick: null,
 	});
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { gcTime: KEEP_MS, refetchOnWindowFocus: false, retry: false } },
@@ -36,6 +42,8 @@ function mount(host, options) {
 		store,
 		// The picked parts, in the order they were picked: `{item_code, item_name, qty, stock_uom, source}`.
 		picked: () => [...store.picks.values()].map((pick) => ({ ...pick })),
+		// Calls `callback` when what `getter(store)` returns changes. Returns the function that stops it.
+		watch: (getter, callback) => watch(() => getter(store), callback),
 		// Forget what is cached and read the first page again (the stock changed).
 		refresh: () => {
 			store.refreshes++;
@@ -48,4 +56,5 @@ function mount(host, options) {
 frappe.provide("hub_erp.item_explorer");
 hub_erp.item_explorer.mount = mount;
 hub_erp.item_explorer.pageSizeFor = pageSizeFor;
+hub_erp.item_explorer.mountDrawing = mountDrawingPane;
 hub_erp.item_explorer.make_order = make_order;

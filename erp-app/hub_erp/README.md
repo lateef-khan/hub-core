@@ -385,6 +385,24 @@ does not use Frappe UI.
   the bundle for a page that picks parts.
 - **Rows per call** (page menu) is the user's page size. It is a user setting (`item-explorer`, `page_size`), 100 until
   the user sets one, and the site's **Max rows per call** is the most it can be.
+- **The Drawing pane.** When the chosen BOM has an Exploded View (`hub_erp.exploded_view.api.drawings_for_bom`: a drawing
+  of that item whose BOM is the chosen one), a **Drawing** list appears among the controls with its views; a view chosen
+  there opens the viewer (`hub_erp.exploded_view.mount`, see "The viewer") beside the grid, and the empty choice closes it.
+  A new BOM closes the pane. A link opens it with `frappe.set_route("item-explorer", {bom: "...", drawing: "<Exploded
+  View>"})`. The pane and the grid are joined by the BOM Item row: the viewer's lines (`get_view`, joined by the BOM Item
+  field of Exploded View Settings) and the grid's rows both carry the name of their BOM Item row (`bom_item`). The rules are
+  in `public/js/item_explorer/drawing_link.js`, the DOM in `drawing_pane.js`.
+  - *Click a callout:* the grid rows of that callout's lines are highlighted (blue, with a bar on the left) and the grid
+    scrolls to the first. A row that is not loaded yet is looked for: the grid reads the next pages until it comes. When it
+    has all its rows and none is the part (a Search or Item Group filter hides it), the note above the drawing says so.
+    When a next page fails to load, the grid stops looking and the note says the same.
+  - *Tick a row:* the drawing flies to the row's callout and the row stays where it is. A row that has no callout on this
+    drawing (an Item listed alone, an alternative, a line of a sub-BOM) says so in the note. When a number is drawn in
+    several places, the drawing flies to the first.
+  - *Add from the drawing:* the panel's **Add to Picked** under each BOM line puts the part in the Picked tray, with
+    the line's BOM quantity in the part's stock UOM and `from <BOM>`, as a tick on its row would; the button then reads
+    **Picked** and is off, also after the tray takes the part out (it turns on again). The part's row shows the tick.
+  The pane needs the right to read Exploded Views; without it the list never shows.
 - The page opens with its controls filled from `frappe.route_options` (`frappe.set_route("item-explorer", {bom: "..."})`,
   or a link to `/app/item-explorer?bom=...&compare_with=...`). All of them are set before the grid asks the server, so it
   asks once.
@@ -650,7 +668,7 @@ PDF's own numbers, with no site. The real drawings used while building it are no
 view's fields, `bom` (the one used), `callout_field`, and `hotspots` in order. Each hotspot has its box, its `anchors`
 as data, and `lines`: the lines of the BOM whose callout field equals the hotspot's number (compared as text, spaces
 trimmed), in the BOM's order. One number may have several lines, and a callout that names no line has an empty `lines`.
-A line has `name`, `idx`, `item_code`, `item_name`, `qty`, `uom` and `bom_no`. The caller needs the right to read
+A line has `name`, `idx`, `item_code`, `item_name`, `qty`, `uom`, `stock_qty` (the quantity in the part's stock UOM), `stock_uom` and `bom_no`. The caller needs the right to read
 the view and its BOM.
 
 **Rights.** System Manager, Item Manager and Manufacturing Manager create, change and delete. Stock Manager, Stock
@@ -701,7 +719,7 @@ private file works.
 **Mounting it elsewhere.** `frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"])`, then
 `hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale})`, where `view` is the answer of
 `get_view` and `partInfo(itemCodes)` a promise of `get_part_info`'s answer. It returns `select(callout)`, `reset()`, `camera()`,
-`whenReady` and `destroy()`. The style takes every colour, radius and shadow from the site's theme variables
+`refreshActions()`, `whenReady` and `destroy()`. The option `onSelect(callout|null)` says when the selection changes. The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the panel; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The style takes every colour, radius and shadow from the site's theme variables
 (`--primary`, `--fg-color`, `--border-color`, `--text-muted`, `--card-border-radius` and so on), so a theme restyles it.
 
 **Speed** (the GT85-YT101 drawing: one A3 page, 54,867 paths, 342 callouts; headless Chrome, no GPU, on a busy build machine): a

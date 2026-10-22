@@ -156,6 +156,7 @@ import {
 import PickedTray from "./PickedTray.vue";
 import { numberText, visibleColumns } from "./columns.js";
 import { CHANGES, CHANGE_COLUMN, allOfKindLoaded, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
+import { focusIndex } from "./drawing_link.js";
 import { applySelection, selectionOf } from "./picks.js";
 import { needsNextPage, nextPageParam } from "./paging.js";
 import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey, sortArgs } from "./query_keys.js";
@@ -264,7 +265,9 @@ const table = useTable({
 	state: computed(() => ({ sorting: sorting.value, rowSelection: selection.value })),
 	onRowSelectionChange: (update) => {
 		const before = selection.value;
-		applySelection(props.store.picks, entries.value, before, typeof update === "function" ? update(before) : update);
+		const { rows } = applySelection(props.store.picks, entries.value, before, typeof update === "function" ? update(before) : update);
+		// The Drawing pane flies the drawing to the callout of a row that was just ticked.
+		if (rows.length && props.store.onPick) props.store.onPick(rows);
 	},
 	onSortingChange: (update) => {
 		sorting.value = typeof update === "function" ? update(sorting.value) : update;
@@ -310,6 +313,30 @@ watch(
 function scrollToTop() {
 	if (scroller.value) scroller.value.scrollTop = 0;
 }
+
+// The Drawing pane asks for the rows of a callout's BOM lines (`store.focus`). They are drawn highlighted (see `rowClass`).
+// Unless the user ticked the row, the list scrolls to the first of them. A row that is not loaded yet is looked for: the
+// next pages are read until it comes, or there are none left (`store.focusFound` says false then).
+const drawnBomItems = computed(() => new Set(props.store.focus ? props.store.focus.bomItems : []));
+let scrolledFor = 0;
+watch(
+	() => [props.store.focus, entries.value, hasMore.value, query.isFetching.value],
+	([focus]) => {
+		if (!focus || !focus.bomItems.length) return;
+		const at = focusIndex(entries.value, focus.bomItems);
+		if (at >= 0) {
+			if (focus.scroll && scrolledFor !== focus.id) virtualizer.value.scrollToIndex(at, { align: "center" });
+			scrolledFor = focus.id;
+			props.store.focusFound = true;
+		} else if (query.isFetching.value) {
+			// wait for the rows on their way
+		} else if (hasMore.value && !query.isFetchNextPageError.value) {
+			query.fetchNextPage();
+		} else if (!query.isPending.value) {
+			props.store.focusFound = false;
+		}
+	}
+);
 
 // Another warehouse or Show disabled changes the rows under a row, and a new list starts at its top, so every row is
 // closed. The rows come back from the cache when the user opens them again under filters seen before. Refresh
@@ -461,7 +488,11 @@ function valueClass(cell, row) {
 
 function rowClass(entry) {
 	if (!entry) return "pe-loader";
-	return { "pe-child": entry.depth > 0, [`pe-${entry.row?.change}`]: !!entry.row?.change };
+	return {
+		"pe-child": entry.depth > 0,
+		[`pe-${entry.row?.change}`]: !!entry.row?.change,
+		"pe-drawn": !!entry.row && drawnBomItems.value.has(entry.row.bom_item),
+	};
 }
 
 function cellClass(cell, row) {
@@ -564,6 +595,47 @@ defineExpose({ query });
 }
 .pe-child {
 	background: var(--subtle-accent);
+}
+/* The row of the callout picked on the Drawing pane. */
+.pe-tr.pe-drawn {
+	background: var(--bg-blue);
+	box-shadow: inset 3px 0 0 var(--primary);
+}
+/* The page: the grid, and the Drawing pane beside it when a drawing is chosen. */
+.item-explorer-split {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--margin-md);
+}
+.item-explorer-split > .item-explorer {
+	flex: 1;
+	min-width: 0;
+}
+.item-explorer-drawing {
+	flex: 0 0 min(58%, 880px);
+	min-width: 0;
+}
+.item-explorer-drawing[hidden] {
+	display: none;
+}
+.item-explorer-drawing .ev-viewer {
+	--ev-height: max(520px, calc(100dvh - 235px));
+	grid-template-columns: minmax(0, 1fr) 280px;
+}
+.ie-drawing-note {
+	min-height: 2.6em;
+	margin-bottom: var(--margin-sm);
+	font-size: var(--text-sm);
+}
+@media (max-width: 1100px) {
+	.item-explorer-split {
+		flex-direction: column;
+	}
+	.item-explorer-split > .item-explorer,
+	.item-explorer-drawing {
+		flex: none;
+		width: 100%;
+	}
 }
 .pe-indent,
 .pe-toggle-gap {

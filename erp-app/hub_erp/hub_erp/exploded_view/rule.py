@@ -9,8 +9,9 @@ more than one BOM line (alternatives, or parts sold together under one callout).
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-# What a joined line keeps of a BOM Item row.
-LINE_FIELDS = ("name", "idx", "item_code", "item_name", "qty", "uom", "bom_no")
+# What a joined line keeps of a BOM Item row. `stock_qty` and `stock_uom` are the quantity the Item Explorer's Picked
+# tray starts a part with.
+LINE_FIELDS = ("name", "idx", "item_code", "item_name", "qty", "uom", "stock_qty", "stock_uom", "bom_no")
 
 
 def callout_key(value: Any) -> str:
