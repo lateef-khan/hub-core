@@ -2241,8 +2241,9 @@ tells the truth. No ERPNext field is hidden or changed.
   *Contact* (phone, email, address), *Units* (each unit of the customer with a green "Parts until ..." and "Labor until ..." pill, orange
   once ended, gray when never covered, and "This case" on the unit of the Issue) and *Cases* (the open Issues, the latest finished
   ones muted, and the counts of open claims, visits and returns). `public/js/customer_glance.js`, `customer.js` and `issue.js`.
-- **One call, for any screen.** The strip reads `hub_erp.service.customer_summary.get(customer)` (whitelisted, one request). A page
-  for the customer can call the same function, so the coverage of a unit and the list of open work have one source. It returns:
+- **One call, for any screen.** The strip reads `hub_erp.service.customer_summary.get(customer)` (whitelisted, one request). The Customer
+  360 page reads the same summary (`summary_of`, see "Service: the Customer 360 page"), so the coverage of a unit and the list of
+  open work have one source. It returns:
 
   | Key | Is |
   | --- | --- |
@@ -2368,7 +2369,7 @@ the Customer form (**View > Customer 360**). A link may also say `?customer=<Cus
   the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name.
 - **The header.** Name, phone, email and address, and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
   customer's latest case that has one; http and https only) and **New case** (a new Issue for the customer).
-- **Right now**: the open cases, the visits booked, the draft RMAs and the open Sales Orders, and the orders.
+- **Right now**: the counts of the open cases, the visits booked, the draft RMAs and the open Sales Orders, and a list of those orders.
   **Machines**: each unit with one coverage chip (Covered, Partly covered, Out of warranty, Not covered, with the dates in its tooltip), chips for the
   open case, claim and RMA that name it, and one next step: **Make claim** for a unit with an open case and no claim, **Start RMA** for a unit with no
   open work. **History**: the Service History of the customer's units (`service/history.py`, so every source a company app adds shows too), their

@@ -1,5 +1,5 @@
 <!-- License: MIT -->
-<!-- "Right now": the open cases, the visits booked, the draft RMAs and the open orders, and the orders. -->
+<!-- "Right now": the counts of the open cases, the visits booked, the draft RMAs and the open orders, and a list of those orders. -->
 <template>
 	<section class="flex flex-col gap-3 rounded-xl border border-outline-gray-2 bg-surface-white p-4">
 		<h2 class="text-base font-medium text-ink-gray-9">{{ __("Right now") }}</h2>
