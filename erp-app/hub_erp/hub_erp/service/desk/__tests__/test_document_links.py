@@ -43,4 +43,3 @@ def test_only_the_missing_link_is_added(site):
 	)
 
 	assert module.apply_document_links() == ["Customer: Task"]
-
