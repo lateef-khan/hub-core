@@ -290,8 +290,9 @@ thumbs. With one, the signed-in Person (never a Visitor) may vote on the answers
 | `PUT /v1/threads/{id}/feedback/{messageId}` | Saves a vote, in place of the Person's earlier one on that answer |
 | `DELETE /v1/threads/{id}/feedback/{messageId}` | Takes the Person's vote back |
 
-`SaveAsync` gets an `AnswerFeedback`: the `Caller`, the thread id, the answer's message id (`turn-{k}` for an
-answer the Agent gave over several blocks of words), the rating, the picked reasons, the note, the question,
+`SaveAsync` gets an `AnswerFeedback`: the `Caller`, the thread id, the answer's message id (`turn-{k}-{hash}`:
+the turn, which may span several blocks of words, and a hash of the answer's words, so a Try again or an
+edit-and-resend answer gets its own vote), the rating, the picked reasons, the note, the question,
 the answer's text, and the cited sources (`AnswerSource` title and locator). The question, the answer and the
 sources are what the chat sent; Hub Core checks their lengths and that the Person owns the thread, but does
 not check them against the thread's stored words. Keep one row per Person, thread and message, so a changed

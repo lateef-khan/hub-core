@@ -1,7 +1,7 @@
 import type { ThreadMessage } from "@assistant-ui/react";
 import { expect, test } from "vitest";
 
-import { answerIdOf, answerOf } from "../utils/answer-of.util";
+import { answerOf } from "../utils/answer-of.util";
 
 const user = (id: string, text: string) =>
   ({ id, role: "user", content: [{ type: "text", text }] }) as unknown as ThreadMessage;
@@ -34,7 +34,7 @@ test("an answer in two blocks of one turn is read as one: both blocks' words and
   ];
 
   expect(answerOf(messages, "turn-0.1")).toEqual({
-    answerId: "turn-0",
+    answerId: expect.stringMatching(/^turn-0-/),
     question: "Which belt fits the F63?",
     answer: "Let me check the manual.\n\nUse belt 123.",
     sources: [
@@ -53,7 +53,7 @@ test("the question is the newest thing said before the turn, and an earlier turn
   ];
 
   expect(answerOf(messages, "turn-1.0")).toMatchObject({
-    answerId: "turn-1",
+    answerId: expect.stringMatching(/^turn-1-/),
     question: "And the deck?",
     answer: "Check the deck.",
     sources: [],
@@ -61,8 +61,36 @@ test("the question is the newest thing said before the turn, and an earlier turn
 });
 
 test("a message that is not a turn's block is named by its own id", () => {
-  expect(answerIdOf("staff-reply-9")).toBe("staff-reply-9");
-  expect(answerIdOf("turn-4.2")).toBe("turn-4");
+  const messages = [user("u-0", "Hello"), assistant("staff-reply-9", text("Hi."))];
+
+  expect(answerOf(messages, "staff-reply-9")?.answerId).toMatch(/^staff-reply-9-/);
+});
+
+test("a Try again that answers under the same turn index is a different answer, so it shares no vote", () => {
+  const first = [
+    user("u-0", "Which belt fits the F63?"),
+    assistant("turn-2.0", text("Use belt 123.")),
+  ];
+  const again = [
+    user("u-0", "Which belt fits the F63?"),
+    assistant("turn-2.0", text("Use belt 456.")),
+  ];
+
+  expect(answerOf(first, "turn-2.0")!.answerId).not.toBe(answerOf(again, "turn-2.0")!.answerId);
+});
+
+test("an answer read back from history is named as it was while it streamed, so its vote shows again", () => {
+  const live = [
+    user("u-0", "Which belt fits the F63?"),
+    assistant("turn-0.0", text("Let me check the manual.")),
+    assistant("turn-0.1", text("Use belt 123.")),
+  ];
+  const history = [
+    user("u-0", "Which belt fits the F63?"),
+    assistant("turn-0", text("Let me check the manual."), text("Use belt 123.")),
+  ];
+
+  expect(answerOf(history, "turn-0")!.answerId).toBe(answerOf(live, "turn-0.1")!.answerId);
 });
 
 test("a message the thread does not hold has no answer", () => {

@@ -3,7 +3,7 @@ import { useCallback } from "react";
 
 import { useFeedback } from "../feedback-context";
 import { useAnswerVote } from "../hooks/use-answer-vote";
-import { answerIdOf, answerOf } from "../utils/answer-of.util";
+import { answerOf } from "../utils/answer-of.util";
 
 import { AnswerFeedback } from "./answer-feedback";
 
@@ -18,12 +18,25 @@ export function MessageFeedback() {
   return feedback ? <Connected {...feedback} /> : null;
 }
 
-function Connected({ api, settings }: NonNullable<ReturnType<typeof useFeedback>>) {
-  const aui = useAui();
+type Feedback = NonNullable<ReturnType<typeof useFeedback>>;
+
+function Connected(feedback: Feedback) {
   const messageId = useAuiState((s) => s.message.id);
+  const answerId = useAuiState((s) => answerOf(s.thread.messages, messageId)?.answerId);
+
+  return answerId ? <Thumbs {...feedback} messageId={messageId} answerId={answerId} /> : null;
+}
+
+function Thumbs({
+  api,
+  settings,
+  messageId,
+  answerId,
+}: Feedback & { messageId: string; answerId: string }) {
+  const aui = useAui();
   const threadId = useAuiState((s) => s.threadListItem.remoteId);
 
-  // Read when a vote is sent, not on every render: a thread's messages change with every word of a reply.
+  // Read the whole answer only when a vote is sent.
   const read = useCallback(
     () => answerOf(aui.thread().getState().messages, messageId),
     [aui, messageId],
@@ -33,7 +46,7 @@ function Connected({ api, settings }: NonNullable<ReturnType<typeof useFeedback>
     api,
     settings,
     threadId,
-    answerId: answerIdOf(messageId),
+    answerId,
     read,
   });
 

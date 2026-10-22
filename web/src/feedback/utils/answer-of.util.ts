@@ -13,14 +13,23 @@ function wordsOf(message: ThreadMessage): string {
     .trim();
 }
 
-/** What a vote names the answer a message ends by: its turn, or the message's own id when it is not a turn's block. */
-export const answerIdOf = (messageId: string) => turnOf(messageId) ?? messageId;
+/** A short FNV-1a hash of some words, so two different answers in one turn get different names. */
+function hashOf(words: string): string {
+  let hash = 0x811c9dc5;
+  for (let at = 0; at < words.length; at += 1) {
+    hash ^= words.charCodeAt(at);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
 
 /**
  * Reads the answer a message ends, with the question it answered and the sources it cited.
  *
  * AgentCore sends one answer as a block of words per `turn-{k}.{n}` message, and the thumbs sit on the last block.
  * The answer is every block of that turn, so the vote names the turn and carries all of its words and sources.
+ * A Try again or an edit-and-resend may answer under the same turn, so the name also holds a hash of the words: a new
+ * answer starts with no vote and never takes the vote on the one it replaced.
  * The question is the newest thing the Person said before the turn began.
  *
  * @param messages The open thread's messages, oldest first.
@@ -57,10 +66,12 @@ export function answerOf(
       cited.set(card.id, { title: card.title, locator: card.domain || null });
   }
 
+  const answer = blocks.map(wordsOf).filter(Boolean).join("\n\n");
+
   return {
-    answerId: answerIdOf(messageId),
+    answerId: `${turn ?? messageId}-${hashOf(answer)}`,
     question: asked ? wordsOf(asked) : "",
-    answer: blocks.map(wordsOf).filter(Boolean).join("\n\n"),
+    answer,
     sources: [...cited.values()],
   };
 }

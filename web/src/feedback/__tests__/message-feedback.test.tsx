@@ -1,4 +1,4 @@
-import { AssistantRuntimeProvider } from "@assistant-ui/react";
+import { AssistantRuntimeProvider, type ThreadMessage } from "@assistant-ui/react";
 import { useAui, type AssistantClient } from "@assistant-ui/store";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
@@ -9,6 +9,7 @@ import { aguiReply, runEnd, runStart, useScriptedAgUiRuntime, words } from "@/sh
 import { queryWrapper } from "@/shared/test/query.tsx";
 
 import { FeedbackProvider } from "../components/feedback-provider";
+import { answerOf } from "../utils/answer-of.util";
 
 afterEach(() => {
   cleanup();
@@ -121,8 +122,9 @@ test("a thumbs down sends the question, the answer and its sources, then the rea
 
   fireEvent.click(await screen.findByRole("button", { name: "Bad answer" }));
 
-  const put = "/v1/threads/thread-1/feedback/turn-0";
   await waitFor(() => expect(sent.filter((s) => s.method === "PUT")).toHaveLength(1));
+  const put = sent.find((s) => s.method === "PUT")!.path;
+  expect(put).toMatch(/^\/v1\/threads\/thread-1\/feedback\/turn-0-/);
   expect(sent.find((s) => s.method === "PUT")).toEqual({
     method: "PUT",
     path: put,
@@ -157,7 +159,12 @@ test("a thumbs down sends the question, the answer and its sources, then the rea
 });
 
 test("a vote given before shows as chosen when the thread is opened again", async () => {
-  stubHost({ votes: [{ messageId: "turn-0", rating: "up", reasons: [], note: null }] });
+  const history = [
+    { id: "u-0", role: "user", content: [{ type: "text", text: "Which belt fits the F63?" }] },
+    { id: "turn-0", role: "assistant", content: [{ type: "text", text: "Use belt 123." }] },
+  ] as unknown as ThreadMessage[];
+  const messageId = answerOf(history, "turn-0")!.answerId;
+  stubHost({ votes: [{ messageId, rating: "up", reasons: [], note: null }] });
   await answered(withFeedback);
 
   const up = await screen.findByRole("button", { name: "Good answer" });
