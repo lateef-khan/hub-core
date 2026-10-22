@@ -191,6 +191,23 @@ class TestImportLive(IntegrationTestCase):
 			"give you read access, or to run the import."
 		)
 
+	def test_an_editor_who_cannot_read_the_bom_gets_the_reason(self):
+		doc = make_imported_view("XI-12", self.bom)
+		make_user("xi-editor@example.com", "Item Manager")
+		try:
+			frappe.set_user("xi-editor@example.com")
+			with mock.patch.object(frappe.db, "commit"), mock.patch.object(frappe.db, "rollback"):
+				job.run_import(doc.name)
+		finally:
+			frappe.set_user("Administrator")
+		doc = frappe.get_doc("Exploded View", "XI-12")
+		assert not doc.hotspots and not doc.drawing_svg and not doc.drawing_png
+		assert doc.import_status == "Failed"
+		assert doc.import_report == (
+			f"The import failed: You cannot read BOM {self.bom}, so the callouts cannot be matched to it. Ask an "
+			"administrator to give you read access to BOMs, or to run the import."
+		)
+
 	def test_staff_who_cannot_change_the_view_cannot_start_the_import(self):
 		doc = make_imported_view("XI-6", self.bom)
 		make_user("xi-reader@example.com", "Sales User")

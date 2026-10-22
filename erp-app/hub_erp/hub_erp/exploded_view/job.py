@@ -136,6 +136,14 @@ def _known_numbers(doc, field: str) -> set:
 	bom = doc.bom or get_default_bom(doc.item)
 	if not bom or not field:
 		return set()
+	if not frappe.has_permission(view.BOM, "read", doc=bom):
+		frappe.throw(
+			_(
+				"You cannot read BOM {0}, so the callouts cannot be matched to it. Ask an administrator to give you "
+				"read access to BOMs, or to run the import."
+			).format(bom),
+			frappe.PermissionError,
+		)
 	return set(rule.lines_by_callout(view.read_lines(bom, field), field))
 
 

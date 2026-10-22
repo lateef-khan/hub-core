@@ -584,6 +584,10 @@ you read access, or to run the import." The same goes for a private file with no
 save, Frappe would attach that file to the view, so the view hides the link from Frappe's attach hook, and the file
 is left as it was.
 
+The import also reads the BOM, to match the callouts. A user who cannot read that BOM gets the status Failed, and the
+report says: "You cannot read BOM <BOM>, so the callouts cannot be matched to it. Ask an administrator to give you read
+access to BOMs, or to run the import."
+
 *Finding the callouts.* The vector data comes first, and OCR only reads what the vector data cannot say:
 
 1. If the page has a **text layer**, a run of characters that is a callout number is a callout with exact text.
