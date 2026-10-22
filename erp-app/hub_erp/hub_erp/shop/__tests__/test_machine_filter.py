@@ -419,33 +419,41 @@ def test_total_count_is_there_with_a_search_term_too(spirit, webshop):
 
 @pytest.fixture
 def exact_part():
-	"""The published part 5512 exists, and Webshop's own query builds its listing row."""
+	"""The published part 12 exists, and Webshop's own query builds its listing row."""
 	with (
-		mock.patch.object(
-			search, "_published_code", side_effect=lambda term: "5512" if term == "5512" else None
-		),
-		mock.patch.object(search, "_listing_row", return_value={"item_code": "5512"}),
+		mock.patch.object(search, "_published_code", side_effect=lambda term: "12" if term == "12" else None),
+		mock.patch.object(search, "_listing_row", return_value={"item_code": "12"}),
 	):
 		yield
+
+
+def hits(*numbers):
+	return [{"item_code": f"A-{n}12"} for n in numbers]
 
 
 @pytest.mark.parametrize(
 	("items", "items_count", "args", "total"),
 	[
-		([], 0, {"search": "5512"}, 1),
-		([{"item_code": "A-5512"}], 9, {"search": "5512"}, 10),
-		([{"item_code": "A-5512"}], 9, {"search": "5512", "start": 48, "from_filters": True}, 10),
-		([{"item_code": "A-5512"}, {"item_code": "5512"}], 9, {"search": "5512"}, 9),
-		([{"item_code": "A-5512"}], 9, {"search": "5512", "start": 48}, 57),
+		# Part 12 is hit number 40 of 100: page one puts it in front, page two drops it. Both count 100.
+		(hits(*range(24)), 100, {"search": "12"}, 100),
+		(
+			[*hits(*range(15)), {"item_code": "12"}, *hits(*range(15, 23))],
+			76,
+			{"search": "12", "start": 24},
+			100,
+		),
+		(hits(*range(24)), 100, {"search": "12", "start": 48, "from_filters": True}, 100),
+		# Webshop counts fewer parts than the page shows: the count is never smaller than the cards.
+		([], 0, {"search": "12"}, 1),
+		(hits(1, 2), 1, {"search": "12", "start": 24}, 26),
 	],
 )
-def test_total_count_holds_the_exact_part_the_page_adds(
+def test_total_count_is_the_parts_the_search_has_with_the_exact_part_once(
 	spirit, webshop, exact_part, items, items_count, args, total
 ):
 	webshop.return_value = {"items": items, "settings": {}, "items_count": items_count}
 	result = search.get_product_filter_data(args)
 	assert result["total_count"] == total
-	assert result["total_count"] >= len(result["items"])
 
 
 @pytest.mark.parametrize("args", [{}, {"start": 48}, {"field_filters": {"machine": ["M-1"]}}])

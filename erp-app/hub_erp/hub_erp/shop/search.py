@@ -64,7 +64,6 @@ def get_product_filter_data(query_args=None):
 	if not isinstance(result, dict) or result.get("exc"):
 		return result
 	start = 0 if args.get("from_filters") else _as_int(args.get("start"))
-	added = 0
 	term = (args.get("search") or "").strip()
 	if term:
 		items = put_exact_first(result.get("items") or [], term)
@@ -75,10 +74,14 @@ def get_product_filter_data(query_args=None):
 				part = _listing_row(term)
 				if part:
 					items = [part, *items]
-					added = 1
 		result = {**result, "items": items}
 	if machine_filter.machine_setup():
-		result = {**result, "total_count": (result.get("items_count") or 0) + start + added}
+		result = {
+			**result,
+			"total_count": max(
+				(result.get("items_count") or 0) + start, start + len(result.get("items") or [])
+			),
+		}
 	return result
 
 
