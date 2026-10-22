@@ -462,3 +462,25 @@ def test_without_a_machine_filter_the_listing_is_what_webshop_answers(webshop, a
 		result = search.get_product_filter_data(args)
 	assert result == webshop.return_value
 	assert webshop.call_args.args[0] == args
+
+
+def test_the_parts_on_the_boms_of_items_are_read_a_chunk_of_codes_at_a_time_and_joined():
+	chunks = []
+
+	class Chunked(Query):
+		def where(self, condition):
+			chunks.append(condition)
+			return self
+
+	rows = [["P-1", "P-2"], ["P-2", "P-3"], ["P-4"]]
+	query = Chunked(None)
+	query.run = lambda **_kwargs: rows.pop(0)
+	bom = mock.MagicMock()
+	with (
+		mock.patch.object(module, "_default_bom_lines", return_value=(bom, mock.MagicMock(), query)),
+		mock.patch.object(module, "CHUNK", 2),
+	):
+		parts = module.parts_on_boms_of(["A", "B", "C", "D", "E"])
+
+	assert parts == {"P-1", "P-2", "P-3", "P-4"}
+	assert [call.args[0] for call in bom.item.isin.call_args_list] == [["A", "B"], ["C", "D"], ["E"]]

@@ -5,7 +5,7 @@
  "engine": "InnoDB",
  "field_order": [
   "rule_section",
-  "item_groups",
+  "rows",
   "only_items_with_a_price"
  ],
  "fields": [
@@ -15,11 +15,11 @@
    "label": "Catalog rule"
   },
   {
-   "description": "The shop lists the enabled Items of these Item Groups and of their subgroups. Empty: the rule is off, and the shop lists only the Website Items that people make by hand.",
-   "fieldname": "item_groups",
+   "description": "The shop lists an Item when any row takes it: the Item is enabled, and it is in the row's Item Groups (subgroups too), matches the row's item filters, and is on the BOM of an Item that matches the row's BOM filters. Empty: the rule is off, and the shop lists only the Website Items that people make by hand.",
+   "fieldname": "rows",
    "fieldtype": "Table",
-   "label": "Publish item groups",
-   "options": "Shop Catalog Item Group"
+   "label": "Publish rows",
+   "options": "Shop Catalog Row"
   },
   {
    "default": "0",
@@ -32,7 +32,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-22 14:00:00.000000",
+ "modified": "2026-10-22 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Shop Catalog Settings",

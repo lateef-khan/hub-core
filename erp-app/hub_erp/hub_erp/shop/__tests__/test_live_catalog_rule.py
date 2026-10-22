@@ -6,10 +6,14 @@ mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
 
     bench --site <site> run-tests --module hub_erp.shop.__tests__.test_live_catalog_rule
 
+A row of the settings may also carry an item filter and a BOM filter. The tests of those use Brands of their own, and
+machines with a BOM, and the answers are the parts and machines counted by hand in each test.
+
 Every test uses Item Groups of its own, so the counts of "Publish now" are the test's alone. Everything the tests make is
 rolled back at the end.
 """
 
+import json
 import unittest
 from unittest import mock
 
@@ -28,6 +32,7 @@ from hub_erp.shop.catalog_rule import Counts
 
 PRICE_LIST = "Standard Selling"
 SETTINGS = "Shop Catalog Settings"
+COMPANY = "Test Company"
 
 
 def make_group(name, parent="All Item Groups"):
@@ -36,6 +41,31 @@ def make_group(name, parent="All Item Groups"):
 			{"doctype": "Item Group", "item_group_name": name, "parent_item_group": parent}
 		).insert()
 	return name
+
+
+def make_brand(name):
+	if not frappe.db.exists("Brand", name):
+		frappe.get_doc({"doctype": "Brand", "brand": name}).insert()
+	return name
+
+
+def brand_filter(*brands):
+	return json.dumps([["Item", "brand", "in", list(brands)]])
+
+
+def make_bom(machine, parts, default=True):
+	bom = frappe.get_doc(
+		{
+			"doctype": "BOM",
+			"item": machine,
+			"company": COMPANY,
+			"quantity": 1,
+			"is_default": 1 if default else 0,
+			"items": [{"item_code": part, "qty": 1, "rate": 1} for part in parts],
+		}
+	).insert()
+	bom.submit()
+	return bom
 
 
 def make_item(code, group, **fields):
@@ -65,8 +95,13 @@ def make_price(code, rate, price_list=PRICE_LIST, **fields):
 
 
 def set_rule(groups, priced=False):
+	"""One row with these Item Groups and no filter, or no row for no group."""
+	set_rows([{"item_groups": "\n".join(groups)}] if groups else [], priced)
+
+
+def set_rows(rows, priced=False):
 	settings = frappe.get_doc(SETTINGS)
-	settings.set("item_groups", [{"item_group": group} for group in groups])
+	settings.set("rows", rows)
 	settings.only_items_with_a_price = int(priced)
 	settings.save()
 
@@ -260,11 +295,11 @@ class TestCatalogRuleLive(IntegrationTestCase):
 	def test_the_settings_refuse_a_group_twice_and_a_price_rule_without_a_price_list(self):
 		group = make_group("CRG-J Parts")
 		settings = frappe.get_doc(SETTINGS)
-		settings.set("item_groups", [{"item_group": group}, {"item_group": group}])
+		settings.set("rows", [{"item_groups": f"{group}\n{group}"}])
 		with self.assertRaises(frappe.ValidationError):
 			settings.save()
 
-		settings.set("item_groups", [{"item_group": group}])
+		settings.set("rows", [{"item_groups": group}])
 		settings.only_items_with_a_price = 1
 		frappe.db.set_single_value("Webshop Settings", "price_list", None)
 		try:
@@ -272,6 +307,178 @@ class TestCatalogRuleLive(IntegrationTestCase):
 				settings.save()
 		finally:
 			frappe.db.set_single_value("Webshop Settings", "price_list", PRICE_LIST)
+
+	def test_the_settings_refuse_an_unknown_group_a_row_with_nothing_and_filters_item_cannot_use(self):
+		group = make_group("CRG-M Parts")
+		for row in (
+			{"item_groups": f"{group}\nCRG-M No Such Group"},
+			{"title": "empty"},
+			{"item_groups": group, "item_filters": json.dumps([["Item", "no_such_field", "=", 1]])},
+			{"item_groups": group, "parent_filters": json.dumps([["Item", "brand", "is not like", "x"]])},
+			{"item_groups": group, "parent_filters": json.dumps([["Customer", "customer_name", "=", "x"]])},
+			{"item_groups": group, "item_filters": "not a list"},
+		):
+			with self.subTest(row=row), self.assertRaises(frappe.ValidationError):
+				set_rows([row])
+
+	def test_the_settings_keep_the_groups_and_the_filters_in_one_form(self):
+		group = make_group("CRG-N Parts")
+		make_brand("CRG-N Spirit")
+		# The picker sends a fifth part, "hidden", and the groups may have blank lines.
+		picked = json.dumps([["Item", "brand", "=", "CRG-N Spirit", False]])
+		set_rows([{"item_groups": f"\n {group} \n", "parent_filters": picked}])
+
+		row = frappe.get_doc(SETTINGS).rows[0]
+
+		self.assertEqual(row.item_groups, group)
+		self.assertEqual(json.loads(row.parent_filters), [["Item", "brand", "=", "CRG-N Spirit"]])
+		self.assertFalse(row.item_filters)
+
+	def _machines_and_parts(self, key):
+		"""Spirit and Xterra machines and a Sole one, each with a BOM, and parts counted by hand:
+
+		P1 on the Spirit BOM, P2 on the Xterra BOM, P3 on the Sole BOM only, P4 on no BOM,
+		P5 on the Spirit BOM but in another Item Group, P6 on a Spirit BOM that is not the default.
+		"""
+		parts_group = make_group(f"CRP-{key} Parts")
+		other_group = make_group(f"CRP-{key} Other")
+		machine_group = make_group(f"CRP-{key} Machines")
+		spirit, xterra, sole = (make_brand(f"CRP-{key} {name}") for name in ("Spirit", "Xterra", "Sole"))
+		p = {number: f"CRP-{key}-P{number}" for number in range(1, 7)}
+		for number, code in p.items():
+			make_item(code, other_group if number == 5 else parts_group)
+		machines = {
+			"spirit": (f"CRP-{key}-MS", spirit, [p[1], p[5]]),
+			"xterra": (f"CRP-{key}-MX", xterra, [p[2]]),
+			"sole": (f"CRP-{key}-MO", sole, [p[3]]),
+		}
+		for code, brand, parts in machines.values():
+			make_item(code, machine_group, brand=brand)
+			make_bom(code, parts)
+		make_bom(machines["spirit"][0], [p[6]], default=False)
+		return {
+			"parts_group": parts_group,
+			"machine_group": machine_group,
+			"spirit": spirit,
+			"xterra": xterra,
+			"sole": sole,
+			"parts": p,
+			"machines": {name: values[0] for name, values in machines.items()},
+		}
+
+	def test_a_row_lists_only_the_items_on_the_bom_of_the_items_that_match_its_filter(self):
+		made = self._machines_and_parts("A")
+		p = made["parts"]
+		set_rows(
+			[
+				{
+					"item_groups": made["parts_group"],
+					"parent_filters": brand_filter(made["spirit"], made["xterra"]),
+				}
+			]
+		)
+
+		self.assertEqual(catalog_rule.publish_all(), Counts(published=2, unpublished=0))
+
+		self.assertEqual(website_item(p[1]), (1, 1), "on the Spirit BOM")
+		self.assertEqual(website_item(p[2]), (1, 1), "on the Xterra BOM")
+		self.assertIsNone(website_item(p[3]), "on the Sole BOM only")
+		self.assertIsNone(website_item(p[4]), "on no BOM")
+		self.assertIsNone(website_item(p[5]), "on a Spirit BOM, but not in the row's group")
+		self.assertIsNone(website_item(p[6]), "on a BOM that is not the default")
+		for machine in made["machines"].values():
+			self.assertIsNone(website_item(machine), "a machine is not a part")
+		self.assertEqual(catalog_rule.publish_all(), Counts(), "a second run changes nothing")
+
+	def test_a_parent_that_changes_brand_takes_its_parts_out_on_publish_now_and_a_part_follows_on_its_save(
+		self,
+	):
+		made = self._machines_and_parts("B")
+		p, machine = made["parts"], made["machines"]["spirit"]
+		set_rows([{"item_groups": made["parts_group"], "parent_filters": brand_filter(made["spirit"])}])
+		self.assertEqual(catalog_rule.publish_all(), Counts(published=1))
+		self.assertEqual(website_item(p[1]), (1, 1))
+
+		frappe.db.set_value("Item", machine, "brand", made["sole"])
+		item = frappe.get_doc("Item", p[1])
+		item.save()
+		self.assertEqual(website_item(p[1]), (0, 1), "the part's save takes it back out, the record stays")
+
+		frappe.db.set_value("Item", machine, "brand", made["spirit"])
+		self.assertEqual(catalog_rule.publish_all(), Counts(published=1), "and Publish now lists it again")
+		self.assertEqual(website_item(p[1]), (1, 1))
+
+	def test_a_part_added_to_a_matching_bom_is_listed_on_its_next_save(self):
+		made = self._machines_and_parts("C")
+		set_rows([{"item_groups": made["parts_group"], "parent_filters": brand_filter(made["xterra"])}])
+		catalog_rule.publish_all()
+		late = make_item("CRP-C-LATE", made["parts_group"])
+		self.assertIsNone(website_item("CRP-C-LATE"))
+
+		make_bom(made["machines"]["xterra"], [made["parts"][2], "CRP-C-LATE"])
+		late.description = "now on the BOM"
+		late.save()
+
+		self.assertEqual(website_item("CRP-C-LATE"), (1, 1))
+
+	def test_an_item_is_listed_when_any_row_takes_it(self):
+		made = self._machines_and_parts("D")
+		p, machines = made["parts"], made["machines"]
+		set_rows(
+			[
+				{
+					"title": "Parts",
+					"item_groups": made["parts_group"],
+					"parent_filters": brand_filter(made["spirit"], made["xterra"]),
+				},
+				{
+					"title": "Machines",
+					"item_groups": made["machine_group"],
+					"item_filters": json.dumps(
+						[
+							["Item", "brand", "in", [made["spirit"], made["xterra"]]],
+							["Item", "disabled", "=", 0],
+						]
+					),
+				},
+			]
+		)
+
+		self.assertEqual(catalog_rule.publish_all(), Counts(published=4))
+
+		self.assertEqual(website_item(p[1]), (1, 1))
+		self.assertEqual(website_item(p[2]), (1, 1))
+		self.assertEqual(website_item(machines["spirit"]), (1, 1))
+		self.assertEqual(website_item(machines["xterra"]), (1, 1))
+		self.assertIsNone(website_item(machines["sole"]), "a Sole machine fails the machines row")
+		self.assertIsNone(website_item(p[3]), "and its part fails the parts row")
+
+	def test_a_row_with_only_a_filter_takes_the_matching_items_of_every_group(self):
+		made = self._machines_and_parts("E")
+		set_rows([{"item_filters": brand_filter(made["sole"])}])
+
+		self.assertEqual(catalog_rule.publish_all(), Counts(published=1))
+
+		self.assertEqual(website_item(made["machines"]["sole"]), (1, 1))
+
+	def test_the_price_check_applies_to_every_row(self):
+		made = self._machines_and_parts("F")
+		p = made["parts"]
+		set_rows(
+			[
+				{
+					"item_groups": made["parts_group"],
+					"parent_filters": brand_filter(made["spirit"], made["xterra"]),
+				}
+			],
+			priced=True,
+		)
+		make_price(p[1], 3)
+
+		self.assertEqual(catalog_rule.publish_all(), Counts(published=1))
+
+		self.assertEqual(website_item(p[1]), (1, 1))
+		self.assertIsNone(website_item(p[2]), "on a matching BOM, but with no price")
 
 	def test_the_job_sends_its_counts_to_the_user(self):
 		group = make_group("CRG-K Parts")
