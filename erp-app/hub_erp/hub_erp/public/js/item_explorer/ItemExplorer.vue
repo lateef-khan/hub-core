@@ -330,7 +330,7 @@ watch(
 			props.store.focusFound = true;
 		} else if (query.isFetching.value) {
 			// wait for the rows on their way
-		} else if (hasMore.value) {
+		} else if (hasMore.value && !query.isFetchNextPageError.value) {
 			query.fetchNextPage();
 		} else if (!query.isPending.value) {
 			props.store.focusFound = false;
