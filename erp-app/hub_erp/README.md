@@ -861,9 +861,10 @@ access to BOMs, or to run the import."
    when they name more of the BOM's numbers than steps 1 and 2 do (always on a scan), beside the ones those steps found.
    An outline callout that OCR left unread, or read as a number the BOM does not have, takes the BOM number the page
    picture has in the same place. Digits set far apart (each its own shape group) that the picture reads as one BOM
-   number are joined into one callout. And when fewer than 30 % of the picture's BOM numbers sit on a small black shape
-   of their size, the shapes are not the callouts (bolt heads, or pieces of numbers drawn with lines): only the shapes
-   whose own read is the number the picture reads on them are kept, and the report counts the others.
+   number are joined into one callout. And when fewer than 30 % of the picture's BOM numbers (leaving out those at a
+   step 1 callout) sit on a small black shape of their size, the shapes are not the callouts (bolt heads, or pieces of
+   numbers drawn with lines): only the shapes whose own read is the number the picture reads on them are kept, and the
+   report counts the others.
 4. **Sideways drawings.** Many A4 drawings are drawn on their side: every number reads from bottom to top, or top to
    bottom. The page picture is read as it is and turned a quarter each way, and the turn whose read names the most BOM
    numbers is the drawing's way up: it must name at least 5 more than the page as it is, and 1.5 times as many, so a
