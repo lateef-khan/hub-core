@@ -1,0 +1,56 @@
+/* frappe-ui's tokens and utilities, under .hub-ui (tailwind.config.js). Desk has its own reset, so the few rules of
+   Tailwind's that a frappe-ui component leans on are here, and only inside the page. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.hub-ui,
+.hub-ui *,
+.hub-ui *::before,
+.hub-ui *::after {
+	box-sizing: border-box;
+	border-width: 0;
+	border-style: solid;
+	border-color: var(--outline-gray-2, #e2e2e2);
+}
+
+.hub-ui {
+	font-family: inherit;
+	line-height: 1.5;
+	-webkit-text-size-adjust: 100%;
+}
+
+.hub-ui button,
+.hub-ui input,
+.hub-ui select,
+.hub-ui textarea {
+	font: inherit;
+	letter-spacing: inherit;
+	color: inherit;
+	margin: 0;
+	background-color: transparent;
+}
+
+.hub-ui button {
+	cursor: pointer;
+	background-image: none;
+}
+
+.hub-ui :is(h1, h2, h3, h4, p, ul, ol, dl, dd, figure) {
+	margin: 0;
+}
+
+.hub-ui :is(ul, ol) {
+	list-style: none;
+	padding: 0;
+}
+
+.hub-ui :is(img, svg, canvas) {
+	display: block;
+	max-width: 100%;
+}
+
+.hub-ui a {
+	color: inherit;
+	text-decoration: inherit;
+}

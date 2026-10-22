@@ -5,6 +5,7 @@
 # braintree and more, which Frappe's environment lacks, and without them install-app stops half-way.
 # (The company image gets them from apps.json; a folder given to `start` has no other way.) The build
 # targets es2020, as the company image does: hub_erp's bundles import TanStack Query, which es2017 can not compile.
+# `bench build` also runs an app's own `build` script: hub_erp's builds its frappe-ui pages (frontend/), which needs yarn and network.
 ARG STARTER
 FROM ${STARTER}
 

@@ -1,6 +1,6 @@
 # License: MIT
-"""The Role Profile "Service Agent": the four ERPNext roles a person needs to take a customer's call and carry a
-case through.
+"""The Role Profiles "Service Agent" and "Technician". The Service Agent is the four ERPNext roles a person needs to take a
+customer's call and carry a case through.
 
 ERPNext spreads the work over four modules, and each gives its record to a different role: `Support Team` works
 Issues, `Maintenance User` works Warranty Claims, `Projects User` works Tasks (the visits) and `Stock User` reads
@@ -13,12 +13,27 @@ import frappe
 ROLE_PROFILE = "Service Agent"
 ROLES = ("Support Team", "Maintenance User", "Projects User", "Stock User")
 
+# The Role Profile "Technician": what a person needs for the phone page `my-visits`. `Projects User` works Tasks and
+# Timesheets, `Maintenance User` reads the Warranty Claim and the customer's Address and Contact, and `Stock User` reads
+# the Customer and the Serial No. It is the Service Agent without the roles that work Issues.
+TECHNICIAN_PROFILE = "Technician"
+TECHNICIAN_ROLES = ("Maintenance User", "Projects User", "Stock User")
+
 
 def make_role_profile() -> bool:
 	"""Makes the Role Profile when the site has none of that name. Returns True when it made it."""
-	if frappe.db.exists("Role Profile", ROLE_PROFILE):
+	return make_profile(ROLE_PROFILE, ROLES)
+
+
+def make_technician_profile() -> bool:
+	"""Makes the Role Profile "Technician" when the site has none of that name. Returns True when it made it."""
+	return make_profile(TECHNICIAN_PROFILE, TECHNICIAN_ROLES)
+
+
+def make_profile(name: str, roles: tuple[str, ...]) -> bool:
+	if frappe.db.exists("Role Profile", name):
 		return False
 	frappe.get_doc(
-		{"doctype": "Role Profile", "role_profile": ROLE_PROFILE, "roles": [{"role": role} for role in ROLES]}
+		{"doctype": "Role Profile", "role_profile": name, "roles": [{"role": role} for role in roles]}
 	).insert()
 	return True

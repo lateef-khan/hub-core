@@ -1,0 +1,12 @@
+// What jsdom lacks and the components use: frappe-ui measures the sliding indicator of its segmented control, and the
+// signature pad draws on a canvas. A test that looks at the drawing replaces the pen (SignaturePad.test.js).
+import { vi } from "vitest";
+
+globalThis.ResizeObserver ||= class {
+	observe() {}
+	unobserve() {}
+	disconnect() {}
+};
+
+HTMLCanvasElement.prototype.getContext = () => ({ scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), clearRect: vi.fn() });
+HTMLCanvasElement.prototype.toDataURL = () => "data:image/png;base64,iVBORw0KGgo=";

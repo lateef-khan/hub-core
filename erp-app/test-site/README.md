@@ -36,7 +36,7 @@ erp-app/test-site/test-site.sh stop mybranch
   `apps.json`), and `hub_erp` installs them, since it requires `webshop`.
 - `start` builds an image from the snapshot's code plus your folders (`pip install -e`, which also installs the
   app's own Python packages, such as the ones an app like `payments` needs; npm packages without the test tools, Frappe's asset build for
-  es2020 like the company image), copies the snapshot's database and sites folder into volumes of its own,
+  es2020 like the company image, which also runs hub_erp's `npm run build` for its frappe-ui pages), copies the snapshot's database and sites folder into volumes of its own,
   starts the containers, runs `bench install-app` for each app, then `bench migrate`. It prints the
   URL, the user and password (`Administrator` / `admin`), and the bench command.
 - `start` also installs `tesseract-ocr` in the site image (`site.Dockerfile`, as the company image does), which hub_erp's

@@ -1,0 +1,42 @@
+// License: MIT
+// Builds every page of src/pages/ (a folder with a main.js) into hub_erp/public/frontend/<page>/<page>.js and <page>.css, one
+// classic script and one stylesheet each, which the Desk page of that name loads with `frappe.require`. git ignores the output.
+// Frappe's `bench build` runs it through ../package.json "build". `node build.mjs my_visits` builds only the pages named.
+//
+// To add a page: make src/pages/<page>/main.js (see my_visits/main.js), and a Desk page that loads
+// /assets/hub_erp/frontend/<page>/<page>.js. Nothing in this file or in tailwind.config.js changes.
+import vue from "@vitejs/plugin-vue";
+import frappeui from "frappe-ui/vite";
+import { existsSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "vite";
+
+const root = dirname(fileURLToPath(import.meta.url));
+const pagesDir = join(root, "src", "pages");
+
+const all = readdirSync(pagesDir, { withFileTypes: true })
+	.filter((entry) => entry.isDirectory() && existsSync(join(pagesDir, entry.name, "main.js")))
+	.map((entry) => entry.name);
+const wanted = process.argv.slice(2);
+const unknown = wanted.filter((name) => !all.includes(name));
+if (unknown.length) throw new Error(`No page ${unknown.join(", ")} in src/pages/ (it has ${all.join(", ")}).`);
+
+// One build for each page: a classic script has one entry.
+for (const page of wanted.length ? wanted : all) {
+	await build({
+		root,
+		configFile: false,
+		plugins: [
+			// Only what a Desk page needs: no dev proxy, no Jinja boot data, no build config of a standalone frontend.
+			frappeui({ frappeProxy: false, jinjaBootData: false, buildConfig: false, codeLanguages: true }),
+			vue(),
+		],
+		define: { "process.env.NODE_ENV": '"production"' },
+		build: {
+			outDir: join(root, "..", "hub_erp", "public", "frontend", page),
+			emptyOutDir: true,
+			lib: { entry: join(pagesDir, page, "main.js"), formats: ["iife"], name: `hubErp_${page}`, fileName: () => `${page}.js`, cssFileName: page },
+		},
+	});
+}

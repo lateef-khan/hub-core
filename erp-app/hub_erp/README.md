@@ -46,6 +46,7 @@ copies it from a files-only image at build time.
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, six shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
+| `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
 | `navigation/` | Where the screens are: `apply_navigation` (every install and migrate) writes each Hub ERP screen as a row in the site's layer of the ERPNext sidebar that holds that kind of work, Stock, Quality or Setup (see "Where the screens are") |
@@ -2273,6 +2274,87 @@ tells the truth. No ERPNext field is hidden or changed.
 scripts are checked with vitest (`public/js/__tests__/`, run through `node:vm`, so a test reads the file that ships; `npm test`). `service/__tests__/test_live_case_screen.py`
 and `service/agent_access/__tests__/test_live.py` check the call, the Issue that resolves, the visit address and the self-approving Workflow on a test site.
 
+## Service: the phone page
+
+The technician's page for a phone: "My visits" (today's list) and "One visit" (Call, Navigate, the unit, the problem, the parts, a
+timer, the signature and one Complete visit button). It is a Desk Page, `/desk/my-visits` and `/desk/my-visits/<task>`, so it sits inside
+Desk's own frame and head, and it has no data of its own. It reads and writes the Task's fields with the signed-in person's rights, so the
+claim and its Issue close by the hooks of "Service: the visit".
+
+- **The look.** Built with **frappe-ui** (Button, Badge, Alert, TextInput, Textarea, TabButtons, Skeleton), in Desk's Espresso tokens; the
+  setup is shared with the other frappe-ui pages (see "The frappe-ui pages").
+- **List** (`phone_visit.my_visits`): the open Tasks that serve a Warranty Claim or a Maintenance Schedule row and are assigned to the
+  caller (ERPNext's ToDo), in groups: Today, Earlier, Later, No day planned. Each card has the time window (only the day when the start
+  is midnight with no end, as a Maintenance Schedule's visit is), the customer, the address on one line, the unit, and two chips for the claim's Parts and Labor coverage (what the claim says; a visit with no claim has no
+  chip). A tap opens the visit; the link is a real address, so a long press opens it in a tab.
+- **Visit** (`phone_visit.get_visit`): the customer's name and phone (**Call**, a `tel:` link), the address and **Navigate**, a plain
+  Google Maps directions link built from the address (no key, no embedded map), the unit and its coverage, the problem (the claim's
+  complaint, else the Task's description, as text), and the claim's Parts rows with their Add or Remove and Covered or Billed. The parts are
+  read-only here: they are added on the claim. A visit that is done opens read-only.
+- **Timer.** *Start timer* calls `start_visit`: an Open visit becomes Working, and so its claim Work In Progress. The phone counts and
+  keeps its start in the browser's storage, so a reload or a sleeping phone loses nothing. *Stop timer* calls `log_time` with the server's
+  start; the server takes its own end, so the Timesheet never mixes the phone's clock with the server's. It writes one row on the Task
+  (billable by `visits.default_billable`) into the caller's draft Timesheet of that visit, or a new one; a day of stops and starts is one
+  Timesheet. One timer is at most 24 hours: a longer one is refused and not billed. When a stop fails, the page offers *Discard timer*,
+  which clears the phone's timer and writes nothing (the time is then added on the Task form); a done visit with a running timer
+  shows *Discard timer* in place of *Stop timer*.
+- **Complete visit** (`phone_visit.complete_visit`): the technician chooses *Done* (Fully Completed) or *Needs another visit* (Partially
+  Completed), writes Work Done, the name of who signed, and draws the signature on a canvas. The call sets the Task Completed with those
+  fields, as the Desk form does, and `visits.on_task_update` and `claims.resolve_issue_of` do the rest. A running timer is written
+  to the Timesheet first; when that fails, the visit is not completed. The signature is a PNG data URL, as the Signature field keeps it, and is refused when it is anything else
+  or larger than 400 kB.
+- **Rights.** The calls use the caller's rights: they need read on the Task to list or open a visit, write to start or complete it, and
+  create on Timesheet to log time. The customer's phone and the address come from `customer_summary.contact_of` and the Address, and
+  are left out when the caller may not read them (the page then says so). The page's roles are Projects User, Maintenance User
+  and System Manager.
+- **Role Profile "Technician"** (made once, with the Service Agent; the company edits or deletes it): Maintenance User, Projects User
+  and Stock User. Projects User works Tasks and Timesheets, Maintenance User reads the claim, the Address and the Contact, and Stock User
+  reads the Customer and the Serial No. A site that already made the Service Desk gets the profile on its next migrate.
+- **Menu.** A row "My visits" in Quality, Maintenance, beside RMA (see "Where the screens are").
+
+**Build.** See "The frappe-ui pages (`frontend/`)" below.
+
+**Checking it.** `service/__tests__/test_phone_visit.py` checks the logic with Frappe mocked, and `frontend/src/**/*.test.js` the screens.
+`service/__tests__/test_live_phone_visit.py` checks the calls on a test site as a person with only the Technician roles: the list and
+its groups, the visit, the refusals, the timer's Timesheet row and its billable default, and a completed visit that closes the claim and
+resolves the Issue: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_phone_visit`.
+
+## The frappe-ui pages (`frontend/`)
+
+Desk pages that are built with frappe-ui share one project, `frontend/`: its own npm package (Vue, frappe-ui, Tailwind 3, Vite;
+`package-lock.json`), with one folder for each page in `src/pages/` and what they share in `src/shared/`. The technician's phone
+page (`src/pages/my_visits/`, see "Service: the phone page") is the first.
+
+| Where | Is |
+| --- | --- |
+| `src/pages/<page>/main.js` | The page's entry: it puts `window.hub_erp.<page>.mount(host, options)` on the window, with `mountPage(App, host, options)` |
+| `src/pages/<page>/` | The page's own components, helpers and tests (`*.test.js`) |
+| `src/shared/mount.js` | `mountPage`: gives the element the class `hub-ui`, provides what Desk gives the app (`host.js`), points frappe-ui's overlays at the element, and returns `show(route)` and `destroy` |
+| `src/shared/host.js`, `i18n.js` | What the app asks Desk for (`call`, `open`, `user`, `storage`, `go`, `now`), and Desk's `__` |
+| `src/shared/style.css` | The few rules of Tailwind's reset that a frappe-ui component leans on, inside `.hub-ui` |
+| `src/shared/test-setup.js`, `test-support.js` | What jsdom lacks, and fakes of Desk's side for component tests |
+| `tailwind.config.js`, `build.mjs` | The one Tailwind and Vite setup. Nothing in them names a page |
+
+- **The look.** frappe-ui's colors, type and radii are the Espresso tokens Desk shares. Desk has Bootstrap's styles, so Tailwind's
+  reset is not used, every utility is written under `.hub-ui`, and frappe-ui's overlays (a Select's list, a Dialog) teleport inside
+  the page's element (frappe-ui's portal target) and not to `body`. `container` and `prose`, class names Desk may use, are not generated.
+  No shop theme, no custom colors.
+- **Add a page.** Make `src/pages/<page>/main.js` (copy `my_visits/main.js`) and its components. Make the Desk page
+  (`hub_erp/hub_erp/page/<page>/`), whose script loads `/assets/hub_erp/frontend/<page>/<page>.css` and `.js` with `frappe.require`
+  (Frappe adds the version for the cache) and calls `hub_erp.<page>.mount(element, {call, open, user, ...})`, then
+  `show(frappe.get_route().slice(1))` on each `on_page_show`. Its calls are whitelisted functions in Python. `build.mjs` finds the page
+  by its folder, and the tests by their names.
+- **Build.** `node build.mjs` (`npm run build` here) builds each page to `hub_erp/public/frontend/<page>/<page>.js` and `.css`, one classic
+  script and one stylesheet; git ignores them. `node build.mjs <page>` builds one. Frappe's `bench build --app hub_erp` runs `yarn build`
+  of an app that has a `build` script, after its own bundles, and the app's `package.json` has one: `npm --prefix frontend ci
+  --include=dev && npm --prefix frontend run build`. Both image builds already run `bench build --app hub_erp` (the ops kit's
+  Dockerfile and `erp-app/test-site/site.Dockerfile`), so they need nothing new, but the build needs network, `yarn` (frappe_docker's image has
+  it) and Node 20.19 or newer. Without `node_modules` in the app, Frappe runs `yarn install --frozen-lockfile` first and fails: run the app's
+  `npm ci` as the image does. CI runs the tests (`npm ci && npm test` in `frontend/`, Vitest, jsdom and Vue Test Utils) and the build.
+- **`@framework/ui`.** Frappe v16's own `apps/frappe/ui` is not used so far: it is a Vite-host package that builds on frappe-ui and pulls in
+  its own dependencies (leaflet, cropperjs, vue-flow, CodeMirror), and none of its components (Link, FormLayout, Grid, ActivityTimeline,
+  Composer) was on the first page. A page that needs one adds it to this project, with the dependencies it asks for.
+
 ## Run the front door
 
 Each function is `bench --site <site> execute hub_erp.front_door.<module>.<function>`. A failure prints
@@ -2382,7 +2464,8 @@ RUN ls -1 apps > sites/apps.txt \
 ```
 
 The `npm ci` line and `ESBUILD_TARGET=es2020` are for the Item Explorer page's grid (see "Item Explorer"): without
-them the bundle does not build. The ops kit's image Dockerfile has both.
+them the bundle does not build. The ops kit's image Dockerfile has both. The same `bench build --app hub_erp` also builds the
+phone page (see "Service: the phone page"): `yarn` and network must be there, as they are in frappe_docker's image.
 
 Build it with the version:
 
@@ -2432,7 +2515,8 @@ python -m venv .venv && .venv/bin/pip install -e ".[test]"
 
 They prove the logic. They do not prove Frappe accepts the values; for that, install the app on a
 site. Format with tabs: `ruff format` and `ruff check` read `pyproject.toml`. CI runs the tests and
-ruff, the JavaScript tests, the machine filter's browser check (see "Machine filter"), and builds the files image.
+ruff, the JavaScript tests (`npm test` here, and `npm ci && npm test` in `frontend/` for the phone page), the machine filter's browser
+check (see "Machine filter"), builds the files image, and builds the phone page (`npm run build`).
 
 ## Layout
 
@@ -2441,6 +2525,7 @@ erp-app/
   Dockerfile                  the files image (ghcr.io/lateef-khan/hub-erp)
   hub_erp/                    the app (pyproject.toml, this README)
     package.json  .npmrc      the Desk bundles' npm packages (TanStack) and the JavaScript tests (Vitest)
+    frontend/                 the frappe-ui pages: one Vite project, a folder for each page in src/pages/, built by `npm run build` (see "The frappe-ui pages")
     browser-check/            the shop machine filter in headless Chrome, against Webshop's script (`npm run check:shop`)
     conftest.py               puts a mock in place of frappe when it is not installed
     hub_erp/                  the Python package
