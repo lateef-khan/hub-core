@@ -16,7 +16,7 @@ made from the claim's part rows and its visits' time.
   adds the billable, unbilled time of its visits' submitted Timesheets: the Sales Invoice's own `timesheets` table
   and one labor line of the Labor Item in Support Settings. ERPNext marks the Timesheets Billed when it is submitted.
 - "Receive removed parts" (`receive_removed_parts`) makes one draft Stock Entry that takes each Remove part into the
-  Defective Parts Warehouse, at zero value.
+  row's warehouse, else the Defective Parts Warehouse, at zero value.
 - `billing_summary` is what the form shows under the parts: what the claim costs the warranty and what the customer
   pays, and which buttons have work to do.
 
