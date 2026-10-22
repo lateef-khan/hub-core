@@ -132,8 +132,14 @@ function sync_editor(frm, callouts) {
 	if (!live) return;
 	const rows = frm.doc.hotspots || [];
 	const { spotsFromRows, planRows } = hub_erp.exploded_view.rows;
-	const plan = planRows(rows, live.rowOf, live.editor.store.get());
-	if (plan.add.length || plan.update.length || plan.remove.length) {
+	const spots = live.editor.store.get();
+	const plan = planRows(rows, live.rowOf, spots);
+	const anchorsOf = new Map(spotsFromRows(rows).map((spot) => [spot.key, JSON.stringify(spot.anchors)]));
+	const anchorsMoved = spots.some((spot) => {
+		const name = live.rowOf.get(spot.key);
+		return anchorsOf.has(name) && anchorsOf.get(name) !== JSON.stringify(spot.anchors);
+	});
+	if (plan.add.length || plan.update.length || plan.remove.length || anchorsMoved) {
 		live.rowOf = new Map(rows.map((row) => [row.name, row.name]));
 		live.editor.reset(spotsFromRows(rows), callouts);
 	} else if (callouts) {
