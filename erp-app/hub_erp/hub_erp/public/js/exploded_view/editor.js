@@ -156,7 +156,7 @@ export function createEditor({ spots, callouts, onChange, save }) {
 			h("div", { class: "ev-eyebrow" }, t("Add a callout")),
 			h("div", { class: "ev-name" }, armed ? t("Callout {0}", armed) : t("Place a callout")),
 			h("div", { class: "ev-desc" }, t("Click the drawing where the number is, or drag a box around it. Esc to stop.")),
-			h("div", { class: "ev-actions" }, h("button", { type: "button", class: "ev-secondary", onclick: () => setMode("select") }, t("Cancel"))),
+			h("div", { class: "ev-actions" }, h("button", { type: "button", class: "btn btn-default btn-sm", onclick: () => setMode("select") }, t("Cancel"))),
 		];
 	}
 
@@ -178,22 +178,22 @@ export function createEditor({ spots, callouts, onChange, save }) {
 					h(
 						"div",
 						{ class: "ev-chips" },
-						unused.slice(0, LISTED).map((number) => h("button", { type: "button", class: "ev-chip", title: t("Place callout {0}", number), onclick: () => setMode("add", number) }, number)),
+						unused.slice(0, LISTED).map((number) => h("button", { type: "button", class: "btn btn-default btn-xs", title: t("Place callout {0}", number), onclick: () => setMode("add", number) }, number)),
 						unused.length > LISTED && h("span", { class: "ev-more" }, t("and {0} more", unused.length - LISTED))
 					)
 				),
 			h(
 				"div",
 				{ class: "ev-actions" },
-				h("button", { type: "button", class: "ev-primary", onclick: () => setMode("add") }, t("Add a callout")),
-				store.get().some(toCheck) && h("button", { type: "button", class: "ev-secondary", onclick: nextUnchecked }, t("Next unchecked"))
+				h("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => setMode("add") }, t("Add a callout")),
+				store.get().some(toCheck) && h("button", { type: "button", class: "btn btn-default btn-sm", onclick: nextUnchecked }, t("Next unchecked"))
 			),
 		];
 	}
 
 	function selectedPanel(spot) {
 		panelKey = spot.key;
-		const number = h("input", { type: "text", class: "ev-field", autocomplete: "off", spellcheck: "false" });
+		const number = h("input", { type: "text", class: "form-control input-sm", autocomplete: "off", spellcheck: "false" });
 		number.addEventListener("change", () => setNumber(number.value));
 		number.addEventListener("keydown", (event) => {
 			if (event.key === "Enter") {
@@ -208,7 +208,7 @@ export function createEditor({ spots, callouts, onChange, save }) {
 		});
 		const box = {};
 		const boxFields = ["x", "y", "w", "h"].map((name) => {
-			const input = h("input", { type: "number", class: "ev-field", step: "0.1", min: "0" });
+			const input = h("input", { type: "number", class: "form-control input-sm", step: "0.1", min: "0" });
 			input.addEventListener("change", () => {
 				const value = Number(input.value);
 				if (input.value.trim() !== "" && Number.isFinite(value)) setBox({ [name]: value });
@@ -231,8 +231,8 @@ export function createEditor({ spots, callouts, onChange, save }) {
 			h(
 				"div",
 				{ class: "ev-actions" },
-				h("button", { type: "button", class: "ev-secondary ev-danger", onclick: remove }, t("Delete callout")),
-				h("button", { type: "button", class: "ev-secondary", onclick: () => api.select(null) }, t("Whole drawing"))
+				h("button", { type: "button", class: "btn btn-danger btn-sm", onclick: remove }, t("Delete callout")),
+				h("button", { type: "button", class: "btn btn-default btn-sm", onclick: () => api.select(null) }, t("Whole drawing"))
 			),
 			fields.source,
 		];
@@ -268,17 +268,19 @@ export function createEditor({ spots, callouts, onChange, save }) {
 	function syncTools() {
 		if (!buttons) return;
 		buttons.add.setAttribute("aria-pressed", String(mode === "add"));
+		buttons.add.classList.toggle("btn-primary", mode === "add");
+		buttons.add.classList.toggle("btn-default", mode !== "add");
 		buttons.undo.disabled = !store.canUndo();
 		buttons.redo.disabled = !store.canRedo();
 	}
 
 	function makeTools() {
-		const tool = (label, onclick, extra = {}) => h("button", { type: "button", class: "ev-tool ev-tool-text", title: label, onclick, ...extra }, label);
+		const tool = (label, onclick, extra = {}) => h("button", { type: "button", class: "btn btn-default btn-sm", title: label, onclick, ...extra }, label);
 		buttons = {
 			add: tool(t("Add callout"), () => setMode(mode === "add" ? "select" : "add"), { "aria-pressed": "false" }),
 			undo: tool(t("Undo"), () => store.undo(), { title: t("Undo (Ctrl+Z)") }),
 			redo: tool(t("Redo"), () => store.redo(), { title: t("Redo (Ctrl+Shift+Z)") }),
-			save: tool(t("Save"), () => save?.(), { class: "ev-tool ev-tool-text ev-tool-primary", title: t("Save the record (Ctrl+S)") }),
+			save: tool(t("Save"), () => save?.(), { class: "btn btn-primary btn-sm", title: t("Save the record (Ctrl+S)") }),
 		};
 		api.toolbar.prepend(buttons.add, buttons.undo, buttons.redo, buttons.save);
 	}

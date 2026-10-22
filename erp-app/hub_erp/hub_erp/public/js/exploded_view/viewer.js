@@ -84,9 +84,12 @@ export function mountViewer(host, options) {
 		side
 	);
 	host.replaceChildren(root);
+	// The page's shape, for a style that sizes the stage to it (the form's editor).
+	const shape = () => root.style.setProperty("--ev-aspect", `${page.width} / ${page.height}`);
 
 	// ---- the camera ----
 	let page = { width: view.page_width, height: view.page_height };
+	shape();
 	let box = { width: 0, height: 0 };
 	let camera = { cx: page.width / 2, cy: page.height / 2, k: 1 };
 	let drawing = null;
@@ -596,6 +599,7 @@ export function mountViewer(host, options) {
 			drawing = opened;
 			// The world is the record's page in points; the motion picture is scaled to it.
 			page = { width: opened.width, height: opened.height };
+			shape();
 			opened.motionScale = opened.motion.width / opened.width;
 			Object.assign(opened.motion.style, { width: `${opened.width}px`, height: `${opened.height}px` });
 			opened.motion.className = "ev-motion";

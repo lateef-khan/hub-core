@@ -397,28 +397,18 @@
 	margin-top: 8px;
 }
 
-/* The hotspot editor (editor.js), in the Desk form. Same theme variables as the viewer. */
+/* The hotspot editor (editor.js), in the Desk form. Its buttons and inputs are Desk's own (btn, form-control); this is only
+   what the editor draws on the drawing and how the pane is sized. In the form the pane takes the shape of the page, so the whole
+   drawing fills it from the top (--ev-aspect is the page's width over its height, set by the viewer). */
 .ev-host-form .ev-viewer {
-	--ev-height: max(520px, calc(100dvh - 260px));
+	height: auto;
+	min-height: 360px;
 }
-.ev-tool.ev-tool-text {
-	width: auto;
-	padding: 0 12px;
-	font-size: var(--text-md, 0.9rem);
-	white-space: nowrap;
-}
-.ev-tool[aria-pressed="true"],
-.ev-tool.ev-tool-primary {
-	color: var(--neutral);
-	background: var(--btn-primary);
-	border-color: var(--btn-primary);
-}
-.ev-tool:disabled {
-	opacity: 0.45;
-	cursor: default;
-}
-.ev-tool:disabled:hover {
-	border-color: var(--border-color);
+.ev-host-form .ev-stage {
+	flex: none;
+	aspect-ratio: var(--ev-aspect, 4 / 3);
+	max-height: max(360px, calc(100dvh - 240px));
+	min-height: 240px;
 }
 .ev-stage.editable .ev-hit {
 	cursor: move;
@@ -470,21 +460,6 @@
 	font-weight: 600;
 	color: var(--text-muted);
 }
-.ev-field {
-	width: 100%;
-	height: 34px;
-	padding: 0 10px;
-	font-size: var(--text-md, 0.9rem);
-	font-weight: 400;
-	color: var(--text-color);
-	background: var(--control-bg);
-	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius-md);
-}
-.ev-field:focus {
-	border-color: var(--primary);
-	outline: none;
-}
 .ev-box {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
@@ -509,9 +484,6 @@
 .ev-bad {
 	color: var(--red-500);
 }
-.ev-danger {
-	color: var(--red-500);
-}
 .ev-unused {
 	display: flex;
 	flex-direction: column;
@@ -523,21 +495,6 @@
 	gap: 6px;
 	max-height: 140px;
 	overflow-y: auto;
-}
-.ev-chip {
-	padding: 3px 10px;
-	font-size: var(--text-xs, 0.75rem);
-	font-weight: 600;
-	color: var(--text-color);
-	background: var(--fg-color);
-	border: 1px solid var(--border-color);
-	border-radius: 999px;
-	cursor: pointer;
-}
-.ev-chip:hover,
-.ev-chip:focus-visible {
-	border-color: var(--primary);
-	outline: none;
 }
 .ev-more {
 	align-self: center;

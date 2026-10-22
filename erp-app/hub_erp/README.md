@@ -835,6 +835,11 @@ by its box). Colours on the drawing: a dashed box is not checked yet, red is a n
 cannot be saved (the field is required). The side panel with nothing selected counts the callouts, the unchecked ones, the numbers not on the BOM, and
 lists the BOM numbers that no callout has.
 
+**Look.** The editor adds no look of its own. Its buttons are Desk's (`btn btn-default btn-sm`, `btn-primary` for Save and for the Add tool
+while it is on, `btn-danger` for Delete callout), its inputs are `form-control input-sm`, and the corners are Frappe 16's `--radius-lg` (pane and
+side panel), `--radius` and `--radius-sm`. In the form the pane takes the shape of the page (`--ev-aspect`, the page's width over its
+height, which the viewer sets), so the whole drawing fills it from the top on open, up to the height of the window.
+
 **The code** is in `public/js/exploded_view/`. The geometry is `boxes.js` (move, resize, draw, the handle under a point; every box stays on
 the page, with hundredths of a point), the callouts and their undo are `store.js`, how a number meets the BOM is `callouts.js`, and how the
 editor's callouts become the form's rows is `rows.js` (`planRows` says which rows to add, change and remove). They have no DOM and are tested with
