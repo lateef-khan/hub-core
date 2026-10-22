@@ -1,0 +1,15 @@
+<h1 class="email-title">{{ _("Thank you for your order") }}</h1>
+<div class="email-body">
+	<p>{{ _("We have your order {0}.").format(order) }}</p>
+	<p>{{ _("Use this link to see the order, or to pay it again if a payment did not go through. It needs no password.") }}
+		{% if days == 1 %}{{ _("The link works for 1 day.") }}{% else %}{{ _("The link works for {0} days.").format(days) }}{% endif %}</p>
+	<div class="email-action">
+		<a class="email-btn email-btn-primary" href="{{ link }}">{{ _("See your order") }}</a>
+	</div>
+	<div class="email-copy">
+		<p>{{ _("Or copy and paste:") }}</p>
+		<a href="{{ link }}">{{ link }}</a>
+	</div>
+	<p class="email-ignore">{{ _("Keep this email private. Anyone who has the link can see your order.") }}</p>
+	<p class="email-ignore">{{ _("If you did not place this order, you can ignore this email.") }}</p>
+</div>

@@ -8,9 +8,9 @@
 - System Settings: "Login with email link" is on (Frappe ships it on), so a customer signs in with a link and
   needs no password.
 
-There is no guest checkout and no setting for it to turn on: Webshop sends a guest who adds to the cart or
-checks out to the login page (webshop/public/js/shopping_cart.js:81-87), unless Webshop Settings, "Redirect on
-Action" names another page.
+Guest checkout (shop/guest/) is a field on Webshop Settings that is on until someone unticks it, so it needs no
+default here. Without it Webshop sends a guest who adds to the cart to the login page
+(webshop/public/js/shopping_cart.js:81-87), unless Webshop Settings, "Redirect on Action" names another page.
 
 Each default is the site's to change afterwards. A site default records that a group was applied, so a later run
 never writes the group again: a person who turns sign-ups off, or ticks a menu row back on, keeps that.

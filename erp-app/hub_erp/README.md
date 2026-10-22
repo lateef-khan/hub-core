@@ -195,12 +195,66 @@ branches). A site that had `hub_erp` before the image brought Webshop gets it fr
 service (`install-app webshop`). `hooks.py` runs `shop.apply.apply_shop` as `after_install` and `after_migrate`
 (and as a site setup step, after the purchasing defaults). It does nothing on a site without Webshop.
 
-Customers have accounts and sign in with an email link. There is **no guest checkout**, and nothing here
-turns it on or off: Webshop sends a guest who adds to the cart to the login page
-(`webshop/public/js/shopping_cart.js:81-87`) unless Webshop Settings, "Redirect on Action" names another page.
+Customers have accounts and sign in with an email link, and a visitor can also check out as a guest (see
+[Guest checkout](#guest-checkout)).
 Tax and shipping are ERPNext's Tax Rules and Shipping Rules, and the payment gateway is a Payment Gateway
 Account (PayPal Settings, Stripe Settings) that the company sets up. This app holds none of those, and no
 gateway keys.
+
+### Guest checkout (`shop/guest/`)
+
+A visitor adds to the cart and pays with an email, a name, a phone and an address, with no password. Webshop has no
+guest checkout of its own (it sends a guest to the login page), and no free one exists for Frappe, so this is it.
+The research is in the task notes; the decision is [ADR 0013](../../docs/adr/0013-guest-checkout-is-a-throwaway-shopper-user.md).
+
+How it works, in the order the guest meets it:
+
+1. **A guest adds to the cart.** `public/js/guest_checkout.js` calls `shopper.start`, the one guest-callable method
+   that makes records. It makes a **shopper**: a Website User with a random address at `guest.invalid`, the Customer
+   role, and the Customer and Contact that Webshop's own `get_party` makes, in the guest Customer Group. The browser
+   is signed in as it, the page reloads and the item is added. From here the cart, the order page, the Pay button
+   and the payment run as for any signed-in customer, so the two v16 payment fixes (`shop/payment.py`) and whichever
+   Payment Gateway Account Webshop Settings names apply unchanged. No gateway is named in this app.
+2. **Your details** (`details.py`). The cart page shows a card for the email, name, phone, optional company and the
+   shipping (and billing) address. It writes them on the shopper's own Customer (`hub_erp_guest_email`), its
+   Contact, and two Addresses, and sets them on the cart. **Nothing the guest types is looked up against an
+   existing Customer, Contact or User**, so a stranger who types a dealer's email gets the guest price list and
+   cannot see or change anything of the dealer's. An order from such an email stays on its own guest Customer.
+3. **Place Order** (`checkout.py`, an override of Webshop's `place_order`). Signed-in customers get Webshop's method
+   unchanged. A shopper's order also gets the guest's email as its contact email (so the Payment Request and the
+   gateway see a real payer), a User for that email (no password, no welcome mail, so the email link works later), and
+   an email with the order and its link. The page then goes straight to the Pay step in the same session: paying
+   never depends on opening an email.
+4. **Later** (`order_link.py`). The order page and the email carry `/guest-order?order=...&exp=...&_signature=...`,
+   signed with Frappe's `get_signed_params` (HMAC-SHA512 with the site secret), and it expires after the number of days
+   in Webshop Settings (60). The link signs no one in. A guest sees that one order, read-only (status, items,
+   totals), and a Pay button while the order is unpaid and Webshop Settings has checkout on. The Pay button posts
+   to `shop/payment.py` `pay_guest_order`, which checks the signature again and makes the Payment Request for that
+   order only; after the payment the gateway comes back to the link. Someone signed in who may read the order goes
+   to its order page. Someone signed in who may not stays signed in and is asked to sign out first, so a link from a
+   stranger cannot swap their session. A bad, altered or expired link, or a signature for another order, says
+   "invalid or has expired". The link is a bearer secret: anyone who holds it sees and can pay that one order, and
+   nothing else of that guest or of any other customer.
+5. **Sign in later** (`claim.py`). When someone signs in with the email link (the proof of the mailbox), the guest
+   Customers that carry their email get them as a Portal User, so Webshop shows the guest orders in their account.
+   The Customers are not merged.
+6. **Clean-up** (`cleanup.py`, `daily`). A shopper older than 7 days with no order, no submitted Quotation, no Payment
+   Request and a cart that has not changed is deleted with its cart, Addresses, Contact and Customer. The job reads
+   past the shoppers it keeps, so shoppers that ordered never stop it; it deletes at most 200 a run.
+
+Settings, on Webshop Settings (a "Guest checkout" section made on install and migrate; the box is on until someone
+unticks it): **Allow Guest Checkout**, **Guest Customer Group** (empty keeps Webshop's Default Customer Group) and
+**Guest Order Link Valid (Days)**. With the box off, or with Webshop off, a guest gets Webshop's login page.
+
+Abuse limits, all Frappe's own: `shopper.start` 30 an hour per IP address, a guest's order 20 an hour per IP address
+and 3 an hour per email, and Frappe's cap on new Users (`throttle_user_limit` in the site config, 60 an hour by
+default). Past that cap a guest is sent to the login page; raise the number in the site config if the shop gets more
+new guests an hour. The IP limits trust the address Frappe reads from the proxy's `X-Forwarded-For`, so the proxy must
+set it to the real client address; the cap on new Users does not depend on it. There is no captcha. The guest's email
+gets one mail per order, at most 3 an hour.
+
+Known edges: an unpaid guest order is a Sales Order like any other unpaid Webshop order, and nothing here cancels it.
+The new Customer of each guest session is not merged with the guest's earlier ones; merge them in Desk if you want one.
 
 ### Site defaults of the shop (`shop/defaults.py`)
 
@@ -255,8 +309,9 @@ sent upstream: the captain decided the shop's payment code stays in Hub Core.
    (`override_whitelisted_methods`). A user who passes ERPNext's two checks gets ERPNext's method with all
    their arguments. Anyone else gets a Payment Request only for a Sales Order or Sales Invoice that the portal
    rule lets them read, made with raised rights, with these arguments and no others: `dt`, `dn`,
-   `submit_doc=1`, `order_type="Shopping Cart"`. A Purchase Order, which a supplier can read through the same
-   rule, is refused.
+   `submit_doc=1`, `order_type="Shopping Cart"`, and `recipient_id` from the order's contact email (not from the
+   caller; without it the gateway gets "Administrator" as the payer). A Purchase Order, which a supplier can read
+   through the same rule, is refused.
 2. **A paid order stays unpaid.** The gateway page calls the Payment Request's `on_payment_authorized` in the
    customer's session (`payments/templates/pages/stripe_checkout.py:71-85`, `make_payment`). Webshop's override
    calls `set_as_paid()` (`webshop/webshop/doctype/override_doctype/payment_request.py:39`), which makes a

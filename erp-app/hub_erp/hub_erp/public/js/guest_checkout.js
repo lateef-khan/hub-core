@@ -1,0 +1,290 @@
+// License: MIT
+// Guest checkout in the shop (hub_erp/shop/guest/). Webshop sends a guest who adds to the cart to the login page
+// (webshop/public/js/shopping_cart.js:81, 114 and 197). Here a guest's first add to the cart signs the browser in as a
+// throwaway shopper (`shopper.start`), reloads, and adds the item again. From then on every page is a signed-in
+// customer's, and Webshop's own cart, order and Pay pages do the rest.
+//
+// Three pages get one addition for a shopper (a user at @guest.invalid):
+//   /cart        a "Your details" card with the email, name, phone and addresses, in place of Webshop's address
+//                pickers until it is saved; "Place Order" then goes straight to the Pay step in this session.
+//   /orders/<x>  the signed link that opens the order later with no password.
+// Nobody else sees any of it, and a site with guest checkout off keeps Webshop's login redirect.
+(function () {
+	const SUFFIX = "@guest.invalid";
+	const PENDING = "hub_erp_guest_pending_add";
+	const API = "hub_erp.shop.guest.";
+	const HIDING = "hub-guest-details-missing";
+	const PAY =
+		"/api/method/erpnext.accounts.doctype.payment_request.payment_request.make_payment_request";
+
+	const user = () => (frappe.session && frappe.session.user) || "Guest";
+	const isGuest = () => user() === "Guest";
+	const isShopper = () => user().toLowerCase().endsWith(SUFFIX);
+	const cart = () => frappe.provide("webshop.webshop.shopping_cart");
+
+	function start() {
+		// A refusal (guest checkout off, too many requests) is "not started": the page does what Webshop does.
+		return frappe
+			.call({ type: "POST", method: API + "shopper.start", error: () => {} })
+			.then((r) => Boolean(r && r.message && r.message.started))
+			.catch(() => false);
+	}
+
+	// Webshop's `update_cart` sends a guest to the login page. For a guest, start a shopper session, keep the
+	// item, reload as the shopper and add it then. When guest checkout is off, Webshop's own method runs.
+	function patchUpdateCart() {
+		const shopping_cart = cart();
+		const original = shopping_cart.update_cart;
+		if (!original || original.hubGuest) return;
+		const patched = function (opts) {
+			if (!isGuest()) return original.call(this, opts);
+			return start().then((started) => {
+				if (!started) return original.call(this, opts);
+				sessionStorage.setItem(
+					PENDING,
+					JSON.stringify({
+						item_code: opts.item_code,
+						qty: opts.qty,
+						additional_notes: opts.additional_notes,
+					})
+				);
+				window.location.reload();
+			});
+		};
+		patched.hubGuest = true;
+		shopping_cart.update_cart = patched;
+	}
+
+	function replayPendingAdd() {
+		const pending = sessionStorage.getItem(PENDING);
+		if (!pending || !isShopper()) return;
+		sessionStorage.removeItem(PENDING);
+		cart().update_cart({ ...JSON.parse(pending), callback: () => window.location.reload() });
+	}
+
+	// The product list's button decides on its own that a guest goes to the login page. A capturing listener
+	// runs first and hands the click to `update_cart`.
+	document.addEventListener(
+		"click",
+		(event) => {
+			const button = event.target.closest && event.target.closest(".btn-add-to-cart-list");
+			if (!button || !isGuest()) return;
+			event.preventDefault();
+			event.stopPropagation();
+			button.disabled = true;
+			cart().update_cart({ item_code: button.dataset.itemCode, qty: 1 });
+		},
+		true
+	);
+
+	patchUpdateCart();
+
+	// ---- /cart ------------------------------------------------------------------------------------------
+
+	function field(name, label, type, extra) {
+		const $group = $('<div class="form-group mb-2"></div>');
+		$("<label class='small mb-1'></label>").text(label).appendTo($group);
+		$("<input class='form-control' />")
+			.attr({ name, type: type || "text", ...(extra || {}) })
+			.appendTo($group);
+		return $group;
+	}
+
+	function placeFields(prefix, countries, country) {
+		const $box = $("<div></div>").attr("data-place", prefix);
+		$box.append(field(prefix + "_line1", __("Address Line 1"), "text", { autocomplete: prefix + " address-line1" }));
+		$box.append(field(prefix + "_line2", __("Address Line 2"), "text", { autocomplete: prefix + " address-line2" }));
+		$box.append(field(prefix + "_city", __("City/Town"), "text", { autocomplete: prefix + " address-level2" }));
+		$box.append(field(prefix + "_state", __("State"), "text", { autocomplete: prefix + " address-level1" }));
+		$box.append(field(prefix + "_pincode", __("Postal Code"), "text", { autocomplete: prefix + " postal-code" }));
+		const $country = $("<select class='form-control' name='" + prefix + "_country'></select>");
+		countries.forEach((name) => $("<option></option>").val(name).text(name).appendTo($country));
+		if (country) $country.val(country);
+		$("<div class='form-group mb-2'></div>")
+			.append($("<label class='small mb-1'></label>").text(__("Country")))
+			.append($country)
+			.appendTo($box);
+		return $box;
+	}
+
+	function readPlace($card, prefix) {
+		const value = (key) => ($card.find("[name='" + prefix + "_" + key + "']").val() || "").trim();
+		return {
+			line1: value("line1"),
+			line2: value("line2"),
+			city: value("city"),
+			state: value("state"),
+			pincode: value("pincode"),
+			country: value("country"),
+		};
+	}
+
+	function detailsCard(form) {
+		const $card = $("<div class='frappe-card p-5 mb-3 hub-guest-details'></div>");
+		$card.append($("<h6></h6>").text(__("Your details")));
+		$card.append(field("email", __("Email"), "email", { autocomplete: "email", required: true }));
+		$card.append(field("full_name", __("Full Name"), "text", { autocomplete: "name", required: true }));
+		$card.append(field("phone", __("Phone"), "tel", { autocomplete: "tel", required: true }));
+		$card.append(field("company_name", __("Company (optional)"), "text", { autocomplete: "organization" }));
+		$card.append($("<h6 class='mt-3'></h6>").text(__("Shipping Address")));
+		$card.append(placeFields("shipping", form.countries, form.country));
+		const $same = $("<input type='checkbox' name='billing_same' checked class='mr-2' />");
+		$card.append(
+			$("<div class='checkbox my-2'></div>").append(
+				$("<label class='font-md'></label>").append($same).append(
+					document.createTextNode(__("Billing Address is same as Shipping Address"))
+				)
+			)
+		);
+		const $billing = $("<div class='d-none'></div>")
+			.append($("<h6></h6>").text(__("Billing Address")))
+			.append(placeFields("billing", form.countries, form.country));
+		$card.append($billing);
+		$same.on("change", () => $billing.toggleClass("d-none", $same.is(":checked")));
+		if (form.email) $card.find("[name='email']").val(form.email);
+		const $error = $("<div class='alert alert-danger d-none' role='alert'></div>");
+		const $save = $("<button type='button' class='btn btn-primary w-100'></button>").text(__("Continue"));
+		$card.append($error, $save);
+		$save.on("click", () => {
+			const text = (key) => ($card.find("[name='" + key + "']").val() || "").trim();
+			const details = {
+				email: text("email"),
+				full_name: text("full_name"),
+				phone: text("phone"),
+				company_name: text("company_name"),
+				shipping: readPlace($card, "shipping"),
+				billing_same: $same.is(":checked") ? 1 : 0,
+				billing: readPlace($card, "billing"),
+			};
+			$error.addClass("d-none");
+			frappe.call({
+				type: "POST",
+				method: API + "details.save_details",
+				args: { details: JSON.stringify(details) },
+				btn: $save,
+				error: () => {},
+				callback: (r) => {
+					if (r.exc) {
+						let message = "";
+						if (r._server_messages) {
+							message = JSON.parse(r._server_messages)
+								.map((m) => (typeof m === "string" ? JSON.parse(m).message : m.message))
+								.join("<br>");
+						}
+						$error.html(message || __("Something went wrong!")).removeClass("d-none");
+					} else {
+						window.location.reload();
+					}
+				},
+			});
+		});
+		return $card;
+	}
+
+	// Webshop's "Place Order" opens the order page. A shopper pays in the same session: straight to the Pay step.
+	function patchPlaceOrder(form) {
+		const shopping_cart = cart();
+		shopping_cart.place_order = function (btn) {
+			shopping_cart.freeze();
+			return frappe.call({
+				type: "POST",
+				method: "webshop.webshop.shopping_cart.cart.place_order",
+				btn,
+				callback: (r) => {
+					if (r.exc) {
+						shopping_cart.unfreeze();
+						let message = "";
+						if (r._server_messages) {
+							message = JSON.parse(r._server_messages || [])
+								.map((m) => (typeof m === "string" ? JSON.parse(m).message : m.message))
+								.join("<br>");
+						}
+						$("#cart-error")
+							.empty()
+							.html(message || __("Something went wrong!"))
+							.toggle(true);
+						return;
+					}
+					$(btn).hide();
+					const order = encodeURIComponent(r.message);
+					window.location.href = form.checkout
+						? `${PAY}?dn=${order}&dt=Sales%20Order&submit_doc=1&order_type=Shopping%20Cart`
+						: `/orders/${order}`;
+				},
+			});
+		};
+	}
+
+	function setupCart() {
+		const $right = $(".cart-payment-addresses");
+		if (!isShopper() || window.location.pathname !== "/cart" || !$right.length) return;
+		// Until the details are saved, Webshop's address pickers and the button are hidden (CSS below).
+		document.body.classList.add(HIDING);
+		frappe.call({ type: "GET", method: API + "details.get_form" }).then((r) => {
+			const form = r.message;
+			if (!form) return;
+			patchPlaceOrder(form);
+			if (!form.ready) {
+				$right.prepend(detailsCard(form));
+				return;
+			}
+			document.body.classList.remove(HIDING);
+			const $note = $("<div class='small text-muted mb-2'></div>").text(
+				__("Order for {0}", [form.email]) + " · "
+			);
+			$("<a role='button'></a>")
+				.text(__("Change"))
+				.on("click", () => {
+					$note.remove();
+					document.body.classList.add(HIDING);
+					$right.prepend(detailsCard(form));
+				})
+				.appendTo($note);
+			$right.prepend($note);
+		});
+	}
+
+	// ---- /orders/<name> ---------------------------------------------------------------------------------
+
+	function setupOrder() {
+		const match = window.location.pathname.match(/^\/orders\/([^/]+)$/);
+		if (!isShopper() || !match) return;
+		frappe
+			.call({
+				type: "GET",
+				method: API + "order_link.get_order_link",
+				args: { order: decodeURIComponent(match[1]) },
+			})
+			.then((r) => {
+				if (!r.message) return;
+				const $notice = $("<div class='alert alert-info'></div>");
+				$("<p class='mb-2'></p>")
+					.text(
+						__(
+							"To see this order later, or to pay it again if a payment fails, keep this link. It needs no password, so keep it private. We also sent it to your email."
+						)
+					)
+					.appendTo($notice);
+				$("<input class='form-control' readonly />")
+					.val(r.message)
+					.on("focus", function () {
+						this.select();
+					})
+					.appendTo($notice);
+				$(".page_content").first().prepend($notice);
+			});
+	}
+
+	const style = document.createElement("style");
+	style.textContent =
+		`body.${HIDING} [data-section], body.${HIDING} .checkbox:has(#input_same_billing), ` +
+		`body.${HIDING} .btn-place-order { display: none !important; }`;
+	document.head.appendChild(style);
+
+	frappe.ready(() => {
+		patchUpdateCart();
+		replayPendingAdd();
+		setupCart();
+		setupOrder();
+	});
+})();
