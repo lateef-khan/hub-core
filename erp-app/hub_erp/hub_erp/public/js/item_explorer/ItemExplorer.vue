@@ -601,9 +601,11 @@ defineExpose({ query });
 	background: var(--bg-blue);
 	box-shadow: inset 3px 0 0 var(--primary);
 }
-/* The page: the grid, and the Drawing pane beside it when a drawing is chosen. */
+/* The page: the grid, and the Drawing pane beside it when a drawing is chosen. A Desk page body has no padding of its own
+   (list views pad their own parts), so the page pads its sides like the Desk page head and filter row above it. */
 .item-explorer-split {
 	display: flex;
+	padding: 0 var(--padding-md);
 	align-items: flex-start;
 	gap: var(--margin-md);
 }
