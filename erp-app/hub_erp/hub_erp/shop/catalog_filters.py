@@ -62,7 +62,7 @@ def check(raw: str | list | None) -> str:
 	if not filters:
 		return ""
 	try:
-		frappe.get_all(ITEM, filters=filters, limit_page_length=1)
+		frappe.get_all(ITEM, filters=filters, limit=1)
 	except Exception as error:  # noqa: BLE001 - whatever Frappe says is the reason the filters do not work
 		frappe.throw(_("These filters do not work on Item: {0}").format(error))
 	return frappe.as_json(filters, indent=None)
@@ -95,7 +95,7 @@ def is_part_of_items_matching(filters: list[list], item_code: str) -> bool:
 			ITEM,
 			filters=[*filters, [ITEM, "name", "in", parents[start : start + chunk]]],
 			pluck="name",
-			limit_page_length=1,
+			limit=1,
 		)
 		if rows:
 			return True
@@ -107,7 +107,5 @@ def item_matches(filters: list[list], item_code: str) -> bool:
 	if not filters:
 		return True
 	return bool(
-		frappe.get_all(
-			ITEM, filters=[*filters, [ITEM, "name", "=", item_code]], pluck="name", limit_page_length=1
-		)
+		frappe.get_all(ITEM, filters=[*filters, [ITEM, "name", "=", item_code]], pluck="name", limit=1)
 	)

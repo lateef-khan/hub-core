@@ -464,6 +464,7 @@ class TestCatalogRuleLive(IntegrationTestCase):
 	def test_the_price_check_applies_to_every_row(self):
 		made = self._machines_and_parts("F")
 		p = made["parts"]
+		make_price(p[1], 3)
 		set_rows(
 			[
 				{
@@ -473,7 +474,6 @@ class TestCatalogRuleLive(IntegrationTestCase):
 			],
 			priced=True,
 		)
-		make_price(p[1], 3)
 
 		self.assertEqual(catalog_rule.publish_all(), Counts(published=1))
 
