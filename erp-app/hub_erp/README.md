@@ -1971,7 +1971,7 @@ status or one of the two links changed):
 | --- | --- |
 | Working | Work In Progress |
 | Completed, Partially Completed | Work In Progress |
-| Completed, Fully Completed | Closed, with `resolution_date` (now), `resolved_by` (the Task's Completed By, else the user who saved) and `resolution_details` (the Task's Work Done) The claim's Issue then becomes Resolved when this was its last open claim (see "Service: the case screen") |
+| Completed, Fully Completed | Closed, with `resolution_date` (now), `resolved_by` (the Task's Completed By, else the user who saved) and `resolution_details` (the Task's Work Done). The claim's Issue then becomes Resolved when this was its last open claim (see "Service: the case screen") |
 | Any other status, Cancelled included | No change |
 
 A claim that was Closed and goes back to Work In Progress loses its three resolution fields. A Cancelled claim is not touched. The
@@ -2212,7 +2212,7 @@ tells the truth. No ERPNext field is hidden or changed.
   Task keeps ERPNext's own words. A draft that still waits reads **Proposed** (state Proposed, status Open), in the list and on the form. A claim that a
   visit closed before anyone accepted it reads Closed, not Proposed.
 - **A visit starts with a place.** Create > **Service visit** on a claim gives the visit the claim's address and territory, else the customer's primary
-  address and territory (see "Service: the visit"). A planned visit from a Maintenance Schedule does the same.
+  address and territory (see "Service: the visit"). A planned visit from a Maintenance Schedule keeps the schedule's own.
 
 **Checking it.** `service/__tests__/test_customer_summary.py`, `test_claims.py` and `test_visits.py` check the logic with Frappe mocked. The Desk
 scripts are checked with vitest (`public/js/__tests__/`, run through `node:vm`, so a test reads the file that ships; `npm test`). `service/__tests__/test_live_case_screen.py`
