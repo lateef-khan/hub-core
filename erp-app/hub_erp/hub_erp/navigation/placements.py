@@ -1,7 +1,7 @@
 # License: MIT
-"""Where each Hub Core screen sits in ERPNext's own menus (v16).
+"""Where each Hub ERP screen sits in ERPNext's own menus (v16).
 
-Hub Core has no menu of its own. Each screen is a row in the sidebar of the ERPNext module that holds that kind of
+The Hub ERP module has no menu of its own. Each screen is a row in the sidebar of the ERPNext module that holds that kind of
 work: Item Explorer and Exploded View in Stock, the service screens beside Maintenance Schedule and Maintenance
 Visit in Quality, the settings in Setup's Settings section. `navigation/apply.py` writes them as the site's layer
 over those sidebars, so ERPNext's own rows stay as ERPNext ships them.

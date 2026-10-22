@@ -25,8 +25,8 @@ from erpnext.stock.doctype.delivery_note.delivery_note import make_installation_
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, nowdate
 
-from hub_erp.hub_core.report.installed_base import installed_base
-from hub_erp.hub_core.report.service_history import service_history
+from hub_erp.hub_erp.report.installed_base import installed_base
+from hub_erp.hub_erp.report.service_history import service_history
 from hub_erp.service import coverage, history
 
 COMPANY = "Test Company"

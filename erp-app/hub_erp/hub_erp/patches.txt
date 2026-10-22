@@ -1,5 +1,5 @@
 [pre_model_sync]
-hub_erp.patches.merge_modules_into_hub_core
+hub_erp.patches.merge_service_into_hub_erp
 hub_erp.patches.rename_parts_explorer_settings
 
 [post_model_sync]
