@@ -96,3 +96,25 @@ test("an answer read back from history is named as it was while it streamed, so 
 test("a message the thread does not hold has no answer", () => {
   expect(answerOf([user("u-0", "Hello")], "turn-0.0")).toBeNull();
 });
+
+test("an answer whose words around a tool call carry stray whitespace is named the same live and from history", () => {
+  const call = {
+    type: "tool-call",
+    toolCallId: "c-1",
+    toolName: "search",
+    args: {},
+    argsText: "{}",
+  };
+  const live = [
+    user("u-0", "Which belt fits the F63?"),
+    assistant("turn-0.0", text("Let me check the manual.\n"), call),
+    assistant("turn-0.1", text("Use belt 123.")),
+  ];
+  const history = [
+    user("u-0", "Which belt fits the F63?"),
+    assistant("turn-0", text("Let me check the manual.\n"), call, text(""), text("Use belt 123.")),
+  ];
+
+  expect(answerOf(history, "turn-0")).toEqual(answerOf(live, "turn-0.1"));
+  expect(answerOf(history, "turn-0")!.answer).toBe("Let me check the manual.\n\nUse belt 123.");
+});

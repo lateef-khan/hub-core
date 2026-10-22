@@ -5,12 +5,14 @@ import { turnOf } from "@/shared/utils/turns.util";
 
 import type { AnsweredTurn } from "../types/answered-turn.type";
 
-/** The words in a message's parts, in order. */
-function wordsOf(message: ThreadMessage): string {
-  return message.content
-    .flatMap((part) => (part.type === "text" ? [part.text] : []))
-    .join("\n\n")
-    .trim();
+/** The words in some messages' text parts, in order, read the same however the parts are split between messages. */
+function wordsOf(messages: readonly ThreadMessage[]): string {
+  return messages
+    .flatMap((message) =>
+      message.content.flatMap((part) => (part.type === "text" ? [part.text.trim()] : [])),
+    )
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 /** A short FNV-1a hash of some words, so two different answers in one turn get different names. */
@@ -66,11 +68,11 @@ export function answerOf(
       cited.set(card.id, { title: card.title, locator: card.domain || null });
   }
 
-  const answer = blocks.map(wordsOf).filter(Boolean).join("\n\n");
+  const answer = wordsOf(blocks);
 
   return {
     answerId: `${turn ?? messageId}-${hashOf(answer)}`,
-    question: asked ? wordsOf(asked) : "",
+    question: asked ? wordsOf([asked]) : "",
     answer,
     sources: [...cited.values()],
   };
