@@ -255,7 +255,8 @@ def _skip_for_bulk_work() -> bool:
 
 def _apply_without_blocking(item_codes: list[str]) -> None:
 	"""A shop side effect must not stop a person saving an Item or a price: a failure goes to the Error Log, and
-	"Publish now" puts it right. What the rule wrote before the failure is rolled back, and the person's save stays."""
+	"Publish now" puts it right. What the rule wrote before the failure is rolled back, and the person's save stays.
+	Only the messages the rule queued are dropped, so the person sees no error dialog and keeps the save's own."""
 	frappe.db.savepoint(SAVEPOINT)
 	messages_before = len(frappe.local.message_log)
 	try:
