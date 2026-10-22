@@ -309,8 +309,9 @@ sent upstream: the captain decided the shop's payment code stays in Hub Core.
    (`override_whitelisted_methods`). A user who passes ERPNext's two checks gets ERPNext's method with all
    their arguments. Anyone else gets a Payment Request only for a Sales Order or Sales Invoice that the portal
    rule lets them read, made with raised rights, with these arguments and no others: `dt`, `dn`,
-   `submit_doc=1`, `order_type="Shopping Cart"`. A Purchase Order, which a supplier can read through the same
-   rule, is refused.
+   `submit_doc=1`, `order_type="Shopping Cart"`, and `recipient_id` from the order's contact email (not from the
+   caller; without it the gateway gets "Administrator" as the payer). A Purchase Order, which a supplier can read
+   through the same rule, is refused.
 2. **A paid order stays unpaid.** The gateway page calls the Payment Request's `on_payment_authorized` in the
    customer's session (`payments/templates/pages/stripe_checkout.py:71-85`, `make_payment`). Webshop's override
    calls `set_as_paid()` (`webshop/webshop/doctype/override_doctype/payment_request.py:39`), which makes a
