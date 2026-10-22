@@ -2376,8 +2376,8 @@ the Customer form (**View > Customer 360**). A link may also say `?customer=<Cus
 - **Steps open a draft; the page saves nothing.** Make claim is `claims.make_warranty_claim` and Start RMA is `rma.actions.make_rma`, the calls of the
   Create menu on the Issue and the Serial No, and the draft opens in its form. A step is offered only when the caller may create that document and, for
   Start RMA, may read the Issues, Claims and RMAs that would say the unit is busy.
-- **One source.** `customer_360.get(customer)` is `customer_summary.get` (the call of the "Customer at a glance" strip, with its per-DocType rights and
-  `hidden` list) plus `machines`, `now`, `orders`, `chat_url` and `history`. A part the caller may not read is empty and named in `hidden`, and the page says so.
+- **One source.** `customer_360.get(customer)` is `customer_summary.summary_of` (the summary of the "Customer at a glance" strip, with its per-DocType
+  rights and `hidden` list), with every open record instead of the strip's first 20, so the counts and steps are right for a big customer, plus `machines`, `now`, `orders`, `chat_url` and `history`. A part the caller may not read is empty and named in `hidden`, and the page says so.
   The Customer's address, which ERPNext keeps with `<br>` line breaks, reads as one line in both.
 - **Look and build.** A frappe-ui page, on the shared setup of `frontend/` (see "The frappe-ui pages"): `frontend/src/pages/customer_360/`, built into
   `public/frontend/customer_360/` by `bench build`. Desk's page frame and head hold the app, and frappe-ui draws it: `TextInput`, `Avatar`, `Button`, `Badge`,

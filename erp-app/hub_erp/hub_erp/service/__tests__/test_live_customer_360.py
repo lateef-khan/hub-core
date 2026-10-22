@@ -109,6 +109,18 @@ class TestCustomer360Live(IntegrationTestCase):
 			[m["serial_no"] for m in page["machines"]], [u["serial_no"] for u in summary["units"]]
 		)
 
+	def test_a_customer_with_more_open_cases_than_the_strip_shows_has_them_all_counted_and_on_its_units(self):
+		world = make_world("Many")
+		oldest = make_issue(customer=world.customer, serial_no=world.covered).insert()
+		frappe.db.set_value("Issue", oldest.name, "modified", add_days(nowdate(), -1), update_modified=False)
+		for _ in range(customer_summary.OPEN_LIMIT):
+			make_issue(customer=world.customer).insert()
+		page = customer_360.get(world.customer)
+		self.assertEqual(page["now"]["cases"], customer_summary.OPEN_LIMIT + 1)
+		self.assertEqual(
+			steps_of(page["machines"])[world.covered], {"action": "make_claim", "issue": oldest.name}
+		)
+
 	def test_an_idle_unit_offers_start_rma_and_a_unit_with_an_open_case_offers_make_claim(self):
 		world = make_world("Steps")
 		issue = make_issue(customer=world.customer, serial_no=world.covered).insert()

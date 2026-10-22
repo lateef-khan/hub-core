@@ -66,13 +66,12 @@ def site():
 		frappe.get_list.side_effect = lambda doctype, **kwargs: answer_for(lists, doctype, kwargs)
 		frappe.get_all.return_value = []
 		history.events_for.return_value = []
-		customer_summary.get.return_value = summary()
+		customer_summary.summary_of.return_value = summary()
 		customer_summary.CUSTOMER = "Customer"
 		customer_summary.SERIAL_NO = "Serial No"
 		customer_summary.ISSUE = "Issue"
 		customer_summary.WARRANTY_CLAIM = "Warranty Claim"
 		customer_summary.RMA = "RMA"
-		customer_summary.OPEN_LIMIT = 20
 		yield SimpleNamespace(
 			frappe=frappe,
 			customer_summary=customer_summary,
@@ -111,7 +110,7 @@ def machine(machines, serial_no):
 
 
 def test_a_unit_with_an_open_case_gets_make_claim_from_that_case_and_an_idle_one_start_rma(site):
-	site.customer_summary.get.return_value = summary(issues=[issue("ISS-1", F85)])
+	site.customer_summary.summary_of.return_value = summary(issues=[issue("ISS-1", F85)])
 	machines = module.get("Jane Alvarez")["machines"]
 	assert machine(machines, F85)["case"]["name"] == "ISS-1"
 	assert machine(machines, F85)["next"] == {"action": "make_claim", "issue": "ISS-1"}
@@ -119,14 +118,14 @@ def test_a_unit_with_an_open_case_gets_make_claim_from_that_case_and_an_idle_one
 
 
 def test_a_finished_case_does_not_count_as_open_work(site):
-	site.customer_summary.get.return_value = summary(issues=[issue("ISS-0", E35, open=False)])
+	site.customer_summary.summary_of.return_value = summary(issues=[issue("ISS-0", E35, open=False)])
 	machines = module.get("Jane Alvarez")["machines"]
 	assert machine(machines, E35)["case"] is None
 	assert machine(machines, E35)["next"] == {"action": "start_rma"}
 
 
 def test_a_unit_with_an_open_claim_has_it_and_no_step(site):
-	site.customer_summary.get.return_value = summary(
+	site.customer_summary.summary_of.return_value = summary(
 		issues=[issue("ISS-1", F85)], claims=[{"name": "WC-1", "serial_no": F85, "issue": "ISS-1"}]
 	)
 	row = machine(module.get("Jane Alvarez")["machines"], F85)
@@ -134,7 +133,7 @@ def test_a_unit_with_an_open_claim_has_it_and_no_step(site):
 
 
 def test_a_unit_on_the_line_of_an_open_return_has_it_and_no_step(site):
-	site.customer_summary.get.return_value = summary(
+	site.customer_summary.summary_of.return_value = summary(
 		rmas=[{"name": "RMA-1", "status": "Draft", "issue": None}]
 	)
 	site.frappe.get_all.return_value = [SimpleNamespace(parent="RMA-1", serial_no=E35)]
@@ -146,7 +145,7 @@ def test_a_unit_on_the_line_of_an_open_return_has_it_and_no_step(site):
 def test_the_lines_of_the_returns_are_asked_once_and_not_at_all_when_there_are_none(site):
 	module.get("Jane Alvarez")
 	site.frappe.get_all.assert_not_called()
-	site.customer_summary.get.return_value = summary(
+	site.customer_summary.summary_of.return_value = summary(
 		rmas=[{"name": "RMA-1", "status": "Draft"}, {"name": "RMA-2", "status": "Authorized"}]
 	)
 	module.get("Jane Alvarez")
@@ -155,14 +154,14 @@ def test_the_lines_of_the_returns_are_asked_once_and_not_at_all_when_there_are_n
 
 
 def test_a_unit_is_not_called_idle_when_the_caller_cannot_read_the_work_that_would_say_so(site):
-	site.customer_summary.get.return_value = summary(hidden=["Issue"])
+	site.customer_summary.summary_of.return_value = summary(hidden=["Issue"])
 	machines = module.get("Jane Alvarez")["machines"]
 	assert [row["next"] for row in machines] == [None, None]
 
 
 def test_no_step_is_offered_to_a_caller_who_may_not_create_what_it_opens(site):
 	site.no_create.update({"Warranty Claim", "RMA"})
-	site.customer_summary.get.return_value = summary(issues=[issue("ISS-1", F85)])
+	site.customer_summary.summary_of.return_value = summary(issues=[issue("ISS-1", F85)])
 	assert [row["next"] for row in module.get("Jane Alvarez")["machines"]] == [None, None]
 
 
@@ -170,7 +169,7 @@ def test_no_step_is_offered_to_a_caller_who_may_not_create_what_it_opens(site):
 
 
 def test_right_now_counts_the_open_cases_the_visits_the_draft_returns_and_the_open_orders(site):
-	site.customer_summary.get.return_value = summary(
+	site.customer_summary.summary_of.return_value = summary(
 		issues=[issue("ISS-1", F85), issue("ISS-2", None), issue("ISS-0", E35, open=False)],
 		visits=[{"name": "TASK-1"}],
 		rmas=[{"name": "RMA-1", "status": "Draft"}, {"name": "RMA-2", "status": "Authorized"}],
@@ -250,7 +249,7 @@ def test_the_history_has_the_cases_without_a_unit_and_the_returns_with_no_unit_t
 
 def test_the_history_is_cut_to_the_latest_events_and_to_the_first_units(site):
 	units = [unit(f"U-{n}") for n in range(module.HISTORY_UNITS + 5)]
-	site.customer_summary.get.return_value = summary(units=units)
+	site.customer_summary.summary_of.return_value = summary(units=units)
 	site.history.events_for.side_effect = lambda serial_no: [
 		event(date(2026, 1, 1 + int(serial_no[2:]) % 28), "Issue", f"ISS-{serial_no}") for _ in range(3)
 	]

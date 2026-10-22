@@ -2,8 +2,9 @@
 """The calls of the Customer 360 page (`page/customer_360/`): `find(query)` picks a customer, `get(customer)` gives
 everything the page shows for one.
 
-`get` starts from `customer_summary.get`, the call the "Customer at a glance" strip reads, so the coverage of a unit and
-the list of open work have one source, and adds what only this page needs:
+`get` starts from the summary the "Customer at a glance" strip reads (`customer_summary.summary_of`), so the coverage of
+a unit and the list of open work have one source. It reads every open record, not the strip's first few, since the
+counts and the steps are only right when nothing is cut. It adds what only this page needs:
 
 - `machines`: each unit with its open case, claim and return, and the one next step the page offers: "Make claim" for a
   unit with an open case and no claim, "Start RMA" for a unit with no open work at all.
@@ -33,7 +34,6 @@ WARRANTY_CLAIM = customer_summary.WARRANTY_CLAIM
 RMA = customer_summary.RMA
 SALES_ORDER = "Sales Order"
 RMA_ITEM = "RMA Item"
-OPEN_LIMIT = customer_summary.OPEN_LIMIT
 
 ORDER_DONE = ("Completed", "Cancelled", "Closed")
 DRAFT = "Draft"
@@ -55,10 +55,10 @@ FOUND_BY_NUMBER = (SERIAL_NO, SALES_ORDER, "Delivery Note", "Sales Invoice", ISS
 
 @frappe.whitelist()
 def get(customer: str) -> dict:
-	"""The summary of the customer (`customer_summary.get`) with `machines`, `now`, `orders`, `chat_url` and `history`
+	"""The summary of the customer (`customer_summary.summary_of`, every open record) with `machines`, `now`, `orders`, `chat_url` and `history`
 	added. Raises what the summary raises: a caller who reads none of the customer's records is refused, and a
 	customer that does not exist is not found."""
-	summary = customer_summary.get(customer)
+	summary = customer_summary.summary_of(customer, open_limit=0)
 	hidden = summary["hidden"]
 	summary["orders"] = orders_of(customer, hidden)
 	summary["machines"] = machines_of(summary, rma_units_of(summary["rmas"]))
@@ -83,7 +83,7 @@ def orders_of(customer: str, hidden: list[str]) -> list[dict]:
 		filters={"customer": customer, "status": ("not in", ORDER_DONE)},
 		fields=["name", "status", "transaction_date", "delivery_date", "grand_total", "currency"],
 		order_by="transaction_date desc, modified desc",
-		limit=OPEN_LIMIT,
+		limit=0,
 	)
 
 

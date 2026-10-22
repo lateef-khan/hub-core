@@ -48,6 +48,11 @@ def get(customer: str) -> dict:
 	`labor_covered` and their `*_until` dates (ISO) from `coverage.resolve_many`, and `line`, the sentence the
 	forms show. A list is empty, and named in `hidden`, when the caller may not read that DocType.
 	"""
+	return summary_of(customer)
+
+
+def summary_of(customer: str, open_limit: int = OPEN_LIMIT) -> dict:
+	"""`get` with up to `open_limit` open records of each kind; 0 reads them all."""
 	if not any(
 		frappe.has_permission(doctype, "read") for doctype in (CUSTOMER, ISSUE, WARRANTY_CLAIM, SERIAL_NO)
 	):
@@ -62,12 +67,12 @@ def get(customer: str) -> dict:
 	hidden = []
 	summary = {"customer": contact_of(customer, hidden)}
 	summary["units"] = units_of(customer, hidden)
-	summary["issues"] = issues_of(customer, hidden)
+	summary["issues"] = issues_of(customer, hidden, open_limit)
 	summary["claims"] = open_of(
-		WARRANTY_CLAIM, customer, CLAIM_DONE, ["name", "status", "serial_no", "issue"], hidden
+		WARRANTY_CLAIM, customer, CLAIM_DONE, ["name", "status", "serial_no", "issue"], hidden, open_limit
 	)
-	summary["rmas"] = open_of(RMA, customer, RMA_DONE, ["name", "status", "issue"], hidden)
-	summary["visits"] = visits_of(customer, hidden)
+	summary["rmas"] = open_of(RMA, customer, RMA_DONE, ["name", "status", "issue"], hidden, open_limit)
+	summary["visits"] = visits_of(customer, hidden, open_limit)
 	summary["hidden"] = hidden
 	return summary
 
@@ -163,8 +168,8 @@ def units_of(customer: str, hidden: list[str]) -> list[dict]:
 	return units
 
 
-def issues_of(customer: str, hidden: list[str]) -> list[dict]:
-	"""Every open Issue (up to `OPEN_LIMIT`), then the latest `RECENT_LIMIT` finished ones. `open` says which."""
+def issues_of(customer: str, hidden: list[str], open_limit: int = OPEN_LIMIT) -> list[dict]:
+	"""Every open Issue (up to `open_limit`), then the latest `RECENT_LIMIT` finished ones. `open` says which."""
 	if not frappe.has_permission(ISSUE, "read"):
 		hidden.append(ISSUE)
 		return []
@@ -174,7 +179,7 @@ def issues_of(customer: str, hidden: list[str]) -> list[dict]:
 		filters={"customer": customer, "status": ("not in", ISSUE_DONE)},
 		fields=fields,
 		order_by="modified desc",
-		limit=OPEN_LIMIT,
+		limit=open_limit,
 	)
 	recent = frappe.get_list(
 		ISSUE,
@@ -187,7 +192,12 @@ def issues_of(customer: str, hidden: list[str]) -> list[dict]:
 
 
 def open_of(
-	doctype: str, customer: str, done: tuple[str, ...], fields: list[str], hidden: list[str]
+	doctype: str,
+	customer: str,
+	done: tuple[str, ...],
+	fields: list[str],
+	hidden: list[str],
+	open_limit: int = OPEN_LIMIT,
 ) -> list[dict]:
 	"""The customer's records of `doctype` that are not in a `done` status."""
 	if not frappe.has_permission(doctype, "read"):
@@ -198,11 +208,11 @@ def open_of(
 		filters={"customer": customer, "status": ("not in", done)},
 		fields=fields,
 		order_by="modified desc",
-		limit=OPEN_LIMIT,
+		limit=open_limit,
 	)
 
 
-def visits_of(customer: str, hidden: list[str]) -> list[dict]:
+def visits_of(customer: str, hidden: list[str], open_limit: int = OPEN_LIMIT) -> list[dict]:
 	"""The customer's open visits: Tasks that serve a Warranty Claim."""
 	if not frappe.has_permission(TASK, "read"):
 		hidden.append(TASK)
@@ -212,7 +222,7 @@ def visits_of(customer: str, hidden: list[str]) -> list[dict]:
 		filters={"customer": customer, "warranty_claim": ("is", "set"), "status": ("not in", TASK_DONE)},
 		fields=["name", "subject", "status", "exp_start_date", "serial_no", "warranty_claim"],
 		order_by="exp_start_date asc, modified desc",
-		limit=OPEN_LIMIT,
+		limit=open_limit,
 	)
 
 
