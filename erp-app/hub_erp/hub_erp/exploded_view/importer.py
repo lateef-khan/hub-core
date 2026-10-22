@@ -4,8 +4,11 @@
 `run` reads the PDF's first page and gives back the SVG, the motion PNG and the callouts, each with its box, its
 leader ends and a suggested number. The vector data comes first: the text layer when the numbers are text, else the
 callouts' outline shapes, whose boxes are exact. OCR reads only what the vector data cannot say, and only as a suggestion.
-A page with no drawn lines (an image-only PDF, such as a scan, even with a text layer) is not supported, and the import
-says so.
+
+The page is also read whole, as a picture, by OCR. That read says which way up the drawing is: a drawing drawn
+sideways on its page is read turned upright (`orientation`), and its hotspots are turned back to the page. And it finds
+the numbers the vector data has no shapes for: numbers drawn with lines, and every number of an image-only PDF (a
+scan). Those callouts are taken when they name more of the BOM's numbers than the vector data's do.
 
 The BOM's numbers (`known`) help the OCR: a read that is not a BOM number is tried again at other sizes, and a slip of
 one character ("719" for 79) is put right when one BOM number is meant. The raw read stays beside the suggestion.
@@ -18,18 +21,26 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from hub_erp.exploded_view import callouts as co
-from hub_erp.exploded_view import ocr, pdf_page, raster, svg
+from hub_erp.exploded_view import ocr, orientation, pdf_page, raster, svg
 from hub_erp.exploded_view.rule import callout_key
 
 MAX_WORKERS = 4
 # A new callout whose box is this much inside a kept one is the same callout.
 SAME_CALLOUT = 0.5
+# The share of the page picture's BOM numbers that must be in the place of a small black shape for the shapes to be taken
+# as the callouts, judged on at least this many numbers. On Dyaco's drawings 85 % to 95 % are; on a drawing whose numbers
+# are drawn with lines and whose bolt heads are small black shapes, none.
+MIN_AGREEMENT = 0.3
+MIN_WORDS_TO_JUDGE = 10
+# Digits this far apart (a share of their height) that the page picture reads as one number are one callout.
+JOIN_BY_WORD_GAP = 0.6
 # A shape this many times wider than it is tall, which reads as words, is a note and not a number: "100" is 2 times.
 NOTE_ASPECT = 4.5
 # The `text` of a shape that is a note and not a callout, until the notes are taken out.
 _DROP = "\0"
 
 ShapeReader = Callable[..., str]
+WordReader = Callable[..., list]
 
 
 @dataclass
@@ -51,33 +62,45 @@ class Result:
 	images: int = 0
 	path_count: int = 0
 	svg_is_picture: bool = False
+	turn: int = 0
+	not_callouts: int = 0
 
 
 def run(
 	source: bytes,
 	known: frozenset | set = frozenset(),
 	read_shape: ShapeReader | None = None,
+	read_words: WordReader | None = None,
 	max_svg_bytes: int = svg.MAX_BYTES,
 ) -> Result:
 	"""Import the first page of the PDF in `source`. `known` are the callout numbers the BOM has. `read_shape` is
-	how a callout's outlines are read, `read_shape(paths, box, dpi=, padding=, digits_only=) -> str`; the default draws
-	them and asks tesseract, and is used only when tesseract is in the image. The SVG is the page's picture when its
-	lines would make an SVG of more than `max_svg_bytes`."""
+	how a callout's outlines are read, `read_shape(paths, box, dpi=, padding=, digits_only=) -> str`, and `read_words`
+	how the page picture is read, `read_words(image, dpi) -> [ocr.Word]`; the defaults ask tesseract, and are used only
+	when tesseract is in the image. The SVG is the page's picture when the page has no drawn lines, or when its lines
+	would make an SVG of more than `max_svg_bytes`."""
 	page = pdf_page.read_page(source)
-	if not page.paths:
+	if not page.paths and not page.image_count:
+		raise pdf_page.PdfError("Not supported: the page is empty. It has no drawn lines and no picture.")
+	tesseract = ocr.available()
+	read_shape = read_shape or (_tesseract_reader if tesseract else None)
+	read_words = read_words or (ocr.read_words if tesseract else None)
+	if not page.paths and not read_words:
 		raise pdf_page.PdfError(
-			"Not supported: image-only PDF. The page has no drawn lines to make the drawing from."
+			"Not supported here: image-only PDF. The page is a picture, and OCR (tesseract) is not installed to read it."
 		)
 	known = {callout_key(number) for number in known}
-	found = co.on_page(page, co.find_text_callouts(page))
+	words = _page_words(source, page.width, read_words, known) if read_words else {}
+	turn = orientation.choose({turn: _named(callouts, known) for turn, callouts in words.items()})
+	work = pdf_page.read_page(source, turn=turn) if turn else page
+	found = co.on_page(work, co.find_text_callouts(work))
 	outlines = [
 		callout
-		for callout in co.on_page(page, co.find_outline_callouts(page))
+		for callout in co.on_page(work, co.find_outline_callouts(work))
 		if not _overlaps_any(callout, found)
 	]
 	png, *size = raster.motion_png(source, page.width, page.height)
-	drawing = svg.build(page)
-	too_big = len(drawing) > max_svg_bytes
+	drawing = svg.build(page) if page.paths else svg.picture(page, png)
+	too_big = bool(page.paths) and len(drawing) > max_svg_bytes
 	if too_big:
 		drawing = svg.picture(page, png)
 	result = Result(
@@ -92,24 +115,211 @@ def run(
 		images=page.image_count,
 		path_count=len(page.paths),
 		svg_is_picture=too_big,
+		turn=turn,
 	)
-	reader = read_shape or (_tesseract_reader if ocr.available() else None)
-	if outlines and reader:
+	if read_words:
+		words = co.on_page(
+			work, _vote(words[turn] + _more_words(source, page.width, read_words, known, turn))
+		)
+		agree = not outlines or _agree(outlines, words, known)
+		if not agree:
+			under = [outline for outline in outlines if _under_a_number(outline, words, known)]
+			result.not_callouts, outlines = len(outlines) - len(under), under
+	if outlines and read_shape:
 		result.ocr_ran = True
-		result.skipped = _read_outlines(outlines, known, reader)
+		result.skipped = _read_outlines(outlines, known, read_shape)
 		outlines = [callout for callout in outlines if callout.text != _DROP]
-	co.clip_to_page(page, found + outlines)
-	result.callouts = sorted(
-		found + outlines, key=lambda callout: (round(callout.box[1] / 6), callout.box[0])
+	if read_words:
+		outlines = _join_by_words(outlines, words, known)
+		if not agree:
+			alike = [outline for outline in outlines if _read_alike(outline, words)]
+			result.not_callouts, outlines = result.not_callouts + len(outlines) - len(alike), alike
+		_second_opinion(outlines, words, known)
+	callouts = found + outlines
+	pictured = (
+		[word for word in words if not any(_same_place(word.box, c.box) for c in callouts)]
+		if read_words
+		else []
 	)
-	result.leader_width = co.attach_leaders(page, result.callouts)
+	if pictured and (not page.paths or _more_named(pictured, callouts, known)):
+		result.ocr_ran = True
+		callouts += pictured
+	result.callouts = sorted(callouts, key=lambda callout: (round(callout.box[1] / 6), callout.box[0]))
+	result.leader_width = co.attach_leaders(work, result.callouts)
 	for callout in result.callouts:
 		callout.paths = []
+		if turn:
+			_turn_back(callout, turn, page.width, page.height)
+	result.callouts = co.on_page(page, result.callouts)
+	co.clip_to_page(page, result.callouts)
 	return result
+
+
+def _page_words(source, width, read_words, known) -> dict:
+	"""The callouts OCR finds on the page picture, at each turn of `orientation.TURNS`, in that turn's points. `width`
+	is the page's, in points."""
+	picture, scale = _picture(source, width, ocr.PAGE_DPI)
+	reads = _map(lambda turn: read_words(raster.turned(picture, turn), round(scale * 72)), orientation.TURNS)
+	return {turn: co.find_word_callouts(words, scale, known) for turn, words in zip(orientation.TURNS, reads)}
+
+
+def _more_words(source, width, read_words, known, turn) -> list:
+	"""The callouts OCR finds on the page picture turned by `turn`, read again at each of `ocr.MORE_PAGE_DPIS`. The
+	pictures are drawn one after the other (PDFium must not be used by two threads at once), and read side by side."""
+	pictures = [_picture(source, width, dpi) for dpi in ocr.MORE_PAGE_DPIS]
+
+	def read(drawn):
+		picture, scale = drawn
+		return co.find_word_callouts(
+			read_words(raster.turned(picture, turn), round(scale * 72)), scale, known
+		)
+
+	return [callout for callouts in _map(read, pictures) for callout in callouts]
+
+
+def _picture(source, width, dpi) -> tuple:
+	"""The page picture at `dpi` (less for a very large page), and its pixels for each point."""
+	picture = raster.page_picture(source, dpi)
+	return picture, picture.width / width
+
+
+def _vote(reads) -> list:
+	"""One callout for each place the reads of the page found one: the number most reads there agree on, and of those
+	the read OCR was surest of."""
+	places = []
+	for callout in sorted(reads, key=lambda callout: -callout.confidence):
+		place = next((place for place in places if _overlap(place[0].box, callout.box) >= SAME_CALLOUT), None)
+		if place is None:
+			places.append([callout])
+		else:
+			place.append(callout)
+	chosen = []
+	for place in places:
+		votes = Counter(callout.text for callout in place)
+		chosen.append(max(place, key=lambda callout: (votes[callout.text], callout.confidence)))
+	return chosen
+
+
+def _agree(outlines, words, known) -> bool:
+	"""Whether the small black shapes are the drawing's callouts: at least `MIN_AGREEMENT` of the BOM numbers the page
+	picture reads are in the same place as one of them. A drawing whose numbers are drawn with lines may have many small
+	black shapes that are no number (bolt heads, arrow heads), and they are where the picture reads nothing. With few
+	words to judge by, the shapes are taken."""
+	sure = [word for word in words if word.text in known] if known else words
+	if len(sure) < MIN_WORDS_TO_JUDGE:
+		return True
+	agreeing = sum(1 for word in sure if any(_same_place(word.box, outline.box) for outline in outlines))
+	return agreeing >= MIN_AGREEMENT * len(sure)
+
+
+def _under_a_number(outline, words, known) -> bool:
+	"""Whether the shape is inside a BOM number the page picture reads."""
+	return any(word.text in known and _overlap(word.box, outline.box) >= SAME_CALLOUT for word in words)
+
+
+def _read_alike(callout, words) -> bool:
+	"""Whether the callout's own read (its shapes' reads put together, for a joined one) is the number the page picture
+	reads in its place: the shapes of a number whose digits are set apart ("29" and "8" of 29-8), and not pieces of a
+	number drawn with lines, which OCR reads as nothing or as other digits."""
+	own = callout.ocr_text.replace("-", "").replace("~", "")
+	return any(
+		word.text.replace("-", "") == own and _overlap(word.box, callout.box) >= SAME_CALLOUT
+		for word in words
+	)
+
+
+def _join_by_words(outlines, words, known) -> list:
+	"""The outline callouts, where the page picture reads one BOM number over several of them, joined into one callout
+	of that number. A drawing that sets its digits far apart has each digit as a callout of its own ("1" and "2" for 12);
+	the joined one keeps their reads, put together, in `ocr_text`. Only digits close beside each other are joined: two
+	callouts a space apart that OCR reads as one number are left as they are."""
+	if not known:
+		return outlines
+	joined, taken = [], set()
+	for word in words:
+		if word.text not in known or len(word.text) < 2:
+			continue
+		inside = sorted(
+			(
+				index
+				for index, callout in enumerate(outlines)
+				if index not in taken and _overlap(word.box, callout.box) >= SAME_CALLOUT
+			),
+			key=lambda index: outlines[index].box[0],
+		)
+		members = [outlines[index] for index in inside]
+		if len(members) < 2 or not _close_beside(members):
+			continue
+		taken.update(inside)
+		left, top = min(c.box[0] for c in members), min(c.box[1] for c in members)
+		right = max(c.box[0] + c.box[2] for c in members)
+		bottom = max(c.box[1] + c.box[3] for c in members)
+		joined.append(
+			co.Callout(
+				box=(left, top, right - left, bottom - top),
+				text=word.text,
+				ocr_text="".join(callout.ocr_text for callout in members),
+				fixed=True,
+				paths=[path for callout in members for path in callout.paths],
+			)
+		)
+	return [callout for index, callout in enumerate(outlines) if index not in taken] + joined
+
+
+def _close_beside(callouts) -> bool:
+	"""Whether the callouts, left to right, are on one line with each gap less than `JOIN_BY_WORD_GAP` of their height."""
+	height = max(callout.box[3] for callout in callouts)
+	for left, right in zip(callouts, callouts[1:]):
+		if right.box[0] - (left.box[0] + left.box[2]) > JOIN_BY_WORD_GAP * height:
+			return False
+		if abs((right.box[1] + right.box[3] / 2) - (left.box[1] + left.box[3] / 2)) > height / 2:
+			return False
+	return True
+
+
+def _second_opinion(outlines, words, known) -> None:
+	"""An outline callout OCR left unread, or read as a number the BOM does not have, takes the BOM number the page
+	picture's read has in the same place (each box is at least half inside the other). Its own read stays in
+	`ocr_text`."""
+	if not known:
+		return
+	for callout in outlines:
+		if callout.text in known:
+			continue
+		other = next(
+			(word for word in words if word.text in known and _same_place(word.box, callout.box)), None
+		)
+		if other is not None:
+			callout.text, callout.fixed = other.text, True
+
+
+def _more_named(pictured, callouts, known) -> bool:
+	"""Whether the page picture's callouts name more of the BOM's numbers than the vector data's; with no BOM, whether
+	the vector data has no callouts at all."""
+	return _named(pictured, known) > _named(callouts, known) if known else not callouts
+
+
+def _named(callouts, known) -> int:
+	"""How many of the BOM's numbers the callouts name; with no BOM, how many distinct numbers."""
+	numbers = {callout.text for callout in callouts if callout.text != co.UNREAD}
+	return len(numbers & known) if known else len(numbers)
+
+
+def _turn_back(callout, turn, width, height) -> None:
+	"""Put the callout's box and leader ends, found on the page turned by `turn`, back on the page as it is."""
+	callout.box = orientation.box_back(turn, width, height, callout.box)
+	point = orientation.back(turn, width, height)
+	callout.anchors = [[round(value, 1) for value in point(*anchor)] for anchor in callout.anchors]
 
 
 def _overlaps_any(callout, others) -> bool:
 	return any(_overlap(callout.box, other.box) >= SAME_CALLOUT for other in others)
+
+
+def _same_place(a, b) -> bool:
+	"""Whether each of the boxes (x, y, w, h) is at least half inside the other: a word over two callouts is in the
+	place of neither."""
+	return _overlap(a, b) * min(a[2] * a[3], b[2] * b[3]) >= SAME_CALLOUT * max(a[2] * a[3], b[2] * b[3])
 
 
 def _overlap(a, b) -> float:
@@ -244,6 +454,22 @@ def describe(result: Result, known: set | frozenset, field_name: str = "") -> li
 	lines = [f"Page: {result.width:.2f} by {result.height:.2f} points. Drawing paths: {result.path_count}."]
 	if result.page_count > 1:
 		lines.append(f"The PDF has {result.page_count} pages. Only page 1 was read.")
+	if not result.path_count:
+		lines.append(
+			"The page is a picture (an image-only PDF, such as a scan). OCR found the callouts on it: check the boxes "
+			"as well as the numbers. The SVG holds the picture."
+		)
+	if result.not_callouts:
+		lines.append(
+			f"{result.not_callouts} small black shapes (or groups of them) were not taken as callouts: the numbers OCR "
+			"read on the page picture are not where they are, or are not what they read as."
+		)
+	if result.turn:
+		way = "clockwise" if result.turn == 90 else "anticlockwise"
+		lines.append(
+			f"The drawing is drawn sideways on the page: it was read turned a quarter {way}. "
+			"The hotspots are on the page as it is."
+		)
 	sources = ", ".join(f"{count} from {source.lower()}" for source, count in sorted(by_source.items()))
 	lines.append(f"Callouts found: {len(callouts)}" + (f" ({sources})." if sources else "."))
 	if not callouts:
@@ -259,10 +485,12 @@ def describe(result: Result, known: set | frozenset, field_name: str = "") -> li
 			f"The drawing's {result.path_count} lines are too many for an SVG file (a scan traced to tiny squares, for "
 			"example). The SVG is a picture of the page instead of its lines."
 		)
-	if result.text_objects or result.images or result.annotations:
+	pictures = result.images if result.path_count else 0
+	if result.text_objects or pictures or result.annotations:
 		lines.append(
-			f"Left out of the SVG: {result.text_objects} text objects, {result.images} pictures and "
-			f"{result.annotations} annotations (a stamp, for example). The SVG holds only the page's drawn lines and shapes."
+			f"Left out of the SVG: {result.text_objects} text objects, {pictures} pictures and "
+			f"{result.annotations} annotations (a stamp, for example)."
+			+ (" The SVG holds only the page's drawn lines and shapes." if result.path_count else "")
 		)
 	return [line for line in lines if line]
 

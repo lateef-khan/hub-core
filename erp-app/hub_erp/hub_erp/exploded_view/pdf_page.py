@@ -64,8 +64,8 @@ class PdfError(Exception):
 	"""The file is not a PDF the importer can read. The message is for the person who attached it."""
 
 
-def read_page(source: bytes, index: int = 0) -> Page:
-	"""Page `index` of the PDF in `source`."""
+def read_page(source: bytes, index: int = 0, turn: int = 0) -> Page:
+	"""Page `index` of the PDF in `source`, turned `turn` degrees clockwise more than it is shown (see `orientation`)."""
 	try:
 		pdf = pdfium.PdfDocument(source)
 	except pdfium.PdfiumError as error:
@@ -76,18 +76,20 @@ def read_page(source: bytes, index: int = 0) -> Page:
 			raise PdfError("The PDF has no pages.")
 		page = pdf[index]
 		try:
-			return _read(page, count)
+			return _read(page, count, turn)
 		finally:
 			page.close()
 	finally:
 		pdf.close()
 
 
-def _read(page, page_count: int) -> Page:
+def _read(page, page_count: int, turn: int = 0) -> Page:
 	left, bottom, right, top = page.get_cropbox()
-	rotation = page.get_rotation()
+	rotation = (page.get_rotation() + turn) % 360
 	to_page = _page_transform(left, bottom, right, top, rotation)
 	width, height = page.get_size()
+	if turn in (90, 270):
+		width, height = height, width
 	result = Page(width=width, height=height, page_count=page_count)
 	for obj in page.get_objects(max_depth=MAX_DEPTH):
 		if obj.type == raw.FPDF_PAGEOBJ_PATH:

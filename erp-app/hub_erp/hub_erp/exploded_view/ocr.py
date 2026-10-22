@@ -6,6 +6,11 @@ callout are drawn alone, black on white and large, and tesseract (Apache-2.0) re
 callout's own shapes keeps the part lines that touch the number out of the picture: reading the whole drawing at once
 found about 270 of 342 callouts, with junk. The result is a suggestion for a person to check, never a fact.
 
+A drawing whose numbers are not shapes of their own (they are drawn with lines, as a CAD program's line font
+draws them, or the page is one scanned picture) is read the other way: the whole page is drawn as a picture and
+tesseract finds the numbers on it (`read_words`), each with its box. That read also tells which way up the drawing is
+(`orientation`).
+
 tesseract is a program in the image, not a Python package. Without it the import still places every box, and
 the numbers are left for a person to type (`available`).
 """
@@ -15,6 +20,7 @@ import os
 import shutil
 import subprocess
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from PIL import Image, ImageChops, ImageDraw, ImageOps
 
@@ -31,6 +37,23 @@ TIMEOUT_SECONDS = 20
 # only the digits and the "~" and "-" of a range of parts are allowed.
 LINE = "7"
 DIGITS = ("-c", "tessedit_char_whitelist=0123456789~-")
+# The whole page: 300 dpi, and sparse text (mode 11), which finds the words wherever they are, in no order. Each read
+# of a page finds about two thirds of its callouts, and not the same two thirds at another size, so the page the right
+# way up is read again at `MORE_PAGE_DPIS` (on Spirit's A4 drawing 100007: 74 BOM numbers at 300 dpi, 91 at all three).
+PAGE_DPI = 300
+MORE_PAGE_DPIS = (200, 400)
+SPARSE = "11"
+PAGE_TIMEOUT_SECONDS = 120
+
+
+@dataclass(frozen=True)
+class Word:
+	"""One word tesseract found on a page picture: its `text`, its `confidence` (0 to 100), and its `box` (x, y, w, h)
+	in pixels from the picture's top left."""
+
+	text: str
+	confidence: float
+	box: tuple
 
 
 def available() -> bool:
@@ -97,3 +120,31 @@ def read(image: Image.Image, dpi: int = DPI, digits_only: bool = True) -> str:
 		check=False,
 	)
 	return done.stdout.decode("utf-8", "replace").strip()
+
+
+def read_words(image: Image.Image, dpi: int = PAGE_DPI) -> list[Word]:
+	"""The words tesseract finds on a page picture of `dpi`, digits only, each with its box."""
+	buffer = io.BytesIO()
+	image.save(buffer, format="PNG")
+	environment = {**os.environ, "OMP_THREAD_LIMIT": "1"}
+	done = subprocess.run(
+		["tesseract", "stdin", "stdout", "--psm", SPARSE, "--dpi", str(dpi), *DIGITS, "tsv"],
+		input=buffer.getvalue(),
+		capture_output=True,
+		timeout=PAGE_TIMEOUT_SECONDS,
+		env=environment,
+		check=False,
+	)
+	return parse_tsv(done.stdout.decode("utf-8", "replace"))
+
+
+def parse_tsv(text: str) -> list[Word]:
+	"""The words of tesseract's TSV output: a row of level 5 is a word, with its box and confidence in columns 7 to 12."""
+	words = []
+	for line in text.splitlines()[1:]:
+		columns = line.split("\t")
+		if len(columns) != 12 or columns[0] != "5" or not columns[11].strip():
+			continue
+		left, top, width, height = (int(value) for value in columns[6:10])
+		words.append(Word(columns[11].strip(), float(columns[10]), (left, top, width, height)))
+	return words

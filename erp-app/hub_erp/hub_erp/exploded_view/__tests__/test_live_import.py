@@ -5,7 +5,7 @@ Skipped where Frappe is not installed. On a bench or a test site (`erp-app/test-
 
     bench --site <site> run-tests --module hub_erp.exploded_view.__tests__.test_live_import
 
-OCR is a fake that reads a number for each box, so the site needs no tesseract. Everything the tests make is rolled
+OCR is a fake that reads a number for each box, and finds no words on the page picture, so the site needs no tesseract. Everything the tests make is rolled
 back at the end.
 """
 
@@ -91,6 +91,9 @@ class TestImportLive(IntegrationTestCase):
 		available = mock.patch.object(importer.ocr, "available", return_value=True)
 		available.start()
 		self.addCleanup(available.stop)
+		words = mock.patch.object(importer.ocr, "read_words", return_value=[])
+		words.start()
+		self.addCleanup(words.stop)
 
 	def test_the_import_makes_the_drawing_the_boxes_and_a_report(self):
 		doc = make_imported_view("XI-1", self.bom)
