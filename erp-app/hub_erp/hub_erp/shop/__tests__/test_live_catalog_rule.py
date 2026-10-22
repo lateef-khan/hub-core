@@ -33,6 +33,8 @@ from hub_erp.shop.catalog_rule import Counts
 PRICE_LIST = "Standard Selling"
 SETTINGS = "Shop Catalog Settings"
 COMPANY = "Test Company"
+SHELF = "Stores - TC"
+TOP = "All Warehouses - TC"  # a group warehouse: Webshop reads the stock of the shelves under it
 
 
 def make_group(name, parent="All Item Groups"):
@@ -94,15 +96,16 @@ def make_price(code, rate, price_list=PRICE_LIST, **fields):
 	).insert()
 
 
-def set_rule(groups, priced=False):
+def set_rule(groups, priced=False, warehouse=""):
 	"""One row with these Item Groups and no filter, or no row for no group."""
-	set_rows([{"item_groups": "\n".join(groups)}] if groups else [], priced)
+	set_rows([{"item_groups": "\n".join(groups)}] if groups else [], priced, warehouse)
 
 
-def set_rows(rows, priced=False):
+def set_rows(rows, priced=False, warehouse=""):
 	settings = frappe.get_doc(SETTINGS)
 	settings.set("rows", rows)
 	settings.only_items_with_a_price = int(priced)
+	settings.website_warehouse = warehouse
 	settings.save()
 
 
@@ -112,6 +115,28 @@ def website_item(code):
 		"Website Item", {"item_code": code}, ["published", catalog_rule.MARK], as_dict=True
 	)
 	return (row.published, row[catalog_rule.MARK]) if row else None
+
+
+def receive(code, qty, warehouse=SHELF):
+	frappe.get_doc(
+		{
+			"doctype": "Stock Entry",
+			"stock_entry_type": "Material Receipt",
+			"company": COMPANY,
+			"items": [{"item_code": code, "t_warehouse": warehouse, "qty": qty, "basic_rate": 1}],
+		}
+	).insert().submit()
+
+
+def shown_in_stock(code):
+	"""What the product page reads: Webshop's stock read for the Item's Website Item."""
+	from webshop.webshop.utils.product import get_web_item_qty_in_stock
+
+	return get_web_item_qty_in_stock(code, "website_warehouse").in_stock
+
+
+def website_warehouse(code):
+	return frappe.db.get_value("Website Item", {"item_code": code}, "website_warehouse")
 
 
 class TestCatalogRuleLive(IntegrationTestCase):
@@ -513,7 +538,7 @@ class TestCatalogRuleLive(IntegrationTestCase):
 				mock.call(
 					"msgprint",
 					{
-						"message": "Catalog published. 2 published, 0 unpublished.",
+						"message": "Catalog published. 2 published, 0 unpublished, 0 warehouse set.",
 						"indicator": "green",
 						"title": "Publish now",
 					},
@@ -521,3 +546,63 @@ class TestCatalogRuleLive(IntegrationTestCase):
 				)
 			],
 		)
+
+	def test_a_part_the_rule_makes_shows_in_stock_with_the_website_warehouse(self):
+		group = make_group("CRG-L Parts")
+		make_item("CRG-L-1", group, is_stock_item=1)
+		receive("CRG-L-1", 5)
+		set_rule([group])
+		catalog_rule.publish_all()
+		self.assertFalse(website_warehouse("CRG-L-1"), "no warehouse in the settings: none set, as before")
+		self.assertEqual(shown_in_stock("CRG-L-1"), 0, "so it reads out of stock")
+
+		# A group out of the rule for now: saved into the rule's group, the Item would be published on save.
+		new = make_group("CRG-L New")
+		make_item("CRG-L-2", new, is_stock_item=1)
+		receive("CRG-L-2", 5)
+		set_rule([group, new], warehouse=SHELF)
+
+		self.assertEqual(catalog_rule.publish_all(), Counts(published=1, warehoused=1))
+
+		self.assertEqual(website_warehouse("CRG-L-2"), SHELF, "made with the warehouse")
+		self.assertEqual(shown_in_stock("CRG-L-2"), 1)
+		self.assertEqual(website_warehouse("CRG-L-1"), SHELF, "marked, had none: filled")
+		self.assertEqual(shown_in_stock("CRG-L-1"), 1)
+
+	def test_a_group_warehouse_shows_the_stock_of_its_shelves(self):
+		group = make_group("CRG-M Parts")
+		make_item("CRG-M-1", group, is_stock_item=1)
+		make_item("CRG-M-2", group, is_stock_item=1)
+		receive("CRG-M-1", 3)
+		set_rule([group], warehouse=TOP)
+
+		catalog_rule.publish_all()
+
+		self.assertEqual(website_warehouse("CRG-M-1"), TOP)
+		self.assertEqual(shown_in_stock("CRG-M-1"), 1)
+		self.assertEqual(shown_in_stock("CRG-M-2"), 0, "no stock on hand")
+
+	def test_a_part_saved_into_the_rule_gets_the_warehouse_on_save(self):
+		group = make_group("CRG-N Parts")
+		set_rule([group], warehouse=SHELF)
+
+		make_item("CRG-N-1", group)
+
+		self.assertEqual(website_item("CRG-N-1"), (1, 1))
+		self.assertEqual(website_warehouse("CRG-N-1"), SHELF)
+
+	def test_the_rule_keeps_a_warehouse_that_is_there_and_leaves_a_persons_website_item_alone(self):
+		group = make_group("CRG-O Parts")
+		set_rule([group])
+		made = make_item("CRG-O-1", group)
+		frappe.db.set_value("Website Item", {"item_code": made.item_code}, "website_warehouse", TOP)
+		person = make_item("CRG-O-2", make_group("CRG-O Other"))
+		frappe.get_doc(
+			{"doctype": "Website Item", "item_code": person.item_code, "web_item_name": person.item_code}
+		).insert()
+		set_rule([group, "CRG-O Other"], warehouse=SHELF)
+
+		catalog_rule.publish_all()
+
+		self.assertEqual(website_warehouse("CRG-O-1"), TOP, "a warehouse that is there stays")
+		self.assertFalse(website_warehouse("CRG-O-2"), "a person's Website Item stays as it is")

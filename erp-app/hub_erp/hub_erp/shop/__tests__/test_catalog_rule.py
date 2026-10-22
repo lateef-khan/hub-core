@@ -48,12 +48,47 @@ def test_the_plan_over_six_items():
 	assert module.plan(wanted, website_items) == {"B": "publish", "D": "create", "E": "unpublish"}
 
 
+@pytest.mark.parametrize(
+	("wanted", "website_item", "warehouse", "expected"),
+	[
+		(True, None, "Spirit Warehouse", "create"),
+		# A marked Website Item with no warehouse gets one, listed or hidden, in the rule or out.
+		(True, state("WI-1", True, True), "Spirit Warehouse", "fill_warehouse"),
+		(False, state("WI-1", False, True), "Spirit Warehouse", "fill_warehouse"),
+		# Publishing comes first: the same save fills the warehouse too.
+		(True, state("WI-1", False, True), "Spirit Warehouse", "publish"),
+		# A warehouse that is there stays, and an empty setting changes nothing.
+		(True, WebsiteItemState("WI-1", True, True, "Other"), "Spirit Warehouse", None),
+		(True, state("WI-1", True, True), None, None),
+		# A person's Website Item is never touched.
+		(True, state("WI-1", True, False), "Spirit Warehouse", None),
+	],
+)
+def test_the_rule_fills_the_website_warehouse_only_of_a_marked_website_item_with_none(
+	wanted, website_item, warehouse, expected
+):
+	assert module.action_for(wanted, website_item, warehouse) == expected
+
+
 def saved_row(item_groups="", item_filters="", parent_filters=""):
 	return SimpleNamespace(item_groups=item_groups, item_filters=item_filters, parent_filters=parent_filters)
 
 
+def test_the_rule_reads_the_website_warehouse_of_the_settings():
+	settings = SimpleNamespace(
+		rows=[saved_row("Belts")], only_items_with_a_price=0, website_warehouse="Spirit Warehouse"
+	)
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "with_subgroups", return_value=["Belts"]),
+	):
+		frappe.get_cached_doc.return_value = settings
+
+		assert module.read_rule() == Rule((Row(("Belts",)),), None, "Spirit Warehouse")
+
+
 def test_no_rows_is_a_rule_that_is_off():
-	settings = SimpleNamespace(rows=[], only_items_with_a_price=1)
+	settings = SimpleNamespace(rows=[], only_items_with_a_price=1, website_warehouse="")
 	with mock.patch.object(module, "frappe") as frappe:
 		frappe.get_cached_doc.return_value = settings
 
@@ -61,7 +96,7 @@ def test_no_rows_is_a_rule_that_is_off():
 
 
 def test_only_items_with_a_price_needs_the_price_list_of_webshop_settings():
-	settings = SimpleNamespace(rows=[saved_row("Belts")], only_items_with_a_price=1)
+	settings = SimpleNamespace(rows=[saved_row("Belts")], only_items_with_a_price=1, website_warehouse="")
 	with mock.patch.object(module, "frappe") as frappe, mock.patch.object(module, "_", side_effect=str):
 		frappe.get_cached_doc.return_value = settings
 		frappe.db.get_single_value.return_value = None
@@ -72,7 +107,7 @@ def test_only_items_with_a_price_needs_the_price_list_of_webshop_settings():
 
 
 def test_the_rule_is_the_groups_with_their_subgroups_and_the_shop_price_list():
-	settings = SimpleNamespace(rows=[saved_row("Belts")], only_items_with_a_price=1)
+	settings = SimpleNamespace(rows=[saved_row("Belts")], only_items_with_a_price=1, website_warehouse="")
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "with_subgroups", return_value=["Belts", "Drive Belts"]) as subgroups,
@@ -89,7 +124,9 @@ FILTER = '[["Item", "brand", "in", ["Spirit", "Xterra"]]]'
 
 def test_a_row_keeps_its_filters_and_a_row_with_no_groups_takes_any_group():
 	settings = SimpleNamespace(
-		rows=[saved_row("", FILTER, ""), saved_row("Spare Parts", "", FILTER)], only_items_with_a_price=0
+		rows=[saved_row("", FILTER, ""), saved_row("Spare Parts", "", FILTER)],
+		only_items_with_a_price=0,
+		website_warehouse="",
 	)
 	with (
 		mock.patch.object(module, "frappe") as frappe,
@@ -108,7 +145,9 @@ def test_a_row_keeps_its_filters_and_a_row_with_no_groups_takes_any_group():
 
 
 def test_a_row_whose_groups_are_all_gone_takes_nothing_and_a_row_with_nothing_is_skipped():
-	settings = SimpleNamespace(rows=[saved_row("Deleted Group"), saved_row()], only_items_with_a_price=0)
+	settings = SimpleNamespace(
+		rows=[saved_row("Deleted Group"), saved_row()], only_items_with_a_price=0, website_warehouse=""
+	)
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "with_subgroups", return_value=[]),
@@ -241,15 +280,35 @@ def test_publish_all_counts_what_it_publishes_and_unpublishes():
 
 	assert counts == Counts(published=2, unpublished=1)
 	assert apply_action.call_args_list == [
-		mock.call("B", "publish", "WI-B"),
-		mock.call("D", "create", None),
-		mock.call("E", "unpublish", "WI-E"),
+		mock.call("B", "publish", "WI-B", None),
+		mock.call("D", "create", None, None),
+		mock.call("E", "unpublish", "WI-E", None),
 	]
 	frappe.db.commit.assert_not_called()
 
 
+def test_publish_all_counts_the_website_items_it_gives_a_warehouse():
+	website_items = {
+		"A": state("WI-A", True, True),
+		"B": state("WI-B", False, True),
+		"C": WebsiteItemState("WI-C", True, True, "Other"),
+	}
+	with (
+		mock.patch.object(module, "frappe"),
+		mock.patch.object(
+			module, "read_rule", return_value=RULE._replace(website_warehouse="Spirit Warehouse")
+		),
+		mock.patch.object(module, "wanted_items", return_value={"A", "B", "C"}),
+		mock.patch.object(module, "website_item_states", return_value=website_items),
+		mock.patch.object(module, "apply_action"),
+	):
+		counts = module.publish_all()
+
+	assert counts == Counts(published=1, unpublished=0, warehoused=1)
+
+
 def test_an_item_that_fails_goes_to_the_error_log_and_the_job_goes_on():
-	def apply_action(item_code, action, website_item_name=None):
+	def apply_action(item_code, action, website_item_name=None, website_warehouse=None):
 		if item_code == "B":
 			raise ValueError("Already Published")
 
@@ -272,10 +331,14 @@ def test_an_item_that_fails_goes_to_the_error_log_and_the_job_goes_on():
 @pytest.mark.parametrize(
 	("counts", "message", "indicator"),
 	[
-		(Counts(published=2, unpublished=1), "Catalog published. 2 published, 1 unpublished.", "green"),
+		(
+			Counts(published=2, unpublished=1, warehoused=3),
+			"Catalog published. 2 published, 1 unpublished, 3 warehouse set.",
+			"green",
+		),
 		(
 			Counts(published=2, unpublished=0, failed=1),
-			"Catalog published. 2 published, 0 unpublished. 1 failed, see the Error Log.",
+			"Catalog published. 2 published, 0 unpublished, 0 warehouse set. 1 failed, see the Error Log.",
 			"orange",
 		),
 	],

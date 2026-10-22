@@ -6,7 +6,8 @@
  "field_order": [
   "rule_section",
   "rows",
-  "only_items_with_a_price"
+  "only_items_with_a_price",
+  "website_warehouse"
  ],
  "fields": [
   {
@@ -27,6 +28,13 @@
    "fieldname": "only_items_with_a_price",
    "fieldtype": "Check",
    "label": "Only items with a price"
+  },
+  {
+   "description": "The warehouse whose stock the shop shows. The rule puts it on the Website Items it makes, and on the ones it made that have none. A group warehouse counts the stock of its child warehouses. Empty: the rule sets no warehouse, and with Show Stock on every part reads Out of stock.",
+   "fieldname": "website_warehouse",
+   "fieldtype": "Link",
+   "label": "Website Warehouse",
+   "options": "Warehouse"
   }
  ],
  "index_web_pages_for_search": 1,
