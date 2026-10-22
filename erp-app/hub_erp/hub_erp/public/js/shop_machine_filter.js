@@ -100,7 +100,11 @@
 			if (opts && opts.method === LISTING && opts.callback) {
 				const original = opts.callback;
 				opts.callback = (result) => {
-					if (view && result && result.message) view.total_count = result.message.total_count;
+					if (view && result && result.message) {
+						view.total_count = result.message.total_count;
+						view.products = result.message.items || [];
+						view.product_count = result.message.items_count;
+					}
 					original(result);
 				};
 			}

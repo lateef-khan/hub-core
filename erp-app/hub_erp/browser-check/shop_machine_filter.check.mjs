@@ -243,6 +243,21 @@ await check("the search box searches inside the pick only", async () => {
 	await page.context().close();
 });
 
+await check("a search that matches nothing in the pick shows no count, and clearing it shows the pick again", async () => {
+	const page = await open({ path: "/all-products?field_filters=" + encodeURIComponent(JSON.stringify({ machine: ["F63"] })) });
+	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 5);
+	await page.fill("#search-box", "zzz");
+	await page.waitForFunction(() => new URL(location.href).searchParams.get("search") === "zzz");
+	await page.waitForSelector(".cart-empty-message");
+	assert.match(await page.locator(".cart-empty-message").innerText(), /No products found/);
+	assert.equal(await paging(page), "");
+	assert.equal(await page.locator(".btn-next").isDisabled(), true);
+	await page.fill("#search-box", "");
+	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 5);
+	assert.equal(await paging(page), "1-5 of 5 parts");
+	await page.context().close();
+});
+
 await check("removing the chip lists all the parts again", async () => {
 	const page = await open({ path: "/all-products?field_filters=" + encodeURIComponent(JSON.stringify({ machine: ["F63"] })) });
 	await page.waitForSelector(".mf-chip");
