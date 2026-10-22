@@ -404,8 +404,9 @@
 	height: auto;
 	min-height: 360px;
 }
+/* The shape of the page sets the height; it grows to the height of the side panel when that is taller. */
 .ev-host-form .ev-stage {
-	flex: none;
+	flex: 1 0 auto;
 	aspect-ratio: var(--ev-aspect, 4 / 3);
 	max-height: max(360px, calc(100dvh - 240px));
 	min-height: 240px;
