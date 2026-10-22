@@ -1,11 +1,12 @@
 # License: MIT
 """The catalog rule: which Items the shop lists, set in Shop Catalog Settings.
 
-Webshop lists an Item when it has a published Website Item. This rule makes and publishes those Website Items for the
-Items of the chosen Item Groups (and their subgroups), and with "Only items with a price" only for the Items that
-have a price for every shopper today in the shop's Price List (Webshop Settings). It builds on Webshop:
-`make_website_item` makes the record, and Webshop's own Item hook already unpublishes the Website Item of a disabled
-Item.
+Webshop lists an Item when it has a published Website Item. This rule makes and publishes those Website Items. The
+settings hold rows. A row takes the enabled Items of its Item Groups (and their subgroups), that match its item
+filters, and that are on the BOM of an Item that matches its BOM filters (`catalog_filters`: Frappe's own filters, on
+any Item field). An Item is in the rule when any row takes it. With "Only items with a price" it must also have a price
+for every shopper today in the shop's Price List (Webshop Settings). It builds on Webshop: `make_website_item` makes the
+record, and Webshop's own Item hook already unpublishes the Website Item of a disabled Item.
 
 What it does to a Website Item depends on who made it. The rule marks the ones it makes (`published_by_catalog_rule`,
 a field on Website Item):
@@ -17,12 +18,12 @@ a field on Website Item):
 | not in the rule           | marked, published               | unpublishes it                            |
 | any                       | not marked (made by a person)   | nothing: it stays as the person left it   |
 
-It never deletes a Website Item. An empty list of Item Groups turns the rule off: it does nothing, on save and on
-"Publish now", so the Website Items it made stay as they are. A person takes a marked Website Item over by unticking its
-mark.
+It never deletes a Website Item. No rows turns the rule off: it does nothing, on save and on "Publish now", so the
+Website Items it made stay as they are. A person takes a marked Website Item over by unticking its mark.
 
 It runs for one Item when the Item is saved or its price in the shop's Price List changes (`on_item_update`,
-`on_price_change`), and for every Item in the background on "Publish now" (`publish_now`).
+`on_price_change`), and for every Item in the background on "Publish now" (`publish_now`). A change to a BOM or to an
+Item that a BOM filter matches reaches the parts on their next save or on "Publish now".
 """
 
 from typing import NamedTuple
@@ -32,6 +33,8 @@ from frappe import _
 from frappe.utils import getdate
 from webshop.webshop.doctype.website_item.website_item import make_website_item
 from webshop.webshop.redisearch_utils import insert_item_to_index
+
+from hub_erp.shop import catalog_filters
 
 SETTINGS = "Shop Catalog Settings"
 WEBSHOP_SETTINGS = "Webshop Settings"
@@ -46,15 +49,28 @@ TIMEOUT_SECONDS = 7200
 COMMIT_EVERY = 100
 SAVEPOINT = "catalog_rule_item"
 
+# An Item Group name that no group has: a row whose groups are all gone takes nothing.
+NO_GROUP = "\x00"
+
 CREATE = "create"
 PUBLISH = "publish"
 UNPUBLISH = "unpublish"
 
 
-class Rule(NamedTuple):
-	"""The Item Groups, subgroups included, and the Price List an Item must have a price in (None: no price needed)."""
+class Row(NamedTuple):
+	"""One row of the settings: the Item Groups, subgroups included (empty: any group), the filters on the Item itself,
+	and the filters on the Items whose BOM the Item must be on (empty: no such filter)."""
 
-	item_groups: tuple[str, ...]
+	item_groups: tuple[str, ...] = ()
+	item_filters: tuple[tuple, ...] = ()
+	parent_filters: tuple[tuple, ...] = ()
+
+
+class Rule(NamedTuple):
+	"""The rows (an Item is in the rule when any takes it) and the Price List an Item must have a price in (None: no
+	price needed)."""
+
+	rows: tuple[Row, ...]
 	price_list: str | None
 
 
@@ -94,10 +110,10 @@ def plan(wanted: set[str], website_items: dict[str, WebsiteItemState]) -> dict[s
 
 
 def read_rule() -> Rule | None:
-	"""The saved rule, or None while it is off (no Item Group in the list)."""
+	"""The saved rule, or None while it is off (no row in the list)."""
 	settings = frappe.get_cached_doc(SETTINGS)
-	chosen = [row.item_group for row in settings.item_groups if row.item_group]
-	if not chosen:
+	rows = [row for row in (_read_row(saved) for saved in settings.rows) if row]
+	if not rows:
 		return None
 	price_list = None
 	if settings.only_items_with_a_price:
@@ -106,7 +122,23 @@ def read_rule() -> Rule | None:
 			frappe.throw(
 				_('Set the Price List in Webshop Settings first: "Only items with a price" reads it.')
 			)
-	return Rule(tuple(with_subgroups(chosen)), price_list)
+	return Rule(tuple(rows), price_list)
+
+
+def _read_row(saved) -> Row | None:
+	"""A saved row as a `Row`. A row with no group and no filter would take every Item, and the settings refuse it, so
+	one that is there anyway takes none."""
+	groups = catalog_filters.item_group_names(saved.item_groups)
+	item_filters = catalog_filters.parse(saved.item_filters)
+	parent_filters = catalog_filters.parse(saved.parent_filters)
+	if not (groups or item_filters or parent_filters):
+		return None
+	# Groups that no longer exist leave the row taking nothing, not every Item.
+	return Row(
+		tuple(with_subgroups(groups) or [NO_GROUP]) if groups else (),
+		tuple(map(tuple, item_filters)),
+		tuple(map(tuple, parent_filters)),
+	)
 
 
 def with_subgroups(groups: list[str]) -> list[str]:
@@ -122,12 +154,23 @@ def with_subgroups(groups: list[str]) -> list[str]:
 
 
 def wanted_items(rule: Rule) -> set[str]:
-	"""Every enabled Item of the rule's groups, with a price in the Price List when the rule asks for one."""
-	codes = set(
-		frappe.get_all(ITEM, filters={"disabled": 0, "item_group": ["in", rule.item_groups]}, pluck="name")
-	)
+	"""Every enabled Item that any row takes, with a price in the Price List when the rule asks for one."""
+	codes = set()
+	for row in rule.rows:
+		codes |= row_items(row)
 	if rule.price_list:
 		codes &= priced_items(rule.price_list)
+	return codes
+
+
+def row_items(row: Row) -> set[str]:
+	"""The enabled Items one row takes: its groups, its item filters, and the parts of the Items its BOM filters match."""
+	filters = [[ITEM, "disabled", "=", 0], *map(list, row.item_filters)]
+	if row.item_groups:
+		filters.append([ITEM, "item_group", "in", list(row.item_groups)])
+	codes = catalog_filters.matching_items(filters)
+	if codes and row.parent_filters:
+		codes &= catalog_filters.parts_of_items_matching(list(map(list, row.parent_filters)))
 	return codes
 
 
@@ -153,11 +196,22 @@ def priced_items(price_list: str, item_code: str | None = None) -> set[str]:
 def is_wanted(rule: Rule, item_code: str) -> bool:
 	"""`wanted_items` for one Item."""
 	item = frappe.db.get_value(ITEM, item_code, ["disabled", "item_group"], as_dict=True)
-	if not item or item.disabled or item.item_group not in rule.item_groups:
+	if not item or item.disabled:
 		return False
-	if rule.price_list:
-		return item_code in priced_items(rule.price_list, item_code)
-	return True
+	if rule.price_list and item_code not in priced_items(rule.price_list, item_code):
+		return False
+	return any(row_takes(row, item.item_group, item_code) for row in rule.rows)
+
+
+def row_takes(row: Row, item_group: str, item_code: str) -> bool:
+	"""Whether one row takes one enabled Item. The cheap tests come first."""
+	if row.item_groups and item_group not in row.item_groups:
+		return False
+	if not catalog_filters.item_matches(list(map(list, row.item_filters)), item_code):
+		return False
+	return not row.parent_filters or catalog_filters.is_part_of_items_matching(
+		list(map(list, row.parent_filters)), item_code
+	)
 
 
 def website_item_states(item_codes: list[str] | None = None) -> dict[str, WebsiteItemState]:
@@ -201,12 +255,15 @@ def _skip_for_bulk_work() -> bool:
 
 def _apply_without_blocking(item_codes: list[str]) -> None:
 	"""A shop side effect must not stop a person saving an Item or a price: a failure goes to the Error Log, and
-	"Publish now" puts it right. What the rule wrote before the failure is rolled back, and the person's save stays."""
+	"Publish now" puts it right. What the rule wrote before the failure is rolled back, and the person's save stays.
+	Only the messages the rule queued are dropped, so the person sees no error dialog and keeps the save's own."""
 	frappe.db.savepoint(SAVEPOINT)
+	messages_before = len(frappe.local.message_log)
 	try:
 		apply_to_items(item_codes)
 	except Exception:  # noqa: BLE001 - see the docstring
 		frappe.db.rollback(save_point=SAVEPOINT)
+		del frappe.local.message_log[messages_before:]
 		frappe.log_error(title=f"Shop catalog rule failed for {', '.join(item_codes)}")
 
 
@@ -265,7 +322,7 @@ def enqueue_publish_now() -> None:
 	"""The "Publish now" button: runs `publish_all` in the background, and tells the user when it is done."""
 	frappe.has_permission(SETTINGS, "write", throw=True)
 	if read_rule() is None:
-		frappe.throw(_("The rule is off: add an Item Group to Publish item groups first."))
+		frappe.throw(_("The rule is off: add a row to Publish rows first."))
 	frappe.enqueue(JOB, queue="long", timeout=TIMEOUT_SECONDS, job_id=JOB_ID, deduplicate=True)
 
 

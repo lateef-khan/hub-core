@@ -31,6 +31,8 @@ KEY = "machine"
 PAGE = 50
 # The most machines one call takes: the chips of a pick, and the machines `scope` turns into parts.
 MAX_PICK = 100
+# The most Item codes one SQL `IN` list takes.
+CHUNK = 1000
 # An Item code that no part has: a pick with no part on it must list nothing, not everything.
 NO_PART = "\x00"
 
@@ -44,15 +46,40 @@ def machine_setup():
 def _machines(setup):
 	"""The machine Items (a default, active, submitted BOM) that pass the app's filters, as a query."""
 	item, bom = frappe.qb.DocType("Item"), frappe.qb.DocType("BOM")
-	query = (
-		frappe.qb.from_(item)
-		.join(bom)
-		.on(bom.item == item.name)
-		.where((bom.docstatus == 1) & (bom.is_active == 1) & (bom.is_default == 1))
-	)
+	query = frappe.qb.from_(item).join(bom).on(bom.item == item.name).where(_is_default_bom(bom))
 	for field, value in (setup.filters or {}).items():
 		query = query.where(_passes(item, field, value))
 	return item, query
+
+
+def _is_default_bom(bom):
+	"""The condition that a BOM is the default, active, submitted BOM of its Item: the one a machine's parts are read from."""
+	return (bom.docstatus == 1) & (bom.is_active == 1) & (bom.is_default == 1)
+
+
+def _default_bom_lines():
+	"""A query over the lines of every default, active, submitted BOM: (the BOM table, the line table, the query)."""
+	bom, line = frappe.qb.DocType("BOM"), frappe.qb.DocType("BOM Item")
+	return bom, line, frappe.qb.from_(bom).join(line).on(line.parent == bom.name).where(_is_default_bom(bom))
+
+
+def parts_on_boms_of(parents: list[str]) -> set[str]:
+	"""The Item codes on the default, active, submitted BOM of any of these Items. The codes go in as bound values, a
+	chunk at a time."""
+	bom, line, query = _default_bom_lines()
+	parts = set()
+	for start in range(0, len(parents), CHUNK):
+		chunk = parents[start : start + CHUNK]
+		parts.update(
+			query.where(bom.item.isin(chunk)).select(line.item_code).distinct().run(pluck="item_code")
+		)
+	return parts
+
+
+def parents_of_part(part: str) -> list[str]:
+	"""The Items that have this Item on their default, active, submitted BOM."""
+	bom, line, query = _default_bom_lines()
+	return query.where(line.item_code == part).select(bom.item).distinct().run(pluck="item")
 
 
 def _passes(item, field, value):

@@ -1,5 +1,6 @@
 # License: MIT
 
+import json
 from datetime import date
 from types import SimpleNamespace
 from unittest import mock
@@ -7,9 +8,9 @@ from unittest import mock
 import pytest
 
 from hub_erp.shop import catalog_rule as module
-from hub_erp.shop.catalog_rule import Counts, Rule, WebsiteItemState
+from hub_erp.shop.catalog_rule import Counts, Row, Rule, WebsiteItemState
 
-RULE = Rule(("Treadmill Parts", "Belts"), "Standard Selling")
+RULE = Rule((Row(("Treadmill Parts", "Belts")),), "Standard Selling")
 
 
 def state(name, published, marked):
@@ -47,8 +48,12 @@ def test_the_plan_over_six_items():
 	assert module.plan(wanted, website_items) == {"B": "publish", "D": "create", "E": "unpublish"}
 
 
-def test_an_empty_list_of_item_groups_is_a_rule_that_is_off():
-	settings = SimpleNamespace(item_groups=[], only_items_with_a_price=1)
+def saved_row(item_groups="", item_filters="", parent_filters=""):
+	return SimpleNamespace(item_groups=item_groups, item_filters=item_filters, parent_filters=parent_filters)
+
+
+def test_no_rows_is_a_rule_that_is_off():
+	settings = SimpleNamespace(rows=[], only_items_with_a_price=1)
 	with mock.patch.object(module, "frappe") as frappe:
 		frappe.get_cached_doc.return_value = settings
 
@@ -56,7 +61,7 @@ def test_an_empty_list_of_item_groups_is_a_rule_that_is_off():
 
 
 def test_only_items_with_a_price_needs_the_price_list_of_webshop_settings():
-	settings = SimpleNamespace(item_groups=[SimpleNamespace(item_group="Belts")], only_items_with_a_price=1)
+	settings = SimpleNamespace(rows=[saved_row("Belts")], only_items_with_a_price=1)
 	with mock.patch.object(module, "frappe") as frappe, mock.patch.object(module, "_", side_effect=str):
 		frappe.get_cached_doc.return_value = settings
 		frappe.db.get_single_value.return_value = None
@@ -67,7 +72,7 @@ def test_only_items_with_a_price_needs_the_price_list_of_webshop_settings():
 
 
 def test_the_rule_is_the_groups_with_their_subgroups_and_the_shop_price_list():
-	settings = SimpleNamespace(item_groups=[SimpleNamespace(item_group="Belts")], only_items_with_a_price=1)
+	settings = SimpleNamespace(rows=[saved_row("Belts")], only_items_with_a_price=1)
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "with_subgroups", return_value=["Belts", "Drive Belts"]) as subgroups,
@@ -75,8 +80,106 @@ def test_the_rule_is_the_groups_with_their_subgroups_and_the_shop_price_list():
 		frappe.get_cached_doc.return_value = settings
 		frappe.db.get_single_value.return_value = "Standard Selling"
 
-		assert module.read_rule() == Rule(("Belts", "Drive Belts"), "Standard Selling")
+		assert module.read_rule() == Rule((Row(("Belts", "Drive Belts")),), "Standard Selling")
 		subgroups.assert_called_once_with(["Belts"])
+
+
+FILTER = '[["Item", "brand", "in", ["Spirit", "Xterra"]]]'
+
+
+def test_a_row_keeps_its_filters_and_a_row_with_no_groups_takes_any_group():
+	settings = SimpleNamespace(
+		rows=[saved_row("", FILTER, ""), saved_row("Spare Parts", "", FILTER)], only_items_with_a_price=0
+	)
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module.catalog_filters, "frappe") as filters_frappe,
+		mock.patch.object(module, "with_subgroups", return_value=["Spare Parts"]),
+	):
+		frappe.get_cached_doc.return_value = settings
+		filters_frappe.parse_json.side_effect = json.loads
+		filters_frappe.get_meta.return_value.get_table_fields.return_value = []
+		filters_frappe.get_meta.return_value.has_field.return_value = True
+
+		rule = module.read_rule()
+
+	brand = (("Item", "brand", "in", ["Spirit", "Xterra"]),)
+	assert rule == Rule((Row((), brand, ()), Row(("Spare Parts",), (), brand)), None)
+
+
+def test_a_row_whose_groups_are_all_gone_takes_nothing_and_a_row_with_nothing_is_skipped():
+	settings = SimpleNamespace(rows=[saved_row("Deleted Group"), saved_row()], only_items_with_a_price=0)
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "with_subgroups", return_value=[]),
+	):
+		frappe.get_cached_doc.return_value = settings
+
+		assert module.read_rule() == Rule((Row((module.NO_GROUP,)),), None)
+
+
+def test_an_item_is_wanted_when_any_row_takes_it():
+	machines = Row((), (("Item", "brand", "=", "Spirit"),), ())
+	parts = Row(("Spare Parts",), (), (("Item", "brand", "=", "Spirit"),))
+	rows_items = {machines: {"M-1"}, parts: {"P-1", "P-2"}}
+	rule = Rule((machines, parts), None)
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "row_items", side_effect=lambda row: rows_items[row]),
+	):
+		frappe.get_all.return_value = []
+
+		assert module.wanted_items(rule) == {"M-1", "P-1", "P-2"}
+
+
+def test_a_row_lists_the_enabled_items_of_its_groups_that_pass_its_item_filter_and_are_parts_of_the_parents():
+	row = Row(
+		("Spare Parts", "Belts"), (("Item", "brand", "=", "Spirit"),), (("Item", "brand", "=", "Xterra"),)
+	)
+	with (
+		mock.patch.object(module.catalog_filters, "matching_items", return_value={"A", "B", "C"}) as matching,
+		mock.patch.object(
+			module.catalog_filters, "parts_of_items_matching", return_value={"B", "C", "Z"}
+		) as parts,
+	):
+		assert module.row_items(row) == {"B", "C"}
+
+	assert matching.call_args.args[0] == [
+		["Item", "disabled", "=", 0],
+		["Item", "brand", "=", "Spirit"],
+		["Item", "item_group", "in", ["Spare Parts", "Belts"]],
+	]
+	parts.assert_called_once_with([["Item", "brand", "=", "Xterra"]])
+
+
+def test_a_row_with_a_bom_filter_asks_for_no_parts_when_no_item_passes_the_rest():
+	row = Row(("Belts",), (), (("Item", "brand", "=", "Xterra"),))
+	with (
+		mock.patch.object(module.catalog_filters, "matching_items", return_value=set()),
+		mock.patch.object(module.catalog_filters, "parts_of_items_matching") as parts,
+	):
+		assert module.row_items(row) == set()
+
+	parts.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	("row", "group", "item_matches", "is_part", "expected"),
+	[
+		(Row(("Belts",)), "Belts", True, True, True),
+		(Row(("Belts",)), "Motors", True, True, False),
+		(Row(()), "Anything", True, True, True),
+		(Row((), (("Item", "brand", "=", "Spirit"),)), "Anything", False, True, False),
+		(Row(("Belts",), (), (("Item", "brand", "=", "Spirit"),)), "Belts", True, False, False),
+		(Row(("Belts",), (), (("Item", "brand", "=", "Spirit"),)), "Belts", True, True, True),
+	],
+)
+def test_one_row_takes_one_item(row, group, item_matches, is_part, expected):
+	with (
+		mock.patch.object(module.catalog_filters, "item_matches", return_value=item_matches),
+		mock.patch.object(module.catalog_filters, "is_part_of_items_matching", return_value=is_part),
+	):
+		assert module.row_takes(row, group, "ITEM-1") is expected
 
 
 def price_row(item_code, customer=None, valid_from=None, valid_upto=None):
@@ -230,6 +333,7 @@ def one_item():
 		mock.patch.object(module, "apply_to_items") as apply_to_items,
 	):
 		frappe.flags = SimpleNamespace(in_install=False, in_migrate=False, in_patch=False)
+		frappe.local.message_log = []
 		frappe.db.get_single_value.return_value = "Standard Selling"
 		yield SimpleNamespace(frappe=frappe, apply_to_items=apply_to_items)
 
@@ -279,13 +383,21 @@ def test_nothing_runs_during_a_migrate(one_item):
 	one_item.apply_to_items.assert_not_called()
 
 
-def test_a_failure_goes_to_the_error_log_and_does_not_stop_the_save(one_item):
-	one_item.apply_to_items.side_effect = ValueError("boom")
+@pytest.mark.parametrize("rule_messages", [[], ["Item has no field custom_species"]])
+def test_a_failure_goes_to_the_error_log_and_shows_only_the_messages_of_the_save(one_item, rule_messages):
+	one_item.frappe.local.message_log.append("Valuation rate is zero")
+
+	def fail(item_codes):
+		one_item.frappe.local.message_log.extend(rule_messages)
+		raise ValueError("boom")
+
+	one_item.apply_to_items.side_effect = fail
 
 	module.on_item_update(SimpleNamespace(name="BELT-1"))
 
 	one_item.frappe.db.rollback.assert_called_once_with(save_point="catalog_rule_item")
 	one_item.frappe.log_error.assert_called_once()
+	assert one_item.frappe.local.message_log == ["Valuation rate is zero"]
 
 
 def test_publish_now_refuses_while_the_rule_is_off():

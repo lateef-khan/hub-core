@@ -1,0 +1,75 @@
+{
+ "actions": [],
+ "creation": "2026-10-22 16:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "item_groups",
+  "filters_section",
+  "item_filters",
+  "set_item_filters",
+  "parent_filters",
+  "set_parent_filters"
+ ],
+ "fields": [
+  {
+   "description": "A name for the row, for the people who read the list. The rule does not use it.",
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Row"
+  },
+  {
+   "description": "One Item Group on each line. The row takes the Items of these groups and of their subgroups. Empty: the Items of any group, so the row needs a filter.",
+   "fieldname": "item_groups",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Item groups"
+  },
+  {
+   "fieldname": "filters_section",
+   "fieldtype": "Section Break",
+   "label": "Filters"
+  },
+  {
+   "description": "The Item must match these filters. Any Item field counts, custom fields too. Empty: no filter.",
+   "fieldname": "item_filters",
+   "fieldtype": "Code",
+   "label": "Only items matching",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "set_item_filters",
+   "fieldtype": "Button",
+   "label": "Set item filters"
+  },
+  {
+   "description": "The Item must be on the BOM (the default, active, submitted one) of an Item that matches these filters. Any Item field counts, custom fields too. Empty: no filter.",
+   "fieldname": "parent_filters",
+   "fieldtype": "Code",
+   "label": "Only items in the BOM of items matching",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "set_parent_filters",
+   "fieldtype": "Button",
+   "label": "Set BOM filters"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-10-22 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hub ERP",
+ "name": "Shop Catalog Row",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}
