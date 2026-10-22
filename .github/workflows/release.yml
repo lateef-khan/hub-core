@@ -214,6 +214,12 @@ jobs:
         with:
           python-version: '3.14'
 
+      # setup-python's interpreter lives in the runner's shared tool cache: install packages into a venv in the job temp folder instead.
+      - name: Python venv in the job temp folder
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
       # The test dependencies live in one place: the "test" extra of hub_erp's pyproject.toml. ci.yml reads the same list.
       - name: Tests
         working-directory: erp-app/hub_erp
