@@ -22,20 +22,31 @@ concurrency:
 
 jobs:
   nuget:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hubcore-lab]
 
     permissions:
       contents: read
       packages: write
 
     steps:
+      # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
+      # in the job's own temp folder, which the runner clears at the start of the next job.
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
       # MinVer reads tag history to derive the version; a shallow clone gives it none and every
       # package would ship as 0.0.0-alpha.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      # The default install folder, /usr/share/dotnet, is not the runner user's to write.
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           dotnet-version: '10.0.x'
 
@@ -76,7 +87,7 @@ jobs:
              --no-symbols
 
   npm:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hubcore-lab]
 
     # Packages go out together: npm waits for the NuGet job's build, tests and push.
     needs: nuget
@@ -90,6 +101,14 @@ jobs:
         working-directory: web
 
     steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -132,7 +151,7 @@ jobs:
   # The Chatwoot files a company's Dockerfile copies in (desk-image/README.md), as a files-only image
   # on GHCR: ghcr.io/lateef-khan/hub-desk:<version>. It holds no Chatwoot and cannot run.
   desk-image:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hubcore-lab]
 
     # The image appears only after the build, tests and push of the NuGet job.
     needs: nuget
@@ -142,6 +161,13 @@ jobs:
       packages: write
 
     steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
       - uses: actions/checkout@v4
 
       - name: Log in to GHCR
@@ -155,10 +181,17 @@ jobs:
           docker build -f desk-image/Dockerfile --build-arg "VERSION=$version" -t "$image" desk-image
           docker push "$image"
 
+      # The runner is shared: log out, and remove the image this job built, and nothing else.
+      - name: Clean up
+        if: always()
+        run: |
+          docker logout ghcr.io || true
+          docker rmi -f "ghcr.io/lateef-khan/hub-desk:${GITHUB_REF_NAME#v}" || true
+
   # The hub_erp Frappe app (erp-app/hub_erp/README.md), as a files-only image on GHCR:
   # ghcr.io/lateef-khan/hub-erp:<version>. It holds no Frappe and cannot run.
   erp-image:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hubcore-lab]
 
     # The image appears only after the build, tests and push of the NuGet job.
     needs: nuget
@@ -168,6 +201,13 @@ jobs:
       packages: write
 
     steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
@@ -196,12 +236,26 @@ jobs:
           docker build -f erp-app/Dockerfile --build-arg "VERSION=$version" -t "$image" erp-app
           docker push "$image"
 
+      # The runner is shared: log out, and remove the image this job built, and nothing else.
+      - name: Clean up
+        if: always()
+        run: |
+          docker logout ghcr.io || true
+          docker rmi -f "ghcr.io/lateef-khan/hub-erp:${GITHUB_REF_NAME#v}" || true
+
   # The ops kit needs no upload: copier reads it from the tag. This runs its self-test at the tag, so
   # a release whose kit is broken shows red.
   ops-kit:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hubcore-lab]
 
     steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
       - uses: actions/checkout@v4
 
       - uses: extractions/setup-just@v3
