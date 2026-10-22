@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-function refreshed(doc) {
+// The billing summary (hub_erp.service.billing) never answers here, so only the visit button is added.
+function refreshed(doc, frappe = {}) {
 	const service = { show_coverage: vi.fn().mockResolvedValue(undefined) };
-	const { form_handlers } = runDeskScript("warranty_claim.js", { globals: { hub_erp: { service } } });
+	const { form_handlers } = runDeskScript("warranty_claim.js", {
+		globals: { hub_erp: { service } },
+		frappe: { xcall: vi.fn(() => new Promise(() => {})), ...frappe },
+	});
 	const frm = {
 		doc,
+		fields_dict: {},
 		is_new: () => false,
 		is_dirty: () => false,
 		set_df_property: vi.fn(),
@@ -29,19 +34,7 @@ describe("the visit button of a Warranty Claim", () => {
 
 	it("opens the visit that the server makes from this claim", () => {
 		const open_mapped_doc = vi.fn();
-		const service = { show_coverage: vi.fn().mockResolvedValue(undefined) };
-		const { form_handlers } = runDeskScript("warranty_claim.js", {
-			globals: { hub_erp: { service } },
-			frappe: { model: { open_mapped_doc } },
-		});
-		const frm = {
-			doc: { status: "Open" },
-			is_new: () => false,
-			is_dirty: () => false,
-			set_df_property: vi.fn(),
-			add_custom_button: vi.fn(),
-		};
-		form_handlers["Warranty Claim"].refresh(frm);
+		const frm = refreshed({ status: "Open" }, { model: { open_mapped_doc } });
 		frm.add_custom_button.mock.calls[0][1]();
 		expect(open_mapped_doc).toHaveBeenCalledWith({ method: "hub_erp.service.visits.make_task", frm });
 	});
