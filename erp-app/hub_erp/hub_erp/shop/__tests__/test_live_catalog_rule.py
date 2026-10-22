@@ -52,9 +52,15 @@ def make_item(code, group, **fields):
 	).insert()
 
 
-def make_price(code, rate, price_list=PRICE_LIST):
+def make_price(code, rate, price_list=PRICE_LIST, **fields):
 	return frappe.get_doc(
-		{"doctype": "Item Price", "item_code": code, "price_list": price_list, "price_list_rate": rate}
+		{
+			"doctype": "Item Price",
+			"item_code": code,
+			"price_list": price_list,
+			"price_list_rate": rate,
+			**fields,
+		}
 	).insert()
 
 
@@ -171,6 +177,27 @@ class TestCatalogRuleLive(IntegrationTestCase):
 		self.assertEqual(website_item("CRG-E-1"), (1, 1))
 		for code in ("CRG-E-2", "CRG-E-3", "CRG-E-4"):
 			self.assertIsNone(website_item(code))
+
+	def test_only_a_price_valid_today_counts(self):
+		group = make_group("CRG-L Parts")
+		today = frappe.utils.getdate()
+		for code in ("CRG-L-1", "CRG-L-2", "CRG-L-3"):
+			make_item(code, group)
+		make_price("CRG-L-1", 5, valid_from=frappe.utils.add_days(today, -30), valid_upto=today)
+		make_price(
+			"CRG-L-2",
+			5,
+			valid_from=frappe.utils.add_days(today, -30),
+			valid_upto=frappe.utils.add_days(today, -1),
+		)
+		make_price("CRG-L-3", 5, valid_from=frappe.utils.add_days(today, 1))
+		set_rule([group], priced=True)
+
+		self.assertEqual(catalog_rule.publish_all(), Counts(published=1))
+
+		self.assertEqual(website_item("CRG-L-1"), (1, 1), "valid up to today")
+		self.assertIsNone(website_item("CRG-L-2"), "expired yesterday")
+		self.assertIsNone(website_item("CRG-L-3"), "valid from tomorrow")
 
 	def test_a_new_price_publishes_the_item_and_a_deleted_price_unpublishes_it(self):
 		group = make_group("CRG-F Parts")

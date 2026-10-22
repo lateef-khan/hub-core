@@ -1,5 +1,6 @@
 # License: MIT
 
+from datetime import date
 from types import SimpleNamespace
 from unittest import mock
 
@@ -76,6 +77,48 @@ def test_the_rule_is_the_groups_with_their_subgroups_and_the_shop_price_list():
 
 		assert module.read_rule() == Rule(("Belts", "Drive Belts"), "Standard Selling")
 		subgroups.assert_called_once_with(["Belts"])
+
+
+def price_row(item_code, customer=None, valid_from=None, valid_upto=None):
+	return SimpleNamespace(
+		item_code=item_code, customer=customer, valid_from=valid_from, valid_upto=valid_upto
+	)
+
+
+def test_a_price_counts_only_for_every_shopper_and_only_while_it_is_valid():
+	rows = [
+		price_row("OPEN"),
+		price_row("ONE-CUSTOMER", customer="ACME"),
+		price_row("EXPIRED", valid_from=date(2026, 9, 1), valid_upto=date(2026, 10, 21)),
+		price_row("NOT-YET", valid_from=date(2026, 10, 23)),
+		price_row("ENDS-TODAY", valid_from=date(2026, 10, 1), valid_upto=date(2026, 10, 22)),
+		price_row("STARTS-TODAY", valid_from=date(2026, 10, 22)),
+		price_row("BOTH", customer="ACME"),
+		price_row("BOTH"),
+	]
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "getdate", return_value=date(2026, 10, 22)),
+	):
+		frappe.get_all.return_value = rows
+
+		assert module.priced_items("Standard Selling") == {"OPEN", "ENDS-TODAY", "STARTS-TODAY", "BOTH"}
+
+
+def test_one_item_is_wanted_with_the_same_price_test():
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "getdate", return_value=date(2026, 10, 22)),
+	):
+		frappe.db.get_value.return_value = SimpleNamespace(disabled=0, item_group="Belts")
+		frappe.get_all.return_value = [price_row("BELT-1", customer="ACME")]
+
+		assert module.is_wanted(RULE, "BELT-1") is False
+
+		frappe.get_all.return_value = [price_row("BELT-1")]
+
+		assert module.is_wanted(RULE, "BELT-1") is True
+		assert frappe.get_all.call_args.kwargs["filters"]["item_code"] == "BELT-1"
 
 
 def test_publish_all_counts_what_it_publishes_and_unpublishes():

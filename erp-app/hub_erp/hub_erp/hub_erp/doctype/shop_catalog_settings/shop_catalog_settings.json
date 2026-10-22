@@ -23,7 +23,7 @@
   },
   {
    "default": "0",
-   "description": "Lists an Item only when it has a price greater than zero in the Price List of Webshop Settings.",
+   "description": "Lists an Item only when it has a price greater than zero in the Price List of Webshop Settings, for no one Customer, and valid today.",
    "fieldname": "only_items_with_a_price",
    "fieldtype": "Check",
    "label": "Only items with a price"
@@ -32,7 +32,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-22 13:00:00.000000",
+ "modified": "2026-10-22 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Shop Catalog Settings",

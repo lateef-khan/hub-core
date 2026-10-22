@@ -3,8 +3,9 @@
 
 Webshop lists an Item when it has a published Website Item. This rule makes and publishes those Website Items for the
 Items of the chosen Item Groups (and their subgroups), and with "Only items with a price" only for the Items that
-have a price in the shop's Price List (Webshop Settings). It builds on Webshop: `make_website_item` makes the record,
-and Webshop's own Item hook already unpublishes the Website Item of a disabled Item.
+have a price for every shopper today in the shop's Price List (Webshop Settings). It builds on Webshop:
+`make_website_item` makes the record, and Webshop's own Item hook already unpublishes the Website Item of a disabled
+Item.
 
 What it does to a Website Item depends on who made it. The rule marks the ones it makes (`published_by_catalog_rule`,
 a field on Website Item):
@@ -28,6 +29,7 @@ from typing import NamedTuple
 
 import frappe
 from frappe import _
+from frappe.utils import getdate
 from webshop.webshop.doctype.website_item.website_item import make_website_item
 from webshop.webshop.redisearch_utils import insert_item_to_index
 
@@ -129,12 +131,23 @@ def wanted_items(rule: Rule) -> set[str]:
 	return codes
 
 
-def priced_items(price_list: str) -> set[str]:
-	return set(
-		frappe.get_all(
-			ITEM_PRICE, filters={"price_list": price_list, "price_list_rate": [">", 0]}, pluck="item_code"
-		)
+def priced_items(price_list: str, item_code: str | None = None) -> set[str]:
+	"""The Items with a price for every shopper today: an Item Price in the Price List greater than zero, for no one
+	Customer, from no date or from today or before, and up to no date or to today or after."""
+	filters = {"price_list": price_list, "price_list_rate": [">", 0]}
+	if item_code is not None:
+		filters["item_code"] = item_code
+	today = getdate()
+	rows = frappe.get_all(
+		ITEM_PRICE, filters=filters, fields=["item_code", "customer", "valid_from", "valid_upto"]
 	)
+	return {
+		row.item_code
+		for row in rows
+		if not row.customer
+		and (not row.valid_from or row.valid_from <= today)
+		and (not row.valid_upto or row.valid_upto >= today)
+	}
 
 
 def is_wanted(rule: Rule, item_code: str) -> bool:
@@ -143,12 +156,7 @@ def is_wanted(rule: Rule, item_code: str) -> bool:
 	if not item or item.disabled or item.item_group not in rule.item_groups:
 		return False
 	if rule.price_list:
-		return bool(
-			frappe.db.exists(
-				ITEM_PRICE,
-				{"price_list": rule.price_list, "item_code": item_code, "price_list_rate": [">", 0]},
-			)
-		)
+		return item_code in priced_items(rule.price_list, item_code)
 	return True
 
 

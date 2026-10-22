@@ -355,7 +355,7 @@ makes and publishes them from a list of Item Groups, so a company says which Ite
 | Field | Does |
 | --- | --- |
 | Publish item groups | The Item Groups whose Items the shop lists, and every subgroup below them. Empty: the rule is off, and nothing here runs |
-| Only items with a price | An Item is listed only when it has an Item Price greater than zero in the Price List of Webshop Settings. Saving the settings is refused while Webshop Settings has no Price List |
+| Only items with a price | An Item is listed only when it has an Item Price greater than zero in the Price List of Webshop Settings, with no Customer set, and valid today (Valid From empty or today or before, Valid Up To empty or today or after). Saving the settings is refused while Webshop Settings has no Price List |
 
 An Item is **in the rule** when it is enabled, its Item Group is in the list (or under one), and, with the price box
 ticked, it has that price. Webshop's Website Item is the same record a person makes by hand, so the rule marks the
@@ -383,8 +383,9 @@ When it runs:
 - **Item saved** (hook `on_update` on Item): the one Item is brought to the rule. A person who moves an Item out of a
   listed group unpublishes its Website Item (the record stays); a new Item in a listed group is listed.
 - **Item Price saved or deleted** (hooks `on_update` and `after_delete` on Item Price): only for a price in the
-  Price List of Webshop Settings, and only with the price box ticked. A first price lists the Item, and a price set to
-  zero or deleted unpublishes it.
+  Price List of Webshop Settings, and only while the rule is on. With the price box ticked, a first price lists the
+  Item, and a price set to zero or deleted unpublishes it. A price that starts or ends on a date has no save on that
+  day, so the Item changes on the next save or "Publish now".
 - **Publish now** (the button on the settings, a background job on the long queue): every Item, with a count of
   Website Items published (made or published again) and unpublished. It commits every 100 Items, so a stopped run
   keeps its progress and the next run finishes it; a second run changes nothing. An Item that fails is rolled back,
