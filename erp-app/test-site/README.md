@@ -39,6 +39,9 @@ erp-app/test-site/test-site.sh stop mybranch
   es2020 like the company image), copies the snapshot's database and sites folder into volumes of its own,
   starts the containers, runs `bench install-app` for each app, then `bench migrate`. It prints the
   URL, the user and password (`Administrator` / `admin`), and the bench command.
+- `start` also installs `tesseract-ocr` in the site image (`site.Dockerfile`, as the company image does), which hub_erp's
+  Exploded View import needs to read callout numbers. It is in that file and not in `starter.Dockerfile`, so it does not
+  change the snapshot's name.
 - Everything is named after `<name>`: the containers `<name>-db-1`, `<name>-backend-1` and so on,
   the volumes `<name>_db`, `<name>_sites` and `<name>_logs`, the network `<name>_default`, and the
   image `hubcore-site-<name>:local`. All carry the label `com.hubcore.test-site=<name>`.

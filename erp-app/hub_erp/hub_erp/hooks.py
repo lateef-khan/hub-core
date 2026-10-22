@@ -125,7 +125,12 @@ doc_events = {
 		"on_update": "hub_erp.service.visits.on_task_update",
 	},
 	"Timesheet": {"before_validate": "hub_erp.service.visits.default_billable"},
-	"*": {"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit"},
+	"*": {
+		"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit",
+		# After Frappe's own attach hook, and before the Version is written: the Exploded View puts back the Drawing (PDF)
+		# it hid from that hook.
+		"on_update": "hub_erp.hub_erp.doctype.exploded_view.exploded_view.show_drawing",
+	},
 }
 
 # The desk's "Cancel All" dialog of a Delivery Note or Sales Invoice leaves out the Warranty Coverage it made: a
@@ -303,6 +308,10 @@ override_doctype_dashboards = {
 # Typed attachments (typed_attachments/): two Custom Fields on Frappe's File, `document_type` (a Link to the list
 # `File Document Type`) and `file_language`, made by the `after_install` and `after_migrate` hooks above. The form
 # sidebar's "Attach File" asks for them first (public/js/typed_attachments.js, in `app_include_js` below).
+
+# Frappe's upload check for JavaScript in a PDF cannot read a PDF that has text in front of its header, as Dyaco's
+# drawing PDFs do. The mixin checks the bytes from the header on (exploded_view/pdf_file.py).
+extend_doctype_class = {"File": "hub_erp.exploded_view.pdf_file.PdfWithTextInFront"}
 
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
 # signs the user out (see "External apps" in the README). The other hides Frappe's own links (About, Frappe

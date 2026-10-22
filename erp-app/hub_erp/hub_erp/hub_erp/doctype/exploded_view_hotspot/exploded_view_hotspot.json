@@ -10,7 +10,10 @@
   "y",
   "w",
   "h",
-  "anchors"
+  "anchors",
+  "source",
+  "ocr_text",
+  "checked"
  ],
  "fields": [
   {
@@ -60,11 +63,34 @@
    "fieldname": "anchors",
    "fieldtype": "JSON",
    "label": "Anchors"
+  },
+  {
+   "description": "Where the callout came from: the PDF's text layer, the callout's outlines read by OCR, or OCR of the page.",
+   "fieldname": "source",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Source",
+   "read_only": 1
+  },
+  {
+   "description": "What OCR read, before it was put right to a BOM number.",
+   "fieldname": "ocr_text",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "OCR Read",
+   "read_only": 1
+  },
+  {
+   "description": "A person has looked at this callout and its box. An import again keeps a checked callout as it is.",
+   "fieldname": "checked",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Checked"
   }
  ],
  "istable": 1,
  "links": [],
- "modified": "2026-10-21 12:00:00.000000",
+ "modified": "2026-10-21 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Exploded View Hotspot",

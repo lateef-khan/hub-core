@@ -15,6 +15,9 @@ test = [
     "jinja2",
     "botocore",
     "openpyxl",
+    # The Exploded View importer's libraries. ERPNext (through pdfplumber) and Frappe install both in a bench, so the app itself lists neither.
+    "pypdfium2",
+    "pillow",
 ]
 
 [build-system]

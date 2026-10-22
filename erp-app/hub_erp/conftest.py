@@ -44,6 +44,7 @@ FRAPPE_MODULES = (
 	"frappe.utils",
 	"frappe.utils.file_manager",
 	"frappe.utils.modules",
+	"frappe.utils.pdf",
 	"frappe.utils.password",
 	"frappe.desk",
 	"frappe.desk.reportview",

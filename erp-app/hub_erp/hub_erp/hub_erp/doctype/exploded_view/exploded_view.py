@@ -20,6 +20,11 @@ class ExplodedView(Document):
 		self.check_bom()
 		self.check_hotspots()
 
+	def on_update(self):
+		from hub_erp.exploded_view import job  # here, not at the top: job loads the PDF libraries
+
+		job.hide_unreadable_drawing(self)
+
 	def check_bom(self):
 		if not self.bom:
 			return
@@ -56,3 +61,10 @@ class ExplodedView(Document):
 						row.idx, row.callout_number
 					)
 				)
+
+
+def show_drawing(doc, method=None) -> None:
+	"""Every document's `on_update` (hooks.py): puts back the Drawing (PDF) that `job.hide_unreadable_drawing` hid from
+	Frappe's attach hook, so the Version and the later hooks see it."""
+	if doc.flags.hidden_drawing:
+		doc.drawing = doc.flags.pop("hidden_drawing")

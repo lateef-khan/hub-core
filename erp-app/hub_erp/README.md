@@ -43,7 +43,7 @@ copies it from a files-only image at build time.
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
-| `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, and the Item form's list of its drawings (see "Exploded View") |
+| `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, and the Item form's list of its drawings (see "Exploded View") |
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Service`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Service`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
@@ -537,7 +537,7 @@ not installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site 
 ## Exploded View
 
 A parts drawing of a machine, with a hotspot at each numbered callout. A viewer (a later part) lets a person click a
-callout and see the parts it names. This part is the record and the join; it has no importer, no viewer and no
+callout and see the parts it names. This part is the record, the join and the importer; it has no viewer and no
 editor, and no page on the website. The module is **Hub ERP**.
 
 **Exploded View.** Named by its `title` (unique, for example `GT85-YT101`).
@@ -547,18 +547,97 @@ editor, and no page on the website. The module is **Hub ERP**.
 | `item` | The machine (an Item) |
 | `bom` | The BOM whose lines the callouts name. Empty: the Item's default BOM (ERPNext's `get_default_bom`). It must be a BOM of `item` and not cancelled |
 | `drawing` | The source PDF (Attach) |
+| `drawing_svg`, `drawing_png` | The drawing for the web and the motion picture, made by the import (read only; see "Import from PDF") |
+| `import_status`, `import_report` | The state and the report of the last import (read only) |
 | `page_width`, `page_height` | The PDF page in points (72 to the inch). Every hotspot number is in the space of this page; hotspots need both |
 | `hotspots` | Table of **Exploded View Hotspot** |
 
 **Exploded View Hotspot.** `callout_number` (Data: the number printed at the callout), `x`, `y`, `w`, `h` (the box in
 points from the page's top left; `w` and `h` above 0), and `anchors` (JSON: where the leader line ends). Many hotspots may
-share a number; the drawing's 95 can be drawn 18 times.
+share a number; the drawing's 95 can be drawn 18 times. The import also fills `source` (where the callout came from),
+`ocr_text` (what OCR read) and `checked` (a person has looked at it).
 
 **The callout field.** Hub Core does not know which BOM Item field holds the number. **Exploded View Settings** has
 "BOM Item field that holds the callout number": a list of the BOM Item fields that hold text or a whole number (Data,
 Int, Small Text, Select), so a company's own custom field is among them. A company sets it in its own setup, for
 example to `dyaco_no`. Empty by default, and then no hotspot gets a line. Saving a field that is not in the list is
 refused.
+
+**Import from PDF.** A button on the form, when the Drawing (PDF) is attached and saved. It runs
+`hub_erp.exploded_view.job.import_from_pdf` as a background job (queue `long`, 30 minutes), as the user who pressed it.
+The job reads page 1 of the PDF and writes, on the record:
+
+| What | How |
+| --- | --- |
+| `drawing_svg` | The page's drawn lines and shapes as one compact SVG, in the PDF's points (1 unit to 1 point, origin at the top left, the space of the hotspots). Paths of one look are joined, so the GT85 drawing's 54,864 paths are 5 elements and 3.9 MB. Text and pictures on the page are left out; the report counts them |
+| `drawing_png` | A grey picture of the page, 3600 pixels on its long side (about 640 KB), for a viewer to show while its camera moves |
+| `page_width`, `page_height` | The page in points |
+| `hotspots` | One row for each callout: the box, `anchors` (the leader line ends), the suggested number, `source`, `ocr_text`, and `checked` off |
+| `import_report` | The counts, and what to look at (below) |
+
+The SVG and the PNG are private files of the record. A viewer for guests will have to serve them through its own call.
+
+The import reads the PDF only when the user can read every File row with its URL. Frappe gives the same private URL to
+the same bytes uploaded twice, so a PDF that is also attached to a record the user cannot read is refused: the status
+is Failed, and the report says: "This PDF is also attached to a record you cannot read. Ask an administrator to give
+you read access, or to run the import." The same goes for a private file with no record that the user cannot read: on
+save, Frappe would attach that file to the view, so the view hides the link from Frappe's attach hook, and the file
+is left as it was.
+
+The import also reads the BOM, to match the callouts. A user who cannot read that BOM gets the status Failed, and the
+report says: "You cannot read BOM <BOM>, so the callouts cannot be matched to it. Ask an administrator to give you read
+access to BOMs, or to run the import."
+
+*Finding the callouts.* The vector data comes first, and OCR only reads what the vector data cannot say:
+
+1. If the page has a **text layer**, a run of characters that is a callout number is a callout with exact text.
+2. Otherwise each small black filled shape of the commonest height is a callout (a drawing program stores digits as
+   shapes). The shape's **box is exact**. Shapes side by side on one line are one callout. Its digits are read by
+   **tesseract** as a suggestion: the shape is drawn alone, black on white at 360 dpi, so the part lines that touch the
+   number are not in the picture. Callouts with the same outline name the same number, so each outline is read once.
+3. A page with no drawn lines (an image-only PDF, such as a scan, even one with a text layer) is not supported. The
+   import fails, and the report says "Not supported: image-only PDF".
+
+*Leader lines.* A leader's end is the far end of a line that starts at the callout's box. A drawing usually draws leaders
+thinner than part lines, so the stroke width whose lines most often start at a callout is taken as the leaders'. When
+none stands out (the leaders are as thick as the part lines), the width that reaches most callouts is taken, and only
+lines up to 60 points long count.
+
+*The number.* A tilde is a dash (`11~3` is `11-3`, as the BOM writes it). When the BOM has callout numbers, a read that
+is not one of them is read again: without the digit limit (a note such as `15 -(106PCS)` is text, and `78(6PCS)` is 78),
+then as a slip of one character put right to the one BOM number it can mean (`719` for 79), then at other sizes. The raw
+read stays in `ocr_text`. OCR is a suggestion: it misreads some numbers (the "1" of the TK700 drawing as "4", "77" as
+"7"), and a misread that is another BOM number is not seen by any check. The report lists the BOM numbers that no
+callout has, which is where such a misread hides.
+
+*Matching.* The numbers are matched to the BOM lines the way `get_view` does (the BOM Item field of Exploded View
+Settings, the view's BOM or its Item's default BOM). The report says how many callouts matched, lists the numbers
+that are not on the BOM (with how many callouts each), and the BOM numbers with no callout. In the hotspot table a
+callout with no BOM line is red.
+
+*Checking.* Every imported hotspot is a suggestion with `checked` off. A person looks at the table (and later at the
+editor), fixes what is wrong and ticks `checked`, or uses "Hotspots > Mark all as checked". Import again later and the
+checked hotspots stay as they are; the others are replaced, except that a new callout on top of a checked one is not
+added. The files are replaced.
+
+*Without tesseract* the import still places every box, with the number `?`, and the report says so.
+
+*Libraries and licences.* Permissive only; nothing AGPL (not PyMuPDF or mutool). **pypdfium2** (BSD-3 and Apache-2.0,
+with PDFium) reads the vector data and draws the PNG, and **Pillow** (MIT-CMU) draws the digits for OCR. Both come with
+ERPNext (pdfplumber needs pypdfium2) and Frappe, so the app lists neither. **tesseract** (Apache-2.0) is a program, not a
+Python package, and about 30 MB: the company ERPNext image installs it with apt (`tesseract-ocr`,
+`tesseract-ocr-eng`; the kit's `image/Dockerfile` does, as root, then back to `frappe`), and so does the test-site
+tool's `site.Dockerfile`. A company whose own Dockerfile builds the image must add the same step.
+
+**PDFs with a path in front of the header.** Dyaco's drawing PDFs begin with the network path they were saved from, then
+`%PDF-1.6`. Readers accept that, but Frappe's upload check for JavaScript in a PDF (pypdf) does not: it failed with
+"Cannot find Root object in pdf" on both drawings tried, so they could not be attached at all. `exploded_view/pdf_file.py`
+is mixed into File (`extend_doctype_class` in `hooks.py`, as the S3 app does) and runs the same check on the bytes from the
+header on. The file is saved as it was uploaded, and a PDF with nothing in front is checked as before.
+
+**Checking it on a site.** `exploded_view/__tests__/test_live_import.py` runs the import on a small PDF written by hand
+(with OCR faked), and the rest of `exploded_view/__tests__` checks the reader, the callouts and the SVG against that
+PDF's own numbers, with no site. The real drawings used while building it are not in the repository.
 
 **`hub_erp.exploded_view.api.get_view(name)`** (whitelisted, for signed-in staff, not for guests). It returns the
 view's fields, `bom` (the one used), `callout_field`, and `hotspots` in order. Each hotspot has its box, its `anchors`
@@ -1789,6 +1868,13 @@ FROM hub-erp-${HUB_ERP_SOURCE} AS hub-erp
 # The company's frappe_docker image: Frappe and the apps in its apps.json. hub_erp requires webshop, which
 # requires payments, so apps.json lists both (on their version-16 branches), after erpnext.
 FROM frappe
+
+# tesseract, a program (not a Python package), for the Exploded View import to read the callout numbers.
+USER root
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+USER frappe
 
 COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
 RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/hub_erp

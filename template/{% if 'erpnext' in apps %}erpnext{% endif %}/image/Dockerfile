@@ -22,6 +22,15 @@ FROM hub-erp-${HUB_ERP_SOURCE} AS hub-erp
 
 FROM frappe
 
+# tesseract (Apache-2.0) reads the callout numbers when hub_erp's Exploded View imports a drawing PDF. It is a program,
+# not a Python package: the PDF library (pypdfium2) comes with ERPNext. Without tesseract the import still places every
+# callout box, and a person types the numbers. The base image runs as frappe, so root is only for this step.
+USER root
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+USER frappe
+
 # The Solufy S3 app, at one commit. It has no release tags, and `bench get-app` (what apps.json drives)
 # takes a branch or a tag but not a commit, so it is fetched here instead. Hub Core's hub_erp patches
 # this app (its README, "S3"), so move to a new commit only after reading what changed against those fixes.
