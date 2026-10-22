@@ -4,3 +4,4 @@ __pycache__/
 .venv/
 *.egg-info/
 uv.lock
+hub_erp/public/frontend/

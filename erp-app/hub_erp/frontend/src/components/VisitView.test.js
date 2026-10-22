@@ -1,0 +1,253 @@
+import { flushPromises } from "@vue/test-utils";
+import { describe, expect, it } from "vitest";
+
+import { fakeHost, mountWith, visitOf } from "../test-support.js";
+import SignaturePad from "./SignaturePad.vue";
+import VisitView from "./VisitView.vue";
+
+const SIGNATURE = "data:image/png;base64,iVBORw0KGgo=";
+
+const button = (wrapper, label) => wrapper.findAll("button").find((candidate) => candidate.text() === label);
+const choice = (wrapper, label) => wrapper.findAll("button[role=radio]").find((candidate) => candidate.text() === label);
+
+async function opened(visit = visitOf(), answers = {}, extra = {}) {
+	const host = fakeHost({ get_visit: visit, ...answers }, extra);
+	const wrapper = await mountWith(VisitView, host, { task: "TASK-1" });
+	return { host, wrapper };
+}
+
+async function fillFinish(wrapper, { how = "Done", work = "Replaced the belt", signer = "Jane Alvarez", sign = true } = {}) {
+	await choice(wrapper, how).trigger("click");
+	await wrapper.get("textarea").setValue(work);
+	await wrapper.get("input").setValue(signer);
+	if (sign) wrapper.findComponent(SignaturePad).vm.$emit("update:modelValue", SIGNATURE);
+	await flushPromises();
+}
+
+describe("one visit", () => {
+	it("shows who and where, the unit with its coverage, the problem, and the claim's parts", async () => {
+		const { wrapper } = await opened();
+
+		const text = wrapper.text();
+		expect(text).toContain("Jane Alvarez");
+		expect(text).toContain("418 Barton Springs Rd, Austin, TX 78704");
+		expect(text).toContain("SOLE F85 Treadmill");
+		expect(text).toContain("F85-JA-0001");
+		expect(text).toContain("Parts covered");
+		expect(text).toContain("Labor not covered");
+		expect(text).toContain("The belt slips under load.");
+		const parts = wrapper.findAll("[data-part]");
+		expect(parts).toHaveLength(2);
+		expect(parts[0].text()).toContain("Running belt F85");
+		expect(parts[0].text()).toContain("Add");
+		expect(parts[0].text()).toContain("Covered");
+		expect(parts[1].text()).toContain("Remove");
+		expect(parts[1].text()).toContain("Billed");
+	});
+
+	it("calls the customer on a tap on Call, and opens the directions on Navigate", async () => {
+		const { host, wrapper } = await opened();
+
+		await button(wrapper, "Call").trigger("click");
+		await button(wrapper, "Navigate").trigger("click");
+
+		expect(host.go.mock.calls).toEqual([
+			["tel:+15125550142"],
+			["https://www.google.com/maps/dir/?api=1&destination=418%20Barton%20Springs%20Rd"],
+		]);
+	});
+
+	it("turns Call and Navigate off when the customer has no phone or address, and says why", async () => {
+		const { wrapper } = await opened(visitOf({ tel: null, phone: null, address: null, maps_url: null }));
+
+		expect(button(wrapper, "Call").attributes("disabled")).toBeDefined();
+		expect(button(wrapper, "Navigate").attributes("disabled")).toBeDefined();
+		expect(wrapper.text()).toContain("The phone or the address is missing on the customer.");
+	});
+
+	it("goes back to the list", async () => {
+		const { host, wrapper } = await opened();
+		await button(wrapper, "My visits").trigger("click");
+		expect(host.open).toHaveBeenCalledWith();
+	});
+
+	it("says the visit did not load, and loads it again on Try again", async () => {
+		let attempts = 0;
+		const { wrapper } = await opened(undefined, {
+			get_visit: () => {
+				attempts += 1;
+				if (attempts === 1) throw new Error("offline");
+				return visitOf();
+			},
+		});
+		expect(wrapper.text()).toContain("This visit did not load.");
+
+		await button(wrapper, "Try again").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.text()).toContain("Jane Alvarez");
+	});
+});
+
+describe("completing a visit", () => {
+	it("keeps Complete visit off until the technician says how the visit ended", async () => {
+		const { wrapper } = await opened();
+		expect(button(wrapper, "Complete visit").attributes("disabled")).toBeDefined();
+
+		await choice(wrapper, "Done").trigger("click");
+
+		expect(button(wrapper, "Complete visit").attributes("disabled")).toBeUndefined();
+		expect(wrapper.text()).toContain("The warranty claim and its case are closed.");
+	});
+
+	it("says that a visit that needs another visit leaves the claim open", async () => {
+		const { wrapper } = await opened();
+		await choice(wrapper, "Needs another visit").trigger("click");
+		expect(wrapper.text()).toContain("The warranty claim stays open for the next visit.");
+	});
+
+	it("sends what the Task form writes: how it ended, Work Done, who signed, and the signature", async () => {
+		const completed = visitOf({ status: "Completed", completion_status: "Fully Completed", work_done: "Replaced the belt", signed_by: "Jane Alvarez", signed: true, is_done: true });
+		const { host, wrapper } = await opened(undefined, { complete_visit: completed });
+		await fillFinish(wrapper);
+
+		await button(wrapper, "Complete visit").trigger("click");
+		await flushPromises();
+
+		expect(host.call).toHaveBeenLastCalledWith("complete_visit", {
+			task: "TASK-1",
+			completion_status: "Fully Completed",
+			work_done: "Replaced the belt",
+			signed_by: "Jane Alvarez",
+			signature: SIGNATURE,
+		});
+	});
+
+	it("shows the result, and no form, once the visit is completed", async () => {
+		const completed = visitOf({ status: "Completed", completion_status: "Fully Completed", work_done: "Replaced the belt", signed_by: "Jane Alvarez", signed: true, is_done: true });
+		const { wrapper } = await opened(undefined, { complete_visit: completed });
+		await fillFinish(wrapper);
+		await button(wrapper, "Complete visit").trigger("click");
+		await flushPromises();
+
+		const result = wrapper.get("[data-result]");
+		expect(result.text()).toContain("Fully Completed");
+		expect(result.text()).toContain("Replaced the belt");
+		expect(result.text()).toContain("Signed by Jane Alvarez");
+		expect(wrapper.find("[data-finish]").exists()).toBe(false);
+		expect(button(wrapper, "Start timer")).toBeUndefined();
+	});
+
+	it("keeps what was typed and says so when the visit could not be completed", async () => {
+		const { wrapper } = await opened(undefined, {
+			complete_visit: () => {
+				throw new Error("offline");
+			},
+		});
+		await fillFinish(wrapper);
+
+		await button(wrapper, "Complete visit").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.text()).toContain("The visit was not completed. Check the connection and try again.");
+		expect(wrapper.get("textarea").element.value).toBe("Replaced the belt");
+		expect(button(wrapper, "Complete visit").attributes("disabled")).toBeUndefined();
+	});
+
+	it("opens a finished visit as read only, with the timer's button gone", async () => {
+		const { wrapper } = await opened(visitOf({ status: "Completed", completion_status: "Partially Completed", is_done: true, work_done: "Ordered a part" }));
+
+		expect(wrapper.find("[data-finish]").exists()).toBe(false);
+		expect(wrapper.get("[data-result]").text()).toContain("Partially Completed");
+		expect(button(wrapper, "Start timer")).toBeUndefined();
+	});
+
+	it("does not let a person who may not write the Task start the timer or complete it", async () => {
+		const { wrapper } = await opened(visitOf({ can_write: false }));
+		await choice(wrapper, "Done").trigger("click");
+
+		expect(button(wrapper, "Start timer").attributes("disabled")).toBeDefined();
+		expect(button(wrapper, "Complete visit").attributes("disabled")).toBeDefined();
+	});
+});
+
+describe("the timer", () => {
+	it("starts the visit on the server, then counts, and shows Stop timer", async () => {
+		let now = 1_000;
+		const { host, wrapper } = await opened(undefined, { start_visit: { status: "Working", started_at: "2026-10-22T02:16:00" } }, { now: () => now });
+
+		await button(wrapper, "Start timer").trigger("click");
+		await flushPromises();
+		now = 66_000;
+		await new Promise((resolve) => setTimeout(resolve, 1100));
+
+		expect(host.call).toHaveBeenCalledWith("start_visit", { task: "TASK-1" });
+		expect(button(wrapper, "Stop timer")).toBeDefined();
+		expect(wrapper.get("[data-timer]").text()).toBe("0:01:05");
+		expect(wrapper.text()).toContain("Working");
+	});
+
+	it("writes the time to a Timesheet on Stop timer, with the server's start, and shows the hours logged", async () => {
+		const { host, wrapper } = await opened(undefined, {
+			start_visit: { status: "Working", started_at: "2026-10-22T02:16:00" },
+			log_time: { timesheet: "TS-1", hours: 1.5, hours_logged: 1.5 },
+		});
+		await button(wrapper, "Start timer").trigger("click");
+		await flushPromises();
+
+		await button(wrapper, "Stop timer").trigger("click");
+		await flushPromises();
+
+		expect(host.call).toHaveBeenLastCalledWith("log_time", { task: "TASK-1", started_at: "2026-10-22T02:16:00" });
+		expect(button(wrapper, "Start timer")).toBeDefined();
+		expect(wrapper.text()).toContain("Logged on this visit: 1.5 h");
+	});
+
+	it("is still running when the visit is opened again, from the same storage", async () => {
+		const first = await opened(undefined, { start_visit: { status: "Working", started_at: "2026-10-22T02:16:00" } });
+		await button(first.wrapper, "Start timer").trigger("click");
+		await flushPromises();
+		first.wrapper.unmount();
+
+		const again = fakeHost({ get_visit: visitOf({ status: "Working" }) }, { storage: first.host.storage });
+		const wrapper = await mountWith(VisitView, again, { task: "TASK-1" });
+		await new Promise((resolve) => setTimeout(resolve, 20));
+
+		expect(button(wrapper, "Stop timer")).toBeDefined();
+	});
+
+	it("is written to the Timesheet before the visit is completed, so a running timer is not lost", async () => {
+		const completed = visitOf({ status: "Completed", completion_status: "Fully Completed", is_done: true });
+		const { host, wrapper } = await opened(undefined, {
+			start_visit: { status: "Working", started_at: "2026-10-22T02:16:00" },
+			log_time: { timesheet: "TS-1", hours: 1, hours_logged: 1 },
+			complete_visit: completed,
+		});
+		await button(wrapper, "Start timer").trigger("click");
+		await flushPromises();
+		await fillFinish(wrapper);
+
+		await button(wrapper, "Complete visit").trigger("click");
+		await flushPromises();
+
+		expect(host.calls).toEqual(["get_visit", "start_visit", "log_time", "complete_visit"]);
+	});
+
+	it("does not complete the visit when its time could not be written", async () => {
+		const { host, wrapper } = await opened(undefined, {
+			start_visit: { status: "Working", started_at: "2026-10-22T02:16:00" },
+			log_time: () => {
+				throw new Error("offline");
+			},
+		});
+		await button(wrapper, "Start timer").trigger("click");
+		await flushPromises();
+		await fillFinish(wrapper);
+
+		await button(wrapper, "Complete visit").trigger("click");
+		await flushPromises();
+
+		expect(host.calls).not.toContain("complete_visit");
+		expect(wrapper.text()).toContain("The visit was not completed.");
+	});
+});

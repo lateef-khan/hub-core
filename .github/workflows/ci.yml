@@ -155,11 +155,18 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: erp-app/hub_erp/package-lock.json
+          cache-dependency-path: |
+            erp-app/hub_erp/package-lock.json
+            erp-app/hub_erp/frontend/package-lock.json
 
       - name: JavaScript tests
         working-directory: erp-app/hub_erp
         run: npm ci --ignore-scripts && npm test
+
+      # The technician's phone page is a Vue app built with frappe-ui (frontend/), with its own packages and tests.
+      - name: Phone page tests
+        working-directory: erp-app/hub_erp/frontend
+        run: npm ci && npm test
 
       # The shop's machine filter changes four methods and a class of Webshop's product list script. Webshop's
       # version-16 branch has no tags, so this loads its newest script and the filter's script in Chrome (the
@@ -180,6 +187,12 @@ jobs:
           docker build -f erp-app/Dockerfile --output "type=local,dest=$RUNNER_TEMP/files" erp-app
           (cd "$RUNNER_TEMP/files" && find . -type f | sort) \
             | diff - <(git ls-files erp-app/hub_erp | sed 's|^erp-app/|./|' | sort)
+
+      # What Frappe's `bench build` runs for hub_erp (package.json "build"): the phone page's script and stylesheet. It is last,
+      # since it writes public/frontend/, which the files image above must not hold.
+      - name: Phone page build
+        working-directory: erp-app/hub_erp
+        run: npm run build
 
   # The ops kit (copier.yml, template/): a company repo made from it must parse, pass compose config,
   # keep its names on STACK_NAME, pass the drift and version checks, and keep the company's files on
