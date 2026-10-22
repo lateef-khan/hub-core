@@ -40,7 +40,7 @@ public sealed class PhoneTransferOptions
 
     /// <summary>
     /// For testing: while set, every transfer goes to this line whatever department the Agent picked. Bare digits read
-    /// as <c>tel:</c>.
+    /// as a department's extension does: <c>tel:</c>, or a SIP URI at <see cref="ReferDomain"/> with <see cref="PhoneTransferVia.Refer"/>.
     /// </summary>
     public string? TestTarget { get; set; }
 
