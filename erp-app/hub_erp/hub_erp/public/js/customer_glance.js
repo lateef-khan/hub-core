@@ -77,7 +77,7 @@ hub_erp.service.place_glance = function (frm, html) {
 	const title = __("Customer at a glance");
 	frm.layout.wrapper.find(".hub-glance-holder").remove();
 	const tabs = frm.layout.tabs || [];
-	if (tabs.length < 2) return frm.dashboard.add_section(html, title);
+	if (tabs.length < 2) return frm.dashboard.add_section(html, title, "hub-glance-holder");
 	$(
 		`<div class="form-section card-section visible-section hub-glance-holder"><div class="section-head">${title}</div><div class="section-body">${html}</div></div>`
 	).prependTo(tabs[0].wrapper);

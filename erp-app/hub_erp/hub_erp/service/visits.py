@@ -115,7 +115,6 @@ def make_task_from_schedule(source_name: str, row: str):
 			_("Row {0} of {1} already has the open Task {2}.").format(detail.idx, schedule.name, open_task)
 		)
 	serials = [serial for serial in (detail.serial_no or "").split("\n") if serial.strip()]
-	address, territory = customer_place(schedule.customer, schedule.customer_address, schedule.territory)
 	task = frappe.new_doc(TASK)
 	task.update(
 		{
@@ -124,10 +123,10 @@ def make_task_from_schedule(source_name: str, row: str):
 			"company": schedule.company,
 			"maintenance_schedule_detail": detail.name,
 			"customer": schedule.customer,
-			"service_address": address,
+			"service_address": schedule.customer_address,
 			"serial_no": serials[0].strip() if len(serials) == 1 else None,
 			"item_code": detail.item_code,
-			"territory": territory,
+			"territory": schedule.territory,
 			"exp_start_date": detail.scheduled_date,
 		}
 	)
@@ -197,7 +196,7 @@ def update_claim(task) -> None:
 	if status == CLOSED and values["status"] == WORK_IN_PROGRESS:
 		values.update(resolution_date=None, resolved_by=None, resolution_details=None)
 	frappe.db.set_value(WARRANTY_CLAIM, task.warranty_claim, values)
-	if values["status"] == CLOSED:
+	if values["status"] == CLOSED and status != CLOSED:
 		claims.resolve_issue_of(task.warranty_claim)
 
 

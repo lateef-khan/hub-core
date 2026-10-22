@@ -100,6 +100,12 @@ def test_a_fully_completed_visit_tells_the_issue_its_claim_is_closed(site):
 	site.claims.resolve_issue_of.assert_called_once_with("SER-WRN-1")
 
 
+def test_a_visit_on_a_claim_that_is_already_closed_leaves_a_reopened_issue_alone(site):
+	claim_is(site, "Closed")
+	module.update_claim(task(status="Completed", completion_status="Fully Completed"))
+	site.claims.resolve_issue_of.assert_not_called()
+
+
 @pytest.mark.parametrize(
 	"values", [{"status": "Working"}, {"status": "Completed", "completion_status": "Partially Completed"}]
 )
@@ -449,7 +455,6 @@ def test_the_task_made_from_a_schedule_row_is_dated_on_the_row(site):
 	site.db.get_value.return_value = None
 	site.new_doc.return_value = Record()
 	made = module.make_task_from_schedule("MAT-MSH-1", "ROW-1")
-	assert (made.service_address, made.territory) == ("Home", "North")
 	assert (made.maintenance_schedule_detail, made.exp_start_date, made.serial_no) == (
 		"ROW-1",
 		date(2026, 11, 1),

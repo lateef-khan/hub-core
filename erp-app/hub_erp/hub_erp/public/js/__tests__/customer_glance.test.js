@@ -144,8 +144,9 @@ describe("show_glance", () => {
 		await hub_erp.service.show_glance(frm, "Jane Alvarez", { serial_no: "F85-JA-0001" });
 		expect(frappe.xcall).toHaveBeenCalledOnce();
 		expect(frappe.xcall).toHaveBeenCalledWith("hub_erp.service.customer_summary.get", { customer: "Jane Alvarez" });
-		const [html, title] = frm.dashboard.add_section.mock.calls[0];
+		const [html, title, css_class] = frm.dashboard.add_section.mock.calls[0];
 		expect(title).toBe("Customer at a glance");
+		expect(css_class).toBe("hub-glance-holder");
 		expect(html).toContain("This case");
 	});
 
