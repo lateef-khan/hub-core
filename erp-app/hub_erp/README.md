@@ -45,6 +45,7 @@ copies it from a files-only image at build time.
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
+| `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, six shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
 | `navigation/` | Where the screens are: `apply_navigation` (every install and migrate) writes each Hub ERP screen as a row in the site's layer of the ERPNext sidebar that holds that kind of work, Stock, Quality or Setup (see "Where the screens are") |
@@ -1158,14 +1159,15 @@ Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar t
 | --- | --- | --- |
 | Stock | main screens, after Delivery Note | Item Explorer, Exploded View |
 | Stock | Reports | Same Spec Items |
-| Quality | Maintenance, after Maintenance Visit | Warranty Claim, Warranty Coverage, RMA |
+| Quality | top, after Quality's own row | Service Desk (the Workspace) |
+| Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA |
 | Quality | Reports | Installed Base, Service History |
 | Quality | Setup | RMA Type |
 | Setup | Settings | Item Explorer, Exploded View, External Apps, File Document Type |
 
 Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it
 keeps Maintenance Schedule and Maintenance Visit, so the warranty and service screens sit with them.
-Warranty Claim is ERPNext's own DocType; Hub ERP adds its row because no sidebar in view lists it.
+Warranty Claim, Issue and Task are ERPNext's own DocTypes; Hub ERP adds their rows because no sidebar in view lists the first two, and a service agent should not have to look for Task in Projects.
 
 `apply_navigation` (hook `after_install` and `after_migrate`) writes the rows as the site's layer of each
 sidebar (a `Custom Sidebar` with no user, the layer the sidebar editor writes to), through the editor's own
@@ -1744,7 +1746,7 @@ ERPNext's own "Maintenance Visit" buttons stay. No ERPNext field is hidden or ch
 | Where | Field | Is |
 | --- | --- | --- |
 | Support Settings, section "Warranty and Service" | `field_service_project` (Link Project) | The Project a new visit goes under. Empty (the default): the visit has no Project |
-| Task, section "Service Visit", after `description` | `warranty_claim` (Link Warranty Claim) | The order this visit serves |
+| Task, section "Service Visit", in the Details tab after `is_milestone` (ERPNext puts a tab break right after `description`, so a field placed there fell in Dependencies) | `warranty_claim` (Link Warranty Claim) | The order this visit serves |
 | | `maintenance_schedule_detail` (Link, read-only) | The planned visit of a Maintenance Schedule this Task serves |
 | | `customer`, `service_address`, `territory` | Where the visit is. Fetched from the claim when empty, so a person can change them. `territory` is for an Assignment Rule that sends the visit to a technician |
 | | `serial_no`, `item_code` | The unit (fetched from the claim when empty) and its product (read-only) |
@@ -1931,6 +1933,48 @@ be created and changed by them (Stock User, Sales User, Maintenance User), and s
 
 **Checking it on a site.** `service/rma/__tests__/test_live.py` runs every outcome from request to done with ERPNext's own documents: start a test site
 (`erp-app/test-site/test-site.sh start <name> erp-app/hub_erp`), then `bench --site erp run-tests --module hub_erp.service.rma.__tests__.test_live`.
+
+## Service: the front door
+
+The first screen of the service side, and what a person types to find a customer. It is data and setup code: no logic
+beyond one `validate` hook. `service.desk.apply.apply_service_desk` makes it on every install and migrate; a second run
+changes nothing.
+
+**The Service Desk.** A public Workspace, `Service Desk`, with five Number Cards (Open cases, Past SLA, Open claims, Visits
+to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), six shortcuts
+(Find a customer, New case, Warranty claims, Visit calendar, Installed base, RMAs) and two quick lists (My open cases, My
+visits: the ones assigned to the signed-in user). The roles `Support Team` and `Maintenance User` see it, and it is the
+Home Page of the role `Support Team`, so a person with that role lands on it after sign-in. It is the Workspace of Quality
+Management, not Hub ERP: Frappe opens a Workspace inside the sidebar of its module, and Hub ERP has none, so a Hub ERP
+Workspace would open under Accounts. Its Number Cards are of Hub ERP. A row for it sits at the top of the Quality sidebar,
+and Issue and Task are rows beside Warranty Claim (see "Where the screens are"). A company with the module map
+`hub_erp_module_access` lists Quality Management for the service roles, or they do not see it.
+
+**The Role Profile "Service Agent".** Support Team, Maintenance User, Projects User and Stock User: ERPNext gives Issue,
+Warranty Claim, Task and Serial No to four different roles, and a user with only some of them is refused when they make a
+claim. The Workspace, its cards and the profile are made once (the site default `hub_erp_service_desk_made`), so a company
+that edits or deletes them is not put back. Roles are the company's (ADR 0011).
+
+**Connections.** Customer and Serial No get a "Service" group, as Customize Form's Connections tab would add it: on a
+Customer, its Serial Nos, RMAs, Tasks and Warranty Coverages; on a Serial No, its Issues, Warranty Claims, Tasks, Warranty
+Coverages and RMAs (an RMA holds a unit in its `items` table). A link that is missing comes back on the next migrate.
+
+**Search.** Ctrl+K reads the fields marked "in global search" of the DocTypes in Global Search Settings. `service/desk/search.py`
+marks Serial No `customer`, RMA `customer` and `customer_name`, and Warranty Claim `serial_no`, puts the number of an RMA and
+of a Warranty Claim in the index (`show_name_in_global_search`), and adds those two DocTypes to Global Search Settings (the hook
+`global_search_doctypes` adds them on a new site). Each is a Property Setter made once, so a company that clears one in
+Customize Form keeps it cleared. The index is filled as documents are saved, so the run that makes a setter rebuilds that DocType's
+entries.
+
+A phone number is stored as it was typed ("+1 512 555 0142"), and Global Search matches whole words, so "5125550142" found
+nothing. Customer and Contact get a hidden Custom Field `phone_digits`, filled on `validate` (`fill_phone_digits`): each number
+as digits, and, when it has more than ten, the last ten as well ("15125550142 5125550142"). The same run fills it on the
+records that are there, with no save and no new `modified`. A customer's number is its primary contact's mobile, so a customer
+is found once its contact is its primary contact.
+
+**Checking it on a site.** `service/desk/__tests__/test_live_front_door.py`: start a test site
+(`erp-app/test-site/test-site.sh start <name> erp-app/hub_erp`), then
+`bench --site erp run-tests --module hub_erp.service.desk.__tests__.test_live_front_door`.
 
 ## Run the front door
 

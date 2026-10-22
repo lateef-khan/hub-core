@@ -54,11 +54,17 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 		Placement("Report", "Stock Analytics", True, (Row("Report", "Same Spec Items", "Same Spec Items"),)),
 	),
 	QUALITY: (
+		# The service agent's home, at the top of the sidebar beside Quality's own workspace row.
+		Placement(
+			"Workspace", "Quality", False, (Row("Workspace", "Service Desk", "Service Desk", "headset"),)
+		),
 		Placement(
 			"DocType",
 			"Maintenance Visit",
 			True,
 			(
+				Row("DocType", "Issue", "Issue"),
+				Row("DocType", "Task", "Task"),
 				Row("DocType", "Warranty Claim", "Warranty Claim"),
 				Row("DocType", "Warranty Coverage", "Warranty Coverage"),
 				Row("DocType", "RMA", "RMA"),

@@ -66,6 +66,9 @@ doc_events = {
 			"hub_erp.retiring.warning.warn_of_open_orders",
 		]
 	},
+	# A phone number typed without spaces finds the customer or contact (service/desk/search.py).
+	"Customer": {"validate": "hub_erp.service.desk.search.fill_phone_digits"},
+	"Contact": {"validate": "hub_erp.service.desk.search.fill_phone_digits"},
 	"Sales Order": {
 		"validate": "hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
 		"before_update_after_submit": "hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
@@ -182,6 +185,7 @@ after_install = [
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service",
+	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
 	"hub_erp.navigation.apply.apply_navigation",
@@ -194,6 +198,7 @@ after_migrate = [
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
 	"hub_erp.service.apply.apply_service",
+	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
 	"hub_erp.navigation.apply.apply_navigation",
@@ -248,6 +253,17 @@ after_migrate = [
 # The ordering job (ordering/) makes the draft Purchase Orders of each Supplier Group whose next order date has
 # come, from the Item Reorder rows (typed by hand, or kept by the usage job). The "Make drafts now" button on Supplier Group runs
 # it for one group in the background.
+#
+# Global Search reads the DocTypes of Global Search Settings. These two join its default list, so a site that resets the
+# list keeps them (service/desk/search.py adds them on a site that has it already).
+global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty Claim"}]}
+
+# The front door of the service side (service/desk/): the Workspace "Service Desk" with its Number Cards, quick lists and
+# shortcuts, which is the home page of the role Support Team; the Role Profile "Service Agent" (the four ERPNext roles a
+# case needs); a "Service" group in the Connections of Customer and Serial No; and the search flags and the `phone_digits`
+# field that let Ctrl+K find a unit by its owner, a return by its customer, a claim by its unit, and a customer by a
+# phone number typed without spaces. The `after_install` and `after_migrate` hooks above make them; the `doc_events`
+# above fill `phone_digits`.
 #
 # Coverage (service/) is a Warranty Coverage per unit and source, in the module "Hub ERP". A Delivery Note or a
 # Sales Invoice makes the standard coverage and the plan coverage; a sales return voids it; each stock movement
