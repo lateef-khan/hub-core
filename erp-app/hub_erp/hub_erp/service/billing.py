@@ -23,8 +23,6 @@ made from the claim's part rows and its visits' time.
 Nothing here submits: a person has the final say (an AI agent may press these buttons too).
 """
 
-import json
-
 import frappe
 from frappe import _
 from frappe.utils import flt, nowdate
@@ -92,13 +90,11 @@ def make_sales_invoice(source_name: str):
 
 
 @frappe.whitelist()
-def receive_removed_parts(source_name: str, rows=None) -> list[dict]:
-	"""One draft Stock Entry that takes the Remove parts of the claim (those picked, or all that are not in stock
-	yet) into stock at zero value, and writes its name on each row."""
+def receive_removed_parts(source_name: str) -> list[dict]:
+	"""One draft Stock Entry that takes the Remove parts of the claim that are not in stock yet into stock at zero
+	value, and writes its name on each row."""
 	claim = _claim(source_name, STOCK_ENTRY)
-	received = _received(claim)
-	wanted = set(json.loads(rows) if isinstance(rows, str) else rows or [])
-	picked = [row for row in rule.to_receive(claim.parts, received) if not wanted or row.name in wanted]
+	picked = rule.to_receive(claim.parts, _received(claim))
 	if not picked:
 		frappe.throw(_("{0} has no removed part left to receive.").format(claim.name))
 	entry_type = _setting("removed_parts_stock_entry_type") or MATERIAL_RECEIPT
