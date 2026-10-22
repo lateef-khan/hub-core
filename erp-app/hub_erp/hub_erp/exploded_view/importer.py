@@ -19,6 +19,7 @@ from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 from hub_erp.exploded_view import callouts as co
 from hub_erp.exploded_view import ocr, orientation, pdf_page, raster, svg
@@ -274,7 +275,7 @@ def _join_by_words(outlines, words, known) -> list:
 def _close_beside(callouts) -> bool:
 	"""Whether the callouts, left to right, are on one line with each gap less than `JOIN_BY_WORD_GAP` of their height."""
 	height = max(callout.box[3] for callout in callouts)
-	for left, right in zip(callouts, callouts[1:]):
+	for left, right in pairwise(callouts):
 		if right.box[0] - (left.box[0] + left.box[2]) > JOIN_BY_WORD_GAP * height:
 			return False
 		if abs((right.box[1] + right.box[3] / 2) - (left.box[1] + left.box[3] / 2)) > height / 2:

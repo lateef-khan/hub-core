@@ -10,7 +10,20 @@ from hub_erp.exploded_view import ocr
 TSV = "\n".join(
 	"\t".join(row)
 	for row in (
-		"level page_num block_num par_num line_num word_num left top width height conf text".split(),
+		(
+			"level",
+			"page_num",
+			"block_num",
+			"par_num",
+			"line_num",
+			"word_num",
+			"left",
+			"top",
+			"width",
+			"height",
+			"conf",
+			"text",
+		),
 		("1", "1", "0", "0", "0", "0", "0", "0", "2480", "3508", "-1", ""),
 		("4", "1", "3", "1", "1", "0", "812", "406", "51", "29", "-1", ""),
 		("5", "1", "3", "1", "1", "1", "812", "406", "51", "29", "96.410141", "52-1"),
