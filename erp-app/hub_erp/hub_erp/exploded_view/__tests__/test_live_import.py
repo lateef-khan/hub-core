@@ -192,7 +192,9 @@ class TestImportLive(IntegrationTestCase):
 		)
 
 	def test_an_editor_who_cannot_read_the_bom_gets_the_reason(self):
-		doc = make_imported_view("XI-12", self.bom)
+		# Its own PDF bytes: Frappe gives equal private files one URL, and the "secret" file of another test in this class
+		# has the bytes of pdfs.make_pdf(). The strict file rule would then refuse this import for that reason, not the BOM.
+		doc = make_imported_view("XI-12", self.bom, content=pdfs.make_pdf(pdfs.CALLOUTS + "\n% for XI-12"))
 		make_user("xi-editor@example.com", "Item Manager")
 		try:
 			frappe.set_user("xi-editor@example.com")
