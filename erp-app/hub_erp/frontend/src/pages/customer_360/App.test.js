@@ -237,6 +237,20 @@ describe("the search box", () => {
 		expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
 	});
 
+	it("keeps the rows when a press on a row blurs the box, so the first click goes to the customer", async () => {
+		vi.useFakeTimers();
+		const host = desk({ find: ROWS });
+		const wrapper = await show(host, []);
+		await type(wrapper, "jane");
+
+		// A press on a row blurs the input first: the browser fires `change` with the same text, before the click.
+		await wrapper.get("input").trigger("change");
+
+		expect(wrapper.text()).not.toContain("Searching...");
+		await wrapper.get('[role="option"] button').trigger("click");
+		expect(host.open).toHaveBeenCalledWith("Jane Alvarez");
+	});
+
 	it("says no customer was found, and does not ask for one letter", async () => {
 		vi.useFakeTimers();
 		const host = desk({ find: [] });

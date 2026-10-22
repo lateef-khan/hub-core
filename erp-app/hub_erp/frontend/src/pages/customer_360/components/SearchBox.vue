@@ -43,8 +43,13 @@ const open = ref(false);
 const searching = ref(false);
 const results = ref([]);
 const search = createSearch((query) => host.call("find", { query }));
+let asked = "";
 
+// TextInput emits the same text again on blur (its `change`), and a press on a row blurs the box: a new search there would
+// swap the rows between mouse down and mouse up, and the click would be lost.
 function ask(value) {
+	if (value === asked) return;
+	asked = value;
 	open.value = String(value || "").trim().length >= MIN_LENGTH;
 	searching.value = open.value;
 	search.ask(value, (rows) => {
@@ -60,7 +65,7 @@ function close() {
 
 function choose(customer) {
 	close();
-	text.value = "";
+	text.value = asked = "";
 	host.open(customer);
 }
 
