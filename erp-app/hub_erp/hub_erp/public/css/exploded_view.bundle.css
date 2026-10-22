@@ -12,11 +12,6 @@
 	border-radius: var(--radius-lg);
 	outline: none;
 }
-/* The viewer page: a Desk page body has no padding of its own (list views pad their own parts), so the page pads its sides
-   like the Desk page head and filter row above it. The form's host sits in a padded form column already. */
-.ev-host:not(.ev-host-form) {
-	padding: 0 var(--padding-md);
-}
 .ev-viewer *,
 .ev-viewer *::before,
 .ev-viewer *::after {

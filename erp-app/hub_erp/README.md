@@ -2331,7 +2331,7 @@ page (`src/pages/my_visits/`, see "Service: the phone page") is the first, and t
 | --- | --- |
 | `src/pages/<page>/main.js` | The page's entry: it puts `window.hub_erp.<page>.mount(host, options)` on the window, with `mountPage(App, host, options)` |
 | `src/pages/<page>/` | The page's own components, helpers and tests (`*.test.js`) |
-| `src/shared/mount.js` | `mountPage`: gives the element the class `hub-ui`, provides what Desk gives the app (`host.js`), points frappe-ui's overlays at the element, and returns `show(route)` and `destroy` |
+| `src/shared/mount.js` | `mountPage`: gives the element the classes `hub-ui` and `hub-page` (see "Padding" below), provides what Desk gives the app (`host.js`), points frappe-ui's overlays at the element, and returns `show(route)` and `destroy` |
 | `src/shared/host.js`, `i18n.js` | What the app asks Desk for (`call`, `open`, `user`, `storage`, `go`, `now`), and Desk's `__` |
 | `src/shared/style.css` | The few rules of Tailwind's reset that a frappe-ui component leans on, inside `.hub-ui` |
 | `src/shared/test-setup.js`, `test-support.js` | What jsdom lacks, and fakes of Desk's side for component tests |
@@ -2341,6 +2341,9 @@ page (`src/pages/my_visits/`, see "Service: the phone page") is the first, and t
   reset is not used, every utility is written under `.hub-ui`, and frappe-ui's overlays (a Select's list, a Dialog) teleport inside
   the page's element (frappe-ui's portal target) and not to `body`. `container` and `prose`, class names Desk may use, are not generated.
   No shop theme, no custom colors.
+- **Padding.** Every custom Desk page of this app puts the class `hub-page` (`public/css/hub_page.css`, loaded on every Desk page) on the element
+  that holds its content, because a Desk page body has no side padding. Add it to a new page; do not pad the sides page by page.
+  `mountPage` adds it to a frappe-ui page's element. The Exploded View viewer in a form is not a page and has no `hub-page`.
 - **Add a page.** Make `src/pages/<page>/main.js` (copy `my_visits/main.js`) and its components. Make the Desk page
   (`hub_erp/hub_erp/page/<page>/`), whose script loads `/assets/hub_erp/frontend/<page>/<page>.css` and `.js` with `frappe.require`
   (Frappe adds the version for the cache) and calls `hub_erp.<page>.mount(element, {call, open, user, ...})`, then

@@ -13,7 +13,7 @@ frappe.pages["exploded-view-viewer"].on_page_load = function (wrapper) {
 	});
 	// `name`: the view on the page; `token` drops the answer of a load the user has moved on from.
 	const state = (wrapper.exploded_view = { page, viewer: null, name: "", token: 0 });
-	state.host = $('<div class="ev-host"></div>').appendTo(page.main).get(0);
+	state.host = $('<div class="ev-host hub-page"></div>').appendTo(page.main).get(0);
 
 	page.add_field({
 		fieldname: "view",
