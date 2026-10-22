@@ -1,0 +1,120 @@
+# License: MIT
+
+import json
+from pathlib import Path
+
+from hub_erp.navigation import apply as module
+from hub_erp.navigation.placements import PLACEMENTS, QUALITY, SETUP, STOCK, Placement, Row
+
+
+def sidebar(*rows):
+	"""A site layer as `get_site_sidebar_layer` returns it: each row is (type, link_type, link_to, child)."""
+	return [
+		{"type": kind, "link_type": link_type, "link_to": link_to, "child": child, "label": link_to}
+		for kind, link_type, link_to, child in rows
+	]
+
+
+def names(arrangement):
+	return [row["link_to"] for row in arrangement]
+
+
+# ERPNext v16's Quality sidebar as it ships, down to the end of its Maintenance section.
+QUALITY_SIDEBAR = (
+	("Link", "Workspace", "Quality", 0),
+	("Section Break", None, None, 0),
+	("Link", "Report", "Maintenance Schedules", 1),
+	("Section Break", None, None, 0),
+	("Link", "DocType", "Maintenance Schedule", 1),
+	("Link", "DocType", "Maintenance Visit", 1),
+	("Section Break", None, None, 0),
+	("Link", "DocType", "Quality Inspection Template", 1),
+)
+
+WARRANTY_AND_RMA = (
+	Placement(
+		"DocType",
+		"Maintenance Visit",
+		True,
+		(Row("DocType", "Warranty Claim", "Warranty Claim"), Row("DocType", "RMA", "RMA")),
+	),
+)
+
+
+def test_the_rows_follow_the_row_they_name_inside_its_section():
+	arrangement = sidebar(*QUALITY_SIDEBAR)
+
+	added = module.insert_missing(arrangement, WARRANTY_AND_RMA)
+
+	assert added == ["Warranty Claim", "RMA"]
+	assert [row["link_to"] for row in arrangement[4:8]] == [
+		"Maintenance Schedule",
+		"Maintenance Visit",
+		"Warranty Claim",
+		"RMA",
+	]
+	assert [row["child"] for row in arrangement[6:8]] == [1, 1]
+	assert all(row["added"] == 1 for row in arrangement[6:8])
+
+
+def test_a_second_run_adds_nothing():
+	arrangement = sidebar(*QUALITY_SIDEBAR)
+	module.insert_missing(arrangement, WARRANTY_AND_RMA)
+	before = list(arrangement)
+
+	assert module.insert_missing(arrangement, WARRANTY_AND_RMA) == []
+	assert arrangement == before
+
+
+def test_a_row_the_site_hid_stays_hidden():
+	arrangement = sidebar(*QUALITY_SIDEBAR)
+	module.insert_missing(arrangement, WARRANTY_AND_RMA)
+	next(row for row in arrangement if row["link_to"] == "RMA")["hidden"] = 1
+
+	assert module.insert_missing(arrangement, WARRANTY_AND_RMA) == []
+	assert next(row for row in arrangement if row["link_to"] == "RMA")["hidden"] == 1
+
+
+def test_only_the_missing_rows_are_added():
+	arrangement = sidebar(*QUALITY_SIDEBAR)
+	arrangement.insert(6, {"type": "Link", "link_type": "DocType", "link_to": "RMA", "child": 1})
+
+	added = module.insert_missing(arrangement, WARRANTY_AND_RMA)
+
+	assert added == ["Warranty Claim"]
+	assert names(arrangement).count("RMA") == 1
+
+
+def test_the_rows_go_to_the_end_when_the_row_they_follow_is_gone():
+	arrangement = sidebar(*QUALITY_SIDEBAR[:4])
+
+	module.insert_missing(arrangement, WARRANTY_AND_RMA)
+
+	assert names(arrangement)[-2:] == ["Warranty Claim", "RMA"]
+
+
+def test_a_section_with_the_anchor_name_is_not_the_anchor():
+	arrangement = [{"type": "Section Break", "link_type": "DocType", "link_to": "Maintenance Visit"}]
+
+	assert module.position_after(arrangement, WARRANTY_AND_RMA[0]) == 1
+
+
+# The page `external-app` is opened from the app drawer's tiles, and `exploded-view-viewer` from an Exploded View, an Item
+# and a BOM, not from a menu.
+NOT_IN_A_MENU = {"external-app", "exploded-view-viewer"}
+
+
+def test_every_screen_of_the_module_has_a_place_in_an_erpnext_sidebar():
+	screens = set()
+	for path in (Path(__file__).parents[2] / "hub_core").glob("*/*/*.json"):
+		record = json.loads(path.read_text())
+		if record["doctype"] == "DocType" and not record.get("istable"):
+			screens.add(record["name"])
+		elif record["doctype"] == "Page":
+			screens.add(record["name"])
+		elif record["doctype"] == "Report":
+			screens.add(record["name"])
+	placed = {row.link_to for placements in PLACEMENTS.values() for p in placements for row in p.rows}
+
+	assert set(PLACEMENTS) == {STOCK, QUALITY, SETUP}
+	assert screens - NOT_IN_A_MENU <= placed

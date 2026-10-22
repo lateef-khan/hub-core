@@ -1,2 +1,1 @@
-Hub ERP
-Service
+Hub Core

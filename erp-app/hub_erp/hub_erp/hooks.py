@@ -129,7 +129,7 @@ doc_events = {
 		"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit",
 		# After Frappe's own attach hook, and before the Version is written: the Exploded View puts back the Drawing (PDF)
 		# it hid from that hook.
-		"on_update": "hub_erp.hub_erp.doctype.exploded_view.exploded_view.show_drawing",
+		"on_update": "hub_erp.hub_core.doctype.exploded_view.exploded_view.show_drawing",
 	},
 }
 
@@ -179,6 +179,7 @@ after_install = [
 	"hub_erp.service.apply.apply_service",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
+	"hub_erp.navigation.apply.apply_navigation",
 ]
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -190,6 +191,7 @@ after_migrate = [
 	"hub_erp.service.apply.apply_service",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
+	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
 
@@ -236,7 +238,7 @@ after_migrate = [
 # come, from the Item Reorder rows (typed by hand, or kept by the usage job). The "Make drafts now" button on Supplier Group runs
 # it for one group in the background.
 #
-# Coverage (service/) is a Warranty Coverage per unit and source, in the module "Service". A Delivery Note or a
+# Coverage (service/) is a Warranty Coverage per unit and source, in the module "Hub Core". A Delivery Note or a
 # Sales Invoice makes the standard coverage and the plan coverage; a sales return voids it; each stock movement
 # of a serial and a daily job put the Serial No's warranty dates, maintenance status and customer back from it.
 # The custom fields and the setting are made by `after_install` and `after_migrate` above (see the README).
@@ -287,12 +289,12 @@ web_include_js = ["/assets/hub_erp/js/shop_grid_view.js"]
 # The apps ERPNext opens in a frame (`hub_erp_external_apps`, such as Desk) get their own tiles in the same
 # drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after Frappe reads
 # the cached boot, so a change to the list reaches a signed-in user on the next load.
-extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.parts_explorer.filters.extend_boot"]
+extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.item_explorer.filters.extend_boot"]
 
-# The Parts Explorer (parts_explorer/) lists parts with their stock, as a Desk page and a few whitelisted calls.
-# An app adds a filter to it with `hub_erp_parts_filters` (see "Parts Explorer" in the README); the same
-# `extend_bootinfo` puts those filters in `frappe.boot.hub_erp_parts_filters` for the page's script.
-# The BOM form gets a "Compare with previous version" button that opens the Parts Explorer page in compare mode
+# The Item Explorer (item_explorer/) lists parts with their stock, as a Desk page and a few whitelisted calls.
+# An app adds a filter to it with `hub_erp_item_explorer_filters` (see "Item Explorer" in the README); the same
+# `extend_bootinfo` puts those filters in `frappe.boot.hub_erp_item_explorer_filters` for the page's script.
+# The BOM form gets a "Compare with previous version" button that opens the Item Explorer page in compare mode
 # (`doctype_js` above).
 
 # The Exploded View (exploded_view/) is a drawing of a machine with hotspots at its callouts. `get_view` joins the
@@ -315,6 +317,12 @@ override_doctype_dashboards = {
 # Frappe's upload check for JavaScript in a PDF cannot read a PDF that has text in front of its header, as Dyaco's
 # drawing PDFs do. The mixin checks the bytes from the header on (exploded_view/pdf_file.py).
 extend_doctype_class = {"File": "hub_erp.exploded_view.pdf_file.PdfWithTextInFront"}
+
+# One module, "Hub Core", holds every DocType, page and report of this app (modules.txt). It has no menu of its own: its
+# screens sit in ERPNext's own sidebars, in the places ERPNext v16 keeps that kind of work (navigation/). Frappe's
+# `code_only_modules` says "this module ships no navigation" and names the modules that carry it, so a Hub Core screen opens
+# inside Stock, Quality or Setup, and the module has no dock entry or sidebar. The names are Module Defs.
+code_only_modules = {"Hub Core": ["Stock", "Quality Management", "Setup"]}
 
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
 # signs the user out (see "External apps" in the README). The other hides Frappe's own links (About, Frappe

@@ -7,7 +7,7 @@ from unittest import mock
 
 import pytest
 
-MODULE = "hub_erp.hub_erp.doctype.exploded_view.exploded_view"
+MODULE = "hub_erp.hub_core.doctype.exploded_view.exploded_view"
 
 
 @pytest.fixture

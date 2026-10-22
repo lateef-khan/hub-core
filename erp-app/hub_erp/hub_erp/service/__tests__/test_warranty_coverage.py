@@ -16,14 +16,14 @@ def controller():
 	with mock.patch.dict(
 		sys.modules, {"frappe.model": types.ModuleType("frappe.model"), "frappe.model.document": document}
 	):
-		sys.modules.pop("hub_erp.service.doctype.warranty_coverage.warranty_coverage", None)
-		module = importlib.import_module("hub_erp.service.doctype.warranty_coverage.warranty_coverage")
+		sys.modules.pop("hub_erp.hub_core.doctype.warranty_coverage.warranty_coverage", None)
+		module = importlib.import_module("hub_erp.hub_core.doctype.warranty_coverage.warranty_coverage")
 		with (
 			mock.patch.object(module.WarrantyCoverage, "fill_end_dates"),
 			mock.patch.object(module.WarrantyCoverage, "check_dates"),
 		):
 			yield module.WarrantyCoverage
-	sys.modules.pop("hub_erp.service.doctype.warranty_coverage.warranty_coverage", None)
+	sys.modules.pop("hub_erp.hub_core.doctype.warranty_coverage.warranty_coverage", None)
 
 
 def coverage(controller, **values):

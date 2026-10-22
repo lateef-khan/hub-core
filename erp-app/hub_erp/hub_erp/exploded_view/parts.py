@@ -3,7 +3,7 @@
 
 The panel gets a part's price and stock from ERPNext when a callout is picked, never from the drawing record: the
 price is the Item Price in the Selling Settings price list that holds today, and the stock is the Bin quantity in the
-stock warehouse of Buying Settings (every warehouse when none is set), the same count the Parts Explorer uses.
+stock warehouse of Buying Settings (every warehouse when none is set), the same count the Item Explorer uses.
 """
 
 from datetime import date
@@ -12,7 +12,7 @@ import frappe
 from erpnext.stock.get_item_details import get_default_bom
 
 from hub_erp.exploded_view import rule, settings
-from hub_erp.parts_explorer.stock import read_stock_levels, resolve_warehouse
+from hub_erp.item_explorer.stock import read_stock_levels, resolve_warehouse
 
 ITEM = "Item"
 ITEM_PRICE = "Item Price"
