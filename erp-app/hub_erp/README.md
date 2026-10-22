@@ -36,7 +36,7 @@ copies it from a files-only image at build time.
 | `shop/` | The shop, on Frappe's Webshop (`required_apps` brings `webshop` and its `payments`): on every install and migrate, the site defaults of a shop, the Website Theme "Hub Shop", and the order of the installed apps; the Pay button and `set_as_paid` fixes for Frappe 16; search that puts the exact part code first; the script that opens the product list as a grid (see "Shop") |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
-| `typed_attachments/` | A kind and a language for any attached file: the Custom Fields `document_type` and `file_language` on Frappe's File, the DocType `File Document Type` (the list of kinds, in `hub_core/`), and `public/js/typed_attachments.js`, which asks for both before a form's sidebar attaches a file (see "Typed attachments") |
+| `typed_attachments/` | A kind and a language for any attached file: the Custom Fields `document_type` and `file_language` on Frappe's File, the DocType `File Document Type` (the list of kinds, in `hub_erp/`), and `public/js/typed_attachments.js`, which asks for both before a form's sidebar attaches a file (see "Typed attachments") |
 | `item_explorer/` | The Desk page "Item Explorer" (a Vue grid in `public/js/item_explorer/`) and the whitelisted calls `get_page`, `get_columns`, `get_children`, `search_boms` and `previous_bom`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a compare of two BOMs, a site limit on the rows of a call (Item Explorer Settings), and a hook for filters from other apps (see "Item Explorer") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
@@ -44,10 +44,10 @@ copies it from a files-only image at build time.
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
-| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub Core`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
-| `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub Core`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
+| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
+| `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
-| `navigation/` | Where the screens are: `apply_navigation` (every install and migrate) writes each Hub Core screen as a row in the site's layer of the ERPNext sidebar that holds that kind of work, Stock, Quality or Setup (see "Where the screens are") |
+| `navigation/` | Where the screens are: `apply_navigation` (every install and migrate) writes each Hub ERP screen as a row in the site's layer of the ERPNext sidebar that holds that kind of work, Stock, Quality or Setup (see "Where the screens are") |
 | `site_setup/` | `run`: the setup engine. The setup wizard from `hub_erp_company`, then each step below, then the company app's `hub_erp_setup_steps` (see "Site setup") |
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
 | `help_menu/` | The Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page hidden (Navbar Settings) |
@@ -57,7 +57,7 @@ copies it from a files-only image at build time.
 | `usernames/` | With `hub_erp_first_name_usernames`: a new user's username is their first name (User `before_validate`) |
 | `s3/` | With the S3 app `erpnext_s3_integration` installed: the bucket, and three fixes to that app (see "S3") |
 | `app_drawer/` | ERPNext named "ERP" and CRM "CRM" in the apps screen and the app switcher, with the Hub's icons (`public/images/app_drawer/`); the external apps' tiles in `get_apps` |
-| `external_apps/` | With `hub_erp_external_apps`: the apps the drawer opens in a frame inside ERPNext, such as Desk, each for its roles. The DocTypes External App and External Apps Settings and the page `external-app` are in `hub_core/` (see "External apps") |
+| `external_apps/` | With `hub_erp_external_apps`: the apps the drawer opens in a frame inside ERPNext, such as Desk, each for its roles. The DocTypes External App and External Apps Settings and the page `external-app` are in `hub_erp/` (see "External apps") |
 | `public/js/sign_out_fan_out.js` | Signing out of ERPNext signs the user out of the Hub and Desk too (hook `app_include_js`; see "External apps") |
 | `shared/` | `ensure_document`, `entry_point` (for `bench execute`), the environment reader and the hook reader |
 
@@ -314,7 +314,7 @@ On every Item save (`validate`):
    no value passes, and so does any listed value when Item Variant Settings allows renaming attribute values.
    These checks do not look at stock, so an Item with stock can still change its values.
 
-The Query Report **Same Spec Items** (module Hub Core, in `hub_core/report/`) takes an Item and lists the other
+The Query Report **Same Spec Items** (module Hub ERP, in `hub_erp/report/`) takes an Item and lists the other
 enabled Items of the same Item Group that have the same attribute values: the same set of attributes with a
 value, and the same value for each. A row with no value counts as not set. It is the finder for parts that
 may be merged. An Item with no value in any row has no match.
@@ -332,7 +332,7 @@ a document. `apply_typed_attachments` runs on every install and migrate; a secon
 - File `file_language`: a Link to Frappe's Language, labelled Language. It is a list filter. Blank means the file
   is not in one language. It is not named `language` because Frappe fills a new record's field of that name from
   the user's language default, so every new File would say `en`.
-- `File Document Type` (module Hub Core) is the list of kinds. Its name is the kind. System Manager has full
+- `File Document Type` (module Hub ERP) is the list of kinds. Its name is the kind. System Manager has full
   rights, a Desk User may read, add and rename a kind. Website users cannot read it. A site starts with Owner manual,
   Service manual, Spec sheet, Photo, Drawing, Certificate, Safety data sheet and Contract, made once: a kind
   staff delete or rename is not made again. A site made before the last three gets only those three, once.
@@ -356,12 +356,12 @@ site and keeps its value. The migrate removes the old `parts-explorer` Page reco
 is a safety net for it). The old route `/app/parts-explorer`, the old hook and the old DocType name are gone, with no alias.
 
 A parts grid in place of a report for each question. It is a Desk page, **Item Explorer** (`/app/item-explorer`,
-module Hub Core). The code is in `item_explorer/`: one row builder behind the whitelisted calls
+module Hub ERP). The code is in `item_explorer/`: one row builder behind the whitelisted calls
 (`item_explorer/api.py`): `get_page`, `get_columns` and `get_children` for the page's grid, which loads more rows as
 the user scrolls (see "Paged rows"). The page shows in the Stock sidebar (see "Where the screens are"). The page replaced a Script Report of the
 same name; the patch `hub_erp.patches.remove_parts_explorer_report` deletes that Report's record on `bench migrate`.
 
-**The page.** `hub_core/page/item_explorer/` has Desk's own page head and filter controls (Search, Item Group,
+**The page.** `hub_erp/page/item_explorer/` has Desk's own page head and filter controls (Search, Item Group,
 Warehouse, BOM, Compare with, Show unchanged, Show disabled, and the filters other apps add). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
 `public/js/item_explorer/`) built on TanStack Table, Virtual and Query. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
@@ -545,7 +545,7 @@ not installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site 
 
 A parts drawing of a machine, with a hotspot at each numbered callout. The viewer (see "The viewer" below) lets a person
 click a callout and see the parts it names. The record, the join, the importer and the Desk viewer are here; there is no
-editor and no page on the website yet. The module is **Hub Core**.
+editor and no page on the website yet. The module is **Hub ERP**.
 
 **Exploded View.** Named by its `title` (unique, for example `GT85-YT101`).
 
@@ -1140,17 +1140,17 @@ When it applies:
 With no `hub_erp_module_access`, none of this runs: each user keeps the blocked modules they have, and a
 Module Profile works as Frappe made it.
 
-A company's `hub_erp_module_access` names modules, so it names **Hub Core** now, where it named "Hub ERP" and
-"Service" before. A site that updates moves each user's blocked "Hub ERP" and "Service" to "Hub Core"
-(the patch `merge_modules_into_hub_core`); the company's map still has to say it, or the next `bench migrate`
-blocks the module again for the roles whose list lacks it. Hub Core has no menu of its own, so blocking it
+A company's `hub_erp_module_access` names modules, so it names **Hub ERP** only, where it named "Hub ERP" and
+"Service" before. A site that updates moves each user's blocked "Service" to "Hub ERP"
+(the patch `merge_service_into_hub_erp`); the company's map still has to drop "Service", or the next `bench migrate`
+blocks the module again for the roles whose list lacks it. Hub ERP has no menu of its own, so blocking it
 hides no screen: each screen sits in an ERPNext sidebar (see "Where the screens are").
 
 ## Where the screens are
 
-The app has one Frappe Module, **Hub Core** (`modules.txt`). It has no sidebar, workspace page or drawer tile
+The app has one Frappe Module, **Hub ERP** (`modules.txt`). It has no sidebar, workspace page or drawer tile
 of its own. Its hook `code_only_modules` tells Frappe so and names the modules that carry its navigation:
-Stock, Quality Management and Setup. A Hub Core screen opens inside the sidebar that lists it.
+Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar that lists it.
 
 `navigation/placements.py` says where each screen goes, in the places ERPNext v16 keeps that kind of work:
 
@@ -1165,7 +1165,7 @@ Stock, Quality Management and Setup. A Hub Core screen opens inside the sidebar 
 
 Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it
 keeps Maintenance Schedule and Maintenance Visit, so the warranty and service screens sit with them.
-Warranty Claim is ERPNext's own DocType; Hub Core adds its row because no sidebar in view lists it.
+Warranty Claim is ERPNext's own DocType; Hub ERP adds its row because no sidebar in view lists it.
 
 `apply_navigation` (hook `after_install` and `after_migrate`) writes the rows as the site's layer of each
 sidebar (a `Custom Sidebar` with no user, the layer the sidebar editor writes to), through the editor's own
@@ -1282,7 +1282,7 @@ What a user sees:
   entries are added in `extend_bootinfo`, which Frappe runs after it reads the cached boot, so a change
   to the record or the site config reaches a signed-in user on the next page load. `get_apps` adds the
   same entries.
-- **The page** `external-app` (`hub_core/page/external_app/`) asks
+- **The page** `external-app` (`hub_erp/page/external_app/`) asks
   `hub_erp.external_apps.apps.get_external_app` for the app's title and address on every visit, and
   shows "You do not have access to this app." when the user lacks the role. Each app's frame is built
   once and kept, hidden, while the user is elsewhere in the desk, so going back to an app does not
@@ -1299,7 +1299,7 @@ The page and the script are files of this app, so the image runs `bench build --
 A company whose own app already holds the DocTypes External App and External Apps Settings and the page
 `external-app` (SpiritAI's `spirit_custom` did) moves them to this app with no patch. The names of the
 DocTypes, their fields and the page are the same here, so Frappe's `bench migrate` takes them as this
-app's: it sets their module to "Hub Core", and the record, its rows and the `/desk/external-app/<app_id>`
+app's: it sets their module to "Hub ERP", and the record, its rows and the `/desk/external-app/<app_id>`
 routes stay as they are.
 
 Ship both changes in one deploy, and run `bench migrate`:
@@ -1312,7 +1312,7 @@ Ship both changes in one deploy, and run `bench migrate`:
 When the company app still has its copies, the last installed app's files win: `bench migrate` puts the
 DocTypes back in the company's module, and the company's code and this app's both serve the tiles. The
 data is not lost, and the next `bench migrate` after the company app drops its copies moves them to
-"Hub Core" again. Then run site setup, which finds the record already holds the list and saves nothing.
+"Hub ERP" again. Then run site setup, which finds the record already holds the list and saves nothing.
 
 ## Purchasing
 
@@ -1520,7 +1520,7 @@ and adds its own rules. ERPNext keeps a unit's warranty in two dates on the **Se
 last: any return erases them, a second delivery starts them again, and nothing records an extended warranty.
 So the coverage is its own record, a submitted **Warranty Coverage**, and the Serial No's fields are only a
 copy of it. ERPNext's own Warranty Claim reads that copy and keeps working. No ERPNext field is hidden or
-changed. Its DocTypes and reports are in the module **Hub Core**, with the rest of the app; its screens are rows in
+changed. Its DocTypes and reports are in the module **Hub ERP**, with the rest of the app; its screens are rows in
 ERPNext's Quality, Stock and Setup sidebars (see "Where the screens are").
 
 **Warranty Coverage** (submittable, `WC-.YYYY.-`). Submit makes it active; cancel voids it, with a reason; a submitted
@@ -1628,7 +1628,7 @@ Desk (Chatwoot) stays where the conversation is.
 | Warranty Claim, after `amc_expiry_date` | `parts_covered`, `labor_covered` (Check) | What the unit's coverage says, a person's to change |
 | Warranty Claim, after those | `parts` (Table of **Warranty Claim Part**) | The parts to add to the unit or take out of it |
 
-**Warranty Claim Part** (a child table, module Hub Core), Odoo's repair line:
+**Warranty Claim Part** (a child table, module Hub ERP), Odoo's repair line:
 
 | Field | Is |
 | --- | --- |
@@ -1682,12 +1682,12 @@ type them.
   address. A unit sent in for repair without a stock movement (the RMA) keeps it.
 - A record typed by hand has no `installation_note`, and nothing clears it.
 
-**Installed Base** (Script Report, module `Hub Core`, on Serial No). Choose a **Customer** (and, if you like, an **Item**): one row
+**Installed Base** (Script Report, module `Hub ERP`, on Serial No). Choose a **Customer** (and, if you like, an **Item**): one row
 per unit that names the customer, with Item, `Installed At`, `Installation Date`, `Warranty Status` (the Serial No's
 `maintenance_status`) and `Parts Covered Until` and `Labor Covered Until` (`coverage.resolve_many`, the same rule as
 `resolve`).
 
-**Service History** (Script Report, module `Hub Core`, on Serial No). Choose a **Serial No**: a line about the unit and its
+**Service History** (Script Report, module `Hub ERP`, on Serial No). Choose a **Serial No**: a line about the unit and its
 coverage today, then its events, newest day first:
 
 | Event | Is from |
@@ -1800,7 +1800,7 @@ Receipt return) but no object that says *this customer may send these units back
 and it adds no stock of its own: every move is an ERPNext document, made as a draft by a button. No ERPNext field is hidden or
 changed.
 
-**Three DocTypes** (module Hub Core):
+**Three DocTypes** (module Hub ERP):
 
 - **RMA Type** is the company's list of kinds of return, like ERPNext's Stock Entry Type: "Warranty exchange", "30-day refund", "Depot
   repair". The list is data; the one fixed thing is its `outcome` (Refund, Replace, Repair or Return), because the buttons act on it.
@@ -2054,7 +2054,7 @@ erp-app/
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/
       public/                 the Desk scripts and the app drawer icons, served at /assets/hub_erp/
-      hub_core/               the one Frappe Module, "Hub Core": every DocType, page and report of the app (the module's folder is its scrubbed name)
+      hub_erp/                the one Frappe Module, "Hub ERP": every DocType, page and report of the app (the module's folder is its scrubbed name)
       <feature>/              front_door, hub_api, site_setup, branding, module_access, external_apps, purchasing, ...
         <thing>.py            the code
         types/<type_name>.py  the feature's types, one type per file

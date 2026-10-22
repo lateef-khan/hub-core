@@ -1,8 +1,8 @@
 # License: MIT
-"""Puts the Hub Core screens in ERPNext's own sidebars, on every install and migrate of hub_erp (`hooks.py`).
+"""Puts the Hub ERP screens in ERPNext's own sidebars, on every install and migrate of hub_erp (`hooks.py`).
 
 Frappe v16 builds each module's sidebar in layers: what the app ships, then the site's layer, then each user's. A
-Hub Core row goes in the site's layer (`Custom Sidebar` with no user), the same layer the sidebar editor writes
+Hub ERP row goes in the site's layer (`Custom Sidebar` with no user), the same layer the sidebar editor writes
 to. ERPNext's own rows are never copied or changed, so an ERPNext upgrade reaches the site as it always did.
 
 A row the site's layer already holds is left where it is, hidden or moved, so a second run writes nothing and a

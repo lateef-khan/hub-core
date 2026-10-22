@@ -1,5 +1,5 @@
 # License: MIT
-"""Checks of the Hub Core menus on a real ERPNext site: each screen is a row in the ERPNext sidebar that holds that
+"""Checks of the Hub ERP menus on a real ERPNext site: each screen is a row in the ERPNext sidebar that holds that
 kind of work, the module has no sidebar of its own, and a second run changes nothing.
 
 They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe
@@ -27,15 +27,15 @@ from hub_erp.navigation.apply import apply_navigation
 from hub_erp.navigation.placements import PLACEMENTS
 
 
-class TestHubCoreMenus(IntegrationTestCase):
+class TestHubErpMenus(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		apply_navigation()
 
 	def test_the_module_is_one_and_has_no_sidebar_of_its_own(self):
 		modules = frappe.get_all("Module Def", filters={"app_name": "hub_erp"}, pluck="name")
-		self.assertEqual(modules, ["Hub Core"])
-		self.assertNotIn("Hub Core", get_module_sidebars())
+		self.assertEqual(modules, ["Hub ERP"])
+		self.assertNotIn("Hub ERP", get_module_sidebars())
 
 	def test_each_screen_is_in_the_sidebar_that_holds_that_kind_of_work(self):
 		for module, placements in PLACEMENTS.items():

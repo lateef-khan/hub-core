@@ -106,7 +106,7 @@ NOT_IN_A_MENU = {"external-app", "exploded-view-viewer"}
 
 def test_every_screen_of_the_module_has_a_place_in_an_erpnext_sidebar():
 	screens = set()
-	for path in (Path(__file__).parents[2] / "hub_core").glob("*/*/*.json"):
+	for path in (Path(__file__).parents[2] / "hub_erp").glob("*/*/*.json"):
 		record = json.loads(path.read_text())
 		if record["doctype"] in ("Page", "Report") or (
 			record["doctype"] == "DocType" and not record.get("istable")

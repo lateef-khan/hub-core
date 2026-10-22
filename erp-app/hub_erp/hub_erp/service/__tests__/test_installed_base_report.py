@@ -4,7 +4,7 @@ from datetime import date
 from types import SimpleNamespace
 from unittest import mock
 
-from hub_erp.hub_core.report.installed_base import installed_base as module
+from hub_erp.hub_erp.report.installed_base import installed_base as module
 from hub_erp.service.types.coverage_answer import CoverageAnswer
 
 
