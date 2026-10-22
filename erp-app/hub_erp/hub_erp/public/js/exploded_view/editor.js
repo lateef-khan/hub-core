@@ -130,12 +130,14 @@ export function createEditor({ spots, callouts, onChange, save }) {
 		api.focus();
 	}
 
+	const toCheck = (spot) => !spot.checked && hasBox(spot);
+
 	function nextUnchecked() {
 		const all = store.get();
 		const from = selectedKey ? all.findIndex((spot) => spot.key === selectedKey) : -1;
 		for (let step = 1; step <= all.length; step++) {
 			const i = (from + step) % all.length;
-			if (!all[i].checked && hasBox(all[i])) return selectIndex(i);
+			if (toCheck(all[i])) return selectIndex(i);
 		}
 	}
 
@@ -184,7 +186,7 @@ export function createEditor({ spots, callouts, onChange, save }) {
 				"div",
 				{ class: "ev-actions" },
 				h("button", { type: "button", class: "ev-primary", onclick: () => setMode("add") }, t("Add a callout")),
-				counts.unchecked > 0 && h("button", { type: "button", class: "ev-secondary", onclick: nextUnchecked }, t("Next unchecked"))
+				store.get().some(toCheck) && h("button", { type: "button", class: "ev-secondary", onclick: nextUnchecked }, t("Next unchecked"))
 			),
 		];
 	}
