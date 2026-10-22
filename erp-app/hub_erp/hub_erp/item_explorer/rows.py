@@ -27,7 +27,6 @@ import frappe
 from frappe import _
 from frappe.utils import getdate
 
-from hub_erp.ordering.types.stock_levels import StockLevels
 from hub_erp.item_explorer import compare, settings
 from hub_erp.item_explorer.boms import BOM, read_bom_quantity, read_lines
 from hub_erp.item_explorer.columns import line_fields
@@ -60,6 +59,7 @@ from hub_erp.item_explorer.types.row import (
 	Row,
 )
 from hub_erp.item_explorer.types.scope import Scope
+from hub_erp.ordering.types.stock_levels import StockLevels
 
 # How many BOM levels are opened under each other. A BOM that contains itself stops sooner.
 MAX_DEPTH = 10

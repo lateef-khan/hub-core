@@ -5,11 +5,11 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.ordering.types.stock_levels import StockLevels
 from hub_erp.item_explorer import items
 from hub_erp.item_explorer import rows as module
 from hub_erp.item_explorer.types.filters import Filters
 from hub_erp.item_explorer.types.item_info import ItemInfo
+from hub_erp.ordering.types.stock_levels import StockLevels
 from hub_erp.usage.types.stock_warehouse import StockWarehouse
 
 

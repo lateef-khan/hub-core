@@ -108,11 +108,9 @@ def test_every_screen_of_the_module_has_a_place_in_an_erpnext_sidebar():
 	screens = set()
 	for path in (Path(__file__).parents[2] / "hub_core").glob("*/*/*.json"):
 		record = json.loads(path.read_text())
-		if record["doctype"] == "DocType" and not record.get("istable"):
-			screens.add(record["name"])
-		elif record["doctype"] == "Page":
-			screens.add(record["name"])
-		elif record["doctype"] == "Report":
+		if record["doctype"] in ("Page", "Report") or (
+			record["doctype"] == "DocType" and not record.get("istable")
+		):
 			screens.add(record["name"])
 	placed = {row.link_to for placements in PLACEMENTS.values() for p in placements for row in p.rows}
 

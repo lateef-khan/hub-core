@@ -19,8 +19,8 @@ except ImportError:
 if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
-from frappe.desk.doctype.custom_sidebar.custom_sidebar import get_site_sidebar_layer
 from frappe.boot import get_module_sidebars
+from frappe.desk.doctype.custom_sidebar.custom_sidebar import get_site_sidebar_layer
 from frappe.tests import IntegrationTestCase
 
 from hub_erp.navigation.apply import apply_navigation

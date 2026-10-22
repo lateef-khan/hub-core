@@ -2,8 +2,8 @@
 
 from unittest import mock
 
-from hub_erp.ordering.types.stock_levels import StockLevels
 from hub_erp.item_explorer import stock as module
+from hub_erp.ordering.types.stock_levels import StockLevels
 from hub_erp.usage.types.stock_warehouse import StockWarehouse
 
 
