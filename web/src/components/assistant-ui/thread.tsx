@@ -621,7 +621,10 @@ const StoppedRunNotice: FC = () => {
  */
 const MessageTimingFooter: FC = () => {
   const timing = useMessageTiming();
+  const status = useAssistantStatus();
   if (timing?.totalStreamTime === undefined) return null;
+  // A run with no first token yet has nothing to time; "took 0.0s" would only be a placeholder.
+  if (timing.firstTokenTime === undefined && status?.type === "running") return null;
 
   const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 
