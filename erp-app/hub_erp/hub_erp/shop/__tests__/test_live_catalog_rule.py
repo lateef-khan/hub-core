@@ -258,12 +258,19 @@ class TestCatalogRuleLive(IntegrationTestCase):
 		):
 			catalog_rule.publish_and_tell()
 
-		publish_realtime.assert_called_once_with(
-			"msgprint",
-			{
-				"message": "Catalog published. 2 published, 0 unpublished.",
-				"indicator": "green",
-				"title": "Publish now",
-			},
-			user=frappe.session.user,
+		# Frappe also sends doc_update and list_update events for each Website Item saved: only the msgprint counts.
+		messages = [call for call in publish_realtime.call_args_list if call.args[:1] == ("msgprint",)]
+		self.assertEqual(
+			messages,
+			[
+				mock.call(
+					"msgprint",
+					{
+						"message": "Catalog published. 2 published, 0 unpublished.",
+						"indicator": "green",
+						"title": "Publish now",
+					},
+					user=frappe.session.user,
+				)
+			],
 		)
