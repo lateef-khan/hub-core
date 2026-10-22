@@ -1,0 +1,191 @@
+# License: MIT
+"""Checks of the shop's machine filter on a real ERPNext site, with numbers worked out by hand.
+
+They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
+Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
+
+    bench --site <site> run-tests --module hub_erp.shop.__tests__.test_live_machine_filter
+
+The machines and parts:
+
+    Sole      Treadmills   MF-F63  holds MF-BELT, MF-DECK, MF-NUT
+    Sole      Treadmills   MF-F80  holds MF-BELT, MF-MOTOR
+    Sole      Ellipticals  MF-E25  holds MF-NUT
+    Spirit    Treadmills   MF-XT   holds MF-MOTOR
+    Spirit    Treadmills   MF-OLD  holds MF-DECK, but the Item is disabled (a machine that is no longer sold)
+    (none)    Treadmills   MF-NEW  holds MF-NUT, with an older BOM that holds MF-DECK, no longer the default
+
+Everything the tests make is rolled back at the end.
+"""
+
+import unittest
+from unittest import mock
+
+try:
+	import frappe
+except ImportError:
+	frappe = None
+
+if frappe is None or isinstance(frappe, mock.MagicMock):
+	raise unittest.SkipTest("needs a bench: Frappe is not installed")
+
+from frappe.tests import IntegrationTestCase
+
+from hub_erp.shop import machine_filter as module
+
+
+class Setup:
+	label = "Find parts for your machine"
+	levels = ("brand", "item_group")
+	filters = {"disabled": 0}
+
+
+COMPANY = "Test Company"
+BELT, DECK, MOTOR, NUT = "MF-BELT", "MF-DECK", "MF-MOTOR", "MF-NUT"
+MACHINES = {
+	# code: (brand, group, parts)
+	"MF-F63": ("Sole", "MF Treadmills", [BELT, DECK, NUT]),
+	"MF-F80": ("Sole", "MF Treadmills", [BELT, MOTOR]),
+	"MF-E25": ("Sole", "MF Ellipticals", [NUT]),
+	"MF-XT": ("Spirit", "MF Treadmills", [MOTOR]),
+	"MF-OLD": ("Spirit", "MF Treadmills", [DECK]),
+	"MF-NEW": ("", "MF Treadmills", [NUT]),
+}
+
+
+def make_group(name):
+	if not frappe.db.exists("Item Group", name):
+		frappe.get_doc(
+			{"doctype": "Item Group", "item_group_name": name, "parent_item_group": "All Item Groups"}
+		).insert()
+
+
+def make_item(code, group, brand=None):
+	frappe.get_doc(
+		{
+			"doctype": "Item",
+			"item_code": code,
+			"item_name": code,
+			"item_group": group,
+			"brand": brand or None,
+			"stock_uom": "Nos",
+			"is_stock_item": 0,
+		}
+	).insert()
+
+
+def make_bom(machine, parts, default=True):
+	bom = frappe.get_doc(
+		{
+			"doctype": "BOM",
+			"item": machine,
+			"company": COMPANY,
+			"quantity": 1,
+			"is_default": 1 if default else 0,
+			"items": [{"item_code": part, "qty": 1, "rate": 1} for part in parts],
+		}
+	).insert()
+	bom.submit()
+	return bom
+
+
+def publish(code):
+	frappe.get_doc(
+		{
+			"doctype": "Website Item",
+			"item_code": code,
+			"web_item_name": code,
+			"item_group": "All Item Groups",
+			"published": 1,
+		}
+	).insert()
+
+
+class TestMachineFilterLive(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		frappe.set_user("Administrator")
+		for group in ("MF Treadmills", "MF Ellipticals", "MF Parts"):
+			make_group(group)
+		for brand in ("Sole", "Spirit"):
+			if not frappe.db.exists("Brand", brand):
+				frappe.get_doc({"doctype": "Brand", "brand": brand}).insert()
+		for part in (BELT, DECK, MOTOR, NUT):
+			make_item(part, "MF Parts")
+			publish(part)
+		for code, (brand, group, parts) in MACHINES.items():
+			make_item(code, group, brand)
+			if code == "MF-NEW":
+				make_bom(code, [DECK], default=False)
+				make_bom(code, parts)
+			else:
+				make_bom(code, parts)
+		# ERPNext refuses a BOM on a disabled Item, so the machine is disabled after its BOM is made.
+		frappe.db.set_value("Item", "MF-OLD", "disabled", 1)
+
+	def setUp(self):
+		patcher = mock.patch.object(module, "machine_setup", return_value=Setup)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def test_the_top_of_the_tree_counts_the_current_machines_of_each_brand(self):
+		answer = module.get_machine_nodes()
+		counts = {node["value"]: node["count"] for node in answer["nodes"]}
+		# MF-OLD is disabled, so Spirit has one; MF-NEW has no brand and is listed as "".
+		self.assertEqual({k: counts[k] for k in ("Sole", "Spirit", "")}, {"Sole": 3, "Spirit": 1, "": 1})
+
+	def test_a_brand_lists_its_machine_types_and_a_type_its_machines(self):
+		types = module.get_machine_nodes('["Sole"]')
+		self.assertEqual(
+			{node["value"]: node["count"] for node in types["nodes"]},
+			{"MF Treadmills": 2, "MF Ellipticals": 1},
+		)
+		machines = module.get_machine_nodes('["Sole", "MF Treadmills"]')
+		self.assertEqual([node["value"] for node in machines["nodes"]], ["MF-F63", "MF-F80"])
+		self.assertEqual(machines["nodes"][0]["group"], "Sole > MF Treadmills")
+
+	def test_a_find_looks_in_every_brand_and_type_and_takes_percent_as_a_letter(self):
+		found = module.get_machine_nodes(None, query="mf-f")
+		self.assertEqual([node["value"] for node in found["nodes"]], ["MF-F63", "MF-F80"])
+		self.assertEqual(module.get_machine_nodes(None, query="%")["nodes"], [])
+
+	def test_the_parts_of_a_machine_are_the_lines_of_its_default_bom(self):
+		self.assertEqual(sorted(module.parts_fitting(["MF-F63"])), [BELT, DECK, NUT])
+		# MF-NEW's older BOM holds the deck; only its default BOM counts.
+		self.assertEqual(module.parts_fitting(["MF-NEW"]), [NUT])
+
+	def test_the_parts_of_two_machines_are_listed_once(self):
+		self.assertEqual(sorted(module.parts_fitting(["MF-F63", "MF-F80"])), [BELT, DECK, MOTOR, NUT])
+
+	def test_the_machines_a_part_fits_are_the_current_ones_only(self):
+		answer = module.get_machines_for_part(DECK)
+		# MF-F63 only: MF-OLD is disabled and MF-NEW's BOM with the deck is not the default.
+		self.assertEqual((answer["total"], [node["value"] for node in answer["nodes"]]), (1, ["MF-F63"]))
+		nut = module.get_machines_for_part(NUT)
+		self.assertEqual(nut["total"], 3)
+
+	def test_a_part_that_is_not_published_fits_nothing(self):
+		frappe.db.set_value("Website Item", {"item_code": NUT}, "published", 0)
+		self.addCleanup(frappe.db.set_value, "Website Item", {"item_code": NUT}, "published", 1)
+		self.assertEqual(module.get_machines_for_part(NUT)["total"], 0)
+
+	def test_the_chips_name_the_current_machines_that_were_asked_for(self):
+		names = module.get_machine_names('["MF-F63", "MF-OLD", "NO-SUCH"]')
+		self.assertEqual([(row["value"], row["label"]) for row in names], [("MF-F63", "MF-F63")])
+
+	def test_scope_makes_a_filter_that_webshops_listing_call_accepts(self):
+		from hub_erp.shop.search import get_product_filter_data
+
+		result = get_product_filter_data({"field_filters": {"machine": ["MF-F63"]}})
+		self.assertEqual(sorted(item["item_code"] for item in result["items"]), [BELT, DECK, NUT])
+		self.assertEqual(result["total_count"], 3)
+
+		both = get_product_filter_data({"field_filters": {"machine": ["MF-F63", "MF-XT"]}})
+		self.assertEqual(sorted(item["item_code"] for item in both["items"]), [BELT, DECK, MOTOR, NUT])
+
+		inside = get_product_filter_data({"field_filters": {"machine": ["MF-F63"]}, "search": "BELT"})
+		self.assertEqual([item["item_code"] for item in inside["items"]], [BELT])
+
+		nothing = get_product_filter_data({"field_filters": {"machine": ["NO-SUCH"]}})
+		self.assertEqual(nothing["items"], [])

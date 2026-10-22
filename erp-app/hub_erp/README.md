@@ -33,7 +33,7 @@ copies it from a files-only image at build time.
 | `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
-| `shop/` | The shop, on Frappe's Webshop (`required_apps` brings `webshop` and its `payments`): on every install and migrate, the site defaults of a shop, the Website Theme "Hub Shop", and the order of the installed apps; the Pay button and `set_as_paid` fixes for Frappe 16; search that puts the exact part code first; the script that opens the product list as a grid (see "Shop") |
+| `shop/` | The shop, on Frappe's Webshop (`required_apps` brings `webshop` and its `payments`): on every install and migrate, the site defaults of a shop, the Website Theme "Hub Shop", and the order of the installed apps; the Pay button and `set_as_paid` fixes for Frappe 16; search that puts the exact part code first; the script that opens the product list as a grid; the machine filter, a Brand > Machine Type > Machine box that narrows the product list to the parts that fit the machines a visitor ticks (see "Shop" and "Machine filter") |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `typed_attachments/` | A kind and a language for any attached file: the Custom Fields `document_type` and `file_language` on Frappe's File, the DocType `File Document Type` (the list of kinds, in `hub_erp/`), and `public/js/typed_attachments.js`, which asks for both before a form's sidebar attaches a file (see "Typed attachments") |
@@ -139,6 +139,7 @@ hub_erp_external_apps = [
 | `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
 | `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see "External apps"). None: no external apps |
 | `hub_erp_item_explorer_filters` | list | `item_explorer` | Filters the company adds to the Item Explorer: dotted paths to objects with `fieldname`, `label`, `fieldtype` and `matches(line, value)` (see "Item Explorer"). None: the base filters only |
+| `hub_erp_shop_machine_filter` | one object | `shop` | The shop's machine filter: a dotted path to an object with `label`, `levels` and `filters` (see "Machine filter"). None: no filter box, and the product list is Webshop's own |
 | `hub_erp_warranty_start_date` | one function | `service` | A function that picks the day a unit's coverage starts: `warranty_start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_)` returns a date, or None to keep `default` (see "Service: warranty coverage"). None: the setting "Warranty Starts On" decides |
 | `hub_erp_service_history` | list of functions | `service` | Functions that add events to a unit's Service History: `service_history(serial_no)` returns a list of `HistoryEvent` (see "Service: installed base"). hub_erp's own sources are named under this key in its `hooks.py`; yours run with them. None: only those |
 
@@ -345,6 +346,75 @@ Webshop's own query, so its price, stock and cart state look like the rest.
 A company app must not override `erpnext.accounts.doctype.payment_request.payment_request.make_payment_request`,
 `webshop.webshop.api.get_product_filter_data` or `webshop.templates.pages.product_search.search`. One that does
 replaces this app's function, so its own must call this app's.
+
+### Machine filter (`shop/machine_filter.py`)
+
+The box on the left of the product list: **Brand > Machine Type > Machine**. A visitor opens a brand, then a type,
+and ticks the machines they own. The list shows the parts that fit the ticked machines, the search box above the list
+searches inside them, and with nothing ticked the list is every part. The list is always paged (Webshop's 24 a page),
+and the box opens one level at a time (a page of 50 machines at the last level), so nothing loads whole.
+The tick is kept in the address (`?field_filters={"machine": ["F63"]}`), so refresh, back and a shared link keep it.
+
+The tree is a company's choice, so it is off until a company app names it in `hooks.py`:
+
+```python
+hub_erp_shop_machine_filter = "acme_custom.shop.machines.machines"
+```
+
+```python
+# acme_custom/shop/machines.py
+class Machines:
+	label = "Find parts for your machine"
+	levels = ("brand", "item_group")  # Item fields, top to bottom; the machine is the last level
+	filters = {"disabled": 0}  # Item filters a machine must also pass; {} for none
+
+
+machines = Machines()
+```
+
+| Field | What it is |
+| --- | --- |
+| `label` | The title of the box (translated) |
+| `levels` | The Item fields the tree is made of, top to bottom. `("brand", "item_group")` is Brand > Machine Type > Machine. One level or three work the same. An Item with the field empty is listed under `-` |
+| `filters` | Item fields and values a machine must have. `{"disabled": 0}` shows the machines that are still sold. `{}` shows every machine |
+
+The last installed app's object wins. No app names one: the page is Webshop's own and nothing is drawn.
+
+- **A machine** is an Item that has a default, active, submitted BOM. **A part fits a machine** when it is a line of
+  that BOM. Nothing is copied and no job runs: the BOMs are read when a visitor ticks a machine, so a BOM submitted a
+  moment ago counts at once. Only the default BOM counts, so an older version kept as history adds no part.
+  A part that is not published as a Website Item is not in the list, as in Webshop's own.
+- **The call.** `get_product_filter_data` (`shop/search.py`, which stands in for Webshop's) first turns the ticked
+  machines into `field_filters.item_code` (the parts that fit), then runs Webshop's own query, so its paging,
+  price, stock and cart state stay Webshop's. A pick with no part on it lists nothing. It adds `total_count`, the
+  parts the whole search has, which the page shows as "1-24 of 193 parts". A pick of more than 100 machines reads
+  the first 100.
+- **Whitelisted, guest allowed** (the shop is public): `get_machine_nodes(path, query, start)` (one level, or a page
+  of machines, or a find across the whole tree), `get_machine_names(codes)` (the chips) and
+  `get_machines_for_part(item_code, start)` (the "Fits N machines" list on a part's page, each a link that ticks that
+  machine). The field names come only from the hook; every value is a bound parameter.
+- **Indexes.** Machine to parts uses BOM `item`, then BOM Item `parent`. Part to machines uses BOM Item `item_code`,
+  then the BOM. No new index. Measured with Spirit's data (30,850 Items, 734 machines, 106,978 BOM lines): 0.7 ms for
+  the parts of one machine, 13 ms for 50.
+- **Multi-level BOMs** are not followed: a part counts only when it is a line of the machine's own BOM. A company with
+  sub-assemblies adds ERPNext's `BOM Explosion Item` rows to `parts_fitting`.
+- **The script** (`public/js/shop_machine_filter.js`, `public/css/shop_machine_filter.css`, in `web_include_js` and
+  `web_include_css`) draws the box, makes the search box filter the list in place, writes "1-24 of N parts", adds a
+  button that opens the filter on a phone (Webshop hides the filters under 768 px and draws no button), and adds
+  "Fits N machines" to a part's page. It adds to Webshop's `ProductView` and changes none of Webshop's files, and
+  it uses the theme's CSS variables, so it changes no theme file.
+- **Webshop updates.** The script changes four `ProductView` methods (`prepare_toolbar`, `get_query_filters`,
+  `change_route_with_filters`, `add_paging_section`), replaces `webshop.ProductSearch` and wraps `frappe.call` for the
+  listing method. Webshop's `version-16` branch has no tags, so an update can break it without a notice. CI loads
+  Webshop's newest `version-16` script with this one in headless Chrome, ticks a machine and counts the cards
+  (`browser-check/shop_machine_filter.check.mjs`). To run it: clone `frappe/webshop` (branch `version-16`), then
+  `WEBSHOP_DIR=<clone> npm run check:shop` in this folder.
+- **Not in it.** The tree stays closed after a reload (the chips still show the pick). There is no "tick the whole
+  type". Brand and type sort A to Z. The page cost of price and stock is Webshop's own (about 50 ms a part).
+
+**Checking it on a site.** `shop/__tests__/test_live_machine_filter.py` makes machines, a disabled machine, an older
+BOM and published parts, and checks the tree, the parts of a machine, the "fits" list and Webshop's listing call with
+a pick: `bench --site erp run-tests --module hub_erp.shop.__tests__.test_live_machine_filter`.
 
 ## Spec attributes
 
@@ -2208,7 +2278,7 @@ python -m venv .venv && .venv/bin/pip install -e ".[test]"
 
 They prove the logic. They do not prove Frappe accepts the values; for that, install the app on a
 site. Format with tabs: `ruff format` and `ruff check` read `pyproject.toml`. CI runs the tests and
-ruff, and builds the files image.
+ruff, the JavaScript tests, the machine filter's browser check (see "Machine filter"), and builds the files image.
 
 ## Layout
 
@@ -2217,6 +2287,7 @@ erp-app/
   Dockerfile                  the files image (ghcr.io/lateef-khan/hub-erp)
   hub_erp/                    the app (pyproject.toml, this README)
     package.json  .npmrc      the Desk bundles' npm packages (TanStack) and the JavaScript tests (Vitest)
+    browser-check/            the shop machine filter in headless Chrome, against Webshop's script (`npm run check:shop`)
     conftest.py               puts a mock in place of frappe when it is not installed
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/

@@ -161,6 +161,15 @@ jobs:
         working-directory: erp-app/hub_erp
         run: npm ci --ignore-scripts && npm test
 
+      # The shop's machine filter changes four methods and a class of Webshop's product list script. Webshop's
+      # version-16 branch has no tags, so this loads its newest script and the filter's script in Chrome (the
+      # runner's own), ticks a machine and counts the cards. See browser-check/shop_machine_filter.check.mjs.
+      - name: Machine filter in a browser
+        working-directory: erp-app/hub_erp
+        run: |
+          git clone --depth 1 --branch version-16 https://github.com/frappe/webshop "$RUNNER_TEMP/webshop"
+          WEBSHOP_DIR="$RUNNER_TEMP/webshop" npm run check:shop
+
       # The release job pushes this image. A company's ERPNext Dockerfile copies /hub_erp out of it
       # (erp-app/hub_erp/README.md).
       - name: Build the files image
