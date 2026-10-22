@@ -1,6 +1,7 @@
 # License: MIT
 
 import json
+from typing import ClassVar
 from unittest import mock
 
 import pytest
@@ -12,7 +13,7 @@ from hub_erp.shop import search
 class Spirit:
 	label = "Find parts for your machine"
 	levels = ("brand", "item_group")
-	filters = {"disabled": 0}
+	filters: ClassVar[dict] = {"disabled": 0}
 
 
 class Query:

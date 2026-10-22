@@ -19,6 +19,7 @@ Everything the tests make is rolled back at the end.
 """
 
 import unittest
+from typing import ClassVar
 from unittest import mock
 
 try:
@@ -37,7 +38,7 @@ from hub_erp.shop import machine_filter as module
 class Setup:
 	label = "Find parts for your machine"
 	levels = ("brand", "item_group")
-	filters = {"disabled": 0}
+	filters: ClassVar[dict] = {"disabled": 0}
 
 
 COMPANY = "Test Company"
