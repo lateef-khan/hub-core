@@ -249,7 +249,18 @@ def check_part_visits(doc, method=None) -> None:
 
 
 def claim_dashboard(data):
-	"""The `override_doctype_dashboards` hook of Warranty Claim: its Connections list its visits."""
+	"""The `override_doctype_dashboards` hook of Warranty Claim: its Connections list its visits, and the quotations, orders
+	and invoices that bill it."""
 	data.setdefault("transactions", []).append({"label": _("Service"), "items": [TASK]})
-	data.setdefault("non_standard_fieldnames", {})[TASK] = "warranty_claim"
+	data["transactions"].append(
+		{"label": _("Billing"), "items": ["Quotation", "Sales Order", "Sales Invoice"]}
+	)
+	data.setdefault("non_standard_fieldnames", {}).update(
+		{
+			TASK: "warranty_claim",
+			"Quotation": "warranty_claim",
+			"Sales Order": "warranty_claim",
+			"Sales Invoice": "warranty_claim",
+		}
+	)
 	return data

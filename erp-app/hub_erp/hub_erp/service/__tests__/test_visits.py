@@ -424,10 +424,18 @@ def test_a_row_that_is_done_makes_no_task(site):
 		module.make_task_from_schedule("MAT-MSH-1", "ROW-1")
 
 
-def test_the_claims_connections_list_its_visits(site):
+def test_the_claims_connections_list_its_visits_and_the_documents_that_bill_it(site):
 	data = module.claim_dashboard({})
-	assert data["transactions"] == [{"label": "Service", "items": ["Task"]}]
-	assert data["non_standard_fieldnames"] == {"Task": "warranty_claim"}
+	assert data["transactions"] == [
+		{"label": "Service", "items": ["Task"]},
+		{"label": "Billing", "items": ["Quotation", "Sales Order", "Sales Invoice"]},
+	]
+	assert data["non_standard_fieldnames"] == {
+		"Task": "warranty_claim",
+		"Quotation": "warranty_claim",
+		"Sales Order": "warranty_claim",
+		"Sales Invoice": "warranty_claim",
+	}
 
 
 @pytest.mark.parametrize("links", [{"warranty_claim": "SER-WRN-1"}, {"maintenance_schedule_detail": "ROW-1"}])

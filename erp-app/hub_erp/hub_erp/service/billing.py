@@ -1,0 +1,425 @@
+# License: MIT
+"""Parts and billing from the Warranty Claim: ERPNext's own Quotation, Sales Order, Sales Invoice and Stock Entry,
+made from the claim's part rows and its visits' time.
+
+- "Make Quotation" and "Make Sales Order" (`make_quotation`, `make_sales_order`) open a document with one line per
+  Add part that is not yet on a live Quotation or Sales Order. A covered part is a free line (rate 0, 100% discount,
+  `given_under_warranty`), so the quotation shows what the warranty gives. Neither is saved until a person saves it.
+  Each line keeps the part row it came from (`warranty_claim_part`); ERPNext's mapper carries that, and the claim,
+  down Quotation, Sales Order, Delivery Note and Sales Invoice.
+- A saved Sales Order tells the claim (`on_order_update`): its `sales_order`, and each part row's `sales_order_item`.
+  Cancelling or deleting it puts them back (`on_order_gone`); a Stock Entry that is cancelled or deleted does the same for
+  the part rows it took in (`on_entry_gone`).
+- A free line's cost goes to the Company's Warranty Expense Account on the Delivery Note and the Sales Invoice
+  (`set_warranty_expense_account`), so the cost of covered parts is on its own account.
+- "Make Sales Invoice" (`make_sales_invoice`) bills what the Sales Orders of the claim still have unbilled, and
+  adds the billable, unbilled time of its visits' submitted Timesheets: the Sales Invoice's own `timesheets` table
+  and one labor line of the Labor Item in Support Settings. ERPNext marks the Timesheets Billed when it is submitted.
+- "Receive removed parts" (`receive_removed_parts`) makes one draft Stock Entry that takes each Remove part into the
+  row's warehouse, else the Defective Parts Warehouse, at zero value.
+- `billing_summary` is what the form shows under the parts: what the claim costs the warranty and what the customer
+  pays, and which buttons have work to do.
+
+Nothing here submits: a person has the final say (an AI agent may press these buttons too).
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import flt, nowdate
+
+from hub_erp.service import billing_rule as rule
+from hub_erp.service.billing_rule import PricedPart
+from hub_erp.service.rma.lines import is_live
+from hub_erp.service.settings import SUPPORT_SETTINGS
+
+WARRANTY_CLAIM = "Warranty Claim"
+PART = "Warranty Claim Part"
+QUOTATION = "Quotation"
+SALES_ORDER = "Sales Order"
+SALES_INVOICE = "Sales Invoice"
+STOCK_ENTRY = "Stock Entry"
+TASK = "Task"
+TIME_ROW = "Timesheet Detail"
+MATERIAL_RECEIPT = "Material Receipt"
+CANCELLED = "Cancelled"
+# A Quotation in one of these states no longer holds its parts.
+LOST_QUOTATION = ("Lost", "Expired")
+
+
+@frappe.whitelist()
+def make_quotation(source_name: str):
+	"""Opens a Quotation for the parts of a Warranty Claim that are on no live Quotation or Sales Order."""
+	claim = _claim(source_name, QUOTATION)
+	return _selling_document(QUOTATION, claim, _parts_to_order(claim))
+
+
+@frappe.whitelist()
+def make_sales_order(source_name: str):
+	"""Opens a Sales Order for the parts of a Warranty Claim that are on no live Quotation or Sales Order. A part that
+	is on a Quotation is ordered from the Quotation (Create > Sales Order), which carries its lines."""
+	claim = _claim(source_name, SALES_ORDER)
+	return _selling_document(SALES_ORDER, claim, _parts_to_order(claim))
+
+
+@frappe.whitelist()
+def make_sales_invoice(source_name: str):
+	"""Opens a Sales Invoice for what the claim's Sales Orders have unbilled, with the billable time of its visits
+	that no invoice has billed."""
+	from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice as invoice_from_order
+
+	claim = _claim(source_name, SALES_INVOICE)
+	invoice = None
+	for order in _orders_to_bill(claim.name):
+		invoice = invoice_from_order(order, invoice)
+	time_rows = _time_rows(claim.name, unbilled_only=True)
+	if invoice is None and not time_rows:
+		frappe.throw(
+			_(
+				"{0} has nothing to bill: no submitted Sales Order with parts left to bill, and no billable time."
+			).format(claim.name)
+		)
+	if invoice is None:
+		invoice = frappe.new_doc(SALES_INVOICE)
+		invoice.update({"company": claim.company, "customer": claim.customer})
+	invoice.warranty_claim = claim.name
+	if time_rows:
+		_add_time(invoice, time_rows)
+	invoice.run_method("set_missing_values")
+	invoice.run_method("calculate_taxes_and_totals")
+	return invoice
+
+
+@frappe.whitelist()
+def receive_removed_parts(source_name: str) -> list[dict]:
+	"""One draft Stock Entry that takes the Remove parts of the claim that are not in stock yet into stock at zero
+	value, and writes its name on each row."""
+	claim = _claim(source_name, STOCK_ENTRY)
+	picked = rule.to_receive(claim.parts, _received(claim))
+	if not picked:
+		frappe.throw(_("{0} has no removed part left to receive.").format(claim.name))
+	entry_type = _setting("removed_parts_stock_entry_type") or MATERIAL_RECEIPT
+	entry = frappe.new_doc(STOCK_ENTRY)
+	entry.update(
+		{
+			"stock_entry_type": entry_type,
+			"purpose": frappe.db.get_value("Stock Entry Type", entry_type, "purpose"),
+			"company": claim.company,
+			"remarks": _("Removed parts of {0}.").format(claim.name),
+		}
+	)
+	for row in picked:
+		warehouse = row.warehouse or _setting("defective_parts_warehouse")
+		if not warehouse:
+			frappe.throw(
+				_(
+					"Row {0}: name a Warehouse, or set the Defective Parts Warehouse in Support Settings."
+				).format(row.idx)
+			)
+		if not frappe.db.get_value("Item", row.item_code, "is_stock_item"):
+			frappe.throw(
+				_("Row {0}: {1} is not a stock Item, so it cannot be put into stock.").format(
+					row.idx, row.item_code
+				)
+			)
+		line = {
+			"item_code": row.item_code,
+			"qty": row.qty,
+			"t_warehouse": warehouse,
+			"allow_zero_valuation_rate": 1,
+			"basic_rate": 0,
+		}
+		if row.serial_no:
+			line.update({"use_serial_batch_fields": 1, "serial_no": row.serial_no})
+		entry.append("items", line)
+	entry.insert()
+	for row in picked:
+		frappe.db.set_value(PART, row.name, "stock_entry", entry.name)
+	_touch(claim.name)
+	claim.add_comment("Info", _("Stock Entry {0} takes the removed parts in.").format(entry.name))
+	return [{"doctype": STOCK_ENTRY, "name": entry.name}]
+
+
+@frappe.whitelist()
+def billing_summary(source_name: str) -> dict:
+	"""What the claim costs the warranty and what the customer pays, in the company's currency, and which buttons
+	have work to do. The parts are priced the way the Sales Order will price them."""
+	claim = _claim(source_name)
+	priced = _priced_parts(claim)
+	labor = rule.labor_of(_time_rows(claim.name))
+	totals = rule.totals(priced, labor)
+	return {
+		"parts_amount": totals.parts_amount,
+		"labor_hours": labor.hours,
+		"labor_amount": totals.labor_amount,
+		"warranty_cost": totals.warranty_cost,
+		"customer_pays": totals.customer_pays,
+		"currency": frappe.get_cached_value("Company", claim.company, "default_currency"),
+		"to_order": len(rule.to_order(claim.parts, _held(claim))),
+		"to_receive": len(rule.to_receive(claim.parts, _received(claim))),
+		"can_invoice": bool(_orders_to_bill(claim.name) or _time_rows(claim.name, unbilled_only=True)),
+	}
+
+
+def on_order_update(doc, method=None) -> None:
+	"""The `on_update` hook of Sales Order: a saved order of a claim tells the claim and its part rows."""
+	if doc.get("warranty_claim"):
+		refresh_claim_links(doc.warranty_claim)
+
+
+def on_order_gone(doc, method=None) -> None:
+	"""The `on_cancel` and `on_trash` hook of Sales Order: the claim and its part rows forget the order."""
+	if doc.get("warranty_claim"):
+		refresh_claim_links(doc.warranty_claim, gone=doc.name)
+
+
+def on_entry_gone(doc, method=None) -> None:
+	"""The `on_cancel` and `on_trash` hook of Stock Entry: a claim's part rows forget the entry that took them in. (On
+	delete this runs before Frappe looks for what still links to the entry.)"""
+	frappe.db.set_value(PART, {"stock_entry": doc.name}, "stock_entry", None, update_modified=False)
+
+
+def refresh_claim_links(claim_name: str, gone: str | None = None) -> None:
+	"""Writes on the claim the newest live Sales Order it has, unless the one it names is live, and on each part row the
+	line of a live Sales Order that holds it. `gone` is an order that is being deleted: it is still in the database."""
+	if not frappe.db.exists(WARRANTY_CLAIM, claim_name):
+		return
+	parts = frappe.get_all(PART, filters={"parent": claim_name}, pluck="name", parent_doctype=WARRANTY_CLAIM)
+	lines = {}
+	for line in frappe.get_all(
+		"Sales Order Item",
+		filters={
+			"warranty_claim_part": ("in", parts or [""]),
+			"docstatus": ("<", 2),
+			"parent": ("!=", gone or ""),
+		},
+		fields=["name", "warranty_claim_part"],
+		order_by="creation asc",
+		parent_doctype=SALES_ORDER,
+	):
+		lines[line.warranty_claim_part] = line.name
+	parts_changed = False
+	for part in parts:
+		if frappe.db.get_value(PART, part, "sales_order_item") != lines.get(part):
+			frappe.db.set_value(PART, part, "sales_order_item", lines.get(part), update_modified=False)
+			parts_changed = True
+	current = frappe.db.get_value(WARRANTY_CLAIM, claim_name, "sales_order")
+	if not (current and current != gone and is_live(SALES_ORDER, current)):
+		orders = frappe.get_all(
+			SALES_ORDER,
+			filters={"warranty_claim": claim_name, "docstatus": ("<", 2), "name": ("!=", gone or "")},
+			order_by="creation desc",
+			limit=1,
+			pluck="name",
+		)
+		newest = orders[0] if orders else None
+		if newest != current:
+			# Writing the claim moves its `modified`, as `_touch` does.
+			frappe.db.set_value(WARRANTY_CLAIM, claim_name, "sales_order", newest)
+			return
+	if parts_changed:
+		_touch(claim_name)
+
+
+def set_warranty_expense_account(doc, method=None) -> None:
+	"""The `validate` hook of Delivery Note and Sales Invoice: a free line under the warranty (rate 0) posts its cost to
+	the Company's Warranty Expense Account. Without one, the line keeps the default expense account, and a message says so."""
+	free = [row for row in doc.get("items") or [] if row.get("given_under_warranty") and not flt(row.rate)]
+	if not free:
+		return
+	account = frappe.get_cached_value("Company", doc.company, "warranty_expense_account")
+	if not account:
+		frappe.msgprint(
+			_(
+				"{0} has no Warranty Expense Account. The cost of the free lines goes to their default expense account."
+			).format(doc.company),
+			indicator="orange",
+			alert=True,
+		)
+		return
+	for row in free:
+		row.expense_account = account
+
+
+def _claim(name: str, creating: str | None = None):
+	"""The claim, if the user may read it (and create `creating`), and it is not Cancelled."""
+	claim = frappe.get_doc(WARRANTY_CLAIM, name)
+	claim.check_permission("read")
+	if creating:
+		frappe.has_permission(creating, "create", throw=True)
+		if claim.status == CANCELLED:
+			frappe.throw(_("{0} is Cancelled.").format(claim.name))
+	return claim
+
+
+def _setting(fieldname: str) -> str | None:
+	return frappe.db.get_single_value(SUPPORT_SETTINGS, fieldname) or None
+
+
+def _touch(claim_name: str) -> None:
+	"""Moves the claim's `modified`, so a form that was open before shows the "document has been modified" notice
+	instead of saving old values over what a button wrote."""
+	frappe.db.set_value(WARRANTY_CLAIM, claim_name, "modified", frappe.utils.now(), update_modified=False)
+
+
+def _held(claim) -> dict[str, tuple[str, str]]:
+	"""The part rows that sit on a live Quotation or Sales Order, with the document that holds each. A cancelled document,
+	and a Quotation that is Lost or Expired, hold nothing."""
+	names = [row.name for row in claim.get("parts")]
+	held: dict[str, tuple[str, str]] = {}
+	for doctype in (SALES_ORDER, QUOTATION):
+		for line in frappe.get_all(
+			f"{doctype} Item",
+			filters={"warranty_claim_part": ("in", names or [""]), "docstatus": ("<", 2)},
+			fields=["warranty_claim_part", "parent"],
+			parent_doctype=doctype,
+		):
+			if (
+				doctype == QUOTATION
+				and frappe.db.get_value(QUOTATION, line.parent, "status") in LOST_QUOTATION
+			):
+				continue
+			held.setdefault(line.warranty_claim_part, (doctype, line.parent))
+	return held
+
+
+def _received(claim) -> set[str]:
+	return {row.name for row in claim.get("parts") if is_live(STOCK_ENTRY, row.stock_entry)}
+
+
+def _parts_to_order(claim) -> list:
+	held = _held(claim)
+	rows = rule.to_order(claim.get("parts"), held)
+	if not rows:
+		if any(row.action == rule.ADD for row in claim.get("parts")):
+			documents = sorted({name for _doctype, name in held.values()})
+			frappe.throw(_("Every part of {0} is already on {1}.").format(claim.name, ", ".join(documents)))
+		frappe.throw(_("{0} has no part to add yet. Add the parts first.").format(claim.name))
+	return rows
+
+
+def _selling_document(doctype: str, claim, rows: list):
+	"""A Quotation or Sales Order, not saved, with a line per part row, priced by ERPNext. A covered part is a free line."""
+	today = nowdate()
+	doc = frappe.new_doc(doctype)
+	doc.update({"company": claim.company, "warranty_claim": claim.name, "transaction_date": today})
+	if doctype == QUOTATION:
+		doc.update({"quotation_to": "Customer", "party_name": claim.customer})
+	else:
+		doc.update({"customer": claim.customer, "delivery_date": today})
+	for row in rows:
+		line = {
+			"item_code": row.item_code,
+			"qty": row.qty,
+			"warehouse": row.warehouse,
+			"warranty_claim_part": row.name,
+			"given_under_warranty": int(bool(row.covered)),
+		}
+		if doctype == SALES_ORDER:
+			line["delivery_date"] = today
+		doc.append("items", line)
+	doc.run_method("set_missing_values")
+	for line in doc.items:
+		if line.given_under_warranty:
+			line.discount_percentage = 100
+			line.rate = 0
+	doc.run_method("calculate_taxes_and_totals")
+	return doc
+
+
+def _priced_parts(claim) -> list[PricedPart]:
+	"""Each Add row: what it bills, in the company's currency, as the Sales Order would price it, and what the part
+	costs in stock."""
+	rows = [row for row in claim.get("parts") if row.action == rule.ADD]
+	if not rows:
+		return []
+	order = _selling_document(SALES_ORDER, claim, rows)
+	return [
+		PricedPart(
+			covered=bool(row.covered),
+			amount=flt(line.base_net_amount),
+			cost=flt(row.qty) * _unit_cost(row),
+		)
+		for row, line in zip(rows, order.items, strict=True)
+	]
+
+
+def _unit_cost(part) -> float:
+	"""What one part costs in stock: the valuation rate of the warehouse that has most of it (the row's warehouse, when
+	it names one), else the Item's own valuation rate or last purchase rate."""
+	filters = {"item_code": part.item_code}
+	if part.warehouse:
+		filters["warehouse"] = part.warehouse
+	bins = frappe.get_all(
+		"Bin", filters=filters, fields=["valuation_rate"], order_by="actual_qty desc", limit=1
+	)
+	if bins and bins[0].valuation_rate:
+		return flt(bins[0].valuation_rate)
+	rates = frappe.db.get_value("Item", part.item_code, ["valuation_rate", "last_purchase_rate"]) or (0, 0)
+	return flt(rates[0] or rates[1])
+
+
+def _time_rows(claim_name: str, unbilled_only: bool = False) -> list:
+	"""The billable rows of the submitted Timesheets on the claim's visits (Tasks)."""
+	tasks = frappe.get_all(TASK, filters={"warranty_claim": claim_name}, pluck="name")
+	if not tasks:
+		return []
+	filters = {"task": ("in", tasks), "is_billable": 1, "docstatus": 1}
+	if unbilled_only:
+		filters["sales_invoice"] = ("is", "not set")
+	return frappe.get_all(
+		TIME_ROW,
+		filters=filters,
+		fields=[
+			"name",
+			"parent",
+			"from_time",
+			"to_time",
+			"billing_hours",
+			"billing_amount",
+			"activity_type",
+			"description",
+			"project_name",
+		],
+		order_by="from_time asc",
+		parent_doctype="Timesheet",
+	)
+
+
+def _orders_to_bill(claim_name: str) -> list[str]:
+	"""The submitted Sales Orders of the claim that are not fully billed."""
+	return frappe.get_all(
+		SALES_ORDER,
+		filters={"warranty_claim": claim_name, "docstatus": 1, "per_billed": ("<", 100)},
+		order_by="creation asc",
+		pluck="name",
+	)
+
+
+def _add_time(invoice, time_rows: list) -> None:
+	"""The billable time on the invoice, as ERPNext's own "Create Sales Invoice" on a Timesheet does it: each row in
+	the invoice's `timesheets` table, and one line of the Labor Item with the hours and their average rate."""
+	labor_item = _setting("labor_item")
+	if not labor_item:
+		frappe.throw(
+			_(
+				"Set the Labor Item in Support Settings: the invoice needs a service Item for the visits' time."
+			)
+		)
+	labor = rule.labor_of(time_rows)
+	for row in time_rows:
+		invoice.append(
+			"timesheets",
+			{
+				"time_sheet": row.parent,
+				"timesheet_detail": row.name,
+				"from_time": row.from_time,
+				"to_time": row.to_time,
+				"billing_hours": row.billing_hours,
+				"billing_amount": row.billing_amount,
+				"activity_type": row.activity_type,
+				"description": row.description,
+				"project_name": row.project_name,
+			},
+		)
+	invoice.append("items", {"item_code": labor_item, "qty": labor.hours, "rate": labor.rate})
+	invoice.run_method("calculate_billing_amount_for_timesheet")
