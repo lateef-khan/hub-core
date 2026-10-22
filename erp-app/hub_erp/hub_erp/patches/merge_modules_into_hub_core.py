@@ -7,6 +7,9 @@ Module Def: DocType, Page, Report, Custom Field, Property Setter, Sidebar and th
 blocked module is a plain text field, so it is moved too, with one row for each user.
 
 It runs before the model sync, which reads the module of each DocType, Page and Report file (now in `hub_core/`).
+The migrate reads the app's module list (the cached map of each app's modules.txt) before this patch runs, and on a
+site that ran the old code that map still lists "hub_erp" and "service". So the patch drops the cached map and builds
+it again from the current modules.txt, or the model sync in the same migrate imports `hub_erp.hub_erp` and fails.
 """
 
 import frappe
@@ -34,6 +37,9 @@ def execute():
 	move_blocked_modules()
 	for old in old_modules:
 		frappe.delete_doc(MODULE_DEF, old, force=True, ignore_permissions=True)
+	frappe.cache.delete_value(["app_modules", "installed_app_modules", "module_app"])
+	frappe.client_cache.delete_value("installed_app_modules")
+	frappe.setup_module_map()
 
 
 def modules_links() -> list[tuple[str, str]]:
