@@ -2201,6 +2201,8 @@ tells the truth. No ERPNext field is hidden or changed.
   delivery and `coverage.restamp` keep). With no customer yet, it offers every unit.
 - **Conversation.** The Issue's custom field `conversation_url` (Data, URL) holds the link to the chat or call the case came from. The AI
   agent fills it when it opens the Issue. The form shows an **Open chat** button for it (a web address only; it opens in a new tab).
+  The Issue's `validate` hook (`claims.check_conversation_url`) refuses a value that is not an http or https web address, such as
+  `javascript:alert(1)`.
 - **The Issue closes with its work.** When a claim becomes Closed, and no other claim of its Issue is still open (not Closed and not
   Cancelled), the Issue becomes **Resolved** (`claims.resolve_issue_of`), with an Info comment on the Issue that names the claim. ERPNext closes
   a Resolved Issue itself after the days in Support Settings. It runs when a visit closes the claim and when a person sets the claim to Closed in its

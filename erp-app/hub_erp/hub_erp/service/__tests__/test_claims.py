@@ -102,6 +102,19 @@ def test_a_part_row_needs_a_quantity(site):
 		module.check_parts(claim(parts=[SimpleNamespace(idx=2, item_code="BELT", qty=0)]))
 
 
+@pytest.mark.parametrize("url", ["https://chat.example.com/c/1", "http://chat.local", "", None])
+def test_the_conversation_may_be_empty_or_a_web_address(site, url):
+	module.check_conversation_url(SimpleNamespace(conversation_url=url, get=lambda _field: url))
+	site.frappe.throw.assert_not_called()
+
+
+@pytest.mark.parametrize("url", ["javascript:alert(1)", "data:text/html,x", "ftp://x", "//evil.example", "plain text"])
+def test_the_conversation_that_is_not_a_web_address_is_refused(site, url):
+	site.frappe.throw.side_effect = RuntimeError
+	with pytest.raises(RuntimeError):
+		module.check_conversation_url(SimpleNamespace(conversation_url=url, get=lambda _field: url))
+
+
 def test_the_coverage_is_shown_only_to_a_user_who_reads_issues_or_claims(site):
 	site.frappe.has_permission.return_value = False
 	site.frappe.throw.side_effect = RuntimeError

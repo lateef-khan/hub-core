@@ -103,6 +103,12 @@ class TestCaseScreenLive(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			issue.save()
 
+	def test_a_javascript_conversation_is_refused(self):
+		issue = make_issue()
+		issue.conversation_url = "javascript:alert(1)"
+		with self.assertRaises(frappe.ValidationError):
+			issue.insert()
+
 	def test_the_summary_lists_the_customers_units_with_the_coverage_each_one_has(self):
 		summary = customer_summary.get(CUSTOMER)
 		by_unit = {unit["serial_no"]: unit for unit in summary["units"]}

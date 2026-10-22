@@ -120,6 +120,7 @@ doc_events = {
 		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Stock Ledger Entry": {"on_submit": "hub_erp.service.stock.restamp_moved_serials"},
+	"Issue": {"validate": "hub_erp.service.claims.check_conversation_url"},
 	"Warranty Claim": {
 		"before_validate": "hub_erp.service.claims.fill_coverage",
 		"validate": [

@@ -10,7 +10,10 @@
   read-only until that answer is saved (`warranty_claim.js`).
 - The last claim of an Issue to be Closed resolves the Issue (`resolve_issue_of`), so the case does not stay open
   after the work is done.
+- An Issue's Conversation (`conversation_url`) is an http or https web address (`check_conversation_url`).
 """
+
+from urllib.parse import urlsplit
 
 import frappe
 from frappe import _
@@ -73,6 +76,17 @@ def check_parts(doc, method=None) -> None:
 	for row in doc.get("parts"):
 		if not row.qty or row.qty <= 0:
 			frappe.throw(_("Row {0}: Qty of {1} must be more than 0.").format(row.idx, row.item_code))
+
+
+def check_conversation_url(doc, method=None) -> None:
+	"""The `validate` hook of Issue: the Conversation is empty or an http or https web address. Frappe shows a stored
+	URL as a link, so a `javascript:` value would run when a person clicks it."""
+	url = (doc.get("conversation_url") or "").strip()
+	if not url:
+		return
+	parts = urlsplit(url)
+	if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
+		frappe.throw(_("Conversation must be a web address that starts with http:// or https://."))
 
 
 @frappe.whitelist()
