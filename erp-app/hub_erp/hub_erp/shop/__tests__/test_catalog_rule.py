@@ -117,8 +117,38 @@ def test_an_item_that_fails_goes_to_the_error_log_and_the_job_goes_on():
 		counts = module.publish_all()
 
 	assert [call.args[0] for call in applied.call_args_list] == ["A", "B", "C"]
-	assert counts == Counts(published=2, unpublished=0)
+	assert counts == Counts(published=2, unpublished=0, failed=1)
+	assert frappe.db.savepoint.call_count == 3
+	frappe.db.rollback.assert_called_once_with(save_point="catalog_rule_item")
 	frappe.log_error.assert_called_once_with(title="Shop catalog rule failed for B")
+
+
+@pytest.mark.parametrize(
+	("counts", "message", "indicator"),
+	[
+		(Counts(published=2, unpublished=1), "Catalog published. 2 published, 1 unpublished.", "green"),
+		(
+			Counts(published=2, unpublished=0, failed=1),
+			"Catalog published. 2 published, 0 unpublished. 1 failed, see the Error Log.",
+			"orange",
+		),
+	],
+)
+def test_the_message_to_the_user_warns_when_items_failed(counts, message, indicator):
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "_", side_effect=str),
+		mock.patch.object(module, "publish_all", return_value=counts),
+	):
+		frappe.session.user = "captain@example.com"
+
+		module.publish_and_tell()
+
+	frappe.publish_realtime.assert_called_once_with(
+		"msgprint",
+		{"message": message, "indicator": indicator, "title": "Publish now"},
+		user="captain@example.com",
+	)
 
 
 def test_publish_all_commits_every_hundred_items():
@@ -211,6 +241,7 @@ def test_a_failure_goes_to_the_error_log_and_does_not_stop_the_save(one_item):
 
 	module.on_item_update(SimpleNamespace(name="BELT-1"))
 
+	one_item.frappe.db.rollback.assert_called_once_with(save_point="catalog_rule_item")
 	one_item.frappe.log_error.assert_called_once()
 
 

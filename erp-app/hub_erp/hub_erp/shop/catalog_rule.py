@@ -42,6 +42,7 @@ JOB = "hub_erp.shop.catalog_rule.publish_and_tell"
 JOB_ID = "hub_erp_shop_catalog_publish"
 TIMEOUT_SECONDS = 7200
 COMMIT_EVERY = 100
+SAVEPOINT = "catalog_rule_item"
 
 CREATE = "create"
 PUBLISH = "publish"
@@ -64,6 +65,7 @@ class WebsiteItemState(NamedTuple):
 class Counts(NamedTuple):
 	published: int = 0
 	unpublished: int = 0
+	failed: int = 0
 
 
 def action_for(wanted: bool, website_item: WebsiteItemState | None) -> str | None:
@@ -191,10 +193,12 @@ def _skip_for_bulk_work() -> bool:
 
 def _apply_without_blocking(item_codes: list[str]) -> None:
 	"""A shop side effect must not stop a person saving an Item or a price: a failure goes to the Error Log, and
-	"Publish now" puts it right."""
+	"Publish now" puts it right. What the rule wrote before the failure is rolled back, and the person's save stays."""
+	frappe.db.savepoint(SAVEPOINT)
 	try:
 		apply_to_items(item_codes)
 	except Exception:  # noqa: BLE001 - see the docstring
+		frappe.db.rollback(save_point=SAVEPOINT)
 		frappe.log_error(title=f"Shop catalog rule failed for {', '.join(item_codes)}")
 
 
@@ -222,19 +226,22 @@ def on_price_change(doc, method=None) -> None:
 
 def publish_all() -> Counts:
 	"""The rule over every Item. Commits as it goes, so a stopped job keeps its progress, and a second run finishes it.
-	An Item that fails goes to the Error Log and the job goes on to the next one."""
+	An Item that fails is rolled back, goes to the Error Log and is counted, and the job goes on to the next one."""
 	rule = read_rule()
 	if rule is None:
 		return Counts()
-	actions = plan(wanted_items(rule), website_item_states())
-	states = website_item_states(list(actions))
-	published = unpublished = 0
+	states = website_item_states()
+	actions = plan(wanted_items(rule), states)
+	published = unpublished = failed = 0
 	for done, (item_code, action) in enumerate(actions.items(), start=1):
 		state = states.get(item_code)
+		frappe.db.savepoint(SAVEPOINT)
 		try:
 			apply_action(item_code, action, state.name if state else None)
 		except Exception:  # noqa: BLE001 - see the docstring
+			frappe.db.rollback(save_point=SAVEPOINT)
 			frappe.log_error(title=f"Shop catalog rule failed for {item_code}")
+			failed += 1
 		else:
 			if action == UNPUBLISH:
 				unpublished += 1
@@ -242,7 +249,7 @@ def publish_all() -> Counts:
 				published += 1
 		if done % COMMIT_EVERY == 0:
 			frappe.db.commit()
-	return Counts(published, unpublished)
+	return Counts(published, unpublished, failed)
 
 
 @frappe.whitelist()
@@ -255,11 +262,19 @@ def enqueue_publish_now() -> None:
 
 
 def publish_and_tell() -> None:
-	"""The background job runs as the user who pressed the button, so the message goes to them."""
+	"""The background job runs as the user who pressed the button, so the message goes to them. A run with failures
+	is a warning."""
 	counts = publish_all()
 	frappe.db.commit()
+	message = _("Catalog published. {0} published, {1} unpublished.").format(
+		counts.published, counts.unpublished
+	)
+	indicator = "green"
+	if counts.failed:
+		message += " " + _("{0} failed, see the Error Log.").format(counts.failed)
+		indicator = "orange"
 	frappe.publish_realtime(
 		"msgprint",
-		_("Catalog published. {0} published, {1} unpublished.").format(counts.published, counts.unpublished),
+		{"message": message, "indicator": indicator, "title": _("Publish now")},
 		user=frappe.session.user,
 	)

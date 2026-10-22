@@ -259,5 +259,11 @@ class TestCatalogRuleLive(IntegrationTestCase):
 			catalog_rule.publish_and_tell()
 
 		publish_realtime.assert_called_once_with(
-			"msgprint", "Catalog published. 2 published, 0 unpublished.", user=frappe.session.user
+			"msgprint",
+			{
+				"message": "Catalog published. 2 published, 0 unpublished.",
+				"indicator": "green",
+				"title": "Publish now",
+			},
+			user=frappe.session.user,
 		)

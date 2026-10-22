@@ -387,9 +387,10 @@ When it runs:
   zero or deleted unpublishes it.
 - **Publish now** (the button on the settings, a background job on the long queue): every Item, with a count of
   Website Items published (made or published again) and unpublished. It commits every 100 Items, so a stopped run
-  keeps its progress and the next run finishes it; a second run changes nothing. An Item that fails goes to the
-  Error Log, and the run goes on to the next Item. The settings must be saved first: the job reads the saved rule.
-  The counts go in a message to the person who pressed the button. A run of 200 Items took 3 seconds
+  keeps its progress and the next run finishes it; a second run changes nothing. An Item that fails is rolled back,
+  goes to the Error Log and is counted, and the run goes on to the next Item. The settings must be saved first: the job reads the saved rule.
+  The counts go in a message to the person who pressed the button. With a failed Item, the message is an orange
+  warning that says how many failed. A run of 200 Items took 3 seconds
   on a test site, so a shop of 11,000 parts takes a few minutes.
 
 A failure in the save hooks goes to the Error Log and never stops a person saving an Item or a price. Nothing runs
