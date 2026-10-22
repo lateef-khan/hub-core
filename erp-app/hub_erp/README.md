@@ -352,7 +352,8 @@ own kinds go in the list as data, not in this app.
 The screen was called "Parts Explorer" before. It is the Item Explorer everywhere now: the page `item-explorer`, the Python
 package `item_explorer/`, `public/js/item_explorer/`, the hook `hub_erp_item_explorer_filters` and the boot key of the same
 name. The settings DocType is **Item Explorer Settings**; the patch `rename_parts_explorer_settings` renames it on an existing
-site and keeps its value. The old route `/app/parts-explorer`, the old hook and the old DocType name are gone, with no alias.
+site and keeps its value. The migrate removes the old `parts-explorer` Page record (the patch `remove_parts_explorer_page`
+is a safety net for it). The old route `/app/parts-explorer`, the old hook and the old DocType name are gone, with no alias.
 
 A parts grid in place of a report for each question. It is a Desk page, **Item Explorer** (`/app/item-explorer`,
 module Hub Core). The code is in `item_explorer/`: one row builder behind the whitelisted calls

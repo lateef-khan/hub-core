@@ -4,4 +4,5 @@ hub_erp.patches.rename_parts_explorer_settings
 
 [post_model_sync]
 hub_erp.patches.remove_parts_explorer_report
+hub_erp.patches.remove_parts_explorer_page
 hub_erp.service.patches.turn_on_sla_tracking

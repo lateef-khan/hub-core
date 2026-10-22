@@ -3,7 +3,8 @@
 
 Frappe's rename keeps the saved value (a Single's rows are renamed with it) and the DocType's permissions. It runs before the
 model sync, which would otherwise make a second, empty DocType from the renamed files. The page (now `item-explorer`) is made
-by the model sync, which also removes the old `parts-explorer` Page record; the hook is now `hub_erp_item_explorer_filters`.
+by the model sync; the patch `remove_parts_explorer_page` makes sure the old `parts-explorer` Page record is gone. The hook is
+now `hub_erp_item_explorer_filters`.
 """
 
 import frappe
