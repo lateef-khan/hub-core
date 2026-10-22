@@ -46,3 +46,11 @@ def test_a_filled_shape_with_no_area_is_left_out_and_a_line_with_no_length_is_no
 	page = pdf_page.read_page(pdfs.make_pdf(pdfs.CALLOUTS + extra))
 	assert len(page.paths) == len(pdf_page.read_page(pdfs.make_pdf()).paths) + 1
 	assert page.paths[-1].stroke is not None
+
+
+def test_a_line_with_no_fill_stroked_at_width_0_is_kept():
+	"""PDF width 0 is the thinnest line the device can draw, and a drawing program can draw a callout's leader so."""
+	page = pdf_page.read_page(pdfs.make_pdf(pdfs.CALLOUTS + "\n0 w 50 50 m 120 80 l S"))
+	assert len(page.paths) == len(pdf_page.read_page(pdfs.make_pdf()).paths) + 1
+	assert page.paths[-1].fill is None and page.paths[-1].width == 0
+	assert page.paths[-1].box == pytest.approx((50, 20, 120, 50))
