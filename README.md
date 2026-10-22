@@ -198,7 +198,7 @@ Features, each one a call on the builder:
 | `AddErpSignIn()` | Signs Persons in through an ERP on Frappe, and reads the ERP's users (see ERP sign-in below): `/signin`, `/signout`, `ErpUsers`, `ErpAccessReader`, `ErpPersonDirectory`; the host adds `app.UseErpSignInOnApi()` |
 | `AddErpAccess<TPermission>(options)` | The access model on top of the ERP sign-in (see Access below): the Permissions an ERP user's roles give, as claims; one policy per Permission; `GET /v1/me`; and the entry Agent picker that runs the strongest Agent a Person holds |
 | `AddErpDeskSweep(role)` | Every five minutes, takes the Desk user of a Person whose ERP user is off, missing, or without the role out of the Chatwoot account (see ERP sign-in below) |
-| `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them |
+| `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them; with an `IAnswerFeedbackStore`, the thumbs routes too (see [Answer feedback](#answer-feedback)) |
 | `AddPublicChat()` | The Visitor's AG-UI route and the widget settings, and the Desk (it needs the Desk settings) |
 | `AddDesk()` | The Desk clients, and the Desk turn on the public route (`AddPublicChat` and the features below add it) |
 | `AddHandoffs()` | The tools that hand a chat to staff (bind them with `options.UseHubTools(services)`, shown above) |
