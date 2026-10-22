@@ -474,6 +474,8 @@ It changes only marked Website Items:
 
 It **never deletes** a Website Item. A Website Item that a person made is never published or unpublished by the
 rule, whether its Item is in the rule or not. A person takes a marked Website Item over by unticking its mark.
+Turning the rule off (deleting every row) does nothing to the Website Items it made: they stay listed until a person
+unpublishes them, or a row is added again.
 
 **Why the Website Warehouse.** With *Show Stock Availability* on and *Allow items not in stock* off (Webshop
 Settings), Webshop reads the stock of the Website Item's own `website_warehouse`. A Website Item with none reads "Out of
@@ -482,8 +484,6 @@ every Website Item. The rule fills it only when the Website Item is marked and h
 there stays, and a Website Item that a person made is never touched. It fills it on save and on **Publish now**, so
 after you set the field, press **Publish now** to fill the Website Items the rule made before. Its message counts
 them as "warehouse set".
-Turning the rule off (deleting every row) does nothing to the Website Items it made: they stay listed until a person
-unpublishes them, or a row is added again.
 
 Webshop already unpublishes the Website Item of an Item that is disabled, and publishes it again when the Item is
 enabled (`webshop/webshop/crud_events/item/update_website_item.py`), whatever the rule says. The rule's own hook runs
