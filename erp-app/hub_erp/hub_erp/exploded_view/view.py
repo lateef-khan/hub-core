@@ -25,13 +25,15 @@ HOTSPOT_FIELDS = ("name", "callout_number", "x", "y", "w", "h")
 def read_view(name: str) -> dict:
 	"""The view `name` as a dict: its fields, `bom` (the one it names, else the Item's default BOM, blank when it
 	has none), `callout_field` (the setting), and `hotspots` in order, each with its `anchors` as data and its
-	`lines`, the BOM lines that carry its number (see `rule.join`). Throws unless the user may read the view and
-	its BOM."""
+	`lines`, the BOM lines that carry its number (see `rule.join`), and `callouts`, every callout number of the BOM
+	with its lines (the hotspot editor tells a number the BOM has from one it lacks, and lists the BOM numbers no
+	hotspot has). Throws unless the user may read the view and its BOM."""
 	view = frappe.get_doc(EXPLODED_VIEW, name)
 	view.check_permission("read")
 	bom = view.bom or get_default_bom(view.item) or ""
 	field = settings.callout_field()
 	lines = read_lines(bom, field) if bom and field else []
+	groups = rule.lines_by_callout(lines, field) if field else {}
 	hotspots = [
 		{**{key: row.get(key) for key in HOTSPOT_FIELDS}, "anchors": _anchors(row.anchors)}
 		for row in view.hotspots
@@ -40,7 +42,8 @@ def read_view(name: str) -> dict:
 		**{key: view.get(key) for key in VIEW_FIELDS},
 		"bom": bom,
 		"callout_field": field,
-		"hotspots": rule.join(hotspots, lines, field),
+		"hotspots": rule.attach(hotspots, groups),
+		"callouts": groups,
 	}
 
 

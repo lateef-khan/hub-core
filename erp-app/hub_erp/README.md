@@ -33,7 +33,7 @@ copies it from a files-only image at build time.
 | `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
-| `shop/` | The shop, on Frappe's Webshop (`required_apps` brings `webshop` and its `payments`): on every install and migrate, the site defaults of a shop, the Website Theme "Hub Shop", and the order of the installed apps; the Pay button and `set_as_paid` fixes for Frappe 16; search that puts the exact part code first; the script that opens the product list as a grid; the catalog rule, which says which Items the shop lists (Shop Catalog Settings, see "The catalog rule") |
+| `shop/` | The shop, on Frappe's Webshop (`required_apps` brings `webshop` and its `payments`): on every install and migrate, the site defaults of a shop, the Website Theme "Hub Shop", and the order of the installed apps; the Pay button and `set_as_paid` fixes for Frappe 16; search that puts the exact part code first; the script that opens the product list as a grid; the catalog rule, which says which Items the shop lists (Shop Catalog Settings, see "The catalog rule"); the machine filter, a Brand > Machine Type > Machine box that narrows the product list to the parts that fit the machines a visitor ticks (see "Shop" and "Machine filter") |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `typed_attachments/` | A kind and a language for any attached file: the Custom Fields `document_type` and `file_language` on Frappe's File, the DocType `File Document Type` (the list of kinds, in `hub_erp/`), and `public/js/typed_attachments.js`, which asks for both before a form's sidebar attaches a file (see "Typed attachments") |
@@ -139,6 +139,7 @@ hub_erp_external_apps = [
 | `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
 | `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see "External apps"). None: no external apps |
 | `hub_erp_item_explorer_filters` | list | `item_explorer` | Filters the company adds to the Item Explorer: dotted paths to objects with `fieldname`, `label`, `fieldtype` and `matches(line, value)` (see "Item Explorer"). None: the base filters only |
+| `hub_erp_shop_machine_filter` | one object | `shop` | The shop's machine filter: a dotted path to an object with `label`, `levels` and `filters` (see "Machine filter"). None: no filter box, and the product list is Webshop's own |
 | `hub_erp_warranty_start_date` | one function | `service` | A function that picks the day a unit's coverage starts: `warranty_start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_)` returns a date, or None to keep `default` (see "Service: warranty coverage"). None: the setting "Warranty Starts On" decides |
 | `hub_erp_service_history` | list of functions | `service` | Functions that add events to a unit's Service History: `service_history(serial_no)` returns a list of `HistoryEvent` (see "Service: installed base"). hub_erp's own sources are named under this key in its `hooks.py`; yours run with them. None: only those |
 
@@ -346,6 +347,81 @@ A company app must not override `erpnext.accounts.doctype.payment_request.paymen
 `webshop.webshop.api.get_product_filter_data` or `webshop.templates.pages.product_search.search`. One that does
 replaces this app's function, so its own must call this app's.
 
+### Machine filter (`shop/machine_filter.py`)
+
+The box on the left of the product list: **Brand > Machine Type > Machine**. A visitor opens a brand, then a type,
+and ticks the machines they own. The list shows the parts that fit the ticked machines, the search box above the list
+searches inside them, and with nothing ticked the list is every part. The list is always paged (Webshop's 24 a page),
+and the box opens one level at a time (a page of 50 machines at the last level), so nothing loads whole.
+The tick is kept in the address (`?field_filters={"machine": ["F63"]}`), so refresh, back and a shared link keep it.
+
+The tree is a company's choice, so it is off until a company app names it in `hooks.py`:
+
+```python
+hub_erp_shop_machine_filter = "acme_custom.shop.machines.machines"
+```
+
+```python
+# acme_custom/shop/machines.py
+class Machines:
+	label = "Find parts for your machine"
+	levels = ("brand", "item_group")  # Item fields, top to bottom; the machine is the last level
+	# Item filters a machine must also pass; {} for none
+	filters = {"disabled": 0, "brand": ["Spirit", "Sole", "Xterra"]}
+
+
+machines = Machines()
+```
+
+| Field | What it is |
+| --- | --- |
+| `label` | The title of the box (translated) |
+| `levels` | The Item fields the tree is made of, top to bottom. `("brand", "item_group")` is Brand > Machine Type > Machine. One level or three work the same. An Item with the field empty is listed under `-` |
+| `filters` | Item fields and values a machine must have. A single value means *equals*: `{"disabled": 0}` shows the machines that are still sold. A list means *any of these* (SQL `IN`): `{"brand": ["Spirit", "Sole", "Xterra"]}` shows only the machines of those three brands. The fields all must pass. An empty list lets no machine pass. `{}` shows every machine. A machine the filters leave out is not in the tree, the chips or the "Fits" list, and a pick of it written in the address lists no part |
+
+The last installed app's object wins. No app names one: the page is Webshop's own and nothing is drawn. The
+script still loads, but it changes nothing: the search box keeps Webshop's drop-down of ten parts, the paging is
+Webshop's Prev and Next with no count, and the listing call answers what Webshop answers (with the exact-code-first
+order of `shop/search.py`).
+
+- **A machine** is an Item that has a default, active, submitted BOM. **A part fits a machine** when it is a line of
+  that BOM. Nothing is copied and no job runs: the BOMs are read when a visitor ticks a machine, so a BOM submitted a
+  moment ago counts at once. Only the default BOM counts, so an older version kept as history adds no part.
+  A part that is not published as a Website Item is not in the list, as in Webshop's own.
+- **The call.** `get_product_filter_data` (`shop/search.py`, which stands in for Webshop's) first turns the ticked
+  machines into `field_filters.item_code` (the parts that fit), then runs Webshop's own query, so its paging,
+  price, stock and cart state stay Webshop's. A pick with no part on it lists nothing. With a machine filter named,
+  it adds `total_count`, the parts the whole search has, which the page shows as "1-24 of 193 parts". A pick of more than 100 machines reads
+  the first 100.
+- **Whitelisted, guest allowed** (the shop is public): `get_machine_nodes(path, query, start)` (one level, or a page
+  of machines, or a find across the whole tree), `get_machine_names(codes)` (the chips) and
+  `get_machines_for_part(item_code, start)` (the "Fits N machines" list on a part's page, each a link that ticks that
+  machine; a machine whose BOM holds the part on two lines counts once). The field names come only from the hook; every value is a bound parameter.
+- **Indexes.** Machine to parts uses BOM `item`, then BOM Item `parent`. Part to machines uses BOM Item `item_code`,
+  then the BOM. No new index. Measured with Spirit's data (30,850 Items, 734 machines, 106,978 BOM lines): 0.7 ms for
+  the parts of one machine, 13 ms for 50.
+- **Multi-level BOMs** are not followed: a part counts only when it is a line of the machine's own BOM. A company with
+  sub-assemblies adds ERPNext's `BOM Explosion Item` rows to `parts_fitting`.
+- **The script** (`public/js/shop_machine_filter.js`, `public/css/shop_machine_filter.css`, in `web_include_js` and
+  `web_include_css`) asks `get_machine_nodes` first, and Webshop's list waits for the answer before it draws. Only
+  when the answer is `enabled: true` does it draw the box, make the search box filter the list in place, write
+  "1-24 of N parts" and add a button that opens the filter on a phone (Webshop hides the filters under 768 px and
+  draws no button). On a part's page it adds "Fits N machines" (`get_machines_for_part` answers none when the filter
+  is off). It adds to Webshop's `ProductView` and changes none of Webshop's files, and
+  it uses the theme's CSS variables, so it changes no theme file.
+- **Webshop updates.** The script changes four `ProductView` methods (`make`, `get_query_filters`,
+  `change_route_with_filters`, `add_paging_section`), replaces `webshop.ProductSearch` and wraps `frappe.call` for the
+  listing method. Webshop's `version-16` branch has no tags, so an update can break it without a notice. CI loads
+  Webshop's newest `version-16` script with this one in headless Chrome, ticks a machine and counts the cards
+  (`browser-check/shop_machine_filter.check.mjs`). To run it: clone `frappe/webshop` (branch `version-16`), then
+  `WEBSHOP_DIR=<clone> npm run check:shop` in this folder.
+- **Not in it.** The tree stays closed after a reload (the chips still show the pick). There is no "tick the whole
+  type". Brand and type sort A to Z. The page cost of price and stock is Webshop's own (about 50 ms a part).
+
+**Checking it on a site.** `shop/__tests__/test_live_machine_filter.py` makes machines, a disabled machine, an older
+BOM and published parts, and checks the tree, the parts of a machine, the "fits" list and Webshop's listing call with
+a pick: `bench --site erp run-tests --module hub_erp.shop.__tests__.test_live_machine_filter`.
+
 ### The catalog rule (`shop/catalog_rule.py`)
 
 Webshop lists an Item when it has a published Website Item, and nothing makes one except a person. The catalog rule
@@ -396,8 +472,8 @@ When it runs:
 
 A failure in the save hooks goes to the Error Log and never stops a person saving an Item or a price. Nothing runs
 during an install, a migrate or a patch. The rule does not change what Webshop does with the Item Group's own "Show in
-Website" box, and it does not filter by brand or machine: the shop's filters are Webshop's (and the machine filter is
-its own change).
+Website" box, and it does not filter by brand or machine: the shop's filters are Webshop's, and the machine filter (see
+"Machine filter") is its own change.
 
 ## Spec attributes
 
@@ -671,8 +747,8 @@ not installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site 
 ## Exploded View
 
 A parts drawing of a machine, with a hotspot at each numbered callout. The viewer (see "The viewer" below) lets a person
-click a callout and see the parts it names. The record, the join, the importer and the Desk viewer are here; there is no
-editor and no page on the website yet. The module is **Hub ERP**.
+click a callout and see the parts it names. The record, the join, the importer, the Desk viewer and the hotspot editor are here;
+there is no page on the website yet. The module is **Hub ERP**.
 
 **Exploded View.** Named by its `title` (unique, for example `GT85-YT101`).
 
@@ -780,12 +856,52 @@ trimmed), in the BOM's order. One number may have several lines, and a callout t
 A line has `name`, `idx`, `item_code`, `item_name`, `qty`, `uom`, `stock_qty` (the quantity in the part's stock UOM), `stock_uom` and `bom_no`. The caller needs the right to read
 the view and its BOM.
 
+**`get_view` also gives `callouts`**: every callout number of the BOM with its lines (`{"7": [{item_code, ...}]}`), also the
+numbers no hotspot has. The editor uses it to tell a number the BOM has from one it lacks, and to list the BOM numbers with no callout.
+
 **Rights.** System Manager, Item Manager and Manufacturing Manager create, change and delete. Stock Manager, Stock
 User, Manufacturing User, Sales User and Purchase User read. Track Changes is on. There is no guest call: the
 shop page that will show views to guests is a later part.
 
 **Item form.** The Item's "Connections" lists its Drawings (`override_doctype_dashboards` in `hooks.py`), with a count
 and a New button that fills the Item.
+
+### The hotspot editor
+
+The **Exploded View** form has a section **Edit on the Drawing**, shown once the record is saved and has a drawing and a page size
+(the import sets the size). It is the viewer of the next section with an editor on it: the same camera, search and theme
+variables. It changes the rows of the form's Hotspots table, so the record is saved like any record (the Save button of the
+editor, Ctrl+S, or the form's Save); nothing is written before that.
+
+| To | Do |
+| --- | --- |
+| Select a callout | Click its box. A search hit, the "Next unchecked" button and the number chips fly the camera to it; a click on a box does not move the camera |
+| Move it | Drag the box. The arrow keys move it 1 point, 10 with Shift |
+| Resize it | Drag one of the eight handles of the selected box. The opposite edge stays; a box stops at 2 points and at the page edge |
+| Add one | "Add callout" (or `a`), then click the drawing, or drag a box. A click makes a box of the median size of the boxes there are. A chip in "BOM numbers with no callout" does the same with that number already set |
+| Set the number | Type it in "Callout number" and press Enter. A tilde is a dash (`11~3` is `11-3`) and spaces round it go, as in the import |
+| Delete it | The Delete or Backspace key, or "Delete callout" |
+| Undo, redo | The tool buttons, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y (200 steps; saving forgets them) |
+
+A box you add, move, resize or renumber is marked **Checked**, so an import again keeps it. An added box has source "Editor" and no leader end (the editor does not draw leader ends: the callout is placed
+by its box). Colours on the drawing: a dashed box is not checked yet, red is a number no BOM line has, or no number at all. A callout with no number
+cannot be saved (the field is required). The side panel with nothing selected counts the callouts, the unchecked ones, the numbers not on the BOM, and
+lists the BOM numbers that no callout has.
+
+**Look.** The editor adds no look of its own. Its buttons are Desk's (`btn btn-default btn-sm`, `btn-primary` for Save and for the Add tool
+while it is on, `btn-danger` for Delete callout), its inputs are `form-control input-sm`, and the corners are Frappe 16's `--radius-lg` (pane and
+side panel), `--radius` and `--radius-sm`. In the form the pane takes the shape of the page (`--ev-aspect`, the page's width over its
+height, which the viewer sets), so the whole drawing fills it from the top on open, up to the height of the window.
+
+**The code** is in `public/js/exploded_view/`. The geometry is `boxes.js` (move, resize, draw, the handle under a point; every box stays on
+the page, with hundredths of a point), the callouts and their undo are `store.js`, how a number meets the BOM is `callouts.js`, and how the
+editor's callouts become the form's rows is `rows.js` (`planRows` says which rows to add, change and remove). They have no DOM and are tested with
+numbers worked out by hand (`__tests__/`). `editor.js` is the DOM part. The viewer is given the editor as `edit`; it hands it the pointer gestures on the
+drawing and the keys, and shows the editor's side panel and tool buttons. `exploded_view.js` of the doctype joins it to the form (`apply_spots`).
+To mount it elsewhere: `hub_erp.exploded_view.createEditor({spots, callouts, onChange, save})` and `mount(host, {view, edit})`, with
+`hub_erp.exploded_view.rows.{spotsFromRows, viewRows, planRows}`.
+
+**Not in the editor:** leader ends (the `anchors`) are kept as the import made them, never edited.
 
 ### The viewer
 
@@ -826,10 +942,12 @@ plug in by changing that one function. The page is read from the file on the rec
 private file works.
 
 **Mounting it elsewhere.** `frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"])`, then
-`hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale})`, where `view` is the answer of
-`get_view` and `partInfo(itemCodes)` a promise of `get_part_info`'s answer. It returns `select(callout)`, `reset()`, `camera()`,
-`refreshActions()`, `whenReady` and `destroy()`. The option `onSelect(callout|null)` says when the selection changes. The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the panel; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The style takes every colour, radius and shadow from the site's theme variables
-(`--primary`, `--fg-color`, `--border-color`, `--text-muted`, `--card-border-radius` and so on), so a theme restyles it.
+`hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale, edit})`, where `view` is the answer of
+`get_view`, `partInfo(itemCodes)` a promise of `get_part_info`'s answer, and `edit` the hotspot editor (see above). It returns `select(callout)`, `reset()`, `setHotspots(rows, keep)`, `camera()`,
+`refreshActions()`, `whenReady` and `destroy()`. The option `onSelect(callout|null)` says when the selection changes. The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the panel; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The buttons are Desk's own (`btn btn-default`, `btn btn-primary`)
+and the stock is Desk's `indicator-pill` (`In stock: <qty>`, `Out of stock`). The rest of the style takes every colour, radius
+and shadow from the site's theme variables (`--primary`, `--fg-color`, `--border-color`, `--text-muted`, and Frappe 16's
+`--radius-sm`, `--radius`, `--radius-lg`), so a theme restyles it.
 
 **Speed** (the GT85-YT101 drawing: one A3 page, 54,867 paths, 342 callouts; headless Chrome, no GPU, on a busy build machine): a
 move takes 59 to 66 frames over 1.1 s, a median frame of 16.7 ms and a worst frame of 17 to 67 ms (one slow frame, on the first move);
@@ -839,7 +957,7 @@ The importer's ready-made PNG or SVG (`drawing.js`) is meant to remove that wait
 
 **Known limits.** The red stamp's Chinese text on the GT85-YT101 drawing is not drawn: pdf.js needs its character maps for it
 (`cMapUrl`), which the bundle does not carry. The highlight is the callout and its leader end, not the part's outline (the PDF has no
-part shapes). The shop page `/parts-diagram/<view>` and the hotspot editor are later parts.
+part shapes). The shop page `/parts-diagram/<view>` is a later part.
 
 ## Purchasing settings
 
@@ -2261,7 +2379,7 @@ python -m venv .venv && .venv/bin/pip install -e ".[test]"
 
 They prove the logic. They do not prove Frappe accepts the values; for that, install the app on a
 site. Format with tabs: `ruff format` and `ruff check` read `pyproject.toml`. CI runs the tests and
-ruff, and builds the files image.
+ruff, the JavaScript tests, the machine filter's browser check (see "Machine filter"), and builds the files image.
 
 ## Layout
 
@@ -2270,6 +2388,7 @@ erp-app/
   Dockerfile                  the files image (ghcr.io/lateef-khan/hub-erp)
   hub_erp/                    the app (pyproject.toml, this README)
     package.json  .npmrc      the Desk bundles' npm packages (TanStack) and the JavaScript tests (Vitest)
+    browser-check/            the shop machine filter in headless Chrome, against Webshop's script (`npm run check:shop`)
     conftest.py               puts a mock in place of frappe when it is not installed
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/

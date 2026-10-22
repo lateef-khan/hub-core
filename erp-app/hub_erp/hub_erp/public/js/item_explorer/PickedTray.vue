@@ -69,7 +69,7 @@ function changeQty(itemCode, text) {
 	min-height: 320px;
 	background: var(--fg-color);
 	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius-md);
+	border-radius: var(--radius);
 	font-size: var(--text-sm);
 	color: var(--text-color);
 }

@@ -9,7 +9,7 @@
 	min-height: 0;
 	color: var(--text-color);
 	background: var(--bg-color);
-	border-radius: var(--card-border-radius);
+	border-radius: var(--radius-lg);
 	outline: none;
 }
 .ev-viewer *,
@@ -54,16 +54,6 @@
 	height: 34px;
 	padding: 0;
 	font-size: 16px;
-	color: var(--text-color);
-	background: var(--fg-color);
-	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius-md);
-	cursor: pointer;
-}
-.ev-tool:hover,
-.ev-tool:focus-visible {
-	border-color: var(--primary);
-	outline: none;
 }
 .ev-search {
 	position: relative;
@@ -76,7 +66,7 @@
 	color: var(--text-color);
 	background: var(--control-bg);
 	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius-md);
+	border-radius: var(--radius);
 }
 .ev-search input:focus {
 	border-color: var(--primary);
@@ -95,7 +85,7 @@
 	overflow: auto;
 	background: var(--fg-color);
 	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius-md);
+	border-radius: var(--radius);
 	box-shadow: var(--shadow-md);
 }
 .ev-results.open {
@@ -106,7 +96,7 @@
 	grid-template-columns: 54px minmax(0, 1fr);
 	gap: 8px;
 	padding: 8px 9px;
-	border-radius: var(--border-radius);
+	border-radius: var(--radius-sm);
 	cursor: pointer;
 }
 .ev-result[aria-selected="true"],
@@ -145,7 +135,7 @@
 	isolation: isolate;
 	background: var(--fg-color);
 	border: 1px solid var(--border-color);
-	border-radius: var(--card-border-radius);
+	border-radius: var(--radius-lg);
 }
 .ev-stage.dragging {
 	cursor: grabbing;
@@ -263,7 +253,7 @@
 	color: var(--text-muted);
 	background: var(--fg-color);
 	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius-md);
+	border-radius: var(--radius);
 }
 .ev-badge strong {
 	color: var(--heading-color);
@@ -276,7 +266,7 @@
 	white-space: nowrap;
 	color: var(--fg-color);
 	background: var(--text-color);
-	border-radius: var(--border-radius);
+	border-radius: var(--radius-sm);
 	opacity: 0;
 	pointer-events: none;
 	transform: translate(-50%, -130%);
@@ -319,7 +309,7 @@
 	overflow: auto;
 	background: var(--fg-color);
 	border: 1px solid var(--border-color);
-	border-radius: var(--card-border-radius);
+	border-radius: var(--radius-lg);
 }
 .ev-eyebrow {
 	font-size: var(--text-xs, 0.75rem);
@@ -345,7 +335,7 @@
 .ev-note {
 	padding: 8px 10px;
 	background: var(--bg-color);
-	border-radius: var(--border-radius-md);
+	border-radius: var(--radius);
 }
 .ev-source {
 	margin-top: auto;
@@ -364,31 +354,7 @@
 	color: var(--heading-color);
 }
 .ev-live {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 4px 9px;
-	font-size: var(--text-xs, 0.75rem);
-	font-weight: 600;
-	border-radius: 999px;
-}
-.ev-live i {
-	width: 6px;
-	height: 6px;
-	background: currentColor;
-	border-radius: 50%;
-}
-.ev-live.ok {
-	color: var(--text-on-green);
-	background: var(--bg-green);
-}
-.ev-live.bad {
-	color: var(--text-on-red);
-	background: var(--bg-red);
-}
-.ev-live.wait {
-	color: var(--text-on-gray);
-	background: var(--bg-gray);
+	align-self: flex-start;
 }
 .ev-rows {
 	margin-top: 8px;
@@ -418,13 +384,7 @@
 }
 .ev-step {
 	width: 28px;
-	height: 28px;
 	padding: 0;
-	color: var(--text-color);
-	background: var(--fg-color);
-	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius);
-	cursor: pointer;
 }
 .ev-actions {
 	display: flex;
@@ -432,38 +392,135 @@
 	gap: 8px;
 	margin-top: auto;
 }
-.ev-primary,
-.ev-secondary {
-	padding: 10px 14px;
-	font-weight: 600;
-	text-align: center;
-	text-decoration: none;
-	border-radius: 999px;
-	cursor: pointer;
-}
-.ev-primary {
-	color: var(--neutral);
-	background: var(--btn-primary);
-	border: 1px solid var(--btn-primary);
-}
-.ev-secondary {
-	color: var(--text-color);
-	background: var(--fg-color);
-	border: 1px solid var(--border-color);
-}
-.ev-primary:hover {
-	color: var(--neutral);
-	text-decoration: none;
-	opacity: 0.88;
-}
 .ev-line-action {
 	width: 100%;
 	margin-top: 8px;
-	padding: 6px 14px;
 }
-.ev-line-action:disabled {
+
+/* The hotspot editor (editor.js), in the Desk form. Its buttons and inputs are Desk's own (btn, form-control); this is only
+   what the editor draws on the drawing and how the pane is sized. In the form the pane takes the shape of the page, so the whole
+   drawing fills it from the top (--ev-aspect is the page's width over its height, set by the viewer). */
+.ev-host-form .ev-viewer {
+	height: auto;
+	min-height: 360px;
+}
+/* Only the shape of the page sets the height. The side panel takes the height of the row and scrolls, so a change in what it
+   shows never resizes the stage (and so never moves the camera). */
+.ev-host-form .ev-stage {
+	flex: none;
+	aspect-ratio: var(--ev-aspect, 4 / 3);
+	max-height: max(360px, calc(100dvh - 240px));
+	min-height: 240px;
+}
+.ev-host-form .ev-side {
+	contain: size;
+}
+/* The form's column is narrow when the Desk sidebars are open, so there the side panel goes under the drawing. */
+.ev-host-form {
+	container-type: inline-size;
+}
+@container (max-width: 700px) {
+	.ev-host-form .ev-viewer {
+		display: flex;
+		flex-direction: column;
+	}
+	.ev-host-form .ev-main {
+		padding: 0 0 var(--ev-gap);
+	}
+	.ev-host-form .ev-side {
+		contain: none;
+	}
+}
+.ev-stage.editable .ev-hit {
+	cursor: move;
+}
+.ev-stage.adding,
+.ev-stage.adding .ev-hit {
+	cursor: crosshair;
+}
+.ev-stage.editable .ev-ring {
+	display: none;
+}
+.ev-stage.editing .ev-selection {
+	opacity: 0;
+}
+.ev-hit.unchecked {
+	stroke-dasharray: 1.6 1.1;
+}
+.ev-hit.lonely,
+.ev-hit.blank {
+	fill: var(--red-500);
+	fill-opacity: 0.18;
+	stroke: var(--red-500);
+	stroke-opacity: 0.9;
+}
+.ev-handles,
+.ev-drafts {
+	pointer-events: none;
+}
+.ev-outline {
+	fill: none;
+	stroke: var(--primary);
+}
+.ev-handle {
+	fill: var(--fg-color);
+	stroke: var(--primary);
+}
+.ev-draft {
+	fill: var(--primary);
+	fill-opacity: 0.12;
+	stroke: var(--primary);
+	stroke-dasharray: 4 3;
+}
+.ev-label {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	font-size: var(--text-xs, 0.75rem);
+	font-weight: 600;
 	color: var(--text-muted);
-	cursor: default;
+}
+.ev-box {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+.ev-check {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin: 0;
+	font-size: var(--text-md, 0.9rem);
+	color: var(--text-muted);
+	cursor: pointer;
+}
+.ev-check input {
+	margin-top: 3px;
+}
+.ev-note.ev-warn {
+	color: var(--text-on-red);
+	background: var(--bg-red);
+}
+.ev-bad {
+	color: var(--red-500);
+}
+.ev-unused {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.ev-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	max-height: 140px;
+	overflow-y: auto;
+}
+.ev-more {
+	align-self: center;
+	font-size: var(--text-xs, 0.75rem);
+	color: var(--text-muted);
 }
 
 @media (max-width: 760px) {
@@ -476,6 +533,9 @@
 		height: 66dvh;
 		min-height: 420px;
 		padding: 0 0 var(--ev-gap);
+	}
+	.ev-host-form .ev-side {
+		contain: none;
 	}
 	.ev-search {
 		width: 100%;

@@ -82,6 +82,20 @@ def test_a_view_comes_with_its_drawing_page_and_the_setting(site):
 	assert found["callout_field"] == "dyaco_no" and found["bom"] == "BOM-GT85-001"
 
 
+def test_the_view_lists_every_bom_number_with_its_lines_even_one_no_hotspot_has(site):
+	site.lines.append({"name": "l2", "idx": 2, "item_code": "NUT", "item_name": "Nut", "dyaco_no": " 9 "})
+	site.lines.append({"name": "l3", "idx": 3, "item_code": "WASHER", "item_name": "Washer", "dyaco_no": ""})
+	found = module.read_view("GT85")
+	assert sorted(found["callouts"]) == ["7", "9"]
+	assert [line["item_code"] for line in found["callouts"]["9"]] == ["NUT"]
+	assert [line["item_code"] for line in found["hotspots"][0]["lines"]] == ["BOLT"]
+
+
+def test_without_a_setting_the_view_lists_no_bom_numbers(site):
+	with mock.patch.object(module.settings, "callout_field", return_value=""):
+		assert module.read_view("GT85")["callouts"] == {}
+
+
 def test_anchors_typed_as_text_come_as_data(site):
 	found = module.read_view("GT85")
 	assert found["hotspots"][1]["anchors"] == [[1, 2]]

@@ -22,6 +22,12 @@ describe("prepare", () => {
 		expect(byCallout.get("95").map((spot) => spot.box.x)).toEqual([1, 3]);
 	});
 
+	it("keeps a hotspot with no box in its place but out of the places of its callout", () => {
+		const { hotspots, byCallout } = prepare({ hotspots: [row("95", 1), row("95", undefined)] });
+		expect(hotspots.map((spot) => spot.index)).toEqual([0, 1]);
+		expect(byCallout.get("95")).toEqual([hotspots[0]]);
+	});
+
 	it("gives a hotspot with no anchors or lines empty lists", () => {
 		const { hotspots } = prepare({ hotspots: [{ callout_number: "1", x: 0, y: 0, w: 1, h: 1 }] });
 		expect(hotspots[0].anchors).toEqual([]);

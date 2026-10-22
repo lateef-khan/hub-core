@@ -150,6 +150,12 @@ class TestExplodedViewLive(IntegrationTestCase):
 		assert found["hotspots"][4]["lines"] == []
 		assert found["bom"] == self.bom and found["callout_field"] == CALLOUT_FIELD
 
+	def test_the_view_lists_every_bom_number_even_one_no_hotspot_has(self):
+		make_view("XV-1B", "XV-M1", bom=self.bom, hotspots=[box("7")])
+		callouts = api.get_view("XV-1B")["callouts"]
+		assert sorted(callouts) == ["7", "8", "95"]
+		assert [line["item_code"] for line in callouts["8"]] == ["XV-NUT", "XV-WASHER"]
+
 	def test_a_line_keeps_its_item_quantity_and_unit(self):
 		make_view("XV-2", "XV-M1", bom=self.bom, hotspots=[box("8")])
 		first = api.get_view("XV-2")["hotspots"][0]["lines"][0]

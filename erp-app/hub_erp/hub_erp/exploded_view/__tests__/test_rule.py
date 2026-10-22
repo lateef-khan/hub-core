@@ -85,3 +85,9 @@ def test_a_joined_hotspot_keeps_its_own_values_and_a_line_keeps_only_what_the_vi
 			"bom_no": None,
 		}
 	]
+
+
+def test_attach_puts_the_lines_of_a_group_under_each_hotspot_that_has_the_number():
+	groups = rule.lines_by_callout([line(1, "BOLT", "7"), line(2, "NUT", "8")], FIELD)
+	attached = rule.attach([hotspot(" 7 "), hotspot("9")], groups)
+	assert [[found["item_code"] for found in spot["lines"]] for spot in attached] == [["BOLT"], []]
