@@ -192,7 +192,7 @@ def test_someone_signed_in_who_may_not_read_the_order_stays_signed_in_and_is_tol
 
 	site.frappe.local.login_manager.login_as.assert_not_called()
 	assert site.frappe.session.user == "other@example.com"
-	title, html, kwargs = page(site)
+	_title, html, kwargs = page(site)
 	assert "another shopper" in html
 	assert "Belt" not in html
 	assert kwargs["primary_action"] == "/api/method/web_logout"
