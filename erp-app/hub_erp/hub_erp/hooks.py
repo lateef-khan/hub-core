@@ -70,7 +70,13 @@ doc_events = {
 			"hub_erp.spec_attributes.expected.add_expected_rows",
 			"hub_erp.spec_attributes.values.validate_spec_values",
 			"hub_erp.retiring.warning.warn_of_open_orders",
-		]
+		],
+		# After Webshop's own `on_update`, which unpublishes the Website Item of a disabled Item (shop/catalog_rule.py).
+		"on_update": "hub_erp.shop.catalog_rule.on_item_update",
+	},
+	"Item Price": {
+		"on_update": "hub_erp.shop.catalog_rule.on_price_change",
+		"after_delete": "hub_erp.shop.catalog_rule.on_price_change",
 	},
 	# A phone number typed without spaces finds the customer or contact (service/desk/search.py).
 	"Customer": {"validate": "hub_erp.service.desk.search.fill_phone_digits"},
@@ -346,6 +352,10 @@ override_whitelisted_methods = {
 # before hub_erp in the installed apps (shop/app_order.py). Its overrides: a customer's Pay button and Webshop's
 # Payment Request class, which Frappe 16 refuses a customer (shop/payment.py), and exact-code-first search
 # (shop/search.py). The script opens the product list in grid view.
+# The catalog rule (shop/catalog_rule.py) makes and publishes the Website Items of the Item Groups named in Shop Catalog
+# Settings: the Item `on_update` and Item Price `on_update` and `after_delete` hooks above bring one Item to the rule, and
+# the settings' "Publish now" button runs every Item in the background. The mark it keeps on a Website Item is a Custom
+# Field made by `apply_shop`.
 # The machine filter (shop/machine_filter.py) is the Brand > Machine Type > Machine box on the left of the product list.
 # It is off until a company app names the object that says what the tree is, in `hub_erp_shop_machine_filter` (a
 # dotted path to an object with `label`, `levels` and `filters`; see "Machine filter" in the README). Its script and
