@@ -382,13 +382,14 @@ def test_nothing_runs_during_a_migrate(one_item):
 	one_item.apply_to_items.assert_not_called()
 
 
-def test_a_failure_goes_to_the_error_log_and_does_not_stop_the_save(one_item):
+def test_a_failure_goes_to_the_error_log_and_shows_nothing_and_does_not_stop_the_save(one_item):
 	one_item.apply_to_items.side_effect = ValueError("boom")
 
 	module.on_item_update(SimpleNamespace(name="BELT-1"))
 
 	one_item.frappe.db.rollback.assert_called_once_with(save_point="catalog_rule_item")
 	one_item.frappe.log_error.assert_called_once()
+	one_item.frappe.clear_last_message.assert_called_once()
 
 
 def test_publish_now_refuses_while_the_rule_is_off():

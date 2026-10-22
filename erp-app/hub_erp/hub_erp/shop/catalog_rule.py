@@ -261,6 +261,7 @@ def _apply_without_blocking(item_codes: list[str]) -> None:
 		apply_to_items(item_codes)
 	except Exception:  # noqa: BLE001 - see the docstring
 		frappe.db.rollback(save_point=SAVEPOINT)
+		frappe.clear_last_message()
 		frappe.log_error(title=f"Shop catalog rule failed for {', '.join(item_codes)}")
 
 
