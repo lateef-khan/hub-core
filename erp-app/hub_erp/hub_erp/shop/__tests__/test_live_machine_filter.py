@@ -41,6 +41,16 @@ class Setup:
 	filters: ClassVar[dict] = {"disabled": 0}
 
 
+class SoleOnly(Setup):
+	"""A list in the filters: only the machines of these brands (here, one) are in the tree."""
+
+	filters: ClassVar[dict] = {"disabled": 0, "brand": ["Sole"]}
+
+
+class SoleAndSpirit(Setup):
+	filters: ClassVar[dict] = {"disabled": 0, "brand": ["Sole", "Spirit"]}
+
+
 COMPANY = "Test Company"
 BELT, DECK, MOTOR, NUT = "MF-BELT", "MF-DECK", "MF-MOTOR", "MF-NUT"
 MACHINES = {
@@ -152,12 +162,12 @@ class TestMachineFilterLive(IntegrationTestCase):
 		self.assertEqual(module.get_machine_nodes(None, query="%")["nodes"], [])
 
 	def test_the_parts_of_a_machine_are_the_lines_of_its_default_bom(self):
-		self.assertEqual(sorted(module.parts_fitting(["MF-F63"])), [BELT, DECK, NUT])
+		self.assertEqual(sorted(module.parts_fitting(Setup, ["MF-F63"])), [BELT, DECK, NUT])
 		# MF-NEW's older BOM holds the deck; only its default BOM counts.
-		self.assertEqual(module.parts_fitting(["MF-NEW"]), [NUT])
+		self.assertEqual(module.parts_fitting(Setup, ["MF-NEW"]), [NUT])
 
 	def test_the_parts_of_two_machines_are_listed_once(self):
-		self.assertEqual(sorted(module.parts_fitting(["MF-F63", "MF-F80"])), [BELT, DECK, MOTOR, NUT])
+		self.assertEqual(sorted(module.parts_fitting(Setup, ["MF-F63", "MF-F80"])), [BELT, DECK, MOTOR, NUT])
 
 	def test_the_machines_a_part_fits_are_the_current_ones_only(self):
 		answer = module.get_machines_for_part(DECK)
@@ -194,3 +204,39 @@ class TestMachineFilterLive(IntegrationTestCase):
 
 		nothing = get_product_filter_data({"field_filters": {"machine": ["NO-SUCH"]}})
 		self.assertEqual(nothing["items"], [])
+
+	def test_a_list_in_the_filters_keeps_only_the_machines_with_one_of_the_values(self):
+		with mock.patch.object(module, "machine_setup", return_value=SoleAndSpirit):
+			counts = {node["value"]: node["count"] for node in module.get_machine_nodes()["nodes"]}
+		# MF-OLD is disabled; MF-NEW has no brand, so it is not in the list.
+		self.assertEqual(counts, {"Sole": 3, "Spirit": 1})
+
+	def test_a_brand_outside_the_list_is_not_in_the_tree(self):
+		with mock.patch.object(module, "machine_setup", return_value=SoleOnly):
+			self.assertEqual(
+				[(node["value"], node["count"]) for node in module.get_machine_nodes()["nodes"]],
+				[("Sole", 3)],
+			)
+			spirit = module.get_machine_nodes('["Spirit", "MF Treadmills"]')
+			self.assertEqual(spirit["nodes"], [])
+			self.assertEqual(module.get_machine_nodes(None, query="MF-XT")["nodes"], [])
+
+	def test_the_machines_of_a_brand_outside_the_list_have_no_part_in_a_pick(self):
+		with mock.patch.object(module, "machine_setup", return_value=SoleOnly):
+			# MF-XT (Spirit) holds only the motor; MF-F80 (Sole) holds the belt and the motor.
+			self.assertEqual(module.parts_fitting(SoleOnly, ["MF-XT"]), [])
+			self.assertEqual(sorted(module.parts_fitting(SoleOnly, ["MF-F80", "MF-XT"])), [BELT, MOTOR])
+			self.assertEqual(
+				module.scope({"field_filters": {"machine": ["MF-XT"]}})["field_filters"],
+				{"item_code": [module.NO_PART]},
+			)
+			motor = module.get_machines_for_part(MOTOR)
+		self.assertEqual((motor["total"], [node["value"] for node in motor["nodes"]]), (1, ["MF-F80"]))
+		self.assertEqual(module.get_machines_for_part(MOTOR)["total"], 2)
+
+	def test_a_machine_outside_the_filters_in_the_address_lists_no_part(self):
+		from hub_erp.shop.search import get_product_filter_data
+
+		with mock.patch.object(module, "machine_setup", return_value=SoleOnly):
+			result = get_product_filter_data({"field_filters": {"machine": ["MF-XT"]}})
+		self.assertEqual(result["items"], [])

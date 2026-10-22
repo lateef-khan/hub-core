@@ -4,7 +4,8 @@
 A company app turns it on with the `hub_erp_shop_machine_filter` hook: a dotted path to an object with
 - `label`: the title of the box,
 - `levels`: the Item fields the tree is made of, top to bottom (`("brand", "item_group")`). The machine is the last level,
-- `filters`: Item filters a machine must also pass (`{"disabled": 0}`), or an empty dict.
+- `filters`: Item filters a machine must also pass, or an empty dict. A value is what the field equals
+  (`{"disabled": 0}`); a list is the values it may have, any of them (`{"brand": ["Spirit", "Sole"]}`).
 No app names one: the shop is Webshop's own.
 
 A machine is an Item that has a default, active, submitted BOM. A part fits a machine when it is a line of that
@@ -50,8 +51,17 @@ def _machines(setup):
 		.where((bom.docstatus == 1) & (bom.is_active == 1) & (bom.is_default == 1))
 	)
 	for field, value in (setup.filters or {}).items():
-		query = query.where(Field(field, table=item) == value)
+		query = query.where(_passes(item, field, value))
 	return item, query
+
+
+def _passes(item, field, value):
+	"""The condition that an Item's field equals `value`, or, for a list of values, is any of them. An empty list
+	lets no machine pass."""
+	column = Field(field, table=item)
+	if not isinstance(value, list | tuple | set | frozenset):
+		return column == value
+	return column.isin(list(value)) if value else item.name == NO_PART
 
 
 def _level(item, field):
@@ -142,14 +152,16 @@ def get_machine_names(codes):
 	)
 
 
-def parts_fitting(machines: list[str]) -> list[str]:
-	"""The Item codes on the default, active BOM of any of the machines."""
+def parts_fitting(setup, machines: list[str]) -> list[str]:
+	"""The Item codes on the default, active BOM of any of the machines that pass the app's filters. A code of an
+	Item the filters leave out (a brand not in the list) has no parts here, so a pick written in the address
+	cannot reach it."""
+	item, rows = _machines(setup)
 	bom, line = frappe.qb.DocType("BOM"), frappe.qb.DocType("BOM Item")
 	return (
-		frappe.qb.from_(line)
-		.join(bom)
+		rows.join(line)
 		.on(line.parent == bom.name)
-		.where(bom.item.isin(machines) & (bom.docstatus == 1) & (bom.is_active == 1) & (bom.is_default == 1))
+		.where(item.name.isin(machines))
 		.select(line.item_code)
 		.distinct()
 		.run(pluck="item_code")
@@ -182,7 +194,8 @@ def get_machines_for_part(item_code, start=0):
 def scope(args: dict) -> dict:
 	"""Webshop's listing arguments with the picked machines turned into `item_code` in the parts that fit them.
 	Arguments with no machine pick come back as they are."""
-	if KEY not in (args.get("field_filters") or {}) or not machine_setup():
+	setup = machine_setup()
+	if KEY not in (args.get("field_filters") or {}) or not setup:
 		return args
 	field_filters = dict(args["field_filters"])
 	machines = field_filters.pop(KEY)
@@ -190,7 +203,7 @@ def scope(args: dict) -> dict:
 		machines = [machines]
 	if not machines or not isinstance(machines, list):
 		return {**args, "field_filters": field_filters}
-	codes = parts_fitting([str(machine) for machine in machines][:MAX_PICK])
+	codes = parts_fitting(setup, [str(machine) for machine in machines][:MAX_PICK])
 	picked = set(field_filters.get("item_code") or [])
 	if picked:
 		codes = [code for code in codes if code in picked]

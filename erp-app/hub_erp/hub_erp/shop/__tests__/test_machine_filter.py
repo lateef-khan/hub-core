@@ -205,6 +205,98 @@ def test_the_fits_list_of_a_published_part_has_the_total_and_a_page_of_machines(
 	assert answer["has_more"] is False
 
 
+# --- the app's filters: a value is "equals", a list is "any of these" -----------------------------------------------
+
+
+class Column:
+	"""A column that answers `==` and `isin` with a description of the condition, so a test can read it."""
+
+	def __init__(self, name):
+		self.name = name
+
+	def __eq__(self, value):
+		return ("=", self.name, value)
+
+	def isin(self, values):
+		return ("in", self.name, values)
+
+
+class Filtering(Query):
+	"""A query that also remembers every condition it was given."""
+
+	def __init__(self):
+		super().__init__([])
+		self.conditions = []
+
+	def where(self, condition):
+		self.conditions.append(condition)
+		return self
+
+
+@pytest.fixture
+def columns():
+	"""`Field` makes the described columns, and the Item has a `name` column of the same kind."""
+	item = mock.MagicMock()
+	item.name = Column("name")
+	with mock.patch.object(module, "Field", side_effect=lambda name, table=None: Column(name)):
+		yield item
+
+
+def machine_filters(item, filters):
+	"""The conditions `_machines` adds for an app's filters, after its own three on the BOM."""
+	query = Filtering()
+	with mock.patch.object(module.frappe, "qb") as qb:
+		qb.DocType.return_value = item
+		qb.from_.return_value = query
+		module._machines(SimpleSetup(filters))
+	return query.conditions[1:]
+
+
+class SimpleSetup:
+	def __init__(self, filters):
+		self.filters = filters
+
+
+def test_a_single_value_in_the_filters_means_equals(columns):
+	assert machine_filters(columns, {"disabled": 0}) == [("=", "disabled", 0)]
+
+
+def test_a_list_in_the_filters_means_any_of_the_values(columns):
+	assert machine_filters(columns, {"disabled": 0, "brand": ["Spirit", "Sole", "Xterra"]}) == [
+		("=", "disabled", 0),
+		("in", "brand", ["Spirit", "Sole", "Xterra"]),
+	]
+
+
+@pytest.mark.parametrize("values", [("Sole", "Spirit"), {"Sole"}, frozenset({"Sole"})])
+def test_a_tuple_or_a_set_is_a_list_of_values_too(columns, values):
+	[condition] = machine_filters(columns, {"brand": values})
+	assert condition[:2] == ("in", "brand")
+	assert sorted(condition[2]) == sorted(values)
+
+
+def test_a_list_with_one_value_is_any_of_that_one(columns):
+	assert machine_filters(columns, {"brand": ["Sole"]}) == [("in", "brand", ["Sole"])]
+
+
+def test_an_empty_list_lets_no_machine_pass_and_never_makes_an_empty_in(columns):
+	assert machine_filters(columns, {"brand": []}) == [("=", "name", module.NO_PART)]
+
+
+def test_no_filters_add_no_condition(columns):
+	assert machine_filters(columns, {}) == []
+	assert machine_filters(columns, None) == []
+
+
+def test_the_parts_of_a_pick_are_read_through_the_same_machine_filters():
+	item, query = mock.MagicMock(), Query(["P-1"])
+	setup = SimpleSetup({"brand": ["Sole"]})
+	with mock.patch.object(module, "_machines", return_value=(item, query)) as machines:
+		assert module.parts_fitting(setup, ["M-1", "M-2"]) == ["P-1"]
+	machines.assert_called_once_with(setup)
+	item.name.isin.assert_called_once_with(["M-1", "M-2"])
+
+
 # --- scope: the picked machines become a filter on Webshop's own listing call -------------------------------------
 
 
@@ -213,7 +305,7 @@ def fitting():
 	"""M-1 holds P-1, P-2 and P-3; M-2 holds P-3 and P-4. Every other machine holds nothing."""
 	table = {"M-1": ["P-1", "P-2", "P-3"], "M-2": ["P-3", "P-4"]}
 
-	def parts(machines):
+	def parts(_setup, machines):
 		return sorted({part for machine in machines for part in table.get(machine, [])})
 
 	with mock.patch.object(module, "parts_fitting", side_effect=parts) as patched:
@@ -259,7 +351,7 @@ def test_the_argument_that_was_sent_is_not_changed(spirit, fitting):
 
 def test_a_hundred_machines_at_most_are_read(spirit, fitting):
 	module.scope({"field_filters": {"machine": [f"M-{n}" for n in range(150)]}})
-	assert len(fitting.call_args.args[0]) == 100
+	assert len(fitting.call_args.args[1]) == 100
 
 
 def test_one_machine_sent_as_text_is_one_machine(spirit, fitting):
