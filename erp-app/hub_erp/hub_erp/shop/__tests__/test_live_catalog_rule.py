@@ -556,9 +556,11 @@ class TestCatalogRuleLive(IntegrationTestCase):
 		self.assertFalse(website_warehouse("CRG-L-1"), "no warehouse in the settings: none set, as before")
 		self.assertEqual(shown_in_stock("CRG-L-1"), 0, "so it reads out of stock")
 
-		make_item("CRG-L-2", group, is_stock_item=1)
+		# A group out of the rule for now: saved into the rule's group, the Item would be published on save.
+		new = make_group("CRG-L New")
+		make_item("CRG-L-2", new, is_stock_item=1)
 		receive("CRG-L-2", 5)
-		set_rule([group], warehouse=SHELF)
+		set_rule([group, new], warehouse=SHELF)
 
 		self.assertEqual(catalog_rule.publish_all(), Counts(published=1, warehoused=1))
 
