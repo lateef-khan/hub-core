@@ -15,15 +15,26 @@ env:
 
 jobs:
   dotnet:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hubcore-lab]
 
     steps:
+      # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
+      # in the job's own temp folder, which the runner clears at the start of the next job.
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
       # MinVer reads tag history to derive the version; a shallow clone gives it none.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      # The default install folder, /usr/share/dotnet, is not the runner user's to write.
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           dotnet-version: '10.0.x'
 
@@ -41,13 +52,21 @@ jobs:
         run: git diff --exit-code -- web/openapi/hub.json
 
   web:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hubcore-lab]
 
     defaults:
       run:
         working-directory: web
 
     steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -72,9 +91,16 @@ jobs:
         run: npm run build
 
   desk-image:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hubcore-lab]
 
     steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
       - uses: actions/checkout@v4
 
       - name: Shellcheck
@@ -125,15 +151,33 @@ jobs:
             '
           done
 
+      # The runner is shared: remove the images this job built, and nothing else.
+      - name: Remove this job's images
+        if: always()
+        run: docker rmi -f ghcr.io/lateef-khan/hub-desk:ci hub-desk-example hub-desk-example-local || true
+
   erp-app:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hubcore-lab]
 
     steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
+
+      # setup-python's interpreter lives in the runner's shared tool cache: install packages into a venv in the job temp folder instead.
+      - name: Python venv in the job temp folder
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       # The test dependencies live in one place: the "test" extra of hub_erp's pyproject.toml. release.yml reads the same list.
       - name: Install
@@ -194,13 +238,25 @@ jobs:
         working-directory: erp-app/hub_erp
         run: npm run build
 
+      # The runner is shared: remove the image this job built, and nothing else.
+      - name: Remove this job's image
+        if: always()
+        run: docker rmi -f ghcr.io/lateef-khan/hub-erp:ci || true
+
   # The ops kit (copier.yml, template/): a company repo made from it must parse, pass compose config,
   # keep its names on STACK_NAME, pass the drift and version checks, and keep the company's files on
   # an upgrade. tests/ops-kit/self-test.sh says what it checks.
   ops-kit:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hubcore-lab]
 
     steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
       - uses: actions/checkout@v4
 
       - uses: extractions/setup-just@v3
