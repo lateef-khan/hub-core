@@ -8,15 +8,14 @@ frappe.ui.form.on("Exploded View", {
 			if (data.name === frm.doc.name) frm.reload_doc();
 		});
 	},
-	refresh(frm) {
-		if (frm.is_new() || !frm.doc.drawing) return;
-		frm.add_custom_button(__("Open in the viewer"), () => frappe.set_route("exploded-view-viewer", frm.doc.name));
-	},
 	item(frm) {
 		frm.set_value("bom", null);
 	},
 	refresh(frm) {
 		if (frm.is_new()) return;
+		if (frm.doc.drawing) {
+			frm.add_custom_button(__("Open in the viewer"), () => frappe.set_route("exploded-view-viewer", frm.doc.name));
+		}
 		if (frm.doc.drawing && !frm.is_dirty()) {
 			frm.add_custom_button(__("Import from PDF"), () => import_from_pdf(frm));
 		}
