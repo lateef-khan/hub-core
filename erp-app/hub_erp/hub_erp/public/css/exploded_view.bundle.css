@@ -404,12 +404,16 @@
 	height: auto;
 	min-height: 360px;
 }
-/* The shape of the page sets the height; it grows to the height of the side panel when that is taller. */
+/* Only the shape of the page sets the height. The side panel takes the height of the row and scrolls, so a change in what it
+   shows never resizes the stage (and so never moves the camera). */
 .ev-host-form .ev-stage {
-	flex: 1 0 auto;
+	flex: none;
 	aspect-ratio: var(--ev-aspect, 4 / 3);
 	max-height: max(360px, calc(100dvh - 240px));
 	min-height: 240px;
+}
+.ev-host-form .ev-side {
+	contain: size;
 }
 .ev-stage.editable .ev-hit {
 	cursor: move;
@@ -513,6 +517,9 @@
 		height: 66dvh;
 		min-height: 420px;
 		padding: 0 0 var(--ev-gap);
+	}
+	.ev-host-form .ev-side {
+		contain: none;
 	}
 	.ev-search {
 		width: 100%;
