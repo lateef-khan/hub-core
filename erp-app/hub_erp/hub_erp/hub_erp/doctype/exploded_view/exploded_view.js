@@ -42,9 +42,21 @@ frappe.ui.form.on("Exploded View", {
 		live.rowOf = new Map(rows.map((row) => [row.name, row.name]));
 		live.editor.reset(hub_erp.exploded_view.rows.spotsFromRows(rows));
 	},
+	// A number typed in the editor and not yet left (Ctrl+S in the field) goes to its row before the record is checked.
+	validate(frm) {
+		const live = frm.ev_editor;
+		if (live && live.host.contains(document.activeElement)) document.activeElement.blur();
+	},
 	on_hide(frm) {
 		unmount_editor(frm);
 	},
+});
+
+// A row changed, added or removed in the Hotspots grid (or by "Mark all as checked") is what the editor shows next.
+frappe.ui.form.on(HOTSPOT, {
+	...Object.fromEntries(["callout_number", "x", "y", "w", "h", "anchors", "checked"].map((field) => [field, (frm) => sync_editor(frm)])),
+	hotspots_add: (frm) => sync_editor(frm),
+	hotspots_remove: (frm) => sync_editor(frm),
 });
 
 function import_from_pdf(frm) {
@@ -112,22 +124,33 @@ function unmount_editor(frm) {
 	frm.ev_editor = null;
 }
 
+// The editor takes the rows as they are now when something other than the editor changed them (a save gives the new rows
+// names, an import gives other rows, the grid changes them), and the BOM lines of `callouts` when given. The rows the editor
+// itself wrote are its spots already, so nothing is reset and its undo stays.
+function sync_editor(frm, callouts) {
+	const live = frm.ev_editor;
+	if (!live) return;
+	const rows = frm.doc.hotspots || [];
+	const { spotsFromRows, planRows } = hub_erp.exploded_view.rows;
+	const plan = planRows(rows, live.rowOf, live.editor.store.get());
+	if (plan.add.length || plan.update.length || plan.remove.length) {
+		live.rowOf = new Map(rows.map((row) => [row.name, row.name]));
+		live.editor.reset(spotsFromRows(rows), callouts);
+	} else if (callouts) {
+		live.editor.setCallouts(callouts);
+	}
+}
+
 // Shows the editor for the record in the form, or keeps the one that shows it. A record the editor was not made for (another
-// record, another drawing) gets a new one. For the same record the editor stays, and takes the rows as they are now when the
-// form changed them (a save gives the new rows names, an import gives other rows).
+// record, another drawing) gets a new one. For the same record the editor stays and takes the rows and BOM lines as they are now.
 function show_editor(frm, view) {
 	if (!editor_is_ready(frm)) return unmount_editor(frm);
 	const field = frm.fields_dict.editor;
 	const live = frm.ev_editor;
 	const rows = frm.doc.hotspots || [];
-	const { spotsFromRows, planRows } = hub_erp.exploded_view.rows;
+	const { spotsFromRows } = hub_erp.exploded_view.rows;
 	if (live && live.host.isConnected && live.name === frm.doc.name && live.drawing === frm.doc.drawing && live.size === `${frm.doc.page_width}x${frm.doc.page_height}`) {
-		const plan = planRows(rows, live.rowOf, live.editor.store.get());
-		if (plan.add.length || plan.update.length || plan.remove.length) {
-			live.rowOf = new Map(rows.map((row) => [row.name, row.name]));
-			live.editor.reset(spotsFromRows(rows), view.callouts);
-		}
-		return;
+		return sync_editor(frm, view.callouts);
 	}
 	unmount_editor(frm);
 	const host = $('<div class="ev-host ev-host-form"></div>').get(0);

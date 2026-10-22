@@ -22,8 +22,8 @@ const CURSORS = { nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "
 /**
  * `spots`: the callouts to edit (`spotsFromRows`); `callouts`: the BOM lines by callout number (the `callouts` of
  * `get_view`); `onChange(spots)`: called after every change (also undo and redo); `save()`: what the Save button does.
- * Returns the editor to give to the viewer as `edit`, with `reset(spots, callouts)` to take new callouts (after a save) and
- * `store`.
+ * Returns the editor to give to the viewer as `edit`, with `reset(spots, callouts)` to take new callouts (after a save),
+ * `setCallouts(callouts)` to take another BOM's lines, and `store`.
  */
 export function createEditor({ spots, callouts, onChange, save }) {
 	const store = createStore(spots);
@@ -418,6 +418,18 @@ export function createEditor({ spots, callouts, onChange, save }) {
 			panelKey = null;
 			try {
 				store.reset(next);
+			} finally {
+				silent = false;
+			}
+		},
+
+		/** Takes new BOM lines by callout number (another BOM), and keeps the callouts and their history. */
+		setCallouts(nextCallouts) {
+			known = nextCallouts || {};
+			if (!api) return;
+			silent = true;
+			try {
+				refresh();
 			} finally {
 				silent = false;
 			}
