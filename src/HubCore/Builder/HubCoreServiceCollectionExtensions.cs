@@ -77,6 +77,18 @@ public static class HubCoreServiceCollectionExtensions
         where T : class, IPhoneSystem
         => builder.Use<IPhoneSystem, T>(lifetime);
 
+    /// <summary>
+    /// Registers the Implementation's answer feedback store. It is optional: with none, the chat shows no thumbs under
+    /// an answer and <c>MapHubCore</c> maps no feedback route.
+    /// </summary>
+    /// <typeparam name="T">The answer feedback store.</typeparam>
+    /// <param name="builder">The Hub Core builder.</param>
+    /// <param name="lifetime">The store's lifetime.</param>
+    /// <returns>The builder.</returns>
+    public static IHubCoreBuilder UseAnswerFeedbackStore<T>(this IHubCoreBuilder builder, ServiceLifetime lifetime = ServiceLifetime.Scoped)
+        where T : class, IAnswerFeedbackStore
+        => builder.Use<IAnswerFeedbackStore, T>(lifetime);
+
     private static IHubCoreBuilder Use<TPort, T>(this IHubCoreBuilder builder, ServiceLifetime lifetime)
         where TPort : class
         where T : class, TPort

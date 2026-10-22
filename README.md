@@ -198,7 +198,7 @@ Features, each one a call on the builder:
 | `AddErpSignIn()` | Signs Persons in through an ERP on Frappe, and reads the ERP's users (see ERP sign-in below): `/signin`, `/signout`, `ErpUsers`, `ErpAccessReader`, `ErpPersonDirectory`; the host adds `app.UseErpSignInOnApi()` |
 | `AddErpAccess<TPermission>(options)` | The access model on top of the ERP sign-in (see Access below): the Permissions an ERP user's roles give, as claims; one policy per Permission; `GET /v1/me`; and the entry Agent picker that runs the strongest Agent a Person holds |
 | `AddErpDeskSweep(role)` | Every five minutes, takes the Desk user of a Person whose ERP user is off, missing, or without the role out of the Chatwoot account (see ERP sign-in below) |
-| `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them |
+| `AddThreads()` | The staff chat (`/v1/chat/agui`, `/v1/chat/responses`), the thread list (`/v1/threads`), and the owner checks on them; with an `IAnswerFeedbackStore`, the thumbs routes too (see [Answer feedback](#answer-feedback)) |
 | `AddPublicChat()` | The Visitor's AG-UI route and the widget settings, and the Desk (it needs the Desk settings) |
 | `AddDesk()` | The Desk clients, and the Desk turn on the public route (`AddPublicChat` and the features below add it) |
 | `AddHandoffs()` | The tools that hand a chat to staff (bind them with `options.UseHubTools(services)`, shown above) |
@@ -263,9 +263,41 @@ default; pass `ServiceLifetime.Singleton` for a port that holds no per-request s
 | `ILinkedUserStore` | Reads and writes the Desk and Linked app users linked to a Person. `HubCore.EntityFrameworkCore` brings one (see [Linked users in a database](#linked-users-in-a-database)) | Desk linking; Handoffs with Phone |
 | `IPhoneSystem` | Transfer a call, list extensions, find the email of a line's owner | Phone |
 | `IPhoneCallHandler` | Not registered by you: your Phone System client calls every registered handler, from a scope per call event | Handoffs with Phone |
+| `IAnswerFeedbackStore` | Optional: keeps the thumbs up and down Persons give the Agent's answers, with the question, the answer and the sources it cited (see [Answer feedback](#answer-feedback)). With none, the chat shows no thumbs | none |
 | `ILinkedApp` | Optional: one outside app a Person opens signed in (see Linked apps below) | none |
 
 `HubCore.TestKit` has fakes of each port. Reference the package in an Implementation's test project.
+
+### Answer feedback
+
+The chat shows a thumbs up and a thumbs down under each answer of the Agent. A thumbs down opens a short
+"What was wrong?" box with quick picks (Wrong answer, Missing info, Wrong part) and a note. Hub Core keeps
+no votes: the Implementation fills `IAnswerFeedbackStore` and decides where they go and who reads them.
+
+```csharp
+builder.Services.AddHubCore(builder.Configuration)
+    .AddThreads()
+    .UseAnswerFeedbackStore<MyAnswerFeedbackStore>();
+```
+
+The port is optional. With no store registered, `MapHubCore` maps no feedback route and the chat draws no
+thumbs. With one, the signed-in Person (never a Visitor) may vote on the answers in their own threads:
+
+| Route | Does |
+|---|---|
+| `GET /v1/feedback` | Says what a vote may carry (the length limits). The chat shows its thumbs only when this answers |
+| `GET /v1/threads/{id}/feedback` | The Person's own votes in the thread, so the chat can show them again |
+| `PUT /v1/threads/{id}/feedback/{messageId}` | Saves a vote, in place of the Person's earlier one on that answer |
+| `DELETE /v1/threads/{id}/feedback/{messageId}` | Takes the Person's vote back |
+
+`SaveAsync` gets an `AnswerFeedback`: the `Caller`, the thread id, the answer's message id (`turn-{k}-{hash}`:
+the turn, which may span several blocks of words, and a hash of the answer's words, so a Try again or an
+edit-and-resend answer gets its own vote), the rating, the picked reasons, the note, the question,
+the answer's text, and the cited sources (`AnswerSource` title and locator). The question, the answer and the
+sources are what the chat sent; Hub Core checks their lengths and that the Person owns the thread, but does
+not check them against the thread's stored words. Keep one row per Person, thread and message, so a changed
+vote replaces the one before. Hub Core sets no status, ticket link or other workflow column; those are the
+Implementation's own.
 
 ### Linked users in a database
 

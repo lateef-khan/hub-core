@@ -11,6 +11,9 @@ export function isUntimed(message: Pick<ThreadMessage, "metadata">): boolean {
   return (message.metadata?.custom as Record<string, unknown> | undefined)?.[Untimed] === true;
 }
 
+/** The `turn-{k}` an AG-UI block id (`turn-{k}.{n}`) belongs to, or `null` for any other message. */
+export const turnOf = (id: string) => /^(turn-\d+)\.\d+$/.exec(id)?.[1] ?? null;
+
 /** One route message as assistant-ui holds it. */
 function messageOf(wire: WireTurnMessage): ThreadMessage {
   const shared = {

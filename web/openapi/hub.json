@@ -233,6 +233,157 @@
         }
       }
     },
+    "/v1/feedback": {
+      "get": {
+        "tags": [
+          "Feedback"
+        ],
+        "operationId": "getFeedbackSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/v1/threads/{remoteId}/feedback": {
+      "get": {
+        "tags": [
+          "Feedback"
+        ],
+        "operationId": "listFeedback",
+        "parameters": [
+          {
+            "name": "remoteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackVotes"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/v1/threads/{remoteId}/feedback/{messageId}": {
+      "put": {
+        "tags": [
+          "Feedback"
+        ],
+        "operationId": "saveFeedback",
+        "parameters": [
+          {
+            "name": "remoteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Feedback"
+        ],
+        "operationId": "clearFeedback",
+        "parameters": [
+          {
+            "name": "remoteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/v1/public/widget/settings": {
       "get": {
         "tags": [
@@ -279,6 +430,180 @@
   },
   "components": {
     "schemas": {
+      "FeedbackBody": {
+        "required": [
+          "rating",
+          "reasons",
+          "note",
+          "question",
+          "answer",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "string",
+            "description": "`up` or `down`."
+          },
+          "reasons": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "What the Person picked as wrong, or `null` for none."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the Person wrote, or `null` for nothing."
+          },
+          "question": {
+            "type": "string",
+            "description": "The words the Person asked."
+          },
+          "answer": {
+            "type": "string",
+            "description": "The answer's text."
+          },
+          "sources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FeedbackSource"
+            },
+            "description": "The knowledge sources the answer cited, or `null` for none."
+          }
+        },
+        "description": "A vote, as the chat sends it. The Person, the thread and the message come from the request, not the body."
+      },
+      "FeedbackSettings": {
+        "required": [
+          "noteMaxLength",
+          "reasonMaxLength",
+          "maxReasons",
+          "questionMaxLength",
+          "answerMaxLength",
+          "maxSources",
+          "sourceTextMaxLength"
+        ],
+        "type": "object",
+        "properties": {
+          "noteMaxLength": {
+            "type": "integer",
+            "description": "The most characters a note may hold.",
+            "format": "int32"
+          },
+          "reasonMaxLength": {
+            "type": "integer",
+            "description": "The most characters one reason may hold.",
+            "format": "int32"
+          },
+          "maxReasons": {
+            "type": "integer",
+            "description": "The most reasons a vote may carry.",
+            "format": "int32"
+          },
+          "questionMaxLength": {
+            "type": "integer",
+            "description": "The most characters of the question a vote may carry.",
+            "format": "int32"
+          },
+          "answerMaxLength": {
+            "type": "integer",
+            "description": "The most characters of the answer a vote may carry.",
+            "format": "int32"
+          },
+          "maxSources": {
+            "type": "integer",
+            "description": "The most cited sources a vote may carry.",
+            "format": "int32"
+          },
+          "sourceTextMaxLength": {
+            "type": "integer",
+            "description": "The most characters the title, and the locator, of one cited source may hold.",
+            "format": "int32"
+          }
+        },
+        "description": "What the chat may send with a vote, so it can keep inside it before it sends."
+      },
+      "FeedbackSource": {
+        "required": [
+          "title",
+          "locator"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The source's title."
+          },
+          "locator": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where in the source the answer came from, or `null`."
+          }
+        },
+        "description": "One cited source, as the chat sends and reads it."
+      },
+      "FeedbackVote": {
+        "required": [
+          "messageId",
+          "rating",
+          "reasons",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "description": "The id of the answer's message."
+          },
+          "rating": {
+            "type": "string",
+            "description": "`up` or `down`."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the Person picked as wrong."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the Person wrote, or `null`."
+          }
+        },
+        "description": "One vote the Person gave, as the chat reads it back."
+      },
+      "FeedbackVotes": {
+        "required": [
+          "votes"
+        ],
+        "type": "object",
+        "properties": {
+          "votes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackVote"
+            },
+            "description": "The votes, empty when they gave none."
+          }
+        },
+        "description": "The votes a Person gave in one thread."
+      },
       "JsonElement": { },
       "Me": {
         "required": [
@@ -484,6 +809,9 @@
     },
     {
       "name": "Threads"
+    },
+    {
+      "name": "Feedback"
     },
     {
       "name": "Widget"

@@ -101,3 +101,9 @@ static HubCore.TestKit.Fakes.FakeAuth.Person(string! id, string? email = null, s
 static HubCore.TestKit.Fakes.FakeAuth.Visitor(string! visitorKey) -> System.Security.Claims.ClaimsPrincipal!
 static HubCore.TestKit.Fakes.FakeAuth.WithClaims(params System.Security.Claims.Claim![]! claims) -> System.Security.Claims.ClaimsPrincipal!
 static HubCore.TestKit.TestHybridCache.Create() -> Microsoft.Extensions.Caching.Hybrid.HybridCache!
+HubCore.TestKit.Fakes.InMemoryAnswerFeedbackStore
+HubCore.TestKit.Fakes.InMemoryAnswerFeedbackStore.All.get -> System.Collections.Generic.IReadOnlyList<HubCore.AnswerFeedback!>!
+HubCore.TestKit.Fakes.InMemoryAnswerFeedbackStore.ClearAsync(string! userId, string! threadId, string! messageId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.TestKit.Fakes.InMemoryAnswerFeedbackStore.InMemoryAnswerFeedbackStore() -> void
+HubCore.TestKit.Fakes.InMemoryAnswerFeedbackStore.ListAsync(string! userId, string! threadId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HubCore.AnswerVote!>!>!
+HubCore.TestKit.Fakes.InMemoryAnswerFeedbackStore.SaveAsync(HubCore.AnswerFeedback! feedback, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!

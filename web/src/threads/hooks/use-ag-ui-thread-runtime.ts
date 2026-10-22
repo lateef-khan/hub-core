@@ -1,4 +1,5 @@
 import { HttpAgent } from "@ag-ui/client";
+import type { FeedbackAdapter } from "@assistant-ui/react";
 import { useAgUiRuntime } from "@assistant-ui/react-ag-ui";
 import { useMemo } from "react";
 
@@ -23,9 +24,10 @@ import { composerAttachments } from "../composer-attachments.constant";
  * one, made on the host on its first run. Its history comes from the thread list's adapters.
  *
  * @param endpoint The route the host mapped the AG-UI endpoint on.
+ * @param feedback What keeps a press of assistant-ui's thumbs (see `createFeedbackSink`), when the chat has thumbs.
  * @returns The runtime to hand to the thread list.
  */
-export function useAgUiThreadRuntime(endpoint: string) {
+export function useAgUiThreadRuntime(endpoint: string, feedback?: FeedbackAdapter) {
   const { fetch: signedFetch } = useHubAuth();
   const openThread = useThreadSession();
 
@@ -34,5 +36,8 @@ export function useAgUiThreadRuntime(endpoint: string) {
     [endpoint, signedFetch, openThread],
   );
 
-  return useAgUiRuntime({ agent, adapters: { attachments: composerAttachments } });
+  return useAgUiRuntime({
+    agent,
+    adapters: { attachments: composerAttachments, ...(feedback ? { feedback } : {}) },
+  });
 }

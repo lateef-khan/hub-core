@@ -1,4 +1,52 @@
 #nullable enable
+HubCore.AnswerFeedback
+HubCore.AnswerFeedback.<Clone>$() -> HubCore.AnswerFeedback!
+HubCore.AnswerFeedback.Answer.get -> string!
+HubCore.AnswerFeedback.Answer.init -> void
+HubCore.AnswerFeedback.AnswerFeedback(HubCore.Caller! User, string! ThreadId, string! MessageId, HubCore.AnswerRating Rating, System.Collections.Generic.IReadOnlyList<string!>! Reasons, string? Note, string! Question, string! Answer, System.Collections.Generic.IReadOnlyList<HubCore.AnswerSource!>! Sources) -> void
+HubCore.AnswerFeedback.Deconstruct(out HubCore.Caller! User, out string! ThreadId, out string! MessageId, out HubCore.AnswerRating Rating, out System.Collections.Generic.IReadOnlyList<string!>! Reasons, out string? Note, out string! Question, out string! Answer, out System.Collections.Generic.IReadOnlyList<HubCore.AnswerSource!>! Sources) -> void
+HubCore.AnswerFeedback.Equals(HubCore.AnswerFeedback? other) -> bool
+HubCore.AnswerFeedback.MessageId.get -> string!
+HubCore.AnswerFeedback.MessageId.init -> void
+HubCore.AnswerFeedback.Note.get -> string?
+HubCore.AnswerFeedback.Note.init -> void
+HubCore.AnswerFeedback.Question.get -> string!
+HubCore.AnswerFeedback.Question.init -> void
+HubCore.AnswerFeedback.Rating.get -> HubCore.AnswerRating
+HubCore.AnswerFeedback.Rating.init -> void
+HubCore.AnswerFeedback.Reasons.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HubCore.AnswerFeedback.Reasons.init -> void
+HubCore.AnswerFeedback.Sources.get -> System.Collections.Generic.IReadOnlyList<HubCore.AnswerSource!>!
+HubCore.AnswerFeedback.Sources.init -> void
+HubCore.AnswerFeedback.ThreadId.get -> string!
+HubCore.AnswerFeedback.ThreadId.init -> void
+HubCore.AnswerFeedback.User.get -> HubCore.Caller!
+HubCore.AnswerFeedback.User.init -> void
+HubCore.AnswerRating
+HubCore.AnswerRating.Down = 1 -> HubCore.AnswerRating
+HubCore.AnswerRating.Up = 0 -> HubCore.AnswerRating
+HubCore.AnswerSource
+HubCore.AnswerSource.<Clone>$() -> HubCore.AnswerSource!
+HubCore.AnswerSource.AnswerSource(string! Title, string? Locator) -> void
+HubCore.AnswerSource.Deconstruct(out string! Title, out string? Locator) -> void
+HubCore.AnswerSource.Equals(HubCore.AnswerSource? other) -> bool
+HubCore.AnswerSource.Locator.get -> string?
+HubCore.AnswerSource.Locator.init -> void
+HubCore.AnswerSource.Title.get -> string!
+HubCore.AnswerSource.Title.init -> void
+HubCore.AnswerVote
+HubCore.AnswerVote.<Clone>$() -> HubCore.AnswerVote!
+HubCore.AnswerVote.AnswerVote(string! MessageId, HubCore.AnswerRating Rating, System.Collections.Generic.IReadOnlyList<string!>! Reasons, string? Note) -> void
+HubCore.AnswerVote.Deconstruct(out string! MessageId, out HubCore.AnswerRating Rating, out System.Collections.Generic.IReadOnlyList<string!>! Reasons, out string? Note) -> void
+HubCore.AnswerVote.Equals(HubCore.AnswerVote? other) -> bool
+HubCore.AnswerVote.MessageId.get -> string!
+HubCore.AnswerVote.MessageId.init -> void
+HubCore.AnswerVote.Note.get -> string?
+HubCore.AnswerVote.Note.init -> void
+HubCore.AnswerVote.Rating.get -> HubCore.AnswerRating
+HubCore.AnswerVote.Rating.init -> void
+HubCore.AnswerVote.Reasons.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HubCore.AnswerVote.Reasons.init -> void
 HubCore.Caller
 HubCore.Caller.<Clone>$() -> HubCore.Caller!
 HubCore.Caller.Caller(string! Id, string? Email, string? Name, HubCore.CallerKind Kind) -> void
@@ -15,6 +63,10 @@ HubCore.Caller.Name.init -> void
 HubCore.CallerKind
 HubCore.CallerKind.Person = 0 -> HubCore.CallerKind
 HubCore.CallerKind.Visitor = 1 -> HubCore.CallerKind
+HubCore.IAnswerFeedbackStore
+HubCore.IAnswerFeedbackStore.ClearAsync(string! userId, string! threadId, string! messageId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+HubCore.IAnswerFeedbackStore.ListAsync(string! userId, string! threadId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HubCore.AnswerVote!>!>!
+HubCore.IAnswerFeedbackStore.SaveAsync(HubCore.AnswerFeedback! feedback, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 HubCore.ICallerReader
 HubCore.ICallerReader.Read(System.Security.Claims.ClaimsPrincipal! principal) -> HubCore.Caller?
 HubCore.IEntryAgentPicker
@@ -102,6 +154,15 @@ HubCore.PhoneTransfer.Headers.init -> void
 HubCore.PhoneTransfer.PhoneTransfer(string! ConversationId, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Headers) -> void
 HubCore.VisitorIdentity
 const HubCore.VisitorIdentity.AuthenticationType = "HubCore.Visitor" -> string!
+override HubCore.AnswerFeedback.Equals(object? obj) -> bool
+override HubCore.AnswerFeedback.GetHashCode() -> int
+override HubCore.AnswerFeedback.ToString() -> string!
+override HubCore.AnswerSource.Equals(object? obj) -> bool
+override HubCore.AnswerSource.GetHashCode() -> int
+override HubCore.AnswerSource.ToString() -> string!
+override HubCore.AnswerVote.Equals(object? obj) -> bool
+override HubCore.AnswerVote.GetHashCode() -> int
+override HubCore.AnswerVote.ToString() -> string!
 override HubCore.Caller.Equals(object? obj) -> bool
 override HubCore.Caller.GetHashCode() -> int
 override HubCore.Caller.ToString() -> string!
@@ -120,6 +181,12 @@ override HubCore.PhoneLine.ToString() -> string!
 override HubCore.PhoneTransfer.Equals(object? obj) -> bool
 override HubCore.PhoneTransfer.GetHashCode() -> int
 override HubCore.PhoneTransfer.ToString() -> string!
+static HubCore.AnswerFeedback.operator !=(HubCore.AnswerFeedback? left, HubCore.AnswerFeedback? right) -> bool
+static HubCore.AnswerFeedback.operator ==(HubCore.AnswerFeedback? left, HubCore.AnswerFeedback? right) -> bool
+static HubCore.AnswerSource.operator !=(HubCore.AnswerSource? left, HubCore.AnswerSource? right) -> bool
+static HubCore.AnswerSource.operator ==(HubCore.AnswerSource? left, HubCore.AnswerSource? right) -> bool
+static HubCore.AnswerVote.operator !=(HubCore.AnswerVote? left, HubCore.AnswerVote? right) -> bool
+static HubCore.AnswerVote.operator ==(HubCore.AnswerVote? left, HubCore.AnswerVote? right) -> bool
 static HubCore.Caller.operator !=(HubCore.Caller? left, HubCore.Caller? right) -> bool
 static HubCore.Caller.operator ==(HubCore.Caller? left, HubCore.Caller? right) -> bool
 static HubCore.LinkedUser.operator !=(HubCore.LinkedUser? left, HubCore.LinkedUser? right) -> bool

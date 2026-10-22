@@ -44,6 +44,10 @@ _Avoid_: bot, assistant
 The company's telephone service, which the Hub uses to take, transfer, and log calls. Each Implementation plugs in its own.
 _Avoid_: GoTo (in Hub Core), PBX
 
+**Answer feedback**:
+A Person's thumbs up or down on one answer of an Agent, with the reasons and note they give for a thumbs down. Hub Core takes it in the chat and hands it to the Implementation, which keeps it.
+_Avoid_: rating, review
+
 ### Access
 
 **Person**:

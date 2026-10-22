@@ -25,6 +25,13 @@ public static class HubRoutes
     public const string ThreadsPattern = "/v1/threads";
 
     /// <summary>
+    /// <c>GET /v1/feedback</c>: what a vote may carry. <c>MapHubCore</c> maps it, and the thumbs routes under each
+    /// thread, when <c>AddThreads</c> is added and an answer feedback store is registered; the chat shows its thumbs only
+    /// when it answers.
+    /// </summary>
+    public const string FeedbackPattern = "/v1/feedback";
+
+    /// <summary>
     /// The route the Phone System's call webhook and call socket answer on, with the entry named in the URL
     /// (<c>/v1/phone/call</c> for the entry <c>phone</c>). <c>MapHubCore</c> maps it when <c>AddPhone</c> is added. It
     /// checks its caller with AgentCore's own call scheme, not the host's sign-in, so a host's guard on <c>/v1</c> must
