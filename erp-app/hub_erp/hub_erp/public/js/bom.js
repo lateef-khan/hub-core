@@ -1,6 +1,6 @@
 // License: MIT
-// The "Compare with previous version" button of a saved BOM (hooks.py `doctype_js`). It opens the Parts Explorer page
-// (/app/parts-explorer?bom=...&compare_with=...) with this BOM and the same item's newest submitted BOM that was made
+// The "Compare with previous version" button of a saved BOM (hooks.py `doctype_js`). It opens the Item Explorer page
+// (/app/item-explorer?bom=...&compare_with=...) with this BOM and the same item's newest submitted BOM that was made
 // before it. The "Open the drawing" button opens the Exploded View viewer for the drawing whose callouts name this BOM's lines.
 frappe.ui.form.on("BOM", {
 	refresh(frm) {
@@ -27,7 +27,7 @@ function add_drawing_buttons(frm) {
 }
 
 function compare_with_previous(frm) {
-	frappe.xcall("hub_erp.parts_explorer.api.previous_bom", { bom: frm.doc.name }).then((previous) => {
+	frappe.xcall("hub_erp.item_explorer.api.previous_bom", { bom: frm.doc.name }).then((previous) => {
 		if (!previous) {
 			frappe.msgprint(
 				__("{0} is the first version of {1}: there is no earlier BOM to compare it with.", [
@@ -37,6 +37,6 @@ function compare_with_previous(frm) {
 			);
 			return;
 		}
-		frappe.set_route("parts-explorer", { bom: frm.doc.name, compare_with: previous });
+		frappe.set_route("item-explorer", { bom: frm.doc.name, compare_with: previous });
 	});
 }

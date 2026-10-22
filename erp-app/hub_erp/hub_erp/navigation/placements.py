@@ -1,0 +1,91 @@
+# License: MIT
+"""Where each Hub Core screen sits in ERPNext's own menus (v16).
+
+Hub Core has no menu of its own. Each screen is a row in the sidebar of the ERPNext module that holds that kind of
+work: Item Explorer and Exploded View in Stock, the service screens beside Maintenance Schedule and Maintenance
+Visit in Quality, the settings in Setup's Settings section. `navigation/apply.py` writes them as the site's layer
+over those sidebars, so ERPNext's own rows stay as ERPNext ships them.
+
+Support is retired in v16 (its tile is hidden in ERPNext's dock), and its sidebar was where Warranty Claim lived.
+Quality's Maintenance section is where v16 keeps Maintenance Schedule and Maintenance Visit, so the warranty and
+service work goes there too.
+"""
+
+from typing import NamedTuple
+
+STOCK = "Stock"
+QUALITY = "Quality Management"
+SETUP = "Setup"
+
+
+class Row(NamedTuple):
+	"""One sidebar row: the DocType, Page or Report it opens, the label it shows, and a Lucide icon (a row
+	inside a section has none, as ERPNext's own rows do)."""
+
+	link_type: str
+	link_to: str
+	label: str
+	icon: str | None = None
+
+
+class Placement(NamedTuple):
+	"""Rows that go right after the row `after_type` `after_to`, and inside its section when `child` is set.
+	When ERPNext no longer has that row, they go at the end of the sidebar."""
+
+	after_type: str
+	after_to: str
+	child: bool
+	rows: tuple[Row, ...]
+
+
+# The sidebars are named by the Module Def that holds them. Each module's rows go in the order given.
+PLACEMENTS: dict[str, tuple[Placement, ...]] = {
+	STOCK: (
+		# Beside Item, Stock Entry and the other main screens, ahead of the Reports section.
+		Placement(
+			"DocType",
+			"Delivery Note",
+			False,
+			(
+				Row("Page", "item-explorer", "Item Explorer", "package-search"),
+				Row("DocType", "Exploded View", "Exploded View", "boxes"),
+			),
+		),
+		Placement("Report", "Stock Analytics", True, (Row("Report", "Same Spec Items", "Same Spec Items"),)),
+	),
+	QUALITY: (
+		Placement(
+			"DocType",
+			"Maintenance Visit",
+			True,
+			(
+				Row("DocType", "Warranty Claim", "Warranty Claim"),
+				Row("DocType", "Warranty Coverage", "Warranty Coverage"),
+				Row("DocType", "RMA", "RMA"),
+			),
+		),
+		Placement(
+			"Report",
+			"Maintenance Schedules",
+			True,
+			(
+				Row("Report", "Installed Base", "Installed Base"),
+				Row("Report", "Service History", "Service History"),
+			),
+		),
+		Placement("DocType", "Quality Feedback Template", True, (Row("DocType", "RMA Type", "RMA Type"),)),
+	),
+	SETUP: (
+		Placement(
+			"DocType",
+			"Stock Reposting Settings",
+			True,
+			(
+				Row("DocType", "Item Explorer Settings", "Item Explorer"),
+				Row("DocType", "Exploded View Settings", "Exploded View"),
+				Row("DocType", "External Apps Settings", "External Apps"),
+				Row("DocType", "File Document Type", "File Document Type"),
+			),
+		),
+	),
+}
