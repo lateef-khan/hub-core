@@ -27,7 +27,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.global_search import search, sync_global_search
 
 from hub_erp.service.desk.apply import apply_service_desk
-from hub_erp.service.desk.role_profile import ROLES, ROLE_PROFILE
+from hub_erp.service.desk.role_profile import ROLE_PROFILE, ROLES
 
 COMPANY = "Test Company"
 CUSTOMER = "FD Customer"
