@@ -11,6 +11,8 @@ Odoo do the same). The small version fits a 128 px box, its name is a hash of th
   File that has that exact `file_url`, so its URL is the call `get_thumbnail`, which sends it only to a user who may
   read the File. `remove_private_thumbnail` deletes it with the File.
 
+When a File turns private or public, `rescope_thumbnail` makes its small version again in the new scope.
+
 The original may be on the site's disk or in S3 (`erpnext_s3_integration`, `file_url` starting `/s3/`). Frappe's own
 `make_thumbnail` cannot read an S3 picture, so this reads the bytes itself.
 
@@ -97,6 +99,21 @@ def remove_private_thumbnail(file, method=None) -> None:
 		path = _private_path(file, extension)
 		if os.path.exists(path):
 			os.remove(path)
+
+
+def rescope_thumbnail(file, method=None) -> None:
+	"""The File `on_update` hook: when a picture of an Item turns private or public, deletes its small version in the
+	old scope and queues one in the new, so the small version never has a wider scope than the picture."""
+	before = file.get_doc_before_save()
+	if before is None or bool(before.is_private) == bool(file.is_private) or not is_item_picture(file):
+		return
+	if file.is_private:
+		if (file.thumbnail_url or "").startswith("/files/") and os.path.exists(_path(file.thumbnail_url)):
+			os.remove(_path(file.thumbnail_url))
+	else:
+		remove_private_thumbnail(file)
+	file.db_set("thumbnail_url", "", update_modified=False)
+	queue_thumbnail(file)
 
 
 def read_original(file) -> bytes | None:

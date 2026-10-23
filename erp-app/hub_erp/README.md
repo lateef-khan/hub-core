@@ -773,6 +773,8 @@ hash is of the File's id) and sets `File.thumbnail_url`. The small file has the 
   `thumbnail_url` is `/api/method/hub_erp.item_explorer.api.get_thumbnail?file=<File>`. That call refuses Guest and any user
   who may not read the File, and sends the small file to the others (the grid's `<img>` sends the session cookie). The
   File hook `on_trash` deletes the small file, which Frappe's own delete cannot find.
+- **A File that turns private or public.** The File hook `on_update` deletes the small file in the old scope, clears
+  `thumbnail_url` and queues the job again, so the small file is made in the new scope.
 - The site's volume must be shared by the web and worker containers (it is in frappe_docker).
 - `make_thumbnail(file_name, force=False)` is plain, so a script can call it for pictures that were attached before.
   Nothing in the app does that on its own.

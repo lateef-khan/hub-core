@@ -199,3 +199,42 @@ def test_a_private_small_version_is_found_and_deleted_with_its_file_and_a_public
 		module.remove_private_thumbnail(private)
 		assert module.private_thumbnail(private) is None
 		module.remove_private_thumbnail(attached_file(name="never_made"))
+
+
+def turned(tmp_path, file, was_private):
+	file.get_doc_before_save = lambda: SimpleNamespace(is_private=was_private)
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.get_site_path.side_effect = lambda *parts: str(tmp_path.joinpath(*parts))
+		module.rescope_thumbnail(file)
+	return frappe
+
+
+def test_a_picture_that_turns_private_loses_its_public_small_version_and_gets_a_private_one(tmp_path):
+	public = attached_file()
+	url = make_with_s3(tmp_path, public)
+	public.is_private = 1
+	public.thumbnail_url = url
+	frappe = turned(tmp_path, public, was_private=0)
+	assert not (tmp_path / "public" / url.lstrip("/")).exists()
+	public.db_set.assert_called_with("thumbnail_url", "", update_modified=False)
+	frappe.enqueue.assert_called_once_with(module.JOB, queue="short", enqueue_after_commit=True, file_name="f1")
+
+
+def test_a_picture_that_turns_public_loses_its_private_small_version_and_gets_a_public_one(tmp_path):
+	private = attached_file(is_private=1)
+	private.thumbnail_url = make_with_s3(tmp_path, private)
+	private.is_private = 0
+	frappe = turned(tmp_path, private, was_private=1)
+	assert list((tmp_path / "private" / "files").iterdir()) == []
+	private.db_set.assert_called_with("thumbnail_url", "", update_modified=False)
+	frappe.enqueue.assert_called_once_with(module.JOB, queue="short", enqueue_after_commit=True, file_name="f1")
+
+
+def test_a_save_that_keeps_the_scope_or_a_new_file_queues_nothing(tmp_path):
+	frappe = turned(tmp_path, attached_file(), was_private=0)
+	frappe.enqueue.assert_not_called()
+	new = attached_file(is_private=1, get_doc_before_save=lambda: None)
+	with mock.patch.object(module, "frappe") as frappe:
+		module.rescope_thumbnail(new)
+	frappe.enqueue.assert_not_called()
+	new.db_set.assert_not_called()

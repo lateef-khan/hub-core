@@ -79,9 +79,10 @@ doc_events = {
 		"after_delete": "hub_erp.shop.catalog_rule.on_price_change",
 	},
 	# A picture attached to an Item gets a small version for the Item Explorer's grid, made in a background job, and
-	# a private picture's small version goes with the File (item_explorer/thumbnails.py).
+	# it follows the File when it turns private or public or is deleted (item_explorer/thumbnails.py).
 	"File": {
 		"after_insert": "hub_erp.item_explorer.thumbnails.queue_thumbnail",
+		"on_update": "hub_erp.item_explorer.thumbnails.rescope_thumbnail",
 		"on_trash": "hub_erp.item_explorer.thumbnails.remove_private_thumbnail",
 	},
 	# A phone number typed without spaces finds the customer or contact (service/desk/search.py).
