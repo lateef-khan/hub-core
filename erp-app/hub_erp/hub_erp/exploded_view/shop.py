@@ -106,6 +106,7 @@ def shop_view(machine: str, drawing: str | None = None) -> dict | None:
 	"""The drawing page's view of `machine`: the drawing `drawing` when the shop shows it, else the first the shop shows
 	(by title), or None when the shop shows none. It is the shape the viewer reads (`view.read_view`), with only what a
 	visitor may see:
+	- `turn`: the degrees clockwise the viewer turns the page to stand it upright (`view.join_view`);
 	- `drawing_png` and `drawing_svg`: the motion picture and the sharp drawing, through `drawing_file` (`drawing`, the
 	  source PDF, is blank: the viewer draws the pictures);
 	- `hotspots`: the callouts that name a BOM line, each line with `item_code`, `item_name`, `qty`, `uom` and `route`
@@ -129,6 +130,7 @@ def shop_view(machine: str, drawing: str | None = None) -> dict | None:
 		"drawing_svg": file_url(picked["name"], "svg") if picked["drawing_svg"] else "",
 		"page_width": joined["page_width"],
 		"page_height": joined["page_height"],
+		"turn": joined["turn"],
 		"bom": "",
 		"callout_field": joined["callout_field"],
 		"hotspots": [

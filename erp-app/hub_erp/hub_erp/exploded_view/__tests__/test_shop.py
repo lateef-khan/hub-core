@@ -105,6 +105,7 @@ def joined(name):
 		"drawing": f"/private/files/{name}.pdf",
 		"page_width": 842,
 		"page_height": 595,
+		"turn": 0,
 		"bom": "BOM-GT85-001",
 		"callout_field": "dyaco_no",
 		"hotspots": [
@@ -180,6 +181,12 @@ def test_the_guest_payload_names_no_pdf(site, join):
 	assert found["drawing"] == ""
 	assert "pdf" not in json.dumps(found).lower()
 	assert shop.shop_view("F63")["drawing_svg"] == ""
+
+
+def test_a_turned_drawing_keeps_its_turn_in_the_guest_payload(site):
+	site.frappe.get_doc.side_effect = lambda doctype, name: SimpleNamespace(name=name)
+	with mock.patch.object(shop.view, "join_view", side_effect=lambda doc, check: {**joined(doc.name), "turn": 90}):
+		assert shop.shop_view("GT85")["turn"] == 90
 
 
 def test_the_page_has_only_callouts_that_name_a_part_each_line_with_its_shop_page(site, join):
