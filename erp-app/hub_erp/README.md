@@ -809,8 +809,8 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   row (it still sends "Loading..." rows under rows that can open). With `alternatives_only` (the row says so) it returns
   the alternatives only, because the part's sub-BOM is open in the page already.
 
-`get_page` also answers `stock_warehouse`: the warehouse the stock columns count in, blank for every warehouse, which the page
-shows above the grid. `get_columns()` answers the grid's columns (`filterable` marks the ones with a box under the heading; `currency` is a money column's currency), with the Change column of a compare first; the grid shows Change only in a
+`get_page` also answers `stock_warehouse`: the warehouse the stock columns count in, blank for every warehouse.
+`get_columns()` answers the grid's columns (`filterable` marks the ones with a box under the heading; `currency` is a money column's currency), with the Change column of a compare first; the grid shows Change only in a
 compare.
 
 Stock (Stock, Reserved, Back Order, Available, On Order), Attachments, the money columns and the default BOM are worked out for
