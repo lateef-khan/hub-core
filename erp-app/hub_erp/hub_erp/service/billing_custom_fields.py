@@ -2,7 +2,8 @@
 """The custom fields of parts and billing, made on every install and migrate with the other service fields.
 
 - Support Settings, section "Warranty and Service": `defective_parts_warehouse` (where a removed part is put),
-  `removed_parts_stock_entry_type` (empty: Material Receipt), `labor_item` (the service Item of a labor line).
+  `removed_parts_stock_entry_type` (empty: Material Receipt), `scrap_parts_stock_entry_type` (empty: Material Issue),
+  `labor_item` (the service Item of a labor line).
 - Quotation, Sales Order, Sales Invoice `warranty_claim`: the Warranty Claim the document bills. ERPNext's mapper
   copies it from a Quotation to its Sales Order and from a Sales Order to its Sales Invoice.
 - Quotation Item, Sales Order Item, Delivery Note Item, Sales Invoice Item `warranty_claim_part` (the part row of
@@ -51,6 +52,14 @@ def support_settings_fields() -> list[dict]:
 			"options": "Stock Entry Type",
 			"label": "Removed Parts Stock Entry Type",
 			"description": "The Stock Entry Type that takes a removed part into stock. Empty: Material Receipt.",
+		},
+		{
+			"fieldname": "scrap_parts_stock_entry_type",
+			"fieldtype": "Link",
+			"options": "Stock Entry Type",
+			"label": "Scrap Parts Stock Entry Type",
+			"description": 'The Stock Entry Type of "Scrap removed parts", which takes a faulty part out of stock. Empty: '
+			"Material Issue.",
 		},
 		{
 			"fieldname": "labor_item",

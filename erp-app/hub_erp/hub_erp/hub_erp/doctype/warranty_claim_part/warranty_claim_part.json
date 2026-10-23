@@ -17,7 +17,9 @@
   "sales_order_item",
   "stock_entry",
   "delivery_doctype",
-  "delivery_name"
+  "delivery_name",
+  "sent_out_doctype",
+  "sent_out_name"
  ],
  "fields": [
   {
@@ -116,12 +118,30 @@
    "no_copy": 1,
    "options": "delivery_doctype",
    "read_only": 1
+  },
+  {
+   "fieldname": "sent_out_doctype",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Sent Out Type",
+   "no_copy": 1,
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "description": "Remove: the Stock Entry that scraps the faulty part, or the Purchase Receipt return that sends it back to the supplier.",
+   "fieldname": "sent_out_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Sent Out On",
+   "no_copy": 1,
+   "options": "sent_out_doctype",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-10-23 09:00:00.000000",
+ "modified": "2026-10-23 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Warranty Claim Part",

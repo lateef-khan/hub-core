@@ -2123,6 +2123,7 @@ Desk (Chatwoot) stays where the conversation is.
 | `task` | The visit (a Task) that used or removed the part. It must be a Task of this claim (see "Service: the visit") |
 | `sales_order_item`, `stock_entry` | Read-only. Filled when the part is on a Sales Order, or received into stock (see "Service: parts and billing") |
 | `delivery_doctype`, `delivery_name` ("Shipped On") | Read-only. The Delivery Note, or Sales Invoice that updates stock, that shipped the last of an `Add` part (see "Service: parts and billing") |
+| `sent_out_doctype`, `sent_out_name` ("Sent Out On") | Read-only. The Stock Entry that scraps a `Remove` part, or the Purchase Receipt return that sends it back to the supplier (see "Service: parts and billing") |
 
 **What happens**
 
@@ -2291,6 +2292,7 @@ press the buttons too; it cannot submit).
 | --- | --- | --- |
 | Support Settings, section "Warranty and Service", after `rma_receipt_stock_entry_type` | `defective_parts_warehouse` (Link Warehouse) | Where "Receive removed parts" puts a faulty part, when its row names no warehouse |
 | | `removed_parts_stock_entry_type` (Link Stock Entry Type) | What takes a removed part in. Empty: Material Receipt |
+| | `scrap_parts_stock_entry_type` (Link Stock Entry Type) | What takes a removed part out as scrap. Empty: Material Issue |
 | | `labor_item` (Link Item, not a stock Item) | The service Item of the labor line on the invoice |
 | Quotation, Sales Order, Sales Invoice, after `customer_name` | `warranty_claim` (Link Warranty Claim, read-only) | The claim the document bills. ERPNext's mapper copies it from a Quotation to its Sales Order and from a Sales Order to its Sales Invoice |
 | Quotation Item, Sales Order Item, Delivery Note Item, Sales Invoice Item, after `item_name` | `warranty_claim_part` (hidden), `given_under_warranty` (Check, read-only) | The part row of the claim the line came from, and whether the line is free under the warranty. Both copy down the same chain |
@@ -2306,6 +2308,8 @@ The Company's `warranty_expense_account` (see "Service: warranty coverage") is w
 | **Make Sales Order** | The same lines on a Sales Order, not saved |
 | **Make Sales Invoice** | A Sales Invoice, not saved. It bills what the claim's submitted Sales Orders still have unbilled (ERPNext's own Sales Order to Sales Invoice, so a line billed after a Delivery Note is billed as ERPNext does), and adds the **billable, unbilled time of the submitted Timesheets on the claim's visits**: each row in the invoice's own `timesheets` table, and one line of the Labor Item (hours, and their average rate). ERPNext marks the Timesheets Billed when the invoice is submitted. A claim with no Sales Order and no time has nothing to bill; with time and no Labor Item, the button says to set it |
 | **Receive removed parts** | One draft Stock Entry (type `removed_parts_stock_entry_type`, else Material Receipt) that takes each `Remove` part that is not in stock yet into the row's warehouse, else the Defective Parts Warehouse, at zero value (`allow_zero_valuation_rate`). Its name goes on each row's `stock_entry`. Cancelling or deleting the entry clears it, so the part can be received again. A Remove part must be a stock Item |
+| **Scrap removed parts** | The next step for a removed part in stock (its `stock_entry` is submitted, and no live scrap or supplier return has it). One draft Stock Entry (type `scrap_parts_stock_entry_type`, else Material Issue) that takes each such part out of the row's warehouse, else the Defective Parts Warehouse. Its name goes on each row's "Sent Out On" |
+| **Return removed parts to supplier** | The other next step, for the same parts. It asks for the Supplier and, if you like, the supplier's own RMA number (`supplier_rma_no`). One draft Purchase Receipt return (`is_return`, against no receipt: the faulty part came out of a customer's unit, not off a purchase) of each part from that warehouse, at zero value, as it is in stock. Its name goes on each row's "Sent Out On". A credit from the supplier is a Debit Note a person makes on the supplier's invoice |
 
 A part row is on **at most one live document**: a part that is on a draft or submitted Sales Order, or on a Quotation that is not Lost
 or Expired, is left out of the next Quotation or Sales Order, and when every part is held the button says which documents hold
@@ -2320,6 +2324,10 @@ submitted Delivery Note, or Sales Invoice that updates stock, whose line came fr
 On" once the row's Sales Order line is all delivered (ERPNext's own `delivered_qty`), so a part sent in two parcels counts as
 shipped with the second. A return, and an invoice that moves no stock, ship nothing. Cancelling a shipment takes the mark off a row
 whose line is no longer all delivered (`billing.on_shipment_gone`).
+
+**What a scrap or a supplier return tells the part row** (`billing.on_sent_out_gone`, an `on_cancel` and `on_trash` hook of Stock
+Entry and Purchase Receipt): cancelling or deleting the document that sent a removed part out clears the row's "Sent Out On", so the
+two buttons offer the part again.
 
 **A parts-only claim closes itself** (`billing.close_when_parts_done`, run by the same hook, and by any Sales Invoice of a claim's parts):
 a claim that is Open or Work In Progress, has no open visit (a Task not Completed or Cancelled) and has at least one `Add` part,

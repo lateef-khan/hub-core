@@ -1,5 +1,5 @@
 # License: MIT
-"""The rules of parts and billing on a Warranty Claim: which part rows go on an order or into stock, what the
+"""The rules of parts and billing on a Warranty Claim: which part rows go on an order, into stock or out of it, what the
 billable time comes to, and what the claim costs and bills.
 
 Plain functions with no Frappe in them, so the code that builds the documents (`billing.py`) and the tests use the
@@ -26,6 +26,12 @@ def to_receive(rows: Iterable, received: Collection[str]) -> list:
 	"""The Remove rows whose faulty part has not been put into stock yet. `received` holds the names of the rows
 	whose Stock Entry is live."""
 	return [row for row in rows if row.action == REMOVE and row.name not in received]
+
+
+def to_send_out(rows: Iterable, in_stock: Collection[str], sent_out: Collection[str]) -> list:
+	"""The Remove rows whose faulty part is in stock and is not on its way out yet. `in_stock` holds the names of the
+	rows whose Stock Entry is submitted; `sent_out` the names of the rows whose scrap or supplier return is live."""
+	return [row for row in rows if row.action == REMOVE and row.name in in_stock and row.name not in sent_out]
 
 
 def is_shipped(ordered: float, delivered: float) -> bool:

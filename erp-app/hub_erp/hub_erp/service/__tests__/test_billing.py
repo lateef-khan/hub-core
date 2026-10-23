@@ -203,3 +203,108 @@ def test_a_shipment_asks_each_claim_of_its_parts_once_whether_it_is_done(site):
 	with mock.patch.object(module, "close_when_parts_done") as close:
 		module.on_shipment_submit(doc)
 	assert [call.args for call in close.call_args_list] == [("WC-1", doc), ("WC-2", doc)]
+
+
+class Draft(Record):
+	"""A new document as the button builds it: what was set, and the lines appended."""
+
+	def update(self, values):
+		self.__dict__.update(values)
+
+	def append(self, table, line):
+		self.__dict__.setdefault(table, []).append(line)
+
+
+@pytest.fixture
+def removed_site(site):
+	"""A claim `WC-1` with a removed belt in stock (row `WCP-2`, no warehouse of its own) and an Add row; the Defective
+	Parts Warehouse is `Defective - TC`."""
+	claim = Claim(
+		name="WC-1",
+		status="Open",
+		company="Test Company",
+		parts=[
+			Record(name="WCP-1", idx=1, action="Add", item_code="CONSOLE", qty=1, stock_entry=None,
+				sent_out_doctype=None, sent_out_name=None),
+			Record(name="WCP-2", idx=2, action="Remove", item_code="BELT", qty=2, serial_no=None,
+				warehouse=None, stock_entry="MAT-STE-1", sent_out_doctype=None, sent_out_name=None),
+		],
+		add_comment=mock.Mock(),
+		check_permission=mock.Mock(),
+	)  # fmt: skip
+	draft = Draft(name="NEW-1", insert=mock.Mock(), run_method=mock.Mock())
+	site.get_doc.return_value = claim
+	site.new_doc.side_effect = lambda doctype: draft.update({"doctype": doctype}) or draft
+	site.db.get_value.side_effect = lambda doctype, name, field: (
+		1 if field == "docstatus" else "Material Issue"
+	)
+	site.db.get_single_value.side_effect = lambda _doctype, field: (
+		"Defective - TC" if field == "defective_parts_warehouse" else None
+	)
+	yield SimpleNamespace(frappe=site, claim=claim, draft=draft)
+
+
+def test_scrapping_takes_the_removed_parts_out_of_the_defective_parts_warehouse(removed_site):
+	made = module.scrap_removed_parts("WC-1")
+	draft = removed_site.draft
+	assert (draft.doctype, draft.stock_entry_type, draft.purpose) == (
+		"Stock Entry",
+		"Material Issue",
+		"Material Issue",
+	)
+	assert [(line["item_code"], line["qty"], line["s_warehouse"]) for line in draft.items] == [
+		("BELT", 2, "Defective - TC")
+	]
+	draft.insert.assert_called_once()
+	removed_site.frappe.db.set_value.assert_any_call(
+		"Warranty Claim Part", "WCP-2", {"sent_out_doctype": "Stock Entry", "sent_out_name": "NEW-1"}
+	)
+	assert made == [{"doctype": "Stock Entry", "name": "NEW-1"}]
+
+
+def test_a_supplier_return_sends_the_removed_parts_back_at_zero_value(removed_site):
+	module.return_removed_parts("WC-1", "Belt Co", "SUP-RMA-7")
+	draft = removed_site.draft
+	assert (draft.doctype, draft.is_return, draft.supplier, draft.supplier_rma_no) == (
+		"Purchase Receipt",
+		1,
+		"Belt Co",
+		"SUP-RMA-7",
+	)
+	assert not draft.get("return_against")
+	[line] = draft.items
+	assert (line["item_code"], line["qty"], line["warehouse"], line["rate"]) == (
+		"BELT",
+		-2.0,
+		"Defective - TC",
+		0,
+	)
+	removed_site.frappe.db.set_value.assert_any_call(
+		"Warranty Claim Part", "WCP-2", {"sent_out_doctype": "Purchase Receipt", "sent_out_name": "NEW-1"}
+	)
+
+
+def test_a_removed_part_already_on_its_way_out_is_not_sent_out_twice(removed_site):
+	removed_site.claim.parts[1].sent_out_doctype = "Stock Entry"
+	removed_site.claim.parts[1].sent_out_name = "MAT-STE-2"
+	removed_site.frappe.throw.side_effect = RuntimeError
+	with mock.patch.object(module, "is_live", return_value=True), pytest.raises(RuntimeError):
+		module.scrap_removed_parts("WC-1")
+	removed_site.draft.insert.assert_not_called()
+
+
+def test_a_removed_part_whose_receipt_is_still_a_draft_is_not_in_stock_to_send_out(removed_site):
+	removed_site.frappe.db.get_value.side_effect = lambda doctype, name, field: 0
+	removed_site.frappe.throw.side_effect = RuntimeError
+	with pytest.raises(RuntimeError):
+		module.return_removed_parts("WC-1", "Belt Co")
+
+
+def test_cancelling_a_scrap_or_a_supplier_return_lets_the_part_be_sent_out_again(site):
+	module.on_sent_out_gone(Record(doctype="Purchase Receipt", name="MAT-PR-RET-1"))
+	site.db.set_value.assert_called_once_with(
+		"Warranty Claim Part",
+		{"sent_out_doctype": "Purchase Receipt", "sent_out_name": "MAT-PR-RET-1"},
+		{"sent_out_doctype": None, "sent_out_name": None},
+		update_modified=False,
+	)

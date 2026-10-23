@@ -29,6 +29,15 @@ def test_only_remove_rows_that_are_not_in_stock_yet_are_received():
 	assert [row.name for row in rule.to_receive(ROWS, received={"P2"})] == ["P4"]
 
 
+def test_only_remove_rows_in_stock_and_not_on_their_way_out_are_sent_out():
+	assert [row.name for row in rule.to_send_out(ROWS, in_stock={"P1", "P2", "P4"}, sent_out=set())] == [
+		"P2",
+		"P4",
+	]
+	assert [row.name for row in rule.to_send_out(ROWS, in_stock={"P2", "P4"}, sent_out={"P4"})] == ["P2"]
+	assert rule.to_send_out(ROWS, in_stock=set(), sent_out=set()) == []
+
+
 def test_time_rows_add_up_to_the_hours_and_the_amount_of_one_labor_line():
 	# 2 h at 95.00 and 1.5 h at 95.00: 3.5 h, 332.50, one line at 95.00 an hour.
 	labor = rule.labor_of(

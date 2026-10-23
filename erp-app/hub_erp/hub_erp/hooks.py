@@ -139,8 +139,8 @@ doc_events = {
 		"on_trash": ["hub_erp.service.billing.on_entry_gone", "hub_erp.service.rma.events.forget"],
 	},
 	"Purchase Receipt": {
-		"on_cancel": "hub_erp.service.rma.events.forget",
-		"on_trash": "hub_erp.service.rma.events.forget",
+		"on_cancel": ["hub_erp.service.rma.events.forget", "hub_erp.service.billing.on_sent_out_gone"],
+		"on_trash": ["hub_erp.service.rma.events.forget", "hub_erp.service.billing.on_sent_out_gone"],
 	},
 	"Stock Ledger Entry": {"on_submit": "hub_erp.service.stock.restamp_moved_serials"},
 	"Issue": {"validate": "hub_erp.service.claims.check_conversation_url"},
@@ -282,11 +282,12 @@ after_migrate = [
 # made by the `after_install` and `after_migrate` hooks above.
 
 # Parts and billing (service/billing.py): the Warranty Claim form has Create > "Make Quotation", "Make Sales Order",
-# "Make Sales Invoice" and "Receive removed parts", and a totals line under its parts (`doctype_js` above). A saved Sales Order of a
+# "Make Sales Invoice", "Receive removed parts", and "Scrap removed parts" and "Return removed parts to supplier" for a removed part
+# in stock, and a totals line under its parts (`doctype_js` above). A saved Sales Order of a
 # claim tells the claim and its part rows (`doc_events` above), and so does the Delivery Note (or stock-moving Sales Invoice) that
 # ships the last of a part's line (and a claim of parts only closes when the last one goes out); a Delivery Note or Sales Invoice line that is free under the warranty
-# posts its cost to the Company's Warranty Expense Account (`validate` above); a cancelled or deleted Stock Entry gives the part
-# back. The custom fields are made by the `after_install` and `after_migrate` hooks above.
+# posts its cost to the Company's Warranty Expense Account (`validate` above); a cancelled or deleted Stock Entry, or Purchase Receipt
+# return, gives the part back. The custom fields are made by the `after_install` and `after_migrate` hooks above.
 
 # A retiring part is an Item with Allow Purchase off (retiring/). The Item `validate` hook above warns when
 # Purchase Orders for it are still open. The Sales Order `validate` hook refuses a line beyond the part's
