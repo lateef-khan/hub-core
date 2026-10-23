@@ -160,7 +160,7 @@ def boms_with_drawing(boms: list[str]) -> set[str]:
 def drawings_for_part(item_code: str) -> list[dict]:
 	"""The drawings that show `item_code`: `[{"view", "title", "callouts"}]`, by title. A drawing shows the part when a
 	line of its BOM is the part and carries a callout number (the setting's field) that the drawing has a hotspot for.
-	`callouts` are those numbers, in the BOM's order."""
+	`callouts` are those numbers as the drawing writes them (a viewer flies to one), in the BOM's order."""
 	field = settings.callout_field()
 	if not field or not frappe.has_permission(EXPLODED_VIEW, "read"):
 		return []
@@ -199,22 +199,20 @@ def drawings_showing(item_code: str, views: list[dict], field: str) -> list[dict
 	wanted = {name: list(numbers_by_bom[bom]) for name, bom in boms.items() if bom in numbers_by_bom}
 	if not wanted:
 		return []
-	drawn = {
-		(row["parent"], row["callout_number"])
-		for row in frappe.get_all(
-			HOTSPOT,
-			filters={
-				"parent": ["in", list(wanted)],
-				"parenttype": EXPLODED_VIEW,
-				"callout_number": ["in", list({n for numbers in wanted.values() for n in numbers})],
-			},
-			fields=["parent", "callout_number"],
-			parent_doctype=EXPLODED_VIEW,
-		)
-	}
+	# A hotspot may write its number another way than the BOM (`rule.match_key`), so each view's hotspots are read
+	# whole and matched here.
+	drawn: dict[tuple[str, str], str] = {}
+	for row in frappe.get_all(
+		HOTSPOT,
+		filters={"parent": ["in", list(wanted)], "parenttype": EXPLODED_VIEW},
+		fields=["parent", "callout_number"],
+		parent_doctype=EXPLODED_VIEW,
+	):
+		drawn.setdefault((row["parent"], rule.match_key(row["callout_number"])), row["callout_number"])
 	found = []
 	for name, numbers in wanted.items():
-		callouts = [number for number in numbers if (name, number) in drawn]
+		keys = [(name, rule.match_key(number)) for number in numbers]
+		callouts = list(dict.fromkeys(drawn[key] for key in keys if key in drawn))
 		if callouts:
 			view = by_name[name]
 			found.append({"view": name, "title": view["title"], "item": view["item"], "callouts": callouts})

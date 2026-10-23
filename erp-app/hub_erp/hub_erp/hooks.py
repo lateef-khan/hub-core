@@ -453,16 +453,19 @@ app_include_js = [
 # from its Redis cache, so a process may never import this file; these hooks run in every request and
 # every background job. `bench execute` runs neither, so site setup calls `install()` itself.
 # The same hooks run supplier_pi/no_price_insert.py, which stops ERPNext adding an Item Price while a PI is validated,
-# and shop/group_stock.py, which reads a part's stock in a group warehouse in one query instead of one per warehouse.
+# and shop/group_stock.py, which reads a part's stock in a group warehouse in one query instead of one per warehouse,
+# and shop/guest/visitor_party.py, which gives a visitor who is not signed in a Customer that is never saved.
 before_request = [
 	"hub_erp.s3.object_acl.install",
 	"hub_erp.s3.shared_objects.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
 	"hub_erp.shop.group_stock.install",
+	"hub_erp.shop.guest.visitor_party.install",
 ]
 before_job = [
 	"hub_erp.s3.object_acl.install",
 	"hub_erp.s3.shared_objects.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
 	"hub_erp.shop.group_stock.install",
+	"hub_erp.shop.guest.visitor_party.install",
 ]

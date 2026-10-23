@@ -42,10 +42,44 @@ def test_a_number_is_compared_as_text_without_the_spaces_around_it():
 	assert [found["item_code"] for found in joined[0]["lines"]] == ["SCREW"]
 
 
-def test_a_number_is_compared_exactly_otherwise():
-	assert (
-		rule.join([hotspot("95")], [line(1, "SCREW", "95A"), line(2, "BOLT", "095")], FIELD)[0]["lines"] == []
-	)
+def test_a_number_with_a_different_letter_is_another_callout():
+	assert rule.join([hotspot("95")], [line(1, "SCREW", "95A")], FIELD)[0]["lines"] == []
+
+
+def test_the_boms_43_tilde_01_is_the_callout_the_drawing_prints_43_1():
+	joined = rule.join([hotspot("43-1")], [line(1, "SPRING", "43~01")], FIELD)
+	assert [found["item_code"] for found in joined[0]["lines"]] == ["SPRING"]
+
+
+def test_a_leading_zero_does_not_stop_a_match():
+	joined = rule.join([hotspot("95"), hotspot("7")], [line(1, "BOLT", "095"), line(2, "NUT", "007")], FIELD)
+	assert [[found["item_code"] for found in spot["lines"]] for spot in joined] == [["BOLT"], ["NUT"]]
+
+
+def test_51l_and_51r_stay_two_callouts_and_neither_is_51():
+	lines = [line(1, "LEFT", "51L"), line(2, "RIGHT", "51R"), line(3, "PLAIN", "51")]
+	joined = rule.join([hotspot("51L"), hotspot("51R"), hotspot("51"), hotspot("051L")], lines, FIELD)
+	assert [[found["item_code"] for found in spot["lines"]] for spot in joined] == [
+		["LEFT"],
+		["RIGHT"],
+		["PLAIN"],
+		["LEFT"],
+	]
+
+
+def test_two_bom_numbers_written_two_ways_give_one_callout_both_lines():
+	joined = rule.join([hotspot("43-1")], [line(1, "SPRING", "43~01"), line(2, "CLIP", "43-1")], FIELD)
+	assert [found["item_code"] for found in joined[0]["lines"]] == ["SPRING", "CLIP"]
+
+
+def test_the_match_key_keeps_a_zero_and_the_bom_keeps_its_own_number():
+	assert [rule.match_key(number) for number in ("0", "10", "43~01", " 100-020 ")] == [
+		"0",
+		"10",
+		"43-1",
+		"100-20",
+	]
+	assert list(rule.lines_by_callout([line(1, "SPRING", "43~01")], FIELD)) == ["43~01"]
 
 
 def test_without_a_field_no_hotspot_has_a_line():

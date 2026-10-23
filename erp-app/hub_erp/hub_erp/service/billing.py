@@ -16,7 +16,8 @@ made from the claim's part rows and its visits' time.
   writes itself on the row (`on_shipment_submit`); cancelling a shipment of the line takes it off again when the line
   is no longer all shipped (`on_shipment_gone`).
 - A claim whose work is only parts closes itself when the last of them has gone out and no visit of it is open
-  (`close_when_parts_done`), so its Issue resolves as it does when a visit closes the claim.
+  (`close_when_parts_done`), so its Issue resolves as it does when a visit closes the claim. A cancelled shipment
+  that leaves a part of such a claim unshipped opens it again, and its Resolved Issue too (`reopen_when_parts_undone`).
 - "Make Sales Invoice" (`make_sales_invoice`) bills what the Sales Orders of the claim still have unbilled, and
   adds the billable, unbilled time of its visits' submitted Timesheets: the Sales Invoice's own `timesheets` table
   and one labor line of the Labor Item in Support Settings. ERPNext marks the Timesheets Billed when it is submitted.
@@ -37,6 +38,7 @@ from frappe import _
 from frappe.utils import flt, now_datetime, nowdate
 
 from hub_erp.service import billing_rule as rule
+from hub_erp.service import claims
 from hub_erp.service.billing_rule import PricedPart
 from hub_erp.service.rma.lines import is_live
 from hub_erp.service.settings import SUPPORT_SETTINGS
@@ -56,6 +58,7 @@ PURCHASE_RECEIPT = "Purchase Receipt"
 CANCELLED = "Cancelled"
 CLOSED = "Closed"
 COMPLETED = "Completed"
+FULLY_COMPLETED = "Fully Completed"
 OPEN_CLAIM = ("Open", "Work In Progress")
 # A Quotation in one of these states no longer holds its parts.
 LOST_QUOTATION = ("Lost", "Expired")
@@ -328,14 +331,7 @@ def close_when_parts_done(claim_name: str, doc) -> None:
 		TASK, {"warranty_claim": claim_name, "status": ("not in", (COMPLETED, CANCELLED))}
 	):
 		return
-	rows = claim.get("parts") or []
-	codes = {row.item_code for row in rows}
-	stock_items = set(
-		frappe.get_all(
-			"Item", filters={"name": ("in", list(codes) or [""]), "is_stock_item": 1}, pluck="name"
-		)
-	)
-	if not rule.parts_done(rows, _invoiced(rows), stock_items):
+	if not _parts_done(claim):
 		return
 	claim.update(
 		{
@@ -349,6 +345,19 @@ def close_when_parts_done(claim_name: str, doc) -> None:
 	)
 	claim.flags.ignore_permissions = True
 	claim.save()
+
+
+def _parts_done(claim) -> bool:
+	"""Whether the claim's `Add` parts are all done (`rule.parts_done`), with what the site says is invoiced and kept in
+	stock."""
+	rows = claim.get("parts") or []
+	codes = {row.item_code for row in rows}
+	stock_items = set(
+		frappe.get_all(
+			"Item", filters={"name": ("in", list(codes) or [""]), "is_stock_item": 1}, pluck="name"
+		)
+	)
+	return rule.parts_done(rows, _invoiced(rows), stock_items)
 
 
 def _invoiced(rows) -> set[str]:
@@ -372,14 +381,45 @@ def _invoiced(rows) -> set[str]:
 
 def on_shipment_gone(doc, method=None) -> None:
 	"""The `on_cancel` hook of Delivery Note and Sales Invoice: a part row whose order line is no longer all delivered
-	is not shipped any more."""
-	if not ships(doc):
+	is not shipped any more. A return, and an invoice that moves no stock, shipped nothing. Then each claim of
+	those rows that its parts closed may open again (`reopen_when_parts_undone`): an invoice that moves no stock
+	may have closed it."""
+	if doc.get("is_return"):
 		return
-	for part in parts_of(doc):
-		if not rule.is_shipped(*ordered_and_delivered(part)):
-			frappe.db.set_value(
-				PART, part, {"delivery_doctype": None, "delivery_name": None}, update_modified=False
-			)
+	parts = parts_of(doc)
+	if ships(doc):
+		for part in parts:
+			if not rule.is_shipped(*ordered_and_delivered(part)):
+				frappe.db.set_value(
+					PART, part, {"delivery_doctype": None, "delivery_name": None}, update_modified=False
+				)
+	for claim in dict.fromkeys(frappe.db.get_value(PART, part, "parent") for part in parts):
+		if claim:
+			reopen_when_parts_undone(claim, doc)
+
+
+def reopen_when_parts_undone(claim_name: str, doc) -> None:
+	"""Opens again a Closed claim that `close_when_parts_done` closed, now that its `Add` parts are no longer all done.
+	A claim with a Fully Completed visit was closed by that visit, and stays Closed. The claim is saved as a person
+	would open it in its form, with the system's rights, and its Issue, when Resolved, is open again
+	(`claims.reopen_issue`)."""
+	claim = frappe.get_doc(WARRANTY_CLAIM, claim_name)
+	if claim.status != CLOSED or frappe.db.exists(
+		TASK, {"warranty_claim": claim_name, "status": COMPLETED, "completion_status": FULLY_COMPLETED}
+	):
+		return
+	if _parts_done(claim):
+		return
+	claim.update({"status": "Open", "resolution_date": None, "resolved_by": None, "resolution_details": None})
+	claim.flags.ignore_permissions = True
+	claim.save()
+	if claim.get("issue"):
+		claims.reopen_issue(
+			claim.issue,
+			_(
+				"Open again: {0} {1} is cancelled, so a part of its Warranty Claim, {2}, has not gone out."
+			).format(_(doc.doctype), doc.name, claim_name),
+		)
 
 
 def ships(doc) -> bool:

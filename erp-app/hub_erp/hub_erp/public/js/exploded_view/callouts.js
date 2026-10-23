@@ -9,17 +9,27 @@ export function calloutKey(value) {
 	return value === null || value === undefined ? "" : String(value).trim().replace(/~/g, "-");
 }
 
-/** The BOM lines that carry `number`: none when the number is empty or not on the BOM. */
+/** The number as a spot and a BOM line are matched with (`rule.match_key`): `calloutKey` with no leading zero in each
+ * run of digits, so the BOM's `43~01` is the drawing's `43-1`. Letters stay: 51L and 51R are two callouts. */
+export function matchKey(value) {
+	return calloutKey(value).replace(/\d+/g, (digits) => digits.replace(/^0+/, "") || "0");
+}
+
+/** The BOM lines that carry `number`, under every BOM number that matches it (`matchKey`): none when the number is
+ * empty or not on the BOM. */
 export function linesFor(callouts, number) {
-	return (callouts || {})[calloutKey(number)] || [];
+	const key = matchKey(number);
+	if (!key) return [];
+	return Object.entries(callouts || {}).flatMap(([bomNumber, lines]) => (matchKey(bomNumber) === key ? lines : []));
 }
 
 const byNumber = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 
-/** The BOM numbers that no spot has, in number order (11-3 after 11-2, 100 after 20). */
+/** The BOM numbers, as the BOM writes them, that no spot matches (`matchKey`), in number order (11-3 after 11-2, 100
+ * after 20). */
 export function unusedNumbers(callouts, spots) {
-	const used = new Set(spots.map((spot) => calloutKey(spot.callout_number)));
-	return Object.keys(callouts || {}).filter((number) => !used.has(number)).sort(byNumber);
+	const used = new Set(spots.map((spot) => matchKey(spot.callout_number)));
+	return Object.keys(callouts || {}).filter((number) => !used.has(matchKey(number))).sort(byNumber);
 }
 
 /** How many spots there are, how many a person has not checked, how many have no number, and how many carry a number no

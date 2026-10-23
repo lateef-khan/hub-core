@@ -252,6 +252,15 @@ How it works, in the order the guest meets it:
    Request and a cart that has not changed is deleted with its cart, Addresses, Contact and Customer. The job reads
    past the shoppers it keeps, so shoppers that ordered never stop it; it deletes at most 200 a run.
 
+**Before the cart: no Customer "Guest"** (`visitor_party.py`). A visitor who is not signed in is Frappe's user "Guest".
+Webshop's `get_party` asks for its party to price a part and to show the cart, and on the first visit made a shared
+Customer "Guest" with a Contact "Guest-Guest". `visitor_party.install` (a `before_request` and `before_job` hook) wraps
+`get_party` so "Guest" gets a Customer that is never saved and has no name; the prices and the empty cart a visitor sees
+do not change, and a shopper and every signed-in user get Webshop's own party. A site that made the Customer "Guest"
+before keeps it. To remove it, delete the Contact "Guest-Guest" and then the Customer "Guest" in Desk (or with
+`bench --site <site> console`: `frappe.delete_doc("Contact", "Guest-Guest")`, `frappe.delete_doc("Customer", "Guest")`,
+`frappe.db.commit()`). ERPNext refuses to delete a Customer that a saved document names; disable that one instead.
+
 Settings, on Webshop Settings (a "Guest checkout" section made on install and migrate; the box is on until someone
 unticks it): **Allow Guest Checkout**, **Guest Customer Group** (empty keeps Webshop's Default Customer Group) and
 **Guest Order Link Valid (Days)**. With the box off, or with Webshop off, a guest gets Webshop's login page.
@@ -1011,8 +1020,10 @@ PDF's own numbers, with no site. The real drawings used while building it are no
 
 **`hub_erp.exploded_view.api.get_view(name)`** (whitelisted, for signed-in staff, not for guests). It returns the
 view's fields, `turn` (the form's `turn`, else `import_turn`, else 0), `bom` (the one used), `callout_field`, and `hotspots` in order. Each hotspot has its box, its `anchors`
-as data, and `lines`: the lines of the BOM whose callout field equals the hotspot's number (compared as text, spaces
-trimmed), in the BOM's order. One number may have several lines, and a callout that names no line has an empty `lines`.
+as data, and `lines`: the lines of the BOM whose callout field matches the hotspot's number (`rule.match_key`: text with
+spaces trimmed, a tilde as a dash, and no leading zero in a run of digits, so the BOM's `43~01` matches the drawing's `43-1`
+while `51L`, `51R` and `51` stay apart), in the BOM's order. The match only compares: the BOM and the hotspot keep the number
+as they write it. One number may have several lines, and a callout that names no line has an empty `lines`.
 A line has `name`, `idx`, `item_code`, `item_name`, `qty`, `uom`, `stock_qty` (the quantity in the part's stock UOM), `stock_uom` and `bom_no`. The caller needs the right to read
 the view and its BOM.
 
@@ -2340,6 +2351,10 @@ becomes **Closed** when every `Add` part is shipped, or, for an Item that is not
 Sales Invoice that is not a return. It is saved as a person would close it in its form (with the system's rights), with
 `resolved_by` the user who submitted the shipment and a `resolution_details` that names it, so its Issue resolves (see "Service:
 the case screen"). A claim with an open visit waits: the visit closes it. `Remove` parts do not hold the claim open.
+Cancelling the shipment opens such a claim again (`billing.reopen_when_parts_undone`, run by `billing.on_shipment_gone`): a
+**Closed** claim with no Fully Completed visit whose `Add` parts are no longer all done becomes **Open**, with its resolution cleared,
+saved the same way, and its Issue, when **Resolved**, is **Open** again with a note that names the cancelled document
+(`claims.reopen_issue`). A claim that a Fully Completed visit closed stays Closed.
 
 **Where the cost of a free line goes.** A Delivery Note or Sales Invoice line that is `given_under_warranty` with rate 0 gets the Company's
 `warranty_expense_account` as its `expense_account` (`billing.set_warranty_expense_account`, a `validate` hook). The Delivery Note
