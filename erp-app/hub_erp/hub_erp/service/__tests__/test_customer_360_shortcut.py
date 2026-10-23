@@ -63,4 +63,4 @@ def test_a_site_that_deleted_the_workspace_is_not_given_one(site):
 
 def test_a_layout_the_company_arranged_without_find_a_customer_keeps_its_blocks():
 	layout = [LAYOUT[0], LAYOUT[2]]
-	assert module.with_block(layout, "Customer 360") == layout
+	assert module.with_block(layout, "Customer 360", "Find a customer", "shortcut-customer-360") == layout

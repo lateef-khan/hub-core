@@ -83,6 +83,19 @@ QUICK_LISTS = (
 )
 
 CUSTOMER_360 = "customer-360"
+# A plan sold with no unit, or with more than one, makes a draft coverage with no serial for a person to finish
+# (`coverage.py`). The shortcut counts them and opens that list.
+PLANS_TO_FINISH = {
+	"label": "Plans to finish",
+	"type": "DocType",
+	"link_to": "Warranty Coverage",
+	"doc_view": "List",
+	"stats_filter": json.dumps(
+		[["Warranty Coverage", "docstatus", "=", 0], ["Warranty Coverage", "serial_no", "is", "not set"]]
+	),
+	"format": "{} to finish",
+	"color": "Orange",
+}
 
 SHORTCUTS = (
 	{"label": "Find a customer", "type": "DocType", "link_to": "Customer", "doc_view": "List"},
@@ -96,6 +109,7 @@ SHORTCUTS = (
 		"link_to": "Installed Base",
 		"report_ref_doctype": "Serial No",
 	},
+	PLANS_TO_FINISH,
 	{"label": "RMAs", "type": "DocType", "link_to": "RMA", "doc_view": "List"},
 )
 

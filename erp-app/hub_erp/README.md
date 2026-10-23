@@ -45,7 +45,7 @@ copies it from a files-only image at build time.
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
-| `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, six shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
+| `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, eight shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
@@ -2122,6 +2122,8 @@ Desk (Chatwoot) stays where the conversation is.
 | `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row; in the form a new row starts with the claim's Parts Covered |
 | `task` | The visit (a Task) that used or removed the part. It must be a Task of this claim (see "Service: the visit") |
 | `sales_order_item`, `stock_entry` | Read-only. Filled when the part is on a Sales Order, or received into stock (see "Service: parts and billing") |
+| `delivery_doctype`, `delivery_name` ("Shipped On") | Read-only. The Delivery Note, or Sales Invoice that updates stock, that shipped the last of an `Add` part (see "Service: parts and billing") |
+| `sent_out_doctype`, `sent_out_name` ("Sent Out On") | Read-only. The Stock Entry that scraps a `Remove` part, or the Purchase Receipt return that sends it back to the supplier (see "Service: parts and billing") |
 
 **What happens**
 
@@ -2180,7 +2182,9 @@ coverage today, then its events, newest day first:
 | Coverage | Each submitted or voided Warranty Coverage, on its start date, with its parts and labor end dates |
 | Installed | The unit's installation record, linked to its Installation Note |
 | Issue | Each Issue that names the unit in its `serial_no` (see "Service: intake and order") |
+| RMA | Each RMA that was not cancelled with a line for the unit, on its posting date: the line's RMA Type when the unit came back, "Replaces SN-1" when the unit went out to replace SN-1 (see "Service: RMA") |
 | Warranty Claim | Each Warranty Claim of the unit that was not cancelled |
+| Visit | Each visit (a Task) of the unit that was not cancelled, on the day it was done (else the day it was planned, else the day it was made), with its Completion Status and the work done (see "Service: the visit") |
 | Maintenance Visit | Each Maintenance Visit that names the unit in one of its purposes, with the work done |
 
 A user sees only the events of documents they may read: a source whose
@@ -2188,8 +2192,8 @@ DocType they cannot read gives nothing.
 
 **Adding events (the hook `hub_erp_service_history`).** Each source is a function in a `hooks.py` that takes the Serial No and
 returns a list of `HistoryEvent` (`hub_erp.service.types.history_event`: `when`, `kind`, and optionally `doctype`, `name`,
-`status`, `detail`). hub_erp lists its own sources under the same key (`service/history_sources.py`), so a later part of the
-service side (the Task visits, the RMA) adds a function and one line, and so does a company app:
+`status`, `detail`). hub_erp lists its own sources under the same key (`service/history_sources.py`), so a company app adds
+a function and one line:
 
 ```python
 hub_erp_service_history = ["acme_custom.history.shipments"]
@@ -2303,6 +2307,8 @@ The Company's `warranty_expense_account` (see "Service: warranty coverage") is w
 | **Make Sales Order** | The same lines on a Sales Order, not saved |
 | **Make Sales Invoice** | A Sales Invoice, not saved. It bills what the claim's submitted Sales Orders still have unbilled (ERPNext's own Sales Order to Sales Invoice, so a line billed after a Delivery Note is billed as ERPNext does), and adds the **billable, unbilled time of the submitted Timesheets on the claim's visits**: each row in the invoice's own `timesheets` table, and one line of the Labor Item (hours, and their average rate). ERPNext marks the Timesheets Billed when the invoice is submitted. A claim with no Sales Order and no time has nothing to bill; with time and no Labor Item, the button says to set it |
 | **Receive removed parts** | One draft Stock Entry (type `removed_parts_stock_entry_type`, else Material Receipt) that takes each `Remove` part that is not in stock yet into the row's warehouse, else the Defective Parts Warehouse, at zero value (`allow_zero_valuation_rate`). Its name goes on each row's `stock_entry`. Cancelling or deleting the entry clears it, so the part can be received again. A Remove part must be a stock Item |
+| **Scrap removed parts** | The next step for a removed part in stock (its `stock_entry` is submitted, and no live scrap or supplier return has it). One draft Material Issue Stock Entry that takes each such part out of the row's warehouse, else the Defective Parts Warehouse. Its name goes on each row's "Sent Out On" |
+| **Return removed parts to supplier** | The other next step, for the same parts. It asks for the Supplier and, if you like, the supplier's own RMA number (`supplier_rma_no`). One draft Purchase Receipt return (`is_return`, against no receipt: the faulty part came out of a customer's unit, not off a purchase) of each part from that warehouse, at zero value, as it is in stock. Its name goes on each row's "Sent Out On". A credit from the supplier is a Debit Note a person makes on the supplier's invoice |
 
 A part row is on **at most one live document**: a part that is on a draft or submitted Sales Order, or on a Quotation that is not Lost
 or Expired, is left out of the next Quotation or Sales Order, and when every part is held the button says which documents hold
@@ -2311,6 +2317,23 @@ again. A cover of **labor** is not a line: covered labor is not billable (`visit
 
 **What a saved Sales Order tells the claim** (`billing.on_order_update`, a `doc_events` hook): the claim's `sales_order` (the newest live
 order, unless the one it names is live) and each part row's `sales_order_item`. Cancelling or deleting the order puts them back.
+
+**What a shipment tells the part row** (`billing.on_shipment_submit`, an `on_submit` hook of Delivery Note and Sales Invoice): a
+submitted Delivery Note, or Sales Invoice that updates stock, whose line came from a part row writes itself on the row's "Shipped
+On" once the row's Sales Order line is all delivered (ERPNext's own `delivered_qty`), so a part sent in two parcels counts as
+shipped with the second. A return, and an invoice that moves no stock, ship nothing. Cancelling a shipment takes the mark off a row
+whose line is no longer all delivered (`billing.on_shipment_gone`).
+
+**What a scrap or a supplier return tells the part row** (`billing.on_sent_out_gone`, an `on_cancel` and `on_trash` hook of Stock
+Entry and Purchase Receipt): cancelling or deleting the document that sent a removed part out clears the row's "Sent Out On", so the
+two buttons offer the part again.
+
+**A parts-only claim closes itself** (`billing.close_when_parts_done`, run by the same hook, and by any Sales Invoice of a claim's parts):
+a claim that is Open or Work In Progress, has no open visit (a Task not Completed or Cancelled) and has at least one `Add` part,
+becomes **Closed** when every `Add` part is shipped, or, for an Item that is not a stock Item and so never ships, is on a submitted
+Sales Invoice that is not a return. It is saved as a person would close it in its form (with the system's rights), with
+`resolved_by` the user who submitted the shipment and a `resolution_details` that names it, so its Issue resolves (see "Service:
+the case screen"). A claim with an open visit waits: the visit closes it. `Remove` parts do not hold the claim open.
 
 **Where the cost of a free line goes.** A Delivery Note or Sales Invoice line that is `given_under_warranty` with rate 0 gets the Company's
 `warranty_expense_account` as its `expense_account` (`billing.set_warranty_expense_account`, a `validate` hook). The Delivery Note
@@ -2340,8 +2363,8 @@ changed.
   repair". The list is data; the one fixed thing is its `outcome` (Refund, Replace, Repair or Return), because the buttons act on it.
   `receive_unit` (on by default, for Refund and Replace) says whether the unit comes back: off, the customer is refunded or replaced
   without sending it in. `receipt_warehouse` is where a company-owned unit goes (empty: the Company's *Default Warehouse for Sales
-  Return*). `disabled` stops a type being picked on a new line. **Refund**, **Replace** and **Repair** are made once, on the first
-  migrate; rename, disable or delete them as you like and they are not made again. **Disable Repair** to turn repair send-ins off: RMA still
+  Return*). `disabled` stops a type being picked on a new line. **Refund**, **Replace**, **Repair** and **Return** (one per outcome) are made
+  once, on install or the first migrate that has them; rename, disable or delete them as you like and they are not made again. **Disable Repair** to turn repair send-ins off: RMA still
   works for the other outcomes.
 - **RMA** (submittable, `RMA-.YYYY.-`) has the customer, company, request date, `return_by`, the `issue` that started it, the return-from
   contact and address, the lines, and a read-only `status`. **Submit authorizes the return**: the number goes to the customer. A
@@ -2354,7 +2377,8 @@ changed.
   while the claim is open and the unit has not gone back (OCA's `rma_repair` rule).
 
 **Status** follows the lines: *Draft*, then *Authorized* on submit, *Partly Received* while some units are still to come in, *Received*,
-*Completed* when every line is done, *Cancelled*. A line is **done** when its last step is: Refund, the credit note is submitted; Replace,
+*Completed* when every line is done, *Cancelled*. An RMA that becomes Completed or Cancelled resolves its Issue when nothing else of the Issue is
+open (see "Service: the case screen"). A line is **done** when its last step is: Refund, the credit note is submitted; Replace,
 the replacement was delivered; Repair, the unit went back **and** its claim is Closed; Return, the unit went back. An RMA cannot be cancelled once
 a unit has moved or a document is still open: delete or cancel that first.
 
@@ -2423,10 +2447,13 @@ beyond one `validate` hook. `service.desk.apply.apply_service_desk` makes it on 
 changes nothing.
 
 **The Service Desk.** A public Workspace, `Service Desk`, with five Number Cards (Open cases, Past SLA, Open claims, Visits
-to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), seven shortcuts
-(Find a customer, Customer 360, New case, Warranty claims, Visit calendar, Installed base, RMAs) and two quick lists (My open cases, My
+to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), eight shortcuts
+(Find a customer, Customer 360, New case, Warranty claims, Visit calendar, Installed base, Plans to finish, RMAs) and two quick lists (My open cases, My
 visits: the ones assigned to the signed-in user). The roles `Support Team` and `Maintenance User` see it, and it is the
-Home Page of the role `Support Team`, so a person with that role lands on it after sign-in. It is the Workspace of Quality
+Home Page of the role `Support Team`, so a person with that role lands on it after sign-in. **Plans to finish** shows how many draft Warranty
+Coverages have no unit (a plan sold with no unit, or with more than one; see "Drafts" under "Service: warranty coverage")
+and opens that list, so a person adds the unit and submits each one. A site that made the Workspace before it came gets
+the shortcut, after Installed base, on its next migrate (`patches/add_plans_to_finish_shortcut.py`). It is the Workspace of Quality
 Management, not Hub ERP: Frappe opens a Workspace inside the sidebar of its module, and Hub ERP has none, so a Hub ERP
 Workspace would open under Accounts. Its Number Cards are of Hub ERP. A row for it sits at the top of the Quality sidebar,
 and Issue and Task are rows beside Warranty Claim (see "Where the screens are"). A company with the module map
@@ -2487,10 +2514,15 @@ tells the truth. No ERPNext field is hidden or changed.
   agent fills it when it opens the Issue. The form shows an **Open chat** button for it (a web address only; it opens in a new tab).
   The Issue's `validate` hook (`claims.check_conversation_url`) refuses a value that is not an http or https web address, such as
   `javascript:alert(1)`.
-- **The Issue closes with its work.** When a claim becomes Closed, and no other claim of its Issue is still open (not Closed and not
-  Cancelled), the Issue becomes **Resolved** (`claims.resolve_issue_of`), with an Info comment on the Issue that names the claim. ERPNext closes
-  a Resolved Issue itself after the days in Support Settings. It runs when a visit closes the claim and when a person sets the claim to Closed in its
-  form. An Issue that is already Resolved or Closed stays, and a Closed claim that is saved again without a new status does not resolve an Issue
+- **The Issue closes with its work.** When a claim becomes Closed or Cancelled or an RMA becomes Completed or Cancelled, and no other
+  work of its Issue is still open (no claim that is not Closed or Cancelled, no RMA past Draft that is not Completed or Cancelled), the
+  Issue becomes **Resolved**
+  (`claims.resolve_issue_of`, `claims.resolve_issue_of_rma`), with an Info comment on the Issue that names the claim or the RMA. So a
+  case solved by a refund or a replacement resolves too, and a repair sent in on an RMA resolves when the unit has gone back, not
+  when its claim closes. ERPNext closes
+  a Resolved Issue itself after the days in Support Settings. It runs when a visit closes the claim, when a person sets the claim to Closed or Cancelled in its
+  form, and when an RMA is cancelled. A Draft RMA is not open work, so deleting one leaves nothing to resolve. ERPNext's own **Maintenance Visit** writes the claim with no hooks, so its submit (`claims.on_maintenance_visit_submit`) asks
+  the same question for each claim it serves. An Issue that is already Resolved or Closed stays, and a Closed claim that is saved again without a new status does not resolve an Issue
   that someone reopened. The Issue is saved with the system's rights: the technician who completes a visit may not edit Issues.
 - **A person accepts their own claim or visit.** The review Workflows of Warranty Claim and Task allow self approval (see "Agent access"), so the
   Approve button works for the person who made the record. The agent has none of the roles that approve, so its drafts stay for a person.
@@ -2604,7 +2636,7 @@ the Customer form (**View > Customer 360**). A link may also say `?customer=<Cus
   **Machines**: each unit with one coverage chip (Covered, Partly covered, Out of warranty, Not covered, with the dates in its tooltip), chips for the
   open case, claim and RMA that name it, and one next step: **Make claim** for a unit with an open case and no claim, **Start RMA** for a unit with no
   open work. **History**: the Service History of the customer's units (`service/history.py`, so every source a company app adds shows too), their
-  cases that name no unit, and their RMAs, by day, newest first (the latest 40 events of the first 25 units).
+  cases that name no unit, and their RMAs with no line for one of those units (an RMA with one is in that unit's history), by day, newest first (the latest 40 events of the first 25 units).
 - **Steps open a draft; the page saves nothing.** Make claim is `claims.make_warranty_claim` and Start RMA is `rma.actions.make_rma`, the calls of the
   Create menu on the Issue and the Serial No, and the draft opens in its form. A step is offered only when the caller may create that document and, for
   Start RMA, may read the Issues, Claims and RMAs that would say the unit is busy.

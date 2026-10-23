@@ -8,7 +8,8 @@
 // Covered when the claim's Parts Covered is set.
 // A saved claim that is not Cancelled shows what it costs the warranty and what the customer pays under the parts, and
 // has Create > "Make Quotation", "Make Sales Order", "Make Sales Invoice" and "Receive removed parts" when each has
-// work to do (hub_erp.service.billing).
+// work to do (hub_erp.service.billing). A removed part in stock has "Scrap removed parts" and "Return removed parts to
+// supplier", which asks for the supplier.
 const COVERAGE_CHECKS = ["parts_covered", "labor_covered"];
 
 function lock_coverage_checks(frm) {
@@ -46,13 +47,33 @@ function show_billing(frm) {
 			make(__("Make Sales Order"), "make_sales_order");
 		}
 		if (summary.can_invoice) make(__("Make Sales Invoice"), "make_sales_invoice");
+		const call = (method, args) =>
+			frappe
+				.xcall(`hub_erp.service.billing.${method}`, { source_name: name, ...args })
+				.then((made) => frappe.set_route("Form", made[0].doctype, made[0].name));
 		if (summary.to_receive) {
+			frm.add_custom_button(__("Receive removed parts"), () => call("receive_removed_parts"), __("Create"));
+		}
+		if (summary.to_send_out) {
+			frm.add_custom_button(__("Scrap removed parts"), () => call("scrap_removed_parts"), __("Create"));
 			frm.add_custom_button(
-				__("Receive removed parts"),
+				__("Return removed parts to supplier"),
 				() =>
-					frappe
-						.xcall("hub_erp.service.billing.receive_removed_parts", { source_name: name })
-						.then((made) => frappe.set_route("Form", made[0].doctype, made[0].name)),
+					frappe.prompt(
+						[
+							{
+								fieldname: "supplier",
+								fieldtype: "Link",
+								options: "Supplier",
+								label: __("Supplier"),
+								reqd: 1,
+							},
+							{ fieldname: "supplier_rma_no", fieldtype: "Data", label: __("Supplier RMA No") },
+						],
+						(values) => call("return_removed_parts", values),
+						__("Return removed parts to supplier"),
+						__("Make Purchase Return")
+					),
 				__("Create")
 			);
 		}

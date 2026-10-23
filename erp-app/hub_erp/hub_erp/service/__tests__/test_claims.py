@@ -191,19 +191,126 @@ def test_an_issue_with_another_open_claim_stays_open(site):
 	site.issue.save.assert_not_called()
 
 
-def test_the_other_claims_that_count_are_the_ones_not_closed_or_cancelled(site):
+def test_the_open_work_that_counts_is_another_claim_not_closed_or_cancelled_and_an_rma_not_completed_or_cancelled(
+	site,
+):
 	claim_row(site)
 	module.resolve_issue_of("WC-1")
-	site.frappe.db.exists.assert_called_once_with(
-		"Warranty Claim",
-		{"issue": "ISS-1", "name": ("!=", "WC-1"), "status": ("not in", ("Closed", "Cancelled"))},
+	assert [call.args for call in site.frappe.db.exists.call_args_list] == [
+		(
+			"Warranty Claim",
+			{"issue": "ISS-1", "name": ("!=", "WC-1"), "status": ("not in", ("Closed", "Cancelled"))},
+		),
+		("RMA", {"issue": "ISS-1", "status": ("not in", ("Draft", "Completed", "Cancelled"))}),
+	]
+
+
+def test_an_issue_with_an_open_rma_stays_open_when_its_last_claim_closes(site):
+	claim_row(site)
+	site.frappe.db.exists.side_effect = lambda doctype, _filters: "RMA-1" if doctype == "RMA" else None
+	module.resolve_issue_of("WC-1")
+	site.issue.save.assert_not_called()
+
+
+def rma_row(site, issue="ISS-1", other_open=None, issue_status="Open"):
+	"""The RMA `RMA-1` of the Issue, the other open work of the Issue (or none), and the Issue."""
+	site.frappe.db.get_value.return_value = issue
+	site.frappe.db.exists.return_value = other_open
+	site.issue = issue_doc(issue_status)
+	site.frappe.get_doc.return_value = site.issue
+
+
+def test_the_last_rma_to_complete_resolves_its_issue_and_says_why(site):
+	rma_row(site)
+	module.resolve_issue_of_rma("RMA-1")
+	assert site.issue.status == "Resolved"
+	assert site.issue.flags.ignore_permissions is True
+	assert "RMA-1" in site.issue.add_comment.call_args.args[1]
+	assert site.frappe.db.exists.call_args_list[1].args == (
+		"RMA",
+		{
+			"issue": "ISS-1",
+			"name": ("!=", "RMA-1"),
+			"status": ("not in", ("Draft", "Completed", "Cancelled")),
+		},
 	)
 
 
-@pytest.mark.parametrize("status", ["Open", "Work In Progress", "Cancelled"])
-def test_a_claim_that_is_not_closed_leaves_its_issue_alone(site, status):
+def test_an_rma_whose_issue_has_an_open_claim_leaves_the_issue_open(site):
+	rma_row(site, other_open="WC-1")
+	module.resolve_issue_of_rma("RMA-1")
+	site.issue.save.assert_not_called()
+
+
+def test_an_rma_with_no_issue_has_nothing_to_resolve(site):
+	rma_row(site, issue=None)
+	module.resolve_issue_of_rma("RMA-1")
+	site.frappe.get_doc.assert_not_called()
+
+
+@pytest.mark.parametrize("status", ["Open", "Work In Progress"])
+def test_a_claim_that_is_not_closed_or_cancelled_leaves_its_issue_alone(site, status):
 	claim_row(site, status=status)
 	module.resolve_issue_of("WC-1")
+	site.issue.save.assert_not_called()
+
+
+def matches(row, filters):
+	for field, wanted in filters.items():
+		if isinstance(wanted, tuple):
+			operator, value = wanted
+			if (operator == "!=" and row[field] == value) or (operator == "not in" and row[field] in value):
+				return False
+		elif row[field] != wanted:
+			return False
+	return True
+
+
+def issue_work(site, claims, rmas, closing=None):
+	"""ISS-1 with the claims and RMAs (name to status) the database has; `closing` is the claim the hook reads."""
+	rows = {"Warranty Claim": claims, "RMA": rmas}
+	site.frappe.db.exists.side_effect = lambda doctype, filters: next(
+		(
+			name
+			for name, status in rows[doctype].items()
+			if matches({"issue": "ISS-1", "name": name, "status": status}, filters)
+		),
+		None,
+	)
+	site.frappe.db.get_value.return_value = ("ISS-1", claims.get(closing)) if closing else "ISS-1"
+	site.issue = issue_doc()
+	site.frappe.get_doc.return_value = site.issue
+
+
+def test_closing_the_last_claim_resolves_an_issue_whose_only_rma_is_a_draft(site):
+	issue_work(site, claims={"WC-1": "Closed"}, rmas={"RMA-1": "Draft"}, closing="WC-1")
+	module.resolve_issue_of("WC-1")
+	assert site.issue.status == "Resolved"
+
+
+def test_closing_the_last_claim_leaves_the_issue_open_while_a_submitted_rma_is_open(site):
+	issue_work(site, claims={"WC-1": "Closed"}, rmas={"RMA-1": "Authorized"}, closing="WC-1")
+	module.resolve_issue_of("WC-1")
+	site.issue.save.assert_not_called()
+
+
+def test_cancelling_the_last_open_rma_resolves_its_issue(site):
+	issue_work(site, claims={"WC-1": "Closed"}, rmas={"RMA-1": "Cancelled"})
+	module.resolve_issue_of_rma("RMA-1", "Cancelled")
+	assert site.issue.status == "Resolved"
+	assert "RMA-1" in site.issue.add_comment.call_args.args[1]
+
+
+def test_cancelling_the_last_open_claim_resolves_its_issue(site):
+	issue_work(site, claims={"WC-1": "Closed", "WC-2": "Cancelled"}, rmas={}, closing="WC-2")
+	module.resolve_issue_of("WC-2")
+	assert site.issue.status == "Resolved"
+	assert "WC-2" in site.issue.add_comment.call_args.args[1]
+
+
+def test_cancelling_a_claim_leaves_the_issue_open_while_other_work_is_open(site):
+	issue_work(site, claims={"WC-1": "Open", "WC-2": "Cancelled"}, rmas={}, closing="WC-2")
+	module.resolve_issue_of("WC-2")
 	site.issue.save.assert_not_called()
 
 
@@ -219,3 +326,33 @@ def test_an_issue_that_is_already_done_is_not_saved_again(site, status):
 	module.resolve_issue_of("WC-1")
 	site.issue.save.assert_not_called()
 	assert site.issue.status == status
+
+
+class Row(dict):
+	__getattr__ = dict.get
+
+
+def visit(*purposes):
+	return Row(purposes=list(purposes))
+
+
+def purpose(doctype, name):
+	return Row(prevdoc_doctype=doctype, prevdoc_docname=name)
+
+
+def test_a_maintenance_visit_resolves_the_issue_of_each_claim_it_serves():
+	with mock.patch.object(module, "resolve_issue_of") as resolve:
+		module.on_maintenance_visit_submit(
+			visit(
+				purpose("Warranty Claim", "WC-1"),
+				purpose("Sales Order", "SO-1"),
+				purpose("Warranty Claim", "WC-2"),
+			)
+		)
+	assert [call.args[0] for call in resolve.call_args_list] == ["WC-1", "WC-2"]
+
+
+def test_a_maintenance_visit_with_no_claim_resolves_nothing():
+	with mock.patch.object(module, "resolve_issue_of") as resolve:
+		module.on_maintenance_visit_submit(visit(purpose(None, None)))
+	resolve.assert_not_called()

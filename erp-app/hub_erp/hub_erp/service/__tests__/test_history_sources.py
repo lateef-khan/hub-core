@@ -112,6 +112,8 @@ def test_a_source_the_user_may_not_read_gives_nothing(site):
 	assert module.coverage("SN-1") == []
 	assert module.maintenance_visits("SN-1") == []
 	assert module.issues("SN-1") == []
+	assert module.rmas("SN-1") == []
+	assert module.visits("SN-1") == []
 
 
 def test_a_warranty_claim_event_carries_its_status_and_a_short_complaint(site):
@@ -156,3 +158,45 @@ def test_issues_are_read_only_once_the_issue_has_a_serial_no_field(site):
 	assert [e.name for e in module.issues("SN-1")] == ["ISS-1"]
 	site.meta_has_serial = False
 	assert module.issues("SN-1") == []
+
+
+def test_an_rma_event_says_the_unit_came_back_or_went_out_to_replace_another(site):
+	site.rows["RMA Item"] = [
+		Row(parent="RMA-1", serial_no="SN-1", rma_type="Repair"),
+		Row(parent="RMA-2", serial_no="SN-0", rma_type="Replace"),
+	]
+	site.rows["RMA"] = [
+		Row(name="RMA-1", posting_date=date(2026, 3, 1), status="Completed"),
+		Row(name="RMA-2", posting_date=date(2026, 7, 1), status="Authorized"),
+	]
+	assert [(e.when, e.kind, e.name, e.status, e.detail) for e in module.rmas("SN-1")] == [
+		(date(2026, 3, 1), "RMA", "RMA-1", "Completed", "Repair"),
+		(date(2026, 7, 1), "RMA", "RMA-2", "Authorized", "Replaces SN-0"),
+	]
+
+
+def test_a_unit_no_rma_names_has_no_rma_events(site):
+	assert module.rmas("SN-1") == []
+	site.frappe.get_list.assert_not_called()
+
+
+def test_a_visit_event_is_on_the_day_it_was_done_else_the_day_it_was_planned(site):
+	site.rows["Task"] = [
+		Row(name="TASK-1", subject="Visit for SER-WRN-1", status="Completed", completion_status="Fully Completed",
+			completed_on=date(2026, 6, 3), exp_start_date=date(2026, 6, 1), work_done="Replaced belt"),
+		Row(name="TASK-2", subject="Yearly check", status="Open", completion_status=None,
+			completed_on=None, exp_start_date=date(2026, 9, 1), work_done=None),
+	]  # fmt: skip
+	assert [(e.when, e.kind, e.name, e.status, e.detail) for e in module.visits("SN-1")] == [
+		(date(2026, 6, 3), "Visit", "TASK-1", "Fully Completed", "Replaced belt"),
+		(date(2026, 9, 1), "Visit", "TASK-2", "Open", "Yearly check"),
+	]
+
+
+def test_visits_are_read_only_once_the_task_has_a_serial_no_field(site):
+	site.rows["Task"] = [
+		Row(name="TASK-1", subject="Visit", status="Open", creation=datetime(2026, 6, 1, 9, 0))
+	]
+	assert [e.name for e in module.visits("SN-1")] == ["TASK-1"]
+	site.meta_has_serial = False
+	assert module.visits("SN-1") == []

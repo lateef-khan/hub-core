@@ -10,6 +10,7 @@ instead of saving old values over the new ones.
 
 import frappe
 
+from hub_erp.service import claims
 from hub_erp.service.rma import rule
 
 SOURCES = ("Delivery Note", "Sales Invoice")
@@ -78,12 +79,15 @@ def record(line, values: dict, note: str) -> None:
 
 
 def refresh(rma_name: str, note: str | None = None) -> None:
-	"""Works out the status of the RMA from its lines and saves it when it changed."""
+	"""Works out the status of the RMA from its lines and saves it when it changed. An RMA that has just become
+	Completed may resolve its Issue (`claims.resolve_issue_of_rma`)."""
 	doc = frappe.get_doc(RMA, rma_name)
 	status = status_for(doc)
 	frappe.db.set_value(RMA, rma_name, "status", status)
 	if note:
 		doc.add_comment("Info", note)
+	if status == rule.COMPLETED and doc.status != rule.COMPLETED:
+		claims.resolve_issue_of_rma(rma_name)
 
 
 def outcome_of(line) -> str:

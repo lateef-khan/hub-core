@@ -24,17 +24,19 @@ def execute():
 		return
 	row = next(row for row in SHORTCUTS if row["link_to"] == CUSTOMER_360)
 	workspace.append("shortcuts", row)
-	workspace.content = json.dumps(with_block(json.loads(workspace.content or "[]"), row["label"]))
+	workspace.content = json.dumps(
+		with_block(json.loads(workspace.content or "[]"), row["label"], AFTER, "shortcut-customer-360")
+	)
 	workspace.save(ignore_permissions=True)
 
 
-def with_block(blocks: list[dict], label: str) -> list[dict]:
-	"""The layout with a shortcut block for `label` after the block of "Find a customer"; unchanged when the layout has no
-	such block, since the company arranged it by hand."""
+def with_block(blocks: list[dict], label: str, after: str, block_id: str) -> list[dict]:
+	"""The layout with a shortcut block `block_id` for `label` after the shortcut block of `after`; unchanged when the
+	layout has no such block, since the company arranged it by hand."""
 	for index, block in enumerate(blocks):
-		if block.get("type") == "shortcut" and block["data"].get("shortcut_name") == AFTER:
+		if block.get("type") == "shortcut" and block["data"].get("shortcut_name") == after:
 			new = {
-				"id": "shortcut-customer-360",
+				"id": block_id,
 				"type": "shortcut",
 				"data": {**block["data"], "shortcut_name": label},
 			}

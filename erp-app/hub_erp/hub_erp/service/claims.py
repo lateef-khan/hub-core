@@ -8,8 +8,11 @@
   and `labor_covered` (`fill_coverage`). They are the person's to change after that, as Odoo's
   `under_warranty` is. The browser shows the same answer as soon as the unit is typed, and keeps the checks
   read-only until that answer is saved (`warranty_claim.js`).
-- The last claim of an Issue to be Closed resolves the Issue (`resolve_issue_of`), so the case does not stay open
-  after the work is done.
+- The Issue is Resolved when its last open work is over: the last of its claims is Closed or Cancelled
+  (`resolve_issue_of`), or the last of its RMAs is Completed or Cancelled (`resolve_issue_of_rma`), so the case does
+  not stay open after the work is done. A Draft RMA is not open work.
+  ERPNext's own Maintenance Visit closes a claim with no hooks, so its submit asks the same question afterwards
+  (`on_maintenance_visit_submit`).
 - An Issue's Conversation (`conversation_url`) is an http or https web address (`check_conversation_url`).
 """
 
@@ -24,9 +27,12 @@ from hub_erp.service.types.coverage_answer import CoverageAnswer
 
 ISSUE = "Issue"
 WARRANTY_CLAIM = "Warranty Claim"
+RMA = "RMA"
 CLOSED = "Closed"
 CANCELLED = "Cancelled"
 RESOLVED = "Resolved"
+# The statuses of an RMA that is not open work: not started, or over (`rma/rule.py`).
+RMA_NOT_OPEN = ("Draft", "Completed", "Cancelled")
 
 
 @frappe.whitelist()
@@ -113,22 +119,41 @@ def make_warranty_claim(source_name: str, target_doc=None):
 
 def resolve_issue_of(claim, method=None) -> None:
 	"""The `on_update` hook of Warranty Claim, and the call a visit makes when it closes the claim: when this claim
-	is Closed and no other claim of its Issue is still open, the Issue becomes Resolved. ERPNext then closes a
-	Resolved Issue by itself after the days in Support Settings. An Issue that is already Resolved or Closed stays.
+	is Closed or Cancelled, its Issue may be Resolved (`resolve_issue`).
 
 	`claim` is the document, or its name when the claim was closed straight in the database. A document that did
 	not just change its status is left alone, so reopening an Issue by hand is not undone by the next edit of a
-	Closed claim. The Issue is saved with the system's rights, since the person who closes the claim may not edit
-	Issues."""
+	Closed claim."""
 	if not isinstance(claim, str) and not claim.has_value_changed("status"):
 		return
 	name = claim if isinstance(claim, str) else claim.name
 	issue_name, status = frappe.db.get_value(WARRANTY_CLAIM, name, ["issue", "status"])
-	if not issue_name or status != CLOSED:
+	if not issue_name or status not in (CLOSED, CANCELLED):
 		return
-	if frappe.db.exists(
-		WARRANTY_CLAIM, {"issue": issue_name, "name": ("!=", name), "status": ("not in", (CLOSED, CANCELLED))}
-	):
+	resolve_issue(
+		issue_name,
+		WARRANTY_CLAIM,
+		name,
+		_("Resolved: its last Warranty Claim, {0}, is {1}.").format(name, _(status)),
+	)
+
+
+def resolve_issue_of_rma(rma_name: str, status: str = "Completed") -> None:
+	"""The call an RMA makes when it becomes Completed (`rma/lines.refresh`) or Cancelled (its `on_cancel`): its Issue
+	may be Resolved."""
+	issue_name = frappe.db.get_value(RMA, rma_name, "issue")
+	if issue_name:
+		resolve_issue(
+			issue_name, RMA, rma_name, _("Resolved: its last RMA, {0}, is {1}.").format(rma_name, _(status))
+		)
+
+
+def resolve_issue(issue_name: str, doctype: str, name: str, note: str) -> None:
+	"""The Issue becomes Resolved when no work of it other than `name` is still open: no Warranty Claim that is not
+	Closed or Cancelled, and no RMA past Draft that is not Completed or Cancelled. ERPNext then closes a Resolved Issue by itself
+	after the days in Support Settings. An Issue that is already Resolved or Closed stays. The Issue is saved with the
+	system's rights, since the person who finishes the work may not edit Issues."""
+	if has_open_work(issue_name, doctype, name):
 		return
 	issue = frappe.get_doc(ISSUE, issue_name)
 	if issue.status in (RESOLVED, CLOSED):
@@ -136,7 +161,35 @@ def resolve_issue_of(claim, method=None) -> None:
 	issue.status = RESOLVED
 	issue.flags.ignore_permissions = True
 	issue.save()
-	issue.add_comment("Info", _("Resolved: its last Warranty Claim, {0}, is Closed.").format(name))
+	issue.add_comment("Info", note)
+
+
+def has_open_work(issue_name: str, doctype: str, name: str) -> bool:
+	"""Whether the Issue has a claim or an RMA, other than `name` of `doctype`, whose work is not over."""
+	others = {"name": ("!=", name)}
+	return bool(
+		frappe.db.exists(
+			WARRANTY_CLAIM,
+			{
+				"issue": issue_name,
+				**(others if doctype == WARRANTY_CLAIM else {}),
+				"status": ("not in", (CLOSED, CANCELLED)),
+			},
+		)
+		or frappe.db.exists(
+			RMA,
+			{"issue": issue_name, **(others if doctype == RMA else {}), "status": ("not in", RMA_NOT_OPEN)},
+		)
+	)
+
+
+def on_maintenance_visit_submit(doc, method=None) -> None:
+	"""The `on_submit` hook of Maintenance Visit. ERPNext's visit writes its result to each Warranty Claim it serves
+	with `db_update`, which runs no hook of the claim, so a claim it closed would leave its Issue open. This runs after
+	that write and resolves the Issue of each claim it closed, as a Task visit does."""
+	for purpose in doc.get("purposes") or []:
+		if purpose.get("prevdoc_doctype") == WARRANTY_CLAIM and purpose.get("prevdoc_docname"):
+			resolve_issue_of(purpose.prevdoc_docname)
 
 
 def issue_dashboard(data):

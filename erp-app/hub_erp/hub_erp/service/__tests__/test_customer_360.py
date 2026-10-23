@@ -247,6 +247,29 @@ def test_the_history_has_the_cases_without_a_unit_and_the_returns_with_no_unit_t
 	]
 
 
+def test_the_history_leaves_out_a_return_that_the_history_of_a_shown_unit_has(site):
+	site.customer_summary.summary_of.return_value = summary(units=[unit(E35)])
+	site.lists["RMA"] = [
+		SimpleNamespace(name="RMA-1", posting_date=date(2026, 10, 1), status="Draft"),
+		SimpleNamespace(name="RMA-2", posting_date=date(2026, 9, 1), status="Draft"),
+	]
+	site.frappe.get_all.return_value = [
+		SimpleNamespace(parent="RMA-1", serial_no=E35, replacement_serial_no=None),
+		SimpleNamespace(parent="RMA-2", serial_no="SN-SOLD-ON", replacement_serial_no=None),
+	]
+	rows = module.get("Jane Alvarez")["history"]
+	assert [(row["name"], row["serial_no"]) for row in rows] == [("RMA-2", None)]
+
+
+def test_the_history_leaves_out_a_return_whose_replacement_is_a_shown_unit(site):
+	site.customer_summary.summary_of.return_value = summary(units=[unit(E35)])
+	site.lists["RMA"] = [SimpleNamespace(name="RMA-1", posting_date=date(2026, 10, 1), status="Completed")]
+	site.frappe.get_all.return_value = [
+		SimpleNamespace(parent="RMA-1", serial_no="SN-OLD", replacement_serial_no=E35)
+	]
+	assert module.get("Jane Alvarez")["history"] == []
+
+
 def test_the_history_is_cut_to_the_latest_events_and_to_the_first_units(site):
 	units = [unit(f"U-{n}") for n in range(module.HISTORY_UNITS + 5)]
 	site.customer_summary.summary_of.return_value = summary(units=units)

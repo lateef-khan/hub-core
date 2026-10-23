@@ -107,8 +107,13 @@ doc_events = {
 		"on_submit": [
 			"hub_erp.service.rma.events.on_delivery_note_submit",
 			"hub_erp.service.sales.on_delivery_note_submit",
+			"hub_erp.service.billing.on_shipment_submit",
 		],
-		"on_cancel": ["hub_erp.service.sales.on_cancel", "hub_erp.service.rma.events.forget"],
+		"on_cancel": [
+			"hub_erp.service.sales.on_cancel",
+			"hub_erp.service.rma.events.forget",
+			"hub_erp.service.billing.on_shipment_gone",
+		],
 		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Sales Invoice": {
@@ -119,8 +124,13 @@ doc_events = {
 		"on_submit": [
 			"hub_erp.service.sales.on_sales_invoice_submit",
 			"hub_erp.service.rma.events.on_sales_invoice_submit",
+			"hub_erp.service.billing.on_shipment_submit",
 		],
-		"on_cancel": ["hub_erp.service.sales.on_cancel", "hub_erp.service.rma.events.forget"],
+		"on_cancel": [
+			"hub_erp.service.sales.on_cancel",
+			"hub_erp.service.rma.events.forget",
+			"hub_erp.service.billing.on_shipment_gone",
+		],
 		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Stock Entry": {
@@ -129,8 +139,8 @@ doc_events = {
 		"on_trash": ["hub_erp.service.billing.on_entry_gone", "hub_erp.service.rma.events.forget"],
 	},
 	"Purchase Receipt": {
-		"on_cancel": "hub_erp.service.rma.events.forget",
-		"on_trash": "hub_erp.service.rma.events.forget",
+		"on_cancel": ["hub_erp.service.rma.events.forget", "hub_erp.service.billing.on_sent_out_gone"],
+		"on_trash": ["hub_erp.service.rma.events.forget", "hub_erp.service.billing.on_sent_out_gone"],
 	},
 	"Stock Ledger Entry": {"on_submit": "hub_erp.service.stock.restamp_moved_serials"},
 	"Issue": {"validate": "hub_erp.service.claims.check_conversation_url"},
@@ -147,6 +157,8 @@ doc_events = {
 		],
 		"on_trash": "hub_erp.service.rma.events.forget",
 	},
+	# ERPNext's own visit closes a claim with no hooks; this resolves its Issue afterwards (service/claims.py).
+	"Maintenance Visit": {"on_submit": "hub_erp.service.claims.on_maintenance_visit_submit"},
 	"Installation Note": {
 		"on_submit": "hub_erp.service.installation.on_installation_note_submit",
 		"on_cancel": "hub_erp.service.installation.on_installation_note_cancel",
@@ -270,10 +282,12 @@ after_migrate = [
 # made by the `after_install` and `after_migrate` hooks above.
 
 # Parts and billing (service/billing.py): the Warranty Claim form has Create > "Make Quotation", "Make Sales Order",
-# "Make Sales Invoice" and "Receive removed parts", and a totals line under its parts (`doctype_js` above). A saved Sales Order of a
-# claim tells the claim and its part rows (`doc_events` above); a Delivery Note or Sales Invoice line that is free under the warranty
-# posts its cost to the Company's Warranty Expense Account (`validate` above); a cancelled or deleted Stock Entry gives the part
-# back. The custom fields are made by the `after_install` and `after_migrate` hooks above.
+# "Make Sales Invoice", "Receive removed parts", and "Scrap removed parts" and "Return removed parts to supplier" for a removed part
+# in stock, and a totals line under its parts (`doctype_js` above). A saved Sales Order of a
+# claim tells the claim and its part rows (`doc_events` above), and so does the Delivery Note (or stock-moving Sales Invoice) that
+# ships the last of a part's line (and a claim of parts only closes when the last one goes out); a Delivery Note or Sales Invoice line that is free under the warranty
+# posts its cost to the Company's Warranty Expense Account (`validate` above); a cancelled or deleted Stock Entry, or Purchase Receipt
+# return, gives the part back. The custom fields are made by the `after_install` and `after_migrate` hooks above.
 
 # A retiring part is an Item with Allow Purchase off (retiring/). The Item `validate` hook above warns when
 # Purchase Orders for it are still open. The Sales Order `validate` hook refuses a line beyond the part's
@@ -334,13 +348,15 @@ on_session_creation = ["hub_erp.shop.guest.claim.claim_guest_orders"]
 # installed (`doc_events` above); a stock movement that takes the unit from that customer clears it again. The
 # Script Reports "Installed Base" (a customer's units) and "Service History" (one unit's events) read them. The
 # Service History asks every function under `hub_erp_service_history`: these are the events ERPNext and this app have today. A
-# later part of the service side, or a company app, adds its own function to the list.
+# company app adds its own function to the list.
 hub_erp_service_history = [
 	"hub_erp.service.history_sources.stock_moves",
 	"hub_erp.service.history_sources.coverage",
 	"hub_erp.service.history_sources.installation",
 	"hub_erp.service.history_sources.issues",
+	"hub_erp.service.history_sources.rmas",
 	"hub_erp.service.history_sources.warranty_claims",
+	"hub_erp.service.history_sources.visits",
 	"hub_erp.service.history_sources.maintenance_visits",
 ]
 

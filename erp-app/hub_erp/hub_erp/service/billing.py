@@ -12,11 +12,20 @@ made from the claim's part rows and its visits' time.
   the part rows it took in (`on_entry_gone`).
 - A free line's cost goes to the Company's Warranty Expense Account on the Delivery Note and the Sales Invoice
   (`set_warranty_expense_account`), so the cost of covered parts is on its own account.
+- A submitted Delivery Note, or Sales Invoice that updates stock, that ships the last of a part row's order line
+  writes itself on the row (`on_shipment_submit`); cancelling a shipment of the line takes it off again when the line
+  is no longer all shipped (`on_shipment_gone`).
+- A claim whose work is only parts closes itself when the last of them has gone out and no visit of it is open
+  (`close_when_parts_done`), so its Issue resolves as it does when a visit closes the claim.
 - "Make Sales Invoice" (`make_sales_invoice`) bills what the Sales Orders of the claim still have unbilled, and
   adds the billable, unbilled time of its visits' submitted Timesheets: the Sales Invoice's own `timesheets` table
   and one labor line of the Labor Item in Support Settings. ERPNext marks the Timesheets Billed when it is submitted.
 - "Receive removed parts" (`receive_removed_parts`) makes one draft Stock Entry that takes each Remove part into the
   row's warehouse, else the Defective Parts Warehouse, at zero value.
+- A removed part in stock then has a next step: "Scrap removed parts" (`scrap_removed_parts`), one draft Stock Entry
+  that takes it out of that warehouse, or "Return removed parts to supplier" (`return_removed_parts`), one draft
+  Purchase Receipt return to the supplier a person names. The draft's name is written on each row (`sent_out_name`),
+  and cancelling or deleting it takes the name off again (`on_sent_out_gone`).
 - `billing_summary` is what the form shows under the parts: what the claim costs the warranty and what the customer
   pays, and which buttons have work to do.
 
@@ -25,7 +34,7 @@ Nothing here submits: a person has the final say (an AI agent may press these bu
 
 import frappe
 from frappe import _
-from frappe.utils import flt, nowdate
+from frappe.utils import flt, now_datetime, nowdate
 
 from hub_erp.service import billing_rule as rule
 from hub_erp.service.billing_rule import PricedPart
@@ -37,11 +46,17 @@ PART = "Warranty Claim Part"
 QUOTATION = "Quotation"
 SALES_ORDER = "Sales Order"
 SALES_INVOICE = "Sales Invoice"
+DELIVERY_NOTE = "Delivery Note"
 STOCK_ENTRY = "Stock Entry"
 TASK = "Task"
 TIME_ROW = "Timesheet Detail"
 MATERIAL_RECEIPT = "Material Receipt"
+MATERIAL_ISSUE = "Material Issue"
+PURCHASE_RECEIPT = "Purchase Receipt"
 CANCELLED = "Cancelled"
+CLOSED = "Closed"
+COMPLETED = "Completed"
+OPEN_CLAIM = ("Open", "Work In Progress")
 # A Quotation in one of these states no longer holds its parts.
 LOST_QUOTATION = ("Lost", "Expired")
 
@@ -108,13 +123,7 @@ def receive_removed_parts(source_name: str) -> list[dict]:
 		}
 	)
 	for row in picked:
-		warehouse = row.warehouse or _setting("defective_parts_warehouse")
-		if not warehouse:
-			frappe.throw(
-				_(
-					"Row {0}: name a Warehouse, or set the Defective Parts Warehouse in Support Settings."
-				).format(row.idx)
-			)
+		warehouse = _removed_part_warehouse(row)
 		if not frappe.db.get_value("Item", row.item_code, "is_stock_item"):
 			frappe.throw(
 				_("Row {0}: {1} is not a stock Item, so it cannot be put into stock.").format(
@@ -140,6 +149,101 @@ def receive_removed_parts(source_name: str) -> list[dict]:
 
 
 @frappe.whitelist()
+def scrap_removed_parts(source_name: str) -> list[dict]:
+	"""One draft Stock Entry that takes the removed parts of the claim that are in stock out of it, as scrap, and writes
+	its name on each row."""
+	claim = _claim(source_name, STOCK_ENTRY)
+	picked = _parts_to_send_out(claim)
+	entry = frappe.new_doc(STOCK_ENTRY)
+	entry.update(
+		{
+			"stock_entry_type": MATERIAL_ISSUE,
+			"purpose": MATERIAL_ISSUE,
+			"company": claim.company,
+			"remarks": _("Faulty parts of {0}, scrapped.").format(claim.name),
+		}
+	)
+	for row in picked:
+		line = {
+			"item_code": row.item_code,
+			"qty": row.qty,
+			"s_warehouse": _removed_part_warehouse(row),
+			"allow_zero_valuation_rate": 1,
+		}
+		if row.serial_no:
+			line.update({"use_serial_batch_fields": 1, "serial_no": row.serial_no})
+		entry.append("items", line)
+	entry.insert()
+	return _sent_out(claim, picked, entry, _("Stock Entry {0} scraps the removed parts."))
+
+
+@frappe.whitelist()
+def return_removed_parts(source_name: str, supplier: str, supplier_rma_no: str | None = None) -> list[dict]:
+	"""One draft Purchase Receipt return that sends the removed parts of the claim that are in stock back to `supplier`,
+	at zero value, and writes its name on each row. It is against no receipt: the faulty part came out of a customer's
+	unit, not off a purchase. `supplier_rma_no` is the supplier's own number for the return."""
+	claim = _claim(source_name, PURCHASE_RECEIPT)
+	picked = _parts_to_send_out(claim)
+	receipt = frappe.new_doc(PURCHASE_RECEIPT)
+	receipt.update(
+		{
+			"is_return": 1,
+			"supplier": supplier,
+			"company": claim.company,
+			"supplier_rma_no": supplier_rma_no,
+			# The part is in stock at zero value: no price list or pricing rule gives it a price.
+			"ignore_pricing_rule": 1,
+			"remarks": _("Faulty parts of {0}, back to the supplier.").format(claim.name),
+		}
+	)
+	for row in picked:
+		line = {
+			"item_code": row.item_code,
+			"qty": -flt(row.qty),
+			"received_qty": -flt(row.qty),
+			"warehouse": _removed_part_warehouse(row),
+			"price_list_rate": 0,
+			"rate": 0,
+			"allow_zero_valuation_rate": 1,
+		}
+		if row.serial_no:
+			line.update({"use_serial_batch_fields": 1, "serial_no": row.serial_no})
+		receipt.append("items", line)
+	receipt.run_method("set_missing_values")
+	receipt.insert()
+	return _sent_out(
+		claim, picked, receipt, _("Purchase Receipt {0} sends the removed parts back to the supplier.")
+	)
+
+
+def _parts_to_send_out(claim) -> list:
+	picked = rule.to_send_out(claim.parts, _in_stock(claim), _gone_out(claim))
+	if not picked:
+		frappe.throw(_("{0} has no removed part in stock to scrap or send back.").format(claim.name))
+	return picked
+
+
+def _removed_part_warehouse(row) -> str:
+	"""Where "Receive removed parts" put the part: the row's warehouse, else the Defective Parts Warehouse."""
+	warehouse = row.warehouse or _setting("defective_parts_warehouse")
+	if not warehouse:
+		frappe.throw(
+			_("Row {0}: name a Warehouse, or set the Defective Parts Warehouse in Support Settings.").format(
+				row.idx
+			)
+		)
+	return warehouse
+
+
+def _sent_out(claim, picked: list, doc, note: str) -> list[dict]:
+	for row in picked:
+		frappe.db.set_value(PART, row.name, {"sent_out_doctype": doc.doctype, "sent_out_name": doc.name})
+	_touch(claim.name)
+	claim.add_comment("Info", note.format(doc.name))
+	return [{"doctype": doc.doctype, "name": doc.name}]
+
+
+@frappe.whitelist()
 def billing_summary(source_name: str) -> dict:
 	"""What the claim costs the warranty and what the customer pays, in the company's currency, and which buttons
 	have work to do. The parts are priced the way the Sales Order will price them."""
@@ -156,6 +260,7 @@ def billing_summary(source_name: str) -> dict:
 		"currency": frappe.get_cached_value("Company", claim.company, "default_currency"),
 		"to_order": len(rule.to_order(claim.parts, _held(claim))),
 		"to_receive": len(rule.to_receive(claim.parts, _received(claim))),
+		"to_send_out": len(rule.to_send_out(claim.parts, _in_stock(claim), _gone_out(claim))),
 		"can_invoice": bool(_orders_to_bill(claim.name) or _time_rows(claim.name, unbilled_only=True)),
 	}
 
@@ -173,9 +278,133 @@ def on_order_gone(doc, method=None) -> None:
 
 
 def on_entry_gone(doc, method=None) -> None:
-	"""The `on_cancel` and `on_trash` hook of Stock Entry: a claim's part rows forget the entry that took them in. (On
-	delete this runs before Frappe looks for what still links to the entry.)"""
+	"""The `on_cancel` and `on_trash` hook of Stock Entry: a claim's part rows forget the entry that took them in, or
+	that scraps them. (On delete this runs before Frappe looks for what still links to the entry.)"""
 	frappe.db.set_value(PART, {"stock_entry": doc.name}, "stock_entry", None, update_modified=False)
+	on_sent_out_gone(doc)
+
+
+def on_sent_out_gone(doc, method=None) -> None:
+	"""The `on_cancel` and `on_trash` hook of Purchase Receipt (and part of Stock Entry's): a claim's part rows forget the
+	scrap or the supplier return that took them out, so the buttons offer them again."""
+	frappe.db.set_value(
+		PART,
+		{"sent_out_doctype": doc.doctype, "sent_out_name": doc.name},
+		{"sent_out_doctype": None, "sent_out_name": None},
+		update_modified=False,
+	)
+
+
+def on_shipment_submit(doc, method=None) -> None:
+	"""The `on_submit` hook of Delivery Note and Sales Invoice: each part row whose order line is now all delivered
+	names this document as the one that shipped it. ERPNext has counted the delivery on the Sales Order line by now
+	(the document's own `on_submit` runs before its hooks). A return, and an invoice that moves no stock, ship nothing.
+	Then each claim of those rows may close (`close_when_parts_done`): an invoice that moves no stock can finish a claim
+	whose parts are not stock Items."""
+	if doc.get("is_return"):
+		return
+	parts = parts_of(doc)
+	if ships(doc):
+		for part in parts:
+			if rule.is_shipped(*ordered_and_delivered(part)):
+				frappe.db.set_value(
+					PART,
+					part,
+					{"delivery_doctype": doc.doctype, "delivery_name": doc.name},
+					update_modified=False,
+				)
+	for claim in dict.fromkeys(frappe.db.get_value(PART, part, "parent") for part in parts):
+		if claim:
+			close_when_parts_done(claim, doc)
+
+
+def close_when_parts_done(claim_name: str, doc) -> None:
+	"""Closes a claim that is Open or Work In Progress, has no open visit, and whose `Add` parts are all done
+	(`rule.parts_done`): shipped, or, for an Item that is not kept in stock, on a submitted Sales Invoice. The claim is
+	saved as a person would close it in its form, with the system's rights, so its hooks resolve its Issue and finish an
+	RMA's repair line. A claim with an open visit waits for the visit, which closes it."""
+	claim = frappe.get_doc(WARRANTY_CLAIM, claim_name)
+	if claim.status not in OPEN_CLAIM or frappe.db.exists(
+		TASK, {"warranty_claim": claim_name, "status": ("not in", (COMPLETED, CANCELLED))}
+	):
+		return
+	rows = claim.get("parts") or []
+	codes = {row.item_code for row in rows}
+	stock_items = set(
+		frappe.get_all(
+			"Item", filters={"name": ("in", list(codes) or [""]), "is_stock_item": 1}, pluck="name"
+		)
+	)
+	if not rule.parts_done(rows, _invoiced(rows), stock_items):
+		return
+	claim.update(
+		{
+			"status": CLOSED,
+			"resolution_date": now_datetime(),
+			"resolved_by": frappe.session.user,
+			"resolution_details": _("Every part went out; the last on {0} {1}.").format(
+				_(doc.doctype), doc.name
+			),
+		}
+	)
+	claim.flags.ignore_permissions = True
+	claim.save()
+
+
+def _invoiced(rows) -> set[str]:
+	"""The part rows on a submitted Sales Invoice that is not a return."""
+	names = [row.name for row in rows]
+	lines = frappe.get_all(
+		"Sales Invoice Item",
+		filters={"warranty_claim_part": ("in", names or [""]), "docstatus": 1},
+		fields=["warranty_claim_part", "parent"],
+		parent_doctype=SALES_INVOICE,
+	)
+	returns = set(
+		frappe.get_all(
+			SALES_INVOICE,
+			filters={"name": ("in", [line.parent for line in lines] or [""]), "is_return": 1},
+			pluck="name",
+		)
+	)
+	return {line.warranty_claim_part for line in lines if line.parent not in returns}
+
+
+def on_shipment_gone(doc, method=None) -> None:
+	"""The `on_cancel` hook of Delivery Note and Sales Invoice: a part row whose order line is no longer all delivered
+	is not shipped any more."""
+	if not ships(doc):
+		return
+	for part in parts_of(doc):
+		if not rule.is_shipped(*ordered_and_delivered(part)):
+			frappe.db.set_value(
+				PART, part, {"delivery_doctype": None, "delivery_name": None}, update_modified=False
+			)
+
+
+def ships(doc) -> bool:
+	"""Whether the document takes goods out to the customer: a Delivery Note, or a Sales Invoice that updates stock,
+	that is not a return."""
+	if doc.get("is_return"):
+		return False
+	return doc.doctype == DELIVERY_NOTE or bool(doc.get("update_stock"))
+
+
+def parts_of(doc) -> list[str]:
+	"""The part rows the document's lines came from, each once, in line order."""
+	return list(
+		dict.fromkeys(
+			row.warranty_claim_part for row in doc.get("items") or [] if row.get("warranty_claim_part")
+		)
+	)
+
+
+def ordered_and_delivered(part: str) -> tuple[float, float]:
+	"""The quantity of the part row's Sales Order line and how much of it is delivered. A row with no order line has
+	nothing ordered."""
+	line = frappe.db.get_value(PART, part, "sales_order_item")
+	values = frappe.db.get_value("Sales Order Item", line, ["qty", "delivered_qty"]) if line else None
+	return (flt(values[0]), flt(values[1])) if values else (0.0, 0.0)
 
 
 def refresh_claim_links(claim_name: str, gone: str | None = None) -> None:
@@ -284,6 +513,20 @@ def _held(claim) -> dict[str, tuple[str, str]]:
 
 def _received(claim) -> set[str]:
 	return {row.name for row in claim.get("parts") if is_live(STOCK_ENTRY, row.stock_entry)}
+
+
+def _in_stock(claim) -> set[str]:
+	"""The part rows whose Stock Entry took them in and is submitted."""
+	return {
+		row.name
+		for row in claim.get("parts")
+		if row.stock_entry and frappe.db.get_value(STOCK_ENTRY, row.stock_entry, "docstatus") == 1
+	}
+
+
+def _gone_out(claim) -> set[str]:
+	"""The part rows whose scrap or supplier return is live."""
+	return {row.name for row in claim.get("parts") if is_live(row.sent_out_doctype, row.sent_out_name)}
 
 
 def _parts_to_order(claim) -> list:
