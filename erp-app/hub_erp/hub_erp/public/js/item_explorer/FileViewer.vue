@@ -89,6 +89,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 	align-items: center;
 	gap: 12px;
 	padding: 10px 16px;
+	background: rgba(0, 0, 0, 0.85);
 	z-index: 1;
 }
 .pe-viewer-title {

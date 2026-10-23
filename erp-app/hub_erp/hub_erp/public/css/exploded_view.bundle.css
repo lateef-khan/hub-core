@@ -356,6 +356,10 @@
 .ev-live {
 	align-self: flex-start;
 }
+/* While the stock loads, the spinner takes the place of the pill's dot. */
+.ev-live:has(.ev-spinner)::before {
+	display: none;
+}
 /* The small ring that turns while the part's stock is on its way. */
 .ev-spinner {
 	display: inline-block;
@@ -628,6 +632,11 @@
 	width: 100%;
 }
 @media (max-width: 760px) {
+	/* A short heading, so the drawing and the sheet's price and button fit on the first screen. */
+	.parts-diagram-title {
+		margin: 0 0 8px;
+		font-size: 1.5rem;
+	}
 	.pd-help {
 		display: block;
 	}

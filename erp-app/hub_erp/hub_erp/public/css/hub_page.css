@@ -5,3 +5,12 @@
 .hub-page {
 	padding: 0 var(--padding-md);
 }
+
+/* Shop Machine Filter Settings: the Values cell of a machine filter shows all its lines, not only the first. */
+.frappe-control[data-fieldname="conditions"] .grid-static-col[data-fieldname="values"],
+.frappe-control[data-fieldname="conditions"] .grid-static-col[data-fieldname="values"] .static-area {
+	height: auto;
+	white-space: pre-line;
+	overflow: visible;
+	text-overflow: clip;
+}

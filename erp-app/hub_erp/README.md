@@ -650,7 +650,7 @@ does not use Frappe UI.
   the user sets one, and the site's **Max rows per call** is the most it can be.
 - **The Drawing pane.** When the chosen BOM has an Exploded View (`hub_erp.exploded_view.api.drawings_for_bom`: a drawing
   of that item whose BOM is the chosen one), a **Drawing** button appears in the page head, as on the BOM form: one drawing
-  is a plain button, several are a group of buttons, one for each. The button opens the viewer (`hub_erp.exploded_view.mount`,
+  is a plain button, several are a group of buttons, one for each, and the one in the pane is marked. The button opens the viewer (`hub_erp.exploded_view.mount`,
   see "The viewer") beside the grid and the same button closes it again (a group has **Hide drawing**); the pane's own header
   has the same close button and a link to the full-page viewer. A blue "This BOM has a drawing" hint stands beside the
   button until the user has opened a drawing once (user setting `drawing_seen`). In a list of all Items, a machine row whose
@@ -1164,7 +1164,7 @@ drawing gets shorter and keeps the callout in view. "Whole drawing" closes the s
 | Out of stock | "Out of stock", and the button is off. With "Allow items not in stock" in Webshop Settings, Add to cart shows |
 | On backorder | "Available on backorder". Add to cart only with "Allow items not in stock" |
 | No price | "Price on request" and "Ask us about this part" (`/contact`). No Add to cart |
-| Price hidden for guests | "Sign in to see the price", a link to the sign-in page and back |
+| Price hidden for guests | "–" for the price, and a "Sign in to see the price" button to the sign-in page and back |
 | Not sold online (no published Website Item) | "Not sold online" and "Ask us about this part". The name and code still show |
 | One callout, many parts | One block for each BOM line, each with its own price, stock and button |
 

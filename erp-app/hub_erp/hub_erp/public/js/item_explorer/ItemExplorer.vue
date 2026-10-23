@@ -651,7 +651,7 @@ defineExpose({ query });
 }
 .pe-scroll {
 	position: relative;
-	height: calc(100vh - 250px);
+	height: calc(100vh - 125px);
 	min-height: 320px;
 	overflow: auto;
 	border: 1px solid var(--border-color);

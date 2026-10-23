@@ -78,8 +78,7 @@ export function mountShopPage(host, view, env) {
 				live.remove();
 			}
 			if (state.price) price.replaceChildren(state.mrp ? h("s", { class: "text-muted pd-mrp" }, state.mrp) : "", " ", state.price);
-			else if (state.action === "sign-in") price.textContent = t("Sign in to see the price");
-			else if (state.kind === "not-sold") price.textContent = "–";
+			else if (state.kind === "not-sold" || state.action === "sign-in") price.textContent = "–";
 			else price.textContent = t("Price on request");
 			const cartQty = info?.offer?.in_cart || 0;
 			inCart.hidden = !cartQty;

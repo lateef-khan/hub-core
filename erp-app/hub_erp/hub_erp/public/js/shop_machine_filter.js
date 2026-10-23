@@ -302,7 +302,7 @@
 			})
 			.join("");
 		$(".item-main .product-description").after(
-			`<details class="mf-fits mt-4"><summary>${__("Fits {0} machines", [answer.total])}</summary><ul>${links}</ul>${
+			`<details class="mf-fits mt-4"><summary>${answer.total === 1 ? __("Fits 1 machine") : __("Fits {0} machines", [answer.total])}</summary><ul>${links}</ul>${
 				answer.has_more ? `<small class="text-muted">${__("The first 50 of {0}", [answer.total])}</small>` : ""
 			}</details>`
 		);
