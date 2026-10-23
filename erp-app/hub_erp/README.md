@@ -1011,8 +1011,10 @@ PDF's own numbers, with no site. The real drawings used while building it are no
 
 **`hub_erp.exploded_view.api.get_view(name)`** (whitelisted, for signed-in staff, not for guests). It returns the
 view's fields, `turn` (the form's `turn`, else `import_turn`, else 0), `bom` (the one used), `callout_field`, and `hotspots` in order. Each hotspot has its box, its `anchors`
-as data, and `lines`: the lines of the BOM whose callout field equals the hotspot's number (compared as text, spaces
-trimmed), in the BOM's order. One number may have several lines, and a callout that names no line has an empty `lines`.
+as data, and `lines`: the lines of the BOM whose callout field matches the hotspot's number (`rule.match_key`: text with
+spaces trimmed, a tilde as a dash, and no leading zero in a run of digits, so the BOM's `43~01` matches the drawing's `43-1`
+while `51L`, `51R` and `51` stay apart), in the BOM's order. The match only compares: the BOM and the hotspot keep the number
+as they write it. One number may have several lines, and a callout that names no line has an empty `lines`.
 A line has `name`, `idx`, `item_code`, `item_name`, `qty`, `uom`, `stock_qty` (the quantity in the part's stock UOM), `stock_uom` and `bom_no`. The caller needs the right to read
 the view and its BOM.
 

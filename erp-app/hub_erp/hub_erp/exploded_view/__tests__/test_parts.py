@@ -209,6 +209,11 @@ def test_the_callouts_are_the_boms_numbers_once_each_in_the_boms_order(drawings)
 	assert parts.drawings_for_part("BOLT")[0]["callouts"] == ["9", "7"]
 
 
+def test_a_bom_number_with_a_tilde_and_a_leading_zero_is_on_the_drawing_that_prints_it_with_neither(drawings):
+	drawings.get_all.side_effect = gt85_rows(["43~01"], ["43-1"])
+	assert parts.drawings_for_part("BOLT")[0]["callouts"] == ["43-1"]
+
+
 def test_no_drawing_shows_a_part_when_the_site_has_no_callout_field(drawings):
 	with mock.patch.object(parts.settings, "callout_field", return_value=""):
 		assert parts.drawings_for_part("BOLT") == []
