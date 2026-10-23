@@ -219,7 +219,9 @@ def test_a_picture_that_turns_private_loses_its_public_small_version_and_gets_a_
 	frappe = turned(tmp_path, public, was_private=0)
 	assert not (tmp_path / "public" / url.lstrip("/")).exists()
 	public.db_set.assert_called_with("thumbnail_url", "", update_modified=False)
-	frappe.enqueue.assert_called_once_with(module.JOB, queue="short", enqueue_after_commit=True, file_name="f1")
+	frappe.enqueue.assert_called_once_with(
+		module.JOB, queue="short", enqueue_after_commit=True, file_name="f1"
+	)
 
 
 def test_a_picture_that_turns_public_loses_its_private_small_version_and_gets_a_public_one(tmp_path):
@@ -229,7 +231,9 @@ def test_a_picture_that_turns_public_loses_its_private_small_version_and_gets_a_
 	frappe = turned(tmp_path, private, was_private=1)
 	assert list((tmp_path / "private" / "files").iterdir()) == []
 	private.db_set.assert_called_with("thumbnail_url", "", update_modified=False)
-	frappe.enqueue.assert_called_once_with(module.JOB, queue="short", enqueue_after_commit=True, file_name="f1")
+	frappe.enqueue.assert_called_once_with(
+		module.JOB, queue="short", enqueue_after_commit=True, file_name="f1"
+	)
 
 
 def test_a_save_that_keeps_the_scope_or_a_new_file_queues_nothing(tmp_path):

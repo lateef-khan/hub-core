@@ -752,16 +752,16 @@ icon, and the grid never loads the full picture. A click on a picture, another f
 (`FileViewer.vue`) with arrows (and the left and right keys) through all the Item's files, Escape to close; pictures show
 large, other files show the name with Open and Download. The viewer opens on the row's files at once and swaps in the whole
 list from the whitelisted call `get_files(item_code)`, which needs read permission on the Item. The server sends the first
-three files of each row (`attachments`: `url`, `name`, `image`, `src`) and how many there are in all (`attachment_count`). A row has no Status, Alternatives or BOM column: a
-machine row carries a **BOM** mark and an alternative an **Alt** mark in the Item column, and an arrow opens a row that
-has a sub-BOM or alternatives.
+three files of each row (`attachments`: `url`, `name`, `image`, `src`) and how many there are in all
+(`attachment_count`). A row has no Status, Alternatives or BOM column: a machine row carries a **BOM** mark and an
+alternative an **Alt** mark in the Item column, and an arrow opens a row that has a sub-BOM or alternatives.
 
 ### Item picture thumbnails
 
 `item_explorer/thumbnails.py`. The File hook `after_insert` queues a background job (short queue, after the commit, so an
 upload never waits) for a raster picture (not SVG) attached to an Item, including the Item's own image. The job reads the
-bytes, shrinks them to fit 128 px (JPEG, or PNG when the picture has see-through parts), writes `<hash>_small.jpg` (the
-hash is of the File's id) and sets `File.thumbnail_url`. The small file has the same scope as the original.
+bytes, shrinks them to fit 128 px (JPEG, or PNG when the picture has see-through parts), writes `<hash>_small.jpg` (or
+`.png`; the hash is of the File's id) and sets `File.thumbnail_url`. The small file has the same scope as the original.
 
 - **S3.** Frappe's `make_thumbnail` cannot read a `/s3/` picture, so the job reads the bytes with the S3 app's
   `S3Client().download_as_stream`. It does not use `File.get_content`, which turns bytes that decode as text into a string.

@@ -88,7 +88,8 @@ def private_thumbnail(file) -> str | None:
 	if not file.is_private:
 		return None
 	return next(
-		(path for path in (_private_path(file, ext) for ext in SMALL_EXTENSIONS) if os.path.exists(path)), None
+		(path for path in (_private_path(file, ext) for ext in SMALL_EXTENSIONS) if os.path.exists(path)),
+		None,
 	)
 
 
