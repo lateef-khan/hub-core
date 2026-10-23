@@ -2122,6 +2122,7 @@ Desk (Chatwoot) stays where the conversation is.
 | `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row; in the form a new row starts with the claim's Parts Covered |
 | `task` | The visit (a Task) that used or removed the part. It must be a Task of this claim (see "Service: the visit") |
 | `sales_order_item`, `stock_entry` | Read-only. Filled when the part is on a Sales Order, or received into stock (see "Service: parts and billing") |
+| `delivery_doctype`, `delivery_name` ("Shipped On") | Read-only. The Delivery Note, or Sales Invoice that updates stock, that shipped the last of an `Add` part (see "Service: parts and billing") |
 
 **What happens**
 
@@ -2311,6 +2312,12 @@ again. A cover of **labor** is not a line: covered labor is not billable (`visit
 
 **What a saved Sales Order tells the claim** (`billing.on_order_update`, a `doc_events` hook): the claim's `sales_order` (the newest live
 order, unless the one it names is live) and each part row's `sales_order_item`. Cancelling or deleting the order puts them back.
+
+**What a shipment tells the part row** (`billing.on_shipment_submit`, an `on_submit` hook of Delivery Note and Sales Invoice): a
+submitted Delivery Note, or Sales Invoice that updates stock, whose line came from a part row writes itself on the row's "Shipped
+On" once the row's Sales Order line is all delivered (ERPNext's own `delivered_qty`), so a part sent in two parcels counts as
+shipped with the second. A return, and an invoice that moves no stock, ship nothing. Cancelling a shipment takes the mark off a row
+whose line is no longer all delivered (`billing.on_shipment_gone`).
 
 **Where the cost of a free line goes.** A Delivery Note or Sales Invoice line that is `given_under_warranty` with rate 0 gets the Company's
 `warranty_expense_account` as its `expense_account` (`billing.set_warranty_expense_account`, a `validate` hook). The Delivery Note

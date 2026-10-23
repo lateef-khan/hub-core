@@ -28,6 +28,11 @@ def to_receive(rows: Iterable, received: Collection[str]) -> list:
 	return [row for row in rows if row.action == REMOVE and row.name not in received]
 
 
+def is_shipped(ordered: float, delivered: float) -> bool:
+	"""An order line is shipped when all of it is delivered. A line with nothing ordered is not."""
+	return ordered > 0 and delivered >= ordered
+
+
 def labor_of(rows: Iterable) -> Labor:
 	"""The hours and the amount of the billable time rows."""
 	rows = list(rows)

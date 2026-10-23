@@ -12,6 +12,9 @@ made from the claim's part rows and its visits' time.
   the part rows it took in (`on_entry_gone`).
 - A free line's cost goes to the Company's Warranty Expense Account on the Delivery Note and the Sales Invoice
   (`set_warranty_expense_account`), so the cost of covered parts is on its own account.
+- A submitted Delivery Note, or Sales Invoice that updates stock, that ships the last of a part row's order line
+  writes itself on the row (`on_shipment_submit`); cancelling a shipment of the line takes it off again when the line
+  is no longer all shipped (`on_shipment_gone`).
 - "Make Sales Invoice" (`make_sales_invoice`) bills what the Sales Orders of the claim still have unbilled, and
   adds the billable, unbilled time of its visits' submitted Timesheets: the Sales Invoice's own `timesheets` table
   and one labor line of the Labor Item in Support Settings. ERPNext marks the Timesheets Billed when it is submitted.
@@ -37,6 +40,7 @@ PART = "Warranty Claim Part"
 QUOTATION = "Quotation"
 SALES_ORDER = "Sales Order"
 SALES_INVOICE = "Sales Invoice"
+DELIVERY_NOTE = "Delivery Note"
 STOCK_ENTRY = "Stock Entry"
 TASK = "Task"
 TIME_ROW = "Timesheet Detail"
@@ -176,6 +180,59 @@ def on_entry_gone(doc, method=None) -> None:
 	"""The `on_cancel` and `on_trash` hook of Stock Entry: a claim's part rows forget the entry that took them in. (On
 	delete this runs before Frappe looks for what still links to the entry.)"""
 	frappe.db.set_value(PART, {"stock_entry": doc.name}, "stock_entry", None, update_modified=False)
+
+
+def on_shipment_submit(doc, method=None) -> None:
+	"""The `on_submit` hook of Delivery Note and Sales Invoice: each part row whose order line is now all delivered
+	names this document as the one that shipped it. ERPNext has counted the delivery on the Sales Order line by now
+	(the document's own `on_submit` runs before its hooks). A return, and an invoice that moves no stock, ship nothing."""
+	if not ships(doc):
+		return
+	for part in parts_of(doc):
+		if rule.is_shipped(*ordered_and_delivered(part)):
+			frappe.db.set_value(
+				PART,
+				part,
+				{"delivery_doctype": doc.doctype, "delivery_name": doc.name},
+				update_modified=False,
+			)
+
+
+def on_shipment_gone(doc, method=None) -> None:
+	"""The `on_cancel` hook of Delivery Note and Sales Invoice: a part row whose order line is no longer all delivered
+	is not shipped any more."""
+	if not ships(doc):
+		return
+	for part in parts_of(doc):
+		if not rule.is_shipped(*ordered_and_delivered(part)):
+			frappe.db.set_value(
+				PART, part, {"delivery_doctype": None, "delivery_name": None}, update_modified=False
+			)
+
+
+def ships(doc) -> bool:
+	"""Whether the document takes goods out to the customer: a Delivery Note, or a Sales Invoice that updates stock,
+	that is not a return."""
+	if doc.get("is_return"):
+		return False
+	return doc.doctype == DELIVERY_NOTE or bool(doc.get("update_stock"))
+
+
+def parts_of(doc) -> list[str]:
+	"""The part rows the document's lines came from, each once, in line order."""
+	return list(
+		dict.fromkeys(
+			row.warranty_claim_part for row in doc.get("items") or [] if row.get("warranty_claim_part")
+		)
+	)
+
+
+def ordered_and_delivered(part: str) -> tuple[float, float]:
+	"""The quantity of the part row's Sales Order line and how much of it is delivered. A row with no order line has
+	nothing ordered."""
+	line = frappe.db.get_value(PART, part, "sales_order_item")
+	values = frappe.db.get_value("Sales Order Item", line, ["qty", "delivered_qty"]) if line else None
+	return (flt(values[0]), flt(values[1])) if values else (0.0, 0.0)
 
 
 def refresh_claim_links(claim_name: str, gone: str | None = None) -> None:

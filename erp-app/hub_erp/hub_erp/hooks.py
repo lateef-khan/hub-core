@@ -107,8 +107,13 @@ doc_events = {
 		"on_submit": [
 			"hub_erp.service.rma.events.on_delivery_note_submit",
 			"hub_erp.service.sales.on_delivery_note_submit",
+			"hub_erp.service.billing.on_shipment_submit",
 		],
-		"on_cancel": ["hub_erp.service.sales.on_cancel", "hub_erp.service.rma.events.forget"],
+		"on_cancel": [
+			"hub_erp.service.sales.on_cancel",
+			"hub_erp.service.rma.events.forget",
+			"hub_erp.service.billing.on_shipment_gone",
+		],
 		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Sales Invoice": {
@@ -119,8 +124,13 @@ doc_events = {
 		"on_submit": [
 			"hub_erp.service.sales.on_sales_invoice_submit",
 			"hub_erp.service.rma.events.on_sales_invoice_submit",
+			"hub_erp.service.billing.on_shipment_submit",
 		],
-		"on_cancel": ["hub_erp.service.sales.on_cancel", "hub_erp.service.rma.events.forget"],
+		"on_cancel": [
+			"hub_erp.service.sales.on_cancel",
+			"hub_erp.service.rma.events.forget",
+			"hub_erp.service.billing.on_shipment_gone",
+		],
 		"on_trash": "hub_erp.service.rma.events.forget",
 	},
 	"Stock Entry": {
@@ -273,7 +283,8 @@ after_migrate = [
 
 # Parts and billing (service/billing.py): the Warranty Claim form has Create > "Make Quotation", "Make Sales Order",
 # "Make Sales Invoice" and "Receive removed parts", and a totals line under its parts (`doctype_js` above). A saved Sales Order of a
-# claim tells the claim and its part rows (`doc_events` above); a Delivery Note or Sales Invoice line that is free under the warranty
+# claim tells the claim and its part rows (`doc_events` above), and so does the Delivery Note (or stock-moving Sales Invoice) that
+# ships the last of a part's line; a Delivery Note or Sales Invoice line that is free under the warranty
 # posts its cost to the Company's Warranty Expense Account (`validate` above); a cancelled or deleted Stock Entry gives the part
 # back. The custom fields are made by the `after_install` and `after_migrate` hooks above.
 
