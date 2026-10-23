@@ -648,8 +648,14 @@ does not use Frappe UI.
 - **Rows per call** (page menu) is the user's page size. It is a user setting (`item-explorer`, `page_size`), 100 until
   the user sets one, and the site's **Max rows per call** is the most it can be.
 - **The Drawing pane.** When the chosen BOM has an Exploded View (`hub_erp.exploded_view.api.drawings_for_bom`: a drawing
-  of that item whose BOM is the chosen one), a **Drawing** list appears among the controls with its views; a view chosen
-  there opens the viewer (`hub_erp.exploded_view.mount`, see "The viewer") beside the grid, and the empty choice closes it.
+  of that item whose BOM is the chosen one), a **Drawing** button appears in the page head, as on the BOM form: one drawing
+  is a plain button, several are a group of buttons, one for each. The button opens the viewer (`hub_erp.exploded_view.mount`,
+  see "The viewer") beside the grid and the same button closes it again (a group has **Hide drawing**); the pane's own header
+  has the same close button and a link to the full-page viewer. A blue "This BOM has a drawing" hint stands beside the
+  button until the user has opened a drawing once (user setting `drawing_seen`). In a list of all Items, a machine row whose
+  default BOM has a drawing (and a BOM line whose sub-BOM has one) has a drawing icon after its BOM pill: a click chooses
+  that BOM and opens its first drawing (`Row.drawing`, set by `exploded_view.parts.boms_with_drawing` for the whole page in
+  a few queries). The line above the grid holds only what a compare says, or that a compare needs a BOM.
   A new BOM closes the pane. A link opens it with `frappe.set_route("item-explorer", {bom: "...", drawing: "<Exploded
   View>"})`. The pane and the grid are joined by the BOM Item row: the viewer's lines (`get_view`, joined by the BOM Item
   field of Exploded View Settings) and the grid's rows both carry the name of their BOM Item row (`bom_item`). The rules are
@@ -664,7 +670,7 @@ does not use Frappe UI.
   - *Add from the drawing:* the panel's **Add to Picked** under each BOM line puts the part in the Picked tray, with
     the line's BOM quantity in the part's stock UOM and `from <BOM>`, as a tick on its row would; the button then reads
     **Picked** and is off, also after the tray takes the part out (it turns on again). The part's row shows the tick.
-  The pane needs the right to read Exploded Views; without it the list never shows.
+  The pane needs the right to read Exploded Views; without it the button and the icons never show.
 - The page opens with its controls filled from `frappe.route_options` (`frappe.set_route("item-explorer", {bom: "..."})`,
   or a link to `/app/item-explorer?bom=...&compare_with=...`). All of them are set before the grid asks the server, so it
   asks once.
@@ -803,8 +809,8 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   row (it still sends "Loading..." rows under rows that can open). With `alternatives_only` (the row says so) it returns
   the alternatives only, because the part's sub-BOM is open in the page already.
 
-`get_page` also answers `stock_warehouse`: the warehouse the stock columns count in, blank for every warehouse, which the page
-shows above the grid. `get_columns()` answers the grid's columns (`filterable` marks the ones with a box under the heading; `currency` is a money column's currency), with the Change column of a compare first; the grid shows Change only in a
+`get_page` also answers `stock_warehouse`: the warehouse the stock columns count in, blank for every warehouse.
+`get_columns()` answers the grid's columns (`filterable` marks the ones with a box under the heading; `currency` is a money column's currency), with the Change column of a compare first; the grid shows Change only in a
 compare.
 
 Stock (Stock, Reserved, Back Order, Available, On Order), Attachments, the money columns and the default BOM are worked out for

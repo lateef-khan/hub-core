@@ -8,6 +8,7 @@ import { toColumns } from "./item_explorer/columns.js";
 import { make_order } from "./item_explorer/add_to_table.js";
 import { pageSizeFor } from "./item_explorer/paging.js";
 import { mountDrawingPane } from "./item_explorer/drawing_pane.js";
+import { drawingControl, showDrawingHint, viewToOpen } from "./item_explorer/drawing_button.js";
 
 // Rows and rows-under-a-row are kept for this long after the grid stops showing them, so going back to a filter or
 // a sort seen before costs no call.
@@ -32,6 +33,9 @@ function mount(host, options) {
 		focus: null,
 		focusFound: null,
 		onPick: null,
+		// What the grid calls when the user clicks the drawing icon of a row (the row): the page chooses the row's BOM and opens
+		// its drawing.
+		onOpenDrawing: null,
 	});
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { gcTime: KEEP_MS, refetchOnWindowFocus: false, retry: false } },
@@ -58,4 +62,7 @@ frappe.provide("hub_erp.item_explorer");
 hub_erp.item_explorer.mount = mount;
 hub_erp.item_explorer.pageSizeFor = pageSizeFor;
 hub_erp.item_explorer.mountDrawing = mountDrawingPane;
+hub_erp.item_explorer.drawingControl = drawingControl;
+hub_erp.item_explorer.showDrawingHint = showDrawingHint;
+hub_erp.item_explorer.viewToOpen = viewToOpen;
 hub_erp.item_explorer.make_order = make_order;

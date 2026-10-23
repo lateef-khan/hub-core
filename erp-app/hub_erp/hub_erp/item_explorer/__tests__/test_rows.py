@@ -49,6 +49,8 @@ class Site:
 		self.levels = {}
 		self.alternatives = {}
 		self.machines = {}
+		# The BOMs that have a drawing.
+		self.drawn = set()
 		self.listed = []
 		# The small pictures `read_attachments` sends for BOLT (4 files in all), the money columns the user may read, and
 		# what `read_prices` answers: `{column id: {item code: price}}`.
@@ -120,6 +122,9 @@ def site():
 			module,
 			"read_default_boms",
 			side_effect=lambda codes: {c: site.machines[c] for c in codes if c in site.machines},
+		),
+		mock.patch.object(
+			module, "boms_with_drawing", side_effect=lambda boms: {bom for bom in boms if bom in site.drawn}
 		),
 		mock.patch.object(
 			module,
@@ -278,6 +283,27 @@ def test_without_a_bom_the_items_that_match_are_listed_and_one_with_a_default_bo
 		("item:BOLT", "item", ""),
 		("item:M1", "machine", "BOM-M1-002"),
 	]
+
+
+def test_a_machine_whose_default_bom_has_a_drawing_says_so(site):
+	site.listed = [part("M1", "Machines"), part("M2", "Machines"), part("BOLT")]
+	site.items.update({item.name: item for item in site.listed})
+	site.machines = {"M1": "BOM-M1-002", "M2": "BOM-M2-001"}
+	site.drawn = {"BOM-M1-002"}
+	assert [(row.item_code, row.drawing) for row in top_rows(site, item_group="Machines")] == [
+		("BOLT", False),
+		("M1", True),
+		("M2", False),
+	]
+
+
+def test_a_line_with_a_sub_bom_that_has_a_drawing_says_so(site):
+	site.boms["BOM-M-001"] = [line("1", "FRAME", 1, bom_no="BOM-FRAME-001"), line("2", "BOLT", 4)]
+	site.items["FRAME"] = part("FRAME", "Machines")
+	site.drawn = {"BOM-FRAME-001"}
+	frame, bolt = top_rows(site, bom="BOM-M-001")
+	assert (frame.drawing, bolt.drawing) == (True, False)
+	assert frame.to_dict()["drawing"] is True
 
 
 def test_the_alternative_count_and_the_attachments_are_per_part(site):

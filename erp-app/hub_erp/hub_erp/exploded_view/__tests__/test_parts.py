@@ -253,3 +253,32 @@ def test_a_default_bom_the_bom_query_finds_needs_no_call_per_drawing(drawings):
 	drawings.get_all.side_effect = gt85_rows([], [], default_boms=[("F63", "BOM-F63")])
 	assert parts.drawings_for_bom("BOM-F63") == [{"view": "F63", "title": "F63"}]
 	parts.get_default_bom.assert_not_called()
+
+
+def test_the_boms_with_a_drawing_are_found_for_all_of_them_at_once(drawings):
+	views = [
+		{"name": "GT85", "title": "GT85", "item": "GT85", "bom": "BOM-GT85"},
+		{"name": "F63", "title": "F63", "item": "F63", "bom": None},
+	]
+
+	def get_all(doctype, **kwargs):
+		assert doctype == parts.BOM
+		if kwargs["fields"] == ["item"]:
+			return [{"item": "GT85"}, {"item": "F63"}]
+		return [{"item": "F63", "name": "BOM-F63-DEFAULT"}]
+
+	drawings.get_all.side_effect = get_all
+	drawings.get_list.side_effect = lambda *_ask, **_kwargs: views
+	found = parts.boms_with_drawing(["BOM-GT85", "BOM-F63-DEFAULT", "BOM-OTHER", "", "BOM-GT85"])
+	assert found == {"BOM-GT85", "BOM-F63-DEFAULT"}
+
+
+def test_no_bom_has_a_drawing_for_a_user_who_may_not_read_drawings(drawings):
+	drawings.has_permission.return_value = False
+	assert parts.boms_with_drawing(["BOM-GT85"]) == set()
+	drawings.get_list.assert_not_called()
+
+
+def test_no_boms_ask_nothing(drawings):
+	assert parts.boms_with_drawing([]) == set()
+	drawings.get_all.assert_not_called()
