@@ -356,7 +356,19 @@ searches inside them, and with nothing ticked the list is every part. The list i
 and the box opens one level at a time (a page of 50 machines at the last level), so nothing loads whole.
 The tick is kept in the address (`?field_filters={"machine": ["F63"]}`), so refresh, back and a shared link keep it.
 
-The tree is a company's choice, so it is off until a company app names it in `hooks.py`:
+Two ways set the tree. The page wins when it is on.
+
+**The page: Shop Machine Filter Settings** (System Manager; Setup > Settings > Shop Machine Filter). Tick **Enabled**, then fill:
+
+| Field | What it is |
+| --- | --- |
+| Title | The title of the box |
+| Levels | A table of Item fields, top to bottom. Brand, then Item Group, is Brand > Machine Type > Machine. The machine is the last level |
+| Machine filters | A table of Item field and values, one value on each line. One value means *equals*. Several mean *any of these*. Every row must pass. A Check field takes `0` or `1` |
+
+Saving refuses a field that Item does not have, a level named twice, and a filter with no value. Enabled with no level is refused. Not enabled: the page is not read, and the hook below works as before. No deploy is needed to change a brand.
+
+**The hook.** The tree is also a company app's choice, so with the page off it is off until the app names it in `hooks.py`:
 
 ```python
 hub_erp_shop_machine_filter = "acme_custom.shop.machines.machines"
@@ -380,7 +392,7 @@ machines = Machines()
 | `levels` | The Item fields the tree is made of, top to bottom. `("brand", "item_group")` is Brand > Machine Type > Machine. One level or three work the same. An Item with the field empty is listed under `-` |
 | `filters` | Item fields and values a machine must have. A single value means *equals*: `{"disabled": 0}` shows the machines that are still sold. A list means *any of these* (SQL `IN`): `{"brand": ["Spirit", "Sole", "Xterra"]}` shows only the machines of those three brands. The fields all must pass. An empty list lets no machine pass. `{}` shows every machine. A machine the filters leave out is not in the tree, the chips or the "Fits" list, and a pick of it written in the address lists no part |
 
-The last installed app's object wins. No app names one: the page is Webshop's own and nothing is drawn. The
+The last installed app's object wins. Neither the page nor an app names one: the page is Webshop's own and nothing is drawn. The
 script still loads, but it changes nothing: the search box keeps Webshop's drop-down of ten parts, the paging is
 Webshop's Prev and Next with no count, and the listing call answers what Webshop answers (with the exact-code-first
 order of `shop/search.py`).
@@ -1491,7 +1503,7 @@ Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the 
 | Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA |
 | Quality | Reports | Installed Base, Service History |
 | Quality | Setup | RMA Type |
-| Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, File Document Type |
+| Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Machine Filter, File Document Type |
 
 Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it
 keeps Maintenance Schedule and Maintenance Visit, so the warranty and service screens sit with them.

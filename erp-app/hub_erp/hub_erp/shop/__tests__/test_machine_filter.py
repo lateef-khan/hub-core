@@ -66,14 +66,30 @@ def machine_row(code, name, brand="Sole", group="Treadmills"):
 
 def test_the_last_app_that_names_a_machine_filter_wins():
 	first, second = object(), object()
-	with mock.patch.object(module, "hook_functions", return_value=[first, second]) as found:
+	with (
+		mock.patch.object(module.machine_settings, "settings_setup", return_value=None),
+		mock.patch.object(module, "hook_functions", return_value=[first, second]) as found,
+	):
 		assert module.machine_setup() is second
 	found.assert_called_once_with("hub_erp_shop_machine_filter")
 
 
 def test_no_app_naming_a_machine_filter_means_no_setup():
-	with mock.patch.object(module, "hook_functions", return_value=[]):
+	with (
+		mock.patch.object(module.machine_settings, "settings_setup", return_value=None),
+		mock.patch.object(module, "hook_functions", return_value=[]),
+	):
 		assert module.machine_setup() is None
+
+
+def test_the_settings_page_wins_over_the_hook_when_it_is_enabled():
+	page = object()
+	with (
+		mock.patch.object(module.machine_settings, "settings_setup", return_value=page),
+		mock.patch.object(module, "hook_functions", return_value=[object()]) as found,
+	):
+		assert module.machine_setup() is page
+	found.assert_not_called()
 
 
 def test_the_tree_is_off_when_no_app_names_one():
