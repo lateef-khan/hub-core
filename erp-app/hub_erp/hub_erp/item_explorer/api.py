@@ -5,10 +5,12 @@ Each one checks that the user may read BOMs and Items, and the chosen BOM. `filt
 under the column headings: a dict, or its JSON text (see `filters.py`).
 """
 
+import os
+
 import frappe
 from frappe import _
 
-from hub_erp.item_explorer import boms, compare, rows, settings
+from hub_erp.item_explorer import boms, compare, items, rows, settings, thumbnails
 from hub_erp.item_explorer.columns import grid_columns
 from hub_erp.item_explorer.filters import parse_filters
 from hub_erp.item_explorer.stock import resolve_warehouse
@@ -88,6 +90,31 @@ def previous_bom(bom: str) -> str:
 	The Compare with filter starts from it."""
 	rows.check_access(bom)
 	return compare.previous_version(bom)
+
+
+@frappe.whitelist()
+def get_files(item_code: str) -> list[dict]:
+	"""All the files of one Item, for the viewer that opens when a picture on the grid is clicked (a row carries only
+	its first few). Each is `{url, name, image, src}`: the Item's image first, then the files as they were attached.
+	The user must be able to read the Item."""
+	frappe.has_permission("Item", "read", doc=item_code, throw=True)
+	return items.read_item_files(item_code)
+
+
+@frappe.whitelist()
+def get_thumbnail(file: str) -> None:
+	"""The small version of a private picture (its `thumbnail_url`), for the grid's `<img>`. Not for Guest; the user
+	must be able to read the File."""
+	doc = frappe.get_doc("File", file)
+	frappe.has_permission("File", "read", doc=doc, throw=True)
+	path = thumbnails.private_thumbnail(doc)
+	if not path:
+		raise frappe.DoesNotExistError
+	with open(path, "rb") as source:
+		frappe.local.response.filecontent = source.read()
+	frappe.local.response.filename = os.path.basename(path)
+	frappe.local.response.type = "download"
+	frappe.local.response.display_content_as = "inline"
 
 
 def _page_dict(found: Page, warehouse: str = "") -> dict:

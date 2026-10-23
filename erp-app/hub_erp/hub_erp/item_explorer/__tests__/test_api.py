@@ -108,3 +108,44 @@ def test_get_children_passes_the_alternatives_only_flag_of_the_row_it_opens():
 		module.get_children({"key": "bom:M/line:1", "item_code": "BOLT"}, "{}")
 		assert rows.children.call_args.kwargs == {"alternatives_only": False}
 	assert found[0]["item_code"] == "BOLT"
+
+
+def test_get_files_checks_that_the_user_may_read_the_item_before_it_lists_its_files():
+	with mock.patch.object(module, "frappe") as frappe, mock.patch.object(module, "items") as items:
+		frappe.has_permission.side_effect = PermissionError
+		try:
+			module.get_files("BOLT")
+		except PermissionError:
+			pass
+	items.read_item_files.assert_not_called()
+
+
+def test_get_files_lists_the_files_of_the_item():
+	with mock.patch.object(module, "frappe"), mock.patch.object(module, "items") as items:
+		items.read_item_files.return_value = [{"url": "/files/a.pdf"}]
+		assert module.get_files("BOLT") == [{"url": "/files/a.pdf"}]
+	items.read_item_files.assert_called_once_with("BOLT")
+
+
+def test_get_thumbnail_sends_nothing_to_a_user_who_may_not_read_the_file():
+	with mock.patch.object(module, "frappe") as frappe, mock.patch.object(module, "thumbnails") as thumbnails:
+		frappe.has_permission.side_effect = PermissionError
+		try:
+			module.get_thumbnail("f1")
+		except PermissionError:
+			pass
+	thumbnails.private_thumbnail.assert_not_called()
+
+
+def test_get_thumbnail_sends_the_private_small_file_inline(tmp_path):
+	small = tmp_path / "abc_small.png"
+	small.write_bytes(b"png bytes")
+	with mock.patch.object(module, "frappe") as frappe, mock.patch.object(module, "thumbnails") as thumbnails:
+		thumbnails.private_thumbnail.return_value = str(small)
+		module.get_thumbnail("f1")
+	frappe.has_permission.assert_called_once_with("File", "read", doc=frappe.get_doc.return_value, throw=True)
+	response = frappe.local.response
+	assert response.filecontent == b"png bytes"
+	assert response.filename == "abc_small.png"
+	assert response.type == "download"
+	assert response.display_content_as == "inline"

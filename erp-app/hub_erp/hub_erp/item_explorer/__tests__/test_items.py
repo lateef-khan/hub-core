@@ -60,7 +60,7 @@ def test_attachments_are_the_files_plus_an_image_that_is_not_one_of_them():
 	assert "WASHER" not in found
 
 
-def test_a_picture_is_drawn_from_its_small_version_and_any_other_file_is_not_drawn():
+def test_a_picture_is_drawn_from_its_small_version_and_has_no_picture_to_draw_until_it_has_one():
 	files = [
 		attached(file_url="/files/bolt.png", file_name="bolt.png", thumbnail_url="/files/bolt_small.png"),
 		attached(file_url="/private/files/photo.JPG", file_name="photo.JPG"),
@@ -72,14 +72,42 @@ def test_a_picture_is_drawn_from_its_small_version_and_any_other_file_is_not_dra
 	assert count == 3
 	assert shown == [
 		{"url": "/files/bolt.png", "name": "bolt.png", "image": True, "src": "/files/bolt_small.png"},
-		{
-			"url": "/private/files/photo.JPG",
-			"name": "photo.JPG",
-			"image": True,
-			"src": "/private/files/photo.JPG",
-		},
+		# no small version yet: the grid draws an icon, not the full picture
+		{"url": "/private/files/photo.JPG", "name": "photo.JPG", "image": True, "src": ""},
 		{"url": "/files/drawing.pdf", "name": "drawing.pdf", "image": False, "src": ""},
 	]
+
+
+def test_an_svg_is_drawn_as_it_is_because_it_has_no_small_version():
+	files = [attached(file_url="/files/logo.svg", file_name="logo.svg")]
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.get_all.return_value = files
+		_, shown = module.read_attachments({"BOLT": item()})["BOLT"]
+	assert shown == [{"url": "/files/logo.svg", "name": "logo.svg", "image": True, "src": "/files/logo.svg"}]
+
+
+def test_the_items_image_that_is_a_file_of_another_document_is_drawn_from_that_files_small_version():
+	def get_all(doctype, filters, fields, **_):
+		if "attached_to_doctype" in filters:
+			return []
+		assert filters["file_url"] == ["in", ["/files/main.png"]]
+		return [{"file_url": "/files/main.png", "thumbnail_url": "/files/abc_small.jpg"}]
+
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.get_all.side_effect = get_all
+		_, shown = module.read_attachments({"BOLT": item(image="/files/main.png")})["BOLT"]
+	assert shown == [
+		{"url": "/files/main.png", "name": "main.png", "image": True, "src": "/files/abc_small.jpg"}
+	]
+
+
+def test_all_the_files_of_one_item_are_listed_not_only_the_first_few():
+	files = [attached(file_url=f"/files/{n}.pdf", file_name=f"{n}.pdf") for n in range(5)]
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.get_all.return_value = files
+		frappe.db.get_value.return_value = None
+		listed = module.read_item_files("BOLT")
+	assert [file["name"] for file in listed] == [f"{n}.pdf" for n in range(5)]
 
 
 def test_the_items_own_image_comes_first_and_only_a_few_files_are_shown_with_the_count_of_all():
