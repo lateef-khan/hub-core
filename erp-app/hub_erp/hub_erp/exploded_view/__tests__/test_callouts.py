@@ -126,3 +126,14 @@ def test_digits_written_one_to_a_string_are_joined_along_the_page():
 	assert [c.text for c in callouts.find_text_callouts(pdf_page.read_page(pdfs.make_pdf(content)))] == [
 		"216"
 	]
+
+
+def test_digits_written_one_to_a_string_and_drawn_twice_are_one_callout():
+	"""Each digit is a string of its own, and the number is drawn a second time a little larger for bold, after another
+	number: the copy of each digit stands beside the other digit too."""
+	content = (
+		"BT /F1 7 Tf 20 40 Td (1) Tj ET\nBT /F1 7 Tf 25.2 40 Td (6) Tj ET\nBT /F1 7 Tf 100 100 Td (99) Tj ET\n"
+		"BT /F1 7.5 Tf 20 40 Td (1) Tj ET\nBT /F1 7.5 Tf 25.4 40 Td (6) Tj ET"
+	)
+	found = callouts.find_text_callouts(pdf_page.read_page(pdfs.make_pdf(content)))
+	assert sorted(c.text for c in found) == ["16", "99"]

@@ -215,7 +215,7 @@ def find_text_callouts(page) -> list[Callout]:
 	other, the way the page's other numbers run, are one number."""
 	runs, run, way = [], [], None
 	for char in page.text_chars:
-		if run and _twin(run[-1], char):
+		if run and run[-1][5] == char[5] and _twin(run[-1], char):
 			continue
 		step = _beside(run[-1], char, way) if run and run[-1][5] == char[5] else None
 		if run and step is None:
@@ -265,12 +265,12 @@ def _twin(last, char) -> bool:
 	"""Whether `char` is `last` drawn a second time in the same place (the second may be a little larger)."""
 	glyph = max(last[4] - last[2], char[4] - char[2], 1.0)
 	middles = (abs(last[1] + last[3] - char[1] - char[3]) / 2, abs(last[2] + last[4] - char[2] - char[4]) / 2)
-	return last[0] == char[0] and last[5] == char[5] and max(middles) < SAME_GLYPH * glyph
+	return last[0] == char[0] and max(middles) < SAME_GLYPH * glyph
 
 
 def _join_lone_digits(runs) -> list:
 	"""The runs, with lone digits that are beside each other joined, in the PDF's order, the way most of the page's
-	longer runs go (across when none do)."""
+	longer runs go (across when none do). A lone digit drawn twice in one place is kept once."""
 	ways = Counter(_beside(run[0], run[1]) for run in runs if len(run) > 1)
 	way = DOWN if ways[DOWN] > ways[ACROSS] else ACROSS
 	lone = sorted(
@@ -278,6 +278,7 @@ def _join_lone_digits(runs) -> list:
 		key=lambda index: runs[index][0][1 + way],
 	)
 	parent = {index: index for index in lone}
+	dropped = set()
 
 	def find(index):
 		while parent[index] != index:
@@ -286,17 +287,24 @@ def _join_lone_digits(runs) -> list:
 		return index
 
 	for position, index in enumerate(lone):
+		if index in dropped:
+			continue
 		char = runs[index][0]
 		height = char[4 - way] - char[2 - way]
 		for other in lone[position + 1 :]:
 			if runs[other][0][1 + way] - char[3 + way] > TEXT_GAP * 2 * height:
 				break
-			if _beside(char, runs[other][0], way) is not None:
+			if other in dropped:
+				continue
+			if _twin(char, runs[other][0]):
+				dropped.add(other)
+			elif _beside(char, runs[other][0], way) is not None:
 				parent[find(other)] = find(index)
 	groups = defaultdict(list)
 	for index in lone:
-		groups[find(index)].append(index)
-	joined = {}
+		if index not in dropped:
+			groups[find(index)].append(index)
+	joined = {index: None for index in dropped}
 	for members in groups.values():
 		members.sort()
 		joined[members[0]] = [runs[member][0] for member in members]
