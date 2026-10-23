@@ -9,8 +9,8 @@ import frappe
 from frappe import _
 
 from hub_erp.item_explorer import boms, compare, rows, settings
-from hub_erp.item_explorer.filters import parse_filters
 from hub_erp.item_explorer.columns import grid_columns
+from hub_erp.item_explorer.filters import parse_filters
 from hub_erp.item_explorer.stock import resolve_warehouse
 from hub_erp.item_explorer.types.page import Page
 from hub_erp.item_explorer.types.row import Row
