@@ -158,7 +158,8 @@ def read_attachments(items: dict[str, ItemInfo]) -> dict[str, tuple[int, list[di
 	first `ATTACHMENT_PREVIEW` of them as `{url, name, image, src}`, the Item's image first and then the files as they
 	were attached. `image` says the file is a picture; `src` is what the grid draws for it: the small version the site
 	made when the picture was attached (thumbnails.py), nothing while there is none (the grid draws an icon, not the
-	full picture)."""
+	full picture). A private picture's small version is the call `get_thumbnail`, which checks that the user may read
+	the File."""
 	if not items:
 		return {}
 	files = _item_files({code: item.image for code, item in items.items()})

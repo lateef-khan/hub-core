@@ -760,17 +760,20 @@ has a sub-BOM or alternatives.
 
 `item_explorer/thumbnails.py`. The File hook `after_insert` queues a background job (short queue, after the commit, so an
 upload never waits) for a raster picture (not SVG) attached to an Item, including the Item's own image. The job reads the
-bytes, shrinks them to fit 128 px (JPEG, or PNG when the picture has see-through parts), writes `public/files/<hash>_small.jpg`
-and sets `File.thumbnail_url`, as Frappe's own `File.make_thumbnail` does. Frappe deletes the small file with the File.
+bytes, shrinks them to fit 128 px (JPEG, or PNG when the picture has see-through parts), writes `<hash>_small.jpg` (the
+hash is of the File's id) and sets `File.thumbnail_url`. The small file has the same scope as the original.
 
 - **S3.** Frappe's `make_thumbnail` cannot read a `/s3/` picture, so the job reads the bytes with the S3 app's
   `S3Client().download_as_stream`. It does not use `File.get_content`, which turns bytes that decode as text into a string.
-- **Where the small file lives.** On the site's public files folder, not in S3: `/files/...` is served by the web server with no
-  redirect and no presigned link, which is the point of a grid thumbnail. The site's volume must be shared by the web and
-  worker containers (it is in frappe_docker).
-- **Private pictures.** Frappe serves `/private/files/` only for a File with that exact `file_url`, so a small version cannot
-  live there. It lives in the public folder under a hash of the File's id, which cannot be guessed. That is the one place a
-  private picture shows, at 128 px.
+- **Public pictures.** The small file is `public/files/<hash>_small.jpg`, as Frappe's own `File.make_thumbnail` does, not in
+  S3: `/files/...` is served by the web server with no redirect and no presigned link, which is the point of a grid
+  thumbnail. Frappe deletes it with the File.
+- **Private pictures** (`is_private`, `/private/files/...` or a private S3 key). The small file is
+  `private/files/<hash>_small.jpg`. Frappe serves `/private/files/` only for a File with that exact `file_url`, so
+  `thumbnail_url` is `/api/method/hub_erp.item_explorer.api.get_thumbnail?file=<File>`. That call refuses Guest and any user
+  who may not read the File, and sends the small file to the others (the grid's `<img>` sends the session cookie). The
+  File hook `on_trash` deletes the small file, which Frappe's own delete cannot find.
+- The site's volume must be shared by the web and worker containers (it is in frappe_docker).
 - `make_thumbnail(file_name, force=False)` is plain, so a script can call it for pictures that were attached before.
   Nothing in the app does that on its own.
 

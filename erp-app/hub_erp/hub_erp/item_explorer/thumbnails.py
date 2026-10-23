@@ -2,12 +2,14 @@
 """A small version of each picture attached to an Item, made when the picture is attached.
 
 The Item Explorer's grid draws the small version, so a page of rows does not download the full pictures (Monday and
-Odoo do the same). The small version fits a 128 px box and is stored on the site's public files folder, as Frappe's
-own `File.make_thumbnail` does, and its URL is `File.thumbnail_url`. Frappe deletes it with the File.
+Odoo do the same). The small version fits a 128 px box, its name is a hash of the File's id, and its URL is
+`File.thumbnail_url`. It has the same scope as the original:
 
-Its name is a hash of the File's id, so the URL cannot be guessed. That matters for the small version of a private
-picture: Frappe serves `/private/files/` only for a File that has that exact `file_url`, so a small version cannot
-live there. It is the one place where a private picture shows in public, at 128 px, behind a name nobody can guess.
+- a public picture's small version is on the site's public files folder, as Frappe's own `File.make_thumbnail` does,
+  and Frappe deletes it with the File;
+- a private picture's small version is on the site's private files folder. Frappe serves `/private/files/` only for a
+  File that has that exact `file_url`, so its URL is the call `get_thumbnail`, which sends it only to a user who may
+  read the File. `remove_private_thumbnail` deletes it with the File.
 
 The original may be on the site's disk or in S3 (`erpnext_s3_integration`, `file_url` starting `/s3/`). Frappe's own
 `make_thumbnail` cannot read an S3 picture, so this reads the bytes itself.
@@ -31,7 +33,9 @@ SUFFIX = "_small"
 RASTER_EXTENSIONS = PICTURE_EXTENSIONS - {".svg"}
 S3_PREFIX = "/s3/"
 LOCAL_PREFIXES = ("/files/", "/private/files/")
+SMALL_EXTENSIONS = (".jpg", ".png")
 JOB = "hub_erp.item_explorer.thumbnails.make_thumbnail"
+PRIVATE_URL = "/api/method/hub_erp.item_explorer.api.get_thumbnail?file="
 
 
 def is_item_picture(file) -> bool:
@@ -57,20 +61,42 @@ def make_thumbnail(file_name: str, force: bool = False) -> str:
 	file = frappe.get_doc("File", file_name)
 	if not is_item_picture(file):
 		return ""
-	if file.thumbnail_url and not force and os.path.exists(_path(file.thumbnail_url)):
+	if file.thumbnail_url and not force and _has_small_version(file):
 		return file.thumbnail_url
 	content = read_original(file)
 	small = shrink(content) if content else None
 	if small is None:
 		return ""
 	data, extension = small
-	url = f"/files/{_stem(file)}{SUFFIX}{extension}"
-	path = _path(url)
+	if file.is_private:
+		path = _private_path(file, extension)
+		url = PRIVATE_URL + file.name
+	else:
+		url = f"/files/{_stem(file)}{SUFFIX}{extension}"
+		path = _path(url)
 	os.makedirs(os.path.dirname(path), exist_ok=True)
 	with open(path, "wb") as out:
 		out.write(data)
 	file.db_set("thumbnail_url", url, update_modified=False)
 	return url
+
+
+def private_thumbnail(file) -> str | None:
+	"""The path of the small version of the private File `file` on the site's disk, or None when it has none."""
+	if not file.is_private:
+		return None
+	return next(
+		(path for path in (_private_path(file, ext) for ext in SMALL_EXTENSIONS) if os.path.exists(path)), None
+	)
+
+
+def remove_private_thumbnail(file, method=None) -> None:
+	"""The File `on_trash` hook: deletes the small version of a private picture, which Frappe's own delete of
+	`thumbnail_url` cannot find."""
+	for extension in SMALL_EXTENSIONS:
+		path = _private_path(file, extension)
+		if os.path.exists(path):
+			os.remove(path)
 
 
 def read_original(file) -> bytes | None:
@@ -113,6 +139,16 @@ def shrink(content: bytes) -> tuple[bytes, str] | None:
 
 def _stem(file) -> str:
 	return hashlib.sha256(file.name.encode()).hexdigest()[:24]
+
+
+def _has_small_version(file) -> bool:
+	if file.is_private:
+		return file.thumbnail_url == PRIVATE_URL + file.name and private_thumbnail(file) is not None
+	return file.thumbnail_url.startswith("/files/") and os.path.exists(_path(file.thumbnail_url))
+
+
+def _private_path(file, extension: str) -> str:
+	return frappe.get_site_path("private", "files", f"{_stem(file)}{SUFFIX}{extension}")
 
 
 def _path(url: str) -> str:

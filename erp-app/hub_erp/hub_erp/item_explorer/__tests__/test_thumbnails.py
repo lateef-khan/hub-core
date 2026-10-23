@@ -21,6 +21,7 @@ def attached_file(**values):
 		**{
 			"name": "f1",
 			"is_folder": 0,
+			"is_private": 0,
 			"attached_to_doctype": "Item",
 			"attached_to_name": "BOLT",
 			"file_name": "bolt.png",
@@ -137,3 +138,64 @@ def test_a_file_that_is_gone_or_unreadable_sets_no_small_version():
 		frappe.get_doc.return_value = file
 		assert module.make_thumbnail("f1") == ""
 	file.db_set.assert_not_called()
+
+
+def make_with_s3(tmp_path, file):
+	stream = mock.Mock()
+	stream.read.return_value = picture(800, 800)
+	s3_module = mock.Mock()
+	s3_module.S3Client.return_value.download_as_stream.return_value = stream
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.dict("sys.modules", {"erpnext_s3_integration.s3_client": s3_module}),
+	):
+		frappe.db.exists.return_value = True
+		frappe.get_doc.return_value = file
+		frappe.get_site_path.side_effect = lambda *parts: str(tmp_path.joinpath(*parts))
+		return module.make_thumbnail(file.name)
+
+
+def test_a_private_picture_gets_its_small_version_in_private_files_behind_the_checked_call(tmp_path):
+	file = attached_file(is_private=1, file_url="/s3/private/bolt.png")
+	url = make_with_s3(tmp_path, file)
+	assert url == "/api/method/hub_erp.item_explorer.api.get_thumbnail?file=f1"
+	assert not (tmp_path / "public").exists()
+	(small,) = (tmp_path / "private" / "files").iterdir()
+	assert small.name.endswith("_small.jpg") and "bolt" not in small.name
+	assert Image.open(small).size == (128, 128)
+	file.db_set.assert_called_once_with("thumbnail_url", url, update_modified=False)
+
+
+def test_a_private_picture_with_a_public_small_version_gets_a_private_one(tmp_path):
+	(tmp_path / "public" / "files").mkdir(parents=True)
+	(tmp_path / "public" / "files" / "old_small.jpg").write_bytes(b"x")
+	file = attached_file(is_private=1, thumbnail_url="/files/old_small.jpg")
+	assert make_with_s3(tmp_path, file) == "/api/method/hub_erp.item_explorer.api.get_thumbnail?file=f1"
+
+
+def test_a_private_picture_that_has_its_small_version_is_left_alone(tmp_path):
+	file = attached_file(is_private=1)
+	url = make_with_s3(tmp_path, file)
+	file.thumbnail_url = url
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "read_original") as read,
+	):
+		frappe.db.exists.return_value = True
+		frappe.get_doc.return_value = file
+		frappe.get_site_path.side_effect = lambda *parts: str(tmp_path.joinpath(*parts))
+		assert module.make_thumbnail("f1") == url
+	read.assert_not_called()
+
+
+def test_a_private_small_version_is_found_and_deleted_with_its_file_and_a_public_one_is_not_served(tmp_path):
+	private = attached_file(is_private=1)
+	make_with_s3(tmp_path, private)
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.get_site_path.side_effect = lambda *parts: str(tmp_path.joinpath(*parts))
+		found = module.private_thumbnail(private)
+		assert found and found.startswith(str(tmp_path / "private" / "files"))
+		assert module.private_thumbnail(attached_file(is_private=0)) is None
+		module.remove_private_thumbnail(private)
+		assert module.private_thumbnail(private) is None
+		module.remove_private_thumbnail(attached_file(name="never_made"))
