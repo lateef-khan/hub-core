@@ -26,3 +26,9 @@ export function pageSizeFor(wanted, limit) {
 	const chosen = Number.isFinite(size) && size >= 1 ? size : DEFAULT_PAGE_SIZE;
 	return limit ? Math.min(chosen, limit) : chosen;
 }
+
+// Whether the "Loading..." line above the grid shows. A load of the next page does not show it: the line would push the
+// grid down for a moment, and the page would get its own scroll bar.
+export function showsBusyLine(fetching, fetchingNextPage) {
+	return !!fetching && !fetchingNextPage;
+}

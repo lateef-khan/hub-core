@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PAGE_SIZE, LOOKAHEAD_ROWS, needsNextPage, nextPageParam, pageSizeFor } from "../paging.js";
+import { DEFAULT_PAGE_SIZE, LOOKAHEAD_ROWS, needsNextPage, nextPageParam, pageSizeFor, showsBusyLine } from "../paging.js";
 
 describe("nextPageParam", () => {
 	it("is the start the server named", () => {
@@ -62,5 +62,19 @@ describe("pageSizeFor", () => {
 
 	it("takes any size while the limit is not known yet", () => {
 		expect(pageSizeFor(5000, undefined)).toBe(5000);
+	});
+});
+
+describe("showsBusyLine", () => {
+	it("shows while the first rows or a new filter load", () => {
+		expect(showsBusyLine(true, false)).toBe(true);
+	});
+
+	it("stays hidden while the next page loads, so the grid keeps its place", () => {
+		expect(showsBusyLine(true, true)).toBe(false);
+	});
+
+	it("stays hidden when nothing loads", () => {
+		expect(showsBusyLine(false, false)).toBe(false);
 	});
 });
