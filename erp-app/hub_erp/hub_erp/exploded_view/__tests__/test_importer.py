@@ -262,6 +262,37 @@ def test_a_drawing_drawn_sideways_is_read_turned_and_its_hotspots_are_put_back_o
 	assert "The drawing is drawn sideways on the page" in " ".join(importer.describe(result, set()))
 
 
+def test_a_turn_a_person_chose_is_used_and_the_vote_on_the_way_up_is_skipped():
+	"""The sideways page of the test above, read with no turn chosen, is voted at 90. A person who chose 0 gets it read as it
+	lies: the fake reader sees a portrait picture and reads nothing."""
+	sideways = pdfs.make_pdf(SIDEWAYS, width=100, height=200)
+	known = {"1", "2", "3", "4", "5"}
+	chosen = importer.run(sideways, known=known, read_words=read_sideways, chosen_turn=90)
+	assert chosen.turn == 90
+	assert sorted(c.text for c in chosen.callouts) == ["1", "2", "3", "4", "5"]
+	as_it_lies = importer.run(sideways, known=known, read_words=read_sideways, chosen_turn=0)
+	assert as_it_lies.turn == 0
+	assert as_it_lies.callouts == []
+
+
+def test_a_page_read_upside_down_by_choice_has_its_hotspots_on_the_page_as_it_is():
+	"""The same hand-written page read at each turn: its callouts are where the PDF has them, whichever way it is read."""
+	upright = importer.run(pdfs.make_pdf(), read_words=no_words)
+	upside_down = importer.run(pdfs.make_pdf(), read_words=no_words, chosen_turn=180)
+	assert upside_down.turn == 180
+	assert (upside_down.width, upside_down.height) == (200, 100)
+	assert len(upside_down.callouts) == len(upright.callouts) == 4
+
+	# The callouts are in reading order of the page as it was read, so the order is the other way round.
+	def by_place(callouts):
+		return sorted(callouts, key=lambda callout: callout.box[1])
+
+	for turned, as_it_is in zip(by_place(upside_down.callouts), by_place(upright.callouts), strict=True):
+		assert turned.box == pytest.approx(as_it_is.box, abs=0.5)
+		assert sum(turned.anchors, []) == pytest.approx(sum(as_it_is.anchors, []), abs=0.5)
+	assert "upside down" in " ".join(importer.describe(upside_down, set()))
+
+
 def test_digits_set_far_apart_that_the_page_picture_reads_as_one_bom_number_are_one_callout():
 	""" "1" is a shape 3 wide and "2" one 4 wide, both 6 tall, 2 points apart: too far apart to be joined as one number by
 	their outlines alone. The page picture reads "12" over both. A second pair is 5 points apart: that is a space, not

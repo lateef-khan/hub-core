@@ -18,6 +18,10 @@ frappe.ui.form.on("Exploded View", {
 	item(frm) {
 		frm.set_value("bom", null);
 	},
+	// A turn chosen here shows on the editor at once, before the record is saved.
+	turn(frm) {
+		if (frm.ev_editor && frm.ev_view) show_editor(frm, frm.ev_view);
+	},
 	refresh(frm) {
 		if (frm.is_new()) return;
 		if (frm.doc.drawing) {
@@ -90,6 +94,7 @@ function read_view(frm) {
 		args: { name },
 		callback: ({ message }) => {
 			if (!message || token !== frm.ev_token || frm.doc.name !== name) return;
+			frm.ev_view = message;
 			mark_unmatched(frm, message);
 			frm.ev_bundle.then(() => token === frm.ev_token && show_editor(frm, message));
 		},
@@ -147,6 +152,13 @@ function sync_editor(frm, callouts) {
 	}
 }
 
+// How far the viewer turns the page to stand it upright, as the form has it now: the turn chosen here, else the one the last import
+// found (the same rule as `get_view`, but for a turn that is not saved yet).
+function form_turn(frm) {
+	const chosen = frm.doc.turn;
+	return Number(chosen === "" || chosen === null || chosen === undefined ? frm.doc.import_turn || 0 : chosen);
+}
+
 // Shows the editor for the record in the form, or keeps the one that shows it. A record the editor was not made for (another
 // record, another drawing) gets a new one. For the same record the editor stays and takes the rows and BOM lines as they are now.
 function show_editor(frm, view) {
@@ -155,7 +167,7 @@ function show_editor(frm, view) {
 	const live = frm.ev_editor;
 	const rows = frm.doc.hotspots || [];
 	const { spotsFromRows } = hub_erp.exploded_view.rows;
-	if (live && live.host.isConnected && live.name === frm.doc.name && live.drawing === frm.doc.drawing && live.size === `${frm.doc.page_width}x${frm.doc.page_height}`) {
+	if (live && live.host.isConnected && live.name === frm.doc.name && live.drawing === frm.doc.drawing && live.size === `${frm.doc.page_width}x${frm.doc.page_height}` && live.turn === form_turn(frm)) {
 		return sync_editor(frm, view.callouts);
 	}
 	unmount_editor(frm);
@@ -165,6 +177,7 @@ function show_editor(frm, view) {
 		name: frm.doc.name,
 		drawing: frm.doc.drawing,
 		size: `${frm.doc.page_width}x${frm.doc.page_height}`,
+		turn: form_turn(frm),
 		host,
 		rowOf: new Map(rows.map((row) => [row.name, row.name])),
 	};
@@ -177,7 +190,7 @@ function show_editor(frm, view) {
 	});
 	frm.ev_editor = state;
 	state.viewer = hub_erp.exploded_view.mount(host, {
-		view: { ...view, hotspots: hub_erp.exploded_view.rows.viewRows(spots, view.callouts) },
+		view: { ...view, turn: state.turn, hotspots: hub_erp.exploded_view.rows.viewRows(spots, view.callouts) },
 		edit: state.editor,
 		translate: __,
 		locale: frappe.boot.lang,

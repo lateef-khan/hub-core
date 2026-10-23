@@ -30,6 +30,27 @@ def test_a_box_found_on_the_turned_page_is_put_back_on_the_page():
 	assert orientation.box_back(0, 100, 200, (150, 10, 20, 6)) == (150, 10, 20, 6)
 
 
+def test_a_box_found_on_the_page_turned_upside_down_is_put_back_on_the_page():
+	"""A page 100 wide and 200 tall, turned half a turn, is the same size and its top left corner (0, 0) is its bottom right
+	(100, 200): the box at (70, 160), 20 by 6, is at (10, 34), 20 by 6, on the page."""
+	assert orientation.box_back(180, 100, 200, (70, 160, 20, 6)) == pytest.approx((10, 34, 20, 6))
+	assert orientation.back(180, 100, 200)(100, 200) == (0, 0)
+
+
+def test_the_turn_a_person_chose_wins_over_the_one_the_import_found():
+	assert orientation.effective("270", 90) == 270
+	assert orientation.effective("0", 90) == 0  # "0" is a choice: the drawing is upright as it is
+	assert orientation.effective("180", 0) == 180
+
+
+def test_with_no_choice_the_turn_is_the_one_the_import_found():
+	assert orientation.effective("", 90) == 90
+	assert orientation.effective(None, 270) == 270
+	assert orientation.effective(None, None) == 0
+	assert orientation.by_hand("") is None
+	assert orientation.by_hand("90") == 90
+
+
 def test_the_page_is_read_turned():
 	"""The glyph from (20, 24) to (26, 30) of the 200 by 100 page, turned a quarter clockwise: the page is 100 by 200 and
 	a point (x, y) is at (100 - y, x)."""

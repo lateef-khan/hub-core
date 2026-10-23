@@ -73,11 +73,13 @@ def run(
 	read_shape: ShapeReader | None = None,
 	read_words: WordReader | None = None,
 	max_svg_bytes: int = svg.MAX_BYTES,
+	chosen_turn: int | None = None,
 ) -> Result:
 	"""Import the first page of the PDF in `source`. `known` are the callout numbers the BOM has. `read_shape` is
 	how a callout's outlines are read, `read_shape(paths, box, dpi=, padding=, digits_only=) -> str`, and `read_words`
 	how the page picture is read, `read_words(image, dpi) -> [ocr.Word]`; the defaults ask tesseract, and are used only
-	when tesseract is in the image. The SVG is the page's picture when the page has no drawn lines, or when its lines
+	when tesseract is in the image. `chosen_turn` is the turn a person chose on the form (0, 90, 180 or 270): the page is
+	read at it, and the vote of OCR on the way up is skipped. The SVG is the page's picture when the page has no drawn lines, or when its lines
 	would make an SVG of more than `max_svg_bytes`."""
 	page = pdf_page.read_page(source)
 	if not page.paths and not page.image_count:
@@ -90,8 +92,12 @@ def run(
 			"Not supported here: image-only PDF. The page is a picture, and OCR (tesseract) is not installed to read it."
 		)
 	known = {callout_key(number) for number in known}
-	words = _page_words(source, page.width, read_words, known) if read_words else {}
-	turn = orientation.choose({turn: _named(callouts, known) for turn, callouts in words.items()})
+	turns = orientation.TURNS if chosen_turn is None else (chosen_turn,)
+	words = _page_words(source, page.width, read_words, known, turns) if read_words else {}
+	if chosen_turn is None:
+		turn = orientation.choose({turn: _named(callouts, known) for turn, callouts in words.items()})
+	else:
+		turn = chosen_turn
 	work = pdf_page.read_page(source, turn=turn) if turn else page
 	found = co.on_page(work, co.find_text_callouts(work))
 	outlines = [
@@ -160,12 +166,12 @@ def run(
 	return result
 
 
-def _page_words(source, width, read_words, known) -> dict:
-	"""The callouts OCR finds on the page picture, at each turn of `orientation.TURNS`, in that turn's points. `width`
-	is the page's, in points."""
+def _page_words(source, width, read_words, known, turns=orientation.TURNS) -> dict:
+	"""The callouts OCR finds on the page picture, at each of `turns`, in that turn's points. `width` is the page's, in
+	points."""
 	picture, scale = _picture(source, width, ocr.PAGE_DPI)
-	reads = _map(lambda turn: read_words(raster.turned(picture, turn), round(scale * 72)), orientation.TURNS)
-	return {turn: co.find_word_callouts(words, scale, known) for turn, words in zip(orientation.TURNS, reads)}
+	reads = _map(lambda turn: read_words(raster.turned(picture, turn), round(scale * 72)), turns)
+	return {turn: co.find_word_callouts(words, scale, known) for turn, words in zip(turns, reads)}
 
 
 def _more_words(source, width, read_words, known, turn) -> list:
@@ -481,11 +487,17 @@ def describe(result: Result, known: set | frozenset, field_name: str = "") -> li
 			"read on the page picture are not where they are, or are not what they read as."
 		)
 	if result.turn:
-		way = "clockwise" if result.turn == 90 else "anticlockwise"
-		lines.append(
-			f"The drawing is drawn sideways on the page: it was read turned a quarter {way}. "
-			"The hotspots are on the page as it is."
-		)
+		if result.turn == 180:
+			lines.append(
+				"The drawing is drawn upside down on the page: it was read turned half a turn. "
+				"The hotspots are on the page as it is, and the viewer shows the page turned upright."
+			)
+		else:
+			way = "clockwise" if result.turn == 90 else "anticlockwise"
+			lines.append(
+				f"The drawing is drawn sideways on the page: it was read turned a quarter {way}. "
+				"The hotspots are on the page as it is, and the viewer shows the page turned upright."
+			)
 	sources = ", ".join(f"{count} from {source.lower()}" for source, count in sorted(by_source.items()))
 	lines.append(f"Callouts found: {len(callouts)}" + (f" ({sources})." if sources else "."))
 	if not callouts:

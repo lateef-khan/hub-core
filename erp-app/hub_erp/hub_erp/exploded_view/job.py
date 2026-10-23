@@ -13,7 +13,7 @@ from frappe import _
 from frappe.utils.background_jobs import is_job_enqueued
 from frappe.utils.file_manager import get_max_file_size, save_file
 
-from hub_erp.exploded_view import importer, rule, settings, view
+from hub_erp.exploded_view import importer, orientation, rule, settings, view
 
 EXPLODED_VIEW = "Exploded View"
 FILE = "File"
@@ -67,7 +67,9 @@ def _import(doc) -> None:
 	field = settings.callout_field()
 	known = _known_numbers(doc, field)
 	# `save_file` refuses a file over this size: the SVG must fit it.
-	result = importer.run(source, known, max_svg_bytes=get_max_file_size())
+	result = importer.run(
+		source, known, max_svg_bytes=get_max_file_size(), chosen_turn=orientation.by_hand(doc.turn)
+	)
 	checked = [row for row in doc.hotspots if row.checked]
 	fresh = importer.rows_beside(
 		[{"x": row.x, "y": row.y, "w": row.w, "h": row.h} for row in checked], importer.to_rows(result)
@@ -76,6 +78,8 @@ def _import(doc) -> None:
 	for row in fresh:
 		doc.append("hotspots", row)
 	doc.page_width, doc.page_height = round(result.width, 2), round(result.height, 2)
+	# The way up the import found. A turn a person chose (`turn`) is left as it is: it wins in the viewer.
+	doc.import_turn = result.turn
 	_store(doc, "drawing_svg", f"{doc.name}.svg", result.svg.encode("utf-8"))
 	_store(doc, "drawing_png", f"{doc.name}.png", result.png)
 	doc.import_report = "\n".join(importer.describe(result, known, field))

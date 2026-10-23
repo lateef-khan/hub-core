@@ -14,8 +14,10 @@
   "column_break_page",
   "page_width",
   "page_height",
+  "turn",
   "section_import",
   "import_status",
+  "import_turn",
   "column_break_import",
   "drawing_svg",
   "drawing_png",
@@ -88,6 +90,13 @@
    "non_negative": 1
   },
   {
+   "description": "Which way up the drawing is on its page: the degrees to turn the page clockwise to read it upright. Empty: the turn the last import found (Import Turn). Choose one to correct the import, or for a drawing with no BOM numbers to find the way up by. It stays when the import runs again.",
+   "fieldname": "turn",
+   "fieldtype": "Select",
+   "label": "Turn",
+   "options": "\n0\n90\n180\n270"
+  },
+  {
    "depends_on": "eval:!doc.__islocal && doc.drawing && doc.page_width && doc.page_height",
    "description": "Click a callout to select it, drag it to move it, drag a handle to resize it, and type its number. Save the record to keep the changes.",
    "fieldname": "section_editor",
@@ -125,6 +134,15 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "description": "The turn the last import chose, in degrees clockwise: the way up it found by reading the page at each quarter turn. Turn, if chosen, wins.",
+   "fieldname": "import_turn",
+   "fieldtype": "Int",
+   "label": "Import Turn",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "column_break_import",
    "fieldtype": "Column Break"
   },
@@ -155,7 +173,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-21 21:30:00.000000",
+ "modified": "2026-10-22 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Exploded View",
