@@ -30,7 +30,7 @@
   },
   {
    "depends_on": "eval:doc.source == \"Price List\"",
-   "description": "The price is the Item Price for no one Customer or Supplier, valid today, in the Item's stock UOM.",
+   "description": "The price is the Item Price for no one Customer, Supplier or Batch, valid today, in the Item's stock UOM (or with no UOM).",
    "fieldname": "price_list",
    "fieldtype": "Link",
    "in_list_view": 1,
