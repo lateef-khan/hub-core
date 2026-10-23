@@ -289,7 +289,9 @@ def test_a_page_read_upside_down_by_choice_has_its_hotspots_on_the_page_as_it_is
 
 	for turned, as_it_is in zip(by_place(upside_down.callouts), by_place(upright.callouts), strict=True):
 		assert turned.box == pytest.approx(as_it_is.box, abs=0.5)
-		assert sum(turned.anchors, []) == pytest.approx(sum(as_it_is.anchors, []), abs=0.5)
+		assert [v for point in turned.anchors for v in point] == pytest.approx(
+			[v for point in as_it_is.anchors for v in point], abs=0.5
+		)
 	assert "upside down" in " ".join(importer.describe(upside_down, set()))
 
 
