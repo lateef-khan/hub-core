@@ -2,8 +2,9 @@
 """The money columns a company adds to the grid, and their values.
 
 The columns are rows of the **Item Explorer Settings** table "Money columns": a heading, and where the price comes
-from: the Item's price in a Price List, or the Valuation Rate of the Item. The grid shows them right after Qty, on every
-row (top rows, lines of a BOM, alternatives). A user sees a column only when the user may read the prices it shows.
+from: the Item's price in a Price List, or the Item's stock valuation rate in the warehouse of the stock columns. The
+grid shows them right after Qty, on every row (top rows, lines of a BOM, alternatives). A user sees a column only when
+the user may read the prices it shows.
 """
 
 from dataclasses import dataclass
@@ -12,7 +13,9 @@ from datetime import date
 import frappe
 
 from hub_erp.item_explorer.settings import SETTINGS
+from hub_erp.item_explorer.stock import read_valuation_rates
 from hub_erp.item_explorer.types.item_info import ItemInfo
+from hub_erp.usage.types.stock_warehouse import StockWarehouse
 
 PRICE_LIST = "Price List"
 VALUATION_RATE = "Valuation Rate"
@@ -33,7 +36,10 @@ class PriceColumn:
 def readable_columns() -> list[PriceColumn]:
 	"""The money columns of the settings that this user may read, in the order of the settings."""
 	rows = frappe.get_cached_doc(SETTINGS).get("price_columns") or []
-	allowed = {PRICE_LIST: _may_read_price_lists(), VALUATION_RATE: _may_read_valuation_rate()}
+	allowed = {
+		PRICE_LIST: bool(frappe.has_permission("Item Price", "read")),
+		VALUATION_RATE: bool(frappe.has_permission("Bin", "read")),
+	}
 	return [
 		PriceColumn(
 			id=f"{ID_PREFIX}{row.name}",
@@ -48,26 +54,22 @@ def readable_columns() -> list[PriceColumn]:
 
 
 def read_prices(
-	columns: list[PriceColumn], items: dict[str, ItemInfo], today: date
+	columns: list[PriceColumn], items: dict[str, ItemInfo], today: date, warehouse: StockWarehouse | None
 ) -> dict[str, dict[str, float]]:
 	"""The price of each part in each column, `{column id: {item code: price}}`. A part with no price in a column is
-	left out of it. One query for each column, for all the parts at once."""
+	left out of it. One query for each column, for all the parts at once. A Valuation Rate column reads the Bins of
+	`warehouse` and the warehouses under it, as the stock columns do (None: every warehouse)."""
 	if not items:
 		return {}
-	return {column.id: _price_of(column, items, today) for column in columns}
+	return {column.id: _price_of(column, items, today, warehouse) for column in columns}
 
 
-def _price_of(column: PriceColumn, items: dict[str, ItemInfo], today: date) -> dict[str, float]:
+def _price_of(
+	column: PriceColumn, items: dict[str, ItemInfo], today: date, warehouse: StockWarehouse | None
+) -> dict[str, float]:
 	if column.source == VALUATION_RATE:
-		return _valuation_rates(list(items))
+		return read_valuation_rates(list(items), warehouse)
 	return _list_prices(column.price_list, items, today)
-
-
-def _valuation_rates(item_codes: list[str]) -> dict[str, float]:
-	rows = frappe.get_list(
-		"Item", filters={"name": ["in", item_codes]}, fields=["name", "valuation_rate"], limit_page_length=0
-	)
-	return {row["name"]: float(row["valuation_rate"]) for row in rows if row["valuation_rate"]}
 
 
 def _list_prices(price_list: str, items: dict[str, ItemInfo], today: date) -> dict[str, float]:
@@ -100,14 +102,3 @@ def _list_prices(price_list: str, items: dict[str, ItemInfo], today: date) -> di
 
 def _currency_of(price_list: str) -> str:
 	return frappe.get_cached_value("Price List", price_list, "currency") or ""
-
-
-def _may_read_price_lists() -> bool:
-	return bool(frappe.has_permission("Item Price", "read"))
-
-
-def _may_read_valuation_rate() -> bool:
-	"""Whether the user may read the Valuation Rate field of Item (a company can put it at a higher permission level)."""
-	meta = frappe.get_meta("Item")
-	field = meta.get_field("valuation_rate")
-	return bool(field) and (field.permlevel or 0) in meta.get_permlevel_access("read")

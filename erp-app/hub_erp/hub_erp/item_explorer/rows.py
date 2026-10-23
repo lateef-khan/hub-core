@@ -381,7 +381,7 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 	levels = read_stock_levels(codes, scope.warehouse)
 	alternatives = read_alternatives(codes, scope.filters.show_disabled)
 	attachments = read_attachments(items)
-	money = prices.read_prices(scope.price_columns, items, scope.today)
+	money = prices.read_prices(scope.price_columns, items, scope.today, scope.warehouse)
 	machines = read_default_boms(sorted({row.item_code for row in rows if row.kind == ITEM}))
 	filled = []
 	for row in rows:

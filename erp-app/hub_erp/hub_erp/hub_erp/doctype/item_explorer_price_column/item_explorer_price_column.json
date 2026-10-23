@@ -20,7 +20,7 @@
   },
   {
    "default": "Price List",
-   "description": "Price List: the Item's price in the Price List of this row. Valuation Rate: the Valuation Rate field of the Item.",
+   "description": "Price List: the Item's price in the Price List of this row. Valuation Rate: the Item's stock valuation rate (its Bins) in the warehouse the grid counts stock in and the warehouses under it, weighted by the stock in each; with no stock, the plain average of the Bins' rates.",
    "fieldname": "source",
    "fieldtype": "Select",
    "in_list_view": 1,

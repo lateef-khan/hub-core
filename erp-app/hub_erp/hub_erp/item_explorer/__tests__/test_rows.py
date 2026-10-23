@@ -128,7 +128,7 @@ def site():
 		),
 		mock.patch.object(module.prices, "readable_columns", side_effect=lambda: site.price_columns),
 		mock.patch.object(
-			module.prices, "read_prices", side_effect=lambda columns, items, today: site.prices
+			module.prices, "read_prices", side_effect=lambda columns, items, today, warehouse: site.prices
 		),
 	):
 		resolve.return_value = StockWarehouse("Stores - TC", "Test Company", 2, 3)

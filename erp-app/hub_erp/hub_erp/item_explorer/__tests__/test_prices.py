@@ -7,7 +7,9 @@ from unittest import mock
 import pytest
 
 from hub_erp.item_explorer import prices as module
+from hub_erp.item_explorer import stock
 from hub_erp.item_explorer.types.item_info import ItemInfo
+from hub_erp.usage.types.stock_warehouse import StockWarehouse
 
 TODAY = date(2026, 10, 22)
 
@@ -31,15 +33,15 @@ def setting(name, label, source, price_list=""):
 @pytest.fixture
 def site():
 	"""What the money columns read from ERPNext, made up. `site.rows` are the settings rows."""
-	site = SimpleNamespace(rows=[], may_read_prices=True, valuation_permlevel=0, readable_levels=[0])
-	with mock.patch.object(module, "frappe") as frappe:
+	site = SimpleNamespace(rows=[], readable={"Item Price", "Bin"})
+	with mock.patch.object(module, "frappe") as frappe, mock.patch.object(stock, "frappe") as stock_frappe:
 		frappe.get_cached_doc.return_value.get.side_effect = lambda field: site.rows
-		frappe.has_permission.side_effect = lambda doctype, ptype: site.may_read_prices
+		frappe.has_permission.side_effect = lambda doctype, ptype: (
+			ptype == "read" and doctype in site.readable
+		)
 		frappe.get_cached_value.return_value = "USD"
-		meta = frappe.get_meta.return_value
-		meta.get_field.side_effect = lambda name: SimpleNamespace(permlevel=site.valuation_permlevel)
-		meta.get_permlevel_access.side_effect = lambda ptype: site.readable_levels
 		site.frappe = frappe
+		site.bins = stock_frappe.db.sql
 		yield site
 
 
@@ -54,16 +56,14 @@ def test_a_column_is_a_row_of_the_settings_with_the_currency_of_its_price_list(s
 
 def test_a_user_who_may_not_read_item_prices_gets_no_price_list_column_but_keeps_the_valuation_rate(site):
 	site.rows = [setting("a1", "Dealer", "Price List", "Dealer"), setting("b2", "Cost", "Valuation Rate")]
-	site.may_read_prices = False
+	site.readable = {"Bin"}
 	assert [c.label for c in module.readable_columns()] == ["Cost"]
 
 
-def test_a_user_who_may_not_read_the_valuation_rate_field_gets_no_valuation_rate_column(site):
+def test_a_user_who_may_not_read_bins_gets_no_valuation_rate_column(site):
 	site.rows = [setting("a1", "Dealer", "Price List", "Dealer"), setting("b2", "Cost", "Valuation Rate")]
-	site.valuation_permlevel = 1
+	site.readable = {"Item Price"}
 	assert [c.label for c in module.readable_columns()] == ["Dealer"]
-	site.readable_levels = [0, 1]
-	assert [c.label for c in module.readable_columns()] == ["Dealer", "Cost"]
 
 
 def test_a_row_with_no_price_list_is_no_column(site):
@@ -73,7 +73,7 @@ def test_a_row_with_no_price_list_is_no_column(site):
 
 def test_a_site_with_no_money_columns_reads_no_prices(site):
 	assert module.readable_columns() == []
-	assert module.read_prices([], {"BOLT": part("BOLT")}, TODAY) == {}
+	assert module.read_prices([], {"BOLT": part("BOLT")}, TODAY, None) == {}
 
 
 def price(code, rate, **values):
@@ -93,7 +93,7 @@ DEALER = module.PriceColumn(id="price_a1", label="Dealer", source="Price List", 
 def test_a_price_is_read_for_each_part_in_one_query_for_the_price_list_for_everyone(site):
 	site.frappe.get_list.return_value = [price("BOLT", 2.5), price("NUT", 0.4)]
 	found = module.read_prices(
-		[DEALER], {"BOLT": part("BOLT"), "NUT": part("NUT"), "WASHER": part("WASHER")}, TODAY
+		[DEALER], {"BOLT": part("BOLT"), "NUT": part("NUT"), "WASHER": part("WASHER")}, TODAY, None
 	)
 	assert found == {"price_a1": {"BOLT": 2.5, "NUT": 0.4}}
 	site.frappe.get_list.assert_called_once()
@@ -111,7 +111,7 @@ def test_a_price_in_another_uom_or_outside_its_dates_is_not_used(site):
 		price("SCREW", 1, uom="Nos", valid_from=TODAY, valid_upto=TODAY),
 	]
 	parts = {code: part(code) for code in ("BOLT", "NUT", "WASHER", "SCREW")}
-	assert module.read_prices([DEALER], parts, TODAY) == {"price_a1": {"SCREW": 1.0}}
+	assert module.read_prices([DEALER], parts, TODAY, None) == {"price_a1": {"SCREW": 1.0}}
 
 
 def test_when_two_prices_are_valid_the_one_that_began_last_wins(site):
@@ -122,16 +122,29 @@ def test_when_two_prices_are_valid_the_one_that_began_last_wins(site):
 		price("NUT", 5),
 		price("NUT", 6, valid_from=date(2026, 1, 1)),
 	]
-	found = module.read_prices([DEALER], {"BOLT": part("BOLT"), "NUT": part("NUT")}, TODAY)
+	found = module.read_prices([DEALER], {"BOLT": part("BOLT"), "NUT": part("NUT")}, TODAY, None)
 	assert found == {"price_a1": {"BOLT": 3.0, "NUT": 6.0}}
 
 
-def test_the_valuation_rate_is_the_field_of_the_item_and_a_part_with_none_has_no_value(site):
-	site.frappe.get_list.return_value = [
-		{"name": "BOLT", "valuation_rate": 1.25},
-		{"name": "NUT", "valuation_rate": 0},
-	]
-	cost = module.PriceColumn(id="price_b2", label="Cost", source="Valuation Rate")
-	found = module.read_prices([cost], {"BOLT": part("BOLT"), "NUT": part("NUT")}, TODAY)
-	assert found == {"price_b2": {"BOLT": 1.25}}
-	assert site.frappe.get_list.call_args.args == ("Item",)
+COST = module.PriceColumn(id="price_b2", label="Cost", source="Valuation Rate")
+STORES = StockWarehouse(name="Stores - TC", company="Test Company", lft=2, rgt=3)
+
+
+def bins(code, actual, stock_value, average_rate):
+	return {"item_code": code, "actual": actual, "stock_value": stock_value, "average_rate": average_rate}
+
+
+def test_the_valuation_rate_is_the_bins_rate_weighted_by_stock_in_the_warehouse_of_the_stock_columns(site):
+	# BOLT: 3 at 1.00 and 1 at 5.00 -> (3 + 5) / 4.
+	site.bins.return_value = [bins("BOLT", 4, 8, 3)]
+	found = module.read_prices([COST], {"BOLT": part("BOLT"), "NUT": part("NUT")}, TODAY, STORES)
+	assert found == {"price_b2": {"BOLT": 2.0}}
+	assert site.bins.call_args.args[1] == {"item_codes": ("BOLT", "NUT"), "lft": 2, "rgt": 3}
+	site.frappe.get_list.assert_not_called()
+
+
+def test_with_no_stock_the_valuation_rate_is_the_plain_average_of_the_bins_and_zero_is_blank(site):
+	site.bins.return_value = [bins("BOLT", 0, 0, 1.5), bins("NUT", 0, 0, 0), bins("WASHER", None, None, None)]
+	parts = {code: part(code) for code in ("BOLT", "NUT", "WASHER", "SCREW")}
+	assert module.read_prices([COST], parts, TODAY, None) == {"price_b2": {"BOLT": 1.5}}
+	assert site.bins.call_args.args[1]["lft"] is None

@@ -24,7 +24,7 @@
    "label": "Money columns"
   },
   {
-   "description": "Columns of money that the grid shows right after Qty, on the top rows and on the rows under them. Each one reads the Item's price in a Price List, or its Valuation Rate. A user sees a column only when the user may read the prices it shows. Empty: no money columns.",
+   "description": "Columns of money that the grid shows right after Qty, on the top rows and on the rows under them. Each one reads the Item's price in a Price List, or its stock valuation rate in the warehouse the grid counts stock in. A user sees a column only when the user may read the prices it shows. Empty: no money columns.",
    "fieldname": "price_columns",
    "fieldtype": "Table",
    "label": "Money columns",

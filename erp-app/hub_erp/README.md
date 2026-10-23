@@ -737,11 +737,11 @@ generic grid has none).
 | Price from | The value of a part |
 | --- | --- |
 | Price List | The part's **Item Price** in that Price List: for no one Customer or Supplier or Batch, in the part's stock UOM (or with no UOM), valid today. When two are valid, the one with the later *Valid From* wins. The column is in the Price List's currency. A part with no such price is blank |
-| Valuation Rate | The **Valuation Rate** field of the Item (0 is blank). The column is in the site's default currency |
+| Valuation Rate | The part's stock valuation rate from its **Bins** in the warehouse the stock columns count (the chosen warehouse and the warehouses under it, else every warehouse), weighted by each Bin's actual qty. With no stock (the actual qty adds up to 0) it is the plain average of the Bins' valuation rates. No Bin, or 0, is blank. The Item's own Valuation Rate field is not read. The column is in the site's default currency |
 
 A user sees a money column only when the user may read what it shows: a Price List column needs read permission on **Item
 Price**, and the prices are read with `frappe.get_list`, so User Permissions (on the Price List, the Item) cut them too; a
-Valuation Rate column needs read access to the Item's `valuation_rate` field at its permission level. Without it the
+Valuation Rate column needs read permission on **Bin**. Without it the
 column is not in `get_columns` and the rows carry no value. A company sets the rows in its own setup (SpiritAI sets Cost,
 Dealer and Retail); a row's column id is `price_<row name>`, which the settings row keeps when rows are added or removed.
 
