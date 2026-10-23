@@ -1,6 +1,6 @@
 # License: MIT
 """The app drawer (the apps screen and the app switcher): ERPNext's and CRM's entries renamed and given
-the Hub's icons, and the company's external apps (external_apps/).
+the Hub's icons, and the Web Shop tile (web_shop.py), and the company's external apps (external_apps/).
 
 The drawer reads its list in two places. `extend_boot` (the `boot_session` hook) brands the boot's
 `app_data`; external_apps/apps.py adds the external apps to it in `extend_bootinfo`. `get_branded_apps`
@@ -10,6 +10,7 @@ stands in for `frappe.apps.get_apps` (`override_whitelisted_methods`).
 import frappe
 from frappe.apps import get_apps
 
+from hub_erp.app_drawer import web_shop
 from hub_erp.app_drawer.types.app_brand import AppBrand
 from hub_erp.external_apps.apps import external_app_entries
 
@@ -44,11 +45,11 @@ def _branded(app: dict, name_key: str, title_key: str, logo_key: str) -> dict:
 
 def extend_boot(bootinfo) -> None:
 	"""`boot_session` hook: runs after Frappe has built `bootinfo.app_data`, and before it is cached."""
-	bootinfo["app_data"] = brand_app_data(bootinfo.get("app_data") or [])
+	bootinfo["app_data"] = [*brand_app_data(bootinfo.get("app_data") or []), *web_shop.boot_entries()]
 
 
 @frappe.whitelist()
 def get_branded_apps() -> list[dict]:
 	"""Stands in for `frappe.apps.get_apps` (`override_whitelisted_methods` in hooks.py): Frappe's own
-	entries, branded, then the external apps this user may open."""
-	return [*brand_apps(get_apps()), *external_app_entries()]
+	entries, branded, then the Web Shop tile and the external apps this user may open."""
+	return [*brand_apps(get_apps()), *web_shop.get_apps_entries(), *external_app_entries()]
