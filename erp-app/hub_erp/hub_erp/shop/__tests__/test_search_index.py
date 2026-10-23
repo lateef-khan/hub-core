@@ -6,9 +6,10 @@ from hub_erp.shop import search_index as module
 
 
 def run_twice():
-	with mock.patch.object(module, "frappe") as frappe, mock.patch.object(
-		module, "make_property_setter"
-	) as setter:
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "make_property_setter") as setter,
+	):
 		defaults = {}
 		frappe.db.get_default.side_effect = defaults.get
 		frappe.db.set_default.side_effect = defaults.__setitem__
