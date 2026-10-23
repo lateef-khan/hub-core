@@ -2354,7 +2354,8 @@ changed.
   while the claim is open and the unit has not gone back (OCA's `rma_repair` rule).
 
 **Status** follows the lines: *Draft*, then *Authorized* on submit, *Partly Received* while some units are still to come in, *Received*,
-*Completed* when every line is done, *Cancelled*. A line is **done** when its last step is: Refund, the credit note is submitted; Replace,
+*Completed* when every line is done, *Cancelled*. An RMA that becomes Completed resolves its Issue when nothing else of the Issue is
+open (see "Service: the case screen"). A line is **done** when its last step is: Refund, the credit note is submitted; Replace,
 the replacement was delivered; Repair, the unit went back **and** its claim is Closed; Return, the unit went back. An RMA cannot be cancelled once
 a unit has moved or a document is still open: delete or cancel that first.
 
@@ -2487,8 +2488,11 @@ tells the truth. No ERPNext field is hidden or changed.
   agent fills it when it opens the Issue. The form shows an **Open chat** button for it (a web address only; it opens in a new tab).
   The Issue's `validate` hook (`claims.check_conversation_url`) refuses a value that is not an http or https web address, such as
   `javascript:alert(1)`.
-- **The Issue closes with its work.** When a claim becomes Closed, and no other claim of its Issue is still open (not Closed and not
-  Cancelled), the Issue becomes **Resolved** (`claims.resolve_issue_of`), with an Info comment on the Issue that names the claim. ERPNext closes
+- **The Issue closes with its work.** When a claim becomes Closed or an RMA becomes Completed, and no other work of its Issue is still
+  open (no claim that is not Closed or Cancelled, no RMA that is not Completed or Cancelled), the Issue becomes **Resolved**
+  (`claims.resolve_issue_of`, `claims.resolve_issue_of_rma`), with an Info comment on the Issue that names the claim or the RMA. So a
+  case solved by a refund or a replacement resolves too, and a repair sent in on an RMA resolves when the unit has gone back, not
+  when its claim closes. ERPNext closes
   a Resolved Issue itself after the days in Support Settings. It runs when a visit closes the claim and when a person sets the claim to Closed in its
   form. ERPNext's own **Maintenance Visit** writes the claim with no hooks, so its submit (`claims.on_maintenance_visit_submit`) asks
   the same question for each claim it serves. An Issue that is already Resolved or Closed stays, and a Closed claim that is saved again without a new status does not resolve an Issue

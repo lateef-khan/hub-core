@@ -191,13 +191,57 @@ def test_an_issue_with_another_open_claim_stays_open(site):
 	site.issue.save.assert_not_called()
 
 
-def test_the_other_claims_that_count_are_the_ones_not_closed_or_cancelled(site):
+def test_the_open_work_that_counts_is_another_claim_not_closed_or_cancelled_and_an_rma_not_completed_or_cancelled(
+	site,
+):
 	claim_row(site)
 	module.resolve_issue_of("WC-1")
-	site.frappe.db.exists.assert_called_once_with(
-		"Warranty Claim",
-		{"issue": "ISS-1", "name": ("!=", "WC-1"), "status": ("not in", ("Closed", "Cancelled"))},
+	assert [call.args for call in site.frappe.db.exists.call_args_list] == [
+		(
+			"Warranty Claim",
+			{"issue": "ISS-1", "name": ("!=", "WC-1"), "status": ("not in", ("Closed", "Cancelled"))},
+		),
+		("RMA", {"issue": "ISS-1", "status": ("not in", ("Completed", "Cancelled"))}),
+	]
+
+
+def test_an_issue_with_an_open_rma_stays_open_when_its_last_claim_closes(site):
+	claim_row(site)
+	site.frappe.db.exists.side_effect = lambda doctype, _filters: "RMA-1" if doctype == "RMA" else None
+	module.resolve_issue_of("WC-1")
+	site.issue.save.assert_not_called()
+
+
+def rma_row(site, issue="ISS-1", other_open=None, issue_status="Open"):
+	"""The RMA `RMA-1` of the Issue, the other open work of the Issue (or none), and the Issue."""
+	site.frappe.db.get_value.return_value = issue
+	site.frappe.db.exists.return_value = other_open
+	site.issue = issue_doc(issue_status)
+	site.frappe.get_doc.return_value = site.issue
+
+
+def test_the_last_rma_to_complete_resolves_its_issue_and_says_why(site):
+	rma_row(site)
+	module.resolve_issue_of_rma("RMA-1")
+	assert site.issue.status == "Resolved"
+	assert site.issue.flags.ignore_permissions is True
+	assert "RMA-1" in site.issue.add_comment.call_args.args[1]
+	assert site.frappe.db.exists.call_args_list[1].args == (
+		"RMA",
+		{"issue": "ISS-1", "name": ("!=", "RMA-1"), "status": ("not in", ("Completed", "Cancelled"))},
 	)
+
+
+def test_an_rma_whose_issue_has_an_open_claim_leaves_the_issue_open(site):
+	rma_row(site, other_open="WC-1")
+	module.resolve_issue_of_rma("RMA-1")
+	site.issue.save.assert_not_called()
+
+
+def test_an_rma_with_no_issue_has_nothing_to_resolve(site):
+	rma_row(site, issue=None)
+	module.resolve_issue_of_rma("RMA-1")
+	site.frappe.get_doc.assert_not_called()
 
 
 @pytest.mark.parametrize("status", ["Open", "Work In Progress", "Cancelled"])
