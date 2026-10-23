@@ -1,5 +1,6 @@
 # License: MIT
-"""The RMA Types a site starts with: Refund, Replace and Repair, the three operations OCA's `rma` seeds.
+"""The RMA Types a site starts with: Refund, Replace and Repair, the three operations OCA's `rma` seeds, and Return,
+so each outcome has a type from the start.
 
 They are made once. A type that staff rename, disable or delete is not made again; to turn repair send-ins off,
 disable the "Repair" type. Each seed is a row of `STARTING_TYPES`, in batches, so a later batch reaches a site
@@ -18,6 +19,7 @@ STARTING_TYPE_BATCHES = (
 		{"rma_type": "Replace", "outcome": "Replace", "receive_unit": 1},
 		{"rma_type": "Repair", "outcome": "Repair"},
 	),
+	({"rma_type": "Return", "outcome": "Return"},),
 )
 
 
