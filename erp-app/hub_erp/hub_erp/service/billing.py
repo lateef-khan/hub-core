@@ -381,16 +381,18 @@ def _invoiced(rows) -> set[str]:
 
 def on_shipment_gone(doc, method=None) -> None:
 	"""The `on_cancel` hook of Delivery Note and Sales Invoice: a part row whose order line is no longer all delivered
-	is not shipped any more. Then each claim of those rows that its parts closed may open again
-	(`reopen_when_parts_undone`)."""
-	if not ships(doc):
+	is not shipped any more. A return, and an invoice that moves no stock, shipped nothing. Then each claim of
+	those rows that its parts closed may open again (`reopen_when_parts_undone`): an invoice that moves no stock
+	may have closed it."""
+	if doc.get("is_return"):
 		return
 	parts = parts_of(doc)
-	for part in parts:
-		if not rule.is_shipped(*ordered_and_delivered(part)):
-			frappe.db.set_value(
-				PART, part, {"delivery_doctype": None, "delivery_name": None}, update_modified=False
-			)
+	if ships(doc):
+		for part in parts:
+			if not rule.is_shipped(*ordered_and_delivered(part)):
+				frappe.db.set_value(
+					PART, part, {"delivery_doctype": None, "delivery_name": None}, update_modified=False
+				)
 	for claim in dict.fromkeys(frappe.db.get_value(PART, part, "parent") for part in parts):
 		if claim:
 			reopen_when_parts_undone(claim, doc)

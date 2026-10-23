@@ -84,6 +84,12 @@ def test_the_report_names_the_numbers_with_no_bom_line_and_the_bom_numbers_with_
 	assert "On the BOM but with no callout: 7." in report
 
 
+def test_the_report_matches_a_bom_number_with_a_tilde_and_leading_zeros_and_lists_the_boms_own(result):
+	report = importer.describe(result, {"95", "11~03", "79", "07"}, "dyaco_no")
+	assert "Matched to BOM lines: 3 of 4 callouts (3 of the BOM's 4 numbers)." in report
+	assert "Not on the BOM (no line to match): 42 (1)." in report
+	assert "On the BOM but with no callout: 07." in report
+
 def test_bom_numbers_with_letters_are_listed_in_order_of_their_leading_digits(result):
 	known = {"95", "11-3", "79", "7", "51L", "52", "51", "A1", "M6", "1.5", "9L/R"}
 	report = importer.describe(result, known, "dyaco_no")

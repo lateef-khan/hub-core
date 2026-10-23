@@ -283,6 +283,27 @@ def test_a_cancelled_shipment_asks_each_claim_of_its_parts_once_whether_to_open_
 	assert [call.args for call in reopen.call_args_list] == [("WC-1", doc), ("WC-2", doc)]
 
 
+
+def test_a_cancelled_invoice_that_moves_no_stock_asks_its_claim_whether_to_open_again_and_marks_nothing(site):
+	site.db.get_value.side_effect = lambda doctype, name, field: "WC-1" if field == "parent" else None
+	doc = shipment("Sales Invoice", update_stock=0)
+	with mock.patch.object(module, "reopen_when_parts_undone") as reopen:
+		module.on_shipment_gone(doc)
+	assert [call.args for call in reopen.call_args_list] == [("WC-1", doc)]
+	site.db.set_value.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	"doc",
+	[shipment(is_return=1), shipment("Sales Invoice", 1, 1)],
+	ids=["return delivery note", "return invoice"],
+)
+def test_a_cancelled_return_opens_no_claim_again(site, doc):
+	with mock.patch.object(module, "reopen_when_parts_undone") as reopen:
+		module.on_shipment_gone(doc)
+	reopen.assert_not_called()
+	site.db.set_value.assert_not_called()
+
 class Draft(Record):
 	"""A new document as the button builds it: what was set, and the lines appended."""
 

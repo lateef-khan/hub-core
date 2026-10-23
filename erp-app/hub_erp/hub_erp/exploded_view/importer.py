@@ -25,7 +25,7 @@ from itertools import pairwise
 
 from hub_erp.exploded_view import callouts as co
 from hub_erp.exploded_view import ocr, orientation, pdf_page, raster, svg
-from hub_erp.exploded_view.rule import callout_key
+from hub_erp.exploded_view.rule import callout_key, match_key
 
 MAX_WORKERS = 4
 # A new callout whose box is this much inside a kept one is the same callout.
@@ -558,17 +558,19 @@ def _match_lines(callouts, known, field_name) -> list[str]:
 		where = f" in the BOM Item field {field_name}" if field_name else ""
 		return [f"No BOM numbers to match{where}: nothing was matched to a BOM line."]
 	numbers = Counter(callout.text for callout in callouts if callout.text != co.UNREAD)
-	matched = sum(count for number, count in numbers.items() if number in known)
-	named = len([number for number in numbers if number in known])
+	bom_keys = {match_key(number) for number in known}
+	drawn_keys = {match_key(number) for number in numbers}
+	matched = sum(count for number, count in numbers.items() if match_key(number) in bom_keys)
+	missing = sorted((number for number in known if match_key(number) not in drawn_keys), key=_sort_key)
+	named = len(known) - len(missing)
 	lines = [
 		f"Matched to BOM lines: {matched} of {len(callouts)} callouts ({named} of the BOM's {len(known)} numbers)."
 	]
-	unmatched = sorted((number for number in numbers if number not in known), key=_sort_key)
+	unmatched = sorted((number for number in numbers if match_key(number) not in bom_keys), key=_sort_key)
 	if unmatched:
 		lines.append(
 			"Not on the BOM (no line to match): " + ", ".join(f"{n} ({numbers[n]})" for n in unmatched) + "."
 		)
-	missing = sorted(known - set(numbers), key=_sort_key)
 	if missing:
 		lines.append("On the BOM but with no callout: " + ", ".join(missing) + ".")
 	return lines
