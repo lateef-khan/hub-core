@@ -140,7 +140,7 @@ hub_erp_external_apps = [
 | `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
 | `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see "External apps"). None: no external apps |
 | `hub_erp_item_explorer_filters` | list | `item_explorer` | Filters the company adds to the Item Explorer: dotted paths to objects with `fieldname`, `label`, `fieldtype` and `matches(line, value)` (see "Item Explorer"). None: the base filters only |
-| `hub_erp_shop_machine_filter` | one object | `shop` | The shop's machine filter: a dotted path to an object with `label`, `levels` and `filters` (see "Machine filter"). None: no filter box, and the product list is Webshop's own |
+| `hub_erp_shop_machine_filter` | one object | `shop` | The shop's machine filter: a dotted path to an object with `label`, `levels` and `filters` (see "Machine filter"). Read only when Shop Machine Filter Settings is not enabled. Neither: no filter box, and the product list is Webshop's own |
 | `hub_erp_warranty_start_date` | one function | `service` | A function that picks the day a unit's coverage starts: `warranty_start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_)` returns a date, or None to keep `default` (see "Service: warranty coverage"). None: the setting "Warranty Starts On" decides |
 | `hub_erp_service_history` | list of functions | `service` | Functions that add events to a unit's Service History: `service_history(serial_no)` returns a list of `HistoryEvent` (see "Service: installed base"). hub_erp's own sources are named under this key in its `hooks.py`; yours run with them. None: only those |
 
@@ -356,7 +356,19 @@ searches inside them, and with nothing ticked the list is every part. The list i
 and the box opens one level at a time (a page of 50 machines at the last level), so nothing loads whole.
 The tick is kept in the address (`?field_filters={"machine": ["F63"]}`), so refresh, back and a shared link keep it.
 
-The tree is a company's choice, so it is off until a company app names it in `hooks.py`:
+Two ways set the tree. The page wins when it is on.
+
+**The page: Shop Machine Filter Settings** (System Manager; Setup > Settings > Shop Machine Filter). Tick **Enabled**, then fill:
+
+| Field | What it is |
+| --- | --- |
+| Title | The title of the box |
+| Levels | A table of Item fields, top to bottom. Brand, then Item Group, is Brand > Machine Type > Machine. The machine is the last level |
+| Machine filters | A table of Item field and values, one value on each line. One value means *equals*. Several mean *any of these*. Every row must pass. A Check field takes `0` or `1` |
+
+Saving refuses a field that Item does not have, a level or a filter named twice, a filter with no value, and a value that is not a number for a number field. Enabled with no level is refused. Not enabled: the page is not read, and the hook below works as before. No deploy is needed to change a brand.
+
+**The hook.** The tree is also a company app's choice, so with the page off it is off until the app names it in `hooks.py`:
 
 ```python
 hub_erp_shop_machine_filter = "acme_custom.shop.machines.machines"
@@ -380,7 +392,7 @@ machines = Machines()
 | `levels` | The Item fields the tree is made of, top to bottom. `("brand", "item_group")` is Brand > Machine Type > Machine. One level or three work the same. An Item with the field empty is listed under `-` |
 | `filters` | Item fields and values a machine must have. A single value means *equals*: `{"disabled": 0}` shows the machines that are still sold. A list means *any of these* (SQL `IN`): `{"brand": ["Spirit", "Sole", "Xterra"]}` shows only the machines of those three brands. The fields all must pass. An empty list lets no machine pass. `{}` shows every machine. A machine the filters leave out is not in the tree, the chips or the "Fits" list, and a pick of it written in the address lists no part |
 
-The last installed app's object wins. No app names one: the page is Webshop's own and nothing is drawn. The
+The last installed app's object wins. Neither the page nor an app names one: the page is Webshop's own and nothing is drawn. The
 script still loads, but it changes nothing: the search box keeps Webshop's drop-down of ten parts, the paging is
 Webshop's Prev and Next with no count, and the listing call answers what Webshop answers (with the exact-code-first
 order of `shop/search.py`).
@@ -1491,7 +1503,7 @@ Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the 
 | Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA |
 | Quality | Reports | Installed Base, Service History |
 | Quality | Setup | RMA Type |
-| Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, File Document Type |
+| Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Machine Filter, File Document Type |
 
 Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it
 keeps Maintenance Schedule and Maintenance Visit, so the warranty and service screens sit with them.

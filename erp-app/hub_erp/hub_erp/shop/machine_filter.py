@@ -1,12 +1,13 @@
 # License: MIT
 """The shop's machine filter: pick Brand > Machine Type > Machine on the left, and the list shows the parts that fit.
 
-A company app turns it on with the `hub_erp_shop_machine_filter` hook: a dotted path to an object with
+It is set in Shop Machine Filter Settings (`machine_settings.py`). When that page is not enabled, a company app can
+turn it on with the `hub_erp_shop_machine_filter` hook: a dotted path to an object with
 - `label`: the title of the box,
 - `levels`: the Item fields the tree is made of, top to bottom (`("brand", "item_group")`). The machine is the last level,
 - `filters`: Item filters a machine must also pass, or an empty dict. A value is what the field equals
   (`{"disabled": 0}`); a list is the values it may have, any of them (`{"brand": ["Spirit", "Sole"]}`).
-No app names one: the shop is Webshop's own.
+Neither is there: the shop is Webshop's own.
 
 A machine is an Item that has a default, active, submitted BOM. A part fits a machine when it is a line of that
 BOM. Nothing is copied: the BOMs are read when a visitor picks a machine, and both ways are indexed (BOM `item`,
@@ -24,6 +25,7 @@ from frappe.utils import cint
 from pypika import Field
 
 from hub_erp.shared.company_hooks import hook_functions
+from hub_erp.shop import machine_settings
 
 HOOK = "hub_erp_shop_machine_filter"
 # The `field_filters` key that carries the picked machines (Item codes).
@@ -38,7 +40,11 @@ NO_PART = "\x00"
 
 
 def machine_setup():
-	"""The last installed app's machine filter object, or None when no app names one."""
+	"""The setup of the machine filter: Shop Machine Filter Settings when it is enabled, else the last installed app's
+	machine filter object, or None when neither is there."""
+	from_settings = machine_settings.settings_setup()
+	if from_settings:
+		return from_settings
 	found = hook_functions(HOOK)
 	return found[-1] if found else None
 
