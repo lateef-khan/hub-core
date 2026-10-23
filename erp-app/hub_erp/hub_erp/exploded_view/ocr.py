@@ -22,7 +22,7 @@ import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from PIL import Image, ImageChops, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 # Pixels for each inch of the picture: 360 dpi, so a six point number is about 30 pixels tall, the height tesseract
 # reads best. At 600 dpi it read "79" as "719" and "74" as "714".
@@ -42,6 +42,12 @@ DIGITS = ("-c", "tessedit_char_whitelist=0123456789~-")
 # way up is read again at `MORE_PAGE_DPIS` (on Spirit's A4 drawing 100007: 74 BOM numbers at 300 dpi, 91 at all three).
 PAGE_DPI = 300
 MORE_PAGE_DPIS = (200, 400)
+# The page the right way up is read again with its lines made thinner by `THIN_POINTS` on each side, at each of
+# `THIN_PAGE_DPIS`. A drawing whose numbers are drawn with lines (a CAD program's line font) draws its digits as thick as
+# its part lines, and tesseract reads many of them at no size: on Spirit's sideways A4 drawings 598126, 525018, 595026
+# and 535026, the import names 464 BOM numbers with the reads above, and 665 with the thin reads too.
+THIN_PAGE_DPIS = (200, 250, 500)
+THIN_POINTS = 0.3
 SPARSE = "11"
 PAGE_TIMEOUT_SECONDS = 120
 
@@ -122,14 +128,32 @@ def read(image: Image.Image, dpi: int = DPI, digits_only: bool = True) -> str:
 	return done.stdout.decode("utf-8", "replace").strip()
 
 
-def read_words(image: Image.Image, dpi: int = PAGE_DPI) -> list[Word]:
-	"""The words tesseract finds on a page picture of `dpi`, digits only, each with its box."""
+def thinned(image: Image.Image, dpi: int) -> Image.Image:
+	"""The grey page picture of `dpi` with its black lines made `THIN_POINTS` thinner on each side."""
+	radius = round(THIN_POINTS * dpi / 72)
+	return image.filter(ImageFilter.MaxFilter(2 * radius + 1)) if radius else image
+
+
+def read_words(image: Image.Image, dpi: int = PAGE_DPI, letters: str = "") -> list[Word]:
+	"""The words tesseract finds on a page picture of `dpi`, each with its box: digits only, and `letters` (the letters
+	that end a BOM number, such as the L of 51L)."""
 	buffer = io.BytesIO()
 	image.save(buffer, format="PNG")
 	environment = {**os.environ, "OMP_THREAD_LIMIT": "1"}
 	try:
 		done = subprocess.run(
-			["tesseract", "stdin", "stdout", "--psm", SPARSE, "--dpi", str(dpi), *DIGITS, "tsv"],
+			[
+				"tesseract",
+				"stdin",
+				"stdout",
+				"--psm",
+				SPARSE,
+				"--dpi",
+				str(dpi),
+				DIGITS[0],
+				DIGITS[1] + letters,
+				"tsv",
+			],
 			input=buffer.getvalue(),
 			capture_output=True,
 			timeout=PAGE_TIMEOUT_SECONDS,

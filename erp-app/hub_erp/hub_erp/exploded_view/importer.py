@@ -15,10 +15,12 @@ one character ("719" for 79) is put right when one BOM number is meant. The raw 
 """
 
 import json
+import string
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import partial
 from itertools import pairwise
 
 from hub_erp.exploded_view import callouts as co
@@ -84,14 +86,15 @@ def run(
 	page = pdf_page.read_page(source)
 	if not page.paths and not page.image_count:
 		raise pdf_page.PdfError("Not supported: the page is empty. It has no drawn lines and no picture.")
+	known = {callout_key(number) for number in known}
+	letters = co.suffixes(known)
 	tesseract = ocr.available()
 	read_shape = read_shape or (_tesseract_reader if tesseract else None)
-	read_words = read_words or (ocr.read_words if tesseract else None)
+	read_words = read_words or (partial(ocr.read_words, letters=letters) if tesseract else None)
 	if not page.paths and not read_words:
 		raise pdf_page.PdfError(
 			"Not supported here: image-only PDF. The page is a picture, and OCR (tesseract) is not installed to read it."
 		)
-	known = {callout_key(number) for number in known}
 	turns = orientation.TURNS if chosen_turn is None else (chosen_turn,)
 	words = _page_words(source, page.width, read_words, known, turns) if read_words else {}
 	if chosen_turn is None:
@@ -99,7 +102,7 @@ def run(
 	else:
 		turn = chosen_turn
 	work = pdf_page.read_page(source, turn=turn) if turn else page
-	found = co.on_page(work, co.find_text_callouts(work))
+	found = co.on_page(work, co.find_text_callouts(work, letters))
 	outlines = [
 		callout
 		for callout in co.on_page(work, co.find_outline_callouts(work))
@@ -175,17 +178,22 @@ def _page_words(source, width, read_words, known, turns=orientation.TURNS) -> di
 
 
 def _more_words(source, width, read_words, known, turn) -> list:
-	"""The callouts OCR finds on the page picture turned by `turn`, read again at each of `ocr.MORE_PAGE_DPIS`. The
-	pictures are drawn one after the other (PDFium must not be used by two threads at once), and read side by side."""
-	pictures = [_picture(source, width, dpi) for dpi in ocr.MORE_PAGE_DPIS]
+	"""The callouts OCR finds on the page picture turned by `turn`, read again at each of `ocr.MORE_PAGE_DPIS`, and with
+	its lines made thinner at each of `ocr.THIN_PAGE_DPIS`. The pictures are drawn one after the other (PDFium must not be
+	used by two threads at once), and read side by side."""
+	dpis = sorted({*ocr.MORE_PAGE_DPIS, *ocr.THIN_PAGE_DPIS})
+	pictures = dict(zip(dpis, (_picture(source, width, dpi) for dpi in dpis), strict=True))
+	reads = [(dpi, False) for dpi in ocr.MORE_PAGE_DPIS] + [(dpi, True) for dpi in ocr.THIN_PAGE_DPIS]
 
-	def read(drawn):
-		picture, scale = drawn
-		return co.find_word_callouts(
-			read_words(raster.turned(picture, turn), round(scale * 72)), scale, known
-		)
+	def read(how):
+		dpi, thin = how
+		picture, scale = pictures[dpi]
+		dpi = round(scale * 72)
+		image = raster.turned(picture, turn)
+		image = ocr.thinned(image, dpi) if thin else image
+		return co.find_word_callouts(read_words(image, dpi), scale, known)
 
-	return [callout for callouts in _map(read, pictures) for callout in callouts]
+	return [callout for callouts in _map(read, reads) for callout in callouts]
 
 
 def _picture(source, width, dpi) -> tuple:
@@ -196,7 +204,8 @@ def _picture(source, width, dpi) -> tuple:
 
 def _vote(reads) -> list:
 	"""One callout for each place the reads of the page found one: the number most reads there agree on, and of those
-	the read OCR was surest of."""
+	the read OCR was surest of. A lone digit that one read alone finds, and OCR is not sure of (`co.MIN_CONFIDENCE`), is
+	no callout: it is what OCR reads in a bolt head or a part's corner."""
 	places = []
 	for callout in sorted(reads, key=lambda callout: -callout.confidence):
 		place = next((place for place in places if _overlap(place[0].box, callout.box) >= SAME_CALLOUT), None)
@@ -207,7 +216,9 @@ def _vote(reads) -> list:
 	chosen = []
 	for place in places:
 		votes = Counter(callout.text for callout in place)
-		chosen.append(max(place, key=lambda callout: (votes[callout.text], callout.confidence)))
+		best = max(place, key=lambda callout: (votes[callout.text], callout.confidence))
+		if len(best.text) > 1 or votes[best.text] > 1 or best.confidence >= co.MIN_CONFIDENCE:
+			chosen.append(best)
 	return chosen
 
 
@@ -388,11 +399,12 @@ def _settle(shape, raw, known, read_shape) -> tuple[str, str]:
 	again without the digit limit: a note ("Bearing seat", "15 -(106PCS)") shows itself for what it is, and a number
 	with a note beside it ("78(6PCS)") gives its number. Then a slip is put right by the BOM, and last the shape is read
 	at other sizes."""
-	number = co.number_of(raw)
+	letters = co.suffixes(known)
+	number = co.number_of(raw, letters)
 	if number and (not known or number in known):
 		return number, "read"
 	loose = read_shape(shape.paths, shape.box, digits_only=False)
-	noted = co.number_of(loose)
+	noted = co.number_of(loose, letters)
 	if noted and (not known or noted in known):
 		return noted, "read"
 	if (
@@ -563,4 +575,5 @@ def _match_lines(callouts, known, field_name) -> list[str]:
 
 
 def _sort_key(number: str) -> tuple:
-	return tuple(int(part) if part.isdigit() else 0 for part in number.split("-")), number
+	"""Numbers in order of their digits, so 51L is after 51 and before 52."""
+	return tuple(int(part.rstrip(string.ascii_letters) or 0) for part in number.split("-")), number

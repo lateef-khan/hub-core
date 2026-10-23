@@ -16,18 +16,17 @@ import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from functools import cache
 
 UNREAD = "?"
 FROM_TEXT = "Text layer"
 FROM_OUTLINE = "Outlines and OCR"
 FROM_PICTURE = "Page picture and OCR"
 
-# A callout number is digits, with the "-" of a range of parts: "95" or "11-3".
-NUMBER = re.compile(r"^\d{1,4}(?:-\d{1,3})*$")
 # What a drawing writes for the "-": a tilde ("11~3") and the dashes a word processor makes.
 DASHES = str.maketrans({"~": "-", "–": "-", "—": "-", "−": "-", "﹣": "-", "－": "-"})
-# A number with a note beside it, as one shape: "78(6PCS)". The number is what comes before the bracket.
-NOTED = re.compile(r"^(\d{1,4}(?:[-~]\d{1,3})*)\s*\(")
+# A BOM number that is digits and one letter after them: the part's left and right ("51L", "51R").
+SUFFIXED = re.compile(r"^\d{1,4}([A-Za-z])$")
 # The letters a digit is often read as, tried only when a read is not a BOM number as it stands.
 LOOKALIKES = str.maketrans(
 	{"T": "7", "I": "1", "l": "1", "|": "1", "O": "0", "o": "0", "S": "5", "B": "8", "Z": "2"}
@@ -73,22 +72,42 @@ class Callout:
 	confidence: float = 0.0
 
 
+@cache
+def _patterns(letters: str) -> tuple:
+	"""The callout number, and the number with a note beside it as one shape ("78(6PCS)": the number is what comes before
+	the bracket). A number is digits, then one of `letters` when there are any, with the "-" of a range of parts: "95",
+	"11-3", or "51L" with the letter L."""
+	suffix = f"[{re.escape(letters)}]?" if letters else ""
+	return (
+		re.compile(rf"^\d{{1,4}}{suffix}(?:-\d{{1,3}})*$"),
+		re.compile(rf"^(\d{{1,4}}{suffix}(?:[-~]\d{{1,3}})*)\s*\("),
+	)
+
+
+def suffixes(known) -> str:
+	"""The letters that end a BOM number written as digits and one letter (the L and R of 51L and 51R), in order. A callout
+	may end in one of them; a drawing whose BOM has none has callouts of digits only."""
+	return "".join(sorted({match.group(1) for match in map(SUFFIXED.match, known) if match}))
+
+
 def normalise(text: str) -> str:
 	"""The text as the BOM writes a number: no spaces, and a dash where the drawing has a tilde."""
 	return "".join(text.translate(DASHES).split())
 
 
-def is_number(text: str) -> bool:
-	return bool(NUMBER.match(text))
+def is_number(text: str, letters: str = "") -> bool:
+	return bool(_patterns(letters)[0].match(text))
 
 
-def number_of(text: str) -> str:
-	"""The callout number in a read, or "" when it holds none: the whole read, or the part before a bracket."""
+def number_of(text: str, letters: str = "") -> str:
+	"""The callout number in a read, or "" when it holds none: the whole read, or the part before a bracket. A number may
+	end in one of `letters` (`suffixes`)."""
 	text = normalise(text)
-	if NUMBER.match(text):
+	number, noted = _patterns(letters)
+	if number.match(text):
 		return text
-	noted = NOTED.match(text)
-	return noted.group(1) if noted else ""
+	found = noted.match(text)
+	return found.group(1) if found else ""
 
 
 def fit_to_bom(text: str, known: set) -> str:
@@ -207,12 +226,12 @@ def _side_by_side(a, b, gap) -> bool:
 # --- Text layer -----------------------------------------------------------------------------------------------
 
 
-def find_text_callouts(page) -> list[Callout]:
+def find_text_callouts(page, letters: str = "") -> list[Callout]:
 	"""Callouts read from the text layer. The characters are taken in the order the PDF writes them: the digits of one
 	number are one string, each digit beside the one before it. A string can run across the page or down it, so a
 	drawing drawn sideways reads as one drawn upright, turned or not. A number drawn twice in one place (a bold made by
 	drawing the text twice) is one callout. Some PDFs write each digit as a string of its own: lone digits beside each
-	other, the way the page's other numbers run, are one number."""
+	other, the way the page's other numbers run, are one number. A number may end in one of `letters` (`suffixes`)."""
 	runs, run, way = [], [], None
 	for char in page.text_chars:
 		if run and run[-1][5] == char[5] and _twin(run[-1], char):
@@ -228,7 +247,7 @@ def find_text_callouts(page) -> list[Callout]:
 		runs.append(run)
 	callouts = []
 	for run in _join_lone_digits(runs):
-		_close(run, callouts)
+		_close(run, callouts, letters)
 	return _once(callouts)
 
 
@@ -325,11 +344,11 @@ def _same_box(a, b) -> bool:
 	return all(abs(p - q) <= 0.2 * max(a[3], b[3], 1.0) for p, q in zip(a, b, strict=True))
 
 
-def _close(run, callouts) -> None:
+def _close(run, callouts, letters="") -> None:
 	if not run:
 		return
 	text = normalise("".join(char[0] for char in run))
-	if not is_number(text):
+	if not is_number(text, letters):
 		return
 	left, top, right, bottom = _union([char[1:5] for char in run])
 	# The ink with a margin, about the box a font gives its line: a hotspot as big as the number looks.
@@ -343,10 +362,12 @@ def _close(run, callouts) -> None:
 
 def find_word_callouts(words, scale: float, known) -> list[Callout]:
 	"""Callouts from the words OCR found on a picture of the page drawn at `scale` pixels for each point: each word
-	that is a callout number, the BOM's numbers (`known`) at a lower confidence than others."""
+	that is a callout number, the BOM's numbers (`known`) at a lower confidence than others. A number may end in a letter
+	that ends a BOM number (`suffixes`)."""
+	letters = suffixes(known)
 	callouts = []
 	for word in words:
-		number = number_of(word.text)
+		number = number_of(word.text, letters)
 		if not number:
 			continue
 		floor = MIN_CONFIDENCE_ON_BOM if number in known else MIN_CONFIDENCE
