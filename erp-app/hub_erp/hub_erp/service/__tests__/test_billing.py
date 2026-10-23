@@ -134,3 +134,72 @@ def test_cancelling_one_shipment_of_a_line_still_all_delivered_keeps_the_mark(si
 	order_line(site, 2, 2)
 	module.on_shipment_gone(shipment())
 	site.db.set_value.assert_not_called()
+
+
+class Claim(Record):
+	def update(self, values):
+		self.__dict__.update(values)
+
+
+@pytest.fixture
+def claim_site(site):
+	"""A claim `WC-1` that is Open, with one Add part shipped on `DN-1`, no open visit and no invoice."""
+	claim = Claim(
+		status="Open",
+		parts=[Record(name="WCP-1", action="Add", item_code="BELT", delivery_name="DN-1")],
+		flags=SimpleNamespace(),
+		save=mock.Mock(),
+	)
+	site.get_doc.return_value = claim
+	site.db.exists.return_value = None
+	site.get_all.side_effect = lambda doctype, **_k: ["BELT"] if doctype == "Item" else []
+	site.session.user = "stock@example.com"
+	with mock.patch.object(module, "now_datetime", return_value="2026-10-23 10:00:00"):
+		yield SimpleNamespace(frappe=site, claim=claim)
+
+
+def test_a_claim_whose_last_part_shipped_closes_as_a_person_would_close_it(claim_site):
+	module.close_when_parts_done("WC-1", Record(doctype="Delivery Note", name="DN-1"))
+	claim = claim_site.claim
+	assert (claim.status, claim.resolved_by, claim.resolution_date) == (
+		"Closed",
+		"stock@example.com",
+		"2026-10-23 10:00:00",
+	)
+	assert "DN-1" in claim.resolution_details
+	assert claim.flags.ignore_permissions is True
+	claim.save.assert_called_once_with()
+
+
+def test_a_claim_with_an_open_visit_waits_for_the_visit(claim_site):
+	claim_site.frappe.db.exists.return_value = "TASK-1"
+	module.close_when_parts_done("WC-1", Record(doctype="Delivery Note", name="DN-1"))
+	claim_site.claim.save.assert_not_called()
+	assert claim_site.frappe.db.exists.call_args.args == (
+		"Task",
+		{"warranty_claim": "WC-1", "status": ("not in", ("Completed", "Cancelled"))},
+	)
+
+
+@pytest.mark.parametrize("status", ["Closed", "Cancelled"])
+def test_a_claim_that_is_closed_or_cancelled_is_left_alone(claim_site, status):
+	claim_site.claim.status = status
+	module.close_when_parts_done("WC-1", Record(doctype="Delivery Note", name="DN-1"))
+	claim_site.claim.save.assert_not_called()
+
+
+def test_a_claim_with_a_part_still_to_ship_stays_open(claim_site):
+	claim_site.claim.parts.append(Record(name="WCP-2", action="Add", item_code="BELT", delivery_name=None))
+	module.close_when_parts_done("WC-1", Record(doctype="Delivery Note", name="DN-1"))
+	claim_site.claim.save.assert_not_called()
+
+
+def test_a_shipment_asks_each_claim_of_its_parts_once_whether_it_is_done(site):
+	order_line(site, 1, 0)
+	site.db.get_value.side_effect = lambda doctype, name, field: (
+		{"WCP-1": "WC-1", "WCP-2": "WC-1", "WCP-3": "WC-2"}[name] if field == "parent" else None
+	)
+	doc = shipment(parts=("WCP-1", "WCP-2", "WCP-3"))
+	with mock.patch.object(module, "close_when_parts_done") as close:
+		module.on_shipment_submit(doc)
+	assert [call.args for call in close.call_args_list] == [("WC-1", doc), ("WC-2", doc)]

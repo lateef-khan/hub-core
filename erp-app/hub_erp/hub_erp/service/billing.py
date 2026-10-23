@@ -15,6 +15,8 @@ made from the claim's part rows and its visits' time.
 - A submitted Delivery Note, or Sales Invoice that updates stock, that ships the last of a part row's order line
   writes itself on the row (`on_shipment_submit`); cancelling a shipment of the line takes it off again when the line
   is no longer all shipped (`on_shipment_gone`).
+- A claim whose work is only parts closes itself when the last of them has gone out and no visit of it is open
+  (`close_when_parts_done`), so its Issue resolves as it does when a visit closes the claim.
 - "Make Sales Invoice" (`make_sales_invoice`) bills what the Sales Orders of the claim still have unbilled, and
   adds the billable, unbilled time of its visits' submitted Timesheets: the Sales Invoice's own `timesheets` table
   and one labor line of the Labor Item in Support Settings. ERPNext marks the Timesheets Billed when it is submitted.
@@ -28,7 +30,7 @@ Nothing here submits: a person has the final say (an AI agent may press these bu
 
 import frappe
 from frappe import _
-from frappe.utils import flt, nowdate
+from frappe.utils import flt, now_datetime, nowdate
 
 from hub_erp.service import billing_rule as rule
 from hub_erp.service.billing_rule import PricedPart
@@ -46,6 +48,9 @@ TASK = "Task"
 TIME_ROW = "Timesheet Detail"
 MATERIAL_RECEIPT = "Material Receipt"
 CANCELLED = "Cancelled"
+CLOSED = "Closed"
+COMPLETED = "Completed"
+OPEN_CLAIM = ("Open", "Work In Progress")
 # A Quotation in one of these states no longer holds its parts.
 LOST_QUOTATION = ("Lost", "Expired")
 
@@ -185,17 +190,76 @@ def on_entry_gone(doc, method=None) -> None:
 def on_shipment_submit(doc, method=None) -> None:
 	"""The `on_submit` hook of Delivery Note and Sales Invoice: each part row whose order line is now all delivered
 	names this document as the one that shipped it. ERPNext has counted the delivery on the Sales Order line by now
-	(the document's own `on_submit` runs before its hooks). A return, and an invoice that moves no stock, ship nothing."""
-	if not ships(doc):
+	(the document's own `on_submit` runs before its hooks). A return, and an invoice that moves no stock, ship nothing.
+	Then each claim of those rows may close (`close_when_parts_done`): an invoice that moves no stock can finish a claim
+	whose parts are not stock Items."""
+	if doc.get("is_return"):
 		return
-	for part in parts_of(doc):
-		if rule.is_shipped(*ordered_and_delivered(part)):
-			frappe.db.set_value(
-				PART,
-				part,
-				{"delivery_doctype": doc.doctype, "delivery_name": doc.name},
-				update_modified=False,
-			)
+	parts = parts_of(doc)
+	if ships(doc):
+		for part in parts:
+			if rule.is_shipped(*ordered_and_delivered(part)):
+				frappe.db.set_value(
+					PART,
+					part,
+					{"delivery_doctype": doc.doctype, "delivery_name": doc.name},
+					update_modified=False,
+				)
+	for claim in dict.fromkeys(frappe.db.get_value(PART, part, "parent") for part in parts):
+		if claim:
+			close_when_parts_done(claim, doc)
+
+
+def close_when_parts_done(claim_name: str, doc) -> None:
+	"""Closes a claim that is Open or Work In Progress, has no open visit, and whose `Add` parts are all done
+	(`rule.parts_done`): shipped, or, for an Item that is not kept in stock, on a submitted Sales Invoice. The claim is
+	saved as a person would close it in its form, with the system's rights, so its hooks resolve its Issue and finish an
+	RMA's repair line. A claim with an open visit waits for the visit, which closes it."""
+	claim = frappe.get_doc(WARRANTY_CLAIM, claim_name)
+	if claim.status not in OPEN_CLAIM or frappe.db.exists(
+		TASK, {"warranty_claim": claim_name, "status": ("not in", (COMPLETED, CANCELLED))}
+	):
+		return
+	rows = claim.get("parts") or []
+	codes = {row.item_code for row in rows}
+	stock_items = set(
+		frappe.get_all(
+			"Item", filters={"name": ("in", list(codes) or [""]), "is_stock_item": 1}, pluck="name"
+		)
+	)
+	if not rule.parts_done(rows, _invoiced(rows), stock_items):
+		return
+	claim.update(
+		{
+			"status": CLOSED,
+			"resolution_date": now_datetime(),
+			"resolved_by": frappe.session.user,
+			"resolution_details": _("Every part went out; the last on {0} {1}.").format(
+				_(doc.doctype), doc.name
+			),
+		}
+	)
+	claim.flags.ignore_permissions = True
+	claim.save()
+
+
+def _invoiced(rows) -> set[str]:
+	"""The part rows on a submitted Sales Invoice that is not a return."""
+	names = [row.name for row in rows]
+	lines = frappe.get_all(
+		"Sales Invoice Item",
+		filters={"warranty_claim_part": ("in", names or [""]), "docstatus": 1},
+		fields=["warranty_claim_part", "parent"],
+		parent_doctype=SALES_INVOICE,
+	)
+	returns = set(
+		frappe.get_all(
+			SALES_INVOICE,
+			filters={"name": ("in", [line.parent for line in lines] or [""]), "is_return": 1},
+			pluck="name",
+		)
+	)
+	return {line.warranty_claim_part for line in lines if line.parent not in returns}
 
 
 def on_shipment_gone(doc, method=None) -> None:

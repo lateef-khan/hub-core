@@ -284,7 +284,7 @@ after_migrate = [
 # Parts and billing (service/billing.py): the Warranty Claim form has Create > "Make Quotation", "Make Sales Order",
 # "Make Sales Invoice" and "Receive removed parts", and a totals line under its parts (`doctype_js` above). A saved Sales Order of a
 # claim tells the claim and its part rows (`doc_events` above), and so does the Delivery Note (or stock-moving Sales Invoice) that
-# ships the last of a part's line; a Delivery Note or Sales Invoice line that is free under the warranty
+# ships the last of a part's line (and a claim of parts only closes when the last one goes out); a Delivery Note or Sales Invoice line that is free under the warranty
 # posts its cost to the Company's Warranty Expense Account (`validate` above); a cancelled or deleted Stock Entry gives the part
 # back. The custom fields are made by the `after_install` and `after_migrate` hooks above.
 

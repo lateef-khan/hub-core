@@ -33,6 +33,16 @@ def is_shipped(ordered: float, delivered: float) -> bool:
 	return ordered > 0 and delivered >= ordered
 
 
+def parts_done(rows: Iterable, invoiced: Collection[str], stock_items: Collection[str]) -> bool:
+	"""Whether a claim's parts are all done: it has an `Add` row, and each one is shipped (`delivery_name`), or, when its
+	Item is not a stock Item and so never ships, invoiced. `invoiced` holds the names of the rows on a submitted Sales
+	Invoice; `stock_items` the Item codes kept in stock. `Remove` rows do not count: the faulty part is the company's."""
+	adds = [row for row in rows if row.action == ADD]
+	return bool(adds) and all(
+		row.delivery_name or (row.item_code not in stock_items and row.name in invoiced) for row in adds
+	)
+
+
 def labor_of(rows: Iterable) -> Labor:
 	"""The hours and the amount of the billable time rows."""
 	rows = list(rows)

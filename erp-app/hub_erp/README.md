@@ -2319,6 +2319,13 @@ On" once the row's Sales Order line is all delivered (ERPNext's own `delivered_q
 shipped with the second. A return, and an invoice that moves no stock, ship nothing. Cancelling a shipment takes the mark off a row
 whose line is no longer all delivered (`billing.on_shipment_gone`).
 
+**A parts-only claim closes itself** (`billing.close_when_parts_done`, run by the same hook, and by any Sales Invoice of a claim's parts):
+a claim that is Open or Work In Progress, has no open visit (a Task not Completed or Cancelled) and has at least one `Add` part,
+becomes **Closed** when every `Add` part is shipped, or, for an Item that is not a stock Item and so never ships, is on a submitted
+Sales Invoice that is not a return. It is saved as a person would close it in its form (with the system's rights), with
+`resolved_by` the user who submitted the shipment and a `resolution_details` that names it, so its Issue resolves (see "Service:
+the case screen"). A claim with an open visit waits: the visit closes it. `Remove` parts do not hold the claim open.
+
 **Where the cost of a free line goes.** A Delivery Note or Sales Invoice line that is `given_under_warranty` with rate 0 gets the Company's
 `warranty_expense_account` as its `expense_account` (`billing.set_warranty_expense_account`, a `validate` hook). The Delivery Note
 then posts the parts' stock cost to that account, not to cost of goods sold. A Company with no such account keeps the default, and a

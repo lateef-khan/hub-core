@@ -59,3 +59,34 @@ def test_the_customer_pays_the_uncovered_parts_and_the_labor_and_the_warranty_pa
 def test_a_claim_with_nothing_costs_and_bills_nothing():
 	totals = rule.totals([], rule.labor_of([]))
 	assert (totals.customer_pays, totals.warranty_cost) == (0, 0)
+
+
+def shipped(name, action="Add", item_code="BELT", delivery_name=None):
+	return SimpleNamespace(name=name, action=action, item_code=item_code, delivery_name=delivery_name)
+
+
+def test_parts_are_done_when_every_add_part_is_shipped():
+	rows = [shipped("P1", delivery_name="DN-1"), shipped("P2", "Remove"), shipped("P3", delivery_name="DN-2")]
+	assert rule.parts_done(rows, invoiced=set(), stock_items={"BELT"})
+
+
+def test_parts_are_not_done_while_one_add_part_is_not_shipped():
+	rows = [shipped("P1", delivery_name="DN-1"), shipped("P3")]
+	assert not rule.parts_done(rows, invoiced={"P3"}, stock_items={"BELT"})
+
+
+def test_a_part_that_is_not_a_stock_item_is_done_once_invoiced():
+	rows = [shipped("P1", delivery_name="DN-1"), shipped("P2", item_code="CLEANING KIT")]
+	assert rule.parts_done(rows, invoiced={"P2"}, stock_items={"BELT"})
+	assert not rule.parts_done(rows, invoiced=set(), stock_items={"BELT"})
+
+
+def test_a_claim_with_no_add_part_is_not_a_parts_claim():
+	assert not rule.parts_done([shipped("P2", "Remove")], invoiced=set(), stock_items=set())
+	assert not rule.parts_done([], invoiced=set(), stock_items=set())
+
+
+def test_an_order_line_is_shipped_when_all_of_it_is_delivered():
+	assert rule.is_shipped(2, 2)
+	assert not rule.is_shipped(2, 1)
+	assert not rule.is_shipped(0, 0)
