@@ -22,6 +22,7 @@ def attached_file(**values):
 			"name": "f1",
 			"is_folder": 0,
 			"is_private": 0,
+			"content_hash": None,
 			"attached_to_doctype": "Item",
 			"attached_to_name": "BOLT",
 			"file_name": "bolt.png",
@@ -201,10 +202,11 @@ def test_a_private_small_version_is_found_and_deleted_with_its_file_and_a_public
 		module.remove_private_thumbnail(attached_file(name="never_made"))
 
 
-def turned(tmp_path, file, was_private):
+def turned(tmp_path, file, was_private, sharing=()):
 	file.get_doc_before_save = lambda: SimpleNamespace(is_private=was_private)
 	with mock.patch.object(module, "frappe") as frappe:
 		frappe.get_site_path.side_effect = lambda *parts: str(tmp_path.joinpath(*parts))
+		frappe.get_all.return_value = list(sharing)
 		module.rescope_thumbnail(file)
 	return frappe
 
@@ -238,3 +240,29 @@ def test_a_save_that_keeps_the_scope_or_a_new_file_queues_nothing(tmp_path):
 		module.rescope_thumbnail(new)
 	frappe.enqueue.assert_not_called()
 	new.db_set.assert_not_called()
+
+
+def test_pictures_sharing_the_content_of_a_file_that_turns_private_lose_their_public_small_version(tmp_path):
+	first = attached_file(content_hash="h1")
+	second = attached_file(name="f2", attached_to_name="NUT", content_hash="h1")
+	first_url = make_with_s3(tmp_path, first)
+	second_url = make_with_s3(tmp_path, second)
+	first.is_private, first.thumbnail_url = 1, first_url
+	second.thumbnail_url = second_url
+	frappe = turned(tmp_path, first, was_private=0, sharing=[second])
+	assert not (tmp_path / "public" / second_url.lstrip("/")).exists()
+	frappe.get_all.assert_called_once()
+	assert frappe.get_all.call_args.kwargs["filters"] == {"content_hash": "h1", "name": ["!=", "f1"]}
+	frappe.db.set_value.assert_called_once_with("File", "f2", "thumbnail_url", "", update_modified=False)
+	assert [c.kwargs["file_name"] for c in frappe.enqueue.call_args_list] == ["f1", "f2"]
+
+
+def test_pictures_sharing_the_content_of_a_file_that_turns_public_lose_their_private_small_version(tmp_path):
+	first = attached_file(is_private=1, content_hash="h1", attached_to_doctype="BOM")
+	second = attached_file(name="f2", is_private=1, content_hash="h1")
+	second.thumbnail_url = make_with_s3(tmp_path, second)
+	first.is_private = 0
+	frappe = turned(tmp_path, first, was_private=1, sharing=[second])
+	assert list((tmp_path / "private" / "files").iterdir()) == []
+	frappe.db.set_value.assert_called_once_with("File", "f2", "thumbnail_url", "", update_modified=False)
+	assert [c.kwargs["file_name"] for c in frappe.enqueue.call_args_list] == ["f2"]

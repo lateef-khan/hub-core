@@ -102,18 +102,42 @@ def remove_private_thumbnail(file, method=None) -> None:
 
 
 def rescope_thumbnail(file, method=None) -> None:
-	"""The File `on_update` hook: when a picture of an Item turns private or public, deletes its small version in the
-	old scope and queues one in the new, so the small version never has a wider scope than the picture."""
+	"""The File `on_update` hook: when a File turns private or public, deletes the small version in the old scope of
+	each picture of an Item that shares its content (Frappe moves those Files with it, with no hook) and queues one in
+	the new, so a small version never has a wider scope than its picture."""
 	before = file.get_doc_before_save()
-	if before is None or bool(before.is_private) == bool(file.is_private) or not is_item_picture(file):
+	if before is None or bool(before.is_private) == bool(file.is_private):
 		return
-	if file.is_private:
-		if (file.thumbnail_url or "").startswith("/files/") and os.path.exists(_path(file.thumbnail_url)):
-			os.remove(_path(file.thumbnail_url))
-	else:
+	if is_item_picture(file):
+		_drop_small_version(file, file.is_private)
+		file.db_set("thumbnail_url", "", update_modified=False)
+		queue_thumbnail(file)
+	if not file.content_hash:
+		return
+	for other in frappe.get_all(
+		"File",
+		filters={"content_hash": file.content_hash, "name": ["!=", file.name]},
+		fields=[
+			"name",
+			"is_folder",
+			"attached_to_doctype",
+			"attached_to_name",
+			"file_name",
+			"file_url",
+			"thumbnail_url",
+		],
+	):
+		if is_item_picture(other):
+			_drop_small_version(other, file.is_private)
+			frappe.db.set_value("File", other.name, "thumbnail_url", "", update_modified=False)
+			queue_thumbnail(other)
+
+
+def _drop_small_version(file, now_private) -> None:
+	if not now_private:
 		remove_private_thumbnail(file)
-	file.db_set("thumbnail_url", "", update_modified=False)
-	queue_thumbnail(file)
+	elif (file.thumbnail_url or "").startswith("/files/") and os.path.exists(_path(file.thumbnail_url)):
+		os.remove(_path(file.thumbnail_url))
 
 
 def read_original(file) -> bytes | None:
