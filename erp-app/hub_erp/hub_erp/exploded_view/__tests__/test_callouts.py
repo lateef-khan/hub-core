@@ -54,6 +54,22 @@ def test_a_tilde_is_a_dash_and_a_note_beside_a_number_is_left_out():
 	assert callouts.number_of("15 -(106PCS)") == ""
 
 
+def test_a_number_ends_in_a_letter_only_where_the_bom_writes_numbers_so():
+	"""Machine 598126's BOM has 9L, 9R, 33L, 33R, 51L and 51R: the part's left and right. Its "X" lines have no callout."""
+	letters = callouts.suffixes({"51L", "51R", "9L", "33R", "95", "19-1", "X"})
+	assert letters == "LR"
+	assert callouts.number_of("51L", letters) == "51L"
+	assert callouts.number_of("51R(2PCS)", letters) == "51R"
+	assert callouts.number_of("4X", letters) == ""
+	assert callouts.number_of("51L") == ""
+
+
+def test_a_number_with_a_bom_letter_in_the_text_layer_is_one_callout():
+	content = "BT /F1 6 Tf 20 70 Td (51L) Tj ET\nBT /F1 6 Tf 20 50 Td (4X) Tj ET"
+	found = callouts.find_text_callouts(pdf_page.read_page(pdfs.make_pdf(content)), "LR")
+	assert [callout.text for callout in found] == ["51L"]
+
+
 def test_a_slip_of_one_character_is_put_right_when_one_bom_number_is_meant():
 	known = {"79", "77", "11"}
 	assert callouts.fit_to_bom("719", known) == "79"  # one character too many

@@ -8,7 +8,7 @@ import json
 import pytest
 
 from hub_erp.exploded_view import callouts as co
-from hub_erp.exploded_view import importer, ocr, pdf_page
+from hub_erp.exploded_view import importer, ocr, pdf_page, raster
 from hub_erp.exploded_view.__tests__ import pdfs
 
 # The text the fake reader gives for the box that starts at this height from the top.
@@ -82,6 +82,12 @@ def test_the_report_names_the_numbers_with_no_bom_line_and_the_bom_numbers_with_
 	assert "Matched to BOM lines: 3 of 4 callouts (3 of the BOM's 4 numbers)." in report
 	assert "Not on the BOM (no line to match): 42 (1)." in report
 	assert "On the BOM but with no callout: 7." in report
+
+
+def test_bom_numbers_with_letters_are_listed_in_order_of_their_leading_digits(result):
+	known = {"95", "11-3", "79", "7", "51L", "52", "51", "A1", "M6", "1.5", "9L/R"}
+	report = importer.describe(result, known, "dyaco_no")
+	assert "On the BOM but with no callout: A1, M6, 1.5, 7, 9L/R, 51, 51L, 52." in report
 
 
 def test_a_second_import_keeps_a_checked_callout_and_replaces_the_others(result):
@@ -225,6 +231,70 @@ def test_a_callout_ocr_could_not_read_takes_the_bom_number_the_page_picture_has_
 	last = result.callouts[-1]
 	assert (last.text, last.ocr_text, last.fixed) == ("7", "", True)
 	assert [c.text for c in result.callouts] == ["95", "11-3", "79", "7"]
+
+
+def test_an_outline_read_as_digits_takes_the_bom_number_with_a_letter_that_it_reads_without_the_digit_limit():
+	"""The shape at 24 points down is "51L": read with digits only it is "511", and read again without the limit it is
+	what it is."""
+
+	def reader(paths, box, dpi=None, padding=None, digits_only=True):
+		if round(box[1]) == 24:
+			return "511" if digits_only else "51L"
+		return read_shape(paths, box, dpi, padding, digits_only)
+
+	result = importer.run(
+		pdfs.make_pdf(), known={"51L", "11-3", "79"}, read_shape=reader, read_words=no_words
+	)
+	first = result.callouts[0]
+	assert (first.text, first.ocr_text) == ("51L", "511")
+
+
+# Machine 598126 in small: a page whose numbers are drawn with lines, as a CAD program's line font draws them, as thick as
+# the part lines (0.72 points). The "1" of "128" is the upright line at x = 40, 30 to 36 points from the top.
+LINE_FONT = "0.72 w 40 64 m 40 70 l S 100 50 m 180 50 l S"
+
+
+def stroke_points(image, dpi):
+	"""How thick the "1" of `LINE_FONT` is on a picture of `dpi`, in points: the dark pixels across it, at mid height."""
+	scale = dpi / 72
+	row = round(33 * scale)
+	return sum(image.getpixel((x, row)) < 128 for x in range(round(36 * scale), round(44 * scale))) / scale
+
+
+def read_line_font(image, dpi):
+	"""OCR of `LINE_FONT` as tesseract reads 598126: "51L" and "51R" on every picture the right way up, "128" only where
+	its lines are thinner than the part lines, and at 300 dpi an unsure "4" in a bolt head."""
+	if image.width < image.height:
+		return []
+	words = [word("51L", (60, 30, 12, 6), dpi), word("51R", (60, 60, 12, 6), dpi)]
+	if stroke_points(image, dpi) < 0.5:
+		words.append(word("128", (38, 30, 12, 6), dpi))
+	if dpi == 300:
+		words.append(word("4", (150, 70, 3, 6), dpi, confidence=50.0))
+	return words
+
+
+def test_numbers_drawn_with_lines_and_numbers_with_a_bom_letter_become_callouts():
+	result = importer.run(
+		pdfs.make_pdf(LINE_FONT), known={"128", "51L", "51R", "4"}, read_words=read_line_font
+	)
+	assert [(c.text, c.source) for c in result.callouts] == [
+		("128", "Page picture and OCR"),
+		("51L", "Page picture and OCR"),
+		("51R", "Page picture and OCR"),
+	]
+	report = importer.describe(result, {"128", "51L", "51R", "4", "51"})
+	assert "Matched to BOM lines: 3 of 3 callouts (3 of the BOM's 5 numbers)." in report
+	assert "On the BOM but with no callout: 4, 51." in report
+
+
+def test_the_page_read_again_with_thinner_lines_has_them_thinner_by_a_third_of_a_point():
+	"""The "1" of `LINE_FONT` is 0.72 points thick. Made 0.3 points thinner on each side it is about 0.12 points thick, at
+	most one pixel at any size."""
+	for dpi in (250, 500):
+		picture = raster.page_picture(pdfs.make_pdf(LINE_FONT), dpi)
+		assert stroke_points(picture, dpi) == pytest.approx(0.72, abs=72 / dpi)
+		assert stroke_points(ocr.thinned(picture, dpi), dpi) <= 72 / dpi
 
 
 # A portrait page, 100 by 200 points, with its drawing on its side. Five callouts read from bottom to top, each 6 points
