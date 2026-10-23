@@ -87,9 +87,9 @@ def orders_of(customer: str, hidden: list[str]) -> list[dict]:
 	)
 
 
-def rma_units_of(rmas: list[dict]) -> dict[str, list[str]]:
-	"""The units on the lines of each RMA, by RMA name. The RMAs were read with the caller's rights, so their lines are
-	theirs to see."""
+def rma_units_of(rmas: list[dict], with_replacements: bool = False) -> dict[str, list[str]]:
+	"""The units on the lines of each RMA, by RMA name, and with `with_replacements` the units sent out to replace them
+	too. The RMAs were read with the caller's rights, so their lines are theirs to see."""
 	if not rmas:
 		return {}
 	lines = frappe.get_all(
@@ -99,11 +99,13 @@ def rma_units_of(rmas: list[dict]) -> dict[str, list[str]]:
 			"parenttype": RMA,
 			"serial_no": ("is", "set"),
 		},
-		fields=["parent", "serial_no"],
+		fields=["parent", "serial_no", *(["replacement_serial_no"] if with_replacements else [])],
 	)
 	units: dict[str, list[str]] = {}
 	for line in lines:
 		units.setdefault(line.parent, []).append(line.serial_no)
+		if with_replacements and line.replacement_serial_no:
+			units[line.parent].append(line.replacement_serial_no)
 	return units
 
 
@@ -186,8 +188,8 @@ def history_of(customer: str, units: list[dict]) -> list[dict]:
 
 def customer_events(customer: str, shown: list[str]) -> list[HistoryEvent]:
 	"""What the histories of the `shown` units do not hold: the customer's cases that name no unit, and their returns
-	with no line for a shown unit. A return with a line for a shown unit is in that unit's history
-	(`history_sources.rmas`)."""
+	with no line for a shown unit. A return with a line for a shown unit, sent back or sent out to replace one, is in that
+	unit's history (`history_sources.rmas`)."""
 	events = []
 	if frappe.has_permission(ISSUE, "read"):
 		events += [
@@ -215,7 +217,7 @@ def customer_events(customer: str, shown: list[str]) -> list[HistoryEvent]:
 			order_by="posting_date desc, creation desc",
 			limit=HISTORY_LIMIT,
 		)
-		units = rma_units_of([{"name": row.name} for row in rows])
+		units = rma_units_of([{"name": row.name} for row in rows], with_replacements=True)
 		events += [
 			HistoryEvent(when=row.posting_date, kind=_("RMA"), doctype=RMA, name=row.name, status=row.status)
 			for row in rows

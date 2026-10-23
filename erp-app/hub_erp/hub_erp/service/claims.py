@@ -8,8 +8,9 @@
   and `labor_covered` (`fill_coverage`). They are the person's to change after that, as Odoo's
   `under_warranty` is. The browser shows the same answer as soon as the unit is typed, and keeps the checks
   read-only until that answer is saved (`warranty_claim.js`).
-- The Issue is Resolved when its last open work is done: the last of its claims is Closed (`resolve_issue_of`) or the
-  last of its RMAs is Completed (`resolve_issue_of_rma`), so the case does not stay open after the work is done.
+- The Issue is Resolved when its last open work is over: the last of its claims is Closed or Cancelled
+  (`resolve_issue_of`), or the last of its RMAs is Completed or Cancelled (`resolve_issue_of_rma`), so the case does
+  not stay open after the work is done. A Draft RMA is not open work.
   ERPNext's own Maintenance Visit closes a claim with no hooks, so its submit asks the same question afterwards
   (`on_maintenance_visit_submit`).
 - An Issue's Conversation (`conversation_url`) is an http or https web address (`check_conversation_url`).
@@ -30,8 +31,8 @@ RMA = "RMA"
 CLOSED = "Closed"
 CANCELLED = "Cancelled"
 RESOLVED = "Resolved"
-# The statuses of an RMA whose work is over (`rma/rule.py`).
-RMA_DONE = ("Completed", "Cancelled")
+# The statuses of an RMA that is not open work: not started, or over (`rma/rule.py`).
+RMA_NOT_OPEN = ("Draft", "Completed", "Cancelled")
 
 
 @frappe.whitelist()
@@ -118,7 +119,7 @@ def make_warranty_claim(source_name: str, target_doc=None):
 
 def resolve_issue_of(claim, method=None) -> None:
 	"""The `on_update` hook of Warranty Claim, and the call a visit makes when it closes the claim: when this claim
-	is Closed, its Issue may be Resolved (`resolve_issue`).
+	is Closed or Cancelled, its Issue may be Resolved (`resolve_issue`).
 
 	`claim` is the document, or its name when the claim was closed straight in the database. A document that did
 	not just change its status is left alone, so reopening an Issue by hand is not undone by the next edit of a
@@ -127,25 +128,29 @@ def resolve_issue_of(claim, method=None) -> None:
 		return
 	name = claim if isinstance(claim, str) else claim.name
 	issue_name, status = frappe.db.get_value(WARRANTY_CLAIM, name, ["issue", "status"])
-	if not issue_name or status != CLOSED:
+	if not issue_name or status not in (CLOSED, CANCELLED):
 		return
 	resolve_issue(
-		issue_name, WARRANTY_CLAIM, name, _("Resolved: its last Warranty Claim, {0}, is Closed.").format(name)
+		issue_name,
+		WARRANTY_CLAIM,
+		name,
+		_("Resolved: its last Warranty Claim, {0}, is {1}.").format(name, _(status)),
 	)
 
 
-def resolve_issue_of_rma(rma_name: str) -> None:
-	"""The call an RMA makes when it becomes Completed (`rma/lines.refresh`): its Issue may be Resolved."""
+def resolve_issue_of_rma(rma_name: str, status: str = "Completed") -> None:
+	"""The call an RMA makes when it becomes Completed (`rma/lines.refresh`) or Cancelled (its `on_cancel`): its Issue
+	may be Resolved."""
 	issue_name = frappe.db.get_value(RMA, rma_name, "issue")
 	if issue_name:
 		resolve_issue(
-			issue_name, RMA, rma_name, _("Resolved: its last RMA, {0}, is Completed.").format(rma_name)
+			issue_name, RMA, rma_name, _("Resolved: its last RMA, {0}, is {1}.").format(rma_name, _(status))
 		)
 
 
 def resolve_issue(issue_name: str, doctype: str, name: str, note: str) -> None:
 	"""The Issue becomes Resolved when no work of it other than `name` is still open: no Warranty Claim that is not
-	Closed or Cancelled, and no RMA that is not Completed or Cancelled. ERPNext then closes a Resolved Issue by itself
+	Closed or Cancelled, and no RMA past Draft that is not Completed or Cancelled. ERPNext then closes a Resolved Issue by itself
 	after the days in Support Settings. An Issue that is already Resolved or Closed stays. The Issue is saved with the
 	system's rights, since the person who finishes the work may not edit Issues."""
 	if has_open_work(issue_name, doctype, name):
@@ -172,7 +177,8 @@ def has_open_work(issue_name: str, doctype: str, name: str) -> bool:
 			},
 		)
 		or frappe.db.exists(
-			RMA, {"issue": issue_name, **(others if doctype == RMA else {}), "status": ("not in", RMA_DONE)}
+			RMA,
+			{"issue": issue_name, **(others if doctype == RMA else {}), "status": ("not in", RMA_NOT_OPEN)},
 		)
 	)
 

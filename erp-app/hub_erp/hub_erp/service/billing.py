@@ -123,13 +123,7 @@ def receive_removed_parts(source_name: str) -> list[dict]:
 		}
 	)
 	for row in picked:
-		warehouse = row.warehouse or _setting("defective_parts_warehouse")
-		if not warehouse:
-			frappe.throw(
-				_(
-					"Row {0}: name a Warehouse, or set the Defective Parts Warehouse in Support Settings."
-				).format(row.idx)
-			)
+		warehouse = _removed_part_warehouse(row)
 		if not frappe.db.get_value("Item", row.item_code, "is_stock_item"):
 			frappe.throw(
 				_("Row {0}: {1} is not a stock Item, so it cannot be put into stock.").format(
@@ -160,12 +154,11 @@ def scrap_removed_parts(source_name: str) -> list[dict]:
 	its name on each row."""
 	claim = _claim(source_name, STOCK_ENTRY)
 	picked = _parts_to_send_out(claim)
-	entry_type = _setting("scrap_parts_stock_entry_type") or MATERIAL_ISSUE
 	entry = frappe.new_doc(STOCK_ENTRY)
 	entry.update(
 		{
-			"stock_entry_type": entry_type,
-			"purpose": frappe.db.get_value("Stock Entry Type", entry_type, "purpose"),
+			"stock_entry_type": MATERIAL_ISSUE,
+			"purpose": MATERIAL_ISSUE,
 			"company": claim.company,
 			"remarks": _("Faulty parts of {0}, scrapped.").format(claim.name),
 		}

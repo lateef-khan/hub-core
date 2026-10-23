@@ -2292,7 +2292,6 @@ press the buttons too; it cannot submit).
 | --- | --- | --- |
 | Support Settings, section "Warranty and Service", after `rma_receipt_stock_entry_type` | `defective_parts_warehouse` (Link Warehouse) | Where "Receive removed parts" puts a faulty part, when its row names no warehouse |
 | | `removed_parts_stock_entry_type` (Link Stock Entry Type) | What takes a removed part in. Empty: Material Receipt |
-| | `scrap_parts_stock_entry_type` (Link Stock Entry Type) | What takes a removed part out as scrap. Empty: Material Issue |
 | | `labor_item` (Link Item, not a stock Item) | The service Item of the labor line on the invoice |
 | Quotation, Sales Order, Sales Invoice, after `customer_name` | `warranty_claim` (Link Warranty Claim, read-only) | The claim the document bills. ERPNext's mapper copies it from a Quotation to its Sales Order and from a Sales Order to its Sales Invoice |
 | Quotation Item, Sales Order Item, Delivery Note Item, Sales Invoice Item, after `item_name` | `warranty_claim_part` (hidden), `given_under_warranty` (Check, read-only) | The part row of the claim the line came from, and whether the line is free under the warranty. Both copy down the same chain |
@@ -2308,7 +2307,7 @@ The Company's `warranty_expense_account` (see "Service: warranty coverage") is w
 | **Make Sales Order** | The same lines on a Sales Order, not saved |
 | **Make Sales Invoice** | A Sales Invoice, not saved. It bills what the claim's submitted Sales Orders still have unbilled (ERPNext's own Sales Order to Sales Invoice, so a line billed after a Delivery Note is billed as ERPNext does), and adds the **billable, unbilled time of the submitted Timesheets on the claim's visits**: each row in the invoice's own `timesheets` table, and one line of the Labor Item (hours, and their average rate). ERPNext marks the Timesheets Billed when the invoice is submitted. A claim with no Sales Order and no time has nothing to bill; with time and no Labor Item, the button says to set it |
 | **Receive removed parts** | One draft Stock Entry (type `removed_parts_stock_entry_type`, else Material Receipt) that takes each `Remove` part that is not in stock yet into the row's warehouse, else the Defective Parts Warehouse, at zero value (`allow_zero_valuation_rate`). Its name goes on each row's `stock_entry`. Cancelling or deleting the entry clears it, so the part can be received again. A Remove part must be a stock Item |
-| **Scrap removed parts** | The next step for a removed part in stock (its `stock_entry` is submitted, and no live scrap or supplier return has it). One draft Stock Entry (type `scrap_parts_stock_entry_type`, else Material Issue) that takes each such part out of the row's warehouse, else the Defective Parts Warehouse. Its name goes on each row's "Sent Out On" |
+| **Scrap removed parts** | The next step for a removed part in stock (its `stock_entry` is submitted, and no live scrap or supplier return has it). One draft Material Issue Stock Entry that takes each such part out of the row's warehouse, else the Defective Parts Warehouse. Its name goes on each row's "Sent Out On" |
 | **Return removed parts to supplier** | The other next step, for the same parts. It asks for the Supplier and, if you like, the supplier's own RMA number (`supplier_rma_no`). One draft Purchase Receipt return (`is_return`, against no receipt: the faulty part came out of a customer's unit, not off a purchase) of each part from that warehouse, at zero value, as it is in stock. Its name goes on each row's "Sent Out On". A credit from the supplier is a Debit Note a person makes on the supplier's invoice |
 
 A part row is on **at most one live document**: a part that is on a draft or submitted Sales Order, or on a Quotation that is not Lost
@@ -2378,7 +2377,7 @@ changed.
   while the claim is open and the unit has not gone back (OCA's `rma_repair` rule).
 
 **Status** follows the lines: *Draft*, then *Authorized* on submit, *Partly Received* while some units are still to come in, *Received*,
-*Completed* when every line is done, *Cancelled*. An RMA that becomes Completed resolves its Issue when nothing else of the Issue is
+*Completed* when every line is done, *Cancelled*. An RMA that becomes Completed or Cancelled resolves its Issue when nothing else of the Issue is
 open (see "Service: the case screen"). A line is **done** when its last step is: Refund, the credit note is submitted; Replace,
 the replacement was delivered; Repair, the unit went back **and** its claim is Closed; Return, the unit went back. An RMA cannot be cancelled once
 a unit has moved or a document is still open: delete or cancel that first.
@@ -2515,13 +2514,14 @@ tells the truth. No ERPNext field is hidden or changed.
   agent fills it when it opens the Issue. The form shows an **Open chat** button for it (a web address only; it opens in a new tab).
   The Issue's `validate` hook (`claims.check_conversation_url`) refuses a value that is not an http or https web address, such as
   `javascript:alert(1)`.
-- **The Issue closes with its work.** When a claim becomes Closed or an RMA becomes Completed, and no other work of its Issue is still
-  open (no claim that is not Closed or Cancelled, no RMA that is not Completed or Cancelled), the Issue becomes **Resolved**
+- **The Issue closes with its work.** When a claim becomes Closed or Cancelled or an RMA becomes Completed or Cancelled, and no other
+  work of its Issue is still open (no claim that is not Closed or Cancelled, no RMA past Draft that is not Completed or Cancelled), the
+  Issue becomes **Resolved**
   (`claims.resolve_issue_of`, `claims.resolve_issue_of_rma`), with an Info comment on the Issue that names the claim or the RMA. So a
   case solved by a refund or a replacement resolves too, and a repair sent in on an RMA resolves when the unit has gone back, not
   when its claim closes. ERPNext closes
-  a Resolved Issue itself after the days in Support Settings. It runs when a visit closes the claim and when a person sets the claim to Closed in its
-  form. ERPNext's own **Maintenance Visit** writes the claim with no hooks, so its submit (`claims.on_maintenance_visit_submit`) asks
+  a Resolved Issue itself after the days in Support Settings. It runs when a visit closes the claim, when a person sets the claim to Closed or Cancelled in its
+  form, and when an RMA is cancelled. A Draft RMA is not open work, so deleting one leaves nothing to resolve. ERPNext's own **Maintenance Visit** writes the claim with no hooks, so its submit (`claims.on_maintenance_visit_submit`) asks
   the same question for each claim it serves. An Issue that is already Resolved or Closed stays, and a Closed claim that is saved again without a new status does not resolve an Issue
   that someone reopened. The Issue is saved with the system's rights: the technician who completes a visit may not edit Issues.
 - **A person accepts their own claim or visit.** The review Workflows of Warranty Claim and Task allow self approval (see "Agent access"), so the

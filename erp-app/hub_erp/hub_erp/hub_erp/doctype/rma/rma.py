@@ -61,6 +61,7 @@ class RMA(Document):
 
 	def on_cancel(self):
 		self.db_set("status", rule.CANCELLED, update_modified=False)
+		claims.resolve_issue_of_rma(self.name, rule.CANCELLED)
 
 	def fill_type(self, row):
 		if not row.rma_type:
