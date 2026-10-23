@@ -1,12 +1,11 @@
 # License: MIT
 
 from dataclasses import dataclass
-from datetime import date
 
 
 @dataclass(frozen=True)
 class ItemInfo:
-	"""The Item fields the grid shows, or needs to decide a row's Status."""
+	"""The Item fields the grid shows."""
 
 	name: str
 	item_name: str
@@ -14,7 +13,4 @@ class ItemInfo:
 	stock_uom: str
 	brand: str
 	disabled: bool
-	end_of_life: date | None
-	has_variants: bool
-	variant_of: str
 	image: str

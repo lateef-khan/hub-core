@@ -376,11 +376,9 @@ web_include_css = ["/assets/hub_erp/css/shop_machine_filter.css"]
 # The apps ERPNext opens in a frame (`hub_erp_external_apps`, such as Desk) get their own tiles in the same
 # drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after Frappe reads
 # the cached boot, so a change to the list reaches a signed-in user on the next load.
-extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.item_explorer.filters.extend_boot"]
+extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot"]
 
 # The Item Explorer (item_explorer/) lists parts with their stock, as a Desk page and a few whitelisted calls.
-# An app adds a filter to it with `hub_erp_item_explorer_filters` (see "Item Explorer" in the README); the same
-# `extend_bootinfo` puts those filters in `frappe.boot.hub_erp_item_explorer_filters` for the page's script.
 # The BOM form gets a "Compare with previous version" button that opens the Item Explorer page in compare mode
 # (`doctype_js` above).
 

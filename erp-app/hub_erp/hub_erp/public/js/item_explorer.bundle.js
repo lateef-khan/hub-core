@@ -14,13 +14,14 @@ import { mountDrawingPane } from "./item_explorer/drawing_pane.js";
 const KEEP_MS = 30 * 60 * 1000;
 
 // `host` is an element the page made for the grid: Vue empties what it mounts on, and Desk's filter row is in the
-// page's own main element. `options`: `columns` (the server's), `filters`, `pageSize`, `extraFilters`.
+// page's own main element. `options`: `columns` (the server's), `filters`, `pageSize`.
 function mount(host, options) {
 	// The page's filter controls write `store.filters`; the grid reads it.
 	const store = reactive({
 		filters: options.filters || {},
 		pageSize: pageSizeFor(options.pageSize),
-		extraFilters: options.extraFilters || [],
+		// The text typed under the column headings, `{column: text}`; the grid writes it, and sends it with `filters`.
+		columnFilters: {},
 		maxPageLength: 0,
 		refreshes: 0,
 		// The parts the user ticked, by item code (see picks.js), and whether the user hid the Picked tray.

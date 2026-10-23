@@ -337,7 +337,7 @@ export function mountViewer(host, options) {
 	function fillSheet(sheet, lines) {
 		const ticket = ++infoRequest;
 		const blocks = lines.map((line, i) => {
-			const live = h("span", { class: "indicator-pill gray ev-live", title: t("Live stock from ERPNext") }, t("Asking ERPNext…"));
+			const live = h("span", { class: "indicator-pill gray ev-live" }, h("span", { class: "ev-spinner", "aria-hidden": "true" }), t("Loading"));
 			const price = h("span", {}, "…");
 			const block = h(
 				"div",

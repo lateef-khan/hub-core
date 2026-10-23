@@ -44,19 +44,51 @@
 			</div>
 			<div ref="scroller" class="pe-scroll">
 				<div class="pe-table" role="treegrid" :style="{ width: totalWidth + 'px' }">
-					<div class="pe-head" role="row">
-						<div
-							v-for="header in table.getHeaderGroups()[0].headers"
-							:key="header.id"
-							class="pe-th"
-							role="columnheader"
-							:aria-sort="comparing ? undefined : ariaSort(header.column.getIsSorted())"
-							:class="{ 'pe-num': header.column.columnDef.meta.numeric, 'pe-sortable': header.column.getCanSort() }"
-							:style="{ width: header.getSize() + 'px' }"
-							@click="header.column.getCanSort() && header.column.toggleSorting()"
-						>
-							<FlexRender :header="header" />
-							<span class="pe-sort">{{ comparing ? "" : sortMark(header.column.getIsSorted()) }}</span>
+					<div class="pe-head">
+						<div class="pe-hrow" role="row">
+							<div
+								v-for="header in table.getHeaderGroups()[0].headers"
+								:key="header.id"
+								class="pe-th"
+								role="columnheader"
+								:aria-sort="comparing ? undefined : ariaSort(header.column.getIsSorted())"
+								:class="{ 'pe-num': header.column.columnDef.meta.numeric, 'pe-sortable': header.column.getCanSort() }"
+								:style="{ width: header.getSize() + 'px' }"
+								@click="header.column.getCanSort() && header.column.toggleSorting()"
+							>
+								<FlexRender :header="header" />
+								<span class="pe-sort">{{ comparing ? "" : sortMark(header.column.getIsSorted()) }}</span>
+								<div
+									v-if="header.column.getCanResize()"
+									class="pe-resizer"
+									:class="{ 'pe-resizing': header.column.getIsResizing() }"
+									role="separator"
+									:aria-label="__('Resize {0}', [header.column.columnDef.header])"
+									@mousedown.stop="header.getResizeHandler()($event)"
+									@touchstart.stop="header.getResizeHandler()($event)"
+									@click.stop
+								></div>
+							</div>
+						</div>
+						<div class="pe-hrow pe-filters" role="row">
+							<div
+								v-for="header in table.getHeaderGroups()[0].headers"
+								:key="header.id"
+								class="pe-th pe-fh"
+								role="columnheader"
+								:style="{ width: header.getSize() + 'px' }"
+							>
+								<input
+									v-if="header.column.columnDef.meta.filterable"
+									type="search"
+									class="pe-filter form-control input-xs"
+									:value="typed[header.column.id] || ''"
+									:placeholder="__('Filter')"
+									:aria-label="__('Filter {0}', [header.column.columnDef.header])"
+									@input="typeIn(header.column.id, $event.target.value)"
+									@keydown.enter="sendTexts.flush()"
+								/>
+							</div>
 						</div>
 					</div>
 					<div class="pe-body" :style="{ height: virtualizer.getTotalSize() + 'px' }">
@@ -118,9 +150,23 @@
 										<span class="pe-was">{{ previousText(cell, entries[item.index].row) }}</span> →
 										{{ cellText(cell) }}
 									</span>
-									<a v-else-if="cell.column.id === 'bom' && cell.getValue()" :href="docLink('BOM', cell.getValue())">
-										{{ cell.getValue() }}
-									</a>
+									<span v-else-if="cell.column.columnDef.meta.fieldtype === 'Attachments'" class="pe-files">
+										<a
+											v-for="file in entries[item.index].row.attachments"
+											:key="file.url"
+											class="pe-file"
+											:href="file.url"
+											target="_blank"
+											rel="noopener"
+											:title="file.name"
+										>
+											<img v-if="file.image" class="pe-thumb" :src="file.src" :alt="file.name" loading="lazy" />
+											<span v-else class="pe-file-icon">{{ extensionOf(file.name) }}</span>
+										</a>
+										<span v-if="moreCount(entries[item.index].row)" class="pe-more text-muted">
+											+{{ moreCount(entries[item.index].row) }}
+										</span>
+									</span>
 									<a
 										v-else-if="cell.column.columnDef.meta.fieldtype === 'Link' && cell.getValue()"
 										:href="docLink(cell.column.columnDef.meta.options, cell.getValue())"
@@ -147,6 +193,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/vue-query";
 import { useVirtualizer } from "@tanstack/vue-virtual";
 import {
 	FlexRender,
+	columnResizingFeature,
 	columnSizingFeature,
 	rowSelectionFeature,
 	rowSortingFeature,
@@ -154,7 +201,9 @@ import {
 	useTable,
 } from "@tanstack/vue-table";
 import PickedTray from "./PickedTray.vue";
-import { numberText, visibleColumns } from "./columns.js";
+import { extensionOf, moreCount } from "./attachments.js";
+import { FILTER_DELAY_MS, cleanTexts, debounce, lineOnlyLabels } from "./column_filters.js";
+import { MIN_COLUMN_WIDTH, numberText, visibleColumns } from "./columns.js";
 import { CHANGES, CHANGE_COLUMN, allOfKindLoaded, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
 import { focusIndex } from "./drawing_link.js";
 import { applySelection, selectionOf } from "./picks.js";
@@ -182,7 +231,7 @@ const INDENT_PX = 18;
 const FRESH_MS = 5 * 60 * 1000;
 const queryClient = useQueryClient();
 
-const features = tableFeatures({ rowSortingFeature, rowSelectionFeature, columnSizingFeature });
+const features = tableFeatures({ rowSortingFeature, rowSelectionFeature, columnSizingFeature, columnResizingFeature });
 // A compare adds the Change column. It comes in its own order, so it is not sorted.
 const comparing = computed(() => isComparing(props.store.filters));
 const shownColumns = computed(() => visibleColumns(props.columns, comparing.value));
@@ -192,6 +241,7 @@ const columnDefs = computed(() => [
 		header: "",
 		size: SELECT_WIDTH,
 		enableSorting: false,
+		enableResizing: false,
 		accessorFn: () => undefined,
 		meta: { numeric: false, fieldtype: "" },
 	},
@@ -199,11 +249,25 @@ const columnDefs = computed(() => [
 		id: column.id,
 		header: column.header,
 		size: column.size,
+		minSize: MIN_COLUMN_WIDTH,
 		enableSorting: column.sortable,
 		accessorFn: (entry) => (entry.row ? entry.row[column.id] : undefined),
 		meta: column,
 	})),
 ]);
+
+// What the user typed under the headings (`typed`), and what has been sent on (`store.columnFilters`, a moment after the
+// last key). The filters of a call are the page's controls and those texts.
+const typed = reactive({});
+const sendTexts = debounce(() => {
+	props.store.columnFilters = cleanTexts(typed);
+}, FILTER_DELAY_MS);
+const filters = computed(() => ({ ...props.store.filters, columns: props.store.columnFilters }));
+
+function typeIn(column, text) {
+	typed[column] = text;
+	sendTexts();
+}
 
 // The server sorts. The sort is part of the page query's key, so a sort seen before comes from the cache.
 const sorting = ref([]);
@@ -215,7 +279,7 @@ const children = reactive({});
 let generation = 0;
 
 const query = useInfiniteQuery({
-	queryKey: computed(() => pageKey(props.store.filters, sorting.value, props.store.pageSize)),
+	queryKey: computed(() => pageKey(filters.value, sorting.value, props.store.pageSize)),
 	initialPageParam: 0,
 	queryFn: ({ queryKey, pageParam }) => {
 		const [, , filters, sort, pageSize] = queryKey;
@@ -261,6 +325,8 @@ const table = useTable({
 	getRowId: (entry) => entry.key,
 	manualSorting: true,
 	enableSorting: computed(() => !comparing.value),
+	// The cells follow the pointer while the user drags the edge of a heading.
+	columnResizeMode: "onChange",
 	enableRowSelection: (tableRow) => !!tableRow.original.row,
 	state: computed(() => ({ sorting: sorting.value, rowSelection: selection.value })),
 	onRowSelectionChange: (update) => {
@@ -342,7 +408,7 @@ watch(
 // closed. The rows come back from the cache when the user opens them again under filters seen before. Refresh
 // (`store.refreshes`) forgets the cache, so it closes them too.
 watch(
-	() => [JSON.stringify(cleanFilters(props.store.filters)), props.store.refreshes],
+	() => [JSON.stringify(cleanFilters(filters.value)), props.store.refreshes],
 	() => {
 		generation++;
 		changeFilter.value = "";
@@ -390,7 +456,7 @@ async function toggle(row) {
 	}
 }
 
-const totalWidth = computed(() => shownColumns.value.reduce((sum, column) => sum + column.size, SELECT_WIDTH));
+const totalWidth = computed(() => table.getTotalSize());
 
 // A chip for each kind of change: `+3 added`, counted in all pages. A click shows only that kind, a second click all again.
 const chips = computed(() => {
@@ -426,13 +492,13 @@ const emptyText = computed(() => {
 	if (query.isFetching.value || entries.value.length) return "";
 	if (query.isError.value) return __("The parts could not be loaded. Use Refresh to try again.");
 	if (query.isPending.value) return "";
-	const filters = cleanFilters(props.store.filters);
+	const clean = cleanFilters(filters.value);
 	if (comparing.value) {
-		return __("No line that passes the filters differs between {0} and {1}.", [filters.bom, filters.compare_with]);
+		return __("No line that passes the filters differs between {0} and {1}.", [clean.bom, clean.compare_with]);
 	}
-	const named = (props.store.extraFilters || []).filter((field) => filters[field.fieldname]);
-	if (named.length && !filters.bom) {
-		return __("Choose a BOM to use the {0} filter.", [named.map((field) => field.label).join(", ")]);
+	const named = clean.bom ? [] : lineOnlyLabels(clean.columns, props.columns);
+	if (named.length) {
+		return __("Choose a BOM to use the {0} filter.", [named.join(", ")]);
 	}
 	return __("No parts match.");
 });
@@ -445,12 +511,13 @@ const docLink = (doctype, name) => `/app/${frappe.router.slug(doctype)}/${encode
 const itemLink = (code) => docLink("Item", code);
 
 function cellText(cell) {
-	return formatCell(cell.getValue(), cell.column.columnDef.meta.fieldtype);
+	const { fieldtype, currency } = cell.column.columnDef.meta;
+	return formatCell(cell.getValue(), fieldtype, currency);
 }
 
-function formatCell(value, fieldtype) {
+function formatCell(value, fieldtype, currency = "") {
 	if (value === null || value === undefined || value === "") return "";
-	if (fieldtype === "Currency") return format_currency(value);
+	if (fieldtype === "Currency") return format_currency(value, currency || undefined);
 	if (fieldtype === "Check") return value ? "✓" : "";
 	if (["Float", "Int", "Percent"].includes(fieldtype)) return numberText(value);
 	return value;
@@ -458,7 +525,8 @@ function formatCell(value, fieldtype) {
 
 // The cell's value in the older BOM, for a changed line.
 function previousText(cell, row) {
-	const text = formatCell(row.previous[cell.column.id], cell.column.columnDef.meta.fieldtype);
+	const { fieldtype, currency } = cell.column.columnDef.meta;
+	const text = formatCell(row.previous[cell.column.id], fieldtype, currency);
 	return text || "–";
 }
 
@@ -547,7 +615,6 @@ defineExpose({ query });
 	color: var(--text-color);
 }
 .pe-head {
-	display: flex;
 	position: sticky;
 	top: 0;
 	z-index: 2;
@@ -555,6 +622,9 @@ defineExpose({ query });
 	border-bottom: 1px solid var(--border-color);
 	color: var(--text-muted);
 	font-weight: 500;
+}
+.pe-hrow {
+	display: flex;
 }
 .pe-th,
 .pe-td {
@@ -569,8 +639,68 @@ defineExpose({ query });
 	border-right: 1px solid var(--border-color);
 }
 .pe-th {
+	position: relative;
 	height: 33px;
 	user-select: none;
+}
+/* The edge of a heading that the user drags to make the column wider or narrower. */
+.pe-resizer {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: 6px;
+	cursor: col-resize;
+	touch-action: none;
+}
+.pe-resizer:hover,
+.pe-resizing {
+	background: var(--primary);
+}
+/* The row of boxes under the headings. */
+.pe-filters {
+	border-top: 1px solid var(--border-color);
+}
+.pe-fh {
+	height: auto;
+	padding: 2px 4px;
+	font-weight: normal;
+}
+.pe-filter {
+	width: 100%;
+	min-width: 0;
+	height: 24px;
+}
+.pe-files {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.pe-file {
+	display: inline-flex;
+	flex: none;
+	text-decoration: none;
+}
+.pe-thumb {
+	width: 24px;
+	height: 24px;
+	object-fit: cover;
+	border: 1px solid var(--border-color);
+	border-radius: 4px;
+}
+.pe-file-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 24px;
+	height: 24px;
+	padding: 0 3px;
+	font-size: 9px;
+	font-weight: var(--weight-bold);
+	color: var(--text-muted);
+	background: var(--control-bg);
+	border: 1px solid var(--border-color);
+	border-radius: 4px;
 }
 .pe-sortable {
 	cursor: pointer;

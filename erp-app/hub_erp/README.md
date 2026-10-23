@@ -37,7 +37,7 @@ copies it from a files-only image at build time.
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `typed_attachments/` | A kind and a language for any attached file: the Custom Fields `document_type` and `file_language` on Frappe's File, the DocType `File Document Type` (the list of kinds, in `hub_erp/`), and `public/js/typed_attachments.js`, which asks for both before a form's sidebar attaches a file (see "Typed attachments") |
-| `item_explorer/` | The Desk page "Item Explorer" (a Vue grid in `public/js/item_explorer/`) and the whitelisted calls `get_page`, `get_columns`, `get_children`, `search_boms` and `previous_bom`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a compare of two BOMs, a site limit on the rows of a call (Item Explorer Settings), and a hook for filters from other apps (see "Item Explorer") |
+| `item_explorer/` | The Desk page "Item Explorer" (a Vue grid in `public/js/item_explorer/`) and the whitelisted calls `get_page`, `get_columns`, `get_children`, `search_boms` and `previous_bom`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a compare of two BOMs, a site limit on the rows of a call and money columns a company adds (Item Explorer Settings), and a filter box under the heading of Item, Item Name and the text fields of BOM Item (see "Item Explorer") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
@@ -139,7 +139,6 @@ hub_erp_external_apps = [
 | `hub_erp_module_access` | dict of lists | `module_access` | Each role, and the modules it shows (the lines of each app's `modules.txt`). `All` lists the modules every user sees. List a module only System Manager should see under `System Manager`, so setup does not report it as unmapped. None: nothing here changes a user's modules (see "Module access") |
 | `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
 | `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see "External apps"). None: no external apps |
-| `hub_erp_item_explorer_filters` | list | `item_explorer` | Filters the company adds to the Item Explorer: dotted paths to objects with `fieldname`, `label`, `fieldtype` and `matches(line, value)` (see "Item Explorer"). None: the base filters only |
 | `hub_erp_shop_machine_filter` | one object | `shop` | The shop's machine filter: a dotted path to an object with `label`, `levels` and `filters` (see "Machine filter"). Read only when Shop Machine Filter Settings is not enabled. Neither: no filter box, and the product list is Webshop's own |
 | `hub_erp_warranty_start_date` | one function | `service` | A function that picks the day a unit's coverage starts: `warranty_start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_)` returns a date, or None to keep `default` (see "Service: warranty coverage"). None: the setting "Warranty Starts On" decides |
 | `hub_erp_service_history` | list of functions | `service` | Functions that add events to a unit's Service History: `service_history(serial_no)` returns a list of `HistoryEvent` (see "Service: installed base"). hub_erp's own sources are named under this key in its `hooks.py`; yours run with them. None: only those |
@@ -594,10 +593,9 @@ own kinds go in the list as data, not in this app.
 ## Item Explorer
 
 The screen was called "Parts Explorer" before. It is the Item Explorer everywhere now: the page `item-explorer`, the Python
-package `item_explorer/`, `public/js/item_explorer/`, the hook `hub_erp_item_explorer_filters` and the boot key of the same
-name. The settings DocType is **Item Explorer Settings**; the patch `rename_parts_explorer_settings` renames it on an existing
+package `item_explorer/` and `public/js/item_explorer/`. The settings DocType is **Item Explorer Settings**; the patch `rename_parts_explorer_settings` renames it on an existing
 site and keeps its value. The migrate removes the old `parts-explorer` Page record (the patch `remove_parts_explorer_page`
-is a safety net for it). The old route `/app/parts-explorer`, the old hook and the old DocType name are gone, with no alias.
+is a safety net for it). The old route `/app/parts-explorer`, the old hook and the old DocType name are gone, with no alias. The hook `hub_erp_item_explorer_filters` that replaced the old one is gone too: the text boxes under the column headings do its work (see "Filters under the column headings"); a company's `hooks.py` that still names it is ignored.
 
 A parts grid in place of a report for each question. It is a Desk page, **Item Explorer** (`/app/item-explorer`,
 module Hub ERP). The code is in `item_explorer/`: one row builder behind the whitelisted calls
@@ -605,13 +603,13 @@ module Hub ERP). The code is in `item_explorer/`: one row builder behind the whi
 the user scrolls (see "Paged rows"). The page shows in the Stock sidebar (see "Where the screens are"). The page replaced a Script Report of the
 same name; the patch `hub_erp.patches.remove_parts_explorer_report` deletes that Report's record on `bench migrate`.
 
-**The page.** `hub_erp/page/item_explorer/` has Desk's own page head and filter controls (Search, Item Group,
-Warehouse, BOM, Compare with, Show unchanged, Show disabled, and the filters other apps add). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
+**The page.** `hub_erp/page/item_explorer/` has Desk's own page head and filter controls (Item Group,
+Warehouse, BOM, Compare with, Show unchanged, Show disabled). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
 `public/js/item_explorer/`) built on TanStack Table, Virtual and Query. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
 part with alternatives) with `get_children`, and keeps every answer it has read: going back to a filter, a sort or an open
 row seen before asks the server nothing (Refresh forgets them). A column header sorts on the server, for the Item's own
-columns (see "Paged rows"). The grid is styled with Desk's own CSS variables, so it follows light and dark mode. It
+columns (see "Paged rows"). The user drags the right edge of a heading to make its column wider or narrower. The grid is styled with Desk's own CSS variables, so it follows light and dark mode. It
 does not use Frappe UI.
 
 - **Picking parts.** The first column of the grid is a tick box. A part is picked once, whichever row of it was ticked,
@@ -638,7 +636,7 @@ does not use Frappe UI.
   in `public/js/item_explorer/drawing_link.js`, the DOM in `drawing_pane.js`.
   - *Click a callout:* the grid rows of that callout's lines are highlighted (blue, with a bar on the left) and the grid
     scrolls to the first. A row that is not loaded yet is looked for: the grid reads the next pages until it comes. When it
-    has all its rows and none is the part (a Search or Item Group filter hides it), the note above the drawing says so.
+    has all its rows and none is the part (text under a column heading, or an Item Group, hides it), the note above the drawing says so.
     When a next page fails to load, the grid stops looking and the note says the same.
   - *Tick a row:* the drawing flies to the row's callout and the row stays where it is. A row that has no callout on this
     drawing (an Item listed alone, an alternative, a line of a sub-BOM) says so in the note. When a number is drawn in
@@ -670,15 +668,15 @@ does not use Frappe UI.
 - **Item Group** takes the group and every group under it, so "Machines" finds every kind of machine.
 - **Warehouse**: stock is counted in it and the warehouses under it. Blank: the Buying Settings stock warehouse; with
   none set, every warehouse. The note above the grid says which.
-- **Search** looks in the item code, the item name and the BOM Item fields of the list view, on the server, so it also
-  finds lines that no column filter can see.
+- **Text under a column heading** (Item, Item Name, and the text fields of BOM Item such as Dyaco No.): see "Filters under
+  the column headings" below.
 - **Compare with** and **Show unchanged**: see "Compare two BOMs" below.
 - **Show disabled** (off, as in the Item list).
 
 With a **BOM chosen** the grid lists its lines, and under a line with a sub-BOM, that BOM's lines, at every level, with
-the quantity multiplied down (as ERPNext's BOM Explorer does). Item Group, Search and the filters of other apps keep a line
-that passes, and the rows above it. With **no BOM**, it lists the Items of the Item Group and Search; an Item with a
-default BOM is a *machine* and its BOM column links to that BOM. With nothing chosen, `get_page` lists every Item,
+the quantity multiplied down (as ERPNext's BOM Explorer does). Item Group and the text under the column headings keep a line
+that passes, and the rows above it. With **no BOM**, it lists the Items of the Item Group and the text under Item and Item Name; an Item with a
+default BOM is a *machine* and its row opens to that BOM. With nothing chosen, `get_page` lists every Item,
 a page at a time, at most the site's **Max rows per call** (see "Paged rows") in one call.
 
 **Compare two BOMs.** Choose a BOM, then a second one in **Compare with** (or press **Compare with previous version**
@@ -697,8 +695,8 @@ keeps the order below across pages, and is not sorted by a column header.
 
 Above the grid, a chip for each kind (`+3 added`, `−1 removed`, `~2 changed`) shows only that kind; a second click shows all
 again. The server counts the chips over all pages (`changes` in `get_page`, with `unchanged` too), so they are right
-before every page is loaded; a picked chip loads the pages that hold its kind. A note lists the fields of the BOM itself that differ (quantity, costs and so on), closed until opened. Item Group,
-Search and the filters of other apps cut the lines of a compare as they cut any lines; when they cut all of them, the grid
+before every page is loaded; a picked chip loads the pages that hold its kind. A note lists the fields of the BOM itself that differ (quantity, costs and so on), closed until opened. Item Group
+and the text under the column headings cut the lines of a compare as they cut any lines; when they cut all of them, the grid
 says that no line that passes the filters differs.
 
 The previous version of a BOM is the same item's newest *submitted* BOM that was made before it, by its Created time (not
@@ -709,7 +707,8 @@ against the last line of the other BOM that has the part (the line that changed 
 the two BOMs' own lines, so it does not open their sub-BOMs. Comparing needs read permission on both BOMs.
 
 **Columns**: Item, Item Name, every BOM Item field that is **In List View** (a field a company adds to BOM Item shows with
-no code here; Customize Form turns one off), Qty, Status, Item Group, UOM, Brand, then:
+no code here; Customize Form turns one off), Qty, the company's money columns (see "Money columns" below), Item Group, UOM,
+Brand, then:
 
 | Column | Is | From ERPNext |
 | --- | --- | --- |
@@ -719,15 +718,44 @@ no code here; Customize Form turns one off), Qty, Status, Item Group, UOM, Brand
 | Available | Stock not promised to a customer; negative when short | `Stock - Reserved` |
 | On Order | Ordered from suppliers, not yet received | Bin `ordered_qty`: submitted Purchase Orders; drafts and Material Requests are not counted |
 
-All are summed over the warehouse and the warehouses under it. **Status** is the Item list's own rule: Disabled, Expired
-(past `end_of_life`), Template, Variant, else Enabled. **Alternatives** counts the part's ERPNext Item Alternative rows
-(both ways for a two-way pair; a disabled alternative only with Show disabled). **Attachments** counts the files
-attached to the Item, and its image when it is not one of them. **BOM** is the sub-BOM of a
-line, or the default BOM of a machine, and opens that BOM.
+All are summed over the warehouse and the warehouses under it. **Attachments** shows the files attached to the Item, and
+its image when it is not one of them, the way a Monday CRM File column does: a small picture for each image (the small
+version the File has, else the file) and a small icon with the extension for any other file, up to three, then `+N` for the
+rest. A click on one opens the file. The server sends the first three files of each row (`attachments`: `url`, `name`,
+`image`, `src`) and how many there are in all (`attachment_count`). A row has no Status, Alternatives or BOM column: a
+machine row carries a **BOM** mark and an alternative an **Alt** mark in the Item column, and an arrow opens a row that
+has a sub-BOM or alternatives.
+
+The BOM Item fields **Rate** and **Amount** have no column in the generic grid: a BOM line's rate is not a part's price.
+A company that wants prices adds money columns.
+
+**Money columns.** **Item Explorer Settings** has a table, **Money columns**: each row is a **Column** (the heading), a
+**Price from** and, for a Price List, the **Price List**. The grid shows the columns right after Qty, on every row: the top
+rows, the lines of a BOM, the lines under an opened row, and alternatives. With no rows there is no money column (the
+generic grid has none).
+
+| Price from | The value of a part |
+| --- | --- |
+| Price List | The part's **Item Price** in that Price List: for no one Customer or Supplier or Batch, in the part's stock UOM (or with no UOM), valid today. When two are valid, the one with the later *Valid From* wins. The column is in the Price List's currency. A part with no such price is blank |
+| Valuation Rate | The part's stock valuation rate from its **Bins** in the warehouse the stock columns count (the chosen warehouse and the warehouses under it, else every warehouse), weighted by each Bin's actual qty. With no stock (the actual qty adds up to 0) it is the plain average of the Bins' valuation rates. No Bin, or 0, is blank. The Item's own Valuation Rate field is not read. The column is in the site's default currency |
+
+A user sees a money column only when the user may read what it shows: a Price List column needs read permission on **Item
+Price**, and the prices are read with `frappe.get_list`, so User Permissions (on the Price List, the Item) cut them too; a
+Valuation Rate column needs read permission on **Bin**. Without it the
+column is not in `get_columns` and the rows carry no value. A company sets the rows in its own setup (SpiritAI sets Cost,
+Dealer and Retail); a row's column id is `price_<row name>`, which the settings row keeps when rows are added or removed.
+
+**Filters under the column headings.** A box under the heading of **Item**, **Item Name** and each **text field of BOM
+Item** that has a column (Data, Select, Small Text, Text, Long Text and Read Only fields, such as a company's Dyaco No.:
+no name of a company's field is in this app) filters the grid. The server does it (the call sends `filters.columns`,
+`{column: text}`, a moment after the last key): a row stays when its value has the text in it, whatever the case, and a row
+must pass every box. Item and Item Name filter the plain list of Items too; a BOM Item field has a value only on the lines
+of a BOM, so with text under it and no BOM chosen the grid says to choose a BOM. With a BOM, the matching lines come with
+the lines above them, as with Item Group. A name in `filters.columns` that is not one of those columns is ignored.
 
 **Rows under a row.** A row that can open sends no rows below it; `get_children(node, filters)` returns the rows under a node: a machine's default BOM lines,
-or a line's sub-BOM lines, then the part's alternatives. A node the user opens shows everything under it: Item Group,
-Search and the filters of other apps choose the top rows only. When a BOM is chosen with one of those filters,
+or a line's sub-BOM lines, then the part's alternatives. A node the user opens shows everything under it: Item Group
+and the text under the column headings choose the top rows only. When a BOM is chosen with one of those filters,
 the page sends every level, so a part deep in a sub-BOM is found with the lines above it. Each row has a stable `key` (`item:<item>`,
 `bom:<BOM>/line:<BOM Item>`, `alt:<parent key>/<item>`), a `kind` (`machine`, `item`, `line`, `alternative`,
 `placeholder`), an `indent` and a `parent_key`.
@@ -737,10 +765,11 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
 (`header` and `changes` are for a compare, see "Compare two BOMs"):
 
 - **No BOM, nothing else chosen:** every Item the user may read (Show disabled applies), a generic item search. The Item
-  Group and Search narrow it. A filter of another app needs a BOM, so with one and no BOM the page is empty. The Items
+  Group and the text under Item and Item Name narrow it. Text under the heading of a BOM Item field needs a BOM, so with
+  one and no BOM the page is empty. The Items
   are read with `frappe.get_list`, so User Permissions and the Item's role permissions cut both the rows and `total`.
   An Item with a default BOM is a *machine*.
-- **A BOM chosen:** the BOM's own lines. With Item Group, Search or a filter of another app, each top line comes with
+- **A BOM chosen:** the BOM's own lines. With an Item Group or text under a column heading, each top line comes with
   the matching lines under it (`expanded` is true); `total` and `next_start` count top lines. A row
   with matching lines under it in such a page has its sub-BOM open, so it opens only to the alternatives of its part:
   its `has_children` is true only for a part with alternatives, and `alternatives_only` is true. Send that to
@@ -755,10 +784,10 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
   the alternatives only, because the part's sub-BOM is open in the page already.
 
 `get_page` also answers `stock_warehouse`: the warehouse the stock columns count in, blank for every warehouse, which the page
-shows above the grid. `get_columns()` answers the grid's columns, with the Change column of a compare first; the grid shows Change only in a
+shows above the grid. `get_columns()` answers the grid's columns (`filterable` marks the ones with a box under the heading; `currency` is a money column's currency), with the Change column of a compare first; the grid shows Change only in a
 compare.
 
-Stock (Stock, Reserved, Back Order, Available, On Order), Alternatives, Attachments and the default BOM are worked out for
+Stock (Stock, Reserved, Back Order, Available, On Order), Attachments, the money columns and the default BOM are worked out for
 the rows of the page only, with one query of each kind. That is why **the server sorts only by a column of the Item
 itself**: Item (`item_code`), Item Name (`item_name`), Item Group (`item_group`), Brand (`brand`) and UOM
 (`stock_uom`). Sorting by a stock column or a count would mean working it out for every Item first, which is what
@@ -769,34 +798,10 @@ sorts the top lines on the server too.
 
 **Item Explorer Settings** (a Single, System Manager): **Max rows per call**, default 2000. No call sends more rows than
 that. There is no fixed row cap in the code. Each user's own page size is a user setting that the page stores; it can not go
-above this limit.
+above this limit. The table **Money columns** adds columns (see "Money columns").
 
 **Access.** Each call needs read permission on BOM and Item, and on the chosen BOM; the page is for the roles in its
 record (Stock, Purchase and Manufacturing users and managers, and System Manager).
-
-**Filters from other apps.** An app adds a filter with the `hub_erp_item_explorer_filters` hook, a list of dotted paths:
-
-```python
-# acme_custom/parts/number_filter.py
-class DyacoNo:
-	fieldname = "dyaco_no"
-	label = "Dyaco No."
-	fieldtype = "Data"  # also `options` for a Link or a Select
-
-	def matches(self, line, value):
-		"""`line` is the BOM Item row as a dict, custom fields too."""
-		return value in [number.strip() for number in (line.get("dyaco_no") or "").split(",")]
-
-
-dyaco_no = DyacoNo()
-
-# hooks.py
-hub_erp_item_explorer_filters = ["acme_custom.parts.number_filter.dyaco_no"]
-```
-
-`hub_erp`'s `extend_bootinfo` puts the field list in `frappe.boot.hub_erp_item_explorer_filters`, and the page shows a filter box
-for each. A line shows when `matches` is true for the typed value; a blank box leaves the filter off. The filter works on
-BOM lines, so it needs a BOM chosen: without one, the grid says so.
 
 **Checking it on a site.** `item_explorer/__tests__/test_live.py` makes Items, stock, a part-delivered Sales Order, Purchase
 Orders, BOMs, an amended BOM and three versions of one BOM to compare, on a real ERPNext site and checks the numbers worked out by hand. It is skipped where Frappe is

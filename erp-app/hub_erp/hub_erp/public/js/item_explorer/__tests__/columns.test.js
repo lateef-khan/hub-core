@@ -7,7 +7,9 @@ describe("toColumns", () => {
 		{ fieldname: "item_name", label: "Item Name", fieldtype: "Data", width: 220 },
 		{ fieldname: "uom", label: "UOM", fieldtype: "Link", width: 80, options: "UOM" },
 		{ fieldname: "stock", label: "Stock", fieldtype: "Float", width: 90 },
-		{ fieldname: "dyaco_no", label: "Dyaco No.", fieldtype: "Data" },
+		{ fieldname: "dyaco_no", label: "Dyaco No.", fieldtype: "Data", filterable: true },
+		{ fieldname: "price_a1", label: "Dealer", fieldtype: "Currency", currency: "USD" },
+		{ fieldname: "attachments", label: "Attachments", fieldtype: "Attachments" },
 	]);
 	const byId = Object.fromEntries(found.map((column) => [column.id, column]));
 
@@ -20,6 +22,20 @@ describe("toColumns", () => {
 	it("right-aligns the numbers", () => {
 		expect(byId.stock.numeric).toBe(true);
 		expect(byId.item_name.numeric).toBe(false);
+	});
+
+	it("puts a box under the heading of the columns the server marks, and only those", () => {
+		expect(found.filter((column) => column.filterable).map((column) => column.id)).toEqual(["dyaco_no"]);
+	});
+
+	it("carries the currency of a money column and right-aligns it", () => {
+		expect(byId.price_a1.currency).toBe("USD");
+		expect(byId.price_a1.numeric).toBe(true);
+		expect(byId.stock.currency).toBe("");
+	});
+
+	it("does not right-align the Attachments column", () => {
+		expect(byId.attachments.numeric).toBe(false);
 	});
 
 	it("gives a column a width even when the server names none", () => {

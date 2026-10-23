@@ -13,19 +13,34 @@ from hub_erp.purchasing.settings import BUYING_SETTINGS
 from hub_erp.usage.types.stock_warehouse import StockWarehouse
 
 # `%(name)s` parameters only, as in `ordering/parts.py`. A NULL `lft` counts every warehouse.
-BIN_QUERY = """
-SELECT
-	bin.item_code AS item_code,
-	SUM(bin.actual_qty) AS actual,
-	SUM(bin.reserved_qty) AS reserved,
-	SUM(bin.ordered_qty) AS ordered,
-	SUM(bin.indented_qty) AS indented
+BINS_IN_WAREHOUSE = """
 FROM `tabBin` bin
 INNER JOIN `tabWarehouse` warehouse ON warehouse.name = bin.warehouse
 WHERE bin.item_code IN %(item_codes)s
 	AND (%(lft)s IS NULL OR (warehouse.lft >= %(lft)s AND warehouse.rgt <= %(rgt)s))
 GROUP BY bin.item_code
 """
+
+BIN_QUERY = (
+	"""
+SELECT
+	bin.item_code AS item_code,
+	SUM(bin.actual_qty) AS actual,
+	SUM(bin.reserved_qty) AS reserved,
+	SUM(bin.ordered_qty) AS ordered,
+	SUM(bin.indented_qty) AS indented"""
+	+ BINS_IN_WAREHOUSE
+)
+
+VALUATION_QUERY = (
+	"""
+SELECT
+	bin.item_code AS item_code,
+	SUM(bin.actual_qty) AS actual,
+	SUM(bin.actual_qty * bin.valuation_rate) AS stock_value,
+	AVG(bin.valuation_rate) AS average_rate"""
+	+ BINS_IN_WAREHOUSE
+)
 
 
 def resolve_warehouse(chosen: str) -> StockWarehouse | None:
@@ -42,11 +57,6 @@ def read_stock_levels(item_codes: list[str], warehouse: StockWarehouse | None) -
 	"""The stock of each part that has a Bin in the warehouse. A part with none is not in the result."""
 	if not item_codes:
 		return {}
-	place = {
-		"item_codes": tuple(item_codes),
-		"lft": warehouse.lft if warehouse else None,
-		"rgt": warehouse.rgt if warehouse else None,
-	}
 	return {
 		row["item_code"]: StockLevels(
 			actual=float(row["actual"] or 0),
@@ -54,7 +64,30 @@ def read_stock_levels(item_codes: list[str], warehouse: StockWarehouse | None) -
 			ordered=float(row["ordered"] or 0),
 			indented=float(row["indented"] or 0),
 		)
-		for row in frappe.db.sql(BIN_QUERY, place, as_dict=True)
+		for row in frappe.db.sql(BIN_QUERY, _place(item_codes, warehouse), as_dict=True)
+	}
+
+
+def read_valuation_rates(item_codes: list[str], warehouse: StockWarehouse | None) -> dict[str, float]:
+	"""The valuation rate of each part over its Bins in the warehouse, weighted by the stock of each Bin. With no stock
+	(the stock adds up to 0) it is the plain average of the Bins' rates. A part with no Bin, or a rate of 0, is not in
+	the result."""
+	if not item_codes:
+		return {}
+	found = {}
+	for row in frappe.db.sql(VALUATION_QUERY, _place(item_codes, warehouse), as_dict=True):
+		actual = float(row["actual"] or 0)
+		rate = float(row["stock_value"] or 0) / actual if actual else float(row["average_rate"] or 0)
+		if rate:
+			found[row["item_code"]] = rate
+	return found
+
+
+def _place(item_codes: list[str], warehouse: StockWarehouse | None) -> dict:
+	return {
+		"item_codes": tuple(item_codes),
+		"lft": warehouse.lft if warehouse else None,
+		"rgt": warehouse.rgt if warehouse else None,
 	}
 
 

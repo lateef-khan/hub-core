@@ -175,7 +175,7 @@ class TestItemExplorerLive(IntegrationTestCase):
 		cls.m1_bom = make_bom("PX-M1", [("PX-BOLT", 4), ("PX-NUT", 4), ("PX-SUB", 2, cls.sub_bom)]).name
 
 	def rows_for(self, **filters):
-		return rows.page(Filters(warehouse=SHELF, **filters), []).rows
+		return rows.page(Filters(warehouse=SHELF, **filters)).rows
 
 	def by_item(self, found):
 		return {row.item_code: row for row in found}
@@ -198,8 +198,8 @@ class TestItemExplorerLive(IntegrationTestCase):
 		# On Order 7: the draft Purchase Order of 100 is not counted.
 		assert (nut.stock, nut.reserved, nut.back_order, nut.available, nut.on_order) == (2, 4, 2, -2, 7)
 
-	def test_a_search_opens_the_sub_bom_under_its_line_with_the_quantity_multiplied_down(self):
-		found = self.rows_for(bom=self.m1_bom, search="px")
+	def test_text_under_a_heading_opens_the_sub_bom_under_its_line_with_the_quantity_multiplied_down(self):
+		found = self.rows_for(bom=self.m1_bom, columns={"item_code": "px"})
 		assert [(row.item_code, row.indent, row.qty) for row in found] == [
 			("PX-BOLT", 0, 4),
 			("PX-NUT", 0, 4),
@@ -216,9 +216,11 @@ class TestItemExplorerLive(IntegrationTestCase):
 		assert found == []
 
 	def test_alternatives_are_counted_in_both_directions_of_a_two_way_pair(self):
-		found = self.by_item(self.rows_for(bom=self.m1_bom, search="bolt"))
+		found = self.by_item(self.rows_for(bom=self.m1_bom, columns={"item_code": "bolt"}))
 		assert found["PX-BOLT"].alternatives == 1
-		steel = self.by_item(self.rows_for(item_group="PX Fasteners", search="steel"))["PX-BOLT-SS"]
+		steel = self.by_item(self.rows_for(item_group="PX Fasteners", columns={"item_name": "steel"}))[
+			"PX-BOLT-SS"
+		]
 		assert steel.alternatives == 1
 
 	def test_without_a_bom_the_matching_items_are_listed_and_a_machine_opens_to_its_default_bom(self):
@@ -229,9 +231,7 @@ class TestItemExplorerLive(IntegrationTestCase):
 
 	def test_disabled_items_show_only_when_asked(self):
 		assert "PX-OLD" not in self.by_item(self.rows_for(item_group="PX Fasteners"))
-		assert self.by_item(self.rows_for(item_group="PX Fasteners", show_disabled=True))[
-			"PX-OLD"
-		].status == ("Disabled")
+		assert "PX-OLD" in self.by_item(self.rows_for(item_group="PX Fasteners", show_disabled=True))
 
 	def test_children_gives_the_rows_under_a_machine_with_a_placeholder_under_each_that_can_open(self):
 		top = self.rows_for(item_group="PX Machines")
@@ -240,7 +240,7 @@ class TestItemExplorerLive(IntegrationTestCase):
 			("item", "PX-M2", False),
 		]
 		machine = top[0].to_dict()
-		below = rows.children(machine, Filters(warehouse=SHELF), [])
+		below = rows.children(machine, Filters(warehouse=SHELF))
 		assert [(row.kind, row.item_code, row.indent) for row in below] == [
 			("line", "PX-BOLT", 1),
 			("placeholder", "", 2),  # PX-BOLT has an alternative
@@ -249,19 +249,21 @@ class TestItemExplorerLive(IntegrationTestCase):
 			("placeholder", "", 2),  # PX-SUB has a sub-BOM
 		]
 		bolt = next(row for row in below if row.item_code == "PX-BOLT")
-		alternatives = rows.children(bolt.to_dict(), Filters(warehouse=SHELF), [])
+		alternatives = rows.children(bolt.to_dict(), Filters(warehouse=SHELF))
 		assert [(row.kind, row.item_code, row.indent) for row in alternatives] == [
 			("alternative", "PX-BOLT-SS", 2)
 		]
 		sub = next(row for row in below if row.item_code == "PX-SUB")
-		inside = rows.children(sub.to_dict(), Filters(warehouse=SHELF), [])
+		inside = rows.children(sub.to_dict(), Filters(warehouse=SHELF))
 		assert [(row.item_code, row.qty) for row in inside if row.kind == "line"] == [
 			("PX-NUT", 4),
 			("PX-BOLT", 6),
 		]
 
-	def test_a_page_of_a_bom_with_a_search_opens_a_row_with_its_sub_bom_open_only_to_alternatives(self):
-		found = api.get_page({"bom": self.m1_bom, "warehouse": SHELF, "search": "bolt"})
+	def test_a_page_of_a_bom_with_text_under_a_heading_opens_a_row_with_its_sub_bom_open_only_to_alternatives(
+		self,
+	):
+		found = api.get_page({"bom": self.m1_bom, "warehouse": SHELF, "columns": {"item_code": "bolt"}})
 		assert found["expanded"] is True
 		assert [
 			(row["item_code"], row["indent"], row["has_children"], row["alternatives_only"])
@@ -272,9 +274,9 @@ class TestItemExplorerLive(IntegrationTestCase):
 			("PX-BOLT", 1, True, False),
 		]
 		sub = found["rows"][1]
-		assert api.get_children(sub, {"warehouse": SHELF, "search": "bolt"}, 1) == []
+		assert api.get_children(sub, {"warehouse": SHELF, "columns": {"item_code": "bolt"}}, 1) == []
 		bolt = found["rows"][0]
-		below = api.get_children(bolt, {"warehouse": SHELF, "search": "bolt"}, 0)
+		below = api.get_children(bolt, {"warehouse": SHELF, "columns": {"item_code": "bolt"}}, 0)
 		assert [(row["kind"], row["item_code"], row["indent"]) for row in below] == [
 			("alternative", "PX-BOLT-SS", 1)
 		]
@@ -310,18 +312,6 @@ class TestItemExplorerLive(IntegrationTestCase):
 			("PX-NUT", 0),
 			("PX-SUB", 0),
 		]
-
-	def test_a_filter_added_by_another_app_keeps_the_lines_it_matches(self):
-		class Only:
-			fieldname = "only_qty"
-			label = "Only qty"
-			fieldtype = "Float"
-
-			def matches(self, line, value):
-				return line["qty"] == float(value)
-
-		found = rows.page(Filters(bom=self.m1_bom, warehouse=SHELF, extra={"only_qty": 2}), [Only()]).rows
-		assert [(row.item_code, row.qty) for row in found if row.indent == 0] == [("PX-SUB", 2)]
 
 
 PAGE_GROUP = "PG Pages"
@@ -402,17 +392,19 @@ class TestItemExplorerPagesLive(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			api.get_page({}, 0, 10, "item_name", "up")
 
-	def test_search_and_item_group_narrow_the_list_and_the_total_on_the_server(self):
-		page = api.get_page({"item_group": PAGE_GROUP, "search": "Widget 4"})
+	def test_text_under_a_heading_and_item_group_narrow_the_list_and_the_total_on_the_server(self):
+		page = api.get_page({"item_group": PAGE_GROUP, "columns": {"item_name": "Widget 4"}})
 		# Widget 4, and Widget 40 to 45; "Widget off" is disabled.
 		assert page["total"] == 7 and len(page["rows"]) == 7
-		by_code = api.get_page({"search": "PG-04"}, page_length=100)
+		by_code = api.get_page({"columns": {"item_code": "PG-04"}}, page_length=100)
 		assert sorted(row["item_code"] for row in by_code["rows"]) == [f"PG-04{n}" for n in range(6)]
 
 	def test_a_page_has_the_stock_of_its_own_rows_and_says_which_rows_can_open(self):
 		rows_by_code = {
 			row["item_code"]: row
-			for row in api.get_page({"search": "Gadget", "warehouse": SHELF}, page_length=100)["rows"]
+			for row in api.get_page(
+				{"columns": {"item_name": "Gadget"}, "warehouse": SHELF}, page_length=100
+			)["rows"]
 		}
 		assert (
 			rows_by_code["PG-STOCKED"]["stock"] == 8 and rows_by_code["PG-STOCKED"]["has_children"] is False
@@ -535,7 +527,7 @@ class TestBomCompareLive(IntegrationTestCase):
 
 	def compared(self, **filters):
 		return rows.build_compare(
-			Filters(bom=self.second, compare_with=self.first, warehouse=SHELF, **filters), []
+			Filters(bom=self.second, compare_with=self.first, warehouse=SHELF, **filters)
 		)
 
 	def test_the_previous_version_is_the_item_s_bom_made_just_before(self):
@@ -567,7 +559,7 @@ class TestBomCompareLive(IntegrationTestCase):
 		assert [(row.item_code, row.change) for row in found][-1] == ("PX-C-NUT", "")
 
 	def test_two_boms_with_the_same_lines_differ_in_nothing(self):
-		found = rows.build_compare(Filters(bom=self.third, compare_with=self.second), [])
+		found = rows.build_compare(Filters(bom=self.third, compare_with=self.second))
 		assert found.rows == []
 
 	def test_a_part_listed_twice_marks_the_line_that_changed_not_the_last_one_with_the_part(self):
@@ -575,7 +567,7 @@ class TestBomCompareLive(IntegrationTestCase):
 		# the older 2 bolts is a change, B (2 bolts) against them is the same.
 		older = make_bom("PX-C2", [("PX-C-BOLT", 2)], created="2026-06-01 09:00:00").name
 		newer = make_bom("PX-C2", [("PX-C-BOLT", 1), ("PX-C-BOLT", 2)], created="2026-06-02 09:00:00").name
-		found = rows.build_compare(Filters(bom=newer, compare_with=older, show_unchanged=True), []).rows
+		found = rows.build_compare(Filters(bom=newer, compare_with=older, show_unchanged=True)).rows
 		by_qty = {row.qty: row.change for row in found if row.change != "removed"}
 		assert by_qty == {1: "changed", 2: ""}
 

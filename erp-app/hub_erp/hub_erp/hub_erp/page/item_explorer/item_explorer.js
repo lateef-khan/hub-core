@@ -2,7 +2,7 @@
 // The Item Explorer page: Desk's own page head and filter controls, and under them the Vue grid
 // (public/js/item_explorer.bundle.js), which loads rows from the server as the user scrolls. The grid is a part
 // picker: the user ticks parts, and Make > Sales Order / Material Request / Purchase Order opens a new order with them.
-// The filters other apps add come from `frappe.boot.hub_erp_item_explorer_filters` (hub_erp_item_explorer_filters hook).
+// The text filters are in the grid, in a box under the heading of Item, Item Name and the text fields of BOM Item.
 // With a BOM and "Compare with", the grid shows what changed from the second BOM to the first.
 // When the BOM has an Exploded View, the Drawing control opens the drawing beside the grid (public/js/item_explorer/drawing_pane.js):
 // a click on a callout highlights its rows, and a tick on a row flies the drawing to its callout.
@@ -35,17 +35,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		pane: null,
 		paneToken: 0,
 	});
-	const extraFilters = frappe.boot.hub_erp_item_explorer_filters || [];
-	const names = [
-		"search",
-		"item_group",
-		"warehouse",
-		"bom",
-		"compare_with",
-		"show_unchanged",
-		"show_disabled",
-		...extraFilters.map((field) => field.fieldname),
-	];
+	const names = ["item_group", "warehouse", "bom", "compare_with", "show_unchanged", "show_disabled"];
 	const read = () => {
 		const filters = {};
 		for (const name of names) {
@@ -63,7 +53,6 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	state.changed = changed;
 	state.read = read;
 
-	page.add_field({ fieldname: "search", label: __("Search"), fieldtype: "Data", change: changed });
 	page.add_field({ fieldname: "item_group", label: __("Item Group"), fieldtype: "Link", options: "Item Group", change: changed });
 	page.add_field({ fieldname: "warehouse", label: __("Warehouse"), fieldtype: "Link", options: "Warehouse", change: changed });
 	page.add_field({
@@ -95,9 +84,6 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	$(page.fields_dict.drawing.wrapper).hide();
 	page.add_field({ fieldname: "show_unchanged", label: __("Show unchanged"), fieldtype: "Check", change: changed });
 	page.add_field({ fieldname: "show_disabled", label: __("Show disabled"), fieldtype: "Check", change: changed });
-	for (const field of extraFilters) {
-		page.add_field({ ...field, change: changed });
-	}
 
 	page.set_secondary_action(__("Refresh"), () => state.grid && state.grid.refresh(), "refresh");
 	page.add_inner_button(__("Compare with previous version"), () => compare_with_previous(wrapper));
@@ -125,7 +111,6 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 			columns,
 			filters: read(),
 			pageSize: saved.page_size,
-			extraFilters,
 		});
 	});
 };
