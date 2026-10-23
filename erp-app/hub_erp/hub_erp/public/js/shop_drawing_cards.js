@@ -50,8 +50,9 @@
 		let stop = null;
 
 		function cardHtml(card, index, count) {
+			const turn = Number(card.turn) || 0;
 			const picture = card.image
-				? `<img class="dc-picture" src="${escape(card.image)}" alt="" loading="lazy">`
+				? `<span class="dc-picture${turn % 180 ? " dc-sideways" : ""}"><img src="${escape(card.image)}" alt="" loading="lazy" style="--dc-turn: ${turn}deg"></span>`
 				: `<span class="dc-picture dc-blank" aria-hidden="true"></span>`;
 			const label = count > 1 ? ` aria-label="${escape(t("{0} of {1}: parts diagram of {2}", [index + 1, count, card.machine_name]))}"` : "";
 			return `<a class="dc-card" href="${escape(card.url)}"${label}>

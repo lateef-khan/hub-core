@@ -11,7 +11,7 @@ from hub_erp.exploded_view import shop
 SETUP = SimpleNamespace(label="Find parts for your machine", levels=("brand", "item_group"), filters={})
 
 
-def view_row(name, item, png=True, svg=True):
+def view_row(name, item, png=True, svg=True, turn="", import_turn=0):
 	return {
 		"name": name,
 		"title": name,
@@ -19,6 +19,8 @@ def view_row(name, item, png=True, svg=True):
 		"bom": None,
 		"drawing_png": f"/private/files/{name}.png" if png else None,
 		"drawing_svg": f"/private/files/{name}.svg" if svg else None,
+		"turn": turn,
+		"import_turn": import_turn,
 	}
 
 
@@ -270,6 +272,7 @@ def test_the_cards_are_one_for_each_picked_machine_with_a_drawing_in_the_order_p
 			"machine_name": "F63 Treadmill",
 			"title": "F63-A",
 			"image": "/api/method/hub_erp.exploded_view.shop.drawing_file?view=F63-A&kind=png",
+			"turn": 0,
 			"url": "/parts-diagram/F63",
 		},
 		{
@@ -277,9 +280,19 @@ def test_the_cards_are_one_for_each_picked_machine_with_a_drawing_in_the_order_p
 			"machine_name": "GT85 Treadmill",
 			"title": "GT85-A",
 			"image": "/api/method/hub_erp.exploded_view.shop.drawing_file?view=GT85-A&kind=png",
+			"turn": 0,
 			"url": "/parts-diagram/GT85",
 		},
 	]
+
+
+def test_a_card_turns_its_picture_as_the_drawing_page_does(site):
+	site.views = [
+		view_row("GT85-A", "GT85", import_turn=90),
+		view_row("F63-A", "F63", turn="180", import_turn=90),
+	]
+	cards = shop.shop_drawings('["GT85", "F63"]')
+	assert [card["turn"] for card in cards] == [90, 180]
 
 
 def test_a_part_links_to_the_drawings_of_its_machines_at_its_first_callout(site):

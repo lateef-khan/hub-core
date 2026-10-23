@@ -22,7 +22,7 @@ from urllib.parse import quote, urlencode
 import frappe
 from webshop.webshop.shopping_cart.product_info import get_product_info_for_website
 
-from hub_erp.exploded_view import parts, settings, view
+from hub_erp.exploded_view import orientation, parts, settings, view
 from hub_erp.shop import machine_filter
 
 EXPLODED_VIEW = "Exploded View"
@@ -74,7 +74,7 @@ def file_url(name: str, kind: str) -> str:
 
 def shown_views(setup, machines: list[str]) -> tuple[dict[str, str], list[dict]]:
 	"""The machines of `machines` the filter lists (`{code: name}`), and the drawings of them the shop shows, by title:
-	`[{"name", "title", "item", "bom", "drawing_png", "drawing_svg"}]`. A drawing with no motion PNG (not imported yet) is
+	`[{"name", "title", "item", "bom", "drawing_png", "drawing_svg", "turn", "import_turn"}]`. A drawing with no motion PNG (not imported yet) is
 	left out."""
 	if not setup or not settings.callout_field():
 		return {}, []
@@ -84,7 +84,7 @@ def shown_views(setup, machines: list[str]) -> tuple[dict[str, str], list[dict]]
 	views = frappe.get_all(
 		EXPLODED_VIEW,
 		filters={"item": ["in", list(scope)], "show_in_shop": 1, "drawing_png": ["is", "set"]},
-		fields=["name", "title", "item", "bom", "drawing_png", "drawing_svg"],
+		fields=["name", "title", "item", "bom", "drawing_png", "drawing_svg", "turn", "import_turn"],
 		order_by="title asc",
 	)
 	return scope, views
@@ -184,7 +184,8 @@ def drawing_file(view: str, kind: str = "png") -> None:
 @frappe.whitelist(allow_guest=True)
 def shop_drawings(machines) -> list[dict]:
 	"""The drawing cards above the product list: for each picked machine (in the order given) that has a drawing the
-	shop shows, `{"machine", "machine_name", "title", "image", "url"}`. A machine with several drawings has one card,
+	shop shows, `{"machine", "machine_name", "title", "image", "turn", "url"}` (`turn`: the degrees clockwise the card
+	turns the picture to stand it upright, as the drawing page does). A machine with several drawings has one card,
 	its first by title."""
 	picked = frappe.parse_json(machines or "[]")
 	codes = [str(code) for code in (picked if isinstance(picked, list) else [])][: machine_filter.MAX_PICK]
@@ -198,6 +199,7 @@ def shop_drawings(machines) -> list[dict]:
 			"machine_name": scope[code],
 			"title": first[code]["title"],
 			"image": file_url(first[code]["name"], "png"),
+			"turn": orientation.effective(first[code]["turn"], first[code]["import_turn"]),
 			"url": page_url(code),
 		}
 		for code in dict.fromkeys(codes)

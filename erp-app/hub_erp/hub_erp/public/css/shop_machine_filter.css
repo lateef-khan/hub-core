@@ -46,9 +46,14 @@
 }
 .drawing-cards .dc-card:hover { text-decoration: none; background: var(--gray-200, #ededf0); }
 .drawing-cards .dc-picture {
-	flex: none; width: 8.5rem; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .75rem; background: #fff;
-	border: 1px solid var(--border-color, #e8e8ed);
+	position: relative; display: block; overflow: hidden; flex: none; width: 8.5rem; aspect-ratio: 4 / 3;
+	border-radius: .75rem; background: #fff; border: 1px solid var(--border-color, #e8e8ed);
 }
+.drawing-cards .dc-picture img {
+	position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; object-fit: cover;
+	transform: translate(-50%, -50%) rotate(var(--dc-turn, 0deg));
+}
+.drawing-cards .dc-sideways img { width: 75%; height: 133.334%; }
 .drawing-cards .dc-text { display: flex; flex-direction: column; min-width: 0; gap: .15rem; }
 .drawing-cards .dc-eyebrow { font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted, #6e6e73); }
 .drawing-cards .dc-name { font-size: 1.1rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
