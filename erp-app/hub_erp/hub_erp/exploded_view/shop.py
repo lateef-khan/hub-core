@@ -252,9 +252,7 @@ def _product_info(code: str, guest: bool):
 		return get_product_info_for_website(code, skip_quotation_creation=True)
 	try:
 		return get_product_info_for_website(code)
-	except (
-		Exception
-	):  # Webshop's cart refuses a user it finds no customer for; the price and stock still hold
+	except Exception:  # noqa: BLE001 - Webshop's cart refuses a user with no customer; price and stock hold
 		return get_product_info_for_website(code, skip_quotation_creation=True)
 
 
