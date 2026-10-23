@@ -84,6 +84,12 @@ def test_the_report_names_the_numbers_with_no_bom_line_and_the_bom_numbers_with_
 	assert "On the BOM but with no callout: 7." in report
 
 
+def test_bom_numbers_with_letters_are_listed_in_order_of_their_leading_digits(result):
+	known = {"95", "11-3", "79", "7", "51L", "52", "51", "A1", "M6", "1.5", "9L/R"}
+	report = importer.describe(result, known, "dyaco_no")
+	assert "On the BOM but with no callout: A1, M6, 1.5, 7, 9L/R, 51, 51L, 52." in report
+
+
 def test_a_second_import_keeps_a_checked_callout_and_replaces_the_others(result):
 	checked = [{"x": 20, "y": 24, "w": 6, "h": 6}]
 	fresh = importer.rows_beside(checked, importer.to_rows(result))

@@ -15,7 +15,7 @@ one character ("719" for 79) is put right when one BOM number is meant. The raw 
 """
 
 import json
-import string
+import re
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -576,4 +576,4 @@ def _match_lines(callouts, known, field_name) -> list[str]:
 
 def _sort_key(number: str) -> tuple:
 	"""Numbers in order of their digits, so 51L is after 51 and before 52."""
-	return tuple(int(part.rstrip(string.ascii_letters) or 0) for part in number.split("-")), number
+	return tuple(int(re.match(r"\d*", part)[0] or 0) for part in number.split("-")), number
