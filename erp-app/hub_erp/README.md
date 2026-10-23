@@ -859,7 +859,7 @@ access to BOMs, or to run the import."
 
 *Finding the callouts.* The vector data comes first, and OCR only reads what the vector data cannot say:
 
-1. If the page has a **text layer**, a run of characters that is a callout number is a callout with exact text.
+1. If the page has a **text layer**, a run of characters that is a callout number (read in the PDF's own order, across or down the page) is a callout with exact text.
 2. Otherwise each small black filled shape of the commonest height is a callout (a drawing program stores digits as
    shapes). The shape's **box is exact**. Shapes side by side on one line are one callout. Its digits are read by
    **tesseract** as a suggestion: the shape is drawn alone, black on white at 360 dpi, so the part lines that touch the

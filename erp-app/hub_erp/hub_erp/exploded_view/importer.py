@@ -138,7 +138,11 @@ def run(
 		_second_opinion(outlines, words, known)
 	callouts = found + outlines
 	pictured = (
-		[word for word in words if not any(_same_place(word.box, c.box) for c in callouts)]
+		[
+			word
+			for word in words
+			if not any(_same_place(word.box, c.box) or _within(word.box, c.box) for c in callouts)
+		]
 		if read_words
 		else []
 	)
@@ -320,6 +324,12 @@ def _turn_back(callout, turn, width, height) -> None:
 
 def _overlaps_any(callout, others) -> bool:
 	return any(_overlap(callout.box, other.box) >= SAME_CALLOUT for other in others)
+
+
+def _within(a, b) -> bool:
+	"""Whether box `a` is no bigger than box `b` and at least half inside it: a read of part of a number already found
+	("10" in the 101 of the text layer)."""
+	return a[2] * a[3] <= b[2] * b[3] and _overlap(a, b) >= SAME_CALLOUT
 
 
 def _same_place(a, b) -> bool:

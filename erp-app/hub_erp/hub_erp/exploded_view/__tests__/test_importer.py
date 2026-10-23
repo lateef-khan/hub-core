@@ -157,6 +157,19 @@ def test_a_scan_with_a_text_layer_keeps_the_text_and_adds_what_the_picture_has_m
 	]
 
 
+def test_a_part_of_a_text_layer_number_that_the_picture_reads_is_left_out():
+	"""The text layer has "243". The picture reads "43" inside it: a part of the number, not a callout of its own."""
+
+	def read_words(image, dpi):
+		if image.width < image.height:
+			return []
+		return [word("43", (24, 26, 7, 4), dpi)]
+
+	content = SCAN + "\nBT /F1 6 Tf 20 70 Td (243) Tj ET"
+	result = importer.run(pdfs.make_pdf(content), known={"243", "43"}, read_words=read_words)
+	assert [c.text for c in result.callouts] == ["243"]
+
+
 def test_a_number_off_the_bom_that_ocr_is_not_sure_of_is_left_out_of_the_picture():
 	"""A BOM number is taken at a confidence of 30, any other number only at 80: a hatch read as "11" is not a callout."""
 

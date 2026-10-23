@@ -208,22 +208,113 @@ def _side_by_side(a, b, gap) -> bool:
 
 
 def find_text_callouts(page) -> list[Callout]:
-	"""Callouts read from the text layer: runs of characters on one line that make a callout number."""
-	chars = sorted(page.text_chars, key=lambda char: (round(char[2] / 2), char[1]))
-	callouts, run = [], []
-	for char in chars:
-		if run and not _continues(run[-1], char):
-			_close(run, callouts)
-			run = []
+	"""Callouts read from the text layer. The characters are taken in the order the PDF writes them: the digits of one
+	number are one string, each digit beside the one before it. A string can run across the page or down it, so a
+	drawing drawn sideways reads as one drawn upright, turned or not. A number drawn twice in one place (a bold made by
+	drawing the text twice) is one callout. Some PDFs write each digit as a string of its own: lone digits beside each
+	other, the way the page's other numbers run, are one number."""
+	runs, run, way = [], [], None
+	for char in page.text_chars:
+		if run and _twin(run[-1], char):
+			continue
+		step = _beside(run[-1], char, way) if run and run[-1][5] == char[5] else None
+		if run and step is None:
+			runs.append(run)
+			run, way = [], None
+		elif run:
+			way = step
 		run.append(char)
-	_close(run, callouts)
-	return callouts
+	if run:
+		runs.append(run)
+	callouts = []
+	for run in _join_lone_digits(runs):
+		_close(run, callouts)
+	return _once(callouts)
 
 
-def _continues(last, char) -> bool:
-	height = max(last[4] - last[2], 1.0)
-	same_line = abs(char[2] - last[2]) <= 0.3 * height
-	return same_line and -0.1 * height <= char[1] - last[3] <= 0.5 * height
+# The digits of one number: in line (overlapping by this share of the smaller across), and this close along the line (a
+# share of the taller glyph).
+TEXT_IN_LINE = 0.5
+TEXT_GAP = 0.6
+# Two characters whose middles are closer than this (a share of the glyph) are the same character drawn twice.
+SAME_GLYPH = 0.2
+ACROSS, DOWN = 0, 1
+# The margin round a number's ink, as a share of its digits' height.
+TEXT_MARGIN = 0.2
+
+
+def _beside(last, char, way=None):
+	"""`ACROSS` or `DOWN` when `char` is the next character of a number after `last` that way (any way when `way` is
+	None), else None. Boxes are (left, top, right, bottom) at indexes 1 to 4."""
+	a, b = last[1:5], char[1:5]
+	for along in (ACROSS, DOWN) if way is None else (way,):
+		other = 1 - along
+		small = min(a[2 + other] - a[other], b[2 + other] - b[other])
+		glyph = max(a[2 + other] - a[other], b[2 + other] - b[other])
+		in_line = min(a[2 + other], b[2 + other]) - max(a[other], b[other])
+		if small <= 0 or in_line < TEXT_IN_LINE * small:
+			continue
+		gap = max(a[along], b[along]) - min(a[2 + along], b[2 + along])
+		apart = abs((a[along] + a[2 + along]) - (b[along] + b[2 + along])) / 2
+		if gap <= TEXT_GAP * glyph and apart >= SAME_GLYPH * glyph:
+			return along
+	return None
+
+
+def _twin(last, char) -> bool:
+	"""Whether `char` is `last` drawn a second time in the same place (the second may be a little larger)."""
+	glyph = max(last[4] - last[2], char[4] - char[2], 1.0)
+	middles = (abs(last[1] + last[3] - char[1] - char[3]) / 2, abs(last[2] + last[4] - char[2] - char[4]) / 2)
+	return last[0] == char[0] and last[5] == char[5] and max(middles) < SAME_GLYPH * glyph
+
+
+def _join_lone_digits(runs) -> list:
+	"""The runs, with lone digits that are beside each other joined, in the PDF's order, the way most of the page's
+	longer runs go (across when none do)."""
+	ways = Counter(_beside(run[0], run[1]) for run in runs if len(run) > 1)
+	way = DOWN if ways[DOWN] > ways[ACROSS] else ACROSS
+	lone = sorted(
+		(index for index, run in enumerate(runs) if len(run) == 1 and run[0][0].isdigit()),
+		key=lambda index: runs[index][0][1 + way],
+	)
+	parent = {index: index for index in lone}
+
+	def find(index):
+		while parent[index] != index:
+			parent[index] = parent[parent[index]]
+			index = parent[index]
+		return index
+
+	for position, index in enumerate(lone):
+		char = runs[index][0]
+		height = char[4 - way] - char[2 - way]
+		for other in lone[position + 1 :]:
+			if runs[other][0][1 + way] - char[3 + way] > TEXT_GAP * 2 * height:
+				break
+			if _beside(char, runs[other][0], way) is not None:
+				parent[find(other)] = find(index)
+	groups = defaultdict(list)
+	for index in lone:
+		groups[find(index)].append(index)
+	joined = {}
+	for members in groups.values():
+		members.sort()
+		joined[members[0]] = [runs[member][0] for member in members]
+		joined.update({member: None for member in members[1:]})
+	return [joined.get(index, run) for index, run in enumerate(runs) if joined.get(index, run) is not None]
+
+
+def _once(callouts) -> list[Callout]:
+	"""The callouts, with a number drawn twice in one place kept once."""
+	kept = []
+	for callout in callouts:
+		if not any(other.text == callout.text and _same_box(other.box, callout.box) for other in kept):
+			kept.append(callout)
+	return kept
+
+
+def _same_box(a, b) -> bool:
+	return all(abs(p - q) <= 0.2 * max(a[3], b[3], 1.0) for p, q in zip(a, b, strict=True))
 
 
 def _close(run, callouts) -> None:
@@ -232,7 +323,10 @@ def _close(run, callouts) -> None:
 	text = normalise("".join(char[0] for char in run))
 	if not is_number(text):
 		return
-	box = _union([char[1:] for char in run])
+	left, top, right, bottom = _union([char[1:5] for char in run])
+	# The ink with a margin, about the box a font gives its line: a hotspot as big as the number looks.
+	margin = TEXT_MARGIN * max(max(char[3] - char[1], char[4] - char[2]) for char in run)
+	box = (left - margin, top - margin, right + margin, bottom + margin)
 	callouts.append(Callout(box=_xywh(box), text=text, source=FROM_TEXT))
 
 
