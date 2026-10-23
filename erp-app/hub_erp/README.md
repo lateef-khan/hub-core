@@ -931,15 +931,15 @@ access to BOMs, or to run the import."
    **tesseract** as a suggestion: the shape is drawn alone, black on white at 360 dpi, so the part lines that touch the
    number are not in the picture. Callouts with the same outline name the same number, so each outline is read once.
 3. **The page as a picture.** The whole page is drawn grey at 300 dpi and tesseract finds the numbers on it (sparse
-   text, digits only), each with its box. A drawing whose numbers are drawn with lines (a CAD line font: about 300 of
-   Spirit's 700 drawings) has no shapes for step 2, and an image-only PDF (a scan) has no drawn lines at all; this read
-   is how their callouts are found. The page is read again at 200 and 400 dpi, as each read finds about two thirds of
-   the numbers and not the same two thirds, and again at 200, 250 and 500 dpi with its lines made 0.3 points thinner on
-   each side: a line font draws its digits as thick as the part lines, and tesseract misses many of them until they are
-   thinner (on four of Spirit's sideways drawings the import names 464 BOM numbers without these reads, 665 with them). Where
-   the reads disagree the number most of them read is taken. A BOM number is taken at an OCR confidence of 30 or more,
-   any other number only at 80 or more, and a lone digit that only one read finds only at 80 or more (OCR reads a bolt
-   head as a "4"). These callouts are taken
+   text, digits only, and the letters that end a BOM number: see "The number" below), each with its box. A drawing
+   whose numbers are drawn with lines (a CAD line font: about 300 of Spirit's 700 drawings) has no shapes for step 2,
+   and an image-only PDF (a scan) has no drawn lines at all; this read is how their callouts are found. The page is read
+   again at 200 and 400 dpi, as each read finds about two thirds of the numbers and not the same two thirds, and again
+   at 200, 250 and 500 dpi with its lines made 0.3 points thinner on each side: a line font draws its digits as thick as
+   the part lines, and tesseract misses many of them until they are thinner (on four of Spirit's sideways drawings the
+   import names 464 BOM numbers without these reads, 665 with them). Where the reads disagree the number most of them
+   read is taken. A BOM number is taken at an OCR confidence of 30 or more, any other number only at 80 or more, and a
+   lone digit that only one read finds only at 80 or more (OCR reads a bolt head as a "4"). These callouts are taken
    when they name more of the BOM's numbers than steps 1 and 2 do (always on a scan), beside the ones those steps found.
    An outline callout that OCR left unread, or read as a number the BOM does not have, takes the BOM number the page
    picture has in the same place. Digits set far apart (each its own shape group) that the picture reads as one BOM
@@ -972,12 +972,12 @@ report says so.
 
 *The number.* A tilde is a dash (`11~3` is `11-3`, as the BOM writes it). When the BOM writes a part's numbers with a
 letter after the digits (`51L` and `51R`, its left and right), a callout may end in such a letter, and OCR may read it;
-on a drawing whose BOM has no such number, a callout is digits only, so a note such as `4X` is not one. When the BOM has callout numbers, a read that
-is not one of them is read again: without the digit limit (a note such as `15 -(106PCS)` is text, and `78(6PCS)` is 78),
-then as a slip of one character put right to the one BOM number it can mean (`719` for 79), then at other sizes. The raw
-read stays in `ocr_text`. OCR is a suggestion: it misreads some numbers (the "1" of the TK700 drawing as "4", "77" as
-"7"), and a misread that is another BOM number is not seen by any check. The report lists the BOM numbers that no
-callout has, which is where such a misread hides.
+on a drawing whose BOM has no such number, a callout is digits only, so a note such as `4X` is not one. When the BOM
+has callout numbers, a read that is not one of them is read again: without the digit limit (a note such as
+`15 -(106PCS)` is text, and `78(6PCS)` is 78), then as a slip of one character put right to the one BOM number it can
+mean (`719` for 79), then at other sizes. The raw read stays in `ocr_text`. OCR is a suggestion: it misreads some
+numbers (the "1" of the TK700 drawing as "4", "77" as "7"), and a misread that is another BOM number is not seen by any
+check. The report lists the BOM numbers that no callout has, which is where such a misread hides.
 
 *Matching.* The numbers are matched to the BOM lines the way `get_view` does (the BOM Item field of Exploded View
 Settings, the view's BOM or its Item's default BOM). The report says how many callouts matched, lists the numbers
