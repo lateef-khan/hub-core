@@ -1,7 +1,7 @@
 // License: MIT
-// Where the viewer gets its drawing from. This is the only file that knows the drawing is a PDF: `openDrawing` is the one
-// function to change when a view also carries a ready-made image of the drawing (the importer's SVG or PNG). Everything
-// else asks the object it returns.
+// Where the viewer gets its drawing from. This is the only file that knows what the drawing is: the source PDF (Desk), or
+// the importer's pictures of it, the motion PNG and the SVG (the shop, which never sends the PDF to a browser; see
+// `drawingSource`). Everything else asks the object `openDrawing` returns.
 //
 // pdf.js (Apache-2.0) draws the PDF on a canvas, in the browser, from the file on the Exploded View record. The viewer
 // shows two pictures of it: `motion`, the whole page drawn once, which the browser only has to scale while the camera
@@ -19,6 +19,21 @@ export const MAX_SIDE = 4096;
 /** The pixels per point to draw `size` points on a canvas of at most `MAX_SIDE` pixels, wanting `wanted` pixels per point. */
 export function pixelsPerPoint(wanted, width, height) {
 	return Math.min(wanted, MAX_SIDE / Math.max(width, height));
+}
+
+/** "pdf" when the view names its source PDF (`drawing`), "pictures" when it names only the importer's motion PNG
+ * (`drawing_png`, and the SVG `drawing_svg` for the sharp picture), or "" when it names neither. */
+export function drawingSource(view) {
+	if (view.drawing) return "pdf";
+	return view.drawing_png ? "pictures" : "";
+}
+
+/** The rectangle of a picture `imageWidth` by `imageHeight` pixels, drawn over the whole page of `width` by `height`
+ * points, that shows the page's `region` ({x0, y0, x1, y1} in points): `{sx, sy, sw, sh}` in the picture's pixels. */
+export function sourceRect(region, width, height, imageWidth, imageHeight) {
+	const kx = imageWidth / width;
+	const ky = imageHeight / height;
+	return { sx: region.x0 * kx, sy: region.y0 * ky, sw: (region.x1 - region.x0) * kx, sh: (region.y1 - region.y0) * ky };
 }
 
 /** The pdf.js viewport scale that draws a PDF page `pdfWidth` points wide at `pxPerPt` pixels per point of the record's
@@ -45,7 +60,9 @@ function canvasOf(width, height) {
  * - `destroy()`: frees the PDF.
  */
 export async function openDrawing(view) {
-	if (!view.drawing) throw new Error("This Exploded View has no drawing.");
+	const source = drawingSource(view);
+	if (source === "pictures") return openPictures(view);
+	if (!source) throw new Error("This Exploded View has no drawing.");
 	const task = pdfjs.getDocument({ url: view.drawing, isEvalSupported: false });
 	const doc = await task.promise;
 	const page = await doc.getPage(1);
@@ -93,6 +110,64 @@ export async function openDrawing(view) {
 		destroy() {
 			motionTask.cancel();
 			return doc.destroy();
+		},
+	};
+}
+
+function loadImage(url) {
+	return new Promise((resolve, reject) => {
+		const image = new Image();
+		image.decoding = "async";
+		image.onload = () => resolve(image);
+		image.onerror = () => reject(new Error(`The picture ${url} could not be loaded.`));
+		image.src = url;
+	});
+}
+
+// The importer's pictures, for a view with no PDF: the motion PNG is the motion picture, and the sharp picture is drawn
+// from the SVG (in the page's points), or from the PNG when there is no SVG. The record's page size is the page.
+async function openPictures(view) {
+	const png = await loadImage(view.drawing_png);
+	const width = view.page_width || png.naturalWidth;
+	const height = view.page_height || png.naturalHeight;
+	const motion = canvasOf(png.naturalWidth, png.naturalHeight);
+	motion.getContext("2d").drawImage(png, 0, 0);
+	// The SVG is read once, when it is first needed; a failure falls back to the PNG.
+	let sharpSource = null;
+	const sharpPicture = () =>
+		(sharpSource ??= view.drawing_svg
+			? loadImage(view.drawing_svg).then(
+					(svg) => ({ image: svg, width, height }),
+					() => ({ image: png, width: png.naturalWidth, height: png.naturalHeight })
+				)
+			: Promise.resolve({ image: png, width: png.naturalWidth, height: png.naturalHeight }));
+	let destroyed = false;
+	return {
+		width,
+		height,
+		motion,
+		ready: Promise.resolve(),
+		sharpen(region, pxPerPt) {
+			const x0 = Math.max(0, region.x0);
+			const y0 = Math.max(0, region.y0);
+			const x1 = Math.min(width, region.x1);
+			const y1 = Math.min(height, region.y1);
+			const scale = pixelsPerPoint(pxPerPt, x1 - x0, y1 - y0);
+			let cancelled = false;
+			const promise = sharpPicture().then((picture) => {
+				if (cancelled || destroyed) throw new Error("cancelled");
+				const canvas = canvasOf((x1 - x0) * scale, (y1 - y0) * scale);
+				const context = canvas.getContext("2d");
+				context.fillStyle = "white";
+				context.fillRect(0, 0, canvas.width, canvas.height);
+				const { sx, sy, sw, sh } = sourceRect({ x0, y0, x1, y1 }, width, height, picture.width, picture.height);
+				context.drawImage(picture.image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+				return { canvas, x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+			});
+			return { promise, cancel: () => (cancelled = true) };
+		},
+		destroy() {
+			destroyed = true;
 		},
 	};
 }

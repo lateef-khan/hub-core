@@ -10,7 +10,8 @@ A drawing shows in the shop only when both of these say yes:
 The site must also name the callout number's BOM Item field (Exploded View Settings): without it no callout names a part.
 
 The calls here are for guests, so they read with no permission test, and they answer only what a visitor may see: the
-drawing (its PDF and its picture come through `drawing_file`, never by the private file's address), the callouts that
+drawing as the import's pictures, the motion PNG and the SVG (through `drawing_file`, never by the private file's address;
+the source PDF is never sent or linked, as the viewer needs only the pictures), the callouts that
 name a part, and each part's code, name, quantity in the machine and shop page. Price, stock and the cart are Webshop's
 own (`part_offers`), so Pricing Rules, "Hide Price for Guest" and the stock settings hold as on a part's page.
 """
@@ -29,9 +30,10 @@ WEBSITE_ITEM = "Website Item"
 FILE = "File"
 FILE_METHOD = "/api/method/hub_erp.exploded_view.shop.drawing_file"
 # The files a visitor may fetch: the field, and how the answer is sent.
+# The SVG is sent as an attachment: an `<img>` still shows it, and a visitor who opens its address gets a file, not a page.
 FILES = {
-	"pdf": ("drawing", {"type": "pdf"}),
 	"png": ("drawing_png", {"type": "download", "content_type": "image/png", "display_content_as": "inline"}),
+	"svg": ("drawing_svg", {"type": "download", "content_type": "image/svg+xml"}),
 }
 # What a visitor gets of a BOM line.
 LINE_FIELDS = ("item_code", "item_name", "qty", "uom")
@@ -72,7 +74,8 @@ def file_url(name: str, kind: str) -> str:
 
 def shown_views(setup, machines: list[str]) -> tuple[dict[str, str], list[dict]]:
 	"""The machines of `machines` the filter lists (`{code: name}`), and the drawings of them the shop shows, by title:
-	`[{"name", "title", "item", "bom", "drawing", "drawing_png"}]`. A drawing with no PDF is left out."""
+	`[{"name", "title", "item", "bom", "drawing_png", "drawing_svg"}]`. A drawing with no motion PNG (not imported yet) is
+	left out."""
 	if not setup or not settings.callout_field():
 		return {}, []
 	scope = machine_filter.machines_in_scope(setup, machines)
@@ -80,8 +83,8 @@ def shown_views(setup, machines: list[str]) -> tuple[dict[str, str], list[dict]]
 		return {}, []
 	views = frappe.get_all(
 		EXPLODED_VIEW,
-		filters={"item": ["in", list(scope)], "show_in_shop": 1, "drawing": ["is", "set"]},
-		fields=["name", "title", "item", "bom", "drawing", "drawing_png"],
+		filters={"item": ["in", list(scope)], "show_in_shop": 1, "drawing_png": ["is", "set"]},
+		fields=["name", "title", "item", "bom", "drawing_png", "drawing_svg"],
 		order_by="title asc",
 	)
 	return scope, views
@@ -103,7 +106,8 @@ def shop_view(machine: str, drawing: str | None = None) -> dict | None:
 	"""The drawing page's view of `machine`: the drawing `drawing` when the shop shows it, else the first the shop shows
 	(by title), or None when the shop shows none. It is the shape the viewer reads (`view.read_view`), with only what a
 	visitor may see:
-	- `drawing` and `image`: the PDF and its picture, through `drawing_file`;
+	- `drawing_png` and `drawing_svg`: the motion picture and the sharp drawing, through `drawing_file` (`drawing`, the
+	  source PDF, is blank: the viewer draws the pictures);
 	- `hotspots`: the callouts that name a BOM line, each line with `item_code`, `item_name`, `qty`, `uom` and `route`
 	  (its shop page, blank when the part is not sold online);
 	- `machine`, `machine_name`, and `drawings`, every drawing of the machine the shop shows (`{"view", "title"}`)."""
@@ -120,8 +124,9 @@ def shop_view(machine: str, drawing: str | None = None) -> dict | None:
 		"item": machine,
 		"machine": machine,
 		"machine_name": scope[machine],
-		"drawing": file_url(picked["name"], "pdf"),
-		"image": file_url(picked["name"], "png") if picked["drawing_png"] else "",
+		"drawing": "",
+		"drawing_png": file_url(picked["name"], "png"),
+		"drawing_svg": file_url(picked["name"], "svg") if picked["drawing_svg"] else "",
 		"page_width": joined["page_width"],
 		"page_height": joined["page_height"],
 		"bom": "",
@@ -144,9 +149,9 @@ def shop_view(machine: str, drawing: str | None = None) -> dict | None:
 
 
 @frappe.whitelist(allow_guest=True)
-def drawing_file(view: str, kind: str = "pdf") -> None:
-	"""The PDF (`kind` "pdf") or the motion picture ("png") of a drawing the shop shows, for the page's viewer and the
-	card above the product list. Only the file attached to the drawing's own record under that field is sent, so a
+def drawing_file(view: str, kind: str = "png") -> None:
+	"""The motion picture (`kind` "png") or the SVG ("svg") of a drawing the shop shows, for the page's viewer and the
+	card above the product list. The source PDF is never sent. Only the file attached to the drawing's own record under that field is sent, so a
 	private file of another record that someone typed into the field is never served. Anything else is "not found"."""
 	field, response = FILES.get(kind, (None, None))
 	machine = frappe.db.get_value(EXPLODED_VIEW, view, "item") if field else None
@@ -190,7 +195,7 @@ def shop_drawings(machines) -> list[dict]:
 			"machine": code,
 			"machine_name": scope[code],
 			"title": first[code]["title"],
-			"image": file_url(first[code]["name"], "png") if first[code]["drawing_png"] else "",
+			"image": file_url(first[code]["name"], "png"),
 			"url": page_url(code),
 		}
 		for code in dict.fromkeys(codes)

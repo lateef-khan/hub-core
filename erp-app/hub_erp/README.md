@@ -907,8 +907,8 @@ The job reads page 1 of the PDF and writes, on the record:
 | `hotspots` | One row for each callout: the box, `anchors` (the leader line ends), the suggested number, `source`, `ocr_text`, and `checked` off |
 | `import_report` | The counts, and what to look at (below) |
 
-The SVG and the PNG are private files of the record. The shop's drawing page serves the PDF and the PNG of a drawing it shows
-through its own call (`shop.drawing_file`).
+The SVG and the PNG are private files of the record. The shop's drawing page serves the PNG and the SVG of a drawing it shows
+through its own call (`shop.drawing_file`). It never sends the PDF.
 
 The import reads the PDF only when the user can read every File row with its URL. Frappe gives the same private URL to
 the same bytes uploaded twice, so a PDF that is also attached to a record the user cannot read is refused: the status
@@ -1093,9 +1093,10 @@ hotspots stay in the page's own space, and `public/js/exploded_view/turn.js` map
 (pointer drags and the editor's arrow keys move a box as it shows on the screen). `openDrawing(view)` returns the page size, the turned size (`shown`), a picture of the
 whole page (`motion`, drawn once at 3 pixels per point, which the browser only scales while the camera moves) and
 `sharpen(region, pixelsPerPoint)` (the part on the stage drawn at its size, laid over the motion picture 250 ms after the camera
-stops, only when the camera is closer than the motion picture reaches). The importer's SVG and PNG
-plug in by changing that one function. The page is read from the file on the record (`drawing`), by the user's own session, so a
-private file works.
+stops, only when the camera is closer than the motion picture reaches). The page is read from the file on the record (`drawing`),
+by the user's own session, so a private file works. A view with no `drawing` but a `drawing_png` (the shop's) is drawn from the
+importer's pictures instead: the PNG is the motion picture, and the sharp picture is cut from the SVG (`drawing_svg`, in the
+page's points), or from the PNG when there is no SVG.
 
 **Mounting it elsewhere.** `frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"])`, then
 `hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale, edit})`, where `view` is the answer of
@@ -1129,7 +1130,7 @@ A customer opens a machine's drawing in the shop, picks a number and buys the pa
   conditions. So the filter decides which machines may have a drawing in the shop, and the box decides which drawings are ready.
   A drawing of a machine the filter leaves out never shows, even when ticked. With no machine filter, no drawing shows.
 
-The site must also name the callout field (Exploded View Settings), and the drawing needs its PDF. There is no second set of settings.
+The site must also name the callout field (Exploded View Settings), and the drawing must be imported (it needs its motion PNG). There is no second set of settings.
 
 **Where customers find it.**
 
@@ -1173,12 +1174,13 @@ and the part is added. A signed-in customer adds in place: "Added to your cart Â
 | `shop_drawings(machines)` | The cards: for each picked machine (at most 100) with a drawing, its name, the first drawing's title, picture and page address |
 | `shop_drawings_for_part(item_code)` | The part-page links: `{machine: {title, callouts, url}}`. Nothing for a part that is not published |
 | `part_offers(item_codes)` | The panel: Webshop's price and stock for at most 20 published parts, and the Webshop Settings the panel follows |
-| `drawing_file(view, kind)` | The PDF (`kind` "pdf") or the picture ("png") of a drawing that shows. Only the File attached to that Exploded View with that address is sent, so a private file of another record never is |
+| `drawing_file(view, kind)` | The motion PNG (`kind` "png") or the SVG ("svg") of a drawing that shows. The SVG is sent as a file to download, so opening its address shows no page. Only the File attached to that Exploded View with that address is sent, so a private file of another record never is. The source PDF is never sent |
 
 The page itself carries the view (`shop_view`): the drawing's size, the callouts that name a part, and for each BOM line only
-`item_code`, `item_name`, `qty`, `uom` and `route` (its shop page). The BOM's name and the private file addresses are not in it.
+`item_code`, `item_name`, `qty`, `uom` and `route` (its shop page), and the PNG's and SVG's `drawing_file` addresses. The BOM's
+name, the private file addresses and the PDF are not in it: `drawing` is blank, and the viewer draws the pictures.
 
-**Known limits.** The page downloads the drawing's PDF on every visit (no cache header), and the card's picture is the import's
+**Known limits.** The page downloads the PNG and the SVG on every visit (no cache header), and the card's picture is the import's
 3600-pixel PNG, shown small. A machine with several drawings has one card, for its first drawing by title.
 
 ## Purchasing settings

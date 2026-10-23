@@ -11,15 +11,14 @@ from hub_erp.exploded_view import shop
 SETUP = SimpleNamespace(label="Find parts for your machine", levels=("brand", "item_group"), filters={})
 
 
-def view_row(name, item, png="/private/files/x.png", **values):
+def view_row(name, item, png=True, svg=True):
 	return {
 		"name": name,
 		"title": name,
 		"item": item,
 		"bom": None,
-		"drawing": f"/private/files/{name}.pdf",
-		"drawing_png": png,
-		**values,
+		"drawing_png": f"/private/files/{name}.png" if png else None,
+		"drawing_svg": f"/private/files/{name}.svg" if svg else None,
 	}
 
 
@@ -44,14 +43,17 @@ def site():
 		site.views = [
 			view_row("GT85-A", "GT85"),
 			view_row("GT85-B", "GT85"),
-			view_row("F63-A", "F63", png=None),
+			view_row("F63-A", "F63", svg=False),
+			# Not imported yet: no motion picture, so not in the shop.
+			view_row("F63-0", "F63", png=False),
 		]
 		site.published = {"BOLT": "bolt-gt85", "NUT": "nut"}
 
 		def get_all(doctype, filters=None, **kwargs):
 			if doctype == shop.EXPLODED_VIEW:
 				items = filters["item"][1]
-				return [row for row in site.views if row["item"] in items]
+				assert filters["drawing_png"] == ["is", "set"]
+				return [row for row in site.views if row["item"] in items and row["drawing_png"]]
 			if doctype == shop.WEBSITE_ITEM:
 				codes = filters["item_code"][1]
 				return [
@@ -80,7 +82,7 @@ def test_the_shop_asks_only_for_ticked_drawings_of_machines_the_filter_lists(sit
 	assert scope == {"GT85": "GT85 Treadmill"}
 	assert [row["name"] for row in views] == ["GT85-A", "GT85-B"]
 	filters = site.frappe.get_all.call_args.kwargs["filters"]
-	assert filters == {"item": ["in", ["GT85"]], "show_in_shop": 1, "drawing": ["is", "set"]}
+	assert filters == {"item": ["in", ["GT85"]], "show_in_shop": 1, "drawing_png": ["is", "set"]}
 
 
 def test_a_machine_the_filter_leaves_out_has_no_drawing_even_when_ticked(site):
@@ -162,14 +164,22 @@ def test_the_page_shows_the_first_drawing_by_title_or_the_one_asked_for(site, jo
 	assert join.call_args.kwargs == {"check": False}
 
 
-def test_a_guest_gets_the_drawing_through_the_shop_call_never_by_its_private_address(site, join):
+def test_a_guest_gets_the_drawings_pictures_through_the_shop_call_never_by_their_private_address(site, join):
 	site.frappe.get_doc.side_effect = lambda doctype, name: SimpleNamespace(name=name)
 	found = shop.shop_view("GT85")
-	assert found["drawing"] == "/api/method/hub_erp.exploded_view.shop.drawing_file?view=GT85-A&kind=pdf"
-	assert found["image"] == "/api/method/hub_erp.exploded_view.shop.drawing_file?view=GT85-A&kind=png"
+	assert found["drawing_png"] == "/api/method/hub_erp.exploded_view.shop.drawing_file?view=GT85-A&kind=png"
+	assert found["drawing_svg"] == "/api/method/hub_erp.exploded_view.shop.drawing_file?view=GT85-A&kind=svg"
 	assert "private" not in repr(found) and found["bom"] == ""
 	assert found["machine_name"] == "GT85 Treadmill"
 	assert found["drawings"] == [{"view": "GT85-A", "title": "GT85-A"}, {"view": "GT85-B", "title": "GT85-B"}]
+
+
+def test_the_guest_payload_names_no_pdf(site, join):
+	site.frappe.get_doc.side_effect = lambda doctype, name: SimpleNamespace(name=name)
+	found = shop.shop_view("GT85")
+	assert found["drawing"] == ""
+	assert "pdf" not in json.dumps(found).lower()
+	assert shop.shop_view("F63")["drawing_svg"] == ""
 
 
 def test_the_page_has_only_callouts_that_name_a_part_each_line_with_its_shop_page(site, join):
@@ -195,16 +205,21 @@ def test_a_machine_with_no_drawing_in_the_shop_has_no_page(site):
 	assert shop.shop_view("GT85") is None
 
 
-def test_the_drawing_file_is_the_pdf_attached_to_the_shown_drawing(site):
+def test_the_svg_is_the_file_attached_to_the_shown_drawing_sent_as_a_file_not_a_page(site):
 	site.frappe.db.get_value.return_value = "GT85"
 	site.frappe.get_doc.return_value = SimpleNamespace(
-		file_name="gt85.pdf", get_content=lambda encodings: b"%PDF-1.6" if encodings == () else ""
+		file_name="GT85-A.svg", get_content=lambda encodings: b"<svg/>" if encodings == () else ""
 	)
-	shop.drawing_file("GT85-A")
-	assert site.frappe.local.response == {"filename": "gt85.pdf", "filecontent": b"%PDF-1.6", "type": "pdf"}
+	shop.drawing_file("GT85-A", "svg")
+	assert site.frappe.local.response == {
+		"filename": "GT85-A.svg",
+		"filecontent": b"<svg/>",
+		"type": "download",
+		"content_type": "image/svg+xml",
+	}
 	filters = site.frappe.get_all.call_args.kwargs["filters"]
 	assert filters == {
-		"file_url": "/private/files/GT85-A.pdf",
+		"file_url": "/private/files/GT85-A.svg",
 		"attached_to_doctype": "Exploded View",
 		"attached_to_name": "GT85-A",
 	}
@@ -225,12 +240,19 @@ def test_a_drawing_the_shop_does_not_show_has_no_file(site):
 	with pytest.raises(LookupError):
 		shop.drawing_file("GT85-HIDDEN")
 	with pytest.raises(LookupError):
-		shop.drawing_file("F63-A", "png")
+		shop.drawing_file("F63-A", "svg")
 	with pytest.raises(LookupError):
-		shop.drawing_file("GT85-A", "svg")
+		shop.drawing_file("F63-0", "png")
 	site.files = []
 	with pytest.raises(LookupError):
 		shop.drawing_file("GT85-A")
+
+
+def test_the_source_pdf_is_never_sent(site):
+	site.frappe.db.get_value.return_value = "GT85"
+	with pytest.raises(LookupError):
+		shop.drawing_file("GT85-A", "pdf")
+	site.frappe.get_doc.assert_not_called()
 
 
 def test_the_cards_are_one_for_each_picked_machine_with_a_drawing_in_the_order_picked(site):
@@ -240,7 +262,7 @@ def test_the_cards_are_one_for_each_picked_machine_with_a_drawing_in_the_order_p
 			"machine": "F63",
 			"machine_name": "F63 Treadmill",
 			"title": "F63-A",
-			"image": "",
+			"image": "/api/method/hub_erp.exploded_view.shop.drawing_file?view=F63-A&kind=png",
 			"url": "/parts-diagram/F63",
 		},
 		{
