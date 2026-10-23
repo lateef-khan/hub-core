@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeTurn, pdfRotation, regionToView, toPaper, toView, turnedPage, turnTransform } from "../turn.js";
+import { moveToPaper, normalizeTurn, pdfRotation, regionToView, toPaper, toView, turnedPage, turnTransform } from "../turn.js";
 
 // A page 100 wide and 200 tall. Turned a quarter it is 200 wide and 100 tall. The same numbers as test_orientation.py, which
 // works the import's way back by hand: the box (150, 10, 20, 6) of the page turned 90 is the box (10, 30, 6, 20) of the page,
@@ -100,5 +100,26 @@ describe("pdfRotation", () => {
 		expect(pdfRotation(0, 90)).toBe(90);
 		expect(pdfRotation(90, 270)).toBe(0);
 		expect(pdfRotation(270, 180)).toBe(90);
+	});
+});
+
+describe("moveToPaper", () => {
+	// A move of 2 right and 1 down on the screen, worked by hand for each turn: on a page turned a quarter clockwise the
+	// screen's right is up the page and the screen's down is right on the page, so 2 right is y - 2 and 1 down is x + 1;
+	// upside down both go the other way.
+	it("gives the page move for a move on the turned page", () => {
+		expect(moveToPaper(0, 2, 1)).toEqual([2, 1]);
+		expect(moveToPaper(90, 2, 1)).toEqual([1, -2]);
+		expect(moveToPaper(180, 2, 1)).toEqual([-2, -1]);
+		expect(moveToPaper(270, 2, 1)).toEqual([-1, 2]);
+	});
+
+	it("is the move toPaper makes between two points of the turned page", () => {
+		for (const turn of [0, 90, 180, 270]) {
+			const back = toPaper(turn, paper);
+			const [ax, ay] = back(10, 30);
+			const [bx, by] = back(13, 25);
+			expect(moveToPaper(turn, 3, -5)).toEqual([bx - ax, by - ay]);
+		}
 	});
 });

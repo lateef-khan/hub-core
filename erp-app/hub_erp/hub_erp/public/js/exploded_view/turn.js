@@ -34,6 +34,14 @@ export function toPaper(turn, paper) {
 	return (x, y) => [x, y];
 }
 
+/** A move [dx, dy] on the page turned by `turn` as the same move on the page: `toPaper` without the shift. */
+export function moveToPaper(turn, dx, dy) {
+	if (turn === 90) return [dy, -dx];
+	if (turn === 180) return [-dx, -dy];
+	if (turn === 270) return [-dy, dx];
+	return [dx, dy];
+}
+
 /** The region `{x0, y0, x1, y1}` of the page as the region of the page turned by `turn`. */
 export function regionToView(turn, paper, region) {
 	const point = toView(turn, paper);

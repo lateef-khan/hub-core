@@ -10,7 +10,7 @@ import { hasBox } from "./boxes.js";
 import { neighbour, prepare } from "./hotspots.js";
 import { priceText, quantityText, stockStatus } from "./panel.js";
 import { buildIndex, search } from "./search.js";
-import { normalizeTurn, regionToView, toPaper, turnedPage, turnTransform } from "./turn.js";
+import { moveToPaper, normalizeTurn, regionToView, toPaper, turnedPage, turnTransform } from "./turn.js";
 
 // How long the camera must be still before the sharp picture is drawn, and the margin it is drawn with (of the stage).
 export const SETTLE_MS = 250;
@@ -592,6 +592,7 @@ export function mountViewer(host, options) {
 		layer: editLayer,
 		toolbar: tools,
 		page: () => paper,
+		paperMove: (dx, dy) => moveToPaper(turn, dx, dy),
 		camera: () => camera,
 		hotspots: () => hotspots,
 		select,
