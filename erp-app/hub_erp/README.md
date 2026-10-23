@@ -947,8 +947,14 @@ access to BOMs, or to run the import."
    at 200, 250 and 500 dpi with its lines made 0.3 points thinner on each side: a line font draws its digits as thick as
    the part lines, and tesseract misses many of them until they are thinner (on four of Spirit's sideways drawings the
    import names 464 BOM numbers without these reads, 665 with them). Where the reads disagree the number most of them
-   read is taken. A BOM number is taken at an OCR confidence of 30 or more, any other number only at 80 or more, and a
-   lone digit that only one read finds only at 80 or more (OCR reads a bolt head as a "4"). These callouts are taken
+   read is taken, but a read that is part of a longer BOM number read there at a confidence of 70 or more has no vote:
+   OCR often reads only the "63" of a 163 drawn with lines, and 63 is on the BOM too. A read with a digit-sized piece of
+   ink right beside it on its line, and no part line going past, is read again on the thin pictures, widened to take the
+   ink in; the longer read is taken when it is a BOM number that starts or ends with the first ("76" of 176). Two reads
+   of one number whose boxes touch, and a read inside a longer one that holds its digits, are one callout. A BOM number
+   is taken at an OCR confidence of 30 or more, any other number only at 80 or more, and a lone digit that only one read
+   finds only at 80 or more (OCR reads a bolt head as a "4"); when the drawing's leaders are found, a lone digit that
+   only the picture found and no leader starts at is not taken either. These callouts are taken
    when they name more of the BOM's numbers than steps 1 and 2 do (always on a scan), beside the ones those steps found.
    An outline callout that OCR left unread, or read as a number the BOM does not have, takes the BOM number the page
    picture has in the same place. Digits set far apart (each its own shape group) that the picture reads as one BOM
@@ -983,8 +989,9 @@ report says so.
 letter after the digits (`51L` and `51R`, its left and right), a callout may end in such a letter, and OCR may read it;
 on a drawing whose BOM has no such number, a callout is digits only, so a note such as `4X` is not one. When the BOM
 has callout numbers, a read that is not one of them is read again: without the digit limit (a note such as
-`15 -(106PCS)` is text, and `78(6PCS)` is 78), then as a slip of one character put right to the one BOM number it can
-mean (`719` for 79), then at other sizes. The raw read stays in `ocr_text`. OCR is a suggestion: it misreads some
+`15 -(106PCS)` is text, and `78(6PCS)` is 78), then as a slip put right to the one BOM number it can mean (`719` for
+79, or `1~21` for 11-21: OCR drops the first 1 of 11; the dash of a range is never taken out, so `1~21` is not 121),
+then at other sizes. The raw read stays in `ocr_text`. OCR is a suggestion: it misreads some
 numbers (the "1" of the TK700 drawing as "4", "77" as "7"), and a misread that is another BOM number is not seen by any
 check. The report lists the BOM numbers that no callout has, which is where such a misread hides.
 

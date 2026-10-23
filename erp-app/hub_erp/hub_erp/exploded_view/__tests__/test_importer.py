@@ -50,6 +50,20 @@ def test_a_number_the_bom_does_not_have_is_kept_and_a_slip_is_put_right(result):
 	assert by_text["42"].ocr_text == "42" and not by_text["42"].fixed
 
 
+def test_a_range_read_without_its_first_digit_is_the_range_and_not_the_number_without_its_dash():
+	"""Machine 550826: OCR reads the outline 11~21 as "1~21". Its BOM has 11-21, and 121 too."""
+
+	def reader(paths, box, dpi=None, padding=None, digits_only=True):
+		if round(box[1]) == 44:
+			return "1~21" if digits_only else ""
+		return read_shape(paths, box, dpi, padding, digits_only)
+
+	known = {"95", "11-21", "121", "79"}
+	result = importer.run(pdfs.make_pdf(), known=known, read_shape=reader, read_words=no_words)
+	second = result.callouts[1]
+	assert (second.text, second.ocr_text, second.fixed) == ("11-21", "1~21", True)
+
+
 def test_the_page_size_is_taken_from_the_pdf(result):
 	assert (result.width, result.height) == (200, 100)
 
@@ -210,6 +224,94 @@ def test_where_the_reads_of_the_page_disagree_the_number_most_of_them_read_is_ta
 
 	result = importer.run(pdfs.make_pdf(SCAN), known={"38", "88"}, read_words=read_words)
 	assert [c.text for c in result.callouts] == ["38"]
+
+
+def no_line(image, dpi):
+	return ""
+
+
+def test_a_number_most_reads_cut_short_is_taken_whole_where_a_sure_read_has_it_whole():
+	"""Machine 598126's 153, drawn with lines: the pictures at 250 and 500 dpi read "153", the others only its "15". At
+	another place, two unsure reads of "125" take in a part line's "1" beside a 25 that the others read surely."""
+
+	def read_words(image, dpi):
+		if image.width < image.height:
+			return []
+		if dpi in (250, 500):
+			return [word("153", (20, 24, 9, 6), dpi, 96.0), word("125", (57, 40, 9, 6), dpi, 60.0)]
+		return [word("15", (20, 24, 6, 6), dpi, 97.0), word("25", (60, 40, 6, 6), dpi, 95.0)]
+
+	known = {"153", "15", "125", "25"}
+	result = importer.run(pdfs.make_pdf(SCAN), known=known, read_words=read_words, read_line=no_line)
+	assert [c.text for c in result.callouts] == ["153", "25"]
+	assert result.callouts[0].box == pytest.approx((20, 24, 9, 6), abs=0.5)
+
+
+# A "1" drawn with lines, 1.2 points thick, 2 points left of where OCR reads "63" (44 to 52 points across, 30 to 36 down),
+# and a part line going past 2 points left of where it reads "25" (144 to 152 across).
+CUT_SHORT = "1.2 w 41.4 64 m 41.4 70 l S 141.4 50 m 141.4 80 l S"
+
+
+def test_a_number_no_read_has_whole_is_read_again_with_the_ink_beside_it():
+	"""Machine 598126's 176, which every read of the page cuts short to "76". The read is widened to the "1" beside it,
+	and read again. A part line going past a "25" is not a lost digit."""
+
+	def read_words(image, dpi):
+		if image.width < image.height:
+			return []
+		return [word("63", (44, 30, 8, 6), dpi, 95.0), word("25", (144, 30, 8, 6), dpi, 95.0)]
+
+	def read_line(image, dpi):
+		return "163" if image.width > 12 * dpi / 72 else "125"
+
+	known = {"163", "63", "125", "25"}
+	result = importer.run(pdfs.make_pdf(CUT_SHORT), known=known, read_words=read_words, read_line=read_line)
+	assert [(c.text, c.ocr_text, c.fixed) for c in result.callouts] == [
+		("163", "163", True),
+		("25", "25", False),
+	]
+	assert result.callouts[0].box == pytest.approx((40.8, 30, 11.2, 6), abs=0.5)
+	assert result.callouts[1].box == pytest.approx((144, 30, 8, 6), abs=0.5)
+
+
+def test_a_number_read_twice_a_little_apart_or_in_two_pieces_is_one_callout():
+	"""Machine 598126's 29, which some reads place 5 points to the right of the others; and machine 525018's 124, which
+	reads find as "124", as its "12", and as its "24" too far right of the "12" to be in the same place."""
+
+	def read_words(image, dpi):
+		if image.width < image.height:
+			return []
+		pieces = {
+			200: ("12", (60, 40, 6, 6), 97.0),
+			300: ("12", (60, 40, 6, 6), 97.0),
+			400: ("24", (64, 40, 5, 6), 95.0),
+		}
+		number, box, confidence = pieces.get(dpi, ("124", (60, 40, 9, 6), 90.0))
+		x = 20 if dpi in (200, 300) else 25
+		return [word("29", (x, 24, 8, 6), dpi), word(number, box, dpi, confidence)]
+
+	known = {"29", "12", "24", "124"}
+	result = importer.run(pdfs.make_pdf(SCAN), known=known, read_words=read_words, read_line=no_line)
+	assert [c.text for c in result.callouts] == ["29", "124"]
+
+
+# Three numbers drawn with lines at 60 points across, each with a thin leader from its right side; a "4" OCR reads in a
+# bolt head at 150 across has no leader.
+LEADERED = "0.24 w 69 67 m 90 67 l S 69 47 m 90 47 l S 69 27 m 90 27 l S 0.72 w 120 10 m 190 10 l S"
+
+
+def test_a_lone_digit_no_leader_starts_at_is_no_callout_where_the_leaders_were_found():
+	def read_words(image, dpi):
+		if image.width < image.height:
+			return []
+		return [word(n, (60, y, 9, 6), dpi) for n, y in (("51", 30), ("52", 50), ("53", 70))] + [
+			word("4", (150, 40, 3, 6), dpi, 95.0)
+		]
+
+	known = {"51", "52", "53", "4"}
+	result = importer.run(pdfs.make_pdf(LEADERED), known=known, read_words=read_words, read_line=no_line)
+	assert [c.text for c in result.callouts] == ["51", "52", "53"]
+	assert all(c.anchors for c in result.callouts)
 
 
 def test_an_image_only_pdf_is_refused_where_there_is_no_ocr(monkeypatch):

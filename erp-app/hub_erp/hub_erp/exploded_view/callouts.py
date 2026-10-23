@@ -112,13 +112,16 @@ def number_of(text: str, letters: str = "") -> str:
 
 def fit_to_bom(text: str, known: set) -> str:
 	"""A number on the BOM that `text` is a slip of, or "" when there is no single such number. A slip is a lookalike
-	letter ("T7" for 77), or one character too many ("719" for 79) or too few. It is a suggestion: the callout keeps
-	the raw read beside it."""
+	letter ("T7" for 77), one digit too many ("719" for 79), or a range of parts that lost its first digits ("1~21" or
+	"~21" for 11-21: OCR drops the 1 of 11). The "-" of a range is never taken out: "1~21" is not 121. It is a
+	suggestion: the callout keeps the raw read beside it."""
 	text = normalise(text)
 	if not text or text in known:
 		return text if text in known else ""
 	candidates = {text.translate(LOOKALIKES)}
-	candidates |= {text[:index] + text[index + 1 :] for index in range(len(text))}
+	candidates |= {text[:index] + text[index + 1 :] for index in range(len(text)) if text[index] != "-"}
+	if "-" in text:
+		candidates |= {number for number in known if number.endswith(text) and number[: -len(text)].isdigit()}
 	found = {candidate for candidate in candidates if candidate in known}
 	return found.pop() if len(found) == 1 else ""
 

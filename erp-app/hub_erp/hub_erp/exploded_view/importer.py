@@ -37,6 +37,24 @@ MIN_AGREEMENT = 0.3
 MIN_WORDS_TO_JUDGE = 10
 # Digits this far apart (a share of their height) that the page picture reads as one number are one callout.
 JOIN_BY_WORD_GAP = 0.6
+# A read of the page picture is part of a longer read when this much of its box is inside the longer one's; the longer
+# one is taken over it when OCR is this sure of it (0 to 100). On Spirit's eight test drawings (the four line-font ones
+# of `ocr.THIN_PAGE_DPIS`, and four of outlines), the vote takes the whole number at 96 more places and loses none at 70;
+# at 60, it loses a 25 to a 125.
+PART_INSIDE = 0.8
+MIN_CONFIDENCE_WHOLE = 70.0
+# A read of the page picture with a piece of ink beside it on its line, this near (a share of its height) and no part
+# line going past, may be a number cut short that no read had whole ("76" of 176): the read is widened to take in the
+# ink, up to this far, and read again (`_widen`). On Spirit's four line-font drawings it puts right 51 more callouts.
+INK_GAP = 0.6
+LOST_DIGIT = 0.9
+# The rows just above and below a number where a part line going past would show, as shares of its height.
+PAST_LINE = (0.1, 0.35)
+# A piece of ink at least this tall (a share of the number's) may be a digit.
+DIGIT_HEIGHT = 0.5
+# A pixel darker than this (0 black, 255 white) is ink, and the white round the widened read, a share of its height.
+DARK = 128
+WIDEN_PADDING = 0.3
 # A shape this many times wider than it is tall, which reads as words, is a note and not a number: "100" is 2 times.
 NOTE_ASPECT = 4.5
 # The `text` of a shape that is a note and not a callout, until the notes are taken out.
@@ -44,6 +62,7 @@ _DROP = "\0"
 
 ShapeReader = Callable[..., str]
 WordReader = Callable[..., list]
+LineReader = Callable[..., str]
 
 
 @dataclass
@@ -76,13 +95,15 @@ def run(
 	read_words: WordReader | None = None,
 	max_svg_bytes: int = svg.MAX_BYTES,
 	chosen_turn: int | None = None,
+	read_line: LineReader | None = None,
 ) -> Result:
 	"""Import the first page of the PDF in `source`. `known` are the callout numbers the BOM has. `read_shape` is
-	how a callout's outlines are read, `read_shape(paths, box, dpi=, padding=, digits_only=) -> str`, and `read_words`
-	how the page picture is read, `read_words(image, dpi) -> [ocr.Word]`; the defaults ask tesseract, and are used only
-	when tesseract is in the image. `chosen_turn` is the turn a person chose on the form (0, 90, 180 or 270): the page is
-	read at it, and the vote of OCR on the way up is skipped. The SVG is the page's picture when the page has no drawn lines, or when its lines
-	would make an SVG of more than `max_svg_bytes`."""
+	how a callout's outlines are read, `read_shape(paths, box, dpi=, padding=, digits_only=) -> str`, `read_words`
+	how the page picture is read, `read_words(image, dpi) -> [ocr.Word]`, and `read_line` how a piece of it is read
+	again, `read_line(image, dpi) -> str`; the defaults ask tesseract, and are used only when tesseract is in the image.
+	`chosen_turn` is the turn a person chose on the form (0, 90, 180 or 270): the page is read at it, and the vote of
+	OCR on the way up is skipped. The SVG is the page's picture when the page has no drawn lines, or when its lines would
+	make an SVG of more than `max_svg_bytes`."""
 	page = pdf_page.read_page(source)
 	if not page.paths and not page.image_count:
 		raise pdf_page.PdfError("Not supported: the page is empty. It has no drawn lines and no picture.")
@@ -91,6 +112,7 @@ def run(
 	tesseract = ocr.available()
 	read_shape = read_shape or (_tesseract_reader if tesseract else None)
 	read_words = read_words or (partial(ocr.read_words, letters=letters) if tesseract else None)
+	read_line = read_line or (ocr.read if tesseract else None)
 	if not page.paths and not read_words:
 		raise pdf_page.PdfError(
 			"Not supported here: image-only PDF. The page is a picture, and OCR (tesseract) is not installed to read it."
@@ -128,9 +150,11 @@ def run(
 		turn=turn,
 	)
 	if read_words:
-		words = co.on_page(
-			work, _vote(words[turn] + _more_words(source, page.width, read_words, known, turn))
-		)
+		more, thin = _more_words(source, page.width, read_words, known, turn)
+		words = _vote(words[turn] + more, known)
+		if read_line:
+			words = _widen(words, thin, known, read_line)
+		words = co.on_page(work, words)
 		agree = not outlines or _agree(outlines, found, words, known)
 		if not agree:
 			under = [outline for outline in outlines if _under_a_number(outline, words, known)]
@@ -160,6 +184,8 @@ def run(
 		callouts += pictured
 	result.callouts = sorted(callouts, key=lambda callout: (round(callout.box[1] / 6), callout.box[0]))
 	result.leader_width = co.attach_leaders(work, result.callouts)
+	if result.leader_width is not None:
+		result.callouts = [callout for callout in result.callouts if not _loose_digit(callout)]
 	for callout in result.callouts:
 		callout.paths = []
 		if turn:
@@ -167,6 +193,13 @@ def run(
 	result.callouts = co.on_page(page, result.callouts)
 	co.clip_to_page(page, result.callouts)
 	return result
+
+
+def _loose_digit(callout) -> bool:
+	"""Whether the callout is one digit that the page picture alone found and no leader line starts at, on a drawing whose
+	leaders were found: a bolt head, a plug's prongs or a cable's end read as a "4". On Spirit's four line-font drawings
+	598126, 525018, 595026 and 535026 there are 8 such callouts, and none is a number."""
+	return callout.source == co.FROM_PICTURE and len(callout.text) == 1 and not callout.anchors
 
 
 def _page_words(source, width, read_words, known, turns=orientation.TURNS) -> dict:
@@ -177,10 +210,11 @@ def _page_words(source, width, read_words, known, turns=orientation.TURNS) -> di
 	return {turn: co.find_word_callouts(words, scale, known) for turn, words in zip(turns, reads)}
 
 
-def _more_words(source, width, read_words, known, turn) -> list:
+def _more_words(source, width, read_words, known, turn) -> tuple[list, list]:
 	"""The callouts OCR finds on the page picture turned by `turn`, read again at each of `ocr.MORE_PAGE_DPIS`, and with
-	its lines made thinner at each of `ocr.THIN_PAGE_DPIS`. The pictures are drawn one after the other (PDFium must not be
-	used by two threads at once), and read side by side."""
+	its lines made thinner at each of `ocr.THIN_PAGE_DPIS`; and the thin pictures, largest first, each with its pixels for
+	each point. The pictures are drawn one after the other (PDFium must not be used by two threads at once), and read side
+	by side."""
 	dpis = sorted({*ocr.MORE_PAGE_DPIS, *ocr.THIN_PAGE_DPIS})
 	pictures = dict(zip(dpis, (_picture(source, width, dpi) for dpi in dpis), strict=True))
 	reads = [(dpi, False) for dpi in ocr.MORE_PAGE_DPIS] + [(dpi, True) for dpi in ocr.THIN_PAGE_DPIS]
@@ -191,9 +225,11 @@ def _more_words(source, width, read_words, known, turn) -> list:
 		dpi = round(scale * 72)
 		image = raster.turned(picture, turn)
 		image = ocr.thinned(image, dpi) if thin else image
-		return co.find_word_callouts(read_words(image, dpi), scale, known)
+		return co.find_word_callouts(read_words(image, dpi), scale, known), (image, scale) if thin else None
 
-	return [callout for callouts in _map(read, reads) for callout in callouts]
+	done = _map(read, reads)
+	thin = sorted((picture for _, picture in done if picture), key=lambda picture: -picture[1])
+	return [callout for callouts, _ in done for callout in callouts], thin
 
 
 def _picture(source, width, dpi) -> tuple:
@@ -202,10 +238,11 @@ def _picture(source, width, dpi) -> tuple:
 	return picture, picture.width / width
 
 
-def _vote(reads) -> list:
+def _vote(reads, known) -> list:
 	"""One callout for each place the reads of the page found one: the number most reads there agree on, and of those
-	the read OCR was surest of. A lone digit that one read alone finds, and OCR is not sure of (`co.MIN_CONFIDENCE`), is
-	no callout: it is what OCR reads in a bolt head or a part's corner."""
+	the read OCR was surest of. A read that is a number cut short (`_cut_short`) has no vote. A lone digit that one read
+	alone finds, and OCR is not sure of (`co.MIN_CONFIDENCE`), is no callout: it is what OCR reads in a bolt head or a
+	part's corner."""
 	places = []
 	for callout in sorted(reads, key=lambda callout: -callout.confidence):
 		place = next((place for place in places if _overlap(place[0].box, callout.box) >= SAME_CALLOUT), None)
@@ -215,11 +252,112 @@ def _vote(reads) -> list:
 			place.append(callout)
 	chosen = []
 	for place in places:
+		place = _cut_short(place, known)
 		votes = Counter(callout.text for callout in place)
 		best = max(place, key=lambda callout: (votes[callout.text], callout.confidence))
 		if len(best.text) > 1 or votes[best.text] > 1 or best.confidence >= co.MIN_CONFIDENCE:
 			chosen.append(best)
-	return chosen
+	return _distinct(chosen, known)
+
+
+def _distinct(words, known) -> list:
+	"""The page picture's callouts, each once: less a callout that is a number cut short (`_cut_short`) of another, and
+	less the smaller of two callouts of one number whose boxes touch (a 29 read twice a little apart, or the "21" and "12"
+	of 212 both widened to 212)."""
+	kept = []
+	for word in sorted(words, key=lambda word: -word.box[2] * word.box[3]):
+		if not any(other.text == word.text and _overlap(other.box, word.box) > 0 for other in kept):
+			kept.append(word)
+	kept = {id(word) for word in kept}
+	return _cut_short([word for word in words if id(word) in kept], known)
+
+
+def _cut_short(place, known) -> list:
+	"""The reads of one place, less those that are part of a longer read there: its digits in the longer one's, and its
+	box inside the longer one's box. On a drawing whose numbers are drawn with lines, OCR often reads only part of a
+	number ("63" of 163, "14" of 140), more often than the whole, and the part is a BOM number too. The longer read must
+	be a BOM number that OCR is fairly sure of (`MIN_CONFIDENCE_WHOLE`): a "1" of the drawing beside a 25 is read as 125,
+	but not surely."""
+	whole = [
+		callout for callout in place if callout.text in known and callout.confidence >= MIN_CONFIDENCE_WHOLE
+	]
+	return [callout for callout in place if not any(_part_of(callout, longer) for longer in whole)]
+
+
+def _part_of(callout, longer) -> bool:
+	return (
+		callout.text != longer.text
+		and callout.text in longer.text
+		and callout.box[2] * callout.box[3] < longer.box[2] * longer.box[3]
+		and _overlap(callout.box, longer.box) >= PART_INSIDE
+	)
+
+
+def _widen(words, pictures, known, read_line) -> list:
+	"""The words, each that is a number cut short that no read had whole put right. A word with ink beside it on its line
+	(`_ink_beside`) is read again on each of the thin `pictures` in turn, widened to take the ink in, until a read is a
+	longer BOM number that starts or ends (on the side of the ink) with the word: "76" with ink on its left reads "176".
+	The longer number then has the word's place, which the words it was read from are left out of (`_distinct`)."""
+	_map(lambda word: any(_read_wider(word, *picture, known, read_line) for picture in pictures), words)
+	return _distinct(words, known)
+
+
+def _read_wider(word, image, scale, known, read_line) -> bool:
+	box = tuple(
+		value * scale
+		for value in (word.box[0], word.box[1], word.box[0] + word.box[2], word.box[1] + word.box[3])
+	)
+	for side in (-1, 1):
+		ink = _ink_beside(image, box, side)
+		if ink is None:
+			continue
+		left, right = min(box[0], ink[0]), max(box[2], ink[2])
+		padding = WIDEN_PADDING * (box[3] - box[1])
+		crop = (
+			round(left - padding),
+			round(box[1] - padding),
+			round(right + padding),
+			round(box[3] + padding),
+		)
+		raw = read_line(image.crop(crop), round(scale * 72))
+		text = co.normalise(raw)
+		fits = text.endswith(word.text) if side < 0 else text.startswith(word.text)
+		if text in known and len(text) > len(word.text) and fits:
+			word.text, word.ocr_text, word.fixed = text, raw, True
+			word.box = (left / scale, word.box[1], (right - left) / scale, word.box[3])
+			return True
+	return False
+
+
+def _ink_beside(image, box, side):
+	"""The box (left, top, right, bottom, in pixels) of the ink right beside the word of `box` on its line, on its left
+	(`side` -1) or right (1), when that ink may be a digit: there is ink in the gap on the word's middle rows, it is at
+	least `DIGIT_HEIGHT` of the word's height, and no ink is on the rows just above and below the word there (a part line
+	going past). None when there is no such ink."""
+	left, top, right, bottom = box
+	height = bottom - top
+	if side < 0:
+		near, far = (left - INK_GAP * height, left - 1), (left - LOST_DIGIT * height, left - 1)
+	else:
+		near, far = (right + 1, right + INK_GAP * height), (right + 1, right + LOST_DIGIT * height)
+	if _ink(image, (near[0], top + 0.25 * height, near[1], bottom - 0.25 * height)) is None:
+		return None
+	above = (far[0], top - PAST_LINE[1] * height, far[1], top - PAST_LINE[0] * height)
+	below = (far[0], bottom + PAST_LINE[0] * height, far[1], bottom + PAST_LINE[1] * height)
+	if _ink(image, above) is not None or _ink(image, below) is not None:
+		return None
+	found = _ink(image, (far[0], top, far[1], bottom))
+	return found if found is not None and found[3] - found[1] >= DIGIT_HEIGHT * height else None
+
+
+def _ink(image, box):
+	"""The box of the dark pixels of the grey `image` in `box` (left, top, right, bottom, in pixels), or None."""
+	left, top = max(round(box[0]), 0), max(round(box[1]), 0)
+	right, bottom = min(round(box[2]), image.width), min(round(box[3]), image.height)
+	if right <= left or bottom <= top:
+		return None
+	found = image.crop((left, top, right, bottom)).point(lambda value: 255 if value < DARK else 0).getbbox()
+	return None if found is None else (found[0] + left, found[1] + top, found[2] + left, found[3] + top)
 
 
 def _agree(outlines, found, words, known) -> bool:
