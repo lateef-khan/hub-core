@@ -5,24 +5,37 @@
 // own filters do, so back, refresh and a link keep them. It does all this only when a company app names a tree
 // (`hub_erp_shop_machine_filter`). Webshop's list waits for that answer before it draws; when the call answers
 // `enabled: false`, nothing is changed and the page is Webshop's own, with its search drop-down and its paging.
+// With machines picked, the drawing cards of those that have a drawing in the shop sit above the list
+// (shop_drawing_cards.js), and on a part's page each machine it fits links to the part on that machine's drawing.
 (() => {
 	if (!window.webshop || !webshop.ProductView) return;
 
 	const API = "hub_erp.shop.machine_filter.";
+	const DRAWINGS = "hub_erp.exploded_view.shop.";
 	const LISTING = "webshop.webshop.api.get_product_filter_data";
 	const params = () => frappe.utils.get_query_params();
 	const escape = (text) => frappe.utils.escape_html(String(text ?? ""));
-	const server = (method, args) => frappe.call({ method: API + method, args }).then((r) => r.message);
+	const server = (method, args, prefix = API) => frappe.call({ method: prefix + method, args }).then((r) => r.message);
+	const picked_in_address = () => {
+		try {
+			const machines = JSON.parse(params().field_filters || "{}").machine || [];
+			return Array.isArray(machines) ? machines.map(String) : [];
+		} catch (error) {
+			return [];
+		}
+	};
 
 	let view = null; // Webshop's ProductView, once the page has made it
 	const picked = new Map(); // machine code -> name
 
 	// The tree's top level, asked once; Webshop's first draw of the list waits for it.
 	let setup = null;
+	let enabled = false;
 	const ask = () =>
 		(setup ??= server("get_machine_nodes", {}).then(
 			(answer) => {
-				if (answer && answer.enabled) change_webshop();
+				enabled = Boolean(answer && answer.enabled);
+				if (enabled) change_webshop();
 				return answer;
 			},
 			() => null
@@ -33,12 +46,36 @@
 	let ready = false;
 	View.make = function (from_filters) {
 		view = this;
-		if (ready) return make.call(this, from_filters);
-		ask().then(() => {
+		if (ready) {
+			make.call(this, from_filters);
+			return place_drawings(this);
+		}
+		ask().then((answer) => {
 			ready = true;
 			make.call(this, from_filters);
+			place_drawings(this);
 		});
 	};
+
+	// --- The drawing cards above the list ----------------------------------------------------------------------------
+	// Webshop empties the list's section on every draw, so the one holder is put back under the search bar each time, and
+	// it asks again only when the pick has changed.
+	let cards = null;
+	function place_drawings(product_view) {
+		const drawing_cards = window.hub_erp && hub_erp.shop && hub_erp.shop.drawing_cards;
+		if (!drawing_cards || !enabled) return;
+		cards ??= drawing_cards.create({
+			fetch: (codes) => server("shop_drawings", { machines: JSON.stringify(codes) }, DRAWINGS),
+			storage: window.sessionStorage,
+			reducedMotion: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+			translate: __,
+			escape,
+		});
+		const toolbar = product_view.products_section.find(".toolbar").first();
+		if (toolbar.length) toolbar.after(cards.node);
+		else product_view.products_section.prepend(cards.node);
+		cards.show(picked_in_address());
+	}
 
 	// --- Webshop's list: the search term, the machine pick and the count ---------------------------------------------
 	function change_webshop() {
@@ -204,13 +241,7 @@
 		const found = box.find(".mf-found");
 		tree.append(nodes_html(answer));
 
-		const codes = (() => {
-			try {
-				return JSON.parse(params().field_filters || "{}").machine || [];
-			} catch (error) {
-				return [];
-			}
-		})();
+		const codes = picked_in_address();
 		if (codes.length) {
 			const names = await server("get_machine_names", { codes: JSON.stringify(codes) });
 			codes.forEach((code) => picked.set(code, (names.find((n) => n.value === code) || {}).label || code));
@@ -267,7 +298,7 @@
 		const links = answer.nodes
 			.map((node) => {
 				const query = encodeURIComponent(JSON.stringify({ machine: [node.value] }));
-				return `<li><a href="/all-products?field_filters=${query}">${escape(node.label)}</a> <small class="text-muted">${escape(node.value)} &middot; ${escape(node.group)}</small></li>`;
+				return `<li data-machine="${escape(node.value)}"><a href="/all-products?field_filters=${query}">${escape(node.label)}</a> <small class="text-muted">${escape(node.value)} &middot; ${escape(node.group)}</small></li>`;
 			})
 			.join("");
 		$(".item-main .product-description").after(
@@ -275,6 +306,15 @@
 				answer.has_more ? `<small class="text-muted">${__("The first 50 of {0}", [answer.total])}</small>` : ""
 			}</details>`
 		);
+		// The machines whose drawing in the shop shows the part get a link to it, flown to the part's callout.
+		const drawings = await server("shop_drawings_for_part", { item_code: code }, DRAWINGS).catch(() => null);
+		$(".mf-fits li[data-machine]").each(function () {
+			const found = drawings && drawings[$(this).attr("data-machine")];
+			if (!found) return;
+			$(this).append(
+				` <a class="mf-drawing" href="${escape(found.url)}">${escape(__("See it on the drawing ({0})", [found.callouts[0]]))}</a>`
+			);
+		});
 	}
 
 	$(build);

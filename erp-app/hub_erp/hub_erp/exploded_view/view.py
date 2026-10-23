@@ -31,9 +31,15 @@ def read_view(name: str) -> dict:
 	hotspot has). Throws unless the user may read the view and its BOM."""
 	view = frappe.get_doc(EXPLODED_VIEW, name)
 	view.check_permission("read")
+	return join_view(view)
+
+
+def join_view(view, check: bool = True) -> dict:
+	"""The answer of `read_view` for the record `view`. With `check` false the BOM is read with no permission test: the
+	shop's guest call (`shop.py`) has already decided the view may be shown."""
 	bom = view.bom or get_default_bom(view.item) or ""
 	field = settings.callout_field()
-	lines = read_lines(bom, field) if bom and field else []
+	lines = read_lines(bom, field, check) if bom and field else []
 	groups = rule.lines_by_callout(lines, field) if field else {}
 	hotspots = [
 		{**{key: row.get(key) for key in HOTSPOT_FIELDS}, "anchors": _anchors(row.anchors)}
@@ -49,10 +55,11 @@ def read_view(name: str) -> dict:
 	}
 
 
-def read_lines(bom: str, field: str) -> list[dict]:
-	"""The lines of `bom`, with the callout number's field. Throws if the user may not read the BOM, or the
-	setting names a field BOM Item no longer has."""
-	frappe.has_permission(BOM, "read", doc=bom, throw=True)
+def read_lines(bom: str, field: str, check: bool = True) -> list[dict]:
+	"""The lines of `bom`, with the callout number's field. Throws if the user may not read the BOM (unless `check` is
+	false), or the setting names a field BOM Item no longer has."""
+	if check:
+		frappe.has_permission(BOM, "read", doc=bom, throw=True)
 	if not frappe.get_meta(settings.BOM_ITEM).has_field(field):
 		frappe.throw(
 			_("Exploded View Settings names the field {0}, which BOM Item does not have.").format(field)

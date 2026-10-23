@@ -166,3 +166,9 @@ def test_the_api_call_gives_what_read_view_gives():
 	with mock.patch.object(api.view, "read_view", return_value={"title": "GT85"}) as read:
 		assert api.get_view("GT85") == {"title": "GT85"}
 	read.assert_called_once_with("GT85")
+
+
+def test_the_shop_joins_a_view_it_may_show_with_no_permission_test(site):
+	found = module.join_view(site.view, check=False)
+	assert [line["item_code"] for line in found["hotspots"][0]["lines"]] == ["BOLT"]
+	site.frappe.has_permission.assert_not_called()

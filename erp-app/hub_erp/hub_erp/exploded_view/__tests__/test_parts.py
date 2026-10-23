@@ -199,7 +199,9 @@ def gt85_rows(numbers, drawn, default_boms=()):
 
 
 def test_a_part_is_on_the_drawings_whose_bom_has_it_with_a_hotspot_for_its_number(drawings):
-	assert parts.drawings_for_part("BOLT") == [{"view": "GT85", "title": "GT85", "callouts": ["7"]}]
+	assert parts.drawings_for_part("BOLT") == [
+		{"view": "GT85", "title": "GT85", "item": "GT85", "callouts": ["7"]}
+	]
 
 
 def test_the_callouts_are_the_boms_numbers_once_each_in_the_boms_order(drawings):
@@ -234,7 +236,9 @@ def test_a_record_with_no_pdf_is_on_no_part_link(drawings):
 		return [{"parent": parent, "callout_number": "7"} for parent in kwargs["filters"]["parent"][1]]
 
 	drawings.get_all.side_effect = get_all
-	assert parts.drawings_for_part("BOLT") == [{"view": "GT85", "title": "GT85", "callouts": ["7"]}]
+	assert parts.drawings_for_part("BOLT") == [
+		{"view": "GT85", "title": "GT85", "item": "GT85", "callouts": ["7"]}
+	]
 
 
 def test_a_bom_has_the_drawings_that_name_it(drawings):

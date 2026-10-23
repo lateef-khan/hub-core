@@ -1,0 +1,37 @@
+{% extends "templates/web.html" %}
+{# License: MIT #}
+{# The shop's drawing page of a machine (parts_diagram.py). The viewer and the buy panel are parts_diagram.bundle.js. #}
+
+{% block title %}{{ _("Parts diagram · {0}").format(machine_name) }}{% endblock %}
+
+{% block header %}
+<h1 class="parts-diagram-title">{{ machine_name }} <small class="text-muted">{{ _("Parts diagram") }}</small></h1>
+{% endblock header %}
+
+{% block page_content %}
+<div class="parts-diagram">
+	{% if view.drawings | length > 1 %}
+	<nav class="pd-drawings" aria-label="{{ _('Drawings of this machine') }}">
+		{% for drawing in view.drawings %}
+		<a class="pd-drawing{% if drawing.view == view.name %} active{% endif %}"
+			{% if drawing.view == view.name %}aria-current="page"{% endif %}
+			href="?{{ {'drawing': drawing.view} | urlencode }}">{{ drawing.title }}</a>
+		{% endfor %}
+	</nav>
+	{% endif %}
+	<p class="pd-help">{{ _("Tap a number on the drawing to see the part and buy it.") }}</p>
+	<div id="parts-diagram" class="ev-host ev-host-shop"></div>
+	<p class="pd-back"><a href="{{ parts_url }}">{{ _("All parts for this machine") }} &rsaquo;</a></p>
+</div>
+<script type="application/json" id="parts-diagram-view">{{ view | tojson }}</script>
+{% endblock %}
+
+{% block style %}
+{{ super() }}
+{{ include_style("exploded_view.bundle.css") }}
+{% endblock %}
+
+{% block script %}
+{{ super() }}
+{{ include_script("parts_diagram.bundle.js") }}
+{% endblock %}

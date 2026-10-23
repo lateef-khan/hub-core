@@ -5,7 +5,9 @@
 // The filter changes four methods of Webshop's `ProductView`, one class (`ProductSearch`) and `frappe.call`. Webshop's
 // `version-16` branch has no tags, so an update can change any of them without a notice. This check loads Webshop's
 // real `views.js`, `grid.js`, `list.js`, `search.js` and `all-products/index.js` from a checkout, then the filter's
-// script, in one page, with a stand-in for the server. It ticks a machine and counts the cards.
+// script, in one page, with a stand-in for the server. It ticks a machine and counts the cards. It also checks the
+// drawing cards above the list (shop_drawing_cards.js): one card, the carousel and its one-time hint, and the
+// "See it on the drawing" link on a part's page.
 //
 //   git clone --depth 1 --branch version-16 https://github.com/frappe/webshop /tmp/webshop
 //   WEBSHOP_DIR=/tmp/webshop npm run check:shop
@@ -42,6 +44,8 @@ const MACHINES = {
 	E25: ["E25", "Sole", "Ellipticals", PARTS.slice(10, 12)],
 	XT: ["XT385", "Spirit", "Treadmills", PARTS.slice(20, 23)],
 };
+// The machines with a drawing in the shop: code -> drawing title. E25 and XT have none.
+const DRAWINGS = { F63: "F63-YT101", F80: "F80-YT201" };
 const NAMES = Object.fromEntries(PARTS.map((code, n) => [code, n === 0 ? "Belt" : n === 3 ? "Belt, long" : `Part ${n + 1}`]));
 
 function machineRow([name, brand, type], code) {
@@ -108,6 +112,15 @@ function server(method, args, enabled) {
 		const rows = Object.entries(MACHINES).filter(([, machine]) => machine[3].includes(args.item_code));
 		return { total: rows.length, nodes: rows.map(([code, machine]) => machineRow(machine, code)), has_more: false };
 	}
+	if (method.endsWith("shop_drawings")) {
+		return JSON.parse(args.machines)
+			.filter((code) => DRAWINGS[code])
+			.map((code) => ({ machine: code, machine_name: MACHINES[code][0], title: DRAWINGS[code], image: "", url: `/parts-diagram/${code}` }));
+	}
+	if (method.endsWith("shop_drawings_for_part")) {
+		// P-04 is callout 37 on F63's drawing; F80's drawing does not show it.
+		return args.item_code === "P-04" ? { F63: { title: DRAWINGS.F63, callouts: ["37"], url: "/parts-diagram/F63?drawing=F63-YT101#37" } } : {};
+	}
 	throw new Error(`Unexpected call ${method}`);
 }
 
@@ -120,6 +133,7 @@ const prelude = `
 	window.in_list = (list, value) => list.includes(value);
 	window.frappe = {
 		ready: (fn) => $(fn),
+		provide: (namespace) => namespace.split(".").reduce((scope, part) => (scope[part] ||= {}), window),
 		get_abbr: (text) => String(text).slice(0, 2).toUpperCase(),
 		utils: {
 			get_query_params: () => Object.fromEntries(new URLSearchParams(location.search)),
@@ -151,6 +165,7 @@ function pageHtml(kind) {
 		jquery,
 		prelude,
 		...["views.js", "grid.js", "list.js", "search.js"].map(webshopJs),
+		read(app, "hub_erp/public/js/shop_drawing_cards.js"),
 		read(app, "hub_erp/public/js/shop_machine_filter.js"),
 		kind === "part" ? "" : read(webshopDir, "webshop/www/all-products/index.js"),
 	];
@@ -168,8 +183,8 @@ const browser = await chromium.launch(
 let failed = 0;
 const pageErrors = [];
 
-async function open({ enabled = true, kind = "list", width = 1280, path = "/all-products" } = {}) {
-	const context = await browser.newContext({ viewport: { width, height: 900 } });
+async function open({ enabled = true, kind = "list", width = 1280, path = "/all-products", reducedMotion = "no-preference" } = {}) {
+	const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion });
 	const page = await context.newPage();
 	page.on("pageerror", (error) => pageErrors.push(error.message));
 	await page.exposeFunction("__serverCall", (method, args) => server(method, args, enabled));
@@ -300,7 +315,7 @@ await check("a part's page says how many machines it fits and links each", async
 	const page = await open({ kind: "part", path: "/p-04" });
 	await page.waitForSelector(".mf-fits");
 	assert.equal(await page.locator(".mf-fits summary").innerText(), "Fits 2 machines");
-	const hrefs = await page.locator(".mf-fits a").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+	const hrefs = await page.locator(".mf-fits li > a:not(.mf-drawing)").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
 	assert.deepEqual(
 		hrefs.map((href) => JSON.parse(new URL(href, "http://shop.test").searchParams.get("field_filters"))),
 		[{ machine: ["F63"] }, { machine: ["F80"] }],
@@ -308,11 +323,100 @@ await check("a part's page says how many machines it fits and links each", async
 	await page.context().close();
 });
 
+const picking = (...codes) => "/all-products?field_filters=" + encodeURIComponent(JSON.stringify({ machine: codes }));
+// Records the row's scroll position from the moment it is drawn: the hint shows as a move away from 0 and back.
+const watchScroll = (page) =>
+	page.evaluate(() => {
+		window.__scrolled = [];
+		new MutationObserver(() => {
+			const track = document.querySelector(".dc-track");
+			if (track && !track.__watched) {
+				track.__watched = true;
+				track.addEventListener("scroll", () => window.__scrolled.push(track.scrollLeft));
+			}
+		}).observe(document.body, { childList: true, subtree: true });
+	});
+
+await check("one machine with a drawing: one card above the list, a link to its drawing page", async () => {
+	const page = await open({ path: picking("F63") });
+	await page.waitForSelector(".drawing-cards .dc-card");
+	assert.equal(await page.locator(".dc-card").count(), 1);
+	assert.equal(await page.locator(".dc-card").getAttribute("href"), "/parts-diagram/F63");
+	assert.match(await page.locator(".dc-card").innerText(), /parts diagram[\s\S]*F63[\s\S]*Open the drawing/i);
+	assert.equal(await page.locator(".dc-controls").count(), 0);
+	// The card sits above the grid, under the search bar.
+	assert.equal(await page.evaluate(() => document.querySelector(".toolbar").nextElementSibling.classList.contains("drawing-cards")), true);
+	await page.context().close();
+});
+
+await check("a machine with no drawing has no card", async () => {
+	const page = await open({ path: picking("E25") });
+	await page.waitForSelector("#products-grid-area .item-card");
+	await page.waitForTimeout(300);
+	assert.equal(await page.locator(".drawing-cards .dc-card").count(), 0);
+	assert.equal(await page.locator(".drawing-cards").isVisible(), false);
+	await page.context().close();
+});
+
+await check("a second machine with a drawing turns the card into a carousel, which scrolls half a card left and back once", async () => {
+	const page = await open({ path: picking("F63") });
+	await page.waitForSelector(".dc-card");
+	await watchScroll(page);
+	await page.locator('.mf-group[data-value="Sole"] > .mf-toggle').click();
+	await page.locator('.mf-group[data-value="Treadmills"] > .mf-toggle').click();
+	await page.locator('.mf-box[value="F80"]').check();
+	await page.waitForFunction(() => document.querySelectorAll(".dc-card").length === 2);
+	await page.waitForFunction(() => sessionStorage.getItem("hub_erp_drawing_carousel_shown") === "1");
+	await page.waitForTimeout(900);
+	const scrolled = await page.evaluate(() => window.__scrolled);
+	const width = await page.locator(".dc-card").first().evaluate((card) => card.offsetWidth);
+	const furthest = Math.max(...scrolled);
+	assert.ok(furthest > width * 0.4 && furthest <= width * 0.5 + 1, `the row went ${furthest}px, a card is ${width}px`);
+	assert.equal(await page.locator(".dc-track").evaluate((track) => track.scrollLeft), 0);
+	assert.equal(await page.locator(".dc-dot").count(), 2);
+	assert.equal(await page.locator(".dc-prev").isDisabled(), true);
+	// Next shows the second card.
+	await page.locator(".dc-next").click();
+	await page.waitForFunction(() => document.querySelector(".dc-next").disabled);
+	assert.equal(await page.locator('.dc-dot[aria-current="true"]').getAttribute("data-index"), "1");
+	await page.context().close();
+});
+
+await check("the hint plays once a visit: a carousel drawn again does not scroll", async () => {
+	const page = await open({ path: picking("F63", "F80") });
+	await page.waitForFunction(() => sessionStorage.getItem("hub_erp_drawing_carousel_shown") === "1");
+	await page.reload();
+	await watchScroll(page);
+	await page.waitForFunction(() => document.querySelectorAll(".dc-card").length === 2);
+	await page.waitForTimeout(900);
+	assert.deepEqual(await page.evaluate(() => window.__scrolled), []);
+	await page.context().close();
+});
+
+await check("with reduced motion the carousel does not scroll by itself", async () => {
+	const page = await open({ path: picking("F63", "F80"), reducedMotion: "reduce" });
+	await watchScroll(page);
+	await page.waitForFunction(() => document.querySelectorAll(".dc-card").length === 2);
+	await page.waitForTimeout(900);
+	assert.deepEqual(await page.evaluate(() => window.__scrolled), []);
+	assert.equal(await page.locator(".dc-dot").count(), 2);
+	await page.context().close();
+});
+
+await check("a part's page links the machine whose drawing shows it, at its callout", async () => {
+	const page = await open({ kind: "part", path: "/p-04" });
+	await page.waitForSelector(".mf-fits .mf-drawing", { state: "attached" });
+	assert.equal(await page.locator(".mf-drawing").count(), 1);
+	assert.equal(await page.locator('li[data-machine="F63"] .mf-drawing').textContent(), "See it on the drawing (37)");
+	assert.equal(await page.locator(".mf-drawing").getAttribute("href"), "/parts-diagram/F63?drawing=F63-YT101#37");
+	await page.context().close();
+});
+
 await check("with no machine filter named, the page is Webshop's own", async () => {
 	const page = await open({ enabled: false });
 	await page.waitForSelector("#products-grid-area .item-card");
 	assert.equal(await gridCards(page), 24);
-	assert.equal(await page.locator(".machine-filter, .mf-open").count(), 0);
+	assert.equal(await page.locator(".machine-filter, .mf-open, .drawing-cards").count(), 0);
 	assert.equal(await paging(page), "");
 	await page.context().close();
 });
