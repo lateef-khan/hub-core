@@ -20,8 +20,9 @@ a field on Website Item):
 
 With a Website Warehouse in the settings, the rule also puts it on the Website Items it makes, and on a marked one
 that has none (Webshop's stock read needs it: without one every part reads "Out of stock"). It never changes a
-warehouse that is already there, or any warehouse of a Website Item a person made. A group warehouse works: Webshop
-reads the stock of its child warehouses.
+warehouse that is already there, or any warehouse of a Website Item a person made. A group warehouse works: the shop
+reads the stock of every warehouse under it in one query for each part (`shop/group_stock.py`), where Webshop alone
+runs one query for each warehouse under the group.
 
 It never deletes a Website Item. No rows turns the rule off: it does nothing, on save and on "Publish now", so the
 Website Items it made stay as they are. A person takes a marked Website Item over by unticking its mark.
