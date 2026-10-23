@@ -445,7 +445,7 @@ makes and publishes them from rows, so a company says which Items its shop sells
 | --- | --- |
 | Publish rows | The rows of the rule (below). An Item is listed when **any** row takes it. No rows: the rule is off, and nothing here runs |
 | Only items with a price | For every row: an Item is listed only when it has an Item Price greater than zero in the Price List of Webshop Settings, with no Customer set, and valid today (Valid From empty or today or before, Valid Up To empty or today or after). Saving the settings is refused while Webshop Settings has no Price List |
-| Website Warehouse | The warehouse whose stock the shop shows (a Link to Warehouse; a group warehouse is fine, Webshop adds up the stock of the warehouses under it). The rule puts it on the Website Items it makes, and on a marked Website Item that has none. Empty: the rule sets no warehouse, as before |
+| Website Warehouse | The warehouse whose stock the shop shows (a Link to Warehouse; a group warehouse is fine: the stock of the warehouses under it is added up, in one query for each part, see [Stock in a group warehouse](#stock-in-a-group-warehouse-shopgroup_stockpy)). The rule puts it on the Website Items it makes, and on a marked Website Item that has none. Empty: the rule sets no warehouse, as before |
 
 Each row (the child table **Shop Catalog Row**) takes the Items that pass all of its tests. A test that is empty passes:
 
@@ -533,6 +533,18 @@ whose Item Groups are all gone from the site takes no Item, and does not turn th
 **Checking it on a site.** `shop/__tests__/test_live_catalog_rule.py` makes groups, Items, brands, machines with a BOM
 and prices, and checks the rows, both filters, the price check, the settings' refusals and the job's message:
 `bench --site erp run-tests --module hub_erp.shop.__tests__.test_live_catalog_rule`.
+
+### Stock in a group warehouse (`shop/group_stock.py`)
+
+For a group warehouse, Webshop reads the stock of each warehouse under the group with its own query
+(`webshop/webshop/utils/product.py` `get_web_item_qty_in_stock`), and the product list does that twice for each part:
+once for the price and stock, once for the "in stock" mark (`webshop/templates/pages/wishlist.py`
+`get_stock_availability`). With a group of 2,039 bin locations that was about 4,080 queries for each part, and the
+first page of 24 parts ran past the 120-second time-out, so the list stayed empty. `hooks.py` runs
+`shop.group_stock.install` in `before_request` and `before_job`. It wraps both Webshop functions so that a group
+warehouse is read in one query for each, over every warehouse inside the group in the warehouse tree (the group
+included, as ERPNext's `get_child_warehouses`). The sales UOM's conversion factor and the expired batches are taken
+into account as Webshop does. A warehouse that is not a group goes to Webshop's own function, unchanged.
 
 ## Spec attributes
 

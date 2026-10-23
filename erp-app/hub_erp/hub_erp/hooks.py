@@ -356,7 +356,8 @@ override_whitelisted_methods = {
 # site defaults (shop/defaults.py) and its look, the Website Theme "Hub Shop" (shop/theme.py), and keep Webshop
 # before hub_erp in the installed apps (shop/app_order.py). Its overrides: a customer's Pay button and Webshop's
 # Payment Request class, which Frappe 16 refuses a customer (shop/payment.py), and exact-code-first search
-# (shop/search.py). The script opens the product list in grid view.
+# (shop/search.py). The script opens the product list in grid view. A part's stock in a group warehouse is read in one
+# query (shop/group_stock.py, installed by `before_request` and `before_job` below).
 # The catalog rule (shop/catalog_rule.py) makes and publishes the Website Items that the rows of Shop Catalog
 # Settings take (Item Groups and filters, `shop/catalog_filters.py`): the Item `on_update` and Item Price `on_update`
 # and `after_delete` hooks above bring one Item to the rule, and the settings' "Publish now" button runs every Item
@@ -425,14 +426,17 @@ app_include_js = [
 # still uses (s3/shared_objects.py). Both do nothing on a bench without the S3 app. Frappe serves hooks
 # from its Redis cache, so a process may never import this file; these hooks run in every request and
 # every background job. `bench execute` runs neither, so site setup calls `install()` itself.
-# The same hooks run supplier_pi/no_price_insert.py, which stops ERPNext adding an Item Price while a PI is validated.
+# The same hooks run supplier_pi/no_price_insert.py, which stops ERPNext adding an Item Price while a PI is validated,
+# and shop/group_stock.py, which reads a part's stock in a group warehouse in one query instead of one per warehouse.
 before_request = [
 	"hub_erp.s3.object_acl.install",
 	"hub_erp.s3.shared_objects.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
+	"hub_erp.shop.group_stock.install",
 ]
 before_job = [
 	"hub_erp.s3.object_acl.install",
 	"hub_erp.s3.shared_objects.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
+	"hub_erp.shop.group_stock.install",
 ]
