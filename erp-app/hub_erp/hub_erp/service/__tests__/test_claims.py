@@ -219,3 +219,33 @@ def test_an_issue_that_is_already_done_is_not_saved_again(site, status):
 	module.resolve_issue_of("WC-1")
 	site.issue.save.assert_not_called()
 	assert site.issue.status == status
+
+
+class Row(dict):
+	__getattr__ = dict.get
+
+
+def visit(*purposes):
+	return Row(purposes=list(purposes))
+
+
+def purpose(doctype, name):
+	return Row(prevdoc_doctype=doctype, prevdoc_docname=name)
+
+
+def test_a_maintenance_visit_resolves_the_issue_of_each_claim_it_serves():
+	with mock.patch.object(module, "resolve_issue_of") as resolve:
+		module.on_maintenance_visit_submit(
+			visit(
+				purpose("Warranty Claim", "WC-1"),
+				purpose("Sales Order", "SO-1"),
+				purpose("Warranty Claim", "WC-2"),
+			)
+		)
+	assert [call.args[0] for call in resolve.call_args_list] == ["WC-1", "WC-2"]
+
+
+def test_a_maintenance_visit_with_no_claim_resolves_nothing():
+	with mock.patch.object(module, "resolve_issue_of") as resolve:
+		module.on_maintenance_visit_submit(visit(purpose(None, None)))
+	resolve.assert_not_called()

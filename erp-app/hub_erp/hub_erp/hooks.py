@@ -147,6 +147,8 @@ doc_events = {
 		],
 		"on_trash": "hub_erp.service.rma.events.forget",
 	},
+	# ERPNext's own visit closes a claim with no hooks; this resolves its Issue afterwards (service/claims.py).
+	"Maintenance Visit": {"on_submit": "hub_erp.service.claims.on_maintenance_visit_submit"},
 	"Installation Note": {
 		"on_submit": "hub_erp.service.installation.on_installation_note_submit",
 		"on_cancel": "hub_erp.service.installation.on_installation_note_cancel",

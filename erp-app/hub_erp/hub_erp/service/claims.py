@@ -9,7 +9,8 @@
   `under_warranty` is. The browser shows the same answer as soon as the unit is typed, and keeps the checks
   read-only until that answer is saved (`warranty_claim.js`).
 - The last claim of an Issue to be Closed resolves the Issue (`resolve_issue_of`), so the case does not stay open
-  after the work is done.
+  after the work is done. ERPNext's own Maintenance Visit closes a claim with no hooks, so its submit asks the same
+  question afterwards (`on_maintenance_visit_submit`).
 - An Issue's Conversation (`conversation_url`) is an http or https web address (`check_conversation_url`).
 """
 
@@ -137,6 +138,15 @@ def resolve_issue_of(claim, method=None) -> None:
 	issue.flags.ignore_permissions = True
 	issue.save()
 	issue.add_comment("Info", _("Resolved: its last Warranty Claim, {0}, is Closed.").format(name))
+
+
+def on_maintenance_visit_submit(doc, method=None) -> None:
+	"""The `on_submit` hook of Maintenance Visit. ERPNext's visit writes its result to each Warranty Claim it serves
+	with `db_update`, which runs no hook of the claim, so a claim it closed would leave its Issue open. This runs after
+	that write and resolves the Issue of each claim it closed, as a Task visit does."""
+	for purpose in doc.get("purposes") or []:
+		if purpose.get("prevdoc_doctype") == WARRANTY_CLAIM and purpose.get("prevdoc_docname"):
+			resolve_issue_of(purpose.prevdoc_docname)
 
 
 def issue_dashboard(data):

@@ -2490,7 +2490,8 @@ tells the truth. No ERPNext field is hidden or changed.
 - **The Issue closes with its work.** When a claim becomes Closed, and no other claim of its Issue is still open (not Closed and not
   Cancelled), the Issue becomes **Resolved** (`claims.resolve_issue_of`), with an Info comment on the Issue that names the claim. ERPNext closes
   a Resolved Issue itself after the days in Support Settings. It runs when a visit closes the claim and when a person sets the claim to Closed in its
-  form. An Issue that is already Resolved or Closed stays, and a Closed claim that is saved again without a new status does not resolve an Issue
+  form. ERPNext's own **Maintenance Visit** writes the claim with no hooks, so its submit (`claims.on_maintenance_visit_submit`) asks
+  the same question for each claim it serves. An Issue that is already Resolved or Closed stays, and a Closed claim that is saved again without a new status does not resolve an Issue
   that someone reopened. The Issue is saved with the system's rights: the technician who completes a visit may not edit Issues.
 - **A person accepts their own claim or visit.** The review Workflows of Warranty Claim and Task allow self approval (see "Agent access"), so the
   Approve button works for the person who made the record. The agent has none of the roles that approve, so its drafts stay for a person.
