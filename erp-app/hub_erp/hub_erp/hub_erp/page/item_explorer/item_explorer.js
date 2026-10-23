@@ -4,8 +4,9 @@
 // picker: the user ticks parts, and Make > Sales Order / Material Request / Purchase Order opens a new order with them.
 // The text filters are in the grid, in a box under the heading of Item, Item Name and the text fields of BOM Item.
 // With a BOM and "Compare with", the grid shows what changed from the second BOM to the first.
-// When the BOM has an Exploded View, the Drawing control opens the drawing beside the grid (public/js/item_explorer/drawing_pane.js):
-// a click on a callout highlights its rows, and a tick on a row flies the drawing to its callout.
+// When the chosen BOM has an Exploded View, a Drawing button in the page head opens the drawing beside the grid
+// (public/js/item_explorer/drawing_pane.js) and closes it again; a machine row with a drawing has an icon that chooses
+// its BOM and opens the drawing. A click on a callout highlights its rows, and a tick on a row flies the drawing to its callout.
 
 const API = "hub_erp.item_explorer.api";
 const DRAWING_API = "hub_erp.exploded_view.api";
@@ -20,9 +21,11 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	});
 	// `quiet`: the page is setting several controls at once and reads the grid's filters once, after.
 	// `bomItem`: the item of the chosen BOM, for the Compare with list.
-	// `ready`: resolves when the grid is up. `drawingBom`: the BOM the Drawing control lists views of; `drawingToken` drops the
-	// answer of a list the user has moved on from; `wantedDrawing`: a view a link asked for, opened when the list arrives;
-	// `pane`: the open Drawing pane, and `paneToken` drops the answer of a pane the user has closed.
+	// `ready`: resolves when the grid is up. `drawingBom`: the BOM the Drawing button lists views of, and `drawings` the
+	// views (`[{view, title}]`); `drawingToken` drops the answer of a list the user has moved on from; `wantedDrawing`: a view
+	// a link asked for, opened when the list arrives, and `wantFirst`: the same for the first view, when a row's icon asked;
+	// `pane`: the open Drawing pane, `openView` its view, and `paneToken` drops the answer of a pane the user has closed;
+	// `drawingControl`: what the page head holds for the drawings; `drawingSeen`: the user has opened a drawing before.
 	const state = (wrapper.item_explorer = {
 		page,
 		grid: null,
@@ -30,10 +33,15 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		bomItem: "",
 		ready: null,
 		drawingBom: "",
+		drawings: [],
 		drawingToken: 0,
 		wantedDrawing: "",
+		wantFirst: false,
 		pane: null,
+		openView: "",
 		paneToken: 0,
+		drawingControl: [],
+		drawingSeen: false,
 	});
 	const names = ["item_group", "warehouse", "bom", "compare_with", "show_unchanged", "show_disabled"];
 	const read = () => {
@@ -73,15 +81,6 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		get_query: () => ({ query: `${API}.search_boms`, filters: state.bomItem ? { item: state.bomItem } : {} }),
 		change: changed,
 	});
-	// The Drawing control is not a filter. It shows only when the chosen BOM has an Exploded View.
-	page.add_field({
-		fieldname: "drawing",
-		label: __("Drawing"),
-		fieldtype: "Select",
-		options: "",
-		change: () => drawing_chosen(wrapper),
-	});
-	$(page.fields_dict.drawing.wrapper).hide();
 	page.add_field({ fieldname: "show_unchanged", label: __("Show unchanged"), fieldtype: "Check", change: changed });
 	page.add_field({ fieldname: "show_disabled", label: __("Show disabled"), fieldtype: "Check", change: changed });
 
@@ -107,11 +106,13 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	const settings = frappe.model.user_settings.get(SETTINGS);
 	state.ready = Promise.all([frappe.xcall(`${API}.get_columns`), settings, frappe.require("item_explorer.bundle.js")]).then(([columns, saved]) => {
 		frappe.model.user_settings[SETTINGS] = saved;
+		state.drawingSeen = !!saved.drawing_seen;
 		state.grid = hub_erp.item_explorer.mount(host, {
 			columns,
 			filters: read(),
 			pageSize: saved.page_size,
 		});
+		state.grid.store.onOpenDrawing = (row) => open_drawing_of_row(state, row);
 	});
 };
 
@@ -138,44 +139,93 @@ frappe.pages["item-explorer"].on_page_show = function (wrapper) {
 		});
 };
 
-// The views of the chosen BOM, for the Drawing control; and the pane of the one chosen. A new BOM has other drawings, so
+// The views of the chosen BOM, for the Drawing button; and the pane of the one opened. A new BOM has other drawings, so
 // the pane closes. `again`: list them though the BOM is the same (a link asked for a view).
 function sync_drawings(state, again = false) {
 	const bom = state.page.fields_dict.bom.get_value() || "";
 	if (bom === state.drawingBom && !again) return;
 	state.drawingBom = bom;
 	const token = ++state.drawingToken;
+	state.drawings = [];
 	close_drawing(state);
 	if (!bom) return show_drawings(state, []);
 	frappe.xcall(`${DRAWING_API}.drawings_for_bom`, { bom }).then(
-		(found) => token === state.drawingToken && show_drawings(state, found.map((drawing) => drawing.view)),
+		(found) => token === state.drawingToken && show_drawings(state, found),
 		() => token === state.drawingToken && show_drawings(state, [])
 	);
 }
 
 function show_drawings(state, views) {
-	const field = state.page.fields_dict.drawing;
-	field.df.options = ["", ...views].join("\n");
-	field.refresh();
-	field.set_input("");
-	$(field.wrapper).toggle(views.length > 0);
+	state.drawings = views;
 	const wanted = state.wantedDrawing;
+	const first = state.wantFirst;
 	state.wantedDrawing = "";
-	if (wanted && views.includes(wanted)) field.set_value(wanted);
+	state.wantFirst = false;
+	const view = wanted || first ? hub_erp_item_explorer().viewToOpen(views, wanted) : "";
+	if (view) open_drawing(state, view);
+	else render_drawing_control(state);
 }
 
-function drawing_chosen(wrapper) {
-	const state = wrapper.item_explorer;
-	const name = state.page.fields_dict.drawing.get_value();
-	if (name) open_drawing(state, name);
-	else close_drawing(state);
+// A click on the drawing icon of a row: the row's BOM is chosen (the drawing joins the grid on that BOM's lines), and its
+// drawing opens when the list of its views arrives.
+function open_drawing_of_row(state, row) {
+	const field = state.page.fields_dict.bom;
+	if (!row.bom) return;
+	if ((field.get_value() || "") === row.bom && state.drawingBom === row.bom) {
+		const view = state.openView || hub_erp_item_explorer().viewToOpen(state.drawings);
+		if (view && view !== state.openView) open_drawing(state, view);
+		return;
+	}
+	state.wantFirst = true;
+	field.set_value(row.bom);
+}
+
+const hub_erp_item_explorer = () => hub_erp.item_explorer;
+
+// The page head's part of the Drawing pane: a "Drawing" button for one view, a group of buttons for several (as the BOM form
+// does), and the same button closes the pane. A hint beside it tells a user who never opened a drawing that the BOM has one.
+function render_drawing_control(state) {
+	state.ready.then(() => {
+		const { inner_toolbar } = state.page;
+		for (const remove of state.drawingControl) remove();
+		state.drawingControl = [];
+		const explorer = hub_erp_item_explorer();
+		const control = explorer.drawingControl(state.drawings, state.openView);
+		if (!control) return;
+		const label = __("Drawing");
+		const toggle = (view) => (state.openView === view ? close_drawing(state) : open_drawing(state, view));
+		if (control.kind === "button") {
+			const button = state.page.add_inner_button(label, () => toggle(state.drawings[0].view));
+			if (button && button.toggleClass) button.toggleClass("btn-primary", control.active).attr("aria-pressed", control.active);
+			state.drawingControl.push(() => state.page.remove_inner_button(label));
+		} else {
+			for (const item of control.items) {
+				state.page.add_inner_button(item.title, () => open_drawing(state, item.view), label);
+				state.drawingControl.push(() => state.page.remove_inner_button(item.title, label));
+			}
+			if (control.hide) {
+				const hide = __("Hide drawing");
+				state.page.add_inner_button(hide, () => close_drawing(state), label);
+				state.drawingControl.push(() => state.page.remove_inner_button(hide, label));
+			}
+			state.drawingControl.push(() => state.page.remove_inner_button(label));
+		}
+		if (explorer.showDrawingHint({ hasDrawing: true, open: state.openView, seen: state.drawingSeen })) {
+			const hint = $(`<span class="indicator-pill blue item-explorer-drawing-hint"></span>`)
+				.text(__("This BOM has a drawing"))
+				.appendTo(inner_toolbar);
+			state.drawingControl.push(() => hint.remove());
+		}
+	});
 }
 
 function close_drawing(state) {
 	state.paneToken++;
 	if (state.pane) state.pane.destroy();
 	state.pane = null;
+	state.openView = "";
 	state.drawingHost.hidden = true;
+	render_drawing_control(state);
 }
 
 // Beside the grid: the drawing of the view, joined to the grid (see drawing_pane.js). The page's colours and the viewer's own
@@ -183,7 +233,13 @@ function close_drawing(state) {
 function open_drawing(state, name) {
 	close_drawing(state);
 	const token = state.paneToken;
+	state.openView = name;
 	state.drawingHost.hidden = false;
+	if (!state.drawingSeen) {
+		state.drawingSeen = true;
+		frappe.model.user_settings.save(SETTINGS, "drawing_seen", 1);
+	}
+	render_drawing_control(state);
 	Promise.all([
 		frappe.xcall(`${DRAWING_API}.get_view`, { name }),
 		frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"]),
@@ -194,6 +250,7 @@ function open_drawing(state, name) {
 			state.pane = hub_erp.item_explorer.mountDrawing(state.drawingHost, {
 				grid: state.grid,
 				view,
+				onClose: () => close_drawing(state),
 				mountViewer: hub_erp.exploded_view.mount,
 				partInfo: (item_codes) => frappe.xcall(`${DRAWING_API}.get_part_info`, { item_codes }),
 				translate: __,

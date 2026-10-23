@@ -1,8 +1,8 @@
 <template>
 	<div class="pe">
 		<div class="pe-main">
-			<div class="pe-status text-muted">
-				<span>{{ statusText }}</span>
+			<div v-if="statusText || query.isFetching.value || trayHidden" class="pe-status text-muted">
+				<span v-if="statusText">{{ statusText }}</span>
 				<span v-if="query.isFetching.value" class="pe-busy">{{ __("Loading...") }}</span>
 				<button v-if="trayHidden" class="btn btn-default btn-xs pe-tray-show" @click="store.trayHidden = false">
 					{{ __("Picked ({0})", [store.picks.size]) }}
@@ -138,6 +138,19 @@
 										<a :href="itemLink(entries[item.index].row.item_code)">{{ entries[item.index].row.item_code }}</a>
 										<span v-if="entries[item.index].row.kind === 'machine'" class="indicator-pill blue pe-pill">{{ __("BOM") }}</span>
 										<span v-if="entries[item.index].row.kind === 'alternative'" class="indicator-pill orange pe-pill">{{ __("Alt") }}</span>
+										<button
+											v-if="entries[item.index].row.drawing"
+											class="btn btn-xs btn-default pe-drawing"
+											:title="__('Open the drawing of {0}', [entries[item.index].row.bom])"
+											:aria-label="__('Open the drawing of {0}', [entries[item.index].row.bom])"
+											@click.stop="store.onOpenDrawing && store.onOpenDrawing(entries[item.index].row)"
+										>
+											<svg class="pe-drawing-icon" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+												<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+												<circle cx="5.5" cy="6.5" r="1.3" />
+												<path d="M2 12l4-3.5 3 2.5 2-1.5 3 2.5" />
+											</svg>
+										</button>
 									</template>
 									<span
 										v-else-if="cell.column.id === CHANGE_COLUMN"
@@ -294,9 +307,6 @@ const query = useInfiniteQuery({
 
 const pages = computed(() => query.data.value?.pages || []);
 const topRows = computed(() => pages.value.flatMap((page) => page.rows));
-// `total` counts top rows, so a page that holds the rows under each top row is counted by its top rows too.
-const topCount = computed(() => topRows.value.filter((row) => !row.indent).length);
-const total = computed(() => pages.value[0]?.total ?? 0);
 // A compare: the fields of the BOM itself that differ (quantity, costs and so on).
 const bomFields = computed(() => pages.value[0]?.header || []);
 const entries = computed(() => keepChange(flatten(topRows.value, children, open), comparing.value ? changeFilter.value : ""));
@@ -469,19 +479,12 @@ function toggleChange(kind) {
 	scrollToTop();
 }
 
+// The line above the grid says only what the user needs: what a compare shows, and that a compare still needs a BOM.
 const statusText = computed(() => {
-	const warehouse = pages.value[0]?.stock_warehouse;
-	const stock = warehouse
-		? __("Stock is counted in {0} and the warehouses under it.", [warehouse])
-		: __("Stock is counted in every warehouse.");
 	const { bom, compare_with } = props.store.filters;
-	if (comparing.value) {
-		if (!pages.value.length) return "";
-		return `${__("What changed from {0} to {1}: {2} of {3} lines loaded", [compare_with, bom, numberText(topCount.value), numberText(total.value)])}. ${stock}`;
-	}
+	if (comparing.value) return pages.value.length ? __("What changed from {0} to {1}", [compare_with, bom]) : "";
 	// Compare with needs a BOM; without one the grid lists the Items as usual.
-	const hint = compare_with && !bom ? ` ${__("Choose a BOM to compare {0} with.", [compare_with])}` : "";
-	return `${__("{0} of {1} loaded", [numberText(topCount.value), numberText(total.value)])}. ${stock}${hint}`;
+	return compare_with && !bom ? __("Choose a BOM to compare {0} with.", [compare_with]) : "";
 });
 
 const moreText = computed(() =>
@@ -753,6 +756,19 @@ defineExpose({ query });
 	--ev-height: max(520px, calc(100dvh - 235px));
 	grid-template-columns: minmax(0, 1fr) 280px;
 }
+.ie-drawing-head {
+	display: flex;
+	align-items: center;
+	gap: var(--margin-sm);
+	margin-bottom: var(--margin-sm);
+}
+.ie-drawing-head strong {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
 .ie-drawing-note {
 	min-height: 2.6em;
 	margin-bottom: var(--margin-sm);
@@ -785,6 +801,12 @@ defineExpose({ query });
 }
 .pe-pill {
 	margin-left: 4px;
+}
+.pe-drawing {
+	flex: none;
+	margin-left: 4px;
+	padding: 1px 5px;
+	line-height: 1;
 }
 .pe-short {
 	color: var(--red-500);

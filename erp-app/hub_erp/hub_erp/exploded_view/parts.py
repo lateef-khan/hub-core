@@ -137,6 +137,26 @@ def drawings_for_bom(bom: str) -> list[dict]:
 	return [{"view": view["name"], "title": view["title"]} for view in views if boms.get(view["name"]) == bom]
 
 
+def boms_with_drawing(boms: list[str]) -> set[str]:
+	"""Which of `boms` have a drawing the user may read (see `drawings_for_bom`), for all of them in a few queries."""
+	boms = [bom for bom in dict.fromkeys(boms) if bom]
+	if not boms or not frappe.has_permission(EXPLODED_VIEW, "read"):
+		return set()
+	items = {
+		row["item"]
+		for row in frappe.get_all(BOM, filters={"name": ["in", boms]}, fields=["item"])
+		if row["item"]
+	}
+	if not items:
+		return set()
+	views = frappe.get_list(
+		EXPLODED_VIEW,
+		filters={"item": ["in", list(items)], "drawing": ["is", "set"]},
+		fields=["name", "title", "item", "bom"],
+	)
+	return set(view_boms(views).values()) & set(boms)
+
+
 def drawings_for_part(item_code: str) -> list[dict]:
 	"""The drawings that show `item_code`: `[{"view", "title", "callouts"}]`, by title. A drawing shows the part when a
 	line of its BOM is the part and carries a callout number (the setting's field) that the drawing has a hotspot for.

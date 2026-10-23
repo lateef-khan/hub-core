@@ -59,6 +59,8 @@ class Row:
 	alternatives_only: bool = False
 	# On a line, its sub-BOM. On a machine, its default BOM. This is the BOM that opens under the row.
 	bom: str = ""
+	# Whether `bom` has a drawing (an Exploded View with a PDF) the user may read.
+	drawing: bool = False
 	# The BOM Item row a line is, and the BOM it is in.
 	bom_item: str = ""
 	line_bom: str = ""

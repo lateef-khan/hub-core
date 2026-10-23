@@ -27,6 +27,7 @@ import frappe
 from frappe import _
 from frappe.utils import getdate
 
+from hub_erp.exploded_view.parts import boms_with_drawing
 from hub_erp.item_explorer import compare, prices, settings
 from hub_erp.item_explorer.boms import BOM, read_bom_quantity, read_lines
 from hub_erp.item_explorer.columns import line_fields
@@ -383,6 +384,7 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 	attachments = read_attachments(items)
 	money = prices.read_prices(scope.price_columns, items, scope.today, scope.warehouse)
 	machines = read_default_boms(sorted({row.item_code for row in rows if row.kind == ITEM}))
+	drawn = boms_with_drawing([*machines.values(), *(row.bom for row in rows)])
 	filled = []
 	for row in rows:
 		item = items[row.item_code]
@@ -410,6 +412,7 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 				attachments=previews,
 				prices={name: found[item.name] for name, found in money.items() if item.name in found},
 				bom=bom,
+				drawing=bom in drawn,
 				has_children=row.kind != ALTERNATIVE and bool(bom or count),
 			)
 		)

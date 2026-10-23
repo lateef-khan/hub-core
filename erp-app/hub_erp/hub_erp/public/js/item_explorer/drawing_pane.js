@@ -7,14 +7,31 @@ import { createLink } from "./drawing_link.js";
 /**
  * Mounts the pane in `host`. `options`: `grid` (what the grid's mount returned: `store` and `watch`), `view` (the
  * answer of `hub_erp.exploded_view.api.get_view`), `mountViewer` (`hub_erp.exploded_view.mount`), and what the viewer takes
- * as it is: `partInfo`, `itemUrl`, `translate`, `locale`. Returns `{viewer, destroy()}`.
+ * as it is: `partInfo`, `itemUrl`, `translate`, `locale`; and `onClose`, called by the header's close button. Returns
+ * `{viewer, destroy()}`.
  */
-export function mountDrawingPane(host, { grid, view, mountViewer, translate = (text) => text, ...viewerOptions }) {
+export function mountDrawingPane(host, { grid, view, mountViewer, onClose, translate = (text) => text, ...viewerOptions }) {
 	const { store } = grid;
+	const header = document.createElement("div");
+	header.className = "ie-drawing-head";
+	const title = document.createElement("strong");
+	title.textContent = view.title || view.name || "";
+	const full = document.createElement("a");
+	full.className = "btn btn-xs btn-default";
+	full.href = `/app/exploded-view-viewer/${encodeURIComponent(view.name || "")}`;
+	full.textContent = "\u2197";
+	full.title = translate("Open the drawing on its own page");
+	const close = document.createElement("button");
+	close.type = "button";
+	close.className = "btn btn-xs btn-default";
+	close.textContent = "\u00d7";
+	close.title = close.ariaLabel = translate("Close the drawing");
+	close.addEventListener("click", () => onClose && onClose());
+	header.append(title, full, close);
 	const note = document.createElement("div");
 	note.className = "ie-drawing-note text-muted";
 	const stage = document.createElement("div");
-	host.replaceChildren(note, stage);
+	host.replaceChildren(header, note, stage);
 	const hint = translate("Click a number on the drawing to find its row in the list. Tick a row to fly to its number.");
 	const say = (text) => (note.textContent = text || hint);
 	say("");
