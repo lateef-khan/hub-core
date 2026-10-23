@@ -88,3 +88,52 @@ def test_a_filled_line_with_no_width_is_no_callout():
 	"""Some drawings write a line as a filled rectangle 0 wide. It is 6 tall like a digit, but paints nothing and has no box."""
 	page = pdf_page.read_page(pdfs.make_pdf(pdfs.CALLOUTS + "\n60 20 0 6 re f"))
 	assert len(callouts.find_outline_callouts(page)) == 4
+
+
+def test_a_number_written_down_the_page_reads_whole_with_no_turn():
+	"""A drawing drawn sideways writes each number down the page: the text matrix is turned 90 degrees. `133` and `68`
+	stand side by side, so a digit of one shares a row with a digit of the other."""
+	content = "BT /F1 8 Tf 0 1 -1 0 40 20 Tm (133) Tj ET\nBT /F1 8 Tf 0 1 -1 0 52 20 Tm (68) Tj ET"
+	assert sorted(
+		c.text for c in callouts.find_text_callouts(pdf_page.read_page(pdfs.make_pdf(content)))
+	) == ["133", "68"]
+
+
+def test_a_font_with_boxes_much_taller_than_its_letters_does_not_split_a_number():
+	"""In `/F2` a digit's font box is 6 times as tall as its ink, so the next digit starts inside it."""
+	content = "BT /F2 6 Tf 20 40 Td (216) Tj ET\nBT /F2 6 Tf 20 20 Td (18) Tj ET"
+	found = callouts.find_text_callouts(pdf_page.read_page(pdfs.make_pdf(content)))
+	assert sorted(c.text for c in found) == ["18", "216"]
+	assert all(c.box[3] < 12 for c in found)  # as tall as the digits, not as their font box
+
+
+def test_a_tightly_set_number_is_one_callout():
+	"""A negative character spacing sets the digits so close that their font boxes overlap."""
+	content = "BT /F1 7 Tf -1.5 Tc 20 40 Td (18) Tj ET"
+	assert [c.text for c in callouts.find_text_callouts(pdf_page.read_page(pdfs.make_pdf(content)))] == ["18"]
+
+
+def test_a_number_drawn_twice_in_the_same_place_is_one_callout():
+	"""A drawing program makes bold by drawing the text twice, the second time a little larger."""
+	content = "BT /F1 7 Tf 20 40 Td (216) Tj ET\nBT /F1 7.5 Tf 20 40 Td (216) Tj ET"
+	assert [c.text for c in callouts.find_text_callouts(pdf_page.read_page(pdfs.make_pdf(content)))] == [
+		"216"
+	]
+
+
+def test_digits_written_one_to_a_string_are_joined_along_the_page():
+	content = "\n".join(f"BT /F1 7 Tf {20 + 4 * i} 40 Td ({d}) Tj ET" for i, d in enumerate("216"))
+	assert [c.text for c in callouts.find_text_callouts(pdf_page.read_page(pdfs.make_pdf(content)))] == [
+		"216"
+	]
+
+
+def test_digits_written_one_to_a_string_and_drawn_twice_are_one_callout():
+	"""Each digit is a string of its own, and the number is drawn a second time a little larger for bold, after another
+	number: the copy of each digit stands beside the other digit too."""
+	content = (
+		"BT /F1 7 Tf 20 40 Td (1) Tj ET\nBT /F1 7 Tf 25.2 40 Td (6) Tj ET\nBT /F1 7 Tf 100 100 Td (99) Tj ET\n"
+		"BT /F1 7.5 Tf 20 40 Td (1) Tj ET\nBT /F1 7.5 Tf 25.4 40 Td (6) Tj ET"
+	)
+	found = callouts.find_text_callouts(pdf_page.read_page(pdfs.make_pdf(content)))
+	assert sorted(c.text for c in found) == ["16", "99"]

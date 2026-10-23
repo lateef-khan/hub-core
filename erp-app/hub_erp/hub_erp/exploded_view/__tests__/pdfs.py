@@ -6,7 +6,8 @@
 # outline, as no two different numbers do). Three have a thin leader line (0.24 wide) that starts at the box. The
 # fourth has none. A thick frame (0.72 wide) is drawn
 # nearby and does not touch a box. A box twice as tall is a title and is not a callout.
-# A page may also write text in Helvetica, the font `/F1`.
+# A page may also write text in Helvetica, the font `/F1`, or in `/F2`: Helvetica whose font box is 6 times as tall
+# as its letters, as some drawing programs' fonts are.
 CALLOUTS = """
 20 70 6 6 re f
 20 50 7 6 re f
@@ -29,7 +30,10 @@ def make_pdf(content: str = CALLOUTS, width: int = 200, height: int = 100, rotat
 		b"<< /Type /Catalog /Pages 2 0 R >>",
 		b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
 		f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Rotate {rotate} /Contents 4 0 R "
-		"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>".encode(),
+		"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> "
+		"/F2 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FontDescriptor << /Type /FontDescriptor "
+		"/FontName /Helvetica /Flags 32 /FontBBox [-166 -2000 1000 4000] /ItalicAngle 0 /Ascent 4000 /Descent -2000 "
+		"/CapHeight 718 /StemV 88 >> >> >> >> >>".encode(),
 		b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
 	]
 	out = bytearray(b"%PDF-1.4\n")

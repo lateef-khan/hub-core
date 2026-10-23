@@ -235,17 +235,21 @@ def _subpaths(obj, count, place) -> list:
 
 
 def _read_text_chars(page, to_page) -> list:
-	"""The characters of the page's text layer, each as `(character, left, top, right, bottom)` in page points."""
-	chars = []
+	"""The characters of the page's text layer in the order the PDF writes them, each as `(character, left, top, right,
+	bottom, string)` in page points. The box is the character's ink. A font's own box for a character can be far from it:
+	some drawings' fonts give each digit a box 120 points tall, and a tightly set "18" has boxes that overlap. `string`
+	counts the strings the PDF writes: PDFium puts a space or a line break of its own between two of them."""
+	chars, string = [], 0
 	text = page.get_textpage()
 	try:
 		for index in range(text.count_chars()):
 			character = text.get_text_range(index, 1)
-			if not character.strip():
+			if not character.strip() or raw.FPDFText_IsGenerated(text.raw, index) == 1:
+				string += 1
 				continue
-			left, bottom, right, top = text.get_charbox(index, loose=True)
+			left, bottom, right, top = text.get_charbox(index)
 			(x0, y0), (x1, y1) = to_page(left, bottom), to_page(right, top)
-			chars.append((character, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)))
+			chars.append((character, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1), string))
 	finally:
 		text.close()
 	return chars
