@@ -10,7 +10,7 @@
 // second file; pdf.js still draws in small slices, so the page stays responsive.
 import * as pdfjs from "pdfjs-dist/build/pdf.mjs";
 import "pdfjs-dist/build/pdf.worker.mjs";
-import { normalizeTurn, pdfRotation, turnedPage } from "./turn.js";
+import { normalizeTurn, pdfRotation, toPaper, turnedPage } from "./turn.js";
 
 // Pixels per point of the motion picture, and the most pixels one side of any canvas may have (browsers refuse more).
 export const MOTION_PX_PER_PT = 3;
@@ -34,6 +34,15 @@ export function sourceRect(region, width, height, imageWidth, imageHeight) {
 	const kx = imageWidth / width;
 	const ky = imageHeight / height;
 	return { sx: region.x0 * kx, sy: region.y0 * ky, sw: (region.x1 - region.x0) * kx, sh: (region.y1 - region.y0) * ky };
+}
+
+/** The canvas transform `[a, b, c, d, e, f]` that draws a point of the page (`paper`, `{width, height}`) on a canvas of
+ * the page turned by `turn`, whose top-left is the turned page's point (`x0`, `y0`), at `scale` pixels per point. */
+export function turnedCanvasTransform(turn, paper, x0, y0, scale) {
+	const { width, height } = paper;
+	const [a, b, c, d, e, f] =
+		turn === 90 ? [0, 1, -1, 0, height, 0] : turn === 180 ? [-1, 0, 0, -1, width, height] : turn === 270 ? [0, -1, 1, 0, 0, width] : [1, 0, 0, 1, 0, 0];
+	return [a * scale, b * scale, c * scale, d * scale, (e - x0) * scale, (f - y0) * scale];
 }
 
 /** The pdf.js viewport scale that draws a PDF page `pdfWidth` points wide at `pxPerPt` pixels per point of the record's
@@ -125,34 +134,47 @@ function loadImage(url) {
 }
 
 // The importer's pictures, for a view with no PDF: the motion PNG is the motion picture, and the sharp picture is drawn
-// from the SVG (in the page's points), or from the PNG when there is no SVG. The record's page size is the page.
+// from the SVG (in the page's points), or from the PNG when there is no SVG. The record's page size is the page. Both
+// pictures are of the page as it is, so they are drawn turned by the view's turn, as the PDF is.
 async function openPictures(view) {
 	const png = await loadImage(view.drawing_png);
+	const turn = normalizeTurn(view.turn);
 	const width = view.page_width || png.naturalWidth;
 	const height = view.page_height || png.naturalHeight;
-	const motion = canvasOf(png.naturalWidth, png.naturalHeight);
-	motion.getContext("2d").drawImage(png, 0, 0);
+	const shown = turnedPage(turn, { width, height });
+	const pngSize = { width: png.naturalWidth, height: png.naturalHeight };
+	const pngShown = turnedPage(turn, pngSize);
+	const motion = canvasOf(pngShown.width, pngShown.height);
+	const motionContext = motion.getContext("2d");
+	motionContext.setTransform(...turnedCanvasTransform(turn, pngSize, 0, 0, 1));
+	motionContext.drawImage(png, 0, 0);
 	// The SVG is read once, when it is first needed; a failure falls back to the PNG.
 	let sharpSource = null;
 	const sharpPicture = () =>
 		(sharpSource ??= view.drawing_svg
 			? loadImage(view.drawing_svg).then(
 					(svg) => ({ image: svg, width, height }),
-					() => ({ image: png, width: png.naturalWidth, height: png.naturalHeight })
+					() => ({ image: png, ...pngSize })
 				)
-			: Promise.resolve({ image: png, width: png.naturalWidth, height: png.naturalHeight }));
+			: Promise.resolve({ image: png, ...pngSize }));
+	const pagePoint = toPaper(turn, { width, height });
 	let destroyed = false;
 	return {
 		width,
 		height,
+		shown,
 		motion,
 		ready: Promise.resolve(),
 		sharpen(region, pxPerPt) {
 			const x0 = Math.max(0, region.x0);
 			const y0 = Math.max(0, region.y0);
-			const x1 = Math.min(width, region.x1);
-			const y1 = Math.min(height, region.y1);
+			const x1 = Math.min(shown.width, region.x1);
+			const y1 = Math.min(shown.height, region.y1);
 			const scale = pixelsPerPoint(pxPerPt, x1 - x0, y1 - y0);
+			// The same region on the page as it is, which the pictures are of.
+			const [ax, ay] = pagePoint(x0, y0);
+			const [bx, by] = pagePoint(x1, y1);
+			const onPage = { x0: Math.min(ax, bx), y0: Math.min(ay, by), x1: Math.max(ax, bx), y1: Math.max(ay, by) };
 			let cancelled = false;
 			const promise = sharpPicture().then((picture) => {
 				if (cancelled || destroyed) throw new Error("cancelled");
@@ -160,8 +182,9 @@ async function openPictures(view) {
 				const context = canvas.getContext("2d");
 				context.fillStyle = "white";
 				context.fillRect(0, 0, canvas.width, canvas.height);
-				const { sx, sy, sw, sh } = sourceRect({ x0, y0, x1, y1 }, width, height, picture.width, picture.height);
-				context.drawImage(picture.image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+				const { sx, sy, sw, sh } = sourceRect(onPage, width, height, picture.width, picture.height);
+				context.setTransform(...turnedCanvasTransform(turn, { width, height }, x0, y0, scale));
+				context.drawImage(picture.image, sx, sy, sw, sh, onPage.x0, onPage.y0, onPage.x1 - onPage.x0, onPage.y1 - onPage.y0);
 				return { canvas, x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 			});
 			return { promise, cancel: () => (cancelled = true) };
