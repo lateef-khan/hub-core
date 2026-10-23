@@ -252,6 +252,15 @@ How it works, in the order the guest meets it:
    Request and a cart that has not changed is deleted with its cart, Addresses, Contact and Customer. The job reads
    past the shoppers it keeps, so shoppers that ordered never stop it; it deletes at most 200 a run.
 
+**Before the cart: no Customer "Guest"** (`visitor_party.py`). A visitor who is not signed in is Frappe's user "Guest".
+Webshop's `get_party` asks for its party to price a part and to show the cart, and on the first visit made a shared
+Customer "Guest" with a Contact "Guest-Guest". `visitor_party.install` (a `before_request` and `before_job` hook) wraps
+`get_party` so "Guest" gets a Customer that is never saved and has no name; the prices and the empty cart a visitor sees
+do not change, and a shopper and every signed-in user get Webshop's own party. A site that made the Customer "Guest"
+before keeps it. To remove it, delete the Contact "Guest-Guest" and then the Customer "Guest" in Desk (or with
+`bench --site <site> console`: `frappe.delete_doc("Contact", "Guest-Guest")`, `frappe.delete_doc("Customer", "Guest")`,
+`frappe.db.commit()`). ERPNext refuses to delete a Customer that a saved document names; disable that one instead.
+
 Settings, on Webshop Settings (a "Guest checkout" section made on install and migrate; the box is on until someone
 unticks it): **Allow Guest Checkout**, **Guest Customer Group** (empty keeps Webshop's Default Customer Group) and
 **Guest Order Link Valid (Days)**. With the box off, or with Webshop off, a guest gets Webshop's login page.
