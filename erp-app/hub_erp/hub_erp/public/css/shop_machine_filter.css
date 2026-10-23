@@ -40,7 +40,7 @@
 .drawing-cards .dc-track:focus-visible { outline: 2px solid var(--primary, #000); outline-offset: 2px; border-radius: 1.25rem; }
 .drawing-cards .dc-track.dc-nudging { scroll-snap-type: none; scroll-behavior: auto; }
 .drawing-cards .dc-card {
-	flex: 0 0 100%; scroll-snap-align: start; display: flex; align-items: center; gap: 1rem; padding: .75rem;
+	flex: 0 0 100%; min-width: 0; scroll-snap-align: start; display: flex; align-items: center; gap: 1rem; padding: .75rem;
 	border-radius: var(--card-border-radius, 1.25rem); background: var(--gray-100, #f5f5f7); color: var(--text-color, #1d1d1f);
 	text-decoration: none;
 }
@@ -57,7 +57,7 @@
 .drawing-cards .dc-text { display: flex; flex-direction: column; min-width: 0; gap: .15rem; }
 .drawing-cards .dc-eyebrow { font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted, #6e6e73); }
 .drawing-cards .dc-name { font-size: 1.1rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drawing-cards .dc-title { font-size: .8rem; color: var(--text-muted, #6e6e73); }
+.drawing-cards .dc-title { font-size: .8rem; overflow-wrap: anywhere; color: var(--text-muted, #6e6e73); }
 .drawing-cards .dc-open {
 	align-self: flex-start; margin-top: .4rem; padding: .3rem .9rem; border-radius: 980px; background: var(--primary, #000);
 	color: #fff; font-size: .8rem; font-weight: 500;

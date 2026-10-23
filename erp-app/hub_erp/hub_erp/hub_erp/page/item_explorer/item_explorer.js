@@ -200,7 +200,9 @@ function render_drawing_control(state) {
 			state.drawingControl.push(() => state.page.remove_inner_button(label));
 		} else {
 			for (const item of control.items) {
-				state.page.add_inner_button(item.title, () => open_drawing(state, item.view), label);
+				const entry = state.page.add_inner_button(item.title, () => open_drawing(state, item.view), label);
+				// The drawing in the pane is marked in the menu.
+				if (entry && entry.toggleClass) entry.toggleClass("active", item.active).attr("aria-current", item.active ? "true" : null);
 				state.drawingControl.push(() => state.page.remove_inner_button(item.title, label));
 			}
 			if (control.hide) {
