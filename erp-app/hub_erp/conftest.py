@@ -74,6 +74,7 @@ FRAPPE_MODULES = (
 	"webshop.webshop.product_data_engine.query",
 	"webshop.webshop.shopping_cart",
 	"webshop.webshop.shopping_cart.cart",
+	"webshop.webshop.shopping_cart.product_info",
 )
 
 

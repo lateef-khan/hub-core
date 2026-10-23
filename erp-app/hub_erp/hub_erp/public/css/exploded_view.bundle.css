@@ -564,6 +564,111 @@
 		min-height: 320px;
 	}
 }
+/* The shop's drawing page of a machine (www/parts_diagram.html, js/exploded_view/shop_page.js): the viewer with a buy panel.
+   On a phone the drawing fills the screen and the panel is a bottom sheet under it, open while a callout is picked (the host
+   has ev-open): the stage gets shorter, so the viewer frames the callout in what is left. */
+.parts-diagram-title small {
+	font-size: 0.55em;
+	font-weight: 400;
+}
+.pd-drawings {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+.pd-drawing {
+	padding: 4px 12px;
+	color: var(--text-color);
+	border: 1px solid var(--border-color);
+	border-radius: 980px;
+}
+.pd-drawing.active {
+	color: var(--fg-color);
+	background: var(--primary);
+	border-color: var(--primary);
+}
+.pd-help {
+	display: none;
+	margin-bottom: 8px;
+	color: var(--text-muted);
+}
+.pd-back {
+	margin-top: 16px;
+}
+.ev-host-shop .ev-viewer {
+	--ev-height: max(560px, calc(100dvh - 260px));
+}
+.pd-line {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.pd-mrp {
+	margin-right: 4px;
+	font-weight: 400;
+}
+.pd-in-cart,
+.pd-note {
+	font-size: var(--text-md, 0.9rem);
+	color: var(--text-muted);
+}
+.pd-buy {
+	display: flex;
+	gap: 8px;
+}
+.pd-qty {
+	width: 72px;
+}
+.pd-buy .pd-add {
+	flex: 1;
+}
+.pd-actions > .btn,
+.pd-sign-in {
+	width: 100%;
+}
+@media (max-width: 760px) {
+	.pd-help {
+		display: block;
+	}
+	.ev-host-shop .ev-viewer {
+		height: calc(100dvh - 150px);
+		min-height: 420px;
+	}
+	.ev-host-shop .ev-main {
+		flex: 1;
+		height: auto;
+		min-height: 0;
+	}
+	.ev-host-shop .ev-side {
+		flex: none;
+		min-height: 0;
+		max-height: 0;
+		padding: 0 20px;
+		overflow: hidden;
+		border-width: 0;
+		border-radius: 20px 20px 0 0;
+		box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.12);
+		transition: max-height 0.3s ease, padding 0.3s ease;
+	}
+	/* The sheet's grip. */
+	.ev-host-shop .ev-side::before {
+		content: "";
+		flex: none;
+		align-self: center;
+		width: 40px;
+		height: 4px;
+		margin: -8px 0 -4px;
+		background: var(--border-color);
+		border-radius: 2px;
+	}
+	.ev-host-shop.ev-open .ev-side {
+		max-height: 50dvh;
+		padding: 20px;
+		overflow: auto;
+		border-width: 1px;
+	}
+}
 @media (prefers-reduced-motion: reduce) {
 	.ev-leader,
 	.ev-ring,
@@ -571,7 +676,8 @@
 		animation: none;
 	}
 	.ev-veil,
-	.ev-hit {
+	.ev-hit,
+	.ev-host-shop .ev-side {
 		transition: none;
 	}
 }

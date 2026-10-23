@@ -26,7 +26,12 @@ const HIT_PAD = 2.2;
  *   page is turned to stand upright: the viewer draws it turned, with the hotspots, leader lines and clicks turned to match,
  *   while the hotspots stay in the page's own space;
  * - `partInfo(itemCodes)`: a promise of the answer of `get_part_info` for the codes (price and stock);
- * - `itemUrl(itemCode)`: the address of a part's page (default: Desk's Item form);
+ * - `itemUrl(itemCode)`: the address of a part's page (default: Desk's Item form); with no address the panel has no button
+ *   to it;
+ * - `openLabel`: the label of the panel's button to the first part's page (default "Open the Item");
+ * - `lineView(line)`: the block of one BOM line in the panel, in place of the Desk one (code, quantity, price, stock):
+ *   `{node, show(info)}`. `show` is called with the line's entry of the `partInfo` answer (undefined when the call failed);
+ * - `source`: the last line of the panel when no callout is selected (default "Drawing … · BOM …");
  * - `callout`: a callout number to fly to once the drawing is up;
  * - `onSelect(callout|null)`: called when the selection changes;
  * - `lineAction`: a button under each BOM line of the panel, `{label, doneLabel, isDone(line), run(line)}`. `run` is called
@@ -306,7 +311,7 @@ export function mountViewer(host, options) {
 			h("div", { class: "ev-name" }, t("Find a spare part")),
 			h("div", { class: "ev-desc" }, t("Click a number on the drawing, or search by callout number, part code or name.")),
 			counted && h("div", { class: "ev-note" }, counted),
-			h("div", { class: "ev-source" }, t("Drawing {0} · BOM {1}", view.title || view.name, view.bom || "–"))
+			h("div", { class: "ev-source" }, options.source ?? t("Drawing {0} · BOM {1}", view.title || view.name, view.bom || "–"))
 		);
 	}
 
@@ -343,7 +348,7 @@ export function mountViewer(host, options) {
 			h(
 				"div",
 				{ class: "ev-actions" },
-				lines.length > 0 && h("a", { class: "btn btn-primary btn-sm", href: itemUrl(lines[0].item_code) }, t("Open the Item")),
+				lines.length > 0 && itemUrl(lines[0].item_code) && h("a", { class: "btn btn-primary btn-sm", href: itemUrl(lines[0].item_code) }, options.openLabel || t("Open the Item")),
 				h("button", { type: "button", class: "btn btn-default btn-sm", onclick: () => select(null) }, t("Whole drawing"))
 			)
 		);
@@ -355,6 +360,7 @@ export function mountViewer(host, options) {
 	// for a callout the user has left is dropped.
 	function fillSheet(sheet, lines) {
 		const ticket = ++infoRequest;
+		if (options.lineView) return fillOwnSheet(sheet, lines, ticket);
 		const blocks = lines.map((line, i) => {
 			const live = h("span", { class: "indicator-pill gray ev-live" }, h("span", { class: "ev-spinner", "aria-hidden": "true" }), t("Loading"));
 			const price = h("span", {}, "…");
@@ -385,6 +391,19 @@ export function mountViewer(host, options) {
 		Promise.resolve(options.partInfo?.(codes)).then(
 			(answer) => ticket === infoRequest && blocks.forEach((entry) => done(entry, answer?.[entry.line.item_code])),
 			() => ticket === infoRequest && blocks.forEach((entry) => done(entry, null))
+		);
+	}
+
+	// The same with the caller's block for each line (`lineView`).
+	function fillOwnSheet(sheet, lines, ticket) {
+		const views = lines.map((line) => options.lineView(line));
+		sheet.replaceChildren(
+			...lines.map((line, i) => h("div", { class: "ev-line" }, i > 0 && h("div", { class: "ev-line-name" }, line.item_name || line.item_code), views[i].node))
+		);
+		const codes = lines.map((line) => line.item_code);
+		Promise.resolve(options.partInfo?.(codes)).then(
+			(answer) => ticket === infoRequest && views.forEach((view, i) => view.show(answer?.[lines[i].item_code])),
+			() => ticket === infoRequest && views.forEach((view) => view.show(undefined))
 		);
 	}
 

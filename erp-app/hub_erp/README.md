@@ -427,7 +427,8 @@ order of `shop/search.py`).
   when the answer is `enabled: true` does it draw the box, make the search box filter the list in place, write
   "1-24 of N parts" and add a button that opens the filter on a phone (Webshop hides the filters under 768 px and
   draws no button). On a part's page it adds "Fits N machines" (`get_machines_for_part` answers none when the filter
-  is off). It adds to Webshop's `ProductView` and changes none of Webshop's files, and
+  is off). With machines picked, it also puts the drawing cards above the list, and on a part's page the "See it on the
+  drawing" links (`public/js/shop_drawing_cards.js`; see "Parts diagrams in the shop"). It adds to Webshop's `ProductView` and changes none of Webshop's files, and
   it uses the theme's CSS variables, so it changes no theme file.
 - **Webshop updates.** The script changes four `ProductView` methods (`make`, `get_query_filters`,
   `change_route_with_filters`, `add_paging_section`), replaces `webshop.ProductSearch` and wraps `frappe.call` for the
@@ -865,8 +866,8 @@ not installed. On a test site (`erp-app/test-site/test-site.sh`): `bench --site 
 ## Exploded View
 
 A parts drawing of a machine, with a hotspot at each numbered callout. The viewer (see "The viewer" below) lets a person
-click a callout and see the parts it names. The record, the join, the importer, the Desk viewer and the hotspot editor are here;
-there is no page on the website yet. The module is **Hub ERP**.
+click a callout and see the parts it names. The record, the join, the importer, the Desk viewer, the hotspot editor and the
+shop's drawing page (see "Parts diagrams in the shop" below) are here. The module is **Hub ERP**.
 
 **Exploded View.** Named by its `title` (unique, for example `GT85-YT101`).
 
@@ -874,6 +875,7 @@ there is no page on the website yet. The module is **Hub ERP**.
 | --- | --- |
 | `item` | The machine (an Item) |
 | `bom` | The BOM whose lines the callouts name. Empty: the Item's default BOM (ERPNext's `get_default_bom`). It must be a BOM of `item` and not cancelled |
+| `show_in_shop` | **Show in shop**, off by default: the shop shows the drawing to every visitor (see "Parts diagrams in the shop"). Tick it once the hotspots are checked |
 | `drawing` | The source PDF (Attach) |
 | `drawing_svg`, `drawing_png` | The drawing for the web and the motion picture, made by the import (read only; see "Import from PDF") |
 | `import_status`, `import_report` | The state and the report of the last import (read only) |
@@ -905,7 +907,8 @@ The job reads page 1 of the PDF and writes, on the record:
 | `hotspots` | One row for each callout: the box, `anchors` (the leader line ends), the suggested number, `source`, `ocr_text`, and `checked` off |
 | `import_report` | The counts, and what to look at (below) |
 
-The SVG and the PNG are private files of the record. A viewer for guests will have to serve them through its own call.
+The SVG and the PNG are private files of the record. The shop's drawing page serves the PDF and the PNG of a drawing it shows
+through its own call (`shop.drawing_file`).
 
 The import reads the PDF only when the user can read every File row with its URL. Frappe gives the same private URL to
 the same bytes uploaded twice, so a PDF that is also attached to a record the user cannot read is refused: the status
@@ -1011,8 +1014,8 @@ the view and its BOM.
 numbers no hotspot has. The editor uses it to tell a number the BOM has from one it lacks, and to list the BOM numbers with no callout.
 
 **Rights.** System Manager, Item Manager and Manufacturing Manager create, change and delete. Stock Manager, Stock
-User, Manufacturing User, Sales User and Purchase User read. Track Changes is on. There is no guest call: the
-shop page that will show views to guests is a later part.
+User, Manufacturing User, Sales User and Purchase User read. Track Changes is on. The only guest calls are the shop's
+(`exploded_view/shop.py`), and they answer only drawings with "Show in shop".
 
 **Item form.** The Item's "Connections" lists its Drawings (`override_doctype_dashboards` in `hooks.py`), with a count
 and a New button that fills the Item.
@@ -1097,7 +1100,9 @@ private file works.
 **Mounting it elsewhere.** `frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"])`, then
 `hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale, edit})`, where `view` is the answer of
 `get_view`, `partInfo(itemCodes)` a promise of `get_part_info`'s answer, and `edit` the hotspot editor (see above). It returns `select(callout)`, `reset()`, `setHotspots(rows, keep)`, `camera()`,
-`refreshActions()`, `whenReady` and `destroy()`. The option `onSelect(callout|null)` says when the selection changes. The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the panel; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The buttons are Desk's own (`btn btn-default`, `btn btn-primary`)
+`refreshActions()`, `whenReady` and `destroy()`. The option `onSelect(callout|null)` says when the selection changes. The shop's
+page also gives `lineView(line)` (its own block for each BOM line: `{node, show(info)}`), `openLabel` (the label of the button to the
+first part's page; with no `itemUrl` address there is no button) and `source` (the panel's last line when nothing is picked). The option `lineAction` (`{label, doneLabel, isDone(line), run(line)}`) puts a button under each BOM line of the panel; the Item Explorer's Drawing pane uses it for "Add to Picked", and `refreshActions()` repaints the buttons after what `isDone` reads has changed. The buttons are Desk's own (`btn btn-default`, `btn btn-primary`)
 and the stock is Desk's `indicator-pill` (`In stock: <qty>`, `Out of stock`). The rest of the style takes every colour, radius
 and shadow from the site's theme variables (`--primary`, `--fg-color`, `--border-color`, `--text-muted`, and Frappe 16's
 `--radius-sm`, `--radius`, `--radius-lg`), so a theme restyles it.
@@ -1110,7 +1115,71 @@ The importer's ready-made PNG or SVG (`drawing.js`) is meant to remove that wait
 
 **Known limits.** The red stamp's Chinese text on the GT85-YT101 drawing is not drawn: pdf.js needs its character maps for it
 (`cMapUrl`), which the bundle does not carry. The highlight is the callout and its leader end, not the part's outline (the PDF has no
-part shapes). The shop page `/parts-diagram/<view>` is a later part.
+part shapes).
+
+### Parts diagrams in the shop (`exploded_view/shop.py`)
+
+A customer opens a machine's drawing in the shop, picks a number and buys the part. Every visitor sees it, guests too.
+
+**Which drawings show.** A drawing shows only when both say yes:
+
+- **Show in shop** is ticked on the Exploded View. Staff tick it once the hotspots are checked. It is off by default.
+- Its machine (`item`) is one the shop's **machine filter** lists: Shop Machine Filter Settings, else the company app's
+  `hub_erp_shop_machine_filter` hook (see "Machine filter"). That is a default, active, submitted BOM and the filter's
+  conditions. So the filter decides which machines may have a drawing in the shop, and the box decides which drawings are ready.
+  A drawing of a machine the filter leaves out never shows, even when ticked. With no machine filter, no drawing shows.
+
+The site must also name the callout field (Exploded View Settings), and the drawing needs its PDF. There is no second set of settings.
+
+**Where customers find it.**
+
+| Where | What |
+| --- | --- |
+| Above the product list, with machines picked in the machine filter | A card for each picked machine that has a drawing: the drawing's picture, "Parts diagram", the machine's name and "Open the drawing". One machine is one card. Two or more are a carousel, one card at a time: swipe on a phone, or the ‹ › buttons and the dots. The first time in a visit the row becomes a carousel (a second machine with a drawing is picked), it scrolls half a card to the left and back, once, in 0.6 s. Not with "reduce motion" on. A machine with no drawing has no card |
+| A part's page, "Fits N machines" | "See it on the drawing (37)" beside each machine whose drawing shows the part. It opens the drawing at the part's first callout |
+
+**The page** is `/parts-diagram/<machine>` (`www/parts_diagram.py` and `.html`, `website_route_rules` in `hooks.py`). Add
+`?drawing=<Exploded View>` for one of several drawings of a machine: the page then lists them all, and with no `drawing` it opens
+the first by title. `#<callout>` flies to a callout, and every pick writes it. So back, a shared link and guest checkout's reload
+come back to the same part. A machine with no drawing in the shop is "not found". The breadcrumb is Home › All Products ›
+the machine (the list with the machine ticked), and "All parts for this machine" goes there too.
+
+The page is the viewer (`parts_diagram.bundle.js`, `public/js/exploded_view/shop_page.js`) with a buy panel in place of the Desk
+one. On a phone the drawing fills the screen. A picked number opens the panel as a bottom sheet under the drawing, and the
+drawing gets shorter and keeps the callout in view. "Whole drawing" closes the sheet.
+
+**The buy panel** follows Webshop's own rules (`public/js/exploded_view/shop_panel.js`), so it never sells what the part's page would not:
+
+| Case | The panel shows |
+| --- | --- |
+| In stock, priced | The price, "In stock" (with the count when Webshop shows counts), a quantity and **Add to cart** |
+| Out of stock | "Out of stock", and the button is off. With "Allow items not in stock" in Webshop Settings, Add to cart shows |
+| On backorder | "Available on backorder". Add to cart only with "Allow items not in stock" |
+| No price | "Price on request" and "Ask us about this part" (`/contact`). No Add to cart |
+| Price hidden for guests | "Sign in to see the price", a link to the sign-in page and back |
+| Not sold online (no published Website Item) | "Not sold online" and "Ask us about this part". The name and code still show |
+| One callout, many parts | One block for each BOM line, each with its own price, stock and button |
+
+The price and stock are Webshop's own `get_product_info_for_website`, so the shop's price list, Pricing Rules, "Hide Price for
+Guest" and the website warehouse apply. Add to cart is Webshop's own `update_cart`. It sets the part's quantity in the cart,
+so the panel asks for what is in the cart plus the quantity picked, and shows "In your cart: N". A guest's first Add to cart
+starts guest checkout and reloads the page (see "Guest checkout"). The address keeps the callout, so the drawing comes back at it
+and the part is added. A signed-in customer adds in place: "Added to your cart · View cart".
+
+**Guest calls** (`allow_guest`). They read with no permission test, and they answer only drawings that show:
+
+| Call | Answers |
+| --- | --- |
+| `shop_drawings(machines)` | The cards: for each picked machine (at most 100) with a drawing, its name, the first drawing's title, picture and page address |
+| `shop_drawings_for_part(item_code)` | The part-page links: `{machine: {title, callouts, url}}`. Nothing for a part that is not published |
+| `part_offers(item_codes)` | The panel: Webshop's price and stock for at most 20 published parts, and the Webshop Settings the panel follows |
+| `drawing_file(view, kind)` | The PDF (`kind` "pdf") or the picture ("png") of a drawing that shows. Only the File attached to that Exploded View with that address is sent, so a private file of another record never is |
+
+The page itself carries the view (`shop_view`): the drawing's size, the callouts that name a part, and for each BOM line only
+`item_code`, `item_name`, `qty`, `uom` and `route` (its shop page). The BOM's name and the private file addresses are not in it.
+
+**Known limits.** The page downloads the drawing's PDF on every visit (no cache header), and the card's picture is the import's
+3600-pixel PNG, shown small. A machine with several drawings has one card, for its first drawing by title.
 
 ## Purchasing settings
 

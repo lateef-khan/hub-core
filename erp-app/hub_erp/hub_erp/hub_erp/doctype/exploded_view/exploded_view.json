@@ -9,6 +9,7 @@
   "column_break_machine",
   "item",
   "bom",
+  "show_in_shop",
   "section_drawing",
   "drawing",
   "column_break_page",
@@ -59,6 +60,15 @@
    "in_list_view": 1,
    "label": "BOM",
    "options": "BOM"
+  },
+  {
+   "default": "0",
+   "description": "Show the drawing on the shop's parts diagram page of its machine, to every visitor. Tick it once the hotspots are checked. The machine must also be one the shop's machine filter lists.",
+   "fieldname": "show_in_shop",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Show in shop"
   },
   {
    "fieldname": "section_drawing",
@@ -173,7 +183,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-22 09:00:00.000000",
+ "modified": "2026-10-23 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Exploded View",

@@ -170,10 +170,16 @@ def drawings_for_part(item_code: str) -> list[dict]:
 		fields=["name", "title", "item", "bom"],
 		order_by="title asc",
 	)
+	return drawings_showing(item_code, views, field)
+
+
+def drawings_showing(item_code: str, views: list[dict], field: str) -> list[dict]:
+	"""Which of `views` (`{"name", "title", "item", "bom"}`) show `item_code`, as `drawings_for_part` answers, with each
+	view's `item`. `field` is the callout number's BOM Item field. The shop (`shop.py`) gives the views it may show."""
 	boms = view_boms(views)
 	if not boms:
 		return []
-	titles = {view["name"]: view["title"] for view in views}
+	by_name = {view["name"]: view for view in views}
 	lines = frappe.get_all(
 		BOM_ITEM,
 		filters={
@@ -210,5 +216,6 @@ def drawings_for_part(item_code: str) -> list[dict]:
 	for name, numbers in wanted.items():
 		callouts = [number for number in numbers if (name, number) in drawn]
 		if callouts:
-			found.append({"view": name, "title": titles[name], "callouts": callouts})
+			view = by_name[name]
+			found.append({"view": name, "title": view["title"], "item": view["item"], "callouts": callouts})
 	return found

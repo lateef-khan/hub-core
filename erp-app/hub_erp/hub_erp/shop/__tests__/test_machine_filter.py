@@ -200,6 +200,16 @@ def test_the_chips_ask_for_at_most_a_hundred_machines(spirit):
 	assert item.name.isin.call_args.args[0] == [f"M-{n}" for n in range(100)]
 
 
+def test_the_machines_in_scope_are_the_codes_the_tree_lists_with_their_names(spirit):
+	item = mock.MagicMock()
+	with mock.patch.object(
+		module, "_machines", return_value=(item, Query([{"value": "563822", "label": "F63 Treadmill"}]))
+	):
+		found = module.machines_in_scope(spirit, ["563822", "TEST-RIG", "563822", ""])
+	assert found == {"563822": "F63 Treadmill"}
+	assert item.name.isin.call_args.args[0] == ["563822", "TEST-RIG"]
+
+
 def test_the_fits_list_of_a_part_that_is_not_published_is_empty(spirit):
 	with mock.patch.object(module.frappe.db, "exists", return_value=False):
 		assert module.get_machines_for_part("P-1") == {"total": 0, "nodes": [], "has_more": False}

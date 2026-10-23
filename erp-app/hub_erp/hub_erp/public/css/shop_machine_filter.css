@@ -1,5 +1,6 @@
 /* License: MIT */
-/* The shop's machine filter (js/shop_machine_filter.js). Colours and radii come from the theme's variables. */
+/* The shop's machine filter (js/shop_machine_filter.js) and the drawing cards above the list (js/shop_drawing_cards.js).
+   Colours and radii come from the theme's variables. */
 .machine-filter .mf-group { border-bottom: 1px solid var(--border-color, #e8e8ed); }
 .machine-filter .mf-toggle {
 	display: flex; align-items: center; gap: .5rem; width: 100%; padding: .55rem 0; border: 0; background: none;
@@ -27,3 +28,43 @@
 .mf-fits summary { cursor: pointer; font-weight: 500; }
 .mf-fits ul { list-style: none; padding-left: 0; margin: .5rem 0; max-height: 18rem; overflow: auto; }
 .mf-fits li { padding: .2rem 0; }
+.mf-fits .mf-drawing { margin-left: .35rem; font-size: .85rem; white-space: nowrap; }
+
+/* The drawing cards: one card, or a carousel of one card at a time that scrolls sideways and snaps to each card. */
+.drawing-cards { margin: 1rem 0 1.25rem; }
+.drawing-cards .dc-track {
+	display: flex; gap: .75rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+	scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.drawing-cards .dc-track::-webkit-scrollbar { display: none; }
+.drawing-cards .dc-track:focus-visible { outline: 2px solid var(--primary, #000); outline-offset: 2px; border-radius: 1.25rem; }
+.drawing-cards .dc-track.dc-nudging { scroll-snap-type: none; scroll-behavior: auto; }
+.drawing-cards .dc-card {
+	flex: 0 0 100%; scroll-snap-align: start; display: flex; align-items: center; gap: 1rem; padding: .75rem;
+	border-radius: var(--card-border-radius, 1.25rem); background: var(--gray-100, #f5f5f7); color: var(--text-color, #1d1d1f);
+	text-decoration: none;
+}
+.drawing-cards .dc-card:hover { text-decoration: none; background: var(--gray-200, #ededf0); }
+.drawing-cards .dc-picture {
+	flex: none; width: 8.5rem; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .75rem; background: #fff;
+	border: 1px solid var(--border-color, #e8e8ed);
+}
+.drawing-cards .dc-text { display: flex; flex-direction: column; min-width: 0; gap: .15rem; }
+.drawing-cards .dc-eyebrow { font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted, #6e6e73); }
+.drawing-cards .dc-name { font-size: 1.1rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawing-cards .dc-title { font-size: .8rem; color: var(--text-muted, #6e6e73); }
+.drawing-cards .dc-open {
+	align-self: flex-start; margin-top: .4rem; padding: .3rem .9rem; border-radius: 980px; background: var(--primary, #000);
+	color: #fff; font-size: .8rem; font-weight: 500;
+}
+.drawing-cards .dc-controls { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-top: .6rem; }
+.drawing-cards .dc-prev, .drawing-cards .dc-next {
+	width: 2rem; height: 2rem; border: 1px solid var(--border-color, #e8e8ed); border-radius: 50%; background: var(--fg-color, #fff);
+	color: var(--text-color, #1d1d1f); font-size: 1.2rem; line-height: 1;
+}
+.drawing-cards .dc-prev:disabled, .drawing-cards .dc-next:disabled { opacity: .35; }
+.drawing-cards .dc-dots { display: flex; gap: .4rem; }
+.drawing-cards .dc-dot { width: .5rem; height: .5rem; padding: 0; border: 0; border-radius: 50%; background: var(--gray-400, #c7c7cc); }
+.drawing-cards .dc-dot[aria-current="true"] { background: var(--primary, #000); }
+@media (prefers-reduced-motion: reduce) { .drawing-cards .dc-track { scroll-behavior: auto; } }
+.drawing-cards.hidden { display: none; }

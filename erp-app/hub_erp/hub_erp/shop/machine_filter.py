@@ -185,6 +185,24 @@ def get_machine_names(codes):
 	)
 
 
+def machines_in_scope(setup, codes: list[str]) -> dict[str, str]:
+	"""Which of these Item codes are machines the tree lists (a default BOM, and the app's filters), with their names:
+	`{code: item_name}`. The shop's parts diagrams (exploded_view/shop.py) show a drawing only of such a machine."""
+	codes = [str(code) for code in dict.fromkeys(codes) if code]
+	item, rows = _machines(setup)
+	found = {}
+	for start in range(0, len(codes), CHUNK):
+		chunk = codes[start : start + CHUNK]
+		for row in (
+			rows.where(item.name.isin(chunk))
+			.select(item.name.as_("value"), item.item_name.as_("label"))
+			.distinct()
+			.run(as_dict=True)
+		):
+			found[row["value"]] = row["label"]
+	return found
+
+
 def parts_fitting(setup, machines: list[str]) -> list[str]:
 	"""The Item codes on the default, active BOM of any of the machines that pass the app's filters. A code of an
 	Item the filters leave out (a brand not in the list) has no parts here, so a pick written in the address
