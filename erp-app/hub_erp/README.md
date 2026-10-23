@@ -37,7 +37,7 @@ copies it from a files-only image at build time.
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `typed_attachments/` | A kind and a language for any attached file: the Custom Fields `document_type` and `file_language` on Frappe's File, the DocType `File Document Type` (the list of kinds, in `hub_erp/`), and `public/js/typed_attachments.js`, which asks for both before a form's sidebar attaches a file (see "Typed attachments") |
-| `item_explorer/` | The Desk page "Item Explorer" (a Vue grid in `public/js/item_explorer/`) and the whitelisted calls `get_page`, `get_columns`, `get_children`, `search_boms` and `previous_bom`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a compare of two BOMs, a site limit on the rows of a call and money columns a company adds (Item Explorer Settings), and a filter box under the heading of Item, Item Name and the text fields of BOM Item (see "Item Explorer") |
+| `item_explorer/` | The Desk page "Item Explorer" (a Vue grid in `public/js/item_explorer/`) and the whitelisted calls `get_page`, `get_columns`, `get_children`, `get_files`, `search_boms` and `previous_bom`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a compare of two BOMs, a site limit on the rows of a call and money columns a company adds (Item Explorer Settings), and a filter box under the heading of Item, Item Name and the text fields of BOM Item (see "Item Explorer") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
@@ -745,12 +745,34 @@ Brand, then:
 | On Order | Ordered from suppliers, not yet received | Bin `ordered_qty`: submitted Purchase Orders; drafts and Material Requests are not counted |
 
 All are summed over the warehouse and the warehouses under it. **Attachments** shows the files attached to the Item, and
-its image when it is not one of them, the way a Monday CRM File column does: a small picture for each image (the small
-version the File has, else the file) and a small icon with the extension for any other file, up to three, then `+N` for the
-rest. A click on one opens the file. The server sends the first three files of each row (`attachments`: `url`, `name`,
-`image`, `src`) and how many there are in all (`attachment_count`). A row has no Status, Alternatives or BOM column: a
+its image when it is not one of them, the way a Monday CRM File column does: a small picture for each image and a small
+icon with the extension for any other file, up to three, then `+N` for the rest. The small picture is the File's
+`thumbnail_url`, made when the picture is attached (see "Item picture thumbnails"); a picture that has none yet shows the
+icon, and the grid never loads the full picture. A click on a picture, another file or `+N` opens a viewer over the page
+(`FileViewer.vue`) with arrows (and the left and right keys) through all the Item's files, Escape to close; pictures show
+large, other files show the name with Open and Download. The viewer opens on the row's files at once and swaps in the whole
+list from the whitelisted call `get_files(item_code)`, which needs read permission on the Item. The server sends the first
+three files of each row (`attachments`: `url`, `name`, `image`, `src`) and how many there are in all (`attachment_count`). A row has no Status, Alternatives or BOM column: a
 machine row carries a **BOM** mark and an alternative an **Alt** mark in the Item column, and an arrow opens a row that
 has a sub-BOM or alternatives.
+
+### Item picture thumbnails
+
+`item_explorer/thumbnails.py`. The File hook `after_insert` queues a background job (short queue, after the commit, so an
+upload never waits) for a raster picture (not SVG) attached to an Item, including the Item's own image. The job reads the
+bytes, shrinks them to fit 128 px (JPEG, or PNG when the picture has see-through parts), writes `public/files/<hash>_small.jpg`
+and sets `File.thumbnail_url`, as Frappe's own `File.make_thumbnail` does. Frappe deletes the small file with the File.
+
+- **S3.** Frappe's `make_thumbnail` cannot read a `/s3/` picture, so the job reads the bytes with the S3 app's
+  `S3Client().download_as_stream`. It does not use `File.get_content`, which turns bytes that decode as text into a string.
+- **Where the small file lives.** On the site's public files folder, not in S3: `/files/...` is served by the web server with no
+  redirect and no presigned link, which is the point of a grid thumbnail. The site's volume must be shared by the web and
+  worker containers (it is in frappe_docker).
+- **Private pictures.** Frappe serves `/private/files/` only for a File with that exact `file_url`, so a small version cannot
+  live there. It lives in the public folder under a hash of the File's id, which cannot be guessed. That is the one place a
+  private picture shows, at 128 px.
+- `make_thumbnail(file_name, force=False)` is plain, so a script can call it for pictures that were attached before.
+  Nothing in the app does that on its own.
 
 The BOM Item fields **Rate** and **Amount** have no column in the generic grid: a BOM line's rate is not a part's price.
 A company that wants prices adds money columns.

@@ -172,13 +172,19 @@
 											target="_blank"
 											rel="noopener"
 											:title="file.name"
+											@click.prevent="openFiles(entries[item.index].row, file.url)"
 										>
-											<img v-if="file.image" class="pe-thumb" :src="file.src" :alt="file.name" loading="lazy" />
+											<img v-if="file.image && file.src" class="pe-thumb" :src="file.src" :alt="file.name" loading="lazy" />
 											<span v-else class="pe-file-icon">{{ extensionOf(file.name) }}</span>
 										</a>
-										<span v-if="moreCount(entries[item.index].row)" class="pe-more text-muted">
+										<button
+											v-if="moreCount(entries[item.index].row)"
+											class="pe-more"
+											:title="__('Show all files')"
+											@click="openFiles(entries[item.index].row)"
+										>
 											+{{ moreCount(entries[item.index].row) }}
-										</span>
+										</button>
 									</span>
 									<a
 										v-else-if="cell.column.columnDef.meta.fieldtype === 'Link' && cell.getValue()"
@@ -197,6 +203,15 @@
 			</div>
 		</div>
 		<PickedTray v-if="store.picks.size && !store.trayHidden" :store="store" />
+		<FileViewer
+			v-if="viewer"
+			:item-code="viewer.itemCode"
+			:files="viewer.files"
+			:index="viewer.index"
+			:loading="viewer.loading"
+			@close="closeViewer"
+			@step="stepViewer"
+		/>
 	</div>
 </template>
 
@@ -213,6 +228,7 @@ import {
 	tableFeatures,
 	useTable,
 } from "@tanstack/vue-table";
+import FileViewer from "./FileViewer.vue";
 import PickedTray from "./PickedTray.vue";
 import { extensionOf, moreCount } from "./attachments.js";
 import { FILTER_DELAY_MS, cleanTexts, debounce, lineOnlyLabels } from "./column_filters.js";
@@ -223,6 +239,7 @@ import { applySelection, selectionOf } from "./picks.js";
 import { needsNextPage, nextPageParam } from "./paging.js";
 import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey, sortArgs } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
+import { openState, stepIndex, withFiles } from "./viewer.js";
 
 // `store` is shared with the Desk page: its filter controls write `filters` and the Rows per call dialog writes
 // `pageSize`; the grid writes back `maxPageLength` (the site's limit) for the dialog. The picks (a Map by item code)
@@ -268,6 +285,35 @@ const columnDefs = computed(() => [
 		meta: column,
 	})),
 ]);
+
+// The file viewer a click on a small picture or on "+N" opens (viewer.js), or null. It shows the row's few files at once
+// and the Item's whole list when the server answers.
+const viewer = ref(null);
+
+let viewerOpenings = 0;
+
+async function openFiles(row, url = "") {
+	const opening = ++viewerOpenings;
+	viewer.value = openState(row, url);
+	let files = [];
+	try {
+		files = await frappe.xcall(`${API}.get_files`, { item_code: row.item_code });
+	} catch {
+		// The row's few files stay on show.
+	}
+	// Not if the user closed it, or opened another one, meanwhile.
+	if (viewer.value && opening === viewerOpenings) viewer.value = withFiles(viewer.value, files);
+}
+
+function closeViewer() {
+	viewerOpenings++;
+	viewer.value = null;
+}
+
+function stepViewer(step) {
+	const state = viewer.value;
+	if (state) viewer.value = { ...state, index: stepIndex(state.index, state.files.length, step), wantsMore: false };
+}
 
 // What the user typed under the headings (`typed`), and what has been sent on (`store.columnFilters`, a moment after the
 // last key). The filters of a call are the page's controls and those texts.
@@ -704,6 +750,19 @@ defineExpose({ query });
 	background: var(--control-bg);
 	border: 1px solid var(--border-color);
 	border-radius: 4px;
+}
+.pe-more {
+	flex: none;
+	padding: 0 2px;
+	border: 0;
+	background: transparent;
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+	cursor: pointer;
+}
+.pe-more:hover {
+	color: var(--text-color);
+	text-decoration: underline;
 }
 .pe-sortable {
 	cursor: pointer;

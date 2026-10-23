@@ -1,0 +1,139 @@
+# License: MIT
+
+import io
+from types import SimpleNamespace
+from unittest import mock
+
+import pytest
+from PIL import Image
+
+from hub_erp.item_explorer import thumbnails as module
+
+
+def picture(width, height, mode="RGB", fmt="PNG") -> bytes:
+	out = io.BytesIO()
+	Image.new(mode, (width, height), "red").save(out, fmt)
+	return out.getvalue()
+
+
+def attached_file(**values):
+	return SimpleNamespace(
+		**{
+			"name": "f1",
+			"is_folder": 0,
+			"attached_to_doctype": "Item",
+			"attached_to_name": "BOLT",
+			"file_name": "bolt.png",
+			"file_url": "/s3/public/bolt.png",
+			"thumbnail_url": None,
+			"db_set": mock.Mock(),
+			**values,
+		}
+	)
+
+
+def test_a_wide_picture_is_shrunk_to_fit_128_pixels_and_keeps_its_shape():
+	data, extension = module.shrink(picture(1000, 500))
+	assert extension == ".jpg"
+	assert Image.open(io.BytesIO(data)).size == (128, 64)
+
+
+def test_a_small_picture_is_not_made_bigger():
+	data, _ = module.shrink(picture(40, 30))
+	assert Image.open(io.BytesIO(data)).size == (40, 30)
+
+
+def test_a_picture_with_see_through_parts_stays_a_png():
+	data, extension = module.shrink(picture(300, 300, mode="RGBA"))
+	assert extension == ".png"
+	assert Image.open(io.BytesIO(data)).format == "PNG"
+
+
+def test_bytes_that_are_not_a_picture_give_nothing():
+	assert module.shrink(b"%PDF-1.7 not a picture") is None
+
+
+@pytest.mark.parametrize(
+	("values", "expected"),
+	[
+		({}, True),
+		({"file_name": "PHOTO.JPG"}, True),
+		({"file_name": "logo.svg"}, False),
+		({"file_name": "drawing.pdf"}, False),
+		({"attached_to_doctype": "BOM"}, False),
+		({"attached_to_name": None}, False),
+		({"is_folder": 1}, False),
+	],
+)
+def test_only_a_raster_picture_attached_to_an_item_gets_a_small_version(values, expected):
+	assert module.is_item_picture(attached_file(**values)) is expected
+
+
+def test_attaching_a_picture_to_an_item_queues_the_job_after_the_commit():
+	with mock.patch.object(module, "frappe") as frappe:
+		module.queue_thumbnail(attached_file())
+	frappe.enqueue.assert_called_once_with(
+		module.JOB, queue="short", enqueue_after_commit=True, file_name="f1"
+	)
+
+
+def test_attaching_anything_else_queues_nothing():
+	with mock.patch.object(module, "frappe") as frappe:
+		module.queue_thumbnail(attached_file(file_name="manual.pdf"))
+		module.queue_thumbnail(attached_file(attached_to_doctype="Customer"))
+	frappe.enqueue.assert_not_called()
+
+
+def test_a_picture_in_s3_is_read_through_the_s3_client_and_its_small_version_is_written_to_public_files(
+	tmp_path,
+):
+	file = attached_file()
+	stream = mock.Mock()
+	stream.read.return_value = picture(800, 800)
+	s3_module = mock.Mock()
+	s3_module.S3Client.return_value.download_as_stream.return_value = stream
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.dict("sys.modules", {"erpnext_s3_integration.s3_client": s3_module}),
+	):
+		frappe.db.exists.return_value = True
+		frappe.get_doc.return_value = file
+		frappe.get_site_path.side_effect = lambda *parts: str(tmp_path.joinpath(*parts))
+		url = module.make_thumbnail("f1")
+	s3_module.S3Client.return_value.download_as_stream.assert_called_once_with("public/bolt.png")
+	assert url.startswith("/files/") and url.endswith("_small.jpg")
+	assert (
+		"bolt" not in url
+	)  # the name is a hash: the URL of a private picture's small version cannot be guessed
+	assert Image.open(tmp_path / "public" / url.lstrip("/")).size == (128, 128)
+	file.db_set.assert_called_once_with("thumbnail_url", url, update_modified=False)
+
+
+def test_a_file_that_has_its_small_version_on_disk_is_left_alone_unless_forced(tmp_path):
+	(tmp_path / "public" / "files").mkdir(parents=True)
+	(tmp_path / "public" / "files" / "old_small.jpg").write_bytes(b"x")
+	file = attached_file(thumbnail_url="/files/old_small.jpg")
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "read_original", return_value=picture(500, 500)) as read,
+	):
+		frappe.db.exists.return_value = True
+		frappe.get_doc.return_value = file
+		frappe.get_site_path.side_effect = lambda *parts: str(tmp_path.joinpath(*parts))
+		assert module.make_thumbnail("f1") == "/files/old_small.jpg"
+		read.assert_not_called()
+		module.make_thumbnail("f1", force=True)
+		read.assert_called_once()
+
+
+def test_a_file_that_is_gone_or_unreadable_sets_no_small_version():
+	file = attached_file()
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "read_original", return_value=b"not a picture"),
+	):
+		frappe.db.exists.side_effect = [False, True]
+		assert module.make_thumbnail("gone") == ""
+		frappe.get_doc.return_value = file
+		assert module.make_thumbnail("f1") == ""
+	file.db_set.assert_not_called()

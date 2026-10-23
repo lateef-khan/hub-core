@@ -78,6 +78,9 @@ doc_events = {
 		"on_update": "hub_erp.shop.catalog_rule.on_price_change",
 		"after_delete": "hub_erp.shop.catalog_rule.on_price_change",
 	},
+	# A picture attached to an Item gets a small version for the Item Explorer's grid, made in a background job
+	# (item_explorer/thumbnails.py).
+	"File": {"after_insert": "hub_erp.item_explorer.thumbnails.queue_thumbnail"},
 	# A phone number typed without spaces finds the customer or contact (service/desk/search.py).
 	"Customer": {"validate": "hub_erp.service.desk.search.fill_phone_digits"},
 	"Contact": {"validate": "hub_erp.service.desk.search.fill_phone_digits"},

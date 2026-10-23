@@ -156,13 +156,26 @@ def read_default_boms(item_codes: list[str]) -> dict[str, str]:
 def read_attachments(items: dict[str, ItemInfo]) -> dict[str, tuple[int, list[dict]]]:
 	"""The files attached to each Item, plus its image when no attached file is that image: how many there are, and the
 	first `ATTACHMENT_PREVIEW` of them as `{url, name, image, src}`, the Item's image first and then the files as they
-	were attached. `image` says the file is a picture; `src` is what to draw for it, the small version when the site
-	made one."""
+	were attached. `image` says the file is a picture; `src` is what the grid draws for it: the small version the site
+	made when the picture was attached (thumbnails.py), nothing while there is none (the grid draws an icon, not the
+	full picture)."""
 	if not items:
 		return {}
+	files = _item_files({code: item.image for code, item in items.items()})
+	return {code: (len(found), found[:ATTACHMENT_PREVIEW]) for code, found in files.items() if found}
+
+
+def read_item_files(item_code: str) -> list[dict]:
+	"""All the files of one Item, as `read_attachments` lists the first few: for the viewer that opens on the grid."""
+	image = frappe.db.get_value(ITEM, item_code, "image") or ""
+	return _item_files({item_code: image}).get(item_code, [])
+
+
+def _item_files(images: dict[str, str]) -> dict[str, list[dict]]:
+	"""The files of each Item in `images` (item code -> its image), the image first."""
 	files = frappe.get_all(
 		"File",
-		filters={"attached_to_doctype": ITEM, "attached_to_name": ["in", list(items)], "is_folder": 0},
+		filters={"attached_to_doctype": ITEM, "attached_to_name": ["in", list(images)], "is_folder": 0},
 		fields=["attached_to_name", "file_url", "file_name", "thumbnail_url"],
 		order_by="creation asc, name asc",
 	)
@@ -171,13 +184,34 @@ def read_attachments(items: dict[str, ItemInfo]) -> dict[str, tuple[int, list[di
 		found.setdefault(file["attached_to_name"], []).append(
 			_attachment(file["file_url"], file["file_name"], file["thumbnail_url"])
 		)
-	for item in items.values():
-		if item.image and item.image not in (file["url"] for file in found.get(item.name, ())):
-			found.setdefault(item.name, []).insert(0, _attachment(item.image))
-	return {code: (len(files), files[:ATTACHMENT_PREVIEW]) for code, files in found.items()}
+	# The Item's image is a link to a file that may be attached to another document, so it is not among the files above.
+	unattached = {
+		code: image
+		for code, image in images.items()
+		if image and image not in (f["url"] for f in found.get(code, ()))
+	}
+	thumbnails = _thumbnails_of(list(unattached.values()))
+	for code, image in unattached.items():
+		found.setdefault(code, []).insert(0, _attachment(image, thumbnail=thumbnails.get(image, "")))
+	return found
+
+
+def _thumbnails_of(urls: list[str]) -> dict[str, str]:
+	"""The small version of each of the files with these URLs, for the ones that have one."""
+	if not urls:
+		return {}
+	rows = frappe.get_all(
+		"File",
+		filters={"file_url": ["in", urls], "thumbnail_url": ["is", "set"]},
+		fields=["file_url", "thumbnail_url"],
+	)
+	return {row["file_url"]: row["thumbnail_url"] for row in rows}
 
 
 def _attachment(url: str, name: str = "", thumbnail: str = "") -> dict:
 	name = name or os.path.basename(url)
-	image = os.path.splitext(name)[1].lower() in PICTURE_EXTENSIONS
-	return {"url": url, "name": name, "image": image, "src": (thumbnail or url) if image else ""}
+	extension = os.path.splitext(name)[1].lower()
+	image = extension in PICTURE_EXTENSIONS
+	# A drawing (SVG) is small and has no small version: it is its own.
+	src = (url if extension == ".svg" else thumbnail or "") if image else ""
+	return {"url": url, "name": name, "image": image, "src": src}
