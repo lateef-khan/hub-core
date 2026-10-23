@@ -166,12 +166,9 @@ def chat_url_of(customer: str) -> str | None:
 
 def history_of(customer: str, units: list[dict]) -> list[dict]:
 	"""The latest `HISTORY_LIMIT` events of the customer, newest first. Each has `serial_no` when it belongs to a unit."""
-	events = [
-		(event, unit["serial_no"])
-		for unit in units[:HISTORY_UNITS]
-		for event in history.events_for(unit["serial_no"])
-	]
-	events += [(event, None) for event in customer_events(customer)]
+	shown = [unit["serial_no"] for unit in units[:HISTORY_UNITS]]
+	events = [(event, serial_no) for serial_no in shown for event in history.events_for(serial_no)]
+	events += [(event, None) for event in customer_events(customer, shown)]
 	events.sort(key=lambda pair: getdate(pair[0].when), reverse=True)
 	return [
 		{
@@ -187,8 +184,10 @@ def history_of(customer: str, units: list[dict]) -> list[dict]:
 	]
 
 
-def customer_events(customer: str) -> list[HistoryEvent]:
-	"""What a unit's history cannot hold: the customer's cases that name no unit, and their returns."""
+def customer_events(customer: str, shown: list[str]) -> list[HistoryEvent]:
+	"""What the histories of the `shown` units do not hold: the customer's cases that name no unit, and their returns
+	with no line for a shown unit. A return with a line for a shown unit is in that unit's history
+	(`history_sources.rmas`)."""
 	events = []
 	if frappe.has_permission(ISSUE, "read"):
 		events += [
@@ -209,15 +208,18 @@ def customer_events(customer: str) -> list[HistoryEvent]:
 			)
 		]
 	if frappe.has_permission(RMA, "read"):
+		rows = frappe.get_list(
+			RMA,
+			filters={"customer": customer, "docstatus": ("<", 2)},
+			fields=["name", "posting_date", "status"],
+			order_by="posting_date desc, creation desc",
+			limit=HISTORY_LIMIT,
+		)
+		units = rma_units_of([{"name": row.name} for row in rows])
 		events += [
 			HistoryEvent(when=row.posting_date, kind=_("RMA"), doctype=RMA, name=row.name, status=row.status)
-			for row in frappe.get_list(
-				RMA,
-				filters={"customer": customer, "docstatus": ("<", 2)},
-				fields=["name", "posting_date", "status"],
-				order_by="posting_date desc, creation desc",
-				limit=HISTORY_LIMIT,
-			)
+			for row in rows
+			if not set(units.get(row.name, ())) & set(shown)
 		]
 	return events
 

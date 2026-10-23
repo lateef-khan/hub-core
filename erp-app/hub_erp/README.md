@@ -2181,7 +2181,9 @@ coverage today, then its events, newest day first:
 | Coverage | Each submitted or voided Warranty Coverage, on its start date, with its parts and labor end dates |
 | Installed | The unit's installation record, linked to its Installation Note |
 | Issue | Each Issue that names the unit in its `serial_no` (see "Service: intake and order") |
+| RMA | Each RMA that was not cancelled with a line for the unit, on its posting date: the line's RMA Type when the unit came back, "Replaces SN-1" when the unit went out to replace SN-1 (see "Service: RMA") |
 | Warranty Claim | Each Warranty Claim of the unit that was not cancelled |
+| Visit | Each visit (a Task) of the unit that was not cancelled, on the day it was done (else the day it was planned, else the day it was made), with its Completion Status and the work done (see "Service: the visit") |
 | Maintenance Visit | Each Maintenance Visit that names the unit in one of its purposes, with the work done |
 
 A user sees only the events of documents they may read: a source whose
@@ -2189,8 +2191,8 @@ DocType they cannot read gives nothing.
 
 **Adding events (the hook `hub_erp_service_history`).** Each source is a function in a `hooks.py` that takes the Serial No and
 returns a list of `HistoryEvent` (`hub_erp.service.types.history_event`: `when`, `kind`, and optionally `doctype`, `name`,
-`status`, `detail`). hub_erp lists its own sources under the same key (`service/history_sources.py`), so a later part of the
-service side (the Task visits, the RMA) adds a function and one line, and so does a company app:
+`status`, `detail`). hub_erp lists its own sources under the same key (`service/history_sources.py`), so a company app adds
+a function and one line:
 
 ```python
 hub_erp_service_history = ["acme_custom.history.shipments"]
@@ -2623,7 +2625,7 @@ the Customer form (**View > Customer 360**). A link may also say `?customer=<Cus
   **Machines**: each unit with one coverage chip (Covered, Partly covered, Out of warranty, Not covered, with the dates in its tooltip), chips for the
   open case, claim and RMA that name it, and one next step: **Make claim** for a unit with an open case and no claim, **Start RMA** for a unit with no
   open work. **History**: the Service History of the customer's units (`service/history.py`, so every source a company app adds shows too), their
-  cases that name no unit, and their RMAs, by day, newest first (the latest 40 events of the first 25 units).
+  cases that name no unit, and their RMAs with no line for one of those units (an RMA with one is in that unit's history), by day, newest first (the latest 40 events of the first 25 units).
 - **Steps open a draft; the page saves nothing.** Make claim is `claims.make_warranty_claim` and Start RMA is `rma.actions.make_rma`, the calls of the
   Create menu on the Issue and the Serial No, and the draft opens in its form. A step is offered only when the caller may create that document and, for
   Start RMA, may read the Issues, Claims and RMAs that would say the unit is busy.

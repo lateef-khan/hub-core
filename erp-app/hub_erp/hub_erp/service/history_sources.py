@@ -109,6 +109,76 @@ def warranty_claims(serial_no: str) -> list[HistoryEvent]:
 	]
 
 
+def rmas(serial_no: str) -> list[HistoryEvent]:
+	"""Each RMA that was not cancelled and has a line for the unit: the unit sent back, or the unit sent out to
+	replace one (`replacement_serial_no`)."""
+	if not frappe.has_permission("RMA", "read"):
+		return []
+	lines = frappe.get_all(
+		"RMA Item",
+		filters={"parenttype": "RMA"},
+		or_filters={"serial_no": serial_no, "replacement_serial_no": serial_no},
+		fields=["parent", "serial_no", "rma_type"],
+	)
+	if not lines:
+		return []
+	detail = {}
+	for line in lines:
+		text = line.rma_type if line.serial_no == serial_no else _("Replaces {0}").format(line.serial_no)
+		detail.setdefault(line.parent, text)
+	rows = frappe.get_list(
+		"RMA",
+		filters={"name": ("in", list(detail)), "docstatus": ("<", 2)},
+		fields=["name", "posting_date", "status"],
+		order_by="posting_date asc, creation asc",
+	)
+	return [
+		HistoryEvent(
+			when=row.posting_date,
+			kind=_("RMA"),
+			doctype="RMA",
+			name=row.name,
+			status=row.status,
+			detail=detail[row.name],
+		)
+		for row in rows
+	]
+
+
+def visits(serial_no: str) -> list[HistoryEvent]:
+	"""Each visit (a Task, `visits.py`) of the unit that was not cancelled, on the day it was done, else the day it was
+	planned, else the day it was made. A site that has not migrated yet has no `serial_no` on Task, and this source
+	finds nothing."""
+	if not (frappe.has_permission("Task", "read") and frappe.get_meta("Task").has_field("serial_no")):
+		return []
+	rows = frappe.get_list(
+		"Task",
+		filters={"serial_no": serial_no, "status": ("!=", "Cancelled")},
+		fields=[
+			"name",
+			"subject",
+			"status",
+			"completion_status",
+			"completed_on",
+			"exp_start_date",
+			"creation",
+			"work_done",
+		],
+		order_by="creation asc",
+	)
+	return [
+		HistoryEvent(
+			when=row.completed_on or row.exp_start_date or row.creation,
+			kind=_("Visit"),
+			doctype="Task",
+			name=row.name,
+			status=row.completion_status or row.status,
+			detail=shorten(row.work_done or row.subject),
+		)
+		for row in rows
+	]
+
+
 def maintenance_visits(serial_no: str) -> list[HistoryEvent]:
 	"""Each Maintenance Visit that names the unit in one of its purposes."""
 	if not frappe.has_permission("Maintenance Visit", "read"):

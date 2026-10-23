@@ -347,13 +347,15 @@ on_session_creation = ["hub_erp.shop.guest.claim.claim_guest_orders"]
 # installed (`doc_events` above); a stock movement that takes the unit from that customer clears it again. The
 # Script Reports "Installed Base" (a customer's units) and "Service History" (one unit's events) read them. The
 # Service History asks every function under `hub_erp_service_history`: these are the events ERPNext and this app have today. A
-# later part of the service side, or a company app, adds its own function to the list.
+# company app adds its own function to the list.
 hub_erp_service_history = [
 	"hub_erp.service.history_sources.stock_moves",
 	"hub_erp.service.history_sources.coverage",
 	"hub_erp.service.history_sources.installation",
 	"hub_erp.service.history_sources.issues",
+	"hub_erp.service.history_sources.rmas",
 	"hub_erp.service.history_sources.warranty_claims",
+	"hub_erp.service.history_sources.visits",
 	"hub_erp.service.history_sources.maintenance_visits",
 ]
 
