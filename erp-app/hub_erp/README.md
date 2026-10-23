@@ -1096,7 +1096,8 @@ whole page (`motion`, drawn once at 3 pixels per point, which the browser only s
 stops, only when the camera is closer than the motion picture reaches). The page is read from the file on the record (`drawing`),
 by the user's own session, so a private file works. A view with no `drawing` but a `drawing_png` (the shop's) is drawn from the
 importer's pictures instead: the PNG is the motion picture, and the sharp picture is cut from the SVG (`drawing_svg`, in the
-page's points), or from the PNG when there is no SVG.
+page's points), or from the PNG when there is no SVG. Both pictures are of the page as it is, so they are drawn turned by the
+view's `turn`, as the PDF is.
 
 **Mounting it elsewhere.** `frappe.require(["exploded_view.bundle.js", "exploded_view.bundle.css"])`, then
 `hub_erp.exploded_view.mount(element, {view, partInfo, callout, itemUrl, translate, locale, edit})`, where `view` is the answer of
@@ -1171,12 +1172,12 @@ and the part is added. A signed-in customer adds in place: "Added to your cart Â
 
 | Call | Answers |
 | --- | --- |
-| `shop_drawings(machines)` | The cards: for each picked machine (at most 100) with a drawing, its name, the first drawing's title, picture and page address |
+| `shop_drawings(machines)` | The cards: for each picked machine (at most 100) with a drawing, its name, the first drawing's title, picture, `turn` (the card turns the picture upright, as the page does) and page address |
 | `shop_drawings_for_part(item_code)` | The part-page links: `{machine: {title, callouts, url}}`. Nothing for a part that is not published |
 | `part_offers(item_codes)` | The panel: Webshop's price and stock for at most 20 published parts, and the Webshop Settings the panel follows |
 | `drawing_file(view, kind)` | The motion PNG (`kind` "png") or the SVG ("svg") of a drawing that shows. The SVG is sent as a file to download, so opening its address shows no page. Only the File attached to that Exploded View with that address is sent, so a private file of another record never is. The source PDF is never sent |
 
-The page itself carries the view (`shop_view`): the drawing's size, the callouts that name a part, and for each BOM line only
+The page itself carries the view (`shop_view`): the drawing's size and `turn`, the callouts that name a part, and for each BOM line only
 `item_code`, `item_name`, `qty`, `uom` and `route` (its shop page), and the PNG's and SVG's `drawing_file` addresses. The BOM's
 name, the private file addresses and the PDF are not in it: `drawing` is blank, and the viewer draws the pictures.
 

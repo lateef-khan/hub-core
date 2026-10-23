@@ -187,7 +187,9 @@ def test_the_guest_payload_names_no_pdf(site, join):
 
 def test_a_turned_drawing_keeps_its_turn_in_the_guest_payload(site):
 	site.frappe.get_doc.side_effect = lambda doctype, name: SimpleNamespace(name=name)
-	with mock.patch.object(shop.view, "join_view", side_effect=lambda doc, check: {**joined(doc.name), "turn": 90}):
+	with mock.patch.object(
+		shop.view, "join_view", side_effect=lambda doc, check: {**joined(doc.name), "turn": 90}
+	):
 		assert shop.shop_view("GT85")["turn"] == 90
 
 
