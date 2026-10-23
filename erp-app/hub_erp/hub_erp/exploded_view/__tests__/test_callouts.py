@@ -79,6 +79,17 @@ def test_a_slip_of_one_character_is_put_right_when_one_bom_number_is_meant():
 	assert callouts.fit_to_bom("711", {"71", "11"}) == ""  # two numbers fit: do not guess
 
 
+def test_a_range_that_lost_its_first_digits_is_put_right_and_its_dash_is_never_taken_out():
+	"""OCR's reads of machine 550826's outlines 11~21, 11~22, 11~7, 12~3 and 11~9. Its BOM has the ranges and also 121,
+	122, 17, 23 and 9, which the reads are without their dash."""
+	known = {"11-21", "121", "11-22", "122", "11-7", "17", "12-3", "23", "11-9", "12-9", "9"}
+	assert callouts.fit_to_bom("1~21", known) == "11-21"
+	assert callouts.fit_to_bom("1~22", known) == "11-22"
+	assert callouts.fit_to_bom("1~7", known) == "11-7"
+	assert callouts.fit_to_bom("2~3", known) == "12-3"
+	assert callouts.fit_to_bom("~9", known) == ""  # 11-9 or 12-9: do not guess, and never 9
+
+
 # A callout (6 tall, like the four of the page) that starts 2 points left of the page; one that is 20 points left of it;
 # one that starts below the bottom edge and is mostly outside it; one 3 points past the right edge.
 OFF_THE_PAGE = "\n-2 90 8 6 re f\n-20 50 8 6 re f\n100 -4 6 6 re f\n195 30 8 6 re f"
