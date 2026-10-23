@@ -2340,6 +2340,10 @@ becomes **Closed** when every `Add` part is shipped, or, for an Item that is not
 Sales Invoice that is not a return. It is saved as a person would close it in its form (with the system's rights), with
 `resolved_by` the user who submitted the shipment and a `resolution_details` that names it, so its Issue resolves (see "Service:
 the case screen"). A claim with an open visit waits: the visit closes it. `Remove` parts do not hold the claim open.
+Cancelling the shipment opens such a claim again (`billing.reopen_when_parts_undone`, run by `billing.on_shipment_gone`): a
+**Closed** claim with no Fully Completed visit whose `Add` parts are no longer all done becomes **Open**, with its resolution cleared,
+saved the same way, and its Issue, when **Resolved**, is **Open** again with a note that names the cancelled document
+(`claims.reopen_issue`). A claim that a Fully Completed visit closed stays Closed.
 
 **Where the cost of a free line goes.** A Delivery Note or Sales Invoice line that is `given_under_warranty` with rate 0 gets the Company's
 `warranty_expense_account` as its `expense_account` (`billing.set_warranty_expense_account`, a `validate` hook). The Delivery Note

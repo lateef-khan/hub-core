@@ -13,6 +13,8 @@
   not stay open after the work is done. A Draft RMA is not open work.
   ERPNext's own Maintenance Visit closes a claim with no hooks, so its submit asks the same question afterwards
   (`on_maintenance_visit_submit`).
+  A claim that its parts closed opens again when a cancelled shipment leaves a part unshipped; its Resolved Issue is
+  open again with it (`reopen_issue`).
 - An Issue's Conversation (`conversation_url`) is an http or https web address (`check_conversation_url`).
 """
 
@@ -31,6 +33,7 @@ RMA = "RMA"
 CLOSED = "Closed"
 CANCELLED = "Cancelled"
 RESOLVED = "Resolved"
+OPEN = "Open"
 # The statuses of an RMA that is not open work: not started, or over (`rma/rule.py`).
 RMA_NOT_OPEN = ("Draft", "Completed", "Cancelled")
 
@@ -159,6 +162,18 @@ def resolve_issue(issue_name: str, doctype: str, name: str, note: str) -> None:
 	if issue.status in (RESOLVED, CLOSED):
 		return
 	issue.status = RESOLVED
+	issue.flags.ignore_permissions = True
+	issue.save()
+	issue.add_comment("Info", note)
+
+
+def reopen_issue(issue_name: str, note: str) -> None:
+	"""A Resolved Issue is Open again, saved as `resolve_issue` saved it, with the system's rights and a note. An Issue
+	that is not Resolved stays: a Closed one is over, and any other is open already."""
+	issue = frappe.get_doc(ISSUE, issue_name)
+	if issue.status != RESOLVED:
+		return
+	issue.status = OPEN
 	issue.flags.ignore_permissions = True
 	issue.save()
 	issue.add_comment("Info", note)

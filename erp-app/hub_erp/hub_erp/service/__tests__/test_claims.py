@@ -340,6 +340,25 @@ def purpose(doctype, name):
 	return Row(prevdoc_doctype=doctype, prevdoc_docname=name)
 
 
+def test_a_resolved_issue_is_open_again_with_the_systems_rights_and_a_note(site):
+	site.issue = issue_doc("Resolved")
+	site.frappe.get_doc.return_value = site.issue
+	module.reopen_issue("ISS-1", "Open again: Delivery Note DN-1 is cancelled.")
+	assert site.issue.status == "Open"
+	assert site.issue.flags.ignore_permissions is True
+	site.issue.save.assert_called_once_with()
+	site.issue.add_comment.assert_called_once_with("Info", "Open again: Delivery Note DN-1 is cancelled.")
+
+
+@pytest.mark.parametrize("status", ["Closed", "Open", "Replied", "On Hold"])
+def test_an_issue_that_is_not_resolved_is_not_opened_again(site, status):
+	site.issue = issue_doc(status)
+	site.frappe.get_doc.return_value = site.issue
+	module.reopen_issue("ISS-1", "note")
+	assert site.issue.status == status
+	site.issue.save.assert_not_called()
+
+
 def test_a_maintenance_visit_resolves_the_issue_of_each_claim_it_serves():
 	with mock.patch.object(module, "resolve_issue_of") as resolve:
 		module.on_maintenance_visit_submit(

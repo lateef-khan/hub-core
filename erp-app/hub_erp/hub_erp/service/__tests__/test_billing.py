@@ -205,6 +205,84 @@ def test_a_shipment_asks_each_claim_of_its_parts_once_whether_it_is_done(site):
 	assert [call.args for call in close.call_args_list] == [("WC-1", doc), ("WC-2", doc)]
 
 
+@pytest.fixture
+def closed_site(site):
+	"""A claim `WC-1` that its parts closed, for Issue `ISS-1`: its one Add part is no longer shipped, it has no visit
+	and no invoice."""
+	claim = Claim(
+		status="Closed",
+		issue="ISS-1",
+		resolved_by="stock@example.com",
+		resolution_date="2026-10-23 10:00:00",
+		resolution_details="Every part went out; the last on Delivery Note DN-1.",
+		parts=[Record(name="WCP-1", action="Add", item_code="BELT", delivery_name=None)],
+		flags=SimpleNamespace(),
+		save=mock.Mock(),
+	)
+	site.get_doc.return_value = claim
+	site.db.exists.return_value = None
+	site.get_all.side_effect = lambda doctype, **_k: ["BELT"] if doctype == "Item" else []
+	with mock.patch.object(module.claims, "reopen_issue") as reopen_issue:
+		yield SimpleNamespace(frappe=site, claim=claim, reopen_issue=reopen_issue)
+
+
+def test_a_cancelled_delivery_note_opens_again_the_claim_its_parts_closed_and_its_issue(closed_site):
+	module.reopen_when_parts_undone("WC-1", Record(doctype="Delivery Note", name="DN-1"))
+	claim = closed_site.claim
+	assert (claim.status, claim.resolved_by, claim.resolution_date, claim.resolution_details) == (
+		"Open",
+		None,
+		None,
+		None,
+	)
+	assert claim.flags.ignore_permissions is True
+	claim.save.assert_called_once_with()
+	issue, note = closed_site.reopen_issue.call_args.args
+	assert issue == "ISS-1"
+	assert "DN-1" in note and "WC-1" in note
+
+
+def test_a_claim_closed_by_a_fully_completed_visit_stays_closed(closed_site):
+	closed_site.frappe.db.exists.return_value = "TASK-1"
+	module.reopen_when_parts_undone("WC-1", Record(doctype="Delivery Note", name="DN-1"))
+	closed_site.claim.save.assert_not_called()
+	closed_site.reopen_issue.assert_not_called()
+	assert closed_site.frappe.db.exists.call_args.args == (
+		"Task",
+		{"warranty_claim": "WC-1", "status": "Completed", "completion_status": "Fully Completed"},
+	)
+
+
+def test_a_claim_whose_parts_are_still_all_shipped_stays_closed(closed_site):
+	closed_site.claim.parts[0].delivery_name = "DN-2"
+	module.reopen_when_parts_undone("WC-1", Record(doctype="Delivery Note", name="DN-1"))
+	closed_site.claim.save.assert_not_called()
+
+
+@pytest.mark.parametrize("status", ["Open", "Work In Progress", "Cancelled"])
+def test_a_claim_that_is_not_closed_is_left_alone(closed_site, status):
+	closed_site.claim.status = status
+	module.reopen_when_parts_undone("WC-1", Record(doctype="Delivery Note", name="DN-1"))
+	closed_site.claim.save.assert_not_called()
+
+
+def test_a_claim_with_no_issue_opens_again_without_one(closed_site):
+	closed_site.claim.issue = None
+	module.reopen_when_parts_undone("WC-1", Record(doctype="Delivery Note", name="DN-1"))
+	closed_site.claim.save.assert_called_once_with()
+	closed_site.reopen_issue.assert_not_called()
+
+
+def test_a_cancelled_shipment_asks_each_claim_of_its_parts_once_whether_to_open_again(site):
+	site.db.get_value.side_effect = lambda doctype, name, field: (
+		{"WCP-1": "WC-1", "WCP-2": "WC-1", "WCP-3": "WC-2"}[name] if field == "parent" else None
+	)
+	doc = shipment(parts=("WCP-1", "WCP-2", "WCP-3"))
+	with mock.patch.object(module, "reopen_when_parts_undone") as reopen:
+		module.on_shipment_gone(doc)
+	assert [call.args for call in reopen.call_args_list] == [("WC-1", doc), ("WC-2", doc)]
+
+
 class Draft(Record):
 	"""A new document as the button builds it: what was set, and the lines appended."""
 
