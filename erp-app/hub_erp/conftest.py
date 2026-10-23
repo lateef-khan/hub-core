@@ -35,6 +35,8 @@ FRAPPE_MODULES = (
 	"frappe.custom.doctype",
 	"frappe.custom.doctype.custom_field",
 	"frappe.custom.doctype.custom_field.custom_field",
+	"frappe.custom.doctype.property_setter",
+	"frappe.custom.doctype.property_setter.property_setter",
 	"frappe.email",
 	"frappe.email.doctype",
 	"frappe.email.doctype.email_template",
