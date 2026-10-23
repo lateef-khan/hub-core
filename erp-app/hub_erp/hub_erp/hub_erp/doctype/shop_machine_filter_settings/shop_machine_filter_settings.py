@@ -20,12 +20,22 @@ class ShopMachineFilterSettings(Document):
 			if row.item_field in seen:
 				frappe.throw(_("Row {0}: {1} is a level twice.").format(row.idx, row.item_field))
 			seen.add(row.item_field)
+		seen = set()
 		for row in self.conditions:
 			row.item_field = row.item_field.strip()
 			_check_field(row, row.item_field)
-			row.values = "\n".join(machine_settings.value_lines(row.values))
-			if not row.values:
+			if row.item_field in seen:
+				frappe.throw(_("Row {0}: {1} is a filter twice.").format(row.idx, row.item_field))
+			seen.add(row.item_field)
+			values = machine_settings.value_lines(row.values)
+			if not values:
 				frappe.throw(_("Row {0}: add a value.").format(row.idx))
+			for value in values:
+				try:
+					machine_settings.typed(row.item_field, value)
+				except ValueError:
+					frappe.throw(_("Row {0}: {1} is not a number.").format(row.idx, value))
+			row.values = "\n".join(values)
 
 
 def _check_field(row, fieldname: str) -> None:

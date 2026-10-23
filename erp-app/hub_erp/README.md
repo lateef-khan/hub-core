@@ -366,7 +366,7 @@ Two ways set the tree. The page wins when it is on.
 | Levels | A table of Item fields, top to bottom. Brand, then Item Group, is Brand > Machine Type > Machine. The machine is the last level |
 | Machine filters | A table of Item field and values, one value on each line. One value means *equals*. Several mean *any of these*. Every row must pass. A Check field takes `0` or `1` |
 
-Saving refuses a field that Item does not have, a level named twice, and a filter with no value. Enabled with no level is refused. Not enabled: the page is not read, and the hook below works as before. No deploy is needed to change a brand.
+Saving refuses a field that Item does not have, a level or a filter named twice, a filter with no value, and a value that is not a number for a number field. Enabled with no level is refused. Not enabled: the page is not read, and the hook below works as before. No deploy is needed to change a brand.
 
 **The hook.** The tree is also a company app's choice, so with the page off it is off until the app names it in `hooks.py`:
 

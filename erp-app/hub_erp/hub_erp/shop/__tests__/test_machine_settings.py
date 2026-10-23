@@ -1,5 +1,8 @@
 # License: MIT
 
+import importlib
+import sys
+import types
 from types import SimpleNamespace
 from unittest import mock
 
@@ -84,8 +87,62 @@ def test_the_page_gives_the_shape_the_hook_gives():
 	assert result.filters == {"disabled": 0, "brand": ["Spirit", "Xterra"], "item_group": "Treadmills"}
 
 
-def test_a_float_field_value_is_a_number_and_a_bad_number_stays_text():
+def test_a_float_field_value_is_a_number():
 	result = setup_of(settings(conditions=[("weight_per_unit", "2.5")]))
 	assert result.filters == {"weight_per_unit": 2.5}
-	result = setup_of(settings(conditions=[("weight_per_unit", "heavy")]))
-	assert result.filters == {"weight_per_unit": "heavy"}
+
+
+def test_a_bad_number_for_a_number_field_is_refused():
+	with pytest.raises(ValueError):
+		module.typed("disabled", "yes")
+	assert module.typed("brand", "yes") == "yes"
+
+
+CONTROLLER = "hub_erp.hub_erp.doctype.shop_machine_filter_settings.shop_machine_filter_settings"
+
+
+class Refused(Exception):
+	pass
+
+
+def refuse(message):
+	raise Refused(message)
+
+
+@pytest.fixture
+def controller():
+	"""The settings controller, on a plain `Document` so `validate` runs with no site."""
+	document = types.ModuleType("frappe.model.document")
+	document.Document = type("Document", (), {})
+	with mock.patch.dict(sys.modules, {"frappe.model.document": document}):
+		sys.modules.pop(CONTROLLER, None)
+		controller = importlib.import_module(CONTROLLER)
+		with (
+			mock.patch.object(controller, "_", side_effect=lambda text: text),
+			mock.patch.object(controller.frappe, "throw", side_effect=refuse),
+		):
+			yield controller.ShopMachineFilterSettings
+	sys.modules.pop(CONTROLLER, None)
+
+
+def page(conditions):
+	doc = settings(conditions=conditions)
+	for idx, row in enumerate(doc.conditions, start=1):
+		row.idx = idx
+	return doc
+
+
+def test_saving_refuses_a_filter_named_twice(controller):
+	with pytest.raises(Refused, match="Row 2: brand is a filter twice"):
+		controller.validate(page([("brand", "Spirit"), ("brand", "Xterra")]))
+
+
+def test_saving_refuses_a_value_that_is_not_a_number_for_a_number_field(controller):
+	with pytest.raises(Refused, match="Row 1: yes is not a number"):
+		controller.validate(page([("disabled", "yes")]))
+
+
+def test_saving_keeps_good_filters_one_value_on_each_line(controller):
+	doc = page([("disabled", "0"), ("brand", " Spirit\n\nXterra\n")])
+	controller.validate(doc)
+	assert [row.values for row in doc.conditions] == ["0", "Spirit\nXterra"]

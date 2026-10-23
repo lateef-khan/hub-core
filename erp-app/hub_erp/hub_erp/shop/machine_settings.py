@@ -27,16 +27,15 @@ def is_item_field(fieldname: str) -> bool:
 	return bool(field and field.fieldtype in frappe.model.data_fieldtypes)
 
 
-def _typed(fieldname: str, value: str):
-	"""The value as the field holds it: `0` for a Check field is the number 0, not the text."""
+def typed(fieldname: str, value: str):
+	"""The value as the field holds it: `0` for a Check field is the number 0, not the text.
+
+	Raises ValueError when a number field gets a value that is not a number."""
 	if fieldname in frappe.model.default_fields:
 		return value
 	field = frappe.get_meta(ITEM).get_field(fieldname)
 	convert = NUMBER_TYPES.get(field.fieldtype) if field else None
-	try:
-		return convert(value) if convert else value
-	except ValueError:
-		return value
+	return convert(value) if convert else value
 
 
 def settings_setup():
@@ -47,7 +46,7 @@ def settings_setup():
 		return None
 	filters = {}
 	for row in settings.conditions:
-		values = [_typed(row.item_field, value) for value in value_lines(row.values)]
+		values = [typed(row.item_field, value) for value in value_lines(row.values)]
 		if values:
 			filters[row.item_field] = values[0] if len(values) == 1 else values
 	return SimpleNamespace(label=settings.title or "", levels=levels, filters=filters)
