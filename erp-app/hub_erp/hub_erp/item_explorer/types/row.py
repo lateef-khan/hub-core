@@ -37,7 +37,6 @@ class Row:
 	qty: float | None = None
 	# The same quantity in `stock_uom`: what the line's sub-BOM is scaled by.
 	stock_qty: float | None = None
-	status: str = ""
 	item_group: str = ""
 	# The line's own UOM; the Item's stock UOM on other rows.
 	uom: str = ""
@@ -49,7 +48,10 @@ class Row:
 	available: float = 0.0
 	on_order: float = 0.0
 	alternatives: int = 0
-	attachments: int = 0
+	# The files attached to the Item: how many, and the first few (`items.ATTACHMENT_PREVIEW`) as `{url, name, image}`
+	# (`image`: the file is a picture, and `url` is a small one of it when the site made one).
+	attachment_count: int = 0
+	attachments: list[dict[str, Any]] = field(default_factory=list)
 	# Whether `children` has rows under this one: a machine, a line with a sub-BOM, or a part with alternatives.
 	has_children: bool = False
 	# Set on a row of a page that holds the matching rows below each top line, when rows below it are in the page:
@@ -63,6 +65,8 @@ class Row:
 	allow_alternative_item: bool = False
 	# The values of the BOM Item fields that are "In List View" (such as Dyaco No.), by field name.
 	line_values: dict[str, Any] = field(default_factory=dict)
+	# The values of the money columns (`prices.py`), by column id. A part with no price in a column is not in it.
+	prices: dict[str, float] = field(default_factory=dict)
 	# In a compare: ADDED (only in the chosen BOM), REMOVED (only in the BOM compared with, so the row shows that
 	# BOM's line) or CHANGED. Blank for a line that did not change, and when nothing is compared.
 	change: str = ""
@@ -70,6 +74,7 @@ class Row:
 	previous: dict[str, Any] = field(default_factory=dict)
 
 	def to_dict(self) -> dict:
-		"""The row as the API sends it. The row's own fields win over a BOM Item field of the same name."""
-		own = {f.name: getattr(self, f.name) for f in fields(self) if f.name != "line_values"}
-		return {**self.line_values, **own}
+		"""The row as the API sends it, with the money columns as fields. The row's own fields win over a BOM Item field
+		of the same name."""
+		own = {f.name: getattr(self, f.name) for f in fields(self) if f.name not in ("line_values", "prices")}
+		return {**self.line_values, **own, **self.prices}

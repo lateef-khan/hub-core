@@ -1,15 +1,15 @@
 # License: MIT
 """The calls the Item Explorer's page, and any other page that picks parts, makes.
 
-Each one checks that the user may read BOMs and Items, and the chosen BOM. `filters` is the filter bar: a dict, or
-its JSON text (see `filters.py`).
+Each one checks that the user may read BOMs and Items, and the chosen BOM. `filters` is the filter bar and the text
+under the column headings: a dict, or its JSON text (see `filters.py`).
 """
 
 import frappe
 from frappe import _
 
 from hub_erp.item_explorer import boms, compare, rows, settings
-from hub_erp.item_explorer import filters as filter_bar
+from hub_erp.item_explorer.filters import parse_filters
 from hub_erp.item_explorer.columns import grid_columns
 from hub_erp.item_explorer.stock import resolve_warehouse
 from hub_erp.item_explorer.types.page import Page
@@ -26,8 +26,9 @@ def get_page(
 ) -> dict:
 	"""One page of the top rows, for the grid that loads more as the user scrolls.
 
-	With no BOM chosen it lists every Item the user may read (Item Group, Search and Show disabled narrow it). With
-	a BOM it lists the BOM's lines. `page_length` is cut to the site's "Max rows per call" (`max_page_length` in the
+	With no BOM chosen it lists every Item the user may read (Item Group, the text under the Item and Item Name
+	headings, and Show disabled narrow it). With a BOM it lists the BOM's lines, which the text under any column
+	heading with a box narrows too (`filters.columns`, by column). `page_length` is cut to the site's "Max rows per call" (`max_page_length` in the
 	answer); no `page_length` asks for that many. `sort_by` is a column in `items.SORT_FIELDS`, else the call is
 	refused; with a BOM and no `sort_by`, the lines come in the BOM's order.
 
@@ -42,16 +43,17 @@ def get_page(
 	`unchanged` counts), `max_page_length`, and
 	`stock_warehouse` (the warehouse the stock columns count, blank for every warehouse).
 	"""
-	extra = filter_bar.extra_filters()
-	chosen = filter_bar.parse_filters(filters, extra)
-	found = rows.page(chosen, extra, int(start or 0), page_length, sort_by, sort_order)
+	chosen = parse_filters(filters)
+	found = rows.page(chosen, int(start or 0), page_length, sort_by, sort_order)
 	return _page_dict(found, chosen.warehouse)
 
 
 @frappe.whitelist()
 def get_columns() -> list[dict]:
 	"""The grid's columns, with the Change column of a compare. The BOM Item fields that are "In List View" are
-	among them, so a field a company adds shows with no code."""
+	among them, so a field a company adds shows with no code. So are the money columns of the Item Explorer Settings
+	that this user may read, right after Qty. `filterable` marks a column with a filter box under its heading;
+	`currency` is the currency of a money column (blank: the site's default)."""
 	rows.check_access()
 	return grid_columns(compare=True)
 
@@ -63,11 +65,9 @@ def get_children(
 	"""The rows under one node: a machine's default BOM lines, or the sub-BOM lines of a line, then the
 	alternatives of the part. `node` is one row of `get_page` (its `key`, `kind`, `item_code`, `indent`, `bom`, `stock_qty`).
 	With `alternatives_only` (a row of a page with `expanded` says so), only the alternatives: the sub-BOM is open already."""
-	extra = filter_bar.extra_filters()
 	found = rows.children(
 		frappe.parse_json(node),
-		filter_bar.parse_filters(filters, extra),
-		extra,
+		parse_filters(filters),
 		alternatives_only=bool(int(alternatives_only or 0)),
 	)
 	return _as_dicts(found)

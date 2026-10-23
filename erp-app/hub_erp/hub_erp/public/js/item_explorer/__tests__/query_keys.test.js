@@ -7,12 +7,14 @@ const different = (a, b) => expect(hashKey(a)).not.toBe(hashKey(b));
 
 describe("pageKey", () => {
 	it("is the same key for the same question, however it is written", () => {
-		same(pageKey({ search: "", item_group: "", show_disabled: 0 }, [], 100), pageKey({}, [], 100));
-		same(pageKey({ search: "bolt", bom: "B" }, [], 100), pageKey({ bom: "B", search: " bolt " }, [], 100));
+		same(pageKey({ item_group: "", show_disabled: 0, columns: {} }, [], 100), pageKey({}, [], 100));
+		same(pageKey({ columns: { item_name: "bolt" }, bom: "B" }, [], 100), pageKey({ bom: "B", columns: { item_name: " bolt " } }, [], 100));
+		same(pageKey({ columns: { item_name: "  ", item_code: "" } }, [], 100), pageKey({}, [], 100));
 	});
 
 	it("is another key for another filter, sort or page size", () => {
-		different(pageKey({ search: "bolt" }, [], 100), pageKey({ search: "nut" }, [], 100));
+		different(pageKey({ columns: { item_name: "bolt" } }, [], 100), pageKey({ columns: { item_name: "nut" } }, [], 100));
+		different(pageKey({ columns: { item_name: "bolt" } }, [], 100), pageKey({ columns: { item_code: "bolt" } }, [], 100));
 		different(pageKey({}, [], 100), pageKey({ show_disabled: 1 }, [], 100));
 		different(pageKey({}, [], 100), pageKey({}, [{ id: "item_name", desc: false }], 100));
 		different(pageKey({}, [{ id: "item_name", desc: false }], 100), pageKey({}, [{ id: "item_name", desc: true }], 100));
@@ -22,9 +24,9 @@ describe("pageKey", () => {
 
 describe("cleanFilters", () => {
 	it("drops blank values and keeps the rest", () => {
-		expect(cleanFilters({ bom: "B", search: "", warehouse: null, show_disabled: 0, dyaco_no: "7" })).toEqual({
+		expect(cleanFilters({ bom: "B", item_group: "", warehouse: null, show_disabled: 0, columns: { dyaco_no: "7", item_name: "" } })).toEqual({
 			bom: "B",
-			dyaco_no: "7",
+			columns: { dyaco_no: "7" },
 		});
 	});
 });
@@ -44,7 +46,7 @@ describe("childrenKey", () => {
 	const node = { key: "item:M", bom: "" };
 
 	it("ignores the filters that only choose top rows and the sort", () => {
-		same(childrenKey(node, { search: "bolt", item_group: "Machines" }), childrenKey(node, {}));
+		same(childrenKey(node, { columns: { item_name: "bolt" }, item_group: "Machines" }), childrenKey(node, {}));
 	});
 
 	it("changes with the warehouse and Show disabled, which reach inside a row", () => {
@@ -62,7 +64,7 @@ describe("childrenKey", () => {
 	});
 
 	it("sends the two filters get_children reads", () => {
-		expect(childFilters({ warehouse: "Stores - TC", show_disabled: 1, search: "x" })).toEqual({ warehouse: "Stores - TC", show_disabled: 1 });
+		expect(childFilters({ warehouse: "Stores - TC", show_disabled: 1, item_group: "x", columns: { item_name: "x" } })).toEqual({ warehouse: "Stores - TC", show_disabled: 1 });
 		expect(childFilters({})).toEqual({ warehouse: "", show_disabled: 0 });
 	});
 });

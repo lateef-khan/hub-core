@@ -3,6 +3,7 @@
 from unittest import mock
 
 from hub_erp.item_explorer import api as module
+from hub_erp.item_explorer import filters as filter_bar
 from hub_erp.item_explorer.types.filters import Filters
 from hub_erp.item_explorer.types.page import Page
 from hub_erp.item_explorer.types.row import Row
@@ -27,18 +28,18 @@ def test_get_page_sends_the_page_with_its_totals_and_the_sites_limit():
 		mock.patch.object(module, "rows") as rows,
 		mock.patch.object(module, "settings") as settings,
 		mock.patch.object(module, "resolve_warehouse") as warehouse,
-		mock.patch.object(module.filter_bar, "extra_filters", return_value=[]),
-		mock.patch.object(module.filter_bar, "frappe") as frappe,
+		mock.patch.object(filter_bar, "filterable_fields", return_value=["item_name"]),
+		mock.patch.object(filter_bar, "frappe") as frappe,
 	):
-		frappe.parse_json.return_value = {"search": "bolt", "warehouse": "Stores - TC"}
+		frappe.parse_json.return_value = {"columns": {"item_name": "bolt"}, "warehouse": "Stores - TC"}
 		settings.max_rows_per_call.return_value = 500
 		warehouse.return_value.name = "Stores - TC"
 		rows.page.return_value = Page(rows=[row()], total=41, next_start=1)
 		found = module.get_page(
-			'{"search": "bolt", "warehouse": "Stores - TC"}', "0", "1", "item_name", "desc"
+			'{"columns": {"item_name": "bolt"}, "warehouse": "Stores - TC"}', "0", "1", "item_name", "desc"
 		)
 	rows.page.assert_called_once_with(
-		Filters(search="bolt", warehouse="Stores - TC"), [], 0, "1", "item_name", "desc"
+		Filters(columns={"item_name": "bolt"}, warehouse="Stores - TC"), 0, "1", "item_name", "desc"
 	)
 	warehouse.assert_called_once_with("Stores - TC")
 	assert found["rows"][0]["item_code"] == "BOLT" and found["rows"][0]["has_children"] is False
@@ -76,10 +77,11 @@ def test_a_compare_page_sends_the_fields_of_the_bom_itself_that_differ_with_thei
 		mock.patch.object(module, "settings"),
 		mock.patch.object(module, "resolve_warehouse", return_value=None),
 		mock.patch.object(module, "_", side_effect=lambda text: f"<{text}>"),
-		mock.patch.object(module.filter_bar, "extra_filters", return_value=[]),
+		mock.patch.object(filter_bar, "filterable_fields", return_value=[]),
+		mock.patch.object(filter_bar, "frappe") as filter_frappe,
 		mock.patch.object(module, "frappe") as frappe,
 	):
-		frappe.parse_json.return_value = {"bom": "BOM-F63-002", "compare_with": "BOM-F63-001"}
+		filter_frappe.parse_json.return_value = {"bom": "BOM-F63-002", "compare_with": "BOM-F63-001"}
 		frappe.get_meta.return_value.get_label.return_value = "Quantity"
 		rows.page.return_value = Page(
 			rows=[row()], total=1, next_start=None, expanded=True, header=[("quantity", "1.000", "2.000")]
@@ -94,10 +96,12 @@ def test_a_compare_page_sends_the_fields_of_the_bom_itself_that_differ_with_thei
 def test_get_children_passes_the_alternatives_only_flag_of_the_row_it_opens():
 	with (
 		mock.patch.object(module, "rows") as rows,
-		mock.patch.object(module.filter_bar, "extra_filters", return_value=[]),
-		mock.patch.object(module.filter_bar, "frappe") as frappe,
+		mock.patch.object(filter_bar, "filterable_fields", return_value=[]),
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(filter_bar, "frappe") as filter_frappe,
 	):
 		frappe.parse_json.side_effect = lambda value: value if isinstance(value, dict) else {}
+		filter_frappe.parse_json.side_effect = lambda value: value if isinstance(value, dict) else {}
 		rows.children.return_value = [row()]
 		found = module.get_children({"key": "bom:M/line:1", "item_code": "BOLT"}, "{}", "1")
 		assert rows.children.call_args.kwargs == {"alternatives_only": True}

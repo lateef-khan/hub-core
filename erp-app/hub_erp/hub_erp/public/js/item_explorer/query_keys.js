@@ -2,13 +2,21 @@
 // The cache keys of the grid's queries. TanStack Query keeps an answer by its key, so the same filters and sort
 // must give the same key, and any change must give another.
 
+import { cleanTexts } from "./column_filters.js";
+
 export const ROOT = "item-explorer";
 
-// The filters that change what a call answers, with the blank ones left out: no Search, an empty Search and
-// Show disabled off are the same question. Order does not matter (TanStack hashes object keys in order).
+// The filters that change what a call answers, with the blank ones left out: no Item Group, an empty Item Group and
+// Show disabled off are the same question. Order does not matter (TanStack hashes object keys in order). `columns` is
+// the text under the column headings, `{column: text}`.
 export function cleanFilters(filters) {
 	const clean = {};
 	for (const [name, value] of Object.entries(filters || {})) {
+		if (name === "columns") {
+			const texts = cleanTexts(value);
+			if (Object.keys(texts).length) clean.columns = texts;
+			continue;
+		}
 		if (value === "" || value === null || value === undefined || value === 0 || value === "0" || value === false) {
 			continue;
 		}
@@ -41,7 +49,7 @@ export function isCompareKey(key) {
 	return !!(key && key[2] && key[2].compare_with);
 }
 
-// The part of the filters `get_children` reads: Item Group, Search and the filters of other apps choose the top
+// The part of the filters `get_children` reads: Item Group and the text under the column headings choose the top
 // rows only. The rows under a row depend on the warehouse the stock is counted in, and on Show disabled.
 export function childFilters(filters) {
 	const { warehouse, show_disabled } = cleanFilters(filters);

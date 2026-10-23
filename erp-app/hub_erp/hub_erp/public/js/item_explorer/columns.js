@@ -12,7 +12,11 @@ const NUMBER_TYPES = ["Float", "Int", "Currency", "Percent"];
 // The Item column also holds the tree's indent, the arrow and the BOM and Alt marks.
 const ITEM_COLUMN_WIDTH = 320;
 
-// `{id, header, size, numeric, sortable, fieldtype, options}` for each server column.
+// The narrowest a column can be dragged to.
+export const MIN_COLUMN_WIDTH = 50;
+
+// `{id, header, size, numeric, sortable, filterable, fieldtype, options, currency}` for each server column.
+// `filterable`: a box under the heading. `currency`: what a money column is in (blank: the site's default).
 export function toColumns(serverColumns) {
 	return serverColumns.map((column) => ({
 		id: column.fieldname,
@@ -20,8 +24,10 @@ export function toColumns(serverColumns) {
 		size: column.fieldname === "item_code" ? ITEM_COLUMN_WIDTH : column.width || 120,
 		numeric: NUMBER_TYPES.includes(column.fieldtype),
 		sortable: SORT_COLUMNS.includes(column.fieldname),
+		filterable: !!column.filterable,
 		fieldtype: column.fieldtype,
 		options: column.options || "",
+		currency: column.currency || "",
 	}));
 }
 

@@ -4,7 +4,9 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "max_rows_per_call"
+  "max_rows_per_call",
+  "price_columns_section",
+  "price_columns"
  ],
  "fields": [
   {
@@ -15,12 +17,24 @@
    "label": "Max rows per call",
    "non_negative": 1,
    "reqd": 1
+  },
+  {
+   "fieldname": "price_columns_section",
+   "fieldtype": "Section Break",
+   "label": "Money columns"
+  },
+  {
+   "description": "Columns of money that the grid shows right after Qty, on the top rows and on the rows under them. Each one reads the Item's price in a Price List, or its Valuation Rate. A user sees a column only when the user may read the prices it shows. Empty: no money columns.",
+   "fieldname": "price_columns",
+   "fieldtype": "Table",
+   "label": "Money columns",
+   "options": "Item Explorer Price Column"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-20 12:00:00.000000",
+ "modified": "2026-10-22 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Item Explorer Settings",

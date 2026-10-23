@@ -4,18 +4,18 @@
 What the top rows are depends on the filters:
 
 - **A BOM is chosen:** its lines. A line that has a sub-BOM opens to that BOM's lines, with the quantity multiplied
-  down. With Item Group, Search or a filter of another app, every level is searched (the way ERPNext's BOM
+  down. With an Item Group or text under a column heading, every level is searched (the way ERPNext's BOM
   Explorer walks them): a line that passes is kept, and the rows above it.
-- **No BOM:** every Item, or with an Item Group or Search the Items that match. An Item with a default BOM is a
-  *machine*; it opens to that BOM.
+- **No BOM:** every Item, or with an Item Group or text under the Item or Item Name heading the Items that match. An
+  Item with a default BOM is a *machine*; it opens to that BOM.
 - **A compare** (`compare_with` as well as a BOM): the lines of the two BOMs' own, not their sub-BOMs, each marked
   `added`, `removed`, `changed` or, for a line that is the same, nothing; see `compare.py`. They come added first,
   then removed, then changed, then the lines that did not change (only with `show_unchanged`), each in its BOM's
-  order. Item Group, Search and the filters of other apps cut them like any other lines. `page` sends a compare
+  order. Item Group and the text under the column headings cut them like any other lines. `page` sends a compare
   a page at a time in that order, with how many lines of each kind there are in all pages.
 
 `page` is the grid's call: one page of the top rows, sorted and counted on the server, with stock worked out for
-the rows of that page only. Each row says if it `has_children`, so the browser shows an arrow with no placeholder.
+the rows of that page only, and the money columns of the settings worked out the same way. Each row says if it `has_children`, so the browser shows an arrow with no placeholder.
 
 `children(node)` sends the rows under a node when the user opens it, with one "Loading..." row under each of them
 that can open. A node is a machine, a line with a sub-BOM, or a part with alternatives.
@@ -27,17 +27,16 @@ import frappe
 from frappe import _
 from frappe.utils import getdate
 
-from hub_erp.item_explorer import compare, settings
+from hub_erp.item_explorer import compare, prices, settings
 from hub_erp.item_explorer.boms import BOM, read_bom_quantity, read_lines
 from hub_erp.item_explorer.columns import line_fields
-from hub_erp.item_explorer.filters import line_matches
 from hub_erp.item_explorer.items import (
 	SORT_FIELDS,
-	count_attachments,
+	TEXT_COLUMNS,
 	count_items,
-	item_status,
 	list_items,
 	read_alternatives,
+	read_attachments,
 	read_default_boms,
 	read_items,
 )
@@ -71,13 +70,13 @@ def check_access(bom: str = "") -> None:
 	frappe.has_permission("Item", "read", throw=True)
 
 
-def make_scope(filters: Filters, extra: list, today=None) -> Scope:
+def make_scope(filters: Filters, today=None) -> Scope:
 	return Scope(
 		filters=filters,
-		extra=extra,
 		groups=_group_names(filters.item_group) if filters.item_group else None,
 		warehouse=resolve_warehouse(filters.warehouse),
 		today=today or getdate(),
+		price_columns=prices.readable_columns(),
 		line_fields=[field["fieldname"] for field in line_fields()],
 	)
 
@@ -95,7 +94,6 @@ class Compared:
 
 def page(
 	filters: Filters,
-	extra: list,
 	start: int = 0,
 	page_length: int | str | None = None,
 	sort_by: str | None = None,
@@ -104,13 +102,13 @@ def page(
 ) -> Page:
 	"""One page of the top rows, for the grid that scrolls.
 
-	- **No BOM:** every Item the user may read (the Item Group and Search narrow it; Show disabled applies), sorted
-	  by `sort_by`, one page of them, and how many there are in all. A filter of another app needs a BOM, so with one
-	  and no BOM the page is empty.
+	- **No BOM:** every Item the user may read (the Item Group and the text under the Item and Item Name headings
+	  narrow it; Show disabled applies), sorted by `sort_by`, one page of them, and how many there are in all. Text
+	  under the heading of a BOM Item field needs a BOM, so with one and no BOM the page is empty.
 	- **A BOM chosen with Compare with:** one page of the lines that differ between the two BOMs, in the compare's
 	  order (see `build_compare`), and how many of each kind there are in all pages (`Page.changes`).
-	- **A BOM chosen:** the BOM's own lines, in the BOM's order or sorted by `sort_by`. With Item Group, Search or a
-	  filter of another app the matching parts below the lines come too (see `Page.expanded`); a page counts top
+	- **A BOM chosen:** the BOM's own lines, in the BOM's order or sorted by `sort_by`. With an Item Group or text under
+	  a column heading the matching parts below the lines come too (see `Page.expanded`); a page counts top
 	  lines. A row with matching rows below it has its sub-BOM open, so it opens only to its alternatives
 	  (`alternatives_only`).
 
@@ -119,15 +117,15 @@ def page(
 	"""
 	field, descending = check_sort(sort_by, sort_order)
 	check_access(filters.bom)
-	scope = make_scope(filters, extra, today)
+	scope = make_scope(filters, today)
 	start, length = max(0, int(start or 0)), settings.page_length(page_length)
 	if filters.bom and filters.compare_with:
 		return _compare_page(scope, start, length)
 	if filters.bom:
 		return _bom_page(scope, start, length, field, descending)
-	if filters.extra:
+	if set(filters.columns) - set(TEXT_COLUMNS):
 		return Page(rows=[], total=0, next_start=None)
-	args = (scope.groups, filters.search, filters.show_disabled)
+	args = (scope.groups, filters.columns, filters.show_disabled)
 	items = list_items(*args, field or "item_code", descending, start, length)
 	total = count_items(*args)
 	return Page(
@@ -137,10 +135,10 @@ def page(
 	)
 
 
-def build_compare(filters: Filters, extra: list, today=None) -> Compared:
+def build_compare(filters: Filters, today=None) -> Compared:
 	"""The lines of `filters.bom` and of `filters.compare_with`, marked with what changed from the second to the first."""
 	check_access(filters.bom)
-	return _compared(make_scope(filters, extra, today))
+	return _compared(make_scope(filters, today))
 
 
 def _compared(scope: Scope) -> Compared:
@@ -211,7 +209,7 @@ def _next_start(start: int, shown: int, total: int) -> int | None:
 
 def _bom_page(scope: Scope, start: int, length: int, field: str | None, descending: bool) -> Page:
 	filters = scope.filters
-	expanded = bool(filters.item_group or filters.search or filters.extra)
+	expanded = bool(filters.item_group or filters.columns)
 	found = _bom_rows(scope, filters.bom, 0, "", 1.0, (filters.bom,), explode=expanded)
 	# Each top line with the rows under it.
 	groups: list[list[Row]] = []
@@ -248,29 +246,27 @@ def _alternatives_only(rows: list[Row]) -> list[Row]:
 	]
 
 
-def children(
-	node: dict, filters: Filters, extra: list, today=None, alternatives_only: bool = False
-) -> list[Row]:
+def children(node: dict, filters: Filters, today=None, alternatives_only: bool = False) -> list[Row]:
 	"""The rows under one node, as sent by `page` or `children`: `node` has the row's `key`, `kind`,
 	`item_code`, `indent`, `bom` and `stock_qty`.
 
 	A machine's default BOM lines, or the sub-BOM lines of a line, then the part's alternatives. They are not
-	cut by Item Group, Search or the filters of other apps: those choose the top rows, and a node the user
+	cut by Item Group or the text under a column heading: those choose the top rows, and a node the user
 	opens shows everything under it. Show disabled still applies. A node with something to open has a
 	"Loading..." row under it. With `alternatives_only` the part's sub-BOM is open in the rows already (a row
-	with matching rows below it, in a BOM chosen with Item Group, Search or a filter of another app, see
+	with matching rows below it, in a BOM chosen with an Item Group or text under a column heading, see
 	`Page.expanded`), so only the alternatives come back.
 	"""
 	kind, key, item_code = node.get("kind"), node["key"], node["item_code"]
 	indent = int(node.get("indent") or 0) + 1
-	opened = replace(filters, bom="", item_group="", search="", extra={})
+	opened = replace(filters, bom="", item_group="", columns={})
 	bom = ""
 	if kind == MACHINE:
 		bom = read_default_boms([item_code]).get(item_code, "")
 	elif kind == LINE and not alternatives_only:
 		bom = node.get("bom") or ""
 	check_access(bom)
-	scope = make_scope(opened, extra, today)
+	scope = make_scope(opened, today)
 	rows: list[Row] = []
 	if bom:
 		multiplier = float(node.get("stock_qty") or 1) / read_bom_quantity(bom) if kind == LINE else 1.0
@@ -299,23 +295,17 @@ def _load_items(scope: Scope, item_codes: list[str]) -> None:
 
 
 def _passes(scope: Scope, item: ItemInfo, line: dict, values: dict) -> bool:
-	"""Whether a BOM line is kept by the filters: Show disabled, Item Group, the filters of other apps, Search."""
+	"""Whether a BOM line is kept by the filters: Show disabled, Item Group, and the text under each column heading,
+	which the column's value has in it, whatever the case."""
 	filters = scope.filters
 	if item.disabled and not filters.show_disabled:
 		return False
 	if scope.groups is not None and item.item_group not in scope.groups:
 		return False
-	if not line_matches(filters, line, scope.extra):
-		return False
-	if filters.search:
-		text = filters.search.lower()
-		haystack = [
-			item.name,
-			item.item_name,
-			*(str(value) for value in values.values() if value not in (None, "")),
-		]
-		return any(text in part.lower() for part in haystack)
-	return True
+	shown = {"item_code": item.name, "item_name": item.item_name or line.get("item_name") or "", **values}
+	return all(
+		text.casefold() in str(shown.get(column) or "").casefold() for column, text in filters.columns.items()
+	)
 
 
 def _line_row(
@@ -383,13 +373,15 @@ def _top_rows(scope: Scope, items: list[ItemInfo]) -> list[Row]:
 
 
 def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
-	"""Item fields, Status, stock, counts and the default BOM, for all the rows with one query of each kind."""
+	"""Item fields, stock, attachments, the money columns and the default BOM, for all the rows with one query of each
+	kind."""
 	codes = sorted({row.item_code for row in rows})
 	_load_items(scope, codes)
 	items = {code: scope.items[code] for code in codes}
 	levels = read_stock_levels(codes, scope.warehouse)
 	alternatives = read_alternatives(codes, scope.filters.show_disabled)
-	attachments = count_attachments(items)
+	attachments = read_attachments(items)
+	money = prices.read_prices(scope.price_columns, items, scope.today)
 	machines = read_default_boms(sorted({row.item_code for row in rows if row.kind == ITEM}))
 	filled = []
 	for row in rows:
@@ -398,12 +390,12 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 		is_machine = row.kind == ITEM and item.name in machines
 		bom = machines[item.name] if is_machine else row.bom
 		count = 0 if row.kind == ALTERNATIVE else len(alternatives.get(item.name, ()))
+		attached, previews = attachments.get(item.name, (0, []))
 		filled.append(
 			replace(
 				row,
 				kind=MACHINE if is_machine else row.kind,
 				item_name=row.item_name or item.item_name,
-				status=item_status(item, scope.today),
 				item_group=item.item_group,
 				uom=row.uom or item.stock_uom,
 				stock_uom=item.stock_uom,
@@ -414,7 +406,9 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 				available=stock.available,
 				on_order=stock.ordered,
 				alternatives=count,
-				attachments=attachments.get(item.name, 0),
+				attachment_count=attached,
+				attachments=previews,
+				prices={name: found[item.name] for name, found in money.items() if item.name in found},
 				bom=bom,
 				has_children=row.kind != ALTERNATIVE and bool(bom or count),
 			)

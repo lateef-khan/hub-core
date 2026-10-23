@@ -5,7 +5,6 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.item_explorer import items
 from hub_erp.item_explorer import rows as module
 from hub_erp.item_explorer.types.filters import Filters
 from hub_erp.item_explorer.types.item_info import ItemInfo
@@ -22,9 +21,6 @@ def part(name, group="Fasteners", **values):
 			"stock_uom": "Nos",
 			"brand": "",
 			"disabled": False,
-			"end_of_life": None,
-			"has_variants": False,
-			"variant_of": "",
 			"image": "",
 			**values,
 		}
@@ -54,11 +50,16 @@ class Site:
 		self.alternatives = {}
 		self.machines = {}
 		self.listed = []
+		# The small pictures `read_attachments` sends for BOLT (4 files in all), the money columns the user may read, and
+		# what `read_prices` answers: `{column id: {item code: price}}`.
+		self.pictures = []
+		self.price_columns = []
+		self.prices = {}
 		# The site's "Max rows per call".
 		self.limit = 500
 		# The parts whose stock was read, one list for each read.
 		self.stock_reads = []
-		# What was asked of the Item list: `(groups, search, show_disabled, sort_by, descending, start, limit)`.
+		# What was asked of the Item list: `(groups, texts, show_disabled, sort_by, descending, start, limit)`.
 		self.item_asks = []
 
 
@@ -71,9 +72,9 @@ SORT_ATTRIBUTES = {
 }
 
 
-def list_items(site, groups, search, show_disabled, sort_by, descending, start, limit):
+def list_items(site, groups, texts, show_disabled, sort_by, descending, start, limit):
 	"""The Item list of the site: the parts in `site.listed`, sorted and cut as the database would."""
-	site.item_asks.append((groups, search, show_disabled, sort_by, descending, start, limit))
+	site.item_asks.append((groups, texts, show_disabled, sort_by, descending, start, limit))
 	attribute = SORT_ATTRIBUTES[sort_by]
 	ordered = sorted(site.listed, key=lambda item: (getattr(item, attribute), item.name), reverse=descending)
 	return ordered[start : start + limit]
@@ -96,7 +97,6 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "_", side_effect=lambda text: text),
-		mock.patch.object(items, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "getdate", return_value=date(2026, 10, 20)),
 		mock.patch.object(module, "line_fields", return_value=[{"fieldname": "dyaco_no"}]),
 		mock.patch.object(module, "resolve_warehouse") as resolve,
@@ -121,7 +121,15 @@ def site():
 			"read_default_boms",
 			side_effect=lambda codes: {c: site.machines[c] for c in codes if c in site.machines},
 		),
-		mock.patch.object(module, "count_attachments", side_effect=lambda items: {"BOLT": 1}),
+		mock.patch.object(
+			module,
+			"read_attachments",
+			side_effect=lambda items: {"BOLT": (4, site.pictures)} if "BOLT" in items else {},
+		),
+		mock.patch.object(module.prices, "readable_columns", side_effect=lambda: site.price_columns),
+		mock.patch.object(
+			module.prices, "read_prices", side_effect=lambda columns, items, today: site.prices
+		),
 	):
 		resolve.return_value = StockWarehouse("Stores - TC", "Test Company", 2, 3)
 		frappe.get_all.return_value = ["Machines", "Fasteners"]
@@ -137,12 +145,12 @@ def shown(rows):
 
 
 def top_rows(site, **filters):
-	return module.page(Filters(**filters), []).rows
+	return module.page(Filters(**filters)).rows
 
 
 def opened(site, bom):
-	"""The rows of a BOM with every level open: a Search that every part's name matches."""
-	return top_rows(site, bom=bom, search="name")
+	"""The rows of a BOM with every level open: text under Item Name that every part's name has."""
+	return top_rows(site, bom=bom, columns={"item_name": "name"})
 
 
 def test_a_bom_lists_its_lines_with_their_quantity_uom_and_dyaco_no(site):
@@ -210,28 +218,44 @@ def test_a_line_with_a_disabled_item_shows_only_when_asked(site):
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 1), line("2", "OLD", 1)]
 	assert [row.item_code for row in top_rows(site, bom="BOM-M-001")] == ["BOLT"]
 	rows = top_rows(site, bom="BOM-M-001", show_disabled=True)
-	assert [(row.item_code, row.status) for row in rows] == [("BOLT", "Enabled"), ("OLD", "Disabled")]
+	assert [row.item_code for row in rows] == ["BOLT", "OLD"]
 
 
-def test_search_keeps_the_lines_with_the_text_in_the_code_the_name_or_a_list_view_field(site):
+def lines_with(site, **columns):
+	return [row.item_code for row in top_rows(site, bom="BOM-M-001", columns=columns)]
+
+
+def test_text_under_a_heading_keeps_the_lines_whose_value_has_the_text_in_it_whatever_the_case(site):
 	site.boms["BOM-M-001"] = [
-		line("1", "BOLT", 1, dyaco_no="53-31"),
+		line("1", "BOLT", 1, dyaco_no="53-31, 9"),
 		line("2", "NUT", 1, dyaco_no="7"),
 		line("3", "MOTOR", 1),
 	]
-	assert [row.item_code for row in top_rows(site, bom="BOM-M-001", search="nut")] == ["NUT"]
-	assert [row.item_code for row in top_rows(site, bom="BOM-M-001", search="NAME")] == [
-		"BOLT",
-		"NUT",
-		"MOTOR",
-	]
-	assert [row.item_code for row in top_rows(site, bom="BOM-M-001", search="53-31")] == ["BOLT"]
+	assert lines_with(site, item_code="ut") == ["NUT"]
+	assert lines_with(site, item_name="NAME") == ["BOLT", "NUT", "MOTOR"]
+	assert lines_with(site, dyaco_no="53-31") == ["BOLT"]
+	assert lines_with(site, dyaco_no="9") == ["BOLT"]
+
+
+def test_a_line_must_pass_the_text_under_every_heading(site):
+	site.boms["BOM-M-001"] = [line("1", "BOLT", 1, dyaco_no="7"), line("2", "NUT", 1, dyaco_no="7")]
+	assert lines_with(site, item_code="o", dyaco_no="7") == ["BOLT"]
+	assert lines_with(site, item_code="o", dyaco_no="8") == []
+
+
+def test_the_name_on_the_bom_line_is_searched_when_the_item_has_none(site):
+	site.items["BOLT"] = part("BOLT", item_name="")
+	site.boms["BOM-M-001"] = [line("1", "BOLT", 1, item_name="Hex bolt")]
+	assert lines_with(site, item_name="hex") == ["BOLT"]
 
 
 def test_a_line_that_does_not_match_stays_as_the_parent_of_one_that_does(site):
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 1), line("2", "MOTOR", 2, bom_no="BOM-MOTOR-001")]
 	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
-	assert shown(top_rows(site, bom="BOM-M-001", search="nut")) == [("MOTOR", 0, 2), ("NUT", 1, 4)]
+	assert shown(top_rows(site, bom="BOM-M-001", columns={"item_name": "nut"})) == [
+		("MOTOR", 0, 2),
+		("NUT", 1, 4),
+	]
 
 
 def test_item_group_includes_the_groups_under_it(site):
@@ -245,18 +269,6 @@ def test_item_group_includes_the_groups_under_it(site):
 	assert [row.item_code for row in top_rows(site, bom="BOM-M-001", item_group="Fasteners")] == ["BOLT"]
 
 
-def test_a_filter_of_another_app_keeps_the_lines_it_matches(site):
-	class Only:
-		fieldname = "dyaco_no"
-
-		def matches(self, line, value):
-			return line["dyaco_no"] == value
-
-	site.boms["BOM-M-001"] = [line("1", "BOLT", 1, dyaco_no="7"), line("2", "NUT", 1, dyaco_no="8")]
-	rows = module.page(Filters(bom="BOM-M-001", extra={"dyaco_no": "7"}), [Only()]).rows
-	assert [row.item_code for row in rows] == ["BOLT"]
-
-
 def test_without_a_bom_the_items_that_match_are_listed_and_one_with_a_default_bom_is_a_machine(site):
 	site.listed = [part("M1", "Machines"), part("BOLT")]
 	site.items.update({item.name: item for item in site.listed})
@@ -268,19 +280,39 @@ def test_without_a_bom_the_items_that_match_are_listed_and_one_with_a_default_bo
 	]
 
 
-def test_the_alternative_and_attachment_counts_are_per_part(site):
+def test_the_alternative_count_and_the_attachments_are_per_part(site):
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 1), line("2", "NUT", 1)]
 	site.alternatives = {"BOLT": ["BOLT-SS", "BOLT-ZN"]}
+	site.pictures = [{"url": "/files/bolt.png", "name": "bolt.png", "image": True, "src": "/files/bolt.png"}]
 	bolt, nut = top_rows(site, bom="BOM-M-001")
-	assert (bolt.alternatives, bolt.attachments, nut.alternatives, nut.attachments) == (2, 1, 0, 0)
+	assert (bolt.alternatives, bolt.attachment_count, bolt.attachments) == (2, 4, site.pictures)
+	assert (nut.alternatives, nut.attachment_count, nut.attachments) == (0, 0, [])
+
+
+def test_a_money_column_is_a_field_of_every_row_that_has_a_price_and_blank_on_the_others(site):
+	site.boms["BOM-M-001"] = [line("1", "BOLT", 1), line("2", "NUT", 1)]
+	site.price_columns = ["price_a"]
+	site.prices = {"price_a": {"BOLT": 2.5}}
+	bolt, nut = top_rows(site, bom="BOM-M-001")
+	assert bolt.to_dict()["price_a"] == 2.5
+	assert "price_a" not in nut.to_dict()
+
+
+def test_a_row_under_an_open_node_has_the_money_columns_too(site):
+	site.machines = {"M1": "BOM-M1-002"}
+	site.boms["BOM-M1-002"] = [line("1", "BOLT", 4)]
+	site.price_columns = ["price_a"]
+	site.prices = {"price_a": {"BOLT": 0.25}}
+	node = {"key": "item:M1", "kind": "machine", "item_code": "M1", "indent": 0}
+	assert [row.to_dict()["price_a"] for row in module.children(node, Filters())] == [0.25]
 
 
 def test_children_of_a_machine_are_the_lines_of_its_default_bom(site):
 	site.machines = {"M1": "BOM-M1-002"}
 	site.boms["BOM-M1-002"] = [line("1", "BOLT", 4), line("2", "OLD", 1)]
 	node = {"key": "item:M1", "kind": "machine", "item_code": "M1", "indent": 0}
-	rows = module.children(node, Filters(item_group="Machines", search="zzz"), [])
-	# Item Group and Search chose the machine; they do not cut what is under it. Disabled stays off.
+	rows = module.children(node, Filters(item_group="Machines", columns={"item_name": "zzz"}))
+	# Item Group and the text under a heading chose the machine; they do not cut what is under it. Disabled stays off.
 	assert [(row.item_code, row.indent, row.qty, row.parent_key) for row in rows] == [
 		("BOLT", 1, 4, "item:M1")
 	]
@@ -298,14 +330,14 @@ def test_children_of_a_line_with_a_sub_bom_scale_by_the_lines_stock_quantity(sit
 		"stock_qty": 5,
 	}
 	# 1 Box of 5 motors, 2 nuts each.
-	assert shown(module.children(node, Filters(), [])) == [("NUT", 1, 10)]
+	assert shown(module.children(node, Filters())) == [("NUT", 1, 10)]
 
 
 def test_children_then_list_the_alternatives_of_the_part_each_a_leaf(site):
 	site.alternatives = {"BOLT": ["BOLT-SS"], "BOLT-SS": ["BOLT"]}
 	site.items["BOLT-SS"] = part("BOLT-SS")
 	node = {"key": "bom:M/line:1", "kind": "line", "item_code": "BOLT", "indent": 0}
-	rows = module.children(node, Filters(), [])
+	rows = module.children(node, Filters())
 	assert [(row.key, row.kind, row.indent, row.alternatives) for row in rows] == [
 		("alt:bom:M/line:1/BOLT-SS", "alternative", 1, 0)
 	]
@@ -325,7 +357,7 @@ def many_parts(site, count=5):
 
 
 def page(site, start=0, page_length=None, sort_by=None, sort_order="asc", **filters):
-	return module.page(Filters(**filters), [], start, page_length, sort_by, sort_order)
+	return module.page(Filters(**filters), start, page_length, sort_by, sort_order)
 
 
 def test_with_nothing_chosen_a_page_lists_every_item_and_counts_them_all(site):
@@ -333,8 +365,8 @@ def test_with_nothing_chosen_a_page_lists_every_item_and_counts_them_all(site):
 	found = page(site, page_length=2)
 	assert [row.item_code for row in found.rows] == ["P1", "P2"]
 	assert (found.total, found.next_start, found.expanded) == (5, 2, False)
-	# Nothing chosen is no filter: every group, no search, disabled Items off.
-	assert site.item_asks == [(None, "", False, "item_code", False, 0, 2)]
+	# Nothing chosen is no filter: every group, no text, disabled Items off.
+	assert site.item_asks == [(None, {}, False, "item_code", False, 0, 2)]
 
 
 def test_the_next_pages_go_on_where_the_last_stopped_and_the_last_has_no_next_start(site):
@@ -375,11 +407,11 @@ def test_a_page_refuses_an_order_that_is_not_asc_or_desc(site):
 		page(site, sort_order="sideways")
 
 
-def test_a_page_passes_the_search_group_and_show_disabled_to_the_item_list(site):
+def test_a_page_passes_the_group_the_text_and_show_disabled_to_the_item_list(site):
 	many_parts(site)
-	page(site, item_group="Fasteners", search="bolt", show_disabled=True)
+	page(site, item_group="Fasteners", columns={"item_name": "bolt"}, show_disabled=True)
 	assert site.item_asks == [
-		(frozenset({"Machines", "Fasteners"}), "bolt", True, "item_code", False, 0, 500)
+		(frozenset({"Machines", "Fasteners"}), {"item_name": "bolt"}, True, "item_code", False, 0, 500)
 	]
 
 
@@ -411,9 +443,9 @@ def test_a_page_has_no_loading_rows(site):
 	assert [row.kind for row in page(site).rows] == ["machine", "item"]
 
 
-def test_a_filter_of_another_app_without_a_bom_gives_an_empty_page(site):
+def test_text_under_the_heading_of_a_bom_item_field_without_a_bom_gives_an_empty_page(site):
 	many_parts(site)
-	found = module.page(Filters(extra={"dyaco_no": "7"}), [], 0, None)
+	found = module.page(Filters(columns={"dyaco_no": "7"}), 0, None)
 	assert (found.rows, found.total, found.next_start) == ([], 0, None)
 	assert site.item_asks == []
 
@@ -460,7 +492,7 @@ def test_a_bom_page_can_be_sorted_by_a_column_of_the_item(site):
 	assert [row.item_code for row in desc.rows] == ["MOTOR", "NUT"]
 
 
-def test_a_bom_page_with_a_search_pages_the_top_lines_and_keeps_the_matches_below_each(site):
+def test_a_bom_page_with_text_under_a_heading_pages_the_top_lines_and_keeps_the_matches_below_each(site):
 	site.boms["BOM-M-001"] = [
 		line("1", "MOTOR", 2, bom_no="BOM-MOTOR-001"),
 		line("2", "BOLT", 1, bom_no="BOM-BOLT-001"),
@@ -468,23 +500,25 @@ def test_a_bom_page_with_a_search_pages_the_top_lines_and_keeps_the_matches_belo
 	]
 	site.boms["BOM-MOTOR-001"] = [line("4", "NUT", 2)]
 	site.boms["BOM-BOLT-001"] = [line("5", "NUT", 3)]
-	first = page(site, page_length=1, bom="BOM-M-001", search="nut")
+	first = page(site, page_length=1, bom="BOM-M-001", columns={"item_name": "nut"})
 	assert shown(first.rows) == [("MOTOR", 0, 2), ("NUT", 1, 4)]
 	assert (first.total, first.next_start, first.expanded) == (2, 1, True)
-	assert shown(page(site, start=1, page_length=1, bom="BOM-M-001", search="nut").rows) == [
+	assert shown(page(site, start=1, page_length=1, bom="BOM-M-001", columns={"item_name": "nut"}).rows) == [
 		("BOLT", 0, 1),
 		("NUT", 1, 3),
 	]
 
 
-def test_in_a_bom_page_with_a_search_a_row_opens_only_to_its_alternatives_because_the_sub_boms_are_open(site):
+def test_in_a_bom_page_with_text_under_a_heading_a_row_opens_only_to_its_alternatives_because_the_sub_boms_are_open(
+	site,
+):
 	site.boms["BOM-M-001"] = [
 		line("1", "MOTOR", 2, bom_no="BOM-MOTOR-001"),
 		line("2", "BOLT", 1),
 	]
 	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
 	site.alternatives = {"MOTOR": ["MOTOR-2"], "BOLT": ["BOLT-SS"]}
-	found = page(site, bom="BOM-M-001", search="name")
+	found = page(site, bom="BOM-M-001", columns={"item_name": "name"})
 	# MOTOR's sub-BOM is open below it. NUT has nothing to open; BOLT opens to its alternatives as in any page.
 	assert [(row.item_code, row.has_children, row.alternatives_only) for row in found.rows] == [
 		("MOTOR", True, True),
@@ -499,10 +533,12 @@ def test_in_a_bom_page_with_a_search_a_row_opens_only_to_its_alternatives_becaus
 	]
 
 
-def test_in_a_bom_page_with_a_search_a_row_with_no_matches_below_it_still_opens_to_its_sub_bom(site):
+def test_in_a_bom_page_with_text_under_a_heading_a_row_with_no_matches_below_it_still_opens_to_its_sub_bom(
+	site,
+):
 	site.boms["BOM-M-001"] = [line("1", "MOTOR", 2, bom_no="BOM-MOTOR-001"), line("2", "BOLT", 1)]
 	site.boms["BOM-MOTOR-001"] = [line("3", "NUT", 2)]
-	found = page(site, bom="BOM-M-001", search="motor")
+	found = page(site, bom="BOM-M-001", columns={"item_name": "motor"})
 	assert [(row.item_code, row.has_children, row.alternatives_only) for row in found.rows] == [
 		("MOTOR", True, False)
 	]
@@ -520,12 +556,12 @@ def test_children_with_alternatives_only_skip_the_sub_bom_that_is_open_already(s
 		"bom": "BOM-MOTOR-001",
 		"stock_qty": 2,
 	}
-	both = module.children(node, Filters(search="name"), [])
+	both = module.children(node, Filters(columns={"item_name": "name"}))
 	assert [(row.kind, row.item_code, row.indent) for row in both] == [
 		("line", "NUT", 1),
 		("alternative", "MOTOR-2", 1),
 	]
-	rows = module.children(node, Filters(search="name"), [], alternatives_only=True)
+	rows = module.children(node, Filters(columns={"item_name": "name"}), alternatives_only=True)
 	assert [(row.kind, row.item_code, row.indent) for row in rows] == [("alternative", "MOTOR-2", 1)]
 
 
@@ -550,7 +586,7 @@ def compare_site(site):
 
 def compared(site, **filters):
 	with compare_site(site):
-		return module.build_compare(Filters(bom="BOM-M-002", compare_with="BOM-M-001", **filters), [])
+		return module.build_compare(Filters(bom="BOM-M-002", compare_with="BOM-M-001", **filters))
 
 
 def test_a_compare_lists_the_added_then_the_removed_then_the_changed_lines(site):
@@ -572,7 +608,7 @@ def test_a_changed_line_carries_the_old_value_and_a_removed_line_is_the_older_bo
 
 def test_a_removed_line_still_shows_its_stock(site):
 	with compare_site(site):
-		washer = module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-001"), []).rows[1]
+		washer = module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-001")).rows[1]
 	assert washer.stock == 200
 
 
@@ -587,8 +623,8 @@ def test_the_lines_that_did_not_change_come_last_and_only_when_asked_for(site):
 	]
 
 
-def test_search_cuts_the_lines_of_a_compare_like_any_other_lines(site):
-	rows = compared(site, show_unchanged=True, search="nut").rows
+def test_text_under_a_heading_cuts_the_lines_of_a_compare_like_any_other_lines(site):
+	rows = compared(site, show_unchanged=True, columns={"item_name": "nut"}).rows
 	assert [row.item_code for row in rows] == ["NUT"]
 
 
@@ -605,13 +641,13 @@ def test_the_user_must_be_able_to_read_both_boms(site):
 
 		site.frappe.has_permission.side_effect = refuse_the_older_bom
 		with pytest.raises(PermissionError):
-			module.build_compare(Filters(bom="BOM-M-002", compare_with="BOM-M-001"), [])
+			module.build_compare(Filters(bom="BOM-M-002", compare_with="BOM-M-001"))
 
 
 def test_a_compare_page_holds_all_the_rows_and_nothing_opens_under_them(site):
 	site.alternatives = {"BOLT": ["NUT"]}
 	with compare_site(site):
-		found = module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-001"), [])
+		found = module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-001"))
 	assert [row.change for row in found.rows] == ["added", "removed", "changed"]
 	assert (found.total, found.next_start, found.expanded) == (3, None, True)
 	assert not any(row.has_children for row in found.rows)
@@ -624,7 +660,7 @@ def test_a_compare_larger_than_a_page_comes_a_page_at_a_time_in_its_order_with_t
 	with compare_site(site):
 		while start is not None:
 			found = module.page(
-				Filters(bom="BOM-M-002", compare_with="BOM-M-001", show_unchanged=True), [], start, 3
+				Filters(bom="BOM-M-002", compare_with="BOM-M-001", show_unchanged=True), start, 3
 			)
 			pages.append(found)
 			start = found.next_start
@@ -652,10 +688,10 @@ def test_a_compare_counts_the_lines_that_did_not_change_also_when_they_are_not_s
 
 def test_a_bom_can_not_be_compared_with_itself(site):
 	with compare_site(site), pytest.raises(ValueError):
-		module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-002"), [])
+		module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-002"))
 
 
 def test_compare_with_alone_is_a_plain_page_of_the_items(site):
 	site.listed = [site.items["BOLT"]]
-	found = module.page(Filters(compare_with="BOM-M-001"), [])
+	found = module.page(Filters(compare_with="BOM-M-001"))
 	assert [row.item_code for row in found.rows] == ["BOLT"] and not found.header

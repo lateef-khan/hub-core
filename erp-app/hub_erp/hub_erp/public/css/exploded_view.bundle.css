@@ -356,6 +356,23 @@
 .ev-live {
 	align-self: flex-start;
 }
+/* The small ring that turns while the part's stock is on its way. */
+.ev-spinner {
+	display: inline-block;
+	width: 0.8em;
+	height: 0.8em;
+	margin-right: 0.4em;
+	vertical-align: -0.1em;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: ev-spin 0.8s linear infinite;
+}
+@keyframes ev-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
 .ev-rows {
 	margin-top: 8px;
 	border-top: 1px solid var(--border-color);
@@ -549,7 +566,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
 	.ev-leader,
-	.ev-ring {
+	.ev-ring,
+	.ev-spinner {
 		animation: none;
 	}
 	.ev-veil,

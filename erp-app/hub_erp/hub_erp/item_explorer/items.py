@@ -1,14 +1,12 @@
 # License: MIT
-"""The Item side of a row: the Item fields, the Status rule, the default BOM of a machine, the alternatives, and the
-attachment counts.
+"""The Item side of a row: the Item fields, the default BOM of a machine, the alternatives, and the attachments.
 
 One query for each of them, for all the parts on the grid at once. No query runs for each row.
 """
 
-from datetime import date
+import os
 
 import frappe
-from frappe import _
 
 from hub_erp.item_explorer.types.item_info import ItemInfo
 
@@ -20,15 +18,12 @@ ITEM_FIELDS = [
 	"stock_uom",
 	"brand",
 	"disabled",
-	"end_of_life",
-	"has_variants",
-	"variant_of",
 	"image",
 ]
 
 # The columns the server can sort the Items by, and the Item field each one is. These are fields of the Item itself.
-# The stock columns, Alternatives and Attachments are worked out only for the rows of a page, so sorting by one of
-# them would mean working them out for every Item first.
+# The stock columns and Attachments are worked out only for the rows of a page, so sorting by one of them would mean
+# working them out for every Item first.
 SORT_FIELDS = {
 	"item_code": "name",
 	"item_name": "item_name",
@@ -36,6 +31,13 @@ SORT_FIELDS = {
 	"brand": "brand",
 	"stock_uom": "stock_uom",
 }
+
+# The columns of the Item list that have a filter box under the heading, and the Item field each one is.
+TEXT_COLUMNS = {"item_code": "name", "item_name": "item_name"}
+
+# How many of an Item's files the grid shows as small pictures; the rest are a count ("+2").
+ATTACHMENT_PREVIEW = 3
+PICTURE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".avif"}
 
 # Both directions of a two-way pair count. Each part appears once for each of its alternatives.
 ALTERNATIVES_QUERY = """
@@ -67,9 +69,6 @@ def _info(row) -> ItemInfo:
 		stock_uom=row["stock_uom"] or "",
 		brand=row["brand"] or "",
 		disabled=bool(row["disabled"]),
-		end_of_life=row["end_of_life"],
-		has_variants=bool(row["has_variants"]),
-		variant_of=row["variant_of"] or "",
 		image=row["image"] or "",
 	)
 
@@ -81,18 +80,27 @@ def read_items(item_codes: list[str]) -> dict[str, ItemInfo]:
 	return {row["name"]: _info(row) for row in rows}
 
 
-def _item_filters(item_groups, search: str, show_disabled: bool) -> dict:
+def _item_filters(item_groups, texts: dict[str, str], show_disabled: bool) -> dict:
 	"""The `frappe.get_list` arguments for the Items in one of the groups (every group when `item_groups` is None)
-	whose code or name has the search text. Disabled ones only when `show_disabled`."""
+	whose code and name have the text typed under the Item and Item Name headings (`texts`, by column). Disabled ones
+	only when `show_disabled`."""
 	filters = {} if show_disabled else {"disabled": 0}
 	if item_groups is not None:
 		filters["item_group"] = ["in", sorted(item_groups)]
-	or_filters = [["name", "like", f"%{search}%"], ["item_name", "like", f"%{search}%"]] if search else None
-	return {"filters": filters, "or_filters": or_filters}
+	for column, field in TEXT_COLUMNS.items():
+		if texts.get(column):
+			filters[field] = ["like", f"%{texts[column]}%"]
+	return {"filters": filters}
 
 
 def list_items(
-	item_groups, search: str, show_disabled: bool, sort_by: str, descending: bool, start: int, limit: int
+	item_groups,
+	texts: dict[str, str],
+	show_disabled: bool,
+	sort_by: str,
+	descending: bool,
+	start: int,
+	limit: int,
 ) -> list[ItemInfo]:
 	"""One page of the Items the user may read that match, sorted by one of `SORT_FIELDS` (then by code, so the
 	pages never overlap)."""
@@ -102,7 +110,7 @@ def list_items(
 		order_by += f", `tab{ITEM}`.`name` {direction}"
 	rows = frappe.get_list(
 		ITEM,
-		**_item_filters(item_groups, search, show_disabled),
+		**_item_filters(item_groups, texts, show_disabled),
 		fields=ITEM_FIELDS,
 		order_by=order_by,
 		offset=start,
@@ -111,28 +119,15 @@ def list_items(
 	return [_info(row) for row in rows]
 
 
-def count_items(item_groups, search: str, show_disabled: bool) -> int:
+def count_items(item_groups, texts: dict[str, str], show_disabled: bool) -> int:
 	"""How many Items the user may read match: the total of the pages of `list_items`."""
 	found = frappe.get_list(
 		ITEM,
-		**_item_filters(item_groups, search, show_disabled),
+		**_item_filters(item_groups, texts, show_disabled),
 		fields=[{"COUNT": "name", "as": "total"}],
 		order_by=None,
 	)
 	return int(found[0]["total"]) if found else 0
-
-
-def item_status(item: ItemInfo, today: date) -> str:
-	"""ERPNext's own rule for the Item list's indicator (`item_list.js`), so the grid and the list agree."""
-	if item.disabled:
-		return _("Disabled")
-	if item.end_of_life and item.end_of_life < today:
-		return _("Expired")
-	if item.has_variants:
-		return _("Template")
-	if item.variant_of:
-		return _("Variant")
-	return _("Enabled")
 
 
 def read_alternatives(item_codes: list[str], show_disabled: bool) -> dict[str, list[str]]:
@@ -158,21 +153,31 @@ def read_default_boms(item_codes: list[str]) -> dict[str, str]:
 	return {row["item_code"]: row["bom"] for row in rows}
 
 
-def count_attachments(items: dict[str, ItemInfo]) -> dict[str, int]:
-	"""The files attached to each Item, plus its image when no attached file is that image."""
+def read_attachments(items: dict[str, ItemInfo]) -> dict[str, tuple[int, list[dict]]]:
+	"""The files attached to each Item, plus its image when no attached file is that image: how many there are, and the
+	first `ATTACHMENT_PREVIEW` of them as `{url, name, image, src}`, the Item's image first and then the files as they
+	were attached. `image` says the file is a picture; `src` is what to draw for it, the small version when the site
+	made one."""
 	if not items:
 		return {}
 	files = frappe.get_all(
 		"File",
 		filters={"attached_to_doctype": ITEM, "attached_to_name": ["in", list(items)], "is_folder": 0},
-		fields=["attached_to_name", "file_url"],
+		fields=["attached_to_name", "file_url", "file_name", "thumbnail_url"],
+		order_by="creation asc, name asc",
 	)
-	urls: dict[str, set[str]] = {}
-	counts: dict[str, int] = {}
+	found: dict[str, list[dict]] = {}
 	for file in files:
-		urls.setdefault(file["attached_to_name"], set()).add(file["file_url"])
-		counts[file["attached_to_name"]] = counts.get(file["attached_to_name"], 0) + 1
+		found.setdefault(file["attached_to_name"], []).append(
+			_attachment(file["file_url"], file["file_name"], file["thumbnail_url"])
+		)
 	for item in items.values():
-		if item.image and item.image not in urls.get(item.name, ()):
-			counts[item.name] = counts.get(item.name, 0) + 1
-	return counts
+		if item.image and item.image not in (file["url"] for file in found.get(item.name, ())):
+			found.setdefault(item.name, []).insert(0, _attachment(item.image))
+	return {code: (len(files), files[:ATTACHMENT_PREVIEW]) for code, files in found.items()}
+
+
+def _attachment(url: str, name: str = "", thumbnail: str = "") -> dict:
+	name = name or os.path.basename(url)
+	image = os.path.splitext(name)[1].lower() in PICTURE_EXTENSIONS
+	return {"url": url, "name": name, "image": image, "src": (thumbnail or url) if image else ""}
