@@ -6,7 +6,7 @@ bottom to top (or top to bottom). Read that way, the callouts' digits are on the
 of them, and OCR read the ones it found as other numbers. So the page is read with OCR at each quarter turn, and the
 turn whose read names the most of the BOM's numbers is the drawing's way up. The callouts are found on the page
 turned that way, and their boxes and leader ends are turned back: a hotspot is always in the page's own space, as the
-viewer draws the PDF.
+viewer draws the PDF as it lies on the page; the viewer turns it upright by the same turn (`view.turn`).
 
 A turn is in degrees clockwise, as a PDF's /Rotate is. Plain functions, with no Frappe in them.
 """
@@ -20,6 +20,22 @@ TURNS = (0, 90, 270)
 # A drawing the right way up is never turned by a few lucky reads of digits on their side.
 MIN_GAIN = 5
 MIN_RATIO = 1.5
+# The turns a person may choose on the form: upside down too, for a drawing the vote can not tell.
+CHOICES = (0, 90, 180, 270)
+
+
+def by_hand(value) -> int | None:
+	"""The turn a person chose (the form's Select gives text, and empty when none), or None when they chose none."""
+	if value in (None, ""):
+		return None
+	turn = int(value)
+	return turn if turn in CHOICES else None
+
+
+def effective(chosen, found) -> int:
+	"""The turn the viewer draws the page at: the one a person chose, else the one the import `found` (0 when it found none)."""
+	turn = by_hand(chosen)
+	return turn if turn is not None else (by_hand(found) or 0)
 
 
 def choose(scores: dict) -> int:
@@ -38,6 +54,8 @@ def back(turn: int, width: float, height: float) -> Callable:
 	points."""
 	if turn == 90:
 		return lambda x, y: (y, height - x)
+	if turn == 180:
+		return lambda x, y: (width - x, height - y)
 	if turn == 270:
 		return lambda x, y: (width - y, x)
 	return lambda x, y: (x, y)

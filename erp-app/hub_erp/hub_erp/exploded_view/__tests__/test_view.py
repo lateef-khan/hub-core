@@ -82,6 +82,23 @@ def test_a_view_comes_with_its_drawing_page_and_the_setting(site):
 	assert found["callout_field"] == "dyaco_no" and found["bom"] == "BOM-GT85-001"
 
 
+def test_a_view_comes_with_the_turn_that_stands_its_page_upright(site):
+	site.view.import_turn = 90
+	assert module.read_view("GT85")["turn"] == 90
+
+
+def test_a_turn_a_person_chose_wins_over_the_import_and_stays_when_it_is_zero(site):
+	site.view.import_turn = 90
+	site.view.turn = "270"
+	assert module.read_view("GT85")["turn"] == 270
+	site.view.turn = "0"
+	assert module.read_view("GT85")["turn"] == 0
+
+
+def test_a_view_the_import_has_not_read_is_not_turned(site):
+	assert module.read_view("GT85")["turn"] == 0
+
+
 def test_the_view_lists_every_bom_number_with_its_lines_even_one_no_hotspot_has(site):
 	site.lines.append({"name": "l2", "idx": 2, "item_code": "NUT", "item_name": "Nut", "dyaco_no": " 9 "})
 	site.lines.append({"name": "l3", "idx": 3, "item_code": "WASHER", "item_name": "Washer", "dyaco_no": ""})

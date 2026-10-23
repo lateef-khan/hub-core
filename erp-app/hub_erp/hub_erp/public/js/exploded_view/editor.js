@@ -408,7 +408,7 @@ export function createEditor({ spots, callouts, onChange, save }) {
 			const step = event.shiftKey ? NUDGE * 10 : NUDGE;
 			const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
 			if (key === "Delete" || key === "Backspace") remove();
-			else if (moves[key]) nudge(...moves[key]);
+			else if (moves[key]) nudge(...api.paperMove(...moves[key]));
 			else return false;
 			return true;
 		},

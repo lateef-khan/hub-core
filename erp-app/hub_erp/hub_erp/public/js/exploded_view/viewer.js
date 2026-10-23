@@ -10,6 +10,7 @@ import { hasBox } from "./boxes.js";
 import { neighbour, prepare } from "./hotspots.js";
 import { priceText, quantityText, stockStatus } from "./panel.js";
 import { buildIndex, search } from "./search.js";
+import { moveToPaper, normalizeTurn, regionToView, toPaper, turnedPage, turnTransform } from "./turn.js";
 
 // How long the camera must be still before the sharp picture is drawn, and the margin it is drawn with (of the stage).
 export const SETTLE_MS = 250;
@@ -21,7 +22,9 @@ const HIT_PAD = 2.2;
 
 /**
  * Mounts the viewer in `host`. `options`:
- * - `view`: the answer of `hub_erp.exploded_view.api.get_view`;
+ * - `view`: the answer of `hub_erp.exploded_view.api.get_view`. Its `turn` (0, 90, 180 or 270 degrees clockwise) is how far the
+ *   page is turned to stand upright: the viewer draws it turned, with the hotspots, leader lines and clicks turned to match,
+ *   while the hotspots stay in the page's own space;
  * - `partInfo(itemCodes)`: a promise of the answer of `get_part_info` for the codes (price and stock);
  * - `itemUrl(itemCode)`: the address of a part's page (default: Desk's Item form);
  * - `callout`: a callout number to fly to once the drawing is up;
@@ -66,7 +69,7 @@ export function mountViewer(host, options) {
 	const resetButton = h("button", { class: "btn btn-default btn-sm ev-tool", type: "button", "aria-label": t("Whole drawing"), title: t("Whole drawing (Esc)") }, "⤢");
 	const tools = h("div", { class: "ev-tools" }, zoomOut, zoomIn, resetButton);
 	const world = h("div", { class: "ev-world" });
-	const overlay = svg("svg", { class: "ev-overlay", viewBox: `0 0 ${view.page_width} ${view.page_height}` });
+	const overlay = svg("svg", { class: "ev-overlay" });
 	const state = h("div", { class: "ev-badge" });
 	const tip = h("div", { class: "ev-tip" });
 	const loading = h("div", { class: "ev-loading", role: "status" }, t("Drawing the page…"));
@@ -88,7 +91,11 @@ export function mountViewer(host, options) {
 	const shape = () => root.style.setProperty("--ev-aspect", `${page.width} / ${page.height}`);
 
 	// ---- the camera ----
-	let page = { width: view.page_width, height: view.page_height };
+	// The camera, the stage and the picture are in the space of the page turned upright (`page`). The hotspots, and what the
+	// editor changes, are in the page's own space (`paper`). `turn` says how one becomes the other.
+	const turn = normalizeTurn(view.turn);
+	let paper = { width: view.page_width, height: view.page_height };
+	let page = turnedPage(turn, paper);
 	shape();
 	let box = { width: 0, height: 0 };
 	let camera = { cx: page.width / 2, cy: page.height / 2, k: 1 };
@@ -99,6 +106,9 @@ export function mountViewer(host, options) {
 	let destroyed = false;
 
 	const bounds = () => ({ stage: box, page });
+	// The camera that frames a hotspot, and the page point under a stage pixel.
+	const framing = (hotspot) => frame(regionToView(turn, paper, hotspot.region), box, page);
+	const paperPoint = (sx, sy) => toPaper(turn, paper)(...toDrawing(camera, box, sx, sy));
 	const flight = createFlight({
 		read: () => camera,
 		write: (next) => apply(next),
@@ -173,13 +183,22 @@ export function mountViewer(host, options) {
 	}
 
 	// ---- the overlay: a box at each callout, and what the selection draws ----
-	overlay.setAttribute("width", page.width);
-	overlay.setAttribute("height", page.height);
-	const veil = svg("path", { class: "ev-veil" }, overlay);
-	const hitLayer = svg("g", {}, overlay);
-	const selectionLayer = svg("g", { class: "ev-selection" }, overlay);
+	// Everything below is drawn in the page's own space, inside one group that turns it to the page the camera sees.
+	const sheet = svg("g", {}, overlay);
+	function layOverlay() {
+		overlay.setAttribute("viewBox", `0 0 ${page.width} ${page.height}`);
+		overlay.setAttribute("width", page.width);
+		overlay.setAttribute("height", page.height);
+		const transform = turnTransform(turn, paper);
+		if (transform) sheet.setAttribute("transform", transform);
+		else sheet.removeAttribute("transform");
+	}
+	layOverlay();
+	const veil = svg("path", { class: "ev-veil" }, sheet);
+	const hitLayer = svg("g", {}, sheet);
+	const selectionLayer = svg("g", { class: "ev-selection" }, sheet);
 	// The editor draws its handles in a layer above the rest. The box of a hotspot is drawn as it is saved when editing.
-	const editLayer = editor ? svg("g", { class: "ev-edit" }, overlay) : null;
+	const editLayer = editor ? svg("g", { class: "ev-edit" }, sheet) : null;
 	const pad = editor ? 0 : HIT_PAD;
 
 	// Takes the view's hotspots (the `hotspots` of `get_view`): the boxes on the drawing, the search index and the groups of
@@ -219,7 +238,7 @@ export function mountViewer(host, options) {
 		if (editor) return;
 		const r = hotspot.region;
 		const m = 14;
-		veil.setAttribute("d", `M-2000 -2000H${page.width + 2000}V${page.height + 2000}H-2000Z M${r.x0 - m} ${r.y0 - m}V${r.y1 + m}H${r.x1 + m}V${r.y0 - m}Z`);
+		veil.setAttribute("d", `M-2000 -2000H${paper.width + 2000}V${paper.height + 2000}H-2000Z M${r.x0 - m} ${r.y0 - m}V${r.y1 + m}H${r.x1 + m}V${r.y0 - m}Z`);
 		veil.classList.add("on");
 	}
 
@@ -229,7 +248,7 @@ export function mountViewer(host, options) {
 		drawSelection(hotspot);
 		// A stage with no size (its tab is hidden) has no camera; the resize that shows it puts the camera on the selection.
 		if (hotspot) {
-			if (fly && box.width) flight.flyTo(frame(hotspot.region, box, page));
+			if (fly && box.width) flight.flyTo(framing(hotspot));
 			showPart(hotspot);
 		} else {
 			if (fly && box.width) flight.flyTo(overview(box, page));
@@ -457,7 +476,7 @@ export function mountViewer(host, options) {
 		if (editor && pointers.size === 1) {
 			const at = event.target.closest?.(".ev-hit");
 			const [sx, sy] = local(event);
-			if (editor.pointerdown(event, { point: toDrawing(camera, box, sx, sy), hotspot: at ? hotspots[Number(at.getAttribute("data-index"))] : null })) {
+			if (editor.pointerdown(event, { point: paperPoint(sx, sy), hotspot: at ? hotspots[Number(at.getAttribute("data-index"))] : null })) {
 				grab = event.pointerId;
 				return;
 			}
@@ -474,7 +493,7 @@ export function mountViewer(host, options) {
 	listen(stage, "pointermove", (event) => {
 		const point = local(event);
 		if (grab !== null) {
-			if (event.pointerId === grab) editor.pointermove(event, { point: toDrawing(camera, box, point[0], point[1]) });
+			if (event.pointerId === grab) editor.pointermove(event, { point: paperPoint(point[0], point[1]) });
 			return;
 		}
 		if (!pointers.has(event.pointerId)) return hover(event, point);
@@ -499,7 +518,7 @@ export function mountViewer(host, options) {
 			grab = null;
 			pointers.clear();
 			const [sx, sy] = local(event);
-			editor.pointerup(event, { point: toDrawing(camera, box, sx, sy), cancelled: event.type === "pointercancel" });
+			editor.pointerup(event, { point: paperPoint(sx, sy), cancelled: event.type === "pointercancel" });
 			return;
 		}
 		pointers.delete(event.pointerId);
@@ -530,7 +549,7 @@ export function mountViewer(host, options) {
 		flight.flyTo({ cx: x, cy: y, k: camera.k * 2 });
 	});
 	function hover(event, point) {
-		editor?.hover(toDrawing(camera, box, point[0], point[1]));
+		editor?.hover(paperPoint(point[0], point[1]));
 		const rect = event.target.closest?.(".ev-hit");
 		if (!rect) return tip.classList.remove("show");
 		const hotspot = hotspots[Number(rect.getAttribute("data-index"))];
@@ -563,7 +582,7 @@ export function mountViewer(host, options) {
 	const observer = new ResizeObserver(() => {
 		measure();
 		if (!box.width) return;
-		if (selected) flight.flyTo(frame(selected.region, box, page), { instant: true });
+		if (selected) flight.flyTo(framing(selected), { instant: true });
 		else set(overview(box, page));
 	});
 	observer.observe(stage);
@@ -572,7 +591,8 @@ export function mountViewer(host, options) {
 		stage,
 		layer: editLayer,
 		toolbar: tools,
-		page: () => page,
+		page: () => paper,
+		paperMove: (dx, dy) => moveToPaper(turn, dx, dy),
 		camera: () => camera,
 		hotspots: () => hotspots,
 		select,
@@ -597,18 +617,20 @@ export function mountViewer(host, options) {
 			const opened = await openDrawing(view);
 			if (destroyed) return opened.destroy();
 			drawing = opened;
-			// The world is the record's page in points; the motion picture is scaled to it.
-			page = { width: opened.width, height: opened.height };
+			// The world is the record's page in points, turned upright; the motion picture is scaled to it.
+			paper = { width: opened.width, height: opened.height };
+			page = opened.shown;
 			shape();
-			opened.motionScale = opened.motion.width / opened.width;
-			Object.assign(opened.motion.style, { width: `${opened.width}px`, height: `${opened.height}px` });
+			layOverlay();
+			opened.motionScale = opened.motion.width / page.width;
+			Object.assign(opened.motion.style, { width: `${page.width}px`, height: `${page.height}px` });
 			opened.motion.className = "ev-motion";
-			Object.assign(world.style, { width: `${opened.width}px`, height: `${opened.height}px` });
+			Object.assign(world.style, { width: `${page.width}px`, height: `${page.height}px` });
 			world.append(opened.motion, overlay);
 			await opened.ready;
 			loading.remove();
 			if (box.width) {
-				if (selected) flight.flyTo(frame(selected.region, box, page), { instant: true });
+				if (selected) flight.flyTo(framing(selected), { instant: true });
 				else set(overview(box, page));
 			}
 			const wanted = options.callout && byCallout.get(String(options.callout).trim());

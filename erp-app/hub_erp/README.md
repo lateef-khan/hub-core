@@ -850,6 +850,8 @@ there is no page on the website yet. The module is **Hub ERP**.
 | `drawing_svg`, `drawing_png` | The drawing for the web and the motion picture, made by the import (read only; see "Import from PDF") |
 | `import_status`, `import_report` | The state and the report of the last import (read only) |
 | `page_width`, `page_height` | The PDF page in points (72 to the inch). Every hotspot number is in the space of this page; hotspots need both |
+| `turn` | Which way up the drawing is: the degrees (0, 90, 180 or 270) to turn the page clockwise to read it upright. Empty: `import_turn`. A person chooses it to correct the import, or for a drawing with no BOM numbers to find the way up by; the import reads the page at it and keeps it |
+| `import_turn` | The turn the last import found (read only; see "Sideways drawings" below) |
 | `hotspots` | Table of **Exploded View Hotspot** |
 
 **Exploded View Hotspot.** `callout_number` (Data: the number printed at the callout), `x`, `y`, `w`, `h` (the box in
@@ -914,8 +916,9 @@ access to BOMs, or to run the import."
    bottom. The page picture is read as it is and turned a quarter each way, and the turn whose read names the most BOM
    numbers is the drawing's way up: it must name at least 5 more than the page as it is, and 1.5 times as many, so a
    drawing the right way up is not turned. Steps 1 to 3 then read the page turned upright, and the boxes and leader ends
-   are turned back. The hotspots are always in the page's own space, the space the viewer draws the PDF in; the report
-   says the drawing was turned.
+   are turned back. The hotspots are always in the page's own space; the viewer turns the page upright by the same turn
+   (see "The drawing" below). The import writes the turn it found to `import_turn`, and the report says the drawing was
+   turned. When the form's `turn` is chosen, the page is read at that turn (180, upside down, too) and there is no vote.
 5. A page with nothing on it (no drawn lines and no picture) is not supported. An image-only PDF needs tesseract: without
    it the import fails, and the report says "Not supported here: image-only PDF".
 
@@ -950,7 +953,7 @@ checked hotspots stay as they are; the others are replaced, except that a new ca
 added. The files are replaced.
 
 *Without tesseract* the import still places every box it finds in the vector data, with the number `?`, and the report
-says so. It does not turn a sideways drawing, and it does not read the page picture.
+says so. It does not read the page picture, so it finds no way up: only a `turn` chosen on the form turns the page.
 
 *Libraries and licences.* Permissive only; nothing AGPL (not PyMuPDF or mutool). **pypdfium2** (BSD-3 and Apache-2.0,
 with PDFium) reads the vector data and draws the PNG, and **Pillow** (MIT-CMU) draws the digits for OCR. Both come with
@@ -970,7 +973,7 @@ header on. The file is saved as it was uploaded, and a PDF with nothing in front
 PDF's own numbers, with no site. The real drawings used while building it are not in the repository.
 
 **`hub_erp.exploded_view.api.get_view(name)`** (whitelisted, for signed-in staff, not for guests). It returns the
-view's fields, `bom` (the one used), `callout_field`, and `hotspots` in order. Each hotspot has its box, its `anchors`
+view's fields, `turn` (the form's `turn`, else `import_turn`, else 0), `bom` (the one used), `callout_field`, and `hotspots` in order. Each hotspot has its box, its `anchors`
 as data, and `lines`: the lines of the BOM whose callout field equals the hotspot's number (compared as text, spaces
 trimmed), in the BOM's order. One number may have several lines, and a callout that names no line has an empty `lines`.
 A line has `name`, `idx`, `item_code`, `item_name`, `qty`, `uom`, `stock_qty` (the quantity in the part's stock UOM), `stock_uom` and `bom_no`. The caller needs the right to read
@@ -1054,7 +1057,9 @@ reserved. No price shows "No price", never a made-up one. `get_part_info(item_co
 and `drawings_for_bom(bom)` find the drawings for the buttons above.
 
 **The drawing.** The viewer draws the source PDF in the browser with pdf.js (Apache-2.0, `pdfjs-dist`). Everything that knows the
-drawing is a PDF is in `public/js/exploded_view/drawing.js`: `openDrawing(view)` returns the page size, a picture of the
+drawing is a PDF is in `public/js/exploded_view/drawing.js`. It draws the page upright, turned by the view's `turn`; the
+hotspots stay in the page's own space, and `public/js/exploded_view/turn.js` maps points, moves and boxes between the two
+(pointer drags and the editor's arrow keys move a box as it shows on the screen). `openDrawing(view)` returns the page size, the turned size (`shown`), a picture of the
 whole page (`motion`, drawn once at 3 pixels per point, which the browser only scales while the camera moves) and
 `sharpen(region, pixelsPerPoint)` (the part on the stage drawn at its size, laid over the motion picture 250 ms after the camera
 stops, only when the camera is closer than the motion picture reaches). The importer's SVG and PNG

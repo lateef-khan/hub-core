@@ -10,6 +10,7 @@
 // second file; pdf.js still draws in small slices, so the page stays responsive.
 import * as pdfjs from "pdfjs-dist/build/pdf.mjs";
 import "pdfjs-dist/build/pdf.worker.mjs";
+import { normalizeTurn, pdfRotation, turnedPage } from "./turn.js";
 
 // Pixels per point of the motion picture, and the most pixels one side of any canvas may have (browsers refuse more).
 export const MOTION_PX_PER_PT = 3;
@@ -34,11 +35,13 @@ function canvasOf(width, height) {
 }
 
 /**
- * Opens the drawing of `view` (a `get_view` answer). Resolves to `{width, height, motion, sharpen, destroy}`:
- * - `width`, `height`: the page in points, the space the hotspots are in (the record's, else the PDF's own);
- * - `motion`: a canvas of the whole page, `width` by `height` points when scaled to the page;
+ * Opens the drawing of `view` (a `get_view` answer), drawn upright: turned by the view's `turn` (degrees clockwise). Resolves to
+ * `{width, height, shown, motion, sharpen, destroy}`:
+ * - `width`, `height`: the page in points, the space the hotspots are in (the record's, else the PDF's own), not turned;
+ * - `shown`: `{width, height}`, the page turned, which the pictures below are in (swapped for a quarter turn);
+ * - `motion`: a canvas of the whole page turned, `shown.width` by `shown.height` points when scaled to the page;
  * - `sharpen(region, pxPerPt)`: `{promise, cancel}`; the promise gives `{canvas, x, y, width, height}`, a canvas of
- *   `region` ({x0, y0, x1, y1} in points) that goes at (x, y) points, or rejects when cancelled;
+ *   `region` ({x0, y0, x1, y1} in points of the page turned) that goes at (x, y) points, or rejects when cancelled;
  * - `destroy()`: frees the PDF.
  */
 export async function openDrawing(view) {
@@ -46,33 +49,39 @@ export async function openDrawing(view) {
 	const task = pdfjs.getDocument({ url: view.drawing, isEvalSupported: false });
 	const doc = await task.promise;
 	const page = await doc.getPage(1);
+	const turn = normalizeTurn(view.turn);
+	const rotation = pdfRotation(page.rotate, turn);
 	const own = page.getViewport({ scale: 1 });
 	const width = view.page_width || own.width;
 	const height = view.page_height || own.height;
+	const shown = turnedPage(turn, { width, height });
+	const ownShown = page.getViewport({ scale: 1, rotation });
 
 	function draw(canvas, pxPerPt, x0, y0) {
 		const viewport = page.getViewport({
-			scale: viewportScale(pxPerPt, width, own.width),
+			scale: viewportScale(pxPerPt, shown.width, ownShown.width),
+			rotation,
 			offsetX: -x0 * pxPerPt,
 			offsetY: -y0 * pxPerPt,
 		});
 		return page.render({ canvas, viewport, background: "white" });
 	}
 
-	const motionScale = pixelsPerPoint(MOTION_PX_PER_PT, width, height);
-	const motion = canvasOf(width * motionScale, height * motionScale);
+	const motionScale = pixelsPerPoint(MOTION_PX_PER_PT, shown.width, shown.height);
+	const motion = canvasOf(shown.width * motionScale, shown.height * motionScale);
 	const motionTask = draw(motion, motionScale, 0, 0);
 
 	return {
 		width,
 		height,
+		shown,
 		motion,
 		ready: motionTask.promise,
 		sharpen(region, pxPerPt) {
 			const x0 = Math.max(0, region.x0);
 			const y0 = Math.max(0, region.y0);
-			const x1 = Math.min(width, region.x1);
-			const y1 = Math.min(height, region.y1);
+			const x1 = Math.min(shown.width, region.x1);
+			const y1 = Math.min(shown.height, region.y1);
 			const scale = pixelsPerPoint(pxPerPt, x1 - x0, y1 - y0);
 			const canvas = canvasOf((x1 - x0) * scale, (y1 - y0) * scale);
 			const rendering = draw(canvas, scale, x0, y0);

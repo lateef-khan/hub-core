@@ -7,7 +7,7 @@ import frappe
 from erpnext.stock.get_item_details import get_default_bom
 from frappe import _
 
-from hub_erp.exploded_view import rule, settings
+from hub_erp.exploded_view import orientation, rule, settings
 
 EXPLODED_VIEW = "Exploded View"
 BOM = "BOM"
@@ -23,7 +23,8 @@ HOTSPOT_FIELDS = ("name", "callout_number", "x", "y", "w", "h")
 
 
 def read_view(name: str) -> dict:
-	"""The view `name` as a dict: its fields, `bom` (the one it names, else the Item's default BOM, blank when it
+	"""The view `name` as a dict: its fields, `turn` (the degrees clockwise the viewer turns the page to stand it upright:
+	the turn a person chose, else the one the import found), `bom` (the one it names, else the Item's default BOM, blank when it
 	has none), `callout_field` (the setting), and `hotspots` in order, each with its `anchors` as data and its
 	`lines`, the BOM lines that carry its number (see `rule.join`), and `callouts`, every callout number of the BOM
 	with its lines (the hotspot editor tells a number the BOM has from one it lacks, and lists the BOM numbers no
@@ -40,6 +41,7 @@ def read_view(name: str) -> dict:
 	]
 	return {
 		**{key: view.get(key) for key in VIEW_FIELDS},
+		"turn": orientation.effective(view.get("turn"), view.get("import_turn")),
 		"bom": bom,
 		"callout_field": field,
 		"hotspots": rule.attach(hotspots, groups),
