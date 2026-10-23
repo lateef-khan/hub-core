@@ -58,7 +58,7 @@ copies it from a files-only image at build time.
 | `module_access/` | With `hub_erp_module_access`: each user's blocked modules from their roles (User `validate`, setup and every `bench migrate`) |
 | `usernames/` | With `hub_erp_first_name_usernames`: a new user's username is their first name (User `before_validate`) |
 | `s3/` | With the S3 app `erpnext_s3_integration` installed: the bucket, and three fixes to that app (see "S3") |
-| `app_drawer/` | ERPNext named "ERP" and CRM "CRM" in the apps screen and the app switcher, with the Hub's icons (`public/images/app_drawer/`); the external apps' tiles in `get_apps` |
+| `app_drawer/` | ERPNext named "ERP" and CRM "CRM" in the apps screen and the app switcher, with the Hub's icons (`public/images/app_drawer/`); a "Web Shop" tile that opens `/all-products`; the external apps' tiles in `get_apps` |
 | `external_apps/` | With `hub_erp_external_apps`: the apps the drawer opens in a frame inside ERPNext, such as Desk, each for its roles. The DocTypes External App and External Apps Settings and the page `external-app` are in `hub_erp/` (see "External apps") |
 | `public/js/sign_out_fan_out.js` | Signing out of ERPNext signs the user out of the Hub and Desk too (hook `app_include_js`; see "External apps") |
 | `shared/` | `ensure_document`, `entry_point` (for `bench execute`), the environment reader and the hook reader |
@@ -1589,6 +1589,10 @@ Two reads are not covered, because Frappe has no hook for them:
   finishes that wizard in code, so nobody sees it.
 - The `app_data` Frappe sends back after a workspace is saved, deleted or restored in the desk
   (`workspace_payload`). The drawer shows ERPNext's own name and logo again until the page reloads.
+
+With Webshop installed, the drawer also shows a **Web Shop** tile to desk users (User Type "System User"),
+after Frappe's own entries. It opens Webshop's `/all-products` page, and its icon is Lucide's `shopping-bag`
+(`app_drawer/web_shop.py`, `public/images/app_drawer/web-shop.svg`). Website users do not see it.
 
 The drawer also shows the external apps the user may open, after Frappe's own entries (see "External
 apps"). This app owns the `get_apps` override, so the company app adds a tile through
