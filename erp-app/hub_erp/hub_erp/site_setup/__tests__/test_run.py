@@ -28,7 +28,6 @@ COMPANY = WizardSettings("Acme Inc", "AI", "United States", "USD", "America/Chic
 # hub_erp's own steps, in the order they run.
 STEPS = (
 	"strip_object_acl",
-	"keep_shared_objects",
 	"complete_setup_wizard",
 	"turn_off_onboarding",
 	"apply_purchasing",
