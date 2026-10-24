@@ -1,0 +1,94 @@
+[
+  {
+    "chat_id": "chat-1",
+    "message_id": "MESSAGE_ID",
+    "data": {
+      "type": "chat:completion",
+      "data": {
+        "content": "Yes. The 2021 X100"
+      }
+    }
+  },
+  {
+    "chat_id": "chat-1",
+    "message_id": "MESSAGE_ID",
+    "data": {
+      "type": "chat:completion",
+      "data": {
+        "done": true,
+        "content": "Yes. The 2021 X100 console is part P000123 and costs $100; it\u2019s in stock.",
+        "output": [
+          {
+            "id": "fc_0eb28c04db5be8f3006adc1beda83487d195b994359a4cba18",
+            "type": "function_call",
+            "status": "completed",
+            "name": "dab_find_model",
+            "call_id": "call_oNU1MUOXo6XbWZ7kSA6KckOX",
+            "arguments": "{\"Name\":\"X100\",\"Top\":100}"
+          },
+          {
+            "type": "function_call_output",
+            "id": "fco_c256b6f35f2840589a3a3774",
+            "call_id": "call_oNU1MUOXo6XbWZ7kSA6KckOX",
+            "output": [
+              {
+                "type": "input_text",
+                "text": "{\n  \"entity\": \"FindModel\",\n  \"message\": \"Stored procedure executed successfully\",\n  \"parameters\": {\n    \"Name\": \"X100\",\n    \"Top\": 100\n  },\n  \"value\": {\n    \"value\": [\n      {\n        \"ModelNo\": \"10000"
+              }
+            ],
+            "status": "completed"
+          },
+          {
+            "id": "fc_061b2b184f78dbf6006adc1bfc27f087d1b0b1be1badb2af3d",
+            "type": "function_call",
+            "status": "completed",
+            "name": "dab_search_parts",
+            "call_id": "call_eutw6nFXwxYYkHvUXZh3mKl6",
+            "arguments": "{\"ModelNo\":\"100001\",\"Search\":\"console\",\"Top\":100}"
+          },
+          {
+            "type": "function_call_output",
+            "id": "fco_a412e3c1b935494d9101de49",
+            "call_id": "call_eutw6nFXwxYYkHvUXZh3mKl6",
+            "output": [
+              {
+                "type": "input_text",
+                "text": "{\n  \"entity\": \"SearchParts\",\n  \"message\": \"Stored procedure executed successfully\",\n  \"parameters\": {\n    \"ModelNo\": \"100001\",\n    \"Search\": \"console\",\n    \"Top\": 100\n  },\n  \"value\": {\n    \"value\": [\n"
+              }
+            ],
+            "status": "completed"
+          },
+          {
+            "id": "msg_0ed9b98a74928b9d006adc1bfdc36087d18cdac1fc78945469",
+            "type": "message",
+            "status": "completed",
+            "role": "assistant",
+            "phase": "final_answer",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Yes. The 2021 X100 console is part P000123 and costs $100; it\u2019s in stock.",
+                "annotations": [],
+                "logprobs": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 40447,
+          "output_tokens": 84,
+          "total_tokens": 40531,
+          "input_tokens_details": {
+            "cached_tokens": 37545,
+            "cache_write_tokens": 2893
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 15041,
+          "completion_tokens": 29
+        }
+      }
+    }
+  }
+]

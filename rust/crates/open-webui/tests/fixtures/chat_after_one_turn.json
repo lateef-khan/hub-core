@@ -1,0 +1,39 @@
+{
+  "id": "chat-1",
+  "title": "chatwoot:2",
+  "chat": {
+    "title": "chatwoot:2",
+    "models": [
+      "guest"
+    ],
+    "history": {
+      "currentId": "reply-1",
+      "messages": {
+        "user-1": {
+          "id": "user-1",
+          "role": "user",
+          "content": "Do you have a console for the X100 machine?",
+          "timestamp": 1792809900,
+          "models": [
+            "guest"
+          ],
+          "childrenIds": [
+            "reply-1"
+          ]
+        },
+        "reply-1": {
+          "id": "reply-1",
+          "role": "assistant",
+          "content": "What year is your X100? The console part and price can differ by year.",
+          "parentId": "user-1",
+          "childrenIds": [],
+          "model": "guest",
+          "modelName": "guest",
+          "modelIdx": 0,
+          "done": true,
+          "timestamp": 1792809901
+        }
+      }
+    }
+  }
+}

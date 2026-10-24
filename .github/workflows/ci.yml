@@ -243,6 +243,39 @@ jobs:
         if: always()
         run: docker rmi -f ghcr.io/lateef-khan/hub-erp:ci || true
 
+  # The Rust workspace in rust/: SDK crates and programs. Build with two jobs; the runner has little free memory.
+  # The runner has no C compiler and some crates (ring, aws-lc-sys) build C code, so the checks run in the
+  # Rust image, which has one.
+  rust:
+    runs-on: [self-hosted, hubcore-lab]
+
+    steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - name: Format, lint and test
+        run: |
+          docker build -t hub-rust-ci -f - rust <<'EOF'
+          FROM rust:1
+          RUN rustup component add rustfmt clippy
+          WORKDIR /src
+          COPY . .
+          RUN cargo fmt --check
+          RUN cargo clippy --all-targets -j 2 -- -D warnings
+          RUN cargo test -j 2
+          EOF
+
+      # The runner is shared: remove the image this job built, and nothing else.
+      - name: Remove this job's image
+        if: always()
+        run: docker rmi -f hub-rust-ci || true
+
   # The ops kit (copier.yml, template/): a company repo made from it must parse, pass compose config,
   # keep its names on STACK_NAME, pass the drift and version checks, and keep the company's files on
   # an upgrade. tests/ops-kit/self-test.sh says what it checks.
