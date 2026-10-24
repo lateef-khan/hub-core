@@ -64,7 +64,9 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -0.03em; font-weight: 600; }
 .search-field input, #search-box { border-radius: 980px; background: var(--gray-100); border-color: transparent; }
 
 // Footer: quiet, light grey.
-.web-footer { background: var(--gray-100); border-top: 0; }
+// The body is a fixed-height flex column, so a shrinkable footer gets cut shorter than its links,
+// which then spill onto the page's lighter color. flex-shrink: 0 keeps it as tall as its content.
+.web-footer { background: var(--gray-100); border-top: 0; flex-shrink: 0; }
 .web-footer, .web-footer a { color: var(--text-muted); font-size: 0.8125rem; }
 
 .section-carousel .carousel-item img { border-radius: 0; }
