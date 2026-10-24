@@ -33,6 +33,7 @@ impl Call {
                     }
                 }
                 _ = ticker.tick() => watchdog::tick(self, assistant),
+                () = self.closed() => break,
             }
         }
         self.finish(assistant).await;

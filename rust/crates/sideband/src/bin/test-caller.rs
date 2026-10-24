@@ -9,7 +9,7 @@ use std::time::Duration;
 use chatwoot::ChatwootClient;
 use open_webui::OpenWebUiClient;
 use serde::Deserialize;
-use sideband::app::{App, AppOptions};
+use sideband::app::{App, AppOptions, new_key};
 use sideband::assistant::OpenWebUiAssistant;
 use sideband::phone_file::{PhoneFile, TransferMode};
 use sideband::phone_system::PhoneSystem;
@@ -17,7 +17,6 @@ use sideband::scripted_caller::{CallerOptions, NoPhoneSystem, parse_scripts, run
 use sideband::settings::{ChatwootSettings, OpenAiSettings, Settings};
 use sideband::sip::OpenAiSessions;
 use sideband::tools;
-use uuid::Uuid;
 
 #[derive(Debug, Deserialize)]
 struct CallerSettings {
@@ -53,11 +52,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let settings = Settings::load()?;
     let chatwoot = ChatwootSettings::load()?;
     let openai = OpenAiSettings::load()?;
-    let caller: CallerSettings = hub_settings::load("TEST_CALLER_")?;
+    let caller: CallerSettings = hub_settings::load("OPENWEBUI_TEST_CALLER_")?;
     let phone = PhoneFile::read(&settings.phone_file)?;
     let scripts = parse_scripts(&caller.scripts);
     if scripts.is_empty() {
-        return Err("TEST_CALLER_SCRIPTS has no script".into());
+        return Err("OPENWEBUI_TEST_CALLER_SCRIPTS has no script".into());
     }
 
     // A test call is put through by closing its session, so no phone system is needed.
@@ -105,7 +104,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     for round in 1..=caller.calls {
         for script in &scripts {
-            let key = Uuid::new_v4().simple().to_string()[..12].to_owned();
+            let key = new_key();
             tracing::info!(call = key, round, script = script.join(","), "calling");
             run_scripted_call(&app, key, script.clone(), &options).await?;
         }

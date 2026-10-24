@@ -23,6 +23,7 @@ use crate::sip::{SeenCalls, Sessions};
 pub use app_error::AppError;
 pub use app_options::AppOptions;
 pub use clock::Clock;
+pub use run_call::new_key;
 
 /// How many call ids are remembered to catch a webhook that arrives twice.
 const SEEN_CAPACITY: usize = 512;

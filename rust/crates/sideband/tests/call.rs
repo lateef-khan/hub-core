@@ -284,6 +284,33 @@ async fn hanging_up_twice_keeps_the_first_reason() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_hang_up_the_phone_side_keeps_refusing_still_ends_the_call() {
+    let assistant = FakeAssistant::default().script(vec![Reply::text("Yes.")]);
+    let mut call = Harness::start(assistant);
+    *call.leg.refused.lock().unwrap() = Some("OpenAI answered 502".into());
+    call.caller_says("Is it in stock?");
+    call.delegates("item_1");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    call.call.hang_up(EndReason::WentQuiet);
+    tokio::time::sleep(Duration::from_secs(30)).await;
+
+    assert_eq!(call.leg.hang_ups(), 3);
+    assert!(call.served.is_finished());
+    assert_eq!(call.assistant.deleted(), ["chat-k1"]);
+    let notes: Vec<_> = call
+        .desk_messages()
+        .into_iter()
+        .filter_map(|message| match message {
+            DeskMessage::Ended(note) => Some(note),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].ends_with("the line went quiet."), "{}", notes[0]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn quiet_after_waits_for_the_voice_to_take_the_append_and_go_quiet() {
     let call = Harness::start(FakeAssistant::default());
     let id = call.call.greet("Goodbye.");

@@ -34,6 +34,11 @@ const LINE_QUIET: Duration = Duration::from_millis(1500);
 /// The voice has to be quiet this long before a hang-up or a transfer.
 const VOICE_QUIET: Duration = Duration::from_millis(2500);
 
+/// A hang-up the phone side keeps refusing is tried this often, this far apart; after that the
+/// call is ended here, so it never stays up with nobody able to end it.
+const HANG_UP_TRIES: u32 = 3;
+const HANG_UP_RETRY: Duration = Duration::from_secs(2);
+
 /// How long to wait for the voice to take an append before going on.
 const ACK_LIMIT: Duration = Duration::from_secs(30);
 
@@ -92,14 +97,28 @@ impl Call {
     }
 
     /// Ends the call from this side. The first reason stays.
-    pub fn hang_up(&self, why: EndReason) {
+    pub fn hang_up(self: &Arc<Self>, why: EndReason) {
         self.state().ending.get_or_insert(why);
         tracing::info!(call = self.key, ?why, "hanging up");
-        let (leg, key) = (self.leg.clone(), self.key.clone());
+        let call = self.clone();
         tokio::spawn(async move {
-            if let Err(error) = leg.hang_up().await {
-                tracing::warn!(call = key, %error, "the hang-up failed");
+            for attempt in 1..=HANG_UP_TRIES {
+                match call.leg.hang_up().await {
+                    Ok(()) => return,
+                    Err(error) => {
+                        tracing::warn!(call = call.key, attempt, %error, "the hang-up failed")
+                    }
+                }
+                tokio::time::sleep(HANG_UP_RETRY).await;
+                if call.is_closed() {
+                    return;
+                }
             }
+            tracing::warn!(
+                call = call.key,
+                "the phone side never took the hang-up; ending the call here"
+            );
+            call.close();
         });
     }
 

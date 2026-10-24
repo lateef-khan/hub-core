@@ -117,6 +117,7 @@ impl<A: Assistant> App<A> {
     }
 }
 
-pub(crate) fn new_key() -> String {
+/// A new call key.
+pub fn new_key() -> String {
     Uuid::new_v4().simple().to_string()[..12].to_owned()
 }
