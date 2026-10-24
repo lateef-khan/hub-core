@@ -5,7 +5,6 @@ import sys
 import types
 from unittest import mock
 
-import pytest
 
 from hub_erp.s3 import shared_objects
 
@@ -85,14 +84,56 @@ def test_install_does_nothing_when_the_s3_app_is_not_on_the_bench():
 		shared_objects.install()
 
 
-@pytest.mark.parametrize("hook", ["before_request", "before_job"])
-def test_every_request_and_job_hook_keeps_a_shared_object(hook):
+class Document:
+	"""Frappe's `Document.run_method` for a File: it looks the doc_events hook up by its dotted name at
+	each call, after the controller's own method runs."""
+
+	def run_method(self, method, *args, **kwargs):
+		getattr(importlib.import_module("erpnext_s3_integration.file_hooks"), method)(self, method)
+
+
+class File(shared_objects.KeepsSharedObject, Document):
+	def __init__(self, name: str, file_url: str):
+		self.name = name
+		self.file_url = file_url
+
+
+def delete_doc(trashed: File, table: FileTable):
+	"""Deletes `trashed` the way `frappe.delete_doc` does, in a process that ran no `install()` (`bench
+	execute`, a console, a script). Returns the deleted S3 keys."""
+	modules, deleted = fake_s3_app()
+	with (
+		mock.patch.dict(sys.modules, modules),
+		mock.patch.object(shared_objects, "frappe") as frappe,
+	):
+		frappe.db.exists.side_effect = table.exists
+		trashed.run_method("on_trash")
+	return deleted
+
+
+def test_deleting_a_file_in_a_process_with_no_install_keeps_an_object_another_file_uses():
+	# Two Exploded Views of twin drawings: Frappe gave both SVG Files one URL, as their content is the same.
+	old_svg = File("a1b2c3", "/s3/private/files/7c1d-115314.svg")
+	twin_svg = File("d4e5f6", "/s3/private/files/7c1d-115314.svg")
+	assert delete_doc(old_svg, FileTable(old_svg, twin_svg)) == []
+
+
+def test_deleting_the_last_file_with_an_object_in_a_process_with_no_install_deletes_the_object():
+	last_svg = File("d4e5f6", "/s3/private/files/7c1d-115314.svg")
+	assert delete_doc(last_svg, FileTable(last_svg)) == ["private/files/7c1d-115314.svg"]
+
+
+def test_the_file_class_hooks_py_builds_keeps_a_shared_object():
 	from hub_erp import hooks
 
-	def run_hooks():
-		for path in getattr(hooks, hook):
-			module, _, attribute = path.rpartition(".")
-			getattr(importlib.import_module(module), attribute)()
-
-	original = file("a1b2c3", "/s3/public/logo.png")
-	assert delete(original, FileTable(original, file("d4e5f6", "/s3/public/logo.png")), run_hooks) == []
+	# Frappe's `_get_extended_class`: the mixins of `extend_doctype_class`, last one first, then the controller.
+	mixins = [
+		getattr(importlib.import_module(module), attribute)
+		for module, _, attribute in (
+			path.rpartition(".") for path in reversed(hooks.extend_doctype_class["File"])
+		)
+	]
+	file_class = type("ExtendedFile", (*mixins, Document), {})
+	old_svg = file_class.__new__(file_class)
+	old_svg.name, old_svg.file_url = "a1b2c3", "/s3/private/files/7c1d-115314.svg"
+	assert delete_doc(old_svg, FileTable(old_svg, File("d4e5f6", "/s3/private/files/7c1d-115314.svg"))) == []

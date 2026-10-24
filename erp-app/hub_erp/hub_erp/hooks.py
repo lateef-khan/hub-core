@@ -429,8 +429,14 @@ override_doctype_dashboards = {
 # sidebar's "Attach File" asks for them first (public/js/typed_attachments.js, in `app_include_js` below).
 
 # Frappe's upload check for JavaScript in a PDF cannot read a PDF that has text in front of its header, as Dyaco's
-# drawing PDFs do. The mixin checks the bytes from the header on (exploded_view/pdf_file.py).
-extend_doctype_class = {"File": "hub_erp.exploded_view.pdf_file.PdfWithTextInFront"}
+# drawing PDFs do. The first mixin checks the bytes from the header on (exploded_view/pdf_file.py). The second keeps
+# an S3 object another File still uses when a File is deleted, in every process (s3/shared_objects.py).
+extend_doctype_class = {
+	"File": [
+		"hub_erp.exploded_view.pdf_file.PdfWithTextInFront",
+		"hub_erp.s3.shared_objects.KeepsSharedObject",
+	]
+}
 
 # One module, "Hub ERP", holds every DocType, page and report of this app (modules.txt). It has no menu of its own: its
 # screens sit in ERPNext's own sidebars, in the places ERPNext v16 keeps that kind of work (navigation/). Frappe's
@@ -448,23 +454,20 @@ app_include_js = [
 	"/assets/hub_erp/js/typed_attachments.js",
 ]
 
-# Uploads to S3 go up with no ACL (s3/object_acl.py), and deleting a File keeps an S3 object another File
-# still uses (s3/shared_objects.py). Both do nothing on a bench without the S3 app. Frappe serves hooks
-# from its Redis cache, so a process may never import this file; these hooks run in every request and
-# every background job. `bench execute` runs neither, so site setup calls `install()` itself.
+# Uploads to S3 go up with no ACL (s3/object_acl.py). It does nothing on a bench without the S3 app. Frappe
+# serves hooks from its Redis cache, so a process may never import this file; these hooks run in every request
+# and every background job. `bench execute` runs neither, so site setup calls `install()` itself.
 # The same hooks run supplier_pi/no_price_insert.py, which stops ERPNext adding an Item Price while a PI is validated,
 # and shop/group_stock.py, which reads a part's stock in a group warehouse in one query instead of one per warehouse,
 # and shop/guest/visitor_party.py, which gives a visitor who is not signed in a Customer that is never saved.
 before_request = [
 	"hub_erp.s3.object_acl.install",
-	"hub_erp.s3.shared_objects.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
 	"hub_erp.shop.group_stock.install",
 	"hub_erp.shop.guest.visitor_party.install",
 ]
 before_job = [
 	"hub_erp.s3.object_acl.install",
-	"hub_erp.s3.shared_objects.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
 	"hub_erp.shop.group_stock.install",
 	"hub_erp.shop.guest.visitor_party.install",

@@ -7,10 +7,16 @@ its keys are made from the file's name and content, so two Files can share one o
 document copies its attachments, and one file attached twice gets one key. Deleting either File then
 breaks the other.
 
+Frappe gives a new File the `file_url` of an old File with the same content (`File.save_file`), and on S3
+the app says the object exists without looking. So an Exploded View import, whose drawing SVG is the
+same each time and the same for twin drawings, shares one object between views. On 2026-10-23 a bulk
+re-import on prod deleted each view's old SVG File and so deleted 8 objects that 27 views still used.
+
 The S3 app's source is not ours to edit, so `install()` wraps its File `on_trash` hook: when another
 File still has the same `file_url`, the object stays. Frappe looks the hook up by its dotted name on
-every delete, so the wrapper is what it calls. hooks.py runs `install()` before every web request and
-every background job, and the site setup (site_setup/run.py) runs it before its first step.
+every delete, so the wrapper is what it calls. `KeepsSharedObject`, mixed into File by hooks.py,
+runs `install()` before every File's `on_trash` hooks, so the wrapper is in place in every process
+that deletes a File: a web request, a background job, `bench execute`, a console or a script.
 """
 
 import functools
@@ -46,3 +52,13 @@ def install() -> None:
 
 	setattr(on_trash, _MARK, True)
 	file_hooks.on_trash = on_trash
+
+
+class KeepsSharedObject:
+	"""A mixin for File (`extend_doctype_class` in hooks.py): runs `install()` before Frappe looks up the
+	File's `on_trash` hooks."""
+
+	def run_method(self, method, *args, **kwargs):
+		if method == "on_trash":
+			install()
+		return super().run_method(method, *args, **kwargs)

@@ -1725,12 +1725,17 @@ The S3 app's source is not ours, so `s3/` fixes three of its behaviours from out
 - **A shared object stays** (`s3/shared_objects.py`). With "delete from S3 on file delete" on, the app
   deletes a File's object when the File is deleted, and does not look for other Files with the same
   `file_url`. Its keys come from the file's name and content, so an amended document's copied
-  attachments, or one file attached twice, share one object. `shared_objects.install()` wraps the app's
-  File `on_trash` so the object stays while another File has the same `file_url`.
+  attachments, or one file attached twice, share one object. Frappe also gives a new File the URL of
+  an old File with the same content, so an Exploded View's drawing SVG is shared by every import and by
+  twin drawings. `shared_objects.install()` wraps the app's File `on_trash` so the object stays while
+  another File has the same `file_url`. The File mixin `KeepsSharedObject` (`extend_doctype_class`)
+  runs `install()` before each File's `on_trash` hooks, so the wrapper is there in every process that
+  deletes a File, `bench execute` and scripts too. Without it, a bulk re-import from a script on
+  2026-10-23 deleted 8 shared objects and 27 views lost their drawing.
 
 Frappe serves hooks from its Redis cache, so no process can count on importing `hooks.py`: `hooks.py`
-runs both `install()` functions from `before_request` and `before_job`, and site setup runs them
-before its first step. After an update of the S3 app, check the three again.
+runs `object_acl.install()` from `before_request` and `before_job`, and site setup runs it before its
+first step. After an update of the S3 app, check the three again.
 
 ## App drawer
 

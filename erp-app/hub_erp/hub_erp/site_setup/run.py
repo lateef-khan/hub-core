@@ -35,7 +35,6 @@ from hub_erp.purchasing.apply import apply_purchasing
 from hub_erp.s3.bucket import S3_APP, apply_s3_settings, s3_app_installed
 from hub_erp.s3.object_acl import install as strip_object_acl
 from hub_erp.s3.s3_settings import load_s3_settings
-from hub_erp.s3.shared_objects import install as keep_shared_objects
 from hub_erp.shared.company_hooks import hook_functions
 from hub_erp.shared.entry_point import entry_point
 from hub_erp.shop.apply import apply_shop
@@ -70,9 +69,8 @@ def setup_site(environ: Mapping[str, str]) -> ApiPair | None:
 	roles_modules = module_map()
 	company_steps = hook_functions(STEPS_KEY)
 
-	# `bench execute` runs no before_request or before_job hook, so this runs their installs here.
+	# `bench execute` runs no before_request or before_job hook, so this runs its install here.
 	strip_object_acl()
-	keep_shared_objects()
 
 	if complete_setup_wizard(company):
 		_say(f"Setup wizard: done for {company.company_name}.")
