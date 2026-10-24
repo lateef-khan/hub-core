@@ -45,7 +45,7 @@ class Site:
 
 	def path(self, file_url):
 		scope = "private" if file_url.startswith("/private/") else "public"
-		return self.root / scope / "files" / file_url.rsplit("/", 1)[-1]
+		return self.root / scope / "files" / file_url.split("/files/", 1)[1]
 
 	def write(self, file_url):
 		self.path(file_url).parent.mkdir(parents=True, exist_ok=True)
@@ -113,6 +113,15 @@ def test_a_public_path_the_file_was_given_stays_on_the_disk(site):
 	site.insert(logo)
 	assert site.on_disk("/files/logo.png")
 	assert not site.on_disk("/files/logo4343a0.png")
+
+
+def test_a_file_in_a_subfolder_another_file_row_has_the_same_name_of_stays_on_the_disk(site):
+	site.write("/private/files/x.pdf")
+	site.rows.append("/private/files/x.pdf")
+	upload = File(site, None, writes="/private/files/sub/x.pdf")
+	site.insert(upload)
+	assert site.on_disk("/private/files/x.pdf")
+	assert not site.on_disk("/private/files/sub/x.pdf")
 
 
 def test_an_insert_that_rolls_back_deletes_nothing(site):

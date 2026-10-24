@@ -40,6 +40,12 @@ def test_a_retention_that_would_never_delete_or_is_not_a_number_stops_setup(days
 		load_s3_settings({"HUB_ERP_ENV": "prod", **BUCKET, "S3_BACKUP_RETENTION_DAYS": days})
 
 
+@pytest.mark.parametrize("cron", ["every night", "0 25 * * *", "0 2 * *"])
+def test_a_backup_cron_that_is_not_a_cron_line_stops_setup(cron):
+	with pytest.raises(SetupError, match="ERPNEXT_S3_BACKUP_CRON must be a cron line"):
+		load_s3_settings({"HUB_ERP_ENV": "prod", **BUCKET, "S3_BACKUP_CRON": cron})
+
+
 def test_dev_without_a_bucket_keeps_files_on_the_volume_and_says_nothing(capsys):
 	assert load_s3_settings({"HUB_ERP_ENV": "dev"}) is None
 	assert capsys.readouterr().err == ""

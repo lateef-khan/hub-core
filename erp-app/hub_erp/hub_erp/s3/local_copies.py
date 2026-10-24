@@ -41,8 +41,8 @@ def drop_unused(file_url: str) -> None:
 	"""Deletes the file at the local `file_url` when no File row has that URL."""
 	if frappe.db.exists("File", {"file_url": file_url}):
 		return
-	scope = "private" if file_url.startswith(PRIVATE_PREFIX) else "public"
-	path = frappe.get_site_path(scope, "files", file_url.rsplit("/", 1)[-1])
+	scope, prefix = ("private", PRIVATE_PREFIX) if file_url.startswith(PRIVATE_PREFIX) else ("public", PUBLIC_PREFIX)
+	path = frappe.get_site_path(scope, "files", *file_url.removeprefix(prefix).split("/"))
 	if os.path.isfile(path):
 		os.remove(path)
 
