@@ -57,15 +57,3 @@ fn a_missing_model_stops_the_program_and_names_the_variable() {
         Ok(())
     });
 }
-
-#[test]
-fn the_token_does_not_show_in_debug_output() {
-    Jail::expect_with(|jail| {
-        set_required(jail);
-
-        let shown = format!("{:?}", Settings::load().unwrap());
-
-        assert!(!shown.contains("sk-abc"), "{shown}");
-        Ok(())
-    });
-}

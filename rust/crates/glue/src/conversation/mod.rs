@@ -8,7 +8,7 @@ mod utils;
 use std::sync::Arc;
 use std::time::Instant;
 
-use chatwoot::models::{MessageType, NewMessage};
+use chatwoot::models::{ConversationStatus, MessageType, NewMessage};
 
 use crate::app::App;
 use crate::assistant::Assistant;
@@ -60,7 +60,23 @@ impl<A: Assistant> App<A> {
 
     /// Asks the model and posts what it says. When anything fails the visitor gets the fixed
     /// apology, never silence.
+    ///
+    /// The status is read again first: an earlier answer in the line may have handed the
+    /// conversation to staff, and then the bot must stay quiet.
     async fn answer(&self, job: Job) {
+        match self.bot.conversations().get(job.conversation).await {
+            Ok(conversation) if conversation.status != ConversationStatus::Pending => {
+                tracing::info!(
+                    conversation = job.conversation,
+                    "a person has the conversation now"
+                );
+                return;
+            }
+            Ok(_) => {}
+            Err(error) => {
+                tracing::warn!(conversation = job.conversation, %error, "could not read the status");
+            }
+        }
         let started = Instant::now();
         self.show_typing(job.conversation, true).await;
 

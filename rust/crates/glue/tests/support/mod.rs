@@ -195,10 +195,17 @@ pub struct World {
 }
 
 impl World {
-    /// A program whose clock reads `now`. The Chatwoot mock answers the typing dots and the
-    /// posting of a message; a test mounts the rest.
+    /// A program whose clock reads `now`. The Chatwoot mock answers the typing dots, the
+    /// posting of a message and a pending conversation; a test mounts the rest.
     pub async fn start(fake: FakeAssistant, now: &str) -> Self {
         let chatwoot = MockServer::start().await;
+        // Below the default priority, so a test's own conversation answer wins.
+        Mock::given(method("GET"))
+            .and(path_regex(r"^/api/v1/accounts/7/conversations/\d+$"))
+            .respond_with(json_reply(200, fixture("conversation_shown")))
+            .with_priority(10)
+            .mount(&chatwoot)
+            .await;
         Mock::given(method("POST"))
             .and(path_regex(
                 r"^/api/v1/accounts/7/conversations/\d+/toggle_typing_status$",

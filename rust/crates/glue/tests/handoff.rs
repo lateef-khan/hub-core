@@ -2,8 +2,12 @@
 
 mod support;
 
+use std::time::Duration;
+
 use serde_json::json;
-use support::{BOT_TOKEN, FakeAssistant, HOURS_INBOX, STAFF_TOKEN, World, fixture};
+use support::{
+    BOT_TOKEN, FakeAssistant, HOURS_INBOX, Reply, STAFF_TOKEN, World, fixture, message_event,
+};
 
 const SATURDAY: &str = "2026-10-24T15:00:00Z";
 const MONDAY_MORNING: &str = "2026-10-26T15:00:00Z";
@@ -336,4 +340,80 @@ async fn an_unknown_tool_is_named_back_and_a_foreign_chat_is_refused() {
     assert_eq!(unknown, "Unknown tool launch_rocket.");
     assert_eq!(foreign, "The tool failed.");
     assert_eq!(missing, "The tool failed.");
+}
+
+// The visitor writes again while the first answer is still being made, and that answer hands the
+// conversation to staff: the second message is for the person now, not for the bot.
+#[tokio::test]
+async fn a_message_queued_before_the_handoff_gets_no_bot_answer() {
+    let fake = FakeAssistant::default()
+        .with_chat("chatwoot:24", "chat-24")
+        .script(vec![Reply::slow(
+            "A person will reply here.",
+            Duration::from_millis(300),
+        )]);
+    let world = World::start(fake, MONDAY_MORNING).await;
+    for (verb, route, body) in [
+        (
+            "GET",
+            format!("inboxes/{HOURS_INBOX}"),
+            fixture("inbox_hours"),
+        ),
+        (
+            "POST",
+            "conversations/24/toggle_status".to_owned(),
+            fixture("bot_handoff_opened"),
+        ),
+    ] {
+        world.mount(verb, &route, 200, body).await;
+    }
+
+    world
+        .webhook(message_event(
+            24,
+            "pending",
+            101,
+            "incoming",
+            "I want a person",
+        ))
+        .await;
+    world
+        .webhook(message_event(
+            24,
+            "pending",
+            102,
+            "incoming",
+            "Please hurry",
+        ))
+        .await;
+    while world.fake.asked().is_empty() {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    world
+        .tool(
+            "chat-24",
+            "request_human",
+            json!({ "summary": "Needs a person" }),
+        )
+        .await;
+    let mut opened: serde_json::Value =
+        serde_json::from_str(&fixture("conversation_shown")).unwrap();
+    opened["status"] = json!("open");
+    world
+        .mount("GET", "conversations/24", 200, opened.to_string())
+        .await;
+
+    let posted = world.wait_for_messages(24, 2).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    assert_eq!(
+        world.fake.asked(),
+        [("chat-24".to_owned(), "I want a person".to_owned())]
+    );
+    assert_eq!(world.posted_messages(24).await, posted);
+    assert_eq!(posted[0].1["private"], true);
+    assert_eq!(
+        posted[1].1,
+        json!({ "content": "A person will reply here.", "message_type": "outgoing", "private": false })
+    );
 }
