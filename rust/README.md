@@ -12,8 +12,21 @@ settings.
 | `chatwoot` | Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API, office hours |
 | `open-webui` | Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions |
 | `goto` | GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, call reports |
+| `kb` | Program: an MCP server with one tool, `search`, over a company's knowledge cards in Qdrant |
 
-The programs (`glue`, `sideband`, `kb`, `calls`, `desk`, `setup`) are added as they are built.
+The other programs (`glue`, `sideband`, `calls`, `desk`, `setup`) are added as they are built.
+
+## kb settings
+
+| Setting | Meaning |
+|---|---|
+| `OPENWEBUI_KB_CONFIG` | Path of the YAML file that says where the cards are and how to read them (required) |
+| `OPENWEBUI_KB_PORT` | Port of the MCP server, `8791` by default; the endpoint is `/mcp` |
+| `OPENWEBUI_KB_TOKEN` | When set, a caller must send it as a bearer token |
+| `OPENWEBUI_KB_ALLOWED_HOSTS` | Host names the server answers to, with port, separated by commas, such as `kb:8791`. Only loopback names are answered until it is set |
+| `QDRANT_API_KEY`, `OPENAI_API_KEY` | Shared names; the keys of the card store and of the embeddings (required) |
+
+`qdrant.url` in the YAML file is Qdrant's gRPC address (port 6334), not the REST one.
 
 ## Build and test
 
