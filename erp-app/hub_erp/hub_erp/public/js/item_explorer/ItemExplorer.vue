@@ -1,9 +1,9 @@
 <template>
 	<div class="pe">
 		<div class="pe-main">
-			<div v-if="statusText || query.isFetching.value || trayHidden" class="pe-status text-muted">
+			<div v-if="statusText || busy || trayHidden" class="pe-status text-muted">
 				<span v-if="statusText">{{ statusText }}</span>
-				<span v-if="query.isFetching.value" class="pe-busy">{{ __("Loading...") }}</span>
+				<span v-if="busy" class="pe-busy">{{ __("Loading...") }}</span>
 				<button v-if="trayHidden" class="btn btn-default btn-xs pe-tray-show" @click="store.trayHidden = false">
 					{{ __("Picked ({0})", [store.picks.size]) }}
 				</button>
@@ -236,7 +236,7 @@ import { MIN_COLUMN_WIDTH, numberText, visibleColumns } from "./columns.js";
 import { CHANGES, CHANGE_COLUMN, allOfKindLoaded, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
 import { focusIndex } from "./drawing_link.js";
 import { applySelection, selectionOf } from "./picks.js";
-import { needsNextPage, nextPageParam } from "./paging.js";
+import { needsNextPage, nextPageParam, showsBusyLine } from "./paging.js";
 import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey, sortArgs } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
 import { openState, stepIndex, withFiles } from "./viewer.js";
@@ -532,6 +532,9 @@ const statusText = computed(() => {
 	// Compare with needs a BOM; without one the grid lists the Items as usual.
 	return compare_with && !bom ? __("Choose a BOM to compare {0} with.", [compare_with]) : "";
 });
+
+// The "Loading..." line above the grid. Not for the next page: the grid's own last row says that.
+const busy = computed(() => showsBusyLine(query.isFetching.value, query.isFetchingNextPage.value));
 
 const moreText = computed(() =>
 	query.isFetchNextPageError.value ? __("The next rows could not be loaded. Scroll or use Refresh to try again.") : __("Loading more...")
