@@ -8,8 +8,8 @@ use serde::{Serialize, de::DeserializeOwned};
 use url::Url;
 
 use crate::{
-    AccountUsers, AgentBots, Contacts, Conversations, Error, Inboxes, Messages,
-    NotificationSettings, Platform, Secret, Teams,
+    AccountUsers, AgentBots, Contacts, Conversations, CustomAttributeDefinitions, Error, Inboxes,
+    Messages, NotificationSettings, Platform, Secret, Teams,
 };
 
 const TOKEN_HEADER: HeaderName = HeaderName::from_static("api_access_token");
@@ -73,6 +73,10 @@ impl ChatwootClient {
 
     pub fn conversations(&self) -> Conversations<'_> {
         Conversations::new(self)
+    }
+
+    pub fn custom_attribute_definitions(&self) -> CustomAttributeDefinitions<'_> {
+        CustomAttributeDefinitions::new(self)
     }
 
     pub fn messages(&self) -> Messages<'_> {
