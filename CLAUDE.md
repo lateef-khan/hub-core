@@ -1,0 +1,21 @@
+# Hub Core: rules for the Rust workspace (`rust/`)
+
+- Hub Core code, docs, tests and messages never name a company; company values come from settings.
+- An SDK crate has resource groups (`client.contacts()`), serde wire models, one `Error` enum
+  (`thiserror`) and no app logic.
+- One public type per file, named after the type. One folder per module. Pure logic goes in the
+  module's `utils/` with its tests next to it.
+- Use a maintained library where one exists. Write own code only for GPT-Live, Chatwoot, GoTo and the
+  Open WebUI REST API. If a library cannot do the job, say why in the task report, then use plain
+  `reqwest`.
+- Test expected values come from a spec, a real recorded answer, or the code being ported. Never from
+  the code under test. No test asserts that something is absent.
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass. Build with
+  `-j 2` on the server and in Docker (little free memory).
+- Comments are few and say why, in plain words.
+- Settings are read with `figment` from the environment. Each setting is `OPENWEBUI_<PROGRAM>_<NAME>`
+  or a documented shared name (`OPENAI_API_KEY`, `CHATWOOT_*`). A missing required setting stops the
+  program at start and names the variable.
+- Secrets live only in `secrets/<env>.env`. Never log a token, a webhook URL that holds a secret, or
+  GoTo's channel URL.
+- Commits are conventional (`feat(rust): ...`).
