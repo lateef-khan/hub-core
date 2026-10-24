@@ -22,13 +22,13 @@
 
 mod auths;
 mod chats;
-mod client;
 mod completions;
 mod error;
 mod functions;
 mod groups;
 mod model_records;
 pub mod models;
+mod open_web_ui_client;
 mod secret;
 mod socket;
 mod tool_servers;
@@ -36,12 +36,12 @@ mod users;
 
 pub use auths::Auths;
 pub use chats::Chats;
-pub use client::OpenWebUiClient;
 pub use completions::Completions;
 pub use error::Error;
 pub use functions::Functions;
 pub use groups::Groups;
 pub use model_records::Models;
+pub use open_web_ui_client::OpenWebUiClient;
 pub use secret::Secret;
 pub use tool_servers::ToolServers;
 pub use users::Users;

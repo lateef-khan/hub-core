@@ -1,6 +1,7 @@
 //! The MCP server: the `search` tool over streamable HTTP at `/mcp`.
 
 mod bearer;
+mod http_options;
 mod kb_server;
 mod utils;
 
@@ -16,16 +17,8 @@ use tokio_util::sync::CancellationToken;
 use crate::config::Config;
 use crate::search::{Searcher, Store};
 
+pub use http_options::HttpOptions;
 pub use kb_server::KbServer;
-
-/// What the HTTP side of the server needs besides the search.
-#[derive(Debug, Clone, Default)]
-pub struct HttpOptions {
-    /// A caller must send this as a bearer token.
-    pub token: Option<String>,
-    /// Host names the server answers to. Empty keeps the library's default of loopback names.
-    pub allowed_hosts: Vec<String>,
-}
 
 /// The router with the MCP endpoint at `/mcp`.
 ///

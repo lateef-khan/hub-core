@@ -1,31 +1,24 @@
 //! The program's shared state.
 
+mod app_options;
+mod clock;
+
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use chatwoot::ChatwootClient;
 use chatwoot::models::Inbox;
-use chrono::{DateTime, Utc};
 
 use crate::conversation::{Job, Queues};
 use crate::webhook::SeenMessages;
 
-/// Where "now" comes from, so a test can fix the time.
-pub type Clock = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
+pub use app_options::AppOptions;
+pub use clock::Clock;
 
 /// How many message ids are remembered to catch a webhook that arrives twice.
 const SEEN_CAPACITY: usize = 4096;
-
-/// What the program is set up with besides its clients.
-#[derive(Debug, Clone)]
-pub struct AppOptions {
-    /// The inbox whose working hours are the office hours; none means always open.
-    pub hours_inbox: Option<u64>,
-    /// A chat idle for longer than this is deleted by the sweep.
-    pub chat_idle: Duration,
-}
 
 pub struct App<A> {
     pub(crate) assistant: A,
