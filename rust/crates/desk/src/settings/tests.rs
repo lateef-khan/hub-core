@@ -70,3 +70,22 @@ fn a_missing_role_stops_the_program_and_names_the_variable() {
         Ok(())
     });
 }
+
+#[test]
+fn ids_and_secrets_of_digits_are_read_as_text() {
+    Jail::expect_with(|jail| {
+        set_required(jail);
+        jail.set_env("OPENWEBUI_DESK_CLIENT_ID", "0123456789");
+        jail.set_env("OPENWEBUI_DESK_CLIENT_SECRET", "9876543210");
+        jail.set_env("OPENWEBUI_DESK_ERP_API_KEY", "1234567890");
+        jail.set_env("OPENWEBUI_DESK_ERP_API_SECRET", "5555555555");
+
+        let settings = Settings::load().unwrap();
+
+        assert_eq!(settings.client_id, "0123456789");
+        assert_eq!(settings.client_secret.expose(), "9876543210");
+        assert_eq!(settings.erp_api_key, "1234567890");
+        assert_eq!(settings.erp_api_secret.expose(), "5555555555");
+        Ok(())
+    });
+}

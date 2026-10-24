@@ -6,9 +6,9 @@ mod erp_user;
 use std::time::Duration;
 
 use chatwoot::Secret;
-use reqwest::StatusCode;
 use reqwest::header::{AUTHORIZATION, HeaderValue};
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use url::Url;
 
 pub use erp_error::ErpError;
@@ -23,8 +23,13 @@ pub struct ErpClient {
 }
 
 #[derive(Deserialize)]
-struct Envelope {
-    data: UserDoc,
+struct Envelope<T> {
+    data: T,
+}
+
+#[derive(Deserialize)]
+struct NameRow {
+    name: String,
 }
 
 #[derive(Deserialize)]
@@ -56,15 +61,40 @@ impl ErpClient {
         }
     }
 
-    /// The user called `name`, which in ERPNext is the user's email. `None` when there is no
-    /// such user.
-    pub async fn user(&self, name: &str) -> Result<Option<ErpUser>, ErpError> {
+    /// The user whose email is `email`. `None` when there is no such user. The email is looked
+    /// up rather than used as the user's name, because ERPNext keeps the first name a user got:
+    /// `Administrator`, or the old address of a user whose email was changed.
+    pub async fn user(&self, email: &str) -> Result<Option<ErpUser>, ErpError> {
+        let mut url = self.url(&["api", "resource", "User"]);
+        url.query_pairs_mut()
+            .append_pair(
+                "filters",
+                &serde_json::json!([["email", "=", email]]).to_string(),
+            )
+            .append_pair("fields", r#"["name"]"#);
+        let found: Envelope<Vec<NameRow>> = self.get(url).await?;
+        let Some(row) = found.data.into_iter().next() else {
+            return Ok(None);
+        };
+
+        let url = self.url(&["api", "resource", "User", &row.name]);
+        let found: Envelope<UserDoc> = self.get(url).await?;
+        Ok(Some(ErpUser {
+            enabled: found.data.enabled == 1,
+            roles: found.data.roles.into_iter().map(|row| row.role).collect(),
+        }))
+    }
+
+    fn url(&self, segments: &[&str]) -> Url {
         let mut url = self.base.clone();
         url.path_segments_mut()
             .expect("an ERPNext URL can hold a path")
             .pop_if_empty()
-            .extend(["api", "resource", "User", name]);
+            .extend(segments);
+        url
+    }
 
+    async fn get<T: DeserializeOwned>(&self, url: Url) -> Result<T, ErpError> {
         let mut token = HeaderValue::from_str(&format!(
             "token {}:{}",
             self.api_key,
@@ -80,18 +110,11 @@ impl ErpClient {
             .send()
             .await?;
         let status = response.status();
-        if status == StatusCode::NOT_FOUND {
-            return Ok(None);
-        }
         if !status.is_success() {
             return Err(ErpError::Api {
                 status: status.as_u16(),
             });
         }
-        let found: Envelope = serde_json::from_slice(&response.bytes().await?)?;
-        Ok(Some(ErpUser {
-            enabled: found.data.enabled == 1,
-            roles: found.data.roles.into_iter().map(|row| row.role).collect(),
-        }))
+        Ok(serde_json::from_slice(&response.bytes().await?)?)
     }
 }

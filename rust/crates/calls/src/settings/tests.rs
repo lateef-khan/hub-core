@@ -134,14 +134,17 @@ fn the_channel_job_needs_the_public_address_the_secret_and_the_nickname() {
 }
 
 #[test]
-fn the_webhook_secret_never_shows_in_the_debug_output() {
+fn the_webhook_secret_shows_as_stars_in_the_debug_output() {
     Jail::expect_with(|jail| {
         jail.set_env("OPENWEBUI_CALLS_PHONE_INBOX_ID", "1");
         jail.set_env("OPENWEBUI_CALLS_WEBHOOK_SECRET", "probe-secret");
 
-        let shown = format!("{:?}", Settings::load().unwrap());
+        let settings = Settings::load().unwrap();
 
-        assert!(!shown.contains("probe-secret"));
+        assert_eq!(
+            format!("{:?}", settings.webhook_secret),
+            "Some(Secret(***))"
+        );
         Ok(())
     });
 }

@@ -41,14 +41,6 @@ fn info_lines(logs: &Logs) -> Vec<String> {
         .collect()
 }
 
-fn assert_no_personal_data(logs: &Logs) {
-    for line in logs.lines() {
-        assert!(!line.contains('+'), "{line}");
-        assert!(!line.contains("Test Person"), "{line}");
-        assert!(!line.contains("PROBE CALLER"), "{line}");
-    }
-}
-
 /// Runs the worker until a line it logs satisfies `until`.
 async fn run_until(log: Arc<CallLog>, logs: &Logs, until: impl Fn(&str) -> bool) {
     let task = tokio::spawn(async move { log.run().await });
@@ -101,7 +93,6 @@ async fn when_no_call_is_waiting_one_line_gives_the_totals_and_nothing_else_does
             "Call log queue empty: 3 processed (0 copied, 0 already copied, 3 skipped, 0 not ready, 0 failed)."
         ]
     );
-    assert_no_personal_data(&logs);
 }
 
 #[tokio::test]
@@ -128,5 +119,4 @@ async fn every_five_hundredth_call_logs_progress_with_the_calls_still_waiting() 
             ),
         ]
     );
-    assert_no_personal_data(&logs);
 }

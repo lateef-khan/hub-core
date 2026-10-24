@@ -8,7 +8,7 @@ use desk::{ErpClient, ErpError};
 use serde_json::json;
 use support::*;
 use url::Url;
-use wiremock::matchers::{header, method, path};
+use wiremock::matchers::{header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 fn sweep(chatwoot: &MockServer, erp: &MockServer) -> Sweep {
@@ -33,11 +33,44 @@ fn erp_user(enabled: u8, roles: &[&str]) -> String {
     .to_string()
 }
 
-async fn mount_erp_user(erp: &MockServer, name: &str, answer: ResponseTemplate) {
+/// ERPNext finds the user whose email is `email`, named `name`, and answers its document.
+async fn mount_erp_user_named(erp: &MockServer, email: &str, name: &str, answer: ResponseTemplate) {
+    Mock::given(method("GET"))
+        .and(path("/api/resource/User"))
+        .and(query_param(
+            "filters",
+            json!([["email", "=", email]]).to_string(),
+        ))
+        .and(query_param("fields", r#"["name"]"#))
+        .and(header("authorization", "token api-key:api-secret"))
+        .respond_with(json_reply(
+            200,
+            json!({"data": [{"name": name}]}).to_string(),
+        ))
+        .mount(erp)
+        .await;
     Mock::given(method("GET"))
         .and(path(format!("/api/resource/User/{name}")))
         .and(header("authorization", "token api-key:api-secret"))
         .respond_with(answer)
+        .mount(erp)
+        .await;
+}
+
+/// The usual case: the user's name is the email it was made with.
+async fn mount_erp_user(erp: &MockServer, email: &str, answer: ResponseTemplate) {
+    mount_erp_user_named(erp, email, email, answer).await;
+}
+
+/// ERPNext has no user with the email `email`.
+async fn mount_no_erp_user(erp: &MockServer, email: &str) {
+    Mock::given(method("GET"))
+        .and(path("/api/resource/User"))
+        .and(query_param(
+            "filters",
+            json!([["email", "=", email]]).to_string(),
+        ))
+        .respond_with(json_reply(200, json!({"data": []}).to_string()))
         .mount(erp)
         .await;
 }
@@ -89,7 +122,9 @@ async fn a_person_who_still_holds_the_role_is_left_in_and_the_administrator_nobo
     assert_eq!(
         erp_calls(&erp).await,
         vec![
+            "/api/resource/User".to_owned(),
             format!("/api/resource/User/{PAT}"),
+            "/api/resource/User".to_owned(),
             format!("/api/resource/User/{SAM}"),
         ]
     );
@@ -127,11 +162,35 @@ async fn a_user_erpnext_does_not_know_and_a_user_who_lost_the_role_both_leave() 
     let chatwoot = chatwoot_with_two_linked_agents().await;
     let erp = MockServer::start().await;
     mount_erp_user(&erp, PAT, json_reply(200, erp_user(1, &["Sales User"]))).await;
-    mount_erp_user(&erp, SAM, ResponseTemplate::new(404)).await;
+    mount_no_erp_user(&erp, SAM).await;
 
     let removed = sweep(&chatwoot, &erp).run_once().await.unwrap();
 
     assert_eq!(removed, vec![2, 3]);
+}
+
+#[tokio::test]
+async fn a_person_whose_erpnext_user_is_not_named_after_their_email_is_left_in() {
+    let chatwoot = chatwoot_with_two_linked_agents().await;
+    let erp = MockServer::start().await;
+    mount_erp_user_named(
+        &erp,
+        PAT,
+        "Administrator",
+        json_reply(200, erp_user(1, &[ROLE])),
+    )
+    .await;
+    mount_erp_user_named(
+        &erp,
+        SAM,
+        "old.address@example.test",
+        json_reply(200, erp_user(1, &[ROLE])),
+    )
+    .await;
+
+    let removed = sweep(&chatwoot, &erp).run_once().await.unwrap();
+
+    assert_eq!(removed, Vec::<u64>::new());
 }
 
 #[tokio::test]

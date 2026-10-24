@@ -48,3 +48,22 @@ fn present_settings_load() {
         Ok(())
     });
 }
+
+#[test]
+fn a_text_setting_of_digits_keeps_its_leading_zero() {
+    Jail::expect_with(|jail| {
+        jail.set_env("TEST_A", "7");
+        jail.set_env("TEST_B", "0123456789");
+
+        let settings = load::<S>("TEST_").unwrap();
+
+        assert_eq!(
+            settings,
+            S {
+                a: 7,
+                b: "0123456789".into()
+            }
+        );
+        Ok(())
+    });
+}
