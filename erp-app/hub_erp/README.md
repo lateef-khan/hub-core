@@ -1764,11 +1764,14 @@ The S3 app's source is not ours, so `s3/` fixes four of its behaviours from outs
   builds drops `ACL` from `PutObject` and `CreateMultipartUpload`. Public and private files both
   upload with no ACL, and the bucket's own setting decides who reads them. Keep the bucket private:
   backups are in it.
-- **Guest cannot read a private file** (`s3/private_files.py`). `/s3/<key>` reaches
+- **A private file needs the right to read it** (`s3/private_files.py`). `/s3/<key>` reaches
   `erpnext_s3_integration.api.get_file` (allowed for Guest), whose test for a private file is
-  `not frappe.session.user`. A visitor who is not signed in is the user `"Guest"`, so it let them
-  through to a presigned link. `override_whitelisted_methods` points that method at a wrapper that
-  refuses a private file to Guest, then calls the S3 app's own method.
+  `not frappe.session.user`. Guest and every signed-in user pass that test, so anyone with the link
+  got a presigned link. `override_whitelisted_methods` points that method at a wrapper that refuses a
+  private file unless `frappe.has_permission("File", "read")` allows one of the Files with that URL:
+  the owner, a user it is shared with, or a user who can read the record it is attached to. Guest is
+  refused. Then it calls the S3 app's own method. The shop's drawings do not use `/s3/`: they are
+  read on the server (`exploded_view/shop.py`).
 - **A shared object stays** (`s3/shared_objects.py`). With "delete from S3 on file delete" on, the app
   deletes a File's object when the File is deleted, and does not look for other Files with the same
   `file_url`. Its keys come from the file's name and content, so an amended document's copied

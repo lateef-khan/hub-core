@@ -363,7 +363,7 @@ hub_erp_service_history = [
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the
 # Hub's icons (app_drawer/). `boot_session` brands the boot's `app_data`; the override brands `get_apps`
 # and adds the external apps the user may open.
-# The second override refuses a signed-out visitor the private files that are in S3 (s3/private_files.py).
+# The second override refuses a private file in S3 to a user who may not read it (s3/private_files.py).
 # hub_erp owns both methods: an app that loads later and overrides one replaces hub_erp's (see the README).
 boot_session = "hub_erp.app_drawer.app_brands.extend_boot"
 override_whitelisted_methods = {
