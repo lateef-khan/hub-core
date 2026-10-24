@@ -306,3 +306,72 @@ async fn contact_attribute_definitions_are_asked_for_by_model_number() {
         Some("text")
     );
 }
+
+#[tokio::test]
+async fn profile_reads_the_ui_settings_of_the_acting_user() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/profile"))
+        .and(header("api_access_token", "user-4-token"))
+        .respond_with(json_reply(200, fixture("profile_new_user")))
+        .mount(&server)
+        .await;
+
+    let profile = client(&server)
+        .acting_as(Secret::new("user-4-token"))
+        .profile()
+        .get()
+        .await
+        .unwrap();
+
+    assert_eq!(profile.id, 4);
+    assert_eq!(
+        serde_json::Value::Object(profile.ui_settings),
+        json!({ "is_contact_sidebar_open": false, "notification_tone": "ding" })
+    );
+}
+
+#[tokio::test]
+async fn profile_update_sends_the_whole_ui_settings_under_profile() {
+    let server = MockServer::start().await;
+    Mock::given(method("PUT"))
+        .and(path("/api/v1/profile"))
+        .and(header("api_access_token", "user-4-token"))
+        .and(body_json(json!({
+            "profile": { "ui_settings": { "notification_tone": "ding", "enable_audio_alerts": "unassigned" } }
+        })))
+        .respond_with(json_reply(200, fixture("profile_new_user")))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let settings = json!({ "notification_tone": "ding", "enable_audio_alerts": "unassigned" });
+
+    client(&server)
+        .acting_as(Secret::new("user-4-token"))
+        .profile()
+        .update_ui_settings(settings.as_object().unwrap())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn agent_list_reads_custom_attributes() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/accounts/7/agents"))
+        .respond_with(json_reply(
+            200,
+            r#"[{"id": 3, "name": "Sam", "email": "sam@example.test", "role": "agent", "custom_attributes": {"linked": true}},
+                {"id": 4, "name": "Dana", "email": "dana@example.test", "role": "administrator"}]"#.to_string(),
+        ))
+        .mount(&server)
+        .await;
+
+    let agents = client(&server).account_users().list().await.unwrap();
+
+    assert_eq!(
+        agents[0].custom_attributes,
+        json!({ "linked": true }).as_object().cloned()
+    );
+}

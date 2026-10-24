@@ -1,0 +1,11 @@
+{
+  "access_token": "user-4-token",
+  "expiry": null,
+  "user": {
+    "id": 4,
+    "name": "Pat Example",
+    "display_name": null,
+    "email": "pat.example@example.test",
+    "pubsub_token": "REDACTED"
+  }
+}

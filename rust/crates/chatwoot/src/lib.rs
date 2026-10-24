@@ -30,6 +30,7 @@ pub mod models;
 mod notification_settings;
 mod payload;
 mod platform;
+mod profile;
 mod secret;
 mod teams;
 
@@ -44,5 +45,6 @@ pub use inboxes::{Inboxes, office_hours};
 pub use messages::Messages;
 pub use notification_settings::NotificationSettings;
 pub use platform::Platform;
+pub use profile::Profile;
 pub use secret::Secret;
 pub use teams::Teams;

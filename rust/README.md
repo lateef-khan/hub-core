@@ -15,8 +15,10 @@ settings.
 | `glue` | Program: answers Chatwoot website visitors with an Open WebUI model, and hands them to staff |
 | `kb` | Program: an MCP server with one tool, `search`, over a company's knowledge cards in Qdrant |
 | `sideband` | Program: serves a GPT-Live phone call, asks an Open WebUI model for every answer, and writes the call into Chatwoot |
+| `calls` | Program: copies each ended GoTo call into Chatwoot's Phone inbox as a private note, tells staff when a caller who asked for a person is on the phone, gives the conversation to whoever answers, and keeps GoTo's webhook channel alive |
+| `desk` | Program: signs staff in to Chatwoot with ERPNext, puts them in the account and the inboxes, turns hand-off alerts on, and takes out those who may no longer use Chatwoot |
 
-The other programs (`calls`, `desk`, `setup`) are added as they are built.
+The other program (`setup`) is added when it is built.
 
 ## glue settings
 
@@ -96,6 +98,59 @@ call code. The lines in `tests/audio` are `price` ("how much was that again"), `
 Only the webhook (`POST /webhook`) faces the internet; it refuses a request whose OpenAI
 signature is wrong. The tools (`POST /tool`, body `{ chat_id, name, args }`) are for the private
 network only.
+
+## calls settings
+
+| Setting | Meaning |
+|---|---|
+| `OPENWEBUI_CALLS_PHONE_INBOX_ID` | The Chatwoot inbox that holds the phone calls (required) |
+| `OPENWEBUI_CALLS_ENABLED` | `true` turns the call log on: ended calls are copied into Chatwoot. `false` by default, so a test setup never copies real calls. Only one program may run the call log at a time |
+| `OPENWEBUI_CALLS_WEBHOOK_SECRET` | A long random value in the webhook path `/goto/webhook/<secret>`. Without it every post is refused with 404 |
+| `OPENWEBUI_CALLS_PUBLIC_URL` | This program's public https address, such as `https://hub.example.test`. With the secret and the nickname it turns the channel job on |
+| `OPENWEBUI_CALLS_CHANNEL_NICKNAME` | The name of this program's GoTo channel. The job deletes every channel with this nickname and another address, and makes the channel when none is left |
+| `OPENWEBUI_CALLS_FALLBACK_TEAM_ID` | The Chatwoot team a ring note mentions when nobody's own line rings and the conversation has no team |
+| `OPENWEBUI_CALLS_CATCH_UP_EVERY` | How often the catch-up looks for calls the live events missed, `10m` by default. Write a unit: `10m`, `2h` |
+| `OPENWEBUI_CALLS_CATCH_UP_WINDOW` | How far back each catch-up pass looks, `2h` by default. Keep it longer than `CATCH_UP_EVERY`, so a call GoTo reports late is still in the next pass |
+| `OPENWEBUI_CALLS_CATCH_UP_FROM` | A UTC time such as `2026-09-01T00:00:00Z`. The first pass after a start begins there, for a backfill; the passes after it look back the window. Remove it when the backfill is done: while it is set, every start re-checks every call since then |
+| `OPENWEBUI_CALLS_REPORT_WAITS` | Waits before each new try at a report GoTo does not have yet, separated by commas, `30s,60s,60s` by default |
+| `OPENWEBUI_CALLS_RESOLVE_WAITS` | Waits before each new try at resolving a conversation the copy made, `1s,5s` by default |
+| `OPENWEBUI_CALLS_TIME_ZONE` | The zone every note's time is shown in, an IANA name such as `America/Chicago`, `UTC` by default |
+| `OPENWEBUI_CALLS_PORT` | Port of the web server, `8793` by default |
+| `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
+| `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token: reads, makes the caller's contact and conversation, and finds the staff member behind a phone line (required) |
+| `CHATWOOT_BOT_TOKEN` | Shared name; the agent bot's token: posts the notes and gives a conversation to staff (required) |
+| `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PERSONAL_ACCESS_TOKEN`, `GOTO_ACCOUNT_KEY` | Shared names; the GoTo OAuth client (with the Personal Access Token grant), the token, and the account whose calls are copied (required) |
+
+GoTo posts call events to `POST /goto/webhook/<secret>` (and checks it with `OPTIONS` before it makes a
+channel), so the route must be reachable from the internet; nothing else is public. A post the program
+takes in is answered at once; the work happens off the request. The webhook address holds the secret, so
+the program never logs it.
+
+## desk settings
+
+`desk` signs staff in to Chatwoot with ERPNext. Chatwoot sends a signed-out person to
+`GET /desk/open` (set `HUB_LOGIN_URL` to it); ERPNext sends them back to `GET /desk/callback`;
+they land in Chatwoot with a one-time sign-in link. Both routes are for the public internet.
+
+| Setting | Meaning |
+|---|---|
+| `OPENWEBUI_DESK_ERP_URL` | ERPNext's address (required) |
+| `OPENWEBUI_DESK_CLIENT_ID`, `OPENWEBUI_DESK_CLIENT_SECRET` | The ERPNext OAuth client staff sign in with: grant `Authorization Code`, scopes `all openid`, redirect `<public url>/desk/callback` (required) |
+| `OPENWEBUI_DESK_ROLE` | The ERPNext role that gives access to Chatwoot; the same role the sweep checks (required) |
+| `OPENWEBUI_DESK_PUBLIC_URL` | Where staff reach this program from outside, such as `https://desk.example.com`; the redirect URI is `<public url>/desk/callback` (required) |
+| `OPENWEBUI_DESK_ERP_API_KEY`, `OPENWEBUI_DESK_ERP_API_SECRET` | An ERPNext API user that may read `User`; the sweep uses it (required) |
+| `OPENWEBUI_DESK_CHAT_INBOX`, `OPENWEBUI_DESK_PHONE_INBOX`, `OPENWEBUI_DESK_WEBSITE_INBOX` | Chatwoot inboxes new staff are put in; one left blank is skipped |
+| `OPENWEBUI_DESK_SWEEP_EVERY` | Minutes between two sweeps, `5` by default; the first runs at start |
+| `OPENWEBUI_DESK_PORT` | Port of the web server, `8794` by default |
+| `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
+| `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token, to list the members and to put users in inboxes (required) |
+| `CHATWOOT_PLATFORM_TOKEN` | Shared name; the Platform App's token, to make users, put them in the account and make sign-in links (required) |
+
+A person who signs in is linked to the Chatwoot user with their email (made if there is none). The
+link is two custom attributes on that user, `hub_erp_user` and `hub_desk_ready`; there is no
+database. At start the program puts linked users in the inboxes and turns the hand-off alerts on
+for every member once. The sweep takes a linked user out of the account when their ERPNext user is
+off, missing, or no longer holds the role. Members the program did not link are left alone.
 
 ## Build and test
 

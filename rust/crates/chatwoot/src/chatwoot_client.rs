@@ -10,7 +10,7 @@ use url::Url;
 use crate::client::Auth;
 use crate::{
     AccountUsers, AgentBots, Contacts, Conversations, CustomAttributeDefinitions, Error, Inboxes,
-    Messages, NotificationSettings, Platform, Secret, Teams,
+    Messages, NotificationSettings, Platform, Profile, Secret, Teams,
 };
 
 const TOKEN_HEADER: HeaderName = HeaderName::from_static("api_access_token");
@@ -101,6 +101,20 @@ impl ChatwootClient {
         NotificationSettings::new(self)
     }
 
+    /// The same Chatwoot, acting as another user with that user's own token. The platform
+    /// token is not carried over.
+    pub fn acting_as(&self, user_token: Secret) -> Self {
+        Self {
+            user_token,
+            platform_token: None,
+            ..self.clone()
+        }
+    }
+
+    pub fn profile(&self) -> Profile<'_> {
+        Profile::new(self)
+    }
+
     pub(crate) fn account_id(&self) -> u64 {
         self.account_id
     }
@@ -108,6 +122,11 @@ impl ChatwootClient {
     /// `/api/v1/accounts/{id}/{route}`
     pub(crate) fn account_url(&self, route: &str) -> Url {
         self.url(&format!("api/v1/accounts/{}/{route}", self.account_id))
+    }
+
+    /// `/api/v1/{route}`, for what belongs to the signed-in user and not to an account.
+    pub(crate) fn user_url(&self, route: &str) -> Url {
+        self.url(&format!("api/v1/{route}"))
     }
 
     /// `/platform/api/v1/{route}`
