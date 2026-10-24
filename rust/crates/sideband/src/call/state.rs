@@ -20,7 +20,7 @@ pub struct State {
     pub plans: usize,
     /// Why the call is ending, once it is.
     pub ending: Option<EndReason>,
-    /// The extension a call that is to be put through goes to.
+    /// The extension a call that is to be put through goes to, until the transfer is sent.
     pub transfer_to: Option<String>,
     /// The ending has been carried out, or is being. It is carried out once.
     pub ending_started: bool,

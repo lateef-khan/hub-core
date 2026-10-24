@@ -59,7 +59,7 @@ impl Call {
     /// Once an answer is read: hangs up a call the model ended, or puts a call through. `last`
     /// is the id of the answer's last append.
     pub(crate) async fn finish_ending(self: &Arc<Self>, last: Option<String>) {
-        let (reason, extension) = {
+        let reason = {
             let mut state = self.state();
             let reason = match state.ending {
                 Some(reason @ (EndReason::AiEnded | EndReason::Transferred))
@@ -70,12 +70,17 @@ impl Call {
                 _ => return,
             };
             state.ending_started = true;
-            (reason, state.transfer_to.clone())
+            reason
         };
         match &last {
             Some(last) => self.quiet_after(last).await,
             None => self.wait_for_quiet().await,
         }
+        // A caller who hung up while the voice was talking has nothing left to end.
+        if self.is_closed() {
+            return;
+        }
+        let extension = self.state().transfer_to.take();
         match (reason, extension) {
             (EndReason::Transferred, Some(extension)) => self.put_through(&extension).await,
             _ => self.hang_up(reason),

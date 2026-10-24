@@ -89,7 +89,16 @@ impl Call {
     async fn finish<A: Assistant>(&self, assistant: &Arc<A>) {
         self.close();
         self.flush_lines();
-        let reason = self.state().ending.unwrap_or(EndReason::Other);
+        let reason = {
+            let state = self.state();
+            match state.ending {
+                // The transfer was asked for, but the caller left before it was sent.
+                Some(EndReason::Transferred) if state.transfer_to.is_some() => {
+                    EndReason::CallerHungUp
+                }
+                ending => ending.unwrap_or(EndReason::Other),
+            }
+        };
         self.tell_desk(DeskMessage::Ended(ended_note(self.elapsed(), reason)));
 
         // A question still waiting for its answer has been dropped by now, so the chat is free.

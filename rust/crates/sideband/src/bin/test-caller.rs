@@ -1,0 +1,114 @@
+//! Dev tool: scripted callers on direct GPT-Live sessions, served by the same call code as a
+//! real call. It talks to the real model and to OpenAI.
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::time::Duration;
+
+use chatwoot::ChatwootClient;
+use open_webui::OpenWebUiClient;
+use serde::Deserialize;
+use sideband::app::{App, AppOptions};
+use sideband::assistant::OpenWebUiAssistant;
+use sideband::phone_file::{PhoneFile, TransferMode};
+use sideband::phone_system::PhoneSystem;
+use sideband::scripted_caller::{CallerOptions, NoPhoneSystem, parse_scripts, run_scripted_call};
+use sideband::settings::{ChatwootSettings, OpenAiSettings, Settings};
+use sideband::sip::OpenAiSessions;
+use sideband::tools;
+use uuid::Uuid;
+
+#[derive(Debug, Deserialize)]
+struct CallerSettings {
+    /// One call per script, such as `console,price,person;console,bye`.
+    scripts: String,
+    /// The folder of the `.pcm` lines.
+    audio_dir: PathBuf,
+    /// How many times the scripts are played.
+    #[serde(default = "one")]
+    calls: usize,
+}
+
+fn one() -> usize {
+    1
+}
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    tracing_subscriber::fmt()
+        .with_target(false)
+        .with_ansi(false)
+        .init();
+    match run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            tracing::error!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let settings = Settings::load()?;
+    let chatwoot = ChatwootSettings::load()?;
+    let openai = OpenAiSettings::load()?;
+    let caller: CallerSettings = hub_settings::load("TEST_CALLER_")?;
+    let phone = PhoneFile::read(&settings.phone_file)?;
+    let scripts = parse_scripts(&caller.scripts);
+    if scripts.is_empty() {
+        return Err("TEST_CALLER_SCRIPTS has no script".into());
+    }
+
+    // A test call is put through by closing its session, so no phone system is needed.
+    let phone_system: Option<Arc<dyn PhoneSystem>> = match phone.transfer.mode {
+        TransferMode::Goto => Some(Arc::new(NoPhoneSystem)),
+        TransferMode::SipRefer => None,
+    };
+    let instructions = std::fs::read_to_string(&settings.instructions_file)?;
+    let assistant = OpenWebUiAssistant::new(
+        OpenWebUiClient::new(settings.url.clone(), settings.token.clone()),
+        settings.model.clone(),
+        Duration::from_secs(settings.answer_wait_seconds),
+    );
+    let options = CallerOptions {
+        openai_key: openai.api_key.expose().to_owned(),
+        audio_dir: caller.audio_dir,
+        number: settings.fallback_number.clone(),
+        instructions: instructions.clone(),
+    };
+    let app = App::new(
+        assistant,
+        Arc::new(OpenAiSessions::new(openai.api_key)),
+        phone_system,
+        ChatwootClient::new(
+            chatwoot.url,
+            chatwoot.account_id,
+            chatwoot::Secret::new(chatwoot.admin_token.expose()),
+            None,
+        ),
+        AppOptions {
+            phone,
+            instructions,
+            greeting: std::fs::read_to_string(&settings.greeting_file)?
+                .trim()
+                .to_owned(),
+            fallback_number: settings.fallback_number.clone(),
+        },
+        settings.webhook_secret.expose(),
+        Arc::new(chrono::Utc::now),
+    )?;
+
+    // The model's transfer and end tools reach the calls here.
+    let tool_listener = tokio::net::TcpListener::bind(("0.0.0.0", settings.tool_port)).await?;
+    tokio::spawn(axum::serve(tool_listener, tools::router(app.clone())).into_future());
+
+    for round in 1..=caller.calls {
+        for script in &scripts {
+            let key = Uuid::new_v4().simple().to_string()[..12].to_owned();
+            tracing::info!(call = key, round, script = script.join(","), "calling");
+            run_scripted_call(&app, key, script.clone(), &options).await?;
+        }
+    }
+    Ok(())
+}

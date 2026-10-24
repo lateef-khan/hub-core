@@ -107,6 +107,26 @@ async fn a_transfer_runs_once_the_voice_has_read_the_answer_and_gone_quiet() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_caller_who_hangs_up_before_the_transfer_is_not_put_through() {
+    let mut call = asking("Connecting you now.", "Put me through.").await;
+    call.call.request_transfer(&sales(), "x");
+    let id = answer_id(&mut call, "Connecting you now.").await;
+    voice_takes(&call, &id);
+    call.voice_says("Connecting you now.");
+
+    // The caller hangs up while the voice is still talking.
+    call.closes();
+    tokio::time::sleep(Duration::from_secs(30)).await;
+
+    assert!(call.leg.transfers().is_empty());
+    assert_eq!(call.leg.hang_ups(), 0);
+    assert!(appends(&call.sent()).is_empty());
+    let notes = ended_notes(&call.desk_messages());
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].ends_with("the caller hung up."), "{}", notes[0]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn transfer_wait_expires_speaks_failure() {
     let mut call = asking("Connecting you now.", "Put me through.").await;
     // The phone side takes the request, but the session stays up.
