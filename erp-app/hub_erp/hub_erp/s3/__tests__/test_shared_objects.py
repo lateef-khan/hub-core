@@ -5,7 +5,6 @@ import sys
 import types
 from unittest import mock
 
-
 from hub_erp.s3 import shared_objects
 
 
