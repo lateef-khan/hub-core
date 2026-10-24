@@ -3,8 +3,9 @@
 
 The columns are rows of the **Item Explorer Settings** table "Money columns": a heading, and where the price comes
 from: the Item's price in a Price List, or the Item's stock valuation rate in the warehouse of the stock columns. The
-grid shows them right after Qty, on every row (top rows, lines of a BOM, alternatives). A user sees a column only when
-the user may read the prices it shows.
+grid shows them right after Qty, on every row (top rows, lines of a BOM, alternatives). A row may name Roles: then a
+user sees the column, and gets its values, only with one of those roles. A row with no Roles is seen by a user who may
+read the prices it shows. A column a user may not see is never read, so its values never leave the server.
 """
 
 from dataclasses import dataclass
@@ -31,26 +32,43 @@ class PriceColumn:
 	price_list: str = ""
 	# What the amounts are in; blank for the default currency of the site.
 	currency: str = ""
+	# The settings row names Roles and the user has one: the role, not the user's read permission on Item Price,
+	# decides, so the prices are read without that permission.
+	by_role: bool = False
 
 
 def readable_columns() -> list[PriceColumn]:
-	"""The money columns of the settings that this user may read, in the order of the settings."""
+	"""The money columns of the settings that this user may read, in the order of the settings. A row with Roles is
+	for a user with one of them; a row with none, for a user who may read its prices (Item Price, or Bin)."""
 	rows = frappe.get_cached_doc(SETTINGS).get("price_columns") or []
 	allowed = {
 		PRICE_LIST: bool(frappe.has_permission("Item Price", "read")),
 		VALUATION_RATE: bool(frappe.has_permission("Bin", "read")),
 	}
-	return [
-		PriceColumn(
-			id=f"{ID_PREFIX}{row.name}",
-			label=row.label,
-			source=row.source,
-			price_list=row.price_list or "",
-			currency=_currency_of(row.price_list) if row.source == PRICE_LIST else "",
+	user_roles = set(frappe.get_roles())
+	columns = []
+	for row in rows:
+		if row.source == PRICE_LIST and not row.price_list:
+			continue
+		roles = role_names(getattr(row, "roles", None))
+		if not (user_roles & roles if roles else allowed.get(row.source)):
+			continue
+		columns.append(
+			PriceColumn(
+				id=f"{ID_PREFIX}{row.name}",
+				label=row.label,
+				source=row.source,
+				price_list=row.price_list or "",
+				currency=_currency_of(row.price_list) if row.source == PRICE_LIST else "",
+				by_role=bool(roles),
+			)
 		)
-		for row in rows
-		if allowed.get(row.source) and (row.source != PRICE_LIST or row.price_list)
-	]
+	return columns
+
+
+def role_names(text: str | None) -> set[str]:
+	"""The roles of a settings row's Roles field: one on each line, blank lines skipped."""
+	return {line.strip() for line in (text or "").splitlines() if line.strip()}
 
 
 def read_prices(
@@ -69,13 +87,15 @@ def _price_of(
 ) -> dict[str, float]:
 	if column.source == VALUATION_RATE:
 		return read_valuation_rates(list(items), warehouse)
-	return _list_prices(column.price_list, items, today)
+	return _list_prices(column.price_list, items, today, column.by_role)
 
 
-def _list_prices(price_list: str, items: dict[str, ItemInfo], today: date) -> dict[str, float]:
+def _list_prices(price_list: str, items: dict[str, ItemInfo], today: date, by_role: bool) -> dict[str, float]:
 	"""The Item Price of each part in the Price List that is for everyone, in the part's stock UOM and valid today. When
-	more than one is valid, the one that began last wins."""
-	rows = frappe.get_list(
+	more than one is valid, the one that began last wins. `by_role`: the column's Roles let the user see it, so the
+	prices are read without the user's permissions (`frappe.get_all`); else with them (`frappe.get_list`)."""
+	read = frappe.get_all if by_role else frappe.get_list
+	rows = read(
 		"Item Price",
 		filters={
 			"item_code": ["in", list(items)],

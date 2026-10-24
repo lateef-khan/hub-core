@@ -830,7 +830,7 @@ The BOM Item fields **Rate** and **Amount** have no column in the generic grid: 
 A company that wants prices adds money columns.
 
 **Money columns.** **Item Explorer Settings** has a table, **Money columns**: each row is a **Column** (the heading), a
-**Price from** and, for a Price List, the **Price List**. The grid shows the columns right after Qty, on every row: the top
+**Price from**, for a Price List the **Price List**, and **Roles** (optional, one role per line). The grid shows the columns right after Qty, on every row: the top
 rows, the lines of a BOM, the lines under an opened row, and alternatives. With no rows there is no money column (the
 generic grid has none).
 
@@ -839,10 +839,19 @@ generic grid has none).
 | Price List | The part's **Item Price** in that Price List: for no one Customer or Supplier or Batch, in the part's stock UOM (or with no UOM), valid today. When two are valid, the one with the later *Valid From* wins. The column is in the Price List's currency. A part with no such price is blank |
 | Valuation Rate | The part's stock valuation rate from its **Bins** in the warehouse the stock columns count (the chosen warehouse and the warehouses under it, else every warehouse), weighted by each Bin's actual qty. With no stock (the actual qty adds up to 0) it is the plain average of the Bins' valuation rates. No Bin, or 0, is blank. The Item's own Valuation Rate field is not read. The column is in the site's default currency |
 
-A user sees a money column only when the user may read what it shows: a Price List column needs read permission on **Item
-Price**, and the prices are read with `frappe.get_list`, so User Permissions (on the Price List, the Item) cut them too; a
-Valuation Rate column needs read permission on **Bin**. Without it the
-column is not in `get_columns` and the rows carry no value. A company sets the rows in its own setup (SpiritAI sets Cost,
+Who sees a money column:
+
+- **Roles set:** only a user with one of those roles (and who may open the grid: read on BOM and Item). The role decides,
+  not read permission on Item Price or Bin, so a Price List column's prices are read with `frappe.get_all` (User
+  Permissions do not cut them). A user with read permission on Item Price but none of the roles does not see it. Saving
+  the settings refuses a line that is not a Role.
+- **No Roles:** a user who may read what it shows: a Price List column needs read permission on **Item Price**, and the
+  prices are read with `frappe.get_list`, so User Permissions (on the Price List, the Item) cut them too; a Valuation Rate
+  column needs read permission on **Bin**.
+
+The server decides it: a column the user may not see is not in `get_columns`, is never read, and the rows carry no value
+for it. Example: Cost with Roles *Purchase Manager* and *Stock Manager*, Dealer and Retail with Roles set to every role
+that opens the page, so a user with no read on Item Price still sees them. A company sets the rows in its own setup (SpiritAI sets Cost,
 Dealer and Retail); a row's column id is `price_<row name>`, which the settings row keeps when rows are added or removed.
 
 **Filters under the column headings.** A box under the heading of **Item**, **Item Name** and each **text field of BOM

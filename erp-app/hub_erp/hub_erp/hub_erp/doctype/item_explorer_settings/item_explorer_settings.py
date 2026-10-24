@@ -4,6 +4,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from hub_erp.item_explorer.prices import role_names
+
 
 class ItemExplorerSettings(Document):
 	def validate(self):
@@ -17,3 +19,6 @@ class ItemExplorerSettings(Document):
 			seen.add(label.casefold())
 			if row.source == "Price List" and not row.price_list:
 				frappe.throw(_("Row {0}: choose the Price List for {1}.").format(row.idx, label))
+			for role in sorted(role_names(row.roles)):
+				if not frappe.db.exists("Role", role):
+					frappe.throw(_("Row {0}: {1} is not a Role.").format(row.idx, role))

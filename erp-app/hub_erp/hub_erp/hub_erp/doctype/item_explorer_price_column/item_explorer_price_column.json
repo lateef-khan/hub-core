@@ -7,7 +7,8 @@
  "field_order": [
   "label",
   "source",
-  "price_list"
+  "price_list",
+  "roles"
  ],
  "fields": [
   {
@@ -37,11 +38,18 @@
    "label": "Price List",
    "mandatory_depends_on": "eval:doc.source == \"Price List\"",
    "options": "Price List"
+  },
+  {
+   "description": "Who sees the column: one role per line. A user with one of these roles sees the column and its values, also without read permission on Item Price or Bin. Empty: a user who may read the prices it shows (Item Price for a Price List, Bin for a Valuation Rate).",
+   "fieldname": "roles",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Roles"
   }
  ],
  "istable": 1,
  "links": [],
- "modified": "2026-10-22 20:00:00.000000",
+ "modified": "2026-10-23 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Item Explorer Price Column",

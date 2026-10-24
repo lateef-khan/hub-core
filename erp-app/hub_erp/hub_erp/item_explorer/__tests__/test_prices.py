@@ -26,19 +26,20 @@ def part(name, stock_uom="Nos"):
 	)
 
 
-def setting(name, label, source, price_list=""):
-	return SimpleNamespace(name=name, label=label, source=source, price_list=price_list)
+def setting(name, label, source, price_list="", roles=""):
+	return SimpleNamespace(name=name, label=label, source=source, price_list=price_list, roles=roles)
 
 
 @pytest.fixture
 def site():
 	"""What the money columns read from ERPNext, made up. `site.rows` are the settings rows."""
-	site = SimpleNamespace(rows=[], readable={"Item Price", "Bin"})
+	site = SimpleNamespace(rows=[], readable={"Item Price", "Bin"}, roles=["Stock User", "All"])
 	with mock.patch.object(module, "frappe") as frappe, mock.patch.object(stock, "frappe") as stock_frappe:
 		frappe.get_cached_doc.return_value.get.side_effect = lambda field: site.rows
 		frappe.has_permission.side_effect = lambda doctype, ptype: (
 			ptype == "read" and doctype in site.readable
 		)
+		frappe.get_roles.side_effect = lambda: site.roles
 		frappe.get_cached_value.return_value = "USD"
 		site.frappe = frappe
 		site.bins = stock_frappe.db.sql
@@ -64,6 +65,35 @@ def test_a_user_who_may_not_read_bins_gets_no_valuation_rate_column(site):
 	site.rows = [setting("a1", "Dealer", "Price List", "Dealer"), setting("b2", "Cost", "Valuation Rate")]
 	site.readable = {"Item Price"}
 	assert [c.label for c in module.readable_columns()] == ["Dealer"]
+
+
+SPIRIT_ROWS = [
+	setting("c1", "Cost", "Price List", "Standard Buying", roles="Purchase Manager\nStock Manager"),
+	setting("d2", "Dealer", "Price List", "Dealer"),
+]
+
+
+def test_a_column_with_roles_is_shown_to_a_user_with_one_of_them_without_item_price_read(site):
+	site.rows = SPIRIT_ROWS
+	site.readable = set()
+	site.roles = ["Stock Manager", "All"]
+	found = module.readable_columns()
+	assert [(c.label, c.by_role) for c in found] == [("Cost", True)]
+
+
+def test_a_column_with_roles_is_hidden_from_a_user_without_them_even_with_item_price_read(site):
+	site.rows = SPIRIT_ROWS
+	site.roles = ["Stock User", "All"]
+	assert [c.label for c in module.readable_columns()] == ["Dealer"]
+
+
+def test_a_role_line_is_trimmed_and_a_blank_line_is_no_role(site):
+	site.rows = [setting("c1", "Cost", "Valuation Rate", roles="  Stock Manager  \n\n")]
+	site.roles = ["Stock Manager"]
+	assert [c.label for c in module.readable_columns()] == ["Cost"]
+	site.rows = [setting("c1", "Cost", "Valuation Rate", roles=" \n ")]
+	site.roles = []
+	assert [c.label for c in module.readable_columns()] == ["Cost"]
 
 
 def test_a_row_with_no_price_list_is_no_column(site):
@@ -124,6 +154,17 @@ def test_when_two_prices_are_valid_the_one_that_began_last_wins(site):
 	]
 	found = module.read_prices([DEALER], {"BOLT": part("BOLT"), "NUT": part("NUT")}, TODAY, None)
 	assert found == {"price_a1": {"BOLT": 3.0, "NUT": 6.0}}
+
+
+def test_a_column_with_roles_reads_its_prices_without_the_users_item_price_permission(site):
+	# The role decides who sees the column, so the read must not hang on Item Price read.
+	cost = module.PriceColumn(
+		id="price_c1", label="Cost", source="Price List", price_list="Standard Buying", by_role=True
+	)
+	site.frappe.get_all.return_value = [price("BOLT", 0.6)]
+	assert module.read_prices([cost], {"BOLT": part("BOLT")}, TODAY, None) == {"price_c1": {"BOLT": 0.6}}
+	assert site.frappe.get_all.call_args.kwargs["filters"]["price_list"] == "Standard Buying"
+	site.frappe.get_list.assert_not_called()
 
 
 COST = module.PriceColumn(id="price_b2", label="Cost", source="Valuation Rate")
