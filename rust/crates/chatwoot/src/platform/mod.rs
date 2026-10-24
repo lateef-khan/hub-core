@@ -7,7 +7,7 @@ use crate::models::{AccountRole, AccountUser, NewUser, SsoLink, User, UserToken}
 use crate::{ChatwootClient, Error};
 
 /// Chatwoot's Platform API: users, their place in the account, and sign-in links. Every call
-/// needs the client to have a platform token.
+/// but [`Platform::find_user_by_email`] needs the client to have a platform token.
 #[derive(Debug, Clone, Copy)]
 pub struct Platform<'a> {
     client: &'a ChatwootClient,
@@ -18,8 +18,9 @@ impl<'a> Platform<'a> {
         Self { client }
     }
 
-    /// The account member with this email, if any. The Platform API cannot search users, so
-    /// this reads the account's member list; a user outside the account is not found.
+    /// The account member with this email, if any. The Platform API cannot search users and
+    /// its member list holds no emails, so this reads the account's agent list with the user
+    /// token, not the platform token. A user outside the account is not found.
     pub async fn find_user_by_email(&self, email: &str) -> Result<Option<User>, Error> {
         let members = self.client.account_users().list().await?;
         Ok(members

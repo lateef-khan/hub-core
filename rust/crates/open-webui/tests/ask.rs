@@ -51,7 +51,7 @@ fn chat() -> ChatRef {
 
 #[tokio::test]
 async fn ask_returns_final_text_on_done() {
-    let (_server, socket, client) = open_webui("socket_f80_console", After::StayOpen).await;
+    let (_server, socket, client) = open_webui("socket_x100_console", After::StayOpen).await;
 
     let answer = client
         .completions()
@@ -61,7 +61,7 @@ async fn ask_returns_final_text_on_done() {
 
     assert_eq!(
         answer.text,
-        "Yes. The 2021 F80 console is part D021342 and costs $550; it\u{2019}s in stock."
+        "Yes. The 2021 X100 console is part P000123 and costs $100; it\u{2019}s in stock."
     );
     let received = socket.received.lock().unwrap().clone();
     assert_eq!(received[0], format!(r#"40{{"token":"{TOKEN}"}}"#));

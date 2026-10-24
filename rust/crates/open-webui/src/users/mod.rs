@@ -1,4 +1,5 @@
 use reqwest::Method;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::models::User;
@@ -6,6 +7,11 @@ use crate::{Error, OpenWebUiClient, Secret};
 
 const ROLE: &str = "user";
 const DEFAULT_IMAGE: &str = "/user.png";
+
+#[derive(Deserialize)]
+struct UserList {
+    users: Vec<User>,
+}
 
 /// Users.
 #[derive(Debug, Clone, Copy)]
@@ -22,23 +28,14 @@ impl<'a> Users<'a> {
         let mut url = self.client.url(&["api", "v1", "users", ""]);
         url.query_pairs_mut().append_pair("query", email);
         let found: Value = self.client.get(url).await?;
-        // The list comes bare or as `{users: [...], total}`, by version.
-        let users = match found {
-            Value::Array(users) => users,
-            Value::Object(mut page) => match page.remove("users") {
-                Some(Value::Array(users)) => users,
-                _ => Vec::new(),
-            },
-            _ => Vec::new(),
-        };
-        for user in users {
-            let user: User = serde_json::from_value(user)?;
-            // The query matches parts of names too; only the exact address is the account.
-            if user.email.eq_ignore_ascii_case(email) {
-                return Ok(Some(user));
-            }
-        }
-        Ok(None)
+        let list: UserList = serde_json::from_value(found).map_err(|error| {
+            Error::Unexpected(format!("the user list is not `{{users: [...]}}`: {error}"))
+        })?;
+        // The query matches parts of names too; only the exact address is the account.
+        Ok(list
+            .users
+            .into_iter()
+            .find(|user| user.email.eq_ignore_ascii_case(email)))
     }
 
     /// The account a program signs in as: a plain `user` named `name`, with an address of its
@@ -50,7 +47,7 @@ impl<'a> Users<'a> {
             if existing.name == name && existing.role == ROLE {
                 return Ok(existing);
             }
-            return self.update(&existing, name, None).await;
+            return self.update(&existing, name, ROLE, None).await;
         }
         let url = self.client.url(&["api", "v1", "auths", "add"]);
         self.client
@@ -73,6 +70,7 @@ impl<'a> Users<'a> {
         &self,
         user: &User,
         name: &str,
+        role: &str,
         password: Option<&Secret>,
     ) -> Result<User, Error> {
         let url = self.client.url(&["api", "v1", "users", &user.id, "update"]);
@@ -83,7 +81,7 @@ impl<'a> Users<'a> {
                 &json!({
                     "name": name,
                     "email": user.email,
-                    "role": ROLE,
+                    "role": role,
                     "profile_image_url": user.profile_image_url.as_deref().unwrap_or(DEFAULT_IMAGE),
                     "password": password,
                 }),

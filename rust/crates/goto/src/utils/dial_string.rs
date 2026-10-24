@@ -26,8 +26,8 @@ mod tests {
     #[test]
     fn dial_string_keeps_only_dialable_characters() {
         assert_eq!(
-            dial_string("tel:+1-870-555-0100").as_deref(),
-            Some("18705550100")
+            dial_string("tel:+1-202-555-0100").as_deref(),
+            Some("12025550100")
         );
         assert_eq!(
             dial_string("sips:1101@pbx.example;user=phone").as_deref(),

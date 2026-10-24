@@ -40,11 +40,11 @@ fn transfer_lists_every_staff_phone_with_when_it_rang_and_answered() {
         report.outside,
         Some(OutsideParty {
             number: "+12015550100".into(),
-            caller_id_name: Some("GRAND PR     TX".into()),
+            caller_id_name: Some("PLACEHOLDER  ST".into()),
             first_connected: Some(at("2026-09-30T18:38:43.969Z")),
         })
     );
-    assert_eq!(report.company_line.as_deref(), Some("+18002584555"));
+    assert_eq!(report.company_line.as_deref(), Some("+12025550100"));
     assert_eq!(report.queue_name.as_deref(), Some("Service - Problems"));
     assert!(!report.queue_abandoned);
     assert!(!report.voicemail);
@@ -119,7 +119,7 @@ fn outbound_calls_outside_party_is_the_number_dialed() {
             first_connected: Some(at("2026-09-30T18:07:59.311Z")),
         })
     );
-    assert_eq!(report.company_line.as_deref(), Some("+18709351107"));
+    assert_eq!(report.company_line.as_deref(), Some("+12025550132"));
 }
 
 #[test]
@@ -132,7 +132,7 @@ fn hidden_caller_has_no_outside_party_but_keeps_the_company_line() {
     let report = report("report_anonymous");
 
     assert_eq!(report.outside, None);
-    assert_eq!(report.company_line.as_deref(), Some("+18002584555"));
+    assert_eq!(report.company_line.as_deref(), Some("+12025550100"));
 }
 
 fn malformed(error: Error) -> String {

@@ -30,7 +30,7 @@
   "messages": [
     {
       "id": 98,
-      "content": "Hi, this is Matthew from support.",
+      "content": "Hi, this is Test Person from support.",
       "account_id": 2,
       "inbox_id": 1,
       "conversation_id": 18,
@@ -46,7 +46,7 @@
       "sender_id": 2,
       "external_source_ids": {},
       "additional_attributes": {},
-      "processed_message_content": "Hi, this is Matthew from support.",
+      "processed_message_content": "Hi, this is Test Person from support.",
       "sentiment": {},
       "conversation": {
         "assignee_id": null,
@@ -58,8 +58,8 @@
       },
       "sender": {
         "id": 2,
-        "name": "Matthew Hsu",
-        "available_name": "Matthew Hsu",
+        "name": "Test Person",
+        "available_name": "Test Person",
         "avatar_url": "",
         "type": "user",
         "availability_status": "online",
@@ -92,7 +92,7 @@
   "unread_count": 1,
   "last_non_activity_message": {
     "id": 98,
-    "content": "Hi, this is Matthew from support.",
+    "content": "Hi, this is Test Person from support.",
     "account_id": 2,
     "inbox_id": 1,
     "conversation_id": 18,
@@ -108,7 +108,7 @@
     "sender_id": 2,
     "external_source_ids": {},
     "additional_attributes": {},
-    "processed_message_content": "Hi, this is Matthew from support.",
+    "processed_message_content": "Hi, this is Test Person from support.",
     "sentiment": {},
     "conversation": {
       "assignee_id": null,
@@ -120,8 +120,8 @@
     },
     "sender": {
       "id": 2,
-      "name": "Matthew Hsu",
-      "available_name": "Matthew Hsu",
+      "name": "Test Person",
+      "available_name": "Test Person",
       "avatar_url": "",
       "type": "user",
       "availability_status": "online",

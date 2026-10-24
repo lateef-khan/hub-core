@@ -10,11 +10,8 @@ fn at(utc: &str) -> DateTime<Utc> {
     utc.parse().unwrap()
 }
 
-fn summary(id: &str, may_be_logged: bool) -> ReportSummary {
-    ReportSummary {
-        id: id.into(),
-        may_be_logged,
-    }
+fn summary(id: &str) -> ReportSummary {
+    ReportSummary { id: id.into() }
 }
 
 async fn mount_window(server: &MockServer, marker: Option<&str>, fixture_name: &str) {
@@ -49,16 +46,16 @@ async fn window_of_calls_is_listed_with_the_next_page_marker() {
     assert_eq!(
         page.calls,
         [
-            summary("702e4d82-c7e6-30a0-90f0-ce7eaf8f9b4f", true),
-            summary("c877ee77-0a08-37cf-873a-7ea644e35398", true),
-            summary("371a4e39-5919-3ff1-9ccd-12c647413bd7", true),
+            summary("702e4d82-c7e6-30a0-90f0-ce7eaf8f9b4f"),
+            summary("c877ee77-0a08-37cf-873a-7ea644e35398"),
+            summary("371a4e39-5919-3ff1-9ccd-12c647413bd7"),
         ]
     );
     assert_eq!(page.next_page_marker.as_deref(), Some("page-2"));
 }
 
 #[tokio::test]
-async fn staff_to_staff_call_is_never_worth_a_report() {
+async fn next_page_is_read_with_its_marker() {
     let server = MockServer::start().await;
     mount_token(&server).await;
     mount_window(&server, Some("page-2"), "report_summaries_page2").await;
@@ -73,13 +70,12 @@ async fn staff_to_staff_call_is_never_worth_a_report() {
         .await
         .unwrap();
 
-    // 91f717b0 is outbound with no outside number: a staff member calling a colleague.
     assert_eq!(
         page.calls,
         [
-            summary("91f717b0-e95b-3be7-8f10-cd7c00462961", false),
-            summary("2597f380-a5b5-3023-9a3c-10eea86df80f", true),
-            summary("310d5126-4983-3288-b054-a5412f03b37b", true),
+            summary("91f717b0-e95b-3be7-8f10-cd7c00462961"),
+            summary("2597f380-a5b5-3023-9a3c-10eea86df80f"),
+            summary("310d5126-4983-3288-b054-a5412f03b37b"),
         ]
     );
     assert_eq!(page.next_page_marker, None);
@@ -103,14 +99,14 @@ async fn list_summaries_walks_every_page() {
 }
 
 #[tokio::test]
-async fn list_reads_the_full_report_of_each_call_worth_logging() {
+async fn list_reads_the_full_report_of_every_call() {
     let server = MockServer::start().await;
     mount_token(&server).await;
     mount_window(&server, None, "report_summaries_page2").await;
     Mock::given(method("GET"))
         .and(path_regex("^/call-events-report/v1/reports/[^/]+$"))
         .respond_with(json_reply(200, fixture("report_outbound_answered")))
-        .expect(2)
+        .expect(3)
         .mount(&server)
         .await;
 
@@ -120,8 +116,7 @@ async fn list_reads_the_full_report_of_each_call_worth_logging() {
         .await
         .unwrap();
 
-    // The staff-to-staff call among the three is not read.
-    assert_eq!(reports.len(), 2);
+    assert_eq!(reports.len(), 3);
 }
 
 #[tokio::test]

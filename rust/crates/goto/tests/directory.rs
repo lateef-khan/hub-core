@@ -53,8 +53,8 @@ async fn each_company_line_is_matched_to_the_dial_plan_it_rings() {
 
     let lines = client(&server).voice_admin().company_lines().await.unwrap();
 
-    assert_eq!(lines["+18002588511"], "First Start");
-    assert_eq!(lines["+18666976531"], "Second Start");
+    assert_eq!(lines["+12025550101"], "First Start");
+    assert_eq!(lines["+12025550105"], "Second Start");
 }
 
 #[tokio::test]
@@ -76,7 +76,7 @@ async fn number_that_rings_a_person_has_no_dial_plan() {
     let lines = client(&server).voice_admin().company_lines().await.unwrap();
 
     assert_eq!(lines.get("+19995550123"), None::<&String>);
-    assert_eq!(lines["+18002588511"], "First Start");
+    assert_eq!(lines["+12025550101"], "First Start");
 }
 
 #[tokio::test]

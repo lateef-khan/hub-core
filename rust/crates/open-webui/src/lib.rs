@@ -13,7 +13,7 @@
 //! let chat = client.chats().create("chatwoot:12", vec![]).await?;
 //! let answer = client
 //!     .completions()
-//!     .ask(&chat, "guest", "Do you have a console for the F80?", None, Duration::from_secs(120))
+//!     .ask(&chat, "guest", "Do you have a console for the X100?", None, Duration::from_secs(120))
 //!     .await?;
 //! # let _ = answer;
 //! # Ok(())

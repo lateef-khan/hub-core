@@ -37,8 +37,8 @@
         "type": {
           "value": "PHONE_NUMBER",
           "phoneNumberId": "2af0a7bd-7bbd-4ce6-a3a8-95565f8dc90c",
-          "number": "+18002588511",
-          "name": "+18002588511",
+          "number": "+12025550101",
+          "name": "+12025550101",
           "callProvider": "PSTN"
         }
       },
@@ -72,8 +72,8 @@
         "type": {
           "value": "PHONE_NUMBER",
           "phoneNumberId": "2af0a7bd-7bbd-4ce6-a3a8-95565f8dc90c",
-          "number": "+18002588511",
-          "name": "+18002588511",
+          "number": "+12025550101",
+          "name": "+12025550101",
           "callProvider": "PSTN"
         }
       },

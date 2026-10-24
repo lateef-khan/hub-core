@@ -37,6 +37,9 @@ pub enum Error {
     /// A token holds characters that cannot go in an HTTP header.
     #[error("a token is not a valid HTTP header value")]
     InvalidToken,
+    /// The chat list kept giving pages.
+    #[error("Open WebUI listed more than {0} pages of chats")]
+    TooManyPages(u32),
 }
 
 impl Error {

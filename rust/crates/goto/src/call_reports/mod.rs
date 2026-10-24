@@ -62,8 +62,7 @@ impl<'a> CallReports<'a> {
         Err(Error::TooManyPages(MAX_PAGES))
     }
 
-    /// The full report of every call between `from` and `to` that can be worth a note, in the
-    /// order GoTo lists them. A call whose report GoTo does not have yet is left out.
+    /// The full report of every call between `from` and `to`, in the order GoTo lists them. A call whose report GoTo does not have yet is left out.
     pub async fn list(
         &self,
         from: DateTime<Utc>,
@@ -71,9 +70,7 @@ impl<'a> CallReports<'a> {
     ) -> Result<Vec<CallReport>, Error> {
         let mut reports = Vec::new();
         for call in self.list_summaries(from, to).await? {
-            if call.may_be_logged
-                && let Some(report) = self.get(&call.id).await?
-            {
+            if let Some(report) = self.get(&call.id).await? {
                 reports.push(report);
             }
         }

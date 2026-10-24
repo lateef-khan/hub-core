@@ -12,7 +12,7 @@
         "user-1": {
           "id": "user-1",
           "role": "user",
-          "content": "Do you have a console for the F80 treadmill?",
+          "content": "Do you have a console for the X100 machine?",
           "timestamp": 1792809900,
           "models": [
             "guest"
@@ -24,7 +24,7 @@
         "reply-1": {
           "id": "reply-1",
           "role": "assistant",
-          "content": "What year is your F80? The console part and price can differ by year.",
+          "content": "What year is your X100? The console part and price can differ by year.",
           "parentId": "user-1",
           "childrenIds": [],
           "model": "guest",

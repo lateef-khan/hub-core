@@ -37,7 +37,7 @@ impl<'a> Auths<'a> {
         let password = random_password();
         self.client
             .users()
-            .update(user, &user.name, Some(&password))
+            .update(user, &user.name, &user.role, Some(&password))
             .await?;
 
         let url = self.client.url(&["api", "v1", "auths", "signin"]);

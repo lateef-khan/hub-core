@@ -64,7 +64,7 @@ mod tests {
         }
     }
 
-    // Output items as the experiment recorded them (run of the guest agent, F80 console).
+    // Output items as the experiment recorded them (run of the guest agent, X100 console).
     #[test]
     fn the_last_message_item_is_the_answer() {
         let output = vec![
@@ -72,12 +72,14 @@ mod tests {
             json!({"type": "function_call_output", "call_id": "call_eutw6nFXwxYYkHvUXZh3mKl6",
                    "output": [{"type": "input_text", "text": "{\"entity\": \"SearchParts\"}"}]}),
             json!({"type": "message", "role": "assistant", "content": [{"type": "output_text",
-                   "text": "Yes. The 2021 F80 console is part D021342 and costs $550; it\u{2019}s in stock."}]}),
+                   "text": "Yes. The 2021 X100 console is part P000123 and costs $100; it\u{2019}s in stock."}]}),
         ];
 
         assert_eq!(
             answer_text(&done("", output)).as_deref(),
-            Some("Yes. The 2021 F80 console is part D021342 and costs $550; it\u{2019}s in stock.")
+            Some(
+                "Yes. The 2021 X100 console is part P000123 and costs $100; it\u{2019}s in stock."
+            )
         );
     }
 

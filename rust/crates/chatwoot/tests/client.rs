@@ -155,8 +155,32 @@ async fn platform_calls_use_the_platform_token() {
 
     assert_eq!(
         link.as_str(),
-        "http://desk.example.test:53000/app/login?email=lateef.khan%40example.test&sso_auth_token=REDACTED"
+        "http://desk.example.test:53000/app/login?email=test.person%40example.test&sso_auth_token=REDACTED"
     );
+}
+
+#[tokio::test]
+async fn find_user_by_email_reads_the_agent_list_with_the_user_token() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/accounts/7/agents"))
+        .and(header("api_access_token", "user-token"))
+        .respond_with(json_reply(
+            200,
+            r#"[{"id": 3, "name": "Sam", "available_name": "Sam", "email": "sam@example.test", "role": "agent"},
+                {"id": 4, "name": "Dana", "available_name": "Dana", "email": "dana@example.test", "role": "administrator"}]"#.to_string(),
+        ))
+        .mount(&server)
+        .await;
+
+    let user = client(&server)
+        .platform()
+        .find_user_by_email("Dana@example.test")
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(user.id, 4);
 }
 
 #[tokio::test]
@@ -197,7 +221,7 @@ async fn conversation_reads_a_real_answer() {
     );
     assert_eq!(
         shown.messages[0].content.as_deref(),
-        Some("Hi, this is Matthew from support.")
+        Some("Hi, this is Test Person from support.")
     );
 }
 

@@ -2,8 +2,8 @@ mod support;
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use open_webui::Secret;
 use open_webui::models::{ChatRef, ModelSpec, SeedMessage, ToolServerConnection, User};
+use open_webui::{Error, Secret};
 use serde_json::{Value, json};
 use support::{TOKEN, client, fixture, json_reply};
 use wiremock::matchers::{body_json, header, method, path, query_param};
@@ -357,4 +357,110 @@ async fn api_key_is_made_as_the_service_account_itself() {
     let key = client(&server).auths().api_key(&user).await.unwrap();
 
     assert_eq!(key.expose(), "sk-dummy");
+}
+
+#[tokio::test]
+async fn api_key_keeps_the_role_of_the_account() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/users/u2/update"))
+        .respond_with(json_reply(
+            200,
+            r#"{"id": "u2", "name": "owner", "email": "owner@example.test", "role": "admin"}"#,
+        ))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/auths/signin"))
+        .respond_with(json_reply(
+            200,
+            r#"{"token": "dummy-jwt", "token_type": "Bearer"}"#,
+        ))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/auths/api_key"))
+        .respond_with(json_reply(200, r#"{"api_key": "sk-owner"}"#))
+        .mount(&server)
+        .await;
+    let user = User {
+        id: "u2".into(),
+        name: "owner".into(),
+        email: "owner@example.test".into(),
+        role: "admin".into(),
+        profile_image_url: None,
+    };
+
+    client(&server).auths().api_key(&user).await.unwrap();
+
+    let update: Value =
+        serde_json::from_slice(&server.received_requests().await.unwrap()[0].body).unwrap();
+    assert_eq!(update["role"], "admin");
+}
+
+#[tokio::test]
+async fn service_account_with_another_role_is_set_back_to_user() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/users/"))
+        .and(query_param("query", "glue@service.local"))
+        .respond_with(json_reply(
+            200,
+            r#"{"users": [{"id": "u1", "name": "glue", "email": "glue@service.local", "role": "pending"}], "total": 1}"#,
+        ))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/users/u1/update"))
+        .respond_with(json_reply(
+            200,
+            r#"{"id": "u1", "name": "glue", "email": "glue@service.local", "role": "user"}"#,
+        ))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    client(&server)
+        .users()
+        .upsert_service_account("glue")
+        .await
+        .unwrap();
+
+    let update: Value =
+        serde_json::from_slice(&server.received_requests().await.unwrap()[1].body).unwrap();
+    assert_eq!(update["role"], "user");
+}
+
+#[tokio::test]
+async fn find_by_email_refuses_a_user_list_of_another_shape() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/users/"))
+        .respond_with(json_reply(
+            200,
+            r#"[{"id": "u1", "name": "glue", "email": "glue@service.local", "role": "user"}]"#,
+        ))
+        .mount(&server)
+        .await;
+
+    let found = client(&server)
+        .users()
+        .find_by_email("glue@service.local")
+        .await;
+
+    assert!(matches!(found, Err(Error::Unexpected(_))));
+}
+
+#[tokio::test]
+async fn chat_list_that_never_ends_is_an_error() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/chats/"))
+        .respond_with(json_reply(200, fixture("chat_list")))
+        .mount(&server)
+        .await;
+
+    let found = client(&server).chats().list_titled("chatwoot:").await;
+
+    assert!(matches!(found, Err(Error::TooManyPages(1000))));
 }

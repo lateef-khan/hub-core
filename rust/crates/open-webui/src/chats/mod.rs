@@ -116,11 +116,11 @@ impl<'a> Chats<'a> {
             url.query_pairs_mut().append_pair("page", &page.to_string());
             let batch: Vec<ChatSummary> = self.client.get(url).await?;
             if batch.is_empty() {
-                break;
+                return Ok(all);
             }
             all.extend(batch);
         }
-        Ok(all)
+        Err(Error::TooManyPages(MAX_PAGES))
     }
 }
 

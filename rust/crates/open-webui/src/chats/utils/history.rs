@@ -118,7 +118,7 @@ mod tests {
             "history": {
                 "currentId": "reply-1",
                 "messages": {
-                    "user-1": {"id": "user-1", "role": "user", "content": "Do you have a console for the F80?",
+                    "user-1": {"id": "user-1", "role": "user", "content": "Do you have a console for the X100?",
                                "childrenIds": ["reply-1"]},
                     "reply-1": {"id": "reply-1", "role": "assistant", "content": "What year is it?",
                                 "parentId": "user-1", "childrenIds": [], "model": "guest", "done": true}
@@ -179,7 +179,7 @@ mod tests {
             &mut chat,
             &Turn {
                 model: "guest",
-                question: "A console for the F80?",
+                question: "A console for the X100?",
                 user_id: "u",
                 reply_id: "r",
                 at: 1_792_810_100,
