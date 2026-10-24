@@ -3,7 +3,9 @@
 - Hub Core code, docs, tests and messages never name a company; company values come from settings.
 - An SDK crate has resource groups (`client.contacts()`), serde wire models, one `Error` enum
   (`thiserror`) and no app logic.
-- One public type per file, named after the type. One folder per module. Pure logic goes in the
+- One public type per file, named after the type (`http_options.rs` holds `HttpOptions`). A module's
+  `mod.rs` may hold only the type its folder is named after (`contacts/mod.rs` holds `Contacts`); every
+  other public type gets its own file. No `types/` folder. One folder per module. Pure logic goes in the
   module's `utils/` with its tests next to it.
 - Use a maintained library where one exists. Write own code only for GPT-Live, Chatwoot, GoTo and the
   Open WebUI REST API. If a library cannot do the job, say why in the task report, then use plain
