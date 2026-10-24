@@ -562,7 +562,8 @@ first page of 24 parts ran past the 120-second time-out, so the list stayed empt
 warehouse is read in one query for each, over every warehouse inside the group in the warehouse tree (the group
 included, as ERPNext's `get_child_warehouses`). The sales UOM's conversion factor and the expired batches are taken
 into account as Webshop does. A warehouse that is not a group goes to Webshop's own function, unchanged.
-The product list reads neither function now: it reads the "in stock" mark of a whole page at once (next section).
+The product list reads the "in stock" mark of a whole page at once now (next section), and reads Webshop's stock
+function only for a product bundle's parts.
 
 ### The product list's speed (`shop/listing.py`)
 
