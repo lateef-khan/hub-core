@@ -1,0 +1,41 @@
+[
+  {
+    "id": 1,
+    "account_id": 1,
+    "availability_status": "offline",
+    "auto_offline": true,
+    "confirmed": true,
+    "email": "desk-admin@example.test",
+    "provider": "email",
+    "available_name": "Admin",
+    "name": "Admin",
+    "role": "administrator",
+    "thumbnail": ""
+  },
+  {
+    "id": 2,
+    "account_id": 1,
+    "availability_status": "offline",
+    "auto_offline": true,
+    "confirmed": true,
+    "email": "sam@example.test",
+    "provider": "email",
+    "available_name": "Sam Test",
+    "name": "Sam Test",
+    "role": "agent",
+    "thumbnail": ""
+  },
+  {
+    "id": 3,
+    "account_id": 1,
+    "availability_status": "offline",
+    "auto_offline": true,
+    "confirmed": true,
+    "email": "dana@example.test",
+    "provider": "email",
+    "available_name": "Dana Test",
+    "name": "Dana Test",
+    "role": "agent",
+    "thumbnail": ""
+  }
+]

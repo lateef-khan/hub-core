@@ -1,0 +1,37 @@
+[package]
+name = "calls"
+description = "Phone log program: copies GoTo calls into Chatwoot, keeps GoTo's webhook channel alive and alerts staff when a caller's phone rings"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+chatwoot.workspace = true
+chrono = { workspace = true, features = ["clock", "serde"] }
+chrono-tz = { workspace = true, features = ["serde"] }
+goto = { path = "../goto" }
+hub-settings.workspace = true
+humantime = "2"
+percent-encoding = "2"
+phonenumber = "0.3"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+subtle = "2"
+thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "signal", "sync", "time"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+figment = { workspace = true, features = ["test"] }
+tokio = { workspace = true, features = ["test-util"] }
+tower = { version = "0.5", features = ["util"] }
+wiremock.workspace = true
+
+[lints]
+workspace = true
