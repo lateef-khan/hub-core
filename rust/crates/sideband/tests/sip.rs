@@ -518,9 +518,7 @@ async fn a_returning_caller_s_brief_is_added_to_the_instructions() {
     let accepted = until(|| Some(sessions.accepted()).filter(|a| !a.is_empty())).await;
     assert_eq!(
         accepted[0].1,
-        format!(
-            "You answer the phone.\n\nA staff note from this caller's earlier call, for context only. It may not be why they are calling: ask what the call is about. Do not repeat any detail from it until the caller confirms the call is about it.\n\nAsked why the x80 belt slips after a week. Wants a technician visit."
-        )
+        "You answer the phone.\n\nA staff note from this caller's earlier call, for context only. It may not be why they are calling: ask what the call is about. Do not repeat any detail from it until the caller confirms the call is about it.\n\nAsked why the x80 belt slips after a week. Wants a technician visit."
     );
     drop(voice);
 }
