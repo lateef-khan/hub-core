@@ -1,0 +1,103 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use super::{Call, EndReason};
+use crate::desk::DeskMessage;
+use crate::live::AppendKind;
+use crate::phone_file::TransferLine;
+
+/// Spoken as is when the phone side did not take the transfer.
+const TRANSFER_FAILED: &str =
+    "Sorry, I could not put you through right now. Please call again in office hours. Goodbye.";
+
+/// The phone side ends the bridge's leg at once on a transfer; a session still up after this
+/// is a failed one.
+const TRANSFER_WAIT: Duration = Duration::from_secs(20);
+
+pub const CONNECTING: &str = "The caller is put through to a person right after your answer. Tell them in one short sentence that you are connecting them now.";
+pub const CALL_ENDS: &str = "The call ends after this answer.";
+pub const ALREADY_ENDING: &str = "The call is already ending. Answer with one short goodbye.";
+
+impl Call {
+    /// The model put the caller through to staff. The note for staff is written now; the call
+    /// itself is put through once the voice has read the answer. Gives the sentence for the
+    /// model.
+    pub fn request_transfer(&self, line: &TransferLine, summary: &str) -> &'static str {
+        {
+            let mut state = self.state();
+            if state.ending.is_some() {
+                return ALREADY_ENDING;
+            }
+            state.ending = Some(EndReason::Transferred);
+            state.transfer_to = Some(line.extension.clone());
+        }
+        tracing::info!(
+            call = self.key,
+            department = line.department,
+            "transfer asked for"
+        );
+        self.tell_desk(DeskMessage::Transfer {
+            department: line.department.clone(),
+            summary: summary.to_owned(),
+        });
+        CONNECTING
+    }
+
+    /// The model ended the call. It hangs up once the voice has read the answer.
+    pub fn request_end(&self) -> &'static str {
+        {
+            let mut state = self.state();
+            if state.ending.is_some() {
+                return ALREADY_ENDING;
+            }
+            state.ending = Some(EndReason::AiEnded);
+        }
+        tracing::info!(call = self.key, "the model ended the call");
+        CALL_ENDS
+    }
+
+    /// Once an answer is read: hangs up a call the model ended, or puts a call through. `last`
+    /// is the id of the answer's last append.
+    pub(crate) async fn finish_ending(self: &Arc<Self>, last: Option<String>) {
+        let (reason, extension) = {
+            let mut state = self.state();
+            let reason = match state.ending {
+                Some(reason @ (EndReason::AiEnded | EndReason::Transferred))
+                    if !state.ending_started =>
+                {
+                    reason
+                }
+                _ => return,
+            };
+            state.ending_started = true;
+            (reason, state.transfer_to.clone())
+        };
+        match &last {
+            Some(last) => self.quiet_after(last).await,
+            None => self.wait_for_quiet().await,
+        }
+        match (reason, extension) {
+            (EndReason::Transferred, Some(extension)) => self.put_through(&extension).await,
+            _ => self.hang_up(reason),
+        }
+    }
+
+    async fn put_through(self: &Arc<Self>, extension: &str) {
+        let failure = match self.leg.transfer(extension).await {
+            Ok(()) => tokio::time::timeout(TRANSFER_WAIT, self.closed())
+                .await
+                .err()
+                .map(|_| "the call was still up after the transfer".to_owned()),
+            Err(error) => Some(error.to_string()),
+        };
+        let Some(why) = failure else { return };
+
+        tracing::warn!(call = self.key, why, "the transfer failed");
+        self.state().ending = Some(EndReason::TransferFailed);
+        let last = self
+            .out
+            .append(AppendKind::Commentary, None, TRANSFER_FAILED);
+        self.quiet_after(&last).await;
+        self.hang_up(EndReason::TransferFailed);
+    }
+}

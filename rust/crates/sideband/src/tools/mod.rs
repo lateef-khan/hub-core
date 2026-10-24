@@ -17,6 +17,8 @@ use crate::call::Call;
 use crate::live::AppendKind;
 
 pub use tool_error::ToolError;
+
+const CALL_AGAIN: &str = "A person cannot be put on this call. Tell the caller you cannot connect them now, and ask them to call again in office hours.";
 pub use tool_request::ToolRequest;
 
 /// `POST /tool`.
@@ -48,6 +50,8 @@ impl<A: Assistant> App<A> {
                 Ok(plan(&call, text))
             }
             "business_hours" => Ok(serde_json::to_string(&self.office_hours().await?)?),
+            "transfer_to_staff" => self.transfer_to_staff(&call, &request.args).await,
+            "end_call" => Ok(call.request_end().to_owned()),
             other => Ok(format!("Unknown tool {other}.")),
         }
     }
@@ -62,6 +66,35 @@ impl<A: Assistant> App<A> {
             .get(key)
             .cloned()
             .ok_or(ToolError::CallEnded)
+    }
+}
+
+impl<A: Assistant> App<A> {
+    /// Puts the call through to a department, unless nobody is there to answer.
+    async fn transfer_to_staff(&self, call: &Call, args: &Value) -> Result<String, ToolError> {
+        let department = args["department"].as_str();
+        let Some(line) = self.options.phone.transfer_line(department) else {
+            return Ok(CALL_AGAIN.to_owned());
+        };
+        // Nobody answers a transferred call while the office is closed, and a call that rings
+        // out is a failed transfer.
+        let hours = self.office_hours().await?;
+        if !hours.open {
+            tracing::info!(
+                call = call.key,
+                department = line.department,
+                "transfer refused: the office is closed"
+            );
+            return Ok(format!(
+                "The office is closed now; it opens {}. Tell the caller, and ask them to call again then.",
+                hours
+                    .next_opening
+                    .as_deref()
+                    .unwrap_or("on the next working day")
+            ));
+        }
+        let summary = args["summary"].as_str().unwrap_or_default();
+        Ok(call.request_transfer(&line, summary).to_owned())
     }
 }
 

@@ -11,10 +11,12 @@ publish = false
 
 [workspace.dependencies]
 chatwoot = { path = "crates/chatwoot" }
+goto = { path = "crates/goto" }
 hub-settings = { path = "crates/settings" }
 open-webui = { path = "crates/open-webui" }
 
 async-trait = "0.1"
+base64 = "0.22"
 axum = "0.8"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 chrono-tz = "0.10"

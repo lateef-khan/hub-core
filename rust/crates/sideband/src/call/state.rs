@@ -20,6 +20,10 @@ pub struct State {
     pub plans: usize,
     /// Why the call is ending, once it is.
     pub ending: Option<EndReason>,
+    /// The extension a call that is to be put through goes to.
+    pub transfer_to: Option<String>,
+    /// The ending has been carried out, or is being. It is carried out once.
+    pub ending_started: bool,
     /// The ids of the appends the voice has taken.
     pub acked: HashSet<String>,
     pub last_agent_line: String,
@@ -38,6 +42,8 @@ impl State {
             open_asks: 0,
             plans: 0,
             ending: None,
+            transfer_to: None,
+            ending_started: false,
             acked: HashSet::new(),
             last_agent_line: String::new(),
             asked: true,

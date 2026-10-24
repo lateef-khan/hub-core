@@ -3,6 +3,7 @@
 
 mod delegate;
 mod end_reason;
+mod endings;
 mod leg;
 mod serve;
 mod state;
@@ -20,6 +21,7 @@ use crate::ledger::{Line, Speaker};
 use crate::live::{AppendKind, Outbox};
 
 pub use end_reason::EndReason;
+pub use endings::{ALREADY_ENDING, CALL_ENDS, CONNECTING};
 pub use leg::{Leg, LegError};
 pub(crate) use state::State;
 pub(crate) use utils::caller_number::caller_number;
@@ -29,6 +31,9 @@ const LINE_QUIET: Duration = Duration::from_millis(1500);
 
 /// The voice has to be quiet this long before a hang-up or a transfer.
 const VOICE_QUIET: Duration = Duration::from_millis(2500);
+
+/// How long to wait for the voice to take an append before going on.
+const ACK_LIMIT: Duration = Duration::from_secs(30);
 
 pub struct Call {
     pub key: String,
@@ -101,9 +106,36 @@ impl Call {
     pub async fn quiet_after(&self, event_id: &str) {
         self.wait_for_ack(event_id).await;
         tokio::time::sleep(Duration::from_millis(500)).await;
+        self.wait_for_quiet().await;
+    }
+
+    pub(crate) async fn wait_for_quiet(&self) {
         while self.voice_quiet_for() < VOICE_QUIET && !self.is_closed() {
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
+    }
+
+    /// Whether the voice has spoken since [`Call::clear_voice_spoke`].
+    pub fn voice_has_spoken(&self) -> bool {
+        self.state().voice_spoke
+    }
+
+    pub fn clear_voice_spoke(&self) {
+        self.state().voice_spoke = false;
+    }
+
+    /// How many questions to the model wait for their answer.
+    pub fn open_asks(&self) -> usize {
+        self.state().open_asks
+    }
+
+    /// Whether the call is being ended: by the model, by a transfer or by the watchdog.
+    pub fn is_ending(&self) -> bool {
+        self.state().ending.is_some()
+    }
+
+    pub fn voice_quiet_for(&self) -> Duration {
+        self.state().last_voice.elapsed()
     }
 
     pub fn is_closed(&self) -> bool {
@@ -175,18 +207,17 @@ impl Call {
         }
     }
 
-    fn voice_quiet_for(&self) -> Duration {
-        self.state().last_voice.elapsed()
-    }
-
+    /// A voice that never takes an append must not hold the call up for ever.
     async fn wait_for_ack(&self, event_id: &str) {
-        loop {
+        let give_up = Instant::now() + ACK_LIMIT;
+        while Instant::now() < give_up {
             let woken = self.acks.notified();
             if self.is_closed() || self.state().acked.contains(event_id) {
                 return;
             }
             let _ = tokio::time::timeout(Duration::from_secs(5), woken).await;
         }
+        tracing::warn!(call = self.key, event_id, "the voice never took the append");
     }
 
     pub(crate) fn acknowledge(&self, event_id: String) {

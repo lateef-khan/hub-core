@@ -9,6 +9,7 @@ use super::{Call, EndReason};
 use crate::assistant::Assistant;
 use crate::desk::DeskMessage;
 use crate::live::{AppendKind, LiveEvent};
+use crate::watchdog;
 
 /// How often the call looks at its own clocks.
 const TICK: Duration = Duration::from_millis(500);
@@ -31,7 +32,7 @@ impl Call {
                         break;
                     }
                 }
-                _ = ticker.tick() => self.flush_if_quiet(),
+                _ = ticker.tick() => watchdog::tick(self, assistant),
             }
         }
         self.finish(assistant).await;

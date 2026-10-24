@@ -4,12 +4,18 @@
 
 pub mod app;
 pub mod assistant;
+mod brief;
 pub mod call;
+pub mod departments;
 pub mod desk;
 mod hours;
 pub mod ledger;
 pub mod live;
 pub mod phone_file;
+pub mod phone_system;
+pub mod scripted_caller;
 pub mod settings;
 pub mod sip;
+pub mod sweep;
 pub mod tools;
+mod watchdog;

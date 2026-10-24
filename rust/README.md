@@ -65,15 +65,33 @@ to `POST /tool`. Both are for the private network only.
 | `OPENWEBUI_SIDEBAND_TOOL_PORT` | Port of the tools the model calls, `8790` by default; the endpoint is `/tool` |
 | `OPENAI_API_KEY` | Shared name; the key that accepts and ends calls (required) |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`, `CHATWOOT_ADMIN_TOKEN` | Shared names; where Chatwoot is, and an administrator's token (required) |
+| `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`, `GOTO_ACCOUNT_KEY` | Shared names; GoTo's keys, needed only when `transfer.mode` is `goto` |
 
-`voice/phone.yaml` names the Chatwoot inboxes:
+`voice/phone.yaml` names the Chatwoot inboxes, who puts a call through to staff, and where:
 
 ```yaml
 chatwoot:
   phone_inbox: 2   # where the calls are written
   hours_inbox: 1   # whose working hours are the office hours
+transfer:
+  mode: goto       # goto: the program transfers the bridge's GoTo web call; sip-refer: OpenAI refers it
+  test_target: ""  # optional; while set, every transfer goes to this extension
+departments:       # the model picks one by name; operator is where the others go
+  sales: "1101"
+  operator: "1107"
 call_chat_idle_minutes: 60   # optional
 ```
+
+In mode `goto` the program checks at start that every department's extension exists at GoTo,
+and stops, naming the department, when one does not: GoTo answers a transfer to a missing
+extension with success, and the caller is lost. Nobody is put through while the office is
+closed.
+
+`test-caller` is a dev tool, not part of the image: a scripted caller that opens a direct
+GPT-Live session and plays recorded lines (`tests/audio/*.pcm`, PCM16 at 24 kHz) into the same
+call code. It uses the program's settings, plus `TEST_CALLER_SCRIPTS` (such as
+`console,price,person;console,bye`, one call per script), `TEST_CALLER_AUDIO_DIR` and
+`TEST_CALLER_CALLS`. It talks to the real model and to OpenAI.
 
 Only the webhook (`POST /webhook`) faces the internet; it refuses a request whose OpenAI
 signature is wrong. The tools (`POST /tool`, body `{ chat_id, name, args }`) are for the private

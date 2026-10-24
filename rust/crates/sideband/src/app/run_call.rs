@@ -1,23 +1,35 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use super::App;
 use crate::assistant::Assistant;
-use crate::call::{Call, caller_number};
+use crate::brief;
+use crate::call::{Call, Leg, caller_number};
 use crate::desk;
-use crate::sip::{Incoming, SipError, SipLeg};
+use crate::live::Connection;
+use crate::phone_file::TransferMode;
+use crate::sip::{Incoming, SipError, SipLeg, TransferVia};
+
+/// The caller hears the phone ring until the call is accepted, so the brief gets this long.
+const BRIEF_WAIT: Duration = Duration::from_secs(3);
 
 impl<A: Assistant> App<A> {
     /// Answers a ringing call and serves it to its end.
     pub(crate) async fn run_sip_call(self: Arc<Self>, incoming: Incoming) -> Result<(), SipError> {
-        let key = Uuid::new_v4().simple().to_string()[..12].to_owned();
+        let key = new_key();
         let from = incoming.from_user();
         tracing::info!(call = key, call_id = incoming.call_id, "incoming call");
+        let number = caller_number(from.as_deref(), &self.options.fallback_number);
 
+        let instructions = match self.brief_for(&number).await {
+            Some(brief) => format!("{}\n\n{brief}", self.options.instructions),
+            None => self.options.instructions.clone(),
+        };
         self.sessions
-            .accept(&incoming.call_id, &self.options.instructions)
+            .accept(&incoming.call_id, &instructions)
             .await?;
         let connection = match self.sessions.attach(&incoming.call_id).await {
             Ok(connection) => connection,
@@ -28,32 +40,83 @@ impl<A: Assistant> App<A> {
             }
         };
 
-        let number = caller_number(from.as_deref(), &self.options.fallback_number);
+        let leg = SipLeg {
+            sessions: self.sessions.clone(),
+            call_id: incoming.call_id.clone(),
+            via: self.transfer_via(&incoming),
+        };
+        self.serve_call(key, number, connection, Arc::new(leg), |_| {})
+            .await;
+        Ok(())
+    }
+
+    /// Serves a call whose session is open to its end: the call is written into Chatwoot, the
+    /// greeting is said, and the call is listed while it is up. `on_start` gets the call before
+    /// the first event is read.
+    pub async fn serve_call(
+        self: &Arc<Self>,
+        key: String,
+        number: String,
+        connection: Connection,
+        leg: Arc<dyn Leg>,
+        on_start: impl FnOnce(&Arc<Call>),
+    ) {
         let (desk_queue, to_write) = mpsc::unbounded_channel();
         let writer = tokio::spawn(desk::write(
             self.chatwoot.clone(),
-            self.options.phone_inbox,
+            self.options.phone.chatwoot.phone_inbox,
             number,
             key.clone(),
             to_write,
         ));
-        let call = Call::new(
-            key.clone(),
-            connection.outbox,
-            desk_queue,
-            Arc::new(SipLeg {
-                sessions: self.sessions.clone(),
-                call_id: incoming.call_id.clone(),
-            }),
-        );
+        let call = Call::new(key.clone(), connection.outbox, desk_queue, leg);
         self.calls.lock().await.insert(key.clone(), call.clone());
 
         call.greet(&self.options.greeting);
+        on_start(&call);
         call.serve(&self.assistant, connection.events).await;
 
         self.calls.lock().await.remove(&key);
         // The writer stops at the end note, so this waits for Chatwoot to have the whole call.
         let _ = writer.await;
-        Ok(())
     }
+
+    /// What the voice is told about this caller's earlier handoff, if anything. Chatwoot being
+    /// slow or down never keeps a call from being answered.
+    async fn brief_for(&self, number: &str) -> Option<String> {
+        let found = tokio::time::timeout(
+            BRIEF_WAIT,
+            brief::find(
+                &self.chatwoot,
+                self.options.phone.chatwoot.phone_inbox,
+                number,
+            ),
+        )
+        .await;
+        match found {
+            Ok(Ok(brief)) => brief,
+            Ok(Err(error)) => {
+                tracing::warn!(%error, "no brief: Chatwoot could not be read");
+                None
+            }
+            Err(_) => {
+                tracing::warn!("no brief: Chatwoot took too long");
+                None
+            }
+        }
+    }
+
+    fn transfer_via(&self, incoming: &Incoming) -> TransferVia {
+        match (self.options.phone.transfer.mode, &self.phone_system) {
+            (TransferMode::Goto, Some(phone)) => TransferVia::Goto {
+                phone: phone.clone(),
+                goto_call_id: incoming.header("x-goto-call-id").map(str::to_owned),
+            },
+            _ => TransferVia::SipRefer,
+        }
+    }
+}
+
+pub(crate) fn new_key() -> String {
+    Uuid::new_v4().simple().to_string()[..12].to_owned()
 }

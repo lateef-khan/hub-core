@@ -9,7 +9,8 @@ use chatwoot::{ChatwootClient, Secret};
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use sideband::app::{App, AppOptions};
-use sideband::call::Call;
+use sideband::call::{ALREADY_ENDING, CALL_ENDS, CONNECTING, Call};
+use sideband::desk::DeskMessage;
 use sideband::sip::OpenAiSessions;
 use sideband::tools;
 use support::{FakeAssistant, appends, fixture, line};
@@ -23,6 +24,8 @@ struct World {
     router: Router,
     voice: support::Line,
     chatwoot: MockServer,
+    call: Arc<Call>,
+    desk: mpsc::UnboundedReceiver<DeskMessage>,
 }
 
 impl World {
@@ -40,6 +43,7 @@ impl World {
         let app = App::new(
             FakeAssistant::default().with_chat("call:k1", "chat-k1"),
             Arc::new(OpenAiSessions::new(open_webui::Secret::new("sk"))),
+            None,
             ChatwootClient::new(
                 Url::parse(&chatwoot.uri()).unwrap(),
                 2,
@@ -47,8 +51,7 @@ impl World {
                 None,
             ),
             AppOptions {
-                phone_inbox: 1,
-                hours_inbox: Some(3),
+                phone: support::departments("sip-refer"),
                 instructions: String::new(),
                 greeting: String::new(),
                 fallback_number: "+12015550100".into(),
@@ -58,19 +61,21 @@ impl World {
         )
         .unwrap();
         let mut voice = line();
-        let (desk, _unread) = mpsc::unbounded_channel();
+        let (desk_queue, desk) = mpsc::unbounded_channel();
         let outbox = std::mem::replace(&mut voice.connection, line().connection).outbox;
         let call = Call::new(
             "k1".into(),
             outbox,
-            desk,
+            desk_queue,
             Arc::new(support::FakeLeg::default()),
         );
-        app.add_call(call).await;
+        app.add_call(call.clone()).await;
         Self {
             router: tools::router(app),
             voice,
             chatwoot,
+            call,
+            desk,
         }
     }
 
@@ -138,7 +143,7 @@ async fn plans_are_numbered_and_sent_to_the_voice_with_no_delegation() {
 }
 
 // 2026-10-24 is a Saturday; the hours inbox is closed on Saturday and Sunday and opens Monday at 09:00
-// in Chicago (the experiment's run).
+// in Chicago, as recorded in a scripted call.
 #[tokio::test]
 async fn business_hours_answer_the_office_hours_json() {
     let world = World::start("2026-10-24T15:00:00Z").await;
@@ -189,4 +194,90 @@ async fn a_plan_with_no_text_says_so() {
     let answer = world.tool("chat-k1", "plan", json!({})).await;
 
     assert_eq!(answer, "The tool failed: the plan text is missing");
+}
+
+// 2026-10-24 is a Saturday: the hours inbox is closed. The text is the one the phone path this program replaces gave.
+#[tokio::test]
+async fn closed_office_refuses_transfer() {
+    let mut world = World::start("2026-10-24T15:00:00Z").await;
+
+    let answer = world
+        .tool(
+            "chat-k1",
+            "transfer_to_staff",
+            json!({ "department": "sales", "summary": "The console is dead." }),
+        )
+        .await;
+
+    assert_eq!(
+        answer,
+        "The office is closed now; it opens Monday 2026-10-26 09:00. Tell the caller, and ask them to call again then."
+    );
+    assert!(
+        world.desk.try_recv().is_err(),
+        "nothing is written for staff"
+    );
+    assert!(!world.call.is_ending());
+}
+
+// 2026-10-26 15:00 UTC is Monday 10:00 in Chicago: open.
+#[tokio::test]
+async fn an_open_office_puts_the_call_through_and_leaves_the_note() {
+    let mut world = World::start("2026-10-26T15:00:00Z").await;
+
+    let answer = world
+        .tool(
+            "chat-k1",
+            "transfer_to_staff",
+            json!({ "department": "SALES", "summary": "The console is dead." }),
+        )
+        .await;
+
+    assert_eq!(answer, CONNECTING);
+    assert_eq!(
+        world.desk.try_recv().unwrap(),
+        DeskMessage::Transfer {
+            department: "sales".into(),
+            summary: "The console is dead.".into()
+        }
+    );
+    assert!(world.call.is_ending());
+}
+
+#[tokio::test]
+async fn a_department_nobody_listed_goes_to_the_operator() {
+    let mut world = World::start("2026-10-26T15:00:00Z").await;
+
+    world
+        .tool(
+            "chat-k1",
+            "transfer_to_staff",
+            json!({ "department": "warranty", "summary": "x" }),
+        )
+        .await;
+
+    assert_eq!(
+        world.desk.try_recv().unwrap(),
+        DeskMessage::Transfer {
+            department: "operator".into(),
+            summary: "x".into()
+        }
+    );
+}
+
+#[tokio::test]
+async fn a_second_ending_is_refused() {
+    let world = World::start("2026-10-26T15:00:00Z").await;
+
+    let first = world.tool("chat-k1", "end_call", json!({})).await;
+    let second = world
+        .tool(
+            "chat-k1",
+            "transfer_to_staff",
+            json!({ "department": "sales", "summary": "x" }),
+        )
+        .await;
+
+    assert_eq!(first, CALL_ENDS);
+    assert_eq!(second, ALREADY_ENDING);
 }

@@ -42,6 +42,8 @@ fn signature_spec_example() {
 }
 
 struct World {
+    /// The Chatwoot that knows no caller.
+    chatwoot: MockServer,
     sessions: Arc<FakeSessions>,
     assistant: FakeAssistant,
     app: Arc<App<FakeAssistant>>,
@@ -51,14 +53,23 @@ struct World {
 }
 
 impl World {
-    fn start() -> Self {
+    async fn start() -> Self {
+        let chatwoot = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/accounts/1/contacts/search"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_raw(r#"{"payload":[]}"#, "application/json"),
+            )
+            .mount(&chatwoot)
+            .await;
         let mut voice = line();
         let connection = std::mem::replace(&mut voice.connection, support::line().connection);
         let sessions = Arc::new(FakeSessions::with_connection(connection));
         let assistant = FakeAssistant::default();
-        // No Chatwoot listens here: the writer logs that it has no conversation and goes on.
-        let chatwoot = ChatwootClient::new(
-            Url::parse("http://127.0.0.1:9").unwrap(),
+        // The writer finds no contact it can make, logs that the call has no conversation, and
+        // goes on.
+        let client = ChatwootClient::new(
+            Url::parse(&chatwoot.uri()).unwrap(),
             1,
             Secret::new("staff"),
             None,
@@ -66,10 +77,10 @@ impl World {
         let app = App::new(
             assistant.clone(),
             sessions.clone(),
-            chatwoot,
+            None,
+            client,
             AppOptions {
-                phone_inbox: 2,
-                hours_inbox: None,
+                phone: support::departments("sip-refer"),
                 instructions: "You answer the phone.".into(),
                 greeting: "Thanks for calling.".into(),
                 fallback_number: "+12015550100".into(),
@@ -79,6 +90,7 @@ impl World {
         )
         .unwrap();
         Self {
+            chatwoot,
             sessions,
             assistant,
             router: sip::router(app.clone()),
@@ -147,7 +159,7 @@ async fn until<T>(mut check: impl FnMut() -> Option<T>) -> T {
 
 #[tokio::test]
 async fn a_webhook_with_a_wrong_signature_is_refused() {
-    let world = World::start();
+    let world = World::start().await;
     let body = incoming("call_1").to_string();
     let timestamp = Utc::now().timestamp().to_string();
 
@@ -167,7 +179,7 @@ async fn a_webhook_with_a_wrong_signature_is_refused() {
 
 #[tokio::test]
 async fn a_signed_webhook_accepts_the_call_with_the_instructions_and_greets() {
-    let mut world = World::start();
+    let mut world = World::start().await;
     let mut voice = world.voice.take().unwrap();
 
     let status = world.deliver("msg_1", &incoming("call_1")).await;
@@ -199,22 +211,23 @@ async fn a_signed_webhook_accepts_the_call_with_the_instructions_and_greets() {
 
 #[tokio::test]
 async fn same_call_id_twice_accepts_once() {
-    let mut world = World::start();
+    let mut world = World::start().await;
     let _voice = world.voice.take().unwrap();
 
     // OpenAI sends the event again under the same webhook id, and may send it under a new one.
     assert_eq!(world.deliver("msg_1", &incoming("call_1")).await, 200);
     assert_eq!(world.deliver("msg_1", &incoming("call_1")).await, 200);
     assert_eq!(world.deliver("msg_2", &incoming("call_1")).await, 200);
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    until(|| Some(world.sessions.accepted()).filter(|a| !a.is_empty())).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
 
     assert_eq!(world.sessions.accepted().len(), 1);
-    let _ = &world.assistant;
+    let _ = (&world.assistant, &world.chatwoot);
 }
 
 #[tokio::test]
 async fn an_event_that_is_not_a_call_is_taken_and_ignored() {
-    let world = World::start();
+    let world = World::start().await;
 
     let status = world
         .deliver(
@@ -230,7 +243,7 @@ async fn an_event_that_is_not_a_call_is_taken_and_ignored() {
 
 #[tokio::test]
 async fn a_call_whose_socket_cannot_be_opened_is_hung_up() {
-    let world = World::start();
+    let world = World::start().await;
     *world.sessions.attach_fails.lock().unwrap() = true;
 
     world.deliver("msg_1", &incoming("call_1")).await;
@@ -311,4 +324,203 @@ async fn a_refusal_keeps_the_status_and_the_body() {
         matches!(&error, sip::SipError::Api { status: 404, body } if body == "no such call"),
         "{error}"
     );
+}
+
+// The leg of a real call puts it through the way the phone file says.
+fn leg(sessions: Arc<FakeSessions>, via: sip::TransferVia) -> sip::SipLeg {
+    sip::SipLeg {
+        sessions,
+        call_id: "call_1".into(),
+        via,
+    }
+}
+
+#[tokio::test]
+async fn sip_refer_mode_refers_the_call_to_a_tel_uri() {
+    use sideband::call::Leg;
+    let sessions = Arc::new(FakeSessions::default());
+
+    leg(sessions.clone(), sip::TransferVia::SipRefer)
+        .transfer("1101")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        sessions.referred(),
+        [("call_1".to_owned(), "tel:1101".to_owned())]
+    );
+}
+
+#[tokio::test]
+async fn goto_mode_transfers_the_web_call_the_bridge_named() {
+    use sideband::call::Leg;
+    let phone = Arc::new(support::FakePhone::default());
+    let via = sip::TransferVia::Goto {
+        phone: phone.clone(),
+        goto_call_id: Some("9f2a".into()),
+    };
+
+    leg(Arc::new(FakeSessions::default()), via)
+        .transfer("1101")
+        .await
+        .unwrap();
+
+    assert_eq!(phone.transfers(), [("9f2a".to_owned(), "1101".to_owned())]);
+}
+
+#[tokio::test]
+async fn goto_mode_fails_when_the_bridge_named_no_call_or_goto_refuses() {
+    use sideband::call::Leg;
+    let phone = Arc::new(support::FakePhone::default());
+    let nameless = sip::TransferVia::Goto {
+        phone: phone.clone(),
+        goto_call_id: None,
+    };
+    let error = leg(Arc::new(FakeSessions::default()), nameless)
+        .transfer("1101")
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "the bridge named no GoTo call");
+    assert!(phone.transfers().is_empty());
+
+    *phone.refuses.lock().unwrap() = Some("GoTo answered 409: busy".into());
+    let refused = sip::TransferVia::Goto {
+        phone,
+        goto_call_id: Some("9f2a".into()),
+    };
+    let error = leg(Arc::new(FakeSessions::default()), refused)
+        .transfer("1101")
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "GoTo answered 409: busy");
+}
+
+#[tokio::test]
+async fn duplicate_webhook_after_hangup_is_ignored() {
+    let mut world = World::start().await;
+    let voice = world.voice.take().unwrap();
+
+    world.deliver("msg_1", &incoming("call_1")).await;
+    until(|| Some(world.sessions.accepted()).filter(|a| !a.is_empty())).await;
+    voice
+        .events
+        .send(sideband::live::LiveEvent::Closed { reason: None })
+        .unwrap();
+    until(|| world.app.calls_is_empty().then_some(())).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    // OpenAI sends the event again after the call is over.
+    assert_eq!(world.deliver("msg_2", &incoming("call_1")).await, 200);
+    until(|| Some(world.sessions.accepted()).filter(|a| !a.is_empty())).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    assert_eq!(world.sessions.accepted().len(), 1);
+}
+
+#[tokio::test]
+async fn goto_mode_needs_a_phone_system() {
+    let result = App::new(
+        FakeAssistant::default(),
+        Arc::new(FakeSessions::default()),
+        None,
+        ChatwootClient::new(
+            Url::parse("http://127.0.0.1:9").unwrap(),
+            1,
+            Secret::new("s"),
+            None,
+        ),
+        AppOptions {
+            phone: support::departments("goto"),
+            instructions: String::new(),
+            greeting: String::new(),
+            fallback_number: "+12015550100".into(),
+        },
+        SECRET,
+        Arc::new(Utc::now),
+    );
+
+    assert!(matches!(
+        result,
+        Err(sideband::app::AppError::NoPhoneSystem)
+    ));
+}
+
+#[tokio::test]
+async fn a_returning_caller_s_brief_is_added_to_the_instructions() {
+    let chatwoot = MockServer::start().await;
+    let reply = |body: String| ResponseTemplate::new(200).set_body_raw(body, "application/json");
+    Mock::given(method("GET"))
+        .and(path("/api/v1/accounts/1/contacts/search"))
+        .respond_with(reply(support::fixture("phone_contacts_found")))
+        .mount(&chatwoot)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/accounts/1/contacts/7/conversations"))
+        .respond_with(reply(support::fixture("contact_conversations")))
+        .mount(&chatwoot)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/accounts/1/conversations/1/messages"))
+        .respond_with(reply(support::fixture("handoff_messages")))
+        .mount(&chatwoot)
+        .await;
+    let mut voice = line();
+    let connection = std::mem::replace(&mut voice.connection, support::line().connection);
+    let sessions = Arc::new(FakeSessions::with_connection(connection));
+    let app = App::new(
+        FakeAssistant::default(),
+        sessions.clone(),
+        None,
+        ChatwootClient::new(
+            Url::parse(&chatwoot.uri()).unwrap(),
+            1,
+            Secret::new("s"),
+            None,
+        ),
+        AppOptions {
+            phone: support::departments("sip-refer"),
+            instructions: "You answer the phone.".into(),
+            greeting: "Hello.".into(),
+            fallback_number: "+12015550100".into(),
+        },
+        SECRET,
+        Arc::new(Utc::now),
+    )
+    .unwrap();
+    let router = sip::router(app);
+    let body = json!({
+        "type": "realtime.call.incoming",
+        "data": { "call_id": "call_1", "sip_headers": [
+            { "name": "From", "value": "<sip:+12015550100@host>;tag=1" },
+        ]},
+    })
+    .to_string();
+    let timestamp = Utc::now().timestamp();
+    let signature = Webhook::new(SECRET)
+        .unwrap()
+        .sign("msg_1", timestamp, body.as_bytes())
+        .unwrap();
+    let mut request = Request::post("/webhook").body(Body::from(body)).unwrap();
+    request
+        .headers_mut()
+        .insert("webhook-id", HeaderValue::from_static("msg_1"));
+    request.headers_mut().insert(
+        "webhook-timestamp",
+        HeaderValue::from_str(&timestamp.to_string()).unwrap(),
+    );
+    request.headers_mut().insert(
+        "webhook-signature",
+        HeaderValue::from_str(&signature).unwrap(),
+    );
+
+    router.oneshot(request).await.unwrap();
+
+    let accepted = until(|| Some(sessions.accepted()).filter(|a| !a.is_empty())).await;
+    assert_eq!(
+        accepted[0].1,
+        format!(
+            "You answer the phone.\n\nA staff note from this caller's earlier call, for context only. It may not be why they are calling: ask what the call is about. Do not repeat any detail from it until the caller confirms the call is about it.\n\nAsked why the x80 belt slips after a week. Wants a technician visit."
+        )
+    );
+    drop(voice);
 }

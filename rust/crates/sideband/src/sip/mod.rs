@@ -7,6 +7,7 @@ mod seen_calls;
 mod sessions;
 mod sip_error;
 mod sip_leg;
+mod transfer_via;
 
 use std::sync::Arc;
 
@@ -25,6 +26,7 @@ pub(crate) use seen_calls::SeenCalls;
 pub use sessions::Sessions;
 pub use sip_error::SipError;
 pub use sip_leg::SipLeg;
+pub use transfer_via::TransferVia;
 
 /// `POST /webhook`. This is the only door that faces the internet.
 pub fn router<A: Assistant>(app: Arc<App<A>>) -> Router {

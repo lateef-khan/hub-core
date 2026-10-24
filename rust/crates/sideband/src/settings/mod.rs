@@ -1,9 +1,10 @@
 //! The program's settings, read from the environment.
 //!
 //! `OPENWEBUI_SIDEBAND_*` belong to this program. `OPENAI_API_KEY`, `CHATWOOT_URL`,
-//! `CHATWOOT_ACCOUNT_ID` and `CHATWOOT_ADMIN_TOKEN` are shared names.
+//! `CHATWOOT_ACCOUNT_ID`, `CHATWOOT_ADMIN_TOKEN` and `GOTO_*` are shared names.
 
 mod chatwoot_settings;
+mod goto_settings;
 mod open_ai_settings;
 mod phone_number;
 
@@ -15,6 +16,7 @@ use serde::Deserialize;
 use url::Url;
 
 pub use chatwoot_settings::ChatwootSettings;
+pub use goto_settings::GoToSettings;
 pub use open_ai_settings::OpenAiSettings;
 
 #[derive(Debug, Clone, Deserialize)]

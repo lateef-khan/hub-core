@@ -71,6 +71,7 @@ impl Call {
                     .append(AppendKind::Commentary, delegation.as_deref(), &piece),
             );
         }
+        self.finish_ending(last.clone()).await;
         last
     }
 

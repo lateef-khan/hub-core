@@ -30,6 +30,12 @@ impl Outbox {
         id
     }
 
+    /// Sends an event that needs no acknowledgement and no id, such as a frame of audio.
+    /// False when the session is gone.
+    pub fn send_untracked(&self, event: Value) -> bool {
+        self.frames.send(event.to_string()).is_ok()
+    }
+
     /// Gives the voice words. `delegation` is the delegation they answer, or none for words
     /// that belong to no delegation.
     pub fn append(&self, kind: AppendKind, delegation: Option<&str>, content: &str) -> String {

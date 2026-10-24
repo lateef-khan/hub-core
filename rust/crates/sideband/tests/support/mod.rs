@@ -14,6 +14,7 @@ use sideband::assistant::Assistant;
 use sideband::call::{Call, Leg, LegError};
 use sideband::desk::DeskMessage;
 use sideband::live::{Connection, LiveEvent, Outbox};
+use sideband::phone_system::PhoneSystem;
 use sideband::sip::{Sessions, SipError};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use tokio::task::JoinHandle;
@@ -196,12 +197,26 @@ impl Assistant for FakeAssistant {
 #[derive(Clone, Default)]
 pub struct FakeLeg {
     hang_ups: Arc<AtomicUsize>,
+    transfers: Arc<Mutex<Vec<String>>>,
+    /// Makes the next transfer fail with this.
+    pub transfer_refused: Arc<Mutex<Option<String>>>,
+    /// When set, a transfer ends the session, as a real one does.
+    closes_session: Arc<Mutex<Option<UnboundedSender<LiveEvent>>>>,
     pub refused: Arc<Mutex<Option<String>>>,
 }
 
 impl FakeLeg {
     pub fn hang_ups(&self) -> usize {
         self.hang_ups.load(Ordering::SeqCst)
+    }
+
+    /// The extensions the call was asked to be put through to.
+    pub fn transfers(&self) -> Vec<String> {
+        self.transfers.lock().unwrap().clone()
+    }
+
+    pub fn session_closes_on_transfer(&self, events: UnboundedSender<LiveEvent>) {
+        *self.closes_session.lock().unwrap() = Some(events);
     }
 }
 
@@ -213,6 +228,17 @@ impl Leg for FakeLeg {
             Some(why) => Err(LegError(why)),
             None => Ok(()),
         }
+    }
+
+    async fn transfer(&self, extension: &str) -> Result<(), LegError> {
+        self.transfers.lock().unwrap().push(extension.to_owned());
+        if let Some(why) = self.transfer_refused.lock().unwrap().clone() {
+            return Err(LegError(why));
+        }
+        if let Some(events) = &*self.closes_session.lock().unwrap() {
+            let _ = events.send(LiveEvent::Closed { reason: None });
+        }
+        Ok(())
     }
 }
 
@@ -425,4 +451,59 @@ pub fn appends(frames: &[Value]) -> Vec<(String, Option<String>, String)> {
             )
         })
         .collect()
+}
+
+/// A phone file with the inboxes of the other tests and `rest` after them.
+pub fn phone_file(rest: &str) -> sideband::phone_file::PhoneFile {
+    sideband::phone_file::PhoneFile::parse(&format!(
+        "chatwoot: {{ phone_inbox: 1, hours_inbox: 3 }}\n{rest}"
+    ))
+    .unwrap()
+}
+
+/// Departments sales (1101), service (1102) and operator (1107), put through by `mode`.
+pub fn departments(mode: &str) -> sideband::phone_file::PhoneFile {
+    phone_file(&format!(
+        "transfer: {{ mode: {mode} }}\ndepartments:\n  sales: '1101'\n  service: '1102'\n  operator: '1107'\n"
+    ))
+}
+
+/// The phone system, as far as the program uses it.
+#[derive(Default)]
+pub struct FakePhone {
+    transfers: Mutex<Vec<(String, String)>>,
+    extensions: Mutex<std::collections::BTreeSet<String>>,
+    pub refuses: Mutex<Option<String>>,
+}
+
+impl FakePhone {
+    pub fn with_extensions(extensions: &[&str]) -> Self {
+        Self {
+            extensions: Mutex::new(extensions.iter().map(|e| (*e).to_owned()).collect()),
+            ..Self::default()
+        }
+    }
+
+    /// (GoTo call id, dial string) of every transfer.
+    pub fn transfers(&self) -> Vec<(String, String)> {
+        self.transfers.lock().unwrap().clone()
+    }
+}
+
+#[async_trait]
+impl PhoneSystem for FakePhone {
+    async fn blind_transfer(&self, goto_call_id: &str, dial: &str) -> Result<(), String> {
+        self.transfers
+            .lock()
+            .unwrap()
+            .push((goto_call_id.to_owned(), dial.to_owned()));
+        match self.refuses.lock().unwrap().clone() {
+            Some(why) => Err(why),
+            None => Ok(()),
+        }
+    }
+
+    async fn extension_numbers(&self) -> Result<std::collections::BTreeSet<String>, String> {
+        Ok(self.extensions.lock().unwrap().clone())
+    }
 }

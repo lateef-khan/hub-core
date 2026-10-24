@@ -1,0 +1,60 @@
+{
+  "meta": {
+    "labels": [],
+    "additional_attributes": {},
+    "contact": {
+      "additional_attributes": {},
+      "custom_attributes": {},
+      "email": null,
+      "id": 3,
+      "identifier": null,
+      "name": "+1 201-555-0188",
+      "phone_number": "+12015550188",
+      "thumbnail": "",
+      "blocked": false,
+      "type": "contact"
+    },
+    "agent_last_seen_at": null,
+    "assignee_last_seen_at": null
+  },
+  "payload": [
+    {
+      "id": 22,
+      "content": "note",
+      "inbox_id": 1,
+      "conversation_id": 2,
+      "message_type": 1,
+      "content_type": "text",
+      "status": "sent",
+      "content_attributes": {},
+      "created_at": 1790836404,
+      "private": true,
+      "source_id": null,
+      "sender": {
+        "id": 1,
+        "name": "Hub AI",
+        "avatar_url": "",
+        "type": "agent_bot"
+      }
+    },
+    {
+      "id": 140,
+      "content": "Handoff — web chat\n\nAsked why the x80 belt slips after a week. Wants a technician visit.",
+      "inbox_id": 1,
+      "conversation_id": 2,
+      "message_type": 1,
+      "content_type": "text",
+      "status": "sent",
+      "content_attributes": {},
+      "created_at": 1791170735,
+      "private": true,
+      "source_id": null,
+      "sender": {
+        "id": 1,
+        "name": "Hub AI",
+        "avatar_url": "",
+        "type": "agent_bot"
+      }
+    }
+  ]
+}

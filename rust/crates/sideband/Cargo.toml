@@ -10,11 +10,14 @@ publish.workspace = true
 [dependencies]
 async-trait.workspace = true
 axum.workspace = true
+base64.workspace = true
 chatwoot.workspace = true
 chrono = { workspace = true, features = ["clock"] }
 futures-util.workspace = true
+goto.workspace = true
 hub-settings.workspace = true
 open-webui.workspace = true
+regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -27,6 +30,10 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 url.workspace = true
 uuid.workspace = true
+
+[[bin]]
+name = "test-caller"
+path = "src/bin/test-caller.rs"
 
 [dev-dependencies]
 figment = { workspace = true, features = ["test"] }

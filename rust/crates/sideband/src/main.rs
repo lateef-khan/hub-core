@@ -3,13 +3,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chatwoot::ChatwootClient;
+use goto::GoToClient;
 use open_webui::OpenWebUiClient;
 use sideband::app::{App, AppOptions};
 use sideband::assistant::OpenWebUiAssistant;
-use sideband::phone_file::PhoneFile;
-use sideband::settings::{ChatwootSettings, OpenAiSettings, Settings};
+use sideband::departments;
+use sideband::phone_file::{PhoneFile, TransferMode};
+use sideband::phone_system::{GoToPhoneSystem, PhoneSystem};
+use sideband::settings::{ChatwootSettings, GoToSettings, OpenAiSettings, Settings};
 use sideband::sip::{self, OpenAiSessions};
-use sideband::tools;
+use sideband::{sweep, tools};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -32,6 +35,19 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let openai = OpenAiSettings::load()?;
     let phone = PhoneFile::read(&settings.phone_file)?;
 
+    // GoTo's keys are needed only when the program itself transfers the calls.
+    let phone_system: Option<Arc<dyn PhoneSystem>> = match phone.transfer.mode {
+        TransferMode::Goto => Some(Arc::new(GoToPhoneSystem::new(GoToClient::new(
+            GoToSettings::load()?.credentials(),
+        )))),
+        TransferMode::SipRefer => None,
+    };
+    // A department with an extension GoTo does not have would lose its callers: GoTo answers 204
+    // to such a transfer.
+    if let Some(system) = &phone_system {
+        departments::check(&phone, system.as_ref()).await?;
+    }
+
     let assistant = OpenWebUiAssistant::new(
         OpenWebUiClient::new(settings.url.clone(), settings.token.clone()),
         settings.model.clone(),
@@ -40,6 +56,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let app = App::new(
         assistant,
         Arc::new(OpenAiSessions::new(openai.api_key)),
+        phone_system,
         ChatwootClient::new(
             chatwoot.url,
             chatwoot.account_id,
@@ -47,8 +64,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             None,
         ),
         AppOptions {
-            phone_inbox: phone.chatwoot.phone_inbox,
-            hours_inbox: Some(phone.chatwoot.hours_inbox),
+            phone: phone.clone(),
             instructions: std::fs::read_to_string(&settings.instructions_file)?,
             greeting: std::fs::read_to_string(&settings.greeting_file)?
                 .trim()
@@ -58,6 +74,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         settings.webhook_secret.expose(),
         Arc::new(chrono::Utc::now),
     )?;
+
+    tokio::spawn(sweep::run(
+        app.assistant(),
+        Duration::from_secs(phone.call_chat_idle_minutes * 60),
+    ));
 
     // Only the webhook faces the internet; the tools stay on the private network.
     let tool_listener = tokio::net::TcpListener::bind(("0.0.0.0", settings.tool_port)).await?;

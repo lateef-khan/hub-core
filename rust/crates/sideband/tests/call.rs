@@ -229,7 +229,10 @@ async fn the_session_closing_writes_the_end_note_once_and_deletes_the_chat() {
     call.caller_says("Hello");
     call.delegates("item_1");
     call.settle().await;
-    tokio::time::sleep(Duration::from_secs(75)).await;
+    // The caller speaks again halfway, so the watchdog has no silence to end the call for.
+    tokio::time::sleep(Duration::from_secs(40)).await;
+    call.caller_says("Hello again.");
+    tokio::time::sleep(Duration::from_secs(35)).await;
 
     call.closes();
     tokio::time::sleep(Duration::from_secs(1)).await;
