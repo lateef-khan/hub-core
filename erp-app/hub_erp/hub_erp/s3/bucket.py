@@ -31,6 +31,8 @@ def apply_s3_settings(settings: S3Settings) -> bool:
 		"upload_db_backup": 1,
 		"upload_files_backup": 1,
 		"delete_from_s3_on_file_delete": 1,
+		"delete_backups_older_than_days": settings.backup_retention_days,
+		"backup_cron_expression": settings.backup_cron,
 	}
 	if all(_current(doc, field) == value for field, value in wanted.items()):
 		return False

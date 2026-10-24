@@ -17,6 +17,8 @@ SAVED = {
 	"upload_db_backup": 1,
 	"upload_files_backup": 1,
 	"delete_from_s3_on_file_delete": 1,
+	"delete_backups_older_than_days": 30,
+	"backup_cron_expression": "0 2 * * *",
 }
 
 
@@ -51,6 +53,16 @@ def test_a_changed_secret_alone_is_saved():
 		frappe.get_single.return_value = doc
 		assert bucket.apply_s3_settings(SETTINGS) is True
 	doc.save.assert_called_once_with()
+
+
+def test_a_backup_rule_changed_in_the_ui_is_set_back_to_30_days_at_two_in_the_morning():
+	doc = _doc("secret", delete_backups_older_than_days=0, backup_cron_expression="0 */6 * * *")
+	with mock.patch.object(bucket, "frappe") as frappe:
+		frappe.get_single.return_value = doc
+		assert bucket.apply_s3_settings(SETTINGS) is True
+	saved = doc.update.call_args.args[0]
+	assert saved["delete_backups_older_than_days"] == 30
+	assert saved["backup_cron_expression"] == "0 2 * * *"
 
 
 def test_the_step_runs_only_on_a_site_with_the_s3_app():

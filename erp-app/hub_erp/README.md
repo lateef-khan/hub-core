@@ -57,7 +57,7 @@ copies it from a files-only image at build time.
 | `branding/` | The company's name and logo in System, Website and Navbar Settings, and FCRM Settings when CRM is installed; the standard email footer off; the website footer "© <name>" |
 | `module_access/` | With `hub_erp_module_access`: each user's blocked modules from their roles (User `validate`, setup and every `bench migrate`) |
 | `usernames/` | With `hub_erp_first_name_usernames`: a new user's username is their first name (User `before_validate`) |
-| `s3/` | With the S3 app `erpnext_s3_integration` installed: the bucket, and three fixes to that app (see "S3") |
+| `s3/` | With the S3 app `erpnext_s3_integration` installed: the bucket, and four fixes to that app (see "S3") |
 | `app_drawer/` | ERPNext named "ERP" and CRM "CRM" in the apps screen and the app switcher, with the Hub's icons (`public/images/app_drawer/`); a "Web Shop" tile that opens `/all-products`; the external apps' tiles in `get_apps` |
 | `external_apps/` | With `hub_erp_external_apps`: the apps the drawer opens in a frame inside ERPNext, such as Desk, each for its roles. The DocTypes External App and External Apps Settings and the page `external-app` are in `hub_erp/` (see "External apps") |
 | `public/js/sign_out_fan_out.js` | Signing out of ERPNext signs the user out of the Hub and Desk too (hook `app_include_js`; see "External apps") |
@@ -1749,10 +1749,12 @@ does nothing and raises no error: setup skips the bucket and says so, the reques
 nothing, and a call to the S3 app's `get_file` answers 404.
 
 With the app installed and `S3_BUCKET` set, setup writes the bucket into S3 Integration Settings, with
-attachments and daily backups to S3 and "delete from S3 on file delete" on. Without `S3_BUCKET`, files
-stay on the site's volume; prod prints a warning.
+attachments and daily backups to S3 and "delete from S3 on file delete" on. It also writes the backup
+rule: a backup every day at 02:00 site time (`S3_BACKUP_CRON`), and the bucket deletes backups older
+than 30 days (`S3_BACKUP_RETENTION_DAYS`). Setup sets them back when someone changes them in the UI.
+Without `S3_BUCKET`, files stay on the site's volume; prod prints a warning.
 
-The S3 app's source is not ours, so `s3/` fixes three of its behaviours from outside, wired in
+The S3 app's source is not ours, so `s3/` fixes four of its behaviours from outside, wired in
 `hooks.py`:
 
 - **No ACL on uploads** (`s3/object_acl.py`). The app adds `x-amz-acl: public-read` to every public
@@ -1777,10 +1779,18 @@ The S3 app's source is not ours, so `s3/` fixes three of its behaviours from out
   runs `install()` before each File's `on_trash` hooks, so the wrapper is there in every process that
   deletes a File, `bench execute` and scripts too. Without it, a bulk re-import from a script on
   2026-10-23 deleted 8 shared objects and 27 views lost their drawing.
+- **No copy on the disk** (`s3/local_copies.py`). Frappe writes a new File's bytes to the site's
+  `private/files` (or `public/files`) before the app's `before_insert` hook uploads them and points
+  `file_url` at `/s3/<key>`. The app never deletes that copy, so each file was kept twice and the
+  daily backup tarred every copy: on 2026-10-24 prod had 3,013 of them, 4.1 GB, all in S3 too. Frappe's
+  older `file_manager.save_file`, which the Exploded View import uses, writes one more copy first. The
+  File mixin `DropsLocalCopy` deletes both after the commit, when the File is on S3 and no other File
+  row has that path. It keeps a public path the File was given (a page may link it), and deletes
+  nothing on a rollback or on a site with files on the disk.
 
 Frappe serves hooks from its Redis cache, so no process can count on importing `hooks.py`: `hooks.py`
 runs `object_acl.install()` from `before_request` and `before_job`, and site setup runs it before its
-first step. After an update of the S3 app, check the three again.
+first step. After an update of the S3 app, check the four again.
 
 ## App drawer
 
@@ -2775,6 +2785,7 @@ line. Each one comes from an `ERPNEXT_<NAME>` key of `secrets/<env>.env`, passed
 | `BRAND_LOGO_PATH` | `site_setup.run` (brand) | Where the setup script copied the logo inside the container. Needed |
 | `S3_BUCKET` | `site_setup.run` (S3) | The bucket for attachments and backups. Empty: files stay on the site's volume (prod warns). Read only with the S3 app installed |
 | `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `site_setup.run` (S3) | The bucket's endpoint, region and key. Needed when `S3_BUCKET` is set |
+| `S3_BACKUP_RETENTION_DAYS`, `S3_BACKUP_CRON` | `site_setup.run` (S3) | Days the bucket keeps a daily backup (1 or more), and when the backup runs (cron, site time). Empty: 30 and `0 2 * * *` |
 
 The brand keys are not secrets: the setup script reads them from the company's `brand/` folder, not
 from `secrets/<env>.env`. A missing key stops setup with its name: `ERPNEXT_<NAME> must be set in
