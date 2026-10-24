@@ -12,9 +12,28 @@ settings.
 | `chatwoot` | Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API, office hours |
 | `open-webui` | Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions |
 | `goto` | GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, call reports |
+| `glue` | Program: answers Chatwoot website visitors with an Open WebUI model, and hands them to staff |
 | `kb` | Program: an MCP server with one tool, `search`, over a company's knowledge cards in Qdrant |
 
-The other programs (`glue`, `sideband`, `calls`, `desk`, `setup`) are added as they are built.
+The other programs (`sideband`, `calls`, `desk`, `setup`) are added as they are built.
+
+## glue settings
+
+| Setting | Meaning |
+|---|---|
+| `OPENWEBUI_GLUE_URL` | Open WebUI's address (required) |
+| `OPENWEBUI_GLUE_TOKEN` | API key of the Open WebUI account the program asks as (required) |
+| `OPENWEBUI_GLUE_MODEL` | The Open WebUI model that answers visitors (required) |
+| `OPENWEBUI_GLUE_HOURS_INBOX` | The Chatwoot inbox whose working hours are the office hours; without it the office is always open |
+| `OPENWEBUI_GLUE_CHAT_IDLE_MINUTES` | A chat idle for longer than this is deleted by the sweep, `60` by default |
+| `OPENWEBUI_GLUE_ANSWER_WAIT_SECONDS` | How long one answer may take before the visitor gets the "something went wrong" text, `120` by default |
+| `OPENWEBUI_GLUE_PORT` | Port of the web server, `8787` by default |
+| `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
+| `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token, to read the history and teams and to change contacts (required) |
+| `CHATWOOT_BOT_TOKEN` | The agent bot's token, to post answers and to hand a chat to staff (required) |
+
+Chatwoot's agent bot posts to `POST /chatwoot`. The Open WebUI tool posts `{ chat_id, name, args }`
+to `POST /tool`. Both are for the private network only.
 
 ## kb settings
 

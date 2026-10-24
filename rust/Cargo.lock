@@ -755,6 +755,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "glue"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "chatwoot",
+ "chrono",
+ "figment",
+ "hub-settings",
+ "open-webui",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "wiremock",
+]
+
+[[package]]
 name = "goto"
 version = "0.0.0"
 dependencies = [
