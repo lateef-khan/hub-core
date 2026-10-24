@@ -18,6 +18,7 @@
 
 mod account_users;
 mod agent_bots;
+mod chatwoot_client;
 mod client;
 mod contacts;
 mod conversations;
@@ -34,7 +35,7 @@ mod teams;
 
 pub use account_users::AccountUsers;
 pub use agent_bots::AgentBots;
-pub use client::ChatwootClient;
+pub use chatwoot_client::ChatwootClient;
 pub use contacts::Contacts;
 pub use conversations::Conversations;
 pub use custom_attribute_definitions::CustomAttributeDefinitions;

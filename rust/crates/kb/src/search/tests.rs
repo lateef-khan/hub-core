@@ -4,6 +4,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::*;
+use crate::config::Config;
 
 /// A store that answers from a script and remembers what it was asked.
 #[derive(Default)]
