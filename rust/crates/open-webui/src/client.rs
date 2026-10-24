@@ -1,0 +1,202 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use reqwest::Method;
+use reqwest::header::{AUTHORIZATION, HeaderValue};
+use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
+use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
+use serde::{Serialize, de::DeserializeOwned};
+use tokio::sync::Mutex;
+use url::Url;
+
+use crate::socket::Socket;
+use crate::{
+    Auths, Chats, Completions, Error, Functions, Groups, Models, Secret, ToolServers, Users,
+};
+
+/// The client for one Open WebUI server. Cloning is cheap and shares the connections and the
+/// socket.
+///
+/// Reads are tried again on a connection error or a 5xx; writes are sent once, so a chat
+/// message is never posted twice because an answer was lost.
+#[derive(Debug, Clone)]
+pub struct OpenWebUiClient {
+    base: Url,
+    socket_base: Url,
+    token: Secret,
+    reads: ClientWithMiddleware,
+    writes: ClientWithMiddleware,
+    socket: Arc<Mutex<Option<Arc<Socket>>>>,
+}
+
+impl OpenWebUiClient {
+    /// `token` is an API key (`sk-...`) or the sign-in token of the user the calls act as.
+    ///
+    /// # Panics
+    ///
+    /// When the TLS backend cannot start, which no caller can recover from.
+    pub fn new(base: Url, token: Secret) -> Self {
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(30))
+            .build()
+            .expect("the HTTP client starts");
+        let backoff = ExponentialBackoff::builder()
+            .retry_bounds(Duration::from_millis(200), Duration::from_secs(5))
+            .build_with_max_retries(3);
+        Self {
+            socket_base: base.clone(),
+            base,
+            token,
+            reads: ClientBuilder::new(http.clone())
+                .with(RetryTransientMiddleware::new_with_policy(backoff))
+                .build(),
+            writes: ClientBuilder::new(http).build(),
+            socket: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    /// Opens the socket at another address than the REST API, for a deployment that routes
+    /// the two apart. By default both use the base address.
+    #[must_use]
+    pub fn with_socket_base(mut self, socket_base: Url) -> Self {
+        self.socket_base = socket_base;
+        self
+    }
+
+    pub fn chats(&self) -> Chats<'_> {
+        Chats::new(self)
+    }
+
+    pub fn completions(&self) -> Completions<'_> {
+        Completions::new(self)
+    }
+
+    pub fn models(&self) -> Models<'_> {
+        Models::new(self)
+    }
+
+    pub fn groups(&self) -> Groups<'_> {
+        Groups::new(self)
+    }
+
+    pub fn users(&self) -> Users<'_> {
+        Users::new(self)
+    }
+
+    pub fn tool_servers(&self) -> ToolServers<'_> {
+        ToolServers::new(self)
+    }
+
+    pub fn functions(&self) -> Functions<'_> {
+        Functions::new(self)
+    }
+
+    pub fn auths(&self) -> Auths<'_> {
+        Auths::new(self)
+    }
+
+    /// `base/segment/segment/...`, each segment escaped. An empty last segment gives a trailing
+    /// slash.
+    pub(crate) fn url(&self, segments: &[&str]) -> Url {
+        let mut url = self.base.clone();
+        if let Ok(mut path) = url.path_segments_mut() {
+            path.pop_if_empty().extend(segments);
+        }
+        url
+    }
+
+    pub(crate) async fn get<T: DeserializeOwned>(&self, url: Url) -> Result<T, Error> {
+        self.send(Method::GET, url, &()).await
+    }
+
+    /// Like [`Self::get`], but `None` when Open WebUI says the thing is not there.
+    pub(crate) async fn get_optional<T: DeserializeOwned>(
+        &self,
+        url: Url,
+    ) -> Result<Option<T>, Error> {
+        match self.get(url).await {
+            Ok(found) => Ok(Some(found)),
+            Err(error) if error.is_not_found() => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Sends `body` as JSON (nothing when it serializes to null, as `&()` does) and reads
+    /// the answer as `T`.
+    pub(crate) async fn send<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        url: Url,
+        body: &impl Serialize,
+    ) -> Result<T, Error> {
+        self.send_as(&self.token, method, url, body).await
+    }
+
+    /// Like [`Self::send`], carrying another user's token.
+    pub(crate) async fn send_as<T: DeserializeOwned>(
+        &self,
+        token: &Secret,
+        method: Method,
+        url: Url,
+        body: &impl Serialize,
+    ) -> Result<T, Error> {
+        let text = self.execute(token, method, url, body).await?;
+        Ok(serde_json::from_str(&text)?)
+    }
+
+    /// Like [`Self::send`] for calls whose answer is not used.
+    pub(crate) async fn send_unit(
+        &self,
+        method: Method,
+        url: Url,
+        body: &impl Serialize,
+    ) -> Result<(), Error> {
+        self.execute(&self.token, method, url, body).await.map(drop)
+    }
+
+    async fn execute(
+        &self,
+        token: &Secret,
+        method: Method,
+        url: Url,
+        body: &impl Serialize,
+    ) -> Result<String, Error> {
+        let mut value = HeaderValue::from_str(&format!("Bearer {}", token.expose()))
+            .map_err(|_| Error::InvalidToken)?;
+        value.set_sensitive(true);
+
+        let client = if method == Method::GET {
+            &self.reads
+        } else {
+            &self.writes
+        };
+        let mut request = client.request(method, url).header(AUTHORIZATION, value);
+        let body = serde_json::to_value(body)?;
+        if !body.is_null() {
+            request = request.json(&body);
+        }
+
+        let response = request.send().await?;
+        let status = response.status();
+        let text = response.text().await?;
+        if status.is_success() {
+            Ok(text)
+        } else {
+            Err(Error::Api {
+                status: status.as_u16(),
+                body: text,
+            })
+        }
+    }
+
+    /// The open socket; a new one when there is none or the last one dropped.
+    pub(crate) async fn socket(&self) -> Result<Arc<Socket>, Error> {
+        let mut slot = self.socket.lock().await;
+        if let Some(socket) = slot.as_ref().filter(|socket| !socket.is_closed()) {
+            return Ok(socket.clone());
+        }
+        let socket = Arc::new(Socket::connect(&self.socket_base, &self.token).await?);
+        *slot = Some(socket.clone());
+        Ok(socket)
+    }
+}

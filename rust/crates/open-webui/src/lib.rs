@@ -1,0 +1,47 @@
+//! Open WebUI SDK: one client, one group of calls per kind of thing Open WebUI holds, and the
+//! live socket that carries a model's answer.
+//!
+//! ```no_run
+//! # async fn demo() -> Result<(), open_webui::Error> {
+//! use std::time::Duration;
+//! use open_webui::{OpenWebUiClient, Secret};
+//!
+//! let client = OpenWebUiClient::new(
+//!     "http://localhost:3080".parse().unwrap(),
+//!     Secret::new("sk-api-key"),
+//! );
+//! let chat = client.chats().create("chatwoot:12", vec![]).await?;
+//! let answer = client
+//!     .completions()
+//!     .ask(&chat, "guest", "Do you have a console for the F80?", None, Duration::from_secs(120))
+//!     .await?;
+//! # let _ = answer;
+//! # Ok(())
+//! # }
+//! ```
+
+mod auths;
+mod chats;
+mod client;
+mod completions;
+mod error;
+mod functions;
+mod groups;
+mod model_records;
+pub mod models;
+mod secret;
+mod socket;
+mod tool_servers;
+mod users;
+
+pub use auths::Auths;
+pub use chats::Chats;
+pub use client::OpenWebUiClient;
+pub use completions::Completions;
+pub use error::Error;
+pub use functions::Functions;
+pub use groups::Groups;
+pub use model_records::Models;
+pub use secret::Secret;
+pub use tool_servers::ToolServers;
+pub use users::Users;
