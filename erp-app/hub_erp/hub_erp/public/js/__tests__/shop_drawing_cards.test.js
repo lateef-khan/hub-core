@@ -33,13 +33,16 @@ describe("the hint the first time the row becomes a carousel", () => {
 		expect(shouldNudge({ ...first, now: "single" })).toBe(false);
 	});
 
-	it("goes half a card to the left and comes back", () => {
+	it("goes half a card to the left, stops, and comes back in 1.2 s", () => {
 		const half = 160;
 		expect(nudgeOffset(0, half)).toBe(0);
-		expect(nudgeOffset(0.5, half)).toBe(half);
-		expect(nudgeOffset(1, half)).toBeCloseTo(0, 10);
-		expect(nudgeOffset(0.25, half)).toBeGreaterThan(0);
-		expect(nudgeOffset(1.4, half)).toBeCloseTo(0, 10);
+		expect(nudgeOffset(225, half)).toBeCloseTo(140, 10); // halfway out: ease-out-cubic(0.5) = 0.875
+		expect(nudgeOffset(450, half)).toBe(half);
+		expect(nudgeOffset(640, half)).toBe(half); // the stop
+		expect(nudgeOffset(925, half)).toBeCloseTo(80, 10); // halfway back: ease-in-out-cubic(0.5) = 0.5
+		expect(nudgeOffset(1200, half)).toBe(0);
+		expect(nudgeOffset(-10, half)).toBe(0);
+		expect(nudgeOffset(5000, half)).toBe(0);
 	});
 });
 

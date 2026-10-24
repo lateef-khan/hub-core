@@ -1197,7 +1197,7 @@ The site must also name the callout field (Exploded View Settings), and the draw
 
 | Where | What |
 | --- | --- |
-| Above the product list, with machines picked in the machine filter | A card for each picked machine that has a drawing: the drawing's picture, "Parts diagram", the machine's name and "Open the drawing". One machine is one card. Two or more are a carousel, one card at a time: swipe on a phone, or the ‹ › buttons and the dots. The first time in a visit the row becomes a carousel (a second machine with a drawing is picked), it scrolls half a card to the left and back, once, in 0.6 s. Not with "reduce motion" on. A machine with no drawing has no card |
+| Above the product list, with machines picked in the machine filter | A card for each picked machine that has a drawing: the drawing's picture, "Parts diagram", the machine's name and "Open the drawing". One machine is one card. Two or more are a carousel, one card at a time: swipe on a phone, or the ‹ › buttons and the dots. The first time in a visit the row becomes a carousel (a second machine with a drawing is picked), it scrolls half a card to the left, stops a moment and comes back, once, in 1.2 s. Not with "reduce motion" on. A machine with no drawing has no card |
 | A part's page, "Fits N machines" | "See it on the drawing (37)" beside each machine whose drawing shows the part. It opens the drawing at the part's first callout |
 
 **The page** is `/parts-diagram/<machine>` (`www/parts_diagram.py` and `.html`, `website_route_rules` in `hooks.py`). Add

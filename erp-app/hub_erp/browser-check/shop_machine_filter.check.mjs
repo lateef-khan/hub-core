@@ -328,11 +328,15 @@ const picking = (...codes) => "/all-products?field_filters=" + encodeURIComponen
 const watchScroll = (page) =>
 	page.evaluate(() => {
 		window.__scrolled = [];
+		window.__times = [];
 		new MutationObserver(() => {
 			const track = document.querySelector(".dc-track");
 			if (track && !track.__watched) {
 				track.__watched = true;
-				track.addEventListener("scroll", () => window.__scrolled.push(track.scrollLeft));
+				track.addEventListener("scroll", () => {
+					window.__scrolled.push(track.scrollLeft);
+					window.__times.push(performance.now());
+				});
 			}
 		}).observe(document.body, { childList: true, subtree: true });
 	});
@@ -358,7 +362,7 @@ await check("a machine with no drawing has no card", async () => {
 	await page.context().close();
 });
 
-await check("a second machine with a drawing turns the card into a carousel, which scrolls half a card left and back once", async () => {
+await check("a second machine with a drawing turns the card into a carousel, which scrolls half a card left, stops, and comes back once", async () => {
 	const page = await open({ path: picking("F63") });
 	await page.waitForSelector(".dc-card");
 	await watchScroll(page);
@@ -367,11 +371,16 @@ await check("a second machine with a drawing turns the card into a carousel, whi
 	await page.locator('.mf-box[value="F80"]').check();
 	await page.waitForFunction(() => document.querySelectorAll(".dc-card").length === 2);
 	await page.waitForFunction(() => sessionStorage.getItem("hub_erp_drawing_carousel_shown") === "1");
-	await page.waitForTimeout(900);
-	const scrolled = await page.evaluate(() => window.__scrolled);
+	await page.waitForTimeout(1500);
+	const { scrolled, times } = await page.evaluate(() => ({ scrolled: window.__scrolled, times: window.__times }));
 	const width = await page.locator(".dc-card").first().evaluate((card) => card.offsetWidth);
 	const furthest = Math.max(...scrolled);
 	assert.ok(furthest > width * 0.4 && furthest <= width * 0.5 + 1, `the row went ${furthest}px, a card is ${width}px`);
+	// Out in about 450 ms, and back to the start about 1200 ms after it began.
+	const reached = times[scrolled.indexOf(furthest)] - times[0];
+	const total = times.at(-1) - times[0];
+	assert.ok(reached > 300 && reached < 600, `the row reached the far point after ${reached} ms`);
+	assert.ok(total > 1000 && total < 1400, `the hint took ${total} ms`);
 	assert.equal(await page.locator(".dc-track").evaluate((track) => track.scrollLeft), 0);
 	assert.equal(await page.locator(".dc-dot").count(), 2);
 	assert.equal(await page.locator(".dc-prev").isDisabled(), true);
@@ -388,7 +397,7 @@ await check("the hint plays once a visit: a carousel drawn again does not scroll
 	await page.reload();
 	await watchScroll(page);
 	await page.waitForFunction(() => document.querySelectorAll(".dc-card").length === 2);
-	await page.waitForTimeout(900);
+	await page.waitForTimeout(1500);
 	assert.deepEqual(await page.evaluate(() => window.__scrolled), []);
 	await page.context().close();
 });
@@ -397,7 +406,7 @@ await check("with reduced motion the carousel does not scroll by itself", async 
 	const page = await open({ path: picking("F63", "F80"), reducedMotion: "reduce" });
 	await watchScroll(page);
 	await page.waitForFunction(() => document.querySelectorAll(".dc-card").length === 2);
-	await page.waitForTimeout(900);
+	await page.waitForTimeout(1500);
 	assert.deepEqual(await page.evaluate(() => window.__scrolled), []);
 	assert.equal(await page.locator(".dc-dot").count(), 2);
 	await page.context().close();
