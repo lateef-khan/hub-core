@@ -14,8 +14,9 @@ settings.
 | `goto` | GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, call reports |
 | `glue` | Program: answers Chatwoot website visitors with an Open WebUI model, and hands them to staff |
 | `kb` | Program: an MCP server with one tool, `search`, over a company's knowledge cards in Qdrant |
+| `sideband` | Program: serves a GPT-Live phone call, asks an Open WebUI model for every answer, and writes the call into Chatwoot |
 
-The other programs (`sideband`, `calls`, `desk`, `setup`) are added as they are built.
+The other programs (`calls`, `desk`, `setup`) are added as they are built.
 
 ## glue settings
 
@@ -46,6 +47,37 @@ to `POST /tool`. Both are for the private network only.
 | `QDRANT_API_KEY`, `OPENAI_API_KEY` | Shared names; the keys of the card store and of the embeddings (required) |
 
 `qdrant.url` in the YAML file is Qdrant's gRPC address (port 6334), not the REST one.
+
+## sideband settings
+
+| Setting | Meaning |
+|---|---|
+| `OPENWEBUI_SIDEBAND_URL` | Open WebUI's address (required) |
+| `OPENWEBUI_SIDEBAND_TOKEN` | API key of the Open WebUI account the program asks as (required) |
+| `OPENWEBUI_SIDEBAND_MODEL` | The Open WebUI model that answers callers (required) |
+| `OPENWEBUI_SIDEBAND_WEBHOOK_SECRET` | OpenAI's signing secret for the incoming-call webhook, `whsec_...` (required) |
+| `OPENWEBUI_SIDEBAND_PHONE_FILE` | Path of the company's `voice/phone.yaml` (required) |
+| `OPENWEBUI_SIDEBAND_INSTRUCTIONS_FILE` | Path of the file that tells the voice what to be (required) |
+| `OPENWEBUI_SIDEBAND_GREETING_FILE` | Path of the file that holds what the voice says first (required) |
+| `OPENWEBUI_SIDEBAND_FALLBACK_NUMBER` | The number written to Chatwoot for a caller whose own does not come through, such as `+12015550100` (required) |
+| `OPENWEBUI_SIDEBAND_ANSWER_WAIT_SECONDS` | How long one answer may take before the caller is told it failed, `120` by default |
+| `OPENWEBUI_SIDEBAND_WEBHOOK_PORT` | Port of the incoming-call webhook, `8792` by default; the endpoint is `/webhook` |
+| `OPENWEBUI_SIDEBAND_TOOL_PORT` | Port of the tools the model calls, `8790` by default; the endpoint is `/tool` |
+| `OPENAI_API_KEY` | Shared name; the key that accepts and ends calls (required) |
+| `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`, `CHATWOOT_ADMIN_TOKEN` | Shared names; where Chatwoot is, and an administrator's token (required) |
+
+`voice/phone.yaml` names the Chatwoot inboxes:
+
+```yaml
+chatwoot:
+  phone_inbox: 2   # where the calls are written
+  hours_inbox: 1   # whose working hours are the office hours
+call_chat_idle_minutes: 60   # optional
+```
+
+Only the webhook (`POST /webhook`) faces the internet; it refuses a request whose OpenAI
+signature is wrong. The tools (`POST /tool`, body `{ chat_id, name, args }`) are for the private
+network only.
 
 ## Build and test
 
