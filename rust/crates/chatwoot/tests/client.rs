@@ -1,4 +1,6 @@
-use chatwoot::models::{ConversationStatus, MessageType, NewContact, NewConversation, NewMessage};
+use chatwoot::models::{
+    ConversationStatus, CustomAttributeModel, MessageType, NewContact, NewConversation, NewMessage,
+};
 use chatwoot::{ChatwootClient, Error, Secret};
 use serde_json::json;
 use url::Url;
@@ -273,5 +275,34 @@ async fn messages_page_back_from_a_message_id() {
     assert_eq!(
         page[0].sender.as_ref().unwrap().kind.as_deref(),
         Some("agent_bot")
+    );
+}
+
+#[tokio::test]
+async fn contact_attribute_definitions_are_asked_for_by_model_number() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/accounts/7/custom_attribute_definitions"))
+        .and(query_param("attribute_model", "1"))
+        .and(header("api_access_token", "user-token"))
+        .respond_with(json_reply(200, fixture("contact_attribute_definitions")))
+        .mount(&server)
+        .await;
+
+    let definitions = client(&server)
+        .custom_attribute_definitions()
+        .list(CustomAttributeModel::Contact)
+        .await
+        .unwrap();
+
+    assert_eq!(definitions.len(), 1);
+    assert_eq!(definitions[0].attribute_key, "probe_serial");
+    assert_eq!(
+        definitions[0].attribute_description.as_deref(),
+        Some("The serial number on the frame")
+    );
+    assert_eq!(
+        definitions[0].attribute_display_type.as_deref(),
+        Some("text")
     );
 }
