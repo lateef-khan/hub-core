@@ -1,21 +1,12 @@
 //! The check at start that every department's extension exists. The phone system answers 204 to
 //! a transfer to an extension it does not have, and the caller is lost.
 
+mod departments_error;
+
 use crate::phone_file::{PhoneFile, is_dialable};
 use crate::phone_system::PhoneSystem;
 
-/// Why the departments cannot be used.
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
-pub enum DepartmentsError {
-    /// A department's value is no extension. Each is `department: value`.
-    #[error("these departments name no extension the phone system can dial: {}", .0.join(", "))]
-    NotDialable(Vec<String>),
-    /// The phone system does not have the extension. Each is `department: extension`.
-    #[error("these departments transfer to an extension the phone system does not have: {}", .0.join(", "))]
-    Missing(Vec<String>),
-    #[error("could not read the extensions of the phone system: {0}")]
-    PhoneSystem(String),
-}
+pub use departments_error::DepartmentsError;
 
 /// Checks every department against the phone system's extensions.
 pub async fn check(phone: &PhoneFile, system: &dyn PhoneSystem) -> Result<(), DepartmentsError> {

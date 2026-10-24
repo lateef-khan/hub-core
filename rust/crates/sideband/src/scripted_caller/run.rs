@@ -1,30 +1,16 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::json;
 use tokio::sync::mpsc;
 
-use super::DirectLeg;
 use super::play::{play_script, stream_audio};
+use super::{CallerOptions, DirectLeg};
 use crate::app::App;
 use crate::assistant::Assistant;
 use crate::live::{LiveEvent, connect};
 
 const LIVE_SESSIONS: &str = "wss://api.openai.com/v1/live/sessions";
-
-/// What a scripted call needs besides the program.
-#[derive(Debug, Clone)]
-pub struct CallerOptions {
-    /// OpenAI's key.
-    pub openai_key: String,
-    /// The folder of the `.pcm` lines (PCM16, 24 kHz, mono).
-    pub audio_dir: PathBuf,
-    /// The number the call is written under in Chatwoot.
-    pub number: String,
-    /// What the voice is told to be.
-    pub instructions: String,
-}
 
 /// Opens a direct session, plays `script` into it, and serves the call to its end.
 pub async fn run_scripted_call<A: Assistant>(

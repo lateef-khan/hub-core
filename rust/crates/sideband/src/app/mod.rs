@@ -1,6 +1,8 @@
 //! The program's shared state.
 
 mod app_error;
+mod app_options;
+mod clock;
 mod run_call;
 
 use std::collections::HashMap;
@@ -9,36 +11,21 @@ use std::sync::{Arc, Mutex};
 
 use chatwoot::ChatwootClient;
 use chatwoot::models::Inbox;
-use chrono::{DateTime, Utc};
 use standardwebhooks::Webhook;
 use tokio::time::Instant;
 
 use crate::assistant::Assistant;
 use crate::call::Call;
-use crate::phone_file::{PhoneFile, TransferMode};
+use crate::phone_file::TransferMode;
 use crate::phone_system::PhoneSystem;
 use crate::sip::{SeenCalls, Sessions};
 
 pub use app_error::AppError;
-
-/// Where "now" comes from, so a test can fix the time.
-pub type Clock = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
+pub use app_options::AppOptions;
+pub use clock::Clock;
 
 /// How many call ids are remembered to catch a webhook that arrives twice.
 const SEEN_CAPACITY: usize = 512;
-
-/// What the program is set up with besides its clients.
-#[derive(Debug, Clone)]
-pub struct AppOptions {
-    /// The company's `voice/phone.yaml`.
-    pub phone: PhoneFile,
-    /// What the voice is told to be.
-    pub instructions: String,
-    /// What the voice says first.
-    pub greeting: String,
-    /// The number of a caller whose own does not come through.
-    pub fallback_number: String,
-}
 
 pub struct App<A> {
     pub(crate) assistant: Arc<A>,

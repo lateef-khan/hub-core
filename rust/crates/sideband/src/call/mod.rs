@@ -5,6 +5,7 @@ mod delegate;
 mod end_reason;
 mod endings;
 mod leg;
+mod leg_error;
 mod serve;
 mod state;
 mod utils;
@@ -22,7 +23,8 @@ use crate::live::{AppendKind, Outbox};
 
 pub use end_reason::EndReason;
 pub use endings::{ALREADY_ENDING, CALL_ENDS, CONNECTING};
-pub use leg::{Leg, LegError};
+pub use leg::Leg;
+pub use leg_error::LegError;
 pub(crate) use state::State;
 pub(crate) use utils::caller_number::caller_number;
 

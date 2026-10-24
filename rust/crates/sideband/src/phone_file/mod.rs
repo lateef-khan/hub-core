@@ -2,6 +2,7 @@
 //! through to staff and to which extension, and how long a leftover call chat lives.
 
 mod chatwoot_inboxes;
+mod phone_file_error;
 mod transfer_line;
 mod transfer_mode;
 mod transfer_settings;
@@ -12,6 +13,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 pub use chatwoot_inboxes::ChatwootInboxes;
+pub use phone_file_error::PhoneFileError;
 pub use transfer_line::TransferLine;
 pub use transfer_mode::TransferMode;
 pub use transfer_settings::TransferSettings;
@@ -34,14 +36,6 @@ pub struct PhoneFile {
 
 fn default_call_chat_idle_minutes() -> u64 {
     60
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum PhoneFileError {
-    #[error("could not read {path}: {reason}")]
-    Read { path: String, reason: String },
-    #[error("{path} is not a valid phone file: {reason}")]
-    Parse { path: String, reason: String },
 }
 
 impl PhoneFile {
