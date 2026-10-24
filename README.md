@@ -20,7 +20,7 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 | `HubCore.Twenty.SignIn` | Client SDK for the CRM sign-in add-on of the Twenty fork (users only) |
 | `HubCore.TestKit` | Test helpers: a fake of each port, a fake sign-in, and stand-ins for the wire, the clock, the logger, the cache and the models |
 | `@lateef-khan/hub-core-web` | The Hub web components (npm) |
-| `hub-agents` (image) | One image on GHCR with every Rust program (`glue`, `sideband`, `kb`, `calls`, `desk`, `setup`); built from [rust/](rust/README.md) |
+| `hub-agents` (image) | One image on GHCR with every Rust program (`glue`, `sideband`, `kb`, `calls`, `desk`, `setup`); built from [rust/](rust/README.md) once the programs are added (not built yet) |
 | `rust/crates/*` | The Rust workspace: the `hub-settings` helper, the Chatwoot, Open WebUI and GoTo SDK crates, and the programs (not published; see [rust/README.md](rust/README.md)) |
 
 The seven NuGet packages and the npm package share one version, taken from the release tag
