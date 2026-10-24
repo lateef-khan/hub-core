@@ -79,13 +79,21 @@ async fn the_answer_is_posted_as_an_outgoing_public_message_by_the_bot() {
         posted[0].1,
         json!({ "content": "answer to: Hello", "message_type": "outgoing", "private": false })
     );
-    let typing: Vec<_> = world
-        .calls()
-        .await
-        .into_iter()
-        .filter(|call| call.route.ends_with("toggle_typing_status"))
-        .map(|call| call.body["typing_status"].as_str().unwrap().to_owned())
-        .collect();
+    // The dots go off after the answer is posted, so wait for that last call.
+    let mut typing = Vec::new();
+    for _ in 0..500 {
+        typing = world
+            .calls()
+            .await
+            .into_iter()
+            .filter(|call| call.route.ends_with("toggle_typing_status"))
+            .map(|call| call.body["typing_status"].as_str().unwrap().to_owned())
+            .collect();
+        if typing.len() >= 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
     assert_eq!(typing, ["on", "off"]);
 }
 
