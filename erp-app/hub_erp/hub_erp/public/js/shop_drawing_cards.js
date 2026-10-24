@@ -3,13 +3,17 @@
 // has a drawing the shop shows (exploded_view/shop.py `shop_drawings`), each a link to the machine's drawing page. One
 // card is a card. Two or more are a carousel: one card at a time in a row that scrolls sideways (a swipe on a phone, the
 // ‹ › buttons and the dots anywhere). The first time in a visit the row becomes a carousel it scrolls half a card to the
-// left and back, once, to show there is more; not when the browser asks for reduced motion.
+// left, stops a moment and comes back, once, to show there is more; not when the browser asks for reduced motion.
 // `hub_erp.shop.drawing_cards`: `create(options)`, and the plain functions the tests read.
 (function () {
 	frappe.provide("hub_erp.shop");
 
 	const SEEN = "hub_erp_drawing_carousel_shown";
-	const NUDGE_MS = 600;
+	// The hint: out to half a card, easing off; a short stop; back, easing in and out. Times in ms.
+	const NUDGE = { share: 0.5, out: 450, hold: 200, back: 550 };
+	const NUDGE_MS = NUDGE.out + NUDGE.hold + NUDGE.back;
+	const easeOutCubic = (p) => 1 - (1 - p) ** 3;
+	const easeInOutCubic = (p) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
 
 	/** "none", "single" or "carousel", for this many cards. */
 	function layout(count) {
@@ -21,10 +25,13 @@
 		return now === "carousel" && was !== "carousel" && !seen && !reducedMotion;
 	}
 
-	/** How far left the row is at `progress` (0 to 1) of the hint: out to `distance` and back, smoothly. */
-	function nudgeOffset(progress, distance) {
-		const p = Math.min(1, Math.max(0, progress));
-		return distance * Math.sin(Math.PI * p);
+	/** How far left the row is `elapsed` ms into the hint: out to `distance`, a stop, and back (NUDGE). */
+	function nudgeOffset(elapsed, distance) {
+		const { out, hold, back } = NUDGE;
+		if (elapsed <= 0 || elapsed >= NUDGE_MS) return 0;
+		if (elapsed < out) return distance * easeOutCubic(elapsed / out);
+		if (elapsed < out + hold) return distance;
+		return distance * (1 - easeInOutCubic((elapsed - out - hold) / back));
 	}
 
 	/** The card a row scrolled to `scrollLeft` shows, for cards `step` pixels apart. */
@@ -130,13 +137,13 @@
 			paint();
 		}
 
-		// Half a card to the left and back. Snapping is off while it plays, and a touch or a click stops it.
+		// Half a card to the left, a stop, and back. Snapping is off while it plays, and a touch or a click stops it.
 		function hint(track) {
 			const card = track.firstElementChild;
 			if (!node.isConnected || !card || !card.offsetWidth) return;
 			options.storage?.setItem(SEEN, "1");
 			const from = track.scrollLeft;
-			const distance = card.offsetWidth / 2;
+			const distance = card.offsetWidth * NUDGE.share;
 			const start = performance.now();
 			let frame = 0;
 			track.classList.add("dc-nudging");
@@ -148,9 +155,9 @@
 				stop = null;
 			};
 			const tick = (time) => {
-				const progress = (time - start) / NUDGE_MS;
-				if (progress >= 1) return end();
-				track.scrollLeft = from + nudgeOffset(progress, distance);
+				const elapsed = time - start;
+				if (elapsed >= NUDGE_MS) return end();
+				track.scrollLeft = from + nudgeOffset(elapsed, distance);
 				frame = requestAnimationFrame(tick);
 			};
 			track.addEventListener("pointerdown", end);
