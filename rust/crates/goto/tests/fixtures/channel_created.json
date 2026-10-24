@@ -1,0 +1,13 @@
+{
+  "channelId": "Webhook.1252c4bf-ca42-43c3-8fcb-f3b2c8f0125f",
+  "channelNickname": "probe-channel",
+  "webhookChannelData": {
+    "webhook": {
+      "url": "https://hub.example.test/goto/webhook/probe"
+    },
+    "channelType": "Webhook"
+  },
+  "channelLifetime": 2147483647,
+  "resourceURL": "https://webrtc.jive.com/notification-channel/v1/channels/probe-channel/Webhook.1252c4bf-ca42-43c3-8fcb-f3b2c8f0125f",
+  "doNotDisturbAware": false
+}

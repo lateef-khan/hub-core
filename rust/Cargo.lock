@@ -489,6 +489,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "goto"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "reqwest",
+ "reqwest-middleware",
+ "reqwest-retry",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "url",
+ "wiremock",
+]
+
+[[package]]
 name = "h2"
 version = "0.4.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"

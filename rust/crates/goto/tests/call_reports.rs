@@ -1,0 +1,166 @@
+mod support;
+
+use chrono::{DateTime, Utc};
+use goto::models::ReportSummary;
+use support::{ACCOUNT_KEY, client, fixture, json_reply, mount_token};
+use wiremock::matchers::{method, path, path_regex, query_param};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+fn at(utc: &str) -> DateTime<Utc> {
+    utc.parse().unwrap()
+}
+
+fn summary(id: &str, may_be_logged: bool) -> ReportSummary {
+    ReportSummary {
+        id: id.into(),
+        may_be_logged,
+    }
+}
+
+async fn mount_window(server: &MockServer, marker: Option<&str>, fixture_name: &str) {
+    let mock = Mock::given(method("GET"))
+        .and(path("/call-events-report/v1/report-summaries"))
+        .and(query_param("accountKey", ACCOUNT_KEY))
+        .and(query_param("startTime", "2026-09-30T15:00:00.000Z"))
+        .and(query_param("endTime", "2026-09-30T15:05:00.000Z"))
+        .and(query_param("pageSize", "1000"));
+    match marker {
+        Some(marker) => mock.and(query_param("pageMarker", marker)),
+        None => mock,
+    }
+    .respond_with(json_reply(200, fixture(fixture_name)))
+    .expect(1)
+    .mount(server)
+    .await;
+}
+
+#[tokio::test]
+async fn window_of_calls_is_listed_with_the_next_page_marker() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    mount_window(&server, None, "report_summaries_page1").await;
+
+    let page = client(&server)
+        .call_reports()
+        .summaries_page(at("2026-09-30T15:00:00Z"), at("2026-09-30T15:05:00Z"), None)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        page.calls,
+        [
+            summary("702e4d82-c7e6-30a0-90f0-ce7eaf8f9b4f", true),
+            summary("c877ee77-0a08-37cf-873a-7ea644e35398", true),
+            summary("371a4e39-5919-3ff1-9ccd-12c647413bd7", true),
+        ]
+    );
+    assert_eq!(page.next_page_marker.as_deref(), Some("page-2"));
+}
+
+#[tokio::test]
+async fn staff_to_staff_call_is_never_worth_a_report() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    mount_window(&server, Some("page-2"), "report_summaries_page2").await;
+
+    let page = client(&server)
+        .call_reports()
+        .summaries_page(
+            at("2026-09-30T15:00:00Z"),
+            at("2026-09-30T15:05:00Z"),
+            Some("page-2"),
+        )
+        .await
+        .unwrap();
+
+    // 91f717b0 is outbound with no outside number: a staff member calling a colleague.
+    assert_eq!(
+        page.calls,
+        [
+            summary("91f717b0-e95b-3be7-8f10-cd7c00462961", false),
+            summary("2597f380-a5b5-3023-9a3c-10eea86df80f", true),
+            summary("310d5126-4983-3288-b054-a5412f03b37b", true),
+        ]
+    );
+    assert_eq!(page.next_page_marker, None);
+}
+
+#[tokio::test]
+async fn list_summaries_walks_every_page() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    // The marked request also fits the unmarked mock, so it is mounted first.
+    mount_window(&server, Some("page-2"), "report_summaries_page2").await;
+    mount_window(&server, None, "report_summaries_page1").await;
+
+    let calls = client(&server)
+        .call_reports()
+        .list_summaries(at("2026-09-30T15:00:00Z"), at("2026-09-30T15:05:00Z"))
+        .await
+        .unwrap();
+
+    assert_eq!(calls.len(), 6);
+}
+
+#[tokio::test]
+async fn list_reads_the_full_report_of_each_call_worth_logging() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    mount_window(&server, None, "report_summaries_page2").await;
+    Mock::given(method("GET"))
+        .and(path_regex("^/call-events-report/v1/reports/[^/]+$"))
+        .respond_with(json_reply(200, fixture("report_outbound_answered")))
+        .expect(2)
+        .mount(&server)
+        .await;
+
+    let reports = client(&server)
+        .call_reports()
+        .list(at("2026-09-30T15:00:00Z"), at("2026-09-30T15:05:00Z"))
+        .await
+        .unwrap();
+
+    // The staff-to-staff call among the three is not read.
+    assert_eq!(reports.len(), 2);
+}
+
+#[tokio::test]
+async fn one_report_is_read_by_its_call_id() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    Mock::given(method("GET"))
+        .and(path(
+            "/call-events-report/v1/reports/d51fe878-4589-3812-b625-6895cdbd83be",
+        ))
+        .respond_with(json_reply(200, fixture("report_transfer")))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let report = client(&server)
+        .call_reports()
+        .get("d51fe878-4589-3812-b625-6895cdbd83be")
+        .await
+        .unwrap();
+
+    assert_eq!(report.unwrap().id, "d51fe878-4589-3812-b625-6895cdbd83be");
+}
+
+#[tokio::test]
+async fn report_goto_does_not_have_yet_reads_as_none() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    Mock::given(method("GET"))
+        .and(path("/call-events-report/v1/reports/not-ended-yet"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&server)
+        .await;
+
+    let report = client(&server)
+        .call_reports()
+        .get("not-ended-yet")
+        .await
+        .unwrap();
+
+    assert!(report.is_none());
+}
