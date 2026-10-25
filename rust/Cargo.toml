@@ -11,9 +11,12 @@ publish = false
 
 [workspace.dependencies]
 chatwoot = { path = "crates/chatwoot" }
+goto = { path = "crates/goto" }
 hub-settings = { path = "crates/settings" }
 open-webui = { path = "crates/open-webui" }
 
+async-trait = "0.1"
+base64 = "0.22"
 axum = "0.8"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 chrono-tz = "0.10"
@@ -22,8 +25,11 @@ futures-util = { version = "0.3", default-features = false, features = ["sink"] 
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
 reqwest-middleware = { version = "0.5", features = ["json"] }
 reqwest-retry = "0.9"
+regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serde_norway = "0.9"
+standardwebhooks = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tracing = "0.1"

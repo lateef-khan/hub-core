@@ -1,0 +1,134 @@
+use std::collections::HashMap;
+
+use serde_json::Value;
+
+/// The events that announce a call. The first is the live API's own, the second the realtime
+/// API's.
+const INCOMING: [&str; 2] = ["live.transport.incoming", "realtime.call.incoming"];
+
+/// A call that is ringing the program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Incoming {
+    pub call_id: String,
+    /// The SIP headers, by lower-case name. A header sent twice holds both values, joined by `, `.
+    pub headers: HashMap<String, String>,
+}
+
+impl Incoming {
+    /// `{ type, data: { call_id | session_id, sip_headers: [{ name, value }] } }`. None for any
+    /// other event, and for a body that is not JSON.
+    pub fn read(body: &[u8]) -> Option<Self> {
+        let event: Value = serde_json::from_slice(body).ok()?;
+        if !INCOMING.contains(&event["type"].as_str()?) {
+            return None;
+        }
+        let data = &event["data"];
+        let call_id = data["call_id"]
+            .as_str()
+            .or_else(|| data["session_id"].as_str())?
+            .to_owned();
+        let mut headers: HashMap<String, String> = HashMap::new();
+        for header in data["sip_headers"].as_array().into_iter().flatten() {
+            let (Some(name), Some(value)) = (header["name"].as_str(), header["value"].as_str())
+            else {
+                continue;
+            };
+            headers
+                .entry(name.to_ascii_lowercase())
+                .and_modify(|kept| *kept = format!("{kept}, {value}"))
+                .or_insert_with(|| value.to_owned());
+        }
+        Some(Self { call_id, headers })
+    }
+
+    /// The user part of the `From` address: `"Name" <sip:+12015550142@host>;tag=1` gives
+    /// `+12015550142`.
+    pub fn from_user(&self) -> Option<String> {
+        let from = self.headers.get("from")?;
+        let start = from.find("sip:").or_else(|| from.find("tel:"))? + 4;
+        let user: String = from[start..]
+            .chars()
+            .take_while(|c| !"@;>".contains(*c))
+            .collect();
+        (!user.is_empty()).then_some(user)
+    }
+
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .get(&name.to_ascii_lowercase())
+            .map(String::as_str)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::Incoming;
+
+    fn event(kind: &str, headers: serde_json::Value) -> Vec<u8> {
+        json!({ "type": kind, "data": { "call_id": "call_abc", "sip_headers": headers } })
+            .to_string()
+            .into_bytes()
+    }
+
+    #[test]
+    fn both_incoming_event_types_are_read() {
+        for kind in ["realtime.call.incoming", "live.transport.incoming"] {
+            let incoming = Incoming::read(&event(kind, json!([]))).unwrap();
+
+            assert_eq!(incoming.call_id, "call_abc");
+        }
+    }
+
+    #[test]
+    fn a_session_id_stands_in_for_a_call_id() {
+        let body = json!({ "type": "live.transport.incoming", "data": { "session_id": "sess_9" } })
+            .to_string();
+
+        assert_eq!(Incoming::read(body.as_bytes()).unwrap().call_id, "sess_9");
+    }
+
+    #[test]
+    fn any_other_event_is_not_a_call() {
+        let body =
+            json!({ "type": "response.completed", "data": { "call_id": "call_abc" } }).to_string();
+
+        assert_eq!(Incoming::read(body.as_bytes()), None);
+        assert_eq!(Incoming::read(b"not json"), None);
+    }
+
+    // RFC 3261 section 8.1.1.3: the From header of a request.
+    #[test]
+    fn the_caller_is_the_user_part_of_the_from_header() {
+        let headers = json!([
+            { "name": "From", "value": "\"Alice\" <sip:+12015550142@atlanta.example.com>;tag=1928301774" },
+            { "name": "X-GoTo-Call-Id", "value": "9f2a" },
+        ]);
+        let incoming = Incoming::read(&event("realtime.call.incoming", headers)).unwrap();
+
+        assert_eq!(incoming.from_user().as_deref(), Some("+12015550142"));
+        assert_eq!(incoming.header("x-goto-call-id"), Some("9f2a"));
+        assert_eq!(incoming.header("X-GoTo-Call-Id"), Some("9f2a"));
+    }
+
+    #[test]
+    fn a_from_header_with_a_tel_uri_and_a_header_sent_twice() {
+        let headers = json!([
+            { "name": "from", "value": "<tel:+12015550143>" },
+            { "name": "Via", "value": "one" },
+            { "name": "via", "value": "two" },
+        ]);
+        let incoming = Incoming::read(&event("realtime.call.incoming", headers)).unwrap();
+
+        assert_eq!(incoming.from_user().as_deref(), Some("+12015550143"));
+        assert_eq!(incoming.header("via"), Some("one, two"));
+    }
+
+    #[test]
+    fn no_from_header_means_no_caller() {
+        let incoming = Incoming::read(&event("realtime.call.incoming", json!([]))).unwrap();
+
+        assert_eq!(incoming.from_user(), None);
+    }
+}

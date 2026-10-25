@@ -1,0 +1,67 @@
+//! The door for OpenAI's incoming-call webhook, and the calls the program makes back to the
+//! live API.
+
+mod incoming;
+mod open_ai_sessions;
+mod seen_calls;
+mod sessions;
+mod sip_error;
+mod sip_leg;
+mod transfer_via;
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::post;
+
+use crate::app::App;
+use crate::assistant::Assistant;
+
+pub use incoming::Incoming;
+pub use open_ai_sessions::OpenAiSessions;
+pub(crate) use seen_calls::SeenCalls;
+pub use sessions::Sessions;
+pub use sip_error::SipError;
+pub use sip_leg::SipLeg;
+pub use transfer_via::TransferVia;
+
+/// `POST /webhook`. This is the only door that faces the internet.
+pub fn router<A: Assistant>(app: Arc<App<A>>) -> Router {
+    Router::new()
+        .route("/webhook", post(receive::<A>))
+        .with_state(app)
+}
+
+/// The signature is checked first. A call is answered 200 at once and served in the
+/// background; OpenAI sends an event again until it gets a 200, and a call it has seen is
+/// taken once.
+async fn receive<A: Assistant>(
+    State(app): State<Arc<App<A>>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> StatusCode {
+    if app.webhook.verify(&body, &headers).is_err() {
+        tracing::warn!("a webhook with a wrong signature was refused");
+        return StatusCode::UNAUTHORIZED;
+    }
+    let Some(incoming) = Incoming::read(&body) else {
+        return StatusCode::OK;
+    };
+    let first = app
+        .seen
+        .lock()
+        .expect("the seen lock is never held across a panic")
+        .first_time(&incoming.call_id);
+    if first {
+        tokio::spawn(async move {
+            let call_id = incoming.call_id.clone();
+            if let Err(error) = app.run_sip_call(incoming).await {
+                tracing::error!(call_id, %error, "the call could not be served");
+            }
+        });
+    }
+    StatusCode::OK
+}
