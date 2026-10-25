@@ -2,20 +2,22 @@
 # Proves the open-webui app is up. Every check runs curl inside the Open WebUI container, because
 # in production no service has a port on the host. A service that is not running is skipped.
 #
-#   hub/open-webui/check.sh <docker compose command> [open webui administrator api key]
+#   CHECK_API_KEY=<open webui administrator api key> hub/open-webui/check.sh <docker compose command>
 #
-# The key is only for the model list; without it that check is skipped.
+# The compose command carries the programs' profiles. The key is only for the model list; without
+# it that check is skipped. It comes in the environment and goes to curl on standard input, so it is
+# never on a command line, where anyone on the host could read it.
 set -euo pipefail
 
-compose="${1:?usage: check.sh <docker compose command> [api key]}"
-api_key="${2:-}"
+compose="${1:?usage: CHECK_API_KEY=<key> check.sh <docker compose command>}"
+api_key="${CHECK_API_KEY:-}"
 failed=0
 
 pass() { echo "OK: $1"; }
 miss() { echo "FAIL: $1" >&2; failed=1; }
 skip() { echo "SKIP: $1"; }
 
-running="$(bash -c "$compose --profile agents ps --services --status running")"
+running="$(bash -c "$compose ps --services --status running")"
 is_running() { grep -qx "$1" <<<"$running"; }
 
 # The HTTP status of one call, made from inside the Open WebUI container. 000 means no answer.
@@ -33,7 +35,8 @@ else
 fi
 
 if [ -n "$api_key" ] && is_running open-webui; then
-    models="$(bash -c "$compose exec -T open-webui curl --silent --max-time 20 --header 'Authorization: Bearer $api_key' http://127.0.0.1:8080/api/models")"
+    models="$(printf 'Authorization: Bearer %s\n' "$api_key" \
+        | bash -c "$compose exec -T open-webui curl --silent --max-time 20 --header @- http://127.0.0.1:8080/api/models")"
     count="$(jq '.data | length' <<<"$models" 2>/dev/null || echo 0)"
     if [ "$count" -gt 0 ]; then pass "Open WebUI lists $count models"; else miss "Open WebUI lists no models (run: just open-webui setup)"; fi
 else

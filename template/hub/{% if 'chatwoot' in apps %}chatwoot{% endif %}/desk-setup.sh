@@ -20,6 +20,20 @@ secrets_file="$here/../../secrets/$env.env"
 set_secret() { "$here/../secrets/set.sh" "$env" "$1" "$2"; }
 
 short_name="$("$here/../brand/value.sh" BRAND_SHORT_NAME)"
+# Read here, before any change: inside $(ensure_website_inbox) a missing key would not stop the
+# script. brand/brand.env is never rewritten by an upgrade, so a company from before the Web chat
+# inbox has no colour yet.
+if ! primary_color="$("$here/../brand/value.sh" BRAND_PRIMARY_COLOR 2>/dev/null)"; then
+    echo "BRAND_PRIMARY_COLOR is missing in brand/brand.env. It is the Web chat widget's colour; add a line such as:" >&2
+    echo "  BRAND_PRIMARY_COLOR=oklch(0.48 0.16 255.5)" >&2
+    exit 1
+fi
+widget_color="$("$here/oklch-hex.sh" "$primary_color")"
+if ! website_url="$("$here/../brand/value.sh" BRAND_WEBSITE_URL 2>/dev/null)"; then
+    echo "BRAND_WEBSITE_URL is missing in brand/brand.env. Add the company's site, such as:" >&2
+    echo "  BRAND_WEBSITE_URL=https://www.example.com" >&2
+    exit 1
+fi
 chat_inbox_name="Chat"
 phone_inbox_name="Phone"
 website_inbox_name="Web chat"
@@ -105,9 +119,7 @@ chat_inbox="$(call GET "/inboxes/$chat_inbox_id")"
 #
 # Prints the inbox id; the messages go to stderr.
 ensure_website_inbox() {
-    local id color website_url hours updated
-    color="$("$here/oklch-hex.sh" "$("$here/../brand/value.sh" BRAND_PRIMARY_COLOR)")"
-    website_url="$("$here/../brand/value.sh" BRAND_WEBSITE_URL)"
+    local id color="$widget_color" hours updated
     hours="$(jq -c '{
         working_hours_enabled: (.working_hours_enabled // false),
         timezone: (.timezone // "UTC"),
@@ -145,7 +157,7 @@ bot_id="$(call GET /agent_bots | jq --arg name "$bot_name" \
     '[.[] | select(.name == $name and .system_bot == false)][0].id // empty')"
 
 if [ -z "$bot_id" ]; then
-    # No outgoing_url yet: the bot's webhook is set below, and only when glue's public URL is known.
+    # No outgoing_url yet: the bot's webhook is set below, and only when glue's address is set.
     # The bot stays connected to the inboxes, so a new conversation starts pending, the AI's, and a
     # resolved one comes back pending when the visitor writes again.
     bot_id="$(call POST /agent_bots "$(jq -n --arg name "$bot_name" \
@@ -160,14 +172,21 @@ for inbox_id in "$chat_inbox_id" "$phone_inbox_id" "$website_inbox_id"; do
 done
 echo "Connected the agent bot to the Chat, Phone and Web chat inboxes." >&2
 
-# The Web chat inbox is answered by glue, which hears the bot's webhook at <public URL>/chatwoot.
-# The key is set when the web chat goes live, so until then the bot keeps whatever URL it has.
-glue_url="$(read_secret OPENWEBUI_GLUE_PUBLIC_URL)"
+# The Web chat inbox is answered by glue, which hears the bot's webhook at <address>/chatwoot. glue
+# is not public: Chatwoot's worker reaches it on the shared network, so the address is the internal
+# one, http://glue:8787. The key is set when the web chat goes live (and only on a stack with the
+# open-webui app), so until then the bot keeps whatever URL it has.
+glue_url="$(read_secret OPENWEBUI_GLUE_BOT_URL)"
 if [ -n "$glue_url" ]; then
     call PATCH "/agent_bots/$bot_id" "$(jq -n --arg url "${glue_url%/}/chatwoot" '{outgoing_url: $url}')" >/dev/null
-    echo "Pointed the agent bot's webhook at glue (OPENWEBUI_GLUE_PUBLIC_URL)." >&2
+    echo "Pointed the agent bot's webhook at glue (OPENWEBUI_GLUE_BOT_URL)." >&2
+    # Chatwoot sends the webhook through SafeFetch (lib/safe_fetch.rb, v4.18.0), which refuses a private
+    # address unless this flag is on; without it the bot never reaches glue.
+    if [ "$(read_secret CHATWOOT_SAFE_FETCH_ALLOW_PRIVATE_NETWORK)" != "true" ]; then
+        echo "CHATWOOT_SAFE_FETCH_ALLOW_PRIVATE_NETWORK is not true: Chatwoot will refuse the bot's webhook to glue (a private address). Set it to true in secrets/$env.env and run 'just chatwoot up' again." >&2
+    fi
 else
-    echo "OPENWEBUI_GLUE_PUBLIC_URL is not set: the agent bot's webhook is left as it is." >&2
+    echo "OPENWEBUI_GLUE_BOT_URL is not set: the agent bot's webhook is left as it is." >&2
 fi
 
 # The bot's picture is the brand logo, the same file the Open WebUI agents use. Chatwoot takes it as a

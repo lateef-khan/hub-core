@@ -2,6 +2,8 @@
 title: Phone call
 description: The phone agent's call tools. They post back to the phone program (sideband).
 """
+import asyncio
+
 import aiohttp
 from pydantic import BaseModel, Field
 
@@ -9,8 +11,8 @@ from pydantic import BaseModel, Field
 class Tools:
     class Valves(BaseModel):
         url: str = Field(
-            default="",
-            description="Where the phone program answers tool calls, such as http://sideband:8790/tool",
+            default="http://sideband:8790/tool",
+            description="Where the phone program answers tool calls",
         )
 
     def __init__(self):
@@ -19,9 +21,17 @@ class Tools:
     async def _post(self, name: str, chat_id: str, args: dict) -> str:
         if not self.valves.url:
             return "The phone program's address is not set in this tool's valves."
-        async with aiohttp.ClientSession() as session:
-            async with session.post(self.valves.url, json={"chat_id": chat_id, "name": name, "args": args}) as response:
-                return (await response.json())["result"]
+        # A failed call answers a short text, so the model can tell the caller instead of the call stopping.
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as session:
+                async with session.post(
+                    self.valves.url, json={"chat_id": chat_id, "name": name, "args": args}
+                ) as response:
+                    if response.status != 200:
+                        return f"The phone program could not run {name} (HTTP {response.status})."
+                    return (await response.json())["result"]
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeError) as error:
+            return f"The phone program could not run {name} ({type(error).__name__})."
 
     async def business_hours(self, __chat_id__: str = "") -> str:
         """

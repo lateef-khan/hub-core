@@ -5,7 +5,8 @@
 #   1. every justfile parses and evaluates (`just --list`, `just --evaluate`);
 #   2. every script passes `bash -n` and shellcheck;
 #   3. every compose file, dev and prod with the company's override, passes `docker compose config`
-#      with sample secrets from `just secrets init`, and every Docker name carries STACK_NAME;
+#      with sample secrets from `just secrets init`, also before the AI programs' keys are set, and
+#      every Docker name carries STACK_NAME;
 #   4. the ERPNext base hash changes with exactly its inputs;
 #   5. the drift check passes, and fails on an edited or added hub file;
 #   6. `just hub-core-bump` to a newer release rewrites hub/, moves the pin, and leaves every
@@ -113,16 +114,10 @@ for key in API_TOKEN CLOUDFLARE_TUNNEL_TOKEN \
     CHATWOOT_STORAGE_BUCKET_NAME CHATWOOT_STORAGE_ACCESS_KEY_ID CHATWOOT_STORAGE_SECRET_ACCESS_KEY; do
     hub/secrets/set.sh prod "$key" sample
 done
-# Open WebUI's programs need the keys of the other apps too. Compose checks every service, so
-# these are all the keys that have no default, in dev and in prod.
+# Open WebUI's own settings with no default. Compose checks a required setting in every service,
+# also one a command does not start, so only these stop it; the programs name their own at start.
 for env in dev prod; do
-    for key in OPENWEBUI_OAUTH_ALLOWED_ROLES OPENWEBUI_OAUTH_ADMIN_ROLES OPENWEBUI_SETUP_TOKEN \
-        OPENWEBUI_GLUE_TOKEN OPENWEBUI_SIDEBAND_TOKEN OPENWEBUI_SIDEBAND_WEBHOOK_SECRET OPENWEBUI_SIDEBAND_FALLBACK_NUMBER \
-        OPENWEBUI_DESK_ROLE OPENWEBUI_DESK_PUBLIC_URL \
-        OPENAI_API_KEY QDRANT_API_KEY GOTO_CLIENT_ID GOTO_CLIENT_SECRET GOTO_PERSONAL_ACCESS_TOKEN GOTO_ACCOUNT_KEY \
-        ERPNEXT_HOST_NAME Chatwoot__BaseUrl Chatwoot__AccountId Chatwoot__Admin__ApiAccessToken \
-        Chatwoot__Bot__ApiAccessToken Chatwoot__Platform__PlatformToken Desk__PhoneInboxId \
-        Auth__Erp__ApiKey Auth__Erp__ApiSecret; do
+    for key in OPENWEBUI_OAUTH_ALLOWED_ROLES OPENWEBUI_OAUTH_ADMIN_ROLES ERPNEXT_HOST_NAME; do
         hub/secrets/set.sh "$env" "$key" sample
     done
 done
@@ -135,8 +130,9 @@ done
 for app in postgres chatwoot erpnext; do
     printf '\n# The self-test.\n_compose-check:\n    {{dev}} config --quiet\n    {{prod}} config --quiet\n' >> "$app/justfile"
 done
-# Open WebUI's services that wait for a profile are checked too.
-printf '\n# The self-test.\n_compose-check:\n    {{dev}} --profile agents --profile setup config --quiet\n    {{prod}} --profile agents --profile setup config --quiet\n' >> open-webui/justfile
+# Open WebUI's services that wait for a profile are checked too, and what `_up` starts first.
+printf '\n# The self-test.\n_compose-check:\n    {{dev}} {{programs}} --profile setup config --quiet\n    {{prod}} {{programs}} --profile setup config --quiet\n' >> open-webui/justfile
+printf '\n_compose-base:\n    {{dev}} config --quiet open-webui kb\n    {{prod}} config --quiet open-webui kb\n' >> open-webui/justfile
 for app in cloudflared api; do
     printf '\n# The self-test.\n_compose-check:\n    {{compose}} config --quiet\n' >> "$app/justfile"
 done
@@ -144,6 +140,38 @@ printf 'services:\n  web:\n    environment:\n      ACME: "1"\n' >> chatwoot/comp
 for app in postgres chatwoot erpnext open-webui cloudflared api; do
     just "$app" _compose-check || fail "docker compose config for $app"
 done
+# A stack with no GoTo account, no desk keys and no programs' API keys yet still starts Open WebUI
+# and the knowledge search.
+just open-webui _compose-base || fail "docker compose config for open-webui and kb without the programs' keys"
+# The rest of the programs' keys, with sample values.
+for env in dev prod; do
+    for key in OPENWEBUI_SETUP_TOKEN OPENWEBUI_GLUE_TOKEN OPENWEBUI_SIDEBAND_TOKEN OPENWEBUI_SIDEBAND_WEBHOOK_SECRET \
+        OPENWEBUI_SIDEBAND_FALLBACK_NUMBER OPENWEBUI_DESK_ROLE OPENWEBUI_DESK_PUBLIC_URL \
+        OPENAI_API_KEY QDRANT_API_KEY GOTO_CLIENT_ID GOTO_CLIENT_SECRET GOTO_PERSONAL_ACCESS_TOKEN GOTO_ACCOUNT_KEY \
+        Chatwoot__BaseUrl Chatwoot__AccountId Chatwoot__Admin__ApiAccessToken \
+        Chatwoot__Bot__ApiAccessToken Chatwoot__Platform__PlatformToken Desk__PhoneInboxId \
+        Auth__Erp__ApiKey Auth__Erp__ApiSecret; do
+        hub/secrets/set.sh "$env" "$key" sample
+    done
+done
+just open-webui _compose-check || fail "docker compose config for open-webui with every key"
+# The programs get their keys under their own names. In dev, the local Chatwoot is reached on the
+# shared network, and desk reaches ERPNext at the internal address when one is set.
+printf '\n_programs:\n    {{dev}} {{programs}} config --format json | jq -r %s\n' \
+    "'[.services.glue.environment.CHATWOOT_URL, .services.glue.environment.OPENWEBUI_GLUE_TOKEN, .services.glue.environment.OPENWEBUI_GLUE_WEBSITE_INBOX, .services.calls.environment.OPENWEBUI_CALLS_PHONE_INBOX_ID, .services.calls.environment.GOTO_CLIENT_ID, .services.desk.environment.OPENWEBUI_DESK_ERP_URL, .services.desk.environment.OPENWEBUI_DESK_ERP_API_KEY] | join(\" \")'" >> open-webui/justfile
+hub/secrets/set.sh dev Chatwoot__BaseUrl http://localhost:53000
+hub/secrets/set.sh dev Desk__WebsiteInboxId 7
+hub/secrets/set.sh dev Desk__PhoneInboxId 8
+hub/secrets/set.sh dev ERPNEXT_HOST_NAME http://erp.acme.localhost:53002
+[ "$(just open-webui _programs)" = "http://chatwoot:3000 sample 7 8 sample http://erp.acme.localhost:53002 sample" ] \
+    || fail "the programs' settings: $(just open-webui _programs)"
+hub/secrets/set.sh dev OPENWEBUI_ERP_INTERNAL_URL http://erpnext:8080
+hub/secrets/set.sh dev Chatwoot__BaseUrl https://desk.example.test
+[ "$(just open-webui _programs)" = "https://desk.example.test sample 7 8 sample http://erpnext:8080 sample" ] \
+    || fail "the programs' settings with a public Chatwoot and an internal ERPNext address: $(just open-webui _programs)"
+# Chatwoot's worker sends the agent bot's webhooks, so it is on the shared network with glue.
+printf '\n_worker:\n    {{prod}} config --format json | jq -r %s\n' "'.services.worker.networks | keys | join(\" \")'" >> chatwoot/justfile
+[ "$(just chatwoot _worker)" = "db default edge" ] || fail "the Chatwoot worker's networks: $(just chatwoot _worker)"
 # The names carry STACK_NAME and nothing else, so a stack keeps its volumes and networks.
 printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
     "'[.name, .services.postgres.container_name, .services.postgres.image, .volumes.data.name, .networks.db.name] | join(\" \")'" >> postgres/justfile

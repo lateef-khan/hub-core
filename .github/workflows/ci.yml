@@ -301,7 +301,6 @@ jobs:
             set -eu
             test "$(id -u)" != 0
             for program in glue sideband kb calls desk setup; do command -v "$program"; done
-            test -z "$(command -v test-caller || true)"
             test -f /opt/hub/open-webui/tools/phone_call.py
             test -f /opt/hub/open-webui/filters/model_tools.py
           '

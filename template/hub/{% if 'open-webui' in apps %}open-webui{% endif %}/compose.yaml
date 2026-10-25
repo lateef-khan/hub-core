@@ -1,6 +1,12 @@
 # Open WebUI (staff chat) and the Hub's AI programs, for local development. Every setting and
 # secret comes from .secrets.env, which each recipe writes from secrets/<env>.env
 # (hub/open-webui/env.sh). A setting with a local default is written ${NAME:-default} below.
+#
+# A program's setting with no default is a bare name below, such as `CHATWOOT_URL:`. Compose passes
+# it as .secrets.env has it, and one that is not there stays unset in the container, so the program
+# stops at start and names it. It is never ${NAME:?}: compose checks those in every service, also in
+# one the command does not start, so a stack without GoTo could not start at all. Only Open WebUI's
+# own settings stop compose, because Open WebUI always starts.
 # Open WebUI keeps its data in PostgreSQL (the shared server in postgres/, which
 # `just open-webui up` starts), and its uploaded files on a local volume. Production keeps the files
 # in an S3 bucket instead (compose.prod.yaml).
@@ -37,12 +43,14 @@ services:
       # itself Open WebUI writes a key file into the volume, and every container replace would
       # sign everyone out. Compose refuses to start without it.
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?OPENWEBUI_WEBUI_SECRET_KEY must be set in secrets/<env>.env}
-      WEBUI_URL: ${PUBLIC_URL:-http://localhost:3080}
+      WEBUI_URL: ${PUBLIC_URL:-http://localhost:${HOST_PORT:-3080}}
       # PostgreSQL on the shared server. Not SQLite.
       DATABASE_URL: ${DATABASE_URL:-postgres://openwebui:openwebui@postgres:5432/openwebui}
       # Staff sign in with ERPNext (OAuth client `open-webui`, made by `just erpnext front-door-setup`).
       # OAUTH_SCOPES is `all`, without `openid`: ERPNext signs ID tokens HS256 and has no jwks_uri.
       # Frappe reads a Basic header as an API key, so the secret goes in the body.
+      # The public address, never OPENWEBUI_ERP_INTERNAL_URL: every address in the document is the
+      # public one (the issuer), so the container must reach ERPNEXT_HOST_NAME for sign-in to work.
       OPENID_PROVIDER_URL: ${ERP_URL:?ERPNEXT_HOST_NAME must be set in secrets/<env>.env}/.well-known/openid-configuration
       OAUTH_CLIENT_ID: open-webui
       OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET:?OPENWEBUI_OAUTH_CLIENT_SECRET must be set in secrets/<env>.env}
@@ -96,13 +104,14 @@ services:
       OPENWEBUI_KB_PORT: "8791"
       OPENWEBUI_KB_TOKEN: ${KB_TOKEN:-}
       OPENWEBUI_KB_ALLOWED_HOSTS: ${KB_ALLOWED_HOSTS:-kb:8791}
-      QDRANT_API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY must be set in secrets/<env>.env}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?OPENAI_API_KEY must be set in secrets/<env>.env}
+      QDRANT_API_KEY:
+      OPENAI_API_KEY:
     volumes:
       - ./kb.yaml:/config/kb.yaml:ro
 
-  # The web chat. Chatwoot's agent bot posts to it as http://glue:8787/chatwoot. It needs the API
-  # key that `just open-webui setup` writes, so it starts with the `agents` profile.
+  # The web chat. Chatwoot's agent bot posts to it as http://glue:8787/chatwoot, from Chatwoot's
+  # worker on the edge network. It answers only the Web chat inbox. It needs the API key that
+  # `just open-webui setup` writes, so it starts with the `agents` profile.
   glue:
     <<: *program
     profiles: [agents]
@@ -110,16 +119,18 @@ services:
     environment:
       <<: *otel
       OPENWEBUI_GLUE_URL: ${GLUE_URL:-http://open-webui:8080}
-      OPENWEBUI_GLUE_TOKEN: ${GLUE_TOKEN:?OPENWEBUI_GLUE_TOKEN is written by `just open-webui setup`}
+      OPENWEBUI_GLUE_TOKEN:
       OPENWEBUI_GLUE_MODEL: ${GLUE_MODEL:-guest}
       OPENWEBUI_GLUE_HOURS_INBOX: ${GLUE_HOURS_INBOX:-${DESK_INBOX_ID:-}}
       OPENWEBUI_GLUE_CHAT_IDLE_MINUTES: ${GLUE_CHAT_IDLE_MINUTES:-60}
       OPENWEBUI_GLUE_ANSWER_WAIT_SECONDS: ${GLUE_ANSWER_WAIT_SECONDS:-120}
       OPENWEBUI_GLUE_PORT: "8787"
-      CHATWOOT_URL: ${CHATWOOT_URL:?Chatwoot__BaseUrl must be set in secrets/<env>.env}
-      CHATWOOT_ACCOUNT_ID: ${CHATWOOT_ACCOUNT_ID:?Chatwoot__AccountId must be set in secrets/<env>.env}
-      CHATWOOT_ADMIN_TOKEN: ${CHATWOOT_ADMIN_TOKEN:?Chatwoot__Admin__ApiAccessToken is written by `just chatwoot setup`}
-      CHATWOOT_BOT_TOKEN: ${CHATWOOT_BOT_TOKEN:?Chatwoot__Bot__ApiAccessToken is written by `just chatwoot setup`}
+      # Desk__WebsiteInboxId, which `just chatwoot setup` writes.
+      OPENWEBUI_GLUE_WEBSITE_INBOX:
+      CHATWOOT_URL:
+      CHATWOOT_ACCOUNT_ID:
+      CHATWOOT_ADMIN_TOKEN:
+      CHATWOOT_BOT_TOKEN:
     networks:
       default:
       edge:
@@ -134,20 +145,20 @@ services:
     environment:
       <<: *otel
       OPENWEBUI_SIDEBAND_URL: ${SIDEBAND_URL:-http://open-webui:8080}
-      OPENWEBUI_SIDEBAND_TOKEN: ${SIDEBAND_TOKEN:?OPENWEBUI_SIDEBAND_TOKEN is written by `just open-webui setup`}
+      OPENWEBUI_SIDEBAND_TOKEN:
       OPENWEBUI_SIDEBAND_MODEL: ${SIDEBAND_MODEL:-phone}
-      OPENWEBUI_SIDEBAND_WEBHOOK_SECRET: ${SIDEBAND_WEBHOOK_SECRET:?OPENWEBUI_SIDEBAND_WEBHOOK_SECRET must be set in secrets/<env>.env}
+      OPENWEBUI_SIDEBAND_WEBHOOK_SECRET:
       OPENWEBUI_SIDEBAND_PHONE_FILE: /config/voice/phone.yaml
       OPENWEBUI_SIDEBAND_INSTRUCTIONS_FILE: /config/voice/instructions.md
       OPENWEBUI_SIDEBAND_GREETING_FILE: /config/voice/greeting.txt
-      OPENWEBUI_SIDEBAND_FALLBACK_NUMBER: ${SIDEBAND_FALLBACK_NUMBER:?OPENWEBUI_SIDEBAND_FALLBACK_NUMBER must be set in secrets/<env>.env}
+      OPENWEBUI_SIDEBAND_FALLBACK_NUMBER:
       OPENWEBUI_SIDEBAND_ANSWER_WAIT_SECONDS: ${SIDEBAND_ANSWER_WAIT_SECONDS:-120}
       OPENWEBUI_SIDEBAND_WEBHOOK_PORT: "8792"
       OPENWEBUI_SIDEBAND_TOOL_PORT: "8790"
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?OPENAI_API_KEY must be set in secrets/<env>.env}
-      CHATWOOT_URL: ${CHATWOOT_URL:?Chatwoot__BaseUrl must be set in secrets/<env>.env}
-      CHATWOOT_ACCOUNT_ID: ${CHATWOOT_ACCOUNT_ID:?Chatwoot__AccountId must be set in secrets/<env>.env}
-      CHATWOOT_ADMIN_TOKEN: ${CHATWOOT_ADMIN_TOKEN:?Chatwoot__Admin__ApiAccessToken is written by `just chatwoot setup`}
+      OPENAI_API_KEY:
+      CHATWOOT_URL:
+      CHATWOOT_ACCOUNT_ID:
+      CHATWOOT_ADMIN_TOKEN:
       # Needed only when voice/phone.yaml says transfer mode goto.
       GOTO_CLIENT_ID: ${GOTO_CLIENT_ID:-}
       GOTO_CLIENT_SECRET: ${GOTO_CLIENT_SECRET:-}
@@ -161,12 +172,15 @@ services:
         aliases: [sideband]
 
   # The call log and the GoTo webhook. Only the call log is off until OPENWEBUI_CALLS_ENABLED is true.
+  # It starts with the `calls` profile, once GoTo's keys are set.
   calls:
     <<: *program
+    profiles: [calls]
     command: ["calls"]
     environment:
       <<: *otel
-      OPENWEBUI_CALLS_PHONE_INBOX_ID: ${CALLS_PHONE_INBOX_ID:-${DESK_PHONE_INBOX_ID:?Desk__PhoneInboxId is written by `just chatwoot setup`}}
+      # OPENWEBUI_CALLS_PHONE_INBOX_ID, else Desk__PhoneInboxId (env.sh).
+      OPENWEBUI_CALLS_PHONE_INBOX_ID:
       OPENWEBUI_CALLS_ENABLED: ${CALLS_ENABLED:-false}
       OPENWEBUI_CALLS_WEBHOOK_SECRET: ${CALLS_WEBHOOK_SECRET:-}
       OPENWEBUI_CALLS_PUBLIC_URL: ${CALLS_PUBLIC_URL:-}
@@ -175,41 +189,46 @@ services:
       OPENWEBUI_CALLS_CATCH_UP_FROM: ${CALLS_CATCH_UP_FROM:-}
       OPENWEBUI_CALLS_TIME_ZONE: ${CALLS_TIME_ZONE:-UTC}
       OPENWEBUI_CALLS_PORT: "8793"
-      CHATWOOT_URL: ${CHATWOOT_URL:?Chatwoot__BaseUrl must be set in secrets/<env>.env}
-      CHATWOOT_ACCOUNT_ID: ${CHATWOOT_ACCOUNT_ID:?Chatwoot__AccountId must be set in secrets/<env>.env}
-      CHATWOOT_ADMIN_TOKEN: ${CHATWOOT_ADMIN_TOKEN:?Chatwoot__Admin__ApiAccessToken is written by `just chatwoot setup`}
-      CHATWOOT_BOT_TOKEN: ${CHATWOOT_BOT_TOKEN:?Chatwoot__Bot__ApiAccessToken is written by `just chatwoot setup`}
-      GOTO_CLIENT_ID: ${GOTO_CLIENT_ID:?GOTO_CLIENT_ID must be set in secrets/<env>.env}
-      GOTO_CLIENT_SECRET: ${GOTO_CLIENT_SECRET:?GOTO_CLIENT_SECRET must be set in secrets/<env>.env}
-      GOTO_PERSONAL_ACCESS_TOKEN: ${GOTO_PERSONAL_ACCESS_TOKEN:?GOTO_PERSONAL_ACCESS_TOKEN must be set in secrets/<env>.env}
-      GOTO_ACCOUNT_KEY: ${GOTO_ACCOUNT_KEY:?GOTO_ACCOUNT_KEY must be set in secrets/<env>.env}
+      CHATWOOT_URL:
+      CHATWOOT_ACCOUNT_ID:
+      CHATWOOT_ADMIN_TOKEN:
+      CHATWOOT_BOT_TOKEN:
+      GOTO_CLIENT_ID:
+      GOTO_CLIENT_SECRET:
+      GOTO_PERSONAL_ACCESS_TOKEN:
+      GOTO_ACCOUNT_KEY:
     networks:
       default:
       edge:
         aliases: [calls]
 
-  # Staff sign-in to Chatwoot with ERPNext (OAuth client `desk`), and the sweep.
+  # Staff sign-in to Chatwoot with ERPNext (OAuth client `desk`), and the sweep. It starts with the
+  # `desk` profile, once its role and public address are set.
   desk:
     <<: *program
+    profiles: [desk]
     command: ["desk"]
     environment:
       <<: *otel
-      OPENWEBUI_DESK_ERP_URL: ${ERP_URL:?ERPNEXT_HOST_NAME must be set in secrets/<env>.env}
+      # OPENWEBUI_ERP_INTERNAL_URL, else ERPNEXT_HOST_NAME (env.sh).
+      OPENWEBUI_DESK_ERP_URL:
+      OPENWEBUI_DESK_ERP_PUBLIC_URL:
       OPENWEBUI_DESK_CLIENT_ID: desk
-      OPENWEBUI_DESK_CLIENT_SECRET: ${DESK_CLIENT_SECRET:?OPENWEBUI_DESK_CLIENT_SECRET must be set in secrets/<env>.env}
-      OPENWEBUI_DESK_ROLE: ${DESK_ROLE:?OPENWEBUI_DESK_ROLE must be set in secrets/<env>.env}
-      OPENWEBUI_DESK_PUBLIC_URL: ${DESK_PUBLIC_URL:?OPENWEBUI_DESK_PUBLIC_URL must be set in secrets/<env>.env}
-      OPENWEBUI_DESK_ERP_API_KEY: ${DESK_ERP_API_KEY:-${ERP_API_KEY:?Auth__Erp__ApiKey or OPENWEBUI_DESK_ERP_API_KEY must be set in secrets/<env>.env}}
-      OPENWEBUI_DESK_ERP_API_SECRET: ${DESK_ERP_API_SECRET:-${ERP_API_SECRET:?Auth__Erp__ApiSecret or OPENWEBUI_DESK_ERP_API_SECRET must be set in secrets/<env>.env}}
+      OPENWEBUI_DESK_CLIENT_SECRET:
+      OPENWEBUI_DESK_ROLE:
+      OPENWEBUI_DESK_PUBLIC_URL:
+      # Its own key, else Auth__Erp__ApiKey and Auth__Erp__ApiSecret (env.sh).
+      OPENWEBUI_DESK_ERP_API_KEY:
+      OPENWEBUI_DESK_ERP_API_SECRET:
       OPENWEBUI_DESK_CHAT_INBOX: ${DESK_INBOX_ID:-}
       OPENWEBUI_DESK_PHONE_INBOX: ${DESK_PHONE_INBOX_ID:-}
       OPENWEBUI_DESK_WEBSITE_INBOX: ${DESK_WEBSITE_INBOX_ID:-}
       OPENWEBUI_DESK_SWEEP_EVERY: ${DESK_SWEEP_EVERY:-5}
       OPENWEBUI_DESK_PORT: "8794"
-      CHATWOOT_URL: ${CHATWOOT_URL:?Chatwoot__BaseUrl must be set in secrets/<env>.env}
-      CHATWOOT_ACCOUNT_ID: ${CHATWOOT_ACCOUNT_ID:?Chatwoot__AccountId must be set in secrets/<env>.env}
-      CHATWOOT_ADMIN_TOKEN: ${CHATWOOT_ADMIN_TOKEN:?Chatwoot__Admin__ApiAccessToken is written by `just chatwoot setup`}
-      CHATWOOT_PLATFORM_TOKEN: ${CHATWOOT_PLATFORM_TOKEN:?Chatwoot__Platform__PlatformToken is written by `just chatwoot setup`}
+      CHATWOOT_URL:
+      CHATWOOT_ACCOUNT_ID:
+      CHATWOOT_ADMIN_TOKEN:
+      CHATWOOT_PLATFORM_TOKEN:
     networks:
       default:
       edge:
@@ -227,7 +246,8 @@ services:
       - .secrets.env
     environment:
       OPENWEBUI_SETUP_URL: ${SETUP_URL:-http://open-webui:8080}
-      OPENWEBUI_SETUP_TOKEN: ${SETUP_TOKEN:?OPENWEBUI_SETUP_TOKEN must be set in secrets/<env>.env (an Open WebUI administrator's API key)}
+      # An Open WebUI administrator's API key.
+      OPENWEBUI_SETUP_TOKEN:
       OPENWEBUI_SETUP_AGENTS: /config/agents.yaml
       OPENWEBUI_SETUP_HUB_DIR: /opt/hub/open-webui
       OPENWEBUI_SETUP_COMPANY_TOOLS: /config/tools

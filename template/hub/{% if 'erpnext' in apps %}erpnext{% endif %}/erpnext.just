@@ -104,9 +104,10 @@ bench +args:
 # OAuth Client, so no one sees a change.
 # live: the same, then the OAuth Client for the Hub at ERPNEXT_HUB_URL, and the site keys hub_url
 # and desk_url (CHATWOOT_FRONTEND_URL) that show the app tiles.
-# Also, once OPENWEBUI_PUBLIC_URL and OPENWEBUI_OAUTH_CLIENT_SECRET are set, the OAuth Client for Open
-# WebUI; in live, with OPENWEBUI_DESK_CLIENT_SECRET set, the one for the desk program (at
-# CHATWOOT_FRONTEND_URL).
+# In either stage, also the OAuth Client for Open WebUI once OPENWEBUI_OAUTH_CLIENT_SECRET is set (at
+# OPENWEBUI_PUBLIC_URL; on dev an empty one is http://localhost:<OPENWEBUI_HOST_PORT or 3080>, Open
+# WebUI's own default), and the one for the desk program once OPENWEBUI_DESK_PUBLIC_URL and
+# OPENWEBUI_DESK_CLIENT_SECRET are set (at OPENWEBUI_DESK_PUBLIC_URL, the address desk sends).
 # Reads those keys and Auth__Erp__ClientSecret from secrets/<env>.env. The secret reaches the
 # container as an environment variable, never on a command line.
 # Make the ERP the front door, in two stages: prep or live (hub_erp's README, "Run the front door").
@@ -138,20 +139,29 @@ front-door-setup stage:
         FD_DESK_URL="$(value CHATWOOT_FRONTEND_URL)"
         kwargs="dict(erp_url=E['FD_ERP_URL'], client_secret=E['FD_CLIENT_SECRET'], hub_url=E['FD_HUB_URL'], desk_url=E['FD_DESK_URL'])"
         names+=(-e FD_HUB_URL -e FD_DESK_URL)
-        if [ -n "$(value OPENWEBUI_DESK_CLIENT_SECRET)" ]; then
-            export FD_DESK_CLIENT_SECRET
-            FD_DESK_CLIENT_SECRET="$(value OPENWEBUI_DESK_CLIENT_SECRET)"
-            kwargs="${kwargs%)}, desk_client_secret=E['FD_DESK_CLIENT_SECRET'])"
-            names+=(-e FD_DESK_CLIENT_SECRET)
-        fi
     fi
-    # Open WebUI's sign-in client, in either stage, once its address and secret are set.
-    if [ -n "$(value OPENWEBUI_PUBLIC_URL)" ] && [ -n "$(value OPENWEBUI_OAUTH_CLIENT_SECRET)" ]; then
+    # Open WebUI's sign-in client, in either stage, once its address and secret are set. On dev an
+    # empty address is Open WebUI's local one, so sign-in works there with the login form off.
+    open_webui_url="$(value OPENWEBUI_PUBLIC_URL)"
+    if [ -z "$open_webui_url" ] && [ "{{target}}" = dev ]; then
+        port="$(value OPENWEBUI_HOST_PORT)"
+        open_webui_url="http://localhost:${port:-3080}"
+    fi
+    if [ -n "$open_webui_url" ] && [ -n "$(value OPENWEBUI_OAUTH_CLIENT_SECRET)" ]; then
         export FD_OPEN_WEBUI_URL FD_OPEN_WEBUI_CLIENT_SECRET
-        FD_OPEN_WEBUI_URL="$(value OPENWEBUI_PUBLIC_URL)"
+        FD_OPEN_WEBUI_URL="$open_webui_url"
         FD_OPEN_WEBUI_CLIENT_SECRET="$(value OPENWEBUI_OAUTH_CLIENT_SECRET)"
         kwargs="${kwargs%)}, open_webui_url=E['FD_OPEN_WEBUI_URL'], open_webui_client_secret=E['FD_OPEN_WEBUI_CLIENT_SECRET'])"
         names+=(-e FD_OPEN_WEBUI_URL -e FD_OPEN_WEBUI_CLIENT_SECRET)
+    fi
+    # The desk program's sign-in client, in either stage. Its redirect is the one desk sends,
+    # <OPENWEBUI_DESK_PUBLIC_URL>/desk/callback, which is not Chatwoot's address.
+    if [ -n "$(value OPENWEBUI_DESK_PUBLIC_URL)" ] && [ -n "$(value OPENWEBUI_DESK_CLIENT_SECRET)" ]; then
+        export FD_DESK_PROGRAM_URL FD_DESK_CLIENT_SECRET
+        FD_DESK_PROGRAM_URL="$(value OPENWEBUI_DESK_PUBLIC_URL)"
+        FD_DESK_CLIENT_SECRET="$(value OPENWEBUI_DESK_CLIENT_SECRET)"
+        kwargs="${kwargs%)}, desk_program_url=E['FD_DESK_PROGRAM_URL'], desk_client_secret=E['FD_DESK_CLIENT_SECRET'])"
+        names+=(-e FD_DESK_PROGRAM_URL -e FD_DESK_CLIENT_SECRET)
     fi
     # bench evaluates --kwargs as Python; E is the container's environment.
     {{stack}} exec -T "${names[@]}" backend bench --site {{site}} execute \

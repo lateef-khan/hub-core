@@ -14,8 +14,8 @@ yet; with `hub_url` (and `desk_url`) it also writes the OAuth client and the two
 front end reads. The OAuth client's secret is the Hub's `Auth__Erp__ClientSecret`.
 
 Independent of `hub_url`: with `open_webui_url` and `open_webui_client_secret` it writes the OAuth Client
-`open-webui`, and with `desk_url` and `desk_client_secret` the OAuth Client `desk`. Staff sign in to
-those programs with ERPNext, and no Allow page asks them first.
+`open-webui`, and with `desk_program_url` and `desk_client_secret` the OAuth Client `desk`. Staff sign in
+to those programs with ERPNext, and no Allow page asks them first.
 
 The company app's `hooks.py` names the roles (`hub_erp_roles`) and the OAuth client
 (`hub_erp_client_id`, `hub_erp_client_name`). See the README.
@@ -47,15 +47,16 @@ def apply(
 	open_webui_url: str | None = None,
 	open_webui_client_secret: str | None = None,
 	desk_client_secret: str | None = None,
+	desk_program_url: str | None = None,
 ) -> None:
 	"""`erp_url` is the ERP's public origin: the issuer of the ID tokens, and the site's `host_name`.
 
 	`hub_url` is the Hub's origin and `desk_url` Chatwoot's. They are written, with the OAuth client,
 	only when `hub_url` is given.
 
-	`open_webui_url` is Open WebUI's origin. With it, `open_webui_client_secret` is needed. `desk_url`
-	with `desk_client_secret` makes the `desk` OAuth Client; `desk_url` without it leaves that client alone,
-	so a run from before the secret existed still works.
+	`open_webui_url` is Open WebUI's origin. With it, `open_webui_client_secret` is needed.
+	`desk_program_url` is the desk program's public origin, the one it sends its sign-in back to (not
+	Chatwoot's `desk_url`). With it, `desk_client_secret` is needed, and the `desk` OAuth Client is made.
 	"""
 	for name, secret in (
 		("client_secret", client_secret),
@@ -67,10 +68,13 @@ def apply(
 			raise SetupError(f"{name} must be at least {MIN_SECRET_LENGTH} characters.")
 	if open_webui_url and not open_webui_client_secret:
 		raise SetupError("open_webui_url needs open_webui_client_secret.")
+	if desk_program_url and not desk_client_secret:
+		raise SetupError("desk_program_url needs desk_client_secret.")
 	erp_url = _origin("erp_url", erp_url)
 	hub_url = _origin("hub_url", hub_url) if hub_url else None
 	desk_url = _origin("desk_url", desk_url) if desk_url else None
 	open_webui_url = _origin("open_webui_url", open_webui_url) if open_webui_url else None
+	desk_program_url = _origin("desk_program_url", desk_program_url) if desk_program_url else None
 	# Read every hook value before the first change, so a missing one costs nothing.
 	roles = hook_list("hub_erp_roles")
 	client = (hook_value("hub_erp_client_id"), hook_value("hub_erp_client_name")) if hub_url else None
@@ -99,9 +103,9 @@ def apply(
 			open_webui_client_secret,
 		)
 		_say(f"OAuth Client {OPEN_WEBUI_CLIENT_ID}: {'saved' if saved else 'already set'}.")
-	if desk_url and desk_client_secret:
+	if desk_program_url:
 		saved = _ensure_program_client(
-			DESK_CLIENT_ID, "Desk", f"{desk_url}/desk/callback", roles, desk_client_secret
+			DESK_CLIENT_ID, "Desk", f"{desk_program_url}/desk/callback", roles, desk_client_secret
 		)
 		_say(f"OAuth Client {DESK_CLIENT_ID}: {'saved' if saved else 'already set'}.")
 	_say(f"Site config: wrote {_names(written)}.")

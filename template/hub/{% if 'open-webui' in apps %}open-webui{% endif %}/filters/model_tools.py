@@ -6,7 +6,9 @@ description: Gives an API call the tools saved on its model, the same as the cha
 
 class Filter:
     def inlet(self, body: dict, __model__: dict | None = None) -> dict:
-        saved = ((__model__ or {}).get("info") or {}).get("meta", {}).get("toolIds") or []
+        # Open WebUI may pass no model, and a model with `meta: null`.
+        info = (__model__ or {}).get("info") or {}
+        saved = (info.get("meta") or {}).get("toolIds") or []
         if saved and not body.get("tool_ids"):
             body["tool_ids"] = list(saved)
         return body

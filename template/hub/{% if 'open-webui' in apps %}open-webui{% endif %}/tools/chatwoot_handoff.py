@@ -2,6 +2,8 @@
 title: Chatwoot handoff
 description: The web chat agent's handoff tools. They post back to the web chat program (glue).
 """
+import asyncio
+
 import aiohttp
 from pydantic import BaseModel, Field
 
@@ -9,8 +11,8 @@ from pydantic import BaseModel, Field
 class Tools:
     class Valves(BaseModel):
         url: str = Field(
-            default="",
-            description="Where the web chat program answers tool calls, such as http://glue:8787/tool",
+            default="http://glue:8787/tool",
+            description="Where the web chat program answers tool calls",
         )
 
     def __init__(self):
@@ -19,9 +21,17 @@ class Tools:
     async def _post(self, name: str, chat_id: str, args: dict):
         if not self.valves.url:
             return "The web chat program's address is not set in this tool's valves."
-        async with aiohttp.ClientSession() as session:
-            async with session.post(self.valves.url, json={"chat_id": chat_id, "name": name, "args": args}) as response:
-                return (await response.json())["result"]
+        # A failed call answers a short text, so the model can tell the visitor instead of the chat stopping.
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as session:
+                async with session.post(
+                    self.valves.url, json={"chat_id": chat_id, "name": name, "args": args}
+                ) as response:
+                    if response.status != 200:
+                        return f"The web chat program could not run {name} (HTTP {response.status})."
+                    return (await response.json())["result"]
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeError) as error:
+            return f"The web chat program could not run {name} ({type(error).__name__})."
 
     async def business_hours(self, __chat_id__: str = "") -> dict:
         """

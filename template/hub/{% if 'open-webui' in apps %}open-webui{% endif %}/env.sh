@@ -4,6 +4,8 @@
 #   - the app's own keys, OPENWEBUI_ taken off (OPENWEBUI_GLUE_TOKEN becomes GLUE_TOKEN);
 #   - the keys of other apps that the programs read under their shared names (CHATWOOT_URL from
 #     Chatwoot__BaseUrl, and so on), and the shared keys that are the same in both files;
+#   - the programs' settings that have no default, under the names the programs read
+#     (OPENWEBUI_GLUE_TOKEN), which compose passes as they are (hub/open-webui/compose.yaml);
 #   - every other key that the company's agents.yaml names, for the headers of its MCP servers;
 #   - SETUP_LOGO, the brand logo's path inside the setup container, when the brand has a logo file.
 # Empty values are left out, so an unset secret stays unset in the container.
@@ -27,16 +29,30 @@ file="$here/../../secrets/$env.env"
 read_secret() {
     grep -m1 "^$1=" "$file" | cut -d= -f2- || true
 }
-# share <name the programs read> <key in the secrets file>
+# share <name the programs read> <key in the secrets file> [<key to use when that one is empty> ...]
 share() {
-    local value
-    value="$(read_secret "$2")"
-    if [ -n "$value" ]; then
-        printf '%s=%s\n' "$1" "$value" >> "$out"
-    fi
+    local name="$1" key value
+    shift
+    for key in "$@"; do
+        value="$(read_secret "$key")"
+        if [ -n "$value" ]; then
+            printf '%s=%s\n' "$name" "$value" >> "$out"
+            return
+        fi
+    done
 }
 
-share CHATWOOT_URL Chatwoot__BaseUrl
+# In a container, localhost is the container itself. A Chatwoot on this machine is the stack's own,
+# which the programs reach on the edge network as http://chatwoot:3000 (the alias of its web
+# service). Empty in dev means that one too.
+chatwoot_url="$(read_secret Chatwoot__BaseUrl)"
+if [[ "$chatwoot_url" =~ ^https?://(localhost|127\.0\.0\.1|[^/]*\.localhost)(:[0-9]+)?(/|$) ]] \
+    || { [ -z "$chatwoot_url" ] && [ "$env" = dev ]; }; then
+    chatwoot_url=http://chatwoot:3000
+fi
+if [ -n "$chatwoot_url" ]; then
+    printf 'CHATWOOT_URL=%s\n' "$chatwoot_url" >> "$out"
+fi
 share CHATWOOT_ACCOUNT_ID Chatwoot__AccountId
 share CHATWOOT_ADMIN_TOKEN Chatwoot__Admin__ApiAccessToken
 share CHATWOOT_BOT_TOKEN Chatwoot__Bot__ApiAccessToken
@@ -45,11 +61,26 @@ share DESK_INBOX_ID Desk__InboxId
 share DESK_PHONE_INBOX_ID Desk__PhoneInboxId
 share DESK_WEBSITE_INBOX_ID Desk__WebsiteInboxId
 share ERP_URL ERPNEXT_HOST_NAME
-share ERP_API_KEY Auth__Erp__ApiKey
-share ERP_API_SECRET Auth__Erp__ApiSecret
 for key in OPENAI_API_KEY QDRANT_API_KEY GOTO_CLIENT_ID GOTO_CLIENT_SECRET GOTO_PERSONAL_ACCESS_TOKEN GOTO_ACCOUNT_KEY; do
     share "$key" "$key"
 done
+
+# The programs' settings with no default. One that is empty stays out, so the program stops at
+# start and names it.
+for key in OPENWEBUI_GLUE_TOKEN OPENWEBUI_SIDEBAND_TOKEN OPENWEBUI_SIDEBAND_WEBHOOK_SECRET \
+    OPENWEBUI_SIDEBAND_FALLBACK_NUMBER OPENWEBUI_DESK_CLIENT_SECRET OPENWEBUI_DESK_ROLE \
+    OPENWEBUI_DESK_PUBLIC_URL OPENWEBUI_SETUP_TOKEN; do
+    share "$key" "$key"
+done
+# glue answers only the Web chat inbox.
+share OPENWEBUI_GLUE_WEBSITE_INBOX Desk__WebsiteInboxId
+share OPENWEBUI_CALLS_PHONE_INBOX_ID OPENWEBUI_CALLS_PHONE_INBOX_ID Desk__PhoneInboxId
+# desk calls ERPNext from its container, so the internal address comes first.
+share OPENWEBUI_DESK_ERP_URL OPENWEBUI_ERP_INTERNAL_URL ERPNEXT_HOST_NAME
+# The browser's sign-in page is always the public address.
+share OPENWEBUI_DESK_ERP_PUBLIC_URL ERPNEXT_HOST_NAME
+share OPENWEBUI_DESK_ERP_API_KEY OPENWEBUI_DESK_ERP_API_KEY Auth__Erp__ApiKey
+share OPENWEBUI_DESK_ERP_API_SECRET OPENWEBUI_DESK_ERP_API_SECRET Auth__Erp__ApiSecret
 
 # Compose warns about a variable that is not set at all, and a blank one is fine.
 if ! grep -q '^OTEL_ENDPOINT=' "$out"; then

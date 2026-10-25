@@ -281,9 +281,11 @@ def test_a_client_missing_a_role_is_saved_with_all_of_them(site):
 OPEN_WEBUI = "https://ai.example.com"
 OPEN_WEBUI_SECRET = "w" * 48
 DESK_SECRET = "d" * 48
+# The desk program's own public origin (OPENWEBUI_DESK_PUBLIC_URL), which may differ from Chatwoot's.
+DESK_PROGRAM = "https://desk-sign-in.example.com"
 NEW_CLIENTS = {
 	"open-webui": {"redirect": f"{OPEN_WEBUI}/oauth/oidc/callback", "secret": OPEN_WEBUI_SECRET},
-	"desk": {"redirect": f"{DESK}/desk/callback", "secret": DESK_SECRET},
+	"desk": {"redirect": f"{DESK_PROGRAM}/desk/callback", "secret": DESK_SECRET},
 }
 
 
@@ -291,10 +293,10 @@ def _apply_new_clients() -> None:
 	setup.apply(
 		ERP,
 		SECRET,
-		desk_url=DESK,
 		open_webui_url=OPEN_WEBUI,
 		open_webui_client_secret=OPEN_WEBUI_SECRET,
 		desk_client_secret=DESK_SECRET,
+		desk_program_url=DESK_PROGRAM,
 	)
 
 
@@ -325,8 +327,8 @@ def test_desk_client_made_with_its_redirect_uri_and_skip_authorization(site):
 	_apply_new_clients()
 
 	client = _inserts(site)["desk"]
-	assert client["redirect_uris"] == f"{DESK}/desk/callback"
-	assert client["default_redirect_uri"] == f"{DESK}/desk/callback"
+	assert client["redirect_uris"] == f"{DESK_PROGRAM}/desk/callback"
+	assert client["default_redirect_uri"] == f"{DESK_PROGRAM}/desk/callback"
 	assert client["grant_type"] == "Authorization Code"
 	assert client["response_type"] == "Code"
 	assert client["scopes"] == "all openid"
@@ -398,6 +400,30 @@ def test_open_webui_url_without_its_secret_is_refused_before_anything_changes(si
 	assert "open_webui_client_secret" in capsys.readouterr().err
 	assert _made(site) == []
 	site.frappe.db.commit.assert_not_called()
+
+
+def test_desk_program_url_without_its_secret_is_refused_before_anything_changes(site, capsys):
+	with pytest.raises(SystemExit) as exit_:
+		setup.apply(ERP, SECRET, desk_program_url=DESK_PROGRAM)
+
+	assert exit_.value.code == 1
+	assert "desk_client_secret" in capsys.readouterr().err
+	assert _made(site) == []
+	site.frappe.db.commit.assert_not_called()
+
+
+def test_desk_client_redirects_to_the_desk_program_while_desk_url_stays_chatwoots(site):
+	setup.apply(
+		ERP,
+		SECRET,
+		hub_url=HUB,
+		desk_url=DESK,
+		desk_client_secret=DESK_SECRET,
+		desk_program_url=DESK_PROGRAM,
+	)
+
+	assert _inserts(site)["desk"]["redirect_uris"] == f"{DESK_PROGRAM}/desk/callback"
+	assert dict(call.args for call in site.config.call_args_list)["desk_url"] == DESK
 
 
 def test_a_new_client_secret_under_32_characters_is_refused(site, capsys):
