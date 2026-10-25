@@ -20,6 +20,20 @@ if ! [[ "$days" =~ ^[0-9]+$ ]] || [ "$days" -eq 0 ]; then
 fi
 export HUB_TERMINAL_OUTPUT_DAYS="$days"
 
+hour="${HUB_TERMINAL_RESET_HOUR:-3}"
+if ! [[ "$hour" =~ ^[0-9]+$ ]] || [ "$hour" -gt 23 ]; then
+    echo "hub-terminal: HUB_TERMINAL_RESET_HOUR must be an hour from 0 to 23, not '$hour'" >&2
+    exit 1
+fi
+export HUB_TERMINAL_RESET_HOUR="$hour"
+
+scratch_mb="${HUB_TERMINAL_SCRATCH_MB:-2048}"
+if ! [[ "$scratch_mb" =~ ^[0-9]+$ ]] || [ "$scratch_mb" -eq 0 ]; then
+    echo "hub-terminal: HUB_TERMINAL_SCRATCH_MB must be a whole number of MB above 0, not '$scratch_mb'" >&2
+    exit 1
+fi
+export HUB_TERMINAL_SCRATCH_MB="$scratch_mb"
+
 # The home folder is a volume, so the rules in the image would never replace older ones there.
 mkdir -p "$home/scratch" "$home/outputs" "$home/.hub-terminal" "$home/.agents/skills"
 sed "s/{{OUTPUT_DAYS}}/$days/g" "$lib/AGENTS.md" > "$home/AGENTS.md"
