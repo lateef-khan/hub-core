@@ -49,6 +49,8 @@ struct World {
     assistant: FakeAssistant,
     app: Arc<App<FakeAssistant>>,
     router: Router,
+    /// The tracker the calls run on; the stop closes it.
+    tracker: tokio_util::task::TaskTracker,
     /// What the test holds of the live session: the voice's events and the frames sent to it.
     voice: Option<support::Line>,
 }
@@ -67,6 +69,7 @@ impl World {
         let connection = std::mem::replace(&mut voice.connection, support::line().connection);
         let sessions = Arc::new(FakeSessions::with_connection(connection));
         let assistant = FakeAssistant::default();
+        let tracker = tokio_util::task::TaskTracker::new();
         // The writer finds no contact it can make, logs that the call has no conversation, and
         // goes on.
         let client = ChatwootClient::new(
@@ -85,7 +88,7 @@ impl World {
                 instructions: "You answer the phone.".into(),
                 greeting: "Thanks for calling.".into(),
                 fallback_number: "+12015550100".into(),
-                tracker: tokio_util::task::TaskTracker::new(),
+                tracker: tracker.clone(),
             },
             SECRET,
             Arc::new(Utc::now),
@@ -96,6 +99,7 @@ impl World {
             sessions,
             assistant,
             router: sip::router(app.clone()),
+            tracker,
             app,
             voice: Some(voice),
         }
@@ -209,6 +213,19 @@ async fn a_signed_webhook_accepts_the_call_with_the_instructions_and_greets() {
         .send(sideband::live::LiveEvent::Closed { reason: None })
         .unwrap();
     until(|| world.app.calls_is_empty().then_some(())).await;
+}
+
+#[tokio::test]
+async fn a_new_call_while_the_program_stops_is_refused_with_503() {
+    let world = World::start().await;
+    world.tracker.close();
+
+    let status = world.deliver("msg_1", &incoming("call_1")).await;
+
+    assert_eq!(status, 503);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(world.sessions.accepted().is_empty());
+    assert!(world.tracker.is_empty());
 }
 
 #[tokio::test]

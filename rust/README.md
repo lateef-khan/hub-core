@@ -68,8 +68,10 @@ Jobs, all run by the host:
 - `/health` always answers 200 while the program runs, so one feature that is off does not make the
   container unhealthy. The body says what each feature and each job is doing and `status` is `ok` or
   `degraded`.
-- On SIGTERM (what `docker stop` sends) or SIGINT the program stops taking requests and waits up to
-  `OPENWEBUI_HUB_DRAIN_SECONDS` for live calls and answers. Compose gives it `stop_grace_period: 60s`.
+- On SIGTERM (what `docker stop` sends) or SIGINT the program waits up to
+  `OPENWEBUI_HUB_DRAIN_SECONDS` for live calls and answers. Both ports keep answering during the
+  drain, so a live call still reaches its tools, but a new phone call is refused with 503 and OpenAI
+  sends it again. Compose gives it `stop_grace_period: 60s`.
 
 What still stops everything: the process is killed (out of memory, an image update, a server reboot,
 a change of any setting, which makes the container again); an abort inside the process (a panic during
