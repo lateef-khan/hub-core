@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use chatwoot::models::{
-    AttributeValue, ConversationStatus, CustomAttributeModel, MessageType, NewContact,
-    NewConversation, NewMessage, UiSettings,
+    AttributeValue, Contact, Conversation, ConversationStatus, CustomAttributeModel, MessageType,
+    NewContact, NewConversation, NewMessage, UiSettings, UserProfile,
 };
 use chatwoot::{ChatwootClient, Error};
 use secrecy::SecretString;
@@ -478,4 +478,58 @@ fn custom_attribute_values_read_each_kind() {
     assert_eq!(read["rating"], AttributeValue::Float(4.5));
     assert_eq!(read["linked"].as_bool(), Some(true));
     assert_eq!(read["note"], AttributeValue::Null);
+}
+
+// Chatwoot keeps custom attributes as free JSON, so a list, an object or a very large number
+// set through the API must read, and go back as it came.
+#[test]
+fn a_contact_with_list_and_object_attributes_reads_and_keeps_them() {
+    let mut recorded: serde_json::Value =
+        serde_json::from_str(&fixture("contact_updated")).unwrap();
+    let attributes = json!({
+        "probe_serial": "SN123",
+        "tags": ["vip", 2, null],
+        "address": { "city": "Springfield", "unit": { "floor": 3 }, "zip": null },
+        "big": 18446744073709551615_u64
+    });
+    recorded["payload"]["custom_attributes"] = attributes.clone();
+
+    let contact: Contact = serde_json::from_value(recorded["payload"].clone()).unwrap();
+
+    let read = contact.custom_attributes.unwrap();
+    assert_eq!(read["probe_serial"].as_str(), Some("SN123"));
+    assert_eq!(read["big"], AttributeValue::Unsigned(u64::MAX));
+    assert_eq!(serde_json::to_value(&read).unwrap(), attributes);
+}
+
+// Older Chatwoot kept the audio alert setting as a yes/no.
+#[test]
+fn a_profile_whose_audio_alert_setting_is_a_yes_no_or_null_still_reads() {
+    for odd in [json!(false), json!(true), json!(null), json!(3)] {
+        let mut recorded: serde_json::Value =
+            serde_json::from_str(&fixture("profile_new_user")).unwrap();
+        recorded["ui_settings"]["enable_audio_alerts"] = odd.clone();
+
+        let profile: UserProfile = serde_json::from_value(recorded).unwrap();
+
+        assert_eq!(profile.ui_settings.enable_audio_alerts, None, "{odd}");
+        assert_eq!(
+            profile.ui_settings.notification_tone.as_deref(),
+            Some("ding")
+        );
+    }
+}
+
+#[test]
+fn a_conversation_with_null_lists_reads_them_as_empty() {
+    let mut recorded: serde_json::Value =
+        serde_json::from_str(&fixture("conversation_shown")).unwrap();
+    recorded["labels"] = json!(null);
+    recorded["messages"] = json!(null);
+    recorded["meta"]["sender"]["contact_inboxes"] = json!(null);
+
+    let conversation: Conversation = serde_json::from_value(recorded).unwrap();
+
+    assert!(conversation.labels.is_empty());
+    assert!(conversation.messages.is_empty());
 }

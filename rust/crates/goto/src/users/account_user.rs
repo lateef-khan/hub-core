@@ -1,12 +1,15 @@
 use serde::Deserialize;
+use serde_with::{DefaultOnNull, VecSkipError, serde_as};
 
 use crate::models::LineOwner;
 
 /// One user of `GET users/v1/users`, with the lines they own.
+#[serde_as]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct AccountUser {
     user_key: Option<String>,
+    #[serde_as(as = "DefaultOnNull<VecSkipError<_>>")]
     #[serde(default)]
     lines: Vec<UserLine>,
 }

@@ -142,3 +142,35 @@ async fn a_good_post_is_answered_and_the_event_reaches_the_queue() {
         other => panic!("expected a call-state event, got {other:?}"),
     }
 }
+
+#[tokio::test]
+async fn json_that_is_no_notification_is_answered_ok() {
+    for body in ["[]", "null", r#"{"source":5,"type":"call-state"}"#] {
+        let (app, _queue) = app("probe");
+
+        assert_eq!(
+            send(app, Method::POST, WEBHOOK, body).await,
+            StatusCode::OK,
+            "{body}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_call_event_with_a_time_in_another_form_reaches_the_queue() {
+    let (app, queue) = app("probe");
+    let mut event: serde_json::Value =
+        serde_json::from_str(&support::fixture("call_ringing")).unwrap();
+    event["timestamp"] = serde_json::json!(1790236599);
+
+    let status = send(app, Method::POST, WEBHOOK, event.to_string()).await;
+
+    assert_eq!(status, StatusCode::OK);
+    let received: Notification = tokio::time::timeout(Duration::from_secs(5), queue.next())
+        .await
+        .unwrap();
+    assert!(matches!(
+        received.content,
+        NotificationContent::CallState(_)
+    ));
+}

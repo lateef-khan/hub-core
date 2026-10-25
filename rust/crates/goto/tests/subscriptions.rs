@@ -2,7 +2,7 @@ mod support;
 
 use goto::Error;
 use serde_json::json;
-use support::{ACCOUNT_KEY, client, fixture, json_reply, mount_token};
+use support::{ACCOUNT_KEY, client, fixture, fixture_json, json_reply, mount_token};
 use wiremock::matchers::{body_json, method, path, query_param};
 use wiremock::{Mock, MockServer};
 
@@ -61,6 +61,30 @@ async fn subscribed_accounts_are_read_for_one_channel() {
         .and(query_param("channelId", CHANNEL))
         .respond_with(json_reply(200, fixture("subscriptions_read")))
         .expect(1)
+        .mount(&server)
+        .await;
+
+    let accounts = client(&server)
+        .subscriptions()
+        .call_event_account_keys(CHANNEL)
+        .await
+        .unwrap();
+
+    assert_eq!(accounts, [ACCOUNT_KEY]);
+}
+
+#[tokio::test]
+async fn a_null_account_key_is_skipped() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    let mut answer = fixture_json("subscriptions_read");
+    answer["accountKeys"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, serde_json::Value::Null);
+    Mock::given(method("GET"))
+        .and(path("/call-events/v1/subscriptions"))
+        .respond_with(json_reply(200, answer.to_string()))
         .mount(&server)
         .await;
 

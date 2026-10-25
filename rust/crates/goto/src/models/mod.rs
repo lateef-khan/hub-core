@@ -1,5 +1,9 @@
 //! What GoTo sends, as it sends it, and the summaries the SDK reads from it. GoTo leaves out any
 //! field it has nothing to say about, so most fields are optional.
+//!
+//! One odd part must not lose a whole call event or report: a list skips an element it cannot
+//! read, a null list reads as empty, and a participant's type or status that cannot be read
+//! reads as unknown.
 
 mod call_direction;
 mod call_metadata;

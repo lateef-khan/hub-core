@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
+use serde_with::{DefaultOnNull, VecSkipError, serde_as};
 
 use super::{
     CallDirection, CallParticipant, CallState, IvrSystem, IvrSystemType, OutsideParty,
@@ -35,6 +36,7 @@ pub struct CallReport {
 }
 
 /// A `GET call-events-report/v1/reports/{id}` answer, as GoTo sends it.
+#[serde_as]
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CallReportAnswer {
@@ -42,10 +44,13 @@ struct CallReportAnswer {
     call_created: Option<DateTime<Utc>>,
     call_ended: Option<DateTime<Utc>>,
     direction: Option<CallDirection>,
+    #[serde_as(as = "DefaultOnNull<VecSkipError<_>>")]
     #[serde(default)]
     participants: Vec<CallParticipant>,
+    #[serde_as(as = "DefaultOnNull<VecSkipError<_>>")]
     #[serde(default)]
     interactive_voice_response_systems: Vec<IvrSystem>,
+    #[serde_as(as = "DefaultOnNull<VecSkipError<_>>")]
     #[serde(default)]
     call_states: Vec<CallState>,
 }

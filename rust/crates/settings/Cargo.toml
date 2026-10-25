@@ -23,8 +23,10 @@ tracing-opentelemetry = "0.34"
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
+axum.workspace = true
 figment = { workspace = true, features = ["test"] }
 tokio = { workspace = true, features = ["net", "time"] }
+tower = { version = "0.5", features = ["util"] }
 wiremock.workspace = true
 
 [lints]

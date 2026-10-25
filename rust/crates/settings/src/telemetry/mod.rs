@@ -9,6 +9,7 @@
 //! Grafana Cloud the instance id and an access token), or a ready header in
 //! `OTEL_EXPORTER_OTLP_HEADERS`. Neither is ever logged.
 
+mod method_only_span;
 mod record_on_response;
 mod telemetry_error;
 mod utils;
@@ -25,14 +26,14 @@ use opentelemetry_sdk::trace::SdkTracerProvider;
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use tower_http::classify::{ServerErrorsAsFailures, SharedClassifier};
-use tower_http::trace::{DefaultMakeSpan, DefaultOnRequest, TraceLayer};
-use tracing::Level;
+use tower_http::trace::{DefaultOnRequest, TraceLayer};
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
 
+pub use method_only_span::MethodOnlySpan;
 pub use record_on_response::RecordOnResponse;
 pub use telemetry_error::TelemetryError;
 
@@ -188,13 +189,14 @@ impl Drop for Telemetry {
 }
 
 /// A layer for an axum or tower server: one span for each request, and the request metrics.
+/// Neither the span nor the events name the request's path or query (see [`MethodOnlySpan`]).
 pub fn http_trace() -> TraceLayer<
     SharedClassifier<ServerErrorsAsFailures>,
-    DefaultMakeSpan,
+    MethodOnlySpan,
     DefaultOnRequest,
     RecordOnResponse,
 > {
     TraceLayer::new_for_http()
-        .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
+        .make_span_with(MethodOnlySpan)
         .on_response(RecordOnResponse)
 }

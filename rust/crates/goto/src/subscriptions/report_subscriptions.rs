@@ -1,16 +1,21 @@
 use serde::Deserialize;
+use serde_with::{DefaultOnNull, VecSkipError, serde_as};
 
 /// GoTo's answer to a call-report subscribe: the subscriptions it holds now.
+#[serde_as]
 #[derive(Deserialize)]
 pub(super) struct ReportSubscriptions {
+    #[serde_as(as = "DefaultOnNull<VecSkipError<_>>")]
     #[serde(default)]
     items: Vec<ReportSubscription>,
 }
 
+#[serde_as]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ReportSubscription {
     value: Option<String>,
+    #[serde_as(as = "DefaultOnNull<VecSkipError<_>>")]
     #[serde(default)]
     event_types: Vec<String>,
 }

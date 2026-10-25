@@ -184,3 +184,20 @@ fn call_state_without_a_timestamp_names_the_field_and_the_call() {
         "{message}"
     );
 }
+
+// One odd entry in a report's lists must not lose the whole report.
+#[test]
+fn null_entries_in_a_report_are_skipped() {
+    let mut value = fixture_json("report_answered");
+    for list in [
+        "participants",
+        "callStates",
+        "interactiveVoiceResponseSystems",
+    ] {
+        value[list].as_array_mut().unwrap().push(Value::Null);
+    }
+
+    let read = CallReport::from_json(&value.to_string()).unwrap();
+
+    assert_eq!(read, report("report_answered"));
+}
