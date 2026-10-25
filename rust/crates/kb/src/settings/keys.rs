@@ -1,11 +1,12 @@
 use hub_settings::SettingsError;
+use secrecy::SecretString;
 use serde::Deserialize;
 
 /// The two keys the search needs. They are shared names, so each is read on its own prefix.
 #[derive(Clone)]
 pub struct Keys {
-    pub qdrant: String,
-    pub openai: String,
+    pub qdrant: SecretString,
+    pub openai: SecretString,
 }
 
 impl std::fmt::Debug for Keys {
@@ -16,7 +17,7 @@ impl std::fmt::Debug for Keys {
 
 #[derive(Deserialize)]
 struct Key {
-    api_key: String,
+    api_key: SecretString,
 }
 
 impl Keys {

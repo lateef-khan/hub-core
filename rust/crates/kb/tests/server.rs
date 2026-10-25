@@ -8,6 +8,7 @@ use axum::http::{Request, StatusCode};
 use kb::config::Config;
 use kb::search::{Hit, SearchRequest, Searcher, Store, StoreError};
 use kb::server::{HttpOptions, router};
+use secrecy::SecretString;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
@@ -108,7 +109,7 @@ async fn search_call_answers_with_the_cards_as_text() {
 #[tokio::test]
 async fn with_a_token_set_only_the_bearer_gets_in() {
     let options = HttpOptions {
-        token: Some("s3cret".into()),
+        token: Some(SecretString::from("s3cret")),
         ..HttpOptions::default()
     };
     let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
