@@ -1,6 +1,8 @@
 mod support;
 
-use std::time::Duration;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -407,4 +409,53 @@ fn the_phone_webhook_is_public_and_the_tools_are_private() {
         );
     });
     drop(server);
+}
+
+#[test]
+fn a_stop_waits_for_live_work_to_end() {
+    with_env(&[], || async {
+        let (hub, ctx) = start_hub();
+        let (public, _) = listener().await;
+        let (private, _) = listener().await;
+        let ended = Arc::new(AtomicBool::new(false));
+        // A phone call, or an answer being written, that ends 300 ms after the stop.
+        ctx.tracker.spawn({
+            let ended = ended.clone();
+            async move {
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                ended.store(true, Ordering::SeqCst);
+            }
+        });
+        let serving = tokio::spawn(
+            Serve::new(ctx.clone(), Duration::from_secs(10), public, private).run(hub),
+        );
+
+        ctx.shutdown.cancel();
+        serving.await.unwrap().unwrap();
+
+        assert!(ended.load(Ordering::SeqCst));
+    });
+}
+
+#[test]
+fn live_work_that_outlasts_the_drain_is_cut() {
+    with_env(&[], || async {
+        let (hub, ctx) = start_hub();
+        let (public, _) = listener().await;
+        let (private, _) = listener().await;
+        ctx.tracker.spawn(std::future::pending::<()>());
+        let serving = tokio::spawn(
+            Serve::new(ctx.clone(), Duration::from_millis(300), public, private).run(hub),
+        );
+
+        let stopped = Instant::now();
+        ctx.shutdown.cancel();
+        serving.await.unwrap().unwrap();
+
+        let waited = stopped.elapsed();
+        assert!(
+            waited >= Duration::from_millis(300) && waited < Duration::from_secs(5),
+            "{waited:?}"
+        );
+    });
 }

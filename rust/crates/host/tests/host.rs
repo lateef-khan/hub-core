@@ -59,7 +59,7 @@ async fn a_job_that_panics_is_started_again() {
 async fn a_once_job_that_returns_is_done_and_not_run_again() {
     let host = host();
     let runs = counter();
-    let job = Job::once("backfill", {
+    let job = Job::once("migrate", {
         let runs = runs.clone();
         move || {
             let runs = runs.clone();
@@ -74,7 +74,7 @@ async fn a_once_job_that_returns_is_done_and_not_run_again() {
 
     assert_eq!(runs.load(SeqCst), 1);
     assert_eq!(
-        host.health().report().jobs["demo.backfill"].state,
+        host.health().report().jobs["demo.migrate"].state,
         JobState::Done
     );
 }
@@ -83,7 +83,7 @@ async fn a_once_job_that_returns_is_done_and_not_run_again() {
 async fn a_once_job_that_panics_is_run_again() {
     let host = host();
     let runs = counter();
-    let job = Job::once("backfill", {
+    let job = Job::once("migrate", {
         let runs = runs.clone();
         move || {
             let runs = runs.clone();
@@ -100,7 +100,7 @@ async fn a_once_job_that_panics_is_run_again() {
 
     assert_eq!(runs.load(SeqCst), 2);
     assert_eq!(
-        host.health().report().jobs["demo.backfill"].state,
+        host.health().report().jobs["demo.migrate"].state,
         JobState::Done
     );
 }
