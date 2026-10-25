@@ -4,28 +4,35 @@ use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use open_webui::OpenWebUiClient;
-use setup::agents_file::AgentsFile;
-use setup::apply::Apply;
-use setup::logo::Logo;
-use setup::python_files::PythonFiles;
-use setup::settings::Settings;
 
-#[tokio::main]
-async fn main() -> ExitCode {
-    // Standard output holds only the `KEY=value` lines the caller writes into the secrets file.
-    let _telemetry = match Telemetry::start("setup", std::io::stderr) {
-        Ok(telemetry) => telemetry,
-        Err(error) => {
-            eprintln!("{error}");
-            return ExitCode::FAILURE;
-        }
-    };
-    match run().await {
-        Ok(true) => ExitCode::SUCCESS,
-        Ok(false) => ExitCode::FAILURE,
-        Err(error) => {
-            tracing::error!("{error}");
-            ExitCode::FAILURE
+use crate::agents_file::AgentsFile;
+use crate::apply::Apply;
+use crate::logo::Logo;
+use crate::python_files::PythonFiles;
+use crate::settings::Settings;
+
+/// The `setup` command: makes Open WebUI match the company's `agents.yaml`.
+#[derive(Debug)]
+pub struct SetupCommand;
+
+impl SetupCommand {
+    /// Runs the setup and says how it went. Call it inside the async runtime.
+    pub async fn run() -> ExitCode {
+        // Standard output holds only the `KEY=value` lines the caller writes into the secrets file.
+        let _telemetry = match Telemetry::start("setup", std::io::stderr) {
+            Ok(telemetry) => telemetry,
+            Err(error) => {
+                eprintln!("{error}");
+                return ExitCode::FAILURE;
+            }
+        };
+        match run().await {
+            Ok(true) => ExitCode::SUCCESS,
+            Ok(false) => ExitCode::FAILURE,
+            Err(error) => {
+                tracing::error!("{error}");
+                ExitCode::FAILURE
+            }
         }
     }
 }

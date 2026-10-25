@@ -9,7 +9,7 @@ use tracing::Instrument;
 use crate::supervisor::Supervisor;
 use crate::utils::backoff::Backoff;
 use crate::utils::panic_message::panic_message;
-use crate::{ChatRules, FeatureSlot, FeatureStatus, Health, HostContext, Mount, StartError};
+use crate::{ChatRules, FeatureSlot, FeatureStatus, Health, HostContext, Job, Mount, StartError};
 
 #[derive(Debug, Clone)]
 pub struct Host {
@@ -41,6 +41,11 @@ impl Host {
         tracing::info!(feature, reason, "feature is kept off");
         self.health
             .set_feature(feature, FeatureStatus::disabled(reason.to_owned()));
+    }
+
+    /// Runs a job of the program itself, not of a feature, under the same supervision.
+    pub fn run_job(&self, owner: &'static str, job: Job) {
+        Supervisor::new(owner, self.ctx.clone(), self.health.clone()).spawn(job);
     }
 
     /// Starts a feature in the background. `start` runs again, after a wait that grows, as long

@@ -1,0 +1,40 @@
+[package]
+name = "hub-agents"
+description = "The Hub's one program: serves web chat, phone, knowledge search, the call log and staff sign-in side by side, and sets Open WebUI up"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "hub-agents"
+path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+clap = { version = "4", features = ["derive"] }
+hub-host.workspace = true
+hub-settings.workspace = true
+open-webui.workspace = true
+reqwest.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+setup = { path = "../setup" }
+tokio = { workspace = true, features = ["net", "signal", "sync", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
+tower-http = { workspace = true, features = ["catch-panic"] }
+tracing.workspace = true
+tracing-panic = "0.1"
+url.workspace = true
+
+[dev-dependencies]
+figment = { workspace = true, features = ["test"] }
+reqwest.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+tower = { workspace = true, features = ["util"] }
+wiremock.workspace = true
+
+[lints]
+workspace = true
