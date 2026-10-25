@@ -1,4 +1,5 @@
 use serde::Deserialize;
+use serde_json::{Map, Value};
 
 use super::AccountRole;
 
@@ -10,4 +11,6 @@ pub struct Agent {
     pub available_name: Option<String>,
     pub email: Option<String>,
     pub role: Option<AccountRole>,
+    /// Set through the Platform API; Chatwoot leaves it out when there are none.
+    pub custom_attributes: Option<Map<String, Value>>,
 }

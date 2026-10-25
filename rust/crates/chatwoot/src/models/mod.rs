@@ -30,6 +30,7 @@ mod sso_link;
 mod team;
 mod toggle_status_response;
 mod user;
+mod user_profile;
 mod user_token;
 mod working_hours;
 
@@ -63,5 +64,6 @@ pub use sso_link::SsoLink;
 pub use team::Team;
 pub use toggle_status_response::ToggleStatusResponse;
 pub use user::User;
+pub use user_profile::UserProfile;
 pub use user_token::UserToken;
 pub use working_hours::WorkingHours;

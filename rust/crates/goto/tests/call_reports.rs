@@ -10,8 +10,11 @@ fn at(utc: &str) -> DateTime<Utc> {
     utc.parse().unwrap()
 }
 
-fn summary(id: &str) -> ReportSummary {
-    ReportSummary { id: id.into() }
+fn summary(id: &str, may_be_logged: bool) -> ReportSummary {
+    ReportSummary {
+        id: id.into(),
+        may_be_logged,
+    }
 }
 
 async fn mount_window(server: &MockServer, marker: Option<&str>, fixture_name: &str) {
@@ -46,9 +49,9 @@ async fn window_of_calls_is_listed_with_the_next_page_marker() {
     assert_eq!(
         page.calls,
         [
-            summary("702e4d82-c7e6-30a0-90f0-ce7eaf8f9b4f"),
-            summary("c877ee77-0a08-37cf-873a-7ea644e35398"),
-            summary("371a4e39-5919-3ff1-9ccd-12c647413bd7"),
+            summary("702e4d82-c7e6-30a0-90f0-ce7eaf8f9b4f", true),
+            summary("c877ee77-0a08-37cf-873a-7ea644e35398", true),
+            summary("371a4e39-5919-3ff1-9ccd-12c647413bd7", true),
         ]
     );
     assert_eq!(page.next_page_marker.as_deref(), Some("page-2"));
@@ -73,9 +76,9 @@ async fn next_page_is_read_with_its_marker() {
     assert_eq!(
         page.calls,
         [
-            summary("91f717b0-e95b-3be7-8f10-cd7c00462961"),
-            summary("2597f380-a5b5-3023-9a3c-10eea86df80f"),
-            summary("310d5126-4983-3288-b054-a5412f03b37b"),
+            summary("91f717b0-e95b-3be7-8f10-cd7c00462961", false),
+            summary("2597f380-a5b5-3023-9a3c-10eea86df80f", true),
+            summary("310d5126-4983-3288-b054-a5412f03b37b", true),
         ]
     );
     assert_eq!(page.next_page_marker, None);

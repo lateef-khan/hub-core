@@ -4,17 +4,26 @@ mod settings_error;
 
 pub use settings_error::SettingsError;
 
-use figment::{Figment, error::Kind, providers::Env};
+use figment::providers::{Env, Serialized};
+use figment::value::{Dict, Value};
+use figment::{Figment, error::Kind};
 use serde::de::DeserializeOwned;
 
 /// Reads `T` from the environment variables that start with `prefix`.
 ///
 /// A field `b` read with the prefix `TEST_` comes from `TEST_B`. A missing
 /// required field gives [`SettingsError::Missing`] with that variable's name.
+///
+/// Every value is kept as the text it was written as, and only turned into a number or a yes/no
+/// for a field of that type. figment's own guess would turn an id such as `0123` into the
+/// number 123.
 pub fn load<T: DeserializeOwned>(prefix: &str) -> Result<T, SettingsError> {
-    Figment::new()
-        .merge(Env::prefixed(prefix))
-        .extract()
+    let values: Dict = Env::prefixed(prefix)
+        .iter()
+        .map(|(name, value)| (name.into_string(), Value::from(value)))
+        .collect();
+    Figment::from(Serialized::defaults(values))
+        .extract_lossy()
         .map_err(|error| to_settings_error(prefix, error))
 }
 

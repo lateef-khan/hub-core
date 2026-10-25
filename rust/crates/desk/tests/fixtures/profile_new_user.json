@@ -1,0 +1,25 @@
+{
+  "access_token": "user-4-token",
+  "account_id": 2,
+  "available_name": "Pat Example",
+  "avatar_url": "",
+  "confirmed": true,
+  "display_name": null,
+  "message_signature": null,
+  "email": "pat.example@example.test",
+  "id": 4,
+  "inviter_id": null,
+  "name": "Pat Example",
+  "provider": "email",
+  "pubsub_token": "REDACTED",
+  "role": "agent",
+  "ui_settings": {
+    "is_contact_sidebar_open": false,
+    "notification_tone": "ding"
+  },
+  "uid": "pat.example@example.test",
+  "type": null,
+  "accounts": [
+    { "id": 2, "name": "Probe", "status": "active", "active_at": null, "role": "agent", "availability": "online", "availability_status": "online", "auto_offline": true }
+  ]
+}
