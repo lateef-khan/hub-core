@@ -1063,11 +1063,13 @@ checksum = "df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9"
 name = "hub-settings"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
  "figment",
  "http",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
+ "secrecy",
  "serde",
  "thiserror 2.0.21",
  "tokio",

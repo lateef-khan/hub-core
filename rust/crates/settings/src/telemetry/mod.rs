@@ -4,20 +4,25 @@
 //! `OTEL_EXPORTER_OTLP_ENDPOINT` is set (a collector, or Grafana Cloud's OTLP gateway, such as
 //! `https://otlp-gateway-prod-us-east-3.grafana.net/otlp`) and are off otherwise. The other
 //! OpenTelemetry settings are read by the exporter as the OpenTelemetry specification says; the
-//! ones that matter are `OTEL_EXPORTER_OTLP_HEADERS` (the authorization, such as
-//! `Authorization=Basic%20<base64 of id:token>`) and `OTEL_SERVICE_NAME` (the program's name by
-//! default). The headers are never logged.
+//! ones that matter are `OTEL_SERVICE_NAME` (the program's name by default) and the sign-in:
+//! `OTEL_BASIC_AUTH_USERNAME` and `OTEL_BASIC_AUTH_PASSWORD` (the names Open WebUI reads too; for
+//! Grafana Cloud the instance id and an access token), or a ready header in
+//! `OTEL_EXPORTER_OTLP_HEADERS`. Neither is ever logged.
 
 mod record_on_response;
 mod telemetry_error;
+mod utils;
+
+use std::collections::HashMap;
 
 use figment::Figment;
 use figment::providers::Env;
 use opentelemetry::trace::TracerProvider as _;
-use opentelemetry_otlp::{MetricExporter, SpanExporter};
+use opentelemetry_otlp::{MetricExporter, SpanExporter, WithHttpConfig};
 use opentelemetry_sdk::Resource;
 use opentelemetry_sdk::metrics::SdkMeterProvider;
 use opentelemetry_sdk::trace::SdkTracerProvider;
+use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use tower_http::classify::{ServerErrorsAsFailures, SharedClassifier};
 use tower_http::trace::{DefaultMakeSpan, DefaultOnRequest, TraceLayer};
@@ -43,6 +48,8 @@ pub struct Telemetry {
 struct Settings {
     otel_exporter_otlp_endpoint: Option<String>,
     otel_service_name: Option<String>,
+    otel_basic_auth_username: Option<String>,
+    otel_basic_auth_password: Option<SecretString>,
 }
 
 impl Telemetry {
@@ -77,11 +84,21 @@ impl Telemetry {
             .with_service_name(settings.service_name().unwrap_or(program).to_owned())
             .build();
         let tracer = SdkTracerProvider::builder()
-            .with_batch_exporter(SpanExporter::builder().with_http().build()?)
+            .with_batch_exporter(
+                SpanExporter::builder()
+                    .with_http()
+                    .with_headers(settings.auth_headers())
+                    .build()?,
+            )
             .with_resource(resource.clone())
             .build();
         let meter = SdkMeterProvider::builder()
-            .with_periodic_exporter(MetricExporter::builder().with_http().build()?)
+            .with_periodic_exporter(
+                MetricExporter::builder()
+                    .with_http()
+                    .with_headers(settings.auth_headers())
+                    .build()?,
+            )
             .with_resource(resource)
             .build();
 
@@ -110,7 +127,12 @@ impl Telemetry {
 impl Settings {
     fn read() -> Self {
         Figment::new()
-            .merge(Env::raw().only(&["OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_SERVICE_NAME"]))
+            .merge(Env::raw().only(&[
+                "OTEL_EXPORTER_OTLP_ENDPOINT",
+                "OTEL_SERVICE_NAME",
+                "OTEL_BASIC_AUTH_USERNAME",
+                "OTEL_BASIC_AUTH_PASSWORD",
+            ]))
             .extract()
             .unwrap_or_default()
     }
@@ -118,6 +140,26 @@ impl Settings {
     /// A blank value means not set: an env file may leave `KEY=` empty.
     fn endpoint(&self) -> Option<&str> {
         not_blank(self.otel_exporter_otlp_endpoint.as_deref())
+    }
+
+    /// The `Authorization` header from the basic sign-in pair, when both are set. The pair is
+    /// the one Open WebUI reads, so one pair of settings serves both. A header given as
+    /// `OTEL_EXPORTER_OTLP_HEADERS` wins over it.
+    fn auth_headers(&self) -> HashMap<String, String> {
+        let user = not_blank(self.otel_basic_auth_username.as_deref());
+        let password = self
+            .otel_basic_auth_password
+            .as_ref()
+            .filter(|password| !password.expose_secret().trim().is_empty());
+        match (user, password) {
+            (Some(user), Some(password)) => HashMap::from([(
+                "authorization".to_owned(),
+                utils::basic_auth::header_value(user, password)
+                    .expose_secret()
+                    .to_owned(),
+            )]),
+            _ => HashMap::new(),
+        }
     }
 
     fn service_name(&self) -> Option<&str> {

@@ -193,7 +193,8 @@ are the OpenTelemetry names, shared by every program (and by Open WebUI):
 | Setting | Meaning |
 |---|---|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send traces and metrics, such as Grafana Cloud's OTLP gateway (`https://otlp-gateway-<zone>.grafana.net/otlp`). Blank or missing turns them off |
-| `OTEL_EXPORTER_OTLP_HEADERS` | The authorization, `Authorization=Basic%20<base64 of instance id:token>`. A secret; never logged |
+| `OTEL_BASIC_AUTH_USERNAME`, `OTEL_BASIC_AUTH_PASSWORD` | The sign-in, sent as an `Authorization: Basic` header; for Grafana Cloud the instance id and an access token. Open WebUI reads the same two names. The password is a secret; never logged |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Instead of the pair, a ready header such as `Authorization=Basic%20<base64>`; it wins over the pair |
 | `OTEL_SERVICE_NAME` | The service name in the traces; the program's name (`glue`, `kb`, ...) by default |
 
 Each program's HTTP server also records every request as a span and as the metrics
