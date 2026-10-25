@@ -71,10 +71,10 @@ commit "$acme" "copier copy"
 
 step "Every justfile parses and evaluates"
 just --list >/dev/null
-for module in secrets server postgres chatwoot erpnext cloudflared api; do
+for module in secrets server postgres chatwoot erpnext open-webui cloudflared api; do
     just --list "$module" >/dev/null || fail "just --list $module"
 done
-for dir in secrets postgres chatwoot erpnext cloudflared api; do
+for dir in secrets postgres chatwoot erpnext open-webui cloudflared api; do
     (cd "$dir" && just --evaluate >/dev/null) || fail "just --evaluate in $dir"
 done
 (cd hub/server && just --justfile server.just --evaluate >/dev/null) || fail "just --evaluate hub/server/server.just"
@@ -113,16 +113,35 @@ for key in API_TOKEN CLOUDFLARE_TUNNEL_TOKEN \
     CHATWOOT_STORAGE_BUCKET_NAME CHATWOOT_STORAGE_ACCESS_KEY_ID CHATWOOT_STORAGE_SECRET_ACCESS_KEY; do
     hub/secrets/set.sh prod "$key" sample
 done
+# Open WebUI's programs need the keys of the other apps too. Compose checks every service, so
+# these are all the keys that have no default, in dev and in prod.
+for env in dev prod; do
+    for key in OPENWEBUI_OAUTH_ALLOWED_ROLES OPENWEBUI_OAUTH_ADMIN_ROLES OPENWEBUI_SETUP_TOKEN \
+        OPENWEBUI_GLUE_TOKEN OPENWEBUI_SIDEBAND_TOKEN OPENWEBUI_SIDEBAND_WEBHOOK_SECRET OPENWEBUI_SIDEBAND_FALLBACK_NUMBER \
+        OPENWEBUI_DESK_ROLE OPENWEBUI_DESK_PUBLIC_URL \
+        OPENAI_API_KEY QDRANT_API_KEY GOTO_CLIENT_ID GOTO_CLIENT_SECRET GOTO_PERSONAL_ACCESS_TOKEN GOTO_ACCOUNT_KEY \
+        ERPNEXT_HOST_NAME Chatwoot__BaseUrl Chatwoot__AccountId Chatwoot__Admin__ApiAccessToken \
+        Chatwoot__Bot__ApiAccessToken Chatwoot__Platform__PlatformToken Desk__PhoneInboxId \
+        Auth__Erp__ApiKey Auth__Erp__ApiSecret; do
+        hub/secrets/set.sh "$env" "$key" sample
+    done
+done
+for key in OPENWEBUI_PUBLIC_URL OPENWEBUI_S3_ENDPOINT_URL OPENWEBUI_S3_REGION_NAME OPENWEBUI_S3_BUCKET_NAME \
+    OPENWEBUI_S3_ACCESS_KEY_ID OPENWEBUI_S3_SECRET_ACCESS_KEY; do
+    hub/secrets/set.sh prod "$key" sample
+done
 # Each app's own justfile gets a recipe that runs its real compose commands: the company's
 # extension point, and the company-owned change that the upgrade below must keep.
 for app in postgres chatwoot erpnext; do
     printf '\n# The self-test.\n_compose-check:\n    {{dev}} config --quiet\n    {{prod}} config --quiet\n' >> "$app/justfile"
 done
+# Open WebUI's services that wait for a profile are checked too.
+printf '\n# The self-test.\n_compose-check:\n    {{dev}} --profile agents --profile setup config --quiet\n    {{prod}} --profile agents --profile setup config --quiet\n' >> open-webui/justfile
 for app in cloudflared api; do
     printf '\n# The self-test.\n_compose-check:\n    {{compose}} config --quiet\n' >> "$app/justfile"
 done
 printf 'services:\n  web:\n    environment:\n      ACME: "1"\n' >> chatwoot/compose.override.yaml
-for app in postgres chatwoot erpnext cloudflared api; do
+for app in postgres chatwoot erpnext open-webui cloudflared api; do
     just "$app" _compose-check || fail "docker compose config for $app"
 done
 # The names carry STACK_NAME and nothing else, so a stack keeps its volumes and networks.
@@ -134,6 +153,22 @@ printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
     || fail "the production Postgres names: $(just postgres _names)"
 [ "$(just chatwoot _names)" = "acme-chatwoot-prod acme-chatwoot:local 1 acme-edge acme-db" ] \
     || fail "the production Chatwoot names, with the override: $(just chatwoot _names)"
+printf '\n_names:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
+    "'[.name, .services.\"open-webui\".environment.STORAGE_PROVIDER, .services.\"open-webui\".image, .services.glue.image] | join(\" \")'" >> open-webui/justfile
+# Open WebUI v0.12.3 stores uploads in S3 in prod; the programs are one image at the Hub Core release.
+[ "$(just open-webui _names)" = "acme-open-webui-prod s3 ghcr.io/open-webui/open-webui:v0.12.3-slim ghcr.io/lateef-khan/hub-agents:0.0.1" ] \
+    || fail "the production Open WebUI names: $(just open-webui _names)"
+# Open WebUI's OTLP/HTTP exporters take the whole URL of each signal, so the app adds the path.
+printf '\n_otel:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
+    "'[.services.\"open-webui\".environment.ENABLE_OTEL, .services.\"open-webui\".environment.OTEL_EXPORTER_OTLP_ENDPOINT, .services.\"open-webui\".environment.OTEL_METRICS_EXPORTER_OTLP_ENDPOINT, .services.glue.environment.OTEL_EXPORTER_OTLP_ENDPOINT] | join(\" \")'" >> open-webui/justfile
+hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT https://otel.example.test/otlp
+[ "$(just open-webui _otel)" = "true https://otel.example.test/otlp/v1/traces https://otel.example.test/otlp/v1/metrics https://otel.example.test/otlp" ] \
+    || fail "the Open WebUI telemetry settings: $(just open-webui _otel)"
+hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT ""
+# A signed-in session must survive a container replace: compose refuses to start without a fixed key.
+hub/secrets/set.sh prod OPENWEBUI_WEBUI_SECRET_KEY ""
+if just open-webui _compose-check 2>/dev/null; then fail "compose started Open WebUI without WEBUI_SECRET_KEY"; fi
+hub/secrets/set.sh prod OPENWEBUI_WEBUI_SECRET_KEY sample
 rm -f -- */.secrets.env
 
 step "The ERPNext base hash changes with apps.json, FRAPPE_BRANCH and the frappe_docker pin only"

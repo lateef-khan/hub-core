@@ -1,0 +1,7 @@
+# Open WebUI (staff chat) and the AI programs: `just open-webui <recipe>`. The recipes are Hub
+# Core's (hub/open-webui/open-webui.just). agents.yaml says which agents Open WebUI has, kb.yaml
+# where the knowledge cards are, voice/ what the phone voice is, and tools/ holds the company's own
+# Open WebUI Python tools.
+
+set allow-duplicate-recipes
+import '../hub/open-webui/open-webui.just'

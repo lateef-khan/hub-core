@@ -1,0 +1,3 @@
+# The company's changes to Hub Core's compose files for open-webui (hub/open-webui/compose*.yaml).
+# Every compose command of `just open-webui` reads this file last, so it can add a service, an
+# environment key, a port or a volume, or change a setting. Empty: Hub Core's files as they are.
