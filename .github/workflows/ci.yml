@@ -341,6 +341,37 @@ jobs:
         if: always()
         run: docker rmi -f ghcr.io/lateef-khan/hub-agents:ci || true
 
+  # The Hub terminal (terminal-image/README.md): Open Terminal with the Hub's pinned Python packages, its
+  # rules and its nightly clean. The release job pushes this image. test/test.sh runs it the way Open WebUI
+  # does and checks what the admin agent relies on. It needs the package index (PyPI) and the NET_ADMIN
+  # capability for the egress filter.
+  terminal-image:
+    runs-on: [self-hosted, hubcore-lab]
+
+    steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - name: Shellcheck
+        run: shellcheck terminal-image/bin/* terminal-image/test/test.sh
+
+      - name: Build the terminal image
+        run: docker build -f terminal-image/Dockerfile -t ghcr.io/lateef-khan/hub-terminal:ci terminal-image
+
+      - name: Test the terminal image
+        run: terminal-image/test/test.sh ghcr.io/lateef-khan/hub-terminal:ci
+
+      # The runner is shared: remove the image this job built, and nothing else.
+      - name: Remove this job's image
+        if: always()
+        run: docker rmi -f ghcr.io/lateef-khan/hub-terminal:ci || true
+
   # The ops kit (copier.yml, template/): a company repo made from it must parse, pass compose config,
   # keep its names on STACK_NAME, pass the drift and version checks, and keep the company's files on
   # an upgrade. tests/ops-kit/self-test.sh says what it checks.

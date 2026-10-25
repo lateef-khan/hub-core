@@ -1,15 +1,17 @@
 use std::collections::BTreeMap;
 
-use open_webui::models::{ModelCapabilities, ModelSpec};
+use open_webui::models::{ModelCapabilities, ModelSpec, ModelTerminal};
 
 use super::connections::connection_id;
+use super::terminal::{CONNECTION_ID, Outcome};
 use super::{Apply, Report};
 
 /// One model for each agent: its prompt, the base model, the groups that may use it, and the
-/// tools it has.
+/// tools it has. An agent with `terminal: true` opens the Hub terminal in its chats.
 pub(super) async fn apply(
     apply: &Apply<'_>,
     groups: &BTreeMap<String, String>,
+    terminal: Outcome,
     report: &mut Report,
 ) {
     for (agent_name, agent) in &apply.file.agents {
@@ -64,6 +66,11 @@ pub(super) async fn apply(
                 ..ModelCapabilities::default()
             }),
             compact_token_threshold: agent.compact_token_threshold,
+            terminal: match terminal {
+                Outcome::On if agent.terminal => ModelTerminal::Use(CONNECTION_ID.to_owned()),
+                Outcome::On | Outcome::Off => ModelTerminal::Drop(CONNECTION_ID.to_owned()),
+                Outcome::Unknown => ModelTerminal::Keep,
+            },
             ..ModelSpec::default()
         };
         match apply.client.models().upsert(&spec).await {

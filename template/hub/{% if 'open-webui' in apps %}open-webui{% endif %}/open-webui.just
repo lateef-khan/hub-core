@@ -15,9 +15,10 @@ import '../just/app.just'
 import '../just/hub-files.just'
 
 # Each command first writes this app's settings and secrets from secrets/<env>.env into .secrets.env
-# (hub/open-webui/env.sh).
-dev := "../hub/open-webui/env.sh dev .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml" + override + " --env-file .secrets.env"
-prod := "../hub/open-webui/env.sh prod .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml --file ../hub/open-webui/compose.prod.yaml" + override + " --env-file .secrets.env"
+# (hub/open-webui/env.sh). The Hub terminal is part of every command while it is on
+# (hub/open-webui/terminal-profile.sh), and left out while it is off.
+dev := "../hub/open-webui/env.sh dev .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml" + override + " --env-file .secrets.env $(../hub/open-webui/terminal-profile.sh)"
+prod := "../hub/open-webui/env.sh prod .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml --file ../hub/open-webui/compose.prod.yaml" + override + " --env-file .secrets.env $(../hub/open-webui/terminal-profile.sh)"
 
 # Local dev: start the shared database server, then Open WebUI and the hub program.
 up: _edge
@@ -25,9 +26,10 @@ up: _edge
     just _up dev
 
 # The shared database server keeps running.
-# Local dev: stop everything and delete Open WebUI's data folder and its database.
+# Local dev: stop everything and delete Open WebUI's data folder and its database, and the Hub
+# terminal's home folder.
 down:
-    {{dev}} --profile setup down --volumes --remove-orphans
+    {{dev}} --profile setup --profile terminal down --volumes --remove-orphans
     cd ../postgres && just drop openwebui
 
 # Local dev: show the containers.
@@ -92,9 +94,9 @@ prod-update: _edge _db
     bash -c '{{prod}} --profile setup pull'
     just _up prod
 
-# Production: stop everything. Keeps the data volume.
+# Production: stop everything. Keeps the data volumes, also the Hub terminal's.
 prod-down:
-    {{prod}} --profile setup down
+    {{prod}} --profile setup --profile terminal down
 
 # Production: show the containers.
 prod-status:
@@ -106,6 +108,8 @@ prod-logs:
 
 # Starts Open WebUI and the hub program, and says which features of the program are off and why. A
 # feature whose settings are missing stays off and the others run; the program does not stop for one.
+# The Hub terminal is the same: it starts when it is on, is stopped when it is off, and if it cannot
+# start the rest still runs.
 _up env:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -115,6 +119,18 @@ _up env:
         compose='{{dev}}'
     fi
     bash -c "$compose up --detach --wait --wait-timeout 300 --remove-orphans open-webui hub-agents"
+    # .secrets.env was written by the command above.
+    enabled="$(grep -m1 '^TERMINAL_ENABLED=' .secrets.env | cut -d= -f2- || true)"
+    if [ -n "$(../hub/open-webui/terminal-profile.sh)" ]; then
+        bash -c "$compose up --detach --wait --wait-timeout 300 open-terminal" \
+            || echo "open-terminal did not start. Read: just open-webui logs" >&2
+    else
+        if [ "$enabled" = true ]; then
+            echo "open-terminal is off: OPENWEBUI_TERMINAL_API_KEY is not set in secrets/{{env}}.env" >&2
+        fi
+        # A terminal that ran before it was turned off is stopped. Its home folder stays.
+        bash -c "$compose --profile terminal rm --stop --force open-terminal" >/dev/null 2>&1 || true
+    fi
     # The hub program's /health, read from the Open WebUI container, which is on the same network.
     health="$(bash -c "$compose exec -T open-webui curl --silent --max-time 10 http://hub-agents:8801/health" || true)"
     if [ -n "$health" ]; then

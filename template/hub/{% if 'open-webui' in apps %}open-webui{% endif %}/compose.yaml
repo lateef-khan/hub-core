@@ -104,6 +104,8 @@ services:
       db:
       edge:
         aliases: [open-webui]
+      # Reaches the Hub terminal (open-terminal) when it is on.
+      terminal:
     restart: unless-stopped
 
   # The Hub's one program: web chat (glue), phone (sideband), knowledge search (kb), the call log
@@ -202,6 +204,45 @@ services:
       edge:
         aliases: [hub-agents]
 
+  # The Hub terminal: Open Terminal with the Hub's pinned Python packages, for the admin agent to make
+  # Excel files and chart reports. Off unless OPENWEBUI_TERMINAL_ENABLED is true and
+  # OPENWEBUI_TERMINAL_API_KEY is set in secrets/<env>.env (`just open-webui up` says which is
+  # missing). Only Open WebUI reaches it, on the terminal network; `just open-webui setup` adds it to
+  # Open WebUI's terminal connections for the groups of the agents that have `terminal: true` in
+  # agents.yaml. Read terminal-image/README.md in Hub Core.
+  #
+  # Nothing of the company is mounted: the one volume is its own home folder (rules, scratch folder,
+  # finished reports in outputs/). Its network reaches only the package index (the egress filter in
+  # the image), and it has memory, CPU and process limits.
+  open-terminal:
+    image: ghcr.io/lateef-khan/hub-terminal:${HUB_CORE_VERSION:?run compose through the app's justfile}
+    profiles: [terminal]
+    restart: unless-stopped
+    # The egress filter needs it. The image drops it before any command of the agent runs.
+    cap_add: [NET_ADMIN]
+    mem_limit: ${TERMINAL_MEMORY:-2g}
+    cpus: ${TERMINAL_CPUS:-2}
+    pids_limit: 512
+    environment:
+      # Open WebUI's connection signs in with this key.
+      OPEN_TERMINAL_API_KEY: ${TERMINAL_API_KEY:-}
+      # Process logs of the agent's commands: at most this many bytes each, kept 7 days.
+      OPEN_TERMINAL_MAX_LOG_SIZE: "10000000"
+      OPEN_TERMINAL_LOG_RETENTION: "604800"
+      # The hub-terminal image's own settings (terminal-image/README.md).
+      HUB_TERMINAL_OUTPUT_DAYS: ${TERMINAL_OUTPUT_DAYS:-90}
+      HUB_TERMINAL_RESET_HOUR: ${TERMINAL_RESET_HOUR:-3}
+      HUB_TERMINAL_SCRATCH_MB: ${TERMINAL_SCRATCH_MB:-2048}
+      HUB_TERMINAL_ALLOWED_DOMAINS: ${TERMINAL_ALLOWED_DOMAINS:-}
+    volumes:
+      - terminal-home:/home/user
+    healthcheck:
+      test: ["CMD", "curl", "--silent", "--fail", "http://127.0.0.1:8000/health"]
+      interval: 10s
+      retries: 30
+    networks:
+      terminal:
+
   # Makes Open WebUI match agents.yaml. Run once, by `just open-webui setup`; it prints the service
   # accounts' keys on standard output. It gets the whole of .secrets.env, because agents.yaml names
   # the header secrets of its MCP servers.
@@ -221,6 +262,10 @@ services:
       OPENWEBUI_SETUP_COMPANY_TOOLS: /config/tools
       # The brand logo is every agent's picture. Empty: Open WebUI's default picture.
       OPENWEBUI_SETUP_LOGO: ${SETUP_LOGO:-}
+      # Only an agent with `terminal: true` in agents.yaml uses these: the Hub terminal's address on
+      # the terminal network, and the key Open WebUI signs in with.
+      OPENWEBUI_SETUP_TERMINAL_URL: http://open-terminal:8000
+      OPENWEBUI_SETUP_TERMINAL_KEY: ${TERMINAL_API_KEY:-}
     volumes:
       - .:/config:ro
       - ../brand:/brand:ro
@@ -229,9 +274,14 @@ services:
 # down` deletes it. Production keeps uploads in the bucket and everything else here.
 volumes:
   data:
+  # The Hub terminal's home folder: its rules, the reports in outputs/, and the scratch folder. Kept
+  # by `down` in production; the dev `down` deletes it.
+  terminal-home:
 
 # Shared by every app and the tunnel. The recipes create it; no `down` deletes it.
 networks:
+  # Between Open WebUI and the Hub terminal only.
+  terminal:
   edge:
     external: true
     name: ${STACK_NAME}-edge

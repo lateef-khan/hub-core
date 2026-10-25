@@ -19,6 +19,8 @@ struct State {
     members: Vec<(String, String)>,
     models: BTreeMap<String, Value>,
     connections: Vec<Value>,
+    /// `None` until a connection is saved, as Open WebUI v0.12.3 answers null before that.
+    terminals: Option<Vec<Value>>,
     tools: BTreeMap<String, Value>,
     functions: BTreeMap<String, Value>,
     /// A POST to a path that starts with this answers 500.
@@ -123,6 +125,30 @@ impl FakeOpenWebUi {
 
     pub fn connections(&self) -> Vec<Value> {
         self.state.lock().unwrap().connections.clone()
+    }
+
+    /// Saves a terminal connection the way a person does in the admin settings.
+    pub fn add_terminal(&self, connection: Value) {
+        self.state
+            .lock()
+            .unwrap()
+            .terminals
+            .get_or_insert_with(Vec::new)
+            .push(connection);
+    }
+
+    /// Replaces the saved terminal connections, as a person editing them does.
+    pub fn replace_terminals(&self, connections: Vec<Value>) {
+        self.state.lock().unwrap().terminals = Some(connections);
+    }
+
+    pub fn terminals(&self) -> Vec<Value> {
+        self.state
+            .lock()
+            .unwrap()
+            .terminals
+            .clone()
+            .unwrap_or_default()
     }
 
     pub fn groups(&self) -> Vec<Value> {
@@ -340,6 +366,17 @@ impl Respond for FakeOpenWebUi {
             }
             ("POST", ["api", "v1", "models", "create"])
             | ("POST", ["api", "v1", "models", "model", "update"]) => {
+                // routers/models.py: a model's terminal must be one the user may use.
+                if let Some(terminal) = body["meta"]["terminalId"].as_str()
+                    && !state.terminals.iter().flatten().any(|connection| {
+                        connection["id"] == terminal && connection["enabled"] != false
+                    })
+                {
+                    return reply(
+                        400,
+                        json!({"detail": "The referenced terminal is missing or inaccessible."}),
+                    );
+                }
                 let id = body["id"].as_str().unwrap_or_default().to_owned();
                 state.models.insert(id, body.clone());
                 reply(200, body)
@@ -434,6 +471,40 @@ impl Respond for FakeOpenWebUi {
                     .as_array()
                     .cloned()
                     .unwrap_or_default();
+                reply(200, body)
+            }
+
+            ("GET", ["api", "v1", "configs", "terminal_servers"]) => {
+                reply(200, json!({"TERMINAL_SERVER_CONNECTIONS": state.terminals}))
+            }
+            // routers/configs.py saves each connection with `model_dump` of a pydantic model, so
+            // the fields it has a default for come back filled.
+            ("POST", ["api", "v1", "configs", "terminal_servers"]) => {
+                let saved: Vec<Value> = body["TERMINAL_SERVER_CONNECTIONS"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|mut connection| {
+                        let fields = connection.as_object_mut().unwrap();
+                        for (name, default) in [
+                            ("id", json!("")),
+                            ("name", json!("")),
+                            ("enabled", json!(true)),
+                            ("path", json!("/openapi.json")),
+                            ("key", json!("")),
+                            ("auth_type", json!("bearer")),
+                            ("forward_cookies", json!(false)),
+                            ("config", Value::Null),
+                            ("server_type", Value::Null),
+                            ("policy_id", Value::Null),
+                        ] {
+                            fields.entry(name).or_insert(default);
+                        }
+                        connection
+                    })
+                    .collect();
+                state.terminals = Some(saved);
                 reply(200, body)
             }
 

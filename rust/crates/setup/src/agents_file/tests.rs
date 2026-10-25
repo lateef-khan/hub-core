@@ -92,3 +92,20 @@ fn an_agent_with_no_group_is_refused() {
 
     assert!(matches!(error, AgentsFileError::NoGroups { agent } if agent == "staff"));
 }
+
+#[test]
+fn an_agent_has_no_terminal_unless_the_file_says_so() {
+    let file = AgentsFile::parse(&format!(
+        "{FILE}  admin:
+    model: admin
+    name: Admin
+    prompt: prompts/admin.md
+    groups: [AI-Admin]
+    terminal: true
+"
+    ))
+    .unwrap();
+
+    assert!(file.agents["admin"].terminal);
+    assert!(!file.agents["guest"].terminal);
+}

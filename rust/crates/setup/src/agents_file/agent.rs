@@ -26,4 +26,8 @@ pub struct Agent {
     /// model has. Blank leaves Open WebUI's limit.
     #[serde(default)]
     pub compact_token_threshold: Option<u64>,
+    /// Gives the agent the Hub terminal (Open Terminal), where it makes Excel files and charts with
+    /// Python. Only the groups of the agents that have it may use the terminal.
+    #[serde(default)]
+    pub terminal: bool,
 }

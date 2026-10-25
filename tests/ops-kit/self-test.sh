@@ -94,7 +94,7 @@ step "just secrets init dev and prod, then tidy"
 just secrets init dev >/dev/null
 just secrets init prod >/dev/null
 for env in dev prod; do
-    for key in CHATWOOT_SECRET_KEY_BASE ERPNEXT_ENCRYPTION_KEY Auth__Erp__ClientSecret; do
+    for key in CHATWOOT_SECRET_KEY_BASE ERPNEXT_ENCRYPTION_KEY Auth__Erp__ClientSecret OPENWEBUI_TERMINAL_API_KEY; do
         grep -qE "^$key=.+" "secrets/$env.env" || fail "init $env did not generate $key"
     done
     [ "$(stat -c %a "secrets/$env.env")" = 600 ] || fail "secrets/$env.env is not mode 600"
@@ -132,7 +132,7 @@ for app in postgres chatwoot erpnext; do
     printf '\n# The self-test.\n_compose-check:\n    {{dev}} config --quiet\n    {{prod}} config --quiet\n' >> "$app/justfile"
 done
 # Open WebUI's setup service waits for a profile and is checked too, and so is what `_up` starts.
-printf '\n# The self-test.\n_compose-check:\n    {{dev}} --profile setup config --quiet\n    {{prod}} --profile setup config --quiet\n' >> open-webui/justfile
+printf '\n# The self-test.\n_compose-check:\n    {{dev}} --profile setup --profile terminal config --quiet\n    {{prod}} --profile setup --profile terminal config --quiet\n' >> open-webui/justfile
 printf '\n_compose-base:\n    {{dev}} config --quiet open-webui hub-agents\n    {{prod}} config --quiet open-webui hub-agents\n' >> open-webui/justfile
 for app in cloudflared api; do
     printf '\n# The self-test.\n_compose-check:\n    {{compose}} config --quiet\n' >> "$app/justfile"
@@ -156,6 +156,30 @@ for env in dev prod; do
     done
 done
 just open-webui _compose-check || fail "docker compose config for open-webui with every key"
+# The Hub terminal is off until it is turned on and has a key. `_services` lists what compose starts.
+printf '\n_services:\n    {{prod}} config --services | sort | tr %s " "\n' "'\\n'" >> open-webui/justfile
+[ "$(just open-webui _services)" = "hub-agents open-webui " ] || fail "the services with the terminal off: $(just open-webui _services)"
+hub/secrets/set.sh prod OPENWEBUI_TERMINAL_ENABLED true
+hub/secrets/set.sh prod OPENWEBUI_TERMINAL_API_KEY ""
+[ "$(just open-webui _services)" = "hub-agents open-webui " ] || fail "the terminal is on without a key: $(just open-webui _services)"
+hub/secrets/set.sh prod OPENWEBUI_TERMINAL_API_KEY terminal-sample-key
+[ "$(just open-webui _services)" = "hub-agents open-terminal open-webui " ] || fail "the services with the terminal on: $(just open-webui _services)"
+hub/secrets/set.sh prod OPENWEBUI_TERMINAL_ENABLED ""
+[ "$(just open-webui _services)" = "hub-agents open-webui " ] || fail "the terminal is on with the switch off: $(just open-webui _services)"
+hub/secrets/set.sh prod OPENWEBUI_TERMINAL_ENABLED true
+# Nothing of the company reaches the terminal: its one volume is its own home folder, it is on a
+# network with Open WebUI alone, its logs are capped like the other services', and Open WebUI gets
+# the terminal's key only through setup (which writes it into the connection).
+printf '\n_terminal:\n    {{prod}} --profile setup config --format json | jq -c %s\n' \
+    "'.services.\"open-terminal\" | {image, volumes: [.volumes[] | [.type, .source, .target]], networks: (.networks | keys), logging: .logging.options, cap_add, key: .environment.OPEN_TERMINAL_API_KEY}'" >> open-webui/justfile
+expected='{"image":"ghcr.io/lateef-khan/hub-terminal:0.0.1","volumes":[["volume","terminal-home","/home/user"]],"networks":["terminal"],"logging":{"max-file":"3","max-size":"10m"},"cap_add":["NET_ADMIN"],"key":"terminal-sample-key"}'
+[ "$(just open-webui _terminal)" = "$expected" ] || fail "the terminal's compose settings: $(just open-webui _terminal)"
+printf '\n_terminal-links:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
+    "'[(.services.\"open-webui\".networks | keys | join(\",\")), .services.setup.environment.OPENWEBUI_SETUP_TERMINAL_KEY, .services.setup.environment.OPENWEBUI_SETUP_TERMINAL_URL] | join(\" \")'" >> open-webui/justfile
+[ "$(just open-webui _terminal-links)" = "db,default,edge,terminal terminal-sample-key http://open-terminal:8000" ] \
+    || fail "how Open WebUI and setup reach the terminal: $(just open-webui _terminal-links)"
+hub/secrets/set.sh prod OPENWEBUI_TERMINAL_ENABLED ""
+hub/secrets/set.sh prod OPENWEBUI_TERMINAL_API_KEY ""
 # The hub program gets its keys under their own names. In dev, the local Chatwoot is reached on the
 # shared network, and desk reaches ERPNext at the internal address when one is set.
 printf '\n_programs:\n    {{dev}} config --format json | jq -r %s\n' \

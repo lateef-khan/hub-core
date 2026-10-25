@@ -508,3 +508,155 @@ async fn an_agent_can_set_the_chat_length_at_which_open_webui_summarizes() {
         60000
     );
 }
+
+async fn terminal_with_key() -> World {
+    let mut world = World::with_agents(&support::agents_with_terminal()).await;
+    world.set_terminal_key("terminal-key");
+    world
+}
+
+#[tokio::test]
+async fn the_admin_agents_terminal_is_a_connection_only_its_groups_may_use() {
+    let world = terminal_with_key().await;
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let terminals = world.fake.terminals();
+    assert_eq!(terminals.len(), 1);
+    let terminal = &terminals[0];
+    assert_eq!(terminal["id"], "hub-terminal");
+    assert_eq!(terminal["url"], "http://open-terminal:8000");
+    assert_eq!(terminal["key"], "terminal-key");
+    assert_eq!(terminal["auth_type"], "bearer");
+    assert_eq!(terminal["enabled"], true);
+    // Open WebUI v0.12.3 (has_connection_access) reads `config.access_grants`.
+    let grants = terminal["config"]["access_grants"].as_array().unwrap();
+    assert_eq!(
+        grants,
+        &[json!({
+            "principal_type": "group", "principal_id": id_of(&world, "AI-Admin"), "permission": "read"
+        })]
+    );
+}
+
+#[tokio::test]
+async fn only_the_agent_that_has_the_terminal_opens_it() {
+    let world = terminal_with_key().await;
+
+    world.run().await;
+
+    assert_eq!(
+        world.fake.model("admin").unwrap()["meta"]["terminalId"],
+        "hub-terminal"
+    );
+    for other in ["guest", "phone", "staff"] {
+        assert_eq!(
+            world.fake.model(other).unwrap()["meta"].get("terminalId"),
+            None,
+            "{other}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_second_run_with_a_terminal_changes_nothing() {
+    let world = terminal_with_key().await;
+    world.run().await;
+    let after_first = world.requests().await;
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let after_second = world.requests().await;
+    assert_eq!(
+        writes(&after_second[after_first.len()..]),
+        Vec::<&(String, String)>::new()
+    );
+}
+
+#[tokio::test]
+async fn no_agent_with_a_terminal_means_no_connection_and_no_write_to_the_terminal_settings() {
+    let mut world = World::new().await;
+    world.set_terminal_key("terminal-key");
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert!(world.fake.terminals().is_empty());
+    assert!(
+        !world
+            .requests()
+            .await
+            .iter()
+            .any(|(method, path)| method == "POST" && path.ends_with("/configs/terminal_servers"))
+    );
+}
+
+#[tokio::test]
+async fn taking_the_terminal_out_of_agents_yaml_removes_the_connection_and_the_agents_terminal() {
+    let mut world = terminal_with_key().await;
+    world.run().await;
+
+    world.reload_agents(&support::agents_with_terminal().replace("    terminal: true\n", ""));
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert!(world.fake.terminals().is_empty());
+    assert_eq!(
+        world.fake.model("admin").unwrap()["meta"].get("terminalId"),
+        None
+    );
+}
+
+#[tokio::test]
+async fn a_terminal_the_company_added_by_hand_is_kept() {
+    let mut world = terminal_with_key().await;
+    world.fake.add_terminal(json!({
+        "id": "company-terminal", "name": "Company", "url": "http://elsewhere:8000",
+        "key": "theirs", "config": {"access_grants": []}
+    }));
+
+    world.run().await;
+    let ids = |world: &World| names(&world.fake.terminals(), "id");
+    assert_eq!(ids(&world), ["company-terminal", "hub-terminal"]);
+
+    world.reload_agents(&support::agents_with_terminal().replace("    terminal: true\n", ""));
+    world.run().await;
+    assert_eq!(ids(&world), ["company-terminal"]);
+}
+
+#[tokio::test]
+async fn an_agent_with_a_terminal_and_no_key_is_reported_and_keeps_the_terminal_it_has() {
+    let world = World::with_agents(&support::agents_with_terminal()).await;
+
+    let report = world.run().await;
+
+    assert_eq!(report.failures.len(), 1, "{:?}", report.failures);
+    assert!(
+        report.failures[0].contains("OPENWEBUI_TERMINAL_API_KEY"),
+        "{:?}",
+        report.failures
+    );
+    assert!(world.fake.terminals().is_empty());
+    // The agent is still made: the key can come later.
+    assert!(world.fake.model("admin").is_some());
+}
+
+#[tokio::test]
+async fn the_connection_keeps_what_open_webui_added_and_the_key_is_updated() {
+    let mut world = terminal_with_key().await;
+    world.run().await;
+    let mut saved = world.fake.terminals();
+    saved[0]["config"]["chat_uploads"] = json!("filesystem");
+    saved[0]["forward_cookies"] = json!(true);
+    world.fake.replace_terminals(saved);
+
+    world.set_terminal_key("new-key");
+    world.run().await;
+
+    let terminal = &world.fake.terminals()[0];
+    assert_eq!(terminal["key"], "new-key");
+    assert_eq!(terminal["config"]["chat_uploads"], "filesystem");
+    assert_eq!(terminal["forward_cookies"], true);
+}

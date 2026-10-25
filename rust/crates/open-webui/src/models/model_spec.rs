@@ -1,4 +1,4 @@
-use super::ModelCapabilities;
+use super::{ModelCapabilities, ModelTerminal};
 
 /// A model record as setup wants it. Fields not named here are left as they are on an update.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -23,4 +23,6 @@ pub struct ModelSpec {
     /// The chat length, in tokens, at which Open WebUI summarizes the chat. `None` leaves it as
     /// it is.
     pub compact_token_threshold: Option<u64>,
+    /// The terminal Open WebUI picks for a chat with the model.
+    pub terminal: ModelTerminal,
 }

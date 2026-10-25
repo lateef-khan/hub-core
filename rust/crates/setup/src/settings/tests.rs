@@ -47,3 +47,26 @@ fn a_missing_required_setting_is_named() {
         Ok(())
     });
 }
+
+#[test]
+fn the_terminal_is_set_up_only_when_its_key_is_set() {
+    Jail::expect_with(|jail| {
+        set_required(jail);
+        assert!(Settings::load().unwrap().terminal().is_none());
+
+        jail.set_env("OPENWEBUI_SETUP_TERMINAL_KEY", "");
+        assert!(Settings::load().unwrap().terminal().is_none());
+
+        jail.set_env("OPENWEBUI_SETUP_TERMINAL_KEY", "terminal-key");
+        let terminal = Settings::load().unwrap().terminal().unwrap();
+        assert_eq!(terminal.url, "http://open-terminal:8000");
+
+        jail.set_env(
+            "OPENWEBUI_SETUP_TERMINAL_URL",
+            "http://terminal.internal:9000",
+        );
+        let terminal = Settings::load().unwrap().terminal().unwrap();
+        assert_eq!(terminal.url, "http://terminal.internal:9000");
+        Ok(())
+    });
+}

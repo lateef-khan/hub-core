@@ -50,10 +50,18 @@ async fn run() -> Result<bool, Box<dyn std::error::Error>> {
         secrets.insert(name.to_owned(), SecretString::from(value));
     }
 
+    let terminal = settings.terminal();
     let client = OpenWebUiClient::new(settings.url, settings.token);
-    let report = Apply::new(&client, &file, &python, logo.as_ref(), &secrets)
-        .run()
-        .await;
+    let report = Apply::new(
+        &client,
+        &file,
+        &python,
+        logo.as_ref(),
+        terminal.as_ref(),
+        &secrets,
+    )
+    .run()
+    .await;
 
     for (name, key) in &report.keys {
         println!("{name}={}", key.expose_secret());

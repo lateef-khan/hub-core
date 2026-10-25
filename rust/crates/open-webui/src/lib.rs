@@ -32,6 +32,7 @@ mod model_records;
 pub mod models;
 mod open_web_ui_client;
 mod socket;
+mod terminal_servers;
 mod tool_servers;
 mod users;
 
@@ -44,5 +45,6 @@ pub use functions::Functions;
 pub use groups::Groups;
 pub use model_records::Models;
 pub use open_web_ui_client::OpenWebUiClient;
+pub use terminal_servers::TerminalServers;
 pub use tool_servers::ToolServers;
 pub use users::Users;

@@ -2,7 +2,7 @@
 # Proves the open-webui app is up. Every check runs curl inside the Open WebUI container, because
 # in production no service has a port on the host. The hub program says what each of its features is
 # doing (/health): a running one is checked below, one that is off (a setting is missing) is named
-# and skipped, and one that cannot start is a failure.
+# and skipped, and one that cannot start is a failure. The Hub terminal is checked the same way.
 #
 #   CHECK_API_KEY=<open webui administrator api key> hub/open-webui/check.sh <docker compose command>
 #
@@ -104,6 +104,17 @@ if is_running hub-agents; then
         status="$(status_of POST "$public/$route")"
         if [ "$status" = 404 ]; then pass "the public port does not answer /$route"; else miss "the public port answered $status to /$route, expected 404"; fi
     done
+fi
+
+# The Hub terminal, when it is on: it answers /health, and refuses a call that has no key.
+if is_running open-terminal; then
+    terminal=http://open-terminal:8000
+    status="$(status_of GET "$terminal/health")"
+    if [ "$status" = 200 ]; then pass "the Hub terminal answers /health"; else miss "the Hub terminal /health answered $status"; fi
+    status="$(status_of GET "$terminal/files/cwd")"
+    if [ "$status" = 401 ] || [ "$status" = 403 ]; then pass "the Hub terminal refuses a call with no key ($status)"; else miss "the Hub terminal answered $status to a call with no key, expected 401"; fi
+else
+    echo "OFF: the Hub terminal (OPENWEBUI_TERMINAL_ENABLED is not true, or OPENWEBUI_TERMINAL_API_KEY is not set)"
 fi
 
 exit "$failed"

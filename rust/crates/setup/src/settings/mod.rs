@@ -7,6 +7,8 @@ use hub_settings::SettingsError;
 use serde::Deserialize;
 use url::Url;
 
+use crate::terminal::Terminal;
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
     /// Open WebUI's address.
@@ -23,6 +25,13 @@ pub struct Settings {
     /// The brand logo, which becomes the picture of every agent. Blank means no picture.
     #[serde(default)]
     logo: Option<PathBuf>,
+    /// The Hub terminal's address, as Open WebUI reaches it. Blank means the compose service's.
+    #[serde(default)]
+    terminal_url: Option<Url>,
+    /// The key Open WebUI signs in to the Hub terminal with. Blank means the terminal is not set
+    /// up, and an agent with `terminal: true` is reported.
+    #[serde(default)]
+    terminal_key: Option<SecretString>,
 }
 
 impl Settings {
@@ -34,6 +43,17 @@ impl Settings {
         self.logo
             .as_ref()
             .filter(|path| !path.as_os_str().is_empty())
+    }
+
+    pub fn terminal(&self) -> Option<Terminal> {
+        let key = self.terminal_key.clone()?;
+        Some(Terminal {
+            url: self.terminal_url.as_ref().map_or_else(
+                || Terminal::DEFAULT_URL.to_owned(),
+                |url| url.as_str().trim_end_matches('/').to_owned(),
+            ),
+            key,
+        })
     }
 
     pub fn company_tools(&self) -> Option<&PathBuf> {

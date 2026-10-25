@@ -1,0 +1,8 @@
+# The base packages of the Hub terminal: what the admin agent needs to make Excel files and chart
+# reports. Pin each one with ==. Then rebuild requirements.txt (the whole tree, pinned):
+#   uv pip compile --python-version 3.12 --python-platform x86_64-manylinux_2_28 requirements.in -o requirements.txt
+pandas==2.3.3
+numpy==2.3.4
+openpyxl==3.1.5
+XlsxWriter==3.2.9
+matplotlib==3.10.7

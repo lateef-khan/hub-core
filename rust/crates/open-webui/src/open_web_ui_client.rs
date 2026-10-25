@@ -12,7 +12,8 @@ use url::Url;
 
 use crate::socket::Socket;
 use crate::{
-    AdminSettings, Auths, Chats, Completions, Error, Functions, Groups, Models, ToolServers, Users,
+    AdminSettings, Auths, Chats, Completions, Error, Functions, Groups, Models, TerminalServers,
+    ToolServers, Users,
 };
 
 /// The client for one Open WebUI server. Cloning is cheap and shares the connections and the
@@ -86,6 +87,10 @@ impl OpenWebUiClient {
 
     pub fn tool_servers(&self) -> ToolServers<'_> {
         ToolServers::new(self)
+    }
+
+    pub fn terminal_servers(&self) -> TerminalServers<'_> {
+        TerminalServers::new(self)
     }
 
     pub fn functions(&self) -> Functions<'_> {
