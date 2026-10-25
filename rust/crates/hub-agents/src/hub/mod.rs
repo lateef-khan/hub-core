@@ -51,6 +51,7 @@ impl Hub {
         };
         features::kb(&mut wiring, ctx);
         features::desk(&mut wiring, ctx);
+        features::calls(&mut wiring, ctx);
         Self {
             public: wiring.public,
             private: wiring.private,

@@ -1,6 +1,6 @@
 //! The program's settings, read from the environment.
 //!
-//! `OPENWEBUI_CALLS_*` belong to this program. `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`,
+//! `OPENWEBUI_CALLS_*` belong to this feature. `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`,
 //! `CHATWOOT_ADMIN_TOKEN` and `CHATWOOT_BOT_TOKEN`, and `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`,
 //! `GOTO_PERSONAL_ACCESS_TOKEN` and `GOTO_ACCOUNT_KEY`, are shared names.
 
@@ -65,8 +65,6 @@ pub struct Settings {
     /// The zone every note's time is shown in, an IANA name such as `America/Chicago`.
     #[serde(default, deserialize_with = "blank_as_none")]
     pub time_zone: Option<Tz>,
-    #[serde(default = "default_port")]
-    pub port: u16,
 }
 
 fn default_catch_up_every() -> Duration {
@@ -75,10 +73,6 @@ fn default_catch_up_every() -> Duration {
 
 fn default_catch_up_window() -> Duration {
     CallLogOptions::default().catch_up_window
-}
-
-fn default_port() -> u16 {
-    8793
 }
 
 impl Settings {

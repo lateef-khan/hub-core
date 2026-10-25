@@ -70,7 +70,7 @@ fn health_lists_features_with_no_settings_as_off() {
 
 #[test]
 fn a_feature_kept_off_is_named_and_does_not_degrade_the_status() {
-    with_env(&[("OPENWEBUI_HUB_OFF", "kb,desk")], || async {
+    with_env(&[("OPENWEBUI_HUB_OFF", "kb,desk,calls")], || async {
         let (hub, _ctx) = start_hub();
 
         let (_, body) = get(&hub.private(), "/health").await;
@@ -94,8 +94,8 @@ fn kb_request() -> Request<Body> {
         .unwrap()
 }
 
-#[test]
-fn the_private_port_serves_the_kb_route_and_the_public_port_does_not() {
+/// A knowledge base file in a folder that lives as long as the returned guard.
+fn kb_file() -> (tempfile::TempDir, String) {
     let folder = tempfile::tempdir().unwrap();
     let config = folder.path().join("kb.yaml");
     std::fs::write(
@@ -107,8 +107,15 @@ fields: { body: body, source: source.title, locator: source.locator }
 ",
     )
     .unwrap();
+    let path = config.to_str().unwrap().to_owned();
+    (folder, path)
+}
+
+#[test]
+fn the_private_port_serves_the_kb_route_and_the_public_port_does_not() {
+    let (_folder, config) = kb_file();
     let vars = [
-        ("OPENWEBUI_KB_CONFIG", config.to_str().unwrap()),
+        ("OPENWEBUI_KB_CONFIG", config.as_str()),
         ("QDRANT_API_KEY", "q"),
         ("OPENAI_API_KEY", "o"),
     ];
@@ -124,6 +131,29 @@ fields: { body: body, source: source.title, locator: source.locator }
 
         let (_, health) = get(&hub.private(), "/health").await;
         assert_eq!(health["features"]["kb"], json!({ "state": "running" }));
+    });
+}
+
+#[test]
+fn a_feature_with_missing_settings_is_off_and_the_others_answer() {
+    let (_folder, config) = kb_file();
+    let vars = [
+        ("OPENWEBUI_KB_CONFIG", config.as_str()),
+        ("QDRANT_API_KEY", "q"),
+        ("OPENAI_API_KEY", "o"),
+    ];
+    with_env(&vars, || async {
+        let (hub, _ctx) = start_hub();
+
+        let (status, _) = once_started(&hub.private(), kb_request).await;
+        assert_eq!(status, StatusCode::OK);
+
+        let (_, health) = get(&hub.private(), "/health").await;
+        assert_eq!(health["features"]["kb"]["state"], "running");
+        assert_eq!(
+            health["features"]["desk"],
+            json!({ "state": "off", "reason": "OPENWEBUI_DESK_ERP_URL is not set" })
+        );
     });
 }
 
@@ -170,5 +200,47 @@ fn the_public_port_serves_the_desk_sign_in_route_and_the_private_port_does_not()
 
         let (status, _) = support::send(&hub.private(), open()).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    });
+}
+
+const CALLS_ENV: [(&str, &str); 10] = [
+    ("OPENWEBUI_CALLS_PHONE_INBOX_ID", "2"),
+    ("OPENWEBUI_CALLS_WEBHOOK_SECRET", "a-long-secret"),
+    ("CHATWOOT_URL", "http://chatwoot.invalid"),
+    ("CHATWOOT_ACCOUNT_ID", "1"),
+    ("CHATWOOT_ADMIN_TOKEN", "admin"),
+    ("CHATWOOT_BOT_TOKEN", "bot"),
+    ("GOTO_CLIENT_ID", "id"),
+    ("GOTO_CLIENT_SECRET", "secret"),
+    ("GOTO_PERSONAL_ACCESS_TOKEN", "pat"),
+    ("GOTO_ACCOUNT_KEY", "123"),
+];
+
+fn goto_check(secret: &str) -> Request<Body> {
+    Request::options(format!("/calls/goto/webhook/{secret}"))
+        .body(Body::empty())
+        .unwrap()
+}
+
+#[test]
+fn the_public_port_serves_the_goto_webhook_and_the_private_port_does_not() {
+    with_env(&CALLS_ENV, || async {
+        let (hub, _ctx) = start_hub();
+
+        let mut right = StatusCode::NOT_FOUND;
+        for _ in 0..100 {
+            right = support::send(&hub.public(), goto_check("a-long-secret"))
+                .await
+                .0;
+            if right == StatusCode::OK {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(right, StatusCode::OK);
+        let (wrong, _) = support::send(&hub.public(), goto_check("another")).await;
+        assert_eq!(wrong, StatusCode::NOT_FOUND);
+        let (private, _) = support::send(&hub.private(), goto_check("a-long-secret")).await;
+        assert_eq!(private, StatusCode::NOT_FOUND);
     });
 }

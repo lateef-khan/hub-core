@@ -338,6 +338,7 @@ dependencies = [
  "chrono-tz",
  "figment",
  "goto",
+ "hub-host",
  "hub-settings",
  "humantime",
  "percent-encoding",
@@ -1225,6 +1226,7 @@ name = "hub-agents"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "calls",
  "clap",
  "desk",
  "figment",

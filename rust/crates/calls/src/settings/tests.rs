@@ -20,7 +20,6 @@ fn only_the_required_setting_leaves_the_rest_at_their_defaults() {
 
         assert_eq!(settings.phone_inbox_id, 1);
         assert!(!settings.enabled);
-        assert_eq!(settings.port, 8793);
         assert_eq!(options.catch_up_every, Duration::from_secs(600));
         assert_eq!(options.catch_up_window, Duration::from_secs(7200));
         assert_eq!(options.catch_up_from, None);
