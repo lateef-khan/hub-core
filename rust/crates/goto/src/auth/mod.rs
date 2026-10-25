@@ -1,3 +1,4 @@
+use secrecy::{ExposeSecret, SecretString};
 use std::time::{Duration, Instant};
 
 use reqwest::header::{CONTENT_TYPE, HeaderValue};
@@ -5,7 +6,7 @@ use serde::Deserialize;
 use tokio::sync::Mutex;
 use url::{Url, form_urlencoded};
 
-use crate::{Error, GoToCredentials, Secret};
+use crate::{Error, GoToCredentials};
 
 /// A token this close to its end is swapped again before it is used.
 const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
@@ -15,7 +16,7 @@ const DEFAULT_LIFETIME_SECONDS: u64 = 3600;
 
 #[derive(Debug, Clone)]
 struct AccessToken {
-    value: Secret,
+    value: SecretString,
     expires_at: Instant,
 }
 
@@ -31,8 +32,8 @@ struct TokenAnswer {
 pub(crate) struct Auth {
     endpoint: Url,
     client_id: String,
-    client_secret: Secret,
-    pat: Secret,
+    client_secret: SecretString,
+    pat: SecretString,
     http: reqwest::Client,
     kept: Mutex<Option<AccessToken>>,
 }
@@ -51,7 +52,7 @@ impl Auth {
 
     /// A token good for at least another minute. Callers that arrive during a swap wait for it
     /// and share its result, so the PAT is never swapped twice at once.
-    pub(crate) async fn token(&self) -> Result<Secret, Error> {
+    pub(crate) async fn token(&self) -> Result<SecretString, Error> {
         let mut kept = self.kept.lock().await;
         if let Some(token) = kept.as_ref()
             && token.expires_at > Instant::now() + EXPIRY_MARGIN
@@ -72,8 +73,11 @@ impl Auth {
     async fn swap(&self) -> Result<AccessToken, Error> {
         for (name, empty) in [
             ("client id", self.client_id.is_empty()),
-            ("client secret", self.client_secret.expose().is_empty()),
-            ("personal access token", self.pat.expose().is_empty()),
+            (
+                "client secret",
+                self.client_secret.expose_secret().is_empty(),
+            ),
+            ("personal access token", self.pat.expose_secret().is_empty()),
         ] {
             if empty {
                 return Err(Error::MissingCredential(name));
@@ -82,12 +86,12 @@ impl Auth {
 
         let body = form_urlencoded::Serializer::new(String::new())
             .append_pair("grant_type", "personal_access_token")
-            .append_pair("pat", self.pat.expose())
+            .append_pair("pat", self.pat.expose_secret())
             .finish();
         let response = self
             .http
             .post(self.endpoint.clone())
-            .basic_auth(&self.client_id, Some(self.client_secret.expose()))
+            .basic_auth(&self.client_id, Some(self.client_secret.expose_secret()))
             .header(
                 CONTENT_TYPE,
                 HeaderValue::from_static("application/x-www-form-urlencoded"),
@@ -111,7 +115,7 @@ impl Auth {
             .ok_or(Error::NoAccessToken)?;
         let lifetime = answer.expires_in.unwrap_or(DEFAULT_LIFETIME_SECONDS);
         Ok(AccessToken {
-            value: Secret::new(value),
+            value: SecretString::from(value),
             expires_at: Instant::now() + Duration::from_secs(lifetime),
         })
     }

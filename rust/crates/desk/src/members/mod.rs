@@ -4,9 +4,11 @@
 mod marker;
 mod utils;
 
-use chatwoot::models::{AccountRole, Agent, NewUser};
-use chatwoot::{ChatwootClient, Error, Secret};
-use serde_json::{Map, Value};
+use std::collections::BTreeMap;
+
+use chatwoot::models::{AccountRole, Agent, AttributeValue, NewUser};
+use chatwoot::{ChatwootClient, Error};
+use secrecy::SecretString;
 use url::Url;
 
 pub use marker::Marker;
@@ -42,7 +44,7 @@ impl Members {
             .create_user(&NewUser {
                 name: name.to_owned(),
                 email: email.to_owned(),
-                password: Secret::new(random_password()),
+                password: SecretString::from(random_password()),
             })
             .await?;
         Ok(user.id)
@@ -85,7 +87,7 @@ impl Members {
     pub async fn mark(
         &self,
         user_id: u64,
-        existing: Option<&Map<String, Value>>,
+        existing: Option<&BTreeMap<String, AttributeValue>>,
         marker: &Marker,
     ) -> Result<(), Error> {
         self.chatwoot

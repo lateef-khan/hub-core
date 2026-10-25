@@ -1,6 +1,7 @@
 // figment's Jail closure must return figment::Error, which is large.
 #![allow(clippy::result_large_err)]
 
+use secrecy::ExposeSecret;
 use std::time::Duration;
 
 use chrono_tz::America::Chicago;
@@ -127,24 +128,11 @@ fn the_channel_job_needs_the_public_address_the_secret_and_the_nickname() {
         let settings = Settings::load().unwrap();
         let (url, nickname) = settings.channel().unwrap();
 
-        assert_eq!(url.expose(), "https://hub.example.test/goto/webhook/probe");
-        assert_eq!(nickname, "probe-channel");
-        Ok(())
-    });
-}
-
-#[test]
-fn the_webhook_secret_shows_as_stars_in_the_debug_output() {
-    Jail::expect_with(|jail| {
-        jail.set_env("OPENWEBUI_CALLS_PHONE_INBOX_ID", "1");
-        jail.set_env("OPENWEBUI_CALLS_WEBHOOK_SECRET", "probe-secret");
-
-        let settings = Settings::load().unwrap();
-
         assert_eq!(
-            format!("{:?}", settings.webhook_secret),
-            "Some(Secret(***))"
+            url.expose_secret(),
+            "https://hub.example.test/goto/webhook/probe"
         );
+        assert_eq!(nickname, "probe-channel");
         Ok(())
     });
 }

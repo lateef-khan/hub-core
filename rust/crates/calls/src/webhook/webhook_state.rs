@@ -1,6 +1,5 @@
+use secrecy::SecretString;
 use std::sync::Arc;
-
-use goto::Secret;
 
 use crate::event_queue::EventQueue;
 
@@ -8,6 +7,6 @@ use crate::event_queue::EventQueue;
 /// events go.
 #[derive(Debug, Clone)]
 pub struct WebhookState {
-    pub secret: Option<Secret>,
+    pub secret: Option<SecretString>,
     pub queue: Arc<EventQueue>,
 }

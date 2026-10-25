@@ -2,7 +2,7 @@ mod support;
 
 use chrono::{DateTime, Utc};
 use goto::models::ReportSummary;
-use support::{ACCOUNT_KEY, client, fixture, json_reply, mount_token};
+use support::{ACCOUNT_KEY, client, fixture, fixture_json, json_reply, mount_token};
 use wiremock::matchers::{method, path, path_regex, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -161,4 +161,32 @@ async fn report_goto_does_not_have_yet_reads_as_none() {
         .unwrap();
 
     assert!(report.is_none());
+}
+
+#[tokio::test]
+async fn an_item_that_cannot_be_read_is_skipped_and_the_rest_of_the_page_kept() {
+    let server = MockServer::start().await;
+    mount_token(&server).await;
+    let mut page = fixture_json("report_summaries_page1");
+    page["items"][1]["conversationSpaceId"] = serde_json::json!(42);
+    Mock::given(method("GET"))
+        .and(path("/call-events-report/v1/report-summaries"))
+        .respond_with(json_reply(200, page.to_string()))
+        .mount(&server)
+        .await;
+
+    let page = client(&server)
+        .call_reports()
+        .summaries_page(at("2026-09-30T15:00:00Z"), at("2026-09-30T15:05:00Z"), None)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        page.calls,
+        [
+            summary("702e4d82-c7e6-30a0-90f0-ce7eaf8f9b4f", true),
+            summary("371a4e39-5919-3ff1-9ccd-12c647413bd7", true),
+        ]
+    );
+    assert_eq!(page.next_page_marker.as_deref(), Some("page-2"));
 }

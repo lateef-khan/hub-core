@@ -1,3 +1,4 @@
+use secrecy::SecretString;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -6,16 +7,17 @@ use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use calls::event_queue::EventQueue;
 use calls::webhook::{MAX_BODY_BYTES, WebhookState, router};
-use goto::Secret;
-use serde_json::{Value, json};
+use goto::models::{Notification, NotificationContent};
 use tower::ServiceExt;
+
+mod support;
 
 const WEBHOOK: &str = "/goto/webhook/probe";
 
 fn app(secret: &str) -> (Router, Arc<EventQueue>) {
     let queue = Arc::new(EventQueue::new(EventQueue::CAPACITY));
     let state = WebhookState {
-        secret: Some(Secret::new(secret)),
+        secret: Some(SecretString::from(secret)),
         queue: queue.clone(),
     };
     (router(state), queue)
@@ -125,20 +127,50 @@ async fn a_body_that_is_not_json_is_a_bad_request() {
 #[tokio::test]
 async fn a_good_post_is_answered_and_the_event_reaches_the_queue() {
     let (app, queue) = app("probe");
-    let event = json!({
-        "source": "call-events",
-        "type": "call-events",
-        "content": {"metadata": {"conversationSpaceId": "c-1"}}
-    });
+
+    let status = send(app, Method::POST, WEBHOOK, support::fixture("call_ringing")).await;
+
+    assert_eq!(status, StatusCode::OK);
+    let received: Notification = tokio::time::timeout(Duration::from_secs(5), queue.next())
+        .await
+        .unwrap();
+    match received.content {
+        NotificationContent::CallState(event) => assert_eq!(
+            event.metadata.conversation_space_id,
+            "8a484291-cc5e-31f1-afd2-c9f0eea271d2"
+        ),
+        other => panic!("expected a call-state event, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn json_that_is_no_notification_is_answered_ok() {
+    for body in ["[]", "null", r#"{"source":5,"type":"call-state"}"#] {
+        let (app, _queue) = app("probe");
+
+        assert_eq!(
+            send(app, Method::POST, WEBHOOK, body).await,
+            StatusCode::OK,
+            "{body}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_call_event_with_a_time_in_another_form_reaches_the_queue() {
+    let (app, queue) = app("probe");
+    let mut event: serde_json::Value =
+        serde_json::from_str(&support::fixture("call_ringing")).unwrap();
+    event["timestamp"] = serde_json::json!(1790236599);
 
     let status = send(app, Method::POST, WEBHOOK, event.to_string()).await;
 
     assert_eq!(status, StatusCode::OK);
-    let received: Value = tokio::time::timeout(Duration::from_secs(5), queue.next())
+    let received: Notification = tokio::time::timeout(Duration::from_secs(5), queue.next())
         .await
         .unwrap();
-    assert_eq!(
-        received["content"]["metadata"]["conversationSpaceId"],
-        "c-1"
-    );
+    assert!(matches!(
+        received.content,
+        NotificationContent::CallState(_)
+    ));
 }

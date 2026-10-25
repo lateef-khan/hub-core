@@ -1,12 +1,12 @@
 mod support;
 
+use secrecy::SecretString;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, Response, StatusCode, header};
-use chatwoot::Secret;
 use desk::settings::Settings;
 use desk::sign_in::SignIn;
 use desk::{LinkPerson, OpenGuard};
@@ -18,6 +18,7 @@ use wiremock::matchers::{body_string_contains, header as header_is, method, path
 use wiremock::{Mock, MockServer};
 
 const PUBLIC: &str = "https://desk.example.test";
+const ERP_PUBLIC: &str = "https://erp.example.test";
 const STATE: &str = "state-from-the-cookie";
 
 struct World {
@@ -32,12 +33,13 @@ async fn world() -> World {
     let chatwoot = MockServer::start().await;
     let settings = Settings {
         erp_url: Url::parse(&erp.uri()).unwrap(),
+        erp_public_url: Some(Url::parse(ERP_PUBLIC).unwrap()),
         client_id: "desk".into(),
-        client_secret: Secret::new("s3cret"),
+        client_secret: SecretString::from("s3cret"),
         role: ROLE.into(),
         public_url: Url::parse(PUBLIC).unwrap(),
         erp_api_key: "api-key".into(),
-        erp_api_secret: Secret::new("api-secret"),
+        erp_api_secret: SecretString::from("api-secret"),
         chat_inbox: Some(CHAT_INBOX),
         phone_inbox: Some(PHONE_INBOX),
         website_inbox: None,
@@ -147,6 +149,11 @@ async fn open_sends_the_browser_to_erpnext_with_a_state_it_also_keeps_in_a_cooki
 
     assert_eq!(response.status(), StatusCode::FOUND);
     let location = Url::parse(&header_of(&response, header::LOCATION)).unwrap();
+    // The browser goes to the public address; the token call below goes to the program's own.
+    assert_eq!(
+        location.origin().ascii_serialization(),
+        "https://erp.example.test"
+    );
     assert_eq!(
         location.path(),
         "/api/method/frappe.integrations.oauth2.authorize"

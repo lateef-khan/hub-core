@@ -1,7 +1,7 @@
 mod utils;
 
 use reqwest::Method;
-use serde_json::json;
+use serde::Serialize;
 
 use crate::client::Auth;
 use crate::models::{Agent, Inbox, InboxChanges, NewWebsiteInbox};
@@ -9,6 +9,12 @@ use crate::payload::Payload;
 use crate::{ChatwootClient, Error};
 
 pub use utils::office_hours;
+
+#[derive(Serialize)]
+struct NewMembers<'a> {
+    inbox_id: u64,
+    user_ids: &'a [u64],
+}
 
 /// Inboxes.
 #[derive(Debug, Clone, Copy)]
@@ -51,7 +57,10 @@ impl<'a> Inboxes<'a> {
                 Method::POST,
                 self.client.account_url("inbox_members"),
                 Auth::User,
-                &json!({ "inbox_id": id, "user_ids": user_ids }),
+                &NewMembers {
+                    inbox_id: id,
+                    user_ids,
+                },
             )
             .await?;
         Ok(members.payload)

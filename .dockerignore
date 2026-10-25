@@ -1,0 +1,16 @@
+# The hub-agents image (rust/Dockerfile) builds from the repository root. It needs only rust/ and the
+# template/hub folder of the ops kit, so the rest is not sent.
+.git
+.claude
+.github
+.ruff_cache
+.venv-polish
+desk-image
+docs
+erp-app
+src
+tests
+web
+rust/target
+secrets
+**/node_modules

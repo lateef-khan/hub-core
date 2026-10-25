@@ -11,7 +11,7 @@ mod utils;
 
 use chatwoot::models::NotificationSettings;
 use chatwoot::{ChatwootClient, Error};
-use serde_json::Value;
+use secrecy::ExposeSecret;
 use utils::audio_with::audio_with;
 
 const PUSH_FLAGS: [&str; 3] = [
@@ -20,10 +20,8 @@ const PUSH_FLAGS: [&str; 3] = [
     "push_conversation_assignment",
 ];
 
-/// The user setting that holds the kinds of conversation the dashboard plays a sound for.
-const AUDIO_SETTING: &str = "enable_audio_alerts";
-
-/// The user setting that marks a user the program has turned alerts on for.
+/// The user setting that marks a user the program has turned alerts on for. It is not a
+/// Chatwoot setting, so it lives in `extra`, which Chatwoot keeps as it is.
 const APPLIED_SETTING: &str = "hub_alerts_applied";
 
 #[derive(Debug, Clone)]
@@ -41,7 +39,7 @@ impl Alerts {
     /// Chatwoot gave no token.
     pub async fn turn_on(&self, user_id: u64) -> Result<bool, Error> {
         let token = self.chatwoot.platform().user_token(user_id).await?;
-        if token.access_token.expose().is_empty() {
+        if token.access_token.expose_secret().is_empty() {
             tracing::warn!(
                 user_id,
                 "Chatwoot gave no access token, so the alerts were not turned on"
@@ -51,7 +49,12 @@ impl Alerts {
         let user = self.chatwoot.acting_as(token.access_token);
 
         let mut settings = user.profile().get().await?.ui_settings;
-        if settings.get(APPLIED_SETTING).and_then(Value::as_bool) == Some(true) {
+        if settings
+            .extra
+            .get(APPLIED_SETTING)
+            .and_then(|applied| applied.as_bool())
+            == Some(true)
+        {
             return Ok(false);
         }
 
@@ -76,9 +79,9 @@ impl Alerts {
                 .await?;
         }
 
-        let audio = audio_with(settings.get(AUDIO_SETTING).and_then(Value::as_str));
-        settings.insert(AUDIO_SETTING.into(), Value::String(audio));
-        settings.insert(APPLIED_SETTING.into(), Value::Bool(true));
+        settings.enable_audio_alerts = Some(audio_with(settings.enable_audio_alerts.as_deref()));
+        // The one place a raw JSON value is kept: the program's own flag has no typed field.
+        settings.extra.insert(APPLIED_SETTING.into(), true.into());
         user.profile().update_ui_settings(&settings).await?;
 
         Ok(true)

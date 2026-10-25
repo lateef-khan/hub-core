@@ -4,3 +4,6 @@
 {%- if 'chatwoot' in apps %}
 CHATWOOT_DATABASE_URL	postgres://chatwoot:chatwoot@postgres:5432/chatwoot	pg_stat_statements pg_trgm pgcrypto vector
 {%- endif %}
+{%- if 'open-webui' in apps %}
+OPENWEBUI_DATABASE_URL	postgres://openwebui:openwebui@postgres:5432/openwebui
+{%- endif %}

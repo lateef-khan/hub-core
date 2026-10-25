@@ -1,13 +1,18 @@
+mod chat;
+mod chat_history;
+mod chat_message;
 mod utils;
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use reqwest::Method;
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
 
 use crate::models::{ChatRef, ChatSummary, SeedMessage};
 use crate::{Error, OpenWebUiClient};
+pub(crate) use chat::Chat;
+pub(crate) use chat_history::ChatHistory;
+pub(crate) use chat_message::ChatMessage;
 pub(crate) use utils::history::{Turn, append_turn};
 use utils::{history, idle::idle_chats};
 
@@ -28,6 +33,18 @@ struct Created {
 #[derive(Deserialize)]
 struct Titled {
     title: String,
+}
+
+/// A chat record as the chat calls answer it; only its `chat` object is used.
+#[derive(Deserialize)]
+struct ChatRecord {
+    chat: Option<Chat>,
+}
+
+/// The body that makes or saves a chat.
+#[derive(Serialize)]
+struct ChatBody<'a> {
+    chat: &'a Chat,
 }
 
 impl<'a> Chats<'a> {
@@ -51,7 +68,7 @@ impl<'a> Chats<'a> {
         let url = self.client.url(&["api", "v1", "chats", "new"]);
         let created: Created = self
             .client
-            .send(Method::POST, url, &json!({ "chat": chat }))
+            .send(Method::POST, url, &ChatBody { chat: &chat })
             .await?;
         Ok(ChatRef { id: created.id })
     }
@@ -90,18 +107,17 @@ impl<'a> Chats<'a> {
     }
 
     /// The chat as Open WebUI stores it (the `chat` object of the record).
-    pub(crate) async fn load(&self, id: &str) -> Result<Value, Error> {
-        let mut record: Value = self.client.get(self.chat_url(id)).await?;
-        match record["chat"].take() {
-            Value::Null => Err(Error::Unexpected("the chat record has no chat".into())),
-            chat => Ok(chat),
-        }
+    pub(crate) async fn load(&self, id: &str) -> Result<Chat, Error> {
+        let record: ChatRecord = self.client.get(self.chat_url(id)).await?;
+        record
+            .chat
+            .ok_or_else(|| Error::Unexpected("the chat record has no chat".into()))
     }
 
-    pub(crate) async fn save(&self, id: &str, chat: &Value) -> Result<(), Error> {
+    pub(crate) async fn save(&self, id: &str, chat: &Chat) -> Result<(), Error> {
         let url = self.chat_url(id);
         self.client
-            .send_unit(Method::POST, url, &json!({ "chat": chat }))
+            .send_unit(Method::POST, url, &ChatBody { chat })
             .await
     }
 

@@ -17,8 +17,7 @@ settings.
 | `sideband` | Program: serves a GPT-Live phone call, asks an Open WebUI model for every answer, and writes the call into Chatwoot |
 | `calls` | Program: copies each ended GoTo call into Chatwoot's Phone inbox as a private note, tells staff when a caller who asked for a person is on the phone, gives the conversation to whoever answers, and keeps GoTo's webhook channel alive |
 | `desk` | Program: signs staff in to Chatwoot with ERPNext, puts them in the account and the inboxes, turns hand-off alerts on, and takes out those who may no longer use Chatwoot |
-
-The other program (`setup`) is added when it is built.
+| `setup` | Program: makes Open WebUI match the company's `agents.yaml` (service accounts, groups, models, tool connections, Python tools) |
 
 ## glue settings
 
@@ -27,6 +26,7 @@ The other program (`setup`) is added when it is built.
 | `OPENWEBUI_GLUE_URL` | Open WebUI's address (required) |
 | `OPENWEBUI_GLUE_TOKEN` | API key of the Open WebUI account the program asks as (required) |
 | `OPENWEBUI_GLUE_MODEL` | The Open WebUI model that answers visitors (required) |
+| `OPENWEBUI_GLUE_WEBSITE_INBOX` | The id of the Chatwoot Web chat inbox (required); glue answers only that inbox and ignores the events of every other inbox the agent bot is in |
 | `OPENWEBUI_GLUE_HOURS_INBOX` | The Chatwoot inbox whose working hours are the office hours; without it the office is always open |
 | `OPENWEBUI_GLUE_CHAT_IDLE_MINUTES` | A chat idle for longer than this is deleted by the sweep, `60` by default |
 | `OPENWEBUI_GLUE_ANSWER_WAIT_SECONDS` | How long one answer may take before the visitor gets the "something went wrong" text, `120` by default |
@@ -135,6 +135,7 @@ they land in Chatwoot with a one-time sign-in link. Both routes are for the publ
 | Setting | Meaning |
 |---|---|
 | `OPENWEBUI_DESK_ERP_URL` | ERPNext's address (required) |
+| `OPENWEBUI_DESK_ERP_PUBLIC_URL` | The address a browser reaches ERPNext at, when `OPENWEBUI_DESK_ERP_URL` is one only the containers can reach; the sign-in page the browser is sent to uses it. Blank means the same address |
 | `OPENWEBUI_DESK_CLIENT_ID`, `OPENWEBUI_DESK_CLIENT_SECRET` | The ERPNext OAuth client staff sign in with: grant `Authorization Code`, scopes `all openid`, redirect `<public url>/desk/callback` (required) |
 | `OPENWEBUI_DESK_ROLE` | The ERPNext role that gives access to Chatwoot; the same role the sweep checks (required) |
 | `OPENWEBUI_DESK_PUBLIC_URL` | Where staff reach this program from outside, such as `https://desk.example.com`; the redirect URI is `<public url>/desk/callback` (required) |
@@ -151,6 +152,57 @@ link is two custom attributes on that user, `hub_erp_user` and `hub_desk_ready`;
 database. At start the program puts linked users in the inboxes and turns the hand-off alerts on
 for every member once. The sweep takes a linked user out of the account when their ERPNext user is
 off, missing, or no longer holds the role. Members the program did not link are left alone.
+
+## setup settings
+
+`setup` runs once, on demand, and is safe to run again: it finds every item by name and writes only
+what differs. An item that fails is logged and skipped; the exit status is then 1. Standard output
+holds only `OPENWEBUI_<ACCOUNT>_TOKEN=<key>` lines, one for each service account; everything else is
+on standard error. The service accounts go in a `Service accounts` group, the only group setup lets
+make API keys.
+
+| Setting | Meaning |
+|---|---|
+| `OPENWEBUI_SETUP_URL` | Open WebUI's address (required) |
+| `OPENWEBUI_SETUP_TOKEN` | An administrator's API key (required) |
+| `OPENWEBUI_SETUP_AGENTS` | Path of the company's `agents.yaml` (required); prompt files are named relative to its folder |
+| `OPENWEBUI_SETUP_HUB_DIR` | Hub Core's Open WebUI folder (required); `tools/*.py` are Python tools and `filters/*.py` are filters that apply to every model |
+| `OPENWEBUI_SETUP_COMPANY_TOOLS` | The company's own Python tools, `*.py`; blank means none |
+| `OPENWEBUI_SETUP_LOGO` | The brand logo, a PNG, JPEG, GIF or WebP file; it becomes the picture of every agent model and is updated when the file changes. An SVG, or any other type, stops the program (Open WebUI refuses SVG pictures and turns an invalid one into no picture). Blank leaves Open WebUI's default picture |
+
+A header of a server in `agents.yaml` names the environment variable that holds its value; a missing
+one stops the program.
+
+```yaml
+base_model: <provider model id>     # hidden record, granted to every group
+servers:
+  <id>: { url: <mcp url>, headers: { <Header>: <ENV_NAME> } }
+service_accounts: [glue, sideband]
+agents:
+  <agent>:
+    model: <id>
+    name: <shown name>
+    prompt: <file>
+    groups: [<role>]                # one Open WebUI group per role, named like it
+    tools: { <server>: [<tool>] }   # one connection <server>-<agent>, filtered to these tools
+    python_tools: [<id>]
+```
+
+## Telemetry settings (every program)
+
+Every program starts its logs, traces and metrics through `hub_settings::telemetry::Telemetry`. Logs
+go to the console. Traces and metrics go over OTLP/HTTP and are off unless the endpoint is set. These
+are the OpenTelemetry names, shared by every program (and by Open WebUI):
+
+| Setting | Meaning |
+|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send traces and metrics, such as Grafana Cloud's OTLP gateway (`https://otlp-gateway-<zone>.grafana.net/otlp`). Blank or missing turns them off |
+| `OTEL_BASIC_AUTH_USERNAME`, `OTEL_BASIC_AUTH_PASSWORD` | The sign-in, sent as an `Authorization: Basic` header; for Grafana Cloud the instance id and an access token. Open WebUI reads the same two names. The password is a secret; never logged |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Instead of the pair, a ready header such as `Authorization=Basic%20<base64>`; it wins over the pair |
+| `OTEL_SERVICE_NAME` | The service name in the traces; the program's name (`glue`, `kb`, ...) by default |
+
+Each program's HTTP server also records every request as a span and as the metrics
+`http_server_requests` and `http_server_request_duration_ms`.
 
 ## Build and test
 

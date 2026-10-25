@@ -3,12 +3,12 @@
 mod erp_error;
 mod erp_user;
 
+use secrecy::{ExposeSecret, SecretString};
 use std::time::Duration;
 
-use chatwoot::Secret;
 use reqwest::header::{AUTHORIZATION, HeaderValue};
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 pub use erp_error::ErpError;
@@ -19,8 +19,12 @@ pub struct ErpClient {
     http: reqwest::Client,
     base: Url,
     api_key: String,
-    api_secret: Secret,
+    api_secret: SecretString,
 }
+
+/// One ERPNext filter, `[field, operator, value]`, which serializes as a JSON array.
+#[derive(Serialize)]
+struct Filter<'a>(&'a str, &'a str, &'a str);
 
 #[derive(Deserialize)]
 struct Envelope<T> {
@@ -49,7 +53,7 @@ impl ErpClient {
     /// # Panics
     ///
     /// When the TLS backend cannot start, which no caller can recover from.
-    pub fn new(base: Url, api_key: String, api_secret: Secret) -> Self {
+    pub fn new(base: Url, api_key: String, api_secret: SecretString) -> Self {
         Self {
             http: reqwest::Client::builder()
                 .timeout(Duration::from_secs(30))
@@ -69,7 +73,7 @@ impl ErpClient {
         url.query_pairs_mut()
             .append_pair(
                 "filters",
-                &serde_json::json!([["email", "=", email]]).to_string(),
+                &serde_json::to_string(&[Filter("email", "=", email)])?,
             )
             .append_pair("fields", r#"["name"]"#);
         let found: Envelope<Vec<NameRow>> = self.get(url).await?;
@@ -98,7 +102,7 @@ impl ErpClient {
         let mut token = HeaderValue::from_str(&format!(
             "token {}:{}",
             self.api_key,
-            self.api_secret.expose()
+            self.api_secret.expose_secret()
         ))
         .expect("an API key and secret are header text");
         token.set_sensitive(true);

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::config::Config;
 
 use super::notices::{EMPTY, UNREACHABLE};
-use super::utils::{holds, link_id, read, render, required_terms};
+use super::utils::{holds, link_id, members, read, render, required_terms, text};
 use super::{Card, FacetFilter, Hit, SearchRequest, Store, StoreError};
 
 /// Answers a question with the cards that fit it.
@@ -96,11 +96,13 @@ impl<S: Store> Searcher<S> {
             return Ok(Vec::new());
         };
         let mut ids: Vec<&str> = Vec::new();
-        for id in best.payload[&links.field]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|id| id.as_str())
+        for id in best
+            .payload
+            .get(&links.field)
+            .map(members)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(text)
         {
             let shown_already = shown.iter().any(|card| card.id == id);
             if !shown_already && !ids.contains(&id) {
@@ -127,20 +129,22 @@ impl<S: Store> Searcher<S> {
 
     fn card(&self, hit: &Hit, linked: bool) -> Option<Card> {
         let fields = &self.config.fields;
-        let text = |path: &Option<String>| {
+        let field = |path: &Option<String>| {
             path.as_deref()
                 .and_then(|path| read(&hit.payload, path))
-                .and_then(|value| value.as_str())
+                .and_then(text)
                 .filter(|text| !text.is_empty())
         };
-        let body = read(&hit.payload, &fields.body)?.as_str()?.to_owned();
-        let citation = match (text(&fields.source), text(&fields.locator)) {
+        let body = text(read(&hit.payload, &fields.body)?)?.to_owned();
+        let citation = match (field(&fields.source), field(&fields.locator)) {
             (Some(source), Some(locator)) => Some(format!("{source}, {locator}")),
             (Some(one), None) | (None, Some(one)) => Some(one.to_owned()),
             (None, None) => None,
         };
-        let id = hit.payload["card_id"]
-            .as_str()
+        let id = hit
+            .payload
+            .get("card_id")
+            .and_then(text)
             .map_or_else(|| hit.id.clone(), str::to_owned);
         Some(Card {
             id,

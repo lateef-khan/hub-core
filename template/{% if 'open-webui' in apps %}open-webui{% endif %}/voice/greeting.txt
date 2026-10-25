@@ -1,0 +1,1 @@
+Greet the caller: thank them for calling and ask how you can help. Then pause and listen.

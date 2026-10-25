@@ -1,5 +1,8 @@
+use std::collections::BTreeMap;
+
 use serde::Serialize;
-use serde_json::{Map, Value};
+
+use super::AttributeValue;
 
 /// A contact to create.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -13,5 +16,5 @@ pub struct NewContact {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inbox_id: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub custom_attributes: Option<Map<String, Value>>,
+    pub custom_attributes: Option<BTreeMap<String, AttributeValue>>,
 }

@@ -1,14 +1,17 @@
 use std::collections::BTreeMap;
 
-use serde_json::{Map, Value};
+use chatwoot::models::AttributeValue;
 
 /// The contact fields worth saving: keys the account defines, with a value that is not blank.
 /// A key Chatwoot does not define would be refused or ignored; a blank one would wipe a value.
-pub fn kept_fields(given: &BTreeMap<String, String>, defined: &[String]) -> Map<String, Value> {
+pub fn kept_fields(
+    given: &BTreeMap<String, String>,
+    defined: &[String],
+) -> BTreeMap<String, AttributeValue> {
     given
         .iter()
         .filter(|(key, value)| defined.contains(key) && !value.trim().is_empty())
-        .map(|(key, value)| (key.clone(), Value::String(value.trim().to_owned())))
+        .map(|(key, value)| (key.clone(), AttributeValue::from(value.trim())))
         .collect()
 }
 
@@ -16,7 +19,7 @@ pub fn kept_fields(given: &BTreeMap<String, String>, defined: &[String]) -> Map<
 mod tests {
     use std::collections::BTreeMap;
 
-    use serde_json::json;
+    use chatwoot::models::AttributeValue;
 
     use super::kept_fields;
 
@@ -31,6 +34,9 @@ mod tests {
 
         let kept = kept_fields(&given, &defined);
 
-        assert_eq!(json!(kept), json!({ "probe_serial": "SN123" }));
+        assert_eq!(
+            kept,
+            BTreeMap::from([("probe_serial".to_owned(), AttributeValue::from("SN123"))])
+        );
     }
 }

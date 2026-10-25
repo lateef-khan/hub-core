@@ -1,10 +1,47 @@
 use std::collections::HashMap;
 
-use serde_json::Value;
+use serde::Deserialize;
+use serde_with::{DefaultOnError, VecSkipError, serde_as};
 
 /// The events that announce a call. The first is the live API's own, the second the realtime
 /// API's.
 const INCOMING: [&str; 2] = ["live.transport.incoming", "realtime.call.incoming"];
+
+/// A webhook event as OpenAI posts it.
+#[derive(Deserialize)]
+struct Event {
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    data: EventData,
+}
+
+/// A part in a shape the program does not know is read as missing, and an odd header is
+/// skipped, so the call is still answered.
+#[serde_as]
+#[derive(Default, Deserialize)]
+struct EventData {
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
+    call_id: Option<String>,
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
+    session_id: Option<String>,
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError<VecSkipError<_>>")]
+    sip_headers: Vec<SipHeader>,
+}
+
+#[serde_as]
+#[derive(Deserialize)]
+struct SipHeader {
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
+    name: Option<String>,
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
+    value: Option<String>,
+}
 
 /// A call that is ringing the program.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,25 +55,20 @@ impl Incoming {
     /// `{ type, data: { call_id | session_id, sip_headers: [{ name, value }] } }`. None for any
     /// other event, and for a body that is not JSON.
     pub fn read(body: &[u8]) -> Option<Self> {
-        let event: Value = serde_json::from_slice(body).ok()?;
-        if !INCOMING.contains(&event["type"].as_str()?) {
+        let event: Event = serde_json::from_slice(body).ok()?;
+        if !INCOMING.contains(&event.kind.as_str()) {
             return None;
         }
-        let data = &event["data"];
-        let call_id = data["call_id"]
-            .as_str()
-            .or_else(|| data["session_id"].as_str())?
-            .to_owned();
+        let call_id = event.data.call_id.or(event.data.session_id)?;
         let mut headers: HashMap<String, String> = HashMap::new();
-        for header in data["sip_headers"].as_array().into_iter().flatten() {
-            let (Some(name), Some(value)) = (header["name"].as_str(), header["value"].as_str())
-            else {
+        for header in event.data.sip_headers {
+            let (Some(name), Some(value)) = (header.name, header.value) else {
                 continue;
             };
             headers
                 .entry(name.to_ascii_lowercase())
                 .and_modify(|kept| *kept = format!("{kept}, {value}"))
-                .or_insert_with(|| value.to_owned());
+                .or_insert(value);
         }
         Some(Self { call_id, headers })
     }
@@ -123,6 +155,29 @@ mod tests {
 
         assert_eq!(incoming.from_user().as_deref(), Some("+12015550143"));
         assert_eq!(incoming.header("via"), Some("one, two"));
+    }
+
+    #[test]
+    fn null_sip_headers_still_ring() {
+        let incoming = Incoming::read(&event("realtime.call.incoming", json!(null))).unwrap();
+
+        assert_eq!(incoming.call_id, "call_abc");
+        assert_eq!(incoming.from_user(), None);
+    }
+
+    // The RFC 3261 From header next to a header whose value is not text, and one that is not a
+    // header at all.
+    #[test]
+    fn an_odd_header_is_skipped_and_the_others_are_read() {
+        let headers = json!([
+            { "name": "From", "value": "\"Alice\" <sip:+12015550142@atlanta.example.com>;tag=1928301774" },
+            { "name": "X-GoTo-Call-Id", "value": 9 },
+            "Via: one",
+        ]);
+        let incoming = Incoming::read(&event("realtime.call.incoming", headers)).unwrap();
+
+        assert_eq!(incoming.from_user().as_deref(), Some("+12015550142"));
+        assert_eq!(incoming.headers.len(), 1);
     }
 
     #[test]

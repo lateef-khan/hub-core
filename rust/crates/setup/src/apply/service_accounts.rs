@@ -1,0 +1,82 @@
+use open_webui::models::Group;
+
+use super::{Apply, Report};
+
+/// The group that lets the service accounts make API keys. Open WebUI lets a plain user make a key
+/// only with the `features.api_keys` permission, and giving it to every user would let all staff
+/// make keys.
+const GROUP: &str = "Service accounts";
+
+pub(super) async fn apply(apply: &Apply<'_>, report: &mut Report) {
+    let group = match key_group(apply).await {
+        Ok(group) => {
+            tracing::info!("group {GROUP} may make API keys");
+            Some(group)
+        }
+        Err(error) => {
+            report.failed(format!("group {GROUP}"), error);
+            None
+        }
+    };
+    for name in &apply.file.service_accounts {
+        let item = format!("service account {name}");
+        let key = async {
+            let user = apply.client.users().upsert_service_account(name).await?;
+            if let Some(group) = &group
+                && !user.group_ids.contains(&group.id)
+            {
+                apply
+                    .client
+                    .groups()
+                    .add_users(group, std::slice::from_ref(&user.id))
+                    .await?;
+            }
+            apply.client.auths().api_key(&user).await
+        }
+        .await;
+        match key {
+            Ok(key) => {
+                tracing::info!("{item} has its API key");
+                report.keys.push((key_name(name), key));
+            }
+            Err(error) => report.failed(item, error),
+        }
+    }
+}
+
+async fn key_group(apply: &Apply<'_>) -> Result<Group, open_webui::Error> {
+    let groups = apply.client.groups();
+    let group = groups.upsert(GROUP).await?;
+    if group.permissions.features.api_keys {
+        return Ok(group);
+    }
+    let mut permissions = group.permissions.clone();
+    permissions.features.api_keys = true;
+    groups.set_permissions(&group, &permissions).await
+}
+
+/// `glue` is `OPENWEBUI_GLUE_TOKEN`: the name the program of that name reads.
+fn key_name(account: &str) -> String {
+    let account: String = account
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_uppercase()
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("OPENWEBUI_{account}_TOKEN")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_key_is_named_after_the_account_for_the_program_that_reads_it() {
+        assert_eq!(key_name("glue"), "OPENWEBUI_GLUE_TOKEN");
+        assert_eq!(key_name("side-band"), "OPENWEBUI_SIDE_BAND_TOKEN");
+    }
+}

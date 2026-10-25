@@ -1,0 +1,41 @@
+# The Open WebUI agents: `just open-webui setup` makes Open WebUI match this file, and is safe to
+# run again. Each agent is one Open WebUI model with a system prompt, the groups that may use it,
+# and the tools it has.
+#
+# Every <role> in `groups` must be a role that ERPNext sends in the `roles` claim (hub_erp_roles
+# in the company app's hooks.py); one Open WebUI group is made for each, named like the role.
+
+# The model every agent is built on, as the provider names it. Its record is hidden and granted to
+# every group.
+base_model: REPLACE-WITH-THE-PROVIDER-MODEL-ID
+
+# The MCP servers the agents may call. The value of a header is the NAME of a key in
+# secrets/<env>.env, not the secret itself.
+servers:
+  kb:
+    url: http://kb:8791/mcp
+#  other:
+#    url: https://mcp.example.test/mcp
+#    headers: { X-Api-Key: OTHER_API_KEY }
+
+# Local accounts the programs sign in as. Each gets an API key, which setup writes into
+# secrets/<env>.env as OPENWEBUI_<NAME>_TOKEN. glue is the web chat and sideband the phone.
+service_accounts: [glue, sideband]
+
+agents:
+  guest:
+    model: guest                  # the model's id in Open WebUI
+    name: Guest                   # the name people see
+    prompt: prompts/guest.md      # relative to this file
+    groups: [REPLACE-WITH-A-ROLE]
+    tools:
+      kb: [search]                # one connection kb-guest, filtered to these tools
+    python_tools: [chatwoot_handoff]
+  phone:
+    model: phone
+    name: Phone
+    prompt: prompts/phone.md
+    groups: [REPLACE-WITH-A-ROLE]
+    tools:
+      kb: [search]
+    python_tools: [phone_call]

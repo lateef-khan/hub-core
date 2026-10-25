@@ -1,22 +1,39 @@
-use serde_json::Value;
+use serde::de::DeserializeOwned;
+use serde_json::error::Category;
 
-/// The value at `path`, when every step is an object that has it. GoTo leaves out any field it
-/// has nothing to say about.
-pub(crate) fn get<'a>(value: &'a Value, path: &[&str]) -> Option<&'a Value> {
-    path.iter()
-        .try_fold(value, |found, name| found.as_object()?.get(*name))
+use crate::Error;
+
+/// Reads GoTo's answer. JSON of the wrong shape, such as a field the SDK needs that is missing,
+/// is [`Error::Malformed`]; text that is not JSON at all is [`Error::Json`].
+pub(crate) fn parse<T: DeserializeOwned>(answer: &str) -> Result<T, Error> {
+    serde_json::from_str(answer).map_err(|error| match error.classify() {
+        Category::Data => Error::Malformed(error.to_string()),
+        _ => Error::Json(error),
+    })
 }
 
-/// The string at `path`.
-pub(crate) fn text<'a>(value: &'a Value, path: &[&str]) -> Option<&'a str> {
-    get(value, path)?.as_str()
-}
+#[cfg(test)]
+mod tests {
+    use serde::Deserialize;
 
-/// The items of the array called `name`; none when it is missing.
-pub(crate) fn items<'a>(value: &'a Value, name: &str) -> impl Iterator<Item = &'a Value> {
-    value
-        .get(name)
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
+    use super::*;
+
+    #[derive(Debug, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Probe {
+        #[allow(dead_code)] // only its presence is read
+        channel_id: String,
+    }
+
+    #[test]
+    fn json_without_a_needed_field_is_malformed() {
+        let error = parse::<Probe>(r#"{"channelNickname":"probe"}"#).unwrap_err();
+
+        assert!(matches!(error, Error::Malformed(message) if message.contains("channelId")));
+    }
+
+    #[test]
+    fn text_that_is_not_json_is_a_json_error() {
+        assert!(matches!(parse::<Probe>("not json"), Err(Error::Json(_))));
+    }
 }

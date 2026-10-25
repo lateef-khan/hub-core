@@ -1,10 +1,12 @@
+mod blind_transfer;
+
 use std::time::Duration;
 
 use reqwest::Method;
-use serde_json::json;
 
 use crate::client::Host;
 use crate::{Error, GoToClient};
+use blind_transfer::BlindTransfer;
 
 /// GoTo answers every transfer within a second; a caller waits in silence for the answer.
 const TRANSFER_TIMEOUT: Duration = Duration::from_secs(5);
@@ -34,7 +36,7 @@ impl<'a> WebCalls<'a> {
             .write(
                 Method::POST,
                 url,
-                Some(&json!({ "dialString": dial })),
+                Some(&BlindTransfer { dial_string: dial }),
                 Some(TRANSFER_TIMEOUT),
             )
             .await

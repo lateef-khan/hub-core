@@ -9,6 +9,7 @@ mod keys;
 use std::path::PathBuf;
 
 use hub_settings::SettingsError;
+use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 
 pub use keys::Keys;
@@ -21,7 +22,7 @@ pub struct Settings {
     #[serde(default = "default_port")]
     pub port: u16,
     /// When set, a caller must send it as a bearer token.
-    pub token: Option<String>,
+    pub token: Option<SecretString>,
     /// Host names the server answers to, separated by commas. The server only answers to
     /// loopback names until this is set, so a program in another container needs its own name
     /// here (`kb:8791`).
@@ -36,7 +37,9 @@ impl Settings {
     pub fn load() -> Result<Self, SettingsError> {
         let mut settings: Self = hub_settings::load("OPENWEBUI_KB_")?;
         // A blank value in an env file means "not set".
-        settings.token = settings.token.filter(|token| !token.is_empty());
+        settings.token = settings
+            .token
+            .filter(|token| !token.expose_secret().is_empty());
         settings.allowed_hosts = settings.allowed_hosts.filter(|hosts| !hosts.is_empty());
         Ok(settings)
     }

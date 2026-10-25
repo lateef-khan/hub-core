@@ -1,0 +1,45 @@
+# Production layer on top of compose.yaml. Use it through `just open-webui prod-*`, never alone.
+# Differences from local dev: the public address, the database URL and the S3 bucket are required
+# with no default (set them in secrets/prod.env), uploaded files go to the bucket, and no service has
+# a port on the host: the tunnel reaches them on the shared network.
+
+name: ${STACK_NAME:?run compose through the app's justfile}-open-webui-prod
+
+# Docker keeps each container's stdout in a file on the host. Without a cap it grows forever.
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  open-webui:
+    <<: *logging
+    environment:
+      WEBUI_URL: ${PUBLIC_URL:?OPENWEBUI_PUBLIC_URL must be set in secrets/prod.env}
+      DATABASE_URL: ${DATABASE_URL:?OPENWEBUI_DATABASE_URL must be set in secrets/prod.env}
+      # Uploaded files go to an S3 bucket (Backblaze B2), not the data volume. Open WebUI v0.12.3's
+      # names: STORAGE_PROVIDER and S3_* in backend/open_webui/config.py. The endpoint has https://.
+      STORAGE_PROVIDER: s3
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:?OPENWEBUI_S3_ENDPOINT_URL must be set in secrets/prod.env}
+      S3_REGION_NAME: ${S3_REGION_NAME:?OPENWEBUI_S3_REGION_NAME must be set in secrets/prod.env}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:?OPENWEBUI_S3_BUCKET_NAME must be set in secrets/prod.env}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?OPENWEBUI_S3_ACCESS_KEY_ID must be set in secrets/prod.env}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?OPENWEBUI_S3_SECRET_ACCESS_KEY must be set in secrets/prod.env}
+      # Backblaze B2 refuses the checksums boto3 adds by default.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    ports: !reset []
+  kb:
+    <<: *logging
+  glue:
+    <<: *logging
+  sideband:
+    <<: *logging
+  calls:
+    <<: *logging
+  desk:
+    <<: *logging
+  setup:
+    <<: *logging

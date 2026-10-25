@@ -8,6 +8,8 @@ use axum::http::{Request, StatusCode};
 use kb::config::Config;
 use kb::search::{Hit, SearchRequest, Searcher, Store, StoreError};
 use kb::server::{HttpOptions, router};
+use qdrant_client::Payload;
+use secrecy::SecretString;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
@@ -23,11 +25,13 @@ impl Store for OneCardStore {
     async fn search(&self, _request: &SearchRequest) -> Result<Vec<Hit>, StoreError> {
         Ok(vec![Hit {
             id: "1".into(),
-            payload: json!({
+            payload: Payload::try_from(json!({
                 "card_id": "x80-reset",
                 "body": "Hold Start for five seconds.",
                 "source": { "title": "Owner's manual", "locator": "p. 4" },
-            }),
+            }))
+            .unwrap()
+            .into(),
         }])
     }
 
@@ -108,7 +112,7 @@ async fn search_call_answers_with_the_cards_as_text() {
 #[tokio::test]
 async fn with_a_token_set_only_the_bearer_gets_in() {
     let options = HttpOptions {
-        token: Some("s3cret".into()),
+        token: Some(SecretString::from("s3cret")),
         ..HttpOptions::default()
     };
     let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });

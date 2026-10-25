@@ -1,0 +1,108 @@
+use super::body::grants;
+use crate::model_records::ModelRecord;
+use crate::models::{AccessGrant, ModelSpec};
+
+/// Whether the saved record already holds everything the spec names, so no write is needed.
+/// What the spec does not name (image, description, dates) does not count.
+pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
+    saved.name == spec.name
+        && saved.base_model_id == spec.base_model_id
+        && saved.is_active
+        && saved.meta.tool_ids == spec.tool_ids
+        && saved.meta.hidden == spec.hidden
+        && spec
+            .profile_image_url
+            .as_ref()
+            .is_none_or(|picture| saved.meta.profile_image_url.as_ref() == Some(picture))
+        && spec
+            .system_prompt
+            .as_ref()
+            .is_none_or(|prompt| saved.params.system.as_ref() == Some(prompt))
+        && AccessGrant::same_set(&saved.access_grants, &grants(spec))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    fn spec() -> ModelSpec {
+        ModelSpec {
+            id: "guest".into(),
+            name: "Guest".into(),
+            base_model_id: Some("base".into()),
+            system_prompt: Some("You are the public assistant.".into()),
+            tool_ids: vec!["server:mcp:dab-guest".into()],
+            read_group_ids: vec!["g1".into(), "g2".into()],
+            ..ModelSpec::default()
+        }
+    }
+
+    // A record as Open WebUI keeps it: the fields the spec names, plus dates, an owner and ids
+    // on the grants that the spec does not name.
+    fn saved() -> Value {
+        json!({
+            "id": "guest", "name": "Guest", "user_id": "u1", "base_model_id": "base",
+            "is_active": true, "updated_at": 1790000000, "created_at": 1790000000,
+            "meta": {"description": "Public agent", "toolIds": ["server:mcp:dab-guest"]},
+            "params": {"system": "You are the public assistant.", "temperature": 0.2},
+            "access_grants": [
+                {"id": "a2", "principal_type": "group", "principal_id": "g2", "permission": "read", "created_at": 1790000000},
+                {"id": "a1", "principal_type": "group", "principal_id": "g1", "permission": "read", "created_at": 1790000000},
+            ],
+        })
+    }
+
+    fn record(saved: Value) -> ModelRecord {
+        serde_json::from_value(saved).unwrap()
+    }
+
+    #[test]
+    fn a_record_with_everything_the_spec_names_is_current() {
+        assert!(is_current(&record(saved()), &spec()));
+    }
+
+    #[test]
+    fn another_tool_list_is_not_current() {
+        let mut saved = saved();
+        saved["meta"]["toolIds"] = json!(["server:mcp:dab-staff"]);
+
+        assert!(!is_current(&record(saved), &spec()));
+    }
+
+    #[test]
+    fn a_changed_picture_is_not_current_and_an_unnamed_picture_does_not_count() {
+        let mut saved = saved();
+        saved["meta"]["profile_image_url"] = json!("data:image/png;base64,AAAA");
+        let with_picture = ModelSpec {
+            profile_image_url: Some("data:image/png;base64,AAAA".into()),
+            ..spec()
+        };
+        let other_picture = ModelSpec {
+            profile_image_url: Some("data:image/png;base64,BBBB".into()),
+            ..spec()
+        };
+
+        assert!(is_current(&record(saved.clone()), &with_picture));
+        assert!(!is_current(&record(saved.clone()), &other_picture));
+        assert!(is_current(&record(saved), &spec()));
+    }
+
+    #[test]
+    fn another_prompt_is_not_current() {
+        let mut saved = saved();
+        saved["params"]["system"] = json!("Old prompt.");
+
+        assert!(!is_current(&record(saved), &spec()));
+    }
+
+    #[test]
+    fn a_missing_group_grant_is_not_current() {
+        let mut saved = saved();
+        saved["access_grants"] =
+            json!([{"principal_type": "group", "principal_id": "g1", "permission": "read"}]);
+
+        assert!(!is_current(&record(saved), &spec()));
+    }
+}

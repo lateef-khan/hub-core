@@ -4,6 +4,7 @@
 mod utils;
 mod webhook_state;
 
+use secrecy::ExposeSecret;
 use std::sync::Arc;
 
 use axum::Router;
@@ -11,7 +12,8 @@ use axum::body::{Body, to_bytes};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::options;
-use serde_json::Value;
+use goto::models::Notification;
+use serde::de::IgnoredAny;
 
 use utils::secret_matches::secret_matches;
 pub use webhook_state::WebhookState;
@@ -22,7 +24,8 @@ pub const PATTERN: &str = "/goto/webhook/{secret}";
 pub const MAX_BODY_BYTES: usize = 64 * 1024;
 
 /// `OPTIONS` answers `200` with an empty body, which GoTo needs before it makes the channel.
-/// `POST` queues the event and answers at once; the work happens off the request. Both answer
+/// `POST` queues the event and answers at once; the work happens off the request. Only a body
+/// that is not JSON at all is a bad request. Both answer
 /// `404` to a wrong secret, and to every secret when none is set.
 pub fn router(state: WebhookState) -> Router {
     Router::new()
@@ -31,7 +34,10 @@ pub fn router(state: WebhookState) -> Router {
 }
 
 fn is_the_secret(state: &WebhookState, given: &str) -> bool {
-    secret_matches(given, state.secret.as_ref().map(goto::Secret::expose))
+    secret_matches(
+        given,
+        state.secret.as_ref().map(ExposeSecret::expose_secret),
+    )
 }
 
 async fn check(State(state): State<Arc<WebhookState>>, Path(given): Path<String>) -> StatusCode {
@@ -53,9 +59,16 @@ async fn receive(
     let Ok(bytes) = to_bytes(body, MAX_BODY_BYTES).await else {
         return StatusCode::PAYLOAD_TOO_LARGE;
     };
-    match serde_json::from_slice::<Value>(&bytes) {
+    match serde_json::from_slice::<Notification>(&bytes) {
         Ok(event) => {
             state.queue.add(event);
+            StatusCode::OK
+        }
+        // JSON of a shape no notification has is a kind this program does not read. Refusing it
+        // would only make GoTo send it again, so it is dropped. The body is not logged: it can
+        // hold phone numbers.
+        Err(_) if serde_json::from_slice::<IgnoredAny>(&bytes).is_ok() => {
+            tracing::warn!("Dropped a GoTo post that is JSON but not a notification.");
             StatusCode::OK
         }
         Err(_) => StatusCode::BAD_REQUEST,

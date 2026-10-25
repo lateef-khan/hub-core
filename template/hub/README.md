@@ -13,14 +13,15 @@ touches them again.
 | Hub Core (`hub/`, rewritten on upgrade) | The company (written once, then edited freely) |
 | --- | --- |
 | `just/app.just`, `just/service.just`: the shared recipes of every app | `<app>/justfile`: imports Hub Core's recipes, adds its own, overrides any |
-| `<app>/<app>.just`, `<app>/compose*.yaml`: Postgres, Chatwoot, ERPNext, the tunnel | `<app>/compose.override.yaml`: any compose change, merged last |
+| `<app>/<app>.just`, `<app>/compose*.yaml`: Postgres, Chatwoot, ERPNext, Open WebUI, the tunnel | `<app>/compose.override.yaml`: any compose change, merged last |
 | `just/stack.just`: `stack-up`, `stack-down`, `stack-status`, `hub-core-bump`, `hub-check` | `justfile`: the root, with a `mod` per app |
 | `server/server.just`: ship the code over ssh and run recipes on the server | `Directory.Build.props`: `HubCoreVersion`, the one Hub Core pin |
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
-| `chatwoot/desk-setup.sh`, `branding.sh`, `check-hub.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv` |
+| `chatwoot/desk-setup.sh`, `branding.sh`, `check-hub.sh`, `oklch-hex.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv` |
 | `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's Frappe app |
 | `postgres/Dockerfile`, `schedule.sh`, `setup.sql` | `postgres/databases.tsv`: one row per app's database |
+| `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `tools/`, `filters/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`: the agents, the knowledge search, the phone voice and the company's own Open WebUI tools |
 | `registry/with-registry.sh`: the ghcr.io login for the image builds | `.github/workflows/deploy.yml` |
 | `ci/check-drift.sh`, `ci/check-version.sh` | |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |

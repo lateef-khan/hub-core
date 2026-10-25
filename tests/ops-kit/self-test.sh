@@ -5,7 +5,8 @@
 #   1. every justfile parses and evaluates (`just --list`, `just --evaluate`);
 #   2. every script passes `bash -n` and shellcheck;
 #   3. every compose file, dev and prod with the company's override, passes `docker compose config`
-#      with sample secrets from `just secrets init`, and every Docker name carries STACK_NAME;
+#      with sample secrets from `just secrets init`, also before the AI programs' keys are set, and
+#      every Docker name carries STACK_NAME;
 #   4. the ERPNext base hash changes with exactly its inputs;
 #   5. the drift check passes, and fails on an edited or added hub file;
 #   6. `just hub-core-bump` to a newer release rewrites hub/, moves the pin, and leaves every
@@ -71,10 +72,10 @@ commit "$acme" "copier copy"
 
 step "Every justfile parses and evaluates"
 just --list >/dev/null
-for module in secrets server postgres chatwoot erpnext cloudflared api; do
+for module in secrets server postgres chatwoot erpnext open-webui cloudflared api; do
     just --list "$module" >/dev/null || fail "just --list $module"
 done
-for dir in secrets postgres chatwoot erpnext cloudflared api; do
+for dir in secrets postgres chatwoot erpnext open-webui cloudflared api; do
     (cd "$dir" && just --evaluate >/dev/null) || fail "just --evaluate in $dir"
 done
 (cd hub/server && just --justfile server.just --evaluate >/dev/null) || fail "just --evaluate hub/server/server.just"
@@ -85,6 +86,9 @@ while IFS= read -r script; do
     bash -n "$script" || fail "bash -n $script"
 done < <(git ls-files '*.sh')
 git ls-files -z '*.sh' | xargs -0 shellcheck
+
+step "oklch-hex.sh turns OKLCH into hex"
+"$here/oklch-hex-test.sh"
 
 step "just secrets init dev and prod, then tidy"
 just secrets init dev >/dev/null
@@ -110,18 +114,64 @@ for key in API_TOKEN CLOUDFLARE_TUNNEL_TOKEN \
     CHATWOOT_STORAGE_BUCKET_NAME CHATWOOT_STORAGE_ACCESS_KEY_ID CHATWOOT_STORAGE_SECRET_ACCESS_KEY; do
     hub/secrets/set.sh prod "$key" sample
 done
+# Open WebUI's own settings with no default. Compose checks a required setting in every service,
+# also one a command does not start, so only these stop it; the programs name their own at start.
+for env in dev prod; do
+    for key in OPENWEBUI_OAUTH_ALLOWED_ROLES OPENWEBUI_OAUTH_ADMIN_ROLES ERPNEXT_HOST_NAME; do
+        hub/secrets/set.sh "$env" "$key" sample
+    done
+done
+for key in OPENWEBUI_PUBLIC_URL OPENWEBUI_S3_ENDPOINT_URL OPENWEBUI_S3_REGION_NAME OPENWEBUI_S3_BUCKET_NAME \
+    OPENWEBUI_S3_ACCESS_KEY_ID OPENWEBUI_S3_SECRET_ACCESS_KEY; do
+    hub/secrets/set.sh prod "$key" sample
+done
 # Each app's own justfile gets a recipe that runs its real compose commands: the company's
 # extension point, and the company-owned change that the upgrade below must keep.
 for app in postgres chatwoot erpnext; do
     printf '\n# The self-test.\n_compose-check:\n    {{dev}} config --quiet\n    {{prod}} config --quiet\n' >> "$app/justfile"
 done
+# Open WebUI's services that wait for a profile are checked too, and what `_up` starts first.
+printf '\n# The self-test.\n_compose-check:\n    {{dev}} {{programs}} --profile setup config --quiet\n    {{prod}} {{programs}} --profile setup config --quiet\n' >> open-webui/justfile
+printf '\n_compose-base:\n    {{dev}} config --quiet open-webui kb\n    {{prod}} config --quiet open-webui kb\n' >> open-webui/justfile
 for app in cloudflared api; do
     printf '\n# The self-test.\n_compose-check:\n    {{compose}} config --quiet\n' >> "$app/justfile"
 done
 printf 'services:\n  web:\n    environment:\n      ACME: "1"\n' >> chatwoot/compose.override.yaml
-for app in postgres chatwoot erpnext cloudflared api; do
+for app in postgres chatwoot erpnext open-webui cloudflared api; do
     just "$app" _compose-check || fail "docker compose config for $app"
 done
+# A stack with no GoTo account, no desk keys and no programs' API keys yet still starts Open WebUI
+# and the knowledge search.
+just open-webui _compose-base || fail "docker compose config for open-webui and kb without the programs' keys"
+# The rest of the programs' keys, with sample values.
+for env in dev prod; do
+    for key in OPENWEBUI_SETUP_TOKEN OPENWEBUI_GLUE_TOKEN OPENWEBUI_SIDEBAND_TOKEN OPENWEBUI_SIDEBAND_WEBHOOK_SECRET \
+        OPENWEBUI_SIDEBAND_FALLBACK_NUMBER OPENWEBUI_DESK_ROLE OPENWEBUI_DESK_PUBLIC_URL \
+        OPENAI_API_KEY QDRANT_API_KEY GOTO_CLIENT_ID GOTO_CLIENT_SECRET GOTO_PERSONAL_ACCESS_TOKEN GOTO_ACCOUNT_KEY \
+        Chatwoot__BaseUrl Chatwoot__AccountId Chatwoot__Admin__ApiAccessToken \
+        Chatwoot__Bot__ApiAccessToken Chatwoot__Platform__PlatformToken Desk__PhoneInboxId \
+        Auth__Erp__ApiKey Auth__Erp__ApiSecret; do
+        hub/secrets/set.sh "$env" "$key" sample
+    done
+done
+just open-webui _compose-check || fail "docker compose config for open-webui with every key"
+# The programs get their keys under their own names. In dev, the local Chatwoot is reached on the
+# shared network, and desk reaches ERPNext at the internal address when one is set.
+printf '\n_programs:\n    {{dev}} {{programs}} config --format json | jq -r %s\n' \
+    "'[.services.glue.environment.CHATWOOT_URL, .services.glue.environment.OPENWEBUI_GLUE_TOKEN, .services.glue.environment.OPENWEBUI_GLUE_WEBSITE_INBOX, .services.calls.environment.OPENWEBUI_CALLS_PHONE_INBOX_ID, .services.calls.environment.GOTO_CLIENT_ID, .services.desk.environment.OPENWEBUI_DESK_ERP_URL, .services.desk.environment.OPENWEBUI_DESK_ERP_API_KEY] | join(\" \")'" >> open-webui/justfile
+hub/secrets/set.sh dev Chatwoot__BaseUrl http://localhost:53000
+hub/secrets/set.sh dev Desk__WebsiteInboxId 7
+hub/secrets/set.sh dev Desk__PhoneInboxId 8
+hub/secrets/set.sh dev ERPNEXT_HOST_NAME http://erp.acme.localhost:53002
+[ "$(just open-webui _programs)" = "http://chatwoot:3000 sample 7 8 sample http://erp.acme.localhost:53002 sample" ] \
+    || fail "the programs' settings: $(just open-webui _programs)"
+hub/secrets/set.sh dev OPENWEBUI_ERP_INTERNAL_URL http://erpnext:8080
+hub/secrets/set.sh dev Chatwoot__BaseUrl https://desk.example.test
+[ "$(just open-webui _programs)" = "https://desk.example.test sample 7 8 sample http://erpnext:8080 sample" ] \
+    || fail "the programs' settings with a public Chatwoot and an internal ERPNext address: $(just open-webui _programs)"
+# Chatwoot's worker sends the agent bot's webhooks, so it is on the shared network with glue.
+printf '\n_worker:\n    {{prod}} config --format json | jq -r %s\n' "'.services.worker.networks | keys | join(\" \")'" >> chatwoot/justfile
+[ "$(just chatwoot _worker)" = "db default edge" ] || fail "the Chatwoot worker's networks: $(just chatwoot _worker)"
 # The names carry STACK_NAME and nothing else, so a stack keeps its volumes and networks.
 printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
     "'[.name, .services.postgres.container_name, .services.postgres.image, .volumes.data.name, .networks.db.name] | join(\" \")'" >> postgres/justfile
@@ -131,6 +181,45 @@ printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
     || fail "the production Postgres names: $(just postgres _names)"
 [ "$(just chatwoot _names)" = "acme-chatwoot-prod acme-chatwoot:local 1 acme-edge acme-db" ] \
     || fail "the production Chatwoot names, with the override: $(just chatwoot _names)"
+printf '\n_names:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
+    "'[.name, .services.\"open-webui\".environment.STORAGE_PROVIDER, .services.\"open-webui\".image, .services.glue.image] | join(\" \")'" >> open-webui/justfile
+# Open WebUI v0.12.3 stores uploads in S3 in prod; the programs are one image at the Hub Core release.
+[ "$(just open-webui _names)" = "acme-open-webui-prod s3 ghcr.io/open-webui/open-webui:v0.12.3-slim ghcr.io/lateef-khan/hub-agents:0.0.1" ] \
+    || fail "the production Open WebUI names: $(just open-webui _names)"
+# Open WebUI's OTLP/HTTP exporters take the whole URL of each signal, so the app adds the path.
+printf '\n_otel:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
+    "'[.services.\"open-webui\".environment.ENABLE_OTEL, .services.\"open-webui\".environment.OTEL_EXPORTER_OTLP_ENDPOINT, .services.\"open-webui\".environment.OTEL_METRICS_EXPORTER_OTLP_ENDPOINT, .services.glue.environment.OTEL_EXPORTER_OTLP_ENDPOINT] | join(\" \")'" >> open-webui/justfile
+hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT https://otel.example.test/otlp
+[ "$(just open-webui _otel)" = "true https://otel.example.test/otlp/v1/traces https://otel.example.test/otlp/v1/metrics https://otel.example.test/otlp" ] \
+    || fail "the Open WebUI telemetry settings: $(just open-webui _otel)"
+hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT ""
+# The sign-in button and app name follow the brand; without a brand name Open WebUI keeps its own.
+printf '\n_brand:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
+    "'[.services.\"open-webui\".environment.OAUTH_PROVIDER_NAME // \"unset\", .services.\"open-webui\".environment.WEBUI_NAME // \"unset\"] | join(\"|\")'" >> open-webui/justfile
+[ "$(just open-webui _brand)" = "Acme|Acme" ] || fail "the Open WebUI brand names: $(just open-webui _brand)"
+cp brand/brand.env "$work/brand.env"
+sed -i "s|^BRAND_NAME=.*|BRAND_NAME=Joe's #1 \$HOME|" brand/brand.env
+# `compose config` shows a literal $ as $$, so this is the name with a literal $HOME in it.
+[ "$(just open-webui _brand)" = "Joe's #1 \$\$HOME|Joe's #1 \$\$HOME" ] || fail "a tricky brand name: $(just open-webui _brand)"
+sed -i 's|^BRAND_NAME=.*|BRAND_NAME=|' brand/brand.env
+[ "$(just open-webui _brand)" = "unset|unset" ] || fail "an empty brand name must leave both unset: $(just open-webui _brand)"
+sed -i '/^BRAND_NAME=/d' brand/brand.env
+[ "$(just open-webui _brand)" = "unset|unset" ] || fail "a missing brand name must leave both unset: $(just open-webui _brand)"
+rm brand/brand.env
+[ "$(just open-webui _brand)" = "unset|unset" ] || fail "a missing brand.env must leave both unset: $(just open-webui _brand)"
+cp "$work/brand.env" brand/brand.env
+# The brand logo is the agents' picture: its path inside the setup container, or empty with no file.
+printf '\n_logo:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
+    "'.services.setup.environment.OPENWEBUI_SETUP_LOGO'" >> open-webui/justfile
+[ -z "$(just open-webui _logo)" ] || fail "no logo file, yet the picture is set: $(just open-webui _logo)"
+mkdir -p brand/logos
+: > brand/logos/logo.png
+[ "$(just open-webui _logo)" = "/brand/logos/logo.png" ] || fail "the logo path: $(just open-webui _logo)"
+rm brand/logos/logo.png
+# A signed-in session must survive a container replace: compose refuses to start without a fixed key.
+hub/secrets/set.sh prod OPENWEBUI_WEBUI_SECRET_KEY ""
+if just open-webui _compose-check 2>/dev/null; then fail "compose started Open WebUI without WEBUI_SECRET_KEY"; fi
+hub/secrets/set.sh prod OPENWEBUI_WEBUI_SECRET_KEY sample
 rm -f -- */.secrets.env
 
 step "The ERPNext base hash changes with apps.json, FRAPPE_BRANCH and the frappe_docker pin only"

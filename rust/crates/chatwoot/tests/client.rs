@@ -1,7 +1,11 @@
+use std::collections::BTreeMap;
+
 use chatwoot::models::{
-    ConversationStatus, CustomAttributeModel, MessageType, NewContact, NewConversation, NewMessage,
+    AttributeValue, Contact, Conversation, ConversationStatus, CustomAttributeModel, MessageType,
+    NewContact, NewConversation, NewMessage, UiSettings, UserProfile,
 };
-use chatwoot::{ChatwootClient, Error, Secret};
+use chatwoot::{ChatwootClient, Error};
+use secrecy::SecretString;
 use serde_json::json;
 use url::Url;
 use wiremock::matchers::{body_json, header, method, path, query_param};
@@ -13,8 +17,8 @@ fn client(server: &MockServer) -> ChatwootClient {
     ChatwootClient::new(
         Url::parse(&server.uri()).unwrap(),
         ACCOUNT,
-        Secret::new("user-token"),
-        Some(Secret::new("platform-token")),
+        SecretString::from("user-token"),
+        Some(SecretString::from("platform-token")),
     )
 }
 
@@ -318,7 +322,7 @@ async fn profile_reads_the_ui_settings_of_the_acting_user() {
         .await;
 
     let profile = client(&server)
-        .acting_as(Secret::new("user-4-token"))
+        .acting_as(SecretString::from("user-4-token"))
         .profile()
         .get()
         .await
@@ -326,8 +330,12 @@ async fn profile_reads_the_ui_settings_of_the_acting_user() {
 
     assert_eq!(profile.id, 4);
     assert_eq!(
-        serde_json::Value::Object(profile.ui_settings),
-        json!({ "is_contact_sidebar_open": false, "notification_tone": "ding" })
+        profile.ui_settings.notification_tone.as_deref(),
+        Some("ding")
+    );
+    assert_eq!(
+        serde_json::Value::Object(profile.ui_settings.extra),
+        json!({ "is_contact_sidebar_open": false })
     );
 }
 
@@ -345,12 +353,16 @@ async fn profile_update_sends_the_whole_ui_settings_under_profile() {
         .mount(&server)
         .await;
 
-    let settings = json!({ "notification_tone": "ding", "enable_audio_alerts": "unassigned" });
+    let settings = UiSettings {
+        notification_tone: Some("ding".into()),
+        enable_audio_alerts: Some("unassigned".into()),
+        ..UiSettings::default()
+    };
 
     client(&server)
-        .acting_as(Secret::new("user-4-token"))
+        .acting_as(SecretString::from("user-4-token"))
         .profile()
-        .update_ui_settings(settings.as_object().unwrap())
+        .update_ui_settings(&settings)
         .await
         .unwrap();
 }
@@ -372,6 +384,152 @@ async fn agent_list_reads_custom_attributes() {
 
     assert_eq!(
         agents[0].custom_attributes,
-        json!({ "linked": true }).as_object().cloned()
+        Some(BTreeMap::from([(
+            "linked".to_owned(),
+            AttributeValue::Bool(true)
+        )]))
     );
+}
+
+#[tokio::test]
+async fn contact_custom_attributes_go_under_custom_attributes() {
+    let server = MockServer::start().await;
+    Mock::given(method("PATCH"))
+        .and(path("/api/v1/accounts/7/contacts/20"))
+        .and(body_json(
+            json!({ "custom_attributes": { "probe_serial": "SN123" } }),
+        ))
+        .respond_with(json_reply(200, fixture("contact_updated")))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let contact = client(&server)
+        .contacts()
+        .update_custom_attributes(
+            20,
+            BTreeMap::from([("probe_serial".into(), "SN123".into())]),
+        )
+        .await
+        .unwrap();
+
+    let attributes = contact.custom_attributes.unwrap();
+    assert_eq!(attributes["probe_serial"].as_str(), Some("SN123"));
+}
+
+#[tokio::test]
+async fn removing_a_user_from_the_account_sends_only_the_user_id() {
+    let server = MockServer::start().await;
+    Mock::given(method("DELETE"))
+        .and(path("/platform/api/v1/accounts/7/account_users"))
+        .and(header("api_access_token", "platform-token"))
+        .and(body_json(json!({ "user_id": 4 })))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    client(&server)
+        .platform()
+        .remove_from_account(4)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn taking_the_bot_off_an_inbox_sends_a_null_bot() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/accounts/7/inboxes/1/set_agent_bot"))
+        .and(body_json(json!({ "agent_bot": null })))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    client(&server)
+        .agent_bots()
+        .set_for_inbox(1, None)
+        .await
+        .unwrap();
+}
+
+// Chatwoot replaces the whole map, so a setting read and written back must come out as it was.
+#[test]
+fn ui_settings_written_back_keep_every_setting_read() {
+    let recorded: serde_json::Value = serde_json::from_str(&fixture("profile_new_user")).unwrap();
+    let settings: UiSettings = serde_json::from_value(recorded["ui_settings"].clone()).unwrap();
+
+    assert_eq!(
+        serde_json::to_value(&settings).unwrap(),
+        recorded["ui_settings"]
+    );
+}
+
+#[test]
+fn custom_attribute_values_read_each_kind() {
+    let read: BTreeMap<String, AttributeValue> = serde_json::from_value(json!({
+        "serial": "SN123", "visits": 3, "rating": 4.5, "linked": true, "note": null
+    }))
+    .unwrap();
+
+    assert_eq!(read["serial"], AttributeValue::Text("SN123".into()));
+    assert_eq!(read["visits"], AttributeValue::Integer(3));
+    assert_eq!(read["rating"], AttributeValue::Float(4.5));
+    assert_eq!(read["linked"].as_bool(), Some(true));
+    assert_eq!(read["note"], AttributeValue::Null);
+}
+
+// Chatwoot keeps custom attributes as free JSON, so a list, an object or a very large number
+// set through the API must read, and go back as it came.
+#[test]
+fn a_contact_with_list_and_object_attributes_reads_and_keeps_them() {
+    let mut recorded: serde_json::Value =
+        serde_json::from_str(&fixture("contact_updated")).unwrap();
+    let attributes = json!({
+        "probe_serial": "SN123",
+        "tags": ["vip", 2, null],
+        "address": { "city": "Springfield", "unit": { "floor": 3 }, "zip": null },
+        "big": 18446744073709551615_u64
+    });
+    recorded["payload"]["custom_attributes"] = attributes.clone();
+
+    let contact: Contact = serde_json::from_value(recorded["payload"].clone()).unwrap();
+
+    let read = contact.custom_attributes.unwrap();
+    assert_eq!(read["probe_serial"].as_str(), Some("SN123"));
+    assert_eq!(read["big"], AttributeValue::Unsigned(u64::MAX));
+    assert_eq!(serde_json::to_value(&read).unwrap(), attributes);
+}
+
+// Older Chatwoot kept the audio alert setting as a yes/no.
+#[test]
+fn a_profile_whose_audio_alert_setting_is_a_yes_no_or_null_still_reads() {
+    for odd in [json!(false), json!(true), json!(null), json!(3)] {
+        let mut recorded: serde_json::Value =
+            serde_json::from_str(&fixture("profile_new_user")).unwrap();
+        recorded["ui_settings"]["enable_audio_alerts"] = odd.clone();
+
+        let profile: UserProfile = serde_json::from_value(recorded).unwrap();
+
+        assert_eq!(profile.ui_settings.enable_audio_alerts, None, "{odd}");
+        assert_eq!(
+            profile.ui_settings.notification_tone.as_deref(),
+            Some("ding")
+        );
+    }
+}
+
+#[test]
+fn a_conversation_with_null_lists_reads_them_as_empty() {
+    let mut recorded: serde_json::Value =
+        serde_json::from_str(&fixture("conversation_shown")).unwrap();
+    recorded["labels"] = json!(null);
+    recorded["messages"] = json!(null);
+    recorded["meta"]["sender"]["contact_inboxes"] = json!(null);
+
+    let conversation: Conversation = serde_json::from_value(recorded).unwrap();
+
+    assert!(conversation.labels.is_empty());
+    assert!(conversation.messages.is_empty());
 }

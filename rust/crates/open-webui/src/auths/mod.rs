@@ -1,10 +1,10 @@
 use reqwest::Method;
-use serde::Deserialize;
-use serde_json::json;
+use secrecy::{ExposeSecret, SecretString};
+use serde::{Deserialize, Serialize};
 
 use crate::models::User;
 use crate::users::random_password;
-use crate::{Error, OpenWebUiClient, Secret};
+use crate::{Error, OpenWebUiClient};
 
 /// API keys.
 #[derive(Debug, Clone, Copy)]
@@ -12,14 +12,20 @@ pub struct Auths<'a> {
     client: &'a OpenWebUiClient,
 }
 
+#[derive(Serialize)]
+struct SignIn<'a> {
+    email: &'a str,
+    password: &'a str,
+}
+
 #[derive(Deserialize)]
 struct SignedIn {
-    token: Secret,
+    token: SecretString,
 }
 
 #[derive(Deserialize)]
 struct ApiKey {
-    api_key: Secret,
+    api_key: SecretString,
 }
 
 impl<'a> Auths<'a> {
@@ -33,7 +39,7 @@ impl<'a> Auths<'a> {
     /// Open WebUI makes a key only for the user who is signed in, so this gives the account a
     /// new random password (the client's token must be an administrator's), signs in with it,
     /// and asks for the key as that user. The password is never kept.
-    pub async fn api_key(&self, user: &User) -> Result<Secret, Error> {
+    pub async fn api_key(&self, user: &User) -> Result<SecretString, Error> {
         let password = random_password();
         self.client
             .users()
@@ -46,7 +52,10 @@ impl<'a> Auths<'a> {
             .send(
                 Method::POST,
                 url,
-                &json!({ "email": user.email, "password": password.expose() }),
+                &SignIn {
+                    email: &user.email,
+                    password: password.expose_secret(),
+                },
             )
             .await?;
 

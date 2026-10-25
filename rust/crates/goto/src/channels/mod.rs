@@ -1,9 +1,15 @@
+mod channel_answer;
+mod new_webhook_channel;
+
 use reqwest::Method;
-use serde_json::json;
+use secrecy::{ExposeSecret, SecretString};
 
 use crate::client::Host;
 use crate::models::Channel;
-use crate::{Error, GoToClient, Secret};
+use crate::utils::json;
+use crate::{Error, GoToClient};
+use channel_answer::ChannelAnswer;
+use new_webhook_channel::NewWebhookChannel;
 
 const PAGE_SIZE: &str = "100";
 
@@ -23,21 +29,18 @@ impl<'a> Channels<'a> {
     pub async fn create_webhook(
         &self,
         nickname: &str,
-        webhook_url: &Secret,
+        webhook_url: &SecretString,
     ) -> Result<Channel, Error> {
         let url = self.client.url(
             Host::Api,
             &["notification-channel", "v1", "channels", nickname],
         );
-        let body = json!({
-            "channelType": "Webhook",
-            "webhookChannelData": { "webhook": { "url": webhook_url.expose() } },
-        });
+        let body = NewWebhookChannel::new(webhook_url.expose_secret());
         let answer = self
             .client
             .write(Method::POST, url, Some(&body), None)
             .await?;
-        Channel::read(&serde_json::from_str(&answer)?)
+        json::parse::<ChannelAnswer>(&answer)?.into_channel()
     }
 
     /// Every channel of the token's owner, all pages. GoTo cannot filter by nickname, so this
@@ -48,10 +51,10 @@ impl<'a> Channels<'a> {
             .url(Host::Api, &["notification-channel", "v1", "channels"]);
         url.query_pairs_mut().append_pair("pageSize", PAGE_SIZE);
         self.client
-            .all_items(url)
+            .all_items::<ChannelAnswer>(url)
             .await?
-            .iter()
-            .map(Channel::read)
+            .into_iter()
+            .map(ChannelAnswer::into_channel)
             .collect()
     }
 
@@ -68,7 +71,11 @@ impl<'a> Channels<'a> {
                 channel_id,
             ],
         );
-        match self.client.write(Method::DELETE, url, None, None).await {
+        match self
+            .client
+            .write(Method::DELETE, url, None::<&()>, None)
+            .await
+        {
             Ok(_) | Err(Error::Api { status: 404, .. }) => Ok(()),
             Err(error) => Err(error),
         }

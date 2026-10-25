@@ -1,9 +1,10 @@
 #![allow(dead_code)] // each test file uses part of this
 //! A Chatwoot and an ERPNext that wiremock plays, and the program's parts wired to them.
 
-use chatwoot::{ChatwootClient, Secret};
+use chatwoot::ChatwootClient;
 use desk::Alerts;
 use desk::members::Members;
+use secrecy::SecretString;
 use serde_json::{Value, json};
 use url::Url;
 use wiremock::matchers::{method, path};
@@ -33,8 +34,8 @@ pub fn client(server: &MockServer) -> ChatwootClient {
     ChatwootClient::new(
         Url::parse(&server.uri()).unwrap(),
         ACCOUNT,
-        Secret::new(ADMIN_TOKEN),
-        Some(Secret::new(PLATFORM_TOKEN)),
+        SecretString::from(ADMIN_TOKEN),
+        Some(SecretString::from(PLATFORM_TOKEN)),
     )
 }
 

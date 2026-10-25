@@ -1,8 +1,9 @@
 mod support;
 
+use secrecy::SecretString;
 use std::time::Duration;
 
-use chatwoot::{ChatwootClient, Secret};
+use chatwoot::ChatwootClient;
 use serde_json::{Value, json};
 use sideband::desk::{DeskMessage, write};
 use sideband::ledger::Speaker;
@@ -35,7 +36,7 @@ impl Desk {
         ChatwootClient::new(
             Url::parse(&self.chatwoot.uri()).unwrap(),
             ACCOUNT,
-            Secret::new("staff-token"),
+            SecretString::from("staff-token"),
             None,
         )
     }

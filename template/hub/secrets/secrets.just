@@ -34,12 +34,18 @@ init env="dev":
     generate ERPNEXT_DB_ROOT_PASSWORD "$(openssl rand -hex 24)"
     generate ERPNEXT_ADMIN_PASSWORD "$(openssl rand -hex 16)"
     generate ERPNEXT_ENCRYPTION_KEY "$(openssl rand -base64 32 | tr '+/' '-_')"
+    generate OPENWEBUI_WEBUI_SECRET_KEY "$(openssl rand -hex 32)"
+    # The two OAuth clients' secrets: `just erpnext front-door-setup` gives the same values to the clients.
+    generate OPENWEBUI_OAUTH_CLIENT_SECRET "$(openssl rand -hex 24)"
+    generate OPENWEBUI_DESK_CLIENT_SECRET "$(openssl rand -hex 24)"
+    generate OPENWEBUI_CALLS_WEBHOOK_SECRET "$(openssl rand -hex 24)"
     # The ERP's ID tokens are signed with this one; `just erpnext front-door-setup` gives it to the OAuth Client.
     generate Auth__Erp__ClientSecret "$(openssl rand -hex 24)"
     if [ "{{env}}" = "prod" ]; then
         generate POSTGRES_SERVER_SUPERUSER_PASSWORD "$(openssl rand -hex 24)"
         generate POSTGRES_SERVER_BACKUP_CIPHER_PASS "$(openssl rand -base64 48)"
         generate CHATWOOT_DATABASE_URL "postgres://chatwoot:$(openssl rand -hex 24)@postgres:5432/chatwoot"
+        generate OPENWEBUI_DATABASE_URL "postgres://openwebui:$(openssl rand -hex 24)@postgres:5432/openwebui"
     fi
     just _init-company {{env}}
     echo "Wrote secrets/$file. Fill in the empty values you need."

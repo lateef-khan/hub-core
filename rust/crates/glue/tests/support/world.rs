@@ -1,10 +1,11 @@
+use secrecy::SecretString;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::Request;
-use chatwoot::{ChatwootClient, Secret};
+use chatwoot::ChatwootClient;
 use glue::app::{App, AppOptions};
 use glue::webhook;
 use serde_json::{Value, json};
@@ -14,7 +15,8 @@ use wiremock::matchers::{method, path, path_regex};
 use wiremock::{Mock, MockServer};
 
 use super::{
-    ACCOUNT, BOT_TOKEN, Call, FakeAssistant, HOURS_INBOX, STAFF_TOKEN, at, fixture, json_reply,
+    ACCOUNT, BOT_TOKEN, Call, FakeAssistant, HOURS_INBOX, STAFF_TOKEN, WEBSITE_INBOX, at, fixture,
+    json_reply,
 };
 
 pub struct World {
@@ -55,7 +57,7 @@ impl World {
             ChatwootClient::new(
                 Url::parse(&chatwoot.uri()).unwrap(),
                 ACCOUNT,
-                Secret::new(token),
+                SecretString::from(token),
                 None,
             )
         };
@@ -65,6 +67,7 @@ impl World {
             client(STAFF_TOKEN),
             client(BOT_TOKEN),
             AppOptions {
+                website_inbox: WEBSITE_INBOX,
                 hours_inbox: Some(HOURS_INBOX),
                 chat_idle: Duration::from_secs(3600),
             },

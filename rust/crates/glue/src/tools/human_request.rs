@@ -1,9 +1,13 @@
 use std::collections::BTreeMap;
 
-use serde_json::Value;
+use serde::Deserialize;
+
+use super::lenient::Lenient;
+use super::request_human_args::RequestHumanArgs;
 
 /// What the model passes to `request_human`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(from = "Lenient<RequestHumanArgs>")]
 pub struct HumanRequest {
     /// The team that fits, from `list_teams`.
     pub team_id: Option<u64>,
@@ -13,27 +17,21 @@ pub struct HumanRequest {
     pub summary: String,
 }
 
-impl HumanRequest {
-    /// Reads the arguments loosely: a model may send a team id of 0 for "none", or a number
-    /// where a field wants text.
-    pub fn from_args(args: &Value) -> Self {
-        let contact_fields = args["contact_fields"]
-            .as_object()
-            .into_iter()
-            .flatten()
-            .filter_map(|(key, value)| {
-                let text = match value {
-                    Value::String(text) => text.clone(),
-                    Value::Number(number) => number.to_string(),
-                    _ => return None,
-                };
-                Some((key.clone(), text))
-            })
-            .collect();
+/// Reads the arguments loosely: a model may send a team id of 0 for "none", or a number where a
+/// field wants text.
+impl From<Lenient<RequestHumanArgs>> for HumanRequest {
+    fn from(args: Lenient<RequestHumanArgs>) -> Self {
+        let args = args.fit().unwrap_or_default();
         Self {
-            team_id: args["team_id"].as_u64().filter(|id| *id > 0),
-            contact_fields,
-            summary: args["summary"].as_str().unwrap_or_default().to_owned(),
+            team_id: args.team_id.and_then(Lenient::fit).filter(|id| *id > 0),
+            contact_fields: args
+                .contact_fields
+                .and_then(Lenient::fit)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|(key, value)| Some((key, value.fit()?.into_text())))
+                .collect(),
+            summary: args.summary.and_then(Lenient::fit).unwrap_or_default(),
         }
     }
 }
@@ -46,11 +44,12 @@ mod tests {
 
     #[test]
     fn a_team_of_zero_means_none_and_numbers_become_text() {
-        let request = HumanRequest::from_args(&json!({
+        let request: HumanRequest = serde_json::from_value(json!({
             "team_id": 0,
             "contact_fields": { "serial": "SN1", "order": 5512, "nested": { "a": 1 } },
             "summary": "A technician visit",
-        }));
+        }))
+        .unwrap();
 
         assert_eq!(request.team_id, None);
         assert_eq!(request.contact_fields["serial"], "SN1");

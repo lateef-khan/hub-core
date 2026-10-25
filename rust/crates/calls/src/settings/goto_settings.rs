@@ -1,5 +1,6 @@
-use goto::{GoToCredentials, Secret};
+use goto::GoToCredentials;
 use hub_settings::SettingsError;
+use secrecy::SecretString;
 use serde::Deserialize;
 
 /// The shared GoTo settings.
@@ -7,8 +8,8 @@ use serde::Deserialize;
 pub struct GoToSettings {
     /// The GoTo OAuth client's id. The client must have the Personal Access Token grant on.
     pub client_id: String,
-    pub client_secret: Secret,
-    pub personal_access_token: Secret,
+    pub client_secret: SecretString,
+    pub personal_access_token: SecretString,
     /// The GoTo account whose calls are copied.
     pub account_key: String,
 }

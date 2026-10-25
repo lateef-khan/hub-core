@@ -15,6 +15,13 @@ fn visitor(conversation: u64, message: u64, content: &str) -> serde_json::Value 
     message_event(conversation, "pending", message, "incoming", content)
 }
 
+/// A visitor's message moved to another inbox the agent bot is in.
+fn in_inbox(inbox: u64, mut event: serde_json::Value) -> serde_json::Value {
+    event["inbox"]["id"] = json!(inbox);
+    event["conversation"]["inbox_id"] = json!(inbox);
+    event
+}
+
 async fn world_with_chat() -> World {
     let fake = FakeAssistant::default().with_chat("chatwoot:24", "chat-24");
     World::start(fake, NOW).await
@@ -38,6 +45,9 @@ async fn answers_only_pending() {
         message_event(24, "pending", 105, "outgoing", "Our own answer"),
         message_event(24, "pending", 106, "activity", "Assigned to a team"),
         message_event(24, "pending", 107, "incoming", "   "),
+        // The staff chat inbox and the phone inbox.
+        in_inbox(1, visitor(24, 108, "A staff chat line")),
+        in_inbox(2, visitor(24, 109, "A caller's transcript line")),
         json!({ "event": "conversation_updated", "id": 24, "conversation": { "id": 24, "status": "pending" } }),
     ] {
         assert_eq!(world.webhook(event).await, 200);

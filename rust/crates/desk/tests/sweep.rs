@@ -1,8 +1,8 @@
 mod support;
 
+use secrecy::SecretString;
 use std::time::Duration;
 
-use chatwoot::Secret;
 use desk::sweep::Sweep;
 use desk::{ErpClient, ErpError};
 use serde_json::json;
@@ -17,7 +17,7 @@ fn sweep(chatwoot: &MockServer, erp: &MockServer) -> Sweep {
         ErpClient::new(
             Url::parse(&erp.uri()).unwrap(),
             "api-key".into(),
-            Secret::new("api-secret"),
+            SecretString::from("api-secret"),
         ),
         ROLE.into(),
     )
@@ -275,7 +275,7 @@ async fn erp_user_reads_the_enabled_flag_and_the_roles() {
     let client = ErpClient::new(
         Url::parse(&erp.uri()).unwrap(),
         "api-key".into(),
-        Secret::new("api-secret"),
+        SecretString::from("api-secret"),
     );
 
     let user = client.user(PAT).await.unwrap().unwrap();
@@ -294,7 +294,7 @@ async fn erp_user_keeps_the_status_of_a_refusal() {
     let client = ErpClient::new(
         Url::parse(&erp.uri()).unwrap(),
         "api-key".into(),
-        Secret::new("api-secret"),
+        SecretString::from("api-secret"),
     );
 
     let error = client.user(PAT).await.unwrap_err();

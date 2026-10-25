@@ -1,9 +1,18 @@
 //! The tools the Open WebUI model calls through `POST /tool`.
 
+mod field_row;
+mod field_text;
 mod human_request;
+mod known_tool;
+mod lenient;
 mod request_human;
+mod request_human_args;
+mod team_row;
+mod tool;
+mod tool_answer;
 mod tool_error;
 mod tool_request;
+mod tool_result;
 mod utils;
 
 use std::sync::Arc;
@@ -11,15 +20,18 @@ use std::sync::Arc;
 use axum::Json;
 use axum::extract::State;
 use chatwoot::models::CustomAttributeModel;
-use serde_json::{Value, json};
 
 use crate::app::App;
 use crate::assistant::Assistant;
 use crate::conversation::TITLE_PREFIX;
 
 use human_request::HumanRequest;
+use known_tool::KnownTool;
+use tool::Tool;
+use tool_answer::ToolAnswer;
 use tool_error::ToolError;
 use tool_request::ToolRequest;
+use tool_result::ToolResult;
 
 /// What the model is told when a tool cannot run, so it does not promise what did not happen.
 const FAILED: &str = "The tool failed.";
@@ -27,28 +39,27 @@ const FAILED: &str = "The tool failed.";
 pub(crate) async fn call<A: Assistant>(
     State(app): State<Arc<App<A>>>,
     Json(request): Json<ToolRequest>,
-) -> Json<Value> {
+) -> Json<ToolAnswer> {
     let result = app.run_tool(&request).await.unwrap_or_else(|error| {
-        tracing::error!(tool = request.name, %error, "tool failed");
-        json!(FAILED)
+        tracing::error!(tool = request.tool.name(), %error, "tool failed");
+        ToolResult::Text(FAILED.to_owned())
     });
-    Json(json!({ "result": result }))
+    Json(ToolAnswer { result })
 }
 
 impl<A: Assistant> App<A> {
-    async fn run_tool(&self, request: &ToolRequest) -> Result<Value, ToolError> {
+    async fn run_tool(&self, request: &ToolRequest) -> Result<ToolResult, ToolError> {
         let conversation = self.conversation_of(&request.chat_id).await?;
-        tracing::info!(conversation, tool = request.name, "tool");
-        match request.name.as_str() {
-            "list_teams" => self.list_teams().await,
-            "list_contact_fields" => self.list_contact_fields().await,
-            "business_hours" => Ok(serde_json::to_value(self.office_hours().await?)?),
-            "request_human" => {
-                let human = HumanRequest::from_args(&request.args);
-                Ok(json!(self.request_human(conversation, human).await?))
+        tracing::info!(conversation, tool = request.tool.name(), "tool");
+        Ok(match &request.tool {
+            Tool::Known(KnownTool::ListTeams) => self.list_teams().await?,
+            Tool::Known(KnownTool::ListContactFields) => self.list_contact_fields().await?,
+            Tool::Known(KnownTool::BusinessHours) => ToolResult::Hours(self.office_hours().await?),
+            Tool::Known(KnownTool::RequestHuman { args }) => {
+                ToolResult::Text(self.request_human(conversation, args.clone()).await?)
             }
-            other => Ok(json!(format!("Unknown tool {other}."))),
-        }
+            Tool::Unknown { name } => ToolResult::Text(format!("Unknown tool {name}.")),
+        })
     }
 
     /// The Chatwoot conversation a chat belongs to, from the chat's title.
@@ -60,35 +71,21 @@ impl<A: Assistant> App<A> {
             .ok_or(ToolError::NotAWebChat)
     }
 
-    async fn list_teams(&self) -> Result<Value, ToolError> {
+    async fn list_teams(&self) -> Result<ToolResult, ToolError> {
         let teams = self.staff.teams().list().await?;
-        Ok(Value::Array(
-            teams
-                .into_iter()
-                .map(|team| {
-                    json!({ "id": team.id, "name": team.name, "description": team.description })
-                })
-                .collect(),
+        Ok(ToolResult::Teams(
+            teams.into_iter().map(Into::into).collect(),
         ))
     }
 
-    async fn list_contact_fields(&self) -> Result<Value, ToolError> {
+    async fn list_contact_fields(&self) -> Result<ToolResult, ToolError> {
         let definitions = self
             .staff
             .custom_attribute_definitions()
             .list(CustomAttributeModel::Contact)
             .await?;
-        Ok(Value::Array(
-            definitions
-                .into_iter()
-                .map(|definition| {
-                    json!({
-                        "key": definition.attribute_key,
-                        "type": definition.attribute_display_type,
-                        "description": definition.attribute_description,
-                    })
-                })
-                .collect(),
+        Ok(ToolResult::Fields(
+            definitions.into_iter().map(Into::into).collect(),
         ))
     }
 }

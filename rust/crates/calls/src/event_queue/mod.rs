@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use serde_json::Value;
+use goto::models::Notification;
 use tokio::sync::Notify;
 
 /// The call events the webhook took in, until the reader handles them. The webhook answers GoTo
@@ -9,7 +9,7 @@ use tokio::sync::Notify;
 #[derive(Debug)]
 pub struct EventQueue {
     capacity: usize,
-    events: Mutex<VecDeque<Value>>,
+    events: Mutex<VecDeque<Notification>>,
     arrived: Notify,
 }
 
@@ -25,7 +25,7 @@ impl EventQueue {
         }
     }
 
-    pub fn add(&self, event: Value) {
+    pub fn add(&self, event: Notification) {
         {
             let mut events = self.lock();
             if events.len() == self.capacity {
@@ -37,7 +37,7 @@ impl EventQueue {
     }
 
     /// The oldest event, waiting for one when none is held. For one reader.
-    pub async fn next(&self) -> Value {
+    pub async fn next(&self) -> Notification {
         loop {
             if let Some(event) = self.lock().pop_front() {
                 return event;
@@ -46,7 +46,7 @@ impl EventQueue {
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, VecDeque<Value>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, VecDeque<Notification>> {
         self.events
             .lock()
             .expect("the event lock is never held across a panic")
@@ -55,28 +55,37 @@ impl EventQueue {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use goto::models::{Notification, NotificationContent};
 
     use super::EventQueue;
+
+    // The source marks each event apart; the queue never looks inside.
+    fn event(source: &str) -> Notification {
+        Notification {
+            source: Some(source.into()),
+            timestamp: None,
+            content: NotificationContent::Other,
+        }
+    }
 
     #[tokio::test]
     async fn events_come_out_oldest_first() {
         let queue = EventQueue::new(EventQueue::CAPACITY);
-        queue.add(json!(1));
-        queue.add(json!(2));
+        queue.add(event("1"));
+        queue.add(event("2"));
 
-        assert_eq!(queue.next().await, json!(1));
-        assert_eq!(queue.next().await, json!(2));
+        assert_eq!(queue.next().await, event("1"));
+        assert_eq!(queue.next().await, event("2"));
     }
 
     #[tokio::test]
     async fn a_full_queue_drops_its_oldest_event() {
         let queue = EventQueue::new(EventQueue::CAPACITY);
         for number in 0..=EventQueue::CAPACITY {
-            queue.add(json!(number));
+            queue.add(event(&number.to_string()));
         }
 
-        assert_eq!(queue.next().await, json!(1));
+        assert_eq!(queue.next().await, event("1"));
     }
 
     #[tokio::test]
@@ -87,8 +96,8 @@ mod tests {
             async move { queue.next().await }
         });
 
-        queue.add(json!("late"));
+        queue.add(event("late"));
 
-        assert_eq!(reader.await.unwrap(), json!("late"));
+        assert_eq!(reader.await.unwrap(), event("late"));
     }
 }

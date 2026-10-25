@@ -1,7 +1,5 @@
-use serde_json::Value;
-
-use super::ReportSummary;
-use crate::utils::json::{items, text};
+use super::{ReportSummary, ReportSummaryItem};
+use crate::page::Page;
 
 /// One page of GoTo's call list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,14 +10,15 @@ pub struct ReportSummaryPage {
 }
 
 impl ReportSummaryPage {
-    pub fn read(page: &Value) -> Self {
+    pub(crate) fn from_page(page: Page<ReportSummaryItem>) -> Self {
+        let next_page_marker = page.next_page_marker().map(str::to_owned);
         Self {
-            calls: items(page, "items")
-                .filter_map(ReportSummary::read)
+            calls: page
+                .items
+                .into_iter()
+                .filter_map(ReportSummary::from_item)
                 .collect(),
-            next_page_marker: text(page, &["nextPageMarker"])
-                .filter(|marker| !marker.is_empty())
-                .map(str::to_owned),
+            next_page_marker,
         }
     }
 }

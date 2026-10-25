@@ -4,14 +4,39 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use reqwest::Method;
-use serde_json::{Value, json};
+use serde::Serialize;
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::chats::{Turn, append_turn, now};
+use crate::chats::{ChatMessage, Turn, append_turn, now};
 use crate::models::{Answer, ChatRef, ToolStarted};
 use crate::{Error, OpenWebUiClient};
 use utils::answer_text::answer_text;
 use utils::event::{ChatEvent, parse};
+
+/// The completion request for a reply in a saved chat.
+#[derive(Serialize)]
+struct CompletionRequest<'a> {
+    model: &'a str,
+    stream: bool,
+    chat_id: &'a str,
+    id: &'a str,
+    session_id: &'a str,
+    user_message: &'a ChatMessage,
+    messages: [Question<'a>; 1],
+    background_tasks: BackgroundTasks,
+}
+
+#[derive(Serialize)]
+struct Question<'a> {
+    role: &'static str,
+    content: &'a str,
+}
+
+#[derive(Serialize)]
+struct BackgroundTasks {
+    tags_generation: bool,
+    follow_up_generation: bool,
+}
 
 /// Model completions in a saved chat.
 #[derive(Debug, Clone, Copy)]
@@ -74,25 +99,31 @@ impl<'a> Completions<'a> {
         // because the request names a saved chat and a user message. There is no
         // `title_generation` key at all: with it present, even as false, the first turn would
         // retitle the chat to the question.
-        let body = json!({
-            "model": model,
-            "stream": true,
-            "chat_id": chat.id,
-            "id": reply_id,
-            "session_id": socket.sid(),
-            "user_message": user_message,
-            "messages": [{ "role": "user", "content": question }],
-            "background_tasks": { "tags_generation": false, "follow_up_generation": false },
-        });
+        let body = CompletionRequest {
+            model,
+            stream: true,
+            chat_id: &chat.id,
+            id: &reply_id,
+            session_id: socket.sid(),
+            user_message: &user_message,
+            messages: [Question {
+                role: "user",
+                content: question,
+            }],
+            background_tasks: BackgroundTasks {
+                tags_generation: false,
+                follow_up_generation: false,
+            },
+        };
         let url = self.client.url(&["api", "chat", "completions"]);
         self.client.send_unit(Method::POST, url, &body).await?;
 
         let mut started = HashSet::new();
         loop {
-            let Some(payload) = events.recv().await else {
+            let Some(event) = events.recv().await else {
                 return Err(Error::SocketClosed);
             };
-            match parse(&payload, &reply_id) {
+            match parse(event, &reply_id) {
                 ChatEvent::ToolStarted { item_id, name } => {
                     if let Some(progress) = &progress
                         && started.insert(item_id)
@@ -102,7 +133,7 @@ impl<'a> Completions<'a> {
                 }
                 ChatEvent::Done(done) => {
                     if let Some(error) = &done.error {
-                        return Err(Error::ModelFailed(error_message(error)));
+                        return Err(Error::ModelFailed(error.message()));
                     }
                     return answer_text(&done)
                         .map(|text| Answer { text })
@@ -112,14 +143,6 @@ impl<'a> Completions<'a> {
             }
         }
     }
-}
-
-/// Open WebUI sends an error as text or as `{content: text}`.
-fn error_message(error: &Value) -> String {
-    error["content"]
-        .as_str()
-        .or_else(|| error.as_str())
-        .map_or_else(|| error.to_string(), str::to_owned)
 }
 
 fn new_id() -> String {

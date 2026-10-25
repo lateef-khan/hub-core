@@ -1,4 +1,5 @@
-use chatwoot::{ChatwootClient, Secret};
+use chatwoot::ChatwootClient;
+use secrecy::SecretString;
 use url::Url;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -7,7 +8,12 @@ use super::find;
 use super::utils::brief_text::LABEL;
 
 fn fixture(name: &str) -> String {
-    std::fs::read_to_string(format!("tests/fixtures/{name}.json")).unwrap()
+    // An absolute path: the settings tests change the working folder while they run.
+    std::fs::read_to_string(format!(
+        "{}/tests/fixtures/{name}.json",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
 }
 
 async fn chatwoot(
@@ -34,7 +40,7 @@ async fn chatwoot(
     let client = ChatwootClient::new(
         Url::parse(&server.uri()).unwrap(),
         2,
-        Secret::new("staff"),
+        SecretString::from("staff"),
         None,
     );
     (server, client)
@@ -96,7 +102,7 @@ async fn a_caller_staff_do_not_know_gives_no_brief() {
     let client = ChatwootClient::new(
         Url::parse(&server.uri()).unwrap(),
         2,
-        Secret::new("staff"),
+        SecretString::from("staff"),
         None,
     );
 

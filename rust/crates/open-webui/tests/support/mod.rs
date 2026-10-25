@@ -10,7 +10,8 @@ pub use after::After;
 pub use fake_socket::FakeSocket;
 pub use trigger::Trigger;
 
-use open_webui::{OpenWebUiClient, Secret};
+use open_webui::OpenWebUiClient;
+use secrecy::SecretString;
 use url::Url;
 use wiremock::{MockServer, ResponseTemplate};
 
@@ -26,5 +27,8 @@ pub fn json_reply(status: u16, body: impl Into<String>) -> ResponseTemplate {
 }
 
 pub fn client(server: &MockServer) -> OpenWebUiClient {
-    OpenWebUiClient::new(Url::parse(&server.uri()).unwrap(), Secret::new(TOKEN))
+    OpenWebUiClient::new(
+        Url::parse(&server.uri()).unwrap(),
+        SecretString::from(TOKEN),
+    )
 }

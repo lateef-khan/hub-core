@@ -1,12 +1,13 @@
 mod support;
 
+use secrecy::SecretString;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, Request};
-use chatwoot::{ChatwootClient, Secret};
+use chatwoot::ChatwootClient;
 use chrono::Utc;
 use serde_json::{Value, json};
 use sideband::app::{App, AppOptions};
@@ -71,7 +72,7 @@ impl World {
         let client = ChatwootClient::new(
             Url::parse(&chatwoot.uri()).unwrap(),
             1,
-            Secret::new("staff"),
+            SecretString::from("staff"),
             None,
         );
         let app = App::new(
@@ -256,7 +257,7 @@ async fn a_call_whose_socket_cannot_be_opened_is_hung_up() {
 async fn control() -> (MockServer, sip::OpenAiSessions) {
     let server = MockServer::start().await;
     let sessions = sip::OpenAiSessions::at(
-        open_webui::Secret::new("sk-live"),
+        SecretString::from("sk-live"),
         Url::parse(&format!("{}/v1/live/sessions", server.uri())).unwrap(),
     );
     (server, sessions)
@@ -426,7 +427,7 @@ async fn goto_mode_needs_a_phone_system() {
         ChatwootClient::new(
             Url::parse("http://127.0.0.1:9").unwrap(),
             1,
-            Secret::new("s"),
+            SecretString::from("s"),
             None,
         ),
         AppOptions {
@@ -474,7 +475,7 @@ async fn a_returning_caller_s_brief_is_added_to_the_instructions() {
         ChatwootClient::new(
             Url::parse(&chatwoot.uri()).unwrap(),
             1,
-            Secret::new("s"),
+            SecretString::from("s"),
             None,
         ),
         AppOptions {

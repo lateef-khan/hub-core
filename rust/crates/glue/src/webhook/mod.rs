@@ -3,13 +3,16 @@
 mod utils;
 mod webhook_conversation;
 mod webhook_event;
+mod webhook_inbox;
+mod webhook_message;
 
 use std::sync::Arc;
 
+use axum::Router;
+use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::post;
-use axum::{Json, Router};
 
 use crate::app::App;
 use crate::assistant::Assistant;
@@ -18,6 +21,8 @@ use crate::tools;
 pub(crate) use utils::seen_messages::SeenMessages;
 pub use webhook_conversation::WebhookConversation;
 pub use webhook_event::WebhookEvent;
+pub use webhook_inbox::WebhookInbox;
+pub use webhook_message::WebhookMessage;
 
 /// `POST /chatwoot` for Chatwoot's agent bot, `POST /tool` for the Open WebUI tool.
 pub fn router<A: Assistant>(app: Arc<App<A>>) -> Router {
@@ -27,13 +32,11 @@ pub fn router<A: Assistant>(app: Arc<App<A>>) -> Router {
         .with_state(app)
 }
 
-/// Chatwoot sends a bot every event of its inbox, so most are ignored; all get a 200, because
-/// a refusal only makes Chatwoot send the event again.
-async fn receive<A: Assistant>(
-    State(app): State<Arc<App<A>>>,
-    Json(event): Json<WebhookEvent>,
-) -> StatusCode {
-    if let Some(job) = event.visitor_message() {
+/// Chatwoot sends a bot every event of its inboxes, so most are ignored; all get a 200, even a
+/// body that cannot be read, because a refusal only makes Chatwoot send the event again.
+async fn receive<A: Assistant>(State(app): State<Arc<App<A>>>, body: Bytes) -> StatusCode {
+    let event = WebhookEvent::read(&body);
+    if let Some(job) = event.visitor_message(app.options.website_inbox) {
         app.accept(job);
     }
     StatusCode::OK

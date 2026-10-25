@@ -13,6 +13,7 @@ logo is one edit here and one `setup` run per app.
 | `BRAND_NAME` | `BRAND_NAME` | System, Website and CRM settings |
 | `BRAND_SHORT_NAME` | `INSTALLATION_NAME`, as "<short> Desk"; the bot "<short> AI" and the Platform App "<short> Hub" | |
 | `BRAND_WEBSITE_URL` | `BRAND_URL`, `WIDGET_BRAND_URL` | |
+| `BRAND_PRIMARY_COLOR` | The Web chat widget's colour, turned to hex by `hub/chatwoot/oklch-hex.sh` | |
 | `BRAND_LOGO_FILE` | `LOGO`, `LOGO_DARK`, `LOGO_THUMBNAIL`, and the tab icons baked into the image | Website, Navbar and CRM settings |
 
 A new logo in Chatwoot needs a new image (`just chatwoot up`, or `prod-update`) before `setup`.

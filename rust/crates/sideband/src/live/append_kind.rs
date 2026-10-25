@@ -1,3 +1,5 @@
+use super::ClientEvent;
+
 /// What an append gives the voice: words to read to the caller, or notes only the voice sees.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppendKind {
@@ -6,10 +8,16 @@ pub enum AppendKind {
 }
 
 impl AppendKind {
-    pub(super) fn event_type(self) -> &'static str {
+    pub(super) fn event(self, delegation_id: Option<String>, content: String) -> ClientEvent {
         match self {
-            Self::Commentary => "session.commentary.append",
-            Self::Thinking => "session.thinking.append",
+            Self::Commentary => ClientEvent::CommentaryAppend {
+                delegation_id,
+                content,
+            },
+            Self::Thinking => ClientEvent::ThinkingAppend {
+                delegation_id,
+                content,
+            },
         }
     }
 }

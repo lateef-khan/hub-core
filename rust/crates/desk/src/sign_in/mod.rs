@@ -7,6 +7,7 @@ mod oauth_http;
 mod userinfo;
 mod utils;
 
+use secrecy::ExposeSecret;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -60,9 +61,15 @@ impl SignIn {
         // ERPNext reads a Basic header as an API key, so the secret goes in the body.
         let oauth = BasicClient::new(ClientId::new(settings.client_id.clone()))
             .set_client_secret(ClientSecret::new(
-                settings.client_secret.expose().to_owned(),
+                settings.client_secret.expose_secret().to_owned(),
             ))
-            .set_auth_uri(AuthUrl::from_url(erp_url(&settings.erp_url, AUTHORIZE)))
+            .set_auth_uri(AuthUrl::from_url(erp_url(
+                settings
+                    .erp_public_url
+                    .as_ref()
+                    .unwrap_or(&settings.erp_url),
+                AUTHORIZE,
+            )))
             .set_token_uri(TokenUrl::from_url(erp_url(&settings.erp_url, TOKEN)))
             .set_redirect_uri(RedirectUrl::from_url(redirect))
             .set_auth_type(AuthType::RequestBody);

@@ -1,11 +1,11 @@
 use serde::Deserialize;
-use serde_json::Value;
+
+use super::tool::Tool;
 
 /// What the Open WebUI tool posts: the chat the model is in, the tool, and its arguments.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct ToolRequest {
     pub chat_id: String,
-    pub name: String,
-    #[serde(default)]
-    pub args: Value,
+    #[serde(flatten)]
+    pub tool: Tool,
 }

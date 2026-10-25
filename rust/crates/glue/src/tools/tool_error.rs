@@ -7,6 +7,4 @@ pub enum ToolError {
     Chatwoot(#[from] chatwoot::Error),
     #[error(transparent)]
     OpenWebUi(#[from] open_webui::Error),
-    #[error(transparent)]
-    Json(#[from] serde_json::Error),
 }

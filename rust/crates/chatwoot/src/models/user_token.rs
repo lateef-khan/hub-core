@@ -1,9 +1,8 @@
+use secrecy::SecretString;
 use serde::Deserialize;
 
-use crate::Secret;
-
 /// The access token of a user the Platform App made.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct UserToken {
-    pub access_token: Secret,
+    pub access_token: SecretString,
 }

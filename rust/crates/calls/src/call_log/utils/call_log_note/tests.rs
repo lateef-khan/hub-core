@@ -14,8 +14,7 @@ fn read(name: &str) -> CallReport {
         .map(|folder| folder.join(format!("{name}.json")))
         .find(|file| file.exists())
         .unwrap();
-    CallReport::read(&serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap())
-        .unwrap()
+    CallReport::from_json(&std::fs::read_to_string(file).unwrap()).unwrap()
 }
 
 fn note(name: &str, brand: Option<&str>) -> String {

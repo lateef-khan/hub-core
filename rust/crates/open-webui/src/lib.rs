@@ -4,11 +4,12 @@
 //! ```no_run
 //! # async fn demo() -> Result<(), open_webui::Error> {
 //! use std::time::Duration;
-//! use open_webui::{OpenWebUiClient, Secret};
+//! use open_webui::OpenWebUiClient;
+//! use secrecy::SecretString;
 //!
 //! let client = OpenWebUiClient::new(
 //!     "http://localhost:3080".parse().unwrap(),
-//!     Secret::new("sk-api-key"),
+//!     SecretString::from("sk-api-key"),
 //! );
 //! let chat = client.chats().create("chatwoot:12", vec![]).await?;
 //! let answer = client
@@ -29,7 +30,6 @@ mod groups;
 mod model_records;
 pub mod models;
 mod open_web_ui_client;
-mod secret;
 mod socket;
 mod tool_servers;
 mod users;
@@ -42,6 +42,5 @@ pub use functions::Functions;
 pub use groups::Groups;
 pub use model_records::Models;
 pub use open_web_ui_client::OpenWebUiClient;
-pub use secret::Secret;
 pub use tool_servers::ToolServers;
 pub use users::Users;

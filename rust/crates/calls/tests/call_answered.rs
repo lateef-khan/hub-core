@@ -1,7 +1,7 @@
 mod support;
 
+use calls::call::Call;
 use calls::ring_alert::CallAnswered;
-use goto::models::Call;
 use serde_json::Value;
 use support::{
     BOT_TOKEN, Reply, SERVICE_TOKEN, desk, desk_in_inbox, goto_replaying, ok, replaying, requests,

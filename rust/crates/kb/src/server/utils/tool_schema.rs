@@ -1,34 +1,53 @@
+use std::collections::BTreeMap;
+
 use rmcp::model::JsonObject;
-use serde_json::json;
+use serde::Serialize;
 
 use crate::config::{Config, Facet};
 
+#[derive(Serialize)]
+struct Schema {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    properties: BTreeMap<String, Property>,
+    required: [&'static str; 1],
+}
+
+#[derive(Serialize)]
+struct Property {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    description: String,
+}
+
+impl Property {
+    fn text(description: impl Into<String>) -> Self {
+        Self {
+            kind: "string",
+            description: description.into(),
+        }
+    }
+}
+
 /// The JSON schema of the `search` tool's arguments: the question, and one optional text per
-/// facet the config lists.
+/// facet the config lists. MCP takes the schema as a JSON object, so it is built as a struct and
+/// handed over in that form.
 pub(crate) fn tool_schema(config: &Config) -> JsonObject {
-    let mut properties = serde_json::Map::new();
+    let mut properties = BTreeMap::new();
     properties.insert(
-        "query".into(),
-        json!({
-            "type": "string",
-            "description": "What to look up, as a question or a few words.",
-        }),
+        "query".to_owned(),
+        Property::text("What to look up, as a question or a few words."),
     );
     for facet in &config.filterable {
-        properties.insert(
-            facet.key.clone(),
-            json!({ "type": "string", "description": facet_description(facet) }),
-        );
+        properties.insert(facet.key.clone(), Property::text(facet_description(facet)));
     }
-    let schema = json!({
-        "type": "object",
-        "properties": properties,
-        "required": ["query"],
-    });
-    match schema {
-        serde_json::Value::Object(object) => object,
-        _ => unreachable!("the schema is an object literal"),
-    }
+    let schema = Schema {
+        kind: "object",
+        properties,
+        required: ["query"],
+    };
+    serde_json::from_value(serde_json::to_value(schema).expect("the schema serializes"))
+        .expect("the schema is an object")
 }
 
 fn facet_description(facet: &Facet) -> String {

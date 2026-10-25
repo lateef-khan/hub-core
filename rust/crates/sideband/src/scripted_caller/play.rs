@@ -3,13 +3,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use base64::Engine;
-use serde_json::json;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time::{Instant, MissedTickBehavior, interval};
 
 use super::utils::frames::next_frame;
 use crate::call::{Call, EndReason};
-use crate::live::Outbox;
+use crate::live::{ClientEvent, Outbox};
 
 /// The next line plays once the voice has been quiet this long and no question is open.
 const QUIET: Duration = Duration::from_millis(2500);
@@ -43,7 +42,7 @@ pub async fn stream_audio(call: Arc<Call>, outbox: Outbox, mut lines: UnboundedR
         }
         let frame = next_frame(&mut pending);
         let audio = base64::engine::general_purpose::STANDARD.encode(frame);
-        if !outbox.send_untracked(json!({ "type": "session.input_audio.append", "audio": audio })) {
+        if !outbox.send_untracked(&ClientEvent::InputAudioAppend { audio }) {
             return;
         }
     }

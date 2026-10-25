@@ -13,6 +13,10 @@ Two stages: with only `erp_url` and `client_secret` it prepares the ERP and noth
 yet; with `hub_url` (and `desk_url`) it also writes the OAuth client and the two site config keys the
 front end reads. The OAuth client's secret is the Hub's `Auth__Erp__ClientSecret`.
 
+Independent of `hub_url`: with `open_webui_url` and `open_webui_client_secret` it writes the OAuth Client
+`open-webui`, and with `desk_program_url` and `desk_client_secret` the OAuth Client `desk`. Staff sign in
+to those programs with ERPNext, and no Allow page asks them first.
+
 The company app's `hooks.py` names the roles (`hub_erp_roles`) and the OAuth client
 (`hub_erp_client_id`, `hub_erp_client_name`). See the README.
 """
@@ -29,22 +33,48 @@ from hub_erp.shared.entry_point import entry_point
 from hub_erp.shared.types.setup_error import SetupError
 
 MIN_SECRET_LENGTH = 32
+OPEN_WEBUI_CLIENT_ID = "open-webui"
+DESK_CLIENT_ID = "desk"
 _ORIGIN = re.compile(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?")
 
 
 @entry_point
-def apply(erp_url: str, client_secret: str, hub_url: str | None = None, desk_url: str | None = None) -> None:
+def apply(
+	erp_url: str,
+	client_secret: str,
+	hub_url: str | None = None,
+	desk_url: str | None = None,
+	open_webui_url: str | None = None,
+	open_webui_client_secret: str | None = None,
+	desk_client_secret: str | None = None,
+	desk_program_url: str | None = None,
+) -> None:
 	"""`erp_url` is the ERP's public origin: the issuer of the ID tokens, and the site's `host_name`.
 
 	`hub_url` is the Hub's origin and `desk_url` Chatwoot's. They are written, with the OAuth client,
 	only when `hub_url` is given.
+
+	`open_webui_url` is Open WebUI's origin. With it, `open_webui_client_secret` is needed.
+	`desk_program_url` is the desk program's public origin, the one it sends its sign-in back to (not
+	Chatwoot's `desk_url`). With it, `desk_client_secret` is needed, and the `desk` OAuth Client is made.
 	"""
-	if len(client_secret) < MIN_SECRET_LENGTH:
-		# The server checks the ID token's HS256 signature with this secret; .NET refuses a key under 256 bits.
-		raise SetupError(f"client_secret must be at least {MIN_SECRET_LENGTH} characters.")
+	for name, secret in (
+		("client_secret", client_secret),
+		("open_webui_client_secret", open_webui_client_secret),
+		("desk_client_secret", desk_client_secret),
+	):
+		if secret is not None and len(secret) < MIN_SECRET_LENGTH:
+			# The server checks the ID token's HS256 signature with this secret; .NET refuses a key under 256 bits.
+			raise SetupError(f"{name} must be at least {MIN_SECRET_LENGTH} characters.")
+	if open_webui_url and not open_webui_client_secret:
+		raise SetupError("open_webui_url needs open_webui_client_secret.")
+	if desk_program_url and not desk_client_secret:
+		raise SetupError("desk_program_url needs desk_client_secret.")
 	erp_url = _origin("erp_url", erp_url)
 	hub_url = _origin("hub_url", hub_url) if hub_url else None
 	desk_url = _origin("desk_url", desk_url) if desk_url else None
+	open_webui_url = _origin("open_webui_url", open_webui_url) if open_webui_url else None
+	desk_program_url = _origin("desk_program_url", desk_program_url) if desk_program_url else None
 	# Read every hook value before the first change, so a missing one costs nothing.
 	roles = hook_list("hub_erp_roles")
 	client = (hook_value("hub_erp_client_id"), hook_value("hub_erp_client_name")) if hub_url else None
@@ -64,6 +94,20 @@ def apply(erp_url: str, client_secret: str, hub_url: str | None = None, desk_url
 		)
 	else:
 		_say("No hub_url: the OAuth Client and the front end's keys are left as they are.")
+	if open_webui_url:
+		saved = _ensure_program_client(
+			OPEN_WEBUI_CLIENT_ID,
+			"Open WebUI",
+			f"{open_webui_url}/oauth/oidc/callback",
+			roles,
+			open_webui_client_secret,
+		)
+		_say(f"OAuth Client {OPEN_WEBUI_CLIENT_ID}: {'saved' if saved else 'already set'}.")
+	if desk_program_url:
+		saved = _ensure_program_client(
+			DESK_CLIENT_ID, "Desk", f"{desk_program_url}/desk/callback", roles, desk_client_secret
+		)
+		_say(f"OAuth Client {DESK_CLIENT_ID}: {'saved' if saved else 'already set'}.")
 	_say(f"Site config: wrote {_names(written)}.")
 	frappe.db.commit()
 
@@ -122,7 +166,31 @@ def _ensure_client(
 		"response_type": "Code",
 		"token_endpoint_auth_method": "Client Secret Post",
 	}
-	# Only a user who holds one of the roles may sign in to the Hub at all.
+	return _upsert_client(client_id, values, roles, client_secret)
+
+
+def _ensure_program_client(
+	client_id: str, client_name: str, redirect_uri: str, roles: list[str], client_secret: str
+) -> bool:
+	"""The client of a program staff sign in to with ERPNext. `all` is the scope Open WebUI asks for;
+	`openid` makes Frappe issue the ID token."""
+	values = {
+		"app_name": client_name,
+		"skip_authorization": 1,
+		"scopes": "all openid",
+		"redirect_uris": redirect_uri,
+		"default_redirect_uri": redirect_uri,
+		"grant_type": "Authorization Code",
+		"response_type": "Code",
+		# Open WebUI sends the secret in the body; Frappe reads a Basic header as an API key.
+		"token_endpoint_auth_method": "Client Secret Post",
+	}
+	return _upsert_client(client_id, values, roles, client_secret)
+
+
+def _upsert_client(client_id: str, values: dict, roles: list[str], client_secret: str) -> bool:
+	"""Found by name first, so a second run keeps one client. Returns whether it wrote."""
+	# Only a user who holds one of the roles may sign in at all.
 	allowed_roles = sorted(roles)
 	if not frappe.db.exists("OAuth Client", client_id):
 		frappe.get_doc(

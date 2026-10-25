@@ -3,6 +3,13 @@
 - Hub Core code, docs, tests and messages never name a company; company values come from settings.
 - An SDK crate has resource groups (`client.contacts()`), serde wire models, one `Error` enum
   (`thiserror`) and no app logic.
+  - An SDK's public API never takes or returns `serde_json::Value`.
+  - A wire model is a `Deserialize`/`Serialize` struct that copies the JSON shape: `Option` for an
+    optional field, unknown fields ignored.
+  - Summaries, projections and decisions (what a call means, whether it is worth a note) live in the
+    program that uses them, not in the SDK.
+  - The one allowed `Value` is a named `#[serde(flatten)] extra` map. It keeps the fields we do not
+    own when a program reads a record, changes it and writes it back.
 - One public type per file, named after the type (`http_options.rs` holds `HttpOptions`). A module's
   `mod.rs` may hold only the type its folder is named after (`contacts/mod.rs` holds `Contacts`); every
   other public type gets its own file. No `types/` folder. One folder per module. Pure logic goes in the

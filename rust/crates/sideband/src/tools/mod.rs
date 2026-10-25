@@ -1,6 +1,8 @@
 //! The phone tools of the model, which an Open WebUI tool posts here as
 //! `{ chat_id, name, args }`. This door is for the private network only.
 
+mod tool;
+mod tool_answer;
 mod tool_error;
 mod tool_request;
 
@@ -9,13 +11,14 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::routing::post;
 use axum::{Json, Router};
-use serde_json::{Value, json};
 
 use crate::app::App;
 use crate::assistant::Assistant;
 use crate::call::Call;
 use crate::live::AppendKind;
 
+pub use tool::Tool;
+pub use tool_answer::ToolAnswer;
 pub use tool_error::ToolError;
 
 const CALL_AGAIN: &str = "A person cannot be put on this call. Tell the caller you cannot connect them now, and ask them to call again in office hours.";
@@ -31,28 +34,34 @@ pub fn router<A: Assistant>(app: Arc<App<A>>) -> Router {
 async fn call<A: Assistant>(
     State(app): State<Arc<App<A>>>,
     Json(request): Json<ToolRequest>,
-) -> Json<Value> {
+) -> Json<ToolAnswer> {
     let result = match app.run_tool(&request).await {
         Ok(result) => result,
         Err(error) => format!("The tool failed: {error}"),
     };
-    Json(json!({ "result": result }))
+    Json(ToolAnswer { result })
 }
 
 impl<A: Assistant> App<A> {
     async fn run_tool(&self, request: &ToolRequest) -> Result<String, ToolError> {
         let call = self.call_of_chat(&request.chat_id).await?;
-        match request.name.as_str() {
-            "plan" => {
-                let text = request.args["text"]
-                    .as_str()
+        match &request.tool {
+            Tool::Plan { text } => {
+                let text = text
+                    .as_deref()
                     .ok_or(ToolError::MissingArgument("the plan text"))?;
                 Ok(plan(&call, text))
             }
-            "business_hours" => Ok(serde_json::to_string(&self.office_hours().await?)?),
-            "transfer_to_staff" => self.transfer_to_staff(&call, &request.args).await,
-            "end_call" => Ok(call.request_end().to_owned()),
-            other => Ok(format!("Unknown tool {other}.")),
+            Tool::BusinessHours => Ok(serde_json::to_string(&self.office_hours().await?)?),
+            Tool::TransferToStaff {
+                department,
+                summary,
+            } => {
+                self.transfer_to_staff(&call, department.as_deref(), summary.as_deref())
+                    .await
+            }
+            Tool::EndCall => Ok(call.request_end().to_owned()),
+            Tool::Unknown(other) => Ok(format!("Unknown tool {other}.")),
         }
     }
 
@@ -71,8 +80,12 @@ impl<A: Assistant> App<A> {
 
 impl<A: Assistant> App<A> {
     /// Puts the call through to a department, unless nobody is there to answer.
-    async fn transfer_to_staff(&self, call: &Call, args: &Value) -> Result<String, ToolError> {
-        let department = args["department"].as_str();
+    async fn transfer_to_staff(
+        &self,
+        call: &Call,
+        department: Option<&str>,
+        summary: Option<&str>,
+    ) -> Result<String, ToolError> {
         let Some(line) = self.options.phone.transfer_line(department) else {
             return Ok(CALL_AGAIN.to_owned());
         };
@@ -93,8 +106,9 @@ impl<A: Assistant> App<A> {
                     .unwrap_or("on the next working day")
             ));
         }
-        let summary = args["summary"].as_str().unwrap_or_default();
-        Ok(call.request_transfer(&line, summary).to_owned())
+        Ok(call
+            .request_transfer(&line, summary.unwrap_or_default())
+            .to_owned())
     }
 }
 

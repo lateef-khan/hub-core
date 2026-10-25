@@ -276,6 +276,46 @@ jobs:
         if: always()
         run: docker rmi -f hub-rust-ci || true
 
+  # The release job pushes this image. The build context is the repository root: the image also holds
+  # the Open WebUI Python files of the ops kit. Each of the six programs must start and name its
+  # missing setting; test-caller must not be in the image.
+  agents-image:
+    runs-on: [self-hosted, hubcore-lab]
+
+    steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - name: Build the agents image
+        run: docker build -f rust/Dockerfile -t ghcr.io/lateef-khan/hub-agents:ci .
+
+      - name: The image runs as a non-root user and holds the six programs and the Python files
+        run: |
+          docker run --rm --entrypoint sh ghcr.io/lateef-khan/hub-agents:ci -c '
+            set -eu
+            test "$(id -u)" != 0
+            for program in glue sideband kb calls desk setup; do command -v "$program"; done
+            test -f /opt/hub/open-webui/tools/phone_call.py
+            test -f /opt/hub/open-webui/filters/model_tools.py
+          '
+          for program in glue sideband kb calls desk setup; do
+            if docker run --rm --entrypoint "$program" ghcr.io/lateef-khan/hub-agents:ci; then
+              echo "$program started without its settings"
+              exit 1
+            fi
+          done
+
+      # The runner is shared: remove the image this job built, and nothing else.
+      - name: Remove this job's image
+        if: always()
+        run: docker rmi -f ghcr.io/lateef-khan/hub-agents:ci || true
+
   # The ops kit (copier.yml, template/): a company repo made from it must parse, pass compose config,
   # keep its names on STACK_NAME, pass the drift and version checks, and keep the company's files on
   # an upgrade. tests/ops-kit/self-test.sh says what it checks.

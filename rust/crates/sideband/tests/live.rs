@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
-use sideband::live::{AppendKind, LiveEvent, connect};
+use sideband::live::{AppendKind, ClientEvent, LiveEvent, SessionConfig, connect};
 use tokio::net::TcpListener;
 use tokio_tungstenite::tungstenite::Message;
 
@@ -109,4 +109,26 @@ async fn event_ids_count_up_from_c1() {
     assert_eq!((first.as_str(), second.as_str()), ("c1", "c2"));
     let frame: Value = serde_json::from_str(&sent.recv().await.unwrap()).unwrap();
     assert_eq!(frame["type"], "session.thinking.append");
+}
+
+// The session start the scripted caller sent before its events were typed.
+#[tokio::test]
+async fn a_direct_session_starts_with_pcm_audio_and_client_delegation() {
+    let (frames, mut sent) = tokio::sync::mpsc::unbounded_channel();
+    let outbox = sideband::live::Outbox::new(frames);
+
+    outbox.send(&ClientEvent::SessionStart {
+        session: SessionConfig::direct("Be brief."),
+    });
+
+    let frame: Value = serde_json::from_str(&sent.recv().await.unwrap()).unwrap();
+    assert_eq!(
+        frame,
+        json!({ "type": "session.start", "event_id": "c1", "session": {
+            "model": "gpt-live-1",
+            "instructions": "Be brief.",
+            "audio": { "format": { "type": "audio/pcm", "rate": 24000 }, "output": { "voice": "marin" } },
+            "delegation": { "type": "client" },
+        }})
+    );
 }

@@ -40,7 +40,7 @@ impl<'a> CallReports<'a> {
                 query.append_pair("pageMarker", marker);
             }
         }
-        Ok(ReportSummaryPage::read(&self.client.get(url).await?))
+        Ok(ReportSummaryPage::from_page(self.client.get(url).await?))
     }
 
     /// Every call that ended between `from` and `to`, all pages.
@@ -62,7 +62,8 @@ impl<'a> CallReports<'a> {
         Err(Error::TooManyPages(MAX_PAGES))
     }
 
-    /// The full report of every call between `from` and `to`, in the order GoTo lists them. A call whose report GoTo does not have yet is left out.
+    /// The full report of every call between `from` and `to`, in the order GoTo lists them. A
+    /// call whose report GoTo does not have yet is left out.
     pub async fn list(
         &self,
         from: DateTime<Utc>,
@@ -83,8 +84,8 @@ impl<'a> CallReports<'a> {
         let url = self
             .client
             .url(Host::Api, &["call-events-report", "v1", "reports", call_id]);
-        match self.client.get(url).await {
-            Ok(report) => CallReport::read(&report).map(Some),
+        match self.client.get_text(url).await {
+            Ok(report) => CallReport::from_json(&report).map(Some),
             Err(Error::Api { status: 404, .. }) => Ok(None),
             Err(error) => Err(error),
         }

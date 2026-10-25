@@ -3,11 +3,15 @@
 //! Engine.IO: `0` open, `1` close, `2` ping, `3` pong, `4` a Socket.IO packet. Socket.IO (after
 //! the `4`): `0` connect, `1` disconnect, `2` event, `4` connect error.
 
+use secrecy::{ExposeSecret, SecretString};
+use std::fmt;
 use std::time::Duration;
 
-use serde_json::Value;
+use serde::de::{self, Deserializer, IgnoredAny, SeqAccess, Visitor};
+use serde::{Deserialize, Serialize};
 
-use crate::Secret;
+use crate::Error;
+use crate::socket::SocketEvent;
 
 pub(crate) const PONG: &str = "3";
 
@@ -24,16 +28,77 @@ pub(crate) enum Packet {
     },
     Refused(String),
     Disconnected,
-    Event {
-        name: String,
-        payload: Value,
-    },
+    /// An `events` event, the one Open WebUI sends a chat's progress in.
+    Events(Box<SocketEvent>),
     Other,
 }
 
+/// The Engine.IO open packet. Its own `sid` is not needed: the Socket.IO connect reply has the
+/// one a completion request names.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OpenPacket {
+    ping_interval: Option<u64>,
+    ping_timeout: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct ConnectReply {
+    sid: String,
+}
+
+#[derive(Deserialize)]
+struct ConnectError {
+    message: Option<String>,
+}
+
+#[derive(Serialize)]
+struct ConnectAuth<'a> {
+    token: &'a str,
+}
+
+/// An event packet, `["name", payload]`. The payload is read only for `events`; any other
+/// event is skipped whatever it holds.
+struct EventFrame(Option<SocketEvent>);
+
+impl<'de> Deserialize<'de> for EventFrame {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_seq(EventFrameVisitor)
+    }
+}
+
+struct EventFrameVisitor;
+
+impl<'de> Visitor<'de> for EventFrameVisitor {
+    type Value = EventFrame;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("an event name and its payload")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<EventFrame, A::Error> {
+        let name: String = seq
+            .next_element()?
+            .ok_or_else(|| de::Error::invalid_length(0, &self))?;
+        let event = if name == "events" {
+            Some(
+                seq.next_element::<SocketEvent>()?
+                    .ok_or_else(|| de::Error::invalid_length(1, &self))?,
+            )
+        } else {
+            None
+        };
+        while seq.next_element::<IgnoredAny>()?.is_some() {}
+        Ok(EventFrame(event))
+    }
+}
+
 /// The Socket.IO connect packet for the default namespace; Open WebUI reads the token from it.
-pub(crate) fn connect_frame(token: &Secret) -> String {
-    format!("40{}", serde_json::json!({ "token": token.expose() }))
+pub(crate) fn connect_frame(token: &SecretString) -> Result<String, Error> {
+    let auth = ConnectAuth {
+        token: token.expose_secret(),
+    };
+    Ok(format!("40{}", serde_json::to_string(&auth)?))
 }
 
 pub(crate) fn parse(frame: &str) -> Packet {
@@ -51,14 +116,12 @@ pub(crate) fn parse(frame: &str) -> Packet {
 }
 
 fn parse_open(body: &str) -> Packet {
-    let Ok(open) = serde_json::from_str::<Value>(body) else {
+    let Ok(open) = serde_json::from_str::<OpenPacket>(body) else {
         return Packet::Other;
     };
-    let millis =
-        |key: &str, default: u64| Duration::from_millis(open[key].as_u64().unwrap_or(default));
     Packet::Open {
-        ping_interval: millis("pingInterval", 25_000),
-        ping_timeout: millis("pingTimeout", 20_000),
+        ping_interval: Duration::from_millis(open.ping_interval.unwrap_or(25_000)),
+        ping_timeout: Duration::from_millis(open.ping_timeout.unwrap_or(20_000)),
     }
 }
 
@@ -68,30 +131,17 @@ fn parse_message(body: &str) -> Packet {
     };
     let rest = &body[1..];
     match kind {
-        '0' => match serde_json::from_str::<Value>(rest) {
-            Ok(connected) => connected["sid"]
-                .as_str()
-                .map_or(Packet::Other, |sid| Packet::Connected { sid: sid.into() }),
-            Err(_) => Packet::Other,
-        },
+        '0' => serde_json::from_str::<ConnectReply>(rest)
+            .map_or(Packet::Other, |reply| Packet::Connected { sid: reply.sid }),
         '1' => Packet::Disconnected,
-        '2' => match serde_json::from_str::<Value>(rest) {
-            Ok(Value::Array(mut parts)) if !parts.is_empty() => {
-                let name = parts.remove(0);
-                match (name.as_str(), parts.into_iter().next()) {
-                    (Some(name), Some(payload)) => Packet::Event {
-                        name: name.into(),
-                        payload,
-                    },
-                    _ => Packet::Other,
-                }
-            }
+        '2' => match serde_json::from_str::<EventFrame>(rest) {
+            Ok(EventFrame(Some(event))) => Packet::Events(Box::new(event)),
             _ => Packet::Other,
         },
         '4' => Packet::Refused(
-            serde_json::from_str::<Value>(rest)
+            serde_json::from_str::<ConnectError>(rest)
                 .ok()
-                .and_then(|refusal| refusal["message"].as_str().map(str::to_owned))
+                .and_then(|refusal| refusal.message)
                 .unwrap_or_else(|| rest.to_owned()),
         ),
         _ => Packet::Other,
@@ -100,9 +150,8 @@ fn parse_message(body: &str) -> Packet {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
+    use crate::socket::EventData;
 
     // The frames below are the examples in the Engine.IO and Socket.IO protocol documents.
 
@@ -145,18 +194,19 @@ mod tests {
     #[test]
     fn event_packet_splits_name_and_payload() {
         assert_eq!(
-            parse(r#"42["events",{"chat_id":"c1"}]"#),
-            Packet::Event {
-                name: "events".into(),
-                payload: json!({"chat_id": "c1"}),
-            }
+            parse(r#"42["events",{"chat_id":"c1","data":{"type":"chat:title","data":"X100"}}]"#),
+            Packet::Events(Box::new(SocketEvent {
+                chat_id: Some("c1".into()),
+                message_id: None,
+                data: EventData::Other(IgnoredAny),
+            }))
         );
     }
 
     #[test]
     fn connect_frame_puts_the_token_in_the_auth_payload() {
         assert_eq!(
-            connect_frame(&Secret::new("dummy")),
+            connect_frame(&SecretString::from("dummy")).unwrap(),
             r#"40{"token":"dummy"}"#
         );
     }

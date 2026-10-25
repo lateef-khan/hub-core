@@ -1,9 +1,18 @@
+mod account_key_statuses;
+mod call_events_subscription;
+mod call_reports_subscription;
+mod report_subscriptions;
+mod subscribed_accounts;
+
 use reqwest::Method;
-use serde_json::{Value, json};
 
 use crate::client::Host;
-use crate::utils::json::{get, items, text};
 use crate::{Error, GoToClient};
+use account_key_statuses::AccountKeyStatuses;
+use call_events_subscription::CallEventsSubscription;
+use call_reports_subscription::CallReportsSubscription;
+use report_subscriptions::ReportSubscriptions;
+use subscribed_accounts::SubscribedAccounts;
 
 const CALL_EVENTS: [&str; 3] = ["call-events", "v1", "subscriptions"];
 const CALL_REPORTS: [&str; 3] = ["call-events-report", "v1", "subscriptions"];
@@ -25,13 +34,7 @@ impl<'a> Subscriptions<'a> {
     /// A ringing line shows only in `ACTIVE` events. A repeat subscribe is harmless, but it does
     /// not change the events of a subscription that exists, and the read does not show them.
     pub async fn subscribe_to_call_events(&self, channel_id: &str) -> Result<(), Error> {
-        let body = json!({
-            "channelId": channel_id,
-            "accountKeys": [{
-                "id": self.client.account_key()?,
-                "events": ["STARTING", "ACTIVE", "ENDING"],
-            }],
-        });
+        let body = CallEventsSubscription::new(channel_id, self.client.account_key()?);
         let answer = self
             .client
             .write(
@@ -42,14 +45,8 @@ impl<'a> Subscriptions<'a> {
             )
             .await?;
 
-        // A 207 carries one status per account key, and any of them can be a refusal.
-        let accepted = serde_json::from_str::<Value>(&answer).is_ok_and(|answer| {
-            items(&answer, "accountKeys").all(|key| {
-                key.get("status")
-                    .and_then(Value::as_i64)
-                    .is_some_and(|status| (200..300).contains(&status))
-            })
-        });
+        let accepted = serde_json::from_str::<AccountKeyStatuses>(&answer)
+            .is_ok_and(|statuses| statuses.all_accepted());
         if accepted {
             Ok(())
         } else {
@@ -66,11 +63,7 @@ impl<'a> Subscriptions<'a> {
     /// minutes after it ends, once its report is ready. Needs `call-events.v1.notifications.manage`.
     pub async fn subscribe_to_call_reports(&self, channel_id: &str) -> Result<(), Error> {
         let account_key = self.client.account_key()?;
-        let body = json!({
-            "channelId": channel_id,
-            "eventTypes": ["REPORT_SUMMARY"],
-            "accountKeys": [account_key],
-        });
+        let body = CallReportsSubscription::new(channel_id, account_key);
         let answer = self
             .client
             .write(
@@ -81,12 +74,8 @@ impl<'a> Subscriptions<'a> {
             )
             .await?;
 
-        let confirmed = serde_json::from_str::<Value>(&answer).is_ok_and(|answer| {
-            items(&answer, "items").any(|item| {
-                text(item, &["value"]) == Some(account_key)
-                    && items(item, "eventTypes").any(|kind| kind.as_str() == Some("REPORT_SUMMARY"))
-            })
-        });
+        let confirmed = serde_json::from_str::<ReportSubscriptions>(&answer)
+            .is_ok_and(|subscriptions| subscriptions.confirm(account_key));
         if confirmed {
             Ok(())
         } else {
@@ -103,12 +92,7 @@ impl<'a> Subscriptions<'a> {
         // Without channelId GoTo answers 400, which only means the id is missing.
         let mut url = self.client.url(Host::Api, route);
         url.query_pairs_mut().append_pair("channelId", channel_id);
-        let answer = self.client.get(url).await?;
-        Ok(get(&answer, &["accountKeys"])
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|key| key.as_str().map(str::to_owned))
-            .collect())
+        let answer: SubscribedAccounts = self.client.get(url).await?;
+        Ok(answer.account_keys)
     }
 }

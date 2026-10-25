@@ -1,7 +1,7 @@
 name: release
 
 # Push a tag such as v0.1.0 to publish. The tag is the version of all seven NuGet packages, of
-# the npm package, and the tag of the hub-desk and hub-erp files images on GHCR. It is also the
+# the npm package, and the tag of the hub-desk and hub-erp files images and the hub-agents image on GHCR. It is also the
 # version of the ops kit: a company takes copier.yml and template/ at the tag itself
 # (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag.
 on:
@@ -248,6 +248,47 @@ jobs:
         run: |
           docker logout ghcr.io || true
           docker rmi -f "ghcr.io/lateef-khan/hub-erp:${GITHUB_REF_NAME#v}" || true
+
+  # The Rust programs (rust/README.md), as one image on GHCR: ghcr.io/lateef-khan/hub-agents:<version>.
+  # Each compose service picks its program with `command:`. The build context is the repository root:
+  # the image also holds the Open WebUI Python files of the ops kit.
+  agents-image:
+    runs-on: [self-hosted, hubcore-lab]
+
+    # The image appears only after the build, tests and push of the NuGet job.
+    needs: nuget
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # A re-run of the same tag pushes the image again over the same tag.
+      - name: Build and push the agents image
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          image="ghcr.io/lateef-khan/hub-agents:$version"
+          docker build -f rust/Dockerfile -t "$image" .
+          docker push "$image"
+
+      # The runner is shared: log out, and remove the image this job built, and nothing else.
+      - name: Clean up
+        if: always()
+        run: |
+          docker logout ghcr.io || true
+          docker rmi -f "ghcr.io/lateef-khan/hub-agents:${GITHUB_REF_NAME#v}" || true
 
   # The ops kit needs no upload: copier reads it from the tag. This runs its self-test at the tag, so
   # a release whose kit is broken shows red.

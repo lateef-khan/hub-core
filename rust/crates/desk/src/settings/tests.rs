@@ -3,6 +3,7 @@
 
 use figment::Jail;
 use hub_settings::SettingsError;
+use secrecy::ExposeSecret;
 
 use super::Settings;
 
@@ -83,9 +84,9 @@ fn ids_and_secrets_of_digits_are_read_as_text() {
         let settings = Settings::load().unwrap();
 
         assert_eq!(settings.client_id, "0123456789");
-        assert_eq!(settings.client_secret.expose(), "9876543210");
+        assert_eq!(settings.client_secret.expose_secret(), "9876543210");
         assert_eq!(settings.erp_api_key, "1234567890");
-        assert_eq!(settings.erp_api_secret.expose(), "5555555555");
+        assert_eq!(settings.erp_api_secret.expose_secret(), "5555555555");
         Ok(())
     });
 }

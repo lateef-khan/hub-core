@@ -1,0 +1,15 @@
+# The knowledge search (the kb program): where the knowledge cards are and how to read them.
+# A key that is not listed in rust/README.md is refused.
+
+# What the model reads about the `search` tool.
+description: Search the knowledge base for what answers the question.
+
+qdrant:
+  url: http://qdrant:6334          # Qdrant's gRPC address (port 6334), not the REST one
+  collection: cards
+  vector: dense
+embeddings:
+  model: text-embedding-3-small
+  dimensions: 1024
+fields:
+  body: body                        # the card field the model reads

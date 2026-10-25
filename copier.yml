@@ -29,6 +29,10 @@ _skip_if_exists:
   - postgres/databases.tsv
   - chatwoot/Dockerfile
   - chatwoot/desk-teams.tsv
+  - open-webui/agents.yaml
+  - open-webui/kb.yaml
+  - open-webui/prompts/*
+  - open-webui/voice/*
   - erpnext/apps.json
   - erpnext/image/Dockerfile
   - erpnext/image/.dockerignore
@@ -50,10 +54,12 @@ apps:
     PostgreSQL (the shared database server): postgres
     Chatwoot (the Desk): chatwoot
     ERPNext (the front door): erpnext
+    Open WebUI (staff chat and AI programs): open-webui
     Cloudflare Tunnel (the way in from the internet): cloudflared
   default: [postgres, chatwoot, erpnext, cloudflared]
   validator: >-
     {% if 'chatwoot' in apps and 'postgres' not in apps %}Chatwoot keeps its database on the postgres app: pick postgres too.{% endif %}
+    {% if 'open-webui' in apps and not ('postgres' in apps and 'chatwoot' in apps and 'erpnext' in apps) %}Open WebUI keeps its database on the postgres app and signs staff in with ERPNext, and its programs write to Chatwoot: pick postgres, chatwoot and erpnext too.{% endif %}
 
 stack_apps:
   type: str

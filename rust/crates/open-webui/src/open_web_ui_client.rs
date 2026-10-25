@@ -1,8 +1,9 @@
+use secrecy::{ExposeSecret, SecretString};
 use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::Method;
-use reqwest::header::{AUTHORIZATION, HeaderValue};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
 use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
 use serde::{Serialize, de::DeserializeOwned};
@@ -10,9 +11,7 @@ use tokio::sync::Mutex;
 use url::Url;
 
 use crate::socket::Socket;
-use crate::{
-    Auths, Chats, Completions, Error, Functions, Groups, Models, Secret, ToolServers, Users,
-};
+use crate::{Auths, Chats, Completions, Error, Functions, Groups, Models, ToolServers, Users};
 
 /// The client for one Open WebUI server. Cloning is cheap and shares the connections and the
 /// socket.
@@ -23,7 +22,7 @@ use crate::{
 pub struct OpenWebUiClient {
     base: Url,
     socket_base: Url,
-    token: Secret,
+    token: SecretString,
     reads: ClientWithMiddleware,
     writes: ClientWithMiddleware,
     socket: Arc<Mutex<Option<Arc<Socket>>>>,
@@ -35,7 +34,7 @@ impl OpenWebUiClient {
     /// # Panics
     ///
     /// When the TLS backend cannot start, which no caller can recover from.
-    pub fn new(base: Url, token: Secret) -> Self {
+    pub fn new(base: Url, token: SecretString) -> Self {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
             .build()
@@ -135,7 +134,7 @@ impl OpenWebUiClient {
     /// Like [`Self::send`], carrying another user's token.
     pub(crate) async fn send_as<T: DeserializeOwned>(
         &self,
-        token: &Secret,
+        token: &SecretString,
         method: Method,
         url: Url,
         body: &impl Serialize,
@@ -156,12 +155,12 @@ impl OpenWebUiClient {
 
     async fn execute(
         &self,
-        token: &Secret,
+        token: &SecretString,
         method: Method,
         url: Url,
         body: &impl Serialize,
     ) -> Result<String, Error> {
-        let mut value = HeaderValue::from_str(&format!("Bearer {}", token.expose()))
+        let mut value = HeaderValue::from_str(&format!("Bearer {}", token.expose_secret()))
             .map_err(|_| Error::InvalidToken)?;
         value.set_sensitive(true);
 
@@ -171,9 +170,9 @@ impl OpenWebUiClient {
             &self.writes
         };
         let mut request = client.request(method, url).header(AUTHORIZATION, value);
-        let body = serde_json::to_value(body)?;
-        if !body.is_null() {
-            request = request.json(&body);
+        let body = serde_json::to_string(body)?;
+        if body != "null" {
+            request = request.header(CONTENT_TYPE, "application/json").body(body);
         }
 
         let response = request.send().await?;

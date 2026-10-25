@@ -1,9 +1,10 @@
 mod support;
 
+use secrecy::{ExposeSecret, SecretString};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use open_webui::Error;
 use open_webui::models::{ChatRef, ModelSpec, SeedMessage, ToolServerConnection, User};
-use open_webui::{Error, Secret};
 use serde_json::{Value, json};
 use support::{TOKEN, client, fixture, json_reply};
 use wiremock::matchers::{body_json, header, method, path, query_param};
@@ -179,7 +180,7 @@ async fn tool_servers_set_posts_the_connection_as_the_admin_settings_hold_it() {
     );
     connection
         .headers
-        .insert("CF-Access-Client-Id".into(), Secret::new("dummy-id"));
+        .insert("CF-Access-Client-Id".into(), SecretString::from("dummy-id"));
     connection.config.function_name_filter_list = vec!["find_model".into(), "search_parts".into()];
     connection.grant_read("g1");
 
@@ -352,11 +353,12 @@ async fn api_key_is_made_as_the_service_account_itself() {
         email: "glue@service.local".into(),
         role: "user".into(),
         profile_image_url: None,
+        group_ids: vec![],
     };
 
     let key = client(&server).auths().api_key(&user).await.unwrap();
 
-    assert_eq!(key.expose(), "sk-dummy");
+    assert_eq!(key.expose_secret(), "sk-dummy");
 }
 
 #[tokio::test]
@@ -389,6 +391,7 @@ async fn api_key_keeps_the_role_of_the_account() {
         email: "owner@example.test".into(),
         role: "admin".into(),
         profile_image_url: None,
+        group_ids: vec![],
     };
 
     client(&server).auths().api_key(&user).await.unwrap();
@@ -463,4 +466,64 @@ async fn chat_list_that_never_ends_is_an_error() {
     let found = client(&server).chats().list_titled("chatwoot:").await;
 
     assert!(matches!(found, Err(Error::TooManyPages(1000))));
+}
+
+#[tokio::test]
+async fn model_upsert_writes_nothing_when_the_record_already_holds_the_spec() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/models/model"))
+        .and(query_param("id", "guest"))
+        .respond_with(json_reply(
+            200,
+            r#"{"id": "guest", "name": "Guest", "base_model_id": "base", "is_active": true,
+                "meta": {"toolIds": ["server:mcp:dab-guest"]}, "params": {},
+                "access_grants": [{"principal_type": "group", "principal_id": "g1", "permission": "read"}]}"#,
+        ))
+        .mount(&server)
+        .await;
+    let spec = ModelSpec {
+        id: "guest".into(),
+        name: "Guest".into(),
+        base_model_id: Some("base".into()),
+        tool_ids: vec!["server:mcp:dab-guest".into()],
+        read_group_ids: vec!["g1".into()],
+        ..ModelSpec::default()
+    };
+
+    client(&server).models().upsert(&spec).await.unwrap();
+
+    let methods: Vec<_> = requests(&server)
+        .await
+        .into_iter()
+        .map(|(method, _)| method)
+        .collect();
+    assert_eq!(methods, ["GET"]);
+}
+
+#[tokio::test]
+async fn tool_upsert_writes_nothing_when_code_and_grants_are_the_same() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/tools/id/phone_call"))
+        .respond_with(json_reply(
+            200,
+            r#"{"id": "phone_call", "content": "class Tools: pass\n",
+                "access_grants": [{"principal_type": "group", "principal_id": "g1", "permission": "read"}]}"#,
+        ))
+        .mount(&server)
+        .await;
+
+    client(&server)
+        .functions()
+        .upsert_tool_for_groups("phone_call", "class Tools: pass\n", &["g1".to_owned()])
+        .await
+        .unwrap();
+
+    let methods: Vec<_> = requests(&server)
+        .await
+        .into_iter()
+        .map(|(method, _)| method)
+        .collect();
+    assert_eq!(methods, ["GET"]);
 }

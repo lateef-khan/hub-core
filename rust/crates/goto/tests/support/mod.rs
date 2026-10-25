@@ -1,6 +1,7 @@
 #![allow(dead_code)] // each test file uses part of this
 
-use goto::{Endpoints, GoToClient, GoToCredentials, Secret};
+use goto::{Endpoints, GoToClient, GoToCredentials};
+use secrecy::SecretString;
 use serde_json::Value;
 use url::Url;
 use wiremock::matchers::{method, path};
@@ -24,8 +25,8 @@ pub fn json_reply(status: u16, body: impl Into<String>) -> ResponseTemplate {
 pub fn credentials() -> GoToCredentials {
     GoToCredentials {
         client_id: "client-id".into(),
-        client_secret: Secret::new("client-secret"),
-        pat: Secret::new("probe-pat"),
+        client_secret: SecretString::from("client-secret"),
+        pat: SecretString::from("probe-pat"),
         account_key: Some(ACCOUNT_KEY.into()),
     }
 }

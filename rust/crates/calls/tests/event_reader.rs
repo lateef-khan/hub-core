@@ -8,7 +8,7 @@ use calls::event_queue::EventQueue;
 use calls::event_reader::EventReader;
 use calls::ring_alert::{CallAnswered, RingAlert};
 use goto::GoToClient;
-use serde_json::Value;
+use goto::models::Notification;
 use support::{
     Logs, Reply, desk, goto_replaying, ok, recording_pause, replaying, requests, staff, status,
     users,
@@ -18,7 +18,7 @@ use wiremock::MockServer;
 const REPORTED_CALL: &str = "84dcee04-ba4d-33c5-b00b-c0e57599fa69";
 const ACCOUNT: &str = "/api/v1/accounts/2";
 
-fn event(name: &str) -> Value {
+fn event(name: &str) -> Notification {
     serde_json::from_str(&support::fixture(name)).unwrap()
 }
 

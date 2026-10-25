@@ -6,8 +6,8 @@
 mod blank_as_none;
 mod chatwoot_settings;
 
-use chatwoot::Secret;
 use hub_settings::SettingsError;
+use secrecy::SecretString;
 use serde::Deserialize;
 use url::Url;
 
@@ -17,9 +17,13 @@ pub use chatwoot_settings::ChatwootSettings;
 pub struct Settings {
     /// ERPNext's address.
     pub erp_url: Url,
+    /// The address a browser reaches ERPNext at, when it differs from `erp_url` (which may be an
+    /// address only the containers can reach). Only the sign-in page it is sent to uses it.
+    #[serde(default, deserialize_with = "blank_as_none::blank_as_none")]
+    pub erp_public_url: Option<Url>,
     /// The id of the ERPNext OAuth client staff sign in with.
     pub client_id: String,
-    pub client_secret: Secret,
+    pub client_secret: SecretString,
     /// The ERPNext role that gives access to Chatwoot.
     pub role: String,
     /// Where staff reach this program from outside; ERPNext sends them back to
@@ -27,7 +31,7 @@ pub struct Settings {
     pub public_url: Url,
     /// The key and secret of the ERPNext API user the sweep reads users with.
     pub erp_api_key: String,
-    pub erp_api_secret: Secret,
+    pub erp_api_secret: SecretString,
     /// The inboxes new staff are put in; one left unset is skipped.
     #[serde(default, deserialize_with = "blank_as_none::blank_as_none")]
     pub chat_inbox: Option<u64>,

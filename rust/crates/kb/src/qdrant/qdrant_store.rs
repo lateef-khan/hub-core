@@ -3,8 +3,9 @@ use std::sync::Arc;
 use async_openai::Client;
 use async_openai::config::OpenAIConfig;
 use async_openai::types::embeddings::CreateEmbeddingRequestArgs;
+use qdrant_client::Qdrant;
 use qdrant_client::qdrant::{GetPointsBuilder, PointId};
-use qdrant_client::{Payload, Qdrant};
+use secrecy::ExposeSecret;
 use uuid::Uuid;
 
 use crate::config::Config;
@@ -31,10 +32,11 @@ impl std::fmt::Debug for QdrantStore {
 impl QdrantStore {
     pub fn new(config: Arc<Config>, keys: &Keys) -> Result<Self, StoreError> {
         let qdrant = Qdrant::from_url(&config.qdrant.url)
-            .api_key(keys.qdrant.clone())
+            .api_key(keys.qdrant.expose_secret())
             .build()
             .map_err(|error| StoreError::Query(error.to_string()))?;
-        let openai = Client::with_config(OpenAIConfig::new().with_api_key(keys.openai.clone()));
+        let openai =
+            Client::with_config(OpenAIConfig::new().with_api_key(keys.openai.expose_secret()));
         Ok(Self {
             qdrant,
             openai,
@@ -77,7 +79,7 @@ impl Store for QdrantStore {
             .into_iter()
             .map(|point| Hit {
                 id: point_id(point.id),
-                payload: Payload::from(point.payload).into(),
+                payload: point.payload,
             })
             .collect())
     }
@@ -96,7 +98,7 @@ impl Store for QdrantStore {
             .into_iter()
             .map(|point| Hit {
                 id: point_id(point.id),
-                payload: Payload::from(point.payload).into(),
+                payload: point.payload,
             })
             .collect())
     }

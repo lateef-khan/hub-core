@@ -1,11 +1,12 @@
 mod support;
 
+use secrecy::SecretString;
 use std::sync::Arc;
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::Request;
-use chatwoot::{ChatwootClient, Secret};
+use chatwoot::ChatwootClient;
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use sideband::app::{App, AppOptions};
@@ -42,12 +43,12 @@ impl World {
         let now: DateTime<Utc> = now.parse().unwrap();
         let app = App::new(
             FakeAssistant::default().with_chat("call:k1", "chat-k1"),
-            Arc::new(OpenAiSessions::new(open_webui::Secret::new("sk"))),
+            Arc::new(OpenAiSessions::new(SecretString::from("sk"))),
             None,
             ChatwootClient::new(
                 Url::parse(&chatwoot.uri()).unwrap(),
                 2,
-                Secret::new("staff"),
+                SecretString::from("staff"),
                 None,
             ),
             AppOptions {
@@ -194,6 +195,19 @@ async fn a_plan_with_no_text_says_so() {
     let answer = world.tool("chat-k1", "plan", json!({})).await;
 
     assert_eq!(answer, "The tool failed: the plan text is missing");
+}
+
+// The program this one replaces read a plan text that is not text, or arguments that are not
+// an object, as no text, and said so in its answer.
+#[tokio::test]
+async fn a_plan_whose_text_is_not_text_says_so_in_the_answer() {
+    let world = World::start("2026-10-26T15:00:00Z").await;
+
+    for args in [json!({ "text": 5 }), json!("Ask for the model.")] {
+        let answer = world.tool("chat-k1", "plan", args).await;
+
+        assert_eq!(answer, "The tool failed: the plan text is missing");
+    }
 }
 
 // 2026-10-24 is a Saturday: the hours inbox is closed. The text is the one the phone path this program replaces gave.

@@ -1,9 +1,14 @@
 use reqwest::Method;
-use serde_json::json;
+use serde::Serialize;
 
 use crate::client::Auth;
 use crate::models::{AgentBot, NewAgentBot};
 use crate::{ChatwootClient, Error};
+
+#[derive(Serialize)]
+struct BotChoice {
+    agent_bot: Option<u64>,
+}
 
 /// The account's agent bots. Needs an administrator's token.
 #[derive(Debug, Clone, Copy)]
@@ -49,7 +54,7 @@ impl<'a> AgentBots<'a> {
                 Method::POST,
                 url,
                 Auth::User,
-                &json!({ "agent_bot": bot_id }),
+                &BotChoice { agent_bot: bot_id },
             )
             .await
     }

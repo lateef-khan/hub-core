@@ -1,6 +1,7 @@
 #![allow(dead_code)] // each test file uses part of this
 //! A Chatwoot and a GoTo that wiremock plays, one recorded answer after another.
 
+use secrecy::SecretString;
 use std::collections::VecDeque;
 use std::io::Write;
 use std::path::Path;
@@ -139,7 +140,7 @@ pub fn chatwoot(server: &MockServer, token: &str) -> ChatwootClient {
     ChatwootClient::new(
         Url::parse(&server.uri()).unwrap(),
         2,
-        chatwoot::Secret::new(token),
+        SecretString::from(token),
         None,
     )
 }
@@ -175,8 +176,8 @@ pub async fn goto_client(server: &MockServer) -> GoToClient {
     GoToClient::with_endpoints(
         GoToCredentials {
             client_id: "client-id".into(),
-            client_secret: goto::Secret::new("client-secret"),
-            pat: goto::Secret::new("probe-pat"),
+            client_secret: SecretString::from("client-secret"),
+            pat: SecretString::from("probe-pat"),
             account_key: Some(ACCOUNT_KEY.into()),
         },
         Endpoints {
@@ -288,8 +289,16 @@ impl<'a> MakeWriter<'a> for Logs {
 pub const DANAS_LINE: &str = "d3d10a08-2269-4872-a904-261c68494270";
 
 /// The recorded ring on Dana's line from +1 201-555-0123.
-pub fn ringing_call() -> goto::models::Call {
-    goto::models::Call::read(&serde_json::from_str(&fixture("call_ringing")).unwrap()).unwrap()
+pub fn ringing_call() -> calls::call::Call {
+    match serde_json::from_str::<goto::models::Notification>(&fixture("call_ringing"))
+        .unwrap()
+        .content
+    {
+        goto::models::NotificationContent::CallState(event) => {
+            calls::call::utils::call_from_event::call_from_event(&event)
+        }
+        other => panic!("expected a call-state event, got {other:?}"),
+    }
 }
 
 /// GoTo's recorded users and their sign-in emails, which give Dana's line her email.

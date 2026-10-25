@@ -1,9 +1,14 @@
 use reqwest::Method;
-use serde_json::json;
+use serde::Serialize;
 
 use crate::client::Auth;
 use crate::models;
 use crate::{ChatwootClient, Error};
+
+#[derive(Serialize)]
+struct Update<'a> {
+    notification_settings: &'a models::NotificationSettings,
+}
 
 /// The notification settings of the user the client acts as, in this account.
 #[derive(Debug, Clone, Copy)]
@@ -32,7 +37,9 @@ impl<'a> NotificationSettings<'a> {
                 Method::PATCH,
                 self.client.account_url("notification_settings"),
                 Auth::User,
-                &json!({ "notification_settings": settings }),
+                &Update {
+                    notification_settings: settings,
+                },
             )
             .await
     }
