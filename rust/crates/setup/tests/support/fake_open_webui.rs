@@ -15,6 +15,8 @@ pub struct FakeOpenWebUi {
 struct State {
     users: Vec<Value>,
     groups: Vec<Value>,
+    /// `(group id, user id)` of each member.
+    members: Vec<(String, String)>,
     models: BTreeMap<String, Value>,
     connections: Vec<Value>,
     tools: BTreeMap<String, Value>,
@@ -82,6 +84,36 @@ fn not_found() -> ResponseTemplate {
     )
 }
 
+fn bearer(request: &Request) -> String {
+    request
+        .headers
+        .get("authorization")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .trim_start_matches("Bearer ")
+        .to_owned()
+}
+
+impl State {
+    /// Open WebUI's rule (routers/auths.py `_check_api_key_permission`, with API keys on): a
+    /// user that is not an admin needs `features.api_keys` from one of its groups, because the
+    /// default user permissions leave it off.
+    fn may_make_api_keys(&self, token: &str) -> bool {
+        let email = token.trim_start_matches("jwt-");
+        let Some(user) = self.users.iter().find(|user| user["email"] == email) else {
+            return false;
+        };
+        user["role"] == "admin"
+            || self.members.iter().any(|(group_id, user_id)| {
+                user["id"] == user_id.as_str()
+                    && self.groups.iter().any(|group| {
+                        group["id"] == group_id.as_str()
+                            && group["permissions"]["features"]["api_keys"] == true
+                    })
+            })
+    }
+}
+
 fn query(request: &Request, key: &str) -> Option<String> {
     request
         .url
@@ -112,7 +144,16 @@ impl Respond for FakeOpenWebUi {
                     .users
                     .iter()
                     .filter(|user| user["email"] == wanted.as_str())
-                    .cloned()
+                    .map(|user| {
+                        let mut user = user.clone();
+                        user["group_ids"] = state
+                            .members
+                            .iter()
+                            .filter(|(_, member)| user["id"] == member.as_str())
+                            .map(|(group, _)| json!(group))
+                            .collect();
+                        user
+                    })
                     .collect();
                 reply(200, json!({"users": found, "total": found.len()}))
             }
@@ -135,19 +176,23 @@ impl Respond for FakeOpenWebUi {
                 200,
                 json!({"token": format!("jwt-{}", body["email"].as_str().unwrap_or_default())}),
             ),
+            ("GET" | "POST", ["api", "v1", "auths", "api_key"])
+                if !state.may_make_api_keys(&bearer(request)) =>
+            {
+                reply(
+                    403,
+                    json!({"detail": "API key creation is not allowed in the environment."}),
+                )
+            }
             ("GET", ["api", "v1", "auths", "api_key"]) => {
                 reply(404, json!({"detail": "API key not found"}))
             }
             ("POST", ["api", "v1", "auths", "api_key"]) => {
-                let token = request
-                    .headers
-                    .get("authorization")
-                    .and_then(|value| value.to_str().ok())
-                    .unwrap_or_default()
-                    .trim_start_matches("Bearer jwt-")
-                    .trim_end_matches("@service.local")
-                    .to_owned();
-                reply(200, json!({"api_key": format!("sk-{token}")}))
+                let token = bearer(request);
+                let account = token
+                    .trim_start_matches("jwt-")
+                    .trim_end_matches("@service.local");
+                reply(200, json!({"api_key": format!("sk-{account}")}))
             }
 
             ("GET", ["api", "v1", "groups"]) => {
@@ -165,10 +210,35 @@ impl Respond for FakeOpenWebUi {
                 reply(500, json!({"detail": "refused"}))
             }
             ("POST", ["api", "v1", "groups", "create"]) => {
-                let group =
-                    json!({"id": format!("g{}", state.groups.len() + 1), "name": body["name"]});
+                let group = json!({
+                    "id": format!("g{}", state.groups.len() + 1), "name": body["name"],
+                    "description": body["description"], "permissions": body["permissions"],
+                });
                 state.groups.push(group.clone());
                 reply(200, group)
+            }
+            ("POST", ["api", "v1", "groups", "id", id, "update"]) => {
+                match state.groups.iter_mut().find(|group| group["id"] == *id) {
+                    Some(group) => {
+                        group["name"] = body["name"].clone();
+                        group["description"] = body["description"].clone();
+                        group["permissions"] = body["permissions"].clone();
+                        reply(200, group.clone())
+                    }
+                    None => not_found(),
+                }
+            }
+            ("POST", ["api", "v1", "groups", "id", id, "users", "add"]) => {
+                for user in body["user_ids"].as_array().cloned().unwrap_or_default() {
+                    let member = (id.to_string(), user.as_str().unwrap_or_default().to_owned());
+                    if !state.members.contains(&member) {
+                        state.members.push(member);
+                    }
+                }
+                match state.groups.iter().find(|group| group["id"] == *id) {
+                    Some(group) => reply(200, group.clone()),
+                    None => not_found(),
+                }
             }
 
             ("GET", ["api", "v1", "models", "model"]) => {

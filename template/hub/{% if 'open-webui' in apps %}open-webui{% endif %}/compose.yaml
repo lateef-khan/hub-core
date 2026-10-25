@@ -65,6 +65,10 @@ services:
       OAUTH_GROUPS_CLAIM: roles
       ENABLE_LOGIN_FORM: "false"
       ENABLE_SIGNUP: "false"
+      # glue and sideband sign in with API keys, which `just open-webui setup` makes. Off, Open WebUI
+      # refuses every key. A plain user still needs the API-key permission, and setup gives it only
+      # to its "Service accounts" group, so staff cannot make keys.
+      ENABLE_API_KEYS: "true"
       # The model provider.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # OpenTelemetry. Open WebUI's HTTP exporters take the whole URL of each signal, so the path

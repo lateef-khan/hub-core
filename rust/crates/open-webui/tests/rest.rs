@@ -353,6 +353,7 @@ async fn api_key_is_made_as_the_service_account_itself() {
         email: "glue@service.local".into(),
         role: "user".into(),
         profile_image_url: None,
+        group_ids: vec![],
     };
 
     let key = client(&server).auths().api_key(&user).await.unwrap();
@@ -390,6 +391,7 @@ async fn api_key_keeps_the_role_of_the_account() {
         email: "owner@example.test".into(),
         role: "admin".into(),
         profile_image_url: None,
+        group_ids: vec![],
     };
 
     client(&server).auths().api_key(&user).await.unwrap();

@@ -76,12 +76,17 @@ async fn a_connection_for_each_agent_and_server_carries_that_agents_tools() {
 }
 
 #[tokio::test]
-async fn the_base_model_is_hidden_and_granted_to_every_group() {
+async fn the_base_model_is_hidden_and_granted_to_every_agent_group() {
     let world = World::new().await;
 
     world.run().await;
 
-    let groups = world.fake.groups();
+    let groups: Vec<_> = world
+        .fake
+        .groups()
+        .into_iter()
+        .filter(|group| group["name"] != "Service accounts")
+        .collect();
     let mut group_names = names(&groups, "name");
     group_names.sort();
     assert_eq!(group_names, ["AI-Admin", "AI-Guest", "AI-Staff"]);
