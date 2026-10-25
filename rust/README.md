@@ -91,7 +91,7 @@ as not set.
 
 | Setting | Meaning |
 |---|---|
-| `OPENWEBUI_HUB_URL` | Open WebUI's address. Web chat and phone are off without it |
+| `OPENWEBUI_HUB_URL` | Open WebUI's address. Web chat and phone are off without it, or when it is not a valid address; the other features still run |
 | `OPENWEBUI_HUB_TOKEN` | API key of the `hub` Open WebUI account, written by `setup`. Web chat and phone are off without it |
 | `OPENWEBUI_HUB_PUBLIC_PORT` | The public port, `8800` by default |
 | `OPENWEBUI_HUB_PRIVATE_PORT` | The private port, `8801` by default |
