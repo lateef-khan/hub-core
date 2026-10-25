@@ -104,6 +104,9 @@ bench +args:
 # OAuth Client, so no one sees a change.
 # live: the same, then the OAuth Client for the Hub at ERPNEXT_HUB_URL, and the site keys hub_url
 # and desk_url (CHATWOOT_FRONTEND_URL) that show the app tiles.
+# Also, once OPENWEBUI_PUBLIC_URL and OPENWEBUI_OAUTH_CLIENT_SECRET are set, the OAuth Client for Open
+# WebUI; in live, with OPENWEBUI_DESK_CLIENT_SECRET set, the one for the desk program (at
+# CHATWOOT_FRONTEND_URL).
 # Reads those keys and Auth__Erp__ClientSecret from secrets/<env>.env. The secret reaches the
 # container as an environment variable, never on a command line.
 # Make the ERP the front door, in two stages: prep or live (hub_erp's README, "Run the front door").
@@ -135,6 +138,20 @@ front-door-setup stage:
         FD_DESK_URL="$(value CHATWOOT_FRONTEND_URL)"
         kwargs="dict(erp_url=E['FD_ERP_URL'], client_secret=E['FD_CLIENT_SECRET'], hub_url=E['FD_HUB_URL'], desk_url=E['FD_DESK_URL'])"
         names+=(-e FD_HUB_URL -e FD_DESK_URL)
+        if [ -n "$(value OPENWEBUI_DESK_CLIENT_SECRET)" ]; then
+            export FD_DESK_CLIENT_SECRET
+            FD_DESK_CLIENT_SECRET="$(value OPENWEBUI_DESK_CLIENT_SECRET)"
+            kwargs="${kwargs%)}, desk_client_secret=E['FD_DESK_CLIENT_SECRET'])"
+            names+=(-e FD_DESK_CLIENT_SECRET)
+        fi
+    fi
+    # Open WebUI's sign-in client, in either stage, once its address and secret are set.
+    if [ -n "$(value OPENWEBUI_PUBLIC_URL)" ] && [ -n "$(value OPENWEBUI_OAUTH_CLIENT_SECRET)" ]; then
+        export FD_OPEN_WEBUI_URL FD_OPEN_WEBUI_CLIENT_SECRET
+        FD_OPEN_WEBUI_URL="$(value OPENWEBUI_PUBLIC_URL)"
+        FD_OPEN_WEBUI_CLIENT_SECRET="$(value OPENWEBUI_OAUTH_CLIENT_SECRET)"
+        kwargs="${kwargs%)}, open_webui_url=E['FD_OPEN_WEBUI_URL'], open_webui_client_secret=E['FD_OPEN_WEBUI_CLIENT_SECRET'])"
+        names+=(-e FD_OPEN_WEBUI_URL -e FD_OPEN_WEBUI_CLIENT_SECRET)
     fi
     # bench evaluates --kwargs as Python; E is the container's environment.
     {{stack}} exec -T "${names[@]}" backend bench --site {{site}} execute \
