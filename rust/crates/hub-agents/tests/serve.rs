@@ -61,26 +61,42 @@ fn health_lists_features_with_no_settings_as_off() {
 
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["status"], "degraded");
+        let reasons: Vec<_> = ["glue", "sideband", "kb", "calls", "desk"]
+            .map(|feature| {
+                let feature = &body["features"][feature];
+                assert_eq!(feature["state"], "off");
+                feature["reason"].as_str().unwrap().to_owned()
+            })
+            .into();
         assert_eq!(
-            body["features"]["kb"],
-            json!({ "state": "off", "reason": "OPENWEBUI_KB_CONFIG is not set" })
+            reasons,
+            [
+                "OPENWEBUI_HUB_URL is not set",
+                "OPENWEBUI_HUB_URL is not set",
+                "OPENWEBUI_KB_CONFIG is not set",
+                "OPENWEBUI_CALLS_PHONE_INBOX_ID is not set",
+                "OPENWEBUI_DESK_ERP_URL is not set",
+            ]
         );
     });
 }
 
 #[test]
 fn a_feature_kept_off_is_named_and_does_not_degrade_the_status() {
-    with_env(&[("OPENWEBUI_HUB_OFF", "kb,desk,calls,glue")], || async {
-        let (hub, _ctx) = start_hub();
+    with_env(
+        &[("OPENWEBUI_HUB_OFF", "kb,desk,calls,glue,sideband")],
+        || async {
+            let (hub, _ctx) = start_hub();
 
-        let (_, body) = get(&hub.private(), "/health").await;
+            let (_, body) = get(&hub.private(), "/health").await;
 
-        assert_eq!(body["status"], "ok");
-        assert_eq!(
-            body["features"]["kb"],
-            json!({ "state": "disabled", "reason": "it is listed in OPENWEBUI_HUB_OFF" })
-        );
-    });
+            assert_eq!(body["status"], "ok");
+            assert_eq!(
+                body["features"]["kb"],
+                json!({ "state": "disabled", "reason": "it is listed in OPENWEBUI_HUB_OFF" })
+            );
+        },
+    );
 }
 
 fn kb_request() -> Request<Body> {
@@ -293,4 +309,102 @@ fn without_the_hub_account_glue_is_off_and_names_the_variable() {
             json!({ "state": "off", "reason": "OPENWEBUI_HUB_URL is not set" })
         );
     });
+}
+
+const SIDEBAND_ENV: [(&str, &str); 4] = [
+    (
+        "OPENWEBUI_SIDEBAND_WEBHOOK_SECRET",
+        "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+    ),
+    ("OPENWEBUI_SIDEBAND_MODEL", "phone"),
+    ("OPENWEBUI_SIDEBAND_FALLBACK_NUMBER", "+12015550100"),
+    ("OPENAI_API_KEY", "sk-openai"),
+];
+
+fn tool_call(path: &str) -> Request<Body> {
+    Request::post(path)
+        .header("content-type", "application/json")
+        .body(Body::from(
+            json!({ "chat_id": "chat-1", "name": "end_call", "args": {} }).to_string(),
+        ))
+        .unwrap()
+}
+
+#[test]
+fn the_phone_webhook_is_public_and_the_tools_are_private() {
+    let folder = tempfile::tempdir().unwrap();
+    let write = |name: &str, text: &str| {
+        let path = folder.path().join(name);
+        std::fs::write(&path, text).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    let phone = write(
+        "phone.yaml",
+        "chatwoot: { phone_inbox: 2, hours_inbox: 1 }\ntransfer: { mode: sip-refer }\n",
+    );
+    let instructions = write("instructions.md", "You answer the phone.");
+    let greeting = write("greeting.txt", "Thanks for calling.");
+
+    let open_webui = tokio::runtime::Runtime::new().unwrap();
+    let server = open_webui.block_on(async {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .respond_with(wiremock::ResponseTemplate::new(404))
+            .mount(&server)
+            .await;
+        server
+    });
+    let url = server.uri();
+    let mut vars = Vec::new();
+    vars.extend(
+        GLUE_ENV
+            .iter()
+            .filter(|(name, _)| !name.contains("HUB_URL"))
+            .copied(),
+    );
+    vars.extend(SIDEBAND_ENV);
+    vars.push(("OPENWEBUI_HUB_URL", url.as_str()));
+    vars.push(("OPENWEBUI_SIDEBAND_PHONE_FILE", phone.as_str()));
+    vars.push((
+        "OPENWEBUI_SIDEBAND_INSTRUCTIONS_FILE",
+        instructions.as_str(),
+    ));
+    vars.push(("OPENWEBUI_SIDEBAND_GREETING_FILE", greeting.as_str()));
+    with_env(&vars, || async {
+        let (hub, _ctx) = start_hub();
+        let unsigned = || {
+            Request::post("/sideband/webhook")
+                .body(Body::from("{}"))
+                .unwrap()
+        };
+
+        // An unsigned post is refused: the route is there and checks the signature.
+        let mut webhook = StatusCode::NOT_FOUND;
+        for _ in 0..100 {
+            webhook = support::send(&hub.public(), unsigned()).await.0;
+            if webhook != StatusCode::NOT_FOUND {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(webhook, StatusCode::UNAUTHORIZED);
+        let (private_webhook, _) = support::send(&hub.private(), unsigned()).await;
+        assert_eq!(private_webhook, StatusCode::NOT_FOUND);
+
+        // The tools have no password, so the public port must never answer them.
+        for path in ["/sideband/tool", "/glue/tool", "/glue/chatwoot"] {
+            let (status, _) = support::send(&hub.public(), tool_call(path)).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{path} on the public port");
+        }
+        let (status, answer) = support::send(&hub.private(), tool_call("/sideband/tool")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            answer["result"]
+                .as_str()
+                .unwrap()
+                .starts_with("The tool failed"),
+            "{answer}"
+        );
+    });
+    drop(server);
 }

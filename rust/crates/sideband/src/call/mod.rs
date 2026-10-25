@@ -28,6 +28,9 @@ pub use leg_error::LegError;
 pub(crate) use state::State;
 pub(crate) use utils::caller_number::caller_number;
 
+/// A call's chat in Open WebUI is titled this and the call's key.
+pub const TITLE_PREFIX: &str = "call:";
+
 /// A line that has been quiet this long is over.
 const LINE_QUIET: Duration = Duration::from_millis(1500);
 
@@ -77,7 +80,7 @@ impl Call {
     ) -> Arc<Self> {
         let now = Instant::now();
         Arc::new(Self {
-            title: format!("call:{key}"),
+            title: format!("{TITLE_PREFIX}{key}"),
             key,
             started: now,
             out,
@@ -171,7 +174,7 @@ impl Call {
     pub(crate) fn state(&self) -> MutexGuard<'_, State> {
         self.state
             .lock()
-            .expect("the call state lock is never held across a panic")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Words of the caller's transcript.

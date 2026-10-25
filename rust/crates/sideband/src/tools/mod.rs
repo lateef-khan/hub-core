@@ -14,7 +14,7 @@ use axum::{Json, Router};
 
 use crate::app::App;
 use crate::assistant::Assistant;
-use crate::call::Call;
+use crate::call::{Call, TITLE_PREFIX};
 use crate::live::AppendKind;
 
 pub use tool::Tool;
@@ -68,7 +68,9 @@ impl<A: Assistant> App<A> {
     /// The call whose chat this is. The chat is titled `call:<key>`.
     async fn call_of_chat(&self, chat_id: &str) -> Result<Arc<Call>, ToolError> {
         let title = self.assistant.title_of(chat_id).await?;
-        let key = title.strip_prefix("call:").ok_or(ToolError::NotACall)?;
+        let key = title
+            .strip_prefix(TITLE_PREFIX)
+            .ok_or(ToolError::NotACall)?;
         self.calls
             .lock()
             .await

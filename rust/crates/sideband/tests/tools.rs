@@ -56,6 +56,7 @@ impl World {
                 instructions: String::new(),
                 greeting: String::new(),
                 fallback_number: "+12015550100".into(),
+                tracker: tokio_util::task::TaskTracker::new(),
             },
             "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
             Arc::new(move || now),

@@ -7,6 +7,7 @@ use hub_host::{HostContext, StartError};
 use hub_settings::SettingsError;
 use kb::KbFeature;
 use open_webui::OpenWebUiClient;
+use sideband::SidebandFeature;
 
 use super::wiring::Wiring;
 
@@ -69,4 +70,28 @@ pub(super) fn glue(
             GlueFeature::start(&ctx, &client).await
         }
     });
+}
+
+/// The phone call: OpenAI's webhook on the public port, and the model's tools on the private port,
+/// both at `/sideband`. Like web chat, it asks Open WebUI as the hub's one account.
+pub(super) fn sideband(
+    wiring: &mut Wiring<'_>,
+    ctx: &HostContext,
+    open_webui: &Result<OpenWebUiClient, SettingsError>,
+) {
+    if !wiring.is_on("sideband") {
+        return;
+    }
+    let public = wiring.public_under("sideband", "/sideband");
+    let private = wiring.private_under("sideband", "/sideband");
+    let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
+    wiring
+        .host
+        .start("sideband", Some(public), Some(private), move || {
+            let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
+            async move {
+                let client = open_webui.map_err(StartError::from)?;
+                SidebandFeature::start(&ctx, &client).await
+            }
+        });
 }

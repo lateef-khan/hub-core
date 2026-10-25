@@ -25,6 +25,7 @@ reqwest.workspace = true
 secrecy.workspace = true
 serde.workspace = true
 setup = { path = "../setup" }
+sideband = { path = "../sideband" }
 tokio = { workspace = true, features = ["net", "signal", "sync", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 tower-http = { workspace = true, features = ["catch-panic"] }

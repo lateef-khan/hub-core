@@ -12,8 +12,6 @@ fn set_required(jail: &mut Jail) {
 }
 
 fn set_all_but_the_secret(jail: &mut Jail) {
-    jail.set_env("OPENWEBUI_SIDEBAND_URL", "http://open-webui:8080");
-    jail.set_env("OPENWEBUI_SIDEBAND_TOKEN", "sk-abc");
     jail.set_env("OPENWEBUI_SIDEBAND_MODEL", "phone");
     jail.set_env("OPENWEBUI_SIDEBAND_PHONE_FILE", "/voice/phone.yaml");
     jail.set_env(
@@ -33,8 +31,6 @@ fn only_the_required_settings_leave_the_rest_at_their_defaults() {
 
         assert_eq!(settings.model, "phone");
         assert_eq!(settings.answer_wait_seconds, 120);
-        assert_eq!(settings.webhook_port, 8792);
-        assert_eq!(settings.tool_port, 8790);
         Ok(())
     });
 }

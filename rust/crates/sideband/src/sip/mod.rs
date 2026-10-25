@@ -53,10 +53,11 @@ async fn receive<A: Assistant>(
     let first = app
         .seen
         .lock()
-        .expect("the seen lock is never held across a panic")
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .first_time(&incoming.call_id);
     if first {
-        tokio::spawn(async move {
+        // On the tracker, so a stop waits for the call to end.
+        app.options.tracker.clone().spawn(async move {
             let call_id = incoming.call_id.clone();
             if let Err(error) = app.run_sip_call(incoming).await {
                 tracing::error!(call_id, %error, "the call could not be served");
