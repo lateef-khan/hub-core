@@ -52,6 +52,7 @@ pub(super) async fn apply(
             base_model_id: Some(apply.file.base_model.clone()),
             system_prompt: Some(prompt),
             tool_ids,
+            profile_image_url: apply.logo.map(|logo| logo.data_uri().to_owned()),
             read_group_ids,
             ..ModelSpec::default()
         };

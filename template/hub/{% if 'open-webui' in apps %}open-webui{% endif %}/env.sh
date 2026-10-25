@@ -4,7 +4,8 @@
 #   - the app's own keys, OPENWEBUI_ taken off (OPENWEBUI_GLUE_TOKEN becomes GLUE_TOKEN);
 #   - the keys of other apps that the programs read under their shared names (CHATWOOT_URL from
 #     Chatwoot__BaseUrl, and so on), and the shared keys that are the same in both files;
-#   - every other key that the company's agents.yaml names, for the headers of its MCP servers.
+#   - every other key that the company's agents.yaml names, for the headers of its MCP servers;
+#   - SETUP_LOGO, the brand logo's path inside the setup container, when the brand has a logo file.
 # Empty values are left out, so an unset secret stays unset in the container.
 #
 # It also writes .brand.secrets.env next to it (git-ignored by the company's .*.secrets.env rule),
@@ -83,4 +84,16 @@ if [ -n "$brand_name" ]; then
         quoted="'$brand_name'"
     fi
     printf 'OAUTH_PROVIDER_NAME=%s\nWEBUI_NAME=%s\n' "$quoted" "$quoted" >> "$brand_out"
+fi
+
+# The brand logo is the picture of every agent setup makes. The setup container gets brand/ at
+# /brand, so SETUP_LOGO is the path inside it. No logo file means no picture: Open WebUI's default.
+logo_name="$("$here/../brand/value.sh" BRAND_LOGO_FILE 2>/dev/null || true)"
+if [ -n "$logo_name" ]; then
+    for folder in logos .; do
+        if [ -f "$here/../../brand/$folder/$logo_name" ]; then
+            printf 'SETUP_LOGO=/brand/%s/%s\n' "$folder" "$logo_name" | sed 's|/\./|/|' >> "$out"
+            break
+        fi
+    done
 fi

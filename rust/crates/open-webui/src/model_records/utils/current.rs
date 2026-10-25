@@ -11,6 +11,10 @@ pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
         && saved.meta.tool_ids == spec.tool_ids
         && saved.meta.hidden == spec.hidden
         && spec
+            .profile_image_url
+            .as_ref()
+            .is_none_or(|picture| saved.meta.profile_image_url.as_ref() == Some(picture))
+        && spec
             .system_prompt
             .as_ref()
             .is_none_or(|prompt| saved.params.system.as_ref() == Some(prompt))
@@ -65,6 +69,24 @@ mod tests {
         saved["meta"]["toolIds"] = json!(["server:mcp:dab-staff"]);
 
         assert!(!is_current(&record(saved), &spec()));
+    }
+
+    #[test]
+    fn a_changed_picture_is_not_current_and_an_unnamed_picture_does_not_count() {
+        let mut saved = saved();
+        saved["meta"]["profile_image_url"] = json!("data:image/png;base64,AAAA");
+        let with_picture = ModelSpec {
+            profile_image_url: Some("data:image/png;base64,AAAA".into()),
+            ..spec()
+        };
+        let other_picture = ModelSpec {
+            profile_image_url: Some("data:image/png;base64,BBBB".into()),
+            ..spec()
+        };
+
+        assert!(is_current(&record(saved.clone()), &with_picture));
+        assert!(!is_current(&record(saved.clone()), &other_picture));
+        assert!(is_current(&record(saved), &spec()));
     }
 
     #[test]

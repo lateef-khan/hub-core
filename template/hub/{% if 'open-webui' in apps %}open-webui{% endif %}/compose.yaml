@@ -231,8 +231,11 @@ services:
       OPENWEBUI_SETUP_AGENTS: /config/agents.yaml
       OPENWEBUI_SETUP_HUB_DIR: /opt/hub/open-webui
       OPENWEBUI_SETUP_COMPANY_TOOLS: /config/tools
+      # The brand logo is every agent's picture. Empty: Open WebUI's default picture.
+      OPENWEBUI_SETUP_LOGO: ${SETUP_LOGO:-}
     volumes:
       - .:/config:ro
+      - ../brand:/brand:ro
 
 # Open WebUI's data folder: caches, its own vector store, and (in dev) uploads. `just open-webui
 # down` deletes it. Production keeps uploads in the bucket and everything else here.

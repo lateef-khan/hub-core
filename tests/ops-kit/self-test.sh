@@ -180,6 +180,14 @@ sed -i '/^BRAND_NAME=/d' brand/brand.env
 rm brand/brand.env
 [ "$(just open-webui _brand)" = "unset|unset" ] || fail "a missing brand.env must leave both unset: $(just open-webui _brand)"
 cp "$work/brand.env" brand/brand.env
+# The brand logo is the agents' picture: its path inside the setup container, or empty with no file.
+printf '\n_logo:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
+    "'.services.setup.environment.OPENWEBUI_SETUP_LOGO'" >> open-webui/justfile
+[ -z "$(just open-webui _logo)" ] || fail "no logo file, yet the picture is set: $(just open-webui _logo)"
+mkdir -p brand/logos
+: > brand/logos/logo.png
+[ "$(just open-webui _logo)" = "/brand/logos/logo.png" ] || fail "the logo path: $(just open-webui _logo)"
+rm brand/logos/logo.png
 # A signed-in session must survive a container replace: compose refuses to start without a fixed key.
 hub/secrets/set.sh prod OPENWEBUI_WEBUI_SECRET_KEY ""
 if just open-webui _compose-check 2>/dev/null; then fail "compose started Open WebUI without WEBUI_SECRET_KEY"; fi

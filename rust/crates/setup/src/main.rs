@@ -6,6 +6,7 @@ use std::process::ExitCode;
 use open_webui::OpenWebUiClient;
 use setup::agents_file::AgentsFile;
 use setup::apply::Apply;
+use setup::logo::Logo;
 use setup::python_files::PythonFiles;
 use setup::settings::Settings;
 
@@ -34,6 +35,7 @@ async fn run() -> Result<bool, Box<dyn std::error::Error>> {
     let settings = Settings::load()?;
     let file = AgentsFile::load(&settings.agents)?;
     let python = PythonFiles::load(&settings.hub_dir, settings.company_tools())?;
+    let logo = settings.logo().map(|path| Logo::load(path)).transpose()?;
 
     let mut secrets = BTreeMap::new();
     for name in file.secret_names() {
@@ -42,7 +44,9 @@ async fn run() -> Result<bool, Box<dyn std::error::Error>> {
     }
 
     let client = OpenWebUiClient::new(settings.url, settings.token);
-    let report = Apply::new(&client, &file, &python, &secrets).run().await;
+    let report = Apply::new(&client, &file, &python, logo.as_ref(), &secrets)
+        .run()
+        .await;
 
     for (name, key) in &report.keys {
         println!("{name}={}", key.expose_secret());

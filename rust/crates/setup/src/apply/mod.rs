@@ -17,6 +17,7 @@ use std::collections::BTreeMap;
 use open_webui::OpenWebUiClient;
 
 use crate::agents_file::AgentsFile;
+use crate::logo::Logo;
 use crate::python_files::PythonFiles;
 
 pub use report::Report;
@@ -26,6 +27,8 @@ pub struct Apply<'a> {
     client: &'a OpenWebUiClient,
     file: &'a AgentsFile,
     python: &'a PythonFiles,
+    /// The picture of every agent; none leaves Open WebUI's own.
+    logo: Option<&'a Logo>,
     /// The values of the secrets the servers' headers name.
     secrets: &'a BTreeMap<String, SecretString>,
 }
@@ -35,12 +38,14 @@ impl<'a> Apply<'a> {
         client: &'a OpenWebUiClient,
         file: &'a AgentsFile,
         python: &'a PythonFiles,
+        logo: Option<&'a Logo>,
         secrets: &'a BTreeMap<String, SecretString>,
     ) -> Self {
         Self {
             client,
             file,
             python,
+            logo,
             secrets,
         }
     }

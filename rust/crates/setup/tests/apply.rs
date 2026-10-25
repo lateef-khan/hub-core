@@ -203,3 +203,53 @@ async fn the_model_list_is_read_last_so_the_cache_holds_the_changes() {
         "a write came after the model list was read"
     );
 }
+
+// The 8 PNG signature bytes and "abc" give this URI (base64 worked out by hand).
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\nabc";
+const PNG_URI: &str = "data:image/png;base64,iVBORw0KGgphYmM=";
+
+#[tokio::test]
+async fn every_agent_model_gets_the_brand_logo_as_its_picture() {
+    let mut world = World::new().await;
+    world.set_logo(PNG);
+
+    world.run().await;
+
+    for agent in ["guest", "phone", "staff"] {
+        let model = world.fake.model(agent).unwrap();
+        assert_eq!(model["meta"]["profile_image_url"], PNG_URI, "{agent}");
+    }
+}
+
+#[tokio::test]
+async fn a_second_run_with_the_same_logo_writes_nothing() {
+    let mut world = World::new().await;
+    world.set_logo(PNG);
+    world.run().await;
+    let after_first = world.requests().await;
+
+    world.run().await;
+
+    let after_second = world.requests().await;
+    assert_eq!(
+        writes(&after_second[after_first.len()..]),
+        Vec::<&(String, String)>::new()
+    );
+}
+
+#[tokio::test]
+async fn a_changed_logo_updates_the_pictures_on_the_next_run() {
+    let mut world = World::new().await;
+    world.set_logo(PNG);
+    world.run().await;
+
+    // The JPEG signature and "xyz": base64 "/9j/eHl6".
+    world.set_logo(b"\xff\xd8\xffxyz");
+    world.run().await;
+
+    let model = world.fake.model("staff").unwrap();
+    assert_eq!(
+        model["meta"]["profile_image_url"],
+        "data:image/jpeg;base64,/9j/eHl6"
+    );
+}

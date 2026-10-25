@@ -2668,6 +2668,7 @@ dependencies = [
 name = "setup"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
  "figment",
  "hub-settings",
  "open-webui",

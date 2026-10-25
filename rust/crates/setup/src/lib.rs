@@ -7,5 +7,6 @@
 
 pub mod agents_file;
 pub mod apply;
+pub mod logo;
 pub mod python_files;
 pub mod settings;

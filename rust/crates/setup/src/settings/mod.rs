@@ -20,11 +20,20 @@ pub struct Settings {
     /// The company's own Python tools, `*.py`. Blank means there are none.
     #[serde(default)]
     company_tools: Option<PathBuf>,
+    /// The brand logo, which becomes the picture of every agent. Blank means no picture.
+    #[serde(default)]
+    logo: Option<PathBuf>,
 }
 
 impl Settings {
     pub fn load() -> Result<Self, SettingsError> {
         hub_settings::load("OPENWEBUI_SETUP_")
+    }
+
+    pub fn logo(&self) -> Option<&PathBuf> {
+        self.logo
+            .as_ref()
+            .filter(|path| !path.as_os_str().is_empty())
     }
 
     pub fn company_tools(&self) -> Option<&PathBuf> {

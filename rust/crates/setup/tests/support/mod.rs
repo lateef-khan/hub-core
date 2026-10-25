@@ -64,6 +64,7 @@ pub struct World {
     file: AgentsFile,
     python: PythonFiles,
     secrets: BTreeMap<String, SecretString>,
+    logo: Option<setup::logo::Logo>,
     _dir: tempfile::TempDir,
 }
 
@@ -121,14 +122,28 @@ impl World {
             file,
             python,
             secrets,
+            logo: None,
             _dir: dir,
         }
     }
 
     pub async fn run(&self) -> Report {
-        Apply::new(&self.client, &self.file, &self.python, &self.secrets)
-            .run()
-            .await
+        Apply::new(
+            &self.client,
+            &self.file,
+            &self.python,
+            self.logo.as_ref(),
+            &self.secrets,
+        )
+        .run()
+        .await
+    }
+
+    /// Makes `bytes` the brand logo from now on.
+    pub fn set_logo(&mut self, bytes: &[u8]) {
+        let path = self._dir.path().join("logo");
+        fs::write(&path, bytes).unwrap();
+        self.logo = Some(setup::logo::Logo::load(&path).unwrap());
     }
 
     /// `(method, path)` of every request so far.

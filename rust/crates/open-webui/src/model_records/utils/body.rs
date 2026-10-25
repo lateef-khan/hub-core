@@ -11,6 +11,9 @@ pub(crate) fn model_body(existing: Option<ModelRecord>, spec: &ModelSpec) -> Mod
     record.is_active = true;
     record.meta.tool_ids.clone_from(&spec.tool_ids);
     record.meta.hidden = spec.hidden;
+    if let Some(picture) = &spec.profile_image_url {
+        record.meta.profile_image_url = Some(picture.clone());
+    }
     if let Some(prompt) = &spec.system_prompt {
         record.params.system = Some(prompt.clone());
     }
@@ -66,5 +69,28 @@ mod tests {
             body["access_grants"],
             json!([{"principal_type": "group", "principal_id": "g1", "permission": "read"}])
         );
+    }
+
+    #[test]
+    fn a_picture_in_the_spec_is_written_into_meta_next_to_the_rest() {
+        let existing = serde_json::from_value(json!({
+            "id": "guest", "name": "Guest",
+            "meta": {"description": "Public agent", "profile_image_url": "/static/favicon.png"},
+        }))
+        .unwrap();
+        let spec = ModelSpec {
+            id: "guest".into(),
+            name: "Guest".into(),
+            profile_image_url: Some("data:image/png;base64,AAAA".into()),
+            ..ModelSpec::default()
+        };
+
+        let body = serde_json::to_value(model_body(Some(existing), &spec)).unwrap();
+
+        assert_eq!(
+            body["meta"]["profile_image_url"],
+            "data:image/png;base64,AAAA"
+        );
+        assert_eq!(body["meta"]["description"], "Public agent");
     }
 }
