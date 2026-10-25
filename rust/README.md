@@ -158,7 +158,8 @@ off, missing, or no longer holds the role. Members the program did not link are 
 `setup` runs once, on demand, and is safe to run again: it finds every item by name and writes only
 what differs. An item that fails is logged and skipped; the exit status is then 1. Standard output
 holds only `OPENWEBUI_<ACCOUNT>_TOKEN=<key>` lines, one for each service account; everything else is
-on standard error.
+on standard error. The service accounts go in a `Service accounts` group, the only group setup lets
+make API keys.
 
 | Setting | Meaning |
 |---|---|
