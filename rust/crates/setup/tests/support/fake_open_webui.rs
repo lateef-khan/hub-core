@@ -39,6 +39,17 @@ impl FakeOpenWebUi {
         self.state.lock().unwrap().connections.push(connection);
     }
 
+    /// Replaces the saved connection that has the same id, the way Open WebUI keeps it.
+    pub fn set_connection(&self, connection: Value) {
+        let mut state = self.state.lock().unwrap();
+        let saved = state
+            .connections
+            .iter_mut()
+            .find(|c| c["info"]["id"] == connection["info"]["id"])
+            .unwrap();
+        *saved = connection;
+    }
+
     pub fn model(&self, id: &str) -> Option<Value> {
         self.state.lock().unwrap().models.get(id).cloned()
     }

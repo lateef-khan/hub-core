@@ -239,6 +239,33 @@ async fn a_connection_made_by_hand_whose_id_starts_with_a_server_is_kept() {
 }
 
 #[tokio::test]
+async fn a_saved_connection_keeps_unknown_keys_in_info_and_config() {
+    let world = World::new().await;
+    world.run().await;
+    let mut saved = world
+        .fake
+        .connections()
+        .into_iter()
+        .find(|c| c["info"]["id"] == "dab-guest")
+        .unwrap();
+    saved["info"]["oauth_client_info"] = json!("kept-info");
+    saved["config"]["spec_type"] = json!("url");
+    world.fake.set_connection(saved);
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let after = world
+        .fake
+        .connections()
+        .into_iter()
+        .find(|c| c["info"]["id"] == "dab-guest")
+        .unwrap();
+    assert_eq!(after["info"]["oauth_client_info"], "kept-info");
+    assert_eq!(after["config"]["spec_type"], "url");
+}
+
+#[tokio::test]
 async fn the_model_list_is_read_last_so_the_cache_holds_the_changes() {
     let world = World::new().await;
 

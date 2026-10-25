@@ -92,6 +92,8 @@ pub(super) async fn apply(
             }
             if let Some(old) = existing.iter().find(|old| old.info.id == id) {
                 connection.extra = old.extra.clone();
+                connection.info.extra = old.info.extra.clone();
+                connection.config.extra = old.config.extra.clone();
             }
             wanted.push(connection);
         }
