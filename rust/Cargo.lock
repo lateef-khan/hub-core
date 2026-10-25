@@ -2633,7 +2633,7 @@ dependencies = [
  "serde_json",
  "serde_norway",
  "standardwebhooks",
- "thiserror",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-tungstenite",
  "tower",
@@ -2741,7 +2741,7 @@ dependencies = [
  "base64 0.21.7",
  "hmac-sha256",
  "http",
- "thiserror",
+ "thiserror 1.0.69",
  "time",
 ]
 
