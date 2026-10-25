@@ -1,6 +1,6 @@
 """
 title: Phone call
-description: The phone agent's call tools. They post back to the phone program (sideband).
+description: The phone agent's call tools. They post back to the phone feature of the hub program (hub-agents).
 """
 import asyncio
 
@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field
 class Tools:
     class Valves(BaseModel):
         url: str = Field(
-            default="http://sideband:8790/tool",
-            description="Where the phone program answers tool calls",
+            default="http://hub-agents:8801/sideband/tool",
+            description="Where the phone feature answers tool calls (the hub program's private port)",
         )
 
     def __init__(self):

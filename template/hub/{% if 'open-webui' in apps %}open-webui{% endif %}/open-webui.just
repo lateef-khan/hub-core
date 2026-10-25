@@ -1,14 +1,15 @@
-# Open WebUI (staff chat) and the Hub's AI programs: glue, sideband, kb, calls, desk and setup.
-# open-webui/justfile imports this file: `just open-webui <recipe>`.
+# Open WebUI (staff chat) and the Hub's one program, hub-agents: web chat, phone, knowledge search,
+# the call log and staff sign-in side by side, and setup. open-webui/justfile imports this file:
+# `just open-webui <recipe>`.
 #
 # Local dev and production use different compose projects, so `down` can never touch the production
 # volume. Open WebUI keeps its data in the shared Postgres server (postgres/databases.tsv), so
-# `up` starts that first. The programs are the hub-agents image at the Hub Core release in
+# `up` starts that first. The program is the hub-agents image at the Hub Core release in
 # Directory.Build.props.
 #
-# Order on a server: `just erpnext setup`, `just open-webui up`, `just open-webui setup`. Setup
-# makes the programs' API keys, so glue and sideband start after it; calls and desk start as soon as
-# their keys are in secrets/<env>.env.
+# Order on a server: `just erpnext setup`, `just open-webui up`, `just open-webui setup`. Setup makes
+# the hub account's API key, and web chat and phone come on once it is in secrets/<env>.env. A feature
+# whose settings are missing stays off and the others run: `up` says which and why.
 
 import '../just/app.just'
 import '../just/hub-files.just'
@@ -17,10 +18,8 @@ import '../just/hub-files.just'
 # (hub/open-webui/env.sh).
 dev := "../hub/open-webui/env.sh dev .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml" + override + " --env-file .secrets.env"
 prod := "../hub/open-webui/env.sh prod .secrets.env agents.yaml && docker compose --project-directory . --file ../hub/open-webui/compose.yaml --file ../hub/open-webui/compose.prod.yaml" + override + " --env-file .secrets.env"
-# The programs that wait for their keys: glue and sideband (agents), calls, and desk.
-programs := "--profile agents --profile calls --profile desk"
 
-# Local dev: start the shared database server, then Open WebUI and every program whose keys are set.
+# Local dev: start the shared database server, then Open WebUI and the hub program.
 up: _edge
     cd ../postgres && just up
     just _up dev
@@ -28,20 +27,20 @@ up: _edge
 # The shared database server keeps running.
 # Local dev: stop everything and delete Open WebUI's data folder and its database.
 down:
-    {{dev}} {{programs}} --profile setup down --volumes --remove-orphans
+    {{dev}} --profile setup down --volumes --remove-orphans
     cd ../postgres && just drop openwebui
 
 # Local dev: show the containers.
 status:
-    {{dev}} {{programs}} ps
+    {{dev}} ps
 
 # Local dev: follow the logs.
 logs:
-    {{dev}} {{programs}} logs --follow --tail=100
+    {{dev}} logs --follow --tail=100
 
 # Make Open WebUI match agents.yaml (hub/open-webui/compose.yaml, service setup). The program prints
-# the service accounts' keys as KEY=value lines; this writes each into secrets/<env>.env, then starts
-# the programs that were waiting for them. Safe to run again. Needs OPENWEBUI_SETUP_TOKEN, an
+# the service accounts' keys as KEY=value lines; this writes each into secrets/<env>.env, then makes
+# the hub program again so it signs in with the key. Safe to run again. Needs OPENWEBUI_SETUP_TOKEN, an
 # administrator's API key (Settings > Account > API keys, after the first administrator signs in).
 # Make or update the service accounts, groups, models, tool connections and Python tools.
 setup env="dev":
@@ -66,23 +65,23 @@ setup env="dev":
     fi
     exit "$status"
 
-# Prove each running service answers, the model list is there, and the phone webhook refuses an
-# unsigned POST. The administrator's API key goes to check.sh in its environment, never on a
+# Prove Open WebUI and each feature of the hub program answer, the model list is there, and the
+# phone webhook refuses an unsigned POST. The administrator's API key goes to check.sh in its environment, never on a
 # command line, where anyone on the host could read it.
 check env="dev":
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "{{env}}" = "prod" ]; then
-        compose='{{prod}} {{programs}}'
+        compose='{{prod}}'
     else
-        compose='{{dev}} {{programs}}'
+        compose='{{dev}}'
     fi
     export CHECK_API_KEY
     CHECK_API_KEY="$(grep -m1 '^OPENWEBUI_SETUP_TOKEN=' ../secrets/{{env}}.env | cut -d= -f2- || true)"
     ../hub/open-webui/check.sh "$compose"
 
-# Production: start the shared database server's client side: Open WebUI and every program whose keys
-# are set. Needs `just postgres prod-up` first.
+# Production: start the shared database server's client side: Open WebUI and the hub program. Needs
+# `just postgres prod-up` first.
 prod-up: _edge _db
     just _up prod
 
@@ -90,24 +89,23 @@ prod-up: _edge _db
 prod-update: _edge _db
     #!/usr/bin/env bash
     set -euo pipefail
-    bash -c '{{prod}} {{programs}} --profile setup pull'
+    bash -c '{{prod}} --profile setup pull'
     just _up prod
 
 # Production: stop everything. Keeps the data volume.
 prod-down:
-    {{prod}} {{programs}} --profile setup down
+    {{prod}} --profile setup down
 
 # Production: show the containers.
 prod-status:
-    {{prod}} {{programs}} ps
+    {{prod}} ps
 
 # Production: follow the logs.
 prod-logs:
-    {{prod}} {{programs}} logs --follow --tail=100
+    {{prod}} logs --follow --tail=100
 
-# Starts Open WebUI and the knowledge search, and each other program whose keys are in the secrets
-# file, with its profile: glue and sideband need the API keys that `setup` writes, calls needs GoTo's
-# keys, desk needs its role and public address (`just secrets init` makes its client secret).
+# Starts Open WebUI and the hub program, and says which features of the program are off and why. A
+# feature whose settings are missing stays off and the others run; the program does not stop for one.
 _up env:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -116,29 +114,12 @@ _up env:
     else
         compose='{{dev}}'
     fi
-    file="../secrets/{{env}}.env"
-    has() { grep -q "^$1=." "$file"; }
-    services=(open-webui kb)
-    profiles=()
-    if has OPENWEBUI_GLUE_TOKEN && has OPENWEBUI_SIDEBAND_TOKEN; then
-        services+=(glue sideband)
-        profiles+=(--profile agents)
-    else
-        echo "glue and sideband wait for their API keys: run 'just open-webui setup'." >&2
+    bash -c "$compose up --detach --wait --wait-timeout 300 open-webui hub-agents"
+    # The hub program's /health, read from the Open WebUI container, which is on the same network.
+    health="$(bash -c "$compose exec -T open-webui curl --silent --max-time 10 http://hub-agents:8801/health" || true)"
+    if [ -n "$health" ]; then
+        jq -r '.features | to_entries[] | select(.value.state != "running") | "hub-agents: \(.key) is \(.value.state): \(.value.reason // "not started yet")"' <<<"$health" >&2 || true
     fi
-    if has GOTO_CLIENT_ID; then
-        services+=(calls)
-        profiles+=(--profile calls)
-    else
-        echo "calls waits for GOTO_CLIENT_ID in secrets/{{env}}.env." >&2
-    fi
-    if has OPENWEBUI_DESK_ROLE && has OPENWEBUI_DESK_PUBLIC_URL; then
-        services+=(desk)
-        profiles+=(--profile desk)
-    else
-        echo "desk waits for OPENWEBUI_DESK_ROLE and OPENWEBUI_DESK_PUBLIC_URL in secrets/{{env}}.env." >&2
-    fi
-    bash -c "$compose ${profiles[*]} up --detach --wait --wait-timeout 300 ${services[*]}"
 
 # Production: the shared database server must answer first.
 _db:

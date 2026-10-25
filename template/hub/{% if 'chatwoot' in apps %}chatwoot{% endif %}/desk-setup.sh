@@ -150,14 +150,34 @@ ensure_website_inbox() {
     echo "$id"
 }
 
+# Whether the Web chat inbox is new. Only a new one needs the staff who are already in the account
+# put into it, once; after that who is in it is the company's to decide.
+website_inbox_is_new=true
+if [ -n "$(call GET /inboxes | jq --arg name "$website_inbox_name" \
+    '[.payload[] | select(.name == $name and .channel_type == "Channel::WebWidget")][0].id // empty')" ]; then
+    website_inbox_is_new=false
+fi
 website_inbox_id="$(ensure_website_inbox)"
 website_inbox="$(call GET "/inboxes/$website_inbox_id")"
+
+# The staff who sign in through the desk program are in the Chat inbox. A Web chat inbox that has just
+# been made gets them too, once, so they can take the conversations a visitor hands over. Adding a
+# member who is already in is harmless, and a later run does not add anyone back.
+if [ "$website_inbox_is_new" = true ]; then
+    staff_ids="$(call GET "/inbox_members/$chat_inbox_id" | jq -c '[.payload[].id]')"
+    if [ "$staff_ids" != "[]" ]; then
+        call POST /inbox_members "$(jq -n --argjson inbox "$website_inbox_id" --argjson users "$staff_ids" \
+            '{inbox_id: $inbox, user_ids: $users}')" >/dev/null
+        echo "Added the staff of the Chat inbox to the new Web chat inbox." >&2
+    fi
+fi
 
 bot_id="$(call GET /agent_bots | jq --arg name "$bot_name" \
     '[.[] | select(.name == $name and .system_bot == false)][0].id // empty')"
 
 if [ -z "$bot_id" ]; then
-    # No outgoing_url yet: the bot's webhook is set below, and only when glue's address is set.
+    # No outgoing_url yet: the bot's webhook is set below, and only when the address of the web chat
+    # feature is set.
     # The bot stays connected to the inboxes, so a new conversation starts pending, the AI's, and a
     # resolved one comes back pending when the visitor writes again.
     bot_id="$(call POST /agent_bots "$(jq -n --arg name "$bot_name" \
@@ -172,18 +192,19 @@ for inbox_id in "$chat_inbox_id" "$phone_inbox_id" "$website_inbox_id"; do
 done
 echo "Connected the agent bot to the Chat, Phone and Web chat inboxes." >&2
 
-# The Web chat inbox is answered by glue, which hears the bot's webhook at <address>/chatwoot. glue
-# is not public: Chatwoot's worker reaches it on the shared network, so the address is the internal
-# one, http://glue:8787. The key is set when the web chat goes live (and only on a stack with the
+# The Web chat inbox is answered by the web chat feature (glue) of the hub-agents program, which hears
+# the bot's webhook at <address>/chatwoot. It is not public: it is on the program's private port, which
+# Chatwoot's worker reaches on the shared network, so the address is the internal one,
+# http://hub-agents:8801/glue. The key is set when the web chat goes live (and only on a stack with the
 # open-webui app), so until then the bot keeps whatever URL it has.
 glue_url="$(read_secret OPENWEBUI_GLUE_BOT_URL)"
 if [ -n "$glue_url" ]; then
     call PATCH "/agent_bots/$bot_id" "$(jq -n --arg url "${glue_url%/}/chatwoot" '{outgoing_url: $url}')" >/dev/null
-    echo "Pointed the agent bot's webhook at glue (OPENWEBUI_GLUE_BOT_URL)." >&2
+    echo "Pointed the agent bot's webhook at the web chat (OPENWEBUI_GLUE_BOT_URL)." >&2
     # Chatwoot sends the webhook through SafeFetch (lib/safe_fetch.rb, v4.18.0), which refuses a private
-    # address unless this flag is on; without it the bot never reaches glue.
+    # address unless this flag is on; without it the bot never reaches hub-agents.
     if [ "$(read_secret CHATWOOT_SAFE_FETCH_ALLOW_PRIVATE_NETWORK)" != "true" ]; then
-        echo "CHATWOOT_SAFE_FETCH_ALLOW_PRIVATE_NETWORK is not true: Chatwoot will refuse the bot's webhook to glue (a private address). Set it to true in secrets/$env.env and run 'just chatwoot up' again." >&2
+        echo "CHATWOOT_SAFE_FETCH_ALLOW_PRIVATE_NETWORK is not true: Chatwoot will refuse the bot's webhook to hub-agents (a private address). Set it to true in secrets/$env.env and run 'just chatwoot up' again." >&2
     fi
 else
     echo "OPENWEBUI_GLUE_BOT_URL is not set: the agent bot's webhook is left as it is." >&2

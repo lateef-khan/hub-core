@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Writes the open-webui app's .secrets.env from secrets/<env>.env. Compose reads it for every
 # command. It holds:
-#   - the app's own keys, OPENWEBUI_ taken off (OPENWEBUI_GLUE_TOKEN becomes GLUE_TOKEN);
+#   - the app's own keys, OPENWEBUI_ taken off (OPENWEBUI_HUB_TOKEN becomes HUB_TOKEN);
 #   - the keys of other apps that the programs read under their shared names (CHATWOOT_URL from
 #     Chatwoot__BaseUrl, and so on), and the shared keys that are the same in both files;
 #   - the programs' settings that have no default, under the names the programs read
-#     (OPENWEBUI_GLUE_TOKEN), which compose passes as they are (hub/open-webui/compose.yaml);
+#     (OPENWEBUI_HUB_TOKEN), which compose passes as they are (hub/open-webui/compose.yaml);
 #   - every other key that the company's agents.yaml names, for the headers of its MCP servers;
 #   - SETUP_LOGO, the brand logo's path inside the setup container, when the brand has a logo file.
 # Empty values are left out, so an unset secret stays unset in the container.
@@ -67,7 +67,7 @@ done
 
 # The programs' settings with no default. One that is empty stays out, so the program stops at
 # start and names it.
-for key in OPENWEBUI_GLUE_TOKEN OPENWEBUI_SIDEBAND_TOKEN OPENWEBUI_SIDEBAND_WEBHOOK_SECRET \
+for key in OPENWEBUI_HUB_TOKEN OPENWEBUI_SIDEBAND_WEBHOOK_SECRET \
     OPENWEBUI_SIDEBAND_FALLBACK_NUMBER OPENWEBUI_DESK_CLIENT_SECRET OPENWEBUI_DESK_ROLE \
     OPENWEBUI_DESK_PUBLIC_URL OPENWEBUI_SETUP_TOKEN; do
     share "$key" "$key"

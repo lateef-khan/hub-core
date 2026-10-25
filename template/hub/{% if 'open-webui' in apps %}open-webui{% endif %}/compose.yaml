@@ -1,18 +1,18 @@
-# Open WebUI (staff chat) and the Hub's AI programs, for local development. Every setting and
-# secret comes from .secrets.env, which each recipe writes from secrets/<env>.env
+# Open WebUI (staff chat) and the Hub's one program, hub-agents, for local development. Every
+# setting and secret comes from .secrets.env, which each recipe writes from secrets/<env>.env
 # (hub/open-webui/env.sh). A setting with a local default is written ${NAME:-default} below.
 #
-# A program's setting with no default is a bare name below, such as `CHATWOOT_URL:`. Compose passes
-# it as .secrets.env has it, and one that is not there stays unset in the container, so the program
-# stops at start and names it. It is never ${NAME:?}: compose checks those in every service, also in
-# one the command does not start, so a stack without GoTo could not start at all. Only Open WebUI's
+# A feature's setting with no default is a bare name below, such as `CHATWOOT_URL:`. Compose passes
+# it as .secrets.env has it, and one that is not there stays unset in the container, so the feature
+# whose setting it is stays off and `/health` names the variable; the other features run. It is never
+# ${NAME:?}: that would stop compose, and with it every feature, for one missing key. Only Open WebUI's
 # own settings stop compose, because Open WebUI always starts.
 # Open WebUI keeps its data in PostgreSQL (the shared server in postgres/, which
 # `just open-webui up` starts), and its uploaded files on a local volume. Production keeps the files
 # in an S3 bucket instead (compose.prod.yaml).
 #
 # Names of the settings: Open WebUI v0.12.3's own (backend/open_webui/env.py and config.py, tag
-# v0.12.3). The programs' are in rust/README.md.
+# v0.12.3). The Hub's are in rust/README.md.
 
 name: ${STACK_NAME:?run compose through the app's justfile}-open-webui
 
@@ -23,7 +23,7 @@ x-otel: &otel
   OTEL_BASIC_AUTH_USERNAME: ${OTEL_USERNAME:-}
   OTEL_BASIC_AUTH_PASSWORD: ${OTEL_PASSWORD:-}
 
-# The programs are one image, `hub-agents`, at the Hub Core release in Directory.Build.props.
+# The program is one image, `hub-agents`, at the Hub Core release in Directory.Build.props.
 x-program: &program
   image: ghcr.io/lateef-khan/hub-agents:${HUB_CORE_VERSION:?run compose through the app's justfile}
   restart: unless-stopped
@@ -65,10 +65,18 @@ services:
       OAUTH_GROUPS_CLAIM: roles
       ENABLE_LOGIN_FORM: "false"
       ENABLE_SIGNUP: "false"
-      # glue and sideband sign in with API keys, which `just open-webui setup` makes. Off, Open WebUI
+      # The hub program signs in with an API key, which `just open-webui setup` makes. Off, Open WebUI
       # refuses every key. A plain user still needs the API-key permission, and setup gives it only
       # to its "Service accounts" group, so staff cannot make keys.
       ENABLE_API_KEYS: "true"
+      # How the Hub uses files. Open WebUI v0.12.3 reads these two only when it starts on an empty
+      # database; `just open-webui setup` writes the same values into a database that exists.
+      # Memories are not put into the system prompt of an agent, and an uploaded file is stored and
+      # read whole by the agent's grep tools: no embedding and no vector database. The embedding engine
+      # and model are the company's own (RAG_EMBEDDING_ENGINE, RAG_EMBEDDING_MODEL in secrets/<env>.env
+      # only if it wants a vector database for something else); nothing here sets them.
+      ENABLE_MEMORY_SYSTEM_CONTEXT: "false"
+      BYPASS_EMBEDDING_AND_RETRIEVAL: "true"
       # The model provider.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # OpenTelemetry. Open WebUI's HTTP exporters take the whole URL of each signal, so the path
@@ -90,7 +98,7 @@ services:
       interval: 10s
       retries: 30
     # db reaches the shared Postgres server as postgres:5432. edge lets the tunnel reach it as
-    # http://open-webui:8080, and glue, sideband and the other programs live next to it.
+    # http://open-webui:8080, and hub-agents lives next to it.
     networks:
       default:
       db:
@@ -98,58 +106,50 @@ services:
         aliases: [open-webui]
     restart: unless-stopped
 
-  # The knowledge search, an MCP server Open WebUI's models call.
-  kb:
+  # The Hub's one program: web chat (glue), phone (sideband), knowledge search (kb), the call log
+  # (calls) and staff sign-in (desk), side by side. A feature whose settings are missing stays off and
+  # the rest run; `hub-agents health` (and /health on port 8801) names each one's state.
+  #
+  # Two ports. 8800 is public: the tunnel reaches it as http://hub-agents:8800 for OpenAI's phone
+  # webhook, GoTo's webhook and the staff sign-in. 8801 is for the containers on the edge network
+  # only (Open WebUI, Chatwoot's web and worker): the agent bot, the model's tools, the knowledge
+  # search and /health. They have no password, so the tunnel must never reach 8801.
+  hub-agents:
     <<: *program
-    command: ["kb"]
+    command: ["serve"]
+    # A stop waits for live calls and answers, up to OPENWEBUI_HUB_DRAIN_SECONDS (50).
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "hub-agents", "health"]
+      interval: 10s
+      retries: 30
     environment:
       <<: *otel
+      OPENWEBUI_HUB_URL: ${HUB_URL:-http://open-webui:8080}
+      # The `hub` account's API key, which `just open-webui setup` writes. Web chat and phone are off
+      # without it.
+      OPENWEBUI_HUB_TOKEN:
+      OPENWEBUI_HUB_PUBLIC_PORT: "8800"
+      OPENWEBUI_HUB_PRIVATE_PORT: "8801"
+      # Features to keep off, such as `calls,desk`. A laptop that has the real GoTo keys sets `calls`,
+      # so two programs never run the call log.
+      OPENWEBUI_HUB_OFF: ${HUB_OFF:-}
+      OPENWEBUI_HUB_DRAIN_SECONDS: ${HUB_DRAIN_SECONDS:-50}
+      # Knowledge search.
       OPENWEBUI_KB_CONFIG: /config/kb.yaml
-      OPENWEBUI_KB_PORT: "8791"
       OPENWEBUI_KB_TOKEN: ${KB_TOKEN:-}
-      OPENWEBUI_KB_ALLOWED_HOSTS: ${KB_ALLOWED_HOSTS:-kb:8791}
+      OPENWEBUI_KB_ALLOWED_HOSTS: ${KB_ALLOWED_HOSTS:-hub-agents:8801}
       QDRANT_API_KEY:
       OPENAI_API_KEY:
-    volumes:
-      - ./kb.yaml:/config/kb.yaml:ro
-
-  # The web chat. Chatwoot's agent bot posts to it as http://glue:8787/chatwoot, from Chatwoot's
-  # worker on the edge network. It answers only the Web chat inbox. It needs the API key that
-  # `just open-webui setup` writes, so it starts with the `agents` profile.
-  glue:
-    <<: *program
-    profiles: [agents]
-    command: ["glue"]
-    environment:
-      <<: *otel
-      OPENWEBUI_GLUE_URL: ${GLUE_URL:-http://open-webui:8080}
-      OPENWEBUI_GLUE_TOKEN:
+      # Web chat. Chatwoot's agent bot posts to http://hub-agents:8801/glue/chatwoot, from Chatwoot's
+      # worker on the edge network. It answers only the Web chat inbox.
       OPENWEBUI_GLUE_MODEL: ${GLUE_MODEL:-guest}
       OPENWEBUI_GLUE_HOURS_INBOX: ${GLUE_HOURS_INBOX:-${DESK_INBOX_ID:-}}
       OPENWEBUI_GLUE_CHAT_IDLE_MINUTES: ${GLUE_CHAT_IDLE_MINUTES:-60}
       OPENWEBUI_GLUE_ANSWER_WAIT_SECONDS: ${GLUE_ANSWER_WAIT_SECONDS:-120}
-      OPENWEBUI_GLUE_PORT: "8787"
       # Desk__WebsiteInboxId, which `just chatwoot setup` writes.
       OPENWEBUI_GLUE_WEBSITE_INBOX:
-      CHATWOOT_URL:
-      CHATWOOT_ACCOUNT_ID:
-      CHATWOOT_ADMIN_TOKEN:
-      CHATWOOT_BOT_TOKEN:
-    networks:
-      default:
-      edge:
-        aliases: [glue]
-
-  # The phone call program. Only its webhook (port 8792) is public. The tools (port 8790) are
-  # for Open WebUI, on the private network.
-  sideband:
-    <<: *program
-    profiles: [agents]
-    command: ["sideband"]
-    environment:
-      <<: *otel
-      OPENWEBUI_SIDEBAND_URL: ${SIDEBAND_URL:-http://open-webui:8080}
-      OPENWEBUI_SIDEBAND_TOKEN:
+      # Phone.
       OPENWEBUI_SIDEBAND_MODEL: ${SIDEBAND_MODEL:-phone}
       OPENWEBUI_SIDEBAND_WEBHOOK_SECRET:
       OPENWEBUI_SIDEBAND_PHONE_FILE: /config/voice/phone.yaml
@@ -157,63 +157,26 @@ services:
       OPENWEBUI_SIDEBAND_GREETING_FILE: /config/voice/greeting.txt
       OPENWEBUI_SIDEBAND_FALLBACK_NUMBER:
       OPENWEBUI_SIDEBAND_ANSWER_WAIT_SECONDS: ${SIDEBAND_ANSWER_WAIT_SECONDS:-120}
-      OPENWEBUI_SIDEBAND_WEBHOOK_PORT: "8792"
-      OPENWEBUI_SIDEBAND_TOOL_PORT: "8790"
-      OPENAI_API_KEY:
-      CHATWOOT_URL:
-      CHATWOOT_ACCOUNT_ID:
-      CHATWOOT_ADMIN_TOKEN:
-      # Needed only when voice/phone.yaml says transfer mode goto.
-      GOTO_CLIENT_ID: ${GOTO_CLIENT_ID:-}
-      GOTO_CLIENT_SECRET: ${GOTO_CLIENT_SECRET:-}
+      # Needed by the phone only when voice/phone.yaml says transfer mode goto; the call log reads
+      # the same keys.
+      GOTO_CLIENT_ID:
+      GOTO_CLIENT_SECRET:
       GOTO_PAT: ${GOTO_PERSONAL_ACCESS_TOKEN:-}
-      GOTO_ACCOUNT_KEY: ${GOTO_ACCOUNT_KEY:-}
-    volumes:
-      - ./voice:/config/voice:ro
-    networks:
-      default:
-      edge:
-        aliases: [sideband]
-
-  # The call log and the GoTo webhook. Only the call log is off until OPENWEBUI_CALLS_ENABLED is true.
-  # It starts with the `calls` profile, once GoTo's keys are set.
-  calls:
-    <<: *program
-    profiles: [calls]
-    command: ["calls"]
-    environment:
-      <<: *otel
+      GOTO_PERSONAL_ACCESS_TOKEN:
+      GOTO_ACCOUNT_KEY:
+      # The call log and the GoTo webhook. The call log is off until OPENWEBUI_CALLS_ENABLED is true.
       # OPENWEBUI_CALLS_PHONE_INBOX_ID, else Desk__PhoneInboxId (env.sh).
       OPENWEBUI_CALLS_PHONE_INBOX_ID:
       OPENWEBUI_CALLS_ENABLED: ${CALLS_ENABLED:-false}
       OPENWEBUI_CALLS_WEBHOOK_SECRET: ${CALLS_WEBHOOK_SECRET:-}
+      # https://<hub host>/calls: the tunnel sends the whole host to port 8800, and GoTo's events
+      # go to /calls/goto/webhook/<secret>.
       OPENWEBUI_CALLS_PUBLIC_URL: ${CALLS_PUBLIC_URL:-}
       OPENWEBUI_CALLS_CHANNEL_NICKNAME: ${CALLS_CHANNEL_NICKNAME:-}
       OPENWEBUI_CALLS_FALLBACK_TEAM_ID: ${CALLS_FALLBACK_TEAM_ID:-}
       OPENWEBUI_CALLS_CATCH_UP_FROM: ${CALLS_CATCH_UP_FROM:-}
       OPENWEBUI_CALLS_TIME_ZONE: ${CALLS_TIME_ZONE:-UTC}
-      OPENWEBUI_CALLS_PORT: "8793"
-      CHATWOOT_URL:
-      CHATWOOT_ACCOUNT_ID:
-      CHATWOOT_ADMIN_TOKEN:
-      CHATWOOT_BOT_TOKEN:
-      GOTO_CLIENT_ID:
-      GOTO_CLIENT_SECRET:
-      GOTO_PERSONAL_ACCESS_TOKEN:
-      GOTO_ACCOUNT_KEY:
-    networks:
-      default:
-      edge:
-        aliases: [calls]
-
-  # Staff sign-in to Chatwoot with ERPNext (OAuth client `desk`), and the sweep. It starts with the
-  # `desk` profile, once its role and public address are set.
-  desk:
-    <<: *program
-    profiles: [desk]
-    command: ["desk"]
-    environment:
-      <<: *otel
+      # Staff sign-in to Chatwoot with ERPNext (OAuth client `desk`), and the sweep.
       # OPENWEBUI_ERP_INTERNAL_URL, else ERPNEXT_HOST_NAME (env.sh).
       OPENWEBUI_DESK_ERP_URL:
       OPENWEBUI_DESK_ERP_PUBLIC_URL:
@@ -228,15 +191,19 @@ services:
       OPENWEBUI_DESK_PHONE_INBOX: ${DESK_PHONE_INBOX_ID:-}
       OPENWEBUI_DESK_WEBSITE_INBOX: ${DESK_WEBSITE_INBOX_ID:-}
       OPENWEBUI_DESK_SWEEP_EVERY: ${DESK_SWEEP_EVERY:-5}
-      OPENWEBUI_DESK_PORT: "8794"
+      # Shared by web chat, phone, the call log and staff sign-in.
       CHATWOOT_URL:
       CHATWOOT_ACCOUNT_ID:
       CHATWOOT_ADMIN_TOKEN:
+      CHATWOOT_BOT_TOKEN:
       CHATWOOT_PLATFORM_TOKEN:
+    volumes:
+      - ./kb.yaml:/config/kb.yaml:ro
+      - ./voice:/config/voice:ro
     networks:
       default:
       edge:
-        aliases: [desk]
+        aliases: [hub-agents]
 
   # Makes Open WebUI match agents.yaml. Run once, by `just open-webui setup`; it prints the service
   # accounts' keys on standard output. It gets the whole of .secrets.env, because agents.yaml names

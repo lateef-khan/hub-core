@@ -5,12 +5,14 @@
 # The public hostnames are set in Cloudflare's dashboard. The Open WebUI app adds these rows (the
 # service is the app's name on the edge network):
 #   Open WebUI        chat.<domain>                       http://open-webui:8080
-#   phone webhook     <hostname>/webhook                  http://sideband:8792   (OpenAI's incoming call; it checks the signature)
-#   GoTo webhook      <hostname>/goto/webhook/*           http://calls:8793      (the path holds a secret)
-#   Chatwoot sign-in  <hostname>/desk/open, /desk/callback  http://desk:8794
-# Nothing else of the AI programs is public, and glue has no row: Chatwoot's worker sends the agent
-# bot's webhook to it over the edge network (OPENWEBUI_GLUE_BOT_URL, http://glue:8787), and the
-# tools and the knowledge search are private.
+#   Hub webhooks      hub.<domain> (the whole host)       http://hub-agents:8800
+#   Chatwoot sign-in  <chatwoot host>/desk/*              http://hub-agents:8800  (when staff sign in on Chatwoot's host)
+# Port 8800 of hub-agents is the public one: OpenAI's incoming-call webhook (/sideband/webhook, it
+# checks the signature), GoTo's webhook (/calls/goto/webhook/<secret>, the path holds the secret) and
+# the staff sign-in (/desk/open, /desk/callback). The routes with no password are on port 8801, which
+# has no row and must never get one: the agent bot's webhook (OPENWEBUI_GLUE_BOT_URL,
+# http://hub-agents:8801/glue, sent by Chatwoot's worker over the edge network), the model's tools and
+# the knowledge search.
 
 import '../just/service.just'
 

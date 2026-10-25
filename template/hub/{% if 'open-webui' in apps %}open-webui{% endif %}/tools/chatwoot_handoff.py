@@ -1,6 +1,6 @@
 """
 title: Chatwoot handoff
-description: The web chat agent's handoff tools. They post back to the web chat program (glue).
+description: The web chat agent's handoff tools. They post back to the web chat feature of the hub program (hub-agents).
 """
 import asyncio
 
@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field
 class Tools:
     class Valves(BaseModel):
         url: str = Field(
-            default="http://glue:8787/tool",
-            description="Where the web chat program answers tool calls",
+            default="http://hub-agents:8801/glue/tool",
+            description="Where the web chat feature answers tool calls (the hub program's private port)",
         )
 
     def __init__(self):
