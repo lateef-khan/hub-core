@@ -34,9 +34,14 @@ impl Hub {
             tracing::warn!(name, "OPENWEBUI_HUB_OFF names no feature");
         }
 
-        match settings.open_webui() {
+        // One client for every feature that asks Open WebUI, so they share one socket.
+        let open_webui = settings.open_webui();
+        match &open_webui {
             Ok(client) => {
-                host.run_job("hub", ChatSweep::new(client, host.chat_rules()).job());
+                host.run_job(
+                    "hub",
+                    ChatSweep::new(client.clone(), host.chat_rules()).job(),
+                );
             }
             Err(error) => tracing::info!(%error, "the chat sweep is off"),
         }
@@ -52,6 +57,7 @@ impl Hub {
         features::kb(&mut wiring, ctx);
         features::desk(&mut wiring, ctx);
         features::calls(&mut wiring, ctx);
+        features::glue(&mut wiring, ctx, &open_webui);
         Self {
             public: wiring.public,
             private: wiring.private,

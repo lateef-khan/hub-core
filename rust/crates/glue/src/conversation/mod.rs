@@ -31,10 +31,10 @@ impl<A: Assistant> App<A> {
         let start = self
             .queues
             .lock()
-            .expect("the queue lock is never held across a panic")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(conversation, job);
         if start {
-            tokio::spawn(self.clone().work(conversation));
+            self.tracker.spawn(self.clone().work(conversation));
         }
     }
 
@@ -44,12 +44,14 @@ impl<A: Assistant> App<A> {
             let next = self
                 .queues
                 .lock()
-                .expect("the queue lock is never held across a panic")
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .next(conversation);
             let Some(job) = next else { break };
             // Run on its own task, so a panic in one answer cannot leave the line without a worker.
             let app = self.clone();
-            if tokio::spawn(async move { app.answer(job).await })
+            if self
+                .tracker
+                .spawn(async move { app.answer(job).await })
                 .await
                 .is_err()
             {

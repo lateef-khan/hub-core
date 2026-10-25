@@ -2,8 +2,11 @@
 
 use calls::CallsFeature;
 use desk::DeskFeature;
-use hub_host::HostContext;
+use glue::GlueFeature;
+use hub_host::{HostContext, StartError};
+use hub_settings::SettingsError;
 use kb::KbFeature;
+use open_webui::OpenWebUiClient;
 
 use super::wiring::Wiring;
 
@@ -43,5 +46,27 @@ pub(super) fn calls(wiring: &mut Wiring<'_>, ctx: &HostContext) {
     wiring.host.start("calls", Some(slot), None, move || {
         let ctx = ctx.clone();
         async move { CallsFeature::start(&ctx).await }
+    });
+}
+
+/// Web chat: Chatwoot's agent bot and the Open WebUI tool, at `/glue` on the private port. It
+/// asks Open WebUI as the hub's one account, so it is off without that account's address and
+/// key.
+pub(super) fn glue(
+    wiring: &mut Wiring<'_>,
+    ctx: &HostContext,
+    open_webui: &Result<OpenWebUiClient, SettingsError>,
+) {
+    if !wiring.is_on("glue") {
+        return;
+    }
+    let slot = wiring.private_under("glue", "/glue");
+    let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
+    wiring.host.start("glue", None, Some(slot), move || {
+        let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
+        async move {
+            let client = open_webui.map_err(StartError::from)?;
+            GlueFeature::start(&ctx, &client).await
+        }
     });
 }

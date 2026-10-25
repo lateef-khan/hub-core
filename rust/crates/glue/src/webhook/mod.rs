@@ -48,7 +48,7 @@ impl<A: Assistant> App<A> {
         let first = self
             .seen
             .lock()
-            .expect("the seen lock is never held across a panic")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .first_time(job.message);
         if first {
             self.enqueue(job);

@@ -70,7 +70,7 @@ fn health_lists_features_with_no_settings_as_off() {
 
 #[test]
 fn a_feature_kept_off_is_named_and_does_not_degrade_the_status() {
-    with_env(&[("OPENWEBUI_HUB_OFF", "kb,desk,calls")], || async {
+    with_env(&[("OPENWEBUI_HUB_OFF", "kb,desk,calls,glue")], || async {
         let (hub, _ctx) = start_hub();
 
         let (_, body) = get(&hub.private(), "/health").await;
@@ -242,5 +242,55 @@ fn the_public_port_serves_the_goto_webhook_and_the_private_port_does_not() {
         assert_eq!(wrong, StatusCode::NOT_FOUND);
         let (private, _) = support::send(&hub.private(), goto_check("a-long-secret")).await;
         assert_eq!(private, StatusCode::NOT_FOUND);
+    });
+}
+
+const GLUE_ENV: [(&str, &str); 8] = [
+    ("OPENWEBUI_HUB_URL", "http://open-webui.invalid:8080"),
+    ("OPENWEBUI_HUB_TOKEN", "sk-hub"),
+    ("OPENWEBUI_GLUE_MODEL", "guest"),
+    ("OPENWEBUI_GLUE_WEBSITE_INBOX", "5"),
+    ("CHATWOOT_URL", "http://chatwoot.invalid"),
+    ("CHATWOOT_ACCOUNT_ID", "1"),
+    ("CHATWOOT_ADMIN_TOKEN", "admin"),
+    ("CHATWOOT_BOT_TOKEN", "bot"),
+];
+
+fn bot_event() -> Request<Body> {
+    // An event of an inbox that is not the Web chat: glue takes it in and answers 200.
+    Request::post("/glue/chatwoot")
+        .header("content-type", "application/json")
+        .body(Body::from(
+            json!({ "event": "message_created", "inbox": { "id": 9 } }).to_string(),
+        ))
+        .unwrap()
+}
+
+#[test]
+fn the_private_port_serves_the_glue_route_and_the_public_port_does_not() {
+    with_env(&GLUE_ENV, || async {
+        let (hub, _ctx) = start_hub();
+
+        let (status, _) = support::once_started(&hub.private(), bot_event).await;
+        assert_eq!(status, StatusCode::OK);
+
+        let (status, _) = support::send(&hub.public(), bot_event()).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    });
+}
+
+#[test]
+fn without_the_hub_account_glue_is_off_and_names_the_variable() {
+    let vars = &GLUE_ENV[2..];
+    with_env(vars, || async {
+        let (hub, _ctx) = start_hub();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+
+        let (_, health) = get(&hub.private(), "/health").await;
+
+        assert_eq!(
+            health["features"]["glue"],
+            json!({ "state": "off", "reason": "OPENWEBUI_HUB_URL is not set" })
+        );
     });
 }

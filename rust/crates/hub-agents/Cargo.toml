@@ -16,6 +16,7 @@ axum.workspace = true
 calls = { path = "../calls" }
 clap = { version = "4", features = ["derive"] }
 desk = { path = "../desk" }
+glue = { path = "../glue" }
 hub-host.workspace = true
 hub-settings.workspace = true
 kb = { path = "../kb" }
