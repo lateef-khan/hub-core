@@ -3,9 +3,9 @@
 mod erp_error;
 mod erp_user;
 
+use secrecy::{ExposeSecret, SecretString};
 use std::time::Duration;
 
-use chatwoot::Secret;
 use reqwest::header::{AUTHORIZATION, HeaderValue};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -19,7 +19,7 @@ pub struct ErpClient {
     http: reqwest::Client,
     base: Url,
     api_key: String,
-    api_secret: Secret,
+    api_secret: SecretString,
 }
 
 #[derive(Deserialize)]
@@ -49,7 +49,7 @@ impl ErpClient {
     /// # Panics
     ///
     /// When the TLS backend cannot start, which no caller can recover from.
-    pub fn new(base: Url, api_key: String, api_secret: Secret) -> Self {
+    pub fn new(base: Url, api_key: String, api_secret: SecretString) -> Self {
         Self {
             http: reqwest::Client::builder()
                 .timeout(Duration::from_secs(30))
@@ -98,7 +98,7 @@ impl ErpClient {
         let mut token = HeaderValue::from_str(&format!(
             "token {}:{}",
             self.api_key,
-            self.api_secret.expose()
+            self.api_secret.expose_secret()
         ))
         .expect("an API key and secret are header text");
         token.set_sensitive(true);

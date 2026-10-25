@@ -1,6 +1,7 @@
 #![allow(dead_code)] // each test file uses part of this
 //! A Chatwoot and a GoTo that wiremock plays, one recorded answer after another.
 
+use secrecy::SecretString;
 use std::collections::VecDeque;
 use std::io::Write;
 use std::path::Path;
@@ -139,7 +140,7 @@ pub fn chatwoot(server: &MockServer, token: &str) -> ChatwootClient {
     ChatwootClient::new(
         Url::parse(&server.uri()).unwrap(),
         2,
-        chatwoot::Secret::new(token),
+        SecretString::from(token),
         None,
     )
 }
@@ -175,8 +176,8 @@ pub async fn goto_client(server: &MockServer) -> GoToClient {
     GoToClient::with_endpoints(
         GoToCredentials {
             client_id: "client-id".into(),
-            client_secret: goto::Secret::new("client-secret"),
-            pat: goto::Secret::new("probe-pat"),
+            client_secret: SecretString::from("client-secret"),
+            pat: SecretString::from("probe-pat"),
             account_key: Some(ACCOUNT_KEY.into()),
         },
         Endpoints {

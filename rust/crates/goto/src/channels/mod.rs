@@ -1,9 +1,10 @@
 use reqwest::Method;
+use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 
 use crate::client::Host;
 use crate::models::Channel;
-use crate::{Error, GoToClient, Secret};
+use crate::{Error, GoToClient};
 
 const PAGE_SIZE: &str = "100";
 
@@ -23,7 +24,7 @@ impl<'a> Channels<'a> {
     pub async fn create_webhook(
         &self,
         nickname: &str,
-        webhook_url: &Secret,
+        webhook_url: &SecretString,
     ) -> Result<Channel, Error> {
         let url = self.client.url(
             Host::Api,
@@ -31,7 +32,7 @@ impl<'a> Channels<'a> {
         );
         let body = json!({
             "channelType": "Webhook",
-            "webhookChannelData": { "webhook": { "url": webhook_url.expose() } },
+            "webhookChannelData": { "webhook": { "url": webhook_url.expose_secret() } },
         });
         let answer = self
             .client

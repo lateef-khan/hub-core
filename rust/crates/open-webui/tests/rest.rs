@@ -1,9 +1,10 @@
 mod support;
 
+use secrecy::{ExposeSecret, SecretString};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use open_webui::Error;
 use open_webui::models::{ChatRef, ModelSpec, SeedMessage, ToolServerConnection, User};
-use open_webui::{Error, Secret};
 use serde_json::{Value, json};
 use support::{TOKEN, client, fixture, json_reply};
 use wiremock::matchers::{body_json, header, method, path, query_param};
@@ -179,7 +180,7 @@ async fn tool_servers_set_posts_the_connection_as_the_admin_settings_hold_it() {
     );
     connection
         .headers
-        .insert("CF-Access-Client-Id".into(), Secret::new("dummy-id"));
+        .insert("CF-Access-Client-Id".into(), SecretString::from("dummy-id"));
     connection.config.function_name_filter_list = vec!["find_model".into(), "search_parts".into()];
     connection.grant_read("g1");
 
@@ -356,7 +357,7 @@ async fn api_key_is_made_as_the_service_account_itself() {
 
     let key = client(&server).auths().api_key(&user).await.unwrap();
 
-    assert_eq!(key.expose(), "sk-dummy");
+    assert_eq!(key.expose_secret(), "sk-dummy");
 }
 
 #[tokio::test]

@@ -13,6 +13,7 @@ chatwoot.workspace = true
 chrono = { workspace = true, features = ["clock"] }
 hub-settings.workspace = true
 open-webui.workspace = true
+secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

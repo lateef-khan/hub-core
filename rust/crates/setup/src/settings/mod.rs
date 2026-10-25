@@ -1,9 +1,9 @@
 //! The program's settings, read from the environment as `OPENWEBUI_SETUP_*`.
 
+use secrecy::SecretString;
 use std::path::PathBuf;
 
 use hub_settings::SettingsError;
-use open_webui::Secret;
 use serde::Deserialize;
 use url::Url;
 
@@ -12,7 +12,7 @@ pub struct Settings {
     /// Open WebUI's address.
     pub url: Url,
     /// The API key or sign-in token of an Open WebUI administrator.
-    pub token: Secret,
+    pub token: SecretString,
     /// The company's `agents.yaml`. Prompt files are named relative to its folder.
     pub agents: PathBuf,
     /// Hub Core's Open WebUI files: `tools/*.py` and `filters/*.py` are read from it.

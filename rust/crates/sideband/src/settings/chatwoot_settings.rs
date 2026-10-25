@@ -1,5 +1,5 @@
 use hub_settings::SettingsError;
-use open_webui::Secret;
+use secrecy::SecretString;
 use serde::Deserialize;
 use url::Url;
 
@@ -10,7 +10,7 @@ pub struct ChatwootSettings {
     pub account_id: u64,
     /// An administrator's token: finds and makes the caller's contact and conversation, posts
     /// the lines, lists the teams and opens the conversation.
-    pub admin_token: Secret,
+    pub admin_token: SecretString,
 }
 
 impl ChatwootSettings {

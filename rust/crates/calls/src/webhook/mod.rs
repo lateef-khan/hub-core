@@ -4,6 +4,7 @@
 mod utils;
 mod webhook_state;
 
+use secrecy::ExposeSecret;
 use std::sync::Arc;
 
 use axum::Router;
@@ -31,7 +32,10 @@ pub fn router(state: WebhookState) -> Router {
 }
 
 fn is_the_secret(state: &WebhookState, given: &str) -> bool {
-    secret_matches(given, state.secret.as_ref().map(goto::Secret::expose))
+    secret_matches(
+        given,
+        state.secret.as_ref().map(ExposeSecret::expose_secret),
+    )
 }
 
 async fn check(State(state): State<Arc<WebhookState>>, Path(given): Path<String>) -> StatusCode {

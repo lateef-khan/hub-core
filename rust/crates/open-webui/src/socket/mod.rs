@@ -1,6 +1,7 @@
 mod routes;
 mod utils;
 
+use secrecy::SecretString;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,7 +13,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 use url::Url;
 
-use crate::{Error, Secret};
+use crate::Error;
 use routes::Routes;
 use utils::packet::{self, Packet};
 
@@ -32,7 +33,7 @@ pub(crate) struct Socket {
 }
 
 impl Socket {
-    pub(crate) async fn connect(base: &Url, token: &Secret) -> Result<Self, Error> {
+    pub(crate) async fn connect(base: &Url, token: &SecretString) -> Result<Self, Error> {
         let url = socket_url(base)?;
         let (mut stream, sid, ping_window) = timeout(OPEN_WITHIN, open(url.as_str(), token))
             .await
@@ -91,7 +92,7 @@ fn socket_url(base: &Url) -> Result<Url, Error> {
 
 /// Opens the websocket and runs the handshake: open packet, connect with the token, connect
 /// reply. Returns the stream, the sid, and how long the server may stay silent.
-async fn open(url: &str, token: &Secret) -> Result<(Stream, String, Duration), Error> {
+async fn open(url: &str, token: &SecretString) -> Result<(Stream, String, Duration), Error> {
     let (mut stream, _) = connect_async(url)
         .await
         .map_err(|error| Error::Socket(error.to_string()))?;

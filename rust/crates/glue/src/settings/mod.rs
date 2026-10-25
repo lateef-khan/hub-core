@@ -7,7 +7,7 @@ mod blank_as_none;
 mod chatwoot_settings;
 
 use hub_settings::SettingsError;
-use open_webui::Secret;
+use secrecy::SecretString;
 use serde::Deserialize;
 use url::Url;
 
@@ -18,7 +18,7 @@ pub struct Settings {
     /// Open WebUI's address.
     pub url: Url,
     /// The API key of the Open WebUI account the program asks as.
-    pub token: Secret,
+    pub token: SecretString,
     /// The Open WebUI model that answers visitors.
     pub model: String,
     /// The Chatwoot inbox whose working hours are the office hours. Without it the office is

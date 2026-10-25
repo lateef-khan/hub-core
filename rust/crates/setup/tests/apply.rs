@@ -1,5 +1,6 @@
 mod support;
 
+use secrecy::ExposeSecret;
 use serde_json::{Value, json};
 use support::{World, names, writes};
 
@@ -159,7 +160,7 @@ async fn the_key_of_each_service_account_is_reported_under_the_name_its_program_
         report
             .keys
             .iter()
-            .all(|(_, key)| key.expose().starts_with("sk-"))
+            .all(|(_, key)| key.expose_secret().starts_with("sk-"))
     );
 }
 

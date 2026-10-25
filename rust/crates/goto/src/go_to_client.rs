@@ -1,3 +1,4 @@
+use secrecy::ExposeSecret;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -156,7 +157,7 @@ impl GoToClient {
         timeout: Option<Duration>,
     ) -> Result<String, Error> {
         let token = self.auth.token().await?;
-        let mut bearer = HeaderValue::from_str(&format!("Bearer {}", token.expose()))
+        let mut bearer = HeaderValue::from_str(&format!("Bearer {}", token.expose_secret()))
             .map_err(|_| Error::InvalidToken)?;
         bearer.set_sensitive(true);
 

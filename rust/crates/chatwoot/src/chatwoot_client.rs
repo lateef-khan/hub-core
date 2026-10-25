@@ -1,3 +1,4 @@
+use secrecy::{ExposeSecret, SecretString};
 use std::time::Duration;
 
 use reqwest::header::HeaderValue;
@@ -10,7 +11,7 @@ use url::Url;
 use crate::client::Auth;
 use crate::{
     AccountUsers, AgentBots, Contacts, Conversations, CustomAttributeDefinitions, Error, Inboxes,
-    Messages, NotificationSettings, Platform, Profile, Secret, Teams,
+    Messages, NotificationSettings, Platform, Profile, Teams,
 };
 
 const TOKEN_HEADER: HeaderName = HeaderName::from_static("api_access_token");
@@ -23,8 +24,8 @@ const TOKEN_HEADER: HeaderName = HeaderName::from_static("api_access_token");
 pub struct ChatwootClient {
     base: Url,
     account_id: u64,
-    user_token: Secret,
-    platform_token: Option<Secret>,
+    user_token: SecretString,
+    platform_token: Option<SecretString>,
     reads: ClientWithMiddleware,
     writes: ClientWithMiddleware,
 }
@@ -39,8 +40,8 @@ impl ChatwootClient {
     pub fn new(
         base: Url,
         account_id: u64,
-        user_token: Secret,
-        platform_token: Option<Secret>,
+        user_token: SecretString,
+        platform_token: Option<SecretString>,
     ) -> Self {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
@@ -103,7 +104,7 @@ impl ChatwootClient {
 
     /// The same Chatwoot, acting as another user with that user's own token. The platform
     /// token is not carried over.
-    pub fn acting_as(&self, user_token: Secret) -> Self {
+    pub fn acting_as(&self, user_token: SecretString) -> Self {
         Self {
             user_token,
             platform_token: None,
@@ -183,7 +184,8 @@ impl ChatwootClient {
                 .as_ref()
                 .ok_or(Error::MissingPlatformToken)?,
         };
-        let mut value = HeaderValue::from_str(token.expose()).map_err(|_| Error::InvalidToken)?;
+        let mut value =
+            HeaderValue::from_str(token.expose_secret()).map_err(|_| Error::InvalidToken)?;
         value.set_sensitive(true);
 
         let client = if method == Method::GET {

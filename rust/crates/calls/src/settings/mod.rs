@@ -8,11 +8,11 @@ mod chatwoot_settings;
 mod goto_settings;
 mod utils;
 
+use secrecy::{ExposeSecret, SecretString};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
-use goto::Secret;
 use hub_settings::SettingsError;
 use serde::Deserialize;
 use url::Url;
@@ -39,7 +39,7 @@ pub struct Settings {
     pub enabled: bool,
     /// The long random value in the webhook path. Without it every post is refused.
     #[serde(default, deserialize_with = "blank_secret")]
-    pub webhook_secret: Option<Secret>,
+    pub webhook_secret: Option<SecretString>,
     /// This program's public https address, such as `https://hub.example.test`.
     #[serde(default, deserialize_with = "blank_as_none")]
     pub public_url: Option<Url>,
@@ -108,12 +108,12 @@ impl Settings {
 
     /// The address GoTo posts events to, and the channel's name; `None` when the public
     /// address, the secret or the nickname is not set, which turns the channel job off.
-    pub fn channel(&self) -> Option<(Secret, &str)> {
+    pub fn channel(&self) -> Option<(SecretString, &str)> {
         let nickname = self.channel_nickname.as_deref()?;
         let secret = self.webhook_secret.as_ref()?;
         let public_url = self.public_url.as_ref()?;
         Some((
-            Secret::new(webhook_url(public_url, secret.expose()).as_str()),
+            SecretString::from(webhook_url(public_url, secret.expose_secret()).as_str()),
             nickname,
         ))
     }

@@ -3,11 +3,10 @@
 //! Engine.IO: `0` open, `1` close, `2` ping, `3` pong, `4` a Socket.IO packet. Socket.IO (after
 //! the `4`): `0` connect, `1` disconnect, `2` event, `4` connect error.
 
+use secrecy::{ExposeSecret, SecretString};
 use std::time::Duration;
 
 use serde_json::Value;
-
-use crate::Secret;
 
 pub(crate) const PONG: &str = "3";
 
@@ -32,8 +31,11 @@ pub(crate) enum Packet {
 }
 
 /// The Socket.IO connect packet for the default namespace; Open WebUI reads the token from it.
-pub(crate) fn connect_frame(token: &Secret) -> String {
-    format!("40{}", serde_json::json!({ "token": token.expose() }))
+pub(crate) fn connect_frame(token: &SecretString) -> String {
+    format!(
+        "40{}",
+        serde_json::json!({ "token": token.expose_secret() })
+    )
 }
 
 pub(crate) fn parse(frame: &str) -> Packet {
@@ -156,7 +158,7 @@ mod tests {
     #[test]
     fn connect_frame_puts_the_token_in_the_auth_payload() {
         assert_eq!(
-            connect_frame(&Secret::new("dummy")),
+            connect_frame(&SecretString::from("dummy")),
             r#"40{"token":"dummy"}"#
         );
     }

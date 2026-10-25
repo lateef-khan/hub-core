@@ -1,7 +1,8 @@
+use secrecy::{ExposeSecret, SecretString};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-use open_webui::{OpenWebUiClient, Secret};
+use open_webui::OpenWebUiClient;
 use setup::agents_file::AgentsFile;
 use setup::apply::Apply;
 use setup::python_files::PythonFiles;
@@ -34,14 +35,14 @@ async fn run() -> Result<bool, Box<dyn std::error::Error>> {
     let mut secrets = BTreeMap::new();
     for name in file.secret_names() {
         let value = std::env::var(name).map_err(|_| format!("{name} is not set"))?;
-        secrets.insert(name.to_owned(), Secret::new(value));
+        secrets.insert(name.to_owned(), SecretString::from(value));
     }
 
     let client = OpenWebUiClient::new(settings.url, settings.token);
     let report = Apply::new(&client, &file, &python, &secrets).run().await;
 
     for (name, key) in &report.keys {
-        println!("{name}={}", key.expose());
+        println!("{name}={}", key.expose_secret());
     }
     if !report.failures.is_empty() {
         tracing::error!("{} item(s) could not be applied", report.failures.len());

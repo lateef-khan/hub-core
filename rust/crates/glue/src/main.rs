@@ -28,7 +28,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let settings = Settings::load()?;
     let chatwoot = ChatwootSettings::load()?;
 
-    let client = |token: &chatwoot::Secret| {
+    let client = |token: &secrecy::SecretString| {
         ChatwootClient::new(
             chatwoot.url.clone(),
             chatwoot.account_id,

@@ -11,9 +11,10 @@ mod refresh;
 mod report;
 mod service_accounts;
 
+use secrecy::SecretString;
 use std::collections::BTreeMap;
 
-use open_webui::{OpenWebUiClient, Secret};
+use open_webui::OpenWebUiClient;
 
 use crate::agents_file::AgentsFile;
 use crate::python_files::PythonFiles;
@@ -26,7 +27,7 @@ pub struct Apply<'a> {
     file: &'a AgentsFile,
     python: &'a PythonFiles,
     /// The values of the secrets the servers' headers name.
-    secrets: &'a BTreeMap<String, Secret>,
+    secrets: &'a BTreeMap<String, SecretString>,
 }
 
 impl<'a> Apply<'a> {
@@ -34,7 +35,7 @@ impl<'a> Apply<'a> {
         client: &'a OpenWebUiClient,
         file: &'a AgentsFile,
         python: &'a PythonFiles,
-        secrets: &'a BTreeMap<String, Secret>,
+        secrets: &'a BTreeMap<String, SecretString>,
     ) -> Self {
         Self {
             client,

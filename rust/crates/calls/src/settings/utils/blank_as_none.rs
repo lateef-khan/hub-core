@@ -1,3 +1,4 @@
+use secrecy::SecretString;
 use std::fmt::Display;
 use std::str::FromStr;
 
@@ -24,9 +25,9 @@ where
 /// A secret that an env file may leave blank.
 pub(in crate::settings) fn blank_secret<'de, D: Deserializer<'de>>(
     deserializer: D,
-) -> Result<Option<goto::Secret>, D::Error> {
+) -> Result<Option<SecretString>, D::Error> {
     // The secret is kept as it was written, spaces and all.
     Ok(Option::<String>::deserialize(deserializer)?
         .filter(|text| !text.trim().is_empty())
-        .map(goto::Secret::new))
+        .map(SecretString::from))
 }

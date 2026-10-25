@@ -1,4 +1,5 @@
-use chatwoot::{ChatwootClient, Secret};
+use chatwoot::ChatwootClient;
+use secrecy::SecretString;
 use url::Url;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -34,7 +35,7 @@ async fn chatwoot(
     let client = ChatwootClient::new(
         Url::parse(&server.uri()).unwrap(),
         2,
-        Secret::new("staff"),
+        SecretString::from("staff"),
         None,
     );
     (server, client)
@@ -96,7 +97,7 @@ async fn a_caller_staff_do_not_know_gives_no_brief() {
     let client = ChatwootClient::new(
         Url::parse(&server.uri()).unwrap(),
         2,
-        Secret::new("staff"),
+        SecretString::from("staff"),
         None,
     );
 

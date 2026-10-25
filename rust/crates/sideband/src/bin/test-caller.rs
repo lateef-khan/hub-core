@@ -1,6 +1,7 @@
 //! Dev tool: scripted callers on direct GPT-Live sessions, served by the same call code as a
 //! real call. It talks to the real model and to OpenAI.
 
+use secrecy::{ExposeSecret, SecretString};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -71,7 +72,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         Duration::from_secs(settings.answer_wait_seconds),
     );
     let options = CallerOptions {
-        openai_key: openai.api_key.expose().to_owned(),
+        openai_key: openai.api_key.expose_secret().to_owned(),
         audio_dir: caller.audio_dir,
         number: settings.fallback_number.clone(),
         instructions: instructions.clone(),
@@ -83,7 +84,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         ChatwootClient::new(
             chatwoot.url,
             chatwoot.account_id,
-            chatwoot::Secret::new(chatwoot.admin_token.expose()),
+            SecretString::from(chatwoot.admin_token.expose_secret()),
             None,
         ),
         AppOptions {
@@ -94,7 +95,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .to_owned(),
             fallback_number: settings.fallback_number.clone(),
         },
-        settings.webhook_secret.expose(),
+        settings.webhook_secret.expose_secret(),
         Arc::new(chrono::Utc::now),
     )?;
 

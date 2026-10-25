@@ -1,3 +1,4 @@
+use secrecy::{ExposeSecret, SecretString};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
@@ -60,7 +61,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         ChatwootClient::new(
             chatwoot.url,
             chatwoot.account_id,
-            chatwoot::Secret::new(chatwoot.admin_token.expose()),
+            SecretString::from(chatwoot.admin_token.expose_secret()),
             None,
         ),
         AppOptions {
@@ -71,7 +72,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .to_owned(),
             fallback_number: settings.fallback_number.clone(),
         },
-        settings.webhook_secret.expose(),
+        settings.webhook_secret.expose_secret(),
         Arc::new(chrono::Utc::now),
     )?;
 

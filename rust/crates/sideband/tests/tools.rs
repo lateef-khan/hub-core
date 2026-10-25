@@ -1,11 +1,12 @@
 mod support;
 
+use secrecy::SecretString;
 use std::sync::Arc;
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::Request;
-use chatwoot::{ChatwootClient, Secret};
+use chatwoot::ChatwootClient;
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use sideband::app::{App, AppOptions};
@@ -42,12 +43,12 @@ impl World {
         let now: DateTime<Utc> = now.parse().unwrap();
         let app = App::new(
             FakeAssistant::default().with_chat("call:k1", "chat-k1"),
-            Arc::new(OpenAiSessions::new(open_webui::Secret::new("sk"))),
+            Arc::new(OpenAiSessions::new(SecretString::from("sk"))),
             None,
             ChatwootClient::new(
                 Url::parse(&chatwoot.uri()).unwrap(),
                 2,
-                Secret::new("staff"),
+                SecretString::from("staff"),
                 None,
             ),
             AppOptions {

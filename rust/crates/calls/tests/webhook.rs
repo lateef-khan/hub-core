@@ -1,3 +1,4 @@
+use secrecy::SecretString;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -6,7 +7,6 @@ use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use calls::event_queue::EventQueue;
 use calls::webhook::{MAX_BODY_BYTES, WebhookState, router};
-use goto::Secret;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -15,7 +15,7 @@ const WEBHOOK: &str = "/goto/webhook/probe";
 fn app(secret: &str) -> (Router, Arc<EventQueue>) {
     let queue = Arc::new(EventQueue::new(EventQueue::CAPACITY));
     let state = WebhookState {
-        secret: Some(Secret::new(secret)),
+        secret: Some(SecretString::from(secret)),
         queue: queue.clone(),
     };
     (router(state), queue)

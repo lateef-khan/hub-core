@@ -1,5 +1,5 @@
-use chatwoot::Secret;
 use hub_settings::SettingsError;
+use secrecy::SecretString;
 use serde::Deserialize;
 use url::Url;
 
@@ -9,9 +9,9 @@ pub struct ChatwootSettings {
     pub url: Url,
     pub account_id: u64,
     /// An administrator's token: lists the members and puts users in inboxes.
-    pub admin_token: Secret,
+    pub admin_token: SecretString,
     /// The Platform App's token: makes users, puts them in the account, makes sign-in links.
-    pub platform_token: Secret,
+    pub platform_token: SecretString,
 }
 
 impl ChatwootSettings {

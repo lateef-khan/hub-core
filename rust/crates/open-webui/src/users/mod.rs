@@ -1,9 +1,10 @@
 use reqwest::Method;
+use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::models::User;
-use crate::{Error, OpenWebUiClient, Secret};
+use crate::{Error, OpenWebUiClient};
 
 const ROLE: &str = "user";
 const DEFAULT_IMAGE: &str = "/user.png";
@@ -57,7 +58,7 @@ impl<'a> Users<'a> {
                 &json!({
                     "name": name,
                     "email": email,
-                    "password": random_password().expose(),
+                    "password": random_password().expose_secret(),
                     "role": ROLE,
                     "profile_image_url": DEFAULT_IMAGE,
                 }),
@@ -71,7 +72,7 @@ impl<'a> Users<'a> {
         user: &User,
         name: &str,
         role: &str,
-        password: Option<&Secret>,
+        password: Option<&SecretString>,
     ) -> Result<User, Error> {
         let url = self.client.url(&["api", "v1", "users", &user.id, "update"]);
         self.client
@@ -83,15 +84,15 @@ impl<'a> Users<'a> {
                     "email": user.email,
                     "role": role,
                     "profile_image_url": user.profile_image_url.as_deref().unwrap_or(DEFAULT_IMAGE),
-                    "password": password,
+                    "password": password.map(ExposeSecret::expose_secret),
                 }),
             )
             .await
     }
 }
 
-pub(crate) fn random_password() -> Secret {
-    Secret::new(format!(
+pub(crate) fn random_password() -> SecretString {
+    SecretString::from(format!(
         "{}{}",
         uuid::Uuid::new_v4().simple(),
         uuid::Uuid::new_v4().simple()

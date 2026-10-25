@@ -3,11 +3,12 @@
 
 mod fake_open_webui;
 
+use secrecy::SecretString;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use open_webui::{OpenWebUiClient, Secret};
+use open_webui::OpenWebUiClient;
 use serde_json::Value;
 use setup::agents_file::AgentsFile;
 use setup::apply::{Apply, Report};
@@ -23,7 +24,7 @@ base_model: gpt-6-luna
 servers:
   dab:
     url: https://dab.example.test/mcp
-    headers: { CF-Access-Client-Id: CF_ACCESS_CLIENT_ID, CF-Access-Client-Secret: CF_ACCESS_CLIENT_SECRET }
+    headers: { CF-Access-Client-Id: CF_ACCESS_CLIENT_ID, CF-Access-Client-SecretString: CF_ACCESS_CLIENT_SECRET }
   kb:
     url: http://kb:8791/mcp
 service_accounts: [glue, sideband]
@@ -62,7 +63,7 @@ pub struct World {
     client: OpenWebUiClient,
     file: AgentsFile,
     python: PythonFiles,
-    secrets: BTreeMap<String, Secret>,
+    secrets: BTreeMap<String, SecretString>,
     _dir: tempfile::TempDir,
 }
 
@@ -100,13 +101,19 @@ impl World {
         let file = AgentsFile::load(&root.join("agents.yaml")).unwrap();
         let python = PythonFiles::load(&root.join("hub"), None).unwrap();
         let secrets = BTreeMap::from([
-            ("CF_ACCESS_CLIENT_ID".to_owned(), Secret::new("id-value")),
+            (
+                "CF_ACCESS_CLIENT_ID".to_owned(),
+                SecretString::from("id-value"),
+            ),
             (
                 "CF_ACCESS_CLIENT_SECRET".to_owned(),
-                Secret::new("secret-value"),
+                SecretString::from("secret-value"),
             ),
         ]);
-        let client = OpenWebUiClient::new(server.uri().parse().unwrap(), Secret::new("admin-key"));
+        let client = OpenWebUiClient::new(
+            server.uri().parse().unwrap(),
+            SecretString::from("admin-key"),
+        );
         Self {
             server,
             fake,

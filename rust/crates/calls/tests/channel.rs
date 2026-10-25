@@ -1,6 +1,7 @@
 mod support;
 
 use calls::channel::ChannelKeeper;
+use secrecy::SecretString;
 use serde_json::{Value, json};
 use support::{ACCOUNT_KEY, Logs, Reply, goto_replaying, lines, ok, requests, status, with};
 
@@ -15,7 +16,7 @@ async fn keep_once(replies: Vec<Reply>) -> (wiremock::MockServer, Result<(), cal
     let keeper = ChannelKeeper::new(
         goto,
         "probe-channel".into(),
-        goto::Secret::new("https://hub.example.test/goto/webhook/probe"),
+        SecretString::from("https://hub.example.test/goto/webhook/probe"),
         ACCOUNT_KEY.into(),
     );
     let result = keeper.keep_once().await;

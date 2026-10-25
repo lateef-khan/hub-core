@@ -1,7 +1,8 @@
 use chatwoot::models::{
     ConversationStatus, CustomAttributeModel, MessageType, NewContact, NewConversation, NewMessage,
 };
-use chatwoot::{ChatwootClient, Error, Secret};
+use chatwoot::{ChatwootClient, Error};
+use secrecy::SecretString;
 use serde_json::json;
 use url::Url;
 use wiremock::matchers::{body_json, header, method, path, query_param};
@@ -13,8 +14,8 @@ fn client(server: &MockServer) -> ChatwootClient {
     ChatwootClient::new(
         Url::parse(&server.uri()).unwrap(),
         ACCOUNT,
-        Secret::new("user-token"),
-        Some(Secret::new("platform-token")),
+        SecretString::from("user-token"),
+        Some(SecretString::from("platform-token")),
     )
 }
 
@@ -318,7 +319,7 @@ async fn profile_reads_the_ui_settings_of_the_acting_user() {
         .await;
 
     let profile = client(&server)
-        .acting_as(Secret::new("user-4-token"))
+        .acting_as(SecretString::from("user-4-token"))
         .profile()
         .get()
         .await
@@ -348,7 +349,7 @@ async fn profile_update_sends_the_whole_ui_settings_under_profile() {
     let settings = json!({ "notification_tone": "ding", "enable_audio_alerts": "unassigned" });
 
     client(&server)
-        .acting_as(Secret::new("user-4-token"))
+        .acting_as(SecretString::from("user-4-token"))
         .profile()
         .update_ui_settings(settings.as_object().unwrap())
         .await

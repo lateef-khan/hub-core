@@ -3,10 +3,11 @@
 
 mod utils;
 
+use secrecy::{ExposeSecret, SecretString};
 use std::time::Duration;
 
+use goto::GoToClient;
 use goto::models::Channel;
-use goto::{GoToClient, Secret};
 use tokio::sync::oneshot;
 use tokio::time::{MissedTickBehavior, interval};
 
@@ -21,7 +22,7 @@ pub struct ChannelKeeper {
     goto: GoToClient,
     nickname: String,
     /// Where GoTo posts events. The path holds a secret, so it is never logged.
-    webhook_url: Secret,
+    webhook_url: SecretString,
     account_key: String,
 }
 
@@ -29,7 +30,7 @@ impl ChannelKeeper {
     pub fn new(
         goto: GoToClient,
         nickname: String,
-        webhook_url: Secret,
+        webhook_url: SecretString,
         account_key: String,
     ) -> Self {
         Self {
@@ -73,7 +74,7 @@ impl ChannelKeeper {
             channel
                 .webhook_url
                 .as_ref()
-                .is_some_and(|url| url.expose() == self.webhook_url.expose())
+                .is_some_and(|url| url.expose_secret() == self.webhook_url.expose_secret())
         });
         for (index, stale) in ours.iter().enumerate() {
             if Some(index) != kept {

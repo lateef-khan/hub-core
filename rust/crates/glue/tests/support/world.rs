@@ -1,10 +1,11 @@
+use secrecy::SecretString;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::Request;
-use chatwoot::{ChatwootClient, Secret};
+use chatwoot::ChatwootClient;
 use glue::app::{App, AppOptions};
 use glue::webhook;
 use serde_json::{Value, json};
@@ -55,7 +56,7 @@ impl World {
             ChatwootClient::new(
                 Url::parse(&chatwoot.uri()).unwrap(),
                 ACCOUNT,
-                Secret::new(token),
+                SecretString::from(token),
                 None,
             )
         };

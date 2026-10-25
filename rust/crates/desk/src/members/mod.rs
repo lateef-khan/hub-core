@@ -5,7 +5,8 @@ mod marker;
 mod utils;
 
 use chatwoot::models::{AccountRole, Agent, NewUser};
-use chatwoot::{ChatwootClient, Error, Secret};
+use chatwoot::{ChatwootClient, Error};
+use secrecy::SecretString;
 use serde_json::{Map, Value};
 use url::Url;
 
@@ -42,7 +43,7 @@ impl Members {
             .create_user(&NewUser {
                 name: name.to_owned(),
                 email: email.to_owned(),
-                password: Secret::new(random_password()),
+                password: SecretString::from(random_password()),
             })
             .await?;
         Ok(user.id)

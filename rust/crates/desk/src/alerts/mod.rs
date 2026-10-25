@@ -11,6 +11,7 @@ mod utils;
 
 use chatwoot::models::NotificationSettings;
 use chatwoot::{ChatwootClient, Error};
+use secrecy::ExposeSecret;
 use serde_json::Value;
 use utils::audio_with::audio_with;
 
@@ -41,7 +42,7 @@ impl Alerts {
     /// Chatwoot gave no token.
     pub async fn turn_on(&self, user_id: u64) -> Result<bool, Error> {
         let token = self.chatwoot.platform().user_token(user_id).await?;
-        if token.access_token.expose().is_empty() {
+        if token.access_token.expose_secret().is_empty() {
             tracing::warn!(
                 user_id,
                 "Chatwoot gave no access token, so the alerts were not turned on"

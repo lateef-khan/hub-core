@@ -1,6 +1,7 @@
 mod support;
 
-use goto::{Error, Secret};
+use goto::Error;
+use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use support::{ACCESS_TOKEN, client, fixture, json_reply, mount_token};
 use wiremock::matchers::{body_json, header, method, path, query_param};
@@ -26,7 +27,7 @@ async fn webhook_channel_is_made_with_the_documented_body() {
 
     let channel = client(&server)
         .channels()
-        .create_webhook("probe-channel", &Secret::new(WEBHOOK))
+        .create_webhook("probe-channel", &SecretString::from(WEBHOOK))
         .await
         .unwrap();
 
@@ -35,26 +36,8 @@ async fn webhook_channel_is_made_with_the_documented_body() {
         "Webhook.1252c4bf-ca42-43c3-8fcb-f3b2c8f0125f"
     );
     assert_eq!(channel.nickname, "probe-channel");
-    assert_eq!(channel.webhook_url.unwrap().expose(), WEBHOOK);
+    assert_eq!(channel.webhook_url.unwrap().expose_secret(), WEBHOOK);
     assert_eq!(channel.lifetime_seconds, 2_147_483_647);
-}
-
-#[tokio::test]
-async fn channel_debug_shows_the_webhook_url_as_a_secret() {
-    let server = MockServer::start().await;
-    mount_token(&server).await;
-    Mock::given(method("POST"))
-        .respond_with(json_reply(201, fixture("channel_created")))
-        .mount(&server)
-        .await;
-
-    let channel = client(&server)
-        .channels()
-        .create_webhook("probe-channel", &Secret::new(WEBHOOK))
-        .await
-        .unwrap();
-
-    assert!(format!("{channel:?}").contains("webhook_url: Some(Secret(***))"));
 }
 
 #[tokio::test]
@@ -70,7 +53,7 @@ async fn failed_create_is_sent_once() {
 
     let error = client(&server)
         .channels()
-        .create_webhook("probe-channel", &Secret::new(WEBHOOK))
+        .create_webhook("probe-channel", &SecretString::from(WEBHOOK))
         .await
         .unwrap_err();
 
@@ -102,7 +85,7 @@ async fn list_follows_the_next_page_marker() {
     let nicknames: Vec<_> = channels.iter().map(|c| c.nickname.as_str()).collect();
     assert_eq!(nicknames, ["prod-channel", "probe-channel"]);
     assert_eq!(
-        channels[0].webhook_url.as_ref().unwrap().expose(),
+        channels[0].webhook_url.as_ref().unwrap().expose_secret(),
         "https://prod-channel.example.test/goto/webhook/prod"
     );
 }

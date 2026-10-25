@@ -8,10 +8,10 @@ mod goto_settings;
 mod open_ai_settings;
 mod phone_number;
 
+use secrecy::SecretString;
 use std::path::PathBuf;
 
 use hub_settings::SettingsError;
-use open_webui::Secret;
 use serde::Deserialize;
 use url::Url;
 
@@ -24,11 +24,11 @@ pub struct Settings {
     /// Open WebUI's address.
     pub url: Url,
     /// The API key of the Open WebUI account the program asks as.
-    pub token: Secret,
+    pub token: SecretString,
     /// The Open WebUI model that answers callers.
     pub model: String,
     /// OpenAI's signing secret for the incoming-call webhook (`whsec_...`).
-    pub webhook_secret: Secret,
+    pub webhook_secret: SecretString,
     /// The company's `voice/phone.yaml`.
     pub phone_file: PathBuf,
     /// What the voice is told to be.
