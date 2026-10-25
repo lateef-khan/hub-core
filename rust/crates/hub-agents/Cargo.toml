@@ -16,6 +16,7 @@ axum.workspace = true
 clap = { version = "4", features = ["derive"] }
 hub-host.workspace = true
 hub-settings.workspace = true
+kb = { path = "../kb" }
 open-webui.workspace = true
 reqwest.workspace = true
 secrecy.workspace = true
@@ -29,6 +30,7 @@ tracing-panic = "0.1"
 url.workspace = true
 
 [dev-dependencies]
+tempfile = "3"
 figment = { workspace = true, features = ["test"] }
 reqwest.workspace = true
 serde_json.workspace = true

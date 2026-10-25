@@ -1,10 +1,15 @@
+mod support;
+
 use std::time::Duration;
 
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
 use hub_agents::hub::Hub;
 use hub_agents::serve::Serve;
 use hub_agents::settings::HubSettings;
 use hub_host::HostContext;
-use serde_json::{Value, json};
+use serde_json::json;
+use support::{get, once_started, with_env};
 use tokio::net::TcpListener;
 
 async fn listener() -> (TcpListener, u16) {
@@ -13,33 +18,111 @@ async fn listener() -> (TcpListener, u16) {
     (listener, port)
 }
 
-#[tokio::test]
-async fn the_private_port_answers_health_and_the_public_port_does_not() {
+fn start_hub() -> (Hub, HostContext) {
     let ctx = HostContext::default();
-    let settings = HubSettings::load().unwrap();
-    let hub = Hub::start(&settings, &ctx);
-    let (public, public_port) = listener().await;
-    let (private, private_port) = listener().await;
-    let serving =
-        tokio::spawn(Serve::new(ctx.clone(), Duration::from_secs(1), public, private).run(hub));
+    let hub = Hub::start(&HubSettings::load().unwrap(), &ctx);
+    (hub, ctx)
+}
 
-    let private_health = reqwest::get(format!("http://127.0.0.1:{private_port}/health"))
-        .await
-        .unwrap();
-    assert_eq!(private_health.status(), 200);
-    assert_eq!(
-        private_health.json::<Value>().await.unwrap(),
-        json!({ "status": "ok", "features": {}, "jobs": {} })
-    );
-    let public_health = reqwest::get(format!("http://127.0.0.1:{public_port}/health"))
-        .await
-        .unwrap();
-    assert_eq!(public_health.status(), 404);
+#[test]
+fn the_private_port_answers_health_and_the_public_port_does_not() {
+    with_env(&[], || async {
+        let (hub, ctx) = start_hub();
+        let (public, public_port) = listener().await;
+        let (private, private_port) = listener().await;
+        let serving =
+            tokio::spawn(Serve::new(ctx.clone(), Duration::from_secs(1), public, private).run(hub));
 
-    ctx.shutdown.cancel();
-    tokio::time::timeout(Duration::from_secs(5), serving)
-        .await
-        .expect("serve ends after the cancel")
+        let private_health = reqwest::get(format!("http://127.0.0.1:{private_port}/health"))
+            .await
+            .unwrap();
+        assert_eq!(private_health.status(), 200);
+        let public_health = reqwest::get(format!("http://127.0.0.1:{public_port}/health"))
+            .await
+            .unwrap();
+        assert_eq!(public_health.status(), 404);
+
+        ctx.shutdown.cancel();
+        tokio::time::timeout(Duration::from_secs(5), serving)
+            .await
+            .expect("serve ends after the cancel")
+            .unwrap()
+            .unwrap();
+    });
+}
+
+#[test]
+fn health_lists_features_with_no_settings_as_off() {
+    with_env(&[], || async {
+        let (hub, _ctx) = start_hub();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+
+        let (status, body) = get(&hub.private(), "/health").await;
+
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["status"], "degraded");
+        assert_eq!(
+            body["features"]["kb"],
+            json!({ "state": "off", "reason": "OPENWEBUI_KB_CONFIG is not set" })
+        );
+    });
+}
+
+#[test]
+fn a_feature_kept_off_is_named_and_does_not_degrade_the_status() {
+    with_env(&[("OPENWEBUI_HUB_OFF", "kb")], || async {
+        let (hub, _ctx) = start_hub();
+
+        let (_, body) = get(&hub.private(), "/health").await;
+
+        assert_eq!(body["status"], "ok");
+        assert_eq!(
+            body["features"]["kb"],
+            json!({ "state": "disabled", "reason": "it is listed in OPENWEBUI_HUB_OFF" })
+        );
+    });
+}
+
+fn kb_request() -> Request<Body> {
+    Request::post("/kb/mcp")
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .body(Body::from(
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }).to_string(),
+        ))
         .unwrap()
-        .unwrap();
+}
+
+#[test]
+fn the_private_port_serves_the_kb_route_and_the_public_port_does_not() {
+    let folder = tempfile::tempdir().unwrap();
+    let config = folder.path().join("kb.yaml");
+    std::fs::write(
+        &config,
+        "
+qdrant: { url: 'http://qdrant:6334', collection: cards, vector: dense }
+embeddings: { model: text-embedding-3-small, dimensions: 1024 }
+fields: { body: body, source: source.title, locator: source.locator }
+",
+    )
+    .unwrap();
+    let vars = [
+        ("OPENWEBUI_KB_CONFIG", config.to_str().unwrap()),
+        ("QDRANT_API_KEY", "q"),
+        ("OPENAI_API_KEY", "o"),
+    ];
+    with_env(&vars, || async {
+        let (hub, _ctx) = start_hub();
+
+        let (status, body) = once_started(&hub.private(), kb_request).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["result"]["tools"][0]["name"], "search");
+
+        let (status, _) = support::send(&hub.public(), kb_request()).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+
+        let (_, health) = get(&hub.private(), "/health").await;
+        assert_eq!(health["features"]["kb"], json!({ "state": "running" }));
+    });
 }

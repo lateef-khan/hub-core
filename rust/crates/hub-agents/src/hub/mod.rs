@@ -14,6 +14,11 @@ use tower_http::catch_panic::CatchPanicLayer;
 use crate::chat_sweep::ChatSweep;
 use crate::settings::HubSettings;
 
+mod features;
+mod wiring;
+
+use wiring::Wiring;
+
 #[derive(Debug)]
 pub struct Hub {
     public: Router,
@@ -36,12 +41,18 @@ impl Hub {
             Err(error) => tracing::info!(%error, "the chat sweep is off"),
         }
 
-        let private = Router::new()
-            .route("/health", get(health))
-            .with_state(host.health());
-        Self {
+        let mut wiring = Wiring {
+            host: &host,
+            settings,
             public: Router::new(),
-            private,
+            private: Router::new()
+                .route("/health", get(health))
+                .with_state(host.health()),
+        };
+        features::kb(&mut wiring, ctx);
+        Self {
+            public: wiring.public,
+            private: wiring.private,
         }
     }
 
