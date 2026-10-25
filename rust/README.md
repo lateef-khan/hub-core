@@ -194,8 +194,22 @@ request whose OpenAI signature is wrong. The tools (`POST /sideband/tool` on the
 | `CHATWOOT_BOT_TOKEN` | Shared name; the agent bot's token: posts the notes and gives a conversation to staff (required) |
 | `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PERSONAL_ACCESS_TOKEN`, `GOTO_ACCOUNT_KEY` | Shared names; the GoTo OAuth client (with the Personal Access Token grant), the token, and the account whose calls are copied (required) |
 
-Upgrading from the five programs: set `OPENWEBUI_CALLS_PUBLIC_URL` to `https://<hub host>/calls`. The
-old address without `/calls` has no route.
+Upgrading from the five programs: a company's own files are not rewritten by an upgrade, so change
+these five things by hand (the starter files show the new values), then run `just open-webui setup`:
+
+1. `agents.yaml`: `service_accounts: [hub]` in place of `[glue, sideband]`. Setup writes
+   `OPENWEBUI_HUB_TOKEN`, removes the two old accounts, and the old `OPENWEBUI_GLUE_TOKEN` and
+   `OPENWEBUI_SIDEBAND_TOKEN` keys can be deleted from `secrets/<env>.env`.
+2. `agents.yaml`: `servers.kb.url` is `http://hub-agents:8801/kb/mcp` (the old `http://kb:8791/mcp` has no host).
+3. `agents.yaml`: list the `Service accounts` group in the `groups` of the guest and phone agents, else the
+   `hub` account gets "Model not found". Also set the `url` valve of the two Python tools in Open WebUI to
+   `http://hub-agents:8801/glue/tool` and `http://hub-agents:8801/sideband/tool`.
+4. `secrets/<env>.env`: `OPENWEBUI_GLUE_BOT_URL=http://hub-agents:8801/glue`, then `just chatwoot setup`, so the
+   agent bot posts to the new host.
+5. The tunnel and the callers: the Cloudflare rows go to `http://hub-agents:8800` (the whole hub host, and
+   `/desk/*` on Chatwoot's host), OpenAI's webhook address ends in `/sideband/webhook`, and
+   `OPENWEBUI_CALLS_PUBLIC_URL` is `https://<hub host>/calls` (the old address without `/calls` has no route
+   and calls stays off, naming the variable).
 
 GoTo posts call events to `POST /calls/goto/webhook/<secret>` on the public port (and checks it with
 `OPTIONS` before it makes a channel), so the route must be reachable from the internet. A post the program

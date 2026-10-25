@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Proves the open-webui app is up. Every check runs curl inside the Open WebUI container, because
 # in production no service has a port on the host. The hub program says what each of its features is
-# doing (/health): a running one is checked below, one that is off (a setting is missing) or kept off
-# on purpose is named and skipped, and one that cannot start is a failure.
+# doing (/health): a running one is checked below, one that is off (a setting is missing) is named
+# and skipped, and one that cannot start is a failure.
 #
 #   CHECK_API_KEY=<open webui administrator api key> hub/open-webui/check.sh <docker compose command>
 #
