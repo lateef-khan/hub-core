@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Starts the Hub terminal as root, then hands over to Open Terminal's own entrypoint, which sets the
+# egress filter, gives up NET_ADMIN and runs Open Terminal as the user. Before that it refuses to
+# start without an API key (Open Terminal would make up one), writes the rules and the skills into
+# the home folder, and starts the nightly clean. Settings: terminal-image/README.md.
+set -euo pipefail
+
+home=/home/user
+lib=/opt/hub-terminal
+
+if [ -z "${OPEN_TERMINAL_API_KEY:-}" ] && [ -z "${OPEN_TERMINAL_API_KEY_FILE:-}" ]; then
+    echo "hub-terminal: OPEN_TERMINAL_API_KEY is not set; not starting" >&2
+    exit 1
+fi
+
+days="${HUB_TERMINAL_OUTPUT_DAYS:-90}"
+if ! [[ "$days" =~ ^[0-9]+$ ]] || [ "$days" -eq 0 ]; then
+    echo "hub-terminal: HUB_TERMINAL_OUTPUT_DAYS must be a whole number of days above 0, not '$days'" >&2
+    exit 1
+fi
+export HUB_TERMINAL_OUTPUT_DAYS="$days"
+
+# The home folder is a volume, so the rules in the image would never replace older ones there.
+mkdir -p "$home/scratch" "$home/outputs" "$home/.hub-terminal" "$home/.agents/skills"
+sed "s/{{OUTPUT_DAYS}}/$days/g" "$lib/AGENTS.md" > "$home/AGENTS.md"
+for skill in "$lib"/skills/*/; do
+    name="$(basename "$skill")"
+    rm -rf "${home:?}/.agents/skills/$name"
+    cp -R "$skill" "$home/.agents/skills/$name"
+done
+chown -R user:user "$home"
+
+# The package index only, unless the company names other domains or `any`.
+domains="${HUB_TERMINAL_ALLOWED_DOMAINS:-pypi.org,files.pythonhosted.org}"
+if [ "$domains" = any ]; then
+    unset OPEN_TERMINAL_ALLOWED_DOMAINS
+else
+    export OPEN_TERMINAL_ALLOWED_DOMAINS="$domains"
+fi
+
+gosu user /usr/local/lib/hub-terminal/hub-terminal-nightly &
+
+exec /app/entrypoint-slim.sh "$@"

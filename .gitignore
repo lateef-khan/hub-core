@@ -2,6 +2,7 @@ docs/superpowers/sdd/
 
 bin/
 !desk-image/bin/
+!terminal-image/bin/
 !rust/crates/sideband/src/bin/
 obj/
 artifacts/
