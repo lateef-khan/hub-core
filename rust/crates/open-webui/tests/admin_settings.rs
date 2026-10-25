@@ -38,16 +38,23 @@ fn with(recorded: &str, field: &str, value: Value) -> Value {
 }
 
 #[tokio::test]
-async fn the_admin_config_is_posted_back_whole_with_only_the_memory_switch_changed() {
+async fn the_admin_config_is_posted_back_whole_but_for_the_mfa_settings_with_only_the_memory_switch_changed()
+ {
     let server = MockServer::start().await;
     let recorded = fixture("admin_config");
     serve(&server, "/api/v1/auths/admin/config", recorded.clone()).await;
-    accept(
-        &server,
-        "/api/v1/auths/admin/config",
-        with(&recorded, "ENABLE_MEMORY_SYSTEM_CONTEXT", json!(false)),
-    )
-    .await;
+    // Open WebUI v0.12.3 answered 403 "A human administrator session is required to change MFA
+    // settings." to an API key that posted the three MFA fields its own GET had given, so they are
+    // not posted.
+    let mut expected = with(&recorded, "ENABLE_MEMORY_SYSTEM_CONTEXT", json!(false));
+    for field in [
+        "ENABLE_MFA",
+        "MFA_ALLOW_OAUTH_BYPASS",
+        "MFA_ALLOW_TRUSTED_HEADER_BYPASS",
+    ] {
+        expected.as_object_mut().unwrap().remove(field);
+    }
+    accept(&server, "/api/v1/auths/admin/config", expected).await;
     let settings = client(&server);
 
     let mut config = settings.admin_settings().admin_config().await.unwrap();

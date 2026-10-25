@@ -359,11 +359,31 @@ impl Respond for FakeOpenWebUi {
             }
             // Like Open WebUI: the body must hold every field, so a missing one is a 422.
             ("POST", ["api", "v1", "auths", "admin", "config"]) => {
+                // Open WebUI v0.12.3 changes the MFA settings only for a person's session.
+                if [
+                    "ENABLE_MFA",
+                    "MFA_ALLOW_OAUTH_BYPASS",
+                    "MFA_ALLOW_TRUSTED_HEADER_BYPASS",
+                ]
+                .iter()
+                .any(|field| body.get(field).is_some())
+                {
+                    return reply(
+                        403,
+                        json!({"detail": "A human administrator session is required to change MFA settings."}),
+                    );
+                }
                 let held = state.admin_config.as_ref().unwrap().as_object().unwrap();
-                match held.keys().find(|key| body.get(key.as_str()).is_none()) {
+                match held
+                    .keys()
+                    .filter(|key| !key.contains("MFA"))
+                    .find(|key| body.get(key.as_str()).is_none())
+                {
                     Some(key) => reply(422, json!({"detail": format!("{key} is required")})),
                     None => {
-                        state.admin_config = Some(body.clone());
+                        for (key, value) in body.as_object().unwrap() {
+                            state.admin_config.as_mut().unwrap()[key] = value.clone();
+                        }
                         reply(200, body)
                     }
                 }
