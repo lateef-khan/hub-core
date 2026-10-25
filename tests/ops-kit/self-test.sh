@@ -86,6 +86,9 @@ while IFS= read -r script; do
 done < <(git ls-files '*.sh')
 git ls-files -z '*.sh' | xargs -0 shellcheck
 
+step "oklch-hex.sh turns OKLCH into hex"
+"$here/oklch-hex-test.sh"
+
 step "just secrets init dev and prod, then tidy"
 just secrets init dev >/dev/null
 just secrets init prod >/dev/null

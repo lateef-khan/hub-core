@@ -18,7 +18,7 @@ touches them again.
 | `server/server.just`: ship the code over ssh and run recipes on the server | `Directory.Build.props`: `HubCoreVersion`, the one Hub Core pin |
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
-| `chatwoot/desk-setup.sh`, `branding.sh`, `check-hub.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv` |
+| `chatwoot/desk-setup.sh`, `branding.sh`, `check-hub.sh`, `oklch-hex.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv` |
 | `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's Frappe app |
 | `postgres/Dockerfile`, `schedule.sh`, `setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `registry/with-registry.sh`: the ghcr.io login for the image builds | `.github/workflows/deploy.yml` |
