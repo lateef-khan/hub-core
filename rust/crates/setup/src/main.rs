@@ -1,0 +1,50 @@
+use std::collections::BTreeMap;
+use std::process::ExitCode;
+
+use open_webui::{OpenWebUiClient, Secret};
+use setup::agents_file::AgentsFile;
+use setup::apply::Apply;
+use setup::python_files::PythonFiles;
+use setup::settings::Settings;
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    // Standard output holds only the `KEY=value` lines the caller writes into the secrets file.
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .with_target(false)
+        .with_ansi(false)
+        .init();
+    match run().await {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(error) => {
+            tracing::error!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `true` when every item was applied.
+async fn run() -> Result<bool, Box<dyn std::error::Error>> {
+    let settings = Settings::load()?;
+    let file = AgentsFile::load(&settings.agents)?;
+    let python = PythonFiles::load(&settings.hub_dir, settings.company_tools())?;
+
+    let mut secrets = BTreeMap::new();
+    for name in file.secret_names() {
+        let value = std::env::var(name).map_err(|_| format!("{name} is not set"))?;
+        secrets.insert(name.to_owned(), Secret::new(value));
+    }
+
+    let client = OpenWebUiClient::new(settings.url, settings.token);
+    let report = Apply::new(&client, &file, &python, &secrets).run().await;
+
+    for (name, key) in &report.keys {
+        println!("{name}={}", key.expose());
+    }
+    if !report.failures.is_empty() {
+        tracing::error!("{} item(s) could not be applied", report.failures.len());
+    }
+    Ok(report.failures.is_empty())
+}

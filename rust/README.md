@@ -17,8 +17,7 @@ settings.
 | `sideband` | Program: serves a GPT-Live phone call, asks an Open WebUI model for every answer, and writes the call into Chatwoot |
 | `calls` | Program: copies each ended GoTo call into Chatwoot's Phone inbox as a private note, tells staff when a caller who asked for a person is on the phone, gives the conversation to whoever answers, and keeps GoTo's webhook channel alive |
 | `desk` | Program: signs staff in to Chatwoot with ERPNext, puts them in the account and the inboxes, turns hand-off alerts on, and takes out those who may no longer use Chatwoot |
-
-The other program (`setup`) is added when it is built.
+| `setup` | Program: makes Open WebUI match the company's `agents.yaml` (service accounts, groups, models, tool connections, Python tools) |
 
 ## glue settings
 
@@ -151,6 +150,39 @@ link is two custom attributes on that user, `hub_erp_user` and `hub_desk_ready`;
 database. At start the program puts linked users in the inboxes and turns the hand-off alerts on
 for every member once. The sweep takes a linked user out of the account when their ERPNext user is
 off, missing, or no longer holds the role. Members the program did not link are left alone.
+
+## setup settings
+
+`setup` runs once, on demand, and is safe to run again: it finds every item by name and writes only
+what differs. An item that fails is logged and skipped; the exit status is then 1. Standard output
+holds only `OPENWEBUI_<ACCOUNT>_TOKEN=<key>` lines, one for each service account; everything else is
+on standard error.
+
+| Setting | Meaning |
+|---|---|
+| `OPENWEBUI_SETUP_URL` | Open WebUI's address (required) |
+| `OPENWEBUI_SETUP_TOKEN` | An administrator's API key (required) |
+| `OPENWEBUI_SETUP_AGENTS` | Path of the company's `agents.yaml` (required); prompt files are named relative to its folder |
+| `OPENWEBUI_SETUP_HUB_DIR` | Hub Core's Open WebUI folder (required); `tools/*.py` are Python tools and `filters/*.py` are filters that apply to every model |
+| `OPENWEBUI_SETUP_COMPANY_TOOLS` | The company's own Python tools, `*.py`; blank means none |
+
+A header of a server in `agents.yaml` names the environment variable that holds its value; a missing
+one stops the program.
+
+```yaml
+base_model: <provider model id>     # hidden record, granted to every group
+servers:
+  <id>: { url: <mcp url>, headers: { <Header>: <ENV_NAME> } }
+service_accounts: [glue, sideband]
+agents:
+  <agent>:
+    model: <id>
+    name: <shown name>
+    prompt: <file>
+    groups: [<role>]                # one Open WebUI group per role, named like it
+    tools: { <server>: [<tool>] }   # one connection <server>-<agent>, filtered to these tools
+    python_tools: [<id>]
+```
 
 ## Build and test
 

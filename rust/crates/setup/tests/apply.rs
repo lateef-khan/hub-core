@@ -1,0 +1,204 @@
+mod support;
+
+use serde_json::{Value, json};
+use support::{World, names, writes};
+
+fn grant_ids(record: &Value) -> Vec<String> {
+    let mut ids: Vec<_> = record["access_grants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|grant| grant["principal_id"].as_str().unwrap().to_owned())
+        .collect();
+    ids.sort();
+    ids
+}
+
+#[tokio::test]
+async fn a_second_run_changes_nothing() {
+    let world = World::new().await;
+    world.run().await;
+    let after_first = world.requests().await;
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let after_second = world.requests().await;
+    let second_run = &after_second[after_first.len()..];
+    assert_eq!(writes(second_run), Vec::<&(String, String)>::new());
+}
+
+#[tokio::test]
+async fn a_connection_for_each_agent_and_server_carries_that_agents_tools() {
+    let world = World::new().await;
+
+    world.run().await;
+
+    let connections = world.fake.connections();
+    let mut ids = names(
+        &connections
+            .iter()
+            .map(|c| c["info"].clone())
+            .collect::<Vec<_>>(),
+        "id",
+    );
+    ids.sort();
+    assert_eq!(
+        ids,
+        [
+            "dab-guest",
+            "dab-phone",
+            "dab-staff",
+            "kb-guest",
+            "kb-phone",
+            "kb-staff"
+        ]
+    );
+    let staff = connections
+        .iter()
+        .find(|c| c["info"]["id"] == "dab-staff")
+        .unwrap();
+    assert_eq!(
+        staff["config"]["function_name_filter_list"],
+        "find_model,search_parts,check_unit,dealer_prices,get_unit,find_units,get_service_history_by_sn,get_work_orders,get_invoice_full"
+    );
+    assert_eq!(staff["headers"]["CF-Access-Client-Id"], "id-value");
+    assert_eq!(staff["url"], "https://dab.example.test/mcp");
+    let guest = connections
+        .iter()
+        .find(|c| c["info"]["id"] == "dab-guest")
+        .unwrap();
+    assert_eq!(
+        guest["config"]["function_name_filter_list"],
+        "find_model,search_parts,check_unit,my_unit"
+    );
+}
+
+#[tokio::test]
+async fn the_base_model_is_hidden_and_granted_to_every_group() {
+    let world = World::new().await;
+
+    world.run().await;
+
+    let groups = world.fake.groups();
+    let mut group_names = names(&groups, "name");
+    group_names.sort();
+    assert_eq!(group_names, ["AI-Admin", "AI-Guest", "AI-Staff"]);
+    let base = world.fake.model("gpt-6-luna").unwrap();
+    assert_eq!(base["meta"]["hidden"], true);
+    let mut every_group = names(&groups, "id");
+    every_group.sort();
+    assert_eq!(grant_ids(&base), every_group);
+}
+
+#[tokio::test]
+async fn an_agent_model_has_its_prompt_its_tools_and_its_groups() {
+    let world = World::new().await;
+
+    world.run().await;
+
+    let staff = world.fake.model("staff").unwrap();
+    assert_eq!(staff["base_model_id"], "gpt-6-luna");
+    assert_eq!(staff["params"]["system"], "You are the staff agent.\n");
+    assert_eq!(
+        staff["meta"]["toolIds"],
+        json!(["server:mcp:dab-staff", "server:mcp:kb-staff"])
+    );
+    let groups = world.fake.groups();
+    let id_of = |name: &str| {
+        groups.iter().find(|g| g["name"] == name).unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let mut staff_groups = vec![id_of("AI-Staff"), id_of("AI-Admin")];
+    staff_groups.sort();
+    assert_eq!(grant_ids(&staff), staff_groups);
+    let phone = world.fake.model("phone").unwrap();
+    assert_eq!(
+        phone["meta"]["toolIds"],
+        json!(["server:mcp:dab-phone", "server:mcp:kb-phone", "phone_call"])
+    );
+}
+
+#[tokio::test]
+async fn a_python_tool_is_granted_to_the_groups_of_the_agents_that_name_it_and_the_filter_is_global()
+ {
+    let world = World::new().await;
+
+    world.run().await;
+
+    let guest_group = world
+        .fake
+        .groups()
+        .iter()
+        .find(|g| g["name"] == "AI-Guest")
+        .unwrap()["id"]
+        .clone();
+    let tool = world.fake.tool("phone_call").unwrap();
+    assert_eq!(
+        tool["access_grants"],
+        json!([{"principal_type": "group", "principal_id": guest_group, "permission": "read"}])
+    );
+    let filter = world.fake.function("model_tools").unwrap();
+    assert_eq!(
+        (filter["is_active"].clone(), filter["is_global"].clone()),
+        (json!(true), json!(true))
+    );
+}
+
+#[tokio::test]
+async fn the_key_of_each_service_account_is_reported_under_the_name_its_program_reads() {
+    let world = World::new().await;
+
+    let report = world.run().await;
+
+    let names: Vec<_> = report.keys.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["OPENWEBUI_GLUE_TOKEN", "OPENWEBUI_SIDEBAND_TOKEN"]);
+    assert!(
+        report
+            .keys
+            .iter()
+            .all(|(_, key)| key.expose().starts_with("sk-"))
+    );
+}
+
+#[tokio::test]
+async fn an_item_that_fails_is_logged_and_the_rest_is_applied() {
+    let world = World::new().await;
+    world.fake.refuse_posts_to("/api/v1/tools/create");
+
+    let report = world.run().await;
+
+    assert_eq!(report.failures.len(), 2, "{:?}", report.failures);
+    assert!(
+        report
+            .failures
+            .iter()
+            .all(|line| line.starts_with("python tool "))
+    );
+    assert!(world.fake.model("staff").is_some());
+    assert!(world.fake.function("model_tools").is_some());
+    assert_eq!(world.fake.connections().len(), 6);
+}
+
+#[tokio::test]
+async fn the_model_list_is_read_last_so_the_cache_holds_the_changes() {
+    let world = World::new().await;
+
+    world.run().await;
+
+    let requests = world.requests().await;
+    let last_write = requests
+        .iter()
+        .rposition(|(method, path)| method == "POST" && !path.starts_with("/api/v1/auths"))
+        .unwrap();
+    let list = requests
+        .iter()
+        .rposition(|(_, path)| path == "/api/models")
+        .unwrap();
+    assert!(
+        last_write < list,
+        "a write came after the model list was read"
+    );
+}

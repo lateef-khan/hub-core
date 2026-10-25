@@ -36,6 +36,9 @@ mod tests {
             &[one.clone(), two.clone()],
             &[two.clone(), one.clone()]
         ));
-        assert!(!AccessGrant::same_set(&[one.clone()], &[one, two]));
+        assert!(!AccessGrant::same_set(
+            std::slice::from_ref(&one),
+            &[one.clone(), two]
+        ));
     }
 }

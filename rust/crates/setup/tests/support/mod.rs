@@ -1,0 +1,162 @@
+#![allow(dead_code, unused_imports)] // each test file uses part of this
+//! Setup wired to an Open WebUI that a fake plays, with an `agents.yaml` and Python files on disk.
+
+mod fake_open_webui;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use open_webui::{OpenWebUiClient, Secret};
+use serde_json::Value;
+use setup::agents_file::AgentsFile;
+use setup::apply::{Apply, Report};
+use setup::python_files::PythonFiles;
+use wiremock::matchers::any;
+use wiremock::{Mock, MockServer};
+
+pub use fake_open_webui::FakeOpenWebUi;
+
+/// The experiment's three agents, with the experiment's tool lists, plus the admin agent.
+const AGENTS: &str = "
+base_model: gpt-6-luna
+servers:
+  dab:
+    url: https://dab.example.test/mcp
+    headers: { CF-Access-Client-Id: CF_ACCESS_CLIENT_ID, CF-Access-Client-Secret: CF_ACCESS_CLIENT_SECRET }
+  kb:
+    url: http://kb:8791/mcp
+service_accounts: [glue, sideband]
+agents:
+  guest:
+    model: guest
+    name: Guest
+    prompt: prompts/guest.md
+    groups: [AI-Guest]
+    tools:
+      dab: [find_model, search_parts, check_unit, my_unit]
+      kb: [search]
+    python_tools: [chatwoot_handoff]
+  phone:
+    model: phone
+    name: Phone
+    prompt: prompts/phone.md
+    groups: [AI-Guest]
+    tools:
+      dab: [find_model, search_parts, check_unit, my_unit]
+      kb: [search]
+    python_tools: [phone_call]
+  staff:
+    model: staff
+    name: Staff
+    prompt: prompts/staff.md
+    groups: [AI-Staff, AI-Admin]
+    tools:
+      dab: [find_model, search_parts, check_unit, dealer_prices, get_unit, find_units, get_service_history_by_sn, get_work_orders, get_invoice_full]
+      kb: [search]
+";
+
+pub struct World {
+    pub server: MockServer,
+    pub fake: FakeOpenWebUi,
+    client: OpenWebUiClient,
+    file: AgentsFile,
+    python: PythonFiles,
+    secrets: BTreeMap<String, Secret>,
+    _dir: tempfile::TempDir,
+}
+
+impl World {
+    pub async fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(&root.join("agents.yaml"), AGENTS);
+        for agent in ["guest", "phone", "staff"] {
+            write(
+                &root.join(format!("prompts/{agent}.md")),
+                &format!("You are the {agent} agent.\n"),
+            );
+        }
+        write(
+            &root.join("hub/tools/phone_call.py"),
+            "\"\"\"\ntitle: Phone call\n\"\"\"\nclass Tools: pass\n",
+        );
+        write(
+            &root.join("hub/tools/chatwoot_handoff.py"),
+            "\"\"\"\ntitle: Chatwoot handoff\n\"\"\"\nclass Tools: pass\n",
+        );
+        write(
+            &root.join("hub/filters/model_tools.py"),
+            "\"\"\"\ntitle: Model tools on API calls\n\"\"\"\nclass Filter: pass\n",
+        );
+
+        let server = MockServer::start().await;
+        let fake = FakeOpenWebUi::default();
+        Mock::given(any())
+            .respond_with(fake.clone())
+            .mount(&server)
+            .await;
+
+        let file = AgentsFile::load(&root.join("agents.yaml")).unwrap();
+        let python = PythonFiles::load(&root.join("hub"), None).unwrap();
+        let secrets = BTreeMap::from([
+            ("CF_ACCESS_CLIENT_ID".to_owned(), Secret::new("id-value")),
+            (
+                "CF_ACCESS_CLIENT_SECRET".to_owned(),
+                Secret::new("secret-value"),
+            ),
+        ]);
+        let client = OpenWebUiClient::new(server.uri().parse().unwrap(), Secret::new("admin-key"));
+        Self {
+            server,
+            fake,
+            client,
+            file,
+            python,
+            secrets,
+            _dir: dir,
+        }
+    }
+
+    pub async fn run(&self) -> Report {
+        Apply::new(&self.client, &self.file, &self.python, &self.secrets)
+            .run()
+            .await
+    }
+
+    /// `(method, path)` of every request so far.
+    pub async fn requests(&self) -> Vec<(String, String)> {
+        self.server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .map(|request| (request.method.to_string(), request.url.path().to_owned()))
+            .collect()
+    }
+}
+
+/// The calls that change what Open WebUI holds, apart from the sign-in and the account calls that
+/// give a service account its key (a key needs a new password every time).
+pub fn writes(requests: &[(String, String)]) -> Vec<&(String, String)> {
+    requests
+        .iter()
+        .filter(|(method, path)| {
+            method == "POST"
+                && !path.starts_with("/api/v1/auths")
+                && !path.starts_with("/api/v1/users")
+        })
+        .collect()
+}
+
+fn write(path: &Path, text: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+pub fn names(values: &[Value], key: &str) -> Vec<String> {
+    values
+        .iter()
+        .map(|value| value[key].as_str().unwrap().to_owned())
+        .collect()
+}
