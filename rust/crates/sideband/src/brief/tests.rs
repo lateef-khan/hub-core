@@ -8,7 +8,12 @@ use super::find;
 use super::utils::brief_text::LABEL;
 
 fn fixture(name: &str) -> String {
-    std::fs::read_to_string(format!("tests/fixtures/{name}.json")).unwrap()
+    // An absolute path: the settings tests change the working folder while they run.
+    std::fs::read_to_string(format!(
+        "{}/tests/fixtures/{name}.json",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
 }
 
 async fn chatwoot(

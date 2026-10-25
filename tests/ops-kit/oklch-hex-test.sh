@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks hub/chatwoot/oklch-hex.sh against two known answers: the Spirit blue the widget colour was
-# proved with, and white. Runs on the repo checkout.
+# Checks hub/chatwoot/oklch-hex.sh against two known answers: a sample brand blue (oklch(0.48 0.16 255.5) is #015bb5, proved
+# in a browser) and white. Runs on the repo checkout.
 #
 #   tests/ops-kit/oklch-hex-test.sh
 set -euo pipefail
