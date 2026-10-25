@@ -179,6 +179,8 @@ printf '\n_terminal-links:\n    {{prod}} --profile setup config --format json | 
 [ "$(just open-webui _terminal-links)" = "db,default,edge,terminal terminal-sample-key http://open-terminal:8000" ] \
     || fail "how Open WebUI and setup reach the terminal: $(just open-webui _terminal-links)"
 hub/secrets/set.sh prod OPENWEBUI_TERMINAL_ENABLED ""
+[ "$(just open-webui _terminal-links)" = "db,default,edge,terminal  http://open-terminal:8000" ] \
+    || fail "setup gets the terminal's key with the switch off: $(just open-webui _terminal-links)"
 hub/secrets/set.sh prod OPENWEBUI_TERMINAL_API_KEY ""
 # The hub program gets its keys under their own names. In dev, the local Chatwoot is reached on the
 # shared network, and desk reaches ERPNext at the internal address when one is set.

@@ -17,7 +17,9 @@ Three things, in the company's own files:
    decide who may use the terminal: the connection is readable by exactly those groups.
 3. `just open-webui up`, then `just open-webui setup`. The first starts the container (and says why it
    did not, when `OPENWEBUI_TERMINAL_API_KEY` is empty); the second adds the connection to Open WebUI
-   and gives the agent's model the terminal.
+   and gives the agent's model the terminal. Setup gets the key only while
+   `OPENWEBUI_TERMINAL_ENABLED` is `true`; with the switch off, an agent with `terminal: true` is a
+   failed item of setup, not a link to a terminal that is not running.
 
 To turn it off, remove `terminal: true` and run setup (the connection and the agent's terminal go),
 then set `OPENWEBUI_TERMINAL_ENABLED` empty and run `just open-webui up` (the container stops; its home

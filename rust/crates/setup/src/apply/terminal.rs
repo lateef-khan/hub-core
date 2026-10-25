@@ -65,7 +65,8 @@ pub(super) async fn apply(
     let Some(terminal) = apply.terminal else {
         report.failed(
             "terminal connection",
-            "OPENWEBUI_TERMINAL_API_KEY is not set, so an agent with `terminal: true` has no terminal",
+            "OPENWEBUI_TERMINAL_API_KEY is not set, or OPENWEBUI_TERMINAL_ENABLED is not true, so an agent \
+             with `terminal: true` has no terminal",
         );
         return Outcome::Unknown;
     };

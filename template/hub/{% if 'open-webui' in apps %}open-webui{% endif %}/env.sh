@@ -7,6 +7,8 @@
 #   - the programs' settings that have no default, under the names the programs read
 #     (OPENWEBUI_HUB_TOKEN), which compose passes as they are (hub/open-webui/compose.yaml);
 #   - every other key that the company's agents.yaml names, for the headers of its MCP servers;
+#   - SETUP_TERMINAL_KEY, the Hub terminal's key for setup, only when OPENWEBUI_TERMINAL_ENABLED is
+#     true;
 #   - SETUP_LOGO, the brand logo's path inside the setup container, when the brand has a logo file.
 # Empty values are left out, so an unset secret stays unset in the container.
 #
@@ -81,6 +83,11 @@ share OPENWEBUI_DESK_ERP_URL OPENWEBUI_ERP_INTERNAL_URL ERPNEXT_HOST_NAME
 share OPENWEBUI_DESK_ERP_PUBLIC_URL ERPNEXT_HOST_NAME
 share OPENWEBUI_DESK_ERP_API_KEY OPENWEBUI_DESK_ERP_API_KEY Auth__Erp__ApiKey
 share OPENWEBUI_DESK_ERP_API_SECRET OPENWEBUI_DESK_ERP_API_SECRET Auth__Erp__ApiSecret
+
+# Setup gives an agent the terminal only while the terminal is on.
+if [ "$(read_secret OPENWEBUI_TERMINAL_ENABLED)" = true ]; then
+    share SETUP_TERMINAL_KEY OPENWEBUI_TERMINAL_API_KEY
+fi
 
 # Compose warns about a variable that is not set at all, and a blank one is fine.
 if ! grep -q '^OTEL_ENDPOINT=' "$out"; then

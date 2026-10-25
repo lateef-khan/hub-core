@@ -263,9 +263,10 @@ services:
       # The brand logo is every agent's picture. Empty: Open WebUI's default picture.
       OPENWEBUI_SETUP_LOGO: ${SETUP_LOGO:-}
       # Only an agent with `terminal: true` in agents.yaml uses these: the Hub terminal's address on
-      # the terminal network, and the key Open WebUI signs in with.
+      # the terminal network, and the key Open WebUI signs in with. env.sh writes the key only while
+      # OPENWEBUI_TERMINAL_ENABLED is true, so with the terminal off setup fails such an agent.
       OPENWEBUI_SETUP_TERMINAL_URL: http://open-terminal:8000
-      OPENWEBUI_SETUP_TERMINAL_KEY: ${TERMINAL_API_KEY:-}
+      OPENWEBUI_SETUP_TERMINAL_KEY: ${SETUP_TERMINAL_KEY:-}
     volumes:
       - .:/config:ro
       - ../brand:/brand:ro
