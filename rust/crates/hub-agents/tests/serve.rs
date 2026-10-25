@@ -83,24 +83,6 @@ fn health_lists_features_with_no_settings_as_off() {
     });
 }
 
-#[test]
-fn a_feature_kept_off_is_named_and_does_not_degrade_the_status() {
-    with_env(
-        &[("OPENWEBUI_HUB_OFF", "kb,desk,calls,glue,sideband")],
-        || async {
-            let (hub, _ctx) = start_hub();
-
-            let (_, body) = get(&hub.private(), "/health").await;
-
-            assert_eq!(body["status"], "ok");
-            assert_eq!(
-                body["features"]["kb"],
-                json!({ "state": "disabled", "reason": "it is listed in OPENWEBUI_HUB_OFF" })
-            );
-        },
-    );
-}
-
 fn kb_request() -> Request<Body> {
     Request::post("/kb/mcp")
         .header("host", "localhost")
@@ -434,6 +416,38 @@ fn a_stop_waits_for_live_work_to_end() {
         serving.await.unwrap().unwrap();
 
         assert!(ended.load(Ordering::SeqCst));
+    });
+}
+
+#[test]
+fn the_private_port_still_answers_while_live_work_drains() {
+    with_env(&[], || async {
+        let (hub, ctx) = start_hub();
+        let (public, _) = listener().await;
+        let (private, private_port) = listener().await;
+        let (end_call, call_ended) = tokio::sync::oneshot::channel::<()>();
+        // A phone call that is still on after the stop, and whose tools are on the private port.
+        ctx.tracker.spawn(async move {
+            let _ = call_ended.await;
+        });
+        let serving = tokio::spawn(
+            Serve::new(ctx.clone(), Duration::from_secs(10), public, private).run(hub),
+        );
+
+        ctx.shutdown.cancel();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let health = reqwest::get(format!("http://127.0.0.1:{private_port}/health"))
+            .await
+            .expect("the private port answers during the drain");
+        assert_eq!(health.status(), 200);
+        assert!(!serving.is_finished());
+
+        end_call.send(()).unwrap();
+        tokio::time::timeout(Duration::from_secs(5), serving)
+            .await
+            .expect("serve ends once the call ends")
+            .unwrap()
+            .unwrap();
     });
 }
 

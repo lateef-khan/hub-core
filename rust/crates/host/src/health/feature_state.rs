@@ -8,6 +8,4 @@ pub enum FeatureState {
     Running,
     /// Not set up: a setting is missing. The reason names the variable.
     Off,
-    /// Kept off on purpose, in `OPENWEBUI_HUB_OFF`.
-    Disabled,
 }

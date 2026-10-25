@@ -30,9 +30,6 @@ impl Hub {
     /// or that cannot start yet, answers from its place in the routes until it can.
     pub fn start(settings: &HubSettings, ctx: &HostContext) -> Self {
         let host = Host::new(ctx.clone());
-        for name in settings.unknown_off() {
-            tracing::warn!(name, "OPENWEBUI_HUB_OFF names no feature");
-        }
 
         // One client for every feature that asks Open WebUI, so they share one socket.
         let open_webui = settings.open_webui();
@@ -48,7 +45,6 @@ impl Hub {
 
         let mut wiring = Wiring {
             host: &host,
-            settings,
             public: Router::new(),
             private: Router::new()
                 .route("/health", get(health))

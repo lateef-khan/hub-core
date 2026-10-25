@@ -131,9 +131,6 @@ services:
       OPENWEBUI_HUB_TOKEN:
       OPENWEBUI_HUB_PUBLIC_PORT: "8800"
       OPENWEBUI_HUB_PRIVATE_PORT: "8801"
-      # Features to keep off, such as `calls,desk`. A laptop that has the real GoTo keys sets `calls`,
-      # so two programs never run the call log.
-      OPENWEBUI_HUB_OFF: ${HUB_OFF:-}
       OPENWEBUI_HUB_DRAIN_SECONDS: ${HUB_DRAIN_SECONDS:-50}
       # Knowledge search.
       OPENWEBUI_KB_CONFIG: /config/kb.yaml

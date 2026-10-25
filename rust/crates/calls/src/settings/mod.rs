@@ -40,7 +40,8 @@ pub struct Settings {
     /// The long random value in the webhook path. Without it every post is refused.
     #[serde(default, deserialize_with = "blank_secret")]
     pub webhook_secret: Option<SecretString>,
-    /// This program's public https address, such as `https://hub.example.test`.
+    /// The public https address of the routes, with `/calls` on the end, such as
+    /// `https://hub.example.test/calls`.
     #[serde(default, deserialize_with = "blank_as_none")]
     pub public_url: Option<Url>,
     /// The name of this program's GoTo channel.
@@ -76,8 +77,22 @@ fn default_catch_up_window() -> Duration {
 }
 
 impl Settings {
+    /// The hub serves GoTo's webhook under `/calls`, so a public address without it would give
+    /// GoTo an address with no route, and every event would be lost.
     pub fn load() -> Result<Self, SettingsError> {
-        hub_settings::load("OPENWEBUI_CALLS_")
+        let settings: Self = hub_settings::load("OPENWEBUI_CALLS_")?;
+        if let Some(url) = &settings.public_url
+            && !url.path().trim_end_matches('/').ends_with("/calls")
+        {
+            return Err(SettingsError::Invalid {
+                name: "OPENWEBUI_CALLS_PUBLIC_URL".into(),
+                reason: format!(
+                    "it must end in /calls, such as {}/calls",
+                    url.origin().ascii_serialization()
+                ),
+            });
+        }
+        Ok(settings)
     }
 
     /// The settings of the call log; a wait list left blank keeps its default.

@@ -36,13 +36,6 @@ impl Host {
         self.chat_rules.clone()
     }
 
-    /// Records a feature the operator kept off, so `/health` names it.
-    pub fn disable(&self, feature: &str, reason: &str) {
-        tracing::info!(feature, reason, "feature is kept off");
-        self.health
-            .set_feature(feature, FeatureStatus::disabled(reason.to_owned()));
-    }
-
     /// Runs a job of the program itself, not of a feature, under the same supervision.
     pub fn run_job(&self, owner: &'static str, job: Job) {
         Supervisor::new(owner, self.ctx.clone(), self.health.clone()).spawn(job);

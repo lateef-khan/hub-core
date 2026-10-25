@@ -13,9 +13,6 @@ use super::wiring::Wiring;
 
 /// Knowledge search: the MCP endpoint at `/kb/mcp` on the private port.
 pub(super) fn kb(wiring: &mut Wiring<'_>, ctx: &HostContext) {
-    if !wiring.is_on("kb") {
-        return;
-    }
     let slot = wiring.private_under("kb", "/kb");
     let ctx = ctx.clone();
     wiring.host.start("kb", None, Some(slot), move || {
@@ -26,9 +23,6 @@ pub(super) fn kb(wiring: &mut Wiring<'_>, ctx: &HostContext) {
 
 /// Staff sign-in: the two routes the staff's browsers use, on the public port.
 pub(super) fn desk(wiring: &mut Wiring<'_>, ctx: &HostContext) {
-    if !wiring.is_on("desk") {
-        return;
-    }
     let slot = wiring.public_at("desk", &["/desk/open", "/desk/callback"]);
     let ctx = ctx.clone();
     wiring.host.start("desk", Some(slot), None, move || {
@@ -39,9 +33,6 @@ pub(super) fn desk(wiring: &mut Wiring<'_>, ctx: &HostContext) {
 
 /// The call log and GoTo's webhook, which GoTo posts to over the internet, at `/calls`.
 pub(super) fn calls(wiring: &mut Wiring<'_>, ctx: &HostContext) {
-    if !wiring.is_on("calls") {
-        return;
-    }
     let slot = wiring.public_under("calls", "/calls");
     let ctx = ctx.clone();
     wiring.host.start("calls", Some(slot), None, move || {
@@ -58,9 +49,6 @@ pub(super) fn glue(
     ctx: &HostContext,
     open_webui: &Result<OpenWebUiClient, SettingsError>,
 ) {
-    if !wiring.is_on("glue") {
-        return;
-    }
     let slot = wiring.private_under("glue", "/glue");
     let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
     wiring.host.start("glue", None, Some(slot), move || {
@@ -79,9 +67,6 @@ pub(super) fn sideband(
     ctx: &HostContext,
     open_webui: &Result<OpenWebUiClient, SettingsError>,
 ) {
-    if !wiring.is_on("sideband") {
-        return;
-    }
     let public = wiring.public_under("sideband", "/sideband");
     let private = wiring.private_under("sideband", "/sideband");
     let (ctx, open_webui) = (ctx.clone(), open_webui.clone());

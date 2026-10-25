@@ -49,12 +49,4 @@ impl FeatureStatus {
             ..Self::starting()
         }
     }
-
-    pub fn disabled(reason: String) -> Self {
-        Self {
-            state: FeatureState::Disabled,
-            reason: Some(reason),
-            ..Self::starting()
-        }
-    }
 }

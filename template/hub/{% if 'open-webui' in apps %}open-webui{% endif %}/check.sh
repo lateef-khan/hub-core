@@ -64,7 +64,6 @@ for feature in glue sideband kb calls desk; do
     case "$(state_of "$feature")" in
         running) pass "$feature is running" ;;
         off) echo "OFF: $feature ($(reason_of "$feature"))" ;;
-        disabled) skip "$feature is kept off in OPENWEBUI_HUB_OFF" ;;
         *) miss "$feature is not running: $(state_of "$feature") $(reason_of "$feature")" ;;
     esac
 done

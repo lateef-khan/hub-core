@@ -293,20 +293,6 @@ async fn the_chat_rules_of_a_feature_that_started_are_kept() {
     assert_eq!(host.chat_rules().all(), [rule]);
 }
 
-#[tokio::test]
-async fn a_feature_kept_off_is_named_in_health() {
-    let host = host();
-
-    host.disable("calls", "it is listed in OPENWEBUI_HUB_OFF");
-
-    let calls = host.health().report().features["calls"].clone();
-    assert_eq!(calls.state, FeatureState::Disabled);
-    assert_eq!(
-        calls.reason.as_deref(),
-        Some("it is listed in OPENWEBUI_HUB_OFF")
-    );
-}
-
 async fn status(app: &Router, path: &str) -> StatusCode {
     app.clone()
         .oneshot(Request::get(path).body(Body::empty()).unwrap())

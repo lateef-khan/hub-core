@@ -114,7 +114,7 @@ _up env:
     else
         compose='{{dev}}'
     fi
-    bash -c "$compose up --detach --wait --wait-timeout 300 open-webui hub-agents"
+    bash -c "$compose up --detach --wait --wait-timeout 300 --remove-orphans open-webui hub-agents"
     # The hub program's /health, read from the Open WebUI container, which is on the same network.
     health="$(bash -c "$compose exec -T open-webui curl --silent --max-time 10 http://hub-agents:8801/health" || true)"
     if [ -n "$health" ]; then

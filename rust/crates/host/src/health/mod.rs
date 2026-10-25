@@ -38,12 +38,10 @@ impl Health {
 
     pub fn report(&self) -> HealthReport {
         let board = self.board();
-        let all_up = board.features.values().all(|feature| {
-            matches!(
-                feature.state,
-                FeatureState::Running | FeatureState::Disabled
-            )
-        });
+        let all_up = board
+            .features
+            .values()
+            .all(|feature| feature.state == FeatureState::Running);
         HealthReport {
             status: if all_up {
                 OverallStatus::Ok
