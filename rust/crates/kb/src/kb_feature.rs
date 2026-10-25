@@ -15,7 +15,7 @@ pub struct KbFeature;
 impl KbFeature {
     /// The MCP endpoint is `/mcp` on the private routes. Open WebUI is the caller, so nothing
     /// here faces the internet.
-    pub async fn start(ctx: &HostContext) -> Result<Mount, StartError> {
+    pub async fn start(_ctx: &HostContext) -> Result<Mount, StartError> {
         let settings = Settings::load()?;
         let keys = Keys::load()?;
         let config = Arc::new(Config::load(&settings.config).map_err(StartError::failed)?);
@@ -26,12 +26,7 @@ impl KbFeature {
             token: settings.token,
         };
         Ok(Mount {
-            private: Some(router(
-                searcher,
-                config,
-                options,
-                ctx.shutdown.child_token(),
-            )),
+            private: Some(router(searcher, config, options)),
             ..Mount::default()
         })
     }

@@ -12,7 +12,7 @@ use url::Url;
 #[derive(Debug, Clone, Deserialize)]
 pub struct HubSettings {
     /// Open WebUI's address. Web chat and phone are off without it.
-    url: Option<Url>,
+    url: Option<String>,
     /// The API key of the `hub` Open WebUI account, which setup writes. Web chat and phone are
     /// off without it.
     token: Option<SecretString>,
@@ -50,8 +50,12 @@ impl HubSettings {
 
     /// The one client web chat and phone ask Open WebUI with, as the `hub` account.
     pub fn open_webui(&self) -> Result<OpenWebUiClient, SettingsError> {
-        let url = self.url.clone().ok_or_else(|| SettingsError::Missing {
+        let url = self.url.as_deref().ok_or_else(|| SettingsError::Missing {
             name: "OPENWEBUI_HUB_URL".into(),
+        })?;
+        let url = Url::parse(url).map_err(|error| SettingsError::Invalid {
+            name: "OPENWEBUI_HUB_URL".into(),
+            reason: error.to_string(),
         })?;
         let token = self.token.clone().ok_or_else(|| SettingsError::Missing {
             name: "OPENWEBUI_HUB_TOKEN".into(),

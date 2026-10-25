@@ -42,3 +42,21 @@ fn without_the_address_or_the_key_open_webui_names_the_variable() {
         Ok(())
     });
 }
+
+#[test]
+fn a_malformed_address_loads_and_open_webui_names_the_variable() {
+    Jail::expect_with(|jail| {
+        jail.set_env("OPENWEBUI_HUB_TOKEN", "sk-abc");
+        jail.set_env("OPENWEBUI_HUB_URL", "http//open-webui:8080");
+        let settings = HubSettings::load().unwrap();
+        let error = settings.open_webui().unwrap_err();
+        assert_eq!(
+            error,
+            SettingsError::Invalid {
+                name: "OPENWEBUI_HUB_URL".into(),
+                reason: "relative URL without a base".into(),
+            }
+        );
+        Ok(())
+    });
+}

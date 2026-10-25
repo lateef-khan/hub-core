@@ -11,7 +11,6 @@ use kb::server::{HttpOptions, router};
 use qdrant_client::Payload;
 use secrecy::SecretString;
 use serde_json::{Value, json};
-use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -54,7 +53,7 @@ filterable:
         .unwrap(),
     );
     let searcher = Arc::new(Searcher::new(OneCardStore, config.clone()));
-    router(searcher, config, options, CancellationToken::new())
+    router(searcher, config, options)
 }
 
 async fn post(app: Router, token: Option<&str>, body: Value) -> (StatusCode, Value) {
