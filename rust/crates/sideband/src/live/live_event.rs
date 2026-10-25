@@ -1,4 +1,6 @@
-use serde_json::Value;
+use serde::Deserialize;
+
+use super::SessionFault;
 
 /// An event of the live session that the program acts on. Audio and the events it has no use for
 /// are not read.
@@ -17,30 +19,54 @@ pub enum LiveEvent {
     /// The session is up. Only a session the program starts itself says so.
     Started,
     /// The session reports a fault.
-    Error(Value),
+    Error(SessionFault),
+}
+
+/// A frame as the session sends it.
+#[derive(Deserialize)]
+#[serde(tag = "type")]
+enum Frame {
+    #[serde(rename = "session.input_transcript.delta")]
+    InputTranscriptDelta { delta: String },
+    #[serde(rename = "session.output_transcript.delta")]
+    OutputTranscriptDelta { delta: String },
+    #[serde(rename = "session.delegation.created")]
+    DelegationCreated { delegation: DelegationRef },
+    #[serde(rename = "session.commentary.appended")]
+    CommentaryAppended { client_event_id: String },
+    #[serde(rename = "session.closed")]
+    Closed { reason: Option<String> },
+    #[serde(rename = "session.started")]
+    Started,
+    #[serde(rename = "error")]
+    Error {
+        #[serde(default)]
+        error: SessionFault,
+    },
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Deserialize)]
+struct DelegationRef {
+    id: String,
 }
 
 impl LiveEvent {
     /// Reads one text frame. None for a frame that is not JSON and for an event of no use.
     pub fn parse(frame: &str) -> Option<Self> {
-        let event: Value = serde_json::from_str(frame).ok()?;
-        let text = |value: &Value| value.as_str().map(str::to_owned);
-        match event["type"].as_str()? {
-            "session.input_transcript.delta" => text(&event["delta"]).map(Self::CallerWords),
-            "session.output_transcript.delta" => text(&event["delta"]).map(Self::VoiceWords),
-            "session.delegation.created" => {
-                text(&event["delegation"]["id"]).map(|id| Self::Delegation { id })
-            }
-            "session.commentary.appended" => {
-                text(&event["client_event_id"]).map(|event_id| Self::Appended { event_id })
-            }
-            "session.closed" => Some(Self::Closed {
-                reason: text(&event["reason"]),
-            }),
-            "session.started" => Some(Self::Started),
-            "error" => Some(Self::Error(event["error"].clone())),
-            _ => None,
-        }
+        Some(match serde_json::from_str(frame).ok()? {
+            Frame::InputTranscriptDelta { delta } => Self::CallerWords(delta),
+            Frame::OutputTranscriptDelta { delta } => Self::VoiceWords(delta),
+            Frame::DelegationCreated { delegation } => Self::Delegation { id: delegation.id },
+            Frame::CommentaryAppended { client_event_id } => Self::Appended {
+                event_id: client_event_id,
+            },
+            Frame::Closed { reason } => Self::Closed { reason },
+            Frame::Started => Self::Started,
+            Frame::Error { error } => Self::Error(error),
+            Frame::Other => return None,
+        })
     }
 }
 
@@ -48,7 +74,7 @@ impl LiveEvent {
 mod tests {
     use serde_json::json;
 
-    use super::LiveEvent;
+    use super::{LiveEvent, SessionFault};
 
     #[test]
     fn a_delegation_names_its_id() {
@@ -92,6 +118,34 @@ mod tests {
             Some(LiveEvent::Appended {
                 event_id: "c4".into()
             })
+        );
+    }
+
+    // The error event of OpenAI's realtime API reference.
+    #[test]
+    fn an_error_carries_its_body() {
+        let frame = json!({
+            "event_id": "event_890",
+            "type": "error",
+            "error": {
+                "type": "invalid_request_error",
+                "code": "invalid_event",
+                "message": "The 'type' field is missing.",
+                "param": null,
+                "event_id": "event_567",
+            },
+        })
+        .to_string();
+
+        assert_eq!(
+            LiveEvent::parse(&frame),
+            Some(LiveEvent::Error(SessionFault {
+                kind: Some("invalid_request_error".into()),
+                code: Some("invalid_event".into()),
+                message: Some("The 'type' field is missing.".into()),
+                param: None,
+                event_id: Some("event_567".into()),
+            }))
         );
     }
 

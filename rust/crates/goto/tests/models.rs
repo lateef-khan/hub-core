@@ -1,10 +1,10 @@
 mod support;
 
 use chrono::{DateTime, Utc};
-use goto::models::{Call, CallLine, CallReport, OutsideParty, ReportStaff};
-use goto::{Error, report_event_call_id};
-use serde_json::{Value, json};
-use support::fixture_json;
+use goto::Error;
+use goto::models::{CallReport, OutsideParty, ReportStaff};
+use serde_json::Value;
+use support::{fixture, fixture_json};
 
 fn at(utc: &str) -> DateTime<Utc> {
     utc.parse().unwrap()
@@ -25,7 +25,7 @@ fn staff(
 }
 
 fn report(name: &str) -> CallReport {
-    CallReport::read(&fixture_json(name)).unwrap()
+    CallReport::from_json(&fixture(name)).unwrap()
 }
 
 #[test]
@@ -135,8 +135,8 @@ fn hidden_caller_has_no_outside_party_but_keeps_the_company_line() {
     assert_eq!(report.company_line.as_deref(), Some("+12025550100"));
 }
 
-fn malformed(error: Error) -> String {
-    match error {
+fn malformed(report: &Value) -> String {
+    match CallReport::from_json(&report.to_string()).unwrap_err() {
         Error::Malformed(message) => message,
         other => panic!("expected Error::Malformed, got {other:?}"),
     }
@@ -148,7 +148,7 @@ fn report_without_a_call_time_names_the_field_and_the_call() {
         let mut value = fixture_json("report_answered");
         value.as_object_mut().unwrap().remove(field);
 
-        let message = malformed(CallReport::read(&value).unwrap_err());
+        let message = malformed(&value);
 
         assert!(message.contains(field), "{message}");
         assert!(
@@ -163,7 +163,7 @@ fn report_without_a_call_id_names_the_field() {
     let mut value = fixture_json("report_answered");
     value.as_object_mut().unwrap().remove("conversationSpaceId");
 
-    let message = malformed(CallReport::read(&value).unwrap_err());
+    let message = malformed(&value);
 
     assert!(message.contains("conversationSpaceId"), "{message}");
 }
@@ -176,86 +176,11 @@ fn call_state_without_a_timestamp_names_the_field_and_the_call() {
         .unwrap()
         .remove("timestamp");
 
-    let message = malformed(CallReport::read(&value).unwrap_err());
+    let message = malformed(&value);
 
     assert!(message.contains("timestamp"), "{message}");
     assert!(
         message.contains("84dcee04-ba4d-33c5-b00b-c0e57599fa69"),
         "{message}"
     );
-}
-
-fn call(name: &str) -> Call {
-    Call::read(&fixture_json(name)).unwrap()
-}
-
-#[test]
-fn inbound_ring_reads_the_caller_and_the_ringing_line() {
-    let call = call("call_ringing");
-
-    assert_eq!(call.id, "8a484291-cc5e-31f1-afd2-c9f0eea271d2");
-    assert_eq!(call.state, "ACTIVE");
-    assert!(!call.outbound);
-    assert_eq!(call.outside_number.as_deref(), Some("+12015550123"));
-    assert_eq!(
-        call.lines,
-        [CallLine {
-            line_id: "d3d10a08-2269-4872-a904-261c68494270".into(),
-            extension: "8625".into(),
-            status: "RINGING".into(),
-        }]
-    );
-    assert!(call.lines[0].ringing());
-}
-
-#[test]
-fn first_event_of_a_call_has_no_line_yet() {
-    let call = call("call_starting");
-
-    assert_eq!(call.state, "STARTING");
-    assert_eq!(call.outside_number.as_deref(), Some("+12015550123"));
-    assert!(call.lines.is_empty());
-}
-
-#[test]
-fn transfer_rings_only_the_line_it_goes_to() {
-    let call = call("call_transfer_ringing");
-
-    assert_eq!(call.lines.len(), 2);
-    let ringing: Vec<_> = call.lines.iter().filter(|line| line.ringing()).collect();
-    assert_eq!(ringing.len(), 1);
-    assert_eq!(ringing[0].extension, "8645");
-}
-
-#[test]
-fn outbound_call_reads_the_callee() {
-    let call = call("call_outbound");
-
-    assert!(call.outbound);
-    assert_eq!(call.outside_number.as_deref(), Some("+12015550102"));
-    assert_eq!(
-        call.lines[0].line_id,
-        "ffc88d70-ab57-4b7a-84e4-00242d1334ec"
-    );
-    assert_eq!(call.lines[0].status, "CONNECTED");
-}
-
-#[test]
-fn event_without_a_call_is_not_read() {
-    assert_eq!(Call::read(&json!({ "type": "call-state" })), None);
-}
-
-#[test]
-fn report_event_names_its_call() {
-    assert_eq!(
-        report_event_call_id(&fixture_json("report_summary_event")),
-        Some("84dcee04-ba4d-33c5-b00b-c0e57599fa69")
-    );
-}
-
-#[test]
-fn call_event_is_not_a_report_event() {
-    let event: Value = fixture_json("call_ringing");
-
-    assert_eq!(report_event_call_id(&event), None);
 }

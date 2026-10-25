@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use serde_json::Value;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
+use super::SocketEvent;
 use crate::Error;
 
 #[derive(Debug, Default)]
 struct State {
     closed: bool,
-    senders: HashMap<String, UnboundedSender<Value>>,
+    senders: HashMap<String, UnboundedSender<SocketEvent>>,
 }
 
 /// Who waits for events of which chat. When the socket closes, every waiter's channel closes.
@@ -23,7 +23,7 @@ pub(crate) struct Routes {
 pub(crate) struct Subscription {
     chat_id: String,
     routes: Arc<Routes>,
-    receiver: UnboundedReceiver<Value>,
+    receiver: UnboundedReceiver<SocketEvent>,
 }
 
 impl Routes {
@@ -54,7 +54,7 @@ impl Routes {
         })
     }
 
-    pub(crate) fn deliver(&self, chat_id: &str, event: Value) {
+    pub(crate) fn deliver(&self, chat_id: &str, event: SocketEvent) {
         if let Some(sender) = self.state().senders.get(chat_id) {
             let _ = sender.send(event);
         }
@@ -74,7 +74,7 @@ impl Routes {
 
 impl Subscription {
     /// The next event of the chat; `None` when the socket closed.
-    pub(crate) async fn recv(&mut self) -> Option<Value> {
+    pub(crate) async fn recv(&mut self) -> Option<SocketEvent> {
         self.receiver.recv().await
     }
 }

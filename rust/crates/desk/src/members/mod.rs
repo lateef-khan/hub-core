@@ -4,10 +4,11 @@
 mod marker;
 mod utils;
 
-use chatwoot::models::{AccountRole, Agent, NewUser};
+use std::collections::BTreeMap;
+
+use chatwoot::models::{AccountRole, Agent, AttributeValue, NewUser};
 use chatwoot::{ChatwootClient, Error};
 use secrecy::SecretString;
-use serde_json::{Map, Value};
 use url::Url;
 
 pub use marker::Marker;
@@ -86,7 +87,7 @@ impl Members {
     pub async fn mark(
         &self,
         user_id: u64,
-        existing: Option<&Map<String, Value>>,
+        existing: Option<&BTreeMap<String, AttributeValue>>,
         marker: &Marker,
     ) -> Result<(), Error> {
         self.chatwoot

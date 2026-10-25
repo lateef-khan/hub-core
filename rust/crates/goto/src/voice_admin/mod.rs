@@ -1,8 +1,12 @@
+mod extension;
+mod phone_number;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::client::Host;
-use crate::utils::json::text;
 use crate::{Error, GoToClient};
+use extension::Extension;
+use phone_number::PhoneNumber;
 
 const PAGE_SIZE: &str = "100";
 
@@ -22,9 +26,8 @@ impl<'a> VoiceAdmin<'a> {
         Ok(self
             .extensions()
             .await?
-            .iter()
-            .filter_map(|extension| text(extension, &["number"]))
-            .map(str::to_owned)
+            .into_iter()
+            .filter_map(|extension| extension.number)
             .collect())
     }
 
@@ -34,14 +37,9 @@ impl<'a> VoiceAdmin<'a> {
         let plans: BTreeMap<String, String> = self
             .extensions()
             .await?
-            .iter()
-            .filter(|extension| text(extension, &["type"]) == Some("DIAL_PLAN"))
-            .filter_map(|extension| {
-                Some((
-                    text(extension, &["id"])?.to_owned(),
-                    text(extension, &["name"])?.to_owned(),
-                ))
-            })
+            .into_iter()
+            .filter(|extension| extension.kind.as_deref() == Some("DIAL_PLAN"))
+            .filter_map(|extension| Some((extension.id?, extension.name?)))
             .collect();
 
         let mut url = self
@@ -50,17 +48,17 @@ impl<'a> VoiceAdmin<'a> {
         self.add_account(&mut url)?;
         Ok(self
             .client
-            .all_items(url)
+            .all_items::<PhoneNumber>(url)
             .await?
-            .iter()
+            .into_iter()
             .filter_map(|number| {
-                let plan = plans.get(text(number, &["routeTo", "id"])?)?;
-                Some((text(number, &["number"])?.to_owned(), plan.clone()))
+                let plan = plans.get(number.route_id()?)?.clone();
+                Some((number.number?, plan))
             })
             .collect())
     }
 
-    async fn extensions(&self) -> Result<Vec<serde_json::Value>, Error> {
+    async fn extensions(&self) -> Result<Vec<Extension>, Error> {
         let mut url = self
             .client
             .url(Host::Api, &["voice-admin", "v1", "extensions"]);

@@ -1,9 +1,8 @@
 use std::sync::Arc;
 
-use goto::models::{Call, CallLine};
-
 use super::{SEEN_FOR, seen_key};
 use crate::Error;
+use crate::call::{Call, CallLine};
 use crate::phone_desk::PhoneDesk;
 use crate::seen::Seen;
 use crate::staff::Staff;

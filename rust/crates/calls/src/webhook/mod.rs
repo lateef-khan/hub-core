@@ -12,7 +12,7 @@ use axum::body::{Body, to_bytes};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::options;
-use serde_json::Value;
+use goto::models::Notification;
 
 use utils::secret_matches::secret_matches;
 pub use webhook_state::WebhookState;
@@ -57,7 +57,7 @@ async fn receive(
     let Ok(bytes) = to_bytes(body, MAX_BODY_BYTES).await else {
         return StatusCode::PAYLOAD_TOO_LARGE;
     };
-    match serde_json::from_slice::<Value>(&bytes) {
+    match serde_json::from_slice::<Notification>(&bytes) {
         Ok(event) => {
             state.queue.add(event);
             StatusCode::OK

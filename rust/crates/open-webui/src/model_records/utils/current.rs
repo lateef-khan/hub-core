@@ -1,62 +1,25 @@
-use serde::Deserialize;
-use serde_json::{Map, Value};
-
+use super::body::grants;
+use crate::model_records::ModelRecord;
 use crate::models::{AccessGrant, ModelSpec};
-
-#[derive(Deserialize)]
-struct Saved {
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    base_model_id: Option<String>,
-    #[serde(default)]
-    is_active: bool,
-    #[serde(default)]
-    meta: SavedMeta,
-    #[serde(default)]
-    params: Map<String, Value>,
-    #[serde(default)]
-    access_grants: Vec<AccessGrant>,
-}
-
-#[derive(Default, Deserialize)]
-struct SavedMeta {
-    #[serde(default, rename = "toolIds")]
-    tool_ids: Vec<String>,
-    #[serde(default)]
-    hidden: bool,
-}
 
 /// Whether the saved record already holds everything the spec names, so no write is needed.
 /// What the spec does not name (image, description, dates) does not count.
-pub(crate) fn is_current(saved: &Value, spec: &ModelSpec) -> bool {
-    let Ok(saved) = Saved::deserialize(saved) else {
-        return false;
-    };
-    let grants: Vec<AccessGrant> = spec
-        .read_group_ids
-        .iter()
-        .map(AccessGrant::group_read)
-        .collect();
+pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
     saved.name == spec.name
         && saved.base_model_id == spec.base_model_id
         && saved.is_active
         && saved.meta.tool_ids == spec.tool_ids
         && saved.meta.hidden == spec.hidden
         && spec
-            .params
-            .iter()
-            .all(|(key, value)| saved.params.get(key) == Some(value))
-        && spec
             .system_prompt
             .as_ref()
-            .is_none_or(|prompt| saved.params.get("system") == Some(&Value::from(prompt.as_str())))
-        && AccessGrant::same_set(&saved.access_grants, &grants)
+            .is_none_or(|prompt| saved.params.system.as_ref() == Some(prompt))
+        && AccessGrant::same_set(&saved.access_grants, &grants(spec))
 }
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
 
@@ -87,9 +50,13 @@ mod tests {
         })
     }
 
+    fn record(saved: Value) -> ModelRecord {
+        serde_json::from_value(saved).unwrap()
+    }
+
     #[test]
     fn a_record_with_everything_the_spec_names_is_current() {
-        assert!(is_current(&saved(), &spec()));
+        assert!(is_current(&record(saved()), &spec()));
     }
 
     #[test]
@@ -97,7 +64,7 @@ mod tests {
         let mut saved = saved();
         saved["meta"]["toolIds"] = json!(["server:mcp:dab-staff"]);
 
-        assert!(!is_current(&saved, &spec()));
+        assert!(!is_current(&record(saved), &spec()));
     }
 
     #[test]
@@ -105,7 +72,7 @@ mod tests {
         let mut saved = saved();
         saved["params"]["system"] = json!("Old prompt.");
 
-        assert!(!is_current(&saved, &spec()));
+        assert!(!is_current(&record(saved), &spec()));
     }
 
     #[test]
@@ -114,6 +81,6 @@ mod tests {
         saved["access_grants"] =
             json!([{"principal_type": "group", "principal_id": "g1", "permission": "read"}]);
 
-        assert!(!is_current(&saved, &spec()));
+        assert!(!is_current(&record(saved), &spec()));
     }
 }

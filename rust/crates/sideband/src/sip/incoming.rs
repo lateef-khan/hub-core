@@ -1,10 +1,33 @@
 use std::collections::HashMap;
 
-use serde_json::Value;
+use serde::Deserialize;
 
 /// The events that announce a call. The first is the live API's own, the second the realtime
 /// API's.
 const INCOMING: [&str; 2] = ["live.transport.incoming", "realtime.call.incoming"];
+
+/// A webhook event as OpenAI posts it.
+#[derive(Deserialize)]
+struct Event {
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    data: EventData,
+}
+
+#[derive(Default, Deserialize)]
+struct EventData {
+    call_id: Option<String>,
+    session_id: Option<String>,
+    #[serde(default)]
+    sip_headers: Vec<SipHeader>,
+}
+
+#[derive(Deserialize)]
+struct SipHeader {
+    name: Option<String>,
+    value: Option<String>,
+}
 
 /// A call that is ringing the program.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,25 +41,20 @@ impl Incoming {
     /// `{ type, data: { call_id | session_id, sip_headers: [{ name, value }] } }`. None for any
     /// other event, and for a body that is not JSON.
     pub fn read(body: &[u8]) -> Option<Self> {
-        let event: Value = serde_json::from_slice(body).ok()?;
-        if !INCOMING.contains(&event["type"].as_str()?) {
+        let event: Event = serde_json::from_slice(body).ok()?;
+        if !INCOMING.contains(&event.kind.as_str()) {
             return None;
         }
-        let data = &event["data"];
-        let call_id = data["call_id"]
-            .as_str()
-            .or_else(|| data["session_id"].as_str())?
-            .to_owned();
+        let call_id = event.data.call_id.or(event.data.session_id)?;
         let mut headers: HashMap<String, String> = HashMap::new();
-        for header in data["sip_headers"].as_array().into_iter().flatten() {
-            let (Some(name), Some(value)) = (header["name"].as_str(), header["value"].as_str())
-            else {
+        for header in event.data.sip_headers {
+            let (Some(name), Some(value)) = (header.name, header.value) else {
                 continue;
             };
             headers
                 .entry(name.to_ascii_lowercase())
                 .and_modify(|kept| *kept = format!("{kept}, {value}"))
-                .or_insert_with(|| value.to_owned());
+                .or_insert(value);
         }
         Some(Self { call_id, headers })
     }

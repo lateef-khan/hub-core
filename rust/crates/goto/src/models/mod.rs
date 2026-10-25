@@ -1,22 +1,54 @@
-//! What GoTo sends, read into plain structs. GoTo leaves out any field it has nothing to say
-//! about, so each struct is read field by field instead of derived.
+//! What GoTo sends, as it sends it, and the summaries the SDK reads from it. GoTo leaves out any
+//! field it has nothing to say about, so most fields are optional.
 
-mod call;
-mod call_line;
+mod call_direction;
+mod call_metadata;
+mod call_participant;
+mod call_party;
 mod call_report;
+mod call_state;
+mod call_state_event;
 mod channel;
+mod ivr_call_queue;
+mod ivr_system;
+mod ivr_system_type;
+mod ivr_voicemail;
 mod line_owner;
+mod line_participant;
+mod notification;
+mod notification_content;
 mod outside_party;
+mod participant_status;
+mod participant_type;
+mod phone_number_participant;
 mod report_staff;
 mod report_summary;
+mod report_summary_event;
+mod report_summary_item;
 mod report_summary_page;
 
-pub use call::Call;
-pub use call_line::CallLine;
+pub use call_direction::CallDirection;
+pub use call_metadata::CallMetadata;
+pub use call_participant::CallParticipant;
+pub use call_party::CallParty;
 pub use call_report::CallReport;
+pub use call_state::CallState;
+pub use call_state_event::CallStateEvent;
 pub use channel::Channel;
+pub use ivr_call_queue::IvrCallQueue;
+pub use ivr_system::IvrSystem;
+pub use ivr_system_type::IvrSystemType;
+pub use ivr_voicemail::IvrVoicemail;
 pub use line_owner::LineOwner;
+pub use line_participant::LineParticipant;
+pub use notification::Notification;
+pub use notification_content::NotificationContent;
 pub use outside_party::OutsideParty;
+pub use participant_status::ParticipantStatus;
+pub use participant_type::ParticipantType;
+pub use phone_number_participant::PhoneNumberParticipant;
 pub use report_staff::ReportStaff;
 pub use report_summary::ReportSummary;
+pub use report_summary_event::ReportSummaryEvent;
+pub(crate) use report_summary_item::ReportSummaryItem;
 pub use report_summary_page::ReportSummaryPage;

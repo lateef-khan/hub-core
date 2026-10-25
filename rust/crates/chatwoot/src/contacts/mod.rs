@@ -1,9 +1,12 @@
+use std::collections::BTreeMap;
+
 use reqwest::Method;
-use serde::Deserialize;
-use serde_json::{Map, Value, json};
+use serde::{Deserialize, Serialize};
 
 use crate::client::Auth;
-use crate::models::{Contact, ContactChanges, ContactInbox, Conversation, NewContact};
+use crate::models::{
+    AttributeValue, Contact, ContactChanges, ContactInbox, Conversation, NewContact,
+};
 use crate::payload::Payload;
 use crate::{ChatwootClient, Error};
 
@@ -16,6 +19,11 @@ pub struct Contacts<'a> {
 #[derive(Deserialize)]
 struct Created {
     contact: Contact,
+}
+
+#[derive(Serialize)]
+struct NewContactInbox {
+    inbox_id: u64,
 }
 
 impl<'a> Contacts<'a> {
@@ -61,7 +69,7 @@ impl<'a> Contacts<'a> {
     pub async fn update_custom_attributes(
         &self,
         id: u64,
-        attributes: Map<String, Value>,
+        attributes: BTreeMap<String, AttributeValue>,
     ) -> Result<Contact, Error> {
         self.update(
             id,
@@ -87,12 +95,7 @@ impl<'a> Contacts<'a> {
             .client
             .account_url(&format!("contacts/{id}/contact_inboxes"));
         self.client
-            .send(
-                Method::POST,
-                url,
-                Auth::User,
-                &json!({ "inbox_id": inbox_id }),
-            )
+            .send(Method::POST, url, Auth::User, &NewContactInbox { inbox_id })
             .await
     }
 }

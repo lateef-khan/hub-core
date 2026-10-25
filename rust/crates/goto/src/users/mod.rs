@@ -1,9 +1,13 @@
+mod account_user;
+mod admin_users;
+
 use std::collections::BTreeMap;
 
 use crate::client::{Host, MAX_PAGES};
 use crate::models::LineOwner;
-use crate::utils::json::{items, text};
 use crate::{Error, GoToClient};
+use account_user::AccountUser;
+use admin_users::AdminUsers;
 
 /// The most users one Admin page holds.
 const ADMIN_PAGE_SIZE: usize = 1000;
@@ -25,22 +29,13 @@ impl<'a> Users<'a> {
         url.query_pairs_mut()
             .append_pair("accountKey", self.client.account_key()?);
 
-        let mut owners = Vec::new();
-        for user in self.client.all_items(url).await? {
-            let Some(user_key) = text(&user, &["userKey"]) else {
-                continue;
-            };
-            for line in items(&user, "lines") {
-                if let Some(line_id) = text(line, &["id"]) {
-                    owners.push(LineOwner {
-                        line_id: line_id.to_owned(),
-                        extension: text(line, &["number"]).unwrap_or_default().to_owned(),
-                        user_key: user_key.to_owned(),
-                    });
-                }
-            }
-        }
-        Ok(owners)
+        Ok(self
+            .client
+            .all_items::<AccountUser>(url)
+            .await?
+            .into_iter()
+            .flat_map(AccountUser::line_owners)
+            .collect())
     }
 
     /// The sign-in email of every user in the account, by user key. Needs `identity:`.
@@ -57,16 +52,9 @@ impl<'a> Users<'a> {
                 .append_pair("offset", &(page * ADMIN_PAGE_SIZE).to_string())
                 .append_pair("pageSize", &ADMIN_PAGE_SIZE.to_string());
 
-            let answer = self.client.get(url).await?;
-            let mut count = 0;
-            for user in items(&answer, "results") {
-                count += 1;
-                if let (Some(key), Some(email)) = (text(user, &["key"]), text(user, &["email"]))
-                    && !email.is_empty()
-                {
-                    emails.insert(key.to_owned(), email.to_owned());
-                }
-            }
+            let answer: AdminUsers = self.client.get(url).await?;
+            let count = answer.len();
+            emails.extend(answer.emails());
             if count < ADMIN_PAGE_SIZE {
                 return Ok(emails);
             }

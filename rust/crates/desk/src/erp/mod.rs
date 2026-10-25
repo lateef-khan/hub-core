@@ -7,8 +7,8 @@ use secrecy::{ExposeSecret, SecretString};
 use std::time::Duration;
 
 use reqwest::header::{AUTHORIZATION, HeaderValue};
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 pub use erp_error::ErpError;
@@ -21,6 +21,10 @@ pub struct ErpClient {
     api_key: String,
     api_secret: SecretString,
 }
+
+/// One ERPNext filter, `[field, operator, value]`, which serializes as a JSON array.
+#[derive(Serialize)]
+struct Filter<'a>(&'a str, &'a str, &'a str);
 
 #[derive(Deserialize)]
 struct Envelope<T> {
@@ -69,7 +73,7 @@ impl ErpClient {
         url.query_pairs_mut()
             .append_pair(
                 "filters",
-                &serde_json::json!([["email", "=", email]]).to_string(),
+                &serde_json::to_string(&[Filter("email", "=", email)])?,
             )
             .append_pair("fields", r#"["name"]"#);
         let found: Envelope<Vec<NameRow>> = self.get(url).await?;

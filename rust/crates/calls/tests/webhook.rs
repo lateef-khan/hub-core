@@ -7,8 +7,10 @@ use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use calls::event_queue::EventQueue;
 use calls::webhook::{MAX_BODY_BYTES, WebhookState, router};
-use serde_json::{Value, json};
+use goto::models::{Notification, NotificationContent};
 use tower::ServiceExt;
+
+mod support;
 
 const WEBHOOK: &str = "/goto/webhook/probe";
 
@@ -125,20 +127,18 @@ async fn a_body_that_is_not_json_is_a_bad_request() {
 #[tokio::test]
 async fn a_good_post_is_answered_and_the_event_reaches_the_queue() {
     let (app, queue) = app("probe");
-    let event = json!({
-        "source": "call-events",
-        "type": "call-events",
-        "content": {"metadata": {"conversationSpaceId": "c-1"}}
-    });
 
-    let status = send(app, Method::POST, WEBHOOK, event.to_string()).await;
+    let status = send(app, Method::POST, WEBHOOK, support::fixture("call_ringing")).await;
 
     assert_eq!(status, StatusCode::OK);
-    let received: Value = tokio::time::timeout(Duration::from_secs(5), queue.next())
+    let received: Notification = tokio::time::timeout(Duration::from_secs(5), queue.next())
         .await
         .unwrap();
-    assert_eq!(
-        received["content"]["metadata"]["conversationSpaceId"],
-        "c-1"
-    );
+    match received.content {
+        NotificationContent::CallState(event) => assert_eq!(
+            event.metadata.conversation_space_id,
+            "8a484291-cc5e-31f1-afd2-c9f0eea271d2"
+        ),
+        other => panic!("expected a call-state event, got {other:?}"),
+    }
 }

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::Method;
-use reqwest::header::{AUTHORIZATION, HeaderValue};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
 use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
 use serde::{Serialize, de::DeserializeOwned};
@@ -170,9 +170,9 @@ impl OpenWebUiClient {
             &self.writes
         };
         let mut request = client.request(method, url).header(AUTHORIZATION, value);
-        let body = serde_json::to_value(body)?;
-        if !body.is_null() {
-            request = request.json(&body);
+        let body = serde_json::to_string(body)?;
+        if body != "null" {
+            request = request.header(CONTENT_TYPE, "application/json").body(body);
         }
 
         let response = request.send().await?;

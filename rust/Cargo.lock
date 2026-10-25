@@ -1422,6 +1422,7 @@ dependencies = [
  "qdrant-client",
  "regex",
  "rmcp",
+ "secrecy",
  "serde",
  "serde_json",
  "serde_norway",

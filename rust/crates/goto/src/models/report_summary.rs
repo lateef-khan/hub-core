@@ -1,6 +1,4 @@
-use serde_json::Value;
-
-use crate::utils::json::{items, text};
+use super::{CallDirection, ParticipantType, ReportSummaryItem};
 
 /// One call in GoTo's call list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,21 +11,19 @@ pub struct ReportSummary {
 }
 
 impl ReportSummary {
-    /// Reads one item of the report-summaries list. `None` when it has no call id.
-    pub fn read(summary: &Value) -> Option<Self> {
-        let id = text(summary, &["conversationSpaceId"])?;
-        let mut participants = items(summary, "participants").peekable();
-
+    /// `None` when the item has no call id.
+    pub(crate) fn from_item(item: ReportSummaryItem) -> Option<Self> {
         // Inbound, the participants are the staff phones the call reached; outbound, the
         // parties dialed.
-        let may_be_logged = if text(summary, &["direction"]) == Some("OUTBOUND") {
-            participants.any(|party| text(party, &["type", "value"]) == Some("PHONE_NUMBER"))
+        let may_be_logged = if item.direction == Some(CallDirection::Outbound) {
+            item.participants
+                .iter()
+                .any(|party| matches!(party.kind, ParticipantType::PhoneNumber(_)))
         } else {
-            participants.peek().is_some()
+            !item.participants.is_empty()
         };
-
         Some(Self {
-            id: id.to_owned(),
+            id: item.conversation_space_id?,
             may_be_logged,
         })
     }

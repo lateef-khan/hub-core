@@ -1,65 +1,48 @@
-//! What Open WebUI sends on the socket while a model answers. Each `events` message holds
-//! `{chat_id, message_id, data: {type, data}}`.
+//! What a socket event means for the reply being waited on.
 
-use serde_json::Value;
-
-/// The end of an answer: `chat:completion` with `done: true`.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Done {
-    pub content: Option<String>,
-    /// The model's output items, in the Responses API shape.
-    pub output: Vec<Value>,
-    pub error: Option<Value>,
-}
+use crate::socket::{
+    ChatCompletion, EventData, KnownEvent, OutputItem, ResponseCompletion, SocketEvent,
+};
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum ChatEvent {
     /// A tool call began: a `response:completion` event whose item is a function call.
-    ToolStarted {
-        item_id: String,
-        name: String,
-    },
-    Done(Done),
+    ToolStarted { item_id: String, name: String },
+    /// The end of an answer: `chat:completion` with `done: true`.
+    Done(ChatCompletion),
     /// Anything else: streamed text, titles, other chats' messages.
     Ignored,
 }
 
-/// Reads one `events` payload as far as it concerns the reply `message_id`.
-pub(crate) fn parse(payload: &Value, message_id: &str) -> ChatEvent {
-    if payload["message_id"] != message_id {
+/// Reads one `events` message as far as it concerns the reply `message_id`.
+pub(crate) fn parse(event: SocketEvent, message_id: &str) -> ChatEvent {
+    if event.message_id.as_deref() != Some(message_id) {
         return ChatEvent::Ignored;
     }
-    let data = &payload["data"];
-    let inner = &data["data"];
-    match data["type"].as_str() {
-        Some("response:completion") => {
-            let item = &inner["item"];
-            if inner["type"] != "response.output_item.added" || item["type"] != "function_call" {
-                return ChatEvent::Ignored;
-            }
-            let id = item["id"].as_str().or_else(|| item["call_id"].as_str());
-            match (id, item["name"].as_str()) {
-                (Some(id), Some(name)) => ChatEvent::ToolStarted {
-                    item_id: id.to_owned(),
-                    name: name.to_owned(),
-                },
-                _ => ChatEvent::Ignored,
-            }
-        }
-        Some("chat:completion") if inner["done"] == true => ChatEvent::Done(Done {
-            content: inner["content"].as_str().map(str::to_owned),
-            output: inner["output"].as_array().cloned().unwrap_or_default(),
-            error: Some(inner["error"].clone()).filter(|error| !error.is_null()),
-        }),
+    let EventData::Known(known) = event.data else {
+        return ChatEvent::Ignored;
+    };
+    match known {
+        KnownEvent::ResponseCompletion(ResponseCompletion::OutputItemAdded {
+            item: OutputItem::FunctionCall { id, call_id, name },
+        }) => match (id.or(call_id), name) {
+            (Some(item_id), Some(name)) => ChatEvent::ToolStarted { item_id, name },
+            _ => ChatEvent::Ignored,
+        },
+        KnownEvent::ChatCompletion(done) if done.is_done() => ChatEvent::Done(done),
         _ => ChatEvent::Ignored,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
+
+    fn event(value: Value) -> SocketEvent {
+        serde_json::from_value(value).unwrap()
+    }
 
     // Item and call ids are the ones the experiment's guest run recorded for `dab_find_model`.
     fn function_call_added(message_id: &str) -> Value {
@@ -81,7 +64,7 @@ mod tests {
     #[test]
     fn a_function_call_item_is_a_tool_start() {
         assert_eq!(
-            parse(&function_call_added("reply-1"), "reply-1"),
+            parse(event(function_call_added("reply-1")), "reply-1"),
             ChatEvent::ToolStarted {
                 item_id: "fc_0eb28c04db5be8f3006adc1beda83487d195b994359a4cba18".into(),
                 name: "dab_find_model".into(),
@@ -92,16 +75,16 @@ mod tests {
     #[test]
     fn an_event_for_another_message_is_ignored() {
         assert_eq!(
-            parse(&function_call_added("reply-1"), "reply-2"),
+            parse(event(function_call_added("reply-1")), "reply-2"),
             ChatEvent::Ignored
         );
     }
 
     #[test]
     fn a_reasoning_item_is_not_a_tool_start() {
-        let mut event = function_call_added("reply-1");
-        event["data"]["data"]["item"] = json!({"id": "rs_09a3ec5e", "type": "reasoning"});
-        assert_eq!(parse(&event, "reply-1"), ChatEvent::Ignored);
+        let mut added = function_call_added("reply-1");
+        added["data"]["data"]["item"] = json!({"id": "rs_09a3ec5e", "type": "reasoning"});
+        assert_eq!(parse(event(added), "reply-1"), ChatEvent::Ignored);
     }
 
     #[test]
@@ -112,14 +95,33 @@ mod tests {
             "data": {"type": "chat:completion", "data": {
                 "done": true, "content": "Yes.", "output": [{"type": "message"}]}}});
 
-        assert_eq!(parse(&streaming, "reply-1"), ChatEvent::Ignored);
+        assert_eq!(parse(event(streaming), "reply-1"), ChatEvent::Ignored);
         assert_eq!(
-            parse(&done, "reply-1"),
-            ChatEvent::Done(Done {
+            parse(event(done), "reply-1"),
+            ChatEvent::Done(ChatCompletion {
+                done: Some(true),
                 content: Some("Yes.".into()),
-                output: vec![json!({"type": "message"})],
+                output: Some(vec![OutputItem::Message { content: vec![] }]),
                 error: None,
             })
         );
+    }
+
+    // Every message of the recorded socket logs reads as an event.
+    #[test]
+    fn the_recorded_socket_logs_parse() {
+        for log in [
+            include_str!("../../../tests/fixtures/socket_find_model_twice.json"),
+            include_str!("../../../tests/fixtures/socket_no_done.json"),
+            include_str!("../../../tests/fixtures/socket_transfer_no_text.json"),
+            include_str!("../../../tests/fixtures/socket_x100_console.json"),
+        ] {
+            let events: Vec<SocketEvent> = serde_json::from_str(log).unwrap();
+            assert!(
+                events
+                    .iter()
+                    .all(|event| matches!(event.data, EventData::Known(_)))
+            );
+        }
     }
 }

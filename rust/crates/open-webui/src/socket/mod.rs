@@ -1,4 +1,14 @@
+mod chat_completion;
+mod content_part;
+mod event_data;
+mod known_event;
+mod model_error;
+mod output_item;
+mod response_completion;
 mod routes;
+mod socket_event;
+mod tool_output;
+mod tool_output_part;
 mod utils;
 
 use secrecy::SecretString;
@@ -17,7 +27,17 @@ use crate::Error;
 use routes::Routes;
 use utils::packet::{self, Packet};
 
+pub(crate) use chat_completion::ChatCompletion;
+pub(crate) use content_part::ContentPart;
+pub(crate) use event_data::EventData;
+pub(crate) use known_event::KnownEvent;
+pub(crate) use model_error::ModelError;
+pub(crate) use output_item::OutputItem;
+pub(crate) use response_completion::ResponseCompletion;
 pub(crate) use routes::Subscription;
+pub(crate) use socket_event::SocketEvent;
+pub(crate) use tool_output::ToolOutput;
+pub(crate) use tool_output_part::ToolOutputPart;
 
 type Stream = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -109,7 +129,7 @@ async fn open(url: &str, token: &SecretString) -> Result<(Stream, String, Durati
                 ping_timeout,
             } => {
                 ping_window = ping_interval + ping_timeout;
-                send(&mut stream, packet::connect_frame(token)).await?;
+                send(&mut stream, packet::connect_frame(token)?).await?;
             }
             Packet::Ping => send(&mut stream, packet::PONG.into()).await?,
             Packet::Connected { sid } => return Ok((stream, sid, ping_window)),
@@ -117,7 +137,7 @@ async fn open(url: &str, token: &SecretString) -> Result<(Stream, String, Durati
             Packet::Close | Packet::Disconnected => {
                 return Err(Error::Socket("closed during the handshake".into()));
             }
-            Packet::Event { .. } | Packet::Other => {}
+            Packet::Events(_) | Packet::Other => {}
         }
     }
 }
@@ -144,9 +164,9 @@ async fn run(stream: &mut Stream, routes: &Routes, ping_window: Duration) {
                         return;
                     }
                 }
-                Packet::Event { name, payload } if name == "events" => {
-                    if let Some(chat_id) = payload["chat_id"].as_str() {
-                        routes.deliver(chat_id, payload.clone());
+                Packet::Events(event) => {
+                    if let Some(chat_id) = event.chat_id.clone() {
+                        routes.deliver(&chat_id, *event);
                     }
                 }
                 Packet::Close | Packet::Disconnected | Packet::Refused(_) => return,

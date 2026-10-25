@@ -72,7 +72,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         Duration::from_secs(settings.answer_wait_seconds),
     );
     let options = CallerOptions {
-        openai_key: openai.api_key.expose_secret().to_owned(),
+        openai_key: openai.api_key.clone(),
         audio_dir: caller.audio_dir,
         number: settings.fallback_number.clone(),
         instructions: instructions.clone(),

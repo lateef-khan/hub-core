@@ -10,10 +10,11 @@ pub enum Error {
     /// The retry layer failed before or after the call.
     #[error("GoTo call failed: {0}")]
     Middleware(String),
-    /// GoTo's answer, or a request body, is not the JSON that was expected.
+    /// GoTo's answer is not JSON, or a request body could not be written.
     #[error("GoTo JSON could not be read or written: {0}")]
     Json(#[from] serde_json::Error),
-    /// GoTo's answer is JSON, but a field the SDK needs is missing or wrong.
+    /// GoTo's answer is JSON, but not of the shape the SDK reads: a field it needs is missing
+    /// or of the wrong type.
     #[error("{0}")]
     Malformed(String),
     /// GoTo took the subscription call but did not subscribe the channel.

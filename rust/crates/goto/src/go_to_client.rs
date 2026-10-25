@@ -6,12 +6,14 @@ use reqwest::header::HeaderValue;
 use reqwest::{Method, StatusCode};
 use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
-use serde_json::Value;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use url::Url;
 
 use crate::auth::Auth;
 use crate::client::{Host, MAX_PAGES};
-use crate::utils::json::{items, text};
+use crate::page::Page;
+use crate::utils::json;
 use crate::{
     CallReports, Channels, Endpoints, Error, GoToCredentials, Subscriptions, Users, VoiceAdmin,
     WebCalls,
@@ -107,17 +109,22 @@ impl GoToClient {
         url
     }
 
-    /// GET, and the answer read as JSON.
-    pub(crate) async fn get(&self, url: Url) -> Result<Value, Error> {
-        let text = self
-            .execute(&self.reads, Method::GET, url, None, None)
-            .await?;
-        Ok(serde_json::from_str(&text)?)
+    /// GET, and the answer read into `T`.
+    pub(crate) async fn get<T: DeserializeOwned>(&self, url: Url) -> Result<T, Error> {
+        json::parse(&self.get_text(url).await?)
     }
 
-    /// Every item of a GoTo list that pages with `pageMarker`, all pages. A page without `items`
-    /// reads as empty.
-    pub(crate) async fn all_items(&self, first_page: Url) -> Result<Vec<Value>, Error> {
+    /// GET, and the answer as GoTo sent it.
+    pub(crate) async fn get_text(&self, url: Url) -> Result<String, Error> {
+        self.execute(&self.reads, Method::GET, url, None::<&()>, None)
+            .await
+    }
+
+    /// Every item of a GoTo list that pages with `pageMarker`, all pages.
+    pub(crate) async fn all_items<T: DeserializeOwned>(
+        &self,
+        first_page: Url,
+    ) -> Result<Vec<T>, Error> {
         let mut all = Vec::new();
         let mut marker: Option<String> = None;
         for _ in 0..MAX_PAGES {
@@ -125,11 +132,9 @@ impl GoToClient {
             if let Some(marker) = &marker {
                 url.query_pairs_mut().append_pair("pageMarker", marker);
             }
-            let page = self.get(url).await?;
-            all.extend(items(&page, "items").cloned());
-            marker = text(&page, &["nextPageMarker"])
-                .filter(|next| !next.is_empty())
-                .map(str::to_owned);
+            let page: Page<T> = self.get(url).await?;
+            marker = page.next_page_marker().map(str::to_owned);
+            all.extend(page.items);
             if marker.is_none() {
                 return Ok(all);
             }
@@ -138,22 +143,22 @@ impl GoToClient {
     }
 
     /// Sends one write and returns the body GoTo answered with, which may be empty.
-    pub(crate) async fn write(
+    pub(crate) async fn write<B: Serialize + ?Sized>(
         &self,
         method: Method,
         url: Url,
-        body: Option<&Value>,
+        body: Option<&B>,
         timeout: Option<Duration>,
     ) -> Result<String, Error> {
         self.execute(&self.writes, method, url, body, timeout).await
     }
 
-    async fn execute(
+    async fn execute<B: Serialize + ?Sized>(
         &self,
         client: &ClientWithMiddleware,
         method: Method,
         url: Url,
-        body: Option<&Value>,
+        body: Option<&B>,
         timeout: Option<Duration>,
     ) -> Result<String, Error> {
         let token = self.auth.token().await?;

@@ -1,7 +1,7 @@
 /// One staff phone line in a call.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallLine {
-    /// The line's id, which [`crate::models::LineOwner`] names its owner by.
+    /// The line's id, which GoTo's line owners name their owner by.
     pub line_id: String,
     /// The extension, such as `8625`.
     pub extension: String,

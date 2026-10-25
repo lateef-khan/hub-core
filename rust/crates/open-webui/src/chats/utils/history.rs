@@ -2,41 +2,42 @@
 //! `history.currentId` names the last one. A model's history is rebuilt from that tree, tool
 //! results included, when a request names the saved chat.
 
-use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
 
 use crate::Error;
+use crate::chats::{Chat, ChatHistory, ChatMessage};
 use crate::models::SeedMessage;
 
 /// The chat object for a new chat that starts with `seed`, oldest message first.
-pub(crate) fn new_chat(title: &str, seed: &[SeedMessage], now: u64) -> Value {
-    let mut messages = Map::new();
+pub(crate) fn new_chat(title: &str, seed: &[SeedMessage], now: u64) -> Chat {
+    let mut messages: BTreeMap<String, ChatMessage> = BTreeMap::new();
     let mut parent: Option<String> = None;
     for (offset, past) in seed.iter().enumerate() {
         let id = new_id();
-        let mut message = json!({
-            "id": id,
-            "role": past.role.as_str(),
-            "content": past.content,
-            "childrenIds": [],
-            "timestamp": now.saturating_sub(1000) + offset as u64,
-        });
-        if let Some(parent) = &parent {
-            message["parentId"] = json!(parent);
-            if let Some(Value::Array(children)) = messages
-                .get_mut(parent)
-                .and_then(|parent| parent.get_mut("childrenIds"))
-            {
-                children.push(json!(id));
-            }
+        if let Some(parent) = parent.as_ref().and_then(|parent| messages.get_mut(parent)) {
+            parent.children_ids.push(id.clone());
         }
+        let message = ChatMessage {
+            id: id.clone(),
+            parent_id: parent.clone(),
+            role: past.role.as_str().to_owned(),
+            content: past.content.clone(),
+            timestamp: Some(now.saturating_sub(1000) + offset as u64),
+            ..ChatMessage::default()
+        };
         messages.insert(id.clone(), message);
         parent = Some(id);
     }
-    json!({
-        "title": title,
-        "models": [],
-        "history": { "currentId": parent, "messages": messages },
-    })
+    Chat {
+        title: Some(title.to_owned()),
+        models: Vec::new(),
+        history: ChatHistory {
+            current_id: parent,
+            messages,
+            ..ChatHistory::default()
+        },
+        extra: serde_json::Map::new(),
+    }
 }
 
 /// One question and its empty reply, as added to a chat.
@@ -50,55 +51,53 @@ pub(crate) struct Turn<'a> {
 
 /// Adds the question and an empty reply to the end of the chat. Returns the user message, which
 /// the completion request carries.
-pub(crate) fn append_turn(chat: &mut Value, turn: &Turn) -> Result<Value, Error> {
-    let unexpected = |what: &str| Error::Unexpected(format!("the chat has no {what}"));
-    let last = chat["history"]["currentId"].as_str().map(str::to_owned);
-    let messages = chat["history"]["messages"]
-        .as_object_mut()
-        .ok_or_else(|| unexpected("messages"))?;
-
-    let mut user = json!({
-        "id": turn.user_id,
-        "role": "user",
-        "content": turn.question,
-        "timestamp": turn.at,
-        "models": [turn.model],
-        "childrenIds": [turn.reply_id],
-    });
-    let reply = json!({
-        "id": turn.reply_id,
-        "role": "assistant",
-        "content": "",
-        "parentId": turn.user_id,
-        "childrenIds": [],
-        "model": turn.model,
-        "modelName": turn.model,
-        "modelIdx": 0,
-        "done": false,
-        "timestamp": turn.at + 1,
-    });
-
+pub(crate) fn append_turn(chat: &mut Chat, turn: &Turn) -> Result<ChatMessage, Error> {
+    let history = &mut chat.history;
+    let last = history.current_id.clone();
     if let Some(last) = &last {
-        let parent = messages
+        history
+            .messages
             .get_mut(last)
-            .ok_or_else(|| unexpected("current message"))?;
-        user["parentId"] = json!(last);
-        match parent["childrenIds"].as_array_mut() {
-            Some(children) => children.push(json!(turn.user_id)),
-            None => parent["childrenIds"] = json!([turn.user_id]),
-        }
+            .ok_or_else(|| Error::Unexpected("the chat has no current message".into()))?
+            .children_ids
+            .push(turn.user_id.to_owned());
     }
+
+    let user = ChatMessage {
+        id: turn.user_id.to_owned(),
+        parent_id: last,
+        children_ids: vec![turn.reply_id.to_owned()],
+        role: "user".into(),
+        content: turn.question.to_owned(),
+        models: Some(vec![turn.model.to_owned()]),
+        timestamp: Some(turn.at),
+        ..ChatMessage::default()
+    };
+    let reply = ChatMessage {
+        id: turn.reply_id.to_owned(),
+        parent_id: Some(turn.user_id.to_owned()),
+        role: "assistant".into(),
+        model: Some(turn.model.to_owned()),
+        model_name: Some(turn.model.to_owned()),
+        model_idx: Some(0),
+        done: Some(false),
+        timestamp: Some(turn.at + 1),
+        ..ChatMessage::default()
+    };
+
     // Seeded replies have no model of their own; Open WebUI shows them under this one.
-    for message in messages.values_mut() {
-        if message["role"] == "assistant" && message.get("model").is_none() {
-            message["model"] = json!(turn.model);
-            message["done"] = json!(true);
+    for message in history.messages.values_mut() {
+        if message.role == "assistant" && message.model.is_none() {
+            message.model = Some(turn.model.to_owned());
+            message.done = Some(true);
         }
     }
-    messages.insert(turn.user_id.to_owned(), user.clone());
-    messages.insert(turn.reply_id.to_owned(), reply);
-    chat["history"]["currentId"] = json!(turn.reply_id);
-    chat["models"] = json!([turn.model]);
+    history
+        .messages
+        .insert(turn.user_id.to_owned(), user.clone());
+    history.messages.insert(turn.reply_id.to_owned(), reply);
+    history.current_id = Some(turn.reply_id.to_owned());
+    chat.models = vec![turn.model.to_owned()];
     Ok(user)
 }
 
@@ -108,31 +107,28 @@ fn new_id() -> String {
 
 #[cfg(test)]
 mod tests {
+    use serde::Deserialize;
+    use serde_json::{Value, json};
+
     use super::*;
 
-    // The saved-chat shape recorded in the experiment: one finished turn, then a follow-up.
-    fn chat_after_one_turn() -> Value {
-        json!({
-            "title": "chatwoot:2",
-            "models": ["guest"],
-            "history": {
-                "currentId": "reply-1",
-                "messages": {
-                    "user-1": {"id": "user-1", "role": "user", "content": "Do you have a console for the X100?",
-                               "childrenIds": ["reply-1"]},
-                    "reply-1": {"id": "reply-1", "role": "assistant", "content": "What year is it?",
-                                "parentId": "user-1", "childrenIds": [], "model": "guest", "done": true}
-                }
-            }
-        })
+    #[derive(Deserialize)]
+    struct Record {
+        chat: Chat,
     }
 
-    #[test]
-    fn a_follow_up_hangs_under_the_last_message_and_becomes_current() {
-        let mut chat = chat_after_one_turn();
+    // The saved chat recorded in the experiment: one finished turn, then a follow-up.
+    fn chat_after_one_turn() -> Chat {
+        let record: Record = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/chat_after_one_turn.json"
+        ))
+        .unwrap();
+        record.chat
+    }
 
-        let user = append_turn(
-            &mut chat,
+    fn follow_up(chat: &mut Chat) -> ChatMessage {
+        append_turn(
+            chat,
             &Turn {
                 model: "guest",
                 question: "It's a 2021.",
@@ -141,19 +137,46 @@ mod tests {
                 at: 1_792_809_964,
             },
         )
-        .unwrap();
+        .unwrap()
+    }
 
-        assert_eq!(user["parentId"], "reply-1");
+    #[test]
+    fn a_follow_up_hangs_under_the_last_message_and_becomes_current() {
+        let mut chat = chat_after_one_turn();
+
+        let user = follow_up(&mut chat);
+
+        let messages = &chat.history.messages;
+        assert_eq!(user.parent_id.as_deref(), Some("reply-1"));
+        assert_eq!(messages["reply-1"].children_ids, ["user-2"]);
+        assert_eq!(messages["user-2"].children_ids, ["reply-2"]);
+        assert_eq!(messages["reply-2"].parent_id.as_deref(), Some("user-2"));
+        assert_eq!(chat.history.current_id.as_deref(), Some("reply-2"));
+    }
+
+    // Open WebUI keeps more on a chat than the tree; a chat written back keeps all of it.
+    #[test]
+    fn fields_open_webui_keeps_survive_a_follow_up() {
+        let mut record: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/chat_after_one_turn.json"
+        ))
+        .unwrap();
+        record["chat"]["params"] = json!({"temperature": 0.2});
+        record["chat"]["history"]["messages"]["reply-1"]["usage"] = json!({"total_tokens": 40531});
+        let mut chat: Chat = serde_json::from_value(record["chat"].clone()).unwrap();
+
+        follow_up(&mut chat);
+
+        let written = serde_json::to_value(&chat).unwrap();
+        assert_eq!(written["params"], json!({"temperature": 0.2}));
         assert_eq!(
-            chat["history"]["messages"]["reply-1"]["childrenIds"],
-            json!(["user-2"])
+            written["history"]["messages"]["reply-1"]["usage"],
+            json!({"total_tokens": 40531})
         );
         assert_eq!(
-            chat["history"]["messages"]["user-2"]["childrenIds"],
-            json!(["reply-2"])
+            written["history"]["messages"]["reply-1"]["content"],
+            record["chat"]["history"]["messages"]["reply-1"]["content"]
         );
-        assert_eq!(chat["history"]["messages"]["reply-2"]["parentId"], "user-2");
-        assert_eq!(chat["history"]["currentId"], "reply-2");
     }
 
     #[test]
@@ -164,16 +187,13 @@ mod tests {
         ];
 
         let mut chat = new_chat("chatwoot:7", &seed, 1_792_810_000);
-        let messages = chat["history"]["messages"].as_object().unwrap().clone();
-        let second = messages
-            .values()
-            .find(|m| m["role"] == "assistant")
-            .unwrap();
-        let first = messages.values().find(|m| m["role"] == "user").unwrap();
+        let messages = chat.history.messages.clone();
+        let second = messages.values().find(|m| m.role == "assistant").unwrap();
+        let first = messages.values().find(|m| m.role == "user").unwrap();
 
-        assert_eq!(second["parentId"], first["id"]);
-        assert_eq!(first["childrenIds"], json!([second["id"]]));
-        assert_eq!(chat["history"]["currentId"], second["id"]);
+        assert_eq!(second.parent_id.as_ref(), Some(&first.id));
+        assert_eq!(first.children_ids, std::slice::from_ref(&second.id));
+        assert_eq!(chat.history.current_id.as_ref(), Some(&second.id));
 
         append_turn(
             &mut chat,
@@ -186,6 +206,9 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(chat["history"]["messages"]["u"]["parentId"], second["id"]);
+        assert_eq!(
+            chat.history.messages["u"].parent_id.as_ref(),
+            Some(&second.id)
+        );
     }
 }

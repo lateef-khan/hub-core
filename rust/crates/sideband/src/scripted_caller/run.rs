@@ -1,14 +1,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::json;
+use secrecy::ExposeSecret;
 use tokio::sync::mpsc;
 
 use super::play::{play_script, stream_audio};
 use super::{CallerOptions, DirectLeg};
 use crate::app::App;
 use crate::assistant::Assistant;
-use crate::live::{LiveEvent, connect};
+use crate::live::{ClientEvent, LiveEvent, SessionConfig, connect};
 
 const LIVE_SESSIONS: &str = "wss://api.openai.com/v1/live/sessions";
 
@@ -19,15 +19,12 @@ pub async fn run_scripted_call<A: Assistant>(
     script: Vec<String>,
     options: &CallerOptions,
 ) -> Result<(), String> {
-    let mut connection = connect(LIVE_SESSIONS, &options.openai_key)
+    let mut connection = connect(LIVE_SESSIONS, options.openai_key.expose_secret())
         .await
         .map_err(|error| error.to_string())?;
-    connection.outbox.send(json!({ "type": "session.start", "session": {
-        "model": "gpt-live-1",
-        "instructions": options.instructions,
-        "audio": { "format": { "type": "audio/pcm", "rate": 24000 }, "output": { "voice": "marin" } },
-        "delegation": { "type": "client" },
-    }}));
+    connection.outbox.send(&ClientEvent::SessionStart {
+        session: SessionConfig::direct(options.instructions.clone()),
+    });
 
     tokio::time::timeout(Duration::from_secs(30), async {
         while let Some(event) = connection.events.recv().await {

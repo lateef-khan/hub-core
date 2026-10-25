@@ -289,8 +289,16 @@ impl<'a> MakeWriter<'a> for Logs {
 pub const DANAS_LINE: &str = "d3d10a08-2269-4872-a904-261c68494270";
 
 /// The recorded ring on Dana's line from +1 201-555-0123.
-pub fn ringing_call() -> goto::models::Call {
-    goto::models::Call::read(&serde_json::from_str(&fixture("call_ringing")).unwrap()).unwrap()
+pub fn ringing_call() -> calls::call::Call {
+    match serde_json::from_str::<goto::models::Notification>(&fixture("call_ringing"))
+        .unwrap()
+        .content
+    {
+        goto::models::NotificationContent::CallState(event) => {
+            calls::call::utils::call_from_event::call_from_event(&event)
+        }
+        other => panic!("expected a call-state event, got {other:?}"),
+    }
 }
 
 /// GoTo's recorded users and their sign-in emails, which give Dana's line her email.

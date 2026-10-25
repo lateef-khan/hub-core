@@ -1,12 +1,14 @@
+mod utils;
+
 use std::sync::Arc;
 
-use goto::models::Call;
-use goto::report_event_call_id;
-use serde_json::Value;
+use goto::models::{Notification, NotificationContent};
 
+use crate::call::utils::call_from_event::call_from_event;
 use crate::call_log::CallLogQueue;
 use crate::event_queue::EventQueue;
 use crate::ring_alert::{CallAnswered, RingAlert};
+use utils::report_call_id::report_call_id;
 
 /// Takes each call event off the [`EventQueue`], logs which call it is about, and hands a call
 /// with staff lines in it to the ring alert and to the answered handler, and a call-report
@@ -43,8 +45,8 @@ impl EventReader {
         }
     }
 
-    pub async fn read(&self, event: &Value) {
-        if let Some(call_id) = report_event_call_id(event) {
+    pub async fn read(&self, event: &Notification) {
+        if let Some(call_id) = report_call_id(event) {
             tracing::info!("GoTo report event for call {call_id}.");
             if let Some(call_log) = &self.call_log {
                 call_log.add_live(call_id.to_owned());
@@ -52,7 +54,10 @@ impl EventReader {
             return;
         }
 
-        let call = Call::read(event);
+        let call = match &event.content {
+            NotificationContent::CallState(event) => Some(call_from_event(event)),
+            _ => None,
+        };
         // An event also carries phone numbers and names. Only kinds and ids go in the log.
         tracing::info!(
             "GoTo call event {} for call {} with {} staff lines.",

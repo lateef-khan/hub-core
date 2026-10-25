@@ -1,7 +1,7 @@
 use secrecy::{ExposeSecret, SecretString};
 use std::time::Duration;
 
-use reqwest::header::HeaderValue;
+use reqwest::header::{CONTENT_TYPE, HeaderValue};
 use reqwest::{Method, header::HeaderName};
 use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
@@ -194,9 +194,9 @@ impl ChatwootClient {
             &self.writes
         };
         let mut request = client.request(method, url).header(TOKEN_HEADER, value);
-        let body = serde_json::to_value(body)?;
-        if !body.is_null() {
-            request = request.json(&body);
+        let body = serde_json::to_vec(body)?;
+        if body != b"null" {
+            request = request.header(CONTENT_TYPE, "application/json").body(body);
         }
 
         let response = request.send().await?;

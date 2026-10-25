@@ -3,6 +3,7 @@
 mod utils;
 mod webhook_conversation;
 mod webhook_event;
+mod webhook_message;
 
 use std::sync::Arc;
 
@@ -18,6 +19,7 @@ use crate::tools;
 pub(crate) use utils::seen_messages::SeenMessages;
 pub use webhook_conversation::WebhookConversation;
 pub use webhook_event::WebhookEvent;
+pub use webhook_message::WebhookMessage;
 
 /// `POST /chatwoot` for Chatwoot's agent bot, `POST /tool` for the Open WebUI tool.
 pub fn router<A: Assistant>(app: Arc<App<A>>) -> Router {

@@ -1,10 +1,24 @@
+use std::collections::BTreeMap;
+
 use reqwest::Method;
-use serde_json::{Map, Value, json};
+use serde::Serialize;
 use url::Url;
 
 use crate::client::Auth;
-use crate::models::{AccountRole, AccountUser, NewUser, SsoLink, User, UserToken};
+use crate::models::{AccountRole, AccountUser, AttributeValue, NewUser, SsoLink, User, UserToken};
 use crate::{ChatwootClient, Error};
+
+#[derive(Serialize)]
+struct CustomAttributes<'a> {
+    custom_attributes: &'a BTreeMap<String, AttributeValue>,
+}
+
+#[derive(Serialize)]
+struct Membership {
+    user_id: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    role: Option<AccountRole>,
+}
 
 /// Chatwoot's Platform API: users, their place in the account, and sign-in links. Every call
 /// but [`Platform::find_user_by_email`] needs the client to have a platform token.
@@ -51,7 +65,7 @@ impl<'a> Platform<'a> {
     pub async fn update_user_custom_attributes(
         &self,
         user_id: u64,
-        attributes: Map<String, Value>,
+        attributes: BTreeMap<String, AttributeValue>,
     ) -> Result<User, Error> {
         let url = self.client.platform_url(&format!("users/{user_id}"));
         self.client
@@ -59,7 +73,9 @@ impl<'a> Platform<'a> {
                 Method::PATCH,
                 url,
                 Auth::Platform,
-                &json!({ "custom_attributes": attributes }),
+                &CustomAttributes {
+                    custom_attributes: &attributes,
+                },
             )
             .await
     }
@@ -75,7 +91,10 @@ impl<'a> Platform<'a> {
                 Method::POST,
                 self.account_users_url(),
                 Auth::Platform,
-                &json!({ "user_id": user_id, "role": role }),
+                &Membership {
+                    user_id,
+                    role: Some(role),
+                },
             )
             .await
     }
@@ -86,7 +105,10 @@ impl<'a> Platform<'a> {
                 Method::DELETE,
                 self.account_users_url(),
                 Auth::Platform,
-                &json!({ "user_id": user_id }),
+                &Membership {
+                    user_id,
+                    role: None,
+                },
             )
             .await
     }

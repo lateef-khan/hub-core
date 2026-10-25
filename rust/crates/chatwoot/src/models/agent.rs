@@ -1,10 +1,11 @@
-use serde::Deserialize;
-use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 
-use super::AccountRole;
+use serde::Deserialize;
+
+use super::{AccountRole, AttributeValue};
 
 /// A member of the account, as the account lists them.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Agent {
     pub id: u64,
     pub name: Option<String>,
@@ -12,5 +13,5 @@ pub struct Agent {
     pub email: Option<String>,
     pub role: Option<AccountRole>,
     /// Set through the Platform API; Chatwoot leaves it out when there are none.
-    pub custom_attributes: Option<Map<String, Value>>,
+    pub custom_attributes: Option<BTreeMap<String, AttributeValue>>,
 }

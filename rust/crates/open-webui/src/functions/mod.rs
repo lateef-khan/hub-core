@@ -1,8 +1,7 @@
 mod utils;
 
 use reqwest::Method;
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
 
 use crate::models::AccessGrant;
 use crate::{Error, OpenWebUiClient};
@@ -39,6 +38,28 @@ struct SavedTool {
     #[serde(default)]
     access_grants: Vec<AccessGrant>,
 }
+
+/// The body of a tool or function create or update.
+#[derive(Serialize)]
+struct Form<'a> {
+    id: &'a str,
+    name: String,
+    content: &'a str,
+    meta: FormMeta,
+    /// Sent for a tool whose grants are known; a filter has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    access_grants: Option<Vec<AccessGrant>>,
+}
+
+#[derive(Serialize)]
+struct FormMeta {
+    description: String,
+    manifest: Manifest,
+}
+
+/// Open WebUI fills the manifest from the code; an empty object is what it takes.
+#[derive(Serialize)]
+struct Manifest {}
 
 impl<'a> Functions<'a> {
     pub(crate) fn new(client: &'a OpenWebUiClient) -> Self {
@@ -83,12 +104,14 @@ impl<'a> Functions<'a> {
         } else {
             &["api", "v1", "functions", "create"]
         };
-        let saved: Value = self
+        let flags: Flags = self
             .client
-            .send(Method::POST, self.client.url(route), &form(id, python))
+            .send(
+                Method::POST,
+                self.client.url(route),
+                &form(id, python, None),
+            )
             .await?;
-
-        let flags: Flags = serde_json::from_value(saved)?;
         if !flags.is_active {
             self.toggle(id, "toggle").await?;
         }
@@ -117,10 +140,7 @@ impl<'a> Functions<'a> {
         {
             return Ok(());
         }
-        let mut body = form(id, python);
-        if let Some(grants) = grants {
-            body["access_grants"] = json!(grants);
-        }
+        let body = form(id, python, grants);
         let route: &[&str] = if existing.is_some() {
             &["api", "v1", "tools", "id", id, "update"]
         } else {
@@ -144,13 +164,16 @@ impl<'a> Functions<'a> {
     }
 }
 
-/// The body of a tool or function create or update.
-fn form(id: &str, python: &str) -> Value {
+fn form<'a>(id: &'a str, python: &'a str, access_grants: Option<Vec<AccessGrant>>) -> Form<'a> {
     let front = frontmatter::parse(python);
-    json!({
-        "id": id,
-        "name": front.title.unwrap_or_else(|| id.to_owned()),
-        "content": python,
-        "meta": { "description": front.description.unwrap_or_default(), "manifest": {} },
-    })
+    Form {
+        id,
+        name: front.title.unwrap_or_else(|| id.to_owned()),
+        content: python,
+        meta: FormMeta {
+            description: front.description.unwrap_or_default(),
+            manifest: Manifest {},
+        },
+        access_grants,
+    }
 }

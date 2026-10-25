@@ -1,5 +1,6 @@
-use chatwoot::models::Agent;
-use serde_json::{Map, Value};
+use std::collections::BTreeMap;
+
+use chatwoot::models::{Agent, AttributeValue};
 
 /// What the program writes on a Chatwoot user it linked, in the user's custom attributes. The
 /// sweep and the start-up pass only touch users that carry it, so people the program did not
@@ -22,28 +23,35 @@ impl Marker {
         let attributes = agent.custom_attributes.as_ref()?;
         Some(Self {
             erp_user: attributes.get(ERP_USER)?.as_str()?.to_owned(),
-            ready: attributes.get(READY).and_then(Value::as_bool) == Some(true),
+            ready: attributes.get(READY).and_then(AttributeValue::as_bool) == Some(true),
         })
     }
 
     /// The custom attributes to save: `existing` with the marker set. Chatwoot replaces the
     /// whole map, so the user's other attributes have to go back.
-    pub fn apply(&self, existing: Option<&Map<String, Value>>) -> Map<String, Value> {
+    pub fn apply(
+        &self,
+        existing: Option<&BTreeMap<String, AttributeValue>>,
+    ) -> BTreeMap<String, AttributeValue> {
         let mut attributes = existing.cloned().unwrap_or_default();
-        attributes.insert(ERP_USER.into(), Value::String(self.erp_user.clone()));
-        attributes.insert(READY.into(), Value::Bool(self.ready));
+        attributes.insert(ERP_USER.into(), self.erp_user.clone().into());
+        attributes.insert(READY.into(), self.ready.into());
         attributes
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
 
     fn agent(attributes: Value) -> Agent {
         serde_json::from_value(json!({ "id": 5, "custom_attributes": attributes })).unwrap()
+    }
+
+    fn attributes(value: Value) -> BTreeMap<String, AttributeValue> {
+        serde_json::from_value(value).unwrap()
     }
 
     #[test]
@@ -73,17 +81,19 @@ mod tests {
 
     #[test]
     fn applying_keeps_the_users_other_attributes() {
-        let existing = json!({ "team": "sales", "hub_desk_ready": false });
+        let existing = attributes(json!({ "team": "sales", "hub_desk_ready": false }));
         let marker = Marker {
             erp_user: "pat@example.test".into(),
             ready: true,
         };
 
-        let saved = marker.apply(existing.as_object());
+        let saved = marker.apply(Some(&existing));
 
         assert_eq!(
-            Value::Object(saved),
-            json!({ "team": "sales", "hub_erp_user": "pat@example.test", "hub_desk_ready": true })
+            saved,
+            attributes(
+                json!({ "team": "sales", "hub_erp_user": "pat@example.test", "hub_desk_ready": true })
+            )
         );
     }
 }

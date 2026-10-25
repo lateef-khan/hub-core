@@ -1,5 +1,4 @@
 use serde::Deserialize;
-use serde_json::{Map, Value};
 
 use super::{MessageSender, MessageType};
 
@@ -11,7 +10,6 @@ pub struct Message {
     #[serde(default)]
     pub private: bool,
     pub source_id: Option<String>,
-    pub content_attributes: Option<Map<String, Value>>,
     pub conversation_id: u64,
     pub inbox_id: Option<u64>,
     /// Unix seconds.

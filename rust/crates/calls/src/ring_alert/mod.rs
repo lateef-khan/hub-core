@@ -7,12 +7,12 @@ mod utils;
 use std::time::Duration;
 
 use chatwoot::models::Conversation;
-use goto::models::{Call, CallLine};
 use std::sync::Arc;
 
 pub use call_answered::CallAnswered;
 
 use crate::Error;
+use crate::call::{Call, CallLine};
 use crate::phone_desk::PhoneDesk;
 use crate::seen::Seen;
 use crate::staff::{Staff, StaffMember};

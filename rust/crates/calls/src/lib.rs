@@ -3,6 +3,7 @@
 //! for a person is on the phone, gives the conversation to whoever answers, and keeps GoTo's
 //! webhook channel alive.
 
+pub mod call;
 pub mod call_log;
 pub mod channel;
 mod clock;

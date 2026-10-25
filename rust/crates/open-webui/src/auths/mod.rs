@@ -1,7 +1,6 @@
 use reqwest::Method;
 use secrecy::{ExposeSecret, SecretString};
-use serde::Deserialize;
-use serde_json::json;
+use serde::{Deserialize, Serialize};
 
 use crate::models::User;
 use crate::users::random_password;
@@ -11,6 +10,12 @@ use crate::{Error, OpenWebUiClient};
 #[derive(Debug, Clone, Copy)]
 pub struct Auths<'a> {
     client: &'a OpenWebUiClient,
+}
+
+#[derive(Serialize)]
+struct SignIn<'a> {
+    email: &'a str,
+    password: &'a str,
 }
 
 #[derive(Deserialize)]
@@ -47,7 +52,10 @@ impl<'a> Auths<'a> {
             .send(
                 Method::POST,
                 url,
-                &json!({ "email": user.email, "password": password.expose_secret() }),
+                &SignIn {
+                    email: &user.email,
+                    password: password.expose_secret(),
+                },
             )
             .await?;
 

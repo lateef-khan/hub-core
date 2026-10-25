@@ -1,0 +1,33 @@
+use serde::Deserialize;
+
+use crate::models::LineOwner;
+
+/// One user of `GET users/v1/users`, with the lines they own.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct AccountUser {
+    user_key: Option<String>,
+    #[serde(default)]
+    lines: Vec<UserLine>,
+}
+
+#[derive(Deserialize)]
+struct UserLine {
+    id: Option<String>,
+    /// The extension.
+    number: Option<String>,
+}
+
+impl AccountUser {
+    /// Each of the user's lines that has an id; none when the user has no key.
+    pub(super) fn line_owners(self) -> impl Iterator<Item = LineOwner> {
+        let user_key = self.user_key;
+        self.lines.into_iter().filter_map(move |line| {
+            Some(LineOwner {
+                line_id: line.id?,
+                extension: line.number.unwrap_or_default(),
+                user_key: user_key.clone()?,
+            })
+        })
+    }
+}

@@ -1,13 +1,50 @@
+use std::collections::BTreeMap;
+
 use reqwest::Method;
-use serde_json::{Map, Value, json};
+use serde::Serialize;
 
 use crate::client::Auth;
 use crate::models::{
-    Conversation, ConversationStatus, FilterCondition, Message, NewConversation,
+    AttributeValue, Conversation, ConversationStatus, FilterCondition, Message, NewConversation,
     ToggleStatusResponse,
 };
 use crate::payload::Payload;
 use crate::{ChatwootClient, Error};
+
+#[derive(Serialize)]
+struct Filter<'a> {
+    payload: &'a [FilterCondition],
+}
+
+#[derive(Serialize)]
+struct TeamAssignment {
+    team_id: u64,
+}
+
+#[derive(Serialize)]
+struct AgentAssignment {
+    assignee_id: u64,
+}
+
+#[derive(Serialize)]
+struct StatusChange {
+    status: ConversationStatus,
+}
+
+#[derive(Serialize)]
+struct TypingStatus {
+    typing_status: &'static str,
+}
+
+#[derive(Serialize)]
+struct CustomAttributes<'a> {
+    custom_attributes: &'a BTreeMap<String, AttributeValue>,
+}
+
+#[derive(Serialize)]
+struct Labels<'a> {
+    labels: &'a [String],
+}
 
 /// Conversations.
 #[derive(Debug, Clone, Copy)]
@@ -56,7 +93,9 @@ impl<'a> Conversations<'a> {
                 Method::POST,
                 url,
                 Auth::User,
-                &json!({ "payload": conditions }),
+                &Filter {
+                    payload: conditions,
+                },
             )
             .await?;
         Ok(found.payload)
@@ -68,7 +107,7 @@ impl<'a> Conversations<'a> {
                 Method::POST,
                 self.route(id, "assignments"),
                 Auth::User,
-                &json!({ "team_id": team_id }),
+                &TeamAssignment { team_id },
             )
             .await
     }
@@ -79,7 +118,9 @@ impl<'a> Conversations<'a> {
                 Method::POST,
                 self.route(id, "assignments"),
                 Auth::User,
-                &json!({ "assignee_id": user_id }),
+                &AgentAssignment {
+                    assignee_id: user_id,
+                },
             )
             .await
     }
@@ -96,7 +137,7 @@ impl<'a> Conversations<'a> {
                 Method::POST,
                 self.route(id, "toggle_status"),
                 Auth::User,
-                &json!({ "status": status }),
+                &StatusChange { status },
             )
             .await?;
         Ok(toggled.payload)
@@ -110,7 +151,9 @@ impl<'a> Conversations<'a> {
                 Method::POST,
                 self.route(id, "toggle_typing_status"),
                 Auth::User,
-                &json!({ "typing_status": status }),
+                &TypingStatus {
+                    typing_status: status,
+                },
             )
             .await
     }
@@ -118,14 +161,16 @@ impl<'a> Conversations<'a> {
     pub async fn update_custom_attributes(
         &self,
         id: u64,
-        attributes: Map<String, Value>,
+        attributes: BTreeMap<String, AttributeValue>,
     ) -> Result<(), Error> {
         self.client
             .send_unit(
                 Method::POST,
                 self.route(id, "custom_attributes"),
                 Auth::User,
-                &json!({ "custom_attributes": attributes }),
+                &CustomAttributes {
+                    custom_attributes: &attributes,
+                },
             )
             .await
     }
@@ -146,7 +191,7 @@ impl<'a> Conversations<'a> {
                 Method::POST,
                 self.route(id, "labels"),
                 Auth::User,
-                &json!({ "labels": labels }),
+                &Labels { labels },
             )
             .await?;
         Ok(saved.payload)

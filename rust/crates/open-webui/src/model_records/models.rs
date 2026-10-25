@@ -1,7 +1,7 @@
 use reqwest::Method;
 use serde::Deserialize;
-use serde_json::Value;
 
+use super::ModelRecord;
 use super::utils::body::model_body;
 use super::utils::current::is_current;
 use crate::models::{ModelInfo, ModelSpec};
@@ -35,7 +35,7 @@ impl<'a> Models<'a> {
     pub async fn upsert(&self, spec: &ModelSpec) -> Result<(), Error> {
         let mut url = self.client.url(&["api", "v1", "models", "model"]);
         url.query_pairs_mut().append_pair("id", &spec.id);
-        let existing: Option<Value> = self.client.get_optional(url).await?;
+        let existing: Option<ModelRecord> = self.client.get_optional(url).await?;
         if existing
             .as_ref()
             .is_some_and(|saved| is_current(saved, spec))

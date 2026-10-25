@@ -1,8 +1,14 @@
 use reqwest::Method;
-use serde_json::json;
+use serde::Serialize;
 
 use crate::models::Group;
 use crate::{Error, OpenWebUiClient};
+
+#[derive(Serialize)]
+struct NewGroup<'a> {
+    name: &'a str,
+    description: &'a str,
+}
 
 /// User groups.
 #[derive(Debug, Clone, Copy)]
@@ -36,7 +42,10 @@ impl<'a> Groups<'a> {
             .send(
                 Method::POST,
                 url,
-                &json!({ "name": name, "description": "" }),
+                &NewGroup {
+                    name,
+                    description: "",
+                },
             )
             .await
     }

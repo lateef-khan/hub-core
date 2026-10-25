@@ -1,4 +1,4 @@
-use goto::models::{Call, CallLine};
+use crate::call::{Call, CallLine};
 
 /// The lines to tell about a call. Inbound, the ones ringing. Outbound, every staff line: the
 /// caller's own line never rings, it goes straight to answered.
@@ -11,7 +11,7 @@ pub fn lines_to_tell(call: &Call) -> Vec<&CallLine> {
 
 #[cfg(test)]
 mod tests {
-    use goto::models::{Call, CallLine};
+    use crate::call::{Call, CallLine};
 
     use super::lines_to_tell;
 
