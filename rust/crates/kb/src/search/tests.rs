@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex};
 
+use qdrant_client::Payload;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -59,7 +60,7 @@ fn card_hit(card_id: &str, body: &str, extra: serde_json::Value) -> Hit {
         .extend(extra.as_object().unwrap().clone());
     Hit {
         id: card_id.into(),
-        payload,
+        payload: Payload::try_from(payload).unwrap().into(),
     }
 }
 

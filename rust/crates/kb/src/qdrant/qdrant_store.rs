@@ -3,8 +3,8 @@ use std::sync::Arc;
 use async_openai::Client;
 use async_openai::config::OpenAIConfig;
 use async_openai::types::embeddings::CreateEmbeddingRequestArgs;
+use qdrant_client::Qdrant;
 use qdrant_client::qdrant::{GetPointsBuilder, PointId};
-use qdrant_client::{Payload, Qdrant};
 use secrecy::ExposeSecret;
 use uuid::Uuid;
 
@@ -79,7 +79,7 @@ impl Store for QdrantStore {
             .into_iter()
             .map(|point| Hit {
                 id: point_id(point.id),
-                payload: Payload::from(point.payload).into(),
+                payload: point.payload,
             })
             .collect())
     }
@@ -98,7 +98,7 @@ impl Store for QdrantStore {
             .into_iter()
             .map(|point| Hit {
                 id: point_id(point.id),
-                payload: Payload::from(point.payload).into(),
+                payload: point.payload,
             })
             .collect())
     }
