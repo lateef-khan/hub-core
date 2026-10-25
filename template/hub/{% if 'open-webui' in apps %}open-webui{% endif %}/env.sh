@@ -7,6 +7,10 @@
 #   - every other key that the company's agents.yaml names, for the headers of its MCP servers.
 # Empty values are left out, so an unset secret stays unset in the container.
 #
+# It also writes .brand.secrets.env next to it (git-ignored by the company's .*.secrets.env rule),
+# which holds the sign-in button and app name of Open WebUI when brand/brand.env has BRAND_NAME. A
+# brand without a name leaves the file empty, so Open WebUI keeps its own "Continue with SSO".
+#
 #   hub/open-webui/env.sh <dev|prod> <output file> <agents.yaml>
 set -euo pipefail
 
@@ -59,4 +63,24 @@ if [ -f "$agents" ]; then
             printf '%s\n' "$line" >> "$out"
         fi
     done
+fi
+
+# Open WebUI's own names come from the brand. They go in a file of their own, because compose can
+# pass a variable only whole or not at all: an empty OAUTH_PROVIDER_NAME would blank the button
+# instead of leaving Open WebUI's default.
+brand_out="$(dirname "$out")/.brand.secrets.env"
+brand_name="$("$here/../brand/value.sh" BRAND_NAME 2>/dev/null || true)"
+: > "$brand_out"
+if [ -n "$brand_name" ]; then
+    # Compose reads env files itself: a single-quoted value is taken as it is, and one with a
+    # single quote in it is double-quoted with \, " and $ escaped.
+    if [[ "$brand_name" == *"'"* ]]; then
+        quoted="${brand_name//\\/\\\\}"
+        quoted="${quoted//\"/\\\"}"
+        quoted="${quoted//\$/\\\$}"
+        quoted="\"$quoted\""
+    else
+        quoted="'$brand_name'"
+    fi
+    printf 'OAUTH_PROVIDER_NAME=%s\nWEBUI_NAME=%s\n' "$quoted" "$quoted" >> "$brand_out"
 fi

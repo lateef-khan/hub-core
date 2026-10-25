@@ -27,6 +27,10 @@ x-program: &program
 services:
   open-webui:
     image: ghcr.io/open-webui/open-webui:v0.12.3-slim
+    # The sign-in button and the app name, when the brand has a name (env.sh). Without one the file is
+    # empty and Open WebUI keeps its own.
+    env_file:
+      - .brand.secrets.env
     environment:
       <<: *otel
       # Signs everyone's session. From the secrets file only, never from the data volume: left to

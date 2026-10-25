@@ -165,6 +165,21 @@ hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT https://otel.example.test/otlp
 [ "$(just open-webui _otel)" = "true https://otel.example.test/otlp/v1/traces https://otel.example.test/otlp/v1/metrics https://otel.example.test/otlp" ] \
     || fail "the Open WebUI telemetry settings: $(just open-webui _otel)"
 hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT ""
+# The sign-in button and app name follow the brand; without a brand name Open WebUI keeps its own.
+printf '\n_brand:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
+    "'[.services.\"open-webui\".environment.OAUTH_PROVIDER_NAME // \"unset\", .services.\"open-webui\".environment.WEBUI_NAME // \"unset\"] | join(\"|\")'" >> open-webui/justfile
+[ "$(just open-webui _brand)" = "Acme|Acme" ] || fail "the Open WebUI brand names: $(just open-webui _brand)"
+cp brand/brand.env "$work/brand.env"
+sed -i "s|^BRAND_NAME=.*|BRAND_NAME=Joe's #1 \$HOME|" brand/brand.env
+# `compose config` shows a literal $ as $$, so this is the name with a literal $HOME in it.
+[ "$(just open-webui _brand)" = "Joe's #1 \$\$HOME|Joe's #1 \$\$HOME" ] || fail "a tricky brand name: $(just open-webui _brand)"
+sed -i 's|^BRAND_NAME=.*|BRAND_NAME=|' brand/brand.env
+[ "$(just open-webui _brand)" = "unset|unset" ] || fail "an empty brand name must leave both unset: $(just open-webui _brand)"
+sed -i '/^BRAND_NAME=/d' brand/brand.env
+[ "$(just open-webui _brand)" = "unset|unset" ] || fail "a missing brand name must leave both unset: $(just open-webui _brand)"
+rm brand/brand.env
+[ "$(just open-webui _brand)" = "unset|unset" ] || fail "a missing brand.env must leave both unset: $(just open-webui _brand)"
+cp "$work/brand.env" brand/brand.env
 # A signed-in session must survive a container replace: compose refuses to start without a fixed key.
 hub/secrets/set.sh prod OPENWEBUI_WEBUI_SECRET_KEY ""
 if just open-webui _compose-check 2>/dev/null; then fail "compose started Open WebUI without WEBUI_SECRET_KEY"; fi
