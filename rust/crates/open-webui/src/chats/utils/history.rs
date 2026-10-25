@@ -179,6 +179,35 @@ mod tests {
         );
     }
 
+    // A null where a text or list belongs, or an odd id in a list, must not stop the chat from
+    // loading: the old reader took such a chat.
+    #[test]
+    fn a_chat_with_null_fields_loads_and_takes_a_follow_up() {
+        let mut record: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/chat_after_one_turn.json"
+        ))
+        .unwrap();
+        let chat = &mut record["chat"];
+        chat["models"] = Value::Null;
+        chat["history"]["messages"]["reply-1"]["content"] = Value::Null;
+        chat["history"]["messages"]["user-1"]["models"] = json!(["guest", null]);
+        chat["history"]["messages"]["user-1"]["childrenIds"] = json!(["reply-1", 7]);
+        chat["history"]["messages"]["reply-1"]["childrenIds"] = Value::Null;
+        let mut chat: Chat = serde_json::from_value(record["chat"].clone()).unwrap();
+
+        let messages = &chat.history.messages;
+        assert_eq!(messages["reply-1"].content, "");
+        assert_eq!(
+            messages["user-1"].models.as_deref(),
+            Some(&["guest".to_owned()][..])
+        );
+        assert_eq!(messages["user-1"].children_ids, ["reply-1"]);
+
+        follow_up(&mut chat);
+        assert_eq!(chat.history.messages["reply-1"].children_ids, ["user-2"]);
+        assert_eq!(chat.models, ["guest"]);
+    }
+
     #[test]
     fn a_seeded_chat_is_a_chain_ending_at_the_last_seed_message() {
         let seed = [

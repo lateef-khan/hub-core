@@ -107,6 +107,85 @@ mod tests {
         );
     }
 
+    /// The recorded `done: true` event of the X100 console answer.
+    fn recorded_done() -> Value {
+        let log: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/socket_x100_console.json"
+        ))
+        .unwrap();
+        log[1].clone()
+    }
+
+    fn done_answer(event_value: Value) -> Option<String> {
+        match parse(event(event_value), "MESSAGE_ID") {
+            ChatEvent::Done(done) => super::super::answer_text::answer_text(&done),
+            other => panic!("the done event read as {other:?}"),
+        }
+    }
+
+    const RECORDED_ANSWER: &str =
+        "Yes. The 2021 X100 console is part P000123 and costs $100; it\u{2019}s in stock.";
+
+    // One part Open WebUI sends in an odd shape must not hide `done: true`: the old reader still
+    // ended the wait then, and so must this one.
+    #[test]
+    fn a_done_event_with_an_odd_part_still_ends_the_wait() {
+        let odd_parts: [fn(&mut Value); 6] = [
+            |data| {
+                data["output"][0].as_object_mut().unwrap().remove("type");
+            },
+            |data| data["output"][4]["content"] = Value::Null,
+            |data| {
+                data["output"][4]["content"][0]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("type");
+            },
+            |data| data["output"][4]["content"][0]["text"] = Value::Null,
+            |data| data["output"][1]["output"] = Value::Null,
+            |data| data["output"] = Value::Null,
+        ];
+        for make_odd in odd_parts {
+            let mut done = recorded_done();
+            make_odd(&mut done["data"]["data"]);
+            assert_eq!(done_answer(done).as_deref(), Some(RECORDED_ANSWER));
+        }
+    }
+
+    #[test]
+    fn an_output_item_with_no_type_is_skipped_and_the_rest_is_read() {
+        let mut done = recorded_done();
+        done["data"]["data"]["output"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("type");
+
+        let ChatEvent::Done(read) = parse(event(done), "MESSAGE_ID") else {
+            panic!("the done event was not read");
+        };
+        let tools: Vec<_> = read
+            .output()
+            .iter()
+            .filter_map(|item| match item {
+                OutputItem::FunctionCall { name, .. } => name.as_deref(),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(tools, ["dab_search_parts"]);
+    }
+
+    #[test]
+    fn a_null_content_or_error_is_none() {
+        let mut done = recorded_done();
+        done["data"]["data"]["content"] = Value::Null;
+        done["data"]["data"]["error"] = Value::Null;
+
+        let ChatEvent::Done(read) = parse(event(done), "MESSAGE_ID") else {
+            panic!("the done event was not read");
+        };
+        assert_eq!((read.content, read.error), (None, None));
+    }
+
     // Every message of the recorded socket logs reads as an event.
     #[test]
     fn the_recorded_socket_logs_parse() {
