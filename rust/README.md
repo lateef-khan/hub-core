@@ -1,6 +1,6 @@
 # Hub Core Rust
 
-One Cargo workspace for the programs and SDKs that run next to Chatwoot, Open WebUI and the phone
+One Cargo workspace for the program and SDKs that run next to Chatwoot, Open WebUI and the phone
 system. Hub Core is for every company, so nothing here names a company: company values come from
 settings.
 
@@ -8,54 +8,129 @@ settings.
 
 | Crate | What it is |
 |---|---|
-| `hub-settings` (`crates/settings`) | Reads a program's settings from the environment; a missing setting stops the program and names the variable |
+| `hub-agents` | **The program**, the only binary: `hub-agents serve` runs the five features below side by side, `hub-agents setup` makes Open WebUI match the company's `agents.yaml`, and `hub-agents health` asks a running `serve` how it is |
+| `hub-host` (`crates/host`) | What `serve` is built on: starts each feature, restarts a job that fails, keeps the board `/health` reads, and stops on SIGTERM and SIGINT |
+| `hub-settings` (`crates/settings`) | Reads settings from the environment (a blank value counts as not set) and starts the logs, traces and metrics |
 | `chatwoot` | Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API, office hours |
-| `open-webui` | Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions |
+| `open-webui` | Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions, the admin settings |
 | `goto` | GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, call reports |
-| `glue` | Program: answers Chatwoot website visitors with an Open WebUI model, and hands them to staff |
-| `kb` | Program: an MCP server with one tool, `search`, over a company's knowledge cards in Qdrant |
-| `sideband` | Program: serves a GPT-Live phone call, asks an Open WebUI model for every answer, and writes the call into Chatwoot |
-| `calls` | Program: copies each ended GoTo call into Chatwoot's Phone inbox as a private note, tells staff when a caller who asked for a person is on the phone, gives the conversation to whoever answers, and keeps GoTo's webhook channel alive |
-| `desk` | Program: signs staff in to Chatwoot with ERPNext, puts them in the account and the inboxes, turns hand-off alerts on, and takes out those who may no longer use Chatwoot |
-| `setup` | Program: makes Open WebUI match the company's `agents.yaml` (service accounts, groups, models, tool connections, Python tools) |
+| `glue` | Feature: answers Chatwoot website visitors with an Open WebUI model, and hands them to staff |
+| `kb` | Feature: an MCP server with one tool, `search`, over a company's knowledge cards in Qdrant |
+| `sideband` | Feature: serves a GPT-Live phone call, asks an Open WebUI model for every answer, and writes the call into Chatwoot |
+| `calls` | Feature: copies each ended GoTo call into Chatwoot's Phone inbox as a private note, tells staff when a caller who asked for a person is on the phone, gives the conversation to whoever answers, and keeps GoTo's webhook channel alive |
+| `desk` | Feature: signs staff in to Chatwoot with ERPNext, puts them in the account and the inboxes, turns hand-off alerts on, and takes out those who may no longer use Chatwoot |
+| `setup` | The `setup` command: makes Open WebUI match the company's `agents.yaml` (service accounts, groups, models, tool connections, Python tools) and sets the Open WebUI defaults |
+
+A feature is a library crate with one public type (`GlueFeature`, `SidebandFeature`, `KbFeature`,
+`CallsFeature`, `DeskFeature`). Its `start` reads the feature's settings and gives the host what it
+makes: routes, background jobs, and the kinds of Open WebUI chat it leaves behind.
+
+## The one program
+
+`hub-agents serve` is one process with two ports and a few background jobs, the way an ASP.NET app
+has endpoints and hosted services.
+
+| Port | Setting | Who reaches it | Routes |
+|---|---|---|---|
+| 8800, public | `OPENWEBUI_HUB_PUBLIC_PORT` | The Cloudflare tunnel, over the edge network | `POST /sideband/webhook` (OpenAI's incoming call, signed), `OPTIONS` and `POST /calls/goto/webhook/{secret}` (GoTo, the secret is in the path), `GET /desk/open` and `GET /desk/callback` (staff's browsers) |
+| 8801, private | `OPENWEBUI_HUB_PRIVATE_PORT` | The containers on the edge network: Open WebUI, Chatwoot's web and worker | `POST /glue/chatwoot` (the agent bot), `POST /glue/tool`, `POST /sideband/tool`, `/kb/mcp`, `GET /health` |
+
+The routes on 8801 have no password. The tunnel row is a whole host to port 8800, so it can never
+reach a route with no password: the public port does not have one.
+
+One Open WebUI account, `hub`, serves web chat and phone; its API key is `OPENWEBUI_HUB_TOKEN`, which
+`hub-agents setup` writes. One sweep, every ten minutes, deletes the idle chats of both: the titles
+`chatwoot:<conversation>` and `call:<key>` keep them apart, and each running feature gives the sweep
+its rule (the idle time). A phone call's chat is also deleted when the call ends.
+
+Jobs, all run by the host:
+
+| Job | Feature | Runs |
+|---|---|---|
+| `hub.chat-sweep` | the program | for ever, every 10 minutes |
+| `calls.event-reader` | calls | for ever |
+| `calls.call-log`, `calls.catch-up` | calls, only with `OPENWEBUI_CALLS_ENABLED=true` | for ever; the catch-up every `CATCH_UP_EVERY` |
+| `calls.channel-keeper` | calls, only with the public address, secret and nickname | for ever, every 10 minutes |
+| `desk.sweep` | desk | for ever, every `SWEEP_EVERY` minutes |
+
+### When something fails
+
+- A feature whose required setting is missing or blank is **off**; the others run. The log and
+  `/health` name the variable.
+- A feature that cannot start now (the phone's department check could not reach GoTo) is tried again
+  after 1 second, then twice as long each time, up to 5 minutes. Until it starts, its routes answer 503
+  on the private port and 404 on the public one.
+- A job that panics, or returns when it should not, is started again after the same growing wait. A
+  new copy starts only after the old one has ended, so the call log never runs twice. A job that has
+  run for 10 minutes starts its waits again from 1 second.
+- A panic in a request is a `500` for that request; a panic in one answer or one phone call ends only
+  that one.
+- `/health` always answers 200 while the program runs, so one feature that is off does not make the
+  container unhealthy. The body says what each feature and each job is doing and `status` is `ok` or
+  `degraded`.
+- On SIGTERM (what `docker stop` sends) or SIGINT the program stops taking requests and waits up to
+  `OPENWEBUI_HUB_DRAIN_SECONDS` for live calls and answers. Compose gives it `stop_grace_period: 60s`.
+
+What still stops everything: the process is killed (out of memory, an image update, a server reboot,
+a change of any setting, which makes the container again); an abort inside the process (a panic during
+a panic, a stack overflow, a failed memory allocation); a leak in one feature using all the memory; a
+feature that blocks the async worker threads; a port that cannot be bound at start (exit code 1). If
+the `hub` key is removed, web chat and phone both fail, while the rest runs. Do updates outside
+office hours.
+
+Never run two programs with `OPENWEBUI_CALLS_ENABLED=true` (a laptop and the server): set
+`OPENWEBUI_HUB_OFF=calls` on a machine that has the GoTo keys but should not copy calls.
+
+## Settings
+
+A feature's setting is `OPENWEBUI_<FEATURE>_<NAME>`, where the feature is the crate's name (`GLUE`,
+`SIDEBAND`, `KB`, `CALLS`, `DESK`, `SETUP`). What the whole program shares is `OPENWEBUI_HUB_<NAME>`.
+A shared name (`OPENAI_API_KEY`, `CHATWOOT_*`, `GOTO_*`) is read under that name. A blank value counts
+as not set.
+
+| Setting | Meaning |
+|---|---|
+| `OPENWEBUI_HUB_URL` | Open WebUI's address. Web chat and phone are off without it |
+| `OPENWEBUI_HUB_TOKEN` | API key of the `hub` Open WebUI account, written by `setup`. Web chat and phone are off without it |
+| `OPENWEBUI_HUB_PUBLIC_PORT` | The public port, `8800` by default |
+| `OPENWEBUI_HUB_PRIVATE_PORT` | The private port, `8801` by default |
+| `OPENWEBUI_HUB_OFF` | Features to keep off, separated by commas, such as `calls,desk`. `/health` shows them as `disabled`, and they do not make the status `degraded` |
+| `OPENWEBUI_HUB_DRAIN_SECONDS` | How long a stop waits for live calls and answers, `50` by default |
 
 ## glue settings
 
 | Setting | Meaning |
 |---|---|
-| `OPENWEBUI_GLUE_URL` | Open WebUI's address (required) |
-| `OPENWEBUI_GLUE_TOKEN` | API key of the Open WebUI account the program asks as (required) |
 | `OPENWEBUI_GLUE_MODEL` | The Open WebUI model that answers visitors (required) |
 | `OPENWEBUI_GLUE_WEBSITE_INBOX` | The id of the Chatwoot Web chat inbox (required); glue answers only that inbox and ignores the events of every other inbox the agent bot is in |
 | `OPENWEBUI_GLUE_HOURS_INBOX` | The Chatwoot inbox whose working hours are the office hours; without it the office is always open |
 | `OPENWEBUI_GLUE_CHAT_IDLE_MINUTES` | A chat idle for longer than this is deleted by the sweep, `60` by default |
 | `OPENWEBUI_GLUE_ANSWER_WAIT_SECONDS` | How long one answer may take before the visitor gets the "something went wrong" text, `120` by default |
-| `OPENWEBUI_GLUE_PORT` | Port of the web server, `8787` by default |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
 | `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token, to read the history and teams and to change contacts (required) |
 | `CHATWOOT_BOT_TOKEN` | The agent bot's token, to post answers and to hand a chat to staff (required) |
 
-Chatwoot's agent bot posts to `POST /chatwoot`. The Open WebUI tool posts `{ chat_id, name, args }`
-to `POST /tool`. Both are for the private network only.
+glue also needs `OPENWEBUI_HUB_URL` and `OPENWEBUI_HUB_TOKEN`. Chatwoot's agent bot posts to
+`POST /glue/chatwoot` on the private port (the bot's URL is `OPENWEBUI_GLUE_BOT_URL` in the secrets
+file, `http://hub-agents:8801/glue`). The Open WebUI tool posts `{ chat_id, name, args }` to
+`POST /glue/tool`. Both are for the private network only.
 
 ## kb settings
 
 | Setting | Meaning |
 |---|---|
 | `OPENWEBUI_KB_CONFIG` | Path of the YAML file that says where the cards are and how to read them (required) |
-| `OPENWEBUI_KB_PORT` | Port of the MCP server, `8791` by default; the endpoint is `/mcp` |
 | `OPENWEBUI_KB_TOKEN` | When set, a caller must send it as a bearer token |
-| `OPENWEBUI_KB_ALLOWED_HOSTS` | Host names the server answers to, with port, separated by commas, such as `kb:8791`. Only loopback names are answered until it is set |
+| `OPENWEBUI_KB_ALLOWED_HOSTS` | Host names the server answers to, with port, separated by commas, such as `hub-agents:8801`. Only loopback names are answered until it is set |
 | `QDRANT_API_KEY`, `OPENAI_API_KEY` | Shared names; the keys of the card store and of the embeddings (required) |
 
-`qdrant.url` in the YAML file is Qdrant's gRPC address (port 6334), not the REST one.
+`qdrant.url` in the YAML file is Qdrant's gRPC address (port 6334), not the REST one. The endpoint is
+`/kb/mcp` on the private port.
 
 ## sideband settings
 
 | Setting | Meaning |
 |---|---|
-| `OPENWEBUI_SIDEBAND_URL` | Open WebUI's address (required) |
-| `OPENWEBUI_SIDEBAND_TOKEN` | API key of the Open WebUI account the program asks as (required) |
 | `OPENWEBUI_SIDEBAND_MODEL` | The Open WebUI model that answers callers (required) |
 | `OPENWEBUI_SIDEBAND_WEBHOOK_SECRET` | OpenAI's signing secret for the incoming-call webhook, `whsec_...` (required) |
 | `OPENWEBUI_SIDEBAND_PHONE_FILE` | Path of the company's `voice/phone.yaml` (required) |
@@ -63,11 +138,9 @@ to `POST /tool`. Both are for the private network only.
 | `OPENWEBUI_SIDEBAND_GREETING_FILE` | Path of the file that holds what the voice says first (required) |
 | `OPENWEBUI_SIDEBAND_FALLBACK_NUMBER` | The number written to Chatwoot for a caller whose own does not come through, such as `+12015550100` (required) |
 | `OPENWEBUI_SIDEBAND_ANSWER_WAIT_SECONDS` | How long one answer may take before the caller is told it failed, `120` by default |
-| `OPENWEBUI_SIDEBAND_WEBHOOK_PORT` | Port of the incoming-call webhook, `8792` by default; the endpoint is `/webhook` |
-| `OPENWEBUI_SIDEBAND_TOOL_PORT` | Port of the tools the model calls, `8790` by default; the endpoint is `/tool` |
 | `OPENAI_API_KEY` | Shared name; the key that accepts and ends calls (required) |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`, `CHATWOOT_ADMIN_TOKEN` | Shared names; where Chatwoot is, and an administrator's token (required) |
-| `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`, `GOTO_ACCOUNT_KEY` | Shared names; GoTo's keys, needed only when `transfer.mode` is `goto` |
+| `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`, `GOTO_ACCOUNT_KEY` | Shared names; GoTo's keys, needed only when `transfer.mode` is `goto` (the call log reads the token as `GOTO_PERSONAL_ACCESS_TOKEN`) |
 
 `voice/phone.yaml` names the Chatwoot inboxes, who puts a call through to staff, and where:
 
@@ -84,20 +157,21 @@ departments:       # the model picks one by name; operator is where the others g
 call_chat_idle_minutes: 60   # optional
 ```
 
-In mode `goto` the program checks at start that every department's extension exists at GoTo,
-and stops, naming the department, when one does not: GoTo answers a transfer to a missing
-extension with success, and the caller is lost. Nobody is put through while the office is
-closed.
+In mode `goto` the feature checks at start that every department's extension exists at GoTo,
+and does not start, naming the department, when one does not: GoTo answers a transfer to a missing
+extension with success, and the caller is lost. It is tried again, as any start that fails, while
+the other features run. Nobody is put through while the office is closed. sideband also needs
+`OPENWEBUI_HUB_URL` and `OPENWEBUI_HUB_TOKEN`.
 
 `test-caller` is a dev tool, not part of the image: a scripted caller that opens a direct
 GPT-Live session and plays recorded lines (`tests/audio/*.pcm`, PCM16 at 24 kHz) into the same
-call code. The lines in `tests/audio` are `price` ("how much was that again"), `person` ("can I talk to a person") and `bye` ("no, that's all, thanks, bye"). The first line, `console`, which names a machine, is not kept in the repository: it is recorded at the release test pass with a placeholder model ("x80") and put in `OPENWEBUI_TEST_CALLER_AUDIO_DIR`. It uses the program's settings, plus `OPENWEBUI_TEST_CALLER_SCRIPTS` (such as
-`console,price,person;console,bye`, one call per script), `OPENWEBUI_TEST_CALLER_AUDIO_DIR` and
-`OPENWEBUI_TEST_CALLER_CALLS`. It talks to the real model and to OpenAI.
+call code. The lines in `tests/audio` are `price` ("how much was that again"), `person` ("can I talk to a person") and `bye` ("no, that's all, thanks, bye"). The first line, `console`, which names a machine, is not kept in the repository: it is recorded at the release test pass with a placeholder model ("x80") and put in `OPENWEBUI_TEST_CALLER_AUDIO_DIR`. It uses the feature's settings and `OPENWEBUI_HUB_URL` and `OPENWEBUI_HUB_TOKEN`, plus `OPENWEBUI_TEST_CALLER_SCRIPTS` (such as
+`console,price,person;console,bye`, one call per script), `OPENWEBUI_TEST_CALLER_AUDIO_DIR`,
+`OPENWEBUI_TEST_CALLER_CALLS` and `OPENWEBUI_TEST_CALLER_TOOL_PORT` (`8790`; Open WebUI's phone tool must point at it). It talks to the real model and to OpenAI.
 
-Only the webhook (`POST /webhook`) faces the internet; it refuses a request whose OpenAI
-signature is wrong. The tools (`POST /tool`, body `{ chat_id, name, args }`) are for the private
-network only.
+Only the webhook (`POST /sideband/webhook` on the public port) faces the internet; it refuses a
+request whose OpenAI signature is wrong. The tools (`POST /sideband/tool` on the private port, body
+`{ chat_id, name, args }`) are for the private network only.
 
 ## calls settings
 
@@ -106,7 +180,7 @@ network only.
 | `OPENWEBUI_CALLS_PHONE_INBOX_ID` | The Chatwoot inbox that holds the phone calls (required) |
 | `OPENWEBUI_CALLS_ENABLED` | `true` turns the call log on: ended calls are copied into Chatwoot. `false` by default, so a test setup never copies real calls. Only one program may run the call log at a time |
 | `OPENWEBUI_CALLS_WEBHOOK_SECRET` | A long random value in the webhook path `/goto/webhook/<secret>`. Without it every post is refused with 404 |
-| `OPENWEBUI_CALLS_PUBLIC_URL` | This program's public https address, such as `https://hub.example.test`. With the secret and the nickname it turns the channel job on |
+| `OPENWEBUI_CALLS_PUBLIC_URL` | This feature's public https address, with the path in front of the webhook, such as `https://hub.example.test/calls`. With the secret and the nickname it turns the channel job on |
 | `OPENWEBUI_CALLS_CHANNEL_NICKNAME` | The name of this program's GoTo channel. The job deletes every channel with this nickname and another address, and makes the channel when none is left |
 | `OPENWEBUI_CALLS_FALLBACK_TEAM_ID` | The Chatwoot team a ring note mentions when nobody's own line rings and the conversation has no team |
 | `OPENWEBUI_CALLS_CATCH_UP_EVERY` | How often the catch-up looks for calls the live events missed, `10m` by default. Write a unit: `10m`, `2h` |
@@ -115,14 +189,13 @@ network only.
 | `OPENWEBUI_CALLS_REPORT_WAITS` | Waits before each new try at a report GoTo does not have yet, separated by commas, `30s,60s,60s` by default |
 | `OPENWEBUI_CALLS_RESOLVE_WAITS` | Waits before each new try at resolving a conversation the copy made, `1s,5s` by default |
 | `OPENWEBUI_CALLS_TIME_ZONE` | The zone every note's time is shown in, an IANA name such as `America/Chicago`, `UTC` by default |
-| `OPENWEBUI_CALLS_PORT` | Port of the web server, `8793` by default |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
 | `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token: reads, makes the caller's contact and conversation, and finds the staff member behind a phone line (required) |
 | `CHATWOOT_BOT_TOKEN` | Shared name; the agent bot's token: posts the notes and gives a conversation to staff (required) |
 | `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PERSONAL_ACCESS_TOKEN`, `GOTO_ACCOUNT_KEY` | Shared names; the GoTo OAuth client (with the Personal Access Token grant), the token, and the account whose calls are copied (required) |
 
-GoTo posts call events to `POST /goto/webhook/<secret>` (and checks it with `OPTIONS` before it makes a
-channel), so the route must be reachable from the internet; nothing else is public. A post the program
+GoTo posts call events to `POST /calls/goto/webhook/<secret>` on the public port (and checks it with
+`OPTIONS` before it makes a channel), so the route must be reachable from the internet. A post the program
 takes in is answered at once; the work happens off the request. The webhook address holds the secret, so
 the program never logs it.
 
@@ -130,7 +203,7 @@ the program never logs it.
 
 `desk` signs staff in to Chatwoot with ERPNext. Chatwoot sends a signed-out person to
 `GET /desk/open` (set `HUB_LOGIN_URL` to it); ERPNext sends them back to `GET /desk/callback`;
-they land in Chatwoot with a one-time sign-in link. Both routes are for the public internet.
+they land in Chatwoot with a one-time sign-in link. Both routes are on the public port.
 
 | Setting | Meaning |
 |---|---|
@@ -142,24 +215,24 @@ they land in Chatwoot with a one-time sign-in link. Both routes are for the publ
 | `OPENWEBUI_DESK_ERP_API_KEY`, `OPENWEBUI_DESK_ERP_API_SECRET` | An ERPNext API user that may read `User`; the sweep uses it (required) |
 | `OPENWEBUI_DESK_CHAT_INBOX`, `OPENWEBUI_DESK_PHONE_INBOX`, `OPENWEBUI_DESK_WEBSITE_INBOX` | Chatwoot inboxes new staff are put in; one left blank is skipped |
 | `OPENWEBUI_DESK_SWEEP_EVERY` | Minutes between two sweeps, `5` by default; the first runs at start |
-| `OPENWEBUI_DESK_PORT` | Port of the web server, `8794` by default |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
 | `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token, to list the members and to put users in inboxes (required) |
 | `CHATWOOT_PLATFORM_TOKEN` | Shared name; the Platform App's token, to make users, put them in the account and make sign-in links (required) |
 
 A person who signs in is linked to the Chatwoot user with their email (made if there is none). The
 link is two custom attributes on that user, `hub_erp_user` and `hub_desk_ready`; there is no
-database. At start the program puts linked users in the inboxes and turns the hand-off alerts on
-for every member once. The sweep takes a linked user out of the account when their ERPNext user is
+database. The sweep takes a linked user out of the account when their ERPNext user is
 off, missing, or no longer holds the role. Members the program did not link are left alone.
 
 ## setup settings
 
-`setup` runs once, on demand, and is safe to run again: it finds every item by name and writes only
-what differs. An item that fails is logged and skipped; the exit status is then 1. Standard output
-holds only `OPENWEBUI_<ACCOUNT>_TOKEN=<key>` lines, one for each service account; everything else is
-on standard error. The service accounts go in a `Service accounts` group, the only group setup lets
-make API keys.
+`hub-agents setup` runs once, on demand, and is safe to run again: it finds every item by name and
+writes only what differs. An item that fails is logged and skipped; the exit status is then 1.
+Standard output holds only `OPENWEBUI_<ACCOUNT>_TOKEN=<key>` lines, one for each service account
+(`OPENWEBUI_HUB_TOKEN`); everything else is on standard error. The service accounts go in a
+`Service accounts` group, the only group setup lets make API keys. An account at `@service.local`
+that `agents.yaml` no longer lists is removed, so the two accounts the `hub` account replaced go at
+the next run; no other address is touched.
 
 | Setting | Meaning |
 |---|---|
@@ -175,9 +248,10 @@ one stops the program.
 
 ```yaml
 base_model: <provider model id>     # hidden record, granted to every group
+task_model: <model id>              # optional: runs Open WebUI's titles, tags and follow-ups
 servers:
   <id>: { url: <mcp url>, headers: { <Header>: <ENV_NAME> } }
-service_accounts: [glue, sideband]
+service_accounts: [hub]
 agents:
   <agent>:
     model: <id>
@@ -186,22 +260,50 @@ agents:
     groups: [<role>]                # one Open WebUI group per role, named like it
     tools: { <server>: [<tool>] }   # one connection <server>-<agent>, filtered to these tools
     python_tools: [<id>]
+    compact_token_threshold: 60000  # optional: summarize a chat longer than this many tokens
 ```
 
-## Telemetry settings (every program)
+The agents the Hub's program asks (guest, phone) list `Service accounts` in `groups`. Open WebUI
+answers "Model not found" to a user who has no read grant on the model and on every model it is built
+on, and that group is the one the `hub` account is in. Setup also grants the group the base model and
+the Python tools those agents name.
 
-Every program starts its logs, traces and metrics through `hub_settings::telemetry::Telemetry`. Logs
+### What setup sets in Open WebUI for every company
+
+Open WebUI v0.12.3 reads each of these from its database after its first start, so an environment
+variable only seeds an empty database. Setup reads each one, and writes it only when it differs, so a
+company that changed one by hand has it set back at the next run.
+
+| What | Value | Where |
+|---|---|---|
+| Tool calling of every agent model | native | the model's `params.function_calling` |
+| Files in the prompt, citations, uploads | off, off, on | the agent models' `capabilities`: files are read whole by Open WebUI's grep tools, which it offers while uploads are on and files in the prompt are off |
+| Memories in the system prompt | off | admin settings, `ENABLE_MEMORY_SYSTEM_CONTEXT` |
+| Splitter, chunk size, overlap, top K | `token`, 2000, 200, 15 | retrieval settings |
+| Embedding and the vector database for files | bypassed: files are stored as text | retrieval settings, `BYPASS_EMBEDDING_AND_RETRIEVAL` |
+| Context compaction | on (Open WebUI summarizes a chat that passes 80000 tokens; an agent can lower this with `compact_token_threshold`) | chat settings |
+| Autocomplete | off | task settings |
+| Task model | the `task_model` of `agents.yaml`, when it names one | task settings |
+
+Setup never sets these, because they belong to the company: the embedding engine and model
+(`RAG_EMBEDDING_ENGINE`, `RAG_EMBEDDING_MODEL`, or Admin Panel > Settings > Documents), the agent
+models, web search, the PGVector database, and the document readers (Tika, Docling). Open Terminal is
+off in Open WebUI and stays off.
+
+## Telemetry settings
+
+The program starts its logs, traces and metrics through `hub_settings::telemetry::Telemetry`. Logs
 go to the console. Traces and metrics go over OTLP/HTTP and are off unless the endpoint is set. These
-are the OpenTelemetry names, shared by every program (and by Open WebUI):
+are the OpenTelemetry names, shared with Open WebUI:
 
 | Setting | Meaning |
 |---|---|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send traces and metrics, such as Grafana Cloud's OTLP gateway (`https://otlp-gateway-<zone>.grafana.net/otlp`). Blank or missing turns them off |
 | `OTEL_BASIC_AUTH_USERNAME`, `OTEL_BASIC_AUTH_PASSWORD` | The sign-in, sent as an `Authorization: Basic` header; for Grafana Cloud the instance id and an access token. Open WebUI reads the same two names. The password is a secret; never logged |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Instead of the pair, a ready header such as `Authorization=Basic%20<base64>`; it wins over the pair |
-| `OTEL_SERVICE_NAME` | The service name in the traces; the program's name (`glue`, `kb`, ...) by default |
+| `OTEL_SERVICE_NAME` | The service name in the traces; `hub-agents` by default (`setup` uses `setup`). A feature's routes and start run in a `feature` span (its `name`) and each job in a `job` span (its `feature` and `name`), so a log line, a trace and a panic say which part wrote them |
 
-Each program's HTTP server also records every request as a span and as the metrics
+Each port's HTTP server also records every request as a span and as the metrics
 `http_server_requests` and `http_server_request_duration_ms`.
 
 ## Build and test
