@@ -67,3 +67,54 @@ fn a_text_setting_of_digits_keeps_its_leading_zero() {
         Ok(())
     });
 }
+
+#[test]
+fn blank_required_setting_is_missing() {
+    Jail::expect_with(|jail| {
+        jail.set_env("TEST_A", "1");
+        jail.set_env("TEST_B", "");
+
+        let error = load::<S>("TEST_").unwrap_err();
+
+        assert_eq!(
+            error,
+            SettingsError::Missing {
+                name: "TEST_B".into()
+            }
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn blank_number_is_missing_not_invalid() {
+    Jail::expect_with(|jail| {
+        jail.set_env("TEST_A", "  ");
+        jail.set_env("TEST_B", "x");
+
+        let error = load::<S>("TEST_").unwrap_err();
+
+        assert_eq!(
+            error,
+            SettingsError::Missing {
+                name: "TEST_A".into()
+            }
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn blank_optional_setting_is_none() {
+    #[derive(Debug, PartialEq, Deserialize)]
+    struct Optional {
+        a: Option<String>,
+    }
+
+    Jail::expect_with(|jail| {
+        jail.set_env("TEST_A", "");
+
+        assert_eq!(load::<Optional>("TEST_").unwrap(), Optional { a: None });
+        Ok(())
+    });
+}
