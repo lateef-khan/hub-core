@@ -1,3 +1,4 @@
+use hub_settings::telemetry::Telemetry;
 use secrecy::{ExposeSecret, SecretString};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -17,10 +18,13 @@ use sideband::{sweep, tools};
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_target(false)
-        .with_ansi(false)
-        .init();
+    let _telemetry = match Telemetry::start("sideband", std::io::stdout) {
+        Ok(telemetry) => telemetry,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -84,16 +88,25 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Only the webhook faces the internet; the tools stay on the private network.
     let tool_listener = tokio::net::TcpListener::bind(("0.0.0.0", settings.tool_port)).await?;
     let hook_listener = tokio::net::TcpListener::bind(("0.0.0.0", settings.webhook_port)).await?;
-    tokio::spawn(axum::serve(tool_listener, tools::router(app.clone())).into_future());
+    tokio::spawn(
+        axum::serve(
+            tool_listener,
+            tools::router(app.clone()).layer(hub_settings::telemetry::http_trace()),
+        )
+        .into_future(),
+    );
     tracing::info!(
         webhook_port = settings.webhook_port,
         tool_port = settings.tool_port,
         "sideband is waiting for calls"
     );
-    axum::serve(hook_listener, sip::router(app))
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
-        .await?;
+    axum::serve(
+        hook_listener,
+        sip::router(app).layer(hub_settings::telemetry::http_trace()),
+    )
+    .with_graceful_shutdown(async {
+        let _ = tokio::signal::ctrl_c().await;
+    })
+    .await?;
     Ok(())
 }

@@ -1,3 +1,4 @@
+use hub_settings::telemetry::Telemetry;
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -10,10 +11,13 @@ use tokio_util::sync::CancellationToken;
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_target(false)
-        .with_ansi(false)
-        .init();
+    let _telemetry = match Telemetry::start("kb", std::io::stdout) {
+        Ok(telemetry) => telemetry,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -39,11 +43,14 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", settings.port)).await?;
     tracing::info!(port = settings.port, "kb is listening");
-    axum::serve(listener, router)
-        .with_graceful_shutdown(async move {
-            let _ = tokio::signal::ctrl_c().await;
-            shutdown.cancel();
-        })
-        .await?;
+    axum::serve(
+        listener,
+        router.layer(hub_settings::telemetry::http_trace()),
+    )
+    .with_graceful_shutdown(async move {
+        let _ = tokio::signal::ctrl_c().await;
+        shutdown.cancel();
+    })
+    .await?;
     Ok(())
 }

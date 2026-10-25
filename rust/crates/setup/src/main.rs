@@ -1,3 +1,4 @@
+use hub_settings::telemetry::Telemetry;
 use secrecy::{ExposeSecret, SecretString};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -11,11 +12,13 @@ use setup::settings::Settings;
 #[tokio::main]
 async fn main() -> ExitCode {
     // Standard output holds only the `KEY=value` lines the caller writes into the secrets file.
-    tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
-        .with_target(false)
-        .with_ansi(false)
-        .init();
+    let _telemetry = match Telemetry::start("setup", std::io::stderr) {
+        Ok(telemetry) => telemetry,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
     match run().await {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,

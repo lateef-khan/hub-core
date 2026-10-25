@@ -184,6 +184,21 @@ agents:
     python_tools: [<id>]
 ```
 
+## Telemetry settings (every program)
+
+Every program starts its logs, traces and metrics through `hub_settings::telemetry::Telemetry`. Logs
+go to the console. Traces and metrics go over OTLP/HTTP and are off unless the endpoint is set. These
+are the OpenTelemetry names, shared by every program (and by Open WebUI):
+
+| Setting | Meaning |
+|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send traces and metrics, such as Grafana Cloud's OTLP gateway (`https://otlp-gateway-<zone>.grafana.net/otlp`). Blank or missing turns them off |
+| `OTEL_EXPORTER_OTLP_HEADERS` | The authorization, `Authorization=Basic%20<base64 of instance id:token>`. A secret; never logged |
+| `OTEL_SERVICE_NAME` | The service name in the traces; the program's name (`glue`, `kb`, ...) by default |
+
+Each program's HTTP server also records every request as a span and as the metrics
+`http_server_requests` and `http_server_request_duration_ms`.
+
 ## Build and test
 
 Run these in this folder:

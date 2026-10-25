@@ -1,6 +1,7 @@
 //! Settings for every Hub program, read from the environment.
 
 mod settings_error;
+pub mod telemetry;
 
 pub use settings_error::SettingsError;
 
