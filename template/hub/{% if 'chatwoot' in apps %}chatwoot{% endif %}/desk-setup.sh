@@ -170,6 +170,38 @@ else
     echo "OPENWEBUI_GLUE_PUBLIC_URL is not set: the agent bot's webhook is left as it is." >&2
 fi
 
+# The bot's picture is the brand logo, the same file the Open WebUI agents use. Chatwoot takes it as a
+# multipart `avatar` on the agent bot (Api::V1::Accounts::AgentBotsController, v4.18.0). Chatwoot does
+# not show a checksum of the stored picture, so the logo's sha256 is kept in the bot's own bot_config
+# and the upload is repeated only when it changed. A brand with no logo file leaves the picture as it is
+# (a missing key is "not set" here only; value.sh stays strict for the other callers).
+logo_name="$("$here/../brand/value.sh" BRAND_LOGO_FILE 2>/dev/null || true)"
+logo_file=""
+if [ -n "$logo_name" ]; then
+    for folder in logos .; do
+        if [ -f "$here/../../brand/$folder/$logo_name" ]; then
+            logo_file="$here/../../brand/$folder/$logo_name"
+            break
+        fi
+    done
+fi
+if [ -n "$logo_file" ]; then
+    logo_sum="$(sha256sum "$logo_file" | cut -d' ' -f1)"
+    current_bot="$(call GET "/agent_bots/$bot_id")"
+    if [ "$(jq -r '.bot_config.logo_sha256 // empty' <<<"$current_bot")" = "$logo_sum" ] \
+        && [ -n "$(jq -r '.thumbnail // empty' <<<"$current_bot")" ]; then
+        echo "The agent bot's picture is already the brand logo." >&2
+    else
+        curl --silent --show-error --fail-with-body --request PATCH \
+            --header "api_access_token: $admin_token" \
+            --form "avatar=@$logo_file" --form "bot_config[logo_sha256]=$logo_sum" \
+            "$api/agent_bots/$bot_id" >/dev/null
+        echo "Uploaded the brand logo as the agent bot's picture." >&2
+    fi
+else
+    echo "The brand has no logo file: the agent bot's picture is left as it is." >&2
+fi
+
 bot="$(call GET "/agent_bots/$bot_id")"
 
 # A plain agent only sees conversations in its own inboxes. The Hub finds a caller's conversation
