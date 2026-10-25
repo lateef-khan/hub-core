@@ -1,4 +1,5 @@
 use serde::Deserialize;
+use serde_with::{DefaultOnError, serde_as};
 
 use super::SessionFault;
 
@@ -22,7 +23,9 @@ pub enum LiveEvent {
     Error(SessionFault),
 }
 
-/// A frame as the session sends it.
+/// A frame as the session sends it. A reason or a fault in a shape the program does not know is
+/// read as missing; the frame itself still counts.
+#[serde_as]
 #[derive(Deserialize)]
 #[serde(tag = "type")]
 enum Frame {
@@ -35,12 +38,17 @@ enum Frame {
     #[serde(rename = "session.commentary.appended")]
     CommentaryAppended { client_event_id: String },
     #[serde(rename = "session.closed")]
-    Closed { reason: Option<String> },
+    Closed {
+        #[serde(default)]
+        #[serde_as(as = "DefaultOnError")]
+        reason: Option<String>,
+    },
     #[serde(rename = "session.started")]
     Started,
     #[serde(rename = "error")]
     Error {
         #[serde(default)]
+        #[serde_as(as = "DefaultOnError")]
         error: SessionFault,
     },
     #[serde(other)]
@@ -146,6 +154,55 @@ mod tests {
                 param: None,
                 event_id: Some("event_567".into()),
             }))
+        );
+    }
+
+    // The reference's error event with `code` and `param` in shapes the program does not know.
+    #[test]
+    fn an_error_with_odd_parts_is_still_an_error() {
+        let frame = json!({
+            "event_id": "event_890",
+            "type": "error",
+            "error": {
+                "type": "invalid_request_error",
+                "code": 400,
+                "message": "The 'type' field is missing.",
+                "param": { "name": "type" },
+                "event_id": "event_567",
+            },
+        })
+        .to_string();
+
+        assert_eq!(
+            LiveEvent::parse(&frame),
+            Some(LiveEvent::Error(SessionFault {
+                kind: Some("invalid_request_error".into()),
+                code: None,
+                message: Some("The 'type' field is missing.".into()),
+                param: None,
+                event_id: Some("event_567".into()),
+            }))
+        );
+    }
+
+    #[test]
+    fn an_error_whose_body_is_null_is_still_an_error() {
+        let frame = json!({ "event_id": "event_890", "type": "error", "error": null }).to_string();
+
+        assert_eq!(
+            LiveEvent::parse(&frame),
+            Some(LiveEvent::Error(SessionFault::default()))
+        );
+    }
+
+    // The program this one replaces read a reason that is not text as none.
+    #[test]
+    fn a_close_with_a_reason_that_is_not_text_still_closes() {
+        let odd = json!({ "type": "session.closed", "reason": { "code": 1000 } }).to_string();
+
+        assert_eq!(
+            LiveEvent::parse(&odd),
+            Some(LiveEvent::Closed { reason: None })
         );
     }
 

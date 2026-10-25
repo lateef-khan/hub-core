@@ -50,6 +50,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         client(&chatwoot.admin_token),
         client(&chatwoot.bot_token),
         AppOptions {
+            website_inbox: settings.website_inbox,
             hours_inbox: settings.hours_inbox,
             chat_idle: Duration::from_secs(settings.chat_idle_minutes * 60),
         },

@@ -17,6 +17,10 @@ pub use chatwoot_settings::ChatwootSettings;
 pub struct Settings {
     /// ERPNext's address.
     pub erp_url: Url,
+    /// The address a browser reaches ERPNext at, when it differs from `erp_url` (which may be an
+    /// address only the containers can reach). Only the sign-in page it is sent to uses it.
+    #[serde(default, deserialize_with = "blank_as_none::blank_as_none")]
+    pub erp_public_url: Option<Url>,
     /// The id of the ERPNext OAuth client staff sign in with.
     pub client_id: String,
     pub client_secret: SecretString,

@@ -21,6 +21,9 @@ pub struct Settings {
     pub token: SecretString,
     /// The Open WebUI model that answers visitors.
     pub model: String,
+    /// The Chatwoot Web chat inbox. The agent bot is in other inboxes too, and their events are
+    /// not visitors.
+    pub website_inbox: u64,
     /// The Chatwoot inbox whose working hours are the office hours. Without it the office is
     /// always open.
     #[serde(default, deserialize_with = "blank_as_none::blank_as_none")]

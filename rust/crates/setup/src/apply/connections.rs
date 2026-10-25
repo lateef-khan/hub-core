@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use open_webui::models::ToolServerConnection;
 
@@ -14,7 +14,9 @@ pub(super) fn connection_id(server: &str, agent: &str) -> String {
 /// readable by the agent's groups. Open WebUI has no tool list per model, so this filter is the
 /// only per-agent tool limit.
 ///
-/// The connections of the servers in the file are replaced; others are kept.
+/// The connections whose id is one of the file's server and agent pairs are replaced; others,
+/// such as one made by hand, are kept. A connection that could not be built this run is kept as
+/// it is saved, so a short failure does not take an agent's tools away.
 pub(super) async fn apply(
     apply: &Apply<'_>,
     groups: &BTreeMap<String, String>,
@@ -25,6 +27,19 @@ pub(super) async fn apply(
         Err(error) => return report.failed("tool server connections", error),
     };
 
+    let ours: BTreeSet<String> = apply
+        .file
+        .servers
+        .keys()
+        .flat_map(|server| {
+            apply
+                .file
+                .agents
+                .keys()
+                .map(move |agent| connection_id(server, agent))
+        })
+        .collect();
+    let mut left_as_saved = BTreeSet::new();
     let mut wanted = Vec::new();
     for (agent_name, agent) in &apply.file.agents {
         let Some(group_ids) = agent
@@ -35,7 +50,14 @@ pub(super) async fn apply(
         else {
             report.failed(
                 format!("tool connections of {agent_name}"),
-                "one of its groups could not be made",
+                "one of its groups could not be made, so its saved connections are left as they are",
+            );
+            left_as_saved.extend(
+                apply
+                    .file
+                    .servers
+                    .keys()
+                    .map(|server| connection_id(server, agent_name)),
             );
             continue;
         };
@@ -61,6 +83,7 @@ pub(super) async fn apply(
                 }
             }
             if !headers_ready {
+                left_as_saved.insert(id);
                 continue;
             }
             connection.config.function_name_filter_list = tools.clone();
@@ -74,14 +97,11 @@ pub(super) async fn apply(
         }
     }
 
-    let ours = |connection: &ToolServerConnection| {
-        apply
-            .file
-            .servers
-            .keys()
-            .any(|server| connection.info.id.starts_with(&format!("{server}-")))
+    let kept = |connection: &&ToolServerConnection| {
+        let id = &connection.info.id;
+        !ours.contains(id) || left_as_saved.contains(id)
     };
-    let mut all: Vec<_> = existing.iter().filter(|c| !ours(c)).cloned().collect();
+    let mut all: Vec<_> = existing.iter().filter(kept).cloned().collect();
     all.extend(wanted);
 
     if all.len() == existing.len() && all.iter().all(|c| existing.contains(c)) {

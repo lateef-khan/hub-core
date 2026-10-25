@@ -1,16 +1,28 @@
 use std::fmt;
 
 use serde::Deserialize;
+use serde_with::{DefaultOnError, serde_as};
 
-/// The `error` of a live session's `error` event. Every part may be missing.
+/// The `error` of a live session's `error` event. Every part may be missing, and a part that is
+/// not text is read as missing, so an odd fault is still told.
+#[serde_as]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct SessionFault {
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
+    #[serde_as(as = "DefaultOnError")]
     pub kind: Option<String>,
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     pub code: Option<String>,
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     pub message: Option<String>,
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     pub param: Option<String>,
     /// The program's event that caused the fault.
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     pub event_id: Option<String>,
 }
 

@@ -21,11 +21,22 @@ struct State {
     functions: BTreeMap<String, Value>,
     /// A POST to a path that starts with this answers 500.
     refuse: Option<String>,
+    /// A group by this name is not listed, and making it answers 500.
+    refused_group: Option<String>,
 }
 
 impl FakeOpenWebUi {
     pub fn refuse_posts_to(&self, prefix: &str) {
         self.state.lock().unwrap().refuse = Some(prefix.to_owned());
+    }
+
+    pub fn refuse_group(&self, name: &str) {
+        self.state.lock().unwrap().refused_group = Some(name.to_owned());
+    }
+
+    /// Saves a connection the way a person does in the admin settings.
+    pub fn add_connection(&self, connection: Value) {
+        self.state.lock().unwrap().connections.push(connection);
     }
 
     pub fn model(&self, id: &str) -> Option<Value> {
@@ -128,7 +139,20 @@ impl Respond for FakeOpenWebUi {
                 reply(200, json!({"api_key": format!("sk-{token}")}))
             }
 
-            ("GET", ["api", "v1", "groups"]) => reply(200, Value::Array(state.groups.clone())),
+            ("GET", ["api", "v1", "groups"]) => {
+                let listed: Vec<_> = state
+                    .groups
+                    .iter()
+                    .filter(|group| state.refused_group.as_deref() != group["name"].as_str())
+                    .cloned()
+                    .collect();
+                reply(200, Value::Array(listed))
+            }
+            ("POST", ["api", "v1", "groups", "create"])
+                if state.refused_group.as_deref() == body["name"].as_str() =>
+            {
+                reply(500, json!({"detail": "refused"}))
+            }
             ("POST", ["api", "v1", "groups", "create"]) => {
                 let group =
                     json!({"id": format!("g{}", state.groups.len() + 1), "name": body["name"]});

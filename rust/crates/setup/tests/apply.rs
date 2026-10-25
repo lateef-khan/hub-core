@@ -184,6 +184,61 @@ async fn an_item_that_fails_is_logged_and_the_rest_is_applied() {
 }
 
 #[tokio::test]
+async fn a_group_that_fails_leaves_the_saved_connections_and_base_model_grants_as_they_are() {
+    let world = World::new().await;
+    world.run().await;
+    let connections_before = world.fake.connections();
+    let base_before = world.fake.model("gpt-6-luna").unwrap();
+    world.fake.refuse_group("AI-Admin");
+
+    let report = world.run().await;
+
+    let failed: Vec<_> = report
+        .failures
+        .iter()
+        .map(|line| line.split(':').next().unwrap())
+        .collect();
+    for item in [
+        "group AI-Admin",
+        "base model gpt-6-luna",
+        "tool connections of staff",
+    ] {
+        assert!(failed.contains(&item), "{:?}", report.failures);
+    }
+    let mut connections_after = world.fake.connections();
+    let mut connections_before = connections_before;
+    let by_id = |c: &Value| c["info"]["id"].as_str().unwrap().to_owned();
+    connections_after.sort_by_key(by_id);
+    connections_before.sort_by_key(by_id);
+    assert_eq!(connections_after, connections_before);
+    assert_eq!(
+        grant_ids(&world.fake.model("gpt-6-luna").unwrap()),
+        grant_ids(&base_before)
+    );
+}
+
+#[tokio::test]
+async fn a_connection_made_by_hand_whose_id_starts_with_a_server_is_kept() {
+    let world = World::new().await;
+    world.run().await;
+    let mut by_hand = world
+        .fake
+        .connections()
+        .into_iter()
+        .find(|c| c["info"]["id"] == "dab-guest")
+        .unwrap();
+    by_hand["info"]["id"] = json!("dab-crm");
+    world.fake.add_connection(by_hand.clone());
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let connections = world.fake.connections();
+    assert_eq!(connections.len(), 7);
+    assert!(connections.contains(&by_hand));
+}
+
+#[tokio::test]
 async fn the_model_list_is_read_last_so_the_cache_holds_the_changes() {
     let world = World::new().await;
 

@@ -10,6 +10,7 @@ fn set_required(jail: &mut Jail) {
     jail.set_env("OPENWEBUI_GLUE_URL", "http://open-webui:8080");
     jail.set_env("OPENWEBUI_GLUE_TOKEN", "sk-abc");
     jail.set_env("OPENWEBUI_GLUE_MODEL", "guest");
+    jail.set_env("OPENWEBUI_GLUE_WEBSITE_INBOX", "5");
 }
 
 #[test]
@@ -20,6 +21,7 @@ fn only_the_required_settings_leave_the_rest_at_their_defaults() {
         let settings = Settings::load().unwrap();
 
         assert_eq!(settings.model, "guest");
+        assert_eq!(settings.website_inbox, 5);
         assert_eq!(settings.hours_inbox, None);
         assert_eq!(settings.chat_idle_minutes, 60);
         assert_eq!(settings.port, 8787);
@@ -45,6 +47,7 @@ fn a_missing_model_stops_the_program_and_names_the_variable() {
     Jail::expect_with(|jail| {
         jail.set_env("OPENWEBUI_GLUE_URL", "http://open-webui:8080");
         jail.set_env("OPENWEBUI_GLUE_TOKEN", "sk-abc");
+        jail.set_env("OPENWEBUI_GLUE_WEBSITE_INBOX", "5");
 
         let error = Settings::load().unwrap_err();
 
@@ -52,6 +55,25 @@ fn a_missing_model_stops_the_program_and_names_the_variable() {
             error,
             SettingsError::Missing {
                 name: "OPENWEBUI_GLUE_MODEL".into()
+            }
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn a_missing_website_inbox_stops_the_program_and_names_the_variable() {
+    Jail::expect_with(|jail| {
+        jail.set_env("OPENWEBUI_GLUE_URL", "http://open-webui:8080");
+        jail.set_env("OPENWEBUI_GLUE_TOKEN", "sk-abc");
+        jail.set_env("OPENWEBUI_GLUE_MODEL", "guest");
+
+        let error = Settings::load().unwrap_err();
+
+        assert_eq!(
+            error,
+            SettingsError::Missing {
+                name: "OPENWEBUI_GLUE_WEBSITE_INBOX".into()
             }
         );
         Ok(())

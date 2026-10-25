@@ -15,7 +15,8 @@ use wiremock::matchers::{method, path, path_regex};
 use wiremock::{Mock, MockServer};
 
 use super::{
-    ACCOUNT, BOT_TOKEN, Call, FakeAssistant, HOURS_INBOX, STAFF_TOKEN, at, fixture, json_reply,
+    ACCOUNT, BOT_TOKEN, Call, FakeAssistant, HOURS_INBOX, STAFF_TOKEN, WEBSITE_INBOX, at, fixture,
+    json_reply,
 };
 
 pub struct World {
@@ -66,6 +67,7 @@ impl World {
             client(STAFF_TOKEN),
             client(BOT_TOKEN),
             AppOptions {
+                website_inbox: WEBSITE_INBOX,
                 hours_inbox: Some(HOURS_INBOX),
                 chat_idle: Duration::from_secs(3600),
             },

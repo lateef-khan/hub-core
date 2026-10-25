@@ -19,6 +19,7 @@ pub const ACCOUNT: u64 = 7;
 pub const STAFF_TOKEN: &str = "admin-token";
 pub const BOT_TOKEN: &str = "bot-token";
 pub const HOURS_INBOX: u64 = 3;
+pub const WEBSITE_INBOX: u64 = 5;
 
 pub fn fixture(name: &str) -> String {
     std::fs::read_to_string(format!("tests/fixtures/{name}.json")).unwrap()
@@ -32,7 +33,7 @@ pub fn at(time: &str) -> DateTime<Utc> {
     time.parse().unwrap()
 }
 
-/// A Chatwoot `message_created` webhook for a conversation.
+/// A Chatwoot `message_created` webhook for a conversation in the Web chat inbox.
 pub fn message_event(
     conversation: u64,
     status: &str,
@@ -45,6 +46,7 @@ pub fn message_event(
         "id": message,
         "content": content,
         "message_type": message_type,
-        "conversation": { "id": conversation, "status": status },
+        "inbox": { "id": WEBSITE_INBOX, "name": "Web chat" },
+        "conversation": { "id": conversation, "inbox_id": WEBSITE_INBOX, "status": status },
     })
 }

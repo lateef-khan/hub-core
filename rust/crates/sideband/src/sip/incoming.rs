@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use serde::Deserialize;
+use serde_with::{DefaultOnError, VecSkipError, serde_as};
 
 /// The events that announce a call. The first is the live API's own, the second the realtime
 /// API's.
@@ -15,17 +16,30 @@ struct Event {
     data: EventData,
 }
 
+/// A part in a shape the program does not know is read as missing, and an odd header is
+/// skipped, so the call is still answered.
+#[serde_as]
 #[derive(Default, Deserialize)]
 struct EventData {
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     call_id: Option<String>,
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     session_id: Option<String>,
     #[serde(default)]
+    #[serde_as(as = "DefaultOnError<VecSkipError<_>>")]
     sip_headers: Vec<SipHeader>,
 }
 
+#[serde_as]
 #[derive(Deserialize)]
 struct SipHeader {
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     name: Option<String>,
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     value: Option<String>,
 }
 
@@ -141,6 +155,29 @@ mod tests {
 
         assert_eq!(incoming.from_user().as_deref(), Some("+12015550143"));
         assert_eq!(incoming.header("via"), Some("one, two"));
+    }
+
+    #[test]
+    fn null_sip_headers_still_ring() {
+        let incoming = Incoming::read(&event("realtime.call.incoming", json!(null))).unwrap();
+
+        assert_eq!(incoming.call_id, "call_abc");
+        assert_eq!(incoming.from_user(), None);
+    }
+
+    // The RFC 3261 From header next to a header whose value is not text, and one that is not a
+    // header at all.
+    #[test]
+    fn an_odd_header_is_skipped_and_the_others_are_read() {
+        let headers = json!([
+            { "name": "From", "value": "\"Alice\" <sip:+12015550142@atlanta.example.com>;tag=1928301774" },
+            { "name": "X-GoTo-Call-Id", "value": 9 },
+            "Via: one",
+        ]);
+        let incoming = Incoming::read(&event("realtime.call.incoming", headers)).unwrap();
+
+        assert_eq!(incoming.from_user().as_deref(), Some("+12015550142"));
+        assert_eq!(incoming.headers.len(), 1);
     }
 
     #[test]

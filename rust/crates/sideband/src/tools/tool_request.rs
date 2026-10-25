@@ -1,4 +1,5 @@
 use serde::Deserialize;
+use serde_with::{DefaultOnError, serde_as};
 
 use super::Tool;
 
@@ -11,20 +12,30 @@ pub struct ToolRequest {
     pub tool: Tool,
 }
 
+#[serde_as]
 #[derive(Deserialize)]
 struct Posted {
     chat_id: String,
     name: String,
     #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     args: Option<Args>,
 }
 
-/// Every argument of every tool. Each is optional here, so that a missing one is told to the
-/// model as a tool failure rather than refused as a bad request.
+/// Every argument of every tool. Each is optional here, and one that is not text is read as
+/// missing, so that it is told to the model as a tool failure rather than refused as a bad
+/// request.
+#[serde_as]
 #[derive(Default, Deserialize)]
 struct Args {
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     text: Option<String>,
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     department: Option<String>,
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
     summary: Option<String>,
 }
 

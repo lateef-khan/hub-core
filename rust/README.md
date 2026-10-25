@@ -26,6 +26,7 @@ settings.
 | `OPENWEBUI_GLUE_URL` | Open WebUI's address (required) |
 | `OPENWEBUI_GLUE_TOKEN` | API key of the Open WebUI account the program asks as (required) |
 | `OPENWEBUI_GLUE_MODEL` | The Open WebUI model that answers visitors (required) |
+| `OPENWEBUI_GLUE_WEBSITE_INBOX` | The id of the Chatwoot Web chat inbox (required); glue answers only that inbox and ignores the events of every other inbox the agent bot is in |
 | `OPENWEBUI_GLUE_HOURS_INBOX` | The Chatwoot inbox whose working hours are the office hours; without it the office is always open |
 | `OPENWEBUI_GLUE_CHAT_IDLE_MINUTES` | A chat idle for longer than this is deleted by the sweep, `60` by default |
 | `OPENWEBUI_GLUE_ANSWER_WAIT_SECONDS` | How long one answer may take before the visitor gets the "something went wrong" text, `120` by default |
@@ -134,6 +135,7 @@ they land in Chatwoot with a one-time sign-in link. Both routes are for the publ
 | Setting | Meaning |
 |---|---|
 | `OPENWEBUI_DESK_ERP_URL` | ERPNext's address (required) |
+| `OPENWEBUI_DESK_ERP_PUBLIC_URL` | The address a browser reaches ERPNext at, when `OPENWEBUI_DESK_ERP_URL` is one only the containers can reach; the sign-in page the browser is sent to uses it. Blank means the same address |
 | `OPENWEBUI_DESK_CLIENT_ID`, `OPENWEBUI_DESK_CLIENT_SECRET` | The ERPNext OAuth client staff sign in with: grant `Authorization Code`, scopes `all openid`, redirect `<public url>/desk/callback` (required) |
 | `OPENWEBUI_DESK_ROLE` | The ERPNext role that gives access to Chatwoot; the same role the sweep checks (required) |
 | `OPENWEBUI_DESK_PUBLIC_URL` | Where staff reach this program from outside, such as `https://desk.example.com`; the redirect URI is `<public url>/desk/callback` (required) |

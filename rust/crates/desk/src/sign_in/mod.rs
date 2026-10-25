@@ -63,7 +63,13 @@ impl SignIn {
             .set_client_secret(ClientSecret::new(
                 settings.client_secret.expose_secret().to_owned(),
             ))
-            .set_auth_uri(AuthUrl::from_url(erp_url(&settings.erp_url, AUTHORIZE)))
+            .set_auth_uri(AuthUrl::from_url(erp_url(
+                settings
+                    .erp_public_url
+                    .as_ref()
+                    .unwrap_or(&settings.erp_url),
+                AUTHORIZE,
+            )))
             .set_token_uri(TokenUrl::from_url(erp_url(&settings.erp_url, TOKEN)))
             .set_redirect_uri(RedirectUrl::from_url(redirect))
             .set_auth_type(AuthType::RequestBody);
