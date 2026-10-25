@@ -1,16 +1,21 @@
 //! The wire structs and results: what Open WebUI sends and takes, and what the SDK hands back.
 
 mod access_grant;
+mod admin_config;
 mod answer;
 mod chat_ref;
 mod chat_summary;
+mod chats_config;
 mod feature_permissions;
 mod group;
 mod group_permissions;
+mod model_capabilities;
 mod model_info;
 mod model_spec;
+mod retrieval_config;
 mod seed_message;
 mod seed_role;
+mod tasks_config;
 mod tool_server_config;
 mod tool_server_connection;
 mod tool_server_info;
@@ -18,16 +23,21 @@ mod tool_started;
 mod user;
 
 pub use access_grant::AccessGrant;
+pub use admin_config::AdminConfig;
 pub use answer::Answer;
 pub use chat_ref::ChatRef;
 pub use chat_summary::ChatSummary;
+pub use chats_config::ChatsConfig;
 pub use feature_permissions::FeaturePermissions;
 pub use group::Group;
 pub use group_permissions::GroupPermissions;
+pub use model_capabilities::ModelCapabilities;
 pub use model_info::ModelInfo;
 pub use model_spec::ModelSpec;
+pub use retrieval_config::RetrievalConfig;
 pub use seed_message::SeedMessage;
 pub use seed_role::SeedRole;
+pub use tasks_config::TasksConfig;
 pub use tool_server_config::ToolServerConfig;
 pub use tool_server_connection::ToolServerConnection;
 pub use tool_server_info::ToolServerInfo;

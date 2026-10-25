@@ -25,6 +25,10 @@ pub struct AgentsFile {
     /// Local accounts the other programs sign in as. Each gets an API key.
     #[serde(default)]
     pub service_accounts: Vec<String>,
+    /// The model Open WebUI runs its small jobs on (titles, tags, follow-ups). Blank leaves
+    /// Open WebUI's choice, which is the model of the chat. A small, cheap model is enough.
+    #[serde(default)]
+    pub task_model: Option<String>,
     pub agents: BTreeMap<String, Agent>,
     /// The folder of the file; prompt files are named relative to it.
     #[serde(skip)]

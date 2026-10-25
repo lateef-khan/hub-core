@@ -1,3 +1,5 @@
+use super::ModelCapabilities;
+
 /// A model record as setup wants it. Fields not named here are left as they are on an update.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ModelSpec {
@@ -14,4 +16,11 @@ pub struct ModelSpec {
     pub hidden: bool,
     /// Groups that may use the model.
     pub read_group_ids: Vec<String>,
+    /// `native` or `legacy`. `None` leaves it as it is.
+    pub function_calling: Option<String>,
+    /// The switches to write; a switch left `None` is left as it is.
+    pub capabilities: Option<ModelCapabilities>,
+    /// The chat length, in tokens, at which Open WebUI summarizes the chat. `None` leaves it as
+    /// it is.
+    pub compact_token_threshold: Option<u64>,
 }

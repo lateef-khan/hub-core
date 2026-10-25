@@ -4,6 +4,13 @@
 #
 # Every <role> in `groups` must be a role that ERPNext sends in the `roles` claim (hub_erp_roles
 # in the company app's hooks.py); one Open WebUI group is made for each, named like the role.
+# The one exception is `Service accounts`, the group setup makes for the hub account (below): list
+# it on every agent the Hub's programs ask (guest, phone), else Open WebUI answers "Model not
+# found" to them.
+
+# Optional: the model Open WebUI runs its small jobs on (titles, tags, follow-ups). Blank leaves
+# Open WebUI's choice, which is the model of the chat. Name a small, cheap model of the provider.
+# task_model: REPLACE-WITH-A-SMALL-PROVIDER-MODEL-ID
 
 # The model every agent is built on, as the provider names it. Its record is hidden and granted to
 # every group.
@@ -13,29 +20,32 @@ base_model: REPLACE-WITH-THE-PROVIDER-MODEL-ID
 # secrets/<env>.env, not the secret itself.
 servers:
   kb:
-    url: http://kb:8791/mcp
+    url: http://hub-agents:8801/kb/mcp
 #  other:
 #    url: https://mcp.example.test/mcp
 #    headers: { X-Api-Key: OTHER_API_KEY }
 
-# Local accounts the programs sign in as. Each gets an API key, which setup writes into
-# secrets/<env>.env as OPENWEBUI_<NAME>_TOKEN. glue is the web chat and sideband the phone.
-service_accounts: [glue, sideband]
+# Local accounts the Hub's program signs in as. Each gets an API key, which setup writes into
+# secrets/<env>.env as OPENWEBUI_<NAME>_TOKEN. `hub` is the one account that web chat and phone
+# share. Setup removes an old @service.local account that is not listed here.
+service_accounts: [hub]
 
 agents:
   guest:
     model: guest                  # the model's id in Open WebUI
     name: Guest                   # the name people see
     prompt: prompts/guest.md      # relative to this file
-    groups: [REPLACE-WITH-A-ROLE]
+    groups: [REPLACE-WITH-A-ROLE, Service accounts]
     tools:
       kb: [search]                # one connection kb-guest, filtered to these tools
     python_tools: [chatwoot_handoff]
+    # compact_token_threshold: 60000   # optional: summarize a chat longer than this many tokens;
+    #                                   # keep it below the model's window (Open WebUI's own is 80000)
   phone:
     model: phone
     name: Phone
     prompt: prompts/phone.md
-    groups: [REPLACE-WITH-A-ROLE]
+    groups: [REPLACE-WITH-A-ROLE, Service accounts]
     tools:
       kb: [search]
     python_tools: [phone_call]

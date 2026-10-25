@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use open_webui::models::ModelSpec;
+use open_webui::models::{ModelCapabilities, ModelSpec};
 
 use super::connections::connection_id;
 use super::{Apply, Report};
@@ -54,6 +54,16 @@ pub(super) async fn apply(
             tool_ids,
             profile_image_url: apply.logo.map(|logo| logo.data_uri().to_owned()),
             read_group_ids,
+            // The model calls its tools itself. Files are not put into the prompt: it reads
+            // them with grep tools, which Open WebUI offers while uploads stay on.
+            function_calling: Some("native".to_owned()),
+            capabilities: Some(ModelCapabilities {
+                file_context: Some(false),
+                citations: Some(false),
+                file_upload: Some(true),
+                ..ModelCapabilities::default()
+            }),
+            compact_token_threshold: agent.compact_token_threshold,
             ..ModelSpec::default()
         };
         match apply.client.models().upsert(&spec).await {

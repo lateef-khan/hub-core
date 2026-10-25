@@ -17,6 +17,21 @@ pub(crate) fn model_body(existing: Option<ModelRecord>, spec: &ModelSpec) -> Mod
     if let Some(prompt) = &spec.system_prompt {
         record.params.system = Some(prompt.clone());
     }
+    if let Some(mode) = &spec.function_calling {
+        record.params.function_calling = Some(mode.clone());
+    }
+    if let Some(threshold) = spec.compact_token_threshold {
+        record.params.compact_token_threshold = Some(threshold);
+    }
+    if let Some(wanted) = &spec.capabilities {
+        let saved = record
+            .meta
+            .capabilities
+            .get_or_insert_with(Default::default);
+        saved.file_context = wanted.file_context.or(saved.file_context);
+        saved.citations = wanted.citations.or(saved.citations);
+        saved.file_upload = wanted.file_upload.or(saved.file_upload);
+    }
     record.access_grants = grants(spec);
     record
 }
@@ -34,6 +49,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::models::ModelCapabilities;
 
     // Setup in the experiment rewrote `meta.toolIds` of a saved model and posted the record
     // back; the rest of the record stayed.
@@ -68,6 +84,40 @@ mod tests {
         assert_eq!(
             body["access_grants"],
             json!([{"principal_type": "group", "principal_id": "g1", "permission": "read"}])
+        );
+    }
+
+    #[test]
+    fn native_calling_and_the_capabilities_are_written_and_the_other_switches_stay() {
+        let existing = serde_json::from_value(json!({
+            "id": "guest", "name": "Guest",
+            "meta": {"capabilities": {"vision": false, "citations": true}},
+            "params": {"temperature": 0.2},
+        }))
+        .unwrap();
+        let spec = ModelSpec {
+            id: "guest".into(),
+            name: "Guest".into(),
+            function_calling: Some("native".into()),
+            compact_token_threshold: Some(60000),
+            capabilities: Some(ModelCapabilities {
+                file_context: Some(false),
+                citations: Some(false),
+                file_upload: Some(true),
+                ..ModelCapabilities::default()
+            }),
+            ..ModelSpec::default()
+        };
+
+        let body = serde_json::to_value(model_body(Some(existing), &spec)).unwrap();
+
+        assert_eq!(
+            body["meta"]["capabilities"],
+            json!({"file_context": false, "citations": false, "file_upload": true, "vision": false})
+        );
+        assert_eq!(
+            body["params"],
+            json!({"temperature": 0.2, "function_calling": "native", "compact_token_threshold": 60000})
         );
     }
 

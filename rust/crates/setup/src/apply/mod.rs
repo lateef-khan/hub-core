@@ -4,6 +4,7 @@
 mod agent_models;
 mod base_model;
 mod connections;
+mod defaults;
 mod filters;
 mod groups;
 mod python_tools;
@@ -53,6 +54,7 @@ impl<'a> Apply<'a> {
     pub async fn run(&self) -> Report {
         let mut report = Report::default();
         service_accounts::apply(self, &mut report).await;
+        defaults::apply(self, &mut report).await;
         let groups = groups::apply(self, &mut report).await;
         base_model::apply(self, &groups, &mut report).await;
         connections::apply(self, &groups, &mut report).await;
