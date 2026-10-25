@@ -755,6 +755,7 @@ dependencies = [
  "chatwoot",
  "figment",
  "getrandom 0.3.4",
+ "hub-host",
  "hub-settings",
  "oauth2",
  "reqwest",
@@ -1225,6 +1226,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "clap",
+ "desk",
  "figment",
  "hub-host",
  "hub-settings",

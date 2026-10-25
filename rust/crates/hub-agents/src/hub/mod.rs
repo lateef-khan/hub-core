@@ -50,6 +50,7 @@ impl Hub {
                 .with_state(host.health()),
         };
         features::kb(&mut wiring, ctx);
+        features::desk(&mut wiring, ctx);
         Self {
             public: wiring.public,
             private: wiring.private,

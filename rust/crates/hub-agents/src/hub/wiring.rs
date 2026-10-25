@@ -29,4 +29,13 @@ impl Wiring<'_> {
         self.private = std::mem::take(&mut self.private).nest_service(prefix, slot.clone());
         slot
     }
+
+    /// The exact paths on the public port go to the feature, which keeps the whole path.
+    pub(super) fn public_at(&mut self, feature: &'static str, paths: &[&str]) -> FeatureSlot {
+        let slot = FeatureSlot::new(feature, StatusCode::NOT_FOUND);
+        for path in paths {
+            self.public = std::mem::take(&mut self.public).route_service(path, slot.clone());
+        }
+        slot
+    }
 }
