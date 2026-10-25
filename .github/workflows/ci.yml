@@ -277,8 +277,9 @@ jobs:
         run: docker rmi -f hub-rust-ci || true
 
   # The release job pushes this image. The build context is the repository root: the image also holds
-  # the Open WebUI Python files of the ops kit. Each of the six programs must start and name its
-  # missing setting; test-caller must not be in the image.
+  # the Open WebUI Python files of the ops kit. The one program must refuse to set up without its
+  # settings, serve with every feature off and say so, and stop at once on SIGTERM; test-caller must
+  # not be in the image.
   agents-image:
     runs-on: [self-hosted, hubcore-lab]
 
@@ -295,21 +296,45 @@ jobs:
       - name: Build the agents image
         run: docker build -f rust/Dockerfile -t ghcr.io/lateef-khan/hub-agents:ci .
 
-      - name: The image runs as a non-root user and holds the six programs and the Python files
+      - name: The image runs as a non-root user and holds the program and the Python files
         run: |
           docker run --rm --entrypoint sh ghcr.io/lateef-khan/hub-agents:ci -c '
             set -eu
             test "$(id -u)" != 0
-            for program in glue sideband kb calls desk setup; do command -v "$program"; done
+            command -v hub-agents
+            ! command -v test-caller
             test -f /opt/hub/open-webui/tools/phone_call.py
             test -f /opt/hub/open-webui/filters/model_tools.py
           '
-          for program in glue sideband kb calls desk setup; do
-            if docker run --rm --entrypoint "$program" ghcr.io/lateef-khan/hub-agents:ci; then
-              echo "$program started without its settings"
-              exit 1
-            fi
+
+      - name: Setup with no settings stops and names the missing one
+        run: |
+          if docker run --rm ghcr.io/lateef-khan/hub-agents:ci setup; then
+            echo "setup ran without its settings"
+            exit 1
+          fi
+
+      # With no settings at all every feature is off, the program still serves, and /health says
+      # so. A stop (SIGTERM, which a process 1 ignores unless it handles it) ends it with code 0
+      # well inside Docker's 10 seconds, so the program handled the signal.
+      - name: Serve with no settings starts, reports every feature off, and stops on SIGTERM
+        run: |
+          docker run -d --name hub-agents-ci ghcr.io/lateef-khan/hub-agents:ci
+          for _ in $(seq 30); do
+            docker exec hub-agents-ci hub-agents health >/dev/null 2>&1 && break
+            sleep 1
           done
+          health="$(docker exec hub-agents-ci hub-agents health)"
+          echo "$health"
+          test "$(echo "$health" | grep -o '"state":"off"' | wc -l)" = 5
+          start=$(date +%s)
+          docker stop hub-agents-ci
+          test "$(docker inspect -f '{{.State.ExitCode}}' hub-agents-ci)" = 0
+          test $(( $(date +%s) - start )) -lt 8
+
+      - name: Remove the test container
+        if: always()
+        run: docker rm -f hub-agents-ci || true
 
       # The runner is shared: remove the image this job built, and nothing else.
       - name: Remove this job's image
