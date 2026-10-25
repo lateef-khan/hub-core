@@ -3,6 +3,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::utils::body::model_body;
+use super::utils::current::is_current;
 use crate::models::{ModelInfo, ModelSpec};
 use crate::{Error, OpenWebUiClient};
 
@@ -29,11 +30,18 @@ impl<'a> Models<'a> {
         Ok(list.data)
     }
 
-    /// Makes the model record, or updates it when one has the id. Safe to run again.
+    /// Makes the model record, or updates it when one has the id. Safe to run again: a record
+    /// that already holds everything the spec names is not written.
     pub async fn upsert(&self, spec: &ModelSpec) -> Result<(), Error> {
         let mut url = self.client.url(&["api", "v1", "models", "model"]);
         url.query_pairs_mut().append_pair("id", &spec.id);
         let existing: Option<Value> = self.client.get_optional(url).await?;
+        if existing
+            .as_ref()
+            .is_some_and(|saved| is_current(saved, spec))
+        {
+            return Ok(());
+        }
 
         let route: &[&str] = if existing.is_some() {
             &["api", "v1", "models", "model", "update"]

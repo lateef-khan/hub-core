@@ -464,3 +464,63 @@ async fn chat_list_that_never_ends_is_an_error() {
 
     assert!(matches!(found, Err(Error::TooManyPages(1000))));
 }
+
+#[tokio::test]
+async fn model_upsert_writes_nothing_when_the_record_already_holds_the_spec() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/models/model"))
+        .and(query_param("id", "guest"))
+        .respond_with(json_reply(
+            200,
+            r#"{"id": "guest", "name": "Guest", "base_model_id": "base", "is_active": true,
+                "meta": {"toolIds": ["server:mcp:dab-guest"]}, "params": {},
+                "access_grants": [{"principal_type": "group", "principal_id": "g1", "permission": "read"}]}"#,
+        ))
+        .mount(&server)
+        .await;
+    let spec = ModelSpec {
+        id: "guest".into(),
+        name: "Guest".into(),
+        base_model_id: Some("base".into()),
+        tool_ids: vec!["server:mcp:dab-guest".into()],
+        read_group_ids: vec!["g1".into()],
+        ..ModelSpec::default()
+    };
+
+    client(&server).models().upsert(&spec).await.unwrap();
+
+    let methods: Vec<_> = requests(&server)
+        .await
+        .into_iter()
+        .map(|(method, _)| method)
+        .collect();
+    assert_eq!(methods, ["GET"]);
+}
+
+#[tokio::test]
+async fn tool_upsert_writes_nothing_when_code_and_grants_are_the_same() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/tools/id/phone_call"))
+        .respond_with(json_reply(
+            200,
+            r#"{"id": "phone_call", "content": "class Tools: pass\n",
+                "access_grants": [{"principal_type": "group", "principal_id": "g1", "permission": "read"}]}"#,
+        ))
+        .mount(&server)
+        .await;
+
+    client(&server)
+        .functions()
+        .upsert_tool_for_groups("phone_call", "class Tools: pass\n", &["g1".to_owned()])
+        .await
+        .unwrap();
+
+    let methods: Vec<_> = requests(&server)
+        .await
+        .into_iter()
+        .map(|(method, _)| method)
+        .collect();
+    assert_eq!(methods, ["GET"]);
+}

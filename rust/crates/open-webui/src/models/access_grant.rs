@@ -16,4 +16,26 @@ impl AccessGrant {
             permission: "read".into(),
         }
     }
+
+    /// Whether both lists grant the same things, in any order.
+    pub fn same_set(left: &[Self], right: &[Self]) -> bool {
+        left.len() == right.len() && left.iter().all(|grant| right.contains(grant))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_order_of_grants_does_not_matter() {
+        let one = AccessGrant::group_read("g1");
+        let two = AccessGrant::group_read("g2");
+
+        assert!(AccessGrant::same_set(
+            &[one.clone(), two.clone()],
+            &[two.clone(), one.clone()]
+        ));
+        assert!(!AccessGrant::same_set(&[one.clone()], &[one, two]));
+    }
 }
