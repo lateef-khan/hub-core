@@ -35,7 +35,7 @@ impl Seen {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Instant>> {
         self.keys
             .lock()
-            .expect("the seen lock is never held across a panic")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
@@ -55,5 +55,18 @@ mod tests {
 
         tokio::time::advance(Duration::from_secs(2)).await;
         assert!(!seen.contains("call-1:line-a"));
+    }
+
+    #[test]
+    fn a_panic_while_the_lock_is_held_does_not_stop_later_calls() {
+        let seen = Seen::new(Duration::from_secs(60));
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _held = seen.keys.lock().unwrap();
+            panic!("a task dies holding the lock");
+        }));
+
+        seen.insert("call-1:line-a".into());
+
+        assert!(seen.contains("call-1:line-a"));
     }
 }

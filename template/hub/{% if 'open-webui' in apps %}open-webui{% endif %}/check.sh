@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Proves the open-webui app is up. Every check runs curl inside the Open WebUI container, because
-# in production no service has a port on the host. A service that is not running is skipped.
+# in production no service has a port on the host. The hub program says what each of its features is
+# doing (/health): a running one is checked below, one that is off (a setting is missing) is named
+# and skipped, and one that cannot start is a failure.
 #
 #   CHECK_API_KEY=<open webui administrator api key> hub/open-webui/check.sh <docker compose command>
 #
-# The compose command carries the programs' profiles. The key is only for the model list; without
-# it that check is skipped. It comes in the environment and goes to curl on standard input, so it is
-# never on a command line, where anyone on the host could read it.
+# The key is only for the model list; without it that check is skipped. It comes in the environment
+# and goes to curl on standard input, so it is never on a command line, where anyone on the host
+# could read it.
 set -euo pipefail
 
 compose="${1:?usage: CHECK_API_KEY=<key> check.sh <docker compose command>}"
@@ -43,34 +45,65 @@ else
     skip "the model list (no administrator API key given)"
 fi
 
-# Any HTTP answer shows the program is listening.
-listening() { # listening <service> <method> <url> <data>
-    if ! is_running "$1"; then skip "$1 is not running"; return; fi
+# What the hub program says about its features.
+health=""
+if is_running hub-agents && is_running open-webui; then
+    health="$(bash -c "$compose exec -T open-webui curl --silent --max-time 10 http://hub-agents:8801/health" || true)"
+fi
+if [ -n "$health" ] && jq -e .features >/dev/null 2>&1 <<<"$health"; then
+    pass "hub-agents answers /health"
+else
+    miss "hub-agents does not answer /health"
+    health='{"features":{}}'
+fi
+state_of() { jq -r --arg feature "$1" '.features[$feature].state // "missing"' <<<"$health"; }
+reason_of() { jq -r --arg feature "$1" '.features[$feature].reason // ""' <<<"$health"; }
+
+# The state each feature reports. Only a running feature is probed below.
+for feature in glue sideband kb calls desk; do
+    case "$(state_of "$feature")" in
+        running) pass "$feature is running" ;;
+        off) echo "OFF: $feature ($(reason_of "$feature"))" ;;
+        *) miss "$feature is not running: $(state_of "$feature") $(reason_of "$feature")" ;;
+    esac
+done
+up() { [ "$(state_of "$1")" = running ]; }
+
+# Any HTTP answer shows the feature is listening.
+listening() { # listening <feature> <method> <url> <data>
+    if ! up "$1"; then return; fi
     local status
     status="$(status_of "$2" "$3" "${4:-}")"
     if [ "$status" != 000 ]; then pass "$1 answers ($status)"; else miss "$1 does not answer"; fi
 }
 
 # The status a call must get.
-expects() { # expects <service> <status> <method> <url> <what>
-    if ! is_running "$1"; then skip "$1 is not running"; return; fi
+expects() { # expects <feature> <status> <method> <url> <what>
+    if ! up "$1"; then return; fi
     local status
     status="$(status_of "$3" "$4")"
     if [ "$status" = "$2" ]; then pass "$5"; else miss "$5: answered $status, expected $2"; fi
 }
 
-listening kb POST http://kb:8791/mcp
-listening glue POST http://glue:8787/chatwoot
-expects sideband 401 POST http://sideband:8792/webhook "the phone webhook refuses an unsigned POST"
-expects calls 404 POST http://calls:8793/goto/webhook/not-the-secret "the GoTo webhook refuses a wrong secret"
-if is_running desk; then
-    status="$(status_of GET http://desk:8794/desk/open)"
+private=http://hub-agents:8801
+public=http://hub-agents:8800
+listening kb POST "$private/kb/mcp"
+listening glue POST "$private/glue/chatwoot"
+expects sideband 401 POST "$public/sideband/webhook" "the phone webhook refuses an unsigned POST"
+expects calls 404 POST "$public/calls/goto/webhook/not-the-secret" "the GoTo webhook refuses a wrong secret"
+if up desk; then
+    status="$(status_of GET "$public/desk/open")"
     case "$status" in
         3??) pass "desk sends a signed-out visit on to ERPNext ($status)" ;;
         *) miss "desk /desk/open answered $status, expected a redirect" ;;
     esac
-else
-    skip "desk is not running"
+fi
+# The routes with no password are on the private port only: the tunnel reaches the public one.
+if is_running hub-agents; then
+    for route in glue/tool glue/chatwoot sideband/tool; do
+        status="$(status_of POST "$public/$route")"
+        if [ "$status" = 404 ]; then pass "the public port does not answer /$route"; else miss "the public port answered $status to /$route, expected 404"; fi
+    done
 fi
 
 exit "$failed"

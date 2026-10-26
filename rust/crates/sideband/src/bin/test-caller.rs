@@ -18,6 +18,15 @@ use sideband::scripted_caller::{CallerOptions, NoPhoneSystem, parse_scripts, run
 use sideband::settings::{ChatwootSettings, OpenAiSettings, Settings};
 use sideband::sip::OpenAiSessions;
 use sideband::tools;
+use tokio_util::task::TaskTracker;
+use url::Url;
+
+/// The hub's Open WebUI account, by the names the hub program reads.
+#[derive(Debug, Deserialize)]
+struct OpenWebUiSettings {
+    url: Url,
+    token: SecretString,
+}
 
 #[derive(Debug, Deserialize)]
 struct CallerSettings {
@@ -28,6 +37,13 @@ struct CallerSettings {
     /// How many times the scripts are played.
     #[serde(default = "one")]
     calls: usize,
+    /// The port of the tools the model calls. Open WebUI's phone tool must point at it.
+    #[serde(default = "tool_port")]
+    tool_port: u16,
+}
+
+fn tool_port() -> u16 {
+    8790
 }
 
 fn one() -> usize {
@@ -51,6 +67,7 @@ async fn main() -> ExitCode {
 
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let settings = Settings::load()?;
+    let open_webui: OpenWebUiSettings = hub_settings::load("OPENWEBUI_HUB_")?;
     let chatwoot = ChatwootSettings::load()?;
     let openai = OpenAiSettings::load()?;
     let caller: CallerSettings = hub_settings::load("OPENWEBUI_TEST_CALLER_")?;
@@ -67,7 +84,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     };
     let instructions = std::fs::read_to_string(&settings.instructions_file)?;
     let assistant = OpenWebUiAssistant::new(
-        OpenWebUiClient::new(settings.url.clone(), settings.token.clone()),
+        OpenWebUiClient::new(open_webui.url, open_webui.token),
         settings.model.clone(),
         Duration::from_secs(settings.answer_wait_seconds),
     );
@@ -94,13 +111,14 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .trim()
                 .to_owned(),
             fallback_number: settings.fallback_number.clone(),
+            tracker: TaskTracker::new(),
         },
         settings.webhook_secret.expose_secret(),
         Arc::new(chrono::Utc::now),
     )?;
 
     // The model's transfer and end tools reach the calls here.
-    let tool_listener = tokio::net::TcpListener::bind(("0.0.0.0", settings.tool_port)).await?;
+    let tool_listener = tokio::net::TcpListener::bind(("0.0.0.0", caller.tool_port)).await?;
     tokio::spawn(axum::serve(tool_listener, tools::router(app.clone())).into_future());
 
     for round in 1..=caller.calls {

@@ -36,7 +36,7 @@ impl OpenGuard {
         let mut opens = self
             .opens
             .lock()
-            .expect("the open lock is never held across a panic");
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         opens.retain(|_, times| {
             times.retain(|at| now.duration_since(*at) < Self::WINDOW);
             !times.is_empty()

@@ -21,6 +21,7 @@
 //! # }
 //! ```
 
+mod admin_settings;
 mod auths;
 mod chats;
 mod completions;
@@ -34,6 +35,7 @@ mod socket;
 mod tool_servers;
 mod users;
 
+pub use admin_settings::AdminSettings;
 pub use auths::Auths;
 pub use chats::Chats;
 pub use completions::Completions;

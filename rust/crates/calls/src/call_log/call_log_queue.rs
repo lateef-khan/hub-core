@@ -57,7 +57,7 @@ impl CallLogQueue {
     fn lock(&self) -> std::sync::MutexGuard<'_, Lines> {
         self.waiting
             .lock()
-            .expect("the queue lock is never held across a panic")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 

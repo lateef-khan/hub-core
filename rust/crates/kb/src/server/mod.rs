@@ -12,7 +12,6 @@ use axum::middleware::from_fn_with_state;
 use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
 };
-use tokio_util::sync::CancellationToken;
 
 use crate::config::Config;
 use crate::search::{Searcher, Store};
@@ -28,14 +27,12 @@ pub fn router<S: Store>(
     searcher: Arc<Searcher<S>>,
     config: Arc<Config>,
     options: HttpOptions,
-    shutdown: CancellationToken,
 ) -> Router {
     let server = KbServer::new(searcher, &config);
     let mut http = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_json_response(true)
-        .with_sse_keep_alive(None)
-        .with_cancellation_token(shutdown);
+        .with_sse_keep_alive(None);
     if !options.allowed_hosts.is_empty() {
         http = http.with_allowed_hosts(options.allowed_hosts);
     }

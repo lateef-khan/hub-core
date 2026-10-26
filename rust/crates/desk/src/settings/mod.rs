@@ -1,6 +1,6 @@
 //! The program's settings, read from the environment.
 //!
-//! `OPENWEBUI_DESK_*` belong to this program. `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`,
+//! `OPENWEBUI_DESK_*` belong to this feature. `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`,
 //! `CHATWOOT_ADMIN_TOKEN` and `CHATWOOT_PLATFORM_TOKEN` are shared names.
 
 mod blank_as_none;
@@ -42,16 +42,10 @@ pub struct Settings {
     /// Minutes between two sweeps. The first runs at start.
     #[serde(default = "default_sweep_every")]
     pub sweep_every: u64,
-    #[serde(default = "default_port")]
-    pub port: u16,
 }
 
 fn default_sweep_every() -> u64 {
     5
-}
-
-fn default_port() -> u16 {
-    8794
 }
 
 impl Settings {

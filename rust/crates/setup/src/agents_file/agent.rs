@@ -21,4 +21,9 @@ pub struct Agent {
     /// Ids of Python tools: the file names, without `.py`, in Hub Core's or the company's folder.
     #[serde(default)]
     pub python_tools: Vec<String>,
+    /// The chat length, in tokens, at which Open WebUI summarizes the chat. Open WebUI's own
+    /// limit is 80000 whatever the model can hold, so set it below the smallest window an agent's
+    /// model has. Blank leaves Open WebUI's limit.
+    #[serde(default)]
+    pub compact_token_threshold: Option<u64>,
 }

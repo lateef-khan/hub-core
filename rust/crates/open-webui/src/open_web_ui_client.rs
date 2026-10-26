@@ -11,7 +11,9 @@ use tokio::sync::Mutex;
 use url::Url;
 
 use crate::socket::Socket;
-use crate::{Auths, Chats, Completions, Error, Functions, Groups, Models, ToolServers, Users};
+use crate::{
+    AdminSettings, Auths, Chats, Completions, Error, Functions, Groups, Models, ToolServers, Users,
+};
 
 /// The client for one Open WebUI server. Cloning is cheap and shares the connections and the
 /// socket.
@@ -88,6 +90,10 @@ impl OpenWebUiClient {
 
     pub fn functions(&self) -> Functions<'_> {
         Functions::new(self)
+    }
+
+    pub fn admin_settings(&self) -> AdminSettings<'_> {
+        AdminSettings::new(self)
     }
 
     pub fn auths(&self) -> Auths<'_> {

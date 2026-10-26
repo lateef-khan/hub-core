@@ -1,0 +1,59 @@
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use chatwoot::ChatwootClient;
+use hub_host::{HostContext, Job, Mount, StartError};
+
+use crate::members::Members;
+use crate::settings::{ChatwootSettings, Settings};
+use crate::sign_in::SignIn;
+use crate::sweep::Sweep;
+use crate::{Alerts, ErpClient, LinkPerson, OpenGuard};
+
+/// Staff sign-in as a feature of the hub program.
+#[derive(Debug)]
+pub struct DeskFeature;
+
+impl DeskFeature {
+    /// The sign-in routes are public: staff reach them from their browsers, and ERPNext sends
+    /// them back. The sweep that takes out those who lost access is a job.
+    pub async fn start(_ctx: &HostContext) -> Result<Mount, StartError> {
+        let settings = Settings::load()?;
+        let chatwoot_settings = ChatwootSettings::load()?;
+
+        let chatwoot = ChatwootClient::new(
+            chatwoot_settings.url.clone(),
+            chatwoot_settings.account_id,
+            chatwoot_settings.admin_token.clone(),
+            Some(chatwoot_settings.platform_token.clone()),
+        );
+        let members = Members::new(chatwoot.clone(), settings.inbox_ids());
+        let alerts = Alerts::new(chatwoot);
+
+        let sweep = Sweep::new(
+            members.clone(),
+            ErpClient::new(
+                settings.erp_url.clone(),
+                settings.erp_api_key.clone(),
+                settings.erp_api_secret.clone(),
+            ),
+            settings.role.clone(),
+        );
+        let every = Duration::from_secs(settings.sweep_every.max(1) * 60);
+
+        let sign_in = SignIn::new(
+            &settings,
+            LinkPerson::new(members.clone(), alerts),
+            members,
+            OpenGuard::new(Arc::new(Instant::now)),
+        );
+        Ok(Mount {
+            public: Some(sign_in.router()),
+            jobs: vec![Job::forever("sweep", move || {
+                let sweep = sweep.clone();
+                async move { sweep.run_every(every).await }
+            })],
+            ..Mount::default()
+        })
+    }
+}

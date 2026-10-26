@@ -6,6 +6,10 @@ use crate::models::User;
 use crate::{Error, OpenWebUiClient};
 
 const ROLE: &str = "user";
+/// The address domain of the accounts the programs sign in as. Only these are ever removed.
+const SERVICE_DOMAIN: &str = "@service.local";
+/// Open WebUI's user list is paged, 30 to a page.
+const MAX_PAGES: u32 = 100;
 const DEFAULT_IMAGE: &str = "/user.png";
 
 #[derive(Deserialize)]
@@ -60,11 +64,43 @@ impl<'a> Users<'a> {
             .find(|user| user.email.eq_ignore_ascii_case(email)))
     }
 
+    /// The address of the service account called `name`.
+    pub fn service_account_email(name: &str) -> String {
+        format!("{}{SERVICE_DOMAIN}", name.to_lowercase().replace(' ', "-"))
+    }
+
+    /// Every account whose address is on the service domain.
+    pub async fn list_service_accounts(&self) -> Result<Vec<User>, Error> {
+        let mut found = Vec::new();
+        for page in 1..=MAX_PAGES {
+            let mut url = self.client.url(&["api", "v1", "users", ""]);
+            url.query_pairs_mut()
+                .append_pair("query", SERVICE_DOMAIN)
+                .append_pair("page", &page.to_string());
+            let list: UserList = self.client.get(url).await?;
+            if list.users.is_empty() {
+                return Ok(found);
+            }
+            found.extend(
+                list.users
+                    .into_iter()
+                    .filter(|user| user.email.to_lowercase().ends_with(SERVICE_DOMAIN)),
+            );
+        }
+        Err(Error::TooManyPages(MAX_PAGES))
+    }
+
+    /// Deletes the user, with their chats and keys.
+    pub async fn delete(&self, user: &User) -> Result<(), Error> {
+        let url = self.client.url(&["api", "v1", "users", &user.id]);
+        self.client.send_unit(Method::DELETE, url, &()).await
+    }
+
     /// The account a program signs in as: a plain `user` named `name`, with an address of its
     /// own and a password nobody knows. Made when missing; safe to run again. Use
     /// [`Auths::api_key`](crate::Auths::api_key) to get it a key.
     pub async fn upsert_service_account(&self, name: &str) -> Result<User, Error> {
-        let email = format!("{}@service.local", name.to_lowercase().replace(' ', "-"));
+        let email = Self::service_account_email(name);
         if let Some(existing) = self.find_by_email(&email).await? {
             if existing.name == name && existing.role == ROLE {
                 return Ok(existing);

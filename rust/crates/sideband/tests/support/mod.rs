@@ -69,7 +69,6 @@ struct FakeState {
     deleted: Mutex<Vec<String>>,
     asked: Mutex<Vec<(String, String)>>,
     script: Mutex<VecDeque<Reply>>,
-    sweeps: Mutex<Vec<(String, Duration)>>,
     running: AtomicUsize,
     most_running: AtomicUsize,
 }
@@ -117,10 +116,6 @@ impl FakeAssistant {
 
     pub fn most_asks_at_once(&self) -> usize {
         self.0.most_running.load(Ordering::SeqCst)
-    }
-
-    pub fn sweeps(&self) -> Vec<(String, Duration)> {
-        self.0.sweeps.lock().unwrap().clone()
     }
 }
 
@@ -181,15 +176,6 @@ impl Assistant for FakeAssistant {
                 status: 404,
                 body: "chat not found".into(),
             })
-    }
-
-    async fn sweep(&self, prefix: &str, idle: Duration) -> Result<usize, Error> {
-        self.0
-            .sweeps
-            .lock()
-            .unwrap()
-            .push((prefix.to_owned(), idle));
-        Ok(0)
     }
 }
 

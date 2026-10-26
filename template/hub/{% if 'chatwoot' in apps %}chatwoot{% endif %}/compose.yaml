@@ -87,8 +87,9 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  # The worker sends the agent bot's webhooks, so it is on the shared network too: glue is
-  # http://glue:8787 there and nowhere public. No alias: chatwoot stays web's alone.
+  # The worker sends the agent bot's webhooks, so it is on the shared network too: the web chat of
+  # hub-agents is http://hub-agents:8801/glue there and nowhere public. No alias: chatwoot stays web's
+  # alone.
   worker:
     <<: *chatwoot
     command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]

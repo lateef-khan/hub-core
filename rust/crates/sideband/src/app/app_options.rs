@@ -1,3 +1,5 @@
+use tokio_util::task::TaskTracker;
+
 use crate::phone_file::PhoneFile;
 
 /// What the program is set up with besides its clients.
@@ -11,4 +13,6 @@ pub struct AppOptions {
     pub greeting: String,
     /// The number of a caller whose own does not come through.
     pub fallback_number: String,
+    /// Where the calls run, so a stop can wait for them to end.
+    pub tracker: TaskTracker,
 }

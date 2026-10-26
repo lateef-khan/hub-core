@@ -1,3 +1,6 @@
+use std::collections::BTreeSet;
+
+use open_webui::Users;
 use open_webui::models::Group;
 
 use super::{Apply, Report};
@@ -42,6 +45,33 @@ pub(super) async fn apply(apply: &Apply<'_>, report: &mut Report) {
             Err(error) => report.failed(item, error),
         }
     }
+    remove_old(apply, report).await;
+}
+
+/// Takes out the accounts of programs the file no longer lists, such as the two accounts the one
+/// `hub` account replaced. Only addresses on `service.local`, the domain this program gives its
+/// own accounts, are looked at, so no person's account can go.
+async fn remove_old(apply: &Apply<'_>, report: &mut Report) {
+    let listed: BTreeSet<String> = apply
+        .file
+        .service_accounts
+        .iter()
+        .map(|name| Users::service_account_email(name))
+        .collect();
+    let existing = match apply.client.users().list_service_accounts().await {
+        Ok(existing) => existing,
+        Err(error) => return report.failed("old service accounts", error),
+    };
+    for user in existing
+        .iter()
+        .filter(|user| !listed.contains(&user.email.to_lowercase()))
+    {
+        let item = format!("old service account {}", user.email);
+        match apply.client.users().delete(user).await {
+            Ok(()) => tracing::info!("{item} was removed"),
+            Err(error) => report.failed(item, error),
+        }
+    }
 }
 
 async fn key_group(apply: &Apply<'_>) -> Result<Group, open_webui::Error> {
@@ -55,7 +85,7 @@ async fn key_group(apply: &Apply<'_>) -> Result<Group, open_webui::Error> {
     groups.set_permissions(&group, &permissions).await
 }
 
-/// `glue` is `OPENWEBUI_GLUE_TOKEN`: the name the program of that name reads.
+/// `hub` is `OPENWEBUI_HUB_TOKEN`: the name the program reads.
 fn key_name(account: &str) -> String {
     let account: String = account
         .chars()
@@ -76,7 +106,7 @@ mod tests {
 
     #[test]
     fn the_key_is_named_after_the_account_for_the_program_that_reads_it() {
-        assert_eq!(key_name("glue"), "OPENWEBUI_GLUE_TOKEN");
+        assert_eq!(key_name("hub"), "OPENWEBUI_HUB_TOKEN");
         assert_eq!(key_name("side-band"), "OPENWEBUI_SIDE_BAND_TOKEN");
     }
 }

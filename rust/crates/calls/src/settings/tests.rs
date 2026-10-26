@@ -20,7 +20,6 @@ fn only_the_required_setting_leaves_the_rest_at_their_defaults() {
 
         assert_eq!(settings.phone_inbox_id, 1);
         assert!(!settings.enabled);
-        assert_eq!(settings.port, 8793);
         assert_eq!(options.catch_up_every, Duration::from_secs(600));
         assert_eq!(options.catch_up_window, Duration::from_secs(7200));
         assert_eq!(options.catch_up_from, None);
@@ -120,7 +119,10 @@ fn a_time_without_a_unit_is_refused_with_the_variable_named() {
 fn the_channel_job_needs_the_public_address_the_secret_and_the_nickname() {
     Jail::expect_with(|jail| {
         jail.set_env("OPENWEBUI_CALLS_PHONE_INBOX_ID", "1");
-        jail.set_env("OPENWEBUI_CALLS_PUBLIC_URL", "https://hub.example.test");
+        jail.set_env(
+            "OPENWEBUI_CALLS_PUBLIC_URL",
+            "https://hub.example.test/calls",
+        );
         jail.set_env("OPENWEBUI_CALLS_WEBHOOK_SECRET", "probe");
         assert!(Settings::load().unwrap().channel().is_none());
 
@@ -130,9 +132,25 @@ fn the_channel_job_needs_the_public_address_the_secret_and_the_nickname() {
 
         assert_eq!(
             url.expose_secret(),
-            "https://hub.example.test/goto/webhook/probe"
+            "https://hub.example.test/calls/goto/webhook/probe"
         );
         assert_eq!(nickname, "probe-channel");
+        Ok(())
+    });
+}
+
+#[test]
+fn a_public_address_without_calls_on_the_end_is_refused_with_the_variable_named() {
+    Jail::expect_with(|jail| {
+        jail.set_env("OPENWEBUI_CALLS_PHONE_INBOX_ID", "1");
+        jail.set_env("OPENWEBUI_CALLS_PUBLIC_URL", "https://hub.example.test");
+
+        let error = Settings::load().unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "OPENWEBUI_CALLS_PUBLIC_URL is not valid: it must end in /calls, such as https://hub.example.test/calls"
+        );
         Ok(())
     });
 }

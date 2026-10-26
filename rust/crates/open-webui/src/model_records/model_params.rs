@@ -7,6 +7,12 @@ pub(crate) struct ModelParams {
     /// The system prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub system: Option<String>,
+    /// `native` lets the model call its tools itself; `legacy` has Open WebUI do it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub function_calling: Option<String>,
+    /// The chat length, in tokens, at which Open WebUI summarizes the chat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compact_token_threshold: Option<u64>,
     /// Posted back with the record, so parameters set in Open WebUI (temperature and the
     /// like) stay.
     #[serde(flatten)]

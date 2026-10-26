@@ -25,9 +25,74 @@ struct State {
     refuse: Option<String>,
     /// A group by this name is not listed, and making it answers 500.
     refused_group: Option<String>,
+    /// The admin settings setup reads and writes, as Open WebUI v0.12.3 answered them.
+    admin_config: Option<Value>,
+    retrieval: Option<Value>,
+    chats_config: Option<Value>,
+    tasks_config: Option<Value>,
 }
 
 impl FakeOpenWebUi {
+    /// An Open WebUI on its first start: the admin settings are the ones the recorded answers show.
+    pub fn new() -> Self {
+        let fake = Self::default();
+        {
+            let mut state = fake.state.lock().unwrap();
+            state.admin_config = Some(recorded("admin_config"));
+            state.retrieval = Some(recorded("retrieval_config"));
+            state.chats_config = Some(recorded("chats_config"));
+            state.tasks_config = Some(recorded("tasks_config"));
+        }
+        fake
+    }
+
+    pub fn admin_config(&self) -> Value {
+        self.state.lock().unwrap().admin_config.clone().unwrap()
+    }
+
+    pub fn retrieval_config(&self) -> Value {
+        self.state.lock().unwrap().retrieval.clone().unwrap()
+    }
+
+    pub fn chats_config(&self) -> Value {
+        self.state.lock().unwrap().chats_config.clone().unwrap()
+    }
+
+    pub fn tasks_config(&self) -> Value {
+        self.state.lock().unwrap().tasks_config.clone().unwrap()
+    }
+
+    /// Changes one field of the retrieval settings, as a person does in the admin panel.
+    pub fn set_retrieval_field(&self, field: &str, value: Value) {
+        self.state.lock().unwrap().retrieval.as_mut().unwrap()[field] = value;
+    }
+
+    /// An account that was there before this run, with this address.
+    pub fn add_user(&self, name: &str, email: &str) {
+        let mut state = self.state.lock().unwrap();
+        let id = format!("old-{}", state.users.len() + 1);
+        state.users.push(json!({
+            "id": id, "name": name, "email": email, "role": "user",
+            "profile_image_url": "/user.png",
+        }));
+    }
+
+    pub fn users(&self) -> Vec<Value> {
+        self.state.lock().unwrap().users.clone()
+    }
+
+    /// The ids of the users in the group.
+    pub fn members_of(&self, group_id: &str) -> Vec<String> {
+        self.state
+            .lock()
+            .unwrap()
+            .members
+            .iter()
+            .filter(|(group, _)| group == group_id)
+            .map(|(_, user)| user.clone())
+            .collect()
+    }
+
     pub fn refuse_posts_to(&self, prefix: &str) {
         self.state.lock().unwrap().refuse = Some(prefix.to_owned());
     }
@@ -71,6 +136,11 @@ impl FakeOpenWebUi {
     pub fn function(&self, id: &str) -> Option<Value> {
         self.state.lock().unwrap().functions.get(id).cloned()
     }
+}
+
+fn recorded(name: &str) -> Value {
+    let path = format!("{}/tests/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
 fn reply(status: u16, body: Value) -> ResponseTemplate {
@@ -139,11 +209,27 @@ impl Respond for FakeOpenWebUi {
 
         match (method, segments.as_slice()) {
             ("GET", ["api", "v1", "users"]) => {
-                let wanted = query(request, "query").unwrap_or_default();
+                // Open WebUI matches the query anywhere in the name or the address, and pages by 30.
+                let wanted = query(request, "query").unwrap_or_default().to_lowercase();
+                let page: u32 = query(request, "page")
+                    .and_then(|page| page.parse().ok())
+                    .unwrap_or(1);
                 let found: Vec<_> = state
                     .users
                     .iter()
-                    .filter(|user| user["email"] == wanted.as_str())
+                    .filter(|_| page == 1)
+                    .filter(|user| {
+                        user["email"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_lowercase()
+                            .contains(&wanted)
+                            || user["name"]
+                                .as_str()
+                                .unwrap_or_default()
+                                .to_lowercase()
+                                .contains(&wanted)
+                    })
                     .map(|user| {
                         let mut user = user.clone();
                         user["group_ids"] = state
@@ -156,6 +242,11 @@ impl Respond for FakeOpenWebUi {
                     })
                     .collect();
                 reply(200, json!({"users": found, "total": found.len()}))
+            }
+            ("DELETE", ["api", "v1", "users", id]) => {
+                state.users.retain(|user| user["id"] != *id);
+                state.members.retain(|(_, user)| user != id);
+                reply(200, json!(true))
             }
             ("POST", ["api", "v1", "auths", "add"]) => {
                 let user = json!({
@@ -261,6 +352,78 @@ impl Respond for FakeOpenWebUi {
                     .map(|model| json!({"id": model["id"], "name": model["name"]}))
                     .collect();
                 reply(200, json!({"data": data}))
+            }
+
+            ("GET", ["api", "v1", "auths", "admin", "config"]) => {
+                reply(200, state.admin_config.clone().unwrap())
+            }
+            // Like Open WebUI: the body must hold every field, so a missing one is a 422.
+            ("POST", ["api", "v1", "auths", "admin", "config"]) => {
+                // Open WebUI v0.12.3 changes the MFA settings only for a person's session.
+                if [
+                    "ENABLE_MFA",
+                    "MFA_ALLOW_OAUTH_BYPASS",
+                    "MFA_ALLOW_TRUSTED_HEADER_BYPASS",
+                ]
+                .iter()
+                .any(|field| body.get(field).is_some())
+                {
+                    return reply(
+                        403,
+                        json!({"detail": "A human administrator session is required to change MFA settings."}),
+                    );
+                }
+                let held = state.admin_config.as_ref().unwrap().as_object().unwrap();
+                match held
+                    .keys()
+                    .filter(|key| !key.contains("MFA"))
+                    .find(|key| body.get(key.as_str()).is_none())
+                {
+                    Some(key) => reply(422, json!({"detail": format!("{key} is required")})),
+                    None => {
+                        for (key, value) in body.as_object().unwrap() {
+                            state.admin_config.as_mut().unwrap()[key] = value.clone();
+                        }
+                        reply(200, body)
+                    }
+                }
+            }
+            ("GET", ["api", "v1", "retrieval", "config"]) => {
+                reply(200, state.retrieval.clone().unwrap())
+            }
+            // Like Open WebUI: only the fields sent are written.
+            ("POST", ["api", "v1", "retrieval", "config", "update"]) => {
+                let retrieval = state.retrieval.as_mut().unwrap();
+                for (key, value) in body.as_object().unwrap() {
+                    retrieval[key] = value.clone();
+                }
+                reply(200, retrieval.clone())
+            }
+            ("GET", ["api", "v1", "chats", "config"]) => {
+                reply(200, state.chats_config.clone().unwrap())
+            }
+            ("POST", ["api", "v1", "chats", "config"]) => {
+                let held = state.chats_config.as_ref().unwrap().as_object().unwrap();
+                match held.keys().find(|key| body.get(key.as_str()).is_none()) {
+                    Some(key) => reply(422, json!({"detail": format!("{key} is required")})),
+                    None => {
+                        state.chats_config = Some(body.clone());
+                        reply(200, body)
+                    }
+                }
+            }
+            ("GET", ["api", "v1", "tasks", "config"]) => {
+                reply(200, state.tasks_config.clone().unwrap())
+            }
+            ("POST", ["api", "v1", "tasks", "config", "update"]) => {
+                let held = state.tasks_config.as_ref().unwrap().as_object().unwrap();
+                match held.keys().find(|key| body.get(key.as_str()).is_none()) {
+                    Some(key) => reply(422, json!({"detail": format!("{key} is required")})),
+                    None => {
+                        state.tasks_config = Some(body.clone());
+                        reply(200, body)
+                    }
+                }
             }
 
             ("GET", ["api", "v1", "configs", "tool_servers"]) => {

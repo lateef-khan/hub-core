@@ -37,7 +37,8 @@ pub fn router<A: Assistant>(app: Arc<App<A>>) -> Router {
 
 /// The signature is checked first. A call is answered 200 at once and served in the
 /// background; OpenAI sends an event again until it gets a 200, and a call it has seen is
-/// taken once.
+/// taken once. Once the program is stopping, a new call is refused with 503, so OpenAI sends it
+/// again to the next program instead of a call that would be cut at the end of the drain.
 async fn receive<A: Assistant>(
     State(app): State<Arc<App<A>>>,
     headers: HeaderMap,
@@ -50,13 +51,21 @@ async fn receive<A: Assistant>(
     let Some(incoming) = Incoming::read(&body) else {
         return StatusCode::OK;
     };
+    if app.options.tracker.is_closed() {
+        tracing::warn!(
+            call_id = incoming.call_id,
+            "a new call was refused: the program is stopping"
+        );
+        return StatusCode::SERVICE_UNAVAILABLE;
+    }
     let first = app
         .seen
         .lock()
-        .expect("the seen lock is never held across a panic")
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .first_time(&incoming.call_id);
     if first {
-        tokio::spawn(async move {
+        // On the tracker, so a stop waits for the call to end.
+        app.options.tracker.clone().spawn(async move {
             let call_id = incoming.call_id.clone();
             if let Err(error) = app.run_sip_call(incoming).await {
                 tracing::error!(call_id, %error, "the call could not be served");

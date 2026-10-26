@@ -32,7 +32,6 @@ fn only_the_required_settings_leave_the_rest_at_their_defaults() {
 
         assert_eq!(settings.role, "Desk Staff");
         assert_eq!(settings.sweep_every, 5);
-        assert_eq!(settings.port, 8794);
         assert!(settings.inbox_ids().is_empty());
         Ok(())
     });

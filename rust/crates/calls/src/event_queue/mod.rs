@@ -49,7 +49,7 @@ impl EventQueue {
     fn lock(&self) -> std::sync::MutexGuard<'_, VecDeque<Notification>> {
         self.events
             .lock()
-            .expect("the event lock is never held across a panic")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 

@@ -52,8 +52,4 @@ impl Assistant for OpenWebUiAssistant {
     async fn title_of(&self, chat_id: &str) -> Result<String, Error> {
         self.client.chats().title_of(chat_id).await
     }
-
-    async fn sweep(&self, prefix: &str, idle: Duration) -> Result<usize, Error> {
-        self.client.chats().sweep(prefix, idle).await
-    }
 }

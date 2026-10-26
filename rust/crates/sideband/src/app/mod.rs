@@ -76,11 +76,6 @@ impl<A: Assistant> App<A> {
 }
 
 impl<A> App<A> {
-    /// The model side, for the sweep of leftover chats.
-    pub fn assistant(&self) -> Arc<A> {
-        self.assistant.clone()
-    }
-
     /// Puts a call in the list the tools look calls up in.
     pub async fn add_call(&self, call: Arc<Call>) {
         self.calls.lock().await.insert(call.key.clone(), call);

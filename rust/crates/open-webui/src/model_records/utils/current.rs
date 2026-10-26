@@ -18,6 +18,25 @@ pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
             .system_prompt
             .as_ref()
             .is_none_or(|prompt| saved.params.system.as_ref() == Some(prompt))
+        && spec
+            .function_calling
+            .as_ref()
+            .is_none_or(|mode| saved.params.function_calling.as_ref() == Some(mode))
+        && spec
+            .compact_token_threshold
+            .is_none_or(|threshold| saved.params.compact_token_threshold == Some(threshold))
+        && spec.capabilities.as_ref().is_none_or(|wanted| {
+            let saved = saved.meta.capabilities.clone().unwrap_or_default();
+            wanted
+                .file_context
+                .is_none_or(|on| saved.file_context == Some(on))
+                && wanted
+                    .citations
+                    .is_none_or(|on| saved.citations == Some(on))
+                && wanted
+                    .file_upload
+                    .is_none_or(|on| saved.file_upload == Some(on))
+        })
         && AccessGrant::same_set(&saved.access_grants, &grants(spec))
 }
 
@@ -26,6 +45,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::models::ModelCapabilities;
 
     fn spec() -> ModelSpec {
         ModelSpec {
@@ -87,6 +107,31 @@ mod tests {
         assert!(is_current(&record(saved.clone()), &with_picture));
         assert!(!is_current(&record(saved.clone()), &other_picture));
         assert!(is_current(&record(saved), &spec()));
+    }
+
+    #[test]
+    fn native_calling_and_the_capabilities_count_only_when_the_spec_names_them() {
+        let wanted = ModelSpec {
+            function_calling: Some("native".into()),
+            capabilities: Some(ModelCapabilities {
+                file_context: Some(false),
+                ..ModelCapabilities::default()
+            }),
+            ..spec()
+        };
+        let mut done = saved();
+        done["params"]["function_calling"] = json!("native");
+        done["meta"]["capabilities"] = json!({"file_context": false, "vision": true});
+        let mut other_mode = done.clone();
+        other_mode["params"]["function_calling"] = json!("legacy");
+        let mut switch_on = done.clone();
+        switch_on["meta"]["capabilities"]["file_context"] = json!(true);
+
+        assert!(is_current(&record(done.clone()), &wanted));
+        assert!(!is_current(&record(saved()), &wanted));
+        assert!(!is_current(&record(other_mode), &wanted));
+        assert!(!is_current(&record(switch_on), &wanted));
+        assert!(is_current(&record(done), &spec()));
     }
 
     #[test]

@@ -31,15 +31,7 @@ services:
       AWS_REQUEST_CHECKSUM_CALCULATION: when_required
       AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
     ports: !reset []
-  kb:
-    <<: *logging
-  glue:
-    <<: *logging
-  sideband:
-    <<: *logging
-  calls:
-    <<: *logging
-  desk:
+  hub-agents:
     <<: *logging
   setup:
     <<: *logging

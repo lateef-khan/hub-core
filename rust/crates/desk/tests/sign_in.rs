@@ -44,7 +44,6 @@ async fn world() -> World {
         phone_inbox: Some(PHONE_INBOX),
         website_inbox: None,
         sweep_every: 5,
-        port: 8794,
     };
     let start = Instant::now();
     let moved = Arc::new(Mutex::new(Duration::ZERO));

@@ -115,7 +115,8 @@ for key in API_TOKEN CLOUDFLARE_TUNNEL_TOKEN \
     hub/secrets/set.sh prod "$key" sample
 done
 # Open WebUI's own settings with no default. Compose checks a required setting in every service,
-# also one a command does not start, so only these stop it; the programs name their own at start.
+# also one a command does not start, so only these stop it; a feature of the hub program names its own
+# missing setting and stays off.
 for env in dev prod; do
     for key in OPENWEBUI_OAUTH_ALLOWED_ROLES OPENWEBUI_OAUTH_ADMIN_ROLES ERPNEXT_HOST_NAME; do
         hub/secrets/set.sh "$env" "$key" sample
@@ -130,9 +131,9 @@ done
 for app in postgres chatwoot erpnext; do
     printf '\n# The self-test.\n_compose-check:\n    {{dev}} config --quiet\n    {{prod}} config --quiet\n' >> "$app/justfile"
 done
-# Open WebUI's services that wait for a profile are checked too, and what `_up` starts first.
-printf '\n# The self-test.\n_compose-check:\n    {{dev}} {{programs}} --profile setup config --quiet\n    {{prod}} {{programs}} --profile setup config --quiet\n' >> open-webui/justfile
-printf '\n_compose-base:\n    {{dev}} config --quiet open-webui kb\n    {{prod}} config --quiet open-webui kb\n' >> open-webui/justfile
+# Open WebUI's setup service waits for a profile and is checked too, and so is what `_up` starts.
+printf '\n# The self-test.\n_compose-check:\n    {{dev}} --profile setup config --quiet\n    {{prod}} --profile setup config --quiet\n' >> open-webui/justfile
+printf '\n_compose-base:\n    {{dev}} config --quiet open-webui hub-agents\n    {{prod}} config --quiet open-webui hub-agents\n' >> open-webui/justfile
 for app in cloudflared api; do
     printf '\n# The self-test.\n_compose-check:\n    {{compose}} config --quiet\n' >> "$app/justfile"
 done
@@ -140,12 +141,12 @@ printf 'services:\n  web:\n    environment:\n      ACME: "1"\n' >> chatwoot/comp
 for app in postgres chatwoot erpnext open-webui cloudflared api; do
     just "$app" _compose-check || fail "docker compose config for $app"
 done
-# A stack with no GoTo account, no desk keys and no programs' API keys yet still starts Open WebUI
-# and the knowledge search.
-just open-webui _compose-base || fail "docker compose config for open-webui and kb without the programs' keys"
+# A stack with no GoTo account, no desk keys and no hub API key yet still starts Open WebUI and the
+# hub program, with the features that lack a key off.
+just open-webui _compose-base || fail "docker compose config for open-webui and hub-agents without the features' keys"
 # The rest of the programs' keys, with sample values.
 for env in dev prod; do
-    for key in OPENWEBUI_SETUP_TOKEN OPENWEBUI_GLUE_TOKEN OPENWEBUI_SIDEBAND_TOKEN OPENWEBUI_SIDEBAND_WEBHOOK_SECRET \
+    for key in OPENWEBUI_SETUP_TOKEN OPENWEBUI_HUB_TOKEN OPENWEBUI_SIDEBAND_WEBHOOK_SECRET \
         OPENWEBUI_SIDEBAND_FALLBACK_NUMBER OPENWEBUI_DESK_ROLE OPENWEBUI_DESK_PUBLIC_URL \
         OPENAI_API_KEY QDRANT_API_KEY GOTO_CLIENT_ID GOTO_CLIENT_SECRET GOTO_PERSONAL_ACCESS_TOKEN GOTO_ACCOUNT_KEY \
         Chatwoot__BaseUrl Chatwoot__AccountId Chatwoot__Admin__ApiAccessToken \
@@ -155,10 +156,10 @@ for env in dev prod; do
     done
 done
 just open-webui _compose-check || fail "docker compose config for open-webui with every key"
-# The programs get their keys under their own names. In dev, the local Chatwoot is reached on the
+# The hub program gets its keys under their own names. In dev, the local Chatwoot is reached on the
 # shared network, and desk reaches ERPNext at the internal address when one is set.
-printf '\n_programs:\n    {{dev}} {{programs}} config --format json | jq -r %s\n' \
-    "'[.services.glue.environment.CHATWOOT_URL, .services.glue.environment.OPENWEBUI_GLUE_TOKEN, .services.glue.environment.OPENWEBUI_GLUE_WEBSITE_INBOX, .services.calls.environment.OPENWEBUI_CALLS_PHONE_INBOX_ID, .services.calls.environment.GOTO_CLIENT_ID, .services.desk.environment.OPENWEBUI_DESK_ERP_URL, .services.desk.environment.OPENWEBUI_DESK_ERP_API_KEY] | join(\" \")'" >> open-webui/justfile
+printf '\n_programs:\n    {{dev}} config --format json | jq -r %s\n' \
+    "'[.services.\"hub-agents\".environment.CHATWOOT_URL, .services.\"hub-agents\".environment.OPENWEBUI_HUB_TOKEN, .services.\"hub-agents\".environment.OPENWEBUI_GLUE_WEBSITE_INBOX, .services.\"hub-agents\".environment.OPENWEBUI_CALLS_PHONE_INBOX_ID, .services.\"hub-agents\".environment.GOTO_CLIENT_ID, .services.\"hub-agents\".environment.OPENWEBUI_DESK_ERP_URL, .services.\"hub-agents\".environment.OPENWEBUI_DESK_ERP_API_KEY] | join(\" \")'" >> open-webui/justfile
 hub/secrets/set.sh dev Chatwoot__BaseUrl http://localhost:53000
 hub/secrets/set.sh dev Desk__WebsiteInboxId 7
 hub/secrets/set.sh dev Desk__PhoneInboxId 8
@@ -169,7 +170,7 @@ hub/secrets/set.sh dev OPENWEBUI_ERP_INTERNAL_URL http://erpnext:8080
 hub/secrets/set.sh dev Chatwoot__BaseUrl https://desk.example.test
 [ "$(just open-webui _programs)" = "https://desk.example.test sample 7 8 sample http://erpnext:8080 sample" ] \
     || fail "the programs' settings with a public Chatwoot and an internal ERPNext address: $(just open-webui _programs)"
-# Chatwoot's worker sends the agent bot's webhooks, so it is on the shared network with glue.
+# Chatwoot's worker sends the agent bot's webhooks, so it is on the shared network with hub-agents.
 printf '\n_worker:\n    {{prod}} config --format json | jq -r %s\n' "'.services.worker.networks | keys | join(\" \")'" >> chatwoot/justfile
 [ "$(just chatwoot _worker)" = "db default edge" ] || fail "the Chatwoot worker's networks: $(just chatwoot _worker)"
 # The names carry STACK_NAME and nothing else, so a stack keeps its volumes and networks.
@@ -181,20 +182,27 @@ printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
     || fail "the production Postgres names: $(just postgres _names)"
 [ "$(just chatwoot _names)" = "acme-chatwoot-prod acme-chatwoot:local 1 acme-edge acme-db" ] \
     || fail "the production Chatwoot names, with the override: $(just chatwoot _names)"
-printf '\n_names:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
-    "'[.name, .services.\"open-webui\".environment.STORAGE_PROVIDER, .services.\"open-webui\".image, .services.glue.image] | join(\" \")'" >> open-webui/justfile
+printf '\n_names:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
+    "'[.name, .services.\"open-webui\".environment.STORAGE_PROVIDER, .services.\"open-webui\".image, .services.\"hub-agents\".image] | join(\" \")'" >> open-webui/justfile
 # Open WebUI v0.12.3 stores uploads in S3 in prod; the programs are one image at the Hub Core release.
 [ "$(just open-webui _names)" = "acme-open-webui-prod s3 ghcr.io/open-webui/open-webui:v0.12.3-slim ghcr.io/lateef-khan/hub-agents:0.0.1" ] \
     || fail "the production Open WebUI names: $(just open-webui _names)"
+# How the Hub uses files and memories, and the two ports of the hub program with the address Open WebUI
+# reaches its knowledge search at. Open WebUI v0.12.3 reads the first two only on a new database, so
+# `just open-webui setup` writes the same values into one that exists.
+printf '\n_defaults:\n    {{dev}} config --format json | jq -r %s\n' \
+    "'[.services.\"open-webui\".environment.ENABLE_MEMORY_SYSTEM_CONTEXT, .services.\"open-webui\".environment.BYPASS_EMBEDDING_AND_RETRIEVAL, .services.\"hub-agents\".environment.OPENWEBUI_HUB_PUBLIC_PORT, .services.\"hub-agents\".environment.OPENWEBUI_HUB_PRIVATE_PORT, .services.\"hub-agents\".environment.OPENWEBUI_KB_ALLOWED_HOSTS] | join(\" \")'" >> open-webui/justfile
+[ "$(just open-webui _defaults)" = "false true 8800 8801 hub-agents:8801" ] \
+    || fail "the Open WebUI defaults and the hub ports: $(just open-webui _defaults)"
 # Open WebUI's OTLP/HTTP exporters take the whole URL of each signal, so the app adds the path.
-printf '\n_otel:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
-    "'[.services.\"open-webui\".environment.ENABLE_OTEL, .services.\"open-webui\".environment.OTEL_EXPORTER_OTLP_ENDPOINT, .services.\"open-webui\".environment.OTEL_METRICS_EXPORTER_OTLP_ENDPOINT, .services.glue.environment.OTEL_EXPORTER_OTLP_ENDPOINT] | join(\" \")'" >> open-webui/justfile
+printf '\n_otel:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
+    "'[.services.\"open-webui\".environment.ENABLE_OTEL, .services.\"open-webui\".environment.OTEL_EXPORTER_OTLP_ENDPOINT, .services.\"open-webui\".environment.OTEL_METRICS_EXPORTER_OTLP_ENDPOINT, .services.\"hub-agents\".environment.OTEL_EXPORTER_OTLP_ENDPOINT] | join(\" \")'" >> open-webui/justfile
 hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT https://otel.example.test/otlp
 [ "$(just open-webui _otel)" = "true https://otel.example.test/otlp/v1/traces https://otel.example.test/otlp/v1/metrics https://otel.example.test/otlp" ] \
     || fail "the Open WebUI telemetry settings: $(just open-webui _otel)"
 hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT ""
 # The sign-in button and app name follow the brand; without a brand name Open WebUI keeps its own.
-printf '\n_brand:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
+printf '\n_brand:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
     "'[.services.\"open-webui\".environment.OAUTH_PROVIDER_NAME // \"unset\", .services.\"open-webui\".environment.WEBUI_NAME // \"unset\"] | join(\"|\")'" >> open-webui/justfile
 [ "$(just open-webui _brand)" = "Acme|Acme" ] || fail "the Open WebUI brand names: $(just open-webui _brand)"
 cp brand/brand.env "$work/brand.env"
@@ -209,7 +217,7 @@ rm brand/brand.env
 [ "$(just open-webui _brand)" = "unset|unset" ] || fail "a missing brand.env must leave both unset: $(just open-webui _brand)"
 cp "$work/brand.env" brand/brand.env
 # The brand logo is the agents' picture: its path inside the setup container, or empty with no file.
-printf '\n_logo:\n    {{prod}} --profile agents --profile setup config --format json | jq -r %s\n' \
+printf '\n_logo:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
     "'.services.setup.environment.OPENWEBUI_SETUP_LOGO'" >> open-webui/justfile
 [ -z "$(just open-webui _logo)" ] || fail "no logo file, yet the picture is set: $(just open-webui _logo)"
 mkdir -p brand/logos

@@ -10,3 +10,6 @@ pub mod apply;
 pub mod logo;
 pub mod python_files;
 pub mod settings;
+mod setup_command;
+
+pub use setup_command::SetupCommand;

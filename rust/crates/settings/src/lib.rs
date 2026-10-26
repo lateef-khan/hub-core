@@ -15,12 +15,16 @@ use serde::de::DeserializeOwned;
 /// A field `b` read with the prefix `TEST_` comes from `TEST_B`. A missing
 /// required field gives [`SettingsError::Missing`] with that variable's name.
 ///
+/// A blank value counts as not set: with one service, compose passes every variable, and the
+/// ones nobody filled in arrive as empty text.
+///
 /// Every value is kept as the text it was written as, and only turned into a number or a yes/no
 /// for a field of that type. figment's own guess would turn an id such as `0123` into the
 /// number 123.
 pub fn load<T: DeserializeOwned>(prefix: &str) -> Result<T, SettingsError> {
     let values: Dict = Env::prefixed(prefix)
         .iter()
+        .filter(|(_, value)| !value.trim().is_empty())
         .map(|(name, value)| (name.into_string(), Value::from(value)))
         .collect();
     Figment::from(Serialized::defaults(values))

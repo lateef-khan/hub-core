@@ -249,8 +249,8 @@ jobs:
           docker logout ghcr.io || true
           docker rmi -f "ghcr.io/lateef-khan/hub-erp:${GITHUB_REF_NAME#v}" || true
 
-  # The Rust programs (rust/README.md), as one image on GHCR: ghcr.io/lateef-khan/hub-agents:<version>.
-  # Each compose service picks its program with `command:`. The build context is the repository root:
+  # The Rust program (rust/README.md), as one image on GHCR: ghcr.io/lateef-khan/hub-agents:<version>.
+  # Compose runs it as `serve` and, once, as `setup`. The build context is the repository root:
   # the image also holds the Open WebUI Python files of the ops kit.
   agents-image:
     runs-on: [self-hosted, hubcore-lab]

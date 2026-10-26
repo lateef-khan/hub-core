@@ -19,7 +19,7 @@ use wiremock::{Mock, MockServer};
 pub use fake_open_webui::FakeOpenWebUi;
 
 /// The experiment's three agents, with the experiment's tool lists, plus the admin agent.
-const AGENTS: &str = "
+pub const AGENTS: &str = "
 base_model: gpt-6-luna
 servers:
   dab:
@@ -27,13 +27,13 @@ servers:
     headers: { CF-Access-Client-Id: CF_ACCESS_CLIENT_ID, CF-Access-Client-SecretString: CF_ACCESS_CLIENT_SECRET }
   kb:
     url: http://kb:8791/mcp
-service_accounts: [glue, sideband]
+service_accounts: [hub]
 agents:
   guest:
     model: guest
     name: Guest
     prompt: prompts/guest.md
-    groups: [AI-Guest]
+    groups: [AI-Guest, Service accounts]
     tools:
       dab: [find_model, search_parts, check_unit, my_unit]
       kb: [search]
@@ -42,7 +42,7 @@ agents:
     model: phone
     name: Phone
     prompt: prompts/phone.md
-    groups: [AI-Guest]
+    groups: [AI-Guest, Service accounts]
     tools:
       dab: [find_model, search_parts, check_unit, my_unit]
       kb: [search]
@@ -70,9 +70,14 @@ pub struct World {
 
 impl World {
     pub async fn new() -> Self {
+        Self::with_agents(AGENTS).await
+    }
+
+    /// Like `new`, with this `agents.yaml` (the same three agents, prompts and tools).
+    pub async fn with_agents(agents: &str) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        write(&root.join("agents.yaml"), AGENTS);
+        write(&root.join("agents.yaml"), agents);
         for agent in ["guest", "phone", "staff"] {
             write(
                 &root.join(format!("prompts/{agent}.md")),
@@ -93,7 +98,7 @@ impl World {
         );
 
         let server = MockServer::start().await;
-        let fake = FakeOpenWebUi::default();
+        let fake = FakeOpenWebUi::new();
         Mock::given(any())
             .respond_with(fake.clone())
             .mount(&server)
@@ -161,12 +166,20 @@ impl World {
 /// The calls that change what Open WebUI holds, apart from the sign-in and the account calls that
 /// give a service account its key (a key needs a new password every time).
 pub fn writes(requests: &[(String, String)]) -> Vec<&(String, String)> {
+    const KEY_CALLS: [&str; 3] = [
+        "/api/v1/auths/signin",
+        "/api/v1/auths/api_key",
+        "/api/v1/auths/add",
+    ];
     requests
         .iter()
-        .filter(|(method, path)| {
-            method == "POST"
-                && !path.starts_with("/api/v1/auths")
-                && !path.starts_with("/api/v1/users")
+        .filter(|(method, path)| match method.as_str() {
+            "DELETE" => true,
+            "POST" => {
+                !KEY_CALLS.iter().any(|call| path.starts_with(call))
+                    && !path.starts_with("/api/v1/users")
+            }
+            _ => false,
         })
         .collect()
 }

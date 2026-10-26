@@ -1,6 +1,6 @@
 //! The program's settings, read from the environment.
 //!
-//! `OPENWEBUI_SIDEBAND_*` belong to this program. `OPENAI_API_KEY`, `CHATWOOT_URL`,
+//! `OPENWEBUI_SIDEBAND_*` belong to this feature. `OPENAI_API_KEY`, `CHATWOOT_URL`,
 //! `CHATWOOT_ACCOUNT_ID`, `CHATWOOT_ADMIN_TOKEN` and `GOTO_*` are shared names.
 
 mod chatwoot_settings;
@@ -13,7 +13,6 @@ use std::path::PathBuf;
 
 use hub_settings::SettingsError;
 use serde::Deserialize;
-use url::Url;
 
 pub use chatwoot_settings::ChatwootSettings;
 pub use goto_settings::GoToSettings;
@@ -21,10 +20,6 @@ pub use open_ai_settings::OpenAiSettings;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
-    /// Open WebUI's address.
-    pub url: Url,
-    /// The API key of the Open WebUI account the program asks as.
-    pub token: SecretString,
     /// The Open WebUI model that answers callers.
     pub model: String,
     /// OpenAI's signing secret for the incoming-call webhook (`whsec_...`).
@@ -41,24 +36,10 @@ pub struct Settings {
     /// How long one answer may take before the caller is told it failed.
     #[serde(default = "default_answer_wait_seconds")]
     pub answer_wait_seconds: u64,
-    /// The port of the incoming-call webhook, the only door that faces the internet.
-    #[serde(default = "default_webhook_port")]
-    pub webhook_port: u16,
-    /// The port of the tools the model calls, for the private network only.
-    #[serde(default = "default_tool_port")]
-    pub tool_port: u16,
 }
 
 fn default_answer_wait_seconds() -> u64 {
     120
-}
-
-fn default_webhook_port() -> u16 {
-    8792
-}
-
-fn default_tool_port() -> u16 {
-    8790
 }
 
 impl Settings {

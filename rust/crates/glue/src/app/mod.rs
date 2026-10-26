@@ -10,6 +10,7 @@ use std::time::Instant;
 
 use chatwoot::ChatwootClient;
 use chatwoot::models::Inbox;
+use tokio_util::task::TaskTracker;
 
 use crate::conversation::{Job, Queues};
 use crate::webhook::SeenMessages;
@@ -28,6 +29,8 @@ pub struct App<A> {
     pub(crate) bot: ChatwootClient,
     pub(crate) options: AppOptions,
     pub(crate) clock: Clock,
+    /// Where the answer workers run, so a stop can wait for them.
+    pub(crate) tracker: TaskTracker,
     pub(crate) seen: Mutex<SeenMessages>,
     pub(crate) queues: Mutex<Queues<Job>>,
     /// The hours inbox as last read.
@@ -41,6 +44,7 @@ impl<A> App<A> {
         bot: ChatwootClient,
         options: AppOptions,
         clock: Clock,
+        tracker: TaskTracker,
     ) -> Arc<Self> {
         Arc::new(Self {
             assistant,
@@ -48,6 +52,7 @@ impl<A> App<A> {
             bot,
             options,
             clock,
+            tracker,
             seen: Mutex::new(SeenMessages::new(SEEN_CAPACITY)),
             queues: Mutex::new(Queues::new(HashMap::new())),
             hours: tokio::sync::Mutex::new(None),

@@ -1,6 +1,6 @@
 //! The program's settings, read from the environment.
 //!
-//! `OPENWEBUI_CALLS_*` belong to this program. `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`,
+//! `OPENWEBUI_CALLS_*` belong to this feature. `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`,
 //! `CHATWOOT_ADMIN_TOKEN` and `CHATWOOT_BOT_TOKEN`, and `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`,
 //! `GOTO_PERSONAL_ACCESS_TOKEN` and `GOTO_ACCOUNT_KEY`, are shared names.
 
@@ -40,7 +40,8 @@ pub struct Settings {
     /// The long random value in the webhook path. Without it every post is refused.
     #[serde(default, deserialize_with = "blank_secret")]
     pub webhook_secret: Option<SecretString>,
-    /// This program's public https address, such as `https://hub.example.test`.
+    /// The public https address of the routes, with `/calls` on the end, such as
+    /// `https://hub.example.test/calls`.
     #[serde(default, deserialize_with = "blank_as_none")]
     pub public_url: Option<Url>,
     /// The name of this program's GoTo channel.
@@ -65,8 +66,6 @@ pub struct Settings {
     /// The zone every note's time is shown in, an IANA name such as `America/Chicago`.
     #[serde(default, deserialize_with = "blank_as_none")]
     pub time_zone: Option<Tz>,
-    #[serde(default = "default_port")]
-    pub port: u16,
 }
 
 fn default_catch_up_every() -> Duration {
@@ -77,13 +76,23 @@ fn default_catch_up_window() -> Duration {
     CallLogOptions::default().catch_up_window
 }
 
-fn default_port() -> u16 {
-    8793
-}
-
 impl Settings {
+    /// The hub serves GoTo's webhook under `/calls`, so a public address without it would give
+    /// GoTo an address with no route, and every event would be lost.
     pub fn load() -> Result<Self, SettingsError> {
-        hub_settings::load("OPENWEBUI_CALLS_")
+        let settings: Self = hub_settings::load("OPENWEBUI_CALLS_")?;
+        if let Some(url) = &settings.public_url
+            && !url.path().trim_end_matches('/').ends_with("/calls")
+        {
+            return Err(SettingsError::Invalid {
+                name: "OPENWEBUI_CALLS_PUBLIC_URL".into(),
+                reason: format!(
+                    "it must end in /calls, such as {}/calls",
+                    url.origin().ascii_serialization()
+                ),
+            });
+        }
+        Ok(settings)
     }
 
     /// The settings of the call log; a wait list left blank keeps its default.

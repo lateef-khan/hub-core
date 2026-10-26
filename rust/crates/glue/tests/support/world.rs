@@ -69,9 +69,9 @@ impl World {
             AppOptions {
                 website_inbox: WEBSITE_INBOX,
                 hours_inbox: Some(HOURS_INBOX),
-                chat_idle: Duration::from_secs(3600),
             },
             Arc::new(move || now),
+            tokio_util::task::TaskTracker::new(),
         );
         let router = webhook::router(app.clone());
         Self {

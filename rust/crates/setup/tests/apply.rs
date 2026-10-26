@@ -81,15 +81,13 @@ async fn the_base_model_is_hidden_and_granted_to_every_agent_group() {
 
     world.run().await;
 
-    let groups: Vec<_> = world
-        .fake
-        .groups()
-        .into_iter()
-        .filter(|group| group["name"] != "Service accounts")
-        .collect();
+    let groups = world.fake.groups();
     let mut group_names = names(&groups, "name");
     group_names.sort();
-    assert_eq!(group_names, ["AI-Admin", "AI-Guest", "AI-Staff"]);
+    assert_eq!(
+        group_names,
+        ["AI-Admin", "AI-Guest", "AI-Staff", "Service accounts"]
+    );
     let base = world.fake.model("gpt-6-luna").unwrap();
     assert_eq!(base["meta"]["hidden"], true);
     let mut every_group = names(&groups, "id");
@@ -134,18 +132,12 @@ async fn a_python_tool_is_granted_to_the_groups_of_the_agents_that_name_it_and_t
 
     world.run().await;
 
-    let guest_group = world
-        .fake
-        .groups()
-        .iter()
-        .find(|g| g["name"] == "AI-Guest")
-        .unwrap()["id"]
-        .clone();
+    // The service accounts are in the guest agents' groups, and a user may only use a tool it
+    // has a read grant on.
+    let mut expected = vec![id_of(&world, "AI-Guest"), id_of(&world, "Service accounts")];
+    expected.sort();
     let tool = world.fake.tool("phone_call").unwrap();
-    assert_eq!(
-        tool["access_grants"],
-        json!([{"principal_type": "group", "principal_id": guest_group, "permission": "read"}])
-    );
+    assert_eq!(grant_ids(&tool), expected);
     let filter = world.fake.function("model_tools").unwrap();
     assert_eq!(
         (filter["is_active"].clone(), filter["is_global"].clone()),
@@ -160,7 +152,7 @@ async fn the_key_of_each_service_account_is_reported_under_the_name_its_program_
     let report = world.run().await;
 
     let names: Vec<_> = report.keys.iter().map(|(name, _)| name.as_str()).collect();
-    assert_eq!(names, ["OPENWEBUI_GLUE_TOKEN", "OPENWEBUI_SIDEBAND_TOKEN"]);
+    assert_eq!(names, ["OPENWEBUI_HUB_TOKEN"]);
     assert!(
         report
             .keys
@@ -338,5 +330,181 @@ async fn a_changed_logo_updates_the_pictures_on_the_next_run() {
     assert_eq!(
         model["meta"]["profile_image_url"],
         "data:image/jpeg;base64,/9j/eHl6"
+    );
+}
+
+fn id_of(world: &World, group: &str) -> String {
+    world
+        .fake
+        .groups()
+        .iter()
+        .find(|g| g["name"] == group)
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn the_hub_account_may_use_the_guest_and_phone_models_and_their_base_model() {
+    let world = World::new().await;
+
+    world.run().await;
+
+    // Open WebUI answers "Model not found" to a user with no read grant on the model and on every
+    // model it is built on, so the account is in a group that all three grant.
+    let service_accounts = id_of(&world, "Service accounts");
+    let hub = world
+        .fake
+        .users()
+        .into_iter()
+        .find(|user| user["email"] == "hub@service.local")
+        .unwrap();
+    assert_eq!(
+        world.fake.members_of(&service_accounts),
+        [hub["id"].as_str().unwrap()]
+    );
+    for model in ["guest", "phone", "gpt-6-luna"] {
+        let record = world.fake.model(model).unwrap();
+        assert!(
+            grant_ids(&record).contains(&service_accounts),
+            "{model} grants the service accounts"
+        );
+    }
+    let staff = world.fake.model("staff").unwrap();
+    assert!(!grant_ids(&staff).contains(&service_accounts));
+}
+
+#[tokio::test]
+async fn the_accounts_of_programs_the_file_no_longer_lists_are_removed() {
+    let world = World::new().await;
+    world.fake.add_user("glue", "glue@service.local");
+    world.fake.add_user("sideband", "sideband@service.local");
+    world.fake.add_user("Ana Ruiz", "ana@example.test");
+    world.fake.add_user("service.local fan", "fan@example.test");
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let mut emails: Vec<_> = world
+        .fake
+        .users()
+        .iter()
+        .map(|user| user["email"].as_str().unwrap().to_owned())
+        .collect();
+    emails.sort();
+    assert_eq!(
+        emails,
+        ["ana@example.test", "fan@example.test", "hub@service.local"]
+    );
+}
+
+#[tokio::test]
+async fn every_agent_model_calls_its_tools_natively_and_reads_files_with_grep() {
+    let world = World::new().await;
+
+    world.run().await;
+
+    for model in ["guest", "phone", "staff"] {
+        let record = world.fake.model(model).unwrap();
+        assert_eq!(record["params"]["function_calling"], "native", "{model}");
+        assert_eq!(
+            record["meta"]["capabilities"],
+            json!({"file_context": false, "citations": false, "file_upload": true}),
+            "{model}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_open_webui_defaults_are_set_and_the_rest_of_each_setting_stays() {
+    let world = World::new().await;
+    let recorded = |name: &str, changes: Value| {
+        let path = format!("{}/tests/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
+        let mut object: Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for (key, value) in changes.as_object().unwrap() {
+            object[key] = value.clone();
+        }
+        object
+    };
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert_eq!(
+        world.fake.admin_config(),
+        recorded(
+            "admin_config",
+            json!({"ENABLE_MEMORY_SYSTEM_CONTEXT": false})
+        )
+    );
+    // The embedding engine and model, and the document reader, are the company's own.
+    assert_eq!(
+        world.fake.retrieval_config(),
+        recorded(
+            "retrieval_config",
+            json!({
+                "TEXT_SPLITTER": "token", "CHUNK_SIZE": 2000, "CHUNK_OVERLAP": 200, "TOP_K": 15,
+                "BYPASS_EMBEDDING_AND_RETRIEVAL": true,
+            })
+        )
+    );
+    assert_eq!(
+        world.fake.chats_config(),
+        recorded("chats_config", json!({"ENABLE_CONTEXT_COMPACTION": true}))
+    );
+    assert_eq!(
+        world.fake.tasks_config(),
+        recorded(
+            "tasks_config",
+            json!({"ENABLE_AUTOCOMPLETE_GENERATION": false})
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_setting_changed_by_hand_is_set_back_on_the_next_run() {
+    let world = World::new().await;
+    world.run().await;
+    world
+        .fake
+        .set_retrieval_field("BYPASS_EMBEDDING_AND_RETRIEVAL", json!(false));
+    world.fake.set_retrieval_field("TOP_K", json!(3));
+
+    world.run().await;
+
+    let retrieval = world.fake.retrieval_config();
+    assert_eq!(retrieval["BYPASS_EMBEDDING_AND_RETRIEVAL"], true);
+    assert_eq!(retrieval["TOP_K"], 15);
+}
+
+#[tokio::test]
+async fn the_task_model_is_set_when_agents_yaml_names_one_and_left_alone_when_it_does_not() {
+    let named = World::with_agents(&format!("task_model: small-model\n{}", support::AGENTS)).await;
+    let unnamed = World::new().await;
+
+    named.run().await;
+    unnamed.run().await;
+
+    let tasks = named.fake.tasks_config();
+    assert_eq!(tasks["TASK_MODEL"], "small-model");
+    assert_eq!(tasks["TASK_MODEL_EXTERNAL"], "small-model");
+    assert_eq!(unnamed.fake.tasks_config()["TASK_MODEL_EXTERNAL"], "");
+}
+
+#[tokio::test]
+async fn an_agent_can_set_the_chat_length_at_which_open_webui_summarizes() {
+    let agents = support::AGENTS.replace(
+        "    name: Staff\n",
+        "    name: Staff\n    compact_token_threshold: 60000\n",
+    );
+    let world = World::with_agents(&agents).await;
+
+    world.run().await;
+
+    assert_eq!(
+        world.fake.model("staff").unwrap()["params"]["compact_token_threshold"],
+        60000
     );
 }

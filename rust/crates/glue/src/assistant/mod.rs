@@ -3,7 +3,6 @@
 mod open_web_ui_assistant;
 
 use std::future::Future;
-use std::time::Duration;
 
 use open_webui::Error;
 use open_webui::models::{Answer, ChatRef, SeedMessage};
@@ -31,12 +30,4 @@ pub trait Assistant: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Answer, Error>> + Send;
 
     fn title_of(&self, chat_id: &str) -> impl Future<Output = Result<String, Error>> + Send;
-
-    /// Deletes the chats whose title starts with `prefix` and that were idle longer than
-    /// `idle`; returns how many went.
-    fn sweep(
-        &self,
-        prefix: &str,
-        idle: Duration,
-    ) -> impl Future<Output = Result<usize, Error>> + Send;
 }
