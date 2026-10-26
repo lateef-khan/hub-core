@@ -21,7 +21,7 @@ touches them again.
 | `chatwoot/desk-setup.sh`, `branding.sh`, `check-hub.sh`, `oklch-hex.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv` |
 | `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's Frappe app |
 | `postgres/Dockerfile`, `schedule.sh`, `setup.sql` | `postgres/databases.tsv`: one row per app's database |
-| `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `tools/`, `filters/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`: the agents, the knowledge search, the phone voice and the company's own Open WebUI tools |
+| `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `tools/`, `filters/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`: the agents, the knowledge search, the phone voice and the company's own Open WebUI tools |
 | `registry/with-registry.sh`: the ghcr.io login for the image builds | `.github/workflows/deploy.yml` |
 | `ci/check-drift.sh`, `ci/check-version.sh` | |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |

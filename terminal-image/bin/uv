@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# The `uv` the agent runs. It writes each call, with the time, to ~/.hub-terminal/installs.log (about
+# 1 MB at most, one older file), refuses to run while ~/scratch is over HUB_TERMINAL_SCRATCH_MB
+# (except `uv cache clean`, which makes room), then runs the real uv.
+set -euo pipefail
+
+real=/usr/local/lib/hub-terminal/uv
+scratch="$HOME/scratch"
+log="$HOME/.hub-terminal/installs.log"
+limit="${HUB_TERMINAL_SCRATCH_MB:-2048}"
+
+if [[ "$limit" =~ ^[0-9]+$ ]] && [ "${1:-} ${2:-}" != "cache clean" ] && [ -d "$scratch" ]; then
+    used="$(du -sm "$scratch" 2>/dev/null | cut -f1)" || used=0
+    if [ "${used:-0}" -gt "$limit" ]; then
+        echo "uv: ~/scratch holds ${used} MB, over its limit of ${limit} MB. Delete files there, or run 'uv cache clean'." >&2
+        exit 1
+    fi
+fi
+
+mkdir -p "$(dirname "$log")"
+if [ -f "$log" ] && [ "$(stat -c %s "$log")" -gt 1000000 ]; then
+    mv -f "$log" "$log.1"
+fi
+printf '%s uv %s\n' "$(date -u +%FT%TZ)" "$*" >> "$log"
+
+exec "$real" "$@"

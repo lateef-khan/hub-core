@@ -14,6 +14,13 @@ pub(crate) struct ModelMeta {
     /// The model's picture.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile_image_url: Option<String>,
+    /// The id of the terminal connection Open WebUI picks for a chat with the model.
+    #[serde(
+        rename = "terminalId",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub terminal_id: Option<String>,
     /// What the model may do with files, sources and the like.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capabilities: Option<ModelCapabilities>,

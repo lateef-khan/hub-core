@@ -19,7 +19,7 @@ settings.
 | `sideband` | Feature: serves a GPT-Live phone call, asks an Open WebUI model for every answer, and writes the call into Chatwoot |
 | `calls` | Feature: copies each ended GoTo call into Chatwoot's Phone inbox as a private note, tells staff when a caller who asked for a person is on the phone, gives the conversation to whoever answers, and keeps GoTo's webhook channel alive |
 | `desk` | Feature: signs staff in to Chatwoot with ERPNext, puts them in the account and the inboxes, turns hand-off alerts on, and takes out those who may no longer use Chatwoot |
-| `setup` | The `setup` command: makes Open WebUI match the company's `agents.yaml` (service accounts, groups, models, tool connections, Python tools) and sets the Open WebUI defaults |
+| `setup` | The `setup` command: makes Open WebUI match the company's `agents.yaml` (service accounts, groups, models, tool connections, Python tools, the Hub terminal's connection) and sets the Open WebUI defaults |
 
 A feature is a library crate with one public type (`GlueFeature`, `SidebandFeature`, `KbFeature`,
 `CallsFeature`, `DeskFeature`). Its `start` reads the feature's settings and gives the host what it
@@ -259,6 +259,8 @@ the next run; no other address is touched.
 | `OPENWEBUI_SETUP_HUB_DIR` | Hub Core's Open WebUI folder (required); `tools/*.py` are Python tools and `filters/*.py` are filters that apply to every model |
 | `OPENWEBUI_SETUP_COMPANY_TOOLS` | The company's own Python tools, `*.py`; blank means none |
 | `OPENWEBUI_SETUP_LOGO` | The brand logo, a PNG, JPEG, GIF or WebP file; it becomes the picture of every agent model and is updated when the file changes. An SVG, or any other type, stops the program (Open WebUI refuses SVG pictures and turns an invalid one into no picture). Blank leaves Open WebUI's default picture |
+| `OPENWEBUI_SETUP_TERMINAL_KEY` | The key Open WebUI signs in to the Hub terminal with (compose passes `OPENWEBUI_TERMINAL_API_KEY`, and only while `OPENWEBUI_TERMINAL_ENABLED` is `true`). Blank while an agent has `terminal: true` is a failed item that names `OPENWEBUI_TERMINAL_API_KEY` and says the terminal must be on; with no such agent it is not read |
+| `OPENWEBUI_SETUP_TERMINAL_URL` | The Hub terminal's address as Open WebUI reaches it; blank means `http://open-terminal:8000`, the compose service |
 
 A header of a server in `agents.yaml` names the environment variable that holds its value; a missing
 one stops the program.
@@ -278,12 +280,26 @@ agents:
     tools: { <server>: [<tool>] }   # one connection <server>-<agent>, filtered to these tools
     python_tools: [<id>]
     compact_token_threshold: 60000  # optional: summarize a chat longer than this many tokens
+    terminal: true                  # optional: the Hub terminal (see below); default false
 ```
 
 The agents the Hub's program asks (guest, phone) list `Service accounts` in `groups`. Open WebUI
 answers "Model not found" to a user who has no read grant on the model and on every model it is built
 on, and that group is the one the `hub` account is in. Setup also grants the group the base model and
 the Python tools those agents name.
+
+### The Hub terminal
+
+An agent with `terminal: true` opens the Hub terminal in its chats: Open Terminal in one container
+(`terminal-image/README.md`), where the agent runs Python to make Excel files and charts. Setup makes
+one connection in Open WebUI's terminal settings, `hub-terminal`, and sets `meta.terminalId` of each
+such agent's model to it. The connection is readable by the groups of the agents that have the
+terminal and by no one else, so a person outside those groups does not see the terminal in the chat or
+reach it through Open WebUI, and the rules for using it live in the terminal (its `AGENTS.md` and
+skills), not in the agents' prompts. With no agent that has `terminal: true`, setup removes the
+connection and the agents' terminal; another terminal connection, or a terminal a person chose for a
+model by hand, is kept. Start the terminal before setup (`just open-webui up`): Open WebUI reads the
+terminal's API description when it saves the connection.
 
 ### What setup sets in Open WebUI for every company
 
@@ -304,8 +320,8 @@ company that changed one by hand has it set back at the next run.
 
 Setup never sets these, because they belong to the company: the embedding engine and model
 (`RAG_EMBEDDING_ENGINE`, `RAG_EMBEDDING_MODEL`, or Admin Panel > Settings > Documents), the agent
-models, web search, the PGVector database, and the document readers (Tika, Docling). Open Terminal is
-off in Open WebUI and stays off.
+models, web search, the PGVector database, and the document readers (Tika, Docling). The Hub terminal
+is off until a company turns it on (`terminal-image/README.md`).
 
 ## Telemetry settings
 

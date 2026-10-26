@@ -11,6 +11,7 @@ mod python_tools;
 mod refresh;
 mod report;
 mod service_accounts;
+mod terminal;
 
 use secrecy::SecretString;
 use std::collections::BTreeMap;
@@ -20,6 +21,7 @@ use open_webui::OpenWebUiClient;
 use crate::agents_file::AgentsFile;
 use crate::logo::Logo;
 use crate::python_files::PythonFiles;
+use crate::terminal::Terminal;
 
 pub use report::Report;
 
@@ -30,6 +32,8 @@ pub struct Apply<'a> {
     python: &'a PythonFiles,
     /// The picture of every agent; none leaves Open WebUI's own.
     logo: Option<&'a Logo>,
+    /// How Open WebUI reaches the Hub terminal; none when its key is not set.
+    terminal: Option<&'a Terminal>,
     /// The values of the secrets the servers' headers name.
     secrets: &'a BTreeMap<String, SecretString>,
 }
@@ -40,6 +44,7 @@ impl<'a> Apply<'a> {
         file: &'a AgentsFile,
         python: &'a PythonFiles,
         logo: Option<&'a Logo>,
+        terminal: Option<&'a Terminal>,
         secrets: &'a BTreeMap<String, SecretString>,
     ) -> Self {
         Self {
@@ -47,6 +52,7 @@ impl<'a> Apply<'a> {
             file,
             python,
             logo,
+            terminal,
             secrets,
         }
     }
@@ -60,7 +66,8 @@ impl<'a> Apply<'a> {
         connections::apply(self, &groups, &mut report).await;
         python_tools::apply(self, &groups, &mut report).await;
         filters::apply(self, &mut report).await;
-        agent_models::apply(self, &groups, &mut report).await;
+        let terminal = terminal::apply(self, &groups, &mut report).await;
+        agent_models::apply(self, &groups, terminal, &mut report).await;
         // Open WebUI caches the model list and the inlet filters read the cache, so this is last.
         refresh::apply(self, &mut report).await;
         report

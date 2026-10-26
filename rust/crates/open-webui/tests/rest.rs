@@ -4,7 +4,9 @@ use secrecy::{ExposeSecret, SecretString};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use open_webui::Error;
-use open_webui::models::{ChatRef, ModelSpec, SeedMessage, ToolServerConnection, User};
+use open_webui::models::{
+    ChatRef, ModelSpec, SeedMessage, TerminalConnection, ToolServerConnection, User,
+};
 use serde_json::{Value, json};
 use support::{TOKEN, client, fixture, json_reply};
 use wiremock::matchers::{body_json, header, method, path, query_param};
@@ -189,6 +191,42 @@ async fn tool_servers_set_posts_the_connection_as_the_admin_settings_hold_it() {
         .set(vec![connection])
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn terminal_servers_read_null_as_none_and_set_posts_the_list() {
+    let server = MockServer::start().await;
+    // Open WebUI v0.12.3 answers null until a connection has been saved (Config.get has no default).
+    Mock::given(method("GET"))
+        .and(path("/api/v1/configs/terminal_servers"))
+        .respond_with(json_reply(200, r#"{"TERMINAL_SERVER_CONNECTIONS": null}"#))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/configs/terminal_servers"))
+        .and(body_json(json!({"TERMINAL_SERVER_CONNECTIONS": [{
+            "id": "hub-terminal", "name": "Hub terminal", "enabled": true,
+            "url": "http://open-terminal:8000", "key": "k", "auth_type": "bearer",
+            "config": {
+                "access_grants": [{"principal_type": "group", "principal_id": "g1", "permission": "read"}]
+            }
+        }]})))
+        .respond_with(json_reply(200, "{}"))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let client = client(&server);
+    let servers = client.terminal_servers();
+    assert!(servers.list().await.unwrap().is_empty());
+    let mut connection = TerminalConnection::bearer(
+        "hub-terminal",
+        "Hub terminal",
+        "http://open-terminal:8000",
+        SecretString::from("k"),
+    );
+    connection.grant_read("g1");
+    servers.set(vec![connection]).await.unwrap();
 }
 
 #[tokio::test]

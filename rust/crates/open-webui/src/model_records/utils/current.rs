@@ -1,6 +1,6 @@
 use super::body::grants;
 use crate::model_records::ModelRecord;
-use crate::models::{AccessGrant, ModelSpec};
+use crate::models::{AccessGrant, ModelSpec, ModelTerminal};
 
 /// Whether the saved record already holds everything the spec names, so no write is needed.
 /// What the spec does not name (image, description, dates) does not count.
@@ -37,6 +37,11 @@ pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
                     .file_upload
                     .is_none_or(|on| saved.file_upload == Some(on))
         })
+        && match &spec.terminal {
+            ModelTerminal::Keep => true,
+            ModelTerminal::Use(id) => saved.meta.terminal_id.as_ref() == Some(id),
+            ModelTerminal::Drop(id) => saved.meta.terminal_id.as_ref() != Some(id),
+        }
         && AccessGrant::same_set(&saved.access_grants, &grants(spec))
 }
 
@@ -45,7 +50,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::models::ModelCapabilities;
+    use crate::models::{ModelCapabilities, ModelTerminal};
 
     fn spec() -> ModelSpec {
         ModelSpec {
@@ -149,5 +154,20 @@ mod tests {
             json!([{"principal_type": "group", "principal_id": "g1", "permission": "read"}]);
 
         assert!(!is_current(&record(saved), &spec()));
+    }
+
+    #[test]
+    fn the_terminal_counts_by_what_the_spec_asks() {
+        let with = |terminal| ModelSpec { terminal, ..spec() };
+        let mut open = saved();
+        open["meta"]["terminalId"] = json!("hub-terminal");
+        let ours = || ModelTerminal::Use("hub-terminal".into());
+        let drop_ours = || ModelTerminal::Drop("hub-terminal".into());
+
+        assert!(is_current(&record(open.clone()), &with(ours())));
+        assert!(!is_current(&record(saved()), &with(ours())));
+        assert!(!is_current(&record(open.clone()), &with(drop_ours())));
+        assert!(is_current(&record(saved()), &with(drop_ours())));
+        assert!(is_current(&record(open), &with(ModelTerminal::Keep)));
     }
 }

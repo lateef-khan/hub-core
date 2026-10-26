@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# The nightly clean of the Hub terminal, run as the user. It empties ~/scratch, deletes reports in
+# ~/outputs older than HUB_TERMINAL_OUTPUT_DAYS, and prints what it did and the uv calls since the
+# last clean to the container's output. With no argument it cleans every day at
+# HUB_TERMINAL_RESET_HOUR (UTC); `once` cleans now and stops.
+#
+#   hub-terminal-nightly [once]
+set -euo pipefail
+
+scratch="$HOME/scratch"
+outputs="$HOME/outputs"
+log="$HOME/.hub-terminal/installs.log"
+days="${HUB_TERMINAL_OUTPUT_DAYS:-90}"
+hour="${HUB_TERMINAL_RESET_HOUR:-3}"
+
+if ! [[ "$days" =~ ^[0-9]+$ ]] || [ "$days" -eq 0 ]; then
+    echo "hub-terminal-nightly: HUB_TERMINAL_OUTPUT_DAYS must be a whole number of days above 0, not '$days'" >&2
+    exit 1
+fi
+if ! [[ "$hour" =~ ^[0-9]+$ ]] || [ "$hour" -gt 23 ]; then
+    echo "hub-terminal-nightly: HUB_TERMINAL_RESET_HOUR must be an hour from 0 to 23, not '$hour'" >&2
+    exit 1
+fi
+
+clean() {
+    local old
+    mkdir -p "$scratch" "$outputs"
+    # uv leaves some cache folders read-only, and a folder must be writable to be emptied.
+    chmod -R u+w "$scratch" 2>/dev/null || true
+    find "$scratch" -mindepth 1 -delete 2>/dev/null || true
+    old="$(find "$outputs" -type f -mmin +$((days * 1440)) -print -delete | wc -l)"
+    echo "hub-terminal-nightly: $(date -u +%FT%TZ) emptied ~/scratch, deleted $old report(s) older than $days days"
+    if [ -s "$log" ]; then
+        echo "hub-terminal-nightly: uv calls since the last clean:"
+        cat "$log"
+        mv -f "$log" "$log.1"
+    fi
+}
+
+if [ "${1:-}" = once ]; then
+    clean
+    exit 0
+fi
+
+while true; do
+    now="$(date -u +%s)"
+    next="$(date -u -d "today $hour:00" +%s)"
+    [ "$next" -gt "$now" ] || next="$(date -u -d "tomorrow $hour:00" +%s)"
+    sleep $((next - now))
+    clean || echo "hub-terminal-nightly: the clean failed" >&2
+done

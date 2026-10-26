@@ -33,5 +33,7 @@ services:
     ports: !reset []
   hub-agents:
     <<: *logging
+  open-terminal:
+    <<: *logging
   setup:
     <<: *logging

@@ -1,5 +1,5 @@
 use crate::model_records::ModelRecord;
-use crate::models::{AccessGrant, ModelSpec};
+use crate::models::{AccessGrant, ModelSpec, ModelTerminal};
 
 /// The record that makes or updates the model. With the `existing` record, what the spec does
 /// not name (image, description, other parameters) stays as it is.
@@ -22,6 +22,15 @@ pub(crate) fn model_body(existing: Option<ModelRecord>, spec: &ModelSpec) -> Mod
     }
     if let Some(threshold) = spec.compact_token_threshold {
         record.params.compact_token_threshold = Some(threshold);
+    }
+    match &spec.terminal {
+        ModelTerminal::Keep => {}
+        ModelTerminal::Use(id) => record.meta.terminal_id = Some(id.clone()),
+        ModelTerminal::Drop(id) => {
+            if record.meta.terminal_id.as_ref() == Some(id) {
+                record.meta.terminal_id = None;
+            }
+        }
     }
     if let Some(wanted) = &spec.capabilities {
         let saved = record
@@ -49,7 +58,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::models::ModelCapabilities;
+    use crate::models::{ModelCapabilities, ModelTerminal};
 
     // Setup in the experiment rewrote `meta.toolIds` of a saved model and posted the record
     // back; the rest of the record stayed.
@@ -142,5 +151,66 @@ mod tests {
             "data:image/png;base64,AAAA"
         );
         assert_eq!(body["meta"]["description"], "Public agent");
+    }
+
+    // Open WebUI v0.12.3's model editor saves the terminal a chat with the model opens as
+    // `meta.terminalId`.
+    #[test]
+    fn a_terminal_is_written_to_meta_next_to_the_rest() {
+        let existing = serde_json::from_value(json!({
+            "id": "admin", "name": "Admin", "meta": {"description": "Staff agent"},
+        }))
+        .unwrap();
+        let spec = ModelSpec {
+            id: "admin".into(),
+            name: "Admin".into(),
+            terminal: ModelTerminal::Use("hub-terminal".into()),
+            ..ModelSpec::default()
+        };
+
+        let body = serde_json::to_value(model_body(Some(existing), &spec)).unwrap();
+
+        assert_eq!(body["meta"]["terminalId"], "hub-terminal");
+        assert_eq!(body["meta"]["description"], "Staff agent");
+    }
+
+    #[test]
+    fn dropping_a_terminal_removes_only_the_one_it_names() {
+        let saved = |terminal: &str| {
+            serde_json::from_value(json!({
+                "id": "admin", "name": "Admin", "meta": {"terminalId": terminal},
+            }))
+            .unwrap()
+        };
+        let spec = ModelSpec {
+            id: "admin".into(),
+            name: "Admin".into(),
+            terminal: ModelTerminal::Drop("hub-terminal".into()),
+            ..ModelSpec::default()
+        };
+
+        let ours = serde_json::to_value(model_body(Some(saved("hub-terminal")), &spec)).unwrap();
+        let theirs =
+            serde_json::to_value(model_body(Some(saved("their-terminal")), &spec)).unwrap();
+
+        assert_eq!(ours["meta"].get("terminalId"), None);
+        assert_eq!(theirs["meta"]["terminalId"], "their-terminal");
+    }
+
+    #[test]
+    fn keeping_the_terminal_leaves_a_saved_one() {
+        let existing = serde_json::from_value(json!({
+            "id": "admin", "name": "Admin", "meta": {"terminalId": "their-terminal"},
+        }))
+        .unwrap();
+        let spec = ModelSpec {
+            id: "admin".into(),
+            name: "Admin".into(),
+            ..ModelSpec::default()
+        };
+
+        let body = serde_json::to_value(model_body(Some(existing), &spec)).unwrap();
+
+        assert_eq!(body["meta"]["terminalId"], "their-terminal");
     }
 }

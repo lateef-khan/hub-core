@@ -13,6 +13,7 @@ use serde_json::Value;
 use setup::agents_file::AgentsFile;
 use setup::apply::{Apply, Report};
 use setup::python_files::PythonFiles;
+use setup::terminal::Terminal;
 use wiremock::matchers::any;
 use wiremock::{Mock, MockServer};
 
@@ -65,6 +66,7 @@ pub struct World {
     python: PythonFiles,
     secrets: BTreeMap<String, SecretString>,
     logo: Option<setup::logo::Logo>,
+    terminal: Option<Terminal>,
     _dir: tempfile::TempDir,
 }
 
@@ -78,7 +80,7 @@ impl World {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         write(&root.join("agents.yaml"), agents);
-        for agent in ["guest", "phone", "staff"] {
+        for agent in ["guest", "phone", "staff", "admin"] {
             write(
                 &root.join(format!("prompts/{agent}.md")),
                 &format!("You are the {agent} agent.\n"),
@@ -128,6 +130,7 @@ impl World {
             python,
             secrets,
             logo: None,
+            terminal: None,
             _dir: dir,
         }
     }
@@ -138,10 +141,26 @@ impl World {
             &self.file,
             &self.python,
             self.logo.as_ref(),
+            self.terminal.as_ref(),
             &self.secrets,
         )
         .run()
         .await
+    }
+
+    /// Makes the Hub terminal reachable at the compose service's address with this key.
+    pub fn set_terminal_key(&mut self, key: &str) {
+        self.terminal = Some(Terminal {
+            url: Terminal::DEFAULT_URL.to_owned(),
+            key: SecretString::from(key),
+        });
+    }
+
+    /// Reads this `agents.yaml` from now on, as after the company edits the file.
+    pub fn reload_agents(&mut self, agents: &str) {
+        let path = self._dir.path().join("agents.yaml");
+        write(&path, agents);
+        self.file = AgentsFile::load(&path).unwrap();
     }
 
     /// Makes `bytes` the brand logo from now on.
@@ -194,4 +213,17 @@ pub fn names(values: &[Value], key: &str) -> Vec<String> {
         .iter()
         .map(|value| value[key].as_str().unwrap().to_owned())
         .collect()
+}
+
+/// `AGENTS` with an admin agent that has the Hub terminal. Only AI-Admin may use that agent.
+pub fn agents_with_terminal() -> String {
+    format!(
+        "{AGENTS}  admin:
+    model: admin
+    name: Admin
+    prompt: prompts/admin.md
+    groups: [AI-Admin]
+    terminal: true
+"
+    )
 }

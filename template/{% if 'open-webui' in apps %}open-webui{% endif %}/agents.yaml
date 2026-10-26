@@ -49,3 +49,13 @@ agents:
     tools:
       kb: [search]
     python_tools: [phone_call]
+#  admin:                              # an agent for administrators that can make Excel files and charts
+#    model: admin
+#    name: Admin
+#    prompt: prompts/admin.md
+#    groups: [REPLACE-WITH-AN-ADMIN-ROLE]   # the only people who may use the agent and its terminal
+#    terminal: true                    # the Hub terminal (Open Terminal). Its rules live in the
+#                                      # terminal, not in the prompt. To turn it on, also set
+#                                      # OPENWEBUI_TERMINAL_ENABLED=true in secrets/<env>.env, run
+#                                      # `just open-webui up`, then `just open-webui setup`. See
+#                                      # terminal-image/README.md in Hub Core.

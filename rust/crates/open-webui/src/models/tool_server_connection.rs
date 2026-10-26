@@ -51,7 +51,10 @@ pub struct ToolServerConnection {
 }
 
 /// The connection list is saved with its secrets, because Open WebUI keeps them there.
-fn send_secret<S: Serializer>(secret: &SecretString, serializer: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn send_secret<S: Serializer>(
+    secret: &SecretString,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
     serializer.serialize_str(secret.expose_secret())
 }
 
