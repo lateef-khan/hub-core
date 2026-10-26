@@ -22,6 +22,9 @@ struct State {
     /// `None` until a connection is saved, as Open WebUI v0.12.3 answers null before that.
     terminals: Option<Vec<Value>>,
     tools: BTreeMap<String, Value>,
+    /// Skills by id, as Open WebUI v0.12.3 keeps them: the files, the labels, the readers and a
+    /// version that changes with every write.
+    skills: BTreeMap<String, Value>,
     functions: BTreeMap<String, Value>,
     /// A POST to a path that starts with this answers 500.
     refuse: Option<String>,
@@ -159,6 +162,29 @@ impl FakeOpenWebUi {
         self.state.lock().unwrap().tools.get(id).cloned()
     }
 
+    pub fn skill(&self, id: &str) -> Option<Value> {
+        self.state.lock().unwrap().skills.get(id).cloned()
+    }
+
+    pub fn skill_ids(&self) -> Vec<String> {
+        self.state.lock().unwrap().skills.keys().cloned().collect()
+    }
+
+    /// A skill that a person made in the workspace, or that setup made earlier when `tags` holds
+    /// its label. `SKILL.md` is the only file.
+    pub fn add_skill(&self, id: &str, name: &str, tags: &[&str]) {
+        let mut state = self.state.lock().unwrap();
+        state.skills.insert(
+            id.to_owned(),
+            json!({
+                "id": id, "name": name, "description": "made by hand",
+                "files": [{"path": "SKILL.md", "content": "by hand"}],
+                "meta": {"i18n": null, "tags": tags}, "is_active": true,
+                "access_grants": [], "version_id": "v1",
+            }),
+        );
+    }
+
     pub fn function(&self, id: &str) -> Option<Value> {
         self.state.lock().unwrap().functions.get(id).cloned()
     }
@@ -178,6 +204,37 @@ fn not_found() -> ResponseTemplate {
         404,
         json!({"detail": "We could not find what you're looking for :/"}),
     )
+}
+
+/// What a create or an update leaves in Open WebUI: the grants get ids, `name` and the files are
+/// the ones sent.
+fn saved_skill(id: &str, body: &Value, version: &str) -> Value {
+    let grants: Vec<Value> = body["access_grants"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|grant| {
+            json!({
+                "id": format!("a-{id}-{}", grant["principal_id"].as_str().unwrap_or_default()),
+                "resource_type": "skill", "resource_id": id,
+                "principal_type": grant["principal_type"], "principal_id": grant["principal_id"],
+                "permission": grant["permission"],
+            })
+        })
+        .collect();
+    json!({
+        "id": id, "name": body["name"], "description": body["description"],
+        "files": body["files"], "meta": {"i18n": null, "tags": body["meta"]["tags"]},
+        "is_active": body["is_active"], "access_grants": grants, "version_id": version,
+    })
+}
+
+/// The skill without its files, as the list and the single read give it.
+fn skill_summary(skill: &Value) -> Value {
+    let mut summary = skill.clone();
+    summary.as_object_mut().unwrap().remove("files");
+    summary
 }
 
 fn bearer(request: &Request) -> String {
@@ -548,6 +605,88 @@ impl Respond for FakeOpenWebUi {
                     function["is_global"] = json!(function["is_global"] != true);
                 }
                 reply(200, json!({}))
+            }
+
+            // routers/skills.py. The list leaves the files out, the export has them, and a write
+            // that changes the files must name the version it read.
+            ("GET", ["api", "v1", "skills"]) => {
+                let listed: Vec<_> = state.skills.values().map(skill_summary).collect();
+                reply(200, Value::Array(listed))
+            }
+            ("GET", ["api", "v1", "skills", "export"]) => {
+                match query(request, "ids").and_then(|id| state.skills.get(&id)) {
+                    Some(skill) => {
+                        let mut exported = skill.clone();
+                        exported.as_object_mut().unwrap().remove("version_id");
+                        exported.as_object_mut().unwrap().remove("access_grants");
+                        reply(200, exported)
+                    }
+                    None => not_found(),
+                }
+            }
+            ("GET", ["api", "v1", "skills", "id", id]) => match state.skills.get(*id) {
+                Some(skill) => reply(200, skill_summary(skill)),
+                None => not_found(),
+            },
+            ("POST", ["api", "v1", "skills", "create"]) => {
+                let id = body["id"].as_str().unwrap_or_default().to_owned();
+                if id.is_empty()
+                    || !id
+                        .chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-_".contains(c))
+                {
+                    return reply(400, json!({"detail": "[ERROR: Invalid skill ID]"}));
+                }
+                if state.skills.contains_key(&id) {
+                    return reply(
+                        400,
+                        json!({"detail": "Uh-oh! This id is already registered."}),
+                    );
+                }
+                if state
+                    .skills
+                    .values()
+                    .any(|skill| skill["name"] == body["name"])
+                {
+                    return reply(
+                        409,
+                        json!({"detail": "A skill with this name already exists"}),
+                    );
+                }
+                let skill = saved_skill(&id, &body, "v1");
+                state.skills.insert(id, skill.clone());
+                reply(200, skill_summary(&skill))
+            }
+            ("POST", ["api", "v1", "skills", "id", id, "update"]) => {
+                let Some(old) = state.skills.get(*id) else {
+                    return not_found();
+                };
+                let Some(expected) = body["expected_version_id"].as_str() else {
+                    return reply(
+                        400,
+                        json!({"detail": "expected_version_id is required for file updates"}),
+                    );
+                };
+                if old["version_id"] != expected {
+                    return reply(
+                        409,
+                        json!({"detail": {"code": "version_conflict", "current_version_id": old["version_id"]}}),
+                    );
+                }
+                let next = format!(
+                    "v{}",
+                    old["version_id"].as_str().unwrap()[1..]
+                        .parse::<u32>()
+                        .unwrap()
+                        + 1
+                );
+                let skill = saved_skill(id, &body, &next);
+                state.skills.insert((*id).to_owned(), skill.clone());
+                reply(200, skill_summary(&skill))
+            }
+            ("DELETE", ["api", "v1", "skills", "id", id, "delete"]) => {
+                state.skills.remove(*id);
+                reply(200, json!(true))
             }
 
             _ => reply(

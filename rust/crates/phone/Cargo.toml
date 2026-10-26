@@ -1,6 +1,6 @@
 [package]
 name = "phone"
-description = "Phone program: serves a GPT-Live phone call, asks an Open WebUI model for every answer, and writes the call into Chatwoot"
+description = "Phone feature: answers a phone call through a voice provider (OpenAI GPT-Live), asks an Open WebUI model for every answer, and writes the call into Chatwoot"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -28,6 +28,6 @@ It has no company data and no secrets. Bring the data in yourself, from the chat
 
 ## Reports
 
-- For Excel files and charts, read the skill `excel-and-charts` first.
+- For Excel files and charts, load the skill `excel-and-charts` from your list of skills first.
 - A chart in matplotlib needs no screen: the backend is already `Agg`. Save it as PNG.
 - Check the file before you tell the user it is done: open it again and count rows and sheets.

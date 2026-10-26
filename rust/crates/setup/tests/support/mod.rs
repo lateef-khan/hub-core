@@ -13,6 +13,7 @@ use serde_json::Value;
 use setup::agents_file::AgentsFile;
 use setup::apply::{Apply, Report};
 use setup::python_files::PythonFiles;
+use setup::skill_files::SkillFiles;
 use setup::terminal::Terminal;
 use wiremock::matchers::any;
 use wiremock::{Mock, MockServer};
@@ -64,6 +65,7 @@ pub struct World {
     client: OpenWebUiClient,
     file: AgentsFile,
     python: PythonFiles,
+    skills: SkillFiles,
     secrets: BTreeMap<String, SecretString>,
     logo: Option<setup::logo::Logo>,
     terminal: Option<Terminal>,
@@ -108,6 +110,7 @@ impl World {
 
         let file = AgentsFile::load(&root.join("agents.yaml")).unwrap();
         let python = PythonFiles::load(&root.join("hub"), None).unwrap();
+        let skills = SkillFiles::load(&root.join("hub"), &root.join("skills")).unwrap();
         let secrets = BTreeMap::from([
             (
                 "CF_ACCESS_CLIENT_ID".to_owned(),
@@ -128,6 +131,7 @@ impl World {
             client,
             file,
             python,
+            skills,
             secrets,
             logo: None,
             terminal: None,
@@ -140,12 +144,28 @@ impl World {
             &self.client,
             &self.file,
             &self.python,
+            &self.skills,
             self.logo.as_ref(),
             self.terminal.as_ref(),
             &self.secrets,
         )
         .run()
         .await
+    }
+
+    /// Puts `skills/<id>/SKILL.md` beside `agents.yaml`, as a company keeps its skills, and reads
+    /// the skills again.
+    pub fn write_company_skill(&mut self, id: &str, text: &str) {
+        let root = self._dir.path();
+        write(&root.join(format!("skills/{id}/SKILL.md")), text);
+        self.skills = SkillFiles::load(&root.join("hub"), &root.join("skills")).unwrap();
+    }
+
+    /// Puts `skills/<id>/SKILL.md` in Hub Core's folder, and reads the skills again.
+    pub fn write_hub_skill(&mut self, id: &str, text: &str) {
+        let root = self._dir.path();
+        write(&root.join(format!("hub/skills/{id}/SKILL.md")), text);
+        self.skills = SkillFiles::load(&root.join("hub"), &root.join("skills")).unwrap();
     }
 
     /// Makes the Hub terminal reachable at the compose service's address with this key.

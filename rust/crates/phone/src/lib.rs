@@ -1,6 +1,7 @@
-//! The phone feature. OpenAI's GPT-Live answers a phone call and hands every question to this
-//! program, which asks an Open WebUI model in a saved chat per call, reads the answer back
-//! through the voice, and writes the call into Chatwoot.
+//! The phone feature. A voice provider (`voice_provider`; OpenAI's GPT-Live is the only one built)
+//! answers a phone call and hands every question to this program, which asks an Open WebUI model in
+//! a saved chat per call, reads the answer back through the voice, and writes the call into
+//! Chatwoot.
 
 pub mod app;
 pub mod assistant;

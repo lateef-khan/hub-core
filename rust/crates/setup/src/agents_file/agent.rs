@@ -21,6 +21,16 @@ pub struct Agent {
     /// Ids of Python tools: the file names, without `.py`, in Hub Core's or the company's folder.
     #[serde(default)]
     pub python_tools: Vec<String>,
+    /// Names of skills (`skills/<name>/SKILL.md`) the agent may load when a task calls for them.
+    /// Open WebUI lists every skill the person may read, so each is made readable by this agent's
+    /// groups. An agent that lists none has Open WebUI's skills tool off.
+    #[serde(default)]
+    pub skills: Vec<String>,
+    /// Names of parts (`skills/<name>/SKILL.md`) whose text is added to the agent's instructions,
+    /// in this order, so it is there from the first turn. A part is not also a skill of the same
+    /// agent.
+    #[serde(default)]
+    pub pinned: Vec<String>,
     /// The chat length, in tokens, at which Open WebUI summarizes the chat. Open WebUI's own
     /// limit is 80000 whatever the model can hold, so set it below the smallest window an agent's
     /// model has. Blank leaves Open WebUI's limit.

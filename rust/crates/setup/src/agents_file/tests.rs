@@ -109,3 +109,86 @@ fn an_agent_has_no_terminal_unless_the_file_says_so() {
     assert!(file.agents["admin"].terminal);
     assert!(!file.agents["guest"].terminal);
 }
+
+const WITH_SKILLS: &str = "
+base_model: gpt-6-luna
+agents:
+  guest:
+    model: guest
+    name: Guest
+    prompt: prompts/guest.md
+    groups: [AI-Guest]
+    skills: [vat-rules, returns]
+    pinned: [tone]
+  staff:
+    model: staff
+    name: Staff
+    prompt: prompts/staff.md
+    groups: [AI-Staff]
+    skills: [vat-rules]
+";
+
+#[test]
+fn the_skills_and_pinned_parts_of_an_agent_are_read_and_default_to_none() {
+    let file = AgentsFile::parse(WITH_SKILLS).unwrap();
+
+    assert_eq!(file.agents["guest"].skills, ["vat-rules", "returns"]);
+    assert_eq!(file.agents["guest"].pinned, ["tone"]);
+    assert!(file.agents["staff"].pinned.is_empty());
+    assert!(
+        AgentsFile::parse(FILE).unwrap().agents["guest"]
+            .skills
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_skill_is_readable_by_the_roles_of_every_agent_that_lists_it() {
+    let file = AgentsFile::parse(WITH_SKILLS).unwrap();
+
+    let roles = file.skill_roles();
+
+    assert_eq!(
+        roles["vat-rules"].iter().copied().collect::<Vec<_>>(),
+        ["AI-Guest", "AI-Staff"]
+    );
+    assert_eq!(
+        roles["returns"].iter().copied().collect::<Vec<_>>(),
+        ["AI-Guest"]
+    );
+    assert!(!roles.contains_key("tone"));
+}
+
+#[test]
+fn a_part_that_is_pinned_and_a_skill_of_the_same_agent_is_refused() {
+    let file = AgentsFile::parse(&WITH_SKILLS.replace("pinned: [tone]", "pinned: [tone, returns]"))
+        .unwrap();
+
+    let error = file.check().unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "the agent guest lists returns as a skill and as a pinned part; it can be only one"
+    );
+}
+
+#[test]
+fn a_part_pinned_by_one_agent_may_be_a_skill_of_another() {
+    let file = AgentsFile::parse(&WITH_SKILLS.replace("skills: [vat-rules]\n", "skills: [tone]\n"))
+        .unwrap();
+
+    file.check().unwrap();
+}
+
+#[test]
+fn a_skill_name_open_webui_would_refuse_as_an_id_is_refused() {
+    let file =
+        AgentsFile::parse(&WITH_SKILLS.replace("[vat-rules, returns]", "[VAT Rules]")).unwrap();
+
+    let error = file.check().unwrap_err();
+
+    assert!(matches!(
+        error,
+        AgentsFileError::BadSkillName { agent, name } if agent == "guest" && name == "VAT Rules"
+    ));
+}

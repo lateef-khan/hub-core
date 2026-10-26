@@ -23,6 +23,9 @@ pub struct ModelSpec {
     /// The chat length, in tokens, at which Open WebUI summarizes the chat. `None` leaves it as
     /// it is.
     pub compact_token_threshold: Option<u64>,
+    /// Whether the model gets Open WebUI's skills tool, which lists the skills the person may read
+    /// and loads one on demand. `None` leaves it as it is.
+    pub skills_tool: Option<bool>,
     /// The terminal Open WebUI picks for a chat with the model.
     pub terminal: ModelTerminal,
 }

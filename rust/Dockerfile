@@ -18,7 +18,7 @@ RUN cargo build --release -j 2 --bin hub-agents
 # The ops kit folder has a template name with braces and spaces; a glob finds it without quoting it.
 FROM debian:stable-slim AS python-files
 COPY template/hub/ /kit/
-RUN mkdir -p /out && cp -r /kit/*open-webui*/tools /kit/*open-webui*/filters /out/
+RUN mkdir -p /out && cp -r /kit/*open-webui*/tools /kit/*open-webui*/filters /kit/*open-webui*/skills /out/
 
 FROM debian:stable-slim
 RUN apt-get update \

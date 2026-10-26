@@ -1,3 +1,4 @@
+mod builtin_tools;
 mod model_meta;
 mod model_params;
 mod model_record;

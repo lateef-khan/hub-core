@@ -4,10 +4,13 @@ use open_webui::models::{ModelCapabilities, ModelSpec, ModelTerminal};
 
 use super::connections::connection_id;
 use super::terminal::{CONNECTION_ID, Outcome};
+use super::utils::system_prompt;
 use super::{Apply, Report};
 
 /// One model for each agent: its prompt, the base model, the groups that may use it, and the
-/// tools it has. An agent with `terminal: true` opens the Hub terminal in its chats.
+/// tools it has. Its pinned parts are added to its prompt. An agent with skills has Open WebUI's
+/// skills tool on and one without has it off. An agent with `terminal: true` opens the Hub
+/// terminal in its chats.
 pub(super) async fn apply(
     apply: &Apply<'_>,
     groups: &BTreeMap<String, String>,
@@ -23,6 +26,23 @@ pub(super) async fn apply(
                 continue;
             }
         };
+        let mut parts = Vec::new();
+        for name in &agent.pinned {
+            match apply.skill_files.get(name) {
+                Some(part) => parts.push(part.text.as_str()),
+                None => {
+                    report.failed(
+                        &item,
+                        format!("the pinned part {name} has no folder with a SKILL.md"),
+                    );
+                    break;
+                }
+            }
+        }
+        if parts.len() < agent.pinned.len() {
+            continue;
+        }
+        let prompt = system_prompt(&prompt, &parts);
         let Some(read_group_ids) = agent
             .groups
             .iter()
@@ -53,6 +73,7 @@ pub(super) async fn apply(
             name: agent.name.clone(),
             base_model_id: Some(apply.file.base_model.clone()),
             system_prompt: Some(prompt),
+            skills_tool: Some(!agent.skills.is_empty()),
             tool_ids,
             profile_image_url: apply.logo.map(|logo| logo.data_uri().to_owned()),
             read_group_ids,

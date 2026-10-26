@@ -13,8 +13,9 @@ Three things, in the company's own files:
 1. `secrets/<env>.env`: `OPENWEBUI_TERMINAL_ENABLED=true`, and `OPENWEBUI_TERMINAL_API_KEY` (`just
    secrets init` generates it for a new file; for an older one, `hub/secrets/set.sh <env>
    OPENWEBUI_TERMINAL_API_KEY "$(openssl rand -hex 32)"`).
-2. `open-webui/agents.yaml`: `terminal: true` on the admin agent, and only that agent. Its `groups`
-   decide who may use the terminal: the connection is readable by exactly those groups.
+2. `open-webui/agents.yaml`: `terminal: true` on the admin agent, and only that agent, with
+   `skills: [excel-and-charts]` (the recipes; see below). Its `groups` decide who may use the
+   terminal: the connection is readable by exactly those groups.
 3. `just open-webui up`, then `just open-webui setup`. The first starts the container (and says why it
    did not, when `OPENWEBUI_TERMINAL_API_KEY` is empty); the second adds the connection to Open WebUI
    and gives the agent's model the terminal. Setup gets the key only while
@@ -33,11 +34,17 @@ folder stays).
   `files.pythonhosted.org`): an egress filter in Open Terminal's entrypoint drops everything else, after
   which the container gives up the capability it needed for that. `OPENWEBUI_TERMINAL_ALLOWED_DOMAINS`
   changes the list; `any` lifts the filter. It runs with memory, CPU and process limits.
-- **The rules**, in `AGENTS.md` and the skill `excel-and-charts`, written into the home folder at every
-  start. Open WebUI reads `AGENTS.md` from the terminal's home folder on every turn of a chat that uses
-  the terminal and lists the terminal's skills, so any agent that gets this terminal knows the rules.
-  The agents' prompts say nothing about it. The home folder is a volume, so a file that was only in the
-  image would never replace an older one: the start writes them again.
+- **The rules**, in `AGENTS.md`, written into the home folder at every start. Open WebUI reads
+  `AGENTS.md` from the terminal's home folder on every turn of a chat that uses the terminal, so any
+  agent that gets this terminal knows the rules. The agents' prompts say nothing about it. The home
+  folder is a volume, so a file that was only in the image would never replace an older one: the start
+  writes it again.
+- **No skills.** The recipes for Excel files and charts are the skill `excel-and-charts`, and it is not
+  in the terminal: every skill is kept in Open WebUI (`rust/README.md`, "Skills and pinned parts"), and
+  Hub Core ships this one with its Open WebUI files (`skills/excel-and-charts/`). The agent that has
+  `terminal: true` lists it under `skills` in `agents.yaml`, which also turns on Open WebUI's skills
+  tool for that agent; Open WebUI shows a terminal's own skills only to a model that has the tool on,
+  so a skill kept in the terminal would depend on a setting of the agent.
 
 ## The Python packages
 
@@ -58,7 +65,7 @@ default 3):
 - deletes finished reports in `~/outputs` older than `OPENWEBUI_TERMINAL_OUTPUT_DAYS` (default 90);
 - prints one line about what it did, and the day's `uv` calls.
 
-It never touches `~/outputs` younger than that, `AGENTS.md`, the skills or the rest of the home folder.
+It never touches `~/outputs` younger than that, `AGENTS.md` or the rest of the home folder.
 The agent is told to save every finished report in `~/outputs` with a dated name and to tell the user
 how long it is kept, so a person can come back to it. Open WebUI keeps no copy of a terminal's files
 itself.
@@ -83,9 +90,9 @@ terminal-image/test/test.sh hub-terminal
 ```
 
 `test.sh` starts the image as Open WebUI would use it and checks: it refuses to start without a key;
-the home folder Open Terminal reports holds `AGENTS.md` and the skill; the base packages are the pinned
+the home folder Open Terminal reports holds `AGENTS.md`; the base packages are the pinned
 ones and cannot be changed; `uv run --with` gives one script another version and leaves the base alone;
-only the package index is reachable; the recipe in the skill makes a workbook with a chart; the nightly
+only the package index is reachable; the recipe in Hub Core's skill `excel-and-charts` makes a workbook with a chart; the nightly
 clean empties the scratch folder and deletes only reports older than 90 days. It needs docker, the
 `NET_ADMIN` capability and PyPI. CI runs it, and so does the release before it pushes.
 

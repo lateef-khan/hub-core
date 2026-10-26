@@ -1,6 +1,6 @@
 [package]
 name = "webchat"
-description = "Web chat program: answers Chatwoot's website visitors with an Open WebUI model and hands them to staff"
+description = "Web chat feature: answers Chatwoot's website visitors with an Open WebUI model and hands them to staff"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

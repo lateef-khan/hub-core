@@ -12,16 +12,16 @@ settings.
 | `hub-host` (`crates/host`) | What `serve` is built on: starts each feature, restarts a job that fails, keeps the board `/health` reads, and stops on SIGTERM and SIGINT |
 | `hub-settings` (`crates/settings`) | Reads settings from the environment (a blank value counts as not set) and starts the logs, traces and metrics |
 | `chatwoot` | Chatwoot SDK: contacts, conversations, messages, teams, inboxes, the Platform API, office hours |
-| `open-webui` | Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions, the admin settings |
+| `open-webui` | Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions, skills, the admin settings |
 | `goto` | GoTo SDK: sign-in, web calls (blind transfer), voice admin, channels, subscriptions, call reports |
-| `glue` | Feature: answers Chatwoot website visitors with an Open WebUI model, and hands them to staff |
-| `kb` | Feature: an MCP server with one tool, `search`, over a company's knowledge cards in Qdrant |
-| `sideband` | Feature: serves a GPT-Live phone call, asks an Open WebUI model for every answer, and writes the call into Chatwoot |
+| `webchat` | Feature: answers the visitors of a Chatwoot website chat with an Open WebUI model, and hands them to staff |
+| `kb` | Feature: an MCP server with one tool, `search`, over a company's knowledge cards. `kb.yaml` names the store (Qdrant) and the embeddings provider (OpenAI), the only ones built |
+| `phone` | Feature: answers a phone call through a voice provider (OpenAI's GPT-Live, the only one built), asks an Open WebUI model for every answer, and writes the call into Chatwoot |
 | `calls` | Feature: copies each ended GoTo call into Chatwoot's Phone inbox as a private note, tells staff when a caller who asked for a person is on the phone, gives the conversation to whoever answers, and keeps GoTo's webhook channel alive |
 | `desk` | Feature: signs staff in to Chatwoot with ERPNext, puts them in the account and the inboxes, turns hand-off alerts on, and takes out those who may no longer use Chatwoot |
-| `setup` | The `setup` command: makes Open WebUI match the company's `agents.yaml` (service accounts, groups, models, tool connections, Python tools, the Hub terminal's connection) and sets the Open WebUI defaults |
+| `setup` | The `setup` command: makes Open WebUI match the company's `agents.yaml` (service accounts, groups, models, tool connections, Python tools, skills, the Hub terminal's connection) and sets the Open WebUI defaults |
 
-A feature is a library crate with one public type (`GlueFeature`, `SidebandFeature`, `KbFeature`,
+A feature is a library crate with one public type (`WebchatFeature`, `PhoneFeature`, `KbFeature`,
 `CallsFeature`, `DeskFeature`). Its `start` reads the feature's settings and gives the host what it
 makes: routes, background jobs, and the kinds of Open WebUI chat it leaves behind.
 
@@ -32,8 +32,8 @@ has endpoints and hosted services.
 
 | Port | Setting | Who reaches it | Routes |
 |---|---|---|---|
-| 8800, public | `OPENWEBUI_HUB_PUBLIC_PORT` | The Cloudflare tunnel, over the edge network | `POST /sideband/webhook` (OpenAI's incoming call, signed), `OPTIONS` and `POST /calls/goto/webhook/{secret}` (GoTo, the secret is in the path), `GET /desk/open` and `GET /desk/callback` (staff's browsers) |
-| 8801, private | `OPENWEBUI_HUB_PRIVATE_PORT` | The containers on the edge network: Open WebUI, Chatwoot's web and worker | `POST /glue/chatwoot` (the agent bot), `POST /glue/tool`, `POST /sideband/tool`, `/kb/mcp`, `GET /health` |
+| 8800, public | `OPENWEBUI_HUB_PUBLIC_PORT` | The Cloudflare tunnel, over the edge network | `POST /phone/webhook` (the voice provider's incoming call, signed), `OPTIONS` and `POST /calls/goto/webhook/{secret}` (GoTo, the secret is in the path), `GET /desk/open` and `GET /desk/callback` (staff's browsers) |
+| 8801, private | `OPENWEBUI_HUB_PRIVATE_PORT` | The containers on the edge network: Open WebUI, Chatwoot's web and worker | `POST /webchat/chatwoot` (the agent bot), `POST /webchat/tool`, `POST /phone/tool`, `/kb/mcp`, `GET /health` |
 
 The routes on 8801 have no password. The tunnel row is a whole host to port 8800, so it can never
 reach a route with no password: the public port does not have one.
@@ -84,8 +84,8 @@ Do not run two programs with `OPENWEBUI_CALLS_ENABLED=true` (a laptop and the se
 
 ## Settings
 
-A feature's setting is `OPENWEBUI_<FEATURE>_<NAME>`, where the feature is the crate's name (`GLUE`,
-`SIDEBAND`, `KB`, `CALLS`, `DESK`, `SETUP`). What the whole program shares is `OPENWEBUI_HUB_<NAME>`.
+A feature's setting is `OPENWEBUI_<FEATURE>_<NAME>`, where the feature is the crate's name (`WEBCHAT`,
+`PHONE`, `KB`, `CALLS`, `DESK`, `SETUP`). What the whole program shares is `OPENWEBUI_HUB_<NAME>`.
 A shared name (`OPENAI_API_KEY`, `CHATWOOT_*`, `GOTO_*`) is read under that name. A blank value counts
 as not set.
 
@@ -97,23 +97,23 @@ as not set.
 | `OPENWEBUI_HUB_PRIVATE_PORT` | The private port, `8801` by default |
 | `OPENWEBUI_HUB_DRAIN_SECONDS` | How long a stop waits for live calls and answers, `50` by default |
 
-## glue settings
+## webchat settings
 
 | Setting | Meaning |
 |---|---|
-| `OPENWEBUI_GLUE_MODEL` | The Open WebUI model that answers visitors (required) |
-| `OPENWEBUI_GLUE_WEBSITE_INBOX` | The id of the Chatwoot Web chat inbox (required); glue answers only that inbox and ignores the events of every other inbox the agent bot is in |
-| `OPENWEBUI_GLUE_HOURS_INBOX` | The Chatwoot inbox whose working hours are the office hours; without it the office is always open |
-| `OPENWEBUI_GLUE_CHAT_IDLE_MINUTES` | A chat idle for longer than this is deleted by the sweep, `60` by default |
-| `OPENWEBUI_GLUE_ANSWER_WAIT_SECONDS` | How long one answer may take before the visitor gets the "something went wrong" text, `120` by default |
+| `OPENWEBUI_WEBCHAT_MODEL` | The Open WebUI model that answers visitors (required) |
+| `OPENWEBUI_WEBCHAT_WEBSITE_INBOX` | The id of the Chatwoot Web chat inbox (required); webchat answers only that inbox and ignores the events of every other inbox the agent bot is in |
+| `OPENWEBUI_WEBCHAT_HOURS_INBOX` | The Chatwoot inbox whose working hours are the office hours; without it the office is always open |
+| `OPENWEBUI_WEBCHAT_CHAT_IDLE_MINUTES` | A chat idle for longer than this is deleted by the sweep, `60` by default |
+| `OPENWEBUI_WEBCHAT_ANSWER_WAIT_SECONDS` | How long one answer may take before the visitor gets the "something went wrong" text, `120` by default |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
 | `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token, to read the history and teams and to change contacts (required) |
 | `CHATWOOT_BOT_TOKEN` | The agent bot's token, to post answers and to hand a chat to staff (required) |
 
-glue also needs `OPENWEBUI_HUB_URL` and `OPENWEBUI_HUB_TOKEN`. Chatwoot's agent bot posts to
-`POST /glue/chatwoot` on the private port (the bot's URL is `OPENWEBUI_GLUE_BOT_URL` in the secrets
-file, `http://hub-agents:8801/glue`). The Open WebUI tool posts `{ chat_id, name, args }` to
-`POST /glue/tool`. Both are for the private network only.
+webchat also needs `OPENWEBUI_HUB_URL` and `OPENWEBUI_HUB_TOKEN`. Chatwoot's agent bot posts to
+`POST /webchat/chatwoot` on the private port (the bot's URL is `OPENWEBUI_WEBCHAT_BOT_URL` in the secrets
+file, `http://hub-agents:8801/webchat`). The Open WebUI tool posts `{ chat_id, name, args }` to
+`POST /webchat/tool`. Both are for the private network only.
 
 ## kb settings
 
@@ -124,21 +124,41 @@ file, `http://hub-agents:8801/glue`). The Open WebUI tool posts `{ chat_id, name
 | `OPENWEBUI_KB_ALLOWED_HOSTS` | Host names the server answers to, with port, separated by commas, such as `hub-agents:8801`. Only loopback names are answered until it is set |
 | `QDRANT_API_KEY`, `OPENAI_API_KEY` | Shared names; the keys of the card store and of the embeddings (required) |
 
-`qdrant.url` in the YAML file is Qdrant's gRPC address (port 6334), not the REST one. The endpoint is
-`/kb/mcp` on the private port.
+The endpoint is `/kb/mcp` on the private port. The YAML file names the store and the embeddings
+provider, each with a `kind`:
 
-## sideband settings
+```yaml
+store:                       # where the cards are stored
+  kind: qdrant               # the only store built
+  url: http://qdrant:6334    # Qdrant's gRPC address (port 6334), not the REST one
+  collection: cards
+  vector: dense
+provider:                    # who makes the vector of a question
+  kind: openai               # the only provider built
+  model: text-embedding-3-small
+  dimensions: 1024
+fields: { body: body }       # and the rest: see the starter kb.yaml
+```
+
+A `kind` that is not built is refused, and the log and `/health` say which kinds are. The `Store` trait
+stays the swap point inside `kb`; a second store or provider is built when a company needs one, not
+before. A company that does not use Qdrant leaves `kb` off (a blank `OPENWEBUI_KB_CONFIG`, set in
+`compose.override.yaml`) and connects its own MCP search server under `servers:` in `agents.yaml`, as
+any other server, or uses Open WebUI's own Knowledge.
+
+## phone settings
 
 | Setting | Meaning |
 |---|---|
-| `OPENWEBUI_SIDEBAND_MODEL` | The Open WebUI model that answers callers (required) |
-| `OPENWEBUI_SIDEBAND_WEBHOOK_SECRET` | OpenAI's signing secret for the incoming-call webhook, `whsec_...` (required) |
-| `OPENWEBUI_SIDEBAND_PHONE_FILE` | Path of the company's `voice/phone.yaml` (required) |
-| `OPENWEBUI_SIDEBAND_INSTRUCTIONS_FILE` | Path of the file that tells the voice what to be (required) |
-| `OPENWEBUI_SIDEBAND_GREETING_FILE` | Path of the file that holds what the voice says first (required) |
-| `OPENWEBUI_SIDEBAND_FALLBACK_NUMBER` | The number written to Chatwoot for a caller whose own does not come through, such as `+12015550100` (required) |
-| `OPENWEBUI_SIDEBAND_ANSWER_WAIT_SECONDS` | How long one answer may take before the caller is told it failed, `120` by default |
-| `OPENAI_API_KEY` | Shared name; the key that accepts and ends calls (required) |
+| `OPENWEBUI_PHONE_VOICE_PROVIDER` | The voice service that answers the calls. `openai` (OpenAI's GPT-Live) is the only one built and the default; any other value stops the feature and names the variable |
+| `OPENWEBUI_PHONE_MODEL` | The Open WebUI model that answers callers (required) |
+| `OPENWEBUI_PHONE_WEBHOOK_SECRET` | The voice provider's signing secret for the incoming-call webhook; for `openai` it is `whsec_...` (required) |
+| `OPENWEBUI_PHONE_FILE` | Path of the company's `voice/phone.yaml` (required) |
+| `OPENWEBUI_PHONE_INSTRUCTIONS_FILE` | Path of the file that tells the voice what to be (required) |
+| `OPENWEBUI_PHONE_GREETING_FILE` | Path of the file that holds what the voice says first (required) |
+| `OPENWEBUI_PHONE_FALLBACK_NUMBER` | The number written to Chatwoot for a caller whose own does not come through, such as `+12015550100` (required) |
+| `OPENWEBUI_PHONE_ANSWER_WAIT_SECONDS` | How long one answer may take before the caller is told it failed, `120` by default |
+| `OPENAI_API_KEY` | Shared name; the key that accepts and ends calls (required with the `openai` provider) |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`, `CHATWOOT_ADMIN_TOKEN` | Shared names; where Chatwoot is, and an administrator's token (required) |
 | `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`, `GOTO_ACCOUNT_KEY` | Shared names; GoTo's keys, needed only when `transfer.mode` is `goto` (the call log reads the token as `GOTO_PERSONAL_ACCESS_TOKEN`) |
 
@@ -160,7 +180,7 @@ call_chat_idle_minutes: 60   # optional
 In mode `goto` the feature checks at start that every department's extension exists at GoTo,
 and does not start, naming the department, when one does not: GoTo answers a transfer to a missing
 extension with success, and the caller is lost. It is tried again, as any start that fails, while
-the other features run. Nobody is put through while the office is closed. sideband also needs
+the other features run. Nobody is put through while the office is closed. The phone also needs
 `OPENWEBUI_HUB_URL` and `OPENWEBUI_HUB_TOKEN`.
 
 `test-caller` is a dev tool, not part of the image: a scripted caller that opens a direct
@@ -169,8 +189,8 @@ call code. The lines in `tests/audio` are `price` ("how much was that again"), `
 `console,price,person;console,bye`, one call per script), `OPENWEBUI_TEST_CALLER_AUDIO_DIR`,
 `OPENWEBUI_TEST_CALLER_CALLS` and `OPENWEBUI_TEST_CALLER_TOOL_PORT` (`8790`; Open WebUI's phone tool must point at it). It talks to the real model and to OpenAI.
 
-Only the webhook (`POST /sideband/webhook` on the public port) faces the internet; it refuses a
-request whose OpenAI signature is wrong. The tools (`POST /sideband/tool` on the private port, body
+Only the webhook (`POST /phone/webhook` on the public port) faces the internet; it refuses a
+request whose signature is wrong. The tools (`POST /phone/tool` on the private port, body
 `{ chat_id, name, args }`) are for the private network only.
 
 ## calls settings
@@ -194,27 +214,53 @@ request whose OpenAI signature is wrong. The tools (`POST /sideband/tool` on the
 | `CHATWOOT_BOT_TOKEN` | Shared name; the agent bot's token: posts the notes and gives a conversation to staff (required) |
 | `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PERSONAL_ACCESS_TOKEN`, `GOTO_ACCOUNT_KEY` | Shared names; the GoTo OAuth client (with the Personal Access Token grant), the token, and the account whose calls are copied (required) |
 
-Upgrading from the five programs: a company's own files are not rewritten by an upgrade, so change
-these five things by hand (the starter files show the new values), then run `just open-webui setup`:
-
-1. `agents.yaml`: `service_accounts: [hub]` in place of `[glue, sideband]`. Setup writes
-   `OPENWEBUI_HUB_TOKEN`, removes the two old accounts, and the old `OPENWEBUI_GLUE_TOKEN` and
-   `OPENWEBUI_SIDEBAND_TOKEN` keys can be deleted from `secrets/<env>.env`.
-2. `agents.yaml`: `servers.kb.url` is `http://hub-agents:8801/kb/mcp` (the old `http://kb:8791/mcp` has no host).
-3. `agents.yaml`: list the `Service accounts` group in the `groups` of the guest and phone agents, else the
-   `hub` account gets "Model not found". Also set the `url` valve of the two Python tools in Open WebUI to
-   `http://hub-agents:8801/glue/tool` and `http://hub-agents:8801/sideband/tool`.
-4. `secrets/<env>.env`: `OPENWEBUI_GLUE_BOT_URL=http://hub-agents:8801/glue`, then `just chatwoot setup`, so the
-   agent bot posts to the new host.
-5. The tunnel and the callers: the Cloudflare rows go to `http://hub-agents:8800` (the whole hub host, and
-   `/desk/*` on Chatwoot's host), OpenAI's webhook address ends in `/sideband/webhook`, and
-   `OPENWEBUI_CALLS_PUBLIC_URL` is `https://<hub host>/calls` (the old address without `/calls` has no route
-   and calls stays off, naming the variable).
-
 GoTo posts call events to `POST /calls/goto/webhook/<secret>` on the public port (and checks it with
 `OPTIONS` before it makes a channel), so the route must be reachable from the internet. A post the program
 takes in is answered at once; the work happens off the request. The webhook address holds the secret, so
 the program never logs it.
+
+## Upgrading from the five programs
+
+A company's own files are not rewritten by an upgrade, so change these things by hand (the starter
+files show the new values), then run `just open-webui setup`:
+
+1. `agents.yaml`: `service_accounts: [hub]` in place of `[glue, sideband]`. Setup writes
+   `OPENWEBUI_HUB_TOKEN`, removes the two old accounts, and the old `OPENWEBUI_GLUE_TOKEN` and
+   `OPENWEBUI_PHONE_TOKEN` keys can be deleted from `secrets/<env>.env`.
+2. `agents.yaml`: `servers.kb.url` is `http://hub-agents:8801/kb/mcp` (the old `http://kb:8791/mcp` has no host).
+3. `agents.yaml`: list the `Service accounts` group in the `groups` of the guest and phone agents, else the
+   `hub` account gets "Model not found". Also set the `url` valve of the two Python tools in Open WebUI to
+   `http://hub-agents:8801/webchat/tool` and `http://hub-agents:8801/phone/tool`.
+4. `secrets/<env>.env`: `OPENWEBUI_WEBCHAT_BOT_URL=http://hub-agents:8801/webchat`, then `just chatwoot setup`, so the
+   agent bot posts to the new host.
+5. The tunnel and the callers: the Cloudflare rows go to `http://hub-agents:8800` (the whole hub host, and
+   `/desk/*` on Chatwoot's host), the voice provider's webhook address ends in `/phone/webhook`, and
+   `OPENWEBUI_CALLS_PUBLIC_URL` is `https://<hub host>/calls` (the old address without `/calls` has no route
+   and calls stays off, naming the variable).
+6. `open-webui/kb.yaml`: the `qdrant:` key becomes `store:` with `kind: qdrant` added, and the `embeddings:`
+   key becomes `provider:` with `kind: openai` added (below). A kind that is not built is refused.
+7. An agent with `terminal: true` lists `skills: [excel-and-charts]`: the skill moved out of the terminal
+   image into Open WebUI's skills (below).
+
+Every name that changed, so nothing is missed in the company's files (`secrets/<env>.env`,
+`compose.override.yaml`, `agents.yaml`, `kb.yaml`, the tunnel and the callers' addresses):
+
+| Was | Is |
+|---|---|
+| the feature `glue` | `webchat`: `/health` names it `webchat` |
+| the feature `sideband` | `phone`: `/health` names it `phone` |
+| `OPENWEBUI_GLUE_<NAME>` | `OPENWEBUI_WEBCHAT_<NAME>` (`MODEL`, `WEBSITE_INBOX`, `HOURS_INBOX`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`, `BOT_URL`) |
+| `OPENWEBUI_PHONE_<NAME>` | `OPENWEBUI_PHONE_<NAME>` (`MODEL`, `WEBHOOK_SECRET`, `INSTRUCTIONS_FILE`, `GREETING_FILE`, `FALLBACK_NUMBER`, `ANSWER_WAIT_SECONDS`) |
+| `OPENWEBUI_PHONE_PHONE_FILE` | `OPENWEBUI_PHONE_FILE` |
+| (new) | `OPENWEBUI_PHONE_VOICE_PROVIDER`, `openai` and the default |
+| the compose variables `GLUE_<NAME>` | `WEBCHAT_<NAME>` (`MODEL`, `HOURS_INBOX`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`) |
+| the compose variables `SIDEBAND_<NAME>` | `PHONE_<NAME>` (`MODEL`, `ANSWER_WAIT_SECONDS`) |
+| `POST /glue/chatwoot`, `POST /glue/tool` | `POST /webchat/chatwoot`, `POST /webchat/tool` |
+| `POST /sideband/webhook`, `POST /sideband/tool` | `POST /phone/webhook`, `POST /phone/tool` |
+| the Python tool valves `http://hub-agents:8801/glue/tool`, `.../sideband/tool` | `.../webchat/tool`, `.../phone/tool` |
+| `kb.yaml` `qdrant: { url, collection, vector }` | `store: { kind: qdrant, url, collection, vector }` |
+| `kb.yaml` `embeddings: { model, dimensions }` | `provider: { kind: openai, model, dimensions }` |
+| the skill `excel-and-charts` in the terminal image | a skill of Open WebUI, shipped in `hub/open-webui/skills/`; the agent lists it |
 
 ## desk settings
 
@@ -256,7 +302,7 @@ the next run; no other address is touched.
 | `OPENWEBUI_SETUP_URL` | Open WebUI's address (required) |
 | `OPENWEBUI_SETUP_TOKEN` | An administrator's API key (required) |
 | `OPENWEBUI_SETUP_AGENTS` | Path of the company's `agents.yaml` (required); prompt files are named relative to its folder |
-| `OPENWEBUI_SETUP_HUB_DIR` | Hub Core's Open WebUI folder (required); `tools/*.py` are Python tools and `filters/*.py` are filters that apply to every model |
+| `OPENWEBUI_SETUP_HUB_DIR` | Hub Core's Open WebUI folder (required); `tools/*.py` are Python tools, `filters/*.py` are filters that apply to every model, and `skills/<name>/SKILL.md` are skills |
 | `OPENWEBUI_SETUP_COMPANY_TOOLS` | The company's own Python tools, `*.py`; blank means none |
 | `OPENWEBUI_SETUP_LOGO` | The brand logo, a PNG, JPEG, GIF or WebP file; it becomes the picture of every agent model and is updated when the file changes. An SVG, or any other type, stops the program (Open WebUI refuses SVG pictures and turns an invalid one into no picture). Blank leaves Open WebUI's default picture |
 | `OPENWEBUI_SETUP_TERMINAL_KEY` | The key Open WebUI signs in to the Hub terminal with (compose passes `OPENWEBUI_TERMINAL_API_KEY`, and only while `OPENWEBUI_TERMINAL_ENABLED` is `true`). Blank while an agent has `terminal: true` is a failed item that names `OPENWEBUI_TERMINAL_API_KEY` and says the terminal must be on; with no such agent it is not read |
@@ -279,6 +325,8 @@ agents:
     groups: [<role>]                # one Open WebUI group per role, named like it
     tools: { <server>: [<tool>] }   # one connection <server>-<agent>, filtered to these tools
     python_tools: [<id>]
+    skills: [<name>]                # loaded on demand: skills/<name>/SKILL.md
+    pinned: [<name>]                # always in the prompt: skills/<name>/SKILL.md
     compact_token_threshold: 60000  # optional: summarize a chat longer than this many tokens
     terminal: true                  # optional: the Hub terminal (see below); default false
 ```
@@ -288,6 +336,53 @@ answers "Model not found" to a user who has no read grant on the model and on ev
 on, and that group is the one the `hub` account is in. Setup also grants the group the base model and
 the Python tools those agents name.
 
+### Skills and pinned parts
+
+Skills are kept in Open WebUI, in one scheme. A company keeps them as `open-webui/skills/<name>/SKILL.md`
+beside `agents.yaml`, with any supporting files in the same folder; Hub Core ships its own the same
+way, in `hub/open-webui/skills/` (the image's `/opt/hub/open-webui/skills/`). `<name>` uses lower-case
+letters, digits, `-` and `_`, and is the skill's id in Open WebUI. A name in both places is an error.
+`SKILL.md` starts with a head between two `---` lines that holds `name:` (the folder name when it has
+none) and `description:`, then the instructions:
+
+```markdown
+---
+name: Returns policy
+description: How returns and refunds are handled. Load it for any question about sending a part back.
+---
+```
+
+An agent names skills in two ways. They are not the same thing, and a name cannot be both for one agent
+(`agents.yaml` is refused):
+
+| Key | What it does |
+|---|---|
+| `skills: [..]` | **Loaded on demand.** Setup makes each listed skill in Open WebUI and lets the groups of the agents that list it read it. Open WebUI's skills tool lists, to the model, every skill the person may read (its name and description) and loads one when the task calls for it. Which skills a person sees is decided by group access, not by the model |
+| `pinned: [..]` | **Always loaded.** Setup writes the model's system prompt as the agent's prompt file, then the text of each pinned part (what `SKILL.md` says after its head), in the order listed, each after a blank line. The text is there from the first turn, and no prompt repeats it. A part that no agent lists under `skills` is not made in Open WebUI |
+
+How setup applies them, every run (safe to run again; it writes only what differs):
+
+- Each listed skill is made or updated with `SKILL.md` and its supporting files, and read access for the
+  groups of the agents that list it. The `description` is required: the model reads it to decide whether to
+  load the skill.
+- Open WebUI's skills tool is **on** for the model of an agent that lists skills and **off** for one that
+  lists none. Group access decides who may load what, not the model: a person who is in the groups of
+  two agents sees the skills of both in either agent's chats.
+- Setup labels each skill it makes `hub-setup`. A skill with that label that no agent lists any more is
+  deleted. A skill without it (a person made it in Open WebUI) is never changed or deleted, and a listed
+  name that is already taken by such a skill is a failed item that says so.
+- A listed skill with no folder, a skill with no description and a pinned part with no folder are failed
+  items; the rest goes on. A pinned part with no folder leaves the agent's model as it was.
+- Open WebUI also offers the skills tool's `create_skill` and `update_skill_files` to the people who
+  may write skills (administrators); a skill setup made is put back as the files say at the next run.
+
+What this relies on, read in Open WebUI v0.12.3 and run against it: the skills API (`/api/v1/skills`:
+create with `files`, `meta.tags` and `access_grants`; an update needs `expected_version_id`, which
+setup takes from the skill it just read; the export gives the files, which is how an unchanged skill is
+told from a changed one; names are unique, ids are `[a-z0-9_-]+`), `meta.builtinTools.skills` of a model
+(a switch Open WebUI does not find is on), and the middleware that adds an `<available_skills>` list of
+the skills the person may read when the model's skills tool is on, and none when it is off.
+
 ### The Hub terminal
 
 An agent with `terminal: true` opens the Hub terminal in its chats: Open Terminal in one container
@@ -295,8 +390,9 @@ An agent with `terminal: true` opens the Hub terminal in its chats: Open Termina
 one connection in Open WebUI's terminal settings, `hub-terminal`, and sets `meta.terminalId` of each
 such agent's model to it. The connection is readable by the groups of the agents that have the
 terminal and by no one else, so a person outside those groups does not see the terminal in the chat or
-reach it through Open WebUI, and the rules for using it live in the terminal (its `AGENTS.md` and
-skills), not in the agents' prompts. With no agent that has `terminal: true`, setup removes the
+reach it through Open WebUI, and the rules for using it live in the terminal (its `AGENTS.md`), not in
+the agents' prompts. The recipes for Excel files and charts are Hub Core's skill `excel-and-charts`: the agent
+with `terminal: true` lists it under `skills`. With no agent that has `terminal: true`, setup removes the
 connection and the agents' terminal; another terminal connection, or a terminal a person chose for a
 model by hand, is kept. Start the terminal before setup (`just open-webui up`): Open WebUI reads the
 terminal's API description when it saves the connection.
@@ -310,6 +406,7 @@ company that changed one by hand has it set back at the next run.
 | What | Value | Where |
 |---|---|---|
 | Tool calling of every agent model | native | the model's `params.function_calling` |
+| Skills tool of every agent model | on for an agent that lists `skills`, off for one that lists none | the model's `meta.builtinTools.skills` |
 | Files in the prompt, citations, uploads | off, off, on | the agent models' `capabilities`: files are read whole by Open WebUI's grep tools, which it offers while uploads are on and files in the prompt are off |
 | Memories in the system prompt | off | admin settings, `ENABLE_MEMORY_SYSTEM_CONTEXT` |
 | Splitter, chunk size, overlap, top K | `token`, 2000, 200, 15 | retrieval settings |

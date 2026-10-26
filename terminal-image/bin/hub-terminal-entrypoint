@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Starts the Hub terminal as root, then hands over to Open Terminal's own entrypoint, which sets the
 # egress filter, gives up NET_ADMIN and runs Open Terminal as the user. Before that it refuses to
-# start without an API key (Open Terminal would make up one), writes the rules and the skills into
-# the home folder, and starts the nightly clean. Settings: terminal-image/README.md.
+# start without an API key (Open Terminal would make up one), writes the rules into the home
+# folder, and starts the nightly clean. Settings: terminal-image/README.md.
 set -euo pipefail
 
 home=/home/user
@@ -36,13 +36,8 @@ fi
 export HUB_TERMINAL_SCRATCH_MB="$scratch_mb"
 
 # The home folder is a volume, so the rules in the image would never replace older ones there.
-mkdir -p "$home/scratch" "$home/outputs" "$home/.hub-terminal" "$home/.agents/skills"
+mkdir -p "$home/scratch" "$home/outputs" "$home/.hub-terminal"
 sed "s/{{OUTPUT_DAYS}}/$days/g" "$lib/AGENTS.md" > "$home/AGENTS.md"
-for skill in "$lib"/skills/*/; do
-    name="$(basename "$skill")"
-    rm -rf "${home:?}/.agents/skills/$name"
-    cp -R "$skill" "$home/.agents/skills/$name"
-done
 chown -R user:user "$home"
 
 # The package index only, unless the company names other domains or `any`.

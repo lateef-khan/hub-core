@@ -1,5 +1,5 @@
 # The Hub terminal: Open Terminal (https://github.com/open-webui/open-terminal), with the Hub's
-# pinned Python packages, its rules (AGENTS.md) and skills, and a nightly clean. It runs as one
+# pinned Python packages, its rules (AGENTS.md), and a nightly clean. It runs as one
 # container that Open WebUI's admin agent uses to make Excel files and chart reports. Read README.md.
 # The release workflow pushes it as ghcr.io/lateef-khan/hub-terminal:<version>.
 #
@@ -28,7 +28,6 @@ RUN /usr/local/lib/hub-terminal/uv venv --python /usr/local/bin/python /opt/hub-
         --compile-bytecode --no-cache -r /opt/hub-terminal/requirements.txt
 
 COPY AGENTS.md /opt/hub-terminal/AGENTS.md
-COPY skills /opt/hub-terminal/skills
 COPY bin/uv /usr/local/bin/uv
 COPY bin/hub-terminal-entrypoint bin/hub-terminal-nightly /usr/local/lib/hub-terminal/
 
@@ -42,7 +41,7 @@ ENV PATH="/opt/hub-python/bin:${PATH}" \
     MPLCONFIGDIR=/home/user/scratch/.matplotlib
 
 # Open Terminal in single-user mode takes the folder it starts in as the user's home, which is
-# where Open WebUI reads AGENTS.md and the skills. The base image starts in /app, which the user
+# where Open WebUI reads AGENTS.md. The base image starts in /app, which the user
 # cannot write.
 WORKDIR /home/user
 

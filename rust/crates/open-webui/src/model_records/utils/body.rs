@@ -23,6 +23,13 @@ pub(crate) fn model_body(existing: Option<ModelRecord>, spec: &ModelSpec) -> Mod
     if let Some(threshold) = spec.compact_token_threshold {
         record.params.compact_token_threshold = Some(threshold);
     }
+    if let Some(on) = spec.skills_tool {
+        record
+            .meta
+            .builtin_tools
+            .get_or_insert_with(Default::default)
+            .skills = Some(on);
+    }
     match &spec.terminal {
         ModelTerminal::Keep => {}
         ModelTerminal::Use(id) => record.meta.terminal_id = Some(id.clone()),
@@ -212,5 +219,42 @@ mod tests {
         let body = serde_json::to_value(model_body(Some(existing), &spec)).unwrap();
 
         assert_eq!(body["meta"]["terminalId"], "their-terminal");
+    }
+
+    // Open WebUI v0.12.3 reads `meta.builtinTools.skills` (middleware.py, tools.py); a switch it
+    // does not find is on.
+    #[test]
+    fn the_skills_tool_is_written_to_meta_and_the_other_built_in_tools_stay() {
+        let existing = serde_json::from_value(json!({
+            "id": "guest", "name": "Guest",
+            "meta": {"builtinTools": {"knowledge": false}},
+        }))
+        .unwrap();
+        let spec = ModelSpec {
+            id: "guest".into(),
+            name: "Guest".into(),
+            skills_tool: Some(false),
+            ..ModelSpec::default()
+        };
+
+        let body = serde_json::to_value(model_body(Some(existing), &spec)).unwrap();
+
+        assert_eq!(
+            body["meta"]["builtinTools"],
+            json!({"skills": false, "knowledge": false})
+        );
+    }
+
+    #[test]
+    fn a_spec_that_does_not_name_the_skills_tool_leaves_it_alone() {
+        let spec = ModelSpec {
+            id: "guest".into(),
+            name: "Guest".into(),
+            ..ModelSpec::default()
+        };
+
+        let body = serde_json::to_value(model_body(None, &spec)).unwrap();
+
+        assert_eq!(body["meta"].get("builtinTools"), None);
     }
 }

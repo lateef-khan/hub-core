@@ -1,0 +1,22 @@
+{
+  "id": "vat-rules",
+  "name": "VAT rules",
+  "description": "How VAT is worked out",
+  "meta": {
+    "i18n": null,
+    "tags": [
+      "hub-setup"
+    ]
+  },
+  "files": [
+    {
+      "path": "SKILL.md",
+      "content": "---\nname: VAT rules\ndescription: How VAT is worked out\n---\n\n# VAT\nUse 20 percent.\n"
+    },
+    {
+      "path": "scripts/calc.py",
+      "content": "print(1)\n"
+    }
+  ],
+  "is_active": true
+}
