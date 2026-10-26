@@ -101,8 +101,8 @@ fn kb_file() -> (tempfile::TempDir, String) {
     std::fs::write(
         &config,
         "
-qdrant: { url: 'http://qdrant:6334', collection: cards, vector: dense }
-embeddings: { model: text-embedding-3-small, dimensions: 1024 }
+store: { kind: qdrant, url: 'http://qdrant:6334', collection: cards, vector: dense }
+provider: { kind: openai, model: text-embedding-3-small, dimensions: 1024 }
 fields: { body: body, source: source.title, locator: source.locator }
 ",
     )

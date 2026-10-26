@@ -1,12 +1,14 @@
 //! The YAML file that says where the cards are and how to read them.
 
 mod config_error;
-mod embedding_config;
 mod facet;
 mod fields;
 mod links;
+mod open_ai_embedding_config;
+mod provider_config;
 mod qdrant_config;
 mod resolve;
+mod store_config;
 mod via;
 
 use std::path::Path;
@@ -14,12 +16,14 @@ use std::path::Path;
 use serde::Deserialize;
 
 pub use config_error::ConfigError;
-pub use embedding_config::EmbeddingConfig;
 pub use facet::Facet;
 pub use fields::Fields;
 pub use links::Links;
+pub use open_ai_embedding_config::OpenAiEmbeddingConfig;
+pub use provider_config::ProviderConfig;
 pub use qdrant_config::QdrantConfig;
 pub use resolve::Resolve;
+pub use store_config::StoreConfig;
 pub use via::Via;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -28,8 +32,10 @@ pub struct Config {
     /// What the model reads about the `search` tool.
     #[serde(default = "default_description")]
     pub description: String,
-    pub qdrant: QdrantConfig,
-    pub embeddings: EmbeddingConfig,
+    /// Where the cards are stored.
+    pub store: StoreConfig,
+    /// Who embeds a question.
+    pub provider: ProviderConfig,
     pub fields: Fields,
     pub links: Option<Links>,
     /// A card that scores lower than this does not count as a hit.

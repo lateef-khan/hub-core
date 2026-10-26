@@ -2,7 +2,7 @@ use qdrant_client::qdrant::{
     Condition, Filter, Fusion, PrefetchQueryBuilder, Query, QueryPoints, QueryPointsBuilder,
 };
 
-use crate::config::Config;
+use crate::config::{Config, QdrantConfig};
 use crate::search::SearchRequest;
 
 /// The Qdrant search for `request`.
@@ -10,7 +10,11 @@ use crate::search::SearchRequest;
 /// One leg is a nearest-vector search above the score floor, inside the facet filters. When the
 /// question holds identifier codes, a second leg adds the rule that the card's lexical text holds
 /// every code, and Qdrant fuses the two legs with reciprocal rank fusion.
-pub(crate) fn query_points(config: &Config, request: &SearchRequest) -> QueryPoints {
+pub(crate) fn query_points(
+    config: &Config,
+    qdrant: &QdrantConfig,
+    request: &SearchRequest,
+) -> QueryPoints {
     let facets: Vec<Condition> = request
         .filters
         .iter()
@@ -22,7 +26,7 @@ pub(crate) fn query_points(config: &Config, request: &SearchRequest) -> QueryPoi
     let leg = |must: Vec<Condition>, limit: u64| {
         let mut leg = PrefetchQueryBuilder::default()
             .query(Query::new_nearest(request.vector.clone()))
-            .using(config.qdrant.vector.clone())
+            .using(qdrant.vector.clone())
             .score_threshold(config.score_floor)
             .limit(limit);
         if !must.is_empty() {
@@ -31,13 +35,13 @@ pub(crate) fn query_points(config: &Config, request: &SearchRequest) -> QueryPoi
         leg
     };
 
-    let search = QueryPointsBuilder::new(config.qdrant.collection.clone())
+    let search = QueryPointsBuilder::new(qdrant.collection.clone())
         .limit(config.limit)
         .with_payload(true);
     let Some(lexical) = codes else {
         let mut search = search
             .query(Query::new_nearest(request.vector.clone()))
-            .using(config.qdrant.vector.clone())
+            .using(qdrant.vector.clone())
             .score_threshold(config.score_floor);
         if !facets.is_empty() {
             search = search.filter(Filter::must(facets));
@@ -67,18 +71,23 @@ mod tests {
     use qdrant_client::qdrant::{Condition, Filter, Fusion, Query};
 
     use super::query_points;
-    use crate::config::Config;
+    use crate::config::{Config, QdrantConfig, StoreConfig};
     use crate::search::{FacetFilter, SearchRequest};
 
     fn config() -> Config {
         serde_norway::from_str(
             "
-qdrant: { url: 'http://qdrant:6334', collection: cards, vector: dense }
-embeddings: { model: text-embedding-3-small, dimensions: 1024 }
+store: { kind: qdrant, url: 'http://qdrant:6334', collection: cards, vector: dense }
+provider: { kind: openai, model: text-embedding-3-small, dimensions: 1024 }
 fields: { body: body, lexical: text }
 ",
         )
         .unwrap()
+    }
+
+    fn qdrant() -> QdrantConfig {
+        let StoreConfig::Qdrant(qdrant) = config().store;
+        qdrant
     }
 
     fn request(codes: &[&str]) -> SearchRequest {
@@ -95,7 +104,7 @@ fields: { body: body, lexical: text }
 
     #[test]
     fn without_codes_one_filtered_search_above_the_score_floor() {
-        let query = query_points(&config(), &request(&[]));
+        let query = query_points(&config(), &qdrant(), &request(&[]));
 
         assert!(query.prefetch.is_empty());
         assert_eq!(query.collection_name, "cards");
@@ -107,7 +116,7 @@ fields: { body: body, lexical: text }
 
     #[test]
     fn with_codes_a_second_leg_needs_every_code_and_rrf_fuses_them() {
-        let query = query_points(&config(), &request(&["ab8", "120z"]));
+        let query = query_points(&config(), &qdrant(), &request(&["ab8", "120z"]));
 
         assert_eq!(query.query, Some(Query::new_fusion(Fusion::Rrf)));
         assert_eq!(query.limit, Some(5));

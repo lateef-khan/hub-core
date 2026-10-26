@@ -1,14 +1,20 @@
 # The knowledge search (the kb program): where the knowledge cards are and how to read them.
-# A key that is not listed in rust/README.md is refused.
+# A key that is not listed in rust/README.md is refused, and so is a store or provider kind that is
+# not built. A company that does not use Qdrant leaves this file out and connects its own MCP search
+# server in agents.yaml `servers:`, or uses Open WebUI's own Knowledge.
 
 # What the model reads about the `search` tool.
 description: Search the knowledge base for what answers the question.
 
-qdrant:
+# Where the cards are stored. `kind` names the store; `qdrant` is the only one built.
+store:
+  kind: qdrant
   url: http://qdrant:6334          # Qdrant's gRPC address (port 6334), not the REST one
   collection: cards
   vector: dense
-embeddings:
+# Who makes the vector of a question. `kind` names the provider; `openai` is the only one built.
+provider:
+  kind: openai
   model: text-embedding-3-small
   dimensions: 1024
 fields:
