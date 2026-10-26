@@ -157,7 +157,7 @@ any other server, or uses Open WebUI's own Knowledge.
 | `OPENWEBUI_PHONE_GREETING_FILE` | Path of the file that holds what the voice says first (required) |
 | `OPENWEBUI_PHONE_FALLBACK_NUMBER` | The number written to Chatwoot for a caller whose own does not come through, such as `+12015550100` (required) |
 | `OPENWEBUI_PHONE_ANSWER_WAIT_SECONDS` | How long one answer may take before the caller is told it failed, `120` by default |
-| `OPENAI_API_KEY` | Shared name; the key that accepts and ends calls (required with the `openai` provider) |
+| `OPENAI_API_KEY` | Shared name; the key that accepts and ends calls (required) |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`, `CHATWOOT_ADMIN_TOKEN` | Shared names; where Chatwoot is, and an administrator's token (required) |
 | `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`, `GOTO_ACCOUNT_KEY` | Shared names; GoTo's keys, needed only when `transfer.mode` is `goto` (the call log reads the token as `GOTO_PERSONAL_ACCESS_TOKEN`) |
 
@@ -225,7 +225,7 @@ files show the new values), then run `just open-webui setup`:
 
 1. `agents.yaml`: `service_accounts: [hub]` in place of `[glue, sideband]`. Setup writes
    `OPENWEBUI_HUB_TOKEN`, removes the two old accounts, and the old `OPENWEBUI_GLUE_TOKEN` and
-   `OPENWEBUI_PHONE_TOKEN` keys can be deleted from `secrets/<env>.env`.
+   `OPENWEBUI_SIDEBAND_TOKEN` keys can be deleted from `secrets/<env>.env`.
 2. `agents.yaml`: `servers.kb.url` is `http://hub-agents:8801/kb/mcp` (the old `http://kb:8791/mcp` has no host).
 3. `agents.yaml`: list the `Service accounts` group in the `groups` of the guest and phone agents, else the
    `hub` account gets "Model not found". Also set the `url` valve of the two Python tools in Open WebUI to
@@ -249,8 +249,8 @@ Every name that changed, so nothing is missed in the company's files (`secrets/<
 | the feature `glue` | `webchat`: `/health` names it `webchat` |
 | the feature `sideband` | `phone`: `/health` names it `phone` |
 | `OPENWEBUI_GLUE_<NAME>` | `OPENWEBUI_WEBCHAT_<NAME>` (`MODEL`, `WEBSITE_INBOX`, `HOURS_INBOX`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`, `BOT_URL`) |
-| `OPENWEBUI_PHONE_<NAME>` | `OPENWEBUI_PHONE_<NAME>` (`MODEL`, `WEBHOOK_SECRET`, `INSTRUCTIONS_FILE`, `GREETING_FILE`, `FALLBACK_NUMBER`, `ANSWER_WAIT_SECONDS`) |
-| `OPENWEBUI_PHONE_PHONE_FILE` | `OPENWEBUI_PHONE_FILE` |
+| `OPENWEBUI_SIDEBAND_<NAME>` | `OPENWEBUI_PHONE_<NAME>` (`MODEL`, `WEBHOOK_SECRET`, `INSTRUCTIONS_FILE`, `GREETING_FILE`, `FALLBACK_NUMBER`, `ANSWER_WAIT_SECONDS`) |
+| `OPENWEBUI_SIDEBAND_PHONE_FILE` | `OPENWEBUI_PHONE_FILE` |
 | the compose variables `GLUE_<NAME>` | `WEBCHAT_<NAME>` (`MODEL`, `HOURS_INBOX`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`) |
 | the compose variables `SIDEBAND_<NAME>` | `PHONE_<NAME>` (`MODEL`, `ANSWER_WAIT_SECONDS`) |
 | `POST /glue/chatwoot`, `POST /glue/tool` | `POST /webchat/chatwoot`, `POST /webchat/tool` |
