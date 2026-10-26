@@ -146,8 +146,8 @@ done
 just open-webui _compose-base || fail "docker compose config for open-webui and hub-agents without the features' keys"
 # The rest of the programs' keys, with sample values.
 for env in dev prod; do
-    for key in OPENWEBUI_SETUP_TOKEN OPENWEBUI_HUB_TOKEN OPENWEBUI_SIDEBAND_WEBHOOK_SECRET \
-        OPENWEBUI_SIDEBAND_FALLBACK_NUMBER OPENWEBUI_DESK_ROLE OPENWEBUI_DESK_PUBLIC_URL \
+    for key in OPENWEBUI_SETUP_TOKEN OPENWEBUI_HUB_TOKEN OPENWEBUI_PHONE_WEBHOOK_SECRET \
+        OPENWEBUI_PHONE_FALLBACK_NUMBER OPENWEBUI_DESK_ROLE OPENWEBUI_DESK_PUBLIC_URL \
         OPENAI_API_KEY QDRANT_API_KEY GOTO_CLIENT_ID GOTO_CLIENT_SECRET GOTO_PERSONAL_ACCESS_TOKEN GOTO_ACCOUNT_KEY \
         Chatwoot__BaseUrl Chatwoot__AccountId Chatwoot__Admin__ApiAccessToken \
         Chatwoot__Bot__ApiAccessToken Chatwoot__Platform__PlatformToken Desk__PhoneInboxId \
@@ -185,7 +185,7 @@ hub/secrets/set.sh prod OPENWEBUI_TERMINAL_API_KEY ""
 # The hub program gets its keys under their own names. In dev, the local Chatwoot is reached on the
 # shared network, and desk reaches ERPNext at the internal address when one is set.
 printf '\n_programs:\n    {{dev}} config --format json | jq -r %s\n' \
-    "'[.services.\"hub-agents\".environment.CHATWOOT_URL, .services.\"hub-agents\".environment.OPENWEBUI_HUB_TOKEN, .services.\"hub-agents\".environment.OPENWEBUI_GLUE_WEBSITE_INBOX, .services.\"hub-agents\".environment.OPENWEBUI_CALLS_PHONE_INBOX_ID, .services.\"hub-agents\".environment.GOTO_CLIENT_ID, .services.\"hub-agents\".environment.OPENWEBUI_DESK_ERP_URL, .services.\"hub-agents\".environment.OPENWEBUI_DESK_ERP_API_KEY] | join(\" \")'" >> open-webui/justfile
+    "'[.services.\"hub-agents\".environment.CHATWOOT_URL, .services.\"hub-agents\".environment.OPENWEBUI_HUB_TOKEN, .services.\"hub-agents\".environment.OPENWEBUI_WEBCHAT_WEBSITE_INBOX, .services.\"hub-agents\".environment.OPENWEBUI_CALLS_PHONE_INBOX_ID, .services.\"hub-agents\".environment.GOTO_CLIENT_ID, .services.\"hub-agents\".environment.OPENWEBUI_DESK_ERP_URL, .services.\"hub-agents\".environment.OPENWEBUI_DESK_ERP_API_KEY] | join(\" \")'" >> open-webui/justfile
 hub/secrets/set.sh dev Chatwoot__BaseUrl http://localhost:53000
 hub/secrets/set.sh dev Desk__WebsiteInboxId 7
 hub/secrets/set.sh dev Desk__PhoneInboxId 8

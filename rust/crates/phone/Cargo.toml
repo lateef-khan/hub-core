@@ -1,0 +1,49 @@
+[package]
+name = "phone"
+description = "Phone program: serves a GPT-Live phone call, asks an Open WebUI model for every answer, and writes the call into Chatwoot"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+axum.workspace = true
+base64.workspace = true
+chatwoot.workspace = true
+chrono = { workspace = true, features = ["clock"] }
+futures-util.workspace = true
+goto.workspace = true
+hub-host.workspace = true
+hub-settings.workspace = true
+open-webui.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_with = "3"
+serde_norway.workspace = true
+standardwebhooks.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "sync", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
+tokio-tungstenite.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[[bin]]
+name = "test-caller"
+path = "src/bin/test-caller.rs"
+
+[dev-dependencies]
+figment = { workspace = true, features = ["test"] }
+tokio = { workspace = true, features = ["test-util"] }
+tower = { version = "0.5", features = ["util"] }
+wiremock.workspace = true
+
+[lints]
+workspace = true

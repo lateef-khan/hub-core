@@ -15,29 +15,29 @@ async fn status_of(app: Router, path: &str) -> StatusCode {
 
 #[tokio::test]
 async fn a_slot_answers_503_until_its_router_is_set_then_the_router_answers() {
-    let slot = FeatureSlot::new("glue", StatusCode::SERVICE_UNAVAILABLE);
-    let app = Router::new().nest_service("/glue", slot.clone());
+    let slot = FeatureSlot::new("webchat", StatusCode::SERVICE_UNAVAILABLE);
+    let app = Router::new().nest_service("/webchat", slot.clone());
 
     assert_eq!(
-        status_of(app.clone(), "/glue/chatwoot").await,
+        status_of(app.clone(), "/webchat/chatwoot").await,
         StatusCode::SERVICE_UNAVAILABLE
     );
 
     slot.set(Router::new().route("/chatwoot", get(|| async { StatusCode::IM_A_TEAPOT })));
 
     assert_eq!(
-        status_of(app, "/glue/chatwoot").await,
+        status_of(app, "/webchat/chatwoot").await,
         StatusCode::IM_A_TEAPOT
     );
 }
 
 #[tokio::test]
 async fn a_public_slot_answers_404_until_its_router_is_set() {
-    let slot = FeatureSlot::new("sideband", StatusCode::NOT_FOUND);
-    let app = Router::new().nest_service("/sideband", slot);
+    let slot = FeatureSlot::new("phone", StatusCode::NOT_FOUND);
+    let app = Router::new().nest_service("/phone", slot);
 
     assert_eq!(
-        status_of(app, "/sideband/webhook").await,
+        status_of(app, "/phone/webhook").await,
         StatusCode::NOT_FOUND
     );
 }

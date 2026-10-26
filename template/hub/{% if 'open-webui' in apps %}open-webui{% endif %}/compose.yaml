@@ -108,7 +108,7 @@ services:
       terminal:
     restart: unless-stopped
 
-  # The Hub's one program: web chat (glue), phone (sideband), knowledge search (kb), the call log
+  # The Hub's one program: web chat, phone, knowledge search (kb), the call log
   # (calls) and staff sign-in (desk), side by side. A feature whose settings are missing stays off and
   # the rest run; `hub-agents health` (and /health on port 8801) names each one's state.
   #
@@ -140,22 +140,22 @@ services:
       OPENWEBUI_KB_ALLOWED_HOSTS: ${KB_ALLOWED_HOSTS:-hub-agents:8801}
       QDRANT_API_KEY:
       OPENAI_API_KEY:
-      # Web chat. Chatwoot's agent bot posts to http://hub-agents:8801/glue/chatwoot, from Chatwoot's
+      # Web chat. Chatwoot's agent bot posts to http://hub-agents:8801/webchat/chatwoot, from Chatwoot's
       # worker on the edge network. It answers only the Web chat inbox.
-      OPENWEBUI_GLUE_MODEL: ${GLUE_MODEL:-guest}
-      OPENWEBUI_GLUE_HOURS_INBOX: ${GLUE_HOURS_INBOX:-${DESK_INBOX_ID:-}}
-      OPENWEBUI_GLUE_CHAT_IDLE_MINUTES: ${GLUE_CHAT_IDLE_MINUTES:-60}
-      OPENWEBUI_GLUE_ANSWER_WAIT_SECONDS: ${GLUE_ANSWER_WAIT_SECONDS:-120}
+      OPENWEBUI_WEBCHAT_MODEL: ${WEBCHAT_MODEL:-guest}
+      OPENWEBUI_WEBCHAT_HOURS_INBOX: ${WEBCHAT_HOURS_INBOX:-${DESK_INBOX_ID:-}}
+      OPENWEBUI_WEBCHAT_CHAT_IDLE_MINUTES: ${WEBCHAT_CHAT_IDLE_MINUTES:-60}
+      OPENWEBUI_WEBCHAT_ANSWER_WAIT_SECONDS: ${WEBCHAT_ANSWER_WAIT_SECONDS:-120}
       # Desk__WebsiteInboxId, which `just chatwoot setup` writes.
-      OPENWEBUI_GLUE_WEBSITE_INBOX:
+      OPENWEBUI_WEBCHAT_WEBSITE_INBOX:
       # Phone.
-      OPENWEBUI_SIDEBAND_MODEL: ${SIDEBAND_MODEL:-phone}
-      OPENWEBUI_SIDEBAND_WEBHOOK_SECRET:
-      OPENWEBUI_SIDEBAND_PHONE_FILE: /config/voice/phone.yaml
-      OPENWEBUI_SIDEBAND_INSTRUCTIONS_FILE: /config/voice/instructions.md
-      OPENWEBUI_SIDEBAND_GREETING_FILE: /config/voice/greeting.txt
-      OPENWEBUI_SIDEBAND_FALLBACK_NUMBER:
-      OPENWEBUI_SIDEBAND_ANSWER_WAIT_SECONDS: ${SIDEBAND_ANSWER_WAIT_SECONDS:-120}
+      OPENWEBUI_PHONE_MODEL: ${PHONE_MODEL:-phone}
+      OPENWEBUI_PHONE_WEBHOOK_SECRET:
+      OPENWEBUI_PHONE_FILE: /config/voice/phone.yaml
+      OPENWEBUI_PHONE_INSTRUCTIONS_FILE: /config/voice/instructions.md
+      OPENWEBUI_PHONE_GREETING_FILE: /config/voice/greeting.txt
+      OPENWEBUI_PHONE_FALLBACK_NUMBER:
+      OPENWEBUI_PHONE_ANSWER_WAIT_SECONDS: ${PHONE_ANSWER_WAIT_SECONDS:-120}
       # Needed by the phone only when voice/phone.yaml says transfer mode goto; the call log reads
       # the same keys.
       GOTO_CLIENT_ID:

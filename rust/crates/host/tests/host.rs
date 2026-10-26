@@ -278,7 +278,7 @@ async fn the_chat_rules_of_a_feature_that_started_are_kept() {
         prefix: "chatwoot:",
         idle: Duration::from_secs(3600),
     };
-    host.start("glue", None, None, {
+    host.start("webchat", None, None, {
         let rule = rule.clone();
         move || {
             std::future::ready(Ok(Mount {

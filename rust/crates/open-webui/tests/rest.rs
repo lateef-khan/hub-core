@@ -361,7 +361,7 @@ async fn api_key_is_made_as_the_service_account_itself() {
         .and(header("authorization", format!("Bearer {TOKEN}").as_str()))
         .respond_with(json_reply(
             200,
-            r#"{"id": "u1", "name": "glue", "email": "glue@service.local", "role": "user"}"#,
+            r#"{"id": "u1", "name": "webchat", "email": "webchat@service.local", "role": "user"}"#,
         ))
         .mount(&server)
         .await;
@@ -387,8 +387,8 @@ async fn api_key_is_made_as_the_service_account_itself() {
         .await;
     let user = User {
         id: "u1".into(),
-        name: "glue".into(),
-        email: "glue@service.local".into(),
+        name: "webchat".into(),
+        email: "webchat@service.local".into(),
         role: "user".into(),
         profile_image_url: None,
         group_ids: vec![],
@@ -444,10 +444,10 @@ async fn service_account_with_another_role_is_set_back_to_user() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/api/v1/users/"))
-        .and(query_param("query", "glue@service.local"))
+        .and(query_param("query", "webchat@service.local"))
         .respond_with(json_reply(
             200,
-            r#"{"users": [{"id": "u1", "name": "glue", "email": "glue@service.local", "role": "pending"}], "total": 1}"#,
+            r#"{"users": [{"id": "u1", "name": "webchat", "email": "webchat@service.local", "role": "pending"}], "total": 1}"#,
         ))
         .mount(&server)
         .await;
@@ -455,7 +455,7 @@ async fn service_account_with_another_role_is_set_back_to_user() {
         .and(path("/api/v1/users/u1/update"))
         .respond_with(json_reply(
             200,
-            r#"{"id": "u1", "name": "glue", "email": "glue@service.local", "role": "user"}"#,
+            r#"{"id": "u1", "name": "webchat", "email": "webchat@service.local", "role": "user"}"#,
         ))
         .expect(1)
         .mount(&server)
@@ -463,7 +463,7 @@ async fn service_account_with_another_role_is_set_back_to_user() {
 
     client(&server)
         .users()
-        .upsert_service_account("glue")
+        .upsert_service_account("webchat")
         .await
         .unwrap();
 
@@ -479,14 +479,14 @@ async fn find_by_email_refuses_a_user_list_of_another_shape() {
         .and(path("/api/v1/users/"))
         .respond_with(json_reply(
             200,
-            r#"[{"id": "u1", "name": "glue", "email": "glue@service.local", "role": "user"}]"#,
+            r#"[{"id": "u1", "name": "webchat", "email": "webchat@service.local", "role": "user"}]"#,
         ))
         .mount(&server)
         .await;
 
     let found = client(&server)
         .users()
-        .find_by_email("glue@service.local")
+        .find_by_email("webchat@service.local")
         .await;
 
     assert!(matches!(found, Err(Error::Unexpected(_))));

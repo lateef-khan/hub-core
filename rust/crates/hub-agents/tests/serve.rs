@@ -63,7 +63,7 @@ fn health_lists_features_with_no_settings_as_off() {
 
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["status"], "degraded");
-        let reasons: Vec<_> = ["glue", "sideband", "kb", "calls", "desk"]
+        let reasons: Vec<_> = ["webchat", "phone", "kb", "calls", "desk"]
             .map(|feature| {
                 let feature = &body["features"][feature];
                 assert_eq!(feature["state"], "off");
@@ -245,11 +245,11 @@ fn the_public_port_serves_the_goto_webhook_and_the_private_port_does_not() {
     });
 }
 
-const GLUE_ENV: [(&str, &str); 8] = [
+const WEBCHAT_ENV: [(&str, &str); 8] = [
     ("OPENWEBUI_HUB_URL", "http://open-webui.invalid:8080"),
     ("OPENWEBUI_HUB_TOKEN", "sk-hub"),
-    ("OPENWEBUI_GLUE_MODEL", "guest"),
-    ("OPENWEBUI_GLUE_WEBSITE_INBOX", "5"),
+    ("OPENWEBUI_WEBCHAT_MODEL", "guest"),
+    ("OPENWEBUI_WEBCHAT_WEBSITE_INBOX", "5"),
     ("CHATWOOT_URL", "http://chatwoot.invalid"),
     ("CHATWOOT_ACCOUNT_ID", "1"),
     ("CHATWOOT_ADMIN_TOKEN", "admin"),
@@ -257,8 +257,8 @@ const GLUE_ENV: [(&str, &str); 8] = [
 ];
 
 fn bot_event() -> Request<Body> {
-    // An event of an inbox that is not the Web chat: glue takes it in and answers 200.
-    Request::post("/glue/chatwoot")
+    // An event of an inbox that is not the Web chat: webchat takes it in and answers 200.
+    Request::post("/webchat/chatwoot")
         .header("content-type", "application/json")
         .body(Body::from(
             json!({ "event": "message_created", "inbox": { "id": 9 } }).to_string(),
@@ -267,8 +267,8 @@ fn bot_event() -> Request<Body> {
 }
 
 #[test]
-fn the_private_port_serves_the_glue_route_and_the_public_port_does_not() {
-    with_env(&GLUE_ENV, || async {
+fn the_private_port_serves_the_webchat_route_and_the_public_port_does_not() {
+    with_env(&WEBCHAT_ENV, || async {
         let (hub, _ctx) = start_hub();
 
         let (status, _) = support::once_started(&hub.private(), bot_event).await;
@@ -280,8 +280,8 @@ fn the_private_port_serves_the_glue_route_and_the_public_port_does_not() {
 }
 
 #[test]
-fn without_the_hub_account_glue_is_off_and_names_the_variable() {
-    let vars = &GLUE_ENV[2..];
+fn without_the_hub_account_webchat_is_off_and_names_the_variable() {
+    let vars = &WEBCHAT_ENV[2..];
     with_env(vars, || async {
         let (hub, _ctx) = start_hub();
         tokio::time::sleep(Duration::from_millis(200)).await;
@@ -289,19 +289,19 @@ fn without_the_hub_account_glue_is_off_and_names_the_variable() {
         let (_, health) = get(&hub.private(), "/health").await;
 
         assert_eq!(
-            health["features"]["glue"],
+            health["features"]["webchat"],
             json!({ "state": "off", "reason": "OPENWEBUI_HUB_URL is not set" })
         );
     });
 }
 
-const SIDEBAND_ENV: [(&str, &str); 4] = [
+const PHONE_ENV: [(&str, &str); 4] = [
     (
-        "OPENWEBUI_SIDEBAND_WEBHOOK_SECRET",
+        "OPENWEBUI_PHONE_WEBHOOK_SECRET",
         "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
     ),
-    ("OPENWEBUI_SIDEBAND_MODEL", "phone"),
-    ("OPENWEBUI_SIDEBAND_FALLBACK_NUMBER", "+12015550100"),
+    ("OPENWEBUI_PHONE_MODEL", "phone"),
+    ("OPENWEBUI_PHONE_FALLBACK_NUMBER", "+12015550100"),
     ("OPENAI_API_KEY", "sk-openai"),
 ];
 
@@ -341,23 +341,20 @@ fn the_phone_webhook_is_public_and_the_tools_are_private() {
     let url = server.uri();
     let mut vars = Vec::new();
     vars.extend(
-        GLUE_ENV
+        WEBCHAT_ENV
             .iter()
             .filter(|(name, _)| !name.contains("HUB_URL"))
             .copied(),
     );
-    vars.extend(SIDEBAND_ENV);
+    vars.extend(PHONE_ENV);
     vars.push(("OPENWEBUI_HUB_URL", url.as_str()));
-    vars.push(("OPENWEBUI_SIDEBAND_PHONE_FILE", phone.as_str()));
-    vars.push((
-        "OPENWEBUI_SIDEBAND_INSTRUCTIONS_FILE",
-        instructions.as_str(),
-    ));
-    vars.push(("OPENWEBUI_SIDEBAND_GREETING_FILE", greeting.as_str()));
+    vars.push(("OPENWEBUI_PHONE_FILE", phone.as_str()));
+    vars.push(("OPENWEBUI_PHONE_INSTRUCTIONS_FILE", instructions.as_str()));
+    vars.push(("OPENWEBUI_PHONE_GREETING_FILE", greeting.as_str()));
     with_env(&vars, || async {
         let (hub, _ctx) = start_hub();
         let unsigned = || {
-            Request::post("/sideband/webhook")
+            Request::post("/phone/webhook")
                 .body(Body::from("{}"))
                 .unwrap()
         };
@@ -376,11 +373,11 @@ fn the_phone_webhook_is_public_and_the_tools_are_private() {
         assert_eq!(private_webhook, StatusCode::NOT_FOUND);
 
         // The tools have no password, so the public port must never answer them.
-        for path in ["/sideband/tool", "/glue/tool", "/glue/chatwoot"] {
+        for path in ["/phone/tool", "/webchat/tool", "/webchat/chatwoot"] {
             let (status, _) = support::send(&hub.public(), tool_call(path)).await;
             assert_eq!(status, StatusCode::NOT_FOUND, "{path} on the public port");
         }
-        let (status, answer) = support::send(&hub.private(), tool_call("/sideband/tool")).await;
+        let (status, answer) = support::send(&hub.private(), tool_call("/phone/tool")).await;
         assert_eq!(status, StatusCode::OK);
         assert!(
             answer["result"]

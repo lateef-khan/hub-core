@@ -9,7 +9,7 @@ servers:
     headers: { CF-Access-Client-Id: CF_ACCESS_CLIENT_ID }
   kb:
     url: http://kb:8791/mcp
-service_accounts: [glue, sideband]
+service_accounts: [webchat, phone]
 agents:
   guest:
     model: guest
@@ -32,7 +32,7 @@ fn a_file_in_the_plans_shape_is_read() {
     let file = AgentsFile::parse(FILE).unwrap();
 
     assert_eq!(file.base_model, "gpt-6-luna");
-    assert_eq!(file.service_accounts, ["glue", "sideband"]);
+    assert_eq!(file.service_accounts, ["webchat", "phone"]);
     assert_eq!(
         file.agents["guest"].tools["dab"],
         ["find_model", "search_parts"]
