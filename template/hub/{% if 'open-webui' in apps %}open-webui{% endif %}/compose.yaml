@@ -149,7 +149,6 @@ services:
       # Desk__WebsiteInboxId, which `just chatwoot setup` writes.
       OPENWEBUI_WEBCHAT_WEBSITE_INBOX:
       # Phone. The voice service that answers the calls; openai is the only one built.
-      OPENWEBUI_PHONE_VOICE_PROVIDER: ${PHONE_VOICE_PROVIDER:-openai}
       OPENWEBUI_PHONE_MODEL: ${PHONE_MODEL:-phone}
       OPENWEBUI_PHONE_WEBHOOK_SECRET:
       OPENWEBUI_PHONE_FILE: /config/voice/phone.yaml

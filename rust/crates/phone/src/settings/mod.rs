@@ -14,17 +14,12 @@ use std::path::PathBuf;
 use hub_settings::SettingsError;
 use serde::Deserialize;
 
-use crate::voice_provider::VoiceProviderKind;
-
 pub use chatwoot_settings::ChatwootSettings;
 pub use goto_settings::GoToSettings;
 pub use open_ai_settings::OpenAiSettings;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
-    /// The voice service that answers the calls; `openai` is the only one, and the default.
-    #[serde(default)]
-    pub voice_provider: VoiceProviderKind,
     /// The Open WebUI model that answers callers.
     pub model: String,
     /// OpenAI's signing secret for the incoming-call webhook (`whsec_...`).

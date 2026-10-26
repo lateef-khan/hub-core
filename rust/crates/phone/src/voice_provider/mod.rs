@@ -1,14 +1,10 @@
 //! The swap point for the voice: what the program asks of the service that answers a phone call
 //! and talks to the caller.
 
-mod voice_provider_kind;
-
 use async_trait::async_trait;
 
 use crate::live::Connection;
 use crate::sip::SipError;
-
-pub use voice_provider_kind::VoiceProviderKind;
 
 /// What the program does to a call at the voice service. OpenAI's GPT-Live (`OpenAiVoice`) is the
 /// only one built; the events on a call's `Connection` are its protocol's.

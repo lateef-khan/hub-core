@@ -315,36 +315,6 @@ fn tool_call(path: &str) -> Request<Body> {
 }
 
 #[test]
-fn a_voice_provider_that_is_not_built_keeps_the_phone_from_starting_and_names_the_variable() {
-    let mut vars = WEBCHAT_ENV.to_vec();
-    vars.extend(PHONE_ENV);
-    vars.extend([
-        ("OPENWEBUI_PHONE_FILE", "/voice/phone.yaml"),
-        (
-            "OPENWEBUI_PHONE_INSTRUCTIONS_FILE",
-            "/voice/instructions.md",
-        ),
-        ("OPENWEBUI_PHONE_GREETING_FILE", "/voice/greeting.txt"),
-        ("OPENWEBUI_PHONE_VOICE_PROVIDER", "elevenlabs"),
-    ]);
-    with_env(&vars, || async {
-        let (hub, _ctx) = start_hub();
-        tokio::time::sleep(Duration::from_millis(300)).await;
-
-        let (_, health) = get(&hub.private(), "/health").await;
-
-        let phone = &health["features"]["phone"];
-        assert_ne!(phone["state"], "running", "{phone}");
-        let reason = phone["reason"].as_str().unwrap();
-        assert!(
-            reason.contains("OPENWEBUI_PHONE_VOICE_PROVIDER"),
-            "{reason}"
-        );
-        assert!(reason.contains("openai"), "{reason}");
-    });
-}
-
-#[test]
 fn the_phone_webhook_is_public_and_the_tools_are_private() {
     let folder = tempfile::tempdir().unwrap();
     let write = |name: &str, text: &str| {

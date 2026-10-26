@@ -150,9 +150,8 @@ any other server, or uses Open WebUI's own Knowledge.
 
 | Setting | Meaning |
 |---|---|
-| `OPENWEBUI_PHONE_VOICE_PROVIDER` | The voice service that answers the calls. `openai` (OpenAI's GPT-Live) is the only one built and the default; any other value stops the feature and names the variable |
 | `OPENWEBUI_PHONE_MODEL` | The Open WebUI model that answers callers (required) |
-| `OPENWEBUI_PHONE_WEBHOOK_SECRET` | The voice provider's signing secret for the incoming-call webhook; for `openai` it is `whsec_...` (required) |
+| `OPENWEBUI_PHONE_WEBHOOK_SECRET` | OpenAI's signing secret for the incoming-call webhook (`whsec_...`, required) |
 | `OPENWEBUI_PHONE_FILE` | Path of the company's `voice/phone.yaml` (required) |
 | `OPENWEBUI_PHONE_INSTRUCTIONS_FILE` | Path of the file that tells the voice what to be (required) |
 | `OPENWEBUI_PHONE_GREETING_FILE` | Path of the file that holds what the voice says first (required) |
@@ -252,7 +251,6 @@ Every name that changed, so nothing is missed in the company's files (`secrets/<
 | `OPENWEBUI_GLUE_<NAME>` | `OPENWEBUI_WEBCHAT_<NAME>` (`MODEL`, `WEBSITE_INBOX`, `HOURS_INBOX`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`, `BOT_URL`) |
 | `OPENWEBUI_PHONE_<NAME>` | `OPENWEBUI_PHONE_<NAME>` (`MODEL`, `WEBHOOK_SECRET`, `INSTRUCTIONS_FILE`, `GREETING_FILE`, `FALLBACK_NUMBER`, `ANSWER_WAIT_SECONDS`) |
 | `OPENWEBUI_PHONE_PHONE_FILE` | `OPENWEBUI_PHONE_FILE` |
-| (new) | `OPENWEBUI_PHONE_VOICE_PROVIDER`, `openai` and the default |
 | the compose variables `GLUE_<NAME>` | `WEBCHAT_<NAME>` (`MODEL`, `HOURS_INBOX`, `CHAT_IDLE_MINUTES`, `ANSWER_WAIT_SECONDS`) |
 | the compose variables `SIDEBAND_<NAME>` | `PHONE_<NAME>` (`MODEL`, `ANSWER_WAIT_SECONDS`) |
 | `POST /glue/chatwoot`, `POST /glue/tool` | `POST /webchat/chatwoot`, `POST /webchat/tool` |

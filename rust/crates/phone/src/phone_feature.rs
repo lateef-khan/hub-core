@@ -16,7 +16,7 @@ use crate::phone_system::{GoToPhoneSystem, PhoneSystem};
 use crate::settings::{ChatwootSettings, GoToSettings, OpenAiSettings, Settings};
 use crate::sip::{self, OpenAiVoice};
 use crate::tools;
-use crate::voice_provider::{VoiceProvider, VoiceProviderKind};
+use crate::voice_provider::VoiceProvider;
 
 /// The phone call as a feature of the hub program.
 #[derive(Debug)]
@@ -52,11 +52,8 @@ impl PhoneFeature {
                 .map_err(StartError::failed)?;
         }
 
-        let voice: Arc<dyn VoiceProvider> = match settings.voice_provider {
-            VoiceProviderKind::Openai => {
-                Arc::new(OpenAiVoice::new(OpenAiSettings::load()?.api_key))
-            }
-        };
+        let voice: Arc<dyn VoiceProvider> =
+            Arc::new(OpenAiVoice::new(OpenAiSettings::load()?.api_key));
         let assistant = OpenWebUiAssistant::new(
             open_webui.clone(),
             settings.model.clone(),

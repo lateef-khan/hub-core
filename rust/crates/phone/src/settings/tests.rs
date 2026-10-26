@@ -5,7 +5,6 @@ use figment::Jail;
 use hub_settings::SettingsError;
 
 use super::Settings;
-use crate::voice_provider::VoiceProviderKind;
 
 fn set_required(jail: &mut Jail) {
     set_all_but_the_secret(jail);
@@ -32,41 +31,6 @@ fn only_the_required_settings_leave_the_rest_at_their_defaults() {
 
         assert_eq!(settings.model, "phone");
         assert_eq!(settings.answer_wait_seconds, 120);
-        Ok(())
-    });
-}
-
-#[test]
-fn the_voice_provider_is_openai_by_default_and_when_named() {
-    Jail::expect_with(|jail| {
-        set_required(jail);
-        assert_eq!(
-            Settings::load().unwrap().voice_provider,
-            VoiceProviderKind::Openai
-        );
-
-        jail.set_env("OPENWEBUI_PHONE_VOICE_PROVIDER", "openai");
-        assert_eq!(
-            Settings::load().unwrap().voice_provider,
-            VoiceProviderKind::Openai
-        );
-        Ok(())
-    });
-}
-
-#[test]
-fn a_voice_provider_that_is_not_built_stops_the_program_and_names_the_variable() {
-    Jail::expect_with(|jail| {
-        set_required(jail);
-        jail.set_env("OPENWEBUI_PHONE_VOICE_PROVIDER", "elevenlabs");
-
-        let error = Settings::load().unwrap_err();
-
-        assert!(matches!(
-            error,
-            SettingsError::Invalid { ref name, ref reason }
-                if name == "OPENWEBUI_PHONE_VOICE_PROVIDER" && reason.contains("openai")
-        ));
         Ok(())
     });
 }
