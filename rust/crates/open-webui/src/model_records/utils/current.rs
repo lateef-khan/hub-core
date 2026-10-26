@@ -37,6 +37,16 @@ pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
                     .file_upload
                     .is_none_or(|on| saved.file_upload == Some(on))
         })
+        && spec.skills_tool.is_none_or(|on| {
+            // Open WebUI reads a switch it does not find as on.
+            saved
+                .meta
+                .builtin_tools
+                .as_ref()
+                .and_then(|tools| tools.skills)
+                .unwrap_or(true)
+                == on
+        })
         && match &spec.terminal {
             ModelTerminal::Keep => true,
             ModelTerminal::Use(id) => saved.meta.terminal_id.as_ref() == Some(id),
@@ -169,5 +179,21 @@ mod tests {
         assert!(!is_current(&record(open.clone()), &with(drop_ours())));
         assert!(is_current(&record(saved()), &with(drop_ours())));
         assert!(is_current(&record(open), &with(ModelTerminal::Keep)));
+    }
+
+    #[test]
+    fn the_skills_tool_counts_by_what_the_spec_asks_and_a_missing_switch_is_on() {
+        let with = |skills_tool| ModelSpec {
+            skills_tool,
+            ..spec()
+        };
+        let mut off = saved();
+        off["meta"]["builtinTools"] = json!({"skills": false});
+
+        assert!(is_current(&record(off.clone()), &with(Some(false))));
+        assert!(!is_current(&record(off.clone()), &with(Some(true))));
+        assert!(!is_current(&record(saved()), &with(Some(false))));
+        assert!(is_current(&record(saved()), &with(Some(true))));
+        assert!(is_current(&record(off), &with(None)));
     }
 }

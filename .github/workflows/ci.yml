@@ -305,6 +305,7 @@ jobs:
             ! command -v test-caller
             test -f /opt/hub/open-webui/tools/phone_call.py
             test -f /opt/hub/open-webui/filters/model_tools.py
+            test -f /opt/hub/open-webui/skills/excel-and-charts/SKILL.md
           '
 
       - name: Setup with no settings stops and names the missing one

@@ -23,7 +23,7 @@
   `-j 2` on the server and in Docker (little free memory).
 - Comments are few and say why, in plain words.
 - Settings are read with `figment` from the environment. A feature's setting is
-  `OPENWEBUI_<FEATURE>_<NAME>`, where the feature is the crate's name (`GLUE`, `SIDEBAND`, `KB`,
+  `OPENWEBUI_<FEATURE>_<NAME>`, where the feature is the crate's name (`WEBCHAT`, `PHONE`, `KB`,
   `CALLS`, `DESK`, `SETUP`); what the whole program shares is `OPENWEBUI_HUB_<NAME>`; a documented
   shared name (`OPENAI_API_KEY`, `CHATWOOT_*`, `GOTO_*`) is also fine. A blank value counts as not set.
   A feature whose required setting is missing is turned off, and the log and `/health` name the

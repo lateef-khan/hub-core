@@ -177,7 +177,7 @@ async fn service_accounts_are_found_by_their_domain_page_by_page_and_deleted_by_
             200,
             // The query matches parts of names too, so a person named for the domain is listed.
             r#"{"users":[
-                {"id":"u1","name":"glue","email":"glue@service.local","role":"user","group_ids":[]},
+                {"id":"u1","name":"webchat","email":"webchat@service.local","role":"user","group_ids":[]},
                 {"id":"u2","name":"service.local fan","email":"fan@example.test","role":"user","group_ids":[]}
             ],"total":2}"#,
         ))
@@ -203,7 +203,7 @@ async fn service_accounts_are_found_by_their_domain_page_by_page_and_deleted_by_
             .iter()
             .map(|user| user.email.as_str())
             .collect::<Vec<_>>(),
-        ["glue@service.local"]
+        ["webchat@service.local"]
     );
     sdk.users().delete(&found[0]).await.unwrap();
 }

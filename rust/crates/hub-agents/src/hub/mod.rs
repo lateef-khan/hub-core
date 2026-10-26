@@ -53,8 +53,8 @@ impl Hub {
         features::kb(&mut wiring, ctx);
         features::desk(&mut wiring, ctx);
         features::calls(&mut wiring, ctx);
-        features::glue(&mut wiring, ctx, &open_webui);
-        features::sideband(&mut wiring, ctx, &open_webui);
+        features::webchat(&mut wiring, ctx, &open_webui);
+        features::phone(&mut wiring, ctx, &open_webui);
         Self {
             public: wiring.public,
             private: wiring.private,

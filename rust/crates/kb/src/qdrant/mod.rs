@@ -1,4 +1,4 @@
-//! The real store: Qdrant for the cards, OpenAI for the question's vector.
+//! The real store: Qdrant for the cards. It asks an `Embedder` for the question's vector.
 
 mod qdrant_store;
 mod utils;

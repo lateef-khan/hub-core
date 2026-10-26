@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 class Tools:
     class Valves(BaseModel):
         url: str = Field(
-            default="http://hub-agents:8801/sideband/tool",
+            default="http://hub-agents:8801/phone/tool",
             description="Where the phone feature answers tool calls (the hub program's private port)",
         )
 

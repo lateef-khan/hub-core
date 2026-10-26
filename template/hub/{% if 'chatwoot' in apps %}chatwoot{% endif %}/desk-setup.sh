@@ -192,22 +192,22 @@ for inbox_id in "$chat_inbox_id" "$phone_inbox_id" "$website_inbox_id"; do
 done
 echo "Connected the agent bot to the Chat, Phone and Web chat inboxes." >&2
 
-# The Web chat inbox is answered by the web chat feature (glue) of the hub-agents program, which hears
+# The Web chat inbox is answered by the web chat feature of the hub-agents program, which hears
 # the bot's webhook at <address>/chatwoot. It is not public: it is on the program's private port, which
 # Chatwoot's worker reaches on the shared network, so the address is the internal one,
-# http://hub-agents:8801/glue. The key is set when the web chat goes live (and only on a stack with the
+# http://hub-agents:8801/webchat. The key is set when the web chat goes live (and only on a stack with the
 # open-webui app), so until then the bot keeps whatever URL it has.
-glue_url="$(read_secret OPENWEBUI_GLUE_BOT_URL)"
-if [ -n "$glue_url" ]; then
-    call PATCH "/agent_bots/$bot_id" "$(jq -n --arg url "${glue_url%/}/chatwoot" '{outgoing_url: $url}')" >/dev/null
-    echo "Pointed the agent bot's webhook at the web chat (OPENWEBUI_GLUE_BOT_URL)." >&2
+webchat_url="$(read_secret OPENWEBUI_WEBCHAT_BOT_URL)"
+if [ -n "$webchat_url" ]; then
+    call PATCH "/agent_bots/$bot_id" "$(jq -n --arg url "${webchat_url%/}/chatwoot" '{outgoing_url: $url}')" >/dev/null
+    echo "Pointed the agent bot's webhook at the web chat (OPENWEBUI_WEBCHAT_BOT_URL)." >&2
     # Chatwoot sends the webhook through SafeFetch (lib/safe_fetch.rb, v4.18.0), which refuses a private
     # address unless this flag is on; without it the bot never reaches hub-agents.
     if [ "$(read_secret CHATWOOT_SAFE_FETCH_ALLOW_PRIVATE_NETWORK)" != "true" ]; then
         echo "CHATWOOT_SAFE_FETCH_ALLOW_PRIVATE_NETWORK is not true: Chatwoot will refuse the bot's webhook to hub-agents (a private address). Set it to true in secrets/$env.env and run 'just chatwoot up' again." >&2
     fi
 else
-    echo "OPENWEBUI_GLUE_BOT_URL is not set: the agent bot's webhook is left as it is." >&2
+    echo "OPENWEBUI_WEBCHAT_BOT_URL is not set: the agent bot's webhook is left as it is." >&2
 fi
 
 # The bot's picture is the brand logo, the same file the Open WebUI agents use. Chatwoot takes it as a

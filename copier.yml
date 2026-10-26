@@ -32,6 +32,7 @@ _skip_if_exists:
   - open-webui/agents.yaml
   - open-webui/kb.yaml
   - open-webui/prompts/*
+  - open-webui/skills/*
   - open-webui/voice/*
   - erpnext/apps.json
   - erpnext/image/Dockerfile

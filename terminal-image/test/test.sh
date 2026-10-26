@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs the built image as Open WebUI would use it, and checks what the admin agent relies on:
-# the rules and skill are written at start, the base packages are the pinned ones and cannot be
+# the rules are written at start, the base packages are the pinned ones and cannot be
 # changed, `uv run --with` gives one script another version, the egress filter lets only the package
-# index through, the Excel recipe of the skill works, and the nightly clean empties the scratch
+# index through, the Excel recipe of Hub Core's skill works, and the nightly clean empties the scratch
 # folder and deletes old reports and nothing else. Needs docker and internet access to PyPI.
 #
 #   terminal-image/test/test.sh <image>
@@ -41,15 +41,13 @@ done
 docker exec "$name" curl -sf -m 2 localhost:8000/health >/dev/null || fail "Open Terminal does not answer /health"
 pass "Open Terminal answers /health"
 
-step "The rules and the skill are in the home folder, and Open Terminal lists the skill"
+step "The rules are in the home folder"
 # Open WebUI asks the terminal where the home folder is, then reads AGENTS.md from it.
 home="$(docker exec "$name" curl -s -m 5 localhost:8000/files/cwd -H "Authorization: Bearer $key" | jq -r .home)"
 [ "$home" = /home/user ] || fail "Open Terminal says the home folder is $home"
 docker exec "$name" curl -s -m 5 "localhost:8000/files/read?path=$home/AGENTS.md" -H "Authorization: Bearer $key" \
     | grep -q 'kept for 90 days' || fail "AGENTS.md cannot be read from the home folder, or does not say 90 days"
-skills="$(docker exec "$name" curl -s -m 5 localhost:8000/skills -H "Authorization: Bearer $key" | jq -r '.[].name')"
-[ "$skills" = excel-and-charts ] || fail "skills listed: $skills"
-pass "AGENTS.md and the skill excel-and-charts"
+pass "AGENTS.md"
 
 step "The agent's shell uses the pinned base packages"
 pinned="$(grep -E '^(pandas|numpy|openpyxl|xlsxwriter|matplotlib)==' "$here/requirements.txt" | sort)"
@@ -89,9 +87,12 @@ pass "uv stops when the scratch folder is over the limit"
 
 step "The Excel recipe of the skill works"
 as_user 'mkdir -p ~/outputs'
-# The first python block of the skill: the pandas and XlsxWriter recipe.
-recipe="$(awk '/^```python/{n++; on=1; next} /^```/{on=0; next} on && n==1{print}' "$here/skills/excel-and-charts/SKILL.md")"
-[ -n "$recipe" ] || fail "no recipe found in SKILL.md"
+# The skill is Open WebUI's, not the terminal's: Hub Core ships it with the Open WebUI files, and
+# the agents that have the terminal list it. Its first python block is the pandas and XlsxWriter
+# recipe, which has to work with the packages pinned here.
+skill="$(ls "$here"/../template/hub/*open-webui*/skills/excel-and-charts/SKILL.md)"
+recipe="$(awk '/^```python/{n++; on=1; next} /^```/{on=0; next} on && n==1{print}' "$skill")"
+[ -n "$recipe" ] || fail "no recipe found in $skill"
 docker exec -i -u user "$name" python - <<<"$recipe" || fail "the recipe failed"
 as_user 'python -c "import zipfile; assert \"xl/charts/chart1.xml\" in zipfile.ZipFile(\"/home/user/outputs/2026-10-25-sales.xlsx\").namelist()"' || fail "the workbook has no chart"
 sheets="$(as_user 'python -c "import openpyxl; b=openpyxl.load_workbook(\"/home/user/outputs/2026-10-25-sales.xlsx\"); print(b.sheetnames, b[\"Sales\"].max_row)"')"

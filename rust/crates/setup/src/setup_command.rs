@@ -10,6 +10,7 @@ use crate::apply::Apply;
 use crate::logo::Logo;
 use crate::python_files::PythonFiles;
 use crate::settings::Settings;
+use crate::skill_files::SkillFiles;
 
 /// The `setup` command: makes Open WebUI match the company's `agents.yaml`.
 #[derive(Debug)]
@@ -42,6 +43,7 @@ async fn run() -> Result<bool, Box<dyn std::error::Error>> {
     let settings = Settings::load()?;
     let file = AgentsFile::load(&settings.agents)?;
     let python = PythonFiles::load(&settings.hub_dir, settings.company_tools())?;
+    let skills = SkillFiles::load(&settings.hub_dir, &file.dir().join("skills"))?;
     let logo = settings.logo().map(|path| Logo::load(path)).transpose()?;
 
     let mut secrets = BTreeMap::new();
@@ -56,6 +58,7 @@ async fn run() -> Result<bool, Box<dyn std::error::Error>> {
         &client,
         &file,
         &python,
+        &skills,
         logo.as_ref(),
         terminal.as_ref(),
         &secrets,

@@ -8,6 +8,19 @@
 # it on every agent the Hub's programs ask (guest, phone), else Open WebUI answers "Model not
 # found" to them.
 
+# Skills and pinned parts. Both are folders `skills/<name>/SKILL.md` (with any supporting files)
+# next to this file; Hub Core ships a few of its own (excel-and-charts). A SKILL.md starts with a
+# head between two `---` lines that has `name:` and `description:` (the model reads the description
+# to decide whether to load the skill), then the instructions.
+#   skills: [..]  loaded on demand. Setup makes each one in Open WebUI and lets the groups of the
+#                 agents that list it read it. With Open WebUI's skills tool on, a person's chat
+#                 lists every skill the person may read and loads one when the task calls for it.
+#                 An agent that lists none has the skills tool off.
+#   pinned: [..]  always loaded. The text of the part is added to the agent's prompt, in this
+#                 order, so it is there from the first turn. Write shared instructions once as a
+#                 part and pin it on every agent that needs it. A part is not also a skill of the
+#                 same agent.
+
 # Optional: the model Open WebUI runs its small jobs on (titles, tags, follow-ups). Blank leaves
 # Open WebUI's choice, which is the model of the chat. Name a small, cheap model of the provider.
 # task_model: REPLACE-WITH-A-SMALL-PROVIDER-MODEL-ID
@@ -39,6 +52,8 @@ agents:
     tools:
       kb: [search]                # one connection kb-guest, filtered to these tools
     python_tools: [chatwoot_handoff]
+    # skills: [returns-policy]         # skills/returns-policy/SKILL.md, loaded on demand
+    # pinned: [voice-and-tone]         # skills/voice-and-tone/SKILL.md, always in the prompt
     # compact_token_threshold: 60000   # optional: summarize a chat longer than this many tokens;
     #                                   # keep it below the model's window (Open WebUI's own is 80000)
   phone:
@@ -54,6 +69,7 @@ agents:
 #    name: Admin
 #    prompt: prompts/admin.md
 #    groups: [REPLACE-WITH-AN-ADMIN-ROLE]   # the only people who may use the agent and its terminal
+#    skills: [excel-and-charts]        # Hub Core's recipes for the terminal
 #    terminal: true                    # the Hub terminal (Open Terminal). Its rules live in the
 #                                      # terminal, not in the prompt. To turn it on, also set
 #                                      # OPENWEBUI_TERMINAL_ENABLED=true in secrets/<env>.env, run

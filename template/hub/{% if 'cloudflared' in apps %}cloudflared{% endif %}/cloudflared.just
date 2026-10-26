@@ -7,11 +7,11 @@
 #   Open WebUI        chat.<domain>                       http://open-webui:8080
 #   Hub webhooks      hub.<domain> (the whole host)       http://hub-agents:8800
 #   Chatwoot sign-in  <chatwoot host>/desk/*              http://hub-agents:8800  (when staff sign in on Chatwoot's host)
-# Port 8800 of hub-agents is the public one: OpenAI's incoming-call webhook (/sideband/webhook, it
+# Port 8800 of hub-agents is the public one: OpenAI's incoming-call webhook (/phone/webhook, it
 # checks the signature), GoTo's webhook (/calls/goto/webhook/<secret>, the path holds the secret) and
 # the staff sign-in (/desk/open, /desk/callback). The routes with no password are on port 8801, which
-# has no row and must never get one: the agent bot's webhook (OPENWEBUI_GLUE_BOT_URL,
-# http://hub-agents:8801/glue, sent by Chatwoot's worker over the edge network), the model's tools and
+# has no row and must never get one: the agent bot's webhook (OPENWEBUI_WEBCHAT_BOT_URL,
+# http://hub-agents:8801/webchat, sent by Chatwoot's worker over the edge network), the model's tools and
 # the knowledge search.
 
 import '../just/service.just'

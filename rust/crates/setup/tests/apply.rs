@@ -378,8 +378,8 @@ async fn the_hub_account_may_use_the_guest_and_phone_models_and_their_base_model
 #[tokio::test]
 async fn the_accounts_of_programs_the_file_no_longer_lists_are_removed() {
     let world = World::new().await;
-    world.fake.add_user("glue", "glue@service.local");
-    world.fake.add_user("sideband", "sideband@service.local");
+    world.fake.add_user("webchat", "webchat@service.local");
+    world.fake.add_user("phone", "phone@service.local");
     world.fake.add_user("Ana Ruiz", "ana@example.test");
     world.fake.add_user("service.local fan", "fan@example.test");
 

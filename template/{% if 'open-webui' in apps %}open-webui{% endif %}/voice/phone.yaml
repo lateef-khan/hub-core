@@ -1,4 +1,4 @@
-# The phone program's settings that belong to the company (sideband).
+# The phone program's settings that belong to the company.
 chatwoot:
   phone_inbox: 2    # the Chatwoot inbox that holds the calls (Desk__PhoneInboxId)
   hours_inbox: 1    # the inbox whose working hours are the office hours (Desk__InboxId)

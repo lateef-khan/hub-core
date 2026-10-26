@@ -15,6 +15,12 @@ pub enum AgentsFileError {
     },
     #[error("the agent {agent} names no group, so only an administrator could use it")]
     NoGroups { agent: String },
+    #[error("the agent {agent} lists {name} as a skill and as a pinned part; it can be only one")]
+    PinnedAndSkill { agent: String, name: String },
+    #[error(
+        "the agent {agent} names {name}, which is not a skill name: use lower-case letters, digits, - and _"
+    )]
+    BadSkillName { agent: String, name: String },
     #[error("the agent {agent} uses the server {server}, which the file does not define")]
     UnknownServer { agent: String, server: String },
 }

@@ -60,7 +60,7 @@ state_of() { jq -r --arg feature "$1" '.features[$feature].state // "missing"' <
 reason_of() { jq -r --arg feature "$1" '.features[$feature].reason // ""' <<<"$health"; }
 
 # The state each feature reports. Only a running feature is probed below.
-for feature in glue sideband kb calls desk; do
+for feature in webchat phone kb calls desk; do
     case "$(state_of "$feature")" in
         running) pass "$feature is running" ;;
         off) echo "OFF: $feature ($(reason_of "$feature"))" ;;
@@ -88,8 +88,8 @@ expects() { # expects <feature> <status> <method> <url> <what>
 private=http://hub-agents:8801
 public=http://hub-agents:8800
 listening kb POST "$private/kb/mcp"
-listening glue POST "$private/glue/chatwoot"
-expects sideband 401 POST "$public/sideband/webhook" "the phone webhook refuses an unsigned POST"
+listening webchat POST "$private/webchat/chatwoot"
+expects phone 401 POST "$public/phone/webhook" "the phone webhook refuses an unsigned POST"
 expects calls 404 POST "$public/calls/goto/webhook/not-the-secret" "the GoTo webhook refuses a wrong secret"
 if up desk; then
     status="$(status_of GET "$public/desk/open")"
@@ -100,7 +100,7 @@ if up desk; then
 fi
 # The routes with no password are on the private port only: the tunnel reaches the public one.
 if is_running hub-agents; then
-    for route in glue/tool glue/chatwoot sideband/tool; do
+    for route in webchat/tool webchat/chatwoot phone/tool; do
         status="$(status_of POST "$public/$route")"
         if [ "$status" = 404 ]; then pass "the public port does not answer /$route"; else miss "the public port answered $status to /$route, expected 404"; fi
     done

@@ -10,7 +10,7 @@ RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
 COPY --from=planner /src/recipe.json recipe.json
-# The server and Docker have little free memory: two compile jobs. test-caller (a dev tool of sideband) is left out by naming the one program.
+# The server and Docker have little free memory: two compile jobs. test-caller (a dev tool of the phone crate) is left out by naming the one program.
 RUN cargo chef cook --release -j 2 --recipe-path recipe.json
 COPY rust/ .
 RUN cargo build --release -j 2 --bin hub-agents
@@ -18,7 +18,7 @@ RUN cargo build --release -j 2 --bin hub-agents
 # The ops kit folder has a template name with braces and spaces; a glob finds it without quoting it.
 FROM debian:stable-slim AS python-files
 COPY template/hub/ /kit/
-RUN mkdir -p /out && cp -r /kit/*open-webui*/tools /kit/*open-webui*/filters /out/
+RUN mkdir -p /out && cp -r /kit/*open-webui*/tools /kit/*open-webui*/filters /kit/*open-webui*/skills /out/
 
 FROM debian:stable-slim
 RUN apt-get update \

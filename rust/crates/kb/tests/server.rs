@@ -43,8 +43,8 @@ fn app(options: HttpOptions) -> Router {
     let config: Arc<Config> = Arc::new(
         serde_norway::from_str(
             "
-qdrant: { url: 'http://qdrant:6334', collection: cards, vector: dense }
-embeddings: { model: text-embedding-3-small, dimensions: 1024 }
+store: { kind: qdrant, url: 'http://qdrant:6334', collection: cards, vector: dense }
+provider: { kind: openai, model: text-embedding-3-small, dimensions: 1024 }
 fields: { body: body, source: source.title, locator: source.locator }
 filterable:
   - { key: model, description: One machine and its year. }

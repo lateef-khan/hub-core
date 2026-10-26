@@ -1,0 +1,30 @@
+{
+  "version_id": "675f129b-f426-4096-b75d-5ef43f76096d",
+  "id": "vat-rules",
+  "user_id": "230beb91-214e-4d70-a0e1-2962bd288329",
+  "name": "VAT rules",
+  "description": "How VAT is worked out",
+  "meta": {
+    "i18n": null,
+    "tags": [
+      "hub-setup"
+    ]
+  },
+  "is_active": true,
+  "access_grants": [
+    {
+      "id": "a4538b10-9f0b-4fff-9b3e-5f24d1c9e5b7",
+      "resource_type": "skill",
+      "resource_id": "vat-rules",
+      "principal_type": "group",
+      "principal_id": "d8a47d71-4aab-47b7-acf4-446334a3e884",
+      "permission": "read",
+      "created_at": 1792977626
+    }
+  ],
+  "updated_at": 1792977626,
+  "created_at": 1792977626,
+  "user": null,
+  "write_access": true,
+  "content": "---\nname: VAT rules\ndescription: How VAT is worked out\n---\n\n# VAT\nUse 20 percent.\n"
+}

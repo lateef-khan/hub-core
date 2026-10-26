@@ -54,12 +54,27 @@ impl AgentsFile {
         serde_norway::from_str(text)
     }
 
-    /// An agent must name groups, and only servers the file defines.
+    /// An agent must name groups, only servers the file defines, and skill names that Open WebUI
+    /// takes as an id.
     fn check(&self) -> Result<(), AgentsFileError> {
         for (name, agent) in &self.agents {
             if agent.groups.is_empty() {
                 return Err(AgentsFileError::NoGroups {
                     agent: name.clone(),
+                });
+            }
+            for part in agent.skills.iter().chain(&agent.pinned) {
+                if !is_skill_name(part) {
+                    return Err(AgentsFileError::BadSkillName {
+                        agent: name.clone(),
+                        name: part.clone(),
+                    });
+                }
+            }
+            if let Some(part) = agent.pinned.iter().find(|part| agent.skills.contains(part)) {
+                return Err(AgentsFileError::PinnedAndSkill {
+                    agent: name.clone(),
+                    name: part.clone(),
                 });
             }
             if let Some(server) = agent
@@ -74,6 +89,25 @@ impl AgentsFile {
             }
         }
         Ok(())
+    }
+
+    /// The skills any agent lists to load on demand, each with the roles whose group reads it.
+    pub fn skill_roles(&self) -> BTreeMap<&str, BTreeSet<&str>> {
+        let mut skills: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        for agent in self.agents.values() {
+            for skill in &agent.skills {
+                skills
+                    .entry(skill)
+                    .or_default()
+                    .extend(agent.groups.iter().map(String::as_str));
+            }
+        }
+        skills
+    }
+
+    /// The folder of the file; the company's skills are in `skills/` beside it.
+    pub fn dir(&self) -> &Path {
+        &self.dir
     }
 
     /// The roles: one Open WebUI group each, named like the role.
@@ -105,6 +139,14 @@ impl AgentsFile {
         let path = self.dir.join(&agent.prompt);
         std::fs::read_to_string(&path).map_err(|source| AgentsFileError::Read { path, source })
     }
+}
+
+/// Open WebUI takes a skill's id in lower case, with digits, `-` and `_`.
+fn is_skill_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
 }
 
 #[cfg(test)]

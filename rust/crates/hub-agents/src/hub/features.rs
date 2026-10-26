@@ -2,12 +2,12 @@
 
 use calls::CallsFeature;
 use desk::DeskFeature;
-use glue::GlueFeature;
 use hub_host::{HostContext, StartError};
 use hub_settings::SettingsError;
 use kb::KbFeature;
 use open_webui::OpenWebUiClient;
-use sideband::SidebandFeature;
+use phone::PhoneFeature;
+use webchat::WebchatFeature;
 
 use super::wiring::Wiring;
 
@@ -41,42 +41,42 @@ pub(super) fn calls(wiring: &mut Wiring<'_>, ctx: &HostContext) {
     });
 }
 
-/// Web chat: Chatwoot's agent bot and the Open WebUI tool, at `/glue` on the private port. It
+/// Web chat: Chatwoot's agent bot and the Open WebUI tool, at `/webchat` on the private port. It
 /// asks Open WebUI as the hub's one account, so it is off without that account's address and
 /// key.
-pub(super) fn glue(
+pub(super) fn webchat(
     wiring: &mut Wiring<'_>,
     ctx: &HostContext,
     open_webui: &Result<OpenWebUiClient, SettingsError>,
 ) {
-    let slot = wiring.private_under("glue", "/glue");
+    let slot = wiring.private_under("webchat", "/webchat");
     let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
-    wiring.host.start("glue", None, Some(slot), move || {
+    wiring.host.start("webchat", None, Some(slot), move || {
         let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
         async move {
             let client = open_webui.map_err(StartError::from)?;
-            GlueFeature::start(&ctx, &client).await
+            WebchatFeature::start(&ctx, &client).await
         }
     });
 }
 
 /// The phone call: OpenAI's webhook on the public port, and the model's tools on the private port,
-/// both at `/sideband`. Like web chat, it asks Open WebUI as the hub's one account.
-pub(super) fn sideband(
+/// both at `/phone`. Like web chat, it asks Open WebUI as the hub's one account.
+pub(super) fn phone(
     wiring: &mut Wiring<'_>,
     ctx: &HostContext,
     open_webui: &Result<OpenWebUiClient, SettingsError>,
 ) {
-    let public = wiring.public_under("sideband", "/sideband");
-    let private = wiring.private_under("sideband", "/sideband");
+    let public = wiring.public_under("phone", "/phone");
+    let private = wiring.private_under("phone", "/phone");
     let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
     wiring
         .host
-        .start("sideband", Some(public), Some(private), move || {
+        .start("phone", Some(public), Some(private), move || {
             let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
             async move {
                 let client = open_webui.map_err(StartError::from)?;
-                SidebandFeature::start(&ctx, &client).await
+                PhoneFeature::start(&ctx, &client).await
             }
         });
 }

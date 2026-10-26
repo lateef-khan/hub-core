@@ -77,8 +77,8 @@ mod tests {
     fn each_facet_in_the_config_is_an_optional_text_argument() {
         let config: Config = serde_norway::from_str(
             "
-qdrant: { url: 'http://qdrant:6334', collection: cards, vector: dense }
-embeddings: { model: text-embedding-3-small, dimensions: 1024 }
+store: { kind: qdrant, url: 'http://qdrant:6334', collection: cards, vector: dense }
+provider: { kind: openai, model: text-embedding-3-small, dimensions: 1024 }
 fields: { body: body }
 filterable:
   - key: model

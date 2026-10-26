@@ -37,8 +37,8 @@ impl Store for FakeStore {
 
 fn config() -> Arc<Config> {
     let yaml = "
-qdrant: { url: 'http://qdrant:6334', collection: cards, vector: dense }
-embeddings: { model: text-embedding-3-small, dimensions: 1024 }
+store: { kind: qdrant, url: 'http://qdrant:6334', collection: cards, vector: dense }
+provider: { kind: openai, model: text-embedding-3-small, dimensions: 1024 }
 fields: { body: body, lexical: text, source: source.title, locator: source.locator }
 links: { field: see_also, prefix: 'kb:' }
 filterable:

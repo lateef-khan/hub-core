@@ -69,13 +69,13 @@ done
 
 # The programs' settings with no default. One that is empty stays out, so the program stops at
 # start and names it.
-for key in OPENWEBUI_HUB_TOKEN OPENWEBUI_SIDEBAND_WEBHOOK_SECRET \
-    OPENWEBUI_SIDEBAND_FALLBACK_NUMBER OPENWEBUI_DESK_CLIENT_SECRET OPENWEBUI_DESK_ROLE \
+for key in OPENWEBUI_HUB_TOKEN OPENWEBUI_PHONE_WEBHOOK_SECRET \
+    OPENWEBUI_PHONE_FALLBACK_NUMBER OPENWEBUI_DESK_CLIENT_SECRET OPENWEBUI_DESK_ROLE \
     OPENWEBUI_DESK_PUBLIC_URL OPENWEBUI_SETUP_TOKEN; do
     share "$key" "$key"
 done
-# glue answers only the Web chat inbox.
-share OPENWEBUI_GLUE_WEBSITE_INBOX Desk__WebsiteInboxId
+# The web chat answers only the Web chat inbox.
+share OPENWEBUI_WEBCHAT_WEBSITE_INBOX Desk__WebsiteInboxId
 share OPENWEBUI_CALLS_PHONE_INBOX_ID OPENWEBUI_CALLS_PHONE_INBOX_ID Desk__PhoneInboxId
 # desk calls ERPNext from its container, so the internal address comes first.
 share OPENWEBUI_DESK_ERP_URL OPENWEBUI_ERP_INTERNAL_URL ERPNEXT_HOST_NAME

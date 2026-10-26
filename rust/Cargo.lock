@@ -1059,30 +1059,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "glue"
-version = "0.0.0"
-dependencies = [
- "axum",
- "chatwoot",
- "chrono",
- "figment",
- "hub-host",
- "hub-settings",
- "open-webui",
- "secrecy",
- "serde",
- "serde_json",
- "serde_with",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tower",
- "tracing",
- "url",
- "wiremock",
-]
-
-[[package]]
 name = "goto"
 version = "0.0.0"
 dependencies = [
@@ -1232,17 +1208,16 @@ dependencies = [
  "clap",
  "desk",
  "figment",
- "glue",
  "hub-host",
  "hub-settings",
  "kb",
  "open-webui",
+ "phone",
  "reqwest",
  "secrecy",
  "serde",
  "serde_json",
  "setup",
- "sideband",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -1251,6 +1226,7 @@ dependencies = [
  "tracing",
  "tracing-panic",
  "url",
+ "webchat",
  "wiremock",
 ]
 
@@ -2096,6 +2072,41 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06005508882fb681fd97892ecff4b7fd0fee13ef1aa569f8695dae7ab9099981"
 dependencies = [
  "siphasher",
+]
+
+[[package]]
+name = "phone"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chatwoot",
+ "chrono",
+ "figment",
+ "futures-util",
+ "goto",
+ "hub-host",
+ "hub-settings",
+ "open-webui",
+ "regex",
+ "reqwest",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "serde_norway",
+ "serde_with",
+ "standardwebhooks",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-tungstenite",
+ "tokio-util",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+ "wiremock",
 ]
 
 [[package]]
@@ -3092,41 +3103,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
-name = "sideband"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.22.1",
- "chatwoot",
- "chrono",
- "figment",
- "futures-util",
- "goto",
- "hub-host",
- "hub-settings",
- "open-webui",
- "regex",
- "reqwest",
- "secrecy",
- "serde",
- "serde_json",
- "serde_norway",
- "serde_with",
- "standardwebhooks",
- "thiserror 2.0.21",
- "tokio",
- "tokio-tungstenite",
- "tokio-util",
- "tower",
- "tracing",
- "tracing-subscriber",
- "url",
- "uuid",
- "wiremock",
-]
-
-[[package]]
 name = "signal-hook-registry"
 version = "1.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3918,6 +3894,30 @@ checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "webchat"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "chatwoot",
+ "chrono",
+ "figment",
+ "hub-host",
+ "hub-settings",
+ "open-webui",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tracing",
+ "url",
+ "wiremock",
 ]
 
 [[package]]

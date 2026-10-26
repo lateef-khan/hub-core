@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::builtin_tools::BuiltinTools;
 use crate::models::ModelCapabilities;
 
 /// The `meta` of a model record.
@@ -24,6 +25,13 @@ pub(crate) struct ModelMeta {
     /// What the model may do with files, sources and the like.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capabilities: Option<ModelCapabilities>,
+    /// Which of Open WebUI's own tools the model gets.
+    #[serde(
+        rename = "builtinTools",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub builtin_tools: Option<BuiltinTools>,
     /// Posted back with the record, so the image and description stay.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
