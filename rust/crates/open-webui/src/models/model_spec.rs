@@ -1,4 +1,4 @@
-use super::{ModelCapabilities, ModelTerminal};
+use super::{ModelCapabilities, ModelReasoningEffort, ModelTerminal};
 
 /// A model record as setup wants it. Fields not named here are left as they are on an update.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -28,4 +28,6 @@ pub struct ModelSpec {
     pub skills_tool: Option<bool>,
     /// The terminal Open WebUI picks for a chat with the model.
     pub terminal: ModelTerminal,
+    /// How much the model reasons before it answers.
+    pub reasoning_effort: ModelReasoningEffort,
 }

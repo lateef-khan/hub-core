@@ -126,6 +126,11 @@ impl FakeOpenWebUi {
         self.state.lock().unwrap().models.get(id).cloned()
     }
 
+    /// Sets a param of a saved model the way a person does in the model editor.
+    pub fn set_model_param(&self, id: &str, key: &str, value: Value) {
+        self.state.lock().unwrap().models.get_mut(id).unwrap()["params"][key] = value;
+    }
+
     pub fn connections(&self) -> Vec<Value> {
         self.state.lock().unwrap().connections.clone()
     }

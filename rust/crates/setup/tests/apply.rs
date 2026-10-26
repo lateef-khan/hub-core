@@ -509,6 +509,112 @@ async fn an_agent_can_set_the_chat_length_at_which_open_webui_summarizes() {
     );
 }
 
+// An admin agent on a stronger model and a phone agent on low effort, as a company migrating from
+// an older setup needs.
+fn agents_with_own_base_model_and_effort() -> String {
+    support::AGENTS
+        .replace(
+            "    name: Staff\n",
+            "    name: Staff\n    base_model: gpt-6-sol\n    effort: high\n",
+        )
+        .replace("    name: Phone\n", "    name: Phone\n    effort: low\n")
+}
+
+#[tokio::test]
+async fn an_agent_is_built_on_its_own_base_model_and_the_others_on_the_files() {
+    let world = World::with_agents(&agents_with_own_base_model_and_effort()).await;
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert_eq!(
+        world.fake.model("staff").unwrap()["base_model_id"],
+        "gpt-6-sol"
+    );
+    assert_eq!(
+        world.fake.model("guest").unwrap()["base_model_id"],
+        "gpt-6-luna"
+    );
+}
+
+#[tokio::test]
+async fn every_base_model_an_agent_uses_is_hidden_and_granted_to_every_group() {
+    let world = World::with_agents(&agents_with_own_base_model_and_effort()).await;
+
+    world.run().await;
+
+    let mut every_group = names(&world.fake.groups(), "id");
+    every_group.sort();
+    for base in ["gpt-6-luna", "gpt-6-sol"] {
+        let record = world.fake.model(base).unwrap();
+        assert_eq!(record["meta"]["hidden"], true, "{base}");
+        assert_eq!(grant_ids(&record), every_group, "{base}");
+    }
+}
+
+#[tokio::test]
+async fn an_agent_sets_its_reasoning_effort_and_an_agent_without_one_has_none() {
+    let world = World::with_agents(&agents_with_own_base_model_and_effort()).await;
+
+    world.run().await;
+
+    let param =
+        |model: &str| world.fake.model(model).unwrap()["params"]["reasoning_effort"].clone();
+    assert_eq!(param("phone"), "low");
+    assert_eq!(param("staff"), "high");
+    assert_eq!(param("guest"), Value::Null);
+}
+
+#[tokio::test]
+async fn a_second_run_with_an_effort_and_its_own_base_model_changes_nothing() {
+    let world = World::with_agents(&agents_with_own_base_model_and_effort()).await;
+    world.run().await;
+    let after_first = world.requests().await;
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let after_second = world.requests().await;
+    assert_eq!(
+        writes(&after_second[after_first.len()..]),
+        Vec::<&(String, String)>::new()
+    );
+}
+
+#[tokio::test]
+async fn taking_the_effort_out_of_the_file_removes_it_and_leaves_the_params_a_person_set() {
+    let mut world = World::with_agents(&agents_with_own_base_model_and_effort()).await;
+    world.run().await;
+    world
+        .fake
+        .set_model_param("phone", "temperature", json!(0.2));
+
+    world.reload_agents(support::AGENTS);
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let phone = world.fake.model("phone").unwrap();
+    assert_eq!(phone["params"].get("reasoning_effort"), None);
+    assert_eq!(phone["params"]["temperature"], 0.2);
+    assert_eq!(phone["params"]["system"], "You are the phone agent.\n");
+}
+
+#[tokio::test]
+async fn an_effort_a_person_set_by_hand_on_an_agent_without_one_is_taken_away() {
+    let world = World::new().await;
+    world.run().await;
+    world
+        .fake
+        .set_model_param("guest", "reasoning_effort", json!("high"));
+
+    world.run().await;
+
+    assert_eq!(
+        world.fake.model("guest").unwrap()["params"].get("reasoning_effort"),
+        None
+    );
+}
+
 async fn terminal_with_key() -> World {
     let mut world = World::with_agents(&support::agents_with_terminal()).await;
     world.set_terminal_key("terminal-key");

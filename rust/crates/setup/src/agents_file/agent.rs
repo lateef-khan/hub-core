@@ -3,6 +3,8 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
+use super::Effort;
+
 /// One Open WebUI model: the prompt, who may use it, and which tools it has.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -11,6 +13,13 @@ pub struct Agent {
     pub model: String,
     /// The name people see.
     pub name: String,
+    /// The provider's model this agent is built on, when it is not the file's `base_model`.
+    #[serde(default)]
+    pub base_model: Option<String>,
+    /// How much the model reasons before it answers: `low`, `medium` or `high`. Blank leaves Open
+    /// WebUI's default, and takes away an effort that setup set before.
+    #[serde(default)]
+    pub effort: Option<Effort>,
     /// The system prompt file, relative to the folder of `agents.yaml`.
     pub prompt: PathBuf,
     /// The roles whose group may use the model.

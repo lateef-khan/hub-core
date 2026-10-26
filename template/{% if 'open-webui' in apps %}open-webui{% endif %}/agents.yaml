@@ -25,8 +25,9 @@
 # Open WebUI's choice, which is the model of the chat. Name a small, cheap model of the provider.
 # task_model: REPLACE-WITH-A-SMALL-PROVIDER-MODEL-ID
 
-# The model every agent is built on, as the provider names it. Its record is hidden and granted to
-# every group.
+# The model the agents are built on, as the provider names it. Its record is hidden and granted to
+# every group. An agent can name another model with its own `base_model:` (below); that model's
+# record is hidden and granted the same way.
 base_model: REPLACE-WITH-THE-PROVIDER-MODEL-ID
 
 # The MCP servers the agents may call. The value of a header is the NAME of a key in
@@ -64,11 +65,16 @@ agents:
     tools:
       kb: [search]
     python_tools: [phone_call]
+    # effort: low                      # optional: low, medium or high. How much the model reasons
+    #                                   # before it answers; low is faster. Blank leaves Open WebUI's
+    #                                   # default, and takes away an effort that setup set before.
 #  admin:                              # an agent for administrators that can make Excel files and charts
 #    model: admin
 #    name: Admin
 #    prompt: prompts/admin.md
 #    groups: [REPLACE-WITH-AN-ADMIN-ROLE]   # the only people who may use the agent and its terminal
+#    base_model: REPLACE-WITH-A-STRONGER-PROVIDER-MODEL-ID   # optional: this agent's own model;
+#                                      # blank means the base_model above
 #    skills: [excel-and-charts]        # Hub Core's recipes for the terminal
 #    terminal: true                    # the Hub terminal (Open Terminal). Its rules live in the
 #                                      # terminal, not in the prompt. To turn it on, also set

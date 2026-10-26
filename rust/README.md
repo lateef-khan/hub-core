@@ -240,6 +240,10 @@ files show the new values), then run `just open-webui setup`:
    key becomes `provider:` with `kind: openai` added (below). A kind that is not built is refused.
 7. An agent with `terminal: true` lists `skills: [excel-and-charts]`: the skill moved out of the terminal
    image into Open WebUI's skills (below).
+8. An agent that ran on another model than the others, or at a lower reasoning effort, in the old setup (set
+   by hand in Open WebUI's admin screens): give it `base_model:` and `effort:` in `agents.yaml`
+   (above), so the choice is kept in git and applied at every setup. A choice made by hand is not read: setup
+   puts back the model the file names, and takes away an effort the file does not name.
 
 Every name that changed, so nothing is missed in the company's files (`secrets/<env>.env`,
 `compose.override.yaml`, `agents.yaml`, `kb.yaml`, the tunnel and the callers' addresses):
@@ -310,7 +314,7 @@ A header of a server in `agents.yaml` names the environment variable that holds 
 one stops the program.
 
 ```yaml
-base_model: <provider model id>     # hidden record, granted to every group
+base_model: <provider model id>     # hidden record, granted to every group; the agents' model unless one names its own
 task_model: <model id>              # optional: runs Open WebUI's titles, tags and follow-ups
 servers:
   <id>: { url: <mcp url>, headers: { <Header>: <ENV_NAME> } }
@@ -319,6 +323,8 @@ agents:
   <agent>:
     model: <id>
     name: <shown name>
+    base_model: <provider model id> # optional: this agent's own model; default is the top-level base_model
+    effort: low                     # optional: low, medium or high; default is Open WebUI's own
     prompt: <file>
     groups: [<role>]                # one Open WebUI group per role, named like it
     tools: { <server>: [<tool>] }   # one connection <server>-<agent>, filtered to these tools
@@ -333,6 +339,21 @@ The agents the Hub's program asks (guest, phone) list `Service accounts` in `gro
 answers "Model not found" to a user who has no read grant on the model and on every model it is built
 on, and that group is the one the `hub` account is in. Setup also grants the group the base model and
 the Python tools those agents name.
+
+### A model and a reasoning effort for one agent
+
+Every agent is built on the top-level `base_model`, unless it names its own `base_model:`. A company
+can run its administrators' agent on a stronger model and leave the others on the cheaper one. Setup
+makes the record of every model an agent is built on hidden and readable by every group, the way it
+does for the top-level one, and builds each agent's model on its own.
+
+`effort:` is `low`, `medium` or `high`; any other word stops the program with a message that names
+the three. It is how much the model reasons before it answers: a phone agent on `low` answers faster.
+Setup writes it as the model's `reasoning_effort` param (Open WebUI v0.12.3 sends that param on to
+the provider, `utils/payload.py`). Without `effort:` the agent's model carries no `reasoning_effort`, so
+the provider's own default applies, and an effort that setup set earlier is taken away at the next run.
+Setup owns this one param; every other param a person set by hand in Open WebUI stays. Both keys are
+kept in `agents.yaml`, so a new Open WebUI server gets them at its first `just open-webui setup`.
 
 ### Skills and pinned parts
 
