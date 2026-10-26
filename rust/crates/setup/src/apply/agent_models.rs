@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 
-use open_webui::models::{ModelCapabilities, ModelSpec, ModelTerminal};
+use open_webui::models::{ModelCapabilities, ModelReasoningEffort, ModelSpec, ModelTerminal};
 
 use super::connections::connection_id;
 use super::terminal::{CONNECTION_ID, Outcome};
 use super::utils::system_prompt;
 use super::{Apply, Report};
 
-/// One model for each agent: its prompt, the base model, the groups that may use it, and the
+/// One model for each agent: its prompt, its base model and reasoning effort, the groups that may use it, and the
 /// tools it has. Its pinned parts are added to its prompt. An agent with skills has Open WebUI's
 /// skills tool on and one without has it off. An agent with `terminal: true` opens the Hub
 /// terminal in its chats.
@@ -71,7 +71,7 @@ pub(super) async fn apply(
         let spec = ModelSpec {
             id: agent.model.clone(),
             name: agent.name.clone(),
-            base_model_id: Some(apply.file.base_model.clone()),
+            base_model_id: Some(apply.file.base_model_of(agent).to_owned()),
             system_prompt: Some(prompt),
             skills_tool: Some(!agent.skills.is_empty()),
             tool_ids,
@@ -87,6 +87,11 @@ pub(super) async fn apply(
                 ..ModelCapabilities::default()
             }),
             compact_token_threshold: agent.compact_token_threshold,
+            // Setup owns this param: an agent without an effort loses one setup set before.
+            reasoning_effort: match agent.effort {
+                Some(effort) => ModelReasoningEffort::Set(effort.as_str().to_owned()),
+                None => ModelReasoningEffort::Clear,
+            },
             terminal: match terminal {
                 Outcome::On if agent.terminal => ModelTerminal::Use(CONNECTION_ID.to_owned()),
                 Outcome::On | Outcome::Off => ModelTerminal::Drop(CONNECTION_ID.to_owned()),

@@ -2,6 +2,7 @@
 
 mod agent;
 mod agents_file_error;
+mod effort;
 mod server;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,13 +12,15 @@ use serde::Deserialize;
 
 pub use agent::Agent;
 pub use agents_file_error::AgentsFileError;
+pub use effort::Effort;
 pub use server::Server;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AgentsFile {
-    /// The provider's model every agent is built on. Its record is hidden and granted to every
-    /// group, else a user who is not an administrator gets "Model not found".
+    /// The provider's model the agents are built on, unless an agent names its own. The record of
+    /// each such model is hidden and granted to every group, else a user who is not an
+    /// administrator gets "Model not found".
     pub base_model: String,
     /// The MCP servers the agents may use, by a short id.
     #[serde(default)]
@@ -55,9 +58,18 @@ impl AgentsFile {
     }
 
     /// An agent must name groups, only servers the file defines, and skill names that Open WebUI
-    /// takes as an id.
+    /// takes as an id. A base model it names must not be blank.
     fn check(&self) -> Result<(), AgentsFileError> {
         for (name, agent) in &self.agents {
+            if agent
+                .base_model
+                .as_deref()
+                .is_some_and(|id| id.trim().is_empty())
+            {
+                return Err(AgentsFileError::BlankBaseModel {
+                    agent: name.clone(),
+                });
+            }
             if agent.groups.is_empty() {
                 return Err(AgentsFileError::NoGroups {
                     agent: name.clone(),
@@ -89,6 +101,18 @@ impl AgentsFile {
             }
         }
         Ok(())
+    }
+
+    /// The model the agent is built on: its own `base_model`, else the file's.
+    pub fn base_model_of<'a>(&'a self, agent: &'a Agent) -> &'a str {
+        agent.base_model.as_deref().unwrap_or(&self.base_model)
+    }
+
+    /// Every provider model an agent is built on, and the file's own `base_model`.
+    pub fn base_models(&self) -> BTreeSet<&str> {
+        std::iter::once(self.base_model.as_str())
+            .chain(self.agents.values().map(|agent| self.base_model_of(agent)))
+            .collect()
     }
 
     /// The skills any agent lists to load on demand, each with the roles whose group reads it.

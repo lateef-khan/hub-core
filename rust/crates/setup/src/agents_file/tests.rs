@@ -192,3 +192,80 @@ fn a_skill_name_open_webui_would_refuse_as_an_id_is_refused() {
         AgentsFileError::BadSkillName { agent, name } if agent == "guest" && name == "VAT Rules"
     ));
 }
+
+const WITH_EFFORT: &str = "
+base_model: gpt-6-luna
+agents:
+  phone:
+    model: phone
+    name: Phone
+    prompt: prompts/phone.md
+    groups: [AI-Guest]
+    effort: low
+  admin:
+    model: admin
+    name: Admin
+    prompt: prompts/admin.md
+    groups: [AI-Admin]
+    base_model: gpt-6-sol
+    effort: high
+  guest:
+    model: guest
+    name: Guest
+    prompt: prompts/guest.md
+    groups: [AI-Guest]
+";
+
+#[test]
+fn an_agent_may_name_its_own_base_model_and_an_effort_and_has_neither_by_default() {
+    let file = AgentsFile::parse(WITH_EFFORT).unwrap();
+
+    assert_eq!(file.base_model_of(&file.agents["admin"]), "gpt-6-sol");
+    assert_eq!(file.base_model_of(&file.agents["phone"]), "gpt-6-luna");
+    assert_eq!(file.agents["admin"].effort, Some(Effort::High));
+    assert_eq!(file.agents["phone"].effort, Some(Effort::Low));
+    assert_eq!(file.agents["guest"].effort, None);
+    assert_eq!(file.agents["guest"].base_model, None);
+    file.check().unwrap();
+}
+
+#[test]
+fn the_base_models_are_the_files_and_every_one_an_agent_names() {
+    let file = AgentsFile::parse(WITH_EFFORT).unwrap();
+
+    assert_eq!(
+        file.base_models().into_iter().collect::<Vec<_>>(),
+        ["gpt-6-luna", "gpt-6-sol"]
+    );
+}
+
+#[test]
+fn an_effort_is_low_medium_or_high_and_any_other_word_is_refused_with_the_choices() {
+    let text = WITH_EFFORT.replace("effort: high", "effort: extreme");
+
+    let error = AgentsFile::parse(&text).unwrap_err();
+
+    let message = error.to_string();
+    assert!(message.contains("extreme"), "{message}");
+    assert!(message.contains("`low`, `medium`, `high`"), "{message}");
+    assert_eq!(
+        AgentsFile::parse(&WITH_EFFORT.replace("effort: high", "effort: medium"))
+            .unwrap()
+            .agents["admin"]
+            .effort,
+        Some(Effort::Medium)
+    );
+}
+
+#[test]
+fn an_agent_with_a_blank_base_model_is_refused() {
+    let file = AgentsFile::parse(&WITH_EFFORT.replace("base_model: gpt-6-sol", "base_model: \"\""))
+        .unwrap();
+
+    let error = file.check().unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "the agent admin has a blank base_model: name a model or leave the key out"
+    );
+}

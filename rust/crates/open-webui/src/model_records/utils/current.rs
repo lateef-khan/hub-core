@@ -1,6 +1,6 @@
 use super::body::grants;
 use crate::model_records::ModelRecord;
-use crate::models::{AccessGrant, ModelSpec, ModelTerminal};
+use crate::models::{AccessGrant, ModelReasoningEffort, ModelSpec, ModelTerminal};
 
 /// Whether the saved record already holds everything the spec names, so no write is needed.
 /// What the spec does not name (image, description, dates) does not count.
@@ -47,6 +47,13 @@ pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
                 .unwrap_or(true)
                 == on
         })
+        && match &spec.reasoning_effort {
+            ModelReasoningEffort::Keep => true,
+            ModelReasoningEffort::Set(effort) => {
+                saved.params.reasoning_effort.as_ref() == Some(effort)
+            }
+            ModelReasoningEffort::Clear => saved.params.reasoning_effort.is_none(),
+        }
         && match &spec.terminal {
             ModelTerminal::Keep => true,
             ModelTerminal::Use(id) => saved.meta.terminal_id.as_ref() == Some(id),
@@ -60,7 +67,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::models::{ModelCapabilities, ModelTerminal};
+    use crate::models::{ModelCapabilities, ModelReasoningEffort, ModelTerminal};
 
     fn spec() -> ModelSpec {
         ModelSpec {
@@ -195,5 +202,29 @@ mod tests {
         assert!(!is_current(&record(saved()), &with(Some(false))));
         assert!(is_current(&record(saved()), &with(Some(true))));
         assert!(is_current(&record(off), &with(None)));
+    }
+
+    #[test]
+    fn the_effort_counts_by_what_the_spec_asks() {
+        let with = |reasoning_effort| ModelSpec {
+            reasoning_effort,
+            ..spec()
+        };
+        let set = |effort: &str| ModelReasoningEffort::Set(effort.into());
+        let mut low = saved();
+        low["params"]["reasoning_effort"] = json!("low");
+
+        assert!(is_current(&record(low.clone()), &with(set("low"))));
+        assert!(!is_current(&record(low.clone()), &with(set("high"))));
+        assert!(!is_current(&record(saved()), &with(set("low"))));
+        assert!(!is_current(
+            &record(low.clone()),
+            &with(ModelReasoningEffort::Clear)
+        ));
+        assert!(is_current(
+            &record(saved()),
+            &with(ModelReasoningEffort::Clear)
+        ));
+        assert!(is_current(&record(low), &with(ModelReasoningEffort::Keep)));
     }
 }
