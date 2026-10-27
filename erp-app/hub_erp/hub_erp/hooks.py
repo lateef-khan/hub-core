@@ -208,6 +208,8 @@ doctype_js = {
 	"Purchase Order": "public/js/purchase_order.js",
 	"Buying Settings": "public/js/buying_settings.js",
 	"Supplier Group": "public/js/supplier_group.js",
+	"Supplier": "public/js/supplier.js",
+	"Task": "public/js/task.js",
 	"Supplier Quotation": [
 		"public/js/supplier_quotation.js",
 		"public/js/supplier_quotation_apply.js",
@@ -286,6 +288,12 @@ after_migrate = [
 # row it serves (`doc_events` above). The claim cannot be Cancelled while a Task of it is open, and a new Timesheet row on its
 # Task is billable unless the claim's labor is covered. The Task custom fields and the Field Service Project setting are
 # made by the `after_install` and `after_migrate` hooks above.
+
+# Contractors (service/contractors/): a contractor is a Supplier in the contractor group of Support Settings, with the area it
+# serves, the models it is certified for and its labor pricing (`public/js/supplier.js` shows that section). The Contractor
+# Explorer page lists them ranked for a visit, and "Book visit" on a visit (`public/js/task.js`) opens it in a dialog; the pick
+# fills the visit's Contractor. The fields, the group and the two price Items are made by the `after_install` and
+# `after_migrate` hooks above.
 
 # Parts and billing (service/billing.py): the Warranty Claim form has Create > "Make Quotation", "Make Sales Order",
 # "Make Sales Invoice", "Receive removed parts", and "Scrap removed parts" and "Return removed parts to supplier" for a removed part

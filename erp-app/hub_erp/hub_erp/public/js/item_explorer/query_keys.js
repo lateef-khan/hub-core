@@ -2,7 +2,8 @@
 // The cache keys of the grid's queries. TanStack Query keeps an answer by its key, so the same filters and sort
 // must give the same key, and any change must give another.
 
-import { cleanTexts } from "./column_filters.js";
+import { cleanTexts } from "../explorer_grid/column_filters.js";
+import { sortArgs } from "../explorer_grid/sorting.js";
 
 export const ROOT = "item-explorer";
 
@@ -28,13 +29,6 @@ export function cleanFilters(filters) {
 		delete clean.show_unchanged;
 	}
 	return clean;
-}
-
-// TanStack Table's sorting state ([{id, desc}], at most one column) as the call's `sort_by` and `sort_order`.
-// No sorting: no `sort_by`, so the server keeps its own order (the BOM's order, or Item code).
-export function sortArgs(sorting) {
-	const first = (sorting || [])[0];
-	return first ? { sort_by: first.id, sort_order: first.desc ? "desc" : "asc" } : {};
 }
 
 // One list of top rows: the filters, the sort and the page size. A page of another size is another list.

@@ -47,6 +47,8 @@ copies it from a files-only image at build time.
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, eight shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
+| `service/contractors/`, `hub_erp/page/contractor_explorer/` | Outside repair companies: a contractor is a Supplier in the contractor group, with the area it serves, the models it is certified for and its labor pricing; the Desk page "Contractor Explorer" lists them ranked for a visit, and "Book visit" on a visit opens it in a dialog to pick one (see "Service: contractors") |
+| `public/js/explorer_grid/` | The parts every explorer grid shares (the Item Explorer, the Contractor Explorer): paging, the filter boxes under the headings, the sort, the picks and the Picked tray, and the grid's look (`grid.css`) |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
 | `navigation/` | Where the screens are: `apply_navigation` (every install and migrate) writes each Hub ERP screen as a row in the site's layer of the ERPNext sidebar that holds that kind of work, Stock, Quality or Setup (see "Where the screens are") |
@@ -672,7 +674,8 @@ same name; the patch `hub_erp.patches.remove_parts_explorer_report` deletes that
 
 **The page.** `hub_erp/page/item_explorer/` has Desk's own page head and filter controls (Item Group,
 Warehouse, BOM, Compare with, Show unchanged, Show disabled). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
-`public/js/item_explorer/`) built on TanStack Table, Virtual and Query. It draws only the rows on screen, asks the server
+`public/js/item_explorer/`) built on TanStack Table, Virtual and Query. Its paging, filter boxes, sort, picks and Picked tray
+are in `public/js/explorer_grid/`, which the Contractor Explorer uses too. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
 part with alternatives) with `get_children`, and keeps every answer it has read: going back to a filter, a sort or an open
 row seen before asks the server nothing (Refresh forgets them). A column header sorts on the server, for the Item's own
@@ -1712,7 +1715,7 @@ Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the 
 | Stock | Reports | Same Spec Items |
 | Selling | main screens, after Customer | Customer 360 |
 | Quality | top, after Quality's own row | Service Desk (the Workspace) |
-| Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA |
+| Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, My visits, Contractor Explorer |
 | Quality | Reports | Installed Base, Service History |
 | Quality | Setup | RMA Type |
 | Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Machine Filter, File Document Type |
@@ -2375,6 +2378,73 @@ submittable, so ERPNext's own rule for visits never runs on it; a `validate` hoo
 unless the claim's Labor Covered is set (`visits.default_billable`, a `before_validate` hook of Timesheet). It runs once, when the
 row is new: after that save the person's choice stays. A Task with no claim keeps ERPNext's default. "Make Sales Invoice" on the claim adds the
 billable rows to the invoice (see "Service: parts and billing").
+
+## Service: contractors
+
+A **contractor** is an outside company sent to repair a unit: a Supplier in the **contractor group** of Support Settings
+(or in a group under it). It needs no Desk login. ERPNext's own Supplier keeps everything else: its address, contacts, Price
+List and purchase invoices.
+
+**Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
+
+| Where | Field | Is |
+| --- | --- | --- |
+| Supplier, section "Contractor", after `image` (shown only for a Supplier of the contractor group, `public/js/supplier.js`) | `postal_code_prefixes` (Small Text) | The area it serves: a visit whose postal code starts with one of these, separated by commas or spaces, is in it. Spaces and case do not count |
+| | `contractor_territories` (Table MultiSelect of ERPNext's Territory Item) | The area too: a visit in one of these territories, or in one under it |
+| | `certified_models` (Table MultiSelect of `Contractor Model`, a Link Item) | The models it is certified to repair. A template covers its variants |
+| | `labor_pricing` (Per hour, Flat per visit, Visit fee + per hour) | How it charges. The company picks it for each contractor |
+| | `job_email` (Data, Email) | Where Book visit sends a visit |
+| Task (the visit), after `territory` | `contractor` (Link Supplier) | The contractor that takes the visit. Filled by Book visit; the field offers only the contractor group |
+| | `no_contractor_reason` (Small Text) | Why no contractor takes it. Shown while there is no contractor |
+| Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
+| | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |
+| | `contractor_estimate_hours` (Float, default 1) | The hours of a visit an estimate counts. The person who books can change it |
+| | `contractor_job_email_template` (Link Email Template) | What Book visit sends to the contractor, with the visit's fields. Empty: no email |
+
+**The starting setup** (`service/contractors/seeds.py`): the Supplier Group **Contractors** and the non-stock Items **Visit fee**
+(Nos) and **Labor hour** (Hour, in the Item Group Services), named in the three settings. Each is made once, the first time its
+setting has never been saved, and only once ERPNext's setup has made the root Supplier Group and the Item Group Services. A
+setting the company cleared stays clear.
+
+**Labor pricing.** The amounts are not fields of their own. They are the buying prices of the two Items on the contractor's
+Price List (the Supplier's `default_price_list`), so the purchase invoice of the visit uses the same prices. An Item Price made
+for that supplier wins over one for every supplier, and only a price valid today counts (`pricing.choose_price`). The estimate of
+one visit (`pricing.estimate`):
+
+| Labor pricing | Estimate |
+| --- | --- |
+| Per hour | hours × the Labor hour price |
+| Flat per visit | the Visit fee price |
+| Visit fee + per hour | the Visit fee price + hours × the Labor hour price |
+
+A pricing that is not set, or an amount it needs that has no price, gives no estimate.
+
+**The Contractor Explorer** (`/app/contractor-explorer`, roles Purchase Manager and User, Projects Manager and User, Support
+Team and System Manager; in the Quality sidebar, see "Where the screens are"). Desk's page head holds the filters: Postal Code,
+Territory, Model, Labor Pricing, Hours, and "Only those who serve the area". Under them is the same Vue grid as the Item
+Explorer (`public/js/contractor_explorer.bundle.js`, `public/js/contractor_explorer/`, and the shared `public/js/explorer_grid/`):
+filter boxes under the text headings, a sort on Contractor, Visit Fee, Per Hour and Estimate, and rows loaded as the user
+scrolls. The rows are ranked (`ranking.rank_key`): those who serve the area first, then those certified for the model, then
+by the estimate (none last), then by name. A contractor serves the area when the postal code starts with one of its prefixes
+(the longest is shown, "serves 787"), or the territory is one of its territories or under one (the nearest is shown). A link
+fills the filters: `/app/contractor-explorer?postal_code=78704&item_code=<model>`.
+
+**Book visit.** A visit (a Task of a Warranty Claim or a Maintenance Schedule row) that is not Completed or Cancelled has a
+**Book visit** button (`public/js/task.js`). It saves the visit if needed, then opens the Contractor Explorer in a dialog, with
+the postal code of the visit's Service Address, its territory and its model as the filters (`api.picker_filters`). Each row has
+a round button; the pick shows in the Picked tray with its pricing and estimate. **Book visit** writes the contractor on the
+visit and, when the contractor has an Email for Job Requests and Support Settings names a template, emails it the visit; the
+email is kept on the visit's timeline. **No contractor can take it** asks why and writes the reason instead, clearing the
+contractor (`api.book_visit`).
+
+**The calls** (`service/contractors/api.py`). `find_contractors(filters, start, page_length, sort_by, sort_order)` and
+`get_columns()` let in a user who may read Suppliers or may edit Tasks: the person who books a visit has Projects User, not a
+buying role. `book_visit(task, contractor | no_contractor_reason)` needs write on the visit and refuses a Supplier outside the
+contractor group or a disabled one. `picker_filters(task)` needs read on the visit. `contractor_group()` and
+`is_contractor_group(group)` answer any Desk user: the forms that need them are opened by people who may not read Support
+Settings.
+
+A map of the contractors is not part of this; it would need map points for the addresses.
 
 ## Service: parts and billing
 

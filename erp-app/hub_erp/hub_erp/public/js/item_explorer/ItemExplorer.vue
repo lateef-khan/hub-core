@@ -202,7 +202,27 @@
 				<div v-if="emptyText" class="pe-empty text-muted">{{ emptyText }}</div>
 			</div>
 		</div>
-		<PickedTray v-if="store.picks.size && !store.trayHidden" :store="store" />
+		<PickedTray v-if="store.picks.size && !store.trayHidden" :store="store" :label="__('Picked parts')">
+			<template #default="{ pick }">
+				<div class="pe-part">
+					<div class="pe-part-name">
+						<b>{{ pick.item_code }}</b> {{ pick.item_name }}
+					</div>
+					<input
+						class="form-control input-xs pe-part-qty"
+						:class="{ invalid: !(pick.qty > 0) }"
+						type="number"
+						min="0"
+						step="any"
+						:value="pick.qty"
+						:aria-label="__('Qty')"
+						@change="changeQty(pick.item_code, $event.target.value)"
+					/>
+					<span class="pe-part-uom">{{ pick.stock_uom }}</span>
+					<div class="pe-part-source text-muted">{{ sourceText(pick.source, __) }}</div>
+				</div>
+			</template>
+		</PickedTray>
 		<FileViewer
 			v-if="viewer"
 			:item-code="viewer.itemCode"
@@ -229,15 +249,17 @@ import {
 	useTable,
 } from "@tanstack/vue-table";
 import FileViewer from "./FileViewer.vue";
-import PickedTray from "./PickedTray.vue";
+import PickedTray from "../explorer_grid/PickedTray.vue";
 import { extensionOf, moreCount } from "./attachments.js";
-import { FILTER_DELAY_MS, cleanTexts, debounce, lineOnlyLabels } from "./column_filters.js";
-import { MIN_COLUMN_WIDTH, numberText, visibleColumns } from "./columns.js";
+import { FILTER_DELAY_MS, cleanTexts, debounce } from "../explorer_grid/column_filters.js";
+import { lineOnlyLabels } from "./column_filters.js";
+import { MIN_COLUMN_WIDTH } from "../explorer_grid/columns.js";
+import { numberText, visibleColumns } from "./columns.js";
 import { CHANGES, CHANGE_COLUMN, allOfKindLoaded, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
 import { focusIndex } from "./drawing_link.js";
-import { applySelection, selectionOf } from "./picks.js";
-import { needsNextPage, nextPageParam, showsBusyLine } from "./paging.js";
-import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey, sortArgs } from "./query_keys.js";
+import { applySelection, selectionOf, setQty, sourceText } from "./picks.js";
+import { needsNextPage, nextPageParam, showsBusyLine } from "../explorer_grid/paging.js";
+import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
 import { openState, stepIndex, withFiles } from "./viewer.js";
 
@@ -366,6 +388,12 @@ const hasMore = computed(
 // that come and go as the user scrolls leave the picks alone.
 const selection = computed(() => selectionOf(props.store.picks, entries.value));
 const trayHidden = computed(() => props.store.picks.size > 0 && props.store.trayHidden);
+
+// The quantity is typed in the tray and not in the grid: the grid draws only the rows on screen. An empty box is not a
+// quantity, so it stays invalid until the user types one.
+function changeQty(itemCode, text) {
+	setQty(props.store.picks, itemCode, text === "" ? NaN : Number(text));
+}
 // A new pick opens the tray again; the user can hide it and the picks stay.
 watch(
 	() => props.store.picks.size,
@@ -628,100 +656,34 @@ defineExpose({ query });
 </script>
 
 <style>
-.pe {
-	display: flex;
-	align-items: flex-start;
-	gap: var(--margin-md);
+/* A part in the Picked tray: its name, the quantity box and the UOM, and under them where it came from. */
+.pe-part {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto 32px;
+	gap: 2px var(--margin-sm);
+	align-items: center;
 }
-.pe-main {
-	flex: 1;
+.pe-part-name,
+.pe-part-source {
+	grid-column: 1;
 	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: var(--margin-sm);
-}
-.pe-status {
-	display: flex;
-	align-items: center;
-	gap: var(--margin-sm);
-	font-size: var(--text-sm);
-}
-.pe-status > :first-child {
-	flex: 1;
-}
-.pe-check {
-	margin: 0;
-}
-.pe-scroll {
-	position: relative;
-	height: calc(100vh - 125px);
-	min-height: 320px;
-	overflow: auto;
-	border: 1px solid var(--border-color);
-	border-radius: var(--radius);
-	background: var(--fg-color);
-}
-.pe-table {
-	min-width: 100%;
-	font-size: var(--text-sm);
-	color: var(--text-color);
-}
-.pe-head {
-	position: sticky;
-	top: 0;
-	z-index: 2;
-	background: var(--subtle-fg);
-	border-bottom: 1px solid var(--border-color);
-	color: var(--text-muted);
-	font-weight: 500;
-}
-.pe-hrow {
-	display: flex;
-}
-.pe-th,
-.pe-td {
-	flex: none;
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	padding: 0 var(--padding-sm);
-	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	border-right: 1px solid var(--border-color);
+	white-space: nowrap;
 }
-.pe-th {
-	position: relative;
-	height: 33px;
-	user-select: none;
+.pe-part-source {
+	grid-row: 2;
+	font-size: var(--text-xs);
 }
-/* The edge of a heading that the user drags to make the column wider or narrower. */
-.pe-resizer {
-	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	width: 6px;
-	cursor: col-resize;
-	touch-action: none;
+.pe-part-qty {
+	width: 76px;
+	text-align: right;
 }
-.pe-resizer:hover,
-.pe-resizing {
-	background: var(--primary);
+.pe-part-qty.invalid {
+	border-color: var(--red-500);
 }
-/* The row of boxes under the headings. */
-.pe-filters {
-	border-top: 1px solid var(--border-color);
-}
-.pe-fh {
-	height: auto;
-	padding: 2px 4px;
-	font-weight: normal;
-}
-.pe-filter {
-	width: 100%;
-	min-width: 0;
-	height: 24px;
+.pe-part-uom {
+	color: var(--text-muted);
 }
 .pe-files {
 	display: flex;
@@ -766,27 +728,6 @@ defineExpose({ query });
 .pe-more:hover {
 	color: var(--text-color);
 	text-decoration: underline;
-}
-.pe-sortable {
-	cursor: pointer;
-}
-.pe-num {
-	justify-content: flex-end;
-	font-variant-numeric: tabular-nums;
-}
-.pe-body {
-	position: relative;
-}
-.pe-tr {
-	position: absolute;
-	top: 0;
-	left: 0;
-	right: 0;
-	display: flex;
-	border-bottom: 1px solid var(--border-color);
-}
-.pe-tr:hover {
-	background: var(--highlight-color, var(--subtle-fg));
 }
 .pe-child {
 	background: var(--subtle-accent);
@@ -873,10 +814,6 @@ defineExpose({ query });
 .pe-short {
 	color: var(--red-500);
 }
-.pe-wide {
-	width: 100%;
-	border-right: 0;
-}
 .pe-compare {
 	display: flex;
 	flex-direction: column;
@@ -925,12 +862,5 @@ defineExpose({ query });
 }
 .pe-edit {
 	white-space: nowrap;
-}
-.pe-empty {
-	position: absolute;
-	top: 80px;
-	left: 0;
-	right: 0;
-	text-align: center;
 }
 </style>

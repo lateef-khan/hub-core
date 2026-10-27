@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hashKey } from "@tanstack/query-core";
-import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey, sortArgs } from "../query_keys.js";
+import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey } from "../query_keys.js";
 
 const same = (a, b) => expect(hashKey(a)).toBe(hashKey(b));
 const different = (a, b) => expect(hashKey(a)).not.toBe(hashKey(b));
@@ -28,17 +28,6 @@ describe("cleanFilters", () => {
 			bom: "B",
 			columns: { dyaco_no: "7" },
 		});
-	});
-});
-
-describe("sortArgs", () => {
-	it("names the column and the direction the server takes", () => {
-		expect(sortArgs([{ id: "item_group", desc: true }])).toEqual({ sort_by: "item_group", sort_order: "desc" });
-		expect(sortArgs([{ id: "item_code", desc: false }])).toEqual({ sort_by: "item_code", sort_order: "asc" });
-	});
-
-	it("sends no sort when none is chosen", () => {
-		expect(sortArgs([])).toEqual({});
 	});
 });
 

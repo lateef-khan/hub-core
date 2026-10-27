@@ -3,10 +3,11 @@
 // Vue is Frappe's own copy, found by the bundle build (see package.json).
 import { createApp, reactive, watch } from "vue";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
+import "./explorer_grid/grid.css";
 import ItemExplorer from "./item_explorer/ItemExplorer.vue";
 import { toColumns } from "./item_explorer/columns.js";
 import { make_order } from "./item_explorer/add_to_table.js";
-import { pageSizeFor } from "./item_explorer/paging.js";
+import { pageSizeFor } from "./explorer_grid/paging.js";
 import { mountDrawingPane } from "./item_explorer/drawing_pane.js";
 import { drawingControl, showDrawingHint, viewToOpen } from "./item_explorer/drawing_button.js";
 
