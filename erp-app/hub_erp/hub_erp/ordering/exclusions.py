@@ -17,9 +17,8 @@ broken rule never lets a part through that it should have held back.
 
 from collections.abc import Sequence
 
-import frappe
-
 from hub_erp.ordering.types.order_part import OrderPart
+from hub_erp.shared.company_hooks import hook_functions
 
 HOOK = "hub_erp_order_exclusions"
 
@@ -27,6 +26,6 @@ HOOK = "hub_erp_order_exclusions"
 def excluded_item_codes(parts: Sequence[OrderPart]) -> set[str]:
 	"""The item codes among `parts` that the company's functions leave out."""
 	left_out: set[str] = set()
-	for path in frappe.get_hooks(HOOK):
-		left_out.update(frappe.get_attr(path)(list(parts)) or ())
+	for rule in hook_functions(HOOK):
+		left_out.update(rule(list(parts)) or ())
 	return left_out & {part.item_code for part in parts}
