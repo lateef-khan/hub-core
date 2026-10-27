@@ -42,7 +42,7 @@ copies it from a files-only image at build time.
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
-| `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
+| `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's daily usage from the Stock Ledger, and, in the reorder mode "From usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, eight shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
@@ -144,6 +144,7 @@ hub_erp_external_apps = [
 | `hub_erp_shop_machine_filter` | one object | `shop` | The shop's machine filter: a dotted path to an object with `label`, `levels` and `filters` (see "Machine filter"). Read only when Shop Machine Filter Settings is not enabled. Neither: no filter box, and the product list is Webshop's own |
 | `hub_erp_warranty_start_date` | one function | `service` | A function that picks the day a unit's coverage starts: `warranty_start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_)` returns a date, or None to keep `default` (see "Service: warranty coverage"). None: the setting "Warranty Starts On" decides |
 | `hub_erp_service_history` | list of functions | `service` | Functions that add events to a unit's Service History: `service_history(serial_no)` returns a list of `HistoryEvent` (see "Service: installed base"). hub_erp's own sources are named under this key in its `hooks.py`; yours run with them. None: only those |
+| `hub_erp_order_exclusions` | list of functions | `ordering` | Functions that leave parts out of the ordering job's drafts: each takes the list of due `OrderPart` once per run and returns the item codes to leave out (see "Ordering") |
 
 Frappe gathers a hook key from every installed app, in install order. For a list key, this app takes
 the values of every app together, each once; the setup steps and the external apps keep that order,
@@ -1279,15 +1280,29 @@ run changes nothing a user set.
 | Field | Default | Is |
 | --- | --- | --- |
 | `stock_warehouse` | empty | The warehouse, with the ones under it, that stock is counted in. The usage job and the ordering job need it (see "Usage", "Ordering") |
-| `usage_months` (label "Usage Window (Months)") | 6 | The rolling window: the last this-many months, back from today, of outflow behind an item's monthly usage. Above 0 |
-| `reorder_mode` (label "Reorder Mode") | Monthly usage | Who sets the Item Reorder level and quantity: "ERPNext default" (the user types them) or "Monthly usage" (the usage job writes them). See "Usage" |
-| `cover_months` | 6 | Months of usage an order covers. Above 0. Used in the "Monthly usage" reorder mode |
+| `usage_days` (label "Usage Window (Days)") | 180 | The rolling window: the last this-many days, today included, of outflow behind an item's daily usage. Above 0 |
+| `reorder_mode` (label "Reorder Mode") | ERPNext default | Who sets the Item Reorder level and quantity: "ERPNext default" (the user types them; the usage job writes no row) or "From usage" (the usage job writes them). See "Usage" |
+| `cover_days` (label "Order Cover (Days)") | 30 | Days of usage an order covers. Above 0. Used in the "From usage" reorder mode |
+| `safety_days` (label "Safety Days") | 0 | Days of usage kept as a buffer, added to the lead time days in the reorder level. Not below 0. Used in the "From usage" reorder mode |
 | `usage_stock_entry_types` | one row, "Material Issue" | The Stock Entry Types that count as usage (child DocType `Usage Stock Entry Type`) |
-| `add_lead_time_demand` | off | Add the usage during an item's lead time to its reorder level. Used in the "Monthly usage" reorder mode |
+| `add_lead_time_demand` | on | Add the usage during an item's Lead Time Days to its reorder level, as ERPNext's report does. Used in the "From usage" reorder mode |
 | `pi_price_tolerance` | 5 (percent) | How far a supplier invoice price may be from the list. Not below 0 |
 
 A default goes in only where nobody decided yet: a number or check with no stored value (a saved 0 stays),
 a table with no row. A Stock Entry Type the site lacks waits for the next run (`bench migrate` or site setup).
+
+**A site that ran the settings in months** (`usage_months` and `cover_months`, and a mode called "Monthly usage")
+is moved to days once, by `apply_defaults`, before the defaults fill in, and only while none of the three day
+settings is stored. Nothing in it names a company. The window and the cover become months × 30.44 days, rounded
+(6 months are 183 days). If the mode was "Monthly usage", it becomes "From usage" and Safety Days is set to the
+cover days, so the level stays equal to the quantity, as the month rule made it, and the Item Reorder rows the usage job keeps
+do not move on the first run. A site in the mode "ERPNext default" gets the two day values and no Safety Days.
+Add Lead Time Demand and the counted Stock Entry Types stay as stored. The old month values and the Item's old
+`monthly_usage` stay in the database, and nothing reads them; the Custom Fields `usage_months`, `cover_months`
+and `monthly_usage` are deleted by `apply_custom_fields`. A second run writes nothing. The one visible difference
+is the window: 6 months are 181 to 184 days, and the new window is a fixed 183, so an outflow posted on one of the 1 to 3
+edge days moves that item's numbers by that outflow. A company that wants six months of usage sets 183 days for the
+window, the cover and the Safety Days, with Add Lead Time Demand off.
 
 - **"Draft Purchase Orders Ready" Notification.** The reminder is Frappe's own Notification, not a setting.
   The first run makes it once: on Supplier Group, event Value Change of `last_order_date` (the ordering job
@@ -1306,16 +1321,17 @@ a table with no row. A Stock Entry Type the site lacks waits for the next run (`
 ## Usage
 
 `usage/` works out how fast each part is used, from ERPNext's own stock. It is modelled on Odoo 19's
-`product.product.monthly_demand`: it counts the stock that leaves the stock warehouse, and not a move
+`product.product.monthly_demand`, but counts in days, as ERPNext's lead time and its report "Itemwise Recommended
+Reorder Level" do: it counts the stock that leaves the stock warehouse, and not a move
 inside it, scrap, or a return. It runs once a day (`scheduler_events`), and the **Recompute usage** button
 on Buying Settings runs the same function in the background (with the settings as saved) and shows a
 message when it is done. It runs whether or not the site has stock movements yet: a part with none gets 0.
 It needs `stock_warehouse`: while that is empty, the job writes nothing (no usage, no reorder row) and
 logs that the setting is not set, and the button refuses with a message to set it first.
 
-For each enabled stock Item that is not past its End of Life, it adds up the **outflows** of the last `usage_months` months (the "Usage Window
-(Months)" setting, a rolling window back from today, today
-included) in one grouped query over the Stock Ledger Entry. A row counts when it is not cancelled, has
+For each enabled stock Item that is not past its End of Life, it adds up the **outflows** of the last `usage_days` days (the "Usage Window
+(Days)" setting, a rolling window that ends today, today
+included, so both ends count as in ERPNext's report) in one grouped query over the Stock Ledger Entry. A row counts when it is not cancelled, has
 `actual_qty` below 0, and sits in the `stock_warehouse` or a warehouse under it, and is:
 
 - a Delivery Note, a Sales Invoice that updates stock, or a POS Invoice row; or
@@ -1333,11 +1349,11 @@ The first it always writes. The second depends on the **Reorder Mode** setting (
 
 | Item field | Is |
 | --- | --- |
-| `monthly_usage` | the total outflow ÷ `usage_months` |
+| `daily_usage` (label "Daily Usage") | the total outflow ÷ `usage_days`: the report's "Avg Daily Outgoing" |
 | `usage_from` | the day of the first counted outflow in the window; empty with none |
 | `usage_updated_on` | when the job last changed these values |
 
-- **One Item Reorder row** per enabled stock Item that can still be bought (Allow Purchase on; see "Retiring a part"; reorder mode "Monthly usage" only), in ERPNext's own Auto re-order table
+- **One Item Reorder row** per enabled stock Item that can still be bought (Allow Purchase on; see "Retiring a part"; reorder mode "From usage" only), in ERPNext's own Auto re-order table
   (`reorder_levels`). ERPNext's reorder rule reads it. The row has `warehouse_group` = the stock
   warehouse, `material_request_type` = Purchase, and `warehouse` = the Item's default warehouse for the
   stock warehouse's company (the Item Defaults table), or else Stock Settings' default warehouse. The
@@ -1346,8 +1362,20 @@ The first it always writes. The second depends on the **Reorder Mode** setting (
 
 | Row field | Is |
 | --- | --- |
-| `warehouse_reorder_qty` | `cover_months` × `monthly_usage` |
-| `warehouse_reorder_level` | the same, plus `monthly_usage` × `lead_time_days` ÷ 30.44 when `add_lead_time_demand` is on |
+| `warehouse_reorder_level` | `daily_usage` × (`lead_time_days`, when `add_lead_time_demand` is on, + `safety_days`) + the Item's `safety_stock` |
+| `warehouse_reorder_qty` | `daily_usage` × `cover_days`; the level when that is 0 and the level is above 0 (ERPNext's Item `validate` refuses a level with no quantity) |
+
+With Safety Days 0 and Add Lead Time Demand on, the level is exactly ERPNext's own: the report's average daily
+outgoing × lead time + safety stock, which is also what the Item's help text says. Safety Days is the one setting
+added: a buffer in days of usage, so it grows with the usage, while the Item's Safety Stock is a fixed quantity.
+Min Order Qty is not in the row: the ordering job raises each order to it (see "Ordering"), and the row stays pure
+usage. A worked example, today 2026-10-27, 120 units out in the window, lead time 14 days:
+
+| Settings (window / cover / safety, lead time) | Safety Stock | Daily usage | Level | Quantity |
+| --- | --- | --- | --- | --- |
+| 183 / 183 / 183, lead time off | 0 | 0.6557 | 120 | 120 |
+| 183 / 183 / 183, lead time off | 10 | 0.6557 | 130 | 120 |
+| 180 / 30 / 0, lead time on (the defaults) | 10 | 0.6667 | 19.33 | 20 |
 
 Every Item Reorder row with Purchase as `material_request_type` and a `warehouse` inside the stock
 warehouse belongs to the job. The job keeps one such row per Item, on the Item's shelf: it writes the
@@ -1364,31 +1392,31 @@ Reorder level and quantity. The usage numbers above are worked out in both modes
 
 | Mode | The usage job | The Item Reorder rows |
 | --- | --- | --- |
-| Monthly usage (the default, so a site that has it today does not change) | writes `monthly_usage` and the Item Reorder row as above | `cover_months` × `monthly_usage` |
-| ERPNext default | writes `monthly_usage` only; it does not read, write, move or delete any Item Reorder row | typed by hand in the Item's Auto re-order table, as in plain ERPNext; ERPNext's own reorder and the ordering job read them |
+| ERPNext default (the default: a new site changes nothing) | writes `daily_usage` only; it does not read, write, move or delete any Item Reorder row | typed by hand in the Item's Auto re-order table, as in plain ERPNext; ERPNext's own reorder and the ordering job read them |
+| From usage | writes `daily_usage` and the Item Reorder row as above | the level and quantity above |
 
 Switching the mode deletes nothing. When the mode becomes "ERPNext default", a row the job wrote earlier stays
 in the Item's table as an ordinary Item Reorder row, with the numbers of its last run, which no later run
 changes. The user edits or deletes it like a row of their own, and ERPNext's reorder and the ordering job
-read it as it is. A row of 0 and 0 does nothing. When the mode becomes "Monthly usage" again, the job takes the
+read it as it is. A row of 0 and 0 does nothing. When the mode becomes "From usage" again, the job takes the
 first Purchase row inside the stock warehouse of each stock Item as its own again, as above, and removes the
 other such rows; so Buying Settings warns on that save, and a row typed by hand that must stay uses another
 request type or a warehouse outside the stock warehouse. For the ordering job to see a typed row it needs
 request type Purchase and a warehouse inside the stock warehouse.
 
-In the reorder mode "Monthly usage", an Item with Allow Purchase off still gets its usage, but the job deletes
+In the reorder mode "From usage", an Item with Allow Purchase off still gets its usage, but the job deletes
 the rows it owns for it, so no reorder rule picks the part. An Item whose End of Life is today or earlier is
 left alone in both modes: nothing is written to it, and its rows stay as they are. In the mode "ERPNext
 default" the job never touches a row, so a retiring part keeps the rows the user typed; the ordering job
 still leaves it out.
 
-The lead time stays ERPNext's own `lead_time_days`, and `safety_stock` is not touched. Stock Settings'
+The lead time stays ERPNext's own `lead_time_days`, and `safety_stock` is read, not changed. Stock Settings'
 `auto_indent` (ERPNext's automatic reorder) is left as the site has it: the job only fills the rows in.
 
 ## Ordering
 
 `ordering/` makes the draft Purchase Orders of a Supplier Group, on the group's order day. It extends
-ERPNext's own reorder: the Item Reorder rows (typed by hand, or kept by the usage job in the reorder mode "Monthly usage"; see "Usage") are its order points and
+ERPNext's own reorder: the Item Reorder rows (typed by hand, or kept by the usage job in the reorder mode "From usage"; see "Usage") are its order points and
 quantities, and ERPNext's own Material Request code makes the drafts. It runs once a day (`scheduler_events`)
 for every Supplier Group whose `next_order_date` is today or earlier. The **Make drafts now** button on a
 saved Supplier Group runs the same function for that group in the background and shows a message when it
@@ -1417,7 +1445,7 @@ Order, and one such part in a group would otherwise roll back the whole group's 
 | `backorder` | `reserved_qty`: customer orders not yet delivered |
 | due | `available` + `in_transit` is below the order point |
 | uncovered | `backorder` - (`actual_qty` + `in_transit`), and 0 when that is below 0 |
-| quantity | the row's quantity (typed, or `cover_months` of usage) + `uncovered`, raised to the larger of the Item Supplier row's `min_order_qty` and the Item's `min_order_qty`, then up to a whole unit when the Item's stock UOM must be whole |
+| quantity | the larger of the row's quantity (typed, or `cover_days` of usage) + `uncovered`, and the order point - (`available` + `in_transit`) (ERPNext's `max(qty, level - projected)`); then raised to the larger of the Item Supplier row's `min_order_qty` and the Item's `min_order_qty`, then up to a whole unit when the Item's stock UOM must be whole |
 
 A backorder is ordered only when stock and what is on the way do not cover it, since it drives `available` +
 `in_transit` below 0 and the order point is never below 0. So a backorder of 10 with nothing on hand, 70 on the
@@ -1425,6 +1453,36 @@ way and an order point of 60 orders nothing, and a part with no usage (order poi
 backorder. A backorder that stock covers adds nothing: 100 on hand, a backorder of 50, an order point of 60 and
 a quantity of 60 order 60. A second run on the same day finds the first run's Material Request in `indented_qty` and orders
 nothing. A draft or sent Purchase Order line that was typed by hand counts as on the way too.
+
+When the order point is above the quantity (a long lead time and a short cover), the quantity is what it takes to
+get back up to the order point, as in ERPNext's own reorder: an order point of 50, a quantity of 20 and 5 in stock
+orders 45, not 20.
+
+**Leaving parts out (the hook `hub_erp_order_exclusions`).** A company app can leave parts out of the drafts with a
+rule of its own, without a change to Hub Core. It lists functions in its `hooks.py`, as dotted paths:
+
+```python
+hub_erp_order_exclusions = ["acme_custom.purchasing.leave_out.parts_to_leave_out"]
+```
+
+```python
+from hub_erp.ordering.types.order_part import OrderPart
+
+
+def parts_to_leave_out(parts: list[OrderPart]) -> list[str]:
+	"""The item codes not to order in this run."""
+```
+
+For each run (one Supplier Group, from the daily job or **Make drafts now**), after the job has worked out which
+parts are due and how much, it calls each function **once** with the whole list of due parts (`OrderPart`: item
+code, supplier, warehouse, order point, quantity, minimum, whole-unit flag), not once per part. A rule that has to
+look at many records can do it in one query for the batch, so it needs no cache. The function returns the item codes to
+leave out (any iterable of strings, or nothing); a code that is not in the list is ignored, and the codes of several
+functions add up. A part left out is not on the Material Request or the drafts of that run, is logged by the
+`hub_erp` logger, and is due again on the next run. If every due part is left out, the run makes nothing and moves the
+group's dates on without the "Draft Purchase Orders Ready" reminder. A function that raises stops the run for that group:
+the error goes to the Error Log and no draft is made, so a broken rule never lets through a part it should have held
+back. With no function listed, nothing is left out. The usage job and the Item Reorder rows are not touched.
 
 **The drafts.** ERPNext's `create_material_request` (the function its own reorder uses) makes one submitted
 Material Request of type Purchase for the company, with each line's Required By at today + the Item's
@@ -1475,7 +1533,7 @@ A retiring part is one the company still sells but no longer buys. ERPNext has t
 
 | On the Item | Sales Order | Purchase Order, Supplier Quotation, Purchase Receipt, Purchase Invoice | Usage and ordering jobs |
 | --- | --- | --- | --- |
-| **Allow Purchase** off | allowed, up to the free stock (below) | refused by ERPNext | the ordering job leaves the part out; the usage job still works out its usage, and, in the reorder mode "Monthly usage", deletes the Item Reorder rows it keeps for it |
+| **Allow Purchase** off | allowed, up to the free stock (below) | refused by ERPNext | the ordering job leaves the part out; the usage job still works out its usage, and, in the reorder mode "From usage", deletes the Item Reorder rows it keeps for it |
 | **Disabled** on | refused by ERPNext | refused | both jobs leave the part out |
 | **End of Life** today or earlier | refused by ERPNext | refused | both jobs leave the part out |
 | **Allow Sales** off | refused by ERPNext | allowed | no change |
@@ -1488,7 +1546,7 @@ good: they stop the sale too.
 - *The ordering job* (see "Ordering") leaves out a part with Allow Purchase off and a part past its End of
   Life. ERPNext's Material Request accepts the first and rejects the second, and its Purchase Order rejects
   both; before this, one such part made the whole Supplier Group's draft run roll back.
-- *The usage job* (see "Usage"), in the reorder mode "Monthly usage", deletes the Purchase row it keeps in the Item's Auto re-order table for a part
+- *The usage job* (see "Usage"), in the reorder mode "From usage", deletes the Purchase row it keeps in the Item's Auto re-order table for a part
   with Allow Purchase off, since ERPNext's own automatic reorder does not read the switch. It leaves a part
   past its End of Life alone. A row of another request type, or for a warehouse outside the stock warehouse,
   is not the job's and stays.

@@ -4,58 +4,90 @@ from datetime import date
 
 import pytest
 
-from hub_erp.usage.rule import item_usage, months_before
+from hub_erp.usage.rule import item_usage, window_start
 from hub_erp.usage.types.outflow import Outflow
 from hub_erp.usage.types.usage_settings import UsageSettings
 
+FIRST_OUTFLOW = date(2026, 5, 1)
 
-def settings(add_lead_time_demand=False) -> UsageSettings:
+
+def settings(usage_days=180, cover_days=30, safety_days=0, add_lead_time_demand=True) -> UsageSettings:
 	return UsageSettings(
-		usage_months=6,
-		cover_months=6,
+		usage_days=usage_days,
+		cover_days=cover_days,
+		safety_days=safety_days,
 		add_lead_time_demand=add_lead_time_demand,
 		stock_entry_types=("Material Issue",),
 		stock_warehouse=None,
 	)
 
 
-def test_six_times_the_monthly_average_of_the_past_six_months():
-	"""Outflows 30, 20 and 10 in the window: 60 / 6 = 10 a month, 6 x 10 = 60 to order and to reorder at."""
-	usage = item_usage(Outflow(60, date(2026, 5, 1)), 0, settings())
-	assert (usage.monthly_usage, usage.reorder_level, usage.reorder_qty, usage.usage_from) == (
-		10,
-		60,
-		60,
-		date(2026, 5, 1),
+def figures(usage):
+	return (usage.daily_usage, usage.reorder_level, usage.reorder_qty)
+
+
+# The design report's worked example: 120 units left in the window, a lead time of 14 days, today 2026-10-27.
+
+
+def test_a_site_that_kept_its_six_month_numbers_gets_the_same_level_and_quantity():
+	"""183 days of window, cover and safety days, lead time off: level = quantity = the 120 that left."""
+	usage = item_usage(
+		Outflow(120, FIRST_OUTFLOW), 14, 0, settings(183, 183, 183, add_lead_time_demand=False)
 	)
+	assert figures(usage) == (round(120 / 183, 9), 120, 120)
 
 
-def test_lead_time_demand_raises_the_level_by_the_usage_of_the_lead_time_days_when_it_is_on():
-	"""30.44 lead time days are one month, so one more month of 10 in the level. The quantity stays 60."""
-	on = item_usage(Outflow(60, date(2026, 5, 1)), 30.44, settings(add_lead_time_demand=True))
-	assert (on.reorder_level, on.reorder_qty) == (70, 60)
-	off = item_usage(Outflow(60, date(2026, 5, 1)), 30.44, settings())
-	assert (off.reorder_level, off.reorder_qty) == (60, 60)
+def test_the_item_safety_stock_is_added_to_the_level_and_not_to_the_quantity():
+	usage = item_usage(
+		Outflow(120, FIRST_OUTFLOW), 14, 10, settings(183, 183, 183, add_lead_time_demand=False)
+	)
+	assert figures(usage) == (round(120 / 183, 9), 130, 120)
 
 
-def test_an_item_with_no_outflow_gets_zero_and_no_start_day():
-	usage = item_usage(None, 30, settings(add_lead_time_demand=True))
-	assert (usage.monthly_usage, usage.reorder_level, usage.reorder_qty, usage.usage_from) == (0, 0, 0, None)
+def test_the_generic_defaults_give_erpnexts_report_level_and_an_order_of_30_days():
+	"""ERPNext's report: level = average daily outgoing x lead time days + safety stock = 120 / 180 x 14 + 10."""
+	usage = item_usage(Outflow(120, FIRST_OUTFLOW), 14, 10, settings())
+	assert figures(usage) == (round(120 / 180, 9), 19.333333333, 20)
+	assert usage.usage_from == FIRST_OUTFLOW
+
+
+def test_safety_days_are_days_of_usage_added_to_the_lead_time_days():
+	"""120 / 180 a day x (14 lead time days + 7 safety days) = 14."""
+	usage = item_usage(Outflow(120, FIRST_OUTFLOW), 14, 0, settings(safety_days=7))
+	assert usage.reorder_level == 14
+
+
+def test_lead_time_demand_off_leaves_the_lead_time_out_of_the_level():
+	usage = item_usage(Outflow(120, FIRST_OUTFLOW), 14, 10, settings(add_lead_time_demand=False))
+	assert usage.reorder_level == 10
 
 
 def test_an_item_with_no_lead_time_adds_nothing():
-	usage = item_usage(Outflow(60, date(2026, 5, 1)), None, settings(add_lead_time_demand=True))
-	assert usage.reorder_level == 60
+	usage = item_usage(Outflow(120, FIRST_OUTFLOW), None, 0, settings())
+	assert usage.reorder_level == 0
+	assert usage.reorder_qty == 20
+
+
+def test_an_item_with_no_outflow_and_no_safety_stock_gets_zero_and_no_start_day():
+	usage = item_usage(None, 30, 0, settings())
+	assert (figures(usage), usage.usage_from) == ((0, 0, 0), None)
+
+
+def test_an_item_with_no_outflow_but_a_safety_stock_gets_that_stock_as_level_and_quantity():
+	"""ERPNext's Item validate refuses a level with no quantity, so the quantity is the level."""
+	usage = item_usage(None, 30, 10, settings())
+	assert figures(usage) == (0, 10, 10)
 
 
 @pytest.mark.parametrize(
-	("day", "months", "expected"),
+	("days", "expected"),
 	[
-		(date(2026, 10, 19), 6, date(2026, 4, 19)),
-		(date(2026, 3, 31), 1, date(2026, 2, 28)),
-		(date(2026, 2, 15), 3, date(2025, 11, 15)),
-		(date(2026, 1, 31), 12, date(2025, 1, 31)),
+		# Both ends count, as in ERPNext's report: 2026-04-28 to 2026-10-27 is the report example's 183 days.
+		(183, date(2026, 4, 28)),
+		(180, date(2026, 5, 1)),
+		(1, date(2026, 10, 27)),
+		(30, date(2026, 9, 28)),
 	],
 )
-def test_months_before_clamps_to_the_last_day_of_a_shorter_month(day, months, expected):
-	assert months_before(day, months) == expected
+def test_a_window_of_n_days_ends_today_and_starts_n_minus_one_days_before(days, expected):
+	assert window_start(date(2026, 10, 27), days) == expected

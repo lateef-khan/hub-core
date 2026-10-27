@@ -1,47 +1,50 @@
 # License: MIT
-"""The usage rule: an item's monthly usage and reorder level and quantity from what left the stock warehouse.
+"""The usage rule: an item's daily usage and reorder level and quantity from what left the stock warehouse.
 
-Plain functions with no Frappe in them, so the job (`job.py`) and the tests use the same rule.
+It is ERPNext's own rule (the report "Itemwise Recommended Reorder Level", and the help text of the Item's
+Auto re-order section) with one company setting added, Safety Days:
+
+    daily usage    = outflow in the window / window days
+    reorder level  = daily usage x (lead time days, if Add Lead Time Demand is on, + safety days) + safety stock
+    reorder qty    = daily usage x cover days
+
+With safety days at 0 and Add Lead Time Demand on, the level is exactly ERPNext's. Plain functions with no
+Frappe in them, so the job (`job.py`) and the tests use the same rule.
 """
 
-import calendar
-from datetime import date
+from datetime import date, timedelta
 
 from hub_erp.usage.types.item_usage import ItemUsage
 from hub_erp.usage.types.outflow import Outflow
 from hub_erp.usage.types.usage_settings import UsageSettings
 
-# The days in a month that turn a lead time in days into months. Odoo 19 uses 365.25 / 12.
-DAYS_IN_MONTH = 30.44
 # The precision of a Float field in the database. Values are rounded to it so that a value read back
 # from the database equals the value worked out, and a second run finds nothing to write.
 FLOAT_PRECISION = 9
 
 
-def months_before(day: date, months: int) -> date:
-	"""The day `months` months before `day`. A day the month lacks becomes the month's last day."""
-	index = day.year * 12 + day.month - 1 - months
-	year, month = divmod(index, 12)
-	month += 1
-	return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+def window_start(today: date, days: int) -> date:
+	"""The first day of a window of `days` days that ends today. Both ends count, as in ERPNext's report."""
+	return today - timedelta(days=days - 1)
 
 
-def item_usage(outflow: Outflow | None, lead_time_days: float, settings: UsageSettings) -> ItemUsage:
+def item_usage(
+	outflow: Outflow | None, lead_time_days: float, safety_stock: float, settings: UsageSettings
+) -> ItemUsage:
 	"""The usage of one item. `outflow` is None when nothing left the stock warehouse in the window.
 
-	The reorder quantity is `cover_months` of usage. The reorder level is the same, plus the usage during
-	the lead time when `add_lead_time_demand` is on.
+	ERPNext's Item `validate` refuses a row that has a level and no quantity, so a quantity of 0 above a level
+	is the level instead. It happens for an item with a safety stock and no usage.
 	"""
-	if outflow is None:
-		return ItemUsage(monthly_usage=0.0, reorder_level=0.0, reorder_qty=0.0, usage_from=None)
-	monthly_usage = outflow.quantity / settings.usage_months
-	reorder_qty = settings.cover_months * monthly_usage
-	reorder_level = reorder_qty
-	if settings.add_lead_time_demand:
-		reorder_level += monthly_usage * (lead_time_days or 0) / DAYS_IN_MONTH
+	daily_usage = outflow.quantity / settings.usage_days if outflow else 0.0
+	lead_time = (lead_time_days or 0) if settings.add_lead_time_demand else 0
+	reorder_level = daily_usage * (lead_time + settings.safety_days) + (safety_stock or 0)
+	reorder_qty = daily_usage * settings.cover_days
+	if reorder_qty <= 0 < reorder_level:
+		reorder_qty = reorder_level
 	return ItemUsage(
-		monthly_usage=round(monthly_usage, FLOAT_PRECISION),
+		daily_usage=round(daily_usage, FLOAT_PRECISION),
 		reorder_level=round(reorder_level, FLOAT_PRECISION),
 		reorder_qty=round(reorder_qty, FLOAT_PRECISION),
-		usage_from=outflow.first_date,
+		usage_from=outflow.first_date if outflow else None,
 	)

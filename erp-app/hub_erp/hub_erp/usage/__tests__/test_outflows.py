@@ -62,8 +62,9 @@ def add_stock_entry(database, name, entry_type, target=None):
 
 def settings(*types) -> UsageSettings:
 	return UsageSettings(
-		usage_months=6,
-		cover_months=6,
+		usage_days=180,
+		cover_days=30,
+		safety_days=0,
 		add_lead_time_demand=False,
 		stock_entry_types=types,
 		stock_warehouse=STOCK,

@@ -10,9 +10,9 @@ from hub_erp.usage.types.item_usage import ItemUsage
 from hub_erp.usage.types.stock_warehouse import StockWarehouse
 
 STOCK = StockWarehouse(name="Stock Room", company="Acme", lft=1, rgt=6)
-# The worked example: 60 over 6 months is 10 a month, so a level and a quantity of 60.
-USAGE = ItemUsage(monthly_usage=10, reorder_level=60, reorder_qty=60, usage_from=None)
-NO_USAGE = ItemUsage(monthly_usage=0, reorder_level=0, reorder_qty=0, usage_from=None)
+# 60 over 60 days is 1 a day. A level and a quantity of 60 are two months of it.
+USAGE = ItemUsage(daily_usage=1, reorder_level=60, reorder_qty=60, usage_from=None)
+NO_USAGE = ItemUsage(daily_usage=0, reorder_level=0, reorder_qty=0, usage_from=None)
 
 
 def row(name, parent, warehouse="Shelf A", group="Stock Room", kind="Purchase", level=0, qty=0, idx=1):

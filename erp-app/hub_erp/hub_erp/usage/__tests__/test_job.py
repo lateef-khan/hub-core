@@ -19,11 +19,20 @@ NOW = datetime(2026, 10, 19, 3, 0)
 STOCK = StockWarehouse(name="Stock", company="Acme", lft=1, rgt=6)
 
 
-def item(name, lead_time_days=0, monthly_usage=0, usage_from=None, is_purchase_item=1, end_of_life=None):
+def item(
+	name,
+	lead_time_days=0,
+	daily_usage=0,
+	usage_from=None,
+	is_purchase_item=1,
+	end_of_life=None,
+	safety_stock=0,
+):
 	return SimpleNamespace(
 		name=name,
 		lead_time_days=lead_time_days,
-		monthly_usage=monthly_usage,
+		safety_stock=safety_stock,
+		daily_usage=daily_usage,
 		usage_from=usage_from,
 		is_purchase_item=is_purchase_item,
 		end_of_life=end_of_life,
@@ -33,8 +42,9 @@ def item(name, lead_time_days=0, monthly_usage=0, usage_from=None, is_purchase_i
 @pytest.fixture
 def site():
 	settings = UsageSettings(
-		usage_months=6,
-		cover_months=6,
+		usage_days=60,
+		cover_days=30,
+		safety_days=30,
 		add_lead_time_demand=False,
 		stock_entry_types=("Material Issue",),
 		stock_warehouse=STOCK,
@@ -56,17 +66,17 @@ def written(site):
 	return {call.args[1]: call.args[2] for call in site.frappe.db.set_value.call_args_list}
 
 
-def test_the_window_is_the_usage_months_back_from_today(site):
+def test_the_window_is_the_usage_days_ending_today(site):
 	site.frappe.get_all.return_value = []
 	module.recompute_usage()
-	assert site.outflows.call_args.args[1:] == (date(2026, 4, 19), TODAY)
+	assert site.outflows.call_args.args[1:] == (date(2026, 8, 21), TODAY)
 
 
 def test_an_item_gets_its_usage_and_an_item_with_no_outflow_stays_at_zero(site):
 	site.frappe.get_all.return_value = [item("P1"), item("P2")]
 	assert module.recompute_usage() == 1
 	assert written(site) == {
-		"P1": {"monthly_usage": 10, "usage_from": date(2026, 5, 1), "usage_updated_on": NOW}
+		"P1": {"daily_usage": 1, "usage_from": date(2026, 5, 1), "usage_updated_on": NOW}
 	}
 	assert site.frappe.db.set_value.call_args.kwargs == {"update_modified": False}
 
@@ -77,9 +87,16 @@ def test_the_reorder_rows_get_the_usage_of_every_enabled_stock_item(site):
 	warehouse, usages, retiring = site.reorder.call_args.args
 	assert (warehouse, retiring) == (STOCK, set())
 	assert {name: (u.reorder_level, u.reorder_qty) for name, u in usages.items()} == {
-		"P1": (60, 60),
+		"P1": (30, 30),
 		"P2": (0, 0),
 	}
+
+
+def test_the_safety_stock_of_an_item_is_added_to_its_reorder_level(site):
+	site.frappe.get_all.return_value = [item("P1", safety_stock=10)]
+	module.recompute_usage()
+	usages = site.reorder.call_args.args[1]
+	assert (usages["P1"].reorder_level, usages["P1"].reorder_qty) == (40, 30)
 
 
 def test_in_the_erpnext_default_mode_the_usage_is_written_and_the_reorder_rows_are_left_alone(site):
@@ -88,7 +105,7 @@ def test_in_the_erpnext_default_mode_the_usage_is_written_and_the_reorder_rows_a
 	with mock.patch.object(module, "read_usage_settings", return_value=by_hand):
 		assert module.recompute_usage() == 1
 	assert written(site) == {
-		"P1": {"monthly_usage": 10, "usage_from": date(2026, 5, 1), "usage_updated_on": NOW}
+		"P1": {"daily_usage": 1, "usage_from": date(2026, 5, 1), "usage_updated_on": NOW}
 	}
 	site.reorder.assert_not_called()
 
@@ -100,19 +117,19 @@ def test_an_item_counts_once_when_both_the_item_and_its_reorder_row_changed(site
 
 
 def test_a_second_run_writes_nothing(site):
-	site.frappe.get_all.return_value = [item("P1", monthly_usage=10, usage_from="2026-05-01"), item("P2")]
+	site.frappe.get_all.return_value = [item("P1", daily_usage=1, usage_from="2026-05-01"), item("P2")]
 	assert module.recompute_usage() == 0
 	site.frappe.db.set_value.assert_not_called()
 
 
 def test_an_item_that_lost_its_outflow_goes_back_to_zero(site):
 	site.outflows.return_value = {}
-	site.frappe.get_all.return_value = [item("P1", monthly_usage=10, usage_from="2026-05-01")]
+	site.frappe.get_all.return_value = [item("P1", daily_usage=1, usage_from="2026-05-01")]
 	assert module.recompute_usage() == 1
-	assert written(site)["P1"] == {"monthly_usage": 0, "usage_from": None, "usage_updated_on": NOW}
+	assert written(site)["P1"] == {"daily_usage": 0, "usage_from": None, "usage_updated_on": NOW}
 
 
-NOT_SET = UsageSettings(6, 6, False, ("Material Issue",), None)
+NOT_SET = UsageSettings(60, 30, 30, False, ("Material Issue",), None)
 
 
 def test_with_no_stock_warehouse_the_job_writes_nothing_and_says_why(site):
@@ -151,9 +168,9 @@ def test_only_enabled_stock_items_are_read(site):
 def test_a_retiring_item_keeps_its_usage_but_its_reorder_row_is_deleted(site):
 	site.frappe.get_all.return_value = [item("P1", is_purchase_item=0), item("P2")]
 	module.recompute_usage()
-	# 60 over 6 months is 10 a month, written to the Item as for any other.
+	# 60 over 60 days is 1 a day, written to the Item as for any other.
 	assert written(site)["P1"] == {
-		"monthly_usage": 10,
+		"daily_usage": 1,
 		"usage_from": date(2026, 5, 1),
 		"usage_updated_on": NOW,
 	}
@@ -185,5 +202,5 @@ def test_in_the_erpnext_default_mode_a_retiring_item_keeps_its_usage_and_its_typ
 	by_hand = replace(site.settings, reorder_from_usage=False)
 	with mock.patch.object(module, "read_usage_settings", return_value=by_hand):
 		module.recompute_usage()
-	assert written(site)["P1"]["monthly_usage"] == 10
+	assert written(site)["P1"]["daily_usage"] == 1
 	site.reorder.assert_not_called()

@@ -8,7 +8,7 @@ from hub_erp.ordering.types.stock_levels import StockLevels
 
 
 def part(order_point=60, reorder_qty=60, min_qty=0, must_be_whole=False):
-	"""The worked example of the design: 60 used over 6 months is 10 a month, so a level and a quantity of 60."""
+	"""A level and a quantity of 60, such as 60 used over 60 days with 60 days of cover give."""
 	return OrderPart("P1", "Dyaco", "Shelf A", order_point, reorder_qty, min_qty, must_be_whole)
 
 
@@ -102,13 +102,28 @@ def test_a_part_that_is_not_due_is_not_raised_to_the_minimum():
 @pytest.mark.parametrize(("cover", "expected"), [(2.3, 3), (2.0, 2), (0.1 * 3, 1)])
 def test_a_unit_that_cannot_be_split_is_rounded_up_to_a_whole_one(cover, expected):
 	assert (
-		quantity_to_order(part(order_point=60, reorder_qty=cover, must_be_whole=True), StockLevels())
+		quantity_to_order(part(order_point=cover, reorder_qty=cover, must_be_whole=True), StockLevels())
 		== expected
 	)
 
 
 def test_a_unit_that_can_be_split_keeps_its_fraction():
-	assert quantity_to_order(part(reorder_qty=2.3), StockLevels()) == 2.3
+	assert quantity_to_order(part(order_point=2.3, reorder_qty=2.3), StockLevels()) == 2.3
+
+
+def test_a_level_above_the_quantity_orders_back_up_to_the_level():
+	"""The design report's example: level 50, quantity 20, projected 5. ERPNext's own reorder orders
+	max(20, 50 - 5) = 45; ordering only the row quantity would leave the part below its level."""
+	assert quantity_to_order(part(order_point=50, reorder_qty=20), StockLevels(actual=5)) == 45
+
+
+def test_a_level_above_the_quantity_still_adds_an_uncovered_backorder_to_the_quantity():
+	"""Projected -10: the quantity and the backorder make 20 + 10 = 30, and the way back to the level is 50 + 10 = 60."""
+	assert quantity_to_order(part(order_point=50, reorder_qty=20), StockLevels(reserved=10)) == 60
+
+
+def test_a_quantity_above_the_level_is_ordered_in_full():
+	assert quantity_to_order(part(order_point=20, reorder_qty=50), StockLevels(actual=5)) == 50
 
 
 def test_a_row_typed_by_hand_is_ordered_like_a_computed_one():

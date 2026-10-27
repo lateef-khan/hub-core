@@ -47,3 +47,18 @@ def test_the_po_email_mark_is_one_select_on_contact_after_its_email(site):
 		"\nTo\nCC",
 		"email_id",
 	)
+
+
+def test_the_fields_of_the_month_settings_are_deleted_where_a_site_still_has_them(site):
+	site.frappe.db.exists.side_effect = lambda doctype, name: name != "Buying Settings-cover_months"
+	module.apply_custom_fields()
+	deleted = [call.args[1] for call in site.frappe.delete_doc.call_args_list]
+	assert deleted == ["Buying Settings-usage_months", "Item-monthly_usage"]
+
+
+def test_the_usage_settings_are_in_days_and_the_item_shows_a_daily_usage(site):
+	module.apply_custom_fields()
+	buying = site.create.call_args.args[0][module.BUYING_SETTINGS]
+	item = site.create.call_args.args[0][module.ITEM]
+	assert {"usage_days", "cover_days", "safety_days"} <= {field["fieldname"] for field in buying}
+	assert "daily_usage" in {field["fieldname"] for field in item}

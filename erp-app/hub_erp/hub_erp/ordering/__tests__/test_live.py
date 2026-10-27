@@ -68,6 +68,37 @@ def indented(code):
 	return frappe.db.get_value("Bin", {"item_code": code, "warehouse": SHELF}, "indented_qty")
 
 
+def receive(code, quantity):
+	frappe.get_doc(
+		{
+			"doctype": "Stock Entry",
+			"stock_entry_type": "Material Receipt",
+			"company": COMPANY,
+			"items": [{"item_code": code, "qty": quantity, "basic_rate": 1, "t_warehouse": SHELF}],
+		}
+	).insert().submit()
+
+
+CALLS = []
+
+
+def leave_out_the_first_part(parts):
+	"""A company's rule, listed under the hook `hub_erp_order_exclusions` by the tests below."""
+	CALLS.append([part.item_code for part in parts])
+	return ["OL-P1"]
+
+
+def with_company_rule(*paths):
+	real = frappe.get_hooks
+	return mock.patch.object(
+		frappe,
+		"get_hooks",
+		side_effect=lambda hook=None, *args, **kwargs: (
+			list(paths) if hook == "hub_erp_order_exclusions" else real(hook, *args, **kwargs)
+		),
+	)
+
+
 def quantities(order):
 	return [(row.item_code, row.qty) for row in frappe.get_doc("Purchase Order", order).items]
 
@@ -158,3 +189,23 @@ class TestOrderingLive(IntegrationTestCase):
 		self.assertEqual(quantities(draft.name), [("OL-P1", 90)])
 		self.assertEqual(frappe.db.count("Material Request"), requests_before)
 		frappe.get_doc("Purchase Order", draft.name).submit()
+
+	def test_a_level_above_the_quantity_orders_back_up_to_the_level_like_erpnexts_own_reorder(self):
+		"""The design report's example: level 50, quantity 20, 5 in stock. ERPNext orders max(20, 50 - 5) = 45."""
+		make_item("OL-P1", level=50, quantity=20)
+		receive("OL-P1", 5)
+		(order,) = self.run_job().purchase_orders
+		self.assertEqual(quantities(order), [("OL-P1", 45)])
+
+	def test_a_company_rule_is_called_once_with_the_due_parts_and_the_part_it_names_is_left_out(self):
+		make_item("OL-P1")
+		make_item("OL-P2")
+		make_item("OL-P3")
+		receive("OL-P3", 60)
+		CALLS.clear()
+		with with_company_rule("hub_erp.ordering.__tests__.test_live.leave_out_the_first_part"):
+			(order,) = self.run_job().purchase_orders
+		# P3 is not due (60 in stock), so the rule never sees it.
+		self.assertEqual(CALLS, [["OL-P1", "OL-P2"]])
+		self.assertEqual(quantities(order), [("OL-P2", 60)])
+		self.assertEqual(indented("OL-P1"), None)
