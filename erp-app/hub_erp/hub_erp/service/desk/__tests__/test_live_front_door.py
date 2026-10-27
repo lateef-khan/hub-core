@@ -24,9 +24,9 @@ except ImportError:
 if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
+from frappe.apps import get_default_path
 from frappe.desk.doctype.number_card.number_card import get_result
 from frappe.desk.notifications import get_open_count
-from frappe.apps import get_default_path
 from frappe.tests import IntegrationTestCase
 from frappe.tests.test_api import FrappeAPITestCase
 from frappe.utils.global_search import search, sync_global_search
