@@ -1,7 +1,7 @@
 <!-- License: MIT -->
 <!-- "History": what happened to the customer's units and cases, by day, newest first. -->
 <template>
-	<section class="flex flex-col gap-3 rounded-xl border border-outline-gray-2 bg-surface-white p-4">
+	<section class="flex flex-col gap-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
 		<h2 class="text-base font-medium text-ink-gray-9">{{ __("History") }}</h2>
 		<p v-if="!days.length" class="text-sm text-ink-gray-5">{{ __("Nothing has happened yet.") }}</p>
 		<div v-for="day in days" :key="day.day" :data-day="day.day">

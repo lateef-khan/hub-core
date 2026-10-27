@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-function load() {
+function load({ frappe } = {}) {
 	const service = { show_coverage: vi.fn(), show_glance: vi.fn() };
-	const loaded = runDeskScript("issue.js", { globals: { hub_erp: { service } } });
+	const loaded = runDeskScript("issue.js", { globals: { hub_erp: { service } }, frappe });
 	return { ...loaded, service, handlers: loaded.form_handlers.Issue };
 }
 
@@ -13,6 +13,7 @@ function form(doc, { is_new = false } = {}) {
 		is_new: () => is_new,
 		set_query: vi.fn(),
 		add_custom_button: vi.fn(),
+		set_value: vi.fn(),
 	};
 }
 
@@ -45,6 +46,17 @@ describe("the Serial No picker", () => {
 		const frm = form({ customer: null });
 		handlers.setup(frm);
 		expect(filtersOf(frm)).toEqual({});
+	});
+});
+
+describe("a case made from a unit", () => {
+	it("takes the unit's owner as its customer", async () => {
+		const get_value = vi.fn().mockResolvedValue({ message: { customer: "Jane Alvarez" } });
+		const { handlers } = load({ frappe: { db: { get_value } } });
+		const frm = form({ serial_no: "T85-JA-0001", customer: null }, { is_new: true });
+		await handlers.onload(frm);
+		expect(get_value).toHaveBeenCalledWith("Serial No", "T85-JA-0001", "customer");
+		expect(frm.set_value).toHaveBeenCalledWith("customer", "Jane Alvarez");
 	});
 });
 

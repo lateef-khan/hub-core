@@ -5,7 +5,7 @@ keeps, or an empty text when the pad is empty. -->
 	<div>
 		<canvas
 			ref="canvas"
-			class="h-40 w-full touch-none rounded-lg border border-outline-gray-2 bg-surface-white"
+			class="h-40 w-full touch-none rounded-lg border border-outline-gray-2 bg-surface-base"
 			role="img"
 			:aria-label="__('Signature pad')"
 			@pointerdown="begin"

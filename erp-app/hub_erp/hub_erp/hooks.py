@@ -32,7 +32,8 @@ required_apps = ["erpnext", "payments", "webshop"]
 # The "Login with email link" email carries `/signin?key=...`, not Frappe's own `/api/method/...` address
 # (front_door/sign_in_link.py, and the email template in templates/emails/). The redirect sends the visitor,
 # key and all, to Frappe's `login_via_key`, so Frappe checks the key and does the redirect after sign-in.
-# The old address works as before. A 302, so no browser keeps it.
+# The old address works as before. A 302, so no browser keeps it. Frappe's `login_via_key` is overridden below,
+# so a person whose role has a home page lands there after the link, as after a password.
 jinja = {"methods": ["hub_erp.front_door.sign_in_link.short_sign_in_link"]}
 website_redirects = [
 	{
@@ -143,7 +144,10 @@ doc_events = {
 		"on_trash": ["hub_erp.service.rma.events.forget", "hub_erp.service.billing.on_sent_out_gone"],
 	},
 	"Stock Ledger Entry": {"on_submit": "hub_erp.service.stock.restamp_moved_serials"},
-	"Issue": {"validate": "hub_erp.service.claims.check_conversation_url"},
+	"Issue": {
+		"before_validate": "hub_erp.service.claims.fill_customer_from_unit",
+		"validate": "hub_erp.service.claims.check_conversation_url",
+	},
 	"Warranty Claim": {
 		"before_validate": "hub_erp.service.claims.fill_coverage",
 		"validate": [
@@ -156,6 +160,7 @@ doc_events = {
 			"hub_erp.service.claims.resolve_issue_of",
 		],
 		"on_trash": "hub_erp.service.rma.events.forget",
+		"after_insert": "hub_erp.service.agent_access.workflows.start_accepted",
 	},
 	# ERPNext's own visit closes a claim with no hooks; this resolves its Issue afterwards (service/claims.py).
 	"Maintenance Visit": {"on_submit": "hub_erp.service.claims.on_maintenance_visit_submit"},
@@ -164,6 +169,7 @@ doc_events = {
 		"on_cancel": "hub_erp.service.installation.on_installation_note_cancel",
 	},
 	"Task": {
+		"after_insert": "hub_erp.service.agent_access.workflows.start_accepted",
 		"validate": "hub_erp.service.visits.require_completion_status",
 		"on_update": "hub_erp.service.visits.on_task_update",
 	},
@@ -373,6 +379,7 @@ override_whitelisted_methods = {
 	"webshop.webshop.shopping_cart.cart.place_order": "hub_erp.shop.guest.checkout.place_order",
 	"webshop.webshop.api.get_product_filter_data": "hub_erp.shop.search.get_product_filter_data",
 	"webshop.templates.pages.product_search.search": "hub_erp.shop.search.search",
+	"frappe.www.login.login_via_key": "hub_erp.front_door.sign_in_link.login_via_key",
 }
 
 # The shop (shop/) is Webshop made ready to sell parts. The `after_install` and `after_migrate` hooks above apply its

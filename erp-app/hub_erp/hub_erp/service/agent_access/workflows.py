@@ -1,11 +1,15 @@
 # License: MIT
 """The review Workflows of Warranty Claim and Task: where an agent's draft waits for a person.
 
-A record that cannot be submitted has no Submit for the agent to be refused, so it gets a Workflow. Every new
-record starts in "Proposed", and only a person's role can move it out (Frappe checks the transition's role on
+A record that cannot be submitted has no Submit for the agent to be refused, so it gets a Workflow. Frappe puts
+every new record in "Proposed", and only a person's role can move it out (Frappe checks the transition's role on
 every save and on `apply_workflow`). The agent has none of those roles, so it can never accept a record, its
-own or anyone's. Transitions allow self approval, so a person who made a record can accept it: the gate is the
-role, not who typed it.
+own or anyone's. Transitions allow self approval, so a person can accept any draft: the gate is the role, not who
+typed it.
+
+A record a person makes is accepted as it is made (`start_accepted`, the `after_insert` hook): only the agent's
+drafts wait in "Proposed" for a person. Frappe refuses a new record in any state but the first, so the hook moves
+it right after the insert, as the first save of the Workflow does for the records that were there before.
 
 ERPNext's own `status` fields are not touched: a state sets no `status`, and each state names only the roles
 that edit in it (Workflow "Only Allow Edit For", which the edit guard enforces for the agent). The Workflow does
@@ -20,6 +24,7 @@ from dataclasses import dataclass
 
 import frappe
 
+from hub_erp.service.agent_access.rights import ROLE as AGENT_ROLE
 from hub_erp.shared.ensure_document import ensure_document
 
 PROPOSED = "Proposed"
@@ -42,6 +47,23 @@ WORKFLOWS = (
 )
 
 
+ACCEPTED_STATE = {spec.document_type: spec.accepted_state for spec in WORKFLOWS}
+
+
+def workflow_name(document_type: str) -> str:
+	return f"{document_type} Review"
+
+
+def start_accepted(doc, method=None) -> None:
+	"""The `after_insert` hook of Warranty Claim and Task: a record a person made leaves "Proposed" at once. The agent's
+	stays. A company that replaced the Workflow with its own keeps its own first state."""
+	if AGENT_ROLE in frappe.get_roles() or doc.get(STATE_FIELD) != PROPOSED:
+		return
+	if doc.meta.get_workflow() != workflow_name(doc.doctype):
+		return
+	doc.db_set(STATE_FIELD, ACCEPTED_STATE[doc.doctype], update_modified=False)
+
+
 def apply_workflows() -> list[str]:
 	"""Makes each Workflow that its DocType lacks. Returns the DocTypes it made one for."""
 	made = []
@@ -62,7 +84,7 @@ def make_workflow(spec: ReviewWorkflow) -> None:
 	frappe.get_doc(
 		{
 			"doctype": "Workflow",
-			"workflow_name": f"{spec.document_type} Review",
+			"workflow_name": workflow_name(spec.document_type),
 			"document_type": spec.document_type,
 			"is_active": 1,
 			"workflow_state_field": STATE_FIELD,

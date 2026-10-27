@@ -200,19 +200,27 @@ class TestAgentAccessLive(IntegrationTestCase):
 					doc.save()
 			assert state_of(doc) == "Proposed", doc.doctype
 
-	def test_a_person_accepts_the_agents_draft_and_the_one_they_made_themselves(self):
+	def test_a_claim_and_a_task_a_person_makes_start_accepted(self):
+		with as_user(PERSON):
+			own_claim = claim().insert()
+			own_task = frappe.get_doc({"doctype": "Task", "subject": "Look at the belt"}).insert()
+		assert (own_claim.workflow_state, own_task.workflow_state) == ("Open", "Scheduled")
+		assert state_of(own_claim) == "Open" and state_of(own_task) == "Scheduled"
+
+	def test_a_person_accepts_the_agents_draft(self):
 		with as_user(USER):
 			drafted = claim().insert()
 		with as_user(PERSON):
-			own = claim().insert()
-			assert apply_workflow(own, "Approve").workflow_state == "Open"
 			assert apply_workflow(drafted, "Approve").workflow_state == "Open"
-		assert state_of(own) == "Open" and state_of(drafted) == "Open"
+		assert state_of(drafted) == "Open"
 
-	def test_a_task_a_person_made_is_accepted_by_the_same_person(self):
+	def test_a_person_accepts_a_draft_they_made_themselves(self):
+		# A person's own record waits only when it was made before its Workflow's hook, or put back in Proposed.
 		with as_user(PERSON):
 			own = frappe.get_doc({"doctype": "Task", "subject": "Look at the belt"}).insert()
-			assert apply_workflow(own, "Approve").workflow_state == "Scheduled"
+		frappe.db.set_value("Task", own.name, "workflow_state", "Proposed")
+		with as_user(PERSON):
+			assert apply_workflow(frappe.get_doc("Task", own.name), "Approve").workflow_state == "Scheduled"
 
 	def test_the_workflows_let_people_accept_their_own_and_leave_the_status_to_the_title(self):
 		for document_type in ("Warranty Claim", "Task"):
@@ -228,6 +236,9 @@ class TestAgentAccessLive(IntegrationTestCase):
 		frappe.clear_cache()
 		with as_user(PERSON):
 			own = claim().insert()
+		frappe.db.set_value("Warranty Claim", own.name, "workflow_state", "Proposed")
+		with as_user(PERSON):
+			own = frappe.get_doc("Warranty Claim", own.name)
 			with self.assertRaises(frappe.ValidationError):
 				apply_workflow(own, "Approve")  # the old behaviour: the maker is refused
 		patch.execute()
@@ -327,5 +338,6 @@ class TestExistingRecordsLive(IntegrationTestCase):
 		assert not frappe.db.get_value("Warranty Claim", old.name, "workflow_state")
 		assert workflows.apply_workflows() == ["Warranty Claim"]
 		assert state_of(old) == "Open"
-		new = claim().insert()
+		with as_user(USER):
+			new = claim().insert()
 		assert state_of(new) == "Proposed"

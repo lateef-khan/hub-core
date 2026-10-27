@@ -29,7 +29,7 @@ copies it from a files-only image at build time.
 | `front_door/person_id.py` | Gives every user a UUID Person id in their `frappe` Social Logins row (`doc_events`, User `before_validate`) |
 | `front_door/setup.py` | `apply`: the roles, a UUID for each user that lacks one, the issuer, `host_name`; with `hub_url`, the OAuth Client and the site config keys `hub_url` and `desk_url`; with `open_webui_url` or `desk_program_url`, the OAuth Client of Open WebUI or of the desk program |
 | `front_door/email.py` | `apply_email`: the one outgoing Email Account and email-link sign-in |
-| `front_door/sign_in_link.py` | The email-link email carries `<site>/signin?key=...`. `templates/emails/login_with_email_link.html` and a `website_redirects` rule in `hooks.py` send `/signin` to Frappe's `login_via_key` |
+| `front_door/sign_in_link.py` | The email-link email carries `<site>/signin?key=...`. `templates/emails/login_with_email_link.html` and a `website_redirects` rule in `hooks.py` send `/signin` to Frappe's `login_via_key`. `login_via_key` (an `override_whitelisted_methods` hook) lets Frappe sign the person in, then sends a desk user whose role has a home page to it, as the password sign-in does |
 | `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
@@ -45,7 +45,7 @@ copies it from a files-only image at build time.
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's monthly usage from the Stock Ledger, and, in the reorder mode "Monthly usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
-| `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, eight shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
+| `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, eight shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
@@ -163,10 +163,11 @@ Frappe's own hooks follow Frappe's rules:
 - **Templates: the last installed app wins.** This app's `templates/emails/login_with_email_link.html`
   replaces Frappe's. A company app that ships the same path replaces this app's. After a Frappe
   upgrade, compare it with Frappe's.
-- **`override_whitelisted_methods` has one winner,** the app that loads last. This app owns two
-  methods: `frappe.apps.get_apps` (`app_drawer.app_brands.get_branded_apps`) and
-  `erpnext_s3_integration.api.get_file` (`s3.private_files.get_file`). The company app must not
-  override either. One that does replaces this app's function, so its own must call this app's
+- **`override_whitelisted_methods` has one winner,** the app that loads last. This app owns these
+  methods: `frappe.apps.get_apps` (`app_drawer.app_brands.get_branded_apps`),
+  `erpnext_s3_integration.api.get_file` (`s3.private_files.get_file`) and
+  `frappe.www.login.login_via_key` (`front_door.sign_in_link.login_via_key`). The company app must not
+  override any of them. One that does replaces this app's function, so its own must call this app's
   function itself. To add a tile to the drawer, use `hub_erp_external_apps` instead.
 
 ## Site defaults
@@ -1529,8 +1530,8 @@ gives the role its rights on it.
 | DocType | Rights of `Hub Agent` | A person's final say |
 | --- | --- | --- |
 | Issue | Read, Create, Write | None needed: it is the contact log |
-| Warranty Claim | Read, Create, Write | The Workflow: "Proposed" to "Open" |
-| Task (a visit) | Read, Create, Write | The Workflow: "Proposed" to "Scheduled" |
+| Warranty Claim | Read, Create, Write | The Workflow: "Proposed" to "Open" (a person's own claim starts Open) |
+| Task (a visit) | Read, Create, Write | The Workflow: "Proposed" to "Scheduled" (a person's own Task starts Scheduled) |
 | Warranty Coverage, RMA | Read, Create, Write | Submit |
 | Quotation, Sales Order, Material Request, Purchase Order, Stock Entry, Delivery Note, Sales Invoice, Purchase Receipt | Read, Create, Write | Submit |
 | Item, Serial No, Customer, Supplier, Address, Contact, prices, accounts, warehouses, and the Support, Stock, Selling and Buying Settings | Read | The agent changes none |
@@ -1548,10 +1549,14 @@ The agent has no API key. Someone who may use it makes one in the user's form (*
 **Review Workflows.** A record that cannot be submitted has no Submit to refuse, so Warranty Claim and Task get
 a Workflow ("Warranty Claim Review", "Task Review"):
 
-- Every new record starts in **Proposed**. Only a person's role moves it on: Maintenance User or Support
+- The agent's new record starts in **Proposed**. Only a person's role moves it on: Maintenance User or Support
   Team for a claim (to **Open**), Projects User for a Task (to **Scheduled**). The agent has none of them.
-- The transitions have **Allow Self Approval** on, so a person who made a record accepts it with the Approve
-  button. The gate is the role, not who typed the record: the agent has none of those roles, so it can never
+- A record a person makes starts accepted, Open or Scheduled: only the agent's drafts wait for review. Frappe
+  puts every new record in the first state and refuses any other, so the `after_insert` hook
+  (`workflows.start_accepted`) moves it right after the insert. A user with the role `Hub Agent` counts as the
+  agent. A Workflow a company made in place of this app's keeps its own first state.
+- The transitions have **Allow Self Approval** on, so a person accepts a draft with the Approve
+  button, also one that waits under their own name. The gate is the role, not who typed the record: the agent has none of those roles, so it can never
   accept a draft, its own or any other. A company that wants two people on every claim unticks Allow Self
   Approval in the Workflow. (A site made before this had it off: the patch
   `hub_erp.service.patches.let_people_accept_their_own_review` turns it on once, in the two Workflows this app
@@ -2231,8 +2236,8 @@ Desk (Chatwoot) stays where the conversation is.
   together with the Warranty Starts On default (while nobody has saved that one). A site that already had the service side gets the
   switch once on its next migrate, from the patch `hub_erp.service.patches.turn_on_sla_tracking` (`patches.txt`). After that the
   switch stays as the user leaves it. A Service Level Agreement is data a company makes: ERPNext lets one apply to Issue and to Warranty Claim.
-- **The AI agent** opens the claim as a draft like any other record: it starts in the review Workflow state **Proposed**, and a person
-  moves it on (see "Agent access"). Its parts rows go with it.
+- **The AI agent** opens the claim as a draft: it starts in the review Workflow state **Proposed**, and a person
+  moves it on (see "Agent access"). A claim a person makes starts Open. Its parts rows go with it.
 - A Warranty Claim is not submittable in ERPNext, and still is not. Its `status` is ERPNext's own.
 
 ## Service: installed base
@@ -2541,7 +2546,10 @@ changes nothing.
 to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), eight shortcuts
 (Find a customer, Customer 360, New case, Warranty claims, Visit calendar, Installed base, Plans to finish, RMAs) and two quick lists (My open cases, My
 visits: the ones assigned to the signed-in user). The roles `Support Team` and `Maintenance User` see it, and it is the
-Home Page of the role `Support Team`, so a person with that role lands on it after sign-in. **Plans to finish** shows how many draft Warranty
+Home Page of the role `Support Team`, so a person with that role lands on it after sign-in, with a password or with
+the email link (Frappe sends the link's sign-in to the first app's home; `front_door/sign_in_link.py` sends a desk user
+whose role has a home page there instead). Opening `/login` when already signed in still goes to the first app's home.
+**Plans to finish** shows how many draft Warranty
 Coverages have no unit (a plan sold with no unit, or with more than one; see "Drafts" under "Service: warranty coverage")
 and opens that list, so a person adds the unit and submits each one. A site that made the Workspace before it came gets
 the shortcut, after Installed base, on its next migrate (`patches/add_plans_to_finish_shortcut.py`). It is the Workspace of Quality
@@ -2554,6 +2562,18 @@ and Issue and Task are rows beside Warranty Claim (see "Where the screens are").
 Warranty Claim, Task and Serial No to four different roles, and a user with only some of them is refused when they make a
 claim. The Workspace, its cards and the profile are made once (the site default `hub_erp_service_desk_made`), so a company
 that edits or deletes them is not put back. Roles are the company's (ADR 0011).
+
+**What Support Team lacks in ERPNext** (`service/desk/rights.py`). The role gets **read** on Support Settings, because ERPNext's Issue form
+reads two of its fields as it opens and only System Manager may read it, so every Issue showed "No permission for Support Settings". It
+gets **read, write and create** on Serial No, because ERPNext lets only Stock Manager and Item Manager make one, so the person who takes the
+call could not register the customer's unit. Each is a Custom DocPerm row, made once (the site default `hub_erp_support_team_rights_made`),
+so a company that takes a right away in Role Permissions Manager keeps it taken away. As with the agent's rows, Serial No and Support
+Settings then follow their Custom DocPerm rows, not the standard rows an ERPNext update brings.
+
+**A new Issue opens in its full form** (`service/desk/issue_form.py`). ERPNext marks Issue "Quick Entry", and Desk's quick entry asks only
+for the Subject, so a case made from a unit or from Customer 360 hid its customer and unit. Quick Entry is turned off with a Property
+Setter, as Customize Form does it. A site with its own Property Setter for it is left alone. It is done once (the site default
+`hub_erp_issue_full_form_made`), so a company that turns Quick Entry on again in Customize Form keeps it on.
 
 **Connections.** Customer and Serial No get a "Service" group, as Customize Form's Connections tab would add it: on a
 Customer, its Serial Nos, RMAs, Tasks and Warranty Coverages; on a Serial No, its Issues, Warranty Claims, Tasks, Warranty
@@ -2597,10 +2617,13 @@ tells the truth. No ERPNext field is hidden or changed.
   | `units` | Each Serial No of the customer: `serial_no`, `item_code`, `item_name`, `installed_at`, `installation_date`, `parts_covered`, `labor_covered` (0 or 1), `parts_covered_until`, `labor_covered_until` (ISO date or none). The coverage is `coverage.resolve_many`, the rule every screen asks, for all units at once |
   | `issues` | The open Issues (up to 20), then the latest 5 finished ones. `open` says which. `name`, `subject`, `status`, `serial_no`, `opening_date`, `modified` |
   | `claims`, `rmas`, `visits` | The customer's open Warranty Claims, RMAs and visit Tasks (up to 20 each; a visit is a Task that serves a claim) |
-  | `hidden` | The DocTypes the caller may not read. Each is read with the caller's own rights (`frappe.get_list`, `has_permission`), so a part they may not read is empty and named here, and a screen can say so rather than show a false zero. Support Team alone cannot read Customer or Serial No in ERPNext, so it sees less; give the people at the case screen Stock User too |
+  | `hidden` | The DocTypes the caller may not read. Each is read with the caller's own rights (`frappe.get_list`, `has_permission`), so a part they may not read is empty and named here, and a screen can say so rather than show a false zero. Support Team alone cannot read Customer in ERPNext (this app gives it Serial No, see "What Support Team lacks in ERPNext"), so it sees less; give the people at the case screen Stock User too |
 
 - **Serial No picker.** The Issue's Serial No offers only the units whose `customer` is the Issue's customer (`Serial No.customer`, which the
   delivery and `coverage.restamp` keep). With no customer yet, it offers every unit.
+- **A case on a unit is its owner's.** An Issue that names a unit and no customer takes the unit's owner: the form fills it as soon as the
+  unit is there (`issue.js`, also for "Issue +" on a Serial No), and the server on save (`claims.fill_customer_from_unit`, `before_validate`).
+  A unit with no owner leaves the customer empty.
 - **Conversation.** The Issue's custom field `conversation_url` (Data, URL) holds the link to the chat or call the case came from. The AI
   agent fills it when it opens the Issue. The form shows an **Open chat** button for it (a web address only; it opens in a new tab).
   The Issue's `validate` hook (`claims.check_conversation_url`) refuses a value that is not an http or https web address, such as
@@ -2615,8 +2638,8 @@ tells the truth. No ERPNext field is hidden or changed.
   form, and when an RMA is cancelled. A Draft RMA is not open work, so deleting one leaves nothing to resolve. ERPNext's own **Maintenance Visit** writes the claim with no hooks, so its submit (`claims.on_maintenance_visit_submit`) asks
   the same question for each claim it serves. An Issue that is already Resolved or Closed stays, and a Closed claim that is saved again without a new status does not resolve an Issue
   that someone reopened. The Issue is saved with the system's rights: the technician who completes a visit may not edit Issues.
-- **A person accepts their own claim or visit.** The review Workflows of Warranty Claim and Task allow self approval (see "Agent access"), so the
-  Approve button works for the person who made the record. The agent has none of the roles that approve, so its drafts stay for a person.
+- **A person's own claim or visit starts accepted.** A Warranty Claim a person makes starts Open, and a visit Task starts Scheduled, so there
+  is no Approve step for one's own work (see "Agent access"). The agent has none of the roles that approve, so its drafts stay Proposed for a person.
 - **The title is the real status.** The Workflows do not override the status, so a Warranty Claim reads Open, Work In Progress, Closed or Cancelled, and a
   Task keeps ERPNext's own words. A draft that still waits reads **Proposed** (state Proposed, status Open), in the list and on the form. A claim that a
   visit closed before anyone accepted it reads Closed, not Proposed.
@@ -2725,7 +2748,7 @@ the Customer form (**View > Customer 360**). A link may also say `?customer=<Cus
   customer's latest case that has one; http and https only) and **New case** (a new Issue for the customer).
 - **Right now**: the counts of the open cases, the visits booked, the draft RMAs and the open Sales Orders, and a list of those orders.
   **Machines**: each unit with one coverage chip (Covered, Partly covered, Out of warranty, Not covered, with the dates in its tooltip), chips for the
-  open case, claim and RMA that name it, and one next step: **Make claim** for a unit with an open case and no claim, **Start RMA** for a unit with no
+  open case, claim and RMA that name it, **New case on this serial** (a new Issue with the customer and that unit), and one next step: **Make claim** for a unit with an open case and no claim, **Start RMA** for a unit with no
   open work. **History**: the Service History of the customer's units (`service/history.py`, so every source a company app adds shows too), their
   cases that name no unit, and their RMAs with no line for one of those units (an RMA with one is in that unit's history), by day, newest first (the latest 40 events of the first 25 units).
 - **Steps open a draft; the page saves nothing.** Make claim is `claims.make_warranty_claim` and Start RMA is `rma.actions.make_rma`, the calls of the

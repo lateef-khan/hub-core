@@ -16,6 +16,8 @@
   A claim that its parts closed opens again when a cancelled shipment leaves a part unshipped; its Resolved Issue is
   open again with it (`reopen_issue`).
 - An Issue's Conversation (`conversation_url`) is an http or https web address (`check_conversation_url`).
+- An Issue that names a unit and no customer is the unit's owner's (`fill_customer_from_unit`), so a case made from a
+  unit ("Issue +" on a Serial No) is not left without its customer.
 """
 
 from urllib.parse import urlsplit
@@ -85,6 +87,16 @@ def check_parts(doc, method=None) -> None:
 	for row in doc.get("parts"):
 		if not row.qty or row.qty <= 0:
 			frappe.throw(_("Row {0}: Qty of {1} must be more than 0.").format(row.idx, row.item_code))
+
+
+def fill_customer_from_unit(doc, method=None) -> None:
+	"""The `before_validate` hook of Issue: an Issue with a unit and no customer takes the unit's owner
+	(`Serial No.customer`, which the delivery and `coverage.restamp` keep). A unit with no owner leaves it empty."""
+	if doc.get("customer") or not doc.get("serial_no"):
+		return
+	customer = frappe.db.get_value("Serial No", doc.serial_no, "customer")
+	if customer:
+		doc.customer = customer
 
 
 def check_conversation_url(doc, method=None) -> None:

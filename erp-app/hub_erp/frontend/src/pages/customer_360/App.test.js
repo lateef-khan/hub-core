@@ -126,6 +126,14 @@ describe("the page", () => {
 		expect(wrapper.get('[data-machine="TT8-JA-0003"]').text()).toContain("Start RMA");
 	});
 
+	it("starts a case on one machine, with the customer and that serial", async () => {
+		const host = desk();
+		const wrapper = await show(host);
+
+		await button(wrapper.get('[data-machine="F85-JA-0001"]'), "New case on this serial").trigger("click");
+		expect(host.newCase).toHaveBeenCalledWith("Jane Alvarez", "F85-JA-0001");
+	});
+
 	it("opens the draft that Make claim asks for, and nothing is saved", async () => {
 		const host = desk();
 		const wrapper = await show(host);
