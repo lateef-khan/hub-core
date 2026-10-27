@@ -238,6 +238,7 @@ pub struct FakeVoice {
     referred: Mutex<Vec<(String, String)>>,
     connection: Mutex<Option<Connection>>,
     pub attach_fails: Mutex<bool>,
+    pub attach_panics: Mutex<bool>,
 }
 
 impl FakeVoice {
@@ -273,6 +274,7 @@ impl VoiceProvider for FakeVoice {
     }
 
     async fn attach(&self, _call_id: &str) -> Result<Connection, SipError> {
+        assert!(!*self.attach_panics.lock().unwrap(), "the socket panicked");
         if *self.attach_fails.lock().unwrap() {
             return Err(SipError::Api {
                 status: 500,

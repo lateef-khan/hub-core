@@ -3,6 +3,7 @@
 
 pub mod chat_sweep;
 pub mod cli;
+pub mod crypto_provider;
 pub mod health_command;
 pub mod hub;
 pub mod serve;

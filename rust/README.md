@@ -64,7 +64,7 @@ Jobs, all run by the host:
   new copy starts only after the old one has ended, so the call log never runs twice. A job that has
   run for 10 minutes starts its waits again from 1 second.
 - A panic in a request is a `500` for that request; a panic in one answer or one phone call ends only
-  that one.
+  that one, and a phone call that panics is hung up.
 - `/health` always answers 200 while the program runs, so one feature that is off does not make the
   container unhealthy. The body says what each feature and each job is doing and `status` is `ok` or
   `degraded`.

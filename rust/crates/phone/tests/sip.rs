@@ -271,6 +271,17 @@ async fn a_call_whose_socket_cannot_be_opened_is_hung_up() {
     assert_eq!(hung_up, ["call_1"]);
 }
 
+#[tokio::test]
+async fn a_call_that_panics_is_hung_up() {
+    let world = World::start().await;
+    *world.sessions.attach_panics.lock().unwrap() = true;
+
+    world.deliver("msg_1", &incoming("call_1")).await;
+
+    let hung_up = until(|| Some(world.sessions.hung_up()).filter(|h| !h.is_empty())).await;
+    assert_eq!(hung_up, ["call_1"]);
+}
+
 // The control calls of the live API against a stand-in server.
 async fn control() -> (MockServer, sip::OpenAiVoice) {
     let server = MockServer::start().await;
