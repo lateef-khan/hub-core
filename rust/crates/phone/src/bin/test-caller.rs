@@ -52,6 +52,8 @@ fn one() -> usize {
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    // The same engine as the hub program, which links a second one and so needs a default named.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     tracing_subscriber::fmt()
         .with_target(false)
         .with_ansi(false)

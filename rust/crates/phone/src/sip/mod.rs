@@ -65,8 +65,18 @@ async fn receive<A: Assistant>(
         // On the tracker, so a stop waits for the call to end.
         app.options.tracker.clone().spawn(async move {
             let call_id = incoming.call_id.clone();
-            if let Err(error) = app.run_sip_call(incoming).await {
-                tracing::error!(call_id, %error, "the call could not be served");
+            // A panic ends only its task. The caller would stay on a live line with a voice and
+            // no program behind it, so the call is hung up.
+            match tokio::spawn(app.clone().run_sip_call(incoming)).await {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => {
+                    tracing::error!(call_id, %error, "the call could not be served");
+                }
+                Err(failure) if failure.is_panic() => {
+                    tracing::error!(call_id, "the call panicked and is hung up");
+                    let _ = app.voice.hang_up(&call_id).await;
+                }
+                Err(_) => {}
             }
         });
     }
