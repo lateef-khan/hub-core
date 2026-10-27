@@ -26,6 +26,7 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_first_name_usernames  True: a new user's username is their first name (usernames/)
 #   hub_erp_external_apps  the apps the drawer opens in a frame inside ERPNext (external_apps/)
 #   hub_erp_warranty_start_date  a function that picks the day a unit's coverage starts (service/start_date.py)
+#   hub_erp_order_exclusions  the functions that leave parts out of the ordering job's drafts, called once per run (ordering/exclusions.py)
 #   hub_erp_service_history  the functions that add events to a unit's Service History (service/history.py); hub_erp's own
 #                         are named below
 
@@ -308,8 +309,8 @@ after_migrate = [
 # free stock, and its `before_update_after_submit` hook refuses what ERPNext's Update Items adds beyond it.
 # The usage and ordering jobs below leave a retiring part, and one past its End of Life, alone.
 
-# The usage job (usage/) writes each stock item's monthly usage from the Stock Ledger once a day, and, in the
-# reorder mode "Monthly usage", its reorder level. Buying Settings has a "Recompute usage" button that runs the same function in the background.
+# The usage job (usage/) writes each stock item's daily usage from the Stock Ledger once a day, and, in the
+# reorder mode "From usage", its reorder level and quantity. Buying Settings has a "Recompute usage" button that runs the same function in the background.
 #
 # The ordering job (ordering/) makes the draft Purchase Orders of each Supplier Group whose next order date has
 # come, from the Item Reorder rows (typed by hand, or kept by the usage job). The "Make drafts now" button on Supplier Group runs

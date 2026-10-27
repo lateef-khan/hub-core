@@ -1,13 +1,14 @@
 # License: MIT
-"""The usage job: writes each stock item's monthly usage from the Stock Ledger, and, in the reorder mode
-"Monthly usage", its reorder level and quantity into the Item's own Item Reorder table (`reorder.py`). In the
+"""The usage job: writes each stock item's daily usage from the Stock Ledger, and, in the reorder mode
+"From usage", its reorder level and quantity into the Item's own Item Reorder table (`reorder.py`). In the
 mode "ERPNext default" it writes the usage only and leaves every Item Reorder row as the user has it.
 
 It runs once a day (`hooks.py`), and the "Recompute usage" button on Buying Settings runs the same
-function in the background. An item with no outflow in the window gets 0 and 0. Only an item whose
-values change is written, and its `modified` stays as it was.
+function in the background. An item with no outflow in the window gets a usage of 0 and, as ERPNext's report
+does, a level of its Safety Stock; with a Safety Stock above 0 its quantity is that level too, so it can be
+ordered. Only an item whose values change is written, and its `modified` stays as it was.
 
-An item past its End of Life is left alone. A retiring item (Allow Purchase off) keeps its usage; in the reorder mode "Monthly
+An item past its End of Life is left alone. A retiring item (Allow Purchase off) keeps its usage; in the reorder mode "From
 usage" the job also deletes the Purchase row it keeps for it, since ERPNext would otherwise reorder it (see
 `retiring/rule.py`).
 """
@@ -19,12 +20,12 @@ from frappe.utils import getdate, now_datetime, nowdate
 from hub_erp.retiring.rule import is_past_end_of_life
 from hub_erp.usage.outflows import outflows_in_window
 from hub_erp.usage.reorder import sync_reorder_rows
-from hub_erp.usage.rule import FLOAT_PRECISION, item_usage, months_before
+from hub_erp.usage.rule import FLOAT_PRECISION, item_usage, window_start
 from hub_erp.usage.settings import read_usage_settings
 
 ITEM = "Item"
 JOB_ID = "hub_erp_recompute_usage"
-FIELDS = ("monthly_usage", "usage_from")
+FIELDS = ("daily_usage", "usage_from")
 NOT_SET = "Buying Settings > Purchasing > Stock Warehouse is not set, so usage was not worked out."
 
 
@@ -35,16 +36,19 @@ def recompute_usage() -> int:
 		frappe.logger("hub_erp").error(NOT_SET)
 		return 0
 	today = getdate(nowdate())
-	outflows = outflows_in_window(settings, months_before(today, settings.usage_months), today)
+	outflows = outflows_in_window(settings, window_start(today, settings.usage_days), today)
 	items = frappe.get_all(
 		ITEM,
 		filters={"is_stock_item": 1, "disabled": 0},
-		fields=["name", "lead_time_days", "is_purchase_item", "end_of_life", *FIELDS],
+		fields=["name", "lead_time_days", "safety_stock", "is_purchase_item", "end_of_life", *FIELDS],
 	)
 	items = [item for item in items if not is_past_end_of_life(item.end_of_life, today)]
 	retiring = {item.name for item in items if not item.is_purchase_item}
 	now = now_datetime()
-	usages = {item.name: item_usage(outflows.get(item.name), item.lead_time_days, settings) for item in items}
+	usages = {
+		item.name: item_usage(outflows.get(item.name), item.lead_time_days, item.safety_stock, settings)
+		for item in items
+	}
 	written = set()
 	for item in items:
 		usage = usages[item.name]
@@ -90,12 +94,12 @@ def recompute_and_tell() -> None:
 
 def _kept(usage) -> tuple:
 	"""The part of the usage that the Item itself holds."""
-	return (usage.monthly_usage, usage.usage_from)
+	return (usage.daily_usage, usage.usage_from)
 
 
 def _stored(item) -> tuple:
 	"""What an item holds now, rounded as the job rounds, so equal values compare equal."""
 	return (
-		round(item.monthly_usage or 0.0, FLOAT_PRECISION),
+		round(item.daily_usage or 0.0, FLOAT_PRECISION),
 		getdate(item.usage_from) if item.usage_from else None,
 	)

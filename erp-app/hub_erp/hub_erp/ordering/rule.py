@@ -13,8 +13,11 @@ when stock and what is on the way do not cover it: it drives `available + in_tra
 point is never below 0. So a part with no usage (order point 0) is ordered exactly when a backorder is not
 covered, and one that is covered (a backorder of 10, nothing on hand, 70 on the way, order point 60) is not.
 
-When due, the quantity is the Item Reorder row's quantity (typed, or `cover_months` of usage) plus the uncovered
-backorder (the part that stock and what is on the way do not cover), raised to the supplier's minimum, and to a whole unit when the UOM cannot be split.
+When due, the quantity is the larger of two numbers, as in ERPNext's own reorder: the Item Reorder row's quantity
+(typed, or `cover_days` of usage) plus the uncovered backorder (the part that stock and what is on the way do not
+cover), and what it takes to get back to the order point (`order_point - projected`). The second is the larger when
+the order point is above the quantity (a long lead time and a short cover). It is raised to the supplier's minimum,
+and to a whole unit when the UOM cannot be split.
 """
 
 from math import ceil
@@ -28,7 +31,10 @@ def quantity_to_order(part: OrderPart, levels: StockLevels) -> float:
 	"""The quantity to order now, or 0 when the part is not due."""
 	if round(levels.projected - part.order_point, FLOAT_PRECISION) >= 0:
 		return 0.0
-	quantity = round(part.reorder_qty + max(-levels.projected, 0.0), FLOAT_PRECISION)
+	quantity = round(
+		max(part.reorder_qty + max(-levels.projected, 0.0), part.order_point - levels.projected),
+		FLOAT_PRECISION,
+	)
 	if quantity <= 0:
 		return 0.0
 	quantity = round(max(quantity, part.min_qty), FLOAT_PRECISION)

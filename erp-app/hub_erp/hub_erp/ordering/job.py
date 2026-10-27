@@ -8,7 +8,8 @@ For one group (`make_group_drafts`): the parts are the enabled stock Items whose
 supplier of the group (`parts.py`). `rule.py` says which are due and how much to order. `drafts.py` makes the
 Material Request and the draft Purchase Orders with ERPNext's own code. Then the group's `last_order_date` is
 set to today and its `next_order_date` is worked out again (`purchasing/order_cycle.py`). The save fires the
-"Draft Purchase Orders Ready" Notification (`purchasing/reminder_notification.py`). A run that ordered nothing
+"Draft Purchase Orders Ready" Notification (`purchasing/reminder_notification.py`). A company app can leave
+parts out of the drafts (`exclusions.py`). A run that ordered nothing
 sets the two dates without saving the group, so no reminder says drafts are ready when none were made.
 
 ERPNext's own automatic reorder (Stock Settings `auto_indent`) orders the same parts from the same Item
@@ -22,6 +23,7 @@ from frappe import _
 from frappe.utils import getdate, nowdate
 
 from hub_erp.ordering.drafts import make_draft_orders
+from hub_erp.ordering.exclusions import excluded_item_codes
 from hub_erp.ordering.parts import read_parts, read_stock_levels
 from hub_erp.ordering.rule import quantity_to_order
 from hub_erp.ordering.types.group_drafts import GroupDrafts
@@ -88,9 +90,19 @@ def make_group_drafts(group: str, today: date) -> GroupDrafts:
 		quantity = quantity_to_order(part, stock)
 		if quantity > 0:
 			lines.append(OrderLine(part, quantity, stock.projected))
+	if lines:
+		lines = _without_exclusions(group, lines)
 	requests, orders, ordered = make_draft_orders(group, stock_warehouse, lines) if lines else ([], [], 0)
 	_move_cycle_on(group, today, notify=bool(orders))
 	return GroupDrafts(group, ordered, tuple(requests), tuple(orders))
+
+
+def _without_exclusions(group: str, lines: list[OrderLine]) -> list[OrderLine]:
+	"""The lines a company app does not leave out (`exclusions.py`). Its functions see the due parts once."""
+	left_out = excluded_item_codes([line.part for line in lines])
+	if left_out:
+		frappe.logger("hub_erp").info(f"Draft Purchase Orders for {group}: left out {sorted(left_out)}.")
+	return [line for line in lines if line.part.item_code not in left_out]
 
 
 def _move_cycle_on(group_name: str, today: date, notify: bool) -> None:

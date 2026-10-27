@@ -47,3 +47,11 @@ def test_the_po_email_mark_is_one_select_on_contact_after_its_email(site):
 		"\nTo\nCC",
 		"email_id",
 	)
+
+
+def test_the_usage_settings_are_in_days_and_the_item_shows_a_daily_usage(site):
+	module.apply_custom_fields()
+	buying = site.create.call_args.args[0][module.BUYING_SETTINGS]
+	item = site.create.call_args.args[0][module.ITEM]
+	assert {"usage_days", "cover_days", "safety_days"} <= {field["fieldname"] for field in buying}
+	assert "daily_usage" in {field["fieldname"] for field in item}

@@ -8,7 +8,7 @@ inside the stock warehouse belongs to the job. The job keeps one of them per ite
 moves and updates the row with the lowest `idx` in place, deletes the others, and makes one when there is
 none. A row of another request type, or for a warehouse outside the stock warehouse, is never touched, so
 a user who wants their own numbers uses one of those. The job keeps these rows only in the reorder mode
-"Monthly usage" (`job.py`). Stock Settings' `auto_indent` is not changed.
+"From usage" (`job.py`). Stock Settings' `auto_indent` is not changed.
 
 A row is written straight to the database, not by saving the Item, so the row has to meet what the Item's
 own `validate` asks of it: its `warehouse` is a shelf inside the `warehouse_group`. An item with no such

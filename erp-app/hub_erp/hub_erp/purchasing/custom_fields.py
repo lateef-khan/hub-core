@@ -19,7 +19,14 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from hub_erp.purchasing.order_cycle import WEEKDAYS
-from hub_erp.purchasing.settings import DEFAULT_REORDER_MODE, REORDER_MODE_ERPNEXT, REORDER_MODE_USAGE
+from hub_erp.purchasing.settings import (
+	DEFAULT_COVER_DAYS,
+	DEFAULT_REORDER_MODE,
+	DEFAULT_SAFETY_DAYS,
+	DEFAULT_USAGE_DAYS,
+	REORDER_MODE_ERPNEXT,
+	REORDER_MODE_USAGE,
+)
 
 SUPPLIER_GROUP = "Supplier Group"
 BUYING_SETTINGS = "Buying Settings"
@@ -114,12 +121,12 @@ def buying_settings_fields() -> list[dict]:
 			"It must be set for the usage job to work: while it is empty, the job does nothing.",
 		},
 		{
-			"fieldname": "usage_months",
+			"fieldname": "usage_days",
 			"fieldtype": "Int",
-			"label": "Usage Window (Months)",
-			"default": "6",
-			"description": "The rolling window of the monthly usage: the last this-many months back from today. "
-			"The monthly usage of an item is the stock that left in the window, divided by this number.",
+			"label": "Usage Window (Days)",
+			"default": str(DEFAULT_USAGE_DAYS),
+			"description": "The rolling window of the daily usage: the last this-many days, today included. "
+			"The daily usage of an item is the stock that left in the window, divided by this number.",
 		},
 		{
 			"fieldname": "reorder_mode",
@@ -129,15 +136,25 @@ def buying_settings_fields() -> list[dict]:
 			"default": DEFAULT_REORDER_MODE,
 			"description": f"{REORDER_MODE_ERPNEXT}: the usage job does not write the Auto re-order rows of the items. "
 			"You type them, and ERPNext's reorder and the ordering job read them. "
-			f"{REORDER_MODE_USAGE}: the usage job writes the reorder quantity, Cover Months of monthly usage, "
-			"into each stock item's Auto re-order row. Rows the job wrote earlier are not removed when the mode changes.",
+			f"{REORDER_MODE_USAGE}: the usage job writes each stock item's Auto re-order row: the level is the daily "
+			"usage x (the item's Lead Time Days, if Add Lead Time Demand is on, + Safety Days) + the item's Safety Stock; "
+			"the quantity is the daily usage x Order Cover Days. Rows the job wrote earlier are not removed when the mode changes.",
 		},
 		{
-			"fieldname": "cover_months",
+			"fieldname": "cover_days",
 			"fieldtype": "Int",
-			"label": "Cover Months",
-			"default": "6",
-			"description": "How many months of usage an order covers: the reorder quantity of the item's Auto re-order row. "
+			"label": "Order Cover (Days)",
+			"default": str(DEFAULT_COVER_DAYS),
+			"description": "How many days of usage an order covers: the reorder quantity of the item's Auto re-order row. "
+			f"Used in the {REORDER_MODE_USAGE} reorder mode.",
+		},
+		{
+			"fieldname": "safety_days",
+			"fieldtype": "Int",
+			"label": "Safety Days",
+			"default": str(DEFAULT_SAFETY_DAYS),
+			"description": "Days of usage kept as a buffer: added to the lead time days in the reorder level. It grows with "
+			"the usage; the item's own Safety Stock is a fixed quantity that is added too. "
 			f"Used in the {REORDER_MODE_USAGE} reorder mode.",
 		},
 		{
@@ -152,8 +169,9 @@ def buying_settings_fields() -> list[dict]:
 			"fieldname": "add_lead_time_demand",
 			"fieldtype": "Check",
 			"label": "Add Lead Time Demand",
-			"default": "0",
-			"description": "Add the usage during an item's lead time days to its reorder level. "
+			"default": "1",
+			"description": "Add the usage during an item's Lead Time Days to its reorder level, as ERPNext's own "
+			'"Itemwise Recommended Reorder Level" report does. '
 			f"Used in the {REORDER_MODE_USAGE} reorder mode.",
 		},
 		{
@@ -221,12 +239,12 @@ def item_fields() -> list[dict]:
 			"collapsible": 1,
 		},
 		{
-			"fieldname": "monthly_usage",
+			"fieldname": "daily_usage",
 			"fieldtype": "Float",
-			"label": "Monthly Usage",
+			"label": "Daily Usage",
 			"read_only": 1,
 			"no_copy": 1,
-			"description": "The stock that left the stock warehouse in the Usage Window (Months), divided by that number. "
+			"description": "The stock that left the stock warehouse in the Usage Window (Days), divided by that number. "
 			f"In the {REORDER_MODE_USAGE} reorder mode the usage job also keeps from it the item's one Auto re-order "
 			"row with request type Purchase and a warehouse inside the stock warehouse; for numbers of your own "
 			f"there, use another request type or a warehouse outside it. In the {REORDER_MODE_ERPNEXT} mode the "
