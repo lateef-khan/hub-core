@@ -35,19 +35,11 @@ ITEM = "Item"
 ITEM_ANCHOR = "reorder_levels"
 CONTACT = "Contact"
 PURCHASE_ORDER = "Purchase Order"
-# The usage settings were in months, and the Item's usage was a month's, before they moved to days (`settings.py`).
-OBSOLETE_FIELDS = (
-	(BUYING_SETTINGS, "usage_months"),
-	(BUYING_SETTINGS, "cover_months"),
-	(ITEM, "monthly_usage"),
-)
 BLANK_TEMPLATE_URL = "/assets/hub_erp/files/po_excel_blank.xlsx"
 
 
 def apply_custom_fields() -> None:
-	"""Makes the fields of every doctype. Each section follows an ERPNext field. The fields the usage settings had
-	in months are taken away: `apply_defaults` carries their stored values over to the day settings."""
-	remove_obsolete_fields()
+	"""Makes the fields of every doctype. Each section follows an ERPNext field."""
 	create_custom_fields(
 		{
 			SUPPLIER_GROUP: after(supplier_group_fields(), last_native_field(SUPPLIER_GROUP)),
@@ -57,15 +49,6 @@ def apply_custom_fields() -> None:
 			PURCHASE_ORDER: after(purchase_order_fields(), "order_confirmation_date"),
 		}
 	)
-
-
-def remove_obsolete_fields() -> None:
-	"""Deletes the Custom Fields of the month settings and the Item's monthly usage, where a site still has them.
-	The stored values stay in `tabSingles` and in the Item's column; nothing reads them."""
-	for doctype, fieldname in OBSOLETE_FIELDS:
-		name = f"{doctype}-{fieldname}"
-		if frappe.db.exists("Custom Field", name):
-			frappe.delete_doc("Custom Field", name, force=True)
 
 
 def after(fields: list[dict], fieldname: str) -> list[dict]:

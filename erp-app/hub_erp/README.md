@@ -1291,21 +1291,11 @@ run changes nothing a user set.
 A default goes in only where nobody decided yet: a number or check with no stored value (a saved 0 stays),
 a table with no row. A Stock Entry Type the site lacks waits for the next run (`bench migrate` or site setup).
 
-**A site that ran the settings in months** (`usage_months` and `cover_months`, and a mode called "Monthly usage")
-is moved to days once, by `apply_defaults`, before the defaults fill in, and only while none of the three day
-settings is stored. Nothing in it names a company. The window and the cover become months × 30.44 days, rounded
-(6 months are 183 days). If the mode was "Monthly usage", it becomes "From usage" and Safety Days is set to the
-cover days, so the level is the quantity, plus the lead-time usage when Add Lead Time Demand is on, plus the
-Item's Safety Stock. On the first run the Item Reorder rows
-the usage job keeps stay the same only for items whose Safety Stock is 0. An item with a Safety Stock above 0
-gets that amount added to its level, and its quantity stays the same. An item with no usage and a Safety
-Stock above 0 gets level = qty = Safety Stock, so the ordering job can order it. A site in the mode "ERPNext default" gets the two day values and no Safety Days.
-Add Lead Time Demand and the counted Stock Entry Types stay as stored. The old month values and the Item's old
-`monthly_usage` stay in the database, and nothing reads them; the Custom Fields `usage_months`, `cover_months`
-and `monthly_usage` are deleted by `apply_custom_fields`. A second run writes nothing. Apart from the Safety Stock, the other visible difference
-is the window: 6 months are 181 to 184 days, and the new window is a fixed 183, so an outflow posted on one of the 1 to 3
-edge days moves that item's numbers by that outflow. A company that wants six months of usage sets 183 days for the
-window, the cover and the Safety Days, with Add Lead Time Demand off.
+**Six months of usage.** A company that wants six months of usage sets 183 days for the window, the cover and
+the Safety Days, with Add Lead Time Demand off. The level is then the quantity (plus the Item's Safety Stock). The
+Item's Safety Stock is added to the level only, so an item with a Safety Stock above 0 has a level above its
+quantity. An item with no usage and a Safety Stock above 0 gets level = qty = Safety Stock, so the ordering job can
+order it.
 
 - **"Draft Purchase Orders Ready" Notification.** The reminder is Frappe's own Notification, not a setting.
   The first run makes it once: on Supplier Group, event Value Change of `last_order_date` (the ordering job

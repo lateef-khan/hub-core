@@ -29,8 +29,8 @@ def figures(usage):
 # The design report's worked example: 120 units left in the window, a lead time of 14 days, today 2026-10-27.
 
 
-def test_a_site_that_kept_its_six_month_numbers_gets_the_same_level_and_quantity():
-	"""183 days of window, cover and safety days, lead time off: level = quantity = the 120 that left."""
+def test_183_days_of_window_cover_and_safety_with_lead_time_off_make_the_level_the_quantity():
+	"""A six-month company: 183 days of window, cover and safety days, lead time off. Level = quantity = the 120 that left."""
 	usage = item_usage(
 		Outflow(120, FIRST_OUTFLOW), 14, 0, settings(183, 183, 183, add_lead_time_demand=False)
 	)

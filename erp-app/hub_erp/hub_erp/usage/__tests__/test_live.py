@@ -100,7 +100,7 @@ class TestUsageLive(IntegrationTestCase):
 			(row.warehouse, row.warehouse_reorder_level, row.warehouse_reorder_qty), (SHELF, 19.333333333, 20)
 		)
 
-	def test_a_six_month_site_keeps_the_level_equal_to_the_quantity_plus_the_safety_stock(self):
+	def test_183_days_of_window_cover_and_safety_make_the_level_the_quantity_plus_the_safety_stock(self):
 		settings(183, 183, 183, 0)
 		recompute_usage()
 		row = reorder_row()
