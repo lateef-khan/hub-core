@@ -1,14 +1,17 @@
 use std::collections::BTreeMap;
 
-use open_webui::models::{ModelCapabilities, ModelReasoningEffort, ModelSpec, ModelTerminal};
+use open_webui::models::{
+    ModelCapabilities, ModelInfo, ModelReasoningEffort, ModelSpec, ModelTerminal, OpenAiConnection,
+};
 
 use super::connections::connection_id;
 use super::terminal::{CONNECTION_ID, Outcome};
-use super::utils::system_prompt;
+use super::utils::{api_type_of, system_prompt};
 use super::{Apply, Report};
 
-/// One model for each agent: its prompt, its base model and reasoning effort, the groups that may use it, and the
-/// tools it has. Its pinned parts are added to its prompt. An agent with skills has Open WebUI's
+/// One model for each agent: its prompt, its base model and reasoning effort, the groups that may
+/// use it, and the tools it has. The effort is written in the form that the API of the base model's
+/// connection takes. Its pinned parts are added to its prompt. An agent with skills has Open WebUI's
 /// skills tool on and one without has it off. An agent with `terminal: true` opens the Hub
 /// terminal in its chats.
 pub(super) async fn apply(
@@ -17,6 +20,17 @@ pub(super) async fn apply(
     terminal: Outcome,
     report: &mut Report,
 ) {
+    // The connections are only read when an agent has an effort to write.
+    let connections = if apply
+        .file
+        .agents
+        .values()
+        .any(|agent| agent.effort.is_some())
+    {
+        read_connections(apply).await
+    } else {
+        Ok((Vec::new(), Vec::new()))
+    };
     for (agent_name, agent) in &apply.file.agents {
         let item = format!("model {}", agent.model);
         let prompt = match apply.file.prompt(agent) {
@@ -68,6 +82,32 @@ pub(super) async fn apply(
             .collect();
         tool_ids.extend(agent.python_tools.iter().cloned());
 
+        // Setup owns this param: an agent without an effort loses one setup set before.
+        let reasoning_effort =
+            match agent.effort {
+                None => ModelReasoningEffort::Clear,
+                Some(effort) => {
+                    let found = connections.as_ref().map_err(Clone::clone).and_then(
+                        |(models, connections)| {
+                            api_type_of(apply.file.base_model_of(agent), models, connections)
+                        },
+                    );
+                    match found {
+                        Ok(api_type) => ModelReasoningEffort::Set {
+                            effort: effort.as_str().to_owned(),
+                            api_type,
+                        },
+                        Err(why) => {
+                            report.failed(
+                                &item,
+                                format!("its reasoning effort is left as it is: {why}"),
+                            );
+                            ModelReasoningEffort::Keep
+                        }
+                    }
+                }
+            };
+
         let spec = ModelSpec {
             id: agent.model.clone(),
             name: agent.name.clone(),
@@ -87,11 +127,7 @@ pub(super) async fn apply(
                 ..ModelCapabilities::default()
             }),
             compact_token_threshold: agent.compact_token_threshold,
-            // Setup owns this param: an agent without an effort loses one setup set before.
-            reasoning_effort: match agent.effort {
-                Some(effort) => ModelReasoningEffort::Set(effort.as_str().to_owned()),
-                None => ModelReasoningEffort::Clear,
-            },
+            reasoning_effort,
             terminal: match terminal {
                 Outcome::On if agent.terminal => ModelTerminal::Use(CONNECTION_ID.to_owned()),
                 Outcome::On | Outcome::Off => ModelTerminal::Drop(CONNECTION_ID.to_owned()),
@@ -104,4 +140,23 @@ pub(super) async fn apply(
             Err(error) => report.failed(item, error),
         }
     }
+}
+
+/// Open WebUI's model list and AI connections: together they say which API a base model uses.
+async fn read_connections(
+    apply: &Apply<'_>,
+) -> Result<(Vec<ModelInfo>, Vec<OpenAiConnection>), String> {
+    let models = apply
+        .client
+        .models()
+        .list()
+        .await
+        .map_err(|error| format!("the model list could not be read: {error}"))?;
+    let connections = apply
+        .client
+        .openai_connections()
+        .list()
+        .await
+        .map_err(|error| format!("the AI connections could not be read: {error}"))?;
+    Ok((models, connections))
 }

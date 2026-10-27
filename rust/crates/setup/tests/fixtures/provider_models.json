@@ -1,0 +1,18 @@
+{
+ "data": [
+  {
+   "id": "gpt-6-luna",
+   "name": "gpt-6-luna",
+   "owned_by": "openai",
+   "urlIdx": 0,
+   "connection_type": "external"
+  },
+  {
+   "id": "muse-spark-1.3-contributor",
+   "name": "muse-spark-1.3-contributor",
+   "owned_by": "openai",
+   "urlIdx": 1,
+   "connection_type": "external"
+  }
+ ]
+}

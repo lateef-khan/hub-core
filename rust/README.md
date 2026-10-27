@@ -244,6 +244,10 @@ files show the new values), then run `just open-webui setup`:
    by hand in Open WebUI's admin screens): give it `base_model:` and `effort:` in `agents.yaml`
    (above), so the choice is kept in git and applied at every setup. A choice made by hand is not read: setup
    puts back the model the file names, and takes away an effort the file does not name.
+9. Run `just open-webui setup` again after upgrading to a version that has `effort:` (v0.15.0 wrote it as
+   `reasoning_effort` on every connection). On a connection whose API type is Responses the provider
+   refused that param and the agent failed with "Unsupported parameter: 'reasoning_effort'". Setup now
+   writes the form the connection takes (below) and removes the old param from a model that had it. No change to `agents.yaml` is needed.
 
 Every name that changed, so nothing is missed in the company's files (`secrets/<env>.env`,
 `compose.override.yaml`, `agents.yaml`, `kb.yaml`, the tunnel and the callers' addresses):
@@ -349,10 +353,27 @@ does for the top-level one, and builds each agent's model on its own.
 
 `effort:` is `low`, `medium` or `high`; any other word stops the program with a message that names
 the three. It is how much the model reasons before it answers: a phone agent on `low` answers faster.
-Setup writes it as the model's `reasoning_effort` param (Open WebUI v0.12.3 sends that param on to
-the provider, `utils/payload.py`). Without `effort:` the agent's model carries no `reasoning_effort`, so
-the provider's own default applies, and an effort that setup set earlier is taken away at the next run.
-Setup owns this one param; every other param a person set by hand in Open WebUI stays. Both keys are
+A provider takes the effort in one form for each API, so setup writes the form of the AI connection
+the agent's base model is served by (admin settings, AI connections, the connection's API type):
+
+| The connection's API type | What setup writes in the model's params | What the provider gets |
+|---|---|---|
+| Chat completions | `reasoning_effort: low` | `"reasoning_effort": "low"` |
+| Responses | `custom_params: {reasoning: {effort: low}}` | `"reasoning": {"effort": "low"}` |
+
+The form follows the connection, not the model's name, so two agents on two connections each get
+their own. A Responses connection refuses `reasoning_effort` (OpenAI: "In the Responses API, this
+parameter has moved to 'reasoning.effort'"), and Open WebUI v0.12.3 puts a model's `custom_params`
+into the request as they are (`utils/payload.py`, `apply_model_params_to_body_openai`). Setup reads the
+connections and the model list from Open WebUI. If it cannot tell which connection a base model uses,
+the agent's effort is left as saved and the item is reported as failed.
+
+Without `effort:` the agent's model carries neither form, so the provider's own default applies, and
+an effort that setup set earlier is taken away at the next run. The same run takes away the form
+of the other API type, so a model that an older setup gave `reasoning_effort` on a Responses connection
+is fixed by running setup again.
+Setup owns these two places (`reasoning_effort` and `custom_params.reasoning.effort`); every other
+param a person set by hand in Open WebUI stays, and so does the rest of `custom_params`. Both keys are
 kept in `agents.yaml`, so a new Open WebUI server gets them at its first `just open-webui setup`.
 
 ### Skills and pinned parts

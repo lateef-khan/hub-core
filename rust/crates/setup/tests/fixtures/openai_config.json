@@ -1,0 +1,38 @@
+{
+ "ENABLE_OPENAI_API": true,
+ "OPENAI_API_BASE_URLS": [
+  "https://api.openai.com/v1",
+  "https://opencode.ai/zen/go/v1"
+ ],
+ "OPENAI_API_KEYS": [
+  "<redacted>",
+  "<redacted>"
+ ],
+ "OPENAI_API_CONFIGS": {
+  "0": {
+   "enable": true,
+   "api_type": "responses",
+   "auth_type": "bearer",
+   "tags": [],
+   "prefix_id": "",
+   "model_ids": [
+    "gpt-6-luna"
+   ],
+   "connection_type": "external"
+  },
+  "1": {
+   "enable": true,
+   "api_type": "responses",
+   "auth_type": "bearer",
+   "tags": [],
+   "prefix_id": "",
+   "model_ids": [
+    "muse-spark-1.3-contributor"
+   ],
+   "connection_type": "external",
+   "headers": {
+    "x-opencode-session": "hub-core-proof"
+   }
+  }
+ }
+}

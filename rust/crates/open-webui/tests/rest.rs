@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use open_webui::Error;
 use open_webui::models::{
-    ChatRef, ModelSpec, SeedMessage, TerminalConnection, ToolServerConnection, User,
+    ApiType, ChatRef, ModelSpec, SeedMessage, TerminalConnection, ToolServerConnection, User,
 };
 use serde_json::{Value, json};
 use support::{TOKEN, client, fixture, json_reply};
@@ -227,6 +227,74 @@ async fn terminal_servers_read_null_as_none_and_set_posts_the_list() {
     );
     connection.grant_read("g1");
     servers.set(vec![connection]).await.unwrap();
+}
+
+// Open WebUI v0.12.3 keys `OPENAI_API_CONFIGS` by the connection's place in the list, as text, and
+// older installs by its URL (routers/openai.py, get_openai_connection); a connection with no
+// `api_type` uses chat completions.
+#[tokio::test]
+async fn openai_connections_read_the_api_type_of_each_connection() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/openai/config"))
+        .and(header("authorization", format!("Bearer {TOKEN}").as_str()))
+        .respond_with(json_reply(200, fixture("openai_config")))
+        .mount(&server)
+        .await;
+
+    let recorded = client(&server).openai_connections().list().await.unwrap();
+
+    let types: Vec<_> = recorded.iter().map(|c| (c.index, c.api_type)).collect();
+    assert_eq!(types, [(0, ApiType::Responses), (1, ApiType::Responses)]);
+    assert_eq!(recorded[1].url, "https://opencode.ai/zen/go/v1");
+
+    let other = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/openai/config"))
+        .respond_with(json_reply(
+            200,
+            r#"{"OPENAI_API_BASE_URLS": ["https://a.example.test/v1", "https://b.example.test/v1", "https://c.example.test/v1"],
+                "OPENAI_API_KEYS": ["", "", ""],
+                "OPENAI_API_CONFIGS": {"https://a.example.test/v1": {"api_type": "responses"}, "1": {"enable": true}}}"#,
+        ))
+        .mount(&other)
+        .await;
+
+    let found = client(&other).openai_connections().list().await.unwrap();
+
+    let types: Vec<_> = found.iter().map(|c| c.api_type).collect();
+    assert_eq!(
+        types,
+        [
+            ApiType::Responses,
+            ApiType::ChatCompletions,
+            ApiType::ChatCompletions
+        ]
+    );
+}
+
+#[tokio::test]
+async fn the_model_list_says_which_connection_each_model_comes_from() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/models"))
+        .respond_with(json_reply(200, fixture("provider_models")))
+        .mount(&server)
+        .await;
+
+    let models = client(&server).models().list().await.unwrap();
+
+    let rows: Vec<_> = models
+        .iter()
+        .map(|m| (m.id.as_str(), m.owned_by.as_deref(), m.url_idx))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("gpt-6-luna", Some("openai"), Some(0)),
+            ("muse-spark-1.3-contributor", Some("openai"), Some(1))
+        ]
+    );
 }
 
 #[tokio::test]

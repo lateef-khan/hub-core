@@ -18,6 +18,10 @@ struct State {
     /// `(group id, user id)` of each member.
     members: Vec<(String, String)>,
     models: BTreeMap<String, Value>,
+    /// The AI connections, as `GET /openai/config` answers them.
+    openai_config: Option<Value>,
+    /// The provider's own models, which `GET /api/models` lists with the connection each is from.
+    provider_models: Vec<Value>,
     connections: Vec<Value>,
     /// `None` until a connection is saved, as Open WebUI v0.12.3 answers null before that.
     terminals: Option<Vec<Value>>,
@@ -44,6 +48,11 @@ impl FakeOpenWebUi {
         {
             let mut state = fake.state.lock().unwrap();
             state.admin_config = Some(recorded("admin_config"));
+            state.openai_config = Some(recorded("openai_config"));
+            state.provider_models = recorded("provider_models")["data"]
+                .as_array()
+                .cloned()
+                .unwrap();
             state.retrieval = Some(recorded("retrieval_config"));
             state.chats_config = Some(recorded("chats_config"));
             state.tasks_config = Some(recorded("tasks_config"));
@@ -122,6 +131,23 @@ impl FakeOpenWebUi {
         *saved = connection;
     }
 
+    /// Sets the API type of the AI connection at `index`, as a person does in the admin settings.
+    pub fn set_api_type(&self, index: usize, api_type: &str) {
+        self.state.lock().unwrap().openai_config.as_mut().unwrap()["OPENAI_API_CONFIGS"]
+            [index.to_string()]["api_type"] = json!(api_type);
+    }
+
+    /// Lists one more provider model, from the AI connection at `index`. It has the shape of the
+    /// recorded rows.
+    pub fn add_provider_model(&self, id: &str, index: usize) {
+        let mut state = self.state.lock().unwrap();
+        let mut row = state.provider_models[0].clone();
+        row["id"] = json!(id);
+        row["name"] = json!(id);
+        row["urlIdx"] = json!(index);
+        state.provider_models.push(row);
+    }
+
     pub fn model(&self, id: &str) -> Option<Value> {
         self.state.lock().unwrap().models.get(id).cloned()
     }
@@ -129,6 +155,14 @@ impl FakeOpenWebUi {
     /// Sets a param of a saved model the way a person does in the model editor.
     pub fn set_model_param(&self, id: &str, key: &str, value: Value) {
         self.state.lock().unwrap().models.get_mut(id).unwrap()["params"][key] = value;
+    }
+
+    /// Removes a param of a saved model the way a person does in the model editor.
+    pub fn remove_model_param(&self, id: &str, key: &str) {
+        self.state.lock().unwrap().models.get_mut(id).unwrap()["params"]
+            .as_object_mut()
+            .unwrap()
+            .remove(key);
     }
 
     pub fn connections(&self) -> Vec<Value> {
@@ -443,12 +477,19 @@ impl Respond for FakeOpenWebUi {
                 state.models.insert(id, body.clone());
                 reply(200, body)
             }
+            ("GET", ["openai", "config"]) => reply(200, state.openai_config.clone().unwrap()),
             ("GET", ["api", "models"]) => {
                 let data: Vec<_> = state
-                    .models
-                    .values()
-                    .filter(|model| model["meta"]["hidden"] != true)
-                    .map(|model| json!({"id": model["id"], "name": model["name"]}))
+                    .provider_models
+                    .iter()
+                    .cloned()
+                    .chain(
+                        state
+                            .models
+                            .values()
+                            .filter(|model| model["meta"]["hidden"] != true)
+                            .map(|model| json!({"id": model["id"], "name": model["name"]})),
+                    )
                     .collect();
                 reply(200, json!({"data": data}))
             }
