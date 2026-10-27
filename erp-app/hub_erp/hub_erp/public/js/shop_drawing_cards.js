@@ -1,6 +1,6 @@
 // License: MIT
-// The drawing cards above the shop's product list (shop_machine_filter.js draws them): one card for each picked machine that
-// has a drawing the shop shows (exploded_view/shop.py `shop_drawings`), each a link to the machine's drawing page. One
+// The drawing cards above the shop's product list (shop_finished_good_filter.js draws them): one card for each picked finished good that
+// has a drawing the shop shows (exploded_view/shop.py `shop_drawings`), each a link to the finished good's drawing page. One
 // card is a card. Two or more are a carousel: one card at a time in a row that scrolls sideways (a swipe on a phone, the
 // ‹ › buttons and the dots anywhere). The first time in a visit the row becomes a carousel it scrolls half a card to the
 // left, stops a moment and comes back, once, to show there is more; not when the browser asks for reduced motion.
@@ -43,7 +43,7 @@
 	/**
 	 * `options`: `fetch(codes)`, a promise of the cards (`shop_drawings`); `storage` (sessionStorage); `reducedMotion()`;
 	 * `translate(text, values)`; `escape(text)`. Returns `{node, show(codes)}`: `node` is the holder to put above the list,
-	 * `show` draws the cards of the picked machine codes (none: nothing).
+	 * `show` draws the cards of the picked finished good codes (none: nothing).
 	 */
 	function create(options) {
 		const t = options.translate || ((text, values) => (values || []).reduce((out, value, n) => out.replace(`{${n}}`, value), text));
@@ -61,12 +61,12 @@
 			const picture = card.image
 				? `<span class="dc-picture${turn % 180 ? " dc-sideways" : ""}"><img src="${escape(card.image)}" alt="" loading="lazy" style="--dc-turn: ${turn}deg"></span>`
 				: `<span class="dc-picture dc-blank" aria-hidden="true"></span>`;
-			const label = count > 1 ? ` aria-label="${escape(t("{0} of {1}: parts diagram of {2}", [index + 1, count, card.machine_name]))}"` : "";
+			const label = count > 1 ? ` aria-label="${escape(t("{0} of {1}: parts diagram of {2}", [index + 1, count, card.finished_good_name]))}"` : "";
 			return `<a class="dc-card" href="${escape(card.url)}"${label}>
 					${picture}
 					<span class="dc-text">
 						<span class="dc-eyebrow">${escape(t("Parts diagram"))}</span>
-						<span class="dc-name">${escape(card.machine_name)}</span>
+						<span class="dc-name">${escape(card.finished_good_name)}</span>
 						<span class="dc-title">${escape(card.title)}</span>
 						<span class="dc-open">${escape(t("Open the drawing"))} &rsaquo;</span>
 					</span>

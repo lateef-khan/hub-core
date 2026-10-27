@@ -405,22 +405,23 @@ override_whitelisted_methods = {
 # Settings take (Item Groups and filters, `shop/catalog_filters.py`): the Item `on_update` and Item Price `on_update`
 # and `after_delete` hooks above bring one Item to the rule, and the settings' "Publish now" button runs every Item
 # in the background. The mark it keeps on a Website Item is a Custom Field made by `apply_shop`.
-# The machine filter (shop/machine_filter.py) is the Brand > Machine Type > Machine box on the left of the product list.
-# It is off until a company app names the object that says what the tree is, in `hub_erp_shop_machine_filter` (a
-# dotted path to an object with `label`, `levels` and `filters`; see "Machine filter" in the README). Its script and
-# styles load on every shop page and change nothing (search, paging, listing) on a site where no app names one.
-# The parts diagrams (exploded_view/shop.py) are an Exploded View with "Show in shop" of a machine the filter lists: its
-# page is `/parts-diagram/<machine>` (www/parts_diagram.py, `website_route_rules` below), reached from the drawing cards
+# The finished good filter (shop/finished_good_filter.py) is the tree of finished goods on the left of the product list.
+# It is off until Shop Finished Good Filter Settings is enabled, or a company app names the object that says what the tree is,
+# in `hub_erp_shop_finished_good_filter` (a dotted path to an object with `label`, `levels` and `filters`; see "Finished good filter"
+# in the README). Its script and styles load on every shop page and change nothing (search, paging, listing) on a site
+# where neither names one.
+# The parts diagrams (exploded_view/shop.py) are an Exploded View with "Show in shop" of a finished good the filter lists: its
+# page is `/parts-diagram/<finished_good>` (www/parts_diagram.py, `website_route_rules` below), reached from the drawing cards
 # above the list (js/shop_drawing_cards.js) and the "See it on the drawing" links on a part's page.
 override_doctype_class = {"Payment Request": "hub_erp.shop.payment.PaymentRequest"}
 web_include_js = [
 	"/assets/hub_erp/js/shop_grid_view.js",
 	"/assets/hub_erp/js/guest_checkout.js",
 	"/assets/hub_erp/js/shop_drawing_cards.js",
-	"/assets/hub_erp/js/shop_machine_filter.js",
+	"/assets/hub_erp/js/shop_finished_good_filter.js",
 ]
-website_route_rules = [{"from_route": "/parts-diagram/<path:machine>", "to_route": "parts_diagram"}]
-web_include_css = ["/assets/hub_erp/css/shop_machine_filter.css"]
+website_route_rules = [{"from_route": "/parts-diagram/<path:finished_good>", "to_route": "parts_diagram"}]
+web_include_css = ["/assets/hub_erp/css/shop_finished_good_filter.css"]
 
 # The apps ERPNext opens in a frame (`hub_erp_external_apps`, such as Desk) get their own tiles in the same
 # drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after Frappe reads

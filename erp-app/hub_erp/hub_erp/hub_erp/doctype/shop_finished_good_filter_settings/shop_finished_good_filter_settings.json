@@ -12,40 +12,40 @@
  "fields": [
   {
    "default": "0",
-   "description": "On: this page says what the machine filter on the left of the shop is, and the machine_filter object a company app names in hooks.py is not read. Off: that object is used, if an app names one.",
+   "description": "On: this page says what the finished good filter on the left of the shop is, and the finished_good_filter object a company app names in hooks.py is not read. Off: that object is used, if an app names one.",
    "fieldname": "enabled",
    "fieldtype": "Check",
    "label": "Enabled"
   },
   {
-   "default": "Find parts for your machine",
+   "default": "Find parts for your finished good",
    "description": "The title of the box.",
    "fieldname": "title",
    "fieldtype": "Data",
    "label": "Title"
   },
   {
-   "description": "The Item fields the tree is made of, top to bottom. Brand, then Item Group, is Brand > Machine Type > Machine. The machine is the last level.",
+   "description": "The Item fields the tree is made of, top to bottom, for example Brand then Item Group. The finished good is the last level.",
    "fieldname": "levels",
    "fieldtype": "Table",
    "label": "Levels",
-   "options": "Shop Machine Level"
+   "options": "Shop Finished Good Level"
   },
   {
-   "description": "Item fields a machine must have. One value means equals. Several values mean any of them. Every row must pass. Empty: every machine.",
+   "description": "These say which Items are finished goods. A BOM alone does not: a parent part has one too. One value means equals. Several values mean any of them. Every row must pass. Tick Include child groups on an Item Group row to take the groups under it too. Empty: every Item with a default BOM is a finished good.",
    "fieldname": "conditions",
    "fieldtype": "Table",
-   "label": "Machine filters",
-   "options": "Shop Machine Condition"
+   "label": "Finished good filters",
+   "options": "Shop Finished Good Condition"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-22 18:00:00.000000",
+ "modified": "2026-10-27 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
- "name": "Shop Machine Filter Settings",
+ "name": "Shop Finished Good Filter Settings",
  "owner": "Administrator",
  "permissions": [
   {

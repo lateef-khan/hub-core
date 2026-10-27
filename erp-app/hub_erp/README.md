@@ -33,7 +33,7 @@ copies it from a files-only image at build time.
 | `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
-| `shop/` | The shop, on Frappe's Webshop (`required_apps` brings `webshop` and its `payments`): on every install and migrate, the site defaults of a shop, the Website Theme "Hub Shop", and the order of the installed apps; the Pay button and `set_as_paid` fixes for Frappe 16; search that puts the exact part code first; the script that opens the product list as a grid; the catalog rule, which says which Items the shop lists (Shop Catalog Settings, see "The catalog rule"); the machine filter, a Brand > Machine Type > Machine box that narrows the product list to the parts that fit the machines a visitor ticks (see "Shop" and "Machine filter") |
+| `shop/` | The shop, on Frappe's Webshop (`required_apps` brings `webshop` and its `payments`): on every install and migrate, the site defaults of a shop, the Website Theme "Hub Shop", and the order of the installed apps; the Pay button and `set_as_paid` fixes for Frappe 16; search that puts the exact part code first; the script that opens the product list as a grid; the catalog rule, which says which Items the shop lists (Shop Catalog Settings, see "The catalog rule"); the finished good filter, a box with a tree of finished goods (levels the company sets) that narrows the product list to the parts that fit the finished goods a visitor ticks (see "Shop" and "Finished good filter") |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `typed_attachments/` | A kind and a language for any attached file: the Custom Fields `document_type` and `file_language` on Frappe's File, the DocType `File Document Type` (the list of kinds, in `hub_erp/`), and `public/js/typed_attachments.js`, which asks for both before a form's sidebar attaches a file (see "Typed attachments") |
@@ -142,7 +142,7 @@ hub_erp_external_apps = [
 | `hub_erp_module_access` | dict of lists | `module_access` | Each role, and the modules it shows (the lines of each app's `modules.txt`). `All` lists the modules every user sees. List a module only System Manager should see under `System Manager`, so setup does not report it as unmapped. None: nothing here changes a user's modules (see "Module access") |
 | `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
 | `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see "External apps"). None: no external apps |
-| `hub_erp_shop_machine_filter` | one object | `shop` | The shop's machine filter: a dotted path to an object with `label`, `levels` and `filters` (see "Machine filter"). Read only when Shop Machine Filter Settings is not enabled. Neither: no filter box, and the product list is Webshop's own |
+| `hub_erp_shop_finished_good_filter` | one object | `shop` | The shop's finished good filter: a dotted path to an object with `label`, `levels` and `filters` (see "Finished good filter"). Read only when Shop Finished Good Filter Settings is not enabled. Neither: no filter box, and the product list is Webshop's own |
 | `hub_erp_warranty_start_date` | one function | `service` | A function that picks the day a unit's coverage starts: `warranty_start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_)` returns a date, or None to keep `default` (see "Service: warranty coverage"). None: the setting "Warranty Starts On" decides |
 | `hub_erp_service_history` | list of functions | `service` | Functions that add events to a unit's Service History: `service_history(serial_no)` returns a list of `HistoryEvent` (see "Service: installed base"). hub_erp's own sources are named under this key in its `hooks.py`; yours run with them. None: only those |
 | `hub_erp_order_exclusions` | list of functions | `ordering` | Functions that leave parts out of the ordering job's drafts: each takes the list of due `OrderPart` once per run and returns the item codes to leave out (see "Ordering") |
@@ -369,93 +369,101 @@ A company app must not override `erpnext.accounts.doctype.payment_request.paymen
 `webshop.webshop.api.get_product_filter_data` or `webshop.templates.pages.product_search.search`. One that does
 replaces this app's function, so its own must call this app's.
 
-### Machine filter (`shop/machine_filter.py`)
+### Finished good filter (`shop/finished_good_filter.py`)
 
-The box on the left of the product list: **Brand > Machine Type > Machine**. A visitor opens a brand, then a type,
-and ticks the machines they own. The list shows the parts that fit the ticked machines, the search box above the list
+The box on the left of the product list: a tree of finished goods. The levels are the company's choice (for example
+Brand > Type > Model, or Item Group alone). A visitor opens a group, then the next, and ticks the finished goods they own. The list shows the parts that fit the ticked finished goods, the search box above the list
 searches inside them, and with nothing ticked the list is every part. The list is always paged (Webshop's 24 a page),
-and the box opens one level at a time (a page of 50 machines at the last level), so nothing loads whole.
-The tick is kept in the address (`?field_filters={"machine": ["F63"]}`), so refresh, back and a shared link keep it.
+and the box opens one level at a time (a page of 50 finished goods at the last level), so nothing loads whole.
+The tick is kept in the address (`?field_filters={"finished_good": ["F63"]}`), so refresh, back and a shared link keep it.
+
+The company hook is `hub_erp_shop_finished_good_filter` and the address key is `finished_good`.
+
+Every word a shopper sees in the box, on a part's page and on the drawing page goes through `_()` or `__()`, so a company sets its own words (for example "machine" for "finished good") in ERPNext's Translation list, and the box title in the settings.
 
 Two ways set the tree. The page wins when it is on.
 
-**The page: Shop Machine Filter Settings** (System Manager; Setup > Settings > Shop Machine Filter). Tick **Enabled**, then fill:
+**The page: Shop Finished Good Filter Settings** (System Manager; Setup > Settings > Shop Finished Good Filter). Tick **Enabled**, then fill:
 
 | Field | What it is |
 | --- | --- |
 | Title | The title of the box |
-| Levels | A table of Item fields, top to bottom. Brand, then Item Group, is Brand > Machine Type > Machine. The machine is the last level |
-| Machine filters | A table of Item field and values, one value on each line. One value means *equals*. Several mean *any of these*. Every row must pass. A Check field takes `0` or `1` |
+| Levels | A table of Item fields, top to bottom, for example Brand, then Item Group. The finished good is the last level |
+| Finished good filters | These say which Items are finished goods. A table of Item field and values, one value on each line. One value means *equals*. Several mean *any of these*. Every row must pass. A Check field takes `0` or `1`. **Include child groups**, for a field that links to a tree such as Item Group, takes the groups under the values too, at any depth |
 
-Saving refuses a field that Item does not have, a level or a filter named twice, a filter with no value, and a value that is not a number for a number field. Enabled with no level is refused. Not enabled: the page is not read, and the hook below works as before. No deploy is needed to change a brand.
+Saving refuses a field that Item does not have, a level or a filter named twice, a filter with no value, a value that is not a number for a number field, and Include child groups on a field that is not a link to a tree. With no filter, saving warns that every Item with a default BOM is a finished good. Enabled with no level is refused. Not enabled: the page is not read, and the hook below works as before. No deploy is needed to change a brand.
 
 **The hook.** The tree is also a company app's choice, so with the page off it is off until the app names it in `hooks.py`:
 
 ```python
-hub_erp_shop_machine_filter = "acme_custom.shop.machines.machines"
+hub_erp_shop_finished_good_filter = "acme_custom.shop.finished_goods.finished_goods"
 ```
 
 ```python
-# acme_custom/shop/machines.py
-class Machines:
-	label = "Find parts for your machine"
-	levels = ("brand", "item_group")  # Item fields, top to bottom; the machine is the last level
-	# Item filters a machine must also pass; {} for none
-	filters = {"disabled": 0, "brand": ["Spirit", "Sole", "Xterra"]}
+# acme_custom/shop/finished_goods.py
+from hub_erp.shop.in_tree import InTree
 
 
-machines = Machines()
+class FinishedGoods:
+	label = "Find parts for your finished good"
+	levels = ("brand", "item_group")  # Item fields, top to bottom; the finished good is the last level
+	# Item filters that say which Items are finished goods; {} for none
+	filters = {"disabled": 0, "item_group": InTree("Finished Goods")}
+
+
+finished_goods = FinishedGoods()
 ```
 
 | Field | What it is |
 | --- | --- |
 | `label` | The title of the box (translated) |
-| `levels` | The Item fields the tree is made of, top to bottom. `("brand", "item_group")` is Brand > Machine Type > Machine. One level or three work the same. An Item with the field empty is listed under `-` |
-| `filters` | Item fields and values a machine must have. A single value means *equals*: `{"disabled": 0}` shows the machines that are still sold. A list means *any of these* (SQL `IN`): `{"brand": ["Spirit", "Sole", "Xterra"]}` shows only the machines of those three brands. The fields all must pass. An empty list lets no machine pass. `{}` shows every machine. A machine the filters leave out is not in the tree, the chips or the "Fits" list, and a pick of it written in the address lists no part |
+| `levels` | The Item fields the tree is made of, top to bottom. `("brand", "item_group")` is one example, Brand > Item Group > Finished Good. One level or three work the same. An Item with the field empty is listed under `-` |
+| `filters` | Item fields and values that say which Items are finished goods. A single value means *equals*: `{"disabled": 0}` shows the finished goods that are still sold. A list means *any of these* (SQL `IN`): `{"brand": ["Spirit", "Sole", "Xterra"]}` shows only the finished goods of those three brands. `InTree("FinishedGoods")` is the group `FinishedGoods` and every group under it (the nested set `lft` and `rgt`), for a field that links to a tree such as Item Group: `{"item_group": InTree("FinishedGoods")}`. The fields all must pass. An empty list lets no finished good pass. `{}` shows every finished good. A finished good the filters leave out is not in the tree, the chips or the "Fits" list, and a pick of it written in the address lists no part |
 
 The last installed app's object wins. Neither the page nor an app names one: the page is Webshop's own and nothing is drawn. The
 script still loads, but it changes nothing: the search box keeps Webshop's drop-down of ten parts, the paging is
 Webshop's Prev and Next with no count, and the listing call answers what Webshop answers (with the exact-code-first
 order of `shop/search.py`).
 
-- **A machine** is an Item that has a default, active, submitted BOM. **A part fits a machine** when it is a line of
-  that BOM. Nothing is copied and no job runs: the BOMs are read when a visitor ticks a machine, so a BOM submitted a
+- **A finished good** is an Item that passes the filters and has a default, active, submitted BOM. The filters say what a
+  finished good is, because a BOM does not: a parent part (a sub-assembly) has a BOM too. With no filters, every Item that has
+  such a BOM is a finished good. **A part fits a finished good** when it is a line of that BOM. Nothing is copied and no job runs: the BOMs are read when a visitor ticks a finished good, so a BOM submitted a
   moment ago counts at once. Only the default BOM counts, so an older version kept as history adds no part.
   A part that is not published as a Website Item is not in the list, as in Webshop's own.
 - **The call.** `get_product_filter_data` (`shop/search.py`, which stands in for Webshop's) first turns the ticked
-  machines into `field_filters.item_code` (the parts that fit), then runs Webshop's own query, so its paging,
-  price, stock and cart state stay Webshop's. A pick with no part on it lists nothing. With a machine filter named,
-  it adds `total_count`, the parts the whole search has, which the page shows as "1-24 of 193 parts". A pick of more than 100 machines reads
+  finished goods into `field_filters.item_code` (the parts that fit), then runs Webshop's own query, so its paging,
+  price, stock and cart state stay Webshop's. A pick with no part on it lists nothing. With a finished good filter named,
+  it adds `total_count`, the parts the whole search has, which the page shows as "1-24 of 193 parts". A pick of more than 100 finished goods reads
   the first 100.
-- **Whitelisted, guest allowed** (the shop is public): `get_machine_nodes(path, query, start)` (one level, or a page
-  of machines, or a find across the whole tree), `get_machine_names(codes)` (the chips) and
-  `get_machines_for_part(item_code, start)` (the "Fits N machines" list on a part's page, each a link that ticks that
-  machine; a machine whose BOM holds the part on two lines counts once). The field names come only from the hook; every value is a bound parameter.
-- **Indexes.** Machine to parts uses BOM `item`, then BOM Item `parent`. Part to machines uses BOM Item `item_code`,
-  then the BOM. No new index. Measured with Spirit's data (30,850 Items, 734 machines, 106,978 BOM lines): 0.7 ms for
-  the parts of one machine, 13 ms for 50.
-- **Multi-level BOMs** are not followed: a part counts only when it is a line of the machine's own BOM. A company with
+- **Whitelisted, guest allowed** (the shop is public): `get_finished_good_nodes(path, query, start)` (one level, or a page
+  of finished goods, or a find across the whole tree), `get_finished_good_names(codes)` (the chips) and
+  `get_finished_goods_for_part(item_code, start)` (the "Fits N finished goods" list on a part's page, each a link that ticks that
+  finished good; a finished good whose BOM holds the part on two lines counts once). The field names come only from the hook; every value is a bound parameter.
+- **Indexes.** Finished good to parts uses BOM `item`, then BOM Item `parent`. Part to finished goods uses BOM Item `item_code`,
+  then the BOM. No new index. Measured with Spirit's data (30,850 Items, 734 finished goods, 106,978 BOM lines): 0.7 ms for
+  the parts of one finished good, 13 ms for 50.
+- **Multi-level BOMs** are not followed: a part counts only when it is a line of the finished good's own BOM. A company with
   sub-assemblies adds ERPNext's `BOM Explosion Item` rows to `parts_fitting`.
-- **The script** (`public/js/shop_machine_filter.js`, `public/css/shop_machine_filter.css`, in `web_include_js` and
-  `web_include_css`) asks `get_machine_nodes` first, and Webshop's list waits for the answer before it draws. Only
+- **The script** (`public/js/shop_finished_good_filter.js`, `public/css/shop_finished_good_filter.css`, in `web_include_js` and
+  `web_include_css`) asks `get_finished_good_nodes` first, and Webshop's list waits for the answer before it draws. Only
   when the answer is `enabled: true` does it draw the box, make the search box filter the list in place, write
   "1-24 of N parts" and add a button that opens the filter on a phone (Webshop hides the filters under 768 px and
-  draws no button). On a part's page it adds "Fits N machines" (`get_machines_for_part` answers none when the filter
-  is off). With machines picked, it also puts the drawing cards above the list, and on a part's page the "See it on the
+  draws no button). On a part's page it adds "Fits N finished goods" (`get_finished_goods_for_part` answers none when the filter
+  is off). With finished goods picked, it also puts the drawing cards above the list, and on a part's page the "See it on the
   drawing" links (`public/js/shop_drawing_cards.js`; see "Parts diagrams in the shop"). It adds to Webshop's `ProductView` and changes none of Webshop's files, and
   it uses the theme's CSS variables, so it changes no theme file.
 - **Webshop updates.** The script changes four `ProductView` methods (`make`, `get_query_filters`,
   `change_route_with_filters`, `add_paging_section`), replaces `webshop.ProductSearch` and wraps `frappe.call` for the
   listing method. Webshop's `version-16` branch has no tags, so an update can break it without a notice. CI loads
-  Webshop's newest `version-16` script with this one in headless Chrome, ticks a machine and counts the cards
-  (`browser-check/shop_machine_filter.check.mjs`). To run it: clone `frappe/webshop` (branch `version-16`), then
+  Webshop's newest `version-16` script with this one in headless Chrome, ticks a finished good and counts the cards
+  (`browser-check/shop_finished_good_filter.check.mjs`). To run it: clone `frappe/webshop` (branch `version-16`), then
   `WEBSHOP_DIR=<clone> npm run check:shop` in this folder.
 - **Not in it.** The tree stays closed after a reload (the chips still show the pick). There is no "tick the whole
-  type". Brand and type sort A to Z. The page cost of price and stock is Webshop's own (about 50 ms a part).
+  level". Every level sorts A to Z. The page cost of price and stock is Webshop's own (about 50 ms a part).
 
-**Checking it on a site.** `shop/__tests__/test_live_machine_filter.py` makes machines, a disabled machine, an older
-BOM and published parts, and checks the tree, the parts of a machine, the "fits" list and Webshop's listing call with
-a pick: `bench --site erp run-tests --module hub_erp.shop.__tests__.test_live_machine_filter`.
+**Checking it on a site.** `shop/__tests__/test_live_finished_good_filter.py` makes finished goods, a disabled finished good, an older
+BOM and published parts, and checks the tree, the parts of a finished good, the "fits" list and Webshop's listing call with
+a pick: `bench --site erp run-tests --module hub_erp.shop.__tests__.test_live_finished_good_filter`.
 
 ### The catalog rule (`shop/catalog_rule.py`)
 
@@ -484,8 +492,8 @@ list of `[doctype, fieldname, operator, value]`. They are not about brands or ma
 field, a custom field too, and a table of Item (such as Item Default). Frappe makes every value a bound parameter. The
 settings refuse a save when a filter reads a field Item does not have, or when Item cannot run it (an unknown
 operator, say), and when a row has no Item Group and no filter (it would list every Item), names a group twice, or
-names a group that does not exist. A BOM filter takes the BOM lines the same way the machine filter does (see
-"Machine filter"): only a default, active, submitted BOM counts, and a BOM of another version, or one that is not
+names a group that does not exist. A BOM filter takes the BOM lines the same way the finished good filter does (see
+"Finished good filter"): only a default, active, submitted BOM counts, and a BOM of another version, or one that is not
 submitted, takes nothing.
 
 Example for a company that sells the parts and the machines of two brands: a row **Parts** with Item groups `Spare
@@ -545,8 +553,8 @@ When it runs:
 
 A failure in the save hooks goes to the Error Log and never stops a person saving an Item or a price. Nothing runs
 during an install, a migrate or a patch. The rule does not change what Webshop does with the Item Group's own "Show in
-Website" box. It does not change the shop's own filters either, which are Webshop's, and the machine filter (see
-"Machine filter") is its own change.
+Website" box. It does not change the shop's own filters either, which are Webshop's, and the finished good filter (see
+"Finished good filter") is its own change.
 
 **Migrating.** The settings used to hold a list of Item Groups. The patch `move_catalog_groups_into_a_row` (after the
 model sync) turns that list into one row with those groups and no filter, so a site keeps the Items it lists. A row
@@ -1198,15 +1206,15 @@ part shapes).
 
 ### Parts diagrams in the shop (`exploded_view/shop.py`)
 
-A customer opens a machine's drawing in the shop, picks a number and buys the part. Every visitor sees it, guests too.
+A customer opens a finished good's drawing in the shop, picks a number and buys the part. Every visitor sees it, guests too.
 
 **Which drawings show.** A drawing shows only when both say yes:
 
 - **Show in shop** is ticked on the Exploded View. Staff tick it once the hotspots are checked. It is off by default.
-- Its machine (`item`) is one the shop's **machine filter** lists: Shop Machine Filter Settings, else the company app's
-  `hub_erp_shop_machine_filter` hook (see "Machine filter"). That is a default, active, submitted BOM and the filter's
-  conditions. So the filter decides which machines may have a drawing in the shop, and the box decides which drawings are ready.
-  A drawing of a machine the filter leaves out never shows, even when ticked. With no machine filter, no drawing shows.
+- Its finished good (`item`) is one the shop's **finished good filter** lists: Shop Finished Good Filter Settings, else the company app's
+  `hub_erp_shop_finished_good_filter` hook (see "Finished good filter"). That is a default, active, submitted BOM and the filter's
+  conditions. So the filter decides which finished goods may have a drawing in the shop, and the box decides which drawings are ready.
+  A drawing of a finished good the filter leaves out never shows, even when ticked. With no finished good filter, no drawing shows.
 
 The site must also name the callout field (Exploded View Settings), and the drawing must be imported (it needs its motion PNG). There is no second set of settings.
 
@@ -1214,14 +1222,14 @@ The site must also name the callout field (Exploded View Settings), and the draw
 
 | Where | What |
 | --- | --- |
-| Above the product list, with machines picked in the machine filter | A card for each picked machine that has a drawing: the drawing's picture, "Parts diagram", the machine's name and "Open the drawing". One machine is one card. Two or more are a carousel, one card at a time: swipe on a phone, or the ‹ › buttons and the dots. The first time in a visit the row becomes a carousel (a second machine with a drawing is picked), it scrolls half a card to the left, stops a moment and comes back, once, in 1.2 s. Not with "reduce motion" on. A machine with no drawing has no card |
-| A part's page, "Fits N machines" | "See it on the drawing (37)" beside each machine whose drawing shows the part. It opens the drawing at the part's first callout |
+| Above the product list, with finished goods picked in the finished good filter | A card for each picked finished good that has a drawing: the drawing's picture, "Parts diagram", the finished good's name and "Open the drawing". One finished good is one card. Two or more are a carousel, one card at a time: swipe on a phone, or the ‹ › buttons and the dots. The first time in a visit the row becomes a carousel (a second finished good with a drawing is picked), it scrolls half a card to the left, stops a moment and comes back, once, in 1.2 s. Not with "reduce motion" on. A finished good with no drawing has no card |
+| A part's page, "Fits N finished goods" | "See it on the drawing (37)" beside each finished good whose drawing shows the part. It opens the drawing at the part's first callout |
 
-**The page** is `/parts-diagram/<machine>` (`www/parts_diagram.py` and `.html`, `website_route_rules` in `hooks.py`). Add
-`?drawing=<Exploded View>` for one of several drawings of a machine: the page then lists them all, and with no `drawing` it opens
+**The page** is `/parts-diagram/<finished_good>` (`www/parts_diagram.py` and `.html`, `website_route_rules` in `hooks.py`). Add
+`?drawing=<Exploded View>` for one of several drawings of a finished good: the page then lists them all, and with no `drawing` it opens
 the first by title. `#<callout>` flies to a callout, and every pick writes it. So back, a shared link and guest checkout's reload
-come back to the same part. A machine with no drawing in the shop is "not found". The breadcrumb is Home › All Products ›
-the machine (the list with the machine ticked), and "All parts for this machine" goes there too.
+come back to the same part. A finished good with no drawing in the shop is "not found". The breadcrumb is Home › All Products ›
+the finished good (the list with the finished good ticked), and "All parts for this finished good" goes there too.
 
 The page is the viewer (`parts_diagram.bundle.js`, `public/js/exploded_view/shop_page.js`) with a buy panel in place of the Desk
 one. On a phone the drawing fills the screen. A picked number opens the panel as a bottom sheet under the drawing, and the
@@ -1249,8 +1257,8 @@ and the part is added. A signed-in customer adds in place: "Added to your cart �
 
 | Call | Answers |
 | --- | --- |
-| `shop_drawings(machines)` | The cards: for each picked machine (at most 100) with a drawing, its name, the first drawing's title, picture, `turn` (the card turns the picture upright, as the page does) and page address |
-| `shop_drawings_for_part(item_code)` | The part-page links: `{machine: {title, callouts, url}}`. Nothing for a part that is not published |
+| `shop_drawings(finished_goods)` | The cards: for each picked finished good (at most 100) with a drawing, its name, the first drawing's title, picture, `turn` (the card turns the picture upright, as the page does) and page address |
+| `shop_drawings_for_part(item_code)` | The part-page links: `{finished_good: {title, callouts, url}}`. Nothing for a part that is not published |
 | `part_offers(item_codes)` | The panel: Webshop's price and stock for at most 20 published parts, and the Webshop Settings the panel follows |
 | `drawing_file(view, kind)` | The motion PNG (`kind` "png") or the SVG ("svg") of a drawing that shows. The SVG is sent as a file to download, so opening its address shows no page. Only the File attached to that Exploded View with that address is sent, so a private file of another record never is. The source PDF is never sent |
 
@@ -1259,7 +1267,7 @@ The page itself carries the view (`shop_view`): the drawing's size and `turn`, t
 name, the private file addresses and the PDF are not in it: `drawing` is blank, and the viewer draws the pictures.
 
 **Known limits.** The page downloads the PNG and the SVG on every visit (no cache header), and the card's picture is the import's
-3600-pixel PNG, shown small. A machine with several drawings has one card, for its first drawing by title.
+3600-pixel PNG, shown small. A finished good with several drawings has one card, for its first drawing by title.
 
 ## Purchasing settings
 
@@ -1772,7 +1780,7 @@ Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the 
 | Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, My visits, Contractor Explorer |
 | Quality | Reports | Installed Base, Service History |
 | Quality | Setup | RMA Type |
-| Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Machine Filter, File Document Type |
+| Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Finished Good Filter, File Document Type |
 
 Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it
 keeps Maintenance Schedule and Maintenance Visit, so the warranty and service screens sit with them.
@@ -3117,8 +3125,8 @@ python -m venv .venv && .venv/bin/pip install -e ".[test]"
 
 They prove the logic. They do not prove Frappe accepts the values; for that, install the app on a
 site. Format with tabs: `ruff format` and `ruff check` read `pyproject.toml`. CI runs the tests and
-ruff, the JavaScript tests (`npm test` here, and `npm ci && npm test` in `frontend/` for the phone page), the machine filter's browser
-check (see "Machine filter"), builds the files image, and builds the phone page (`npm run build`).
+ruff, the JavaScript tests (`npm test` here, and `npm ci && npm test` in `frontend/` for the phone page), the finished good filter's browser
+check (see "Finished good filter"), builds the files image, and builds the phone page (`npm run build`).
 
 ## Layout
 
@@ -3128,7 +3136,7 @@ erp-app/
   hub_erp/                    the app (pyproject.toml, this README)
     package.json  .npmrc      the Desk bundles' npm packages (TanStack) and the JavaScript tests (Vitest)
     frontend/                 the frappe-ui pages: one Vite project, a folder for each page in src/pages/, built by `npm run build` (see "The frappe-ui pages")
-    browser-check/            the shop machine filter in headless Chrome, against Webshop's script (`npm run check:shop`)
+    browser-check/            the shop finished good filter in headless Chrome, against Webshop's script (`npm run check:shop`)
     conftest.py               puts a mock in place of frappe when it is not installed
     hub_erp/                  the Python package
       hooks.py  modules.txt  patches.txt  templates/

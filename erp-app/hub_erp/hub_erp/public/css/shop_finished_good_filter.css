@@ -1,34 +1,34 @@
 /* License: MIT */
-/* The shop's machine filter (js/shop_machine_filter.js) and the drawing cards above the list (js/shop_drawing_cards.js).
+/* The shop's finished good filter (js/shop_finished_good_filter.js) and the drawing cards above the list (js/shop_drawing_cards.js).
    Colours and radii come from the theme's variables. */
-.machine-filter .mf-group { border-bottom: 1px solid var(--border-color, #e8e8ed); }
-.machine-filter .mf-toggle {
+.finished-good-filter .fgf-group { border-bottom: 1px solid var(--border-color, #e8e8ed); }
+.finished-good-filter .fgf-toggle {
 	display: flex; align-items: center; gap: .5rem; width: 100%; padding: .55rem 0; border: 0; background: none;
 	text-align: left; color: var(--text-color, #1d1d1f); font-weight: 500;
 }
-.machine-filter .mf-toggle:focus-visible { outline: 2px solid var(--primary, #000); outline-offset: 2px; border-radius: 6px; }
-.machine-filter .mf-name { flex: 1; }
-.machine-filter .mf-count { color: var(--text-muted, #6e6e73); font-size: .75rem; font-weight: 400; }
-.machine-filter .mf-chevron {
+.finished-good-filter .fgf-toggle:focus-visible { outline: 2px solid var(--primary, #000); outline-offset: 2px; border-radius: 6px; }
+.finished-good-filter .fgf-name { flex: 1; }
+.finished-good-filter .fgf-count { color: var(--text-muted, #6e6e73); font-size: .75rem; font-weight: 400; }
+.finished-good-filter .fgf-chevron {
 	width: .45rem; height: .45rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
 	transform: rotate(-45deg); transition: transform .15s ease; margin-left: .15rem;
 }
-.machine-filter .mf-toggle[aria-expanded="true"] > .mf-chevron { transform: rotate(45deg); }
-.machine-filter .mf-children { padding-left: 1rem; }
-.machine-filter .mf-children .mf-group { border-bottom: 0; }
-.machine-filter .mf-machine { display: block; margin: 0; padding: .25rem 0; }
-.machine-filter .mf-machine label, .machine-filter label.mf-machine { cursor: pointer; }
-.machine-filter .mf-path { display: block; }
-.machine-filter .mf-picked { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .75rem; }
-.machine-filter .mf-chip {
+.finished-good-filter .fgf-toggle[aria-expanded="true"] > .fgf-chevron { transform: rotate(45deg); }
+.finished-good-filter .fgf-children { padding-left: 1rem; }
+.finished-good-filter .fgf-children .fgf-group { border-bottom: 0; }
+.finished-good-filter .fgf-finished-good { display: block; margin: 0; padding: .25rem 0; }
+.finished-good-filter .fgf-finished-good label, .finished-good-filter label.fgf-finished-good { cursor: pointer; }
+.finished-good-filter .fgf-path { display: block; }
+.finished-good-filter .fgf-picked { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .75rem; }
+.finished-good-filter .fgf-chip {
 	border: 0; border-radius: 980px; background: var(--primary, #000); color: #fff; font-size: .75rem;
 	padding: .25rem .65rem; line-height: 1.2;
 }
-.machine-filter .mf-more { margin: .25rem 0 .5rem; }
-.mf-fits summary { cursor: pointer; font-weight: 500; }
-.mf-fits ul { list-style: none; padding-left: 0; margin: .5rem 0; max-height: 18rem; overflow: auto; }
-.mf-fits li { padding: .2rem 0; }
-.mf-fits .mf-drawing { margin-left: .35rem; font-size: .85rem; white-space: nowrap; }
+.finished-good-filter .fgf-more { margin: .25rem 0 .5rem; }
+.fgf-fits summary { cursor: pointer; font-weight: 500; }
+.fgf-fits ul { list-style: none; padding-left: 0; margin: .5rem 0; max-height: 18rem; overflow: auto; }
+.fgf-fits li { padding: .2rem 0; }
+.fgf-fits .fgf-drawing { margin-left: .35rem; font-size: .85rem; white-space: nowrap; }
 
 /* The drawing cards: one card, or a carousel of one card at a time that scrolls sideways and snaps to each card. */
 .drawing-cards { margin: 1rem 0 1.25rem; }

@@ -63,7 +63,7 @@
   },
   {
    "default": "0",
-   "description": "Show the drawing on the shop's parts diagram page of its machine, to every visitor. Tick it once the hotspots are checked. The machine must also be one the shop's machine filter lists.",
+   "description": "Show the drawing on the shop's parts diagram page of its finished good, to every visitor. Tick it once the hotspots are checked. The finished good must also be one the shop's finished good filter lists.",
    "fieldname": "show_in_shop",
    "fieldtype": "Check",
    "in_list_view": 1,

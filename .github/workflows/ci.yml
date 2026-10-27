@@ -212,10 +212,10 @@ jobs:
         working-directory: erp-app/hub_erp/frontend
         run: npm ci && npm test
 
-      # The shop's machine filter changes four methods and a class of Webshop's product list script. Webshop's
+      # The shop's finished good filter changes four methods and a class of Webshop's product list script. Webshop's
       # version-16 branch has no tags, so this loads its newest script and the filter's script in Chrome (the
-      # runner's own), ticks a machine and counts the cards. See browser-check/shop_machine_filter.check.mjs.
-      - name: Machine filter in a browser
+      # runner's own), ticks a finished good and counts the cards. See browser-check/shop_finished_good_filter.check.mjs.
+      - name: Finished good filter in a browser
         working-directory: erp-app/hub_erp
         run: |
           git clone --depth 1 --branch version-16 https://github.com/frappe/webshop "$RUNNER_TEMP/webshop"

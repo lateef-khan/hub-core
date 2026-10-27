@@ -5,7 +5,7 @@
   "scripts": {
     "test": "vitest run",
     "build": "npm --prefix frontend ci --include=dev --no-audit --no-fund && npm --prefix frontend run build",
-    "check:shop": "node browser-check/shop_machine_filter.check.mjs"
+    "check:shop": "node browser-check/shop_finished_good_filter.check.mjs"
   },
   "dependencies": {
     "@tanstack/vue-query": "5.104.5",

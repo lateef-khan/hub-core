@@ -92,7 +92,9 @@ def test_filters_that_item_cannot_run_are_refused_when_checked(frappe_stand_ins)
 
 def test_the_parts_are_the_lines_of_the_boms_of_the_items_that_match_in_code_order(frappe_stand_ins):
 	frappe_stand_ins.get_all.return_value = ["TM-2", "TM-1", "TM-2"]
-	with mock.patch.object(module.machine_filter, "parts_on_boms_of", return_value={"P-1", "P-2"}) as parts:
+	with mock.patch.object(
+		module.finished_good_filter, "parts_on_boms_of", return_value={"P-1", "P-2"}
+	) as parts:
 		assert module.parts_of_items_matching([BRAND]) == {"P-1", "P-2"}
 
 	parts.assert_called_once_with(["TM-1", "TM-2"])
@@ -102,8 +104,8 @@ def test_a_part_is_asked_about_through_the_boms_it_is_on_a_chunk_at_a_time(frapp
 	parents = [f"M-{number:04}" for number in range(2500)]
 	frappe_stand_ins.get_all.side_effect = [[], [], ["M-2400"]]
 	with (
-		mock.patch.object(module.machine_filter, "parents_of_part", return_value=parents),
-		mock.patch.object(module.machine_filter, "CHUNK", 1000),
+		mock.patch.object(module.finished_good_filter, "parents_of_part", return_value=parents),
+		mock.patch.object(module.finished_good_filter, "CHUNK", 1000),
 	):
 		assert module.is_part_of_items_matching([BRAND], "P-1") is True
 
@@ -113,7 +115,7 @@ def test_a_part_is_asked_about_through_the_boms_it_is_on_a_chunk_at_a_time(frapp
 
 
 def test_a_part_on_no_bom_is_not_a_part_of_any_matching_item(frappe_stand_ins):
-	with mock.patch.object(module.machine_filter, "parents_of_part", return_value=[]):
+	with mock.patch.object(module.finished_good_filter, "parents_of_part", return_value=[]):
 		assert module.is_part_of_items_matching([BRAND], "P-1") is False
 
 	frappe_stand_ins.get_all.assert_not_called()

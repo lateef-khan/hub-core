@@ -1,5 +1,5 @@
 // License: MIT
-// The shop's drawing page of a machine (www/parts_diagram.html, `/parts-diagram/<machine>`): the Exploded View viewer
+// The shop's drawing page of a finished good (www/parts_diagram.html, `/parts-diagram/<finished_good>`): the Exploded View viewer
 // with a buy panel (public/js/exploded_view/shop_page.js). The page carries the view as JSON (`shop.shop_view`); the
 // style is exploded_view.bundle.css.
 import { mountShopPage } from "./exploded_view/shop_page.js";
