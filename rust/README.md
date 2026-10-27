@@ -246,8 +246,8 @@ files show the new values), then run `just open-webui setup`:
    puts back the model the file names, and takes away an effort the file does not name.
 9. Run `just open-webui setup` again after upgrading to a version that has `effort:` (v0.15.0 wrote it as
    `reasoning_effort` on every connection). On a connection whose API type is Responses the provider
-   refused that param and the agent failed with "Unsupported parameter: 'reasoning_effort'". Setup now writes the form the connection takes (above) and
-   removes the old param from a model that had it. No change to `agents.yaml` is needed.
+   refused that param and the agent failed with "Unsupported parameter: 'reasoning_effort'". Setup now
+   writes the form the connection takes (below) and removes the old param from a model that had it. No change to `agents.yaml` is needed.
 
 Every name that changed, so nothing is missed in the company's files (`secrets/<env>.env`,
 `compose.override.yaml`, `agents.yaml`, `kb.yaml`, the tunnel and the callers' addresses):
@@ -372,7 +372,8 @@ Without `effort:` the agent's model carries neither form, so the provider's own 
 an effort that setup set earlier is taken away at the next run. The same run takes away the form
 of the other API type, so a model that an older setup gave `reasoning_effort` on a Responses connection
 is fixed by running setup again.
-Setup owns this one param; every other param a person set by hand in Open WebUI stays. Both keys are
+Setup owns these two places (`reasoning_effort` and `custom_params.reasoning.effort`); every other
+param a person set by hand in Open WebUI stays, and so does the rest of `custom_params`. Both keys are
 kept in `agents.yaml`, so a new Open WebUI server gets them at its first `just open-webui setup`.
 
 ### Skills and pinned parts
