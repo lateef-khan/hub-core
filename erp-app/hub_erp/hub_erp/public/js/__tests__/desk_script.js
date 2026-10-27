@@ -1,5 +1,5 @@
-// Runs one of the classic Desk scripts of public/js/ as the browser does, against a small fake of Frappe, so a test
-// reads the file that ships. `form_handlers[doctype]` holds what the script registered with `frappe.ui.form.on`.
+// Runs one of the classic Desk scripts of public/js/ (or several, in the order given, as `doctype_js` loads them) as the
+// browser does, against a small fake of Frappe, so a test reads the file that ships. `form_handlers[doctype]` holds what the script registered with `frappe.ui.form.on`.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,7 @@ const JS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
-export function runDeskScript(name, overrides = {}) {
+export function runDeskScript(names, overrides = {}) {
 	const form_handlers = {};
 	const sandbox = {
 		__: (text) => text,
@@ -41,6 +41,8 @@ export function runDeskScript(name, overrides = {}) {
 		...overrides.frappe,
 	};
 	vm.createContext(sandbox);
-	vm.runInContext(readFileSync(path.join(JS_DIR, name), "utf8"), sandbox, { filename: name });
+	for (const name of [names].flat()) {
+		vm.runInContext(readFileSync(path.join(JS_DIR, name), "utf8"), sandbox, { filename: name });
+	}
 	return { sandbox, frappe: sandbox.frappe, hub_erp: sandbox.hub_erp, form_handlers };
 }

@@ -3,12 +3,13 @@
 // or one whose Serial No changes, also gets the two Covered checks from that answer, as the server does when it saves
 // (`hub_erp.service.claims.fill_coverage`). The checks stay read-only until that save, so the save does not undo a
 // person's change; a person can change them after that. When the Serial No goes back to the saved one, the checks go
-// back to their saved values. A saved claim that is not Closed or Cancelled has Create > "Service visit", the visit
-// (hub_erp.service.visits.make_task); ERPNext's own "Maintenance Visit" button stays beside it. A new part row starts
-// Covered when the claim's Parts Covered is set.
+// back to their saved values. The Case path bar (case_path.js) shows where the claim is in its case. A saved claim that is not
+// Closed or Cancelled has the button "Book visit", the visit (hub_erp.service.visits.make_task; task.js then books the
+// contractor); ERPNext's own "Maintenance Visit" button stays under Create. A new part row starts Covered when the claim's Parts
+// Covered is set.
 // A saved claim that is not Cancelled shows what it costs the warranty and what the customer pays under the parts, and
-// has Create > "Make Quotation", "Make Sales Order", "Make Sales Invoice" and "Receive removed parts" when each has
-// work to do (hub_erp.service.billing). A removed part in stock has "Scrap removed parts" and "Return removed parts to
+// has the button "Make Sales Order" and, under Create, "Make Quotation", "Make Sales Invoice" and "Receive removed parts" when
+// each has work to do (hub_erp.service.billing). A removed part in stock has "Scrap removed parts" and "Return removed parts to
 // supplier", which asks for the supplier.
 // The Items table has "Pick items": the Item Explorer in a dialog, on the model of the claim's serial, whose picks fill the table
 // (`hub_erp.item_explorer.add_to_table`), each with the claim's Parts Covered.
@@ -58,17 +59,17 @@ function show_billing(frm) {
 				(${__("parts")} ${money(summary.parts_amount)}, ${__("labor")} ${labor})</p>`
 			);
 		}
-		const make = (label, method) =>
+		const make = (label, method, group) =>
 			frm.add_custom_button(
 				label,
 				() => frappe.model.open_mapped_doc({ method: `hub_erp.service.billing.${method}`, frm: frm }),
-				__("Create")
+				group
 			);
 		if (summary.to_order) {
-			make(__("Make Quotation"), "make_quotation");
+			make(__("Make Quotation"), "make_quotation", __("Create"));
 			make(__("Make Sales Order"), "make_sales_order");
 		}
-		if (summary.can_invoice) make(__("Make Sales Invoice"), "make_sales_invoice");
+		if (summary.can_invoice) make(__("Make Sales Invoice"), "make_sales_invoice", __("Create"));
 		const call = (method, args) =>
 			frappe
 				.xcall(`hub_erp.service.billing.${method}`, { source_name: name, ...args })
@@ -123,16 +124,14 @@ frappe.ui.form.on("Warranty Claim", {
 		lock_coverage_checks(frm);
 		hub_erp.service.show_coverage(frm, frm.doc.complaint_date);
 		show_billing(frm);
+		hub_erp.service.show_case_path(frm);
 		frm.fields_dict.parts.grid.add_custom_button(__("Pick items"), () => pick_items(frm));
 		if (!frm.is_new() && !["Closed", "Cancelled"].includes(frm.doc.status)) {
-			frm.add_custom_button(
-				__("Service visit"),
-				() =>
-					frappe.model.open_mapped_doc({
-						method: "hub_erp.service.visits.make_task",
-						frm: frm,
-					}),
-				__("Create")
+			frm.add_custom_button(__("Book visit"), () =>
+				frappe.model.open_mapped_doc({
+					method: "hub_erp.service.visits.make_task",
+					frm: frm,
+				})
 			);
 		}
 	},

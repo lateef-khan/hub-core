@@ -7,7 +7,7 @@ const fill = (text, args = []) => text.replace(/\{(\d+)\}/g, (_, index) => args[
 // The billing summary (hub_erp.service.billing) never answers here, so only the visit button is added.
 function refreshed(doc, frappe = {}) {
 	const add_custom_button = vi.fn();
-	const service = { show_coverage: vi.fn().mockResolvedValue(undefined) };
+	const service = { show_coverage: vi.fn().mockResolvedValue(undefined), show_case_path: vi.fn() };
 	const { form_handlers } = runDeskScript("warranty_claim.js", {
 		globals: { __: fill, hub_erp: { service } },
 		frappe: { xcall: vi.fn(() => new Promise(() => {})), ...frappe },
@@ -22,15 +22,21 @@ function refreshed(doc, frappe = {}) {
 	};
 	form_handlers["Warranty Claim"].refresh(frm);
 	frm.grid_button = add_custom_button;
+	frm.service = service;
 	return frm;
 }
 
 describe("the visit button of a Warranty Claim", () => {
-	it("is named Service visit, under Create, for a claim that is still open", () => {
+	it("is named Book visit, a button of the top bar, for a claim that is still open", () => {
 		const frm = refreshed({ status: "Open", serial_no: "SN-1" });
 		expect(frm.add_custom_button).toHaveBeenCalledOnce();
 		const [label, , group] = frm.add_custom_button.mock.calls[0];
-		expect([label, group]).toEqual(["Service visit", "Create"]);
+		expect([label, group]).toEqual(["Book visit", undefined]);
+	});
+
+	it("shows the case path bar", () => {
+		const frm = refreshed({ status: "Open", serial_no: "SN-1" });
+		expect(frm.service.show_case_path).toHaveBeenCalledWith(frm);
 	});
 
 	it.each(["Closed", "Cancelled"])("is not offered for a %s claim", (status) => {
@@ -55,7 +61,7 @@ describe("Pick items on the Items table of a Warranty Claim", () => {
 	it("opens the item picker on the claim's serial and customer, and fills the table with the picks, with no UOM", async () => {
 		const pick = vi.fn();
 		const add_to_table = vi.fn();
-		const service = { show_coverage: vi.fn().mockResolvedValue(undefined) };
+		const service = { show_coverage: vi.fn().mockResolvedValue(undefined), show_case_path: vi.fn() };
 		const { form_handlers } = runDeskScript("warranty_claim.js", {
 			globals: { __: fill, hub_erp: { service, item_explorer: { pick, add_to_table } } },
 			frappe: { xcall: vi.fn(() => new Promise(() => {})), require: vi.fn().mockResolvedValue(), msgprint: vi.fn() },
@@ -112,5 +118,28 @@ describe("a new row of the Items table", () => {
 
 	it("starts not Covered when it is not", () => {
 		expect(added(0)).toHaveBeenCalledWith("Warranty Claim Part", "row-1", "covered", 0);
+	});
+});
+
+describe("the billing buttons of a Warranty Claim", () => {
+	const flush = () => new Promise((resolve) => setTimeout(resolve));
+	const SUMMARY = { to_order: 2, can_invoice: true, to_receive: 0, to_send_out: 0, currency: "USD" };
+	const buttonsOf = async (summary) => {
+		const frm = refreshed({ name: "WC-1", status: "Open" }, { xcall: vi.fn().mockResolvedValue(summary) });
+		await flush();
+		return frm.add_custom_button.mock.calls.map(([label, , group]) => [label, group]);
+	};
+
+	it("puts Make Sales Order in the top bar and keeps the Quotation and the Invoice under Create", async () => {
+		expect(await buttonsOf(SUMMARY)).toEqual([
+			["Book visit", undefined],
+			["Make Quotation", "Create"],
+			["Make Sales Order", undefined],
+			["Make Sales Invoice", "Create"],
+		]);
+	});
+
+	it("offers no order when every item is on one", async () => {
+		expect(await buttonsOf({ ...SUMMARY, to_order: 0, can_invoice: false })).toEqual([["Book visit", undefined]]);
 	});
 });

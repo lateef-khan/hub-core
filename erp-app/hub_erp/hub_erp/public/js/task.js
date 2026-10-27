@@ -1,8 +1,9 @@
 // License: MIT
-// The visit (a Task of a Warranty Claim or a Maintenance Schedule row, hooks.py `doctype_js`): "Book visit" opens the
-// Contractor Explorer in a dialog with the visit's area and model as filters (public/js/contractor_explorer.bundle.js). The
-// pick writes the contractor on the visit and sends it the job (`contractors.api.book_visit`); "No contractor can take it"
-// writes why instead. The Contractor field offers only Suppliers of the contractor group.
+// The visit (a Task of a Warranty Claim or a Maintenance Schedule row, hooks.py `doctype_js`): a visit of a Warranty Claim shows the
+// Case path bar (case_path.js). "Book visit" opens the Contractor Explorer in a dialog with the visit's area and model as filters
+// (public/js/contractor_explorer.bundle.js). The pick writes the contractor on the visit and sends it the job
+// (`contractors.api.book_visit`); "No contractor can take it" writes why instead. The Contractor field offers only Suppliers of
+// the contractor group.
 frappe.provide("hub_erp.service");
 
 const CONTRACTORS_API = "hub_erp.service.contractors.api";
@@ -21,6 +22,7 @@ frappe.ui.form.on("Task", {
 	},
 
 	refresh(frm) {
+		if (frm.doc.warranty_claim) hub_erp.service.show_case_path(frm);
 		if (!hub_erp.service.is_visit(frm.doc) || ["Completed", "Cancelled"].includes(frm.doc.status)) return;
 		frm.add_custom_button(__("Book visit"), () => hub_erp.service.book_visit(frm));
 	},

@@ -516,3 +516,22 @@ def test_a_completed_visit_of_a_claim_or_a_row_needs_its_completion_status(site,
 def test_a_completed_task_with_no_claim_or_row_needs_nothing(site):
 	module.require_completion_status(task(status="Completed", warranty_claim=None))
 	site.throw.assert_not_called()
+
+
+def test_a_visit_of_an_issue_is_the_visit_of_its_open_claim(site):
+	site.claims.open_claim_of.return_value = "SER-WRN-1"
+	with mock.patch.object(module, "make_task", return_value="the visit") as make_task:
+		assert module.make_task_of_issue("ISS-1") == "the visit"
+	make_task.assert_called_once_with("SER-WRN-1")
+	site.claims.make_warranty_claim.assert_not_called()
+
+
+def test_an_issue_with_no_open_claim_gets_its_claim_saved_first_since_a_visit_serves_a_claim(site):
+	site.claims.open_claim_of.return_value = None
+	made = Record(name="SER-WRN-2", insert=mock.Mock())
+	site.claims.make_warranty_claim.return_value = made
+	with mock.patch.object(module, "make_task", return_value="the visit") as make_task:
+		assert module.make_task_of_issue("ISS-1") == "the visit"
+	site.claims.make_warranty_claim.assert_called_once_with("ISS-1")
+	made.insert.assert_called_once_with()
+	make_task.assert_called_once_with("SER-WRN-2")

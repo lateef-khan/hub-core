@@ -11,7 +11,8 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
 - Support Settings `warranty_starts_on`: Delivery date or Invoice date (`settings.py`).
 - Company `warranty_expense_account`: where the cost of free parts goes (`billing.set_warranty_expense_account`).
 - Issue `serial_no`, `item_code`: the unit a customer reports on (`claims.py`). `conversation_url`: the link to the
-  chat or call the case came from; the form has an "Open chat" button for it.
+  chat or call the case came from; the form has an "Open chat" button for it. `resolution_type`: how a case solved remotely
+  was solved (`solve_remotely.py`).
 - Warranty Claim `issue`, `sales_order`: the Issue it serves and the Sales Order that bills it. `parts_covered`,
   `labor_covered`: what the unit's coverage says, a person's to change. `parts`: the Warranty Claim Part rows.
 - Serial No `installed_at`, `installation_date`, `installation_note`: where and when the unit was installed,
@@ -54,7 +55,8 @@ def apply_custom_fields() -> None:
 			SALES_INVOICE_ITEM: after(sales_invoice_item_fields(), "item_name"),
 			SUPPORT_SETTINGS: after(support_settings_fields(), last_native_field(SUPPORT_SETTINGS)),
 			COMPANY: after(company_fields(), "default_expense_account"),
-			ISSUE: after(issue_fields(), "issue_type"),
+			ISSUE: after(issue_fields(), "issue_type")
+			+ after(issue_resolution_fields(), "resolution_details"),
 			WARRANTY_CLAIM: after(claim_link_fields(), "customer")
 			+ after(claim_coverage_fields(), "amc_expiry_date"),
 			SERIAL_NO: after(serial_no_fields(), "customer"),
@@ -191,6 +193,18 @@ def issue_fields() -> list[dict]:
 			"label": "Conversation",
 			"description": "The link to the chat or call this case came from. The AI agent fills it when it opens "
 			"the Issue; the form's Open chat button opens it.",
+		},
+	]
+
+
+def issue_resolution_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "resolution_type",
+			"fieldtype": "Link",
+			"options": "Resolution Type",
+			"label": "Resolution Type",
+			"description": 'How the case was solved, when it was solved with "Solved remotely".',
 		},
 	]
 

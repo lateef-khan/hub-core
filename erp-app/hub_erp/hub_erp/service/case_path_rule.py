@@ -1,0 +1,88 @@
+# License: MIT
+"""The rule of the Case path bar: the steps of a case, and which one is next.
+
+Plain functions with no Frappe in them, so `case_path.py`, which reads the records, and the tests use the same rule.
+
+The chain is Case, Claim, Order, Shipped, Visit.
+
+- Case and Claim are done: the bar is drawn from a claim. A claim that serves no Issue has no Case step.
+- Order and Shipped are there when the claim has items or an order. Order is done when a submitted Sales Order holds every item,
+  Shipped when every item has gone out.
+- Visit is optional until one is booked. A visit that is booked and not finished is work still to do.
+
+The first step that is not done, and is not optional, is `next`; the ones after it are `todo`. A closed claim has no next step.
+"""
+
+from typing import NamedTuple
+
+from hub_erp.service.types.case_facts import CaseFacts
+from hub_erp.service.types.path_step import PathStep
+
+ISSUE = "Issue"
+WARRANTY_CLAIM = "Warranty Claim"
+SALES_ORDER = "Sales Order"
+TASK = "Task"
+
+CASE = "case"
+CLAIM = "claim"
+ORDER = "order"
+SHIPPED = "shipped"
+VISIT = "visit"
+
+MAKE_ORDER = "make_order"
+SUBMIT_ORDER = "submit_order"
+SHIP = "ship"
+BOOK_VISIT = "book_visit"
+
+
+class _Row(NamedTuple):
+	key: str
+	doctype: str | None
+	name: str | None
+	complete: bool
+	optional: bool = False
+	action: str | None = None
+
+
+def steps(facts: CaseFacts) -> list[PathStep]:
+	"""The steps of the claim's chain, with the states set."""
+	rows = []
+	if facts.issue:
+		rows.append(_Row(CASE, ISSUE, facts.issue, True))
+	rows.append(_Row(CLAIM, WARRANTY_CLAIM, facts.claim, True))
+	if facts.items or facts.order:
+		ordered = bool(facts.order) and facts.order_submitted and not facts.to_order
+		action = SUBMIT_ORDER if facts.order and not facts.to_order else MAKE_ORDER
+		rows.append(_Row(ORDER, SALES_ORDER, facts.order, ordered, action=action))
+		doctype, name = facts.shipment or (None, None)
+		rows.append(_Row(SHIPPED, doctype, name, facts.shipped, action=SHIP))
+	visit = facts.visits[-1] if facts.visits else None
+	rows.append(
+		_Row(
+			VISIT,
+			TASK if visit else None,
+			visit.name if visit else None,
+			complete=bool(visit) and all(v.done for v in facts.visits),
+			optional=not visit,
+			action=BOOK_VISIT,
+		)
+	)
+	return _with_states(rows, facts.closed, facts.hidden)
+
+
+def _with_states(rows: list[_Row], closed: bool, hidden: frozenset[str]) -> list[PathStep]:
+	result = []
+	next_found = closed
+	for row in rows:
+		if row.key in hidden:
+			result.append(PathStep(row.key, "hidden"))
+		elif row.complete:
+			result.append(PathStep(row.key, "done", row.doctype, row.name))
+		elif row.optional:
+			result.append(PathStep(row.key, "optional", row.doctype, row.name, row.action))
+		elif not next_found:
+			next_found = True
+			result.append(PathStep(row.key, "next", row.doctype, row.name, row.action))
+		else:
+			result.append(PathStep(row.key, "todo", row.doctype, row.name))
+	return result

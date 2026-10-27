@@ -195,24 +195,38 @@ doctype_js = {
 	"BOM": "public/js/bom.js",
 	"Issue": [
 		"public/js/service_coverage.js",
+		"public/js/form_section.js",
 		"public/js/customer_glance.js",
 		"public/js/register_serial.js",
 		"public/js/serial_picker.js",
+		"public/js/case_path.js",
+		"public/js/solve_remotely.js",
 		"public/js/issue.js",
 		"public/js/rma_buttons.js",
 	],
-	"Customer": ["public/js/customer_glance.js", "public/js/customer.js"],
-	"Delivery Note": "public/js/rma_buttons.js",
+	"Customer": ["public/js/form_section.js", "public/js/customer_glance.js", "public/js/customer.js"],
+	"Delivery Note": [
+		"public/js/form_section.js",
+		"public/js/case_path.js",
+		"public/js/delivery_note.js",
+		"public/js/rma_buttons.js",
+	],
+	"Sales Order": ["public/js/form_section.js", "public/js/case_path.js", "public/js/sales_order.js"],
 	"Sales Invoice": "public/js/rma_buttons.js",
 	"Serial No": "public/js/rma_buttons.js",
 	"Item": "public/js/item.js",
-	"Warranty Claim": ["public/js/service_coverage.js", "public/js/warranty_claim.js"],
+	"Warranty Claim": [
+		"public/js/service_coverage.js",
+		"public/js/form_section.js",
+		"public/js/case_path.js",
+		"public/js/warranty_claim.js",
+	],
 	"Maintenance Schedule": "public/js/maintenance_schedule.js",
 	"Purchase Order": "public/js/purchase_order.js",
 	"Buying Settings": "public/js/buying_settings.js",
 	"Supplier Group": "public/js/supplier_group.js",
 	"Supplier": "public/js/supplier.js",
-	"Task": "public/js/task.js",
+	"Task": ["public/js/form_section.js", "public/js/case_path.js", "public/js/task.js"],
 	"Supplier Quotation": [
 		"public/js/supplier_quotation.js",
 		"public/js/supplier_quotation_apply.js",
@@ -286,7 +300,7 @@ after_migrate = [
 # review Workflows. The `"*"` `validate` hook keeps it out of a record a person has taken over: Frappe reads a
 # Workflow state's "Only Allow Edit For" only in the browser.
 
-# The visit (service/visits.py) is ERPNext's Task: the Warranty Claim form has a "Service visit" button, a submitted Maintenance
+# The visit (service/visits.py) is ERPNext's Task: the Warranty Claim form has a "Book visit" button, a submitted Maintenance
 # Schedule has one for each pending row, and a saved Task moves the claim (Work In Progress, Closed) or the schedule
 # row it serves (`doc_events` above). The claim cannot be Cancelled while a Task of it is open, and a new Timesheet row on its
 # Task is billable unless the claim's labor is covered. The Task custom fields and the Field Service Project setting are
@@ -298,7 +312,12 @@ after_migrate = [
 # fills the visit's Contractor. The fields, the group and the two price Items are made by the `after_install` and
 # `after_migrate` hooks above.
 
-# Parts and billing (service/billing.py): the Warranty Claim form has Create > "Make Quotation", "Make Sales Order",
+# The Case path bar (service/case_path.py, `public/js/case_path.js`) shows on the Issue, Warranty Claim, Sales Order, Delivery Note and
+# visit Task forms where the record stands in its case, Case, Claim, Order, Shipped and Visit, with a link to each record. Each of
+# those forms has the button of the step that is next: "Book visit" and "Solved remotely" (service/solve_remotely.py, which closes the
+# Issue with a Resolution Type) on an Issue, "Book visit" and "Make Sales Order" on a claim, and "Ship items" on a claim's order.
+
+# Parts and billing (service/billing.py): the Warranty Claim form has the button "Make Sales Order" and Create > "Make Quotation",
 # "Make Sales Invoice", "Receive removed parts", and "Scrap removed parts" and "Return removed parts to supplier" for a removed part
 # in stock, and a totals line under its parts (`doctype_js` above). A saved Sales Order of a
 # claim tells the claim and its part rows (`doc_events` above), and so does the Delivery Note (or stock-moving Sales Invoice) that

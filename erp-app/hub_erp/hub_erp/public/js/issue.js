@@ -1,9 +1,11 @@
 // License: MIT
 // The Issue form (hooks.py `doctype_js`): what the coverage of its unit says, the "Customer at a glance" strip
-// (customer_glance.js), a Serial No picker that offers only the customer's units, the unit's owner as the customer of a
-// case made from the unit, "Pick a serial" (serial_picker.js: the customer's registered serials, and Register a serial),
-// "Send items" (the item picker, which makes the claim and its order in one step), "Open chat" for the conversation the case
-// came from, and "Warranty Claim" under Create, like ERPNext's own "Task" button.
+// (customer_glance.js), the Case path bar (case_path.js), a Serial No picker that offers only the customer's units, the unit's
+// owner as the customer of a case made from the unit, "Pick a serial" (serial_picker.js: the customer's registered serials, and
+// Register a serial), "Send items" (the item picker, which makes the claim and its order in one step), "Open chat" for the
+// conversation the case came from, and "Warranty Claim" under Create, like ERPNext's own "Task" button. An open case has the
+// next-step buttons "Book visit", which opens the visit of the case's claim (made now when it has none), and "Solved remotely"
+// (solve_remotely.js) while the case has no claim.
 frappe.provide("hub_erp.service");
 
 // The link of the conversation, or nothing when it is not a web address: the button must never run a script.
@@ -50,6 +52,14 @@ hub_erp.service.send_items = function (frm) {
 		);
 };
 
+// "Book visit": the visit of the case's open Warranty Claim, opened for a person to save (task.js then books the contractor).
+hub_erp.service.book_visit_of_case = function (frm) {
+	const saved = frm.is_dirty() ? frm.save() : Promise.resolve();
+	return saved.then(() =>
+		frappe.model.open_mapped_doc({ method: "hub_erp.service.visits.make_task_of_issue", frm: frm })
+	);
+};
+
 frappe.ui.form.on("Issue", {
 	setup(frm) {
 		// A unit belongs to a customer once it is delivered (`Serial No.customer`). With no customer yet, every unit is offered.
@@ -63,6 +73,12 @@ frappe.ui.form.on("Issue", {
 	refresh(frm) {
 		hub_erp.service.show_coverage(frm);
 		hub_erp.service.show_glance(frm, frm.doc.customer, { serial_no: frm.doc.serial_no, issue: frm.doc.name });
+		const name = frm.doc.name;
+		hub_erp.service.show_case_path(frm).then((path) => {
+			if (frm.doc.name !== name || frm.is_new() || ["Resolved", "Closed"].includes(frm.doc.status)) return;
+			if (!path) frm.add_custom_button(__("Solved remotely"), () => hub_erp.service.solve_remotely(frm));
+			frm.add_custom_button(__("Book visit"), () => hub_erp.service.book_visit_of_case(frm));
+		});
 		const chat = hub_erp.service.chat_url(frm.doc.conversation_url);
 		if (chat) frm.add_custom_button(__("Open chat"), () => window.open(chat, "_blank", "noopener"));
 		if (frm.doc.status === "Closed") return;

@@ -2,9 +2,11 @@
 """The visit: a technician's trip to a unit is ERPNext's Task, so one calendar, one assignment and one timesheet path
 serve every kind of field work.
 
-- "Service visit" on a Warranty Claim (`make_task`) opens a visit with the claim's customer, address, unit, territory and text,
+- "Book visit" on a Warranty Claim (`make_task`) opens a visit with the claim's customer, address, unit, territory and text,
   under the Project named in Support Settings (`field_service_project`). A claim can have many visits. A claim
   with no address or territory gives the visit the customer's primary address and territory (`customer_place`).
+- "Book visit" on an Issue (`make_task_of_issue`) opens the visit of the Issue's open claim, and makes that claim first when the
+  Issue has none: a visit serves a claim.
 - "Task" on a submitted Maintenance Schedule (`make_task_from_schedule`) opens a planned visit for one of its
   pending rows, dated on the row. ERPNext's own "Maintenance Visit" buttons stay.
 - A Task moves what it serves when its status, completion status or link changes (`on_task_update`), as ERPNext's
@@ -30,6 +32,7 @@ from frappe.utils import getdate, now_datetime, today
 from hub_erp.service import claims
 from hub_erp.service.settings import field_service_project
 
+ISSUE = "Issue"
 TASK = "Task"
 WARRANTY_CLAIM = "Warranty Claim"
 MAINTENANCE_SCHEDULE = "Maintenance Schedule"
@@ -78,6 +81,20 @@ def make_task(source_name: str, target_doc=None):
 		}
 	)
 	return task
+
+
+@frappe.whitelist()
+def make_task_of_issue(source_name: str, target_doc=None):
+	"""Opens a visit for an Issue: the visit of its open Warranty Claim. The claim is made and saved now when there is none, since
+	a visit serves a claim. The Task is not saved until the person saves it."""
+	issue = frappe.get_doc(ISSUE, source_name)
+	issue.check_permission("read")
+	claim_name = claims.open_claim_of(source_name)
+	if not claim_name:
+		claim = claims.make_warranty_claim(source_name)
+		claim.insert()
+		claim_name = claim.name
+	return make_task(claim_name)
 
 
 def customer_place(customer: str | None, address: str | None, territory: str | None) -> tuple:
