@@ -26,7 +26,7 @@ from frappe.utils import add_days, nowdate
 
 from hub_erp.service import coverage, registration
 from hub_erp.service.__tests__.test_live_claims import COMPANY, CUSTOMER, as_user, make_masters
-from hub_erp.service.__tests__.test_live_send_items import make_rep, REP
+from hub_erp.service.__tests__.test_live_send_items import REP, make_rep
 
 MODEL = "SR-TREADMILL"  # 365 days of parts coverage and 90 of labor
 PLAIN = "SR-PLAIN"  # gives no coverage
