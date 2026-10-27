@@ -88,9 +88,11 @@ def migrate_month_settings() -> list[str]:
 
 	It runs only while none of the day settings is stored, so it does not run twice and does not override
 	what a user set in days. The window and the cover become months x 30.44 days, rounded. The mode "Monthly
-	usage" becomes "From usage" with Safety Days equal to the cover days: the level is then the quantity, as
-	the month rule made it, so the Item Reorder rows the usage job keeps do not move. The old month values
-	stay in the database and nothing reads them.
+	usage" becomes "From usage" with Safety Days equal to the cover days, so the level is the quantity plus
+	the Item's Safety Stock. The Item Reorder rows stay the same only for items whose Safety Stock is 0. An
+	item with a Safety Stock above 0 gets that amount added to its level, and its quantity stays the same.
+	An item with no usage and a Safety Stock above 0 gets level = qty = Safety Stock, so it can be ordered.
+	The old month values stay in the database and nothing reads them.
 	"""
 	if any(_is_stored(name) for name in DAY_SETTINGS):
 		return []

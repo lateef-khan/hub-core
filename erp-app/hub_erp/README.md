@@ -1295,11 +1295,13 @@ a table with no row. A Stock Entry Type the site lacks waits for the next run (`
 is moved to days once, by `apply_defaults`, before the defaults fill in, and only while none of the three day
 settings is stored. Nothing in it names a company. The window and the cover become months × 30.44 days, rounded
 (6 months are 183 days). If the mode was "Monthly usage", it becomes "From usage" and Safety Days is set to the
-cover days, so the level stays equal to the quantity, as the month rule made it, and the Item Reorder rows the usage job keeps
-do not move on the first run. A site in the mode "ERPNext default" gets the two day values and no Safety Days.
+cover days, so the level is the quantity plus the Item's Safety Stock. On the first run the Item Reorder rows
+the usage job keeps stay the same only for items whose Safety Stock is 0. An item with a Safety Stock above 0
+gets that amount added to its level, and its quantity stays the same. An item with no usage and a Safety
+Stock above 0 gets level = qty = Safety Stock, so the ordering job can order it. A site in the mode "ERPNext default" gets the two day values and no Safety Days.
 Add Lead Time Demand and the counted Stock Entry Types stay as stored. The old month values and the Item's old
 `monthly_usage` stay in the database, and nothing reads them; the Custom Fields `usage_months`, `cover_months`
-and `monthly_usage` are deleted by `apply_custom_fields`. A second run writes nothing. The one visible difference
+and `monthly_usage` are deleted by `apply_custom_fields`. A second run writes nothing. Apart from the Safety Stock, the other visible difference
 is the window: 6 months are 181 to 184 days, and the new window is a fixed 183, so an outflow posted on one of the 1 to 3
 edge days moves that item's numbers by that outflow. A company that wants six months of usage sets 183 days for the
 window, the cover and the Safety Days, with Add Lead Time Demand off.
