@@ -21,9 +21,12 @@ pub(super) fn kb(wiring: &mut Wiring<'_>, ctx: &HostContext) {
     });
 }
 
-/// Staff sign-in: the two routes the staff's browsers use, on the public port.
+/// Staff sign-in: the two routes the staff's browsers use, and the sign-out page, on the public port.
 pub(super) fn desk(wiring: &mut Wiring<'_>, ctx: &HostContext) {
-    let slot = wiring.public_at("desk", &["/desk/open", "/desk/callback"]);
+    let slot = wiring.public_at(
+        "desk",
+        &["/desk/open", "/desk/callback", "/desk/sign-out-chat"],
+    );
     let ctx = ctx.clone();
     wiring.host.start("desk", Some(slot), None, move || {
         let ctx = ctx.clone();

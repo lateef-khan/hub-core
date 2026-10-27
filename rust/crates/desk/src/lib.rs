@@ -10,6 +10,7 @@ pub mod members;
 mod open_guard;
 pub mod settings;
 pub mod sign_in;
+mod sign_out_chat;
 pub mod sweep;
 
 pub use alerts::Alerts;

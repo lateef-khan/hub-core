@@ -7,6 +7,7 @@ use hub_host::{HostContext, Job, Mount, StartError};
 use crate::members::Members;
 use crate::settings::{ChatwootSettings, Settings};
 use crate::sign_in::SignIn;
+use crate::sign_out_chat::SignOutChat;
 use crate::sweep::Sweep;
 use crate::{Alerts, ErpClient, LinkPerson, OpenGuard};
 
@@ -15,8 +16,8 @@ use crate::{Alerts, ErpClient, LinkPerson, OpenGuard};
 pub struct DeskFeature;
 
 impl DeskFeature {
-    /// The sign-in routes are public: staff reach them from their browsers, and ERPNext sends
-    /// them back. The sweep that takes out those who lost access is a job.
+    /// The sign-in routes and the sign-out page are public: staff reach them from their browsers, and
+    /// ERPNext sends them back. The sweep that takes out those who lost access is a job.
     pub async fn start(_ctx: &HostContext) -> Result<Mount, StartError> {
         let settings = Settings::load()?;
         let chatwoot_settings = ChatwootSettings::load()?;
@@ -48,7 +49,7 @@ impl DeskFeature {
             OpenGuard::new(Arc::new(Instant::now)),
         );
         Ok(Mount {
-            public: Some(sign_in.router()),
+            public: Some(sign_in.router().merge(SignOutChat::router())),
             jobs: vec![Job::forever("sweep", move || {
                 let sweep = sweep.clone();
                 async move { sweep.run_every(every).await }

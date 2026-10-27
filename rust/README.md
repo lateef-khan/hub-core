@@ -32,7 +32,7 @@ has endpoints and hosted services.
 
 | Port | Setting | Who reaches it | Routes |
 |---|---|---|---|
-| 8800, public | `OPENWEBUI_HUB_PUBLIC_PORT` | The Cloudflare tunnel, over the edge network | `POST /phone/webhook` (the voice provider's incoming call, signed), `OPTIONS` and `POST /calls/goto/webhook/{secret}` (GoTo, the secret is in the path), `GET /desk/open` and `GET /desk/callback` (staff's browsers) |
+| 8800, public | `OPENWEBUI_HUB_PUBLIC_PORT` | The Cloudflare tunnel, over the edge network | `POST /phone/webhook` (the voice provider's incoming call, signed), `OPTIONS` and `POST /calls/goto/webhook/{secret}` (GoTo, the secret is in the path), `GET /desk/open` and `GET /desk/callback` (staff's browsers), `GET /desk/sign-out-chat` (the sign-out page the ERP loads in a hidden frame) |
 | 8801, private | `OPENWEBUI_HUB_PRIVATE_PORT` | The containers on the edge network: Open WebUI, Chatwoot's web and worker | `POST /webchat/chatwoot` (the agent bot), `POST /webchat/tool`, `POST /phone/tool`, `/kb/mcp`, `GET /health` |
 
 The routes on 8801 have no password. The tunnel row is a whole host to port 8800, so it can never

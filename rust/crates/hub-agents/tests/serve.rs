@@ -470,3 +470,35 @@ fn live_work_that_outlasts_the_drain_is_cut() {
         );
     });
 }
+
+#[test]
+fn the_public_port_serves_the_sign_out_page_as_html() {
+    with_env(&DESK_ENV, || async {
+        let (hub, _ctx) = start_hub();
+        let page = || {
+            Request::get("/desk/sign-out-chat")
+                .body(Body::empty())
+                .unwrap()
+        };
+
+        // The page is public: whoever signs out has no password. It answers once the desk feature
+        // has started, which is a few moments after the program does.
+        let mut response = None;
+        for _ in 0..100 {
+            let answer = tower::ServiceExt::oneshot(hub.public(), page())
+                .await
+                .unwrap();
+            if answer.status() == StatusCode::OK {
+                response = Some(answer);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let response = response.expect("the sign-out page answers in five seconds");
+        assert_eq!(
+            response.headers()["content-type"],
+            "text/html; charset=utf-8"
+        );
+        assert_eq!(response.headers()["cache-control"], "no-store");
+    });
+}

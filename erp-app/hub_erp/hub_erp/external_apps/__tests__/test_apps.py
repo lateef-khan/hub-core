@@ -148,7 +148,7 @@ def test_the_boot_gets_the_entries_after_the_apps_it_has_and_the_sign_out_pages(
 		"external_acme-ai",
 	]
 	assert bootinfo["external_apps_sign_out"] == [
-		"https://hub.example.com/signout?frame=1",
+		"https://hub.example.com/desk/sign-out-chat",
 		"https://desk.example.com/hub/sign-out",
 	]
 

@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Signed out</title>
+<p>Signed out.</p>
+<script>
+  // Open WebUI keeps the sign-in in this browser's localStorage and signs the user in again from it,
+  // so the cookie alone is not enough. The token is removed before the request goes out, and keepalive
+  // lets the request finish after the frame that holds this page is removed.
+  const token = localStorage.getItem("token");
+  localStorage.removeItem("token");
+  fetch("/api/v1/auths/signout", {
+    method: "POST",
+    credentials: "include",
+    keepalive: true,
+    headers: token ? { Authorization: "Bearer " + token } : {},
+  });
+</script>
