@@ -2572,7 +2572,8 @@ Settings then follow their Custom DocPerm rows, not the standard rows an ERPNext
 
 **A new Issue opens in its full form** (`service/desk/issue_form.py`). ERPNext marks Issue "Quick Entry", and Desk's quick entry asks only
 for the Subject, so a case made from a unit or from Customer 360 hid its customer and unit. Quick Entry is turned off with a Property
-Setter, as Customize Form does it. A site with its own Property Setter for it is left alone.
+Setter, as Customize Form does it. A site with its own Property Setter for it is left alone. It is done once (the site default
+`hub_erp_issue_full_form_made`), so a company that turns Quick Entry on again in Customize Form keeps it on.
 
 **Connections.** Customer and Serial No get a "Service" group, as Customize Form's Connections tab would add it: on a
 Customer, its Serial Nos, RMAs, Tasks and Warranty Coverages; on a Serial No, its Issues, Warranty Claims, Tasks, Warranty
