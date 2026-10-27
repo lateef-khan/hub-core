@@ -1,6 +1,7 @@
 use super::body::grants;
+use super::effort;
 use crate::model_records::ModelRecord;
-use crate::models::{AccessGrant, ModelReasoningEffort, ModelSpec, ModelTerminal};
+use crate::models::{AccessGrant, ModelSpec, ModelTerminal};
 
 /// Whether the saved record already holds everything the spec names, so no write is needed.
 /// What the spec does not name (image, description, dates) does not count.
@@ -47,13 +48,7 @@ pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
                 .unwrap_or(true)
                 == on
         })
-        && match &spec.reasoning_effort {
-            ModelReasoningEffort::Keep => true,
-            ModelReasoningEffort::Set(effort) => {
-                saved.params.reasoning_effort.as_ref() == Some(effort)
-            }
-            ModelReasoningEffort::Clear => saved.params.reasoning_effort.is_none(),
-        }
+        && effort::is_current(&saved.params, &spec.reasoning_effort)
         && match &spec.terminal {
             ModelTerminal::Keep => true,
             ModelTerminal::Use(id) => saved.meta.terminal_id.as_ref() == Some(id),
@@ -67,7 +62,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::models::{ModelCapabilities, ModelReasoningEffort, ModelTerminal};
+    use crate::models::{ApiType, ModelCapabilities, ModelReasoningEffort, ModelTerminal};
 
     fn spec() -> ModelSpec {
         ModelSpec {
@@ -205,26 +200,20 @@ mod tests {
     }
 
     #[test]
-    fn the_effort_counts_by_what_the_spec_asks() {
-        let with = |reasoning_effort| ModelSpec {
-            reasoning_effort,
+    fn a_saved_effort_of_the_other_form_is_not_current() {
+        let wanted = ModelSpec {
+            reasoning_effort: ModelReasoningEffort::Set {
+                effort: "low".into(),
+                api_type: ApiType::Responses,
+            },
             ..spec()
         };
-        let set = |effort: &str| ModelReasoningEffort::Set(effort.into());
-        let mut low = saved();
-        low["params"]["reasoning_effort"] = json!("low");
+        let mut stale = saved();
+        stale["params"]["reasoning_effort"] = json!("low");
+        let mut done = saved();
+        done["params"]["custom_params"] = json!({"reasoning": {"effort": "low"}});
 
-        assert!(is_current(&record(low.clone()), &with(set("low"))));
-        assert!(!is_current(&record(low.clone()), &with(set("high"))));
-        assert!(!is_current(&record(saved()), &with(set("low"))));
-        assert!(!is_current(
-            &record(low.clone()),
-            &with(ModelReasoningEffort::Clear)
-        ));
-        assert!(is_current(
-            &record(saved()),
-            &with(ModelReasoningEffort::Clear)
-        ));
-        assert!(is_current(&record(low), &with(ModelReasoningEffort::Keep)));
+        assert!(!is_current(&record(stale), &wanted));
+        assert!(is_current(&record(done), &wanted));
     }
 }

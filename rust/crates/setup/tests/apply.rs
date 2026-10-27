@@ -520,9 +520,20 @@ fn agents_with_own_base_model_and_effort() -> String {
         .replace("    name: Phone\n", "    name: Phone\n    effort: low\n")
 }
 
+// A world whose models are on the recorded connections: number 0 (gpt-6-luna, gpt-6-sol) and number 1.
+async fn world_with_own_base_model_and_effort() -> World {
+    let world = World::with_agents(&agents_with_own_base_model_and_effort()).await;
+    world.fake.add_provider_model("gpt-6-sol", 0);
+    world
+}
+
+fn params_of(world: &World, model: &str) -> Value {
+    world.fake.model(model).unwrap()["params"].clone()
+}
+
 #[tokio::test]
 async fn an_agent_is_built_on_its_own_base_model_and_the_others_on_the_files() {
-    let world = World::with_agents(&agents_with_own_base_model_and_effort()).await;
+    let world = world_with_own_base_model_and_effort().await;
 
     let report = world.run().await;
 
@@ -539,7 +550,7 @@ async fn an_agent_is_built_on_its_own_base_model_and_the_others_on_the_files() {
 
 #[tokio::test]
 async fn every_base_model_an_agent_uses_is_hidden_and_granted_to_every_group() {
-    let world = World::with_agents(&agents_with_own_base_model_and_effort()).await;
+    let world = world_with_own_base_model_and_effort().await;
 
     world.run().await;
 
@@ -552,22 +563,116 @@ async fn every_base_model_an_agent_uses_is_hidden_and_granted_to_every_group() {
     }
 }
 
+// The recorded connections use the Responses API, which refuses `reasoning_effort`: OpenAI answers
+// "In the Responses API, this parameter has moved to 'reasoning.effort'".
 #[tokio::test]
-async fn an_agent_sets_its_reasoning_effort_and_an_agent_without_one_has_none() {
-    let world = World::with_agents(&agents_with_own_base_model_and_effort()).await;
+async fn on_a_responses_connection_an_effort_is_sent_as_reasoning_effort_in_custom_params() {
+    let world = world_with_own_base_model_and_effort().await;
 
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert_eq!(
+        params_of(&world, "phone")["custom_params"],
+        json!({"reasoning": {"effort": "low"}})
+    );
+    assert_eq!(
+        params_of(&world, "staff")["custom_params"],
+        json!({"reasoning": {"effort": "high"}})
+    );
+    for agent in ["phone", "staff", "guest"] {
+        assert_eq!(
+            params_of(&world, agent).get("reasoning_effort"),
+            None,
+            "{agent}"
+        );
+    }
+    assert_eq!(params_of(&world, "guest").get("custom_params"), None);
+}
+
+#[tokio::test]
+async fn on_a_chat_completions_connection_an_effort_stays_the_reasoning_effort_param() {
+    let world = world_with_own_base_model_and_effort().await;
+    world.fake.set_api_type(0, "chat_completions");
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert_eq!(params_of(&world, "phone")["reasoning_effort"], "low");
+    assert_eq!(params_of(&world, "staff")["reasoning_effort"], "high");
+    assert_eq!(params_of(&world, "phone").get("custom_params"), None);
+}
+
+#[tokio::test]
+async fn each_agent_follows_the_connection_of_its_own_base_model() {
+    let agents = support::AGENTS.replace(
+        "    name: Phone\n",
+        "    name: Phone\n    base_model: muse-spark-1.3-contributor\n    effort: low\n",
+    );
+    let world = World::with_agents(
+        &agents.replace("    name: Staff\n", "    name: Staff\n    effort: high\n"),
+    )
+    .await;
+    world.fake.set_api_type(0, "chat_completions");
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert_eq!(
+        params_of(&world, "phone")["custom_params"],
+        json!({"reasoning": {"effort": "low"}})
+    );
+    assert_eq!(params_of(&world, "staff")["reasoning_effort"], "high");
+}
+
+#[tokio::test]
+async fn a_second_run_after_a_version_that_wrote_the_chat_form_to_a_responses_connection_fixes_it()
+{
+    let world = world_with_own_base_model_and_effort().await;
     world.run().await;
+    world
+        .fake
+        .set_model_param("phone", "reasoning_effort", json!("low"));
+    world.fake.remove_model_param("phone", "custom_params");
 
-    let param =
-        |model: &str| world.fake.model(model).unwrap()["params"]["reasoning_effort"].clone();
-    assert_eq!(param("phone"), "low");
-    assert_eq!(param("staff"), "high");
-    assert_eq!(param("guest"), Value::Null);
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let phone = params_of(&world, "phone");
+    assert_eq!(phone.get("reasoning_effort"), None);
+    assert_eq!(
+        phone["custom_params"],
+        json!({"reasoning": {"effort": "low"}})
+    );
+}
+
+#[tokio::test]
+async fn an_effort_whose_base_model_is_not_listed_is_reported_and_left_as_it_is() {
+    let agents = support::AGENTS.replace(
+        "    name: Phone\n",
+        "    name: Phone\n    base_model: not-listed\n    effort: low\n",
+    );
+    let world = World::with_agents(&agents).await;
+    world.run().await;
+    world
+        .fake
+        .set_model_param("phone", "reasoning_effort", json!("high"));
+
+    let report = world.run().await;
+
+    assert_eq!(report.failures.len(), 1, "{:?}", report.failures);
+    assert!(
+        report.failures[0].contains("not-listed"),
+        "{:?}",
+        report.failures
+    );
+    assert_eq!(params_of(&world, "phone")["reasoning_effort"], "high");
+    assert!(world.fake.model("staff").is_some());
 }
 
 #[tokio::test]
 async fn a_second_run_with_an_effort_and_its_own_base_model_changes_nothing() {
-    let world = World::with_agents(&agents_with_own_base_model_and_effort()).await;
+    let world = world_with_own_base_model_and_effort().await;
     world.run().await;
     let after_first = world.requests().await;
 
@@ -583,7 +688,7 @@ async fn a_second_run_with_an_effort_and_its_own_base_model_changes_nothing() {
 
 #[tokio::test]
 async fn taking_the_effort_out_of_the_file_removes_it_and_leaves_the_params_a_person_set() {
-    let mut world = World::with_agents(&agents_with_own_base_model_and_effort()).await;
+    let mut world = world_with_own_base_model_and_effort().await;
     world.run().await;
     world
         .fake
@@ -593,10 +698,11 @@ async fn taking_the_effort_out_of_the_file_removes_it_and_leaves_the_params_a_pe
     let report = world.run().await;
 
     assert!(report.failures.is_empty(), "{:?}", report.failures);
-    let phone = world.fake.model("phone").unwrap();
-    assert_eq!(phone["params"].get("reasoning_effort"), None);
-    assert_eq!(phone["params"]["temperature"], 0.2);
-    assert_eq!(phone["params"]["system"], "You are the phone agent.\n");
+    let phone = params_of(&world, "phone");
+    assert_eq!(phone.get("reasoning_effort"), None);
+    assert_eq!(phone.get("custom_params"), None);
+    assert_eq!(phone["temperature"], 0.2);
+    assert_eq!(phone["system"], "You are the phone agent.\n");
 }
 
 #[tokio::test]
@@ -609,10 +715,7 @@ async fn an_effort_a_person_set_by_hand_on_an_agent_without_one_is_taken_away() 
 
     world.run().await;
 
-    assert_eq!(
-        world.fake.model("guest").unwrap()["params"].get("reasoning_effort"),
-        None
-    );
+    assert_eq!(params_of(&world, "guest").get("reasoning_effort"), None);
 }
 
 async fn terminal_with_key() -> World {

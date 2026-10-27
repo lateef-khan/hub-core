@@ -1,5 +1,6 @@
+use super::effort;
 use crate::model_records::ModelRecord;
-use crate::models::{AccessGrant, ModelReasoningEffort, ModelSpec, ModelTerminal};
+use crate::models::{AccessGrant, ModelSpec, ModelTerminal};
 
 /// The record that makes or updates the model. With the `existing` record, what the spec does
 /// not name (image, description, other parameters) stays as it is.
@@ -30,11 +31,7 @@ pub(crate) fn model_body(existing: Option<ModelRecord>, spec: &ModelSpec) -> Mod
             .get_or_insert_with(Default::default)
             .skills = Some(on);
     }
-    match &spec.reasoning_effort {
-        ModelReasoningEffort::Keep => {}
-        ModelReasoningEffort::Set(effort) => record.params.reasoning_effort = Some(effort.clone()),
-        ModelReasoningEffort::Clear => record.params.reasoning_effort = None,
-    }
+    effort::write(&mut record.params, &spec.reasoning_effort);
     match &spec.terminal {
         ModelTerminal::Keep => {}
         ModelTerminal::Use(id) => record.meta.terminal_id = Some(id.clone()),
@@ -70,7 +67,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::models::{ModelCapabilities, ModelReasoningEffort, ModelTerminal};
+    use crate::models::{ApiType, ModelCapabilities, ModelReasoningEffort, ModelTerminal};
 
     // Setup in the experiment rewrote `meta.toolIds` of a saved model and posted the record
     // back; the rest of the record stayed.
@@ -263,55 +260,44 @@ mod tests {
         assert_eq!(body["meta"].get("builtinTools"), None);
     }
 
-    // Open WebUI v0.12.3 sends `params.reasoning_effort` (a string) on to the provider
-    // (utils/payload.py, apply_model_params_to_body_openai).
+    // Open WebUI v0.12.3 sends `params.reasoning_effort` (a string) on to a chat completions
+    // connection (utils/payload.py, apply_model_params_to_body_openai), and the fields of
+    // `params.custom_params` to a responses connection, where the provider wants
+    // `reasoning.effort`.
     #[test]
-    fn an_effort_is_written_to_params_next_to_the_rest() {
-        let existing = serde_json::from_value(json!({
-            "id": "phone", "name": "Phone", "params": {"temperature": 0.2},
-        }))
-        .unwrap();
-        let spec = ModelSpec {
-            id: "phone".into(),
-            name: "Phone".into(),
-            reasoning_effort: ModelReasoningEffort::Set("low".into()),
-            ..ModelSpec::default()
-        };
-
-        let body = serde_json::to_value(model_body(Some(existing), &spec)).unwrap();
-
-        assert_eq!(
-            body["params"],
-            json!({"temperature": 0.2, "reasoning_effort": "low"})
-        );
-    }
-
-    #[test]
-    fn clearing_the_effort_removes_only_it_and_keeping_leaves_a_saved_one() {
-        let saved = || {
+    fn an_effort_is_written_to_params_in_the_form_of_the_connection_and_the_old_form_goes() {
+        let existing = || {
             serde_json::from_value(json!({
                 "id": "phone", "name": "Phone",
                 "params": {"temperature": 0.2, "reasoning_effort": "high"},
             }))
             .unwrap()
         };
-        let with = |reasoning_effort| ModelSpec {
+        let with = |api_type| ModelSpec {
             id: "phone".into(),
             name: "Phone".into(),
-            reasoning_effort,
+            reasoning_effort: ModelReasoningEffort::Set {
+                effort: "low".into(),
+                api_type,
+            },
             ..ModelSpec::default()
         };
 
-        let cleared = serde_json::to_value(model_body(
-            Some(saved()),
-            &with(ModelReasoningEffort::Clear),
+        let chat = serde_json::to_value(model_body(
+            Some(existing()),
+            &with(ApiType::ChatCompletions),
         ))
         .unwrap();
-        let kept =
-            serde_json::to_value(model_body(Some(saved()), &with(ModelReasoningEffort::Keep)))
-                .unwrap();
+        let responses =
+            serde_json::to_value(model_body(Some(existing()), &with(ApiType::Responses))).unwrap();
 
-        assert_eq!(cleared["params"], json!({"temperature": 0.2}));
-        assert_eq!(kept["params"]["reasoning_effort"], "high");
+        assert_eq!(
+            chat["params"],
+            json!({"temperature": 0.2, "reasoning_effort": "low"})
+        );
+        assert_eq!(
+            responses["params"],
+            json!({"temperature": 0.2, "custom_params": {"reasoning": {"effort": "low"}}})
+        );
     }
 }

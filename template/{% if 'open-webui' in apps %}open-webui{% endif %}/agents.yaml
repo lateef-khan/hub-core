@@ -66,8 +66,10 @@ agents:
       kb: [search]
     python_tools: [phone_call]
     # effort: low                      # optional: low, medium or high. How much the model reasons
-    #                                   # before it answers; low is faster. Blank leaves Open WebUI's
-    #                                   # default, and takes away an effort that setup set before.
+    #                                   # before it answers; low is faster. Setup sends it in the form the
+    #                                   # base model's AI connection takes: reasoning_effort for chat
+    #                                   # completions, reasoning.effort for responses. Blank leaves the
+    #                                   # provider's default, and takes away an effort that setup set before.
 #  admin:                              # an agent for administrators that can make Excel files and charts
 #    model: admin
 #    name: Admin
