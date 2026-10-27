@@ -65,7 +65,7 @@ export function applySelection(picks, entries, before, after) {
 }
 
 // Fills {0}, {1}... as Desk's `__` does.
-const fill = (text, args = []) => text.replace(/\{(\d+)\}/g, (_, index) => args[index]);
+export const fill = (text, args = []) => text.replace(/\{(\d+)\}/g, (_, index) => args[index]);
 
 // The tray's second line: where the part came from. `translate` is Desk's `__`.
 export function sourceText(source, translate = fill) {

@@ -1,0 +1,181 @@
+# License: MIT
+"""Register a serial: the Serial No of a customer's unit and its coverage, made in one step.
+
+The Register dialog of the case screen (`public/js/register_serial.js`) calls these. The person who takes a call
+registers a unit the company never delivered, such as one a dealer sold: today that is two forms and two people.
+
+- `register_serial` makes the Serial No for the customer, and a Warranty Coverage from the day it was bought, in one
+  transaction. A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the
+  customer; a serial that belongs to another customer, is another model, or is still in the company's stock (it has a
+  warehouse), is refused.
+- `preview` is the sentence the dialog shows before saving: what the Item's periods give from the day bought.
+- `extra_fields` lists the Serial No fields a company added and marked Mandatory or "Allow in Quick Entry", which the
+  dialog shows too.
+"""
+
+from types import SimpleNamespace
+
+import frappe
+from frappe import _
+from frappe.model import no_value_fields, table_fields
+from frappe.utils import getdate, nowdate
+
+from hub_erp.service import claims, coverage, rule
+from hub_erp.service.start_date import STANDARD, start_date_for
+
+SERIAL_NO = "Serial No"
+WARRANTY_COVERAGE = "Warranty Coverage"
+# What the dialog asks for itself (or sets), so it never lists them again as a company's field.
+OWN_FIELDS = ("serial_no", "item_code", "customer", "company")
+
+
+def is_extra_field(field) -> bool:
+	"""A Serial No field a company added to the dialog: Mandatory or "Allow in Quick Entry", that a person may type
+	(not hidden, read-only, a layout field or a table, and on the first permission level)."""
+	if field.fieldname in OWN_FIELDS or field.hidden or field.read_only or field.permlevel:
+		return False
+	if field.fieldtype in no_value_fields or field.fieldtype in table_fields:
+		return False
+	return bool(field.reqd or field.allow_in_quick_entry)
+
+
+@frappe.whitelist()
+def extra_fields() -> list[dict]:
+	"""The company's own Serial No fields the dialog shows, as `fieldname`, `label`, `fieldtype`, `options`, `reqd`."""
+	frappe.has_permission(SERIAL_NO, "create", throw=True)
+	return [
+		{
+			"fieldname": field.fieldname,
+			"label": _(field.label),
+			"fieldtype": field.fieldtype,
+			"options": field.options,
+			"reqd": int(bool(field.reqd)),
+		}
+		for field in frappe.get_meta(SERIAL_NO).fields
+		if is_extra_field(field)
+	]
+
+
+@frappe.whitelist()
+def preview(item_code: str, bought_on: str, serial_no: str | None = None) -> dict:
+	"""What the coverage of a unit of `item_code` bought on `bought_on` will say today: `parts_covered_until`,
+	`labor_covered_until` (ISO dates, or None) and `line`, the sentence the forms show. A model that gives no
+	coverage says "not covered"."""
+	frappe.has_permission(SERIAL_NO, "create", throw=True)
+	start = _start_date(serial_no, item_code, bought_on)
+	periods = rule.periods_of(coverage.item_values(item_code))
+	row = SimpleNamespace(
+		name="",
+		start_date=start,
+		parts_end_date=rule.end_date(start, periods.parts_days),
+		labor_end_date=rule.end_date(start, periods.labor_days),
+		customer=None,
+	)
+	answer = rule.answer([row], getdate(nowdate()))
+	return {
+		"parts_covered_until": _iso(answer.parts_covered_until),
+		"labor_covered_until": _iso(answer.labor_covered_until),
+		"line": claims.coverage_line(answer),
+	}
+
+
+@frappe.whitelist()
+def register_serial(
+	customer: str, serial_no: str, item_code: str, bought_on: str, extra: str | dict | None = None
+) -> dict:
+	"""Makes the Serial No (or takes the ownerless one that exists) for the customer, and the coverage the Item gives from
+	`bought_on`. `extra` holds the values of the company's own fields (`extra_fields`); a name that is not one of them is
+	refused. Returns `serial_no`, `coverage` (the Warranty Coverage's name, None when the model gives none) and `line`."""
+	frappe.has_permission(SERIAL_NO, "create", throw=True)
+	frappe.has_permission(WARRANTY_COVERAGE, "create", throw=True)
+	serial_no = (serial_no or "").strip()
+	if not serial_no:
+		frappe.throw(_("Name the serial."))
+	if not frappe.db.exists("Customer", customer):
+		frappe.throw(_("Customer {0} does not exist.").format(customer), frappe.DoesNotExistError)
+	values = _own_values(extra)
+	if frappe.db.exists(SERIAL_NO, serial_no):
+		_take_over(serial_no, customer, item_code, values)
+	else:
+		_make(serial_no, customer, item_code, values)
+	made = None
+	if rule.periods_of(coverage.item_values(item_code)).any:
+		made = coverage.register(
+			coverage_item=item_code,
+			serial_no=serial_no,
+			customer=customer,
+			start_date=_start_date(serial_no, item_code, bought_on),
+			source_doctype=SERIAL_NO,
+			source_name=serial_no,
+		)
+	return {
+		"serial_no": serial_no,
+		"coverage": made,
+		"line": claims.coverage_line(coverage.resolve(serial_no)),
+	}
+
+
+def _own_values(extra: str | dict | None) -> dict:
+	given = frappe.parse_json(extra) if extra else {}
+	allowed = {field.fieldname for field in frappe.get_meta(SERIAL_NO).fields if is_extra_field(field)}
+	unknown = sorted(set(given) - allowed)
+	if unknown:
+		frappe.throw(_("{0} is not a field of the Register dialog.").format(", ".join(unknown)))
+	return dict(given)
+
+
+def _make(serial_no: str, customer: str, item_code: str, values: dict) -> None:
+	"""The unit is the customer's from the start, so it is theirs even when its model gives no coverage to stamp it."""
+	frappe.get_doc(
+		{
+			"doctype": SERIAL_NO,
+			"serial_no": serial_no,
+			"item_code": item_code,
+			"company": _company(),
+			"customer": customer,
+			**values,
+		}
+	).insert()
+
+
+def _take_over(serial_no: str, customer: str, item_code: str, values: dict) -> None:
+	unit = frappe.get_doc(SERIAL_NO, serial_no)
+	unit.check_permission("write")
+	if unit.item_code != item_code:
+		frappe.throw(_("{0} is a {1}, not a {2}.").format(serial_no, unit.item_code, item_code))
+	if unit.warehouse:
+		frappe.throw(_("{0} is still in stock. Check the number.").format(serial_no))
+	if unit.customer == customer and frappe.db.exists(
+		WARRANTY_COVERAGE, {"serial_no": serial_no, "customer": customer, "docstatus": 1}
+	):
+		frappe.throw(_("{0} is registered to {1} already.").format(serial_no, customer))
+	if unit.customer and unit.customer != customer:
+		frappe.throw(_("{0} is registered to {1}.").format(serial_no, unit.customer))
+	unit.update({"customer": customer, **values})
+	unit.save()
+
+
+def _company() -> str:
+	company = frappe.defaults.get_user_default("Company") or frappe.defaults.get_global_default("company")
+	if not company:
+		frappe.throw(_("Set a default Company before registering a serial."))
+	return company
+
+
+def _start_date(serial_no: str | None, item_code: str, bought_on: str):
+	"""The day the coverage starts: the day bought, or the company's hook answer for it."""
+	day = getdate(bought_on)
+	if not serial_no:
+		return day
+	return start_date_for(
+		serial_no=serial_no,
+		item_code=item_code,
+		kind=STANDARD,
+		voucher_doctype=SERIAL_NO,
+		voucher_name=serial_no,
+		default=day,
+	)
+
+
+def _iso(day) -> str | None:
+	return day.isoformat() if day else None

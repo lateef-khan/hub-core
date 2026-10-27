@@ -48,6 +48,7 @@ copies it from a files-only image at build time.
 | `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, eight shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
 | `service/contractors/`, `hub_erp/page/contractor_explorer/` | Outside repair companies: a contractor is a Supplier in the contractor group, with the area it serves, the models it is certified for and its labor pricing; the Desk page "Contractor Explorer" lists them ranked for a visit, and "Book visit" on a visit opens it in a dialog to pick one (see "Service: contractors") |
+| `service/registration.py`, `service/send_items.py`, `public/js/register_serial.js`, `serial_picker.js` | The pickers inside the case's forms: "Pick a serial" and "Register a serial" on the Issue, and "Send items" on the Issue and "Pick items" on the Warranty Claim, which open the Item Explorer in a dialog (see "Service: the pickers of the case") |
 | `public/js/explorer_grid/` | The parts every explorer grid shares (the Item Explorer, the Contractor Explorer): paging, the filter boxes under the headings, the sort, the picks and the Picked tray, and the grid's look (`grid.css`) |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
 | `service/agent_access/` | The AI agent's access: its own user `hub-agent@erp.invalid` and role `Hub Agent`, which may Read, Create and Write drafts and never Submit, Cancel or Delete; a review Workflow on Warranty Claim and on Task; Track Changes where ERPNext has it off; and a guard that keeps the agent out of a record a person has taken over (see "Agent access") |
@@ -695,7 +696,9 @@ does not use Frappe UI.
   its row's UOM is set to the stock UOM and the quantity written, so the Item's Sales UOM or Purchase UOM does not turn
   a tray quantity of 10 Nos into 10 Boxes. A Sales Order asks for the Customer first. A quantity of 0 or less is
   refused, and a part that is on two rows of the order is left alone and named. `hub_erp.item_explorer.make_order` is on
-  the bundle for a page that picks parts.
+  the bundle for a page that picks parts. `hub_erp.item_explorer.add_to_table(frm, picks, {table_field, uom_field})` fills a form's
+  table (a table with no UOM passes `uom_field: null`), and `hub_erp.item_explorer.pick({...})` opens the explorer in a dialog for the
+  case's item picker (see "Service: the pickers of the case").
 - **Rows per call** (page menu) is the user's page size. It is a user setting (`item-explorer`, `page_size`), 100 until
   the user sets one, and the site's **Max rows per call** is the most it can be.
 - **The Drawing pane.** When the chosen BOM has an Exploded View (`hub_erp.exploded_view.api.drawings_for_bom`: a drawing
@@ -2260,7 +2263,7 @@ Desk (Chatwoot) stays where the conversation is.
 | Issue, after `issue_type` | `serial_no` (Link Serial No), `item_code` (Link Item, read-only: the unit's product), `conversation_url` (Data, URL) | The unit the customer reports on, and the link to the chat or call the case came from (see "Service: the case screen") |
 | Warranty Claim, after `customer` | `issue` (Link Issue), `sales_order` (Link Sales Order) | The report this claim serves, and the order that bills it (a saved Sales Order made from the claim fills it; see "Service: parts and billing"). Neither is needed: a claim can start without an Issue |
 | Warranty Claim, after `amc_expiry_date` | `parts_covered`, `labor_covered` (Check) | What the unit's coverage says, a person's to change |
-| Warranty Claim, after those | `parts` (Table of **Warranty Claim Part**) | The parts to add to the unit or take out of it |
+| Warranty Claim, after those | `parts` (Table of **Warranty Claim Part**, labelled "Items") | The items to add to the unit or take out of it. A company that calls them "parts" changes the label with a Translation (Customize Form, Change Label) |
 
 **Warranty Claim Part** (a child table, module Hub ERP), Odoo's repair line:
 
@@ -2570,6 +2573,62 @@ billable time of the claim's submitted Timesheets (parts and labor are shown apa
 **Good to know.** A part with no price in the price list is a line at rate 0 for the person to fill in, as ERPNext does. The Warranty Claim form starts a new part
 row with the claim's **Parts Covered**; the server does not guess, so a row made through the API is covered only when it says so.
 
+## Service: the pickers of the case
+
+The two hard choices of a call, made inside the forms: which unit the customer means, and which items to send. Both are Desk
+dialogs on the Issue form and the Warranty Claim form; no ERPNext field or button is changed. The words are generic: a "serial" is
+a Serial No, an "item" is an Item. A company that says "machine" or "part" renames the labels with a Translation (Customize Form,
+Change Label), which is data and not code.
+
+**Pick a serial** (`public/js/serial_picker.js`, a button of the Issue form that is not Closed, also while the Issue is new). The
+dialog lists the customer's registered serials, each with the model and its coverage pills (the ones of "Customer at a glance"), and
+a **Pick** button; the serial of the case says **This case**. The list is `hub_erp.service.customer_summary.get`, so there is no new
+call. The customer can be changed in the dialog; a pick puts the serial, and the customer when the case had none, on the form (the
+form's own handler then shows the coverage). The dialog's button **Register a serial** opens the Register dialog.
+
+**Register a serial** (`public/js/register_serial.js`, `service/registration.py`). The customer's unit is made in one step: the Serial No
+and a Warranty Coverage from the day it was bought. Customer, Serial No, Model (an Item that has serials) and Bought on are asked;
+the line under them says what the coverage will be (`registration.preview`: the Item's periods counted from that day, by the same
+rule as every screen, and the company's start-date hook when the serial is typed). A Serial No field a company added and marked
+Mandatory, or "Allow in Quick Entry" in Customize Form, is in the dialog too (`registration.extra_fields`); `register_serial` takes
+no value for any other field.
+
+- A serial that does not exist is made with the customer as owner (`Serial No.customer`), so it is theirs also when the model gives no
+  coverage; the Warranty Coverage it gets has the serial itself as its source.
+- A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the customer. A serial of another
+  customer, of another model, still in the company's stock (it has a warehouse), or that is registered to this customer already, is
+  refused.
+- The Serial No and the coverage are one transaction. The person needs the right to create a Serial No and a Warranty Coverage, which
+  the Service Agent's roles have (see "What Support Team lacks in ERPNext").
+- Not in the dialog: where the unit was bought, and a proof of purchase. They are not fields of Hub Core; a company adds them as Serial
+  No fields and they come into the dialog by the rule above, and the form's sidebar attaches a file.
+
+**Send items** (`issue.js`, `send_items.py`, `item_explorer.bundle.js`). A saved Issue that is not Closed has a **Send items** button. It
+opens the **Item Explorer in a dialog**: the grid with its filter boxes, the Picked tray, and, when the model has an Exploded View, the
+Drawing pane beside the grid. A **View** box (**List** or **List + Drawing**) shows only when the BOM has a drawing; the dialog opens with
+the drawing unless the user last chose the list, and remembers the choice (the page's user settings, `item-explorer`, `picker_view`).
+More than one drawing adds a **Drawing** box. The dialog opens on the default BOM of the case's serial's model
+(`send_items.picker_filters`; with no BOM the grid lists every Item), and the BOM box changes it.
+
+- Under each picked item the tray says **covered · $0.00** or **charged · $12.00**, and under the grid the dialog says "Warranty cost
+  ... · Customer pays ...". The server prices the lines as the Sales Order will (`send_items.quote`: ERPNext prices the lines, a covered line
+  is free, the warranty's cost is the stock cost). An item is covered as the claim that takes it says: the Parts Covered of the Issue's
+  open claim, or, with none, the unit's parts coverage today (`claims.fill_coverage`); a person changes a row on the claim afterwards.
+  A quote needs the right to read a Warranty Claim.
+- **Create claim and order** (`send_items.send(issue, items)`) makes the Issue's Warranty Claim with the picked items (the Issue's open
+  claim takes them when there is one) and a draft Sales Order for the claim's items that no live order holds
+  (`billing.make_sales_order`), in one transaction. Nothing is submitted: the form opens on the order, and a person submits it. Shipping
+  stays the warehouse's Delivery Note (see "Service: parts and billing"). A Closed Issue, an Issue with no customer and an item with a
+  quantity of 0 or less are refused.
+- A quote saves nothing.
+
+**Pick items** on a Warranty Claim: the Items table has the same dialog with the button **Add to Items**. The picks go into the table
+through `hub_erp.item_explorer.add_to_table` (`uom_field: null`: the table has no UOM), each row starting Covered as the claim's Parts
+Covered says, and the tray prices them with that Parts Covered. A Closed or Cancelled claim takes none.
+
+Map, Registered-serial list on Customer 360 and the Serial No list, and the Case path bar and the other next-step buttons are not part of
+this.
+
 ## Service: RMA
 
 The return side of the service side. ERPNext has returns (a Delivery Note or Sales Invoice return, a credit note, a Purchase
@@ -2745,7 +2804,8 @@ tells the truth. No ERPNext field is hidden or changed.
   | `hidden` | The DocTypes the caller may not read. Each is read with the caller's own rights (`frappe.get_list`, `has_permission`), so a part they may not read is empty and named here, and a screen can say so rather than show a false zero. Support Team alone cannot read Customer in ERPNext (this app gives it Serial No, see "What Support Team lacks in ERPNext"), so it sees less; give the people at the case screen Stock User too |
 
 - **Serial No picker.** The Issue's Serial No offers only the units whose `customer` is the Issue's customer (`Serial No.customer`, which the
-  delivery and `coverage.restamp` keep). With no customer yet, it offers every unit.
+  delivery and `coverage.restamp` keep). With no customer yet, it offers every unit. The **Pick a serial** button (**Change serial** once
+  there is one) opens the customer's registered serials with their coverage pills, and Register a serial (see "Service: the pickers of the case").
 - **A case on a unit is its owner's.** An Issue that names a unit and no customer takes the unit's owner: the form fills it as soon as the
   unit is there (`issue.js`, also for "Issue +" on a Serial No), and the server on save (`claims.fill_customer_from_unit`, `before_validate`).
   A unit with no owner leaves the customer empty.

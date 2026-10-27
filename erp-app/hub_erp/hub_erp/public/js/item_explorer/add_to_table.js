@@ -1,5 +1,5 @@
 // License: MIT
-// Puts picked parts into the item table of a form, and makes a new order from them.
+// Puts picked items into the item table of a form, and makes a new order from them.
 import { invalidPicks } from "./picks.js";
 
 // From this many picks, a progress bar shows: each one is a server call.
@@ -15,7 +15,8 @@ const PARTY = { "Sales Order": { fieldname: "customer", label: "Customer" } };
 // A part on one row of the table has its UOM and quantity set; a part on two rows or more is left alone, and named.
 // The quantity is in the part's stock UOM (the tray's UOM), so the row's UOM is set to it before the quantity: the
 // item trigger puts the Item's Sales UOM or Purchase UOM on the row. A trigger may not return its server call (the
-// Material Request's does not), so the UOM and quantity wait until every open call is back.
+// Material Request's does not), so the UOM and quantity wait until every open call is back. A table with no UOM (the
+// Warranty Claim's Items) is added with `uom_field: null`.
 export function add_to_table(frm, picks, options = {}) {
 	const { table_field = "items", item_field = "item_code", qty_field = "qty", uom_field = "uom" } = options;
 	const grid = frm.fields_dict[table_field].grid;
@@ -24,12 +25,13 @@ export function add_to_table(frm, picks, options = {}) {
 	const show_progress = picks.length >= PROGRESS_FROM;
 
 	const set_qty = (row, pick) =>
-		(pick.stock_uom ? frappe.model.set_value(row.doctype, row.name, uom_field, pick.stock_uom) : Promise.resolve()).then(
-			() => frappe.model.set_value(row.doctype, row.name, qty_field, pick.qty)
-		);
+		(pick.stock_uom && uom_field
+			? frappe.model.set_value(row.doctype, row.name, uom_field, pick.stock_uom)
+			: Promise.resolve()
+		).then(() => frappe.model.set_value(row.doctype, row.name, qty_field, pick.qty));
 	const rows_of = (item_code) => (frm.doc[table_field] || []).filter((row) => row[item_field] === item_code);
 	const tasks = picks.map((pick, index) => () => {
-		show_progress && frappe.show_progress(__("Adding parts"), index + 1, picks.length, pick.item_code, true);
+		show_progress && frappe.show_progress(__("Adding items"), index + 1, picks.length, pick.item_code, true);
 		const rows = rows_of(pick.item_code);
 		if (rows.length > 1) {
 			crowded.push(pick.item_code);
@@ -55,10 +57,10 @@ export function add_to_table(frm, picks, options = {}) {
 
 	return frappe.run_serially(tasks).then(() => {
 		show_progress && frappe.hide_progress();
-		added && frappe.show_alert({ message: __("{0} parts added", [added]), indicator: "green" });
+		added && frappe.show_alert({ message: __("{0} items added", [added]), indicator: "green" });
 		if (crowded.length) {
 			frappe.msgprint(
-				__("These parts are on more than one row. Change them in the table: {0}", [crowded.join(", ")])
+				__("These items are on more than one row. Change them in the table: {0}", [crowded.join(", ")])
 			);
 		}
 		return { added, crowded };
@@ -68,7 +70,7 @@ export function add_to_table(frm, picks, options = {}) {
 // Opens a new `doctype` with the picks in its items. A Sales Order asks for the Customer first.
 export function make_order(doctype, picks) {
 	if (!picks.length) {
-		frappe.msgprint(__("Tick at least one part first."));
+		frappe.msgprint(__("Tick at least one item first."));
 		return Promise.resolve();
 	}
 	const bad = invalidPicks(picks);

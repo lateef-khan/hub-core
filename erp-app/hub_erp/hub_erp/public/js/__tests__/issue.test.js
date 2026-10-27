@@ -17,6 +17,9 @@ function form(doc, { is_new = false } = {}) {
 	};
 }
 
+// Desk's `__` fills {0}, {1}...
+const fill = (text, args = []) => text.replace(/\{(\d+)\}/g, (_, index) => args[index]);
+
 const buttons = (frm) => frm.add_custom_button.mock.calls.map(([label, , group]) => [label, group]);
 
 describe("the Serial No picker", () => {
@@ -88,7 +91,11 @@ describe("Open chat", () => {
 		const { handlers } = load();
 		const frm = form({ customer: "C", status: "Open", conversation_url: null });
 		handlers.refresh(frm);
-		expect(buttons(frm)).toEqual([["Warranty Claim", "Create"]]);
+		expect(buttons(frm)).toEqual([
+			["Pick a serial", undefined],
+			["Send items", undefined],
+			["Warranty Claim", "Create"],
+		]);
 	});
 
 	it.each(["javascript:alert(1)", "data:text/html,<script>1</script>", "ftp://x", "//evil.example", "", null])(
@@ -106,17 +113,87 @@ describe("Open chat", () => {
 	});
 });
 
-describe("the Create menu", () => {
-	it("offers Warranty Claim on a saved Issue that is not Closed", () => {
+describe("the buttons of a case", () => {
+	it("offers Send items and Warranty Claim on a saved Issue that is not Closed, after the serial picker", () => {
 		const { handlers } = load();
-		const open = form({ customer: "C", status: "Open" });
+		const open = form({ customer: "C", status: "Open", serial_no: "T85-JA-0001" });
 		handlers.refresh(open);
-		expect(buttons(open)).toEqual([["Warranty Claim", "Create"]]);
+		expect(buttons(open)).toEqual([
+			["Change serial", undefined],
+			["Send items", undefined],
+			["Warranty Claim", "Create"],
+		]);
+	});
+
+	it("offers a Closed Issue nothing", () => {
+		const { handlers } = load();
 		const closed = form({ customer: "C", status: "Closed" });
 		handlers.refresh(closed);
 		expect(buttons(closed)).toEqual([]);
+	});
+
+	it("offers a new Issue the serial picker only, since a claim is made from a saved case", () => {
+		const { handlers } = load();
 		const fresh = form({ customer: "C", status: "Open" }, { is_new: true });
 		handlers.refresh(fresh);
-		expect(buttons(fresh)).toEqual([]);
+		expect(buttons(fresh)).toEqual([["Pick a serial", undefined]]);
+	});
+
+	it("opens the registered serials of the case from the serial button", () => {
+		const pick_serial = vi.fn();
+		const service = { show_coverage: vi.fn(), show_glance: vi.fn(), pick_serial };
+		const { form_handlers } = runDeskScript("issue.js", { globals: { hub_erp: { service } } });
+		const frm = form({ customer: "C", status: "Open" });
+		form_handlers.Issue.refresh(frm);
+		frm.add_custom_button.mock.calls[0][1]();
+		expect(pick_serial).toHaveBeenCalledWith(frm);
+	});
+});
+
+describe("Send items", () => {
+	function open(doc, { dirty = false } = {}) {
+		const pick = vi.fn();
+		const xcall = vi.fn().mockResolvedValue({ claim: "SER-WRN-1", sales_order: "SAL-ORD-1" });
+		const set_route = vi.fn();
+		const { hub_erp } = runDeskScript("issue.js", {
+			globals: { __: fill, hub_erp: { service: {}, item_explorer: { pick } } },
+			frappe: { require: vi.fn().mockResolvedValue(), xcall, set_route, show_alert: vi.fn() },
+		});
+		const frm = { doc, is_dirty: () => dirty, save: vi.fn().mockResolvedValue() };
+		return { pick, xcall, set_route, frm, send_items: () => hub_erp.service.send_items(frm) };
+	}
+
+	it("opens the item picker on the serial and customer of the case", async () => {
+		const { pick, send_items } = open({ name: "ISS-1", serial_no: "T85-JA-0001", customer: "Jane Alvarez" });
+		await send_items();
+		expect(pick).toHaveBeenCalledOnce();
+		expect(pick.mock.calls[0][0]).toMatchObject({
+			title: "Send items · ISS-1",
+			serial_no: "T85-JA-0001",
+			customer: "Jane Alvarez",
+			quote_args: { issue: "ISS-1" },
+			primary_label: "Create claim and order",
+		});
+	});
+
+	it("saves a changed case first, since the claim is made from the saved case", async () => {
+		const { frm, pick, send_items } = open({ name: "ISS-1" }, { dirty: true });
+		await send_items();
+		expect(frm.save).toHaveBeenCalled();
+		expect(pick).toHaveBeenCalled();
+	});
+
+	it("makes the claim and the order from the picks, then opens the order", async () => {
+		const { pick, xcall, set_route, send_items } = open({ name: "ISS-1" });
+		await send_items();
+		const { onDone } = pick.mock.calls[0][0];
+		const dialog = { hide: vi.fn() };
+		await onDone([{ item_code: "P-BELT", item_name: "Running belt T85", qty: 2, stock_uom: "Nos" }], dialog);
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.send_items.send", {
+			issue: "ISS-1",
+			items: [{ item_code: "P-BELT", qty: 2 }],
+		});
+		expect(dialog.hide).toHaveBeenCalled();
+		expect(set_route).toHaveBeenCalledWith("Form", "Sales Order", "SAL-ORD-1");
 	});
 });

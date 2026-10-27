@@ -27,7 +27,7 @@ import { computed } from "vue";
 // pick in the default slot (`pick`); the tray adds the Remove button beside it.
 const props = defineProps({
 	store: { type: Object, required: true },
-	// What a screen reader calls the tray: "Picked parts", "Picked contractor".
+	// What a screen reader calls the tray: "Picked items", "Picked contractor".
 	label: { type: String, required: true },
 });
 
