@@ -143,7 +143,7 @@ services:
       # Web chat. Chatwoot's agent bot posts to http://hub-agents:8801/webchat/chatwoot, from Chatwoot's
       # worker on the edge network. It answers only the Web chat inbox.
       OPENWEBUI_WEBCHAT_MODEL: ${WEBCHAT_MODEL:-guest}
-      OPENWEBUI_WEBCHAT_HOURS_INBOX: ${WEBCHAT_HOURS_INBOX:-${DESK_INBOX_ID:-}}
+      OPENWEBUI_WEBCHAT_HOURS_INBOX: ${WEBCHAT_HOURS_INBOX:-${DESK_WEBSITE_INBOX_ID:-}}
       OPENWEBUI_WEBCHAT_CHAT_IDLE_MINUTES: ${WEBCHAT_CHAT_IDLE_MINUTES:-60}
       OPENWEBUI_WEBCHAT_ANSWER_WAIT_SECONDS: ${WEBCHAT_ANSWER_WAIT_SECONDS:-120}
       # Desk__WebsiteInboxId, which `just chatwoot setup` writes.
@@ -186,7 +186,6 @@ services:
       # Its own key, else Auth__Erp__ApiKey and Auth__Erp__ApiSecret (env.sh).
       OPENWEBUI_DESK_ERP_API_KEY:
       OPENWEBUI_DESK_ERP_API_SECRET:
-      OPENWEBUI_DESK_CHAT_INBOX: ${DESK_INBOX_ID:-}
       OPENWEBUI_DESK_PHONE_INBOX: ${DESK_PHONE_INBOX_ID:-}
       OPENWEBUI_DESK_WEBSITE_INBOX: ${DESK_WEBSITE_INBOX_ID:-}
       OPENWEBUI_DESK_SWEEP_EVERY: ${DESK_SWEEP_EVERY:-5}

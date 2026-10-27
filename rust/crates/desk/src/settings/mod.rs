@@ -34,8 +34,6 @@ pub struct Settings {
     pub erp_api_secret: SecretString,
     /// The inboxes new staff are put in; one left unset is skipped.
     #[serde(default, deserialize_with = "blank_as_none::blank_as_none")]
-    pub chat_inbox: Option<u64>,
-    #[serde(default, deserialize_with = "blank_as_none::blank_as_none")]
     pub phone_inbox: Option<u64>,
     #[serde(default, deserialize_with = "blank_as_none::blank_as_none")]
     pub website_inbox: Option<u64>,
@@ -55,7 +53,7 @@ impl Settings {
 
     /// The inboxes to put new staff in, in a fixed order, those that are set.
     pub fn inbox_ids(&self) -> Vec<u64> {
-        [self.chat_inbox, self.phone_inbox, self.website_inbox]
+        [self.phone_inbox, self.website_inbox]
             .into_iter()
             .flatten()
             .collect()

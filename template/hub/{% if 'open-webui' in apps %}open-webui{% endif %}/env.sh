@@ -59,7 +59,6 @@ share CHATWOOT_ACCOUNT_ID Chatwoot__AccountId
 share CHATWOOT_ADMIN_TOKEN Chatwoot__Admin__ApiAccessToken
 share CHATWOOT_BOT_TOKEN Chatwoot__Bot__ApiAccessToken
 share CHATWOOT_PLATFORM_TOKEN Chatwoot__Platform__PlatformToken
-share DESK_INBOX_ID Desk__InboxId
 share DESK_PHONE_INBOX_ID Desk__PhoneInboxId
 share DESK_WEBSITE_INBOX_ID Desk__WebsiteInboxId
 share ERP_URL ERPNEXT_HOST_NAME

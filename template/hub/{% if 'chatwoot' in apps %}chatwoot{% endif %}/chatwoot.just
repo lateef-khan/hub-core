@@ -35,7 +35,7 @@ console:
 
 # Writes their ids and tokens into secrets/<env>.env (hub/chatwoot/desk-setup.sh), then sets the brand
 # (hub/chatwoot/branding.sh). Safe to run again.
-# Make or update the Chat, Phone and Web chat inboxes, agent bot, teams, and the Hub's Platform App.
+# Make or update the Phone and Web chat inboxes, agent bot, teams, and the Hub's Platform App.
 setup env="dev":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -52,8 +52,8 @@ setup env="dev":
 widget-snippet env="dev":
     ../hub/chatwoot/widget-snippet.sh {{env}}
 
-# Makes one throwaway contact. The inbox identifier is the Chat inbox's, Desk__InboxIdentifier in
-# secrets/<env>.env.
+# Makes one throwaway contact. The public contact routes belong to API inboxes, so the inbox identifier
+# is the Phone inbox's (Chatwoot > Settings > Inboxes > Phone > Configuration).
 # Prove the public contact routes drop email and phone (Hub Core's hub_public_contact_guard.rb).
 check-contact-guard inbox_identifier url="http://localhost:53000":
     #!/usr/bin/env bash

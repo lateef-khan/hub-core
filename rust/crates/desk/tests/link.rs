@@ -187,7 +187,7 @@ async fn a_half_done_link_resumes_at_the_account_without_a_second_user() {
     assert_eq!(
         bodies(&server, "POST", &account("inbox_members")).await,
         vec![
-            json!({"inbox_id": CHAT_INBOX, "user_ids": [7]}),
+            json!({"inbox_id": WEBSITE_INBOX, "user_ids": [7]}),
             json!({"inbox_id": PHONE_INBOX, "user_ids": [7]})
         ]
     );

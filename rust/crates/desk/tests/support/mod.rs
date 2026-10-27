@@ -14,7 +14,7 @@ pub const ACCOUNT: u64 = 2;
 pub const ADMIN_TOKEN: &str = "admin-token";
 pub const PLATFORM_TOKEN: &str = "platform-token";
 pub const USER_TOKEN: &str = "user-4-token";
-pub const CHAT_INBOX: u64 = 1;
+pub const WEBSITE_INBOX: u64 = 1;
 pub const PHONE_INBOX: u64 = 3;
 
 pub const PAT: &str = "pat.example@example.test";
@@ -40,7 +40,7 @@ pub fn client(server: &MockServer) -> ChatwootClient {
 }
 
 pub fn members(server: &MockServer) -> Members {
-    Members::new(client(server), vec![CHAT_INBOX, PHONE_INBOX])
+    Members::new(client(server), vec![WEBSITE_INBOX, PHONE_INBOX])
 }
 
 pub fn alerts(server: &MockServer) -> Alerts {
