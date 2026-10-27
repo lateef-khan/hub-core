@@ -375,6 +375,10 @@ searches inside them, and with nothing ticked the list is every part. The list i
 and the box opens one level at a time (a page of 50 finished goods at the last level), so nothing loads whole.
 The tick is kept in the address (`?field_filters={"finished_good": ["F63"]}`), so refresh, back and a shared link keep it.
 
+The company hook is `hub_erp_shop_finished_good_filter` and the address key is `finished_good`.
+
+Every word a shopper sees in the box, on a part's page and on the drawing page goes through `_()` or `__()`, so a company sets its own words (for example "machine" for "finished good") in ERPNext's Translation list, and the box title in the settings.
+
 Two ways set the tree. The page wins when it is on.
 
 **The page: Shop Finished Good Filter Settings** (System Manager; Setup > Settings > Shop Finished Good Filter). Tick **Enabled**, then fill:
