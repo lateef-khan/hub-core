@@ -8,7 +8,7 @@ import pytest
 
 from hub_erp.exploded_view import shop
 
-SETUP = SimpleNamespace(label="Find parts for your machine", levels=("brand", "item_group"), filters={})
+SETUP = SimpleNamespace(label="Find parts for your finished good", levels=("brand", "item_group"), filters={})
 
 
 def view_row(name, item, png=True, svg=True, turn="", import_turn=0):
@@ -26,21 +26,21 @@ def view_row(name, item, png=True, svg=True, turn="", import_turn=0):
 
 @pytest.fixture
 def site():
-	"""A shop whose machine filter lists GT85 and F63 and whose setting names `dyaco_no`. `site.views` are the Exploded
+	"""A shop whose finished good filter lists GT85 and F63 and whose setting names `dyaco_no`. `site.views` are the Exploded
 	Views with "Show in shop" (the `get_all` answer); `site.published` the codes with a published Website Item."""
 	with (
 		mock.patch.object(shop, "frappe") as frappe,
-		mock.patch.object(shop.machine_filter, "machine_setup", return_value=SETUP),
-		mock.patch.object(shop.machine_filter, "machines_in_scope") as in_scope,
+		mock.patch.object(shop.finished_good_filter, "finished_good_setup", return_value=SETUP),
+		mock.patch.object(shop.finished_good_filter, "finished_goods_in_scope") as in_scope,
 		mock.patch.object(shop.settings, "callout_field", return_value="dyaco_no"),
 	):
 		frappe.DoesNotExistError = LookupError
 		frappe.parse_json.side_effect = lambda value: value if isinstance(value, list) else json.loads(value)
 		frappe.local.response = {}
 		site = SimpleNamespace(frappe=frappe, in_scope=in_scope)
-		machines = {"GT85": "GT85 Treadmill", "F63": "F63 Treadmill"}
+		finished_goods = {"GT85": "GT85 Treadmill", "F63": "F63 Treadmill"}
 		in_scope.side_effect = lambda setup, codes: {
-			code: machines[code] for code in codes if code in machines
+			code: finished_goods[code] for code in codes if code in finished_goods
 		}
 		site.views = [
 			view_row("GT85-A", "GT85"),
@@ -70,16 +70,18 @@ def site():
 		yield site
 
 
-def test_a_page_address_names_the_machine_then_the_drawing_and_the_callout():
+def test_a_page_address_names_the_finished_good_then_the_drawing_and_the_callout():
 	assert shop.page_url("GT85") == "/parts-diagram/GT85"
 	assert shop.page_url("GT 85/2", "GT85-YT101", "37") == "/parts-diagram/GT%2085%2F2?drawing=GT85-YT101#37"
 
 
-def test_all_parts_for_this_machine_is_the_list_with_the_machine_ticked():
-	assert shop.parts_url("GT85") == "/all-products?field_filters=%7B%22machine%22%3A%5B%22GT85%22%5D%7D"
+def test_all_parts_for_this_finished_good_is_the_list_with_the_finished_good_ticked():
+	assert (
+		shop.parts_url("GT85") == "/all-products?field_filters=%7B%22finished_good%22%3A%5B%22GT85%22%5D%7D"
+	)
 
 
-def test_the_shop_asks_only_for_ticked_drawings_of_machines_the_filter_lists(site):
+def test_the_shop_asks_only_for_ticked_drawings_of_finished_goods_the_filter_lists(site):
 	scope, views = shop.shown_views(SETUP, ["GT85", "TEST-RIG"])
 	assert scope == {"GT85": "GT85 Treadmill"}
 	assert [row["name"] for row in views] == ["GT85-A", "GT85-B"]
@@ -87,12 +89,12 @@ def test_the_shop_asks_only_for_ticked_drawings_of_machines_the_filter_lists(sit
 	assert filters == {"item": ["in", ["GT85"]], "show_in_shop": 1, "drawing_png": ["is", "set"]}
 
 
-def test_a_machine_the_filter_leaves_out_has_no_drawing_even_when_ticked(site):
+def test_a_finished_good_the_filter_leaves_out_has_no_drawing_even_when_ticked(site):
 	assert shop.shown_views(SETUP, ["TEST-RIG"]) == ({}, [])
 	site.frappe.get_all.assert_not_called()
 
 
-def test_with_no_machine_filter_or_no_callout_field_the_shop_shows_no_drawing(site):
+def test_with_no_finished_good_filter_or_no_callout_field_the_shop_shows_no_drawing(site):
 	assert shop.shown_views(None, ["GT85"]) == ({}, [])
 	with mock.patch.object(shop.settings, "callout_field", return_value=""):
 		assert shop.shown_views(SETUP, ["GT85"]) == ({}, [])
@@ -173,7 +175,7 @@ def test_a_guest_gets_the_drawings_pictures_through_the_shop_call_never_by_their
 	assert found["drawing_png"] == "/api/method/hub_erp.exploded_view.shop.drawing_file?view=GT85-A&kind=png"
 	assert found["drawing_svg"] == "/api/method/hub_erp.exploded_view.shop.drawing_file?view=GT85-A&kind=svg"
 	assert "private" not in repr(found) and found["bom"] == ""
-	assert found["machine_name"] == "GT85 Treadmill"
+	assert found["finished_good_name"] == "GT85 Treadmill"
 	assert found["drawings"] == [{"view": "GT85-A", "title": "GT85-A"}, {"view": "GT85-B", "title": "GT85-B"}]
 
 
@@ -210,7 +212,7 @@ def test_the_page_has_only_callouts_that_name_a_part_each_line_with_its_shop_pag
 	}
 
 
-def test_a_machine_with_no_drawing_in_the_shop_has_no_page(site):
+def test_a_finished_good_with_no_drawing_in_the_shop_has_no_page(site):
 	assert shop.shop_view("TEST-RIG") is None
 	site.views = []
 	assert shop.shop_view("GT85") is None
@@ -266,20 +268,20 @@ def test_the_source_pdf_is_never_sent(site):
 	site.frappe.get_doc.assert_not_called()
 
 
-def test_the_cards_are_one_for_each_picked_machine_with_a_drawing_in_the_order_picked(site):
+def test_the_cards_are_one_for_each_picked_finished_good_with_a_drawing_in_the_order_picked(site):
 	cards = shop.shop_drawings('["F63", "TEST-RIG", "GT85", "F63"]')
 	assert cards == [
 		{
-			"machine": "F63",
-			"machine_name": "F63 Treadmill",
+			"finished_good": "F63",
+			"finished_good_name": "F63 Treadmill",
 			"title": "F63-A",
 			"image": "/api/method/hub_erp.exploded_view.shop.drawing_file?view=F63-A&kind=png",
 			"turn": 0,
 			"url": "/parts-diagram/F63",
 		},
 		{
-			"machine": "GT85",
-			"machine_name": "GT85 Treadmill",
+			"finished_good": "GT85",
+			"finished_good_name": "GT85 Treadmill",
 			"title": "GT85-A",
 			"image": "/api/method/hub_erp.exploded_view.shop.drawing_file?view=GT85-A&kind=png",
 			"turn": 0,
@@ -297,14 +299,14 @@ def test_a_card_turns_its_picture_as_the_drawing_page_does(site):
 	assert [card["turn"] for card in cards] == [90, 180]
 
 
-def test_a_part_links_to_the_drawings_of_its_machines_at_its_first_callout(site):
+def test_a_part_links_to_the_drawings_of_its_finished_goods_at_its_first_callout(site):
 	site.frappe.db.exists.return_value = True
 	found = [
 		{"view": "GT85-B", "title": "GT85-B", "item": "GT85", "callouts": ["37", "41"]},
 		{"view": "GT85-C", "title": "GT85-C", "item": "GT85", "callouts": ["2"]},
 	]
 	with (
-		mock.patch.object(shop.machine_filter, "parents_of_part", return_value=["GT85"]),
+		mock.patch.object(shop.finished_good_filter, "parents_of_part", return_value=["GT85"]),
 		mock.patch.object(shop.parts, "drawings_showing", return_value=found) as showing,
 	):
 		links = shop.shop_drawings_for_part("BOLT")

@@ -1,5 +1,5 @@
 // License: MIT
-// The shop's drawing page of a machine (www/parts_diagram.html): the viewer with a buy panel in place of the Desk one. The
+// The shop's drawing page of a finished good (www/parts_diagram.html): the viewer with a buy panel in place of the Desk one. The
 // panel asks Webshop's own price and stock for the lines of the picked callout (`part_offers`), and Add to cart is
 // Webshop's own `update_cart`, so guest checkout (guest_checkout.js) works unchanged: a guest's first add reloads the
 // page, and the address keeps the callout (`#37`), so the drawing comes back at it. On a phone the panel is a bottom
@@ -54,7 +54,7 @@ export function mountShopPage(host, view, env) {
 			"div",
 			{ class: "pd-line" },
 			live,
-			h("div", { class: "ev-rows" }, row(t("Part code"), code), row(t("Quantity in the machine"), `${quantityText(line.qty, env.locale)} ${line.uom || ""}`.trim()), row(t("Price"), price)),
+			h("div", { class: "ev-rows" }, row(t("Part code"), code), row(t("Quantity in the finished good"), `${quantityText(line.qty, env.locale)} ${line.uom || ""}`.trim()), row(t("Price"), price)),
 			inCart,
 			actions,
 			note

@@ -4,7 +4,7 @@ import { runDeskScript } from "./desk_script.js";
 const { layout, shouldNudge, nudgeOffset, cardAt } = runDeskScript("shop_drawing_cards.js").hub_erp.shop.drawing_cards;
 
 describe("the drawing cards above the product list", () => {
-	it("are nothing with no drawing, one card for one machine, and a carousel from two", () => {
+	it("are nothing with no drawing, one card for one finished good, and a carousel from two", () => {
 		expect([0, 1, 2, 5].map(layout)).toEqual(["none", "single", "carousel", "carousel"]);
 	});
 });
@@ -12,7 +12,7 @@ describe("the drawing cards above the product list", () => {
 describe("the hint the first time the row becomes a carousel", () => {
 	const first = { was: "single", now: "carousel", seen: false, reducedMotion: false };
 
-	it("plays when a second machine with a drawing is picked", () => {
+	it("plays when a second finished good with a drawing is picked", () => {
 		expect(shouldNudge(first)).toBe(true);
 		expect(shouldNudge({ ...first, was: "none" })).toBe(true);
 	});

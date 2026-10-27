@@ -8,11 +8,13 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.shop import machine_settings as module
+from hub_erp.shop import finished_good_settings as module
+from hub_erp.shop.in_tree import InTree
 
 FIELDS = {
 	"disabled": "Check",
 	"brand": "Link",
+	"customer_code": "Data",
 	"weight_per_unit": "Float",
 	"item_group": "Link",
 	"image": "Attach Image",
@@ -20,18 +22,33 @@ FIELDS = {
 }
 
 
+# The DocType a Link field points at, and whether that DocType is a tree (has a parent, `lft` and `rgt`).
+LINKS = {"brand": "Brand", "item_group": "Item Group"}
+TREES = {"Item Group"}
+
+
+def meta_of(doctype):
+	meta = mock.MagicMock()
+	meta.is_tree = doctype in TREES
+	meta.get_field.side_effect = lambda name: (
+		SimpleNamespace(fieldtype=FIELDS[name], options=LINKS.get(name)) if name in FIELDS else None
+	)
+	return meta
+
+
 @pytest.fixture(autouse=True)
 def item_meta():
-	meta = mock.MagicMock()
-	meta.get_field.side_effect = lambda name: (
-		SimpleNamespace(fieldtype=FIELDS[name]) if name in FIELDS else None
-	)
 	with (
-		mock.patch.object(module.frappe, "get_meta", return_value=meta),
+		mock.patch.object(module.frappe, "get_meta", side_effect=meta_of),
 		mock.patch.object(module.frappe.model, "default_fields", ("name", "creation")),
 		mock.patch.object(module.frappe.model, "data_fieldtypes", ("Check", "Link", "Float", "Attach Image")),
 	):
 		yield
+
+
+def _with_flag(row):
+	"""A filter row as (field, values) or (field, values, include_children); the flag defaults to off."""
+	return (*row, 0) if len(row) == 2 else row
 
 
 def settings(enabled=1, title="Find parts", levels=("brand", "item_group"), conditions=()):
@@ -39,14 +56,17 @@ def settings(enabled=1, title="Find parts", levels=("brand", "item_group"), cond
 		enabled=enabled,
 		title=title,
 		levels=[SimpleNamespace(item_field=field) for field in levels],
-		conditions=[SimpleNamespace(item_field=field, values=values) for field, values in conditions],
+		conditions=[
+			SimpleNamespace(item_field=field, values=values, include_children=children)
+			for field, values, children in map(_with_flag, conditions)
+		],
 	)
 
 
 def setup_of(doc):
 	with mock.patch.object(module.frappe, "get_cached_doc", return_value=doc) as found:
 		result = module.settings_setup()
-	found.assert_called_once_with("Shop Machine Filter Settings")
+	found.assert_called_once_with("Shop Finished Good Filter Settings")
 	return result
 
 
@@ -98,7 +118,7 @@ def test_a_bad_number_for_a_number_field_is_refused():
 	assert module.typed("brand", "yes") == "yes"
 
 
-CONTROLLER = "hub_erp.hub_erp.doctype.shop_machine_filter_settings.shop_machine_filter_settings"
+CONTROLLER = "hub_erp.hub_erp.doctype.shop_finished_good_filter_settings.shop_finished_good_filter_settings"
 
 
 class Refused(Exception):
@@ -121,7 +141,7 @@ def controller():
 			mock.patch.object(controller, "_", side_effect=lambda text: text),
 			mock.patch.object(controller.frappe, "throw", side_effect=refuse),
 		):
-			yield controller.ShopMachineFilterSettings
+			yield controller.ShopFinishedGoodFilterSettings
 	sys.modules.pop(CONTROLLER, None)
 
 
@@ -146,3 +166,28 @@ def test_saving_keeps_good_filters_one_value_on_each_line(controller):
 	doc = page([("disabled", "0"), ("brand", " Spirit\n\nXterra\n")])
 	controller.validate(doc)
 	assert [row.values for row in doc.conditions] == ["0", "Spirit\nXterra"]
+
+
+def test_a_filter_with_child_groups_ticked_is_a_group_and_every_group_under_it():
+	result = setup_of(
+		settings(conditions=[("item_group", "Finished Goods\nSpare Finished Goods", 1), ("disabled", "0")])
+	)
+	assert result.filters == {"item_group": InTree("Finished Goods", "Spare Finished Goods"), "disabled": 0}
+
+
+def test_only_a_link_to_a_tree_has_child_groups():
+	assert module.tree_doctype("item_group") == "Item Group"
+	assert module.tree_doctype("brand") is None
+	assert module.tree_doctype("customer_code") is None
+	assert module.tree_doctype("no_such_field") is None
+
+
+def test_saving_refuses_child_groups_on_a_field_that_is_not_a_tree(controller):
+	with pytest.raises(Refused, match="Row 1: brand is not a link to a tree"):
+		controller.validate(page([("brand", "Spirit", 1)]))
+
+
+def test_saving_takes_child_groups_on_a_tree_field(controller):
+	doc = page([("item_group", "Finished Goods", 1)])
+	controller.validate(doc)
+	assert doc.conditions[0].values == "Finished Goods"

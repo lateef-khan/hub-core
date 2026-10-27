@@ -1,17 +1,17 @@
 {% extends "templates/web.html" %}
 {# License: MIT #}
-{# The shop's drawing page of a machine (parts_diagram.py). The viewer and the buy panel are parts_diagram.bundle.js. #}
+{# The shop's drawing page of a finished good (parts_diagram.py). The viewer and the buy panel are parts_diagram.bundle.js. #}
 
-{% block title %}{{ _("Parts diagram · {0}").format(machine_name) }}{% endblock %}
+{% block title %}{{ _("Parts diagram · {0}").format(finished_good_name) }}{% endblock %}
 
 {% block header %}
-<h1 class="parts-diagram-title">{{ machine_name }} <small class="text-muted">{{ _("Parts diagram") }}</small></h1>
+<h1 class="parts-diagram-title">{{ finished_good_name }} <small class="text-muted">{{ _("Parts diagram") }}</small></h1>
 {% endblock header %}
 
 {% block page_content %}
 <div class="parts-diagram">
 	{% if view.drawings | length > 1 %}
-	<nav class="pd-drawings" aria-label="{{ _('Drawings of this machine') }}">
+	<nav class="pd-drawings" aria-label="{{ _('Drawings of this finished good') }}">
 		{% for drawing in view.drawings %}
 		<a class="pd-drawing{% if drawing.view == view.name %} active{% endif %}"
 			{% if drawing.view == view.name %}aria-current="page"{% endif %}
@@ -21,7 +21,7 @@
 	{% endif %}
 	<p class="pd-help">{{ _("Tap a number on the drawing to see the part and buy it.") }}</p>
 	<div id="parts-diagram" class="ev-host ev-host-shop"></div>
-	<p class="pd-back"><a href="{{ parts_url }}">{{ _("All parts for this machine") }} &rsaquo;</a></p>
+	<p class="pd-back"><a href="{{ parts_url }}">{{ _("All parts for this finished good") }} &rsaquo;</a></p>
 </div>
 <script type="application/json" id="parts-diagram-view">{{ view | tojson }}</script>
 {% endblock %}

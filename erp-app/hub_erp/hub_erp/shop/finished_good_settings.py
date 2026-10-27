@@ -1,15 +1,18 @@
 # License: MIT
-"""The machine filter's values as a page: Shop Machine Filter Settings (a Single).
+"""The finished good filter's values as a page: Shop Finished Good Filter Settings (a Single).
 
-`machine_filter.machine_setup` uses it when it is enabled. It gives the same shape the `hub_erp_shop_machine_filter`
-hook gives (`label`, `levels`, `filters`), so the rest of the machine filter does not know where the values came from.
+`finished_good_filter.finished_good_setup` uses it when it is enabled. It gives the same shape the `hub_erp_shop_finished_good_filter`
+hook gives (`label`, `levels`, `filters`), so the rest of the finished good filter does not know where the values came from.
+A filter row with "Include child groups" ticked becomes an `InTree` value.
 """
 
 from types import SimpleNamespace
 
 import frappe
 
-SETTINGS = "Shop Machine Filter Settings"
+from hub_erp.shop.in_tree import InTree
+
+SETTINGS = "Shop Finished Good Filter Settings"
 ITEM = "Item"
 NUMBER_TYPES = {"Check": int, "Int": int, "Float": float, "Currency": float, "Percent": float}
 
@@ -25,6 +28,15 @@ def is_item_field(fieldname: str) -> bool:
 		return True
 	field = frappe.get_meta(ITEM).get_field(fieldname)
 	return bool(field and field.fieldtype in frappe.model.data_fieldtypes)
+
+
+def tree_doctype(fieldname: str) -> str | None:
+	"""The tree DocType (one with a parent and nested set `lft` and `rgt`, like Item Group) that this Item field links
+	to, or None when the field is not a link to a tree."""
+	field = frappe.get_meta(ITEM).get_field(fieldname)
+	if not field or field.fieldtype != "Link" or not field.options:
+		return None
+	return field.options if frappe.get_meta(field.options).is_tree else None
 
 
 def typed(fieldname: str, value: str):
@@ -47,6 +59,10 @@ def settings_setup():
 	filters = {}
 	for row in settings.conditions:
 		values = [typed(row.item_field, value) for value in value_lines(row.values)]
-		if values:
+		if not values:
+			continue
+		if row.include_children:
+			filters[row.item_field] = InTree(*values)
+		else:
 			filters[row.item_field] = values[0] if len(values) == 1 else values
 	return SimpleNamespace(label=settings.title or "", levels=levels, filters=filters)

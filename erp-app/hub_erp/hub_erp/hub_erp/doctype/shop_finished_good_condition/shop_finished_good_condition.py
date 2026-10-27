@@ -3,5 +3,5 @@
 from frappe.model.document import Document
 
 
-class ShopMachineCondition(Document):
+class ShopFinishedGoodCondition(Document):
 	pass

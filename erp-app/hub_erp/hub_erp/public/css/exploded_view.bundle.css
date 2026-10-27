@@ -568,7 +568,7 @@
 		min-height: 320px;
 	}
 }
-/* The shop's drawing page of a machine (www/parts_diagram.html, js/exploded_view/shop_page.js): the viewer with a buy panel.
+/* The shop's drawing page of a finished good (www/parts_diagram.html, js/exploded_view/shop_page.js): the viewer with a buy panel.
    On a phone the drawing fills the screen and the panel is a bottom sheet under it, open while a callout is picked (the host
    has ev-open): the stage gets shorter, so the viewer frames the callout in what is left. */
 .parts-diagram-title small {
@@ -649,7 +649,7 @@
 		height: auto;
 		min-height: 0;
 	}
-	/* The page's heading names the machine, so the drawing's title goes, and the search and the tools share one row. */
+	/* The page's heading names the finished good, so the drawing's title goes, and the search and the tools share one row. */
 	.ev-host-shop .ev-title {
 		display: none;
 	}

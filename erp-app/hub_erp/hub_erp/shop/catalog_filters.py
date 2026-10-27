@@ -3,11 +3,11 @@
 
 A row has two optional filters, both in Frappe's own filter format, the one a list view and a Number Card save: a JSON
 list of `[doctype, fieldname, operator, value]`. The page edits them with `frappe.ui.FilterGroup`. Nothing here is
-about brands or machines: a filter may use any field of Item, a custom field too, or of a table of Item.
+about brands or finished goods: a filter may use any field of Item, a custom field too, or of a table of Item.
 
 - The item filters pick the Items the row may list.
 - The BOM filters pick the Items that have parts. The row may list only the lines of their default, active, submitted
-  BOM, which `machine_filter` reads for the machine filter as well.
+  BOM, which `finished_good_filter` reads for the finished good filter as well.
 
 Frappe turns every value of a filter into a bound parameter, so a value is never part of the SQL text.
 """
@@ -15,7 +15,7 @@ Frappe turns every value of a filter into a bound parameter, so a value is never
 import frappe
 from frappe import _
 
-from hub_erp.shop import machine_filter
+from hub_erp.shop import finished_good_filter
 
 ITEM = "Item"
 # `name` of a row of Item or of a table of Item: a filter row is [doctype, fieldname, operator, value].
@@ -83,13 +83,13 @@ def matching_items(filters: list[list]) -> set[str]:
 
 def parts_of_items_matching(filters: list[list]) -> set[str]:
 	"""Every Item on the default, active, submitted BOM of an Item that matches the filters."""
-	return machine_filter.parts_on_boms_of(sorted(matching_items(filters)))
+	return finished_good_filter.parts_on_boms_of(sorted(matching_items(filters)))
 
 
 def is_part_of_items_matching(filters: list[list], item_code: str) -> bool:
 	"""`parts_of_items_matching` for one Item: starts from the BOMs the Item is on, so it reads little."""
-	parents = machine_filter.parents_of_part(item_code)
-	chunk = machine_filter.CHUNK
+	parents = finished_good_filter.parents_of_part(item_code)
+	chunk = finished_good_filter.CHUNK
 	for start in range(0, len(parents), chunk):
 		rows = frappe.get_all(
 			ITEM,

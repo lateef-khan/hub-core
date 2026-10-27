@@ -3,5 +3,5 @@
 from frappe.model.document import Document
 
 
-class ShopMachineLevel(Document):
+class ShopFinishedGoodLevel(Document):
 	pass
