@@ -63,5 +63,6 @@ function book(frm, dialog, args) {
 				: __("{0} takes this visit.", [booked.contractor]);
 		}
 		frappe.show_alert({ message, indicator: "green" });
+		if (booked.email_problem) frappe.show_alert({ message: booked.email_problem, indicator: "orange" }, 10);
 	});
 }

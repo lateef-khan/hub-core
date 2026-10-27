@@ -2434,7 +2434,7 @@ fills the filters: `/app/contractor-explorer?postal_code=78704&item_code=<model>
 the postal code of the visit's Service Address, its territory and its model as the filters (`api.picker_filters`). Each row has
 a round button; the pick shows in the Picked tray with its pricing and estimate. **Book visit** writes the contractor on the
 visit and, when the contractor has an Email for Job Requests and Support Settings names a template, emails it the visit; the
-email is kept on the visit's timeline. **No contractor can take it** asks why and writes the reason instead, clearing the
+email is kept on the visit's timeline. A site with no outgoing Email Account still books the visit, and an orange note says the job was not emailed. **No contractor can take it** asks why and writes the reason instead, clearing the
 contractor (`api.book_visit`).
 
 **The calls** (`service/contractors/api.py`). `find_contractors(filters, start, page_length, sort_by, sort_order)` and

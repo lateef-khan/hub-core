@@ -138,7 +138,7 @@ class TestContractorsLive(IntegrationTestCase):
 			},
 		)
 		make_user(REP, ("Projects User",))
-		make_user(OUTSIDER, ("Blogger",))
+		make_user(OUTSIDER, ())
 		ensure(
 			"Email Template",
 			TEMPLATE,
@@ -228,13 +228,33 @@ class TestContractorsLive(IntegrationTestCase):
 	def test_a_pick_fills_the_visit_and_sends_the_job(self):
 		frappe.db.set_single_value("Support Settings", settings.JOB_EMAIL_TEMPLATE, TEMPLATE)
 		task = self.visit()
-		booked = api.book_visit(task.name, contractor=CERTIFIED)
-		self.assertEqual(booked, {"task": task.name, "contractor": CERTIFIED, "emailed": True})
-		self.assertEqual(frappe.db.get_value("Task", task.name, "contractor"), CERTIFIED)
-		queued = frappe.get_all(
-			"Email Queue", filters={"reference_doctype": "Task", "reference_name": task.name}, pluck="name"
+		with mock.patch.object(api.frappe, "sendmail") as sendmail:
+			booked = api.book_visit(task.name, contractor=CERTIFIED)
+		self.assertEqual(
+			booked, {"task": task.name, "contractor": CERTIFIED, "emailed": True, "email_problem": ""}
 		)
-		self.assertEqual(len(queued), 1)
+		self.assertEqual(frappe.db.get_value("Task", task.name, "contractor"), CERTIFIED)
+		sent = sendmail.call_args.kwargs
+		self.assertEqual(sent["recipients"], ["jobs@ct-certified-repair.example.com"])
+		self.assertEqual(sent["subject"], f"Visit {task.name}")
+		self.assertEqual((sent["reference_doctype"], sent["reference_name"]), ("Task", task.name))
+
+	def test_a_site_that_cannot_send_email_still_books_the_visit_and_says_so(self):
+		frappe.db.set_single_value("Support Settings", settings.JOB_EMAIL_TEMPLATE, TEMPLATE)
+		task = self.visit()
+		with mock.patch.object(api.frappe, "sendmail", side_effect=frappe.OutgoingEmailError):
+			booked = api.book_visit(task.name, contractor=CERTIFIED)
+		self.assertEqual(frappe.db.get_value("Task", task.name, "contractor"), CERTIFIED)
+		self.assertFalse(booked["emailed"])
+		self.assertIn("no outgoing Email Account", booked["email_problem"])
+
+	def test_with_no_template_no_email_is_meant_and_none_is_sent(self):
+		frappe.db.set_single_value("Support Settings", settings.JOB_EMAIL_TEMPLATE, None)
+		task = self.visit()
+		with mock.patch.object(api.frappe, "sendmail") as sendmail:
+			booked = api.book_visit(task.name, contractor=CERTIFIED)
+		sendmail.assert_not_called()
+		self.assertEqual((booked["emailed"], booked["email_problem"]), (False, ""))
 
 	def test_no_contractor_writes_the_reason_and_clears_the_contractor(self):
 		task = self.visit(contractor=CERTIFIED)

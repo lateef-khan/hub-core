@@ -105,8 +105,9 @@ def book_visit(task: str, contractor: str | None = None, no_contractor_reason: s
 	"""Writes the contractor that takes the visit, or why none does, on the visit, and sends the contractor the job.
 
 	The email goes to the contractor's Email for Job Requests, made from the Email Template of Support Settings with the
-	visit's fields, and is kept on the visit's timeline. With no template or no address, no email is sent.
-	Returns `{task, contractor, emailed}`.
+	visit's fields, and is kept on the visit's timeline. With no template or no address, no email is sent. A site with no
+	outgoing Email Account keeps the booking and says so in `email_problem`, so the person can tell the contractor another way.
+	Returns `{task, contractor, emailed, email_problem}`.
 	"""
 	reason = (no_contractor_reason or "").strip()
 	if bool(contractor) == bool(reason):
@@ -118,8 +119,13 @@ def book_visit(task: str, contractor: str | None = None, no_contractor_reason: s
 	visit.contractor = contractor or None
 	visit.no_contractor_reason = None if contractor else reason
 	visit.save()
-	emailed = bool(contractor) and send_job(visit, contractor)
-	return {"task": visit.name, "contractor": visit.contractor or "", "emailed": emailed}
+	problem = send_job(visit, contractor) if contractor else None
+	return {
+		"task": visit.name,
+		"contractor": visit.contractor or "",
+		"emailed": problem == "",
+		"email_problem": problem or "",
+	}
 
 
 def check_contractor(contractor: str) -> None:
@@ -133,18 +139,22 @@ def check_contractor(contractor: str) -> None:
 		frappe.throw(_("{0} is disabled.").format(contractor))
 
 
-def send_job(visit, contractor: str) -> bool:
-	"""Sends the visit to the contractor. Returns whether an email was queued."""
+def send_job(visit, contractor: str) -> str | None:
+	"""Sends the visit to the contractor. Returns "" when an email was queued, None when none is meant to be sent (no
+	template or no address), and what went wrong when the site cannot send one."""
 	template = settings.job_email_template()
 	address = frappe.db.get_value(SUPPLIER, contractor, "job_email")
 	if not template or not address:
-		return False
+		return None
 	email = get_email_template(template, visit.as_dict())
-	frappe.sendmail(
-		recipients=[address],
-		subject=email["subject"],
-		message=email["message"],
-		reference_doctype=TASK,
-		reference_name=visit.name,
-	)
-	return True
+	try:
+		frappe.sendmail(
+			recipients=[address],
+			subject=email["subject"],
+			message=email["message"],
+			reference_doctype=TASK,
+			reference_name=visit.name,
+		)
+	except frappe.OutgoingEmailError:
+		return _("The job was not emailed: this site has no outgoing Email Account.")
+	return ""
