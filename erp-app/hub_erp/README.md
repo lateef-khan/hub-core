@@ -2545,7 +2545,8 @@ no value for any other field.
 - A serial that does not exist is made with the customer as owner (`Serial No.customer`), so it is theirs also when the model gives no
   coverage; the Warranty Coverage it gets has the serial itself as its source.
 - A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the customer. A serial of another
-  customer, of another model, or that is registered to this customer already, is refused.
+  customer, of another model, still in the company's stock (it has a warehouse), or that is registered to this customer already, is
+  refused.
 - The Serial No and the coverage are one transaction. The person needs the right to create a Serial No and a Warranty Coverage, which
   the Service Agent's roles have (see "What Support Team lacks in ERPNext").
 - Not in the dialog: where the unit was bought, and a proof of purchase. They are not fields of Hub Core; a company adds them as Serial
@@ -2560,8 +2561,9 @@ More than one drawing adds a **Drawing** box. The dialog opens on the default BO
 
 - Under each picked item the tray says **covered · $0.00** or **charged · $12.00**, and under the grid the dialog says "Warranty cost
   ... · Customer pays ...". The server prices the lines as the Sales Order will (`send_items.quote`: ERPNext prices the lines, a covered line
-  is free, the warranty's cost is the stock cost). An item is covered when the unit's parts coverage is, the same answer as the claim's
-  Parts Covered (`claims.fill_coverage`); a person changes a row on the claim afterwards.
+  is free, the warranty's cost is the stock cost). An item is covered as the claim that takes it says: the Parts Covered of the Issue's
+  open claim, or, with none, the unit's parts coverage today (`claims.fill_coverage`); a person changes a row on the claim afterwards.
+  A quote needs the right to read a Warranty Claim.
 - **Create claim and order** (`send_items.send(issue, items)`) makes the Issue's Warranty Claim with the picked items (the Issue's open
   claim takes them when there is one) and a draft Sales Order for the claim's items that no live order holds
   (`billing.make_sales_order`), in one transaction. Nothing is submitted: the form opens on the order, and a person submits it. Shipping
@@ -2571,7 +2573,7 @@ More than one drawing adds a **Drawing** box. The dialog opens on the default BO
 
 **Pick items** on a Warranty Claim: the Items table has the same dialog with the button **Add to Items**. The picks go into the table
 through `hub_erp.item_explorer.add_to_table` (`uom_field: null`: the table has no UOM), each row starting Covered as the claim's Parts
-Covered says. A Closed or Cancelled claim takes none.
+Covered says, and the tray prices them with that Parts Covered. A Closed or Cancelled claim takes none.
 
 Map, Registered-serial list on Customer 360 and the Serial No list, and the Case path bar and the other next-step buttons are not part of
 this.

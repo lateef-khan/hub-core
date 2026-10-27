@@ -171,6 +171,7 @@ describe("Send items", () => {
 			title: "Send items · ISS-1",
 			serial_no: "T85-JA-0001",
 			customer: "Jane Alvarez",
+			quote_args: { issue: "ISS-1" },
 			primary_label: "Create claim and order",
 		});
 	});

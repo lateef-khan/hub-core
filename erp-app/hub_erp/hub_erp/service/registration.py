@@ -6,7 +6,8 @@ registers a unit the company never delivered, such as one a dealer sold: today t
 
 - `register_serial` makes the Serial No for the customer, and a Warranty Coverage from the day it was bought, in one
   transaction. A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the
-  customer; a serial that belongs to another customer, or is another model, is refused.
+  customer; a serial that belongs to another customer, is another model, or is still in the company's stock (it has a
+  warehouse), is refused.
 - `preview` is the sentence the dialog shows before saving: what the Item's periods give from the day bought.
 - `extra_fields` lists the Serial No fields a company added and marked Mandatory or "Allow in Quick Entry", which the
   dialog shows too.
@@ -142,6 +143,8 @@ def _take_over(serial_no: str, customer: str, item_code: str, values: dict) -> N
 	unit.check_permission("write")
 	if unit.item_code != item_code:
 		frappe.throw(_("{0} is a {1}, not a {2}.").format(serial_no, unit.item_code, item_code))
+	if unit.warehouse:
+		frappe.throw(_("{0} is still in stock. Check the number.").format(serial_no))
 	if unit.customer == customer and frappe.db.exists(
 		WARRANTY_COVERAGE, {"serial_no": serial_no, "customer": customer, "docstatus": 1}
 	):

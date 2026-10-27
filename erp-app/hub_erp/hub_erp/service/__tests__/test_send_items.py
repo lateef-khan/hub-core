@@ -40,3 +40,28 @@ def test_no_picked_item_is_refused(site):
 def test_a_quantity_that_is_not_more_than_0_is_refused(site, qty):
 	with pytest.raises(RuntimeError):
 		module._lines(json.dumps([{"item_code": "P-BELT", "qty": qty}]))
+
+
+@pytest.fixture
+def covered_today():
+	with mock.patch.object(module, "coverage") as coverage:
+		coverage.resolve.return_value.parts_covered = True
+		yield coverage
+
+
+def test_the_claim_forms_parts_covered_is_the_quotes(site, covered_today):
+	assert module._parts_covered("SN-1", None, "0") == 0
+	covered_today.resolve.assert_not_called()
+
+
+def test_a_case_with_an_open_claim_quotes_the_claims_parts_covered_not_todays_coverage(site, covered_today):
+	site.get_all.return_value = ["SER-WRN-1"]
+	site.db.get_value.return_value = 0
+	assert module._parts_covered("SN-1", "ISS-1", None) == 0
+	site.db.get_value.assert_called_once_with("Warranty Claim", "SER-WRN-1", "parts_covered")
+
+
+def test_a_case_with_no_open_claim_quotes_what_the_coverage_says_today(site, covered_today):
+	site.get_all.return_value = []
+	assert module._parts_covered("SN-1", "ISS-1", None) == 1
+	covered_today.resolve.assert_called_once_with("SN-1")

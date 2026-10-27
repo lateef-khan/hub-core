@@ -65,3 +65,17 @@ def test_what_the_dialog_asks_for_itself_is_not_listed_again(fieldname):
 )
 def test_a_field_a_person_cannot_type_is_not_in_the_dialog(changed):
 	assert not module.is_extra_field(field(reqd=1, **changed))
+
+
+def test_a_serial_still_in_stock_is_not_taken_over():
+	unit = mock.Mock(item_code="SR-TREADMILL", warehouse="Stores - SC", customer=None)
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		frappe.get_doc.return_value = unit
+		frappe.throw.side_effect = RuntimeError
+		with pytest.raises(RuntimeError):
+			module._take_over("SR-STOCK-1", "Jane Alvarez", "SR-TREADMILL", {})
+		frappe.throw.assert_called_once_with("SR-STOCK-1 is still in stock. Check the number.")
+	unit.save.assert_not_called()

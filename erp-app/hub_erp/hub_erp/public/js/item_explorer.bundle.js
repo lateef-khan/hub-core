@@ -76,9 +76,10 @@ function mount(host, options) {
 // The explorer in a dialog, opened on the default BOM of `serial_no`'s model (`send_items.picker_filters`), with the Drawing
 // pane beside the grid when the BOM has a drawing: the user picks "List" or "List + Drawing", and the choice is remembered. The
 // tray says for each picked item whether it is covered and what the customer pays, and the dialog's last line the totals
-// (`send_items.quote`, for `serial_no` and `customer`). The primary button calls `onDone(picks, dialog)`, with the picks as
+// (`send_items.quote`, for `serial_no` and `customer`, and `quote_args`: the case's `issue` or the claim's `parts_covered`,
+// so a line is covered as the claim that takes it says). The primary button calls `onDone(picks, dialog)`, with the picks as
 // `grid.picked()` gives them, once at least one is picked with a quantity above 0.
-function pick({ title, serial_no, customer, primary_label, onDone }) {
+function pick({ title, serial_no, customer, quote_args, primary_label, onDone }) {
 	let grid = null;
 	let pane = null;
 	let views = [];
@@ -182,7 +183,7 @@ function pick({ title, serial_no, customer, primary_label, onDone }) {
 			dialog.fields_dict.totals.$wrapper.empty();
 			return;
 		}
-		frappe.xcall(`${PICKER_API}.quote`, { items: linesOf(picks), serial_no, customer }).then((answer) => {
+		frappe.xcall(`${PICKER_API}.quote`, { ...quote_args, items: linesOf(picks), serial_no, customer }).then((answer) => {
 			if (token !== quoteToken || !grid) return;
 			const money = (amount) => format_currency(amount, answer.currency);
 			grid.store.quote = quoteOf(answer);

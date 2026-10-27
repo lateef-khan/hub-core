@@ -95,6 +95,22 @@ class TestRegistrationLive(IntegrationTestCase):
 		assert frappe.db.get_value("Serial No", "SR-LOOSE-1", "customer") == CUSTOMER
 		assert coverage.resolve("SR-LOOSE-1").parts_covered
 
+	def test_a_serial_still_in_the_companys_stock_is_refused(self):
+		warehouse = frappe.db.get_value("Warehouse", {"company": COMPANY, "is_group": 0}, "name")
+		frappe.get_doc(
+			{
+				"doctype": "Serial No",
+				"serial_no": "SR-STOCK-1",
+				"item_code": MODEL,
+				"company": COMPANY,
+				"warehouse": warehouse,
+			}
+		).insert()
+		with self.assertRaises(frappe.ValidationError):
+			self.register("SR-STOCK-1")
+		assert not frappe.db.get_value("Serial No", "SR-STOCK-1", "customer")
+		assert not frappe.db.exists("Warranty Coverage", {"serial_no": "SR-STOCK-1"})
+
 	def test_a_serial_of_another_customer_the_wrong_model_and_a_second_registration_are_refused(self):
 		self.register("SR-TAKEN-1")
 		with self.assertRaises(frappe.ValidationError):

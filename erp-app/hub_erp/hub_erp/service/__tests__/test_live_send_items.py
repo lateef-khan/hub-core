@@ -113,6 +113,11 @@ class TestSendItemsLive(IntegrationTestCase):
 		assert [(line["covered"], line["amount"]) for line in answer["lines"]] == [(False, 120)]
 		assert (answer["warranty_cost"], answer["customer_pays"]) == (0, 120)
 
+	def test_items_are_covered_as_the_claim_says_not_as_the_coverage_says_today(self):
+		with as_user(REP):
+			answer = send_items.quote([{"item_code": BELT, "qty": 2}], UNIT, CUSTOMER, parts_covered="0")
+		assert [(line["covered"], line["amount"]) for line in answer["lines"]] == [(False, 120)]
+
 	def test_a_quote_makes_no_record(self):
 		before = frappe.db.count("Warranty Claim")
 		with as_user(REP):

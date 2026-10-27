@@ -24,6 +24,7 @@ function pick_items(frm) {
 			title: __("Pick items · {0}", [frm.doc.name || __("New Warranty Claim")]),
 			serial_no: frm.doc.serial_no,
 			customer: frm.doc.customer,
+			quote_args: { parts_covered: frm.doc.parts_covered ? 1 : 0 },
 			primary_label: __("Add to Items"),
 			onDone: (picks, dialog) => {
 				dialog.hide();

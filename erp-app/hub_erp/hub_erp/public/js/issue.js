@@ -33,6 +33,7 @@ hub_erp.service.send_items = function (frm) {
 				title: __("Send items · {0}", [frm.doc.name]),
 				serial_no: frm.doc.serial_no,
 				customer: frm.doc.customer,
+				quote_args: { issue: frm.doc.name },
 				primary_label: __("Create claim and order"),
 				onDone: (picks, dialog) =>
 					frappe

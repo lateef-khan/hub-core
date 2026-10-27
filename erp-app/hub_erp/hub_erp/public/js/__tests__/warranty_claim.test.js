@@ -62,7 +62,7 @@ describe("Pick items on the Items table of a Warranty Claim", () => {
 		});
 		const button = vi.fn();
 		const frm = {
-			doc: { name: "SER-WRN-1", status: "Open", serial_no: "SN-1", customer: "Jane Alvarez" },
+			doc: { name: "SER-WRN-1", status: "Open", serial_no: "SN-1", customer: "Jane Alvarez", parts_covered: 1 },
 			fields_dict: { parts: { grid: { add_custom_button: button } } },
 			is_new: () => false,
 			is_dirty: () => false,
@@ -76,6 +76,7 @@ describe("Pick items on the Items table of a Warranty Claim", () => {
 			title: "Pick items · SER-WRN-1",
 			serial_no: "SN-1",
 			customer: "Jane Alvarez",
+			quote_args: { parts_covered: 1 },
 			primary_label: "Add to Items",
 		});
 		const picks = [{ item_code: "P-BELT", qty: 1 }];
