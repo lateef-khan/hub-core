@@ -1,8 +1,9 @@
 // License: MIT
-// The parts the user has picked, a Map by item code. The Map is the truth: the grid's tick boxes only show it and the
-// Picked tray edits it. A part is picked once, whichever row it was ticked on, and every row of that part shows the
-// tick. Rows come and go as the user scrolls, sorts and refreshes; the picks do not, because they are not in the rows.
-// No Vue here, so the rules can be tested without a browser. The component passes a reactive Map.
+// The Item Explorer's picks: parts, by item code (the Map and the ticks: explorer_grid/picks.js). A part is picked once,
+// whichever row it was ticked on: the same part can be a line of several BOMs. No Vue here, so the rules can be tested
+// without a browser. The component passes a reactive Map.
+
+import * as grid from "../explorer_grid/picks.js";
 
 // The quantity a part is first picked with: the BOM quantity, in the part's stock UOM (the tray's UOM). An
 // alternative takes the quantity of the line it replaces. A part with no BOM line starts at 1.
@@ -50,35 +51,17 @@ export function invalidPicks(picks) {
 	return picks.filter((pick) => !(pick.qty > 0));
 }
 
-// TanStack Table's `rowSelection` ({row key: true}) for the rows on screen: a row is ticked when its part is picked.
+const PART = { keyOf: (row) => row.item_code, makePick, single: false };
+
+// TanStack Table's `rowSelection` for the rows on screen: a row is ticked when its part is picked.
 export function selectionOf(picks, entries) {
-	const selection = {};
-	for (const entry of entries) {
-		if (entry.row && picks.has(entry.row.item_code)) selection[entry.key] = true;
-	}
-	return selection;
+	return grid.selectionOf(picks, entries, PART.keyOf);
 }
 
-// Applies a change of `rowSelection` (what TanStack's `onRowSelectionChange` computed) to the picks. Only the rows
-// whose tick changed are looked at, and a row that is gone from `entries` changes nothing: a row scrolled out of the
-// loaded list keeps its tick. Returns the item codes that were added and removed, and `rows`, the grid rows that were
-// ticked to add them.
+// Applies a change of the ticks to the picks (see explorer_grid/picks.js). An alternative takes the quantity of the
+// row it opened under.
 export function applySelection(picks, entries, before, after) {
-	const added = [];
-	const removed = [];
-	const rows = [];
-	for (const entry of entries) {
-		if (!entry.row) continue;
-		const was = !!before[entry.key];
-		const now = !!after[entry.key];
-		if (was === now) continue;
-		if (now && addPick(picks, entry)) {
-			added.push(entry.row.item_code);
-			rows.push(entry.row);
-		}
-		if (!now && removePick(picks, entry.row.item_code)) removed.push(entry.row.item_code);
-	}
-	return { added, removed, rows };
+	return grid.applySelection(picks, entries, before, after, PART);
 }
 
 // Fills {0}, {1}... as Desk's `__` does.

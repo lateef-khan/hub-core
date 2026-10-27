@@ -1,0 +1,230 @@
+# License: MIT
+"""The rows of the Contractor Explorer: every contractor with its area, models and pricing, marked for the visit the
+filters describe, ranked (`ranking.py`), narrowed and cut into pages.
+
+A site has tens or hundreds of contractors, not thousands, so they are all read and ranked here, and a page is a slice
+of the ranked list.
+"""
+
+import frappe
+from frappe.utils import cint, flt, fmt_money, getdate, today
+
+from hub_erp.service.contractors import pricing, ranking, settings
+
+SUPPLIER = "Supplier"
+SUPPLIER_GROUP = "Supplier Group"
+TERRITORY = "Territory"
+
+# The most rows one call sends.
+MAX_PAGE_LENGTH = 500
+
+# The columns the text under a heading filters, and the columns a heading click sorts by.
+TEXT_COLUMNS = (
+	"supplier_name",
+	"postal_code_prefixes",
+	"territories",
+	"models",
+	"labor_pricing",
+	"job_email",
+)
+SORT_COLUMNS = ("supplier_name", "visit_fee", "hourly_rate", "estimate")
+
+
+def parse_filters(filters: str | dict | None) -> dict:
+	"""The filters of a call: the page's controls and `columns`, the text under the column headings."""
+	chosen = frappe.parse_json(filters) if isinstance(filters, str) else dict(filters or {})
+	hours = flt(chosen.get("hours"))
+	return {
+		"postal_code": (chosen.get("postal_code") or "").strip(),
+		"territory": chosen.get("territory") or "",
+		"item_code": chosen.get("item_code") or "",
+		"labor_pricing": chosen.get("labor_pricing") or "",
+		"hours": hours if hours > 0 else settings.estimate_hours(),
+		"area_only": cint(chosen.get("area_only")),
+		"certified_only": cint(chosen.get("certified_only")),
+		"columns": {
+			key: str(text) for key, text in (chosen.get("columns") or {}).items() if str(text).strip()
+		},
+	}
+
+
+def page(filters: dict, start: int, page_length: int | None, sort_by: str | None, sort_order: str) -> dict:
+	"""One page of the ranked rows, as the grid that loads more as the user scrolls wants it."""
+	if sort_by and sort_by not in SORT_COLUMNS:
+		frappe.throw(frappe._("The contractors cannot be sorted by {0}.").format(sort_by))
+	rows = [row for row in contractor_rows(filters) if passes(row, filters)]
+	if sort_by:
+		rows = sort_rows(rows, sort_by, sort_order)
+	length = min(max(1, cint(page_length) or MAX_PAGE_LENGTH), MAX_PAGE_LENGTH)
+	end = start + length
+	return {
+		"rows": rows[start:end],
+		"total": len(rows),
+		"next_start": end if end < len(rows) else None,
+		"max_page_length": MAX_PAGE_LENGTH,
+		"hours": filters["hours"],
+		"group": settings.contractor_group(),
+	}
+
+
+def sort_rows(rows: list[dict], sort_by: str, sort_order: str) -> list[dict]:
+	"""Sorted by one column, over the ranked order; a blank value last either way."""
+	present = [row for row in rows if row.get(sort_by) not in (None, "")]
+	blank = [row for row in rows if row.get(sort_by) in (None, "")]
+	text = sort_by == "supplier_name"
+	present.sort(key=lambda row: row[sort_by].lower() if text else row[sort_by], reverse=sort_order == "desc")
+	return present + blank
+
+
+def passes(row: dict, filters: dict) -> bool:
+	if filters["area_only"] and not row["serves_area"]:
+		return False
+	if filters["certified_only"] and not row["certified"]:
+		return False
+	if filters["labor_pricing"] and row["labor_pricing"] != filters["labor_pricing"]:
+		return False
+	for column, text in filters["columns"].items():
+		if column in TEXT_COLUMNS and text.strip().lower() not in str(row.get(column) or "").lower():
+			return False
+	return True
+
+
+def contractor_rows(filters: dict) -> list[dict]:
+	"""Every enabled contractor, marked for the area and the model of the filters, ranked."""
+	group = settings.contractor_group()
+	if not group:
+		return []
+	suppliers = frappe.get_all(
+		SUPPLIER,
+		filters={"supplier_group": ["in", groups_under(group)], "disabled": 0},
+		fields=[
+			"name",
+			"supplier_name",
+			"postal_code_prefixes",
+			"labor_pricing",
+			"job_email",
+			"default_price_list",
+		],
+	)
+	if not suppliers:
+		return []
+	names = [supplier.name for supplier in suppliers]
+	territories = _child_values("Territory Item", "contractor_territories", "territory", names)
+	models = _child_values("Contractor Model", "certified_models", "item_code", names)
+	area = territory_chain(filters["territory"])
+	template = (
+		frappe.db.get_value("Item", filters["item_code"], "variant_of") if filters["item_code"] else None
+	)
+	prices = read_prices(suppliers)
+	rows = []
+	for supplier in suppliers:
+		served_by_code = ranking.postal_match(
+			ranking.prefixes_of(supplier.postal_code_prefixes), filters["postal_code"]
+		)
+		served_in = ranking.territory_match(territories.get(supplier.name, []), area)
+		row = {
+			"key": supplier.name,
+			"supplier": supplier.name,
+			"supplier_name": supplier.supplier_name or supplier.name,
+			"serves_area": served_by_code or served_in,
+			"certified": int(
+				ranking.is_certified(models.get(supplier.name, []), filters["item_code"], template)
+			),
+			"labor_pricing": supplier.labor_pricing or "",
+			"postal_code_prefixes": ", ".join(ranking.prefixes_of(supplier.postal_code_prefixes)),
+			"territories": ", ".join(territories.get(supplier.name, [])),
+			"models": ", ".join(models.get(supplier.name, [])),
+			"job_email": supplier.job_email or "",
+			**priced(supplier, prices.get(supplier.name, {}), filters["hours"]),
+		}
+		rows.append(row)
+	rows.sort(key=ranking.rank_key)
+	return rows
+
+
+def priced(supplier, found: dict, hours: float) -> dict:
+	"""The pricing columns of one contractor: its visit fee and hourly rate, the estimate and the words for both."""
+	fee_price, rate_price = found.get("fee"), found.get("rate")
+	currency = (fee_price or rate_price or {}).get("currency") or ""
+	visit_fee = flt(fee_price["price_list_rate"]) if fee_price else None
+	hourly_rate = flt(rate_price["price_list_rate"]) if rate_price else None
+	fee = fmt_money(visit_fee, currency=currency) if visit_fee is not None else ""
+	rate = fmt_money(hourly_rate, currency=currency) if hourly_rate is not None else ""
+	method = supplier.labor_pricing or ""
+	return {
+		"visit_fee": visit_fee,
+		"hourly_rate": hourly_rate,
+		"currency": currency,
+		"estimate": pricing.estimate(method, visit_fee, hourly_rate, hours),
+		"pricing": pricing.pricing_text(method, fee, rate),
+		"estimate_basis": pricing.estimate_basis(method, fee, rate, hours),
+	}
+
+
+def read_prices(suppliers: list) -> dict:
+	"""`{supplier: {"fee": Item Price, "rate": Item Price}}` from each contractor's Price List, valid today."""
+	items = {"fee": settings.visit_fee_item(), "rate": settings.labor_hour_item()}
+	lists = sorted({supplier.default_price_list for supplier in suppliers if supplier.default_price_list})
+	codes = [code for code in items.values() if code]
+	if not lists or not codes:
+		return {}
+	prices = frappe.get_all(
+		"Item Price",
+		filters={"price_list": ["in", lists], "item_code": ["in", codes], "buying": 1},
+		fields=[
+			"price_list",
+			"item_code",
+			"price_list_rate",
+			"currency",
+			"supplier",
+			"valid_from",
+			"valid_upto",
+		],
+	)
+	for price in prices:
+		price["valid_from"] = getdate(price["valid_from"]) if price.get("valid_from") else None
+		price["valid_upto"] = getdate(price["valid_upto"]) if price.get("valid_upto") else None
+	on = getdate(today())
+	found = {}
+	for supplier in suppliers:
+		if not supplier.default_price_list:
+			continue
+		found[supplier.name] = {
+			kind: pricing.choose_price(prices, supplier.default_price_list, code, supplier.name, on)
+			for kind, code in items.items()
+			if code
+		}
+	return found
+
+
+def groups_under(group: str) -> list[str]:
+	"""The group and every group under it."""
+	lft, rgt = frappe.db.get_value(SUPPLIER_GROUP, group, ["lft", "rgt"]) or (None, None)
+	if lft is None:
+		return [group]
+	return frappe.get_all(SUPPLIER_GROUP, filters={"lft": [">=", lft], "rgt": ["<=", rgt]}, pluck="name")
+
+
+def territory_chain(territory: str) -> list[str]:
+	"""The territory, then each territory above it, nearest first."""
+	if not territory:
+		return []
+	lft, rgt = frappe.db.get_value(TERRITORY, territory, ["lft", "rgt"]) or (None, None)
+	if lft is None:
+		return [territory]
+	return frappe.get_all(
+		TERRITORY, filters={"lft": ["<=", lft], "rgt": [">=", rgt]}, order_by="lft desc", pluck="name"
+	)
+
+
+def _child_values(doctype: str, parentfield: str, field: str, parents: list[str]) -> dict[str, list[str]]:
+	found: dict[str, list[str]] = {}
+	for row in frappe.get_all(
+		doctype,
+		filters={"parenttype": SUPPLIER, "parentfield": parentfield, "parent": ["in", parents]},
+		fields=["parent", field],
+		order_by="idx asc",
+	):
+		if row[field]:
+			found.setdefault(row["parent"], []).append(row[field])
+	return found

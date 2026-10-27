@@ -1,0 +1,130 @@
+/* License: MIT */
+/* The grid of an explorer (the Item Explorer, the Contractor Explorer): its frame, headings, filter boxes, rows and
+   status line, so every explorer looks the same. Each bundle imports it; an explorer adds its own cells' styles. */
+.pe {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--margin-md);
+}
+.pe-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--margin-sm);
+}
+.pe-status {
+	display: flex;
+	align-items: center;
+	gap: var(--margin-sm);
+	font-size: var(--text-sm);
+}
+.pe-status > :first-child {
+	flex: 1;
+}
+.pe-check {
+	margin: 0;
+}
+.pe-scroll {
+	position: relative;
+	height: calc(100vh - 125px);
+	min-height: 320px;
+	overflow: auto;
+	border: 1px solid var(--border-color);
+	border-radius: var(--radius);
+	background: var(--fg-color);
+}
+.pe-table {
+	min-width: 100%;
+	font-size: var(--text-sm);
+	color: var(--text-color);
+}
+.pe-head {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	background: var(--subtle-fg);
+	border-bottom: 1px solid var(--border-color);
+	color: var(--text-muted);
+	font-weight: 500;
+}
+.pe-hrow {
+	display: flex;
+}
+.pe-th,
+.pe-td {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 0 var(--padding-sm);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	border-right: 1px solid var(--border-color);
+}
+.pe-th {
+	position: relative;
+	height: 33px;
+	user-select: none;
+}
+/* The edge of a heading that the user drags to make the column wider or narrower. */
+.pe-resizer {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: 6px;
+	cursor: col-resize;
+	touch-action: none;
+}
+.pe-resizer:hover,
+.pe-resizing {
+	background: var(--primary);
+}
+/* The row of boxes under the headings. */
+.pe-filters {
+	border-top: 1px solid var(--border-color);
+}
+.pe-fh {
+	height: auto;
+	padding: 2px 4px;
+	font-weight: normal;
+}
+.pe-filter {
+	width: 100%;
+	min-width: 0;
+	height: 24px;
+}
+.pe-sortable {
+	cursor: pointer;
+}
+.pe-num {
+	justify-content: flex-end;
+	font-variant-numeric: tabular-nums;
+}
+.pe-body {
+	position: relative;
+}
+.pe-tr {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	display: flex;
+	border-bottom: 1px solid var(--border-color);
+}
+.pe-tr:hover {
+	background: var(--highlight-color, var(--subtle-fg));
+}
+.pe-wide {
+	width: 100%;
+	border-right: 0;
+}
+.pe-empty {
+	position: absolute;
+	top: 80px;
+	left: 0;
+	right: 0;
+	text-align: center;
+}

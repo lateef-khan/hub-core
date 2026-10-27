@@ -12,9 +12,6 @@ const NUMBER_TYPES = ["Float", "Int", "Currency", "Percent"];
 // The Item column also holds the tree's indent, the arrow and the BOM and Alt marks.
 const ITEM_COLUMN_WIDTH = 320;
 
-// The narrowest a column can be dragged to.
-export const MIN_COLUMN_WIDTH = 50;
-
 // `{id, header, size, numeric, sortable, filterable, fieldtype, options, currency}` for each server column.
 // `filterable`: a box under the heading. `currency`: what a money column is in (blank: the site's default).
 export function toColumns(serverColumns) {

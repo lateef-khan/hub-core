@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { allOfKindLoaded, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "../compare.js";
-import { needsNextPage, nextPageParam } from "../paging.js";
+import { needsNextPage, nextPageParam } from "../../explorer_grid/paging.js";
 
 // The rows of a compare worked out by hand (see test_rows.py): MOTOR added, WASHER removed, BOLT changed (Qty 4 -> 6).
 const motor = { key: "m", item_code: "MOTOR", change: "added", previous: {} };

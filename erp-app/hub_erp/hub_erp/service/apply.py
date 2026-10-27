@@ -8,6 +8,7 @@ Company, Issue, Warranty Claim, Shipment and Purchase Receipt are ERPNext's.
 import frappe
 
 from hub_erp.service.billing_custom_fields import apply_billing_custom_fields
+from hub_erp.service.contractors.apply import apply_contractors
 from hub_erp.service.custom_fields import apply_custom_fields
 from hub_erp.service.rma.custom_fields import apply_rma_custom_fields
 from hub_erp.service.rma.seeds import seed_types
@@ -17,11 +18,11 @@ ERPNEXT_APP = "erpnext"
 
 
 def apply_service() -> list[str]:
-	"""The `after_install` and `after_migrate` hook for the service side. Returns the defaults and the RMA Types it
-	wrote; a second run returns none."""
+	"""The `after_install` and `after_migrate` hook for the service side. Returns the defaults, the RMA Types and the
+	contractor settings it wrote; a second run returns none."""
 	if ERPNEXT_APP not in frappe.get_installed_apps():
 		return []
 	apply_custom_fields()
 	apply_rma_custom_fields()
 	apply_billing_custom_fields()
-	return apply_defaults() + seed_types()
+	return apply_defaults() + seed_types() + apply_contractors()
