@@ -242,11 +242,13 @@ class TestContractorsLive(IntegrationTestCase):
 	def test_a_site_that_cannot_send_email_still_books_the_visit_and_says_so(self):
 		frappe.db.set_single_value("Support Settings", settings.JOB_EMAIL_TEMPLATE, TEMPLATE)
 		task = self.visit()
-		with mock.patch.object(api.frappe, "sendmail", side_effect=frappe.OutgoingEmailError):
-			booked = api.book_visit(task.name, contractor=CERTIFIED)
+		frappe.db.set_value("Email Account", {"enable_outgoing": 1}, "enable_outgoing", 0)
+		frappe.clear_messages()
+		booked = api.book_visit(task.name, contractor=CERTIFIED)
 		self.assertEqual(frappe.db.get_value("Task", task.name, "contractor"), CERTIFIED)
 		self.assertFalse(booked["emailed"])
 		self.assertIn("no outgoing Email Account", booked["email_problem"])
+		self.assertEqual(frappe.local.message_log, [])
 
 	def test_with_no_template_no_email_is_meant_and_none_is_sent(self):
 		frappe.db.set_single_value("Support Settings", settings.JOB_EMAIL_TEMPLATE, None)

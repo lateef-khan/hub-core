@@ -147,6 +147,7 @@ def send_job(visit, contractor: str) -> str | None:
 	if not template or not address:
 		return None
 	email = get_email_template(template, visit.as_dict())
+	messages_before = len(frappe.local.message_log)
 	try:
 		frappe.sendmail(
 			recipients=[address],
@@ -156,5 +157,6 @@ def send_job(visit, contractor: str) -> str | None:
 			reference_name=visit.name,
 		)
 	except frappe.OutgoingEmailError:
+		del frappe.local.message_log[messages_before:]
 		return _("The job was not emailed: this site has no outgoing Email Account.")
 	return ""
