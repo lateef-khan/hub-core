@@ -99,6 +99,11 @@ def names(page):
 	return [row["supplier"] for row in page["rows"]]
 
 
+def ours(page):
+	"""The test's own contractors in the list, in its order: the site may have others."""
+	return [name for name in names(page) if name in (CERTIFIED, NEARBY, FARAWAY)]
+
+
 class TestContractorsLive(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -189,7 +194,7 @@ class TestContractorsLive(IntegrationTestCase):
 		page = api.find_contractors(
 			{"postal_code": "78704", "territory": CITY, "item_code": VARIANT, "hours": 1.5}
 		)
-		self.assertEqual(names(page)[:3], [CERTIFIED, NEARBY, FARAWAY])
+		self.assertEqual(ours(page), [CERTIFIED, NEARBY, FARAWAY])
 		rows = {row["supplier"]: row for row in page["rows"]}
 		self.assertEqual(rows[CERTIFIED]["serves_area"], "787")
 		self.assertEqual(rows[NEARBY]["serves_area"], STATE)
@@ -202,12 +207,12 @@ class TestContractorsLive(IntegrationTestCase):
 
 	def test_the_filters_narrow_the_list(self):
 		area = api.find_contractors({"postal_code": "78704", "territory": CITY, "area_only": 1})
-		self.assertEqual(set(names(area)) & {CERTIFIED, NEARBY, FARAWAY}, {CERTIFIED, NEARBY})
+		self.assertEqual(ours(area), [CERTIFIED, NEARBY])
 		flat = api.find_contractors({"labor_pricing": "Flat per visit"})
 		self.assertIn(NEARBY, names(flat))
 		self.assertNotIn(CERTIFIED, names(flat))
 		typed = api.find_contractors({"columns": {"supplier_name": "faraway"}})
-		self.assertEqual(names(typed), [FARAWAY])
+		self.assertEqual(ours(typed), [FARAWAY])
 		paged = api.find_contractors({}, start=0, page_length=1)
 		self.assertEqual((len(paged["rows"]), paged["next_start"]), (1, 1))
 		with self.assertRaises(frappe.ValidationError):
