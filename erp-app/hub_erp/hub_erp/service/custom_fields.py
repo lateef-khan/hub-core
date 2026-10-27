@@ -235,12 +235,12 @@ def claim_coverage_fields() -> list[dict]:
 			"label": "Labor Covered",
 			"description": "The same, for the technician's time.",
 		},
-		{"fieldname": "section_service_parts", "fieldtype": "Section Break", "label": "Parts"},
+		{"fieldname": "section_service_parts", "fieldtype": "Section Break", "label": "Items"},
 		{
 			"fieldname": "parts",
 			"fieldtype": "Table",
 			"options": "Warranty Claim Part",
-			"label": "Parts",
+			"label": "Items",
 			"no_copy": 1,
 		},
 	]

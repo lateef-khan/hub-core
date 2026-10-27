@@ -1,0 +1,120 @@
+# License: MIT
+"""Checks of Register a serial on a real ERPNext site: the Serial No and its coverage made in one step, a serial that
+exists with no owner taken over, and what is refused. They run as a person with the Service Agent's roles.
+
+They need a bench, so they are skipped where Frappe is not installed. On a bench or a test site
+(`erp-app/test-site/test-site.sh`):
+
+    bench --site <site> run-tests --module hub_erp.service.__tests__.test_live_registration
+
+Everything the tests make is rolled back at the end.
+"""
+
+import unittest
+from unittest import mock
+
+try:
+	import frappe
+except ImportError:
+	frappe = None
+
+if frappe is None or isinstance(frappe, mock.MagicMock):
+	raise unittest.SkipTest("needs a bench: Frappe is not installed")
+
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, nowdate
+
+from hub_erp.service import coverage, registration
+from hub_erp.service.__tests__.test_live_claims import COMPANY, CUSTOMER, as_user, make_masters
+from hub_erp.service.__tests__.test_live_send_items import make_rep, REP
+
+MODEL = "SR-TREADMILL"  # 365 days of parts coverage and 90 of labor
+PLAIN = "SR-PLAIN"  # gives no coverage
+OTHER = "Other Customer"
+
+
+def make_model(code, **values):
+	if not frappe.db.exists("Item", code):
+		frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": code,
+				"item_group": "All Item Groups",
+				"stock_uom": "Nos",
+				"is_stock_item": 1,
+				"has_serial_no": 1,
+				**values,
+			}
+		).insert()
+
+
+class TestRegistrationLive(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		make_masters()
+		make_rep()
+		make_model(MODEL, warranty_period=365, warranty_labor_period=90)
+		make_model(PLAIN)
+		if not frappe.db.exists("Customer", OTHER):
+			frappe.get_doc({"doctype": "Customer", "customer_name": OTHER}).insert()
+		cls.bought = add_days(nowdate(), -10)
+
+	def register(self, serial_no, item_code=MODEL, customer=CUSTOMER, **values):
+		with as_user(REP):
+			return registration.register_serial(customer, serial_no, item_code, self.bought, **values)
+
+	def test_a_serial_is_the_customers_with_the_coverage_the_model_gives_from_the_day_bought(self):
+		registered = self.register("SR-NEW-1")
+		unit = frappe.get_doc("Serial No", "SR-NEW-1")
+		assert (unit.item_code, unit.customer, unit.company) == (MODEL, CUSTOMER, COMPANY)
+		answer = coverage.resolve("SR-NEW-1")
+		assert str(answer.parts_covered_until) == add_days(self.bought, 365)
+		assert str(answer.labor_covered_until) == add_days(self.bought, 90)
+		assert frappe.db.get_value("Warranty Coverage", registered["coverage"], "source_name") == "SR-NEW-1"
+		assert registered["line"].startswith("Parts covered until")
+
+	def test_the_preview_says_what_the_registration_then_says(self):
+		with as_user(REP):
+			previewed = registration.preview(MODEL, self.bought, "SR-NEW-2")
+		registered = self.register("SR-NEW-2")
+		assert previewed["line"] == registered["line"]
+		assert previewed["parts_covered_until"] == add_days(self.bought, 365)
+
+	def test_a_model_that_gives_no_coverage_is_registered_with_no_coverage(self):
+		registered = self.register("SR-PLAIN-1", item_code=PLAIN)
+		assert registered["coverage"] is None
+		assert registered["line"] == "Parts not covered. Labor not covered."
+		assert frappe.db.get_value("Serial No", "SR-PLAIN-1", "customer") == CUSTOMER
+
+	def test_a_serial_that_exists_with_no_owner_is_taken_over(self):
+		frappe.get_doc(
+			{"doctype": "Serial No", "serial_no": "SR-LOOSE-1", "item_code": MODEL, "company": COMPANY}
+		).insert()
+		self.register("SR-LOOSE-1")
+		assert frappe.db.get_value("Serial No", "SR-LOOSE-1", "customer") == CUSTOMER
+		assert coverage.resolve("SR-LOOSE-1").parts_covered
+
+	def test_a_serial_of_another_customer_the_wrong_model_and_a_second_registration_are_refused(self):
+		self.register("SR-TAKEN-1")
+		with self.assertRaises(frappe.ValidationError):
+			self.register("SR-TAKEN-1", customer=OTHER)
+		with self.assertRaises(frappe.ValidationError):
+			self.register("SR-TAKEN-1", item_code=PLAIN)
+		with self.assertRaises(frappe.ValidationError):
+			self.register("SR-TAKEN-1")
+
+	def test_a_missing_serial_and_a_missing_customer_are_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			self.register("  ")
+		with self.assertRaises(frappe.DoesNotExistError):
+			self.register("SR-NEW-3", customer="Nobody At All")
+
+	def test_a_value_for_a_field_that_is_not_in_the_dialog_is_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			self.register("SR-NEW-4", extra={"status": "Delivered"})
+		assert not frappe.db.exists("Serial No", "SR-NEW-4")
+
+	def test_a_user_who_may_not_make_serials_is_refused(self):
+		with as_user("Guest"), self.assertRaises(frappe.PermissionError):
+			registration.register_serial(CUSTOMER, "SR-NEW-5", MODEL, self.bought)

@@ -251,7 +251,7 @@ def billing_summary(source_name: str) -> dict:
 	"""What the claim costs the warranty and what the customer pays, in the company's currency, and which buttons
 	have work to do. The parts are priced the way the Sales Order will price them."""
 	claim = _claim(source_name)
-	priced = _priced_parts(claim)
+	priced = priced_parts(claim)
 	labor = rule.labor_of(_time_rows(claim.name))
 	totals = rule.totals(priced, labor)
 	return {
@@ -609,7 +609,7 @@ def _selling_document(doctype: str, claim, rows: list):
 	return doc
 
 
-def _priced_parts(claim) -> list[PricedPart]:
+def priced_parts(claim) -> list[PricedPart]:
 	"""Each Add row: what it bills, in the company's currency, as the Sales Order would price it, and what the part
 	costs in stock."""
 	rows = [row for row in claim.get("parts") if row.action == rule.ADD]

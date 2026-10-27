@@ -202,7 +202,7 @@
 				<div v-if="emptyText" class="pe-empty text-muted">{{ emptyText }}</div>
 			</div>
 		</div>
-		<PickedTray v-if="store.picks.size && !store.trayHidden" :store="store" :label="__('Picked parts')">
+		<PickedTray v-if="store.picks.size && !store.trayHidden" :store="store" :label="__('Picked items')">
 			<template #default="{ pick }">
 				<div class="pe-part">
 					<div class="pe-part-name">
@@ -220,6 +220,9 @@
 					/>
 					<span class="pe-part-uom">{{ pick.stock_uom }}</span>
 					<div class="pe-part-source text-muted">{{ sourceText(pick.source, __) }}</div>
+					<div v-if="quoted(pick.item_code)" class="pe-part-quote" :class="{ 'pe-covered': quoted(pick.item_code).covered }">
+						{{ quoteLine(pick.item_code) }}
+					</div>
 				</div>
 			</template>
 		</PickedTray>
@@ -258,6 +261,7 @@ import { numberText, visibleColumns } from "./columns.js";
 import { CHANGES, CHANGE_COLUMN, allOfKindLoaded, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
 import { focusIndex } from "./drawing_link.js";
 import { applySelection, selectionOf, setQty, sourceText } from "./picks.js";
+import { lineText } from "./picker.js";
 import { needsNextPage, nextPageParam, showsBusyLine } from "../explorer_grid/paging.js";
 import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
@@ -394,6 +398,10 @@ const trayHidden = computed(() => props.store.picks.size > 0 && props.store.tray
 function changeQty(itemCode, text) {
 	setQty(props.store.picks, itemCode, text === "" ? NaN : Number(text));
 }
+// The picker's quote (picker.js) says, under a picked item, whether it is covered and what the customer pays.
+const quoted = (itemCode) => props.store.quote && props.store.quote.lines[itemCode];
+const quoteLine = (itemCode) =>
+	lineText(quoted(itemCode), (amount) => format_currency(amount, props.store.quote.currency), __);
 // A new pick opens the tray again; the user can hide it and the picks stay.
 watch(
 	() => props.store.picks.size,
@@ -570,7 +578,7 @@ const moreText = computed(() =>
 
 const emptyText = computed(() => {
 	if (query.isFetching.value || entries.value.length) return "";
-	if (query.isError.value) return __("The parts could not be loaded. Use Refresh to try again.");
+	if (query.isError.value) return __("The items could not be loaded. Use Refresh to try again.");
 	if (query.isPending.value) return "";
 	const clean = cleanFilters(filters.value);
 	if (comparing.value) {
@@ -580,7 +588,7 @@ const emptyText = computed(() => {
 	if (named.length) {
 		return __("Choose a BOM to use the {0} filter.", [named.join(", ")]);
 	}
-	return __("No parts match.");
+	return __("No items match.");
 });
 
 const sortMark = (state) => (state === "asc" ? "↑" : state === "desc" ? "↓" : "");
@@ -675,6 +683,14 @@ defineExpose({ query });
 	grid-row: 2;
 	font-size: var(--text-xs);
 }
+.pe-part-quote {
+	grid-column: 1 / -1;
+	font-size: var(--text-xs);
+	color: var(--text-on-orange);
+}
+.pe-part-quote.pe-covered {
+	color: var(--text-on-green);
+}
 .pe-part-qty {
 	width: 76px;
 	text-align: right;
@@ -751,6 +767,29 @@ defineExpose({ query });
 .item-explorer-drawing {
 	flex: 0 0 min(58%, 880px);
 	min-width: 0;
+}
+/* In the item picker's dialog the grid and the drawing are as tall as the dialog allows, not the page. */
+.ip-dialog .pe-scroll {
+	height: min(52vh, 480px);
+}
+.ip-dialog .pe-tray {
+	max-height: min(52vh, 480px);
+	min-height: 0;
+	width: 250px;
+}
+.ip-dialog .modal-dialog {
+	max-width: min(1500px, 96vw);
+}
+.ip-dialog .item-explorer-drawing {
+	flex-basis: 46%;
+}
+.ip-dialog .item-explorer-drawing .ev-viewer {
+	--ev-height: min(52vh, 480px);
+	grid-template-columns: minmax(0, 1fr) 220px;
+}
+.ip-totals {
+	margin-top: var(--margin-sm);
+	font-weight: var(--weight-bold);
 }
 .item-explorer-drawing[hidden] {
 	display: none;

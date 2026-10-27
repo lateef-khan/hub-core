@@ -10,7 +10,28 @@
 // has Create > "Make Quotation", "Make Sales Order", "Make Sales Invoice" and "Receive removed parts" when each has
 // work to do (hub_erp.service.billing). A removed part in stock has "Scrap removed parts" and "Return removed parts to
 // supplier", which asks for the supplier.
+// The Items table has "Pick items": the Item Explorer in a dialog, on the model of the claim's serial, whose picks fill the table
+// (`hub_erp.item_explorer.add_to_table`), each with the claim's Parts Covered.
 const COVERAGE_CHECKS = ["parts_covered", "labor_covered"];
+
+function pick_items(frm) {
+	if (["Closed", "Cancelled"].includes(frm.doc.status)) {
+		frappe.msgprint(__("{0} is {1}.", [frm.doc.name, __(frm.doc.status)]));
+		return Promise.resolve();
+	}
+	return frappe.require("item_explorer.bundle.js").then(() =>
+		hub_erp.item_explorer.pick({
+			title: __("Pick items · {0}", [frm.doc.name || __("New Warranty Claim")]),
+			serial_no: frm.doc.serial_no,
+			customer: frm.doc.customer,
+			primary_label: __("Add to Items"),
+			onDone: (picks, dialog) => {
+				dialog.hide();
+				hub_erp.item_explorer.add_to_table(frm, picks, { table_field: "parts", uom_field: null });
+			},
+		})
+	);
+}
 
 function lock_coverage_checks(frm) {
 	const locked = frm.is_new() || frm.doc.serial_no !== frm.saved_serial_no;
@@ -80,11 +101,14 @@ function show_billing(frm) {
 	});
 }
 
-frappe.ui.form.on("Warranty Claim", {
+// Desk runs a table's add event from the handlers of the child DocType, not of the form's.
+frappe.ui.form.on("Warranty Claim Part", {
 	parts_add(frm, cdt, cdn) {
 		frappe.model.set_value(cdt, cdn, "covered", frm.doc.parts_covered ? 1 : 0);
 	},
+});
 
+frappe.ui.form.on("Warranty Claim", {
 	setup(frm) {
 		// A part's visit is a Task of this claim (hub_erp.service.visits.check_part_visits).
 		frm.set_query("task", "parts", () => ({ filters: { warranty_claim: frm.doc.name } }));
@@ -98,6 +122,7 @@ frappe.ui.form.on("Warranty Claim", {
 		lock_coverage_checks(frm);
 		hub_erp.service.show_coverage(frm, frm.doc.complaint_date);
 		show_billing(frm);
+		frm.fields_dict.parts.grid.add_custom_button(__("Pick items"), () => pick_items(frm));
 		if (!frm.is_new() && !["Closed", "Cancelled"].includes(frm.doc.status)) {
 			frm.add_custom_button(
 				__("Service visit"),

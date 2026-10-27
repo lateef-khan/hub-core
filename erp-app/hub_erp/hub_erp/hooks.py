@@ -195,6 +195,8 @@ doctype_js = {
 	"Issue": [
 		"public/js/service_coverage.js",
 		"public/js/customer_glance.js",
+		"public/js/register_serial.js",
+		"public/js/serial_picker.js",
 		"public/js/issue.js",
 		"public/js/rma_buttons.js",
 	],

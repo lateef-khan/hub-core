@@ -94,6 +94,15 @@ describe("add_to_table", () => {
 		expect(messages[0]).toContain("NUT");
 	});
 
+	it("fills a table that has no UOM, such as the Warranty Claim's Items, with the item and the quantity", async () => {
+		const { frm, calls } = setup();
+		await add_to_table(frm, [pick("BOLT", 4)], { uom_field: null });
+		expect(calls).toEqual([
+			["new0", "item_code", "BOLT"],
+			["new0", "qty", 4],
+		]);
+	});
+
 	it("writes only the quantity for a pick that has no stock UOM", async () => {
 		const { frm, calls } = setup();
 		await add_to_table(frm, [{ item_code: "BOLT", qty: 2 }]);
@@ -105,7 +114,7 @@ describe("make_order", () => {
 	it("asks for a pick first", async () => {
 		const { messages } = setup();
 		await make_order("Purchase Order", []);
-		expect(messages).toEqual(["Tick at least one part first."]);
+		expect(messages).toEqual(["Tick at least one item first."]);
 	});
 
 	it("refuses a quantity that is not more than 0, and names the parts", async () => {
