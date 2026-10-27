@@ -33,13 +33,13 @@ def test_a_url_whose_placeholder_has_no_value_resolves_to_none():
 
 def test_sign_out_loads_the_hub_and_desk_pages_in_that_order():
 	assert sign_out_urls(BOTH) == [
-		"https://chat.example.com/signout?frame=1",
+		"https://chat.example.com/desk/sign-out-chat",
 		"https://desk.example.com/hub/sign-out",
 	]
 
 
 def test_sign_out_skips_desk_while_desk_url_is_not_set():
-	assert sign_out_urls(NO_DESK) == ["https://chat.example.com/signout?frame=1"]
+	assert sign_out_urls(NO_DESK) == ["https://chat.example.com/desk/sign-out-chat"]
 
 
 def test_sign_out_loads_nothing_while_hub_url_is_not_set():

@@ -9,7 +9,9 @@ from hub_erp.external_apps.types.site_urls import SiteUrls
 PLACEHOLDERS = ("hub_url", "desk_url")
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
-HUB_SIGN_OUT = "/signout?frame=1"
+# The Hub's own page on its origin: it ends the Open WebUI session and removes the token that the
+# app keeps in the browser, so the next visit does not sign the user in again.
+HUB_SIGN_OUT = "/desk/sign-out-chat"
 DESK_SIGN_OUT = "/hub/sign-out"
 
 

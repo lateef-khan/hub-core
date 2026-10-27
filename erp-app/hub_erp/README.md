@@ -1859,8 +1859,12 @@ What a user sees:
   once and kept, hidden, while the user is elsewhere in the desk, so going back to an app does not
   sign the user in to it again (Desk starts a new session on every sign-in).
 - **Sign-out** (`public/js/sign_out_fan_out.js`): when a user signs out of ERPNext, the desk first loads
-  the Hub's `<hub_url>/signout?frame=1` and, with `desk_url` set, Desk's `<desk_url>/hub/sign-out` in
-  hidden frames, and waits up to 3 seconds for each. So a kept frame does not stay signed in. With no
+  the Hub's `<hub_url>/desk/sign-out-chat` and, with `desk_url` set, Desk's `<desk_url>/hub/sign-out` in
+  hidden frames, and waits up to 3 seconds for each. So a kept frame does not stay signed in. The Hub's
+  page runs on the Hub's origin, the one Open WebUI keeps its sign-in on: it posts `POST /api/v1/auths/signout`
+  (Open WebUI v0.12.3 signs out only on POST) with the token the app keeps in `localStorage`, then removes
+  that token. Without Redis, Open WebUI does not revoke the token on the server (`invalidate_token` writes
+  a revocation key only when Redis is set), so a copy of the token stays valid until it expires. With no
   `hub_url`, sign-out is Frappe's own.
 
 The page and the script are files of this app, so the image runs `bench build --app hub_erp`.
