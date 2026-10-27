@@ -4,7 +4,7 @@
 Frappe 16 mails `<site>/api/method/frappe.www.login.login_via_key?key=...`. The email template
 (`templates/emails/login_with_email_link.html`) calls `short_sign_in_link` on that link. The short
 address is a `website_redirects` rule in `hooks.py` that forwards, key and all, to Frappe's
-`login_via_key`, so the key check, the expiry and the redirect after sign-in stay Frappe's. The old
+`login_via_key`, so the key check and the expiry stay Frappe's. The old
 address keeps working, so a link sent before this app was installed stays valid.
 
 After the link signs a person in, Frappe sends them to the first app's home (ERPNext's Setup Home), not to the
