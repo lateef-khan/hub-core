@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Makes or updates what the Hub needs in Chatwoot: the Chat and Phone API inboxes, the Web chat
-# Website inbox (the stock widget), the agent bot, the service user in all three inboxes, the teams
+# Makes or updates what the Hub needs in Chatwoot: the Phone API inbox, the Web chat Website inbox
+# (the stock widget), the agent bot, the service user in both inboxes, the teams
 # in chatwoot/desk-teams.tsv, the account feature that hides "Powered by", and the Hub's Platform
 # App. Then writes their ids and tokens into secrets/<env>.env (the Desk keys in
 # hub/secrets/hub.example.env).
@@ -34,7 +34,6 @@ if ! website_url="$("$here/../brand/value.sh" BRAND_WEBSITE_URL 2>/dev/null)"; t
     echo "  BRAND_WEBSITE_URL=https://www.example.com" >&2
     exit 1
 fi
-chat_inbox_name="Chat"
 phone_inbox_name="Phone"
 website_inbox_name="Web chat"
 bot_name="$short_name AI"
@@ -70,13 +69,12 @@ call() {
     curl "${args[@]}" "$api$path"
 }
 
-# Two API inboxes. Chat is the public widget's chat. Phone holds the phone calls, with their
-# transcript and the call data the phone system gives. Both have no webhook: the widget hears
-# Chatwoot's socket, and the AI catches up from Chatwoot on its next turn. Leave the out-of-office
-# message empty on both: request_human and transfer_to_staff say what to tell a person while the
-# office is closed, and Chatwoot's message would say it a second time.
+# The Phone API inbox holds the phone calls, with their transcript and the call data the phone
+# system gives. It has no webhook. Leave the out-of-office message empty: request_human and
+# transfer_to_staff say what to tell a person while the office is closed, and Chatwoot's message
+# would say it a second time.
 #
-# Auto-assignment is off on both. A handed-off conversation then stays unassigned in the inbox's
+# Auto-assignment is off. A handed-off conversation then stays unassigned in the inbox's
 # Unassigned list, so any member can take it. With it on, Chatwoot round-robins the conversation
 # to one online member, silently.
 #
@@ -104,30 +102,18 @@ ensure_inbox() {
     echo "$id"
 }
 
-chat_inbox_id="$(ensure_inbox "$chat_inbox_name")"
 phone_inbox_id="$(ensure_inbox "$phone_inbox_name")"
-
-# Only the Chat inbox's public identifier is needed: the widget is addressed by it.
-chat_inbox="$(call GET "/inboxes/$chat_inbox_id")"
 
 # The Web chat inbox is a Website inbox: Chatwoot's stock widget, which the company's site embeds
 # (just chatwoot widget-snippet). The colour is the brand's, turned from OKLCH to hex because
-# Chatwoot takes only hex. The office hours are copied from the Chat inbox, so staff keep them in
-# one place. The out-of-office message stays empty for the reason given above the API inboxes, and
-# so does auto-assignment. Chatwoot saves the colour in the case it was given, so the check below
-# compares without case.
+# Chatwoot takes only hex. The office hours are the staff's, set in Chatwoot on this inbox; a run
+# never touches them. The out-of-office message stays empty for the reason given above the Phone
+# inbox, and so does auto-assignment. Chatwoot saves the colour in the case it was given, so the
+# check below compares without case.
 #
 # Prints the inbox id; the messages go to stderr.
 ensure_website_inbox() {
-    local id color="$widget_color" hours updated
-    hours="$(jq -c '{
-        working_hours_enabled: (.working_hours_enabled // false),
-        timezone: (.timezone // "UTC"),
-        out_of_office_message: "",
-        working_hours: [(.working_hours // [])[] | {day_of_week, closed_all_day, open_all_day,
-            open_hour, open_minutes, close_hour, close_minutes}]
-    }' <<<"$chat_inbox")"
-
+    local id color="$widget_color" updated
     id="$(call GET /inboxes | jq --arg name "$website_inbox_name" \
         '[.payload[] | select(.name == $name and .channel_type == "Channel::WebWidget")][0].id // empty')"
     if [ -z "$id" ]; then
@@ -138,14 +124,14 @@ ensure_website_inbox() {
         echo "Found the Website inbox '$website_inbox_name' (id $id)." >&2
     fi
 
-    updated="$(call PATCH "/inboxes/$id" "$(jq -n --argjson hours "$hours" --arg url "$website_url" --arg color "$color" \
-        '$hours + {enable_auto_assignment: false, channel: {website_url: $url, widget_color: $color}}')")"
+    updated="$(call PATCH "/inboxes/$id" "$(jq -n --arg url "$website_url" --arg color "$color" \
+        '{out_of_office_message: "", enable_auto_assignment: false, channel: {website_url: $url, widget_color: $color}}')")"
     if [ "$(jq '.enable_auto_assignment' <<<"$updated")" != "false" ] \
         || [ "$(jq -r '.widget_color | ascii_downcase' <<<"$updated")" != "$color" ]; then
         echo "Chatwoot did not keep the colour or turn off auto-assignment on the inbox '$website_inbox_name'." >&2
         exit 1
     fi
-    echo "Set the colour and the office hours of '$website_inbox_name' and turned its auto-assignment off." >&2
+    echo "Set the colour of '$website_inbox_name' and turned its auto-assignment off." >&2
 
     echo "$id"
 }
@@ -160,15 +146,15 @@ fi
 website_inbox_id="$(ensure_website_inbox)"
 website_inbox="$(call GET "/inboxes/$website_inbox_id")"
 
-# The staff who sign in through the desk program are in the Chat inbox. A Web chat inbox that has just
+# The staff who sign in through the desk program are in the Phone inbox. A Web chat inbox that has just
 # been made gets them too, once, so they can take the conversations a visitor hands over. Adding a
 # member who is already in is harmless, and a later run does not add anyone back.
 if [ "$website_inbox_is_new" = true ]; then
-    staff_ids="$(call GET "/inbox_members/$chat_inbox_id" | jq -c '[.payload[].id]')"
+    staff_ids="$(call GET "/inbox_members/$phone_inbox_id" | jq -c '[.payload[].id]')"
     if [ "$staff_ids" != "[]" ]; then
         call POST /inbox_members "$(jq -n --argjson inbox "$website_inbox_id" --argjson users "$staff_ids" \
             '{inbox_id: $inbox, user_ids: $users}')" >/dev/null
-        echo "Added the staff of the Chat inbox to the new Web chat inbox." >&2
+        echo "Added the staff of the Phone inbox to the new Web chat inbox." >&2
     fi
 fi
 
@@ -181,16 +167,16 @@ if [ -z "$bot_id" ]; then
     # The bot stays connected to the inboxes, so a new conversation starts pending, the AI's, and a
     # resolved one comes back pending when the visitor writes again.
     bot_id="$(call POST /agent_bots "$(jq -n --arg name "$bot_name" \
-        '{name: $name, description: "Posts the \($name) answers into the Chat, Phone and Web chat inboxes."}')" | jq '.id')"
+        '{name: $name, description: "Posts the \($name) answers into the Phone and Web chat inboxes."}')" | jq '.id')"
     echo "Made the agent bot '$bot_name' (id $bot_id)." >&2
 else
     echo "Found the agent bot '$bot_name' (id $bot_id)." >&2
 fi
 
-for inbox_id in "$chat_inbox_id" "$phone_inbox_id" "$website_inbox_id"; do
+for inbox_id in "$phone_inbox_id" "$website_inbox_id"; do
     call POST "/inboxes/$inbox_id/set_agent_bot" "$(jq -n --argjson bot "$bot_id" '{agent_bot: $bot}')" >/dev/null
 done
-echo "Connected the agent bot to the Chat, Phone and Web chat inboxes." >&2
+echo "Connected the agent bot to the Phone and Web chat inboxes." >&2
 
 # The Web chat inbox is answered by the web chat feature of the hub-agents program, which hears
 # the bot's webhook at <address>/chatwoot. It is not public: it is on the program's private port, which
@@ -245,15 +231,15 @@ fi
 bot="$(call GET "/agent_bots/$bot_id")"
 
 # A plain agent only sees conversations in its own inboxes. The Hub finds a caller's conversation
-# as the service user, so the service user joins all three inboxes. A repeat add is harmless.
+# as the service user, so the service user joins both inboxes. A repeat add is harmless.
 if [ -n "$service_token" ]; then
     service_id="$(curl --silent --show-error --fail-with-body \
         --header "api_access_token: $service_token" "$base/api/v1/profile" | jq '.id')"
-    for inbox_id in "$chat_inbox_id" "$phone_inbox_id" "$website_inbox_id"; do
+    for inbox_id in "$phone_inbox_id" "$website_inbox_id"; do
         call POST /inbox_members "$(jq -n --argjson inbox "$inbox_id" --argjson user "$service_id" \
             '{inbox_id: $inbox, user_ids: [$user]}')" >/dev/null
     done
-    echo "Added the service user (id $service_id) to all three inboxes." >&2
+    echo "Added the service user (id $service_id) to both inboxes." >&2
 fi
 
 # The teams are the company's: chatwoot/desk-teams.tsv, one per line, a name and a description
@@ -276,13 +262,11 @@ while IFS=$'\t' read -r team_name team_description; do
     echo "Turned auto-assignment off on the team '$team_name'." >&2
 done < <(if [ -f "$teams_file" ]; then grep -v -e '^#' -e '^[[:space:]]*$' "$teams_file"; fi)
 
-# The widget is on the Chat inbox: Desk__InboxIdentifier and Desk__InboxId are its. The phone calls
-# are in the Phone inbox: Desk__PhoneInboxId. The stock widget is on the Web chat inbox, addressed by
-# its website token: Desk__WebsiteToken.
-set_secret Desk__InboxIdentifier "$(jq -r '.inbox_identifier' <<<"$chat_inbox")"
+# The phone calls are in the Phone inbox: Desk__PhoneInboxId. The stock widget is on the Web chat
+# inbox, addressed by its website token: Desk__WebsiteToken.
 set_secret Desk__WebsiteToken "$(jq -r '.website_token' <<<"$website_inbox")"
 set_secret Chatwoot__Bot__ApiAccessToken "$(jq -r '.access_token' <<<"$bot")"
-echo "Wrote Desk__InboxIdentifier, Desk__WebsiteToken and Chatwoot__Bot__ApiAccessToken to secrets/$env.env." >&2
+echo "Wrote Desk__WebsiteToken and Chatwoot__Bot__ApiAccessToken to secrets/$env.env." >&2
 
 # The Hub calls the Platform API to make and sign in Desk users. A Platform App has no
 # REST endpoint of its own; Chatwoot only makes one, and reads its token, from the Rails console.
@@ -310,10 +294,9 @@ echo "Made or found the Platform App '$platform_app_name', with the account, and
 
 set_secret Chatwoot__Platform__PlatformToken "$platform_token"
 set_secret Chatwoot__Admin__ApiAccessToken "$admin_token"
-set_secret Desk__InboxId "$chat_inbox_id"
 set_secret Desk__PhoneInboxId "$phone_inbox_id"
 set_secret Desk__WebsiteInboxId "$website_inbox_id"
-echo "Wrote Chatwoot__Platform__PlatformToken, Chatwoot__Admin__ApiAccessToken, Desk__InboxId, Desk__PhoneInboxId, and Desk__WebsiteInboxId to secrets/$env.env." >&2
+echo "Wrote Chatwoot__Platform__PlatformToken, Chatwoot__Admin__ApiAccessToken, Desk__PhoneInboxId, and Desk__WebsiteInboxId to secrets/$env.env." >&2
 
 if [ -z "$service_token" ]; then
     echo "Chatwoot__Service__ApiAccessToken is not set: the Hub cannot list teams or find calls." >&2

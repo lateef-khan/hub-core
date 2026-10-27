@@ -40,9 +40,8 @@ async fn world() -> World {
         public_url: Url::parse(PUBLIC).unwrap(),
         erp_api_key: "api-key".into(),
         erp_api_secret: SecretString::from("api-secret"),
-        chat_inbox: Some(CHAT_INBOX),
         phone_inbox: Some(PHONE_INBOX),
-        website_inbox: None,
+        website_inbox: Some(WEBSITE_INBOX),
         sweep_every: 5,
     };
     let start = Instant::now();

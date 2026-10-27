@@ -41,11 +41,10 @@ fn only_the_required_settings_leave_the_rest_at_their_defaults() {
 fn a_blank_inbox_is_skipped_and_the_others_keep_their_order() {
     Jail::expect_with(|jail| {
         set_required(jail);
-        jail.set_env("OPENWEBUI_DESK_CHAT_INBOX", "1");
         jail.set_env("OPENWEBUI_DESK_PHONE_INBOX", "");
         jail.set_env("OPENWEBUI_DESK_WEBSITE_INBOX", "5");
 
-        assert_eq!(Settings::load().unwrap().inbox_ids(), vec![1, 5]);
+        assert_eq!(Settings::load().unwrap().inbox_ids(), vec![5]);
         Ok(())
     });
 }
