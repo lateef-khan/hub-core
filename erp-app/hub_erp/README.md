@@ -457,7 +457,7 @@ order of `shop/search.py`).
   (`browser-check/shop_finished_good_filter.check.mjs`). To run it: clone `frappe/webshop` (branch `version-16`), then
   `WEBSHOP_DIR=<clone> npm run check:shop` in this folder.
 - **Not in it.** The tree stays closed after a reload (the chips still show the pick). There is no "tick the whole
-  type". Brand and type sort A to Z. The page cost of price and stock is Webshop's own (about 50 ms a part).
+  level". Every level sorts A to Z. The page cost of price and stock is Webshop's own (about 50 ms a part).
 
 **Checking it on a site.** `shop/__tests__/test_live_finished_good_filter.py` makes finished goods, a disabled finished good, an older
 BOM and published parts, and checks the tree, the parts of a finished good, the "fits" list and Webshop's listing call with
