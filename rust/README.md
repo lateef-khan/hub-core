@@ -165,8 +165,8 @@ any other server, or uses Open WebUI's own Knowledge.
 
 ```yaml
 chatwoot:
-  phone_inbox: 2   # where the calls are written
-  hours_inbox: 1   # whose working hours are the office hours
+  phone_inbox: 1   # where the calls are written
+  hours_inbox: 2   # whose working hours are the office hours
 transfer:
   mode: goto       # goto: the program transfers the bridge's GoTo web call; sip-refer: OpenAI refers it
   test_target: ""  # optional; while set, every transfer goes to this extension
