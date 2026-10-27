@@ -15,7 +15,7 @@
 		<ul
 			v-if="open"
 			role="listbox"
-			class="absolute inset-x-0 top-full z-10 mt-1 max-h-96 overflow-auto rounded-lg border border-outline-gray-2 bg-surface-white p-1 shadow-xl"
+			class="absolute inset-x-0 top-full z-10 mt-1 max-h-96 overflow-auto rounded-lg border border-outline-gray-2 bg-surface-base p-1 shadow-xl"
 		>
 			<li v-if="searching" class="px-2 py-1.5 text-sm text-ink-gray-5">{{ __("Searching...") }}</li>
 			<li v-else-if="!results.length" class="px-2 py-1.5 text-sm text-ink-gray-5">{{ __("No customer found") }}</li>

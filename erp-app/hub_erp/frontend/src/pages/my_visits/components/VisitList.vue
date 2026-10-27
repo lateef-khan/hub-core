@@ -17,7 +17,7 @@
 				<li v-for="visit in group.visits" :key="visit.name">
 					<a
 						:href="visitUrl(visit.name)"
-						class="block rounded-lg border border-outline-gray-2 bg-surface-white p-3 hover:bg-surface-gray-1"
+						class="block rounded-lg border border-outline-gray-2 bg-surface-base p-3 hover:bg-surface-gray-1"
 						@click.prevent="host.open(visit.name)"
 					>
 						<div class="flex items-start justify-between gap-2">

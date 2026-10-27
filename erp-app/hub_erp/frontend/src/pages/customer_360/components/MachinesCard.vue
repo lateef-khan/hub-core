@@ -1,7 +1,8 @@
 <!-- License: MIT -->
-<!-- "Machines": each unit with its coverage, the open work on it, and one next step that opens a draft in its form. -->
+<!-- "Machines": each unit with its coverage, the open work on it, one next step that opens a draft in its form, and a new
+case on that unit. -->
 <template>
-	<section class="flex flex-col gap-3 rounded-xl border border-outline-gray-2 bg-surface-white p-4">
+	<section class="flex flex-col gap-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
 		<h2 class="text-base font-medium text-ink-gray-9">{{ __("Machines") }} ({{ data.machines.length }})</h2>
 		<p v-if="!data.machines.length" class="text-sm text-ink-gray-5">{{ __("No machines.") }}</p>
 		<div
@@ -22,13 +23,20 @@
 					</a>
 				</div>
 			</div>
-			<Button
-				v-if="machine.label"
-				variant="outline"
-				:label="machine.label"
-				:loading="busy === machine.serial_no"
-				@click="take(machine)"
-			/>
+			<div class="flex shrink-0 flex-wrap justify-end gap-2">
+				<Button
+					v-if="machine.label"
+					variant="outline"
+					:label="machine.label"
+					:loading="busy === machine.serial_no"
+					@click="take(machine)"
+				/>
+				<Button
+					variant="outline"
+					:label="__('New case on this serial')"
+					@click="host.newCase(data.customer.name, machine.serial_no)"
+				/>
+			</div>
 		</div>
 	</section>
 </template>

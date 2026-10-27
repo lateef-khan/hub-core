@@ -102,6 +102,19 @@ def test_a_part_row_needs_a_quantity(site):
 		module.check_parts(claim(parts=[SimpleNamespace(idx=2, item_code="BELT", qty=0)]))
 
 
+class Issue(SimpleNamespace):
+	def get(self, field):
+		return getattr(self, field, None)
+
+
+def test_a_case_made_from_a_unit_is_the_owners(site):
+	site.frappe.db.get_value.return_value = "Jane Alvarez"
+	issue = Issue(serial_no="T85-JA-0001", customer=None)
+	module.fill_customer_from_unit(issue)
+	site.frappe.db.get_value.assert_called_once_with("Serial No", "T85-JA-0001", "customer")
+	assert issue.customer == "Jane Alvarez"
+
+
 @pytest.mark.parametrize("url", ["https://chat.example.com/c/1", "http://chat.local", "", None])
 def test_the_conversation_may_be_empty_or_a_web_address(site, url):
 	module.check_conversation_url(SimpleNamespace(conversation_url=url, get=lambda _field: url))

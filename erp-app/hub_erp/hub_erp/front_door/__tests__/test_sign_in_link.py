@@ -2,11 +2,14 @@
 
 import re
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import jinja2
 import pytest
 
 from hub_erp import hooks
+from hub_erp.front_door import sign_in_link
 from hub_erp.front_door.sign_in_link import short_sign_in_link
 
 # What Frappe 16 mails: get_url(f"/api/method/frappe.www.login.login_via_key?key={key}").
@@ -75,3 +78,45 @@ def test_the_short_link_goes_to_frappes_own_sign_in_with_its_key():
 
 def test_the_redirect_is_not_kept_by_browsers():
 	assert hooks.website_redirects[0]["redirect_http_status"] == 302
+
+
+# Frappe 16's `redirect_post_login` after a good key sends every desk user to the first app's route.
+SETUP_HOME = "https://erp.example.com/desk/home"
+
+
+def _sign_in(user_type="System User", role_home_pages=("desk/service-desk",), key_ok=True):
+	"""Runs `login_via_key` on a stand-in Frappe and returns where it sends the person."""
+	response = {}
+
+	def frappes_own(key):
+		if key_ok:
+			response.update(type="redirect", location=SETUP_HOME)
+
+	with (
+		mock.patch.object(sign_in_link, "frappe") as frappe,
+		mock.patch.object(sign_in_link, "frappe_login_via_key", side_effect=frappes_own),
+		mock.patch.object(sign_in_link, "get_url", side_effect=lambda path: f"https://erp.example.com{path}"),
+		mock.patch.object(sign_in_link, "get_home_page", return_value="desk/service-desk"),
+	):
+		frappe.local.response = response
+		frappe.session = SimpleNamespace(user="rep@example.com" if key_ok else "Guest")
+		frappe.db.get_value.return_value = user_type
+		frappe.get_all.return_value = [{"name": "Support Team"}] if role_home_pages else []
+		sign_in_link.login_via_key(KEY)
+	return response.get("location")
+
+
+def test_the_email_link_takes_a_desk_user_to_their_roles_home_page():
+	assert _sign_in() == "https://erp.example.com/desk/service-desk"
+
+
+def test_a_desk_user_whose_roles_have_no_home_page_goes_where_frappe_sends_them():
+	assert _sign_in(role_home_pages=()) == SETUP_HOME
+
+
+def test_a_customer_goes_where_frappe_sends_them():
+	assert _sign_in(user_type="Website User") == SETUP_HOME
+
+
+def test_a_bad_key_signs_no_one_in_and_sends_no_one_anywhere():
+	assert _sign_in(key_ok=False) is None

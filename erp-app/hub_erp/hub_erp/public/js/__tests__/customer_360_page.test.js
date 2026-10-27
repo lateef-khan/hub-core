@@ -101,6 +101,8 @@ describe("the Customer 360 page", () => {
 		const options = mount.mock.calls[0][1];
 		options.newCase("Jane Alvarez");
 		expect(frappe.new_doc).toHaveBeenCalledWith("Issue", { customer: "Jane Alvarez" });
+		options.newCase("Jane Alvarez", "F85-JA-0001");
+		expect(frappe.new_doc).toHaveBeenLastCalledWith("Issue", { customer: "Jane Alvarez", serial_no: "F85-JA-0001" });
 		expect([options.formatDate("2026-10-21"), options.today]).toEqual(["user:2026-10-21", "2026-10-22"]);
 	});
 });

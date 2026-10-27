@@ -6,9 +6,19 @@ Frappe 16 mails `<site>/api/method/frappe.www.login.login_via_key?key=...`. The 
 address is a `website_redirects` rule in `hooks.py` that forwards, key and all, to Frappe's
 `login_via_key`, so the key check, the expiry and the redirect after sign-in stay Frappe's. The old
 address keeps working, so a link sent before this app was installed stays valid.
+
+After the link signs a person in, Frappe sends them to the first app's home (ERPNext's Setup Home), not to the
+home page of their role, which only its password sign-in reads. `login_via_key` (hook
+`override_whitelisted_methods`) lets Frappe do the sign-in, then sends a person whose role has a home page there,
+as the password sign-in does.
 """
 
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+
+import frappe
+from frappe.utils import get_url
+from frappe.website.utils import get_home_page
+from frappe.www.login import login_via_key as frappe_login_via_key
 
 SIGN_IN_PATH = "/signin"
 
@@ -26,3 +36,18 @@ def short_sign_in_link(link: str | None) -> str | None:
 	if len(keys) != 1:
 		return link
 	return urlunsplit((parts.scheme, parts.netloc, SIGN_IN_PATH, urlencode({"key": keys[0]}), ""))
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def login_via_key(key: str) -> None:
+	"""Frappe's `login_via_key`, with its key check and rate limit, then the role's home page for a desk user."""
+	frappe_login_via_key(key)
+	if frappe.local.response.get("type") != "redirect" or frappe.session.user == "Guest":
+		return
+	if frappe.db.get_value("User", frappe.session.user, "user_type") != "System User":
+		return
+	if not frappe.get_all(
+		"Role", filters={"name": ["in", frappe.get_roles()], "home_page": ["is", "set"]}, limit=1
+	):
+		return
+	frappe.local.response["location"] = get_url("/" + get_home_page())

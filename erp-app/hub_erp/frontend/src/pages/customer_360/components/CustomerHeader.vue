@@ -1,7 +1,7 @@
 <!-- License: MIT -->
 <!-- Who the customer is, and how to reach them: Call, Email and Open chat when there is something to open, and New case. -->
 <template>
-	<section class="flex flex-wrap items-center gap-4 rounded-xl border border-outline-gray-2 bg-surface-white p-4">
+	<section class="flex flex-wrap items-center gap-4 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
 		<Avatar :label="name" size="3xl" theme="blue" />
 		<div class="min-w-60 flex-1">
 			<a :href="host.formLink('Customer', data.customer.name)" class="text-xl font-semibold text-ink-gray-9">{{ name }}</a>

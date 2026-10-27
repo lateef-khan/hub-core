@@ -27,7 +27,8 @@ frappe.pages["customer-360"].on_page_load = function (wrapper) {
 				frappe.set_route("Form", doc.doctype, doc.name);
 			},
 			open: (customer) => frappe.set_route("customer-360", customer),
-			newCase: (customer) => frappe.new_doc("Issue", { customer }),
+			// A case on one unit names it too, so the Issue opens with both.
+			newCase: (customer, serial_no) => frappe.new_doc("Issue", serial_no ? { customer, serial_no } : { customer }),
 			formLink: (doctype, name) => frappe.utils.get_form_link(doctype, name),
 			formatDate: (iso) => frappe.datetime.str_to_user(iso),
 			get today() {

@@ -8,7 +8,7 @@ Task fields the Desk form does (hub_erp/service/phone_visit.py), so the claim an
 		<Skeleton v-if="loading" class="h-40 w-full rounded-lg" />
 		<Alert v-else-if="failed" theme="red" :title="__('This visit did not load.')" :primary-action="{ label: __('Try again'), onClick: load }" />
 		<template v-else>
-			<section class="space-y-3 rounded-lg border border-outline-gray-2 bg-surface-white p-3">
+			<section class="space-y-3 rounded-lg border border-outline-gray-2 bg-surface-base p-3">
 				<div class="flex items-start justify-between gap-2">
 					<div>
 						<h1 class="text-lg font-semibold text-ink-gray-9">{{ visit.customer_name }}</h1>
@@ -26,19 +26,19 @@ Task fields the Desk form does (hub_erp/service/phone_visit.py), so the claim an
 				</p>
 			</section>
 
-			<section v-if="visit.serial_no" class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-white p-3">
+			<section v-if="visit.serial_no" class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-base p-3">
 				<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5">{{ __("Unit") }}</h2>
 				<p class="text-base font-medium text-ink-gray-9">{{ visit.item_name || visit.item_code }}</p>
 				<p class="text-sm text-ink-gray-6">{{ visit.serial_no }}</p>
 				<CoverageChips :visit="visit" />
 			</section>
 
-			<section v-if="visit.problem" class="space-y-1 rounded-lg border border-outline-gray-2 bg-surface-white p-3">
+			<section v-if="visit.problem" class="space-y-1 rounded-lg border border-outline-gray-2 bg-surface-base p-3">
 				<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5">{{ __("Problem") }}</h2>
 				<p class="whitespace-pre-line text-sm text-ink-gray-8">{{ visit.problem }}</p>
 			</section>
 
-			<section v-if="visit.parts.length" class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-white p-3">
+			<section v-if="visit.parts.length" class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-base p-3">
 				<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5">{{ __("Parts") }}</h2>
 				<ul class="divide-y divide-outline-gray-1">
 					<li v-for="(part, index) in visit.parts" :key="index" class="flex items-center justify-between gap-2 py-2" data-part>
@@ -54,7 +54,7 @@ Task fields the Desk form does (hub_erp/service/phone_visit.py), so the claim an
 				</ul>
 			</section>
 
-			<section class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-white p-3">
+			<section class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-base p-3">
 				<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5">{{ __("Time") }}</h2>
 				<div class="flex items-center justify-between gap-2">
 					<span class="font-mono text-2xl font-semibold text-ink-gray-9" data-timer>{{ clock(elapsed) }}</span>
@@ -80,14 +80,14 @@ Task fields the Desk form does (hub_erp/service/phone_visit.py), so the claim an
 				<p class="text-xs text-ink-gray-5">{{ __("Logged on this visit") }}: {{ hoursLabel(visit.hours_logged) }}</p>
 			</section>
 
-			<section v-if="visit.is_done" class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-white p-3" data-result>
+			<section v-if="visit.is_done" class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-base p-3" data-result>
 				<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5">{{ __("Result") }}</h2>
 				<Badge :theme="visit.completion_status === 'Fully Completed' ? 'green' : 'amber'" :label="__(visit.completion_status || visit.status)" />
 				<p v-if="visit.work_done" class="whitespace-pre-line text-sm text-ink-gray-8">{{ visit.work_done }}</p>
 				<p v-if="visit.signed" class="text-sm text-ink-gray-6">{{ __("Signed by") }} {{ visit.signed_by || __("the customer") }}</p>
 			</section>
 
-			<section v-else class="space-y-3 rounded-lg border border-outline-gray-2 bg-surface-white p-3" data-finish>
+			<section v-else class="space-y-3 rounded-lg border border-outline-gray-2 bg-surface-base p-3" data-finish>
 				<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5">{{ __("Finish") }}</h2>
 				<div>
 					<p class="mb-1 text-sm font-medium text-ink-gray-8">{{ __("How did the visit end?") }}</p>
