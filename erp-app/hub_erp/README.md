@@ -2600,6 +2600,9 @@ Then:
   why in the offer's note (Task `on_update`). An Offered or Needs a Person visit leaves those lists: with a contractor its
   Contractor Assignment is Booked by a Person, and finished with none it is blank, with why in its Assignment Note. An answer to an offer whose visit already has a contractor or is finished
   changes nothing on the visit and withdraws the offer; the link or the button says the offer is closed.
+- A Withdrawn offer was not the contractor saying no. It does not count toward the rule's most offers, and its contractor
+  may be offered the visit again. So a finished visit that is opened again (blank Contractor Assignment) starts the offers
+  again.
 
 Each step writes a comment on the visit's timeline.
 

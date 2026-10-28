@@ -5,7 +5,8 @@ An offer is Offered until the contractor accepts or declines it, or its reply ti
 the job another way (Withdrawn). While one is Offered the job waits. When the last one was declined or expired, the job
 goes to the next contractor of the ranked list that the rule may offer it to and that was not offered it before. After
 the rule's most offers, or with no contractor left, or when a reply time passed and the rule says "A person", the job
-goes on the Needs a Person list.
+goes on the Needs a Person list. A Withdrawn offer was not the contractor saying no: it does not count toward the most
+offers, and its contractor may be offered the job again, so a visit that is opened again starts fresh.
 
 No Frappe here, so the rules can be tested without a site.
 """
@@ -66,7 +67,9 @@ def overdue(offers: list[Offer], now: datetime) -> list[Offer]:
 
 def next_step(rule: Rule, rows: list[dict], offers: list[Offer]) -> Step:
 	"""What the job does next. `rows` are the contractors the rule's steps keep, ranked; `offers` are the job's offers,
-	oldest first, with any overdue one already Expired."""
+	oldest first, with any overdue one already Expired. A Withdrawn offer does not count, and its contractor may be offered
+	the job again."""
+	offers = [offer for offer in offers if offer.status != WITHDRAWN]
 	if any(offer.status == ACCEPTED for offer in offers):
 		return Step(DONE)
 	if any(offer.status == OFFERED for offer in offers):

@@ -51,6 +51,23 @@ def test_after_the_most_offers_the_job_needs_a_person():
 	)
 
 
+# The captain's decision: a Withdrawn offer was not the contractor saying no, so it does not count toward the most
+# offers, and its contractor may be offered again.
+def test_a_withdrawn_offer_does_not_count_toward_the_most_offers():
+	offers = [
+		offer("First", module.WITHDRAWN),
+		offer("Second", module.DECLINED),
+		offer("Third", module.DECLINED),
+	]
+	assert module.next_step(RULE, RANKED, offers) == module.Step(module.OFFER, contractor="First")
+
+
+def test_the_contractor_of_a_withdrawn_offer_is_offered_the_job_again():
+	assert module.next_step(RULE, RANKED, [offer("First", module.WITHDRAWN)]) == module.Step(
+		module.OFFER, contractor="First"
+	)
+
+
 def test_with_no_contractor_left_to_offer_the_job_needs_a_person():
 	assert module.next_step(RULE, rows("First"), [offer("First", module.DECLINED)]) == module.Step(
 		module.NEEDS_PERSON, reason=module.NO_ONE_LEFT
