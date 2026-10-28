@@ -13,9 +13,8 @@ second run changes nothing: the setup wizard, the brand, Frappe's own links hidd
 by role, first-name usernames, the S3 bucket, the app drawer and the external apps. The company app adds
 its own setup steps to the same run.
 
-It is the other half of the Hub's `AddErpSignIn` and `ErpUsers`. Hub Core's ERP sign-in refuses an ID
-token whose `sub` is not a UUID, and only this app makes it one. The two halves change together, so
-they ship with the same Hub Core version.
+It is the ERP's half of staff sign-in: the ERP is the OpenID Connect issuer, and this app gives every
+ERP user a UUID Person id. The two halves change together, so they ship with the same Hub Core version.
 
 Company values (the Hub's client id and name, the roles, the email account name, the Company, the
 module map) come from the company's own Frappe app, through hook keys. Settings that are secret or
@@ -3088,7 +3087,7 @@ app's source at `/hub_erp` and nothing else. It is not a base image. The company
 starts from its own frappe_docker build, and copies the app in.
 
 Hub Core is private, so the registry needs a login. Use a classic personal access token with
-`read:packages`, the same token that reads the Hub Core NuGet and npm packages and the `hub-desk`
+`read:packages`, the same token that reads the Hub Core npm package and the `hub-desk`
 image:
 
 ```sh

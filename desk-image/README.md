@@ -33,7 +33,7 @@ it on every pull request.
 ## Pulling it
 
 Hub Core is private, so the registry needs a login. Use a classic personal access token with
-`read:packages`. It is the same token that reads the Hub Core NuGet and npm packages, so one token
+`read:packages`. It is the same token that reads the Hub Core npm package, so one token
 reads everything:
 
 ```sh

@@ -9,48 +9,7 @@ on:
 permissions:
   contents: read
 
-env:
-  DOTNET_NOLOGO: true
-  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
-
 jobs:
-  dotnet:
-    runs-on: [self-hosted, hubcore-lab]
-
-    steps:
-      # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
-      # in the job's own temp folder, which the runner clears at the start of the next job.
-      - name: Keep tool state in the job temp folder
-        run: |
-          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
-          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
-
-      # MinVer reads tag history to derive the version; a shallow clone gives it none.
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      # The default install folder, /usr/share/dotnet, is not the runner user's to write.
-      - uses: actions/setup-dotnet@v4
-        env:
-          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Restore
-        run: dotnet restore HubCore.slnx -p:UseLocalAgentCore=false
-
-      - name: Build
-        run: dotnet build HubCore.slnx --no-restore -c Release -p:UseLocalAgentCore=false
-
-      - name: Tests
-        run: dotnet test HubCore.slnx --no-build -c Release -p:UseLocalAgentCore=false
-
-      # OpenApiDocumentTests rewrites web/openapi/hub.json from the routes. A route change nobody committed shows up here.
-      - name: OpenAPI document is committed
-        run: git diff --exit-code -- web/openapi/hub.json
-
   web:
     runs-on: [self-hosted, hubcore-lab]
 
@@ -59,7 +18,8 @@ jobs:
         working-directory: web
 
     steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
+      # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
+      # in the job's own temp folder, which the runner clears at the start of the next job.
       - name: Keep tool state in the job temp folder
         working-directory: ${{ runner.temp }}
         run: |

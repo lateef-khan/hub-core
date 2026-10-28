@@ -1,5 +1,5 @@
 # The company's CI: copier wrote this file once, and the company owns it. The `hub` job keeps the
-# ops kit honest; the `build` job is a start for the company's own build and tests.
+# ops kit honest. The company adds its own build and tests below it.
 name: CI / Deploy
 
 on:
@@ -32,21 +32,3 @@ jobs:
         run: |
           git config --global url."https://x-access-token:${HUB_CORE_REPO_TOKEN}@github.com/".insteadOf "https://github.com/"
           hub/ci/check-drift.sh
-
-  build:
-    name: Build and test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      HUB_CORE_PACKAGES_USER: ${{ secrets.HUB_CORE_PACKAGES_USER }}
-      HUB_CORE_PACKAGES_TOKEN: ${{ secrets.HUB_CORE_PACKAGES_TOKEN }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Test
-        run: dotnet test

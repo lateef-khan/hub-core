@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Fails when any part of the stack takes Hub Core at another version than the one pin,
-# HubCoreVersion in Directory.Build.props: the ops kit (_commit in .copier-answers.yml), a HubCore
-# NuGet reference with a version of its own, the @lateef-khan/hub-core-web npm package (a file: link
-# to a checkout is fine), a hub-desk or hub-erp image with a fixed tag, and a HUB_CORE_VERSION build
-# arg fixed to a version. The image builds take the pin itself (HUB_CORE_VERSION,
-# hub/just/hub-files.just). `just hub-core-bump` moves them all.
+# HubCoreVersion in Directory.Build.props: the ops kit (_commit in .copier-answers.yml), the
+# @lateef-khan/hub-core-web npm package (a file: link to a checkout is fine), a hub-desk or hub-erp
+# image with a fixed tag, and a HUB_CORE_VERSION build arg fixed to a version. The image builds
+# take the pin itself (HUB_CORE_VERSION, hub/just/hub-files.just). `just hub-core-bump` moves them
+# all.
 #
 #   hub/ci/check-version.sh
 set -euo pipefail
@@ -20,11 +20,7 @@ commit="$(sed -n 's/^_commit: //p' .copier-answers.yml)"
 [ "$commit" = "v$pin" ] || miss ".copier-answers.yml takes the ops kit at $commit, not v$pin. Run: just hub-core-bump $pin"
 
 # Hub Core's own files under hub/ name no version, so only the company's files are searched.
-code=(':(exclude)hub/' '*.csproj' '*.props' '*.targets' '*package.json' '*Dockerfile*' '*.yaml' '*.yml' '*justfile' '*.just' '*.sh')
-
-while IFS= read -r line; do
-    miss "$line: a HubCore package at another version than $pin; use \$(HubCoreVersion)."
-done < <(git grep --untracked -nE '"HubCore[A-Za-z.]*"[^>]*Version="[^"$]' -- "${code[@]}" | grep -v "Version=\"$pin\"" || true)
+code=(':(exclude)hub/' '*package.json' '*Dockerfile*' '*.yaml' '*.yml' '*justfile' '*.just' '*.sh')
 
 while IFS= read -r line; do
     miss "$line: @lateef-khan/hub-core-web at another version than $pin."

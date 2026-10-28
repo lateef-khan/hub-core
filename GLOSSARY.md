@@ -37,7 +37,7 @@ A Linked app for stock, orders and service work, such as ERPNext.
 _Avoid_: ERPNext (in product language), back office
 
 **Agent**:
-An AI assistant that runs on AgentCore and answers in the chat or on the phone.
+An AI assistant that runs on Open WebUI and answers in the chat or on the phone.
 _Avoid_: bot, assistant
 
 **Phone System**:
@@ -63,7 +63,7 @@ Whoever sends a request to the Hub: a Person or a Visitor. The Implementation de
 _Avoid_: user, principal, account
 
 **Permission**:
-A named right, such as running the admin Agent or opening the Desk. The Implementation names its Permissions (one enum) and says which ERP roles give them; Hub Core turns that into claims, policies and the Agent a Person chats with (ADR 0011).
+A named right, such as running the admin Agent or opening the Desk. The Implementation names its Permissions and says which ERP roles give them (ADR 0011).
 _Avoid_: role, scope, claim
 
 **Linked user**:
