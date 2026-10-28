@@ -28,7 +28,7 @@ function filterFields(change) {
 			change,
 		},
 		{ fieldname: "territory", label: __("Territory"), fieldtype: "Link", options: "Territory", change },
-		{ fieldname: "item_code", label: __("Model"), fieldtype: "Link", options: "Item", description: __("Its skills count"), change },
+		{ fieldname: "item_code", label: __("Item"), fieldtype: "Link", options: "Item", description: __("Its skills count"), change },
 		{ fieldname: "skill", label: __("Must Have Skill"), fieldtype: "Link", options: "Service Skill", change },
 		{
 			fieldname: "dealer",

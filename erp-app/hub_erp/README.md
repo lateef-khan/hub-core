@@ -2518,7 +2518,7 @@ one visit (`pricing.estimate`):
 A pricing that is not set, or an amount it needs that has no price, gives no estimate.
 
 **Skills.** A skill (the DocType `Service Skill`, module Hub ERP) is the company's: a model a contractor is certified to repair
-is one kind, a trade or a language is another. A skill with a **Model** (Link Item) is a model skill: a visit of that Item, or of a
+is one kind, a trade or a language is another. A skill with an **Item** (Link Item) is a model skill: a visit of that Item, or of a
 variant of that template, needs it. A contractor has skills (Supplier `contractor_skills`). A visit needs skills, each a **Must
 have** or a **Nice to have** (Task `required_skills`). A new visit, or one whose model changes, gets its model's skills, with the
 importance of Support Settings (`visit_skills.add_model_skills`, Task `validate`); a skill a person took out stays out until the
@@ -2526,7 +2526,7 @@ model changes again. A contractor lacks the must-haves it does not have, and has
 
 **The Contractor Explorer** (`/app/contractor-explorer`, roles Purchase Manager and User, Projects Manager and User, Support
 Team and System Manager; in the Quality sidebar, see "Where the screens are"). Desk's page head holds the filters: Postal Code,
-Territory, Model (its skills count), Must Have Skill, Dealer, Labor Pricing, Hours, "Only those who serve the area", and
+Territory, Item (its skills count), Must Have Skill, Dealer, Labor Pricing, Hours, "Only those who serve the area", and
 Assignment Rule (rank by that rule's steps). Under them is the same Vue grid as the Item
 Explorer (`public/js/contractor_explorer.bundle.js`, `public/js/contractor_explorer/`, and the shared `public/js/explorer_grid/`):
 filter boxes under the text headings, a sort on Contractor, Visit Fee, Per Hour and Estimate, and rows loaded as the user
@@ -2705,7 +2705,7 @@ call. The customer can be changed in the dialog; a pick puts the serial, and the
 form's own handler then shows the coverage). The dialog's button **Register a serial** opens the Register dialog.
 
 **Register a serial** (`public/js/register_serial.js`, `service/registration.py`). The customer's unit is made in one step: the Serial No
-and a Warranty Coverage from the day it was bought. Customer, Serial No, Model (an Item that has serials) and Bought on are asked;
+and a Warranty Coverage from the day it was bought. Customer, Serial No, Item (an Item that has serials) and Bought on are asked;
 the line under them says what the coverage will be (`registration.preview`: the Item's periods counted from that day, by the same
 rule as every screen, and the company's start-date hook when the serial is typed). A Serial No field a company added and marked
 Mandatory, or "Allow in Quick Entry" in Customize Form, is in the dialog too (`registration.extra_fields`); `register_serial` takes
