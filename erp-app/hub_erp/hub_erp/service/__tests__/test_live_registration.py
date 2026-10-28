@@ -97,7 +97,7 @@ class TestRegistrationLive(IntegrationTestCase):
 
 	def test_a_serial_still_in_the_companys_stock_is_refused(self):
 		warehouse = frappe.db.get_value("Warehouse", {"company": COMPANY, "is_group": 0}, "name")
-		frappe.get_doc(
+		serial = frappe.get_doc(
 			{
 				"doctype": "Serial No",
 				"serial_no": "SR-STOCK-1",
@@ -105,7 +105,10 @@ class TestRegistrationLive(IntegrationTestCase):
 				"company": COMPANY,
 				"warehouse": warehouse,
 			}
-		).insert()
+		)
+		# ERPNext refuses a new Serial No with a warehouse unless the stock ledger makes it.
+		serial.via_stock_ledger = True
+		serial.insert()
 		with self.assertRaises(frappe.ValidationError):
 			self.register("SR-STOCK-1")
 		assert not frappe.db.get_value("Serial No", "SR-STOCK-1", "customer")

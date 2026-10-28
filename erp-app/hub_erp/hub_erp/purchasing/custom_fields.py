@@ -10,9 +10,9 @@ the sent stamp on Purchase Order.
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
 declaration, so a second run changes nothing. No ERPNext field is changed, hidden or made read-only.
-A section goes after the last field ERPNext itself declares, so a field another app adds is not pushed
-around. The usage section of Item goes after the reorder rules instead: Item's last field opens its
-Connections tab.
+The order cycle section goes after the last field ERPNext itself declares, so a field another app adds is
+not pushed around. The other two sections go after a named field instead: Item's last field opens its
+Connections tab, and Buying Settings' last field sits on its Document Naming tab, where a buyer does not look.
 """
 
 import frappe
@@ -33,6 +33,8 @@ BUYING_SETTINGS = "Buying Settings"
 ITEM = "Item"
 # The last field of Item's "Auto re-order" section, in its Inventory tab: the usage goes beside the reorder rules.
 ITEM_ANCHOR = "reorder_levels"
+# The last field of Buying Settings' first tab, Defaults: the purchasing settings are there when a buyer opens the page.
+BUYING_SETTINGS_ANCHOR = "supplier_group"
 CONTACT = "Contact"
 PURCHASE_ORDER = "Purchase Order"
 BLANK_TEMPLATE_URL = "/assets/hub_erp/files/po_excel_blank.xlsx"
@@ -43,7 +45,7 @@ def apply_custom_fields() -> None:
 	create_custom_fields(
 		{
 			SUPPLIER_GROUP: after(supplier_group_fields(), last_native_field(SUPPLIER_GROUP)),
-			BUYING_SETTINGS: after(buying_settings_fields(), last_native_field(BUYING_SETTINGS)),
+			BUYING_SETTINGS: after(buying_settings_fields(), BUYING_SETTINGS_ANCHOR),
 			ITEM: after(item_fields(), ITEM_ANCHOR),
 			CONTACT: after(contact_fields(), "email_id"),
 			PURCHASE_ORDER: after(purchase_order_fields(), "order_confirmation_date"),

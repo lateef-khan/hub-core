@@ -72,6 +72,12 @@ FINISHED_GOODS = {
 }
 
 
+class OnlyTheseFinishedGoods(Setup):
+	"""The filters of Setup, with the Items limited to the ones this file makes: a site can hold other finished goods."""
+
+	filters: ClassVar[dict] = {"disabled": 0, "item_code": list(FINISHED_GOODS)}
+
+
 def make_group(name, parent="All Item Groups"):
 	if not frappe.db.exists("Item Group", name):
 		frappe.get_doc(
@@ -149,10 +155,11 @@ class TestFinishedGoodFilterLive(IntegrationTestCase):
 		self.addCleanup(patcher.stop)
 
 	def test_the_top_of_the_tree_counts_the_current_finished_goods_of_each_brand(self):
-		answer = module.get_finished_good_nodes()
+		with mock.patch.object(module, "finished_good_setup", return_value=OnlyTheseFinishedGoods):
+			answer = module.get_finished_good_nodes()
 		counts = {node["value"]: node["count"] for node in answer["nodes"]}
 		# MF-OLD is disabled, so Spirit has one; MF-NEW has no brand and is listed as "".
-		self.assertEqual({k: counts[k] for k in ("Sole", "Spirit", "")}, {"Sole": 3, "Spirit": 1, "": 1})
+		self.assertEqual(counts, {"Sole": 3, "Spirit": 1, "": 1})
 
 	def test_a_brand_lists_its_finished_good_types_and_a_type_its_finished_goods(self):
 		types = module.get_finished_good_nodes('["Sole"]')
