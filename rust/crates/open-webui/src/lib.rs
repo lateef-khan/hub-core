@@ -1,5 +1,4 @@
-//! Open WebUI SDK: one client, one group of calls per kind of thing Open WebUI holds, and the
-//! live socket that carries a model's answer.
+//! Open WebUI SDK: one client, one group of calls per kind of thing Open WebUI holds.
 //!
 //! ```no_run
 //! # async fn demo() -> Result<(), open_webui::Error> {
@@ -14,7 +13,7 @@
 //! let chat = client.chats().create("chatwoot:12", vec![]).await?;
 //! let answer = client
 //!     .completions()
-//!     .ask(&chat, "guest", "Do you have a console for the X100?", None, Duration::from_secs(120))
+//!     .ask(&chat, "guest", "Do you have a console for the X100?", Duration::from_secs(120))
 //!     .await?;
 //! # let _ = answer;
 //! # Ok(())
@@ -33,7 +32,6 @@ pub mod models;
 mod open_web_ui_client;
 mod openai_connections;
 mod skills;
-mod socket;
 mod terminal_servers;
 mod tool_servers;
 mod users;

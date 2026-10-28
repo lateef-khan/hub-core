@@ -62,6 +62,7 @@ impl<A: Assistant> App<A> {
         let (desk_queue, to_write) = mpsc::unbounded_channel();
         let writer = tokio::spawn(desk::write(
             self.chatwoot.clone(),
+            self.options.bot.clone(),
             self.options.phone.chatwoot.phone_inbox,
             number,
             key.clone(),

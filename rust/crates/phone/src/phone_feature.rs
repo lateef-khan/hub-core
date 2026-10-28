@@ -59,17 +59,21 @@ impl PhoneFeature {
             settings.model.clone(),
             Duration::from_secs(settings.answer_wait_seconds),
         );
+        let client = |token: &SecretString| {
+            ChatwootClient::new(
+                chatwoot.url.clone(),
+                chatwoot.account_id,
+                token.clone(),
+                None,
+            )
+        };
         let app = App::new(
             assistant,
             voice,
             phone_system,
-            ChatwootClient::new(
-                chatwoot.url,
-                chatwoot.account_id,
-                SecretString::from(chatwoot.admin_token.expose_secret()),
-                None,
-            ),
+            client(&chatwoot.admin_token),
             AppOptions {
+                bot: client(&chatwoot.bot_token),
                 phone: phone.clone(),
                 instructions: std::fs::read_to_string(&settings.instructions_file)
                     .map_err(StartError::failed)?,

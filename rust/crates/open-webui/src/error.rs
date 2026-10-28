@@ -19,15 +19,6 @@ pub enum Error {
     /// The model's answer did not arrive within the wait.
     #[error("no answer within the wait")]
     Timeout,
-    /// The socket dropped, or Open WebUI restarted, before the answer arrived.
-    #[error("the socket to Open WebUI closed before the answer")]
-    SocketClosed,
-    /// The socket could not be opened or Open WebUI refused it.
-    #[error("the socket to Open WebUI could not be opened: {0}")]
-    Socket(String),
-    /// Another ask is already waiting for an answer in the same chat.
-    #[error("another ask is already waiting in this chat")]
-    ChatBusy,
     /// Open WebUI reported that the model failed.
     #[error("the model failed: {0}")]
     ModelFailed(String),

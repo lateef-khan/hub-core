@@ -5,8 +5,7 @@ mod open_web_ui_assistant;
 use std::future::Future;
 
 use open_webui::Error;
-use open_webui::models::{Answer, ChatRef, ToolStarted};
-use tokio::sync::mpsc::UnboundedSender;
+use open_webui::models::{Answer, ChatRef};
 
 pub use open_web_ui_assistant::OpenWebUiAssistant;
 
@@ -15,12 +14,11 @@ pub trait Assistant: Send + Sync + 'static {
     /// The chat with exactly this title, made empty when there is none.
     fn open_chat(&self, title: &str) -> impl Future<Output = Result<ChatRef, Error>> + Send;
 
-    /// Asks the model and waits for its answer. `progress` hears each tool the model starts.
+    /// Asks the model and waits for its answer.
     fn ask(
         &self,
         chat: &ChatRef,
         question: &str,
-        progress: UnboundedSender<ToolStarted>,
     ) -> impl Future<Output = Result<Answer, Error>> + Send;
 
     fn delete_chat(&self, chat: &ChatRef) -> impl Future<Output = Result<(), Error>> + Send;

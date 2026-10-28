@@ -96,17 +96,21 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         number: settings.fallback_number.clone(),
         instructions: instructions.clone(),
     };
+    let client = |token: &SecretString| {
+        ChatwootClient::new(
+            chatwoot.url.clone(),
+            chatwoot.account_id,
+            token.clone(),
+            None,
+        )
+    };
     let app = App::new(
         assistant,
         Arc::new(OpenAiVoice::new(openai.api_key)),
         phone_system,
-        ChatwootClient::new(
-            chatwoot.url,
-            chatwoot.account_id,
-            SecretString::from(chatwoot.admin_token.expose_secret()),
-            None,
-        ),
+        client(&chatwoot.admin_token),
         AppOptions {
+            bot: client(&chatwoot.bot_token),
             phone,
             instructions,
             greeting: std::fs::read_to_string(&settings.greeting_file)?

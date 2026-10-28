@@ -31,7 +31,7 @@ impl Hub {
     pub fn start(settings: &HubSettings, ctx: &HostContext) -> Self {
         let host = Host::new(ctx.clone());
 
-        // One client for every feature that asks Open WebUI, so they share one socket.
+        // One client for every feature that asks Open WebUI, so they share one set of connections.
         let open_webui = settings.open_webui();
         match &open_webui {
             Ok(client) => {

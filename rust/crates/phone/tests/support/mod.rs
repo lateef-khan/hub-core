@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use open_webui::Error;
-use open_webui::models::{Answer, ChatRef, ToolStarted};
+use open_webui::models::{Answer, ChatRef};
 use phone::assistant::Assistant;
 use phone::call::{Call, Leg, LegError};
 use phone::desk::DeskMessage;
@@ -27,8 +27,6 @@ pub fn fixture(name: &str) -> String {
 /// What the fake model does for one `ask`.
 pub struct Reply {
     pub delay: Duration,
-    /// Tools the model starts before it answers.
-    pub tools: Vec<&'static str>,
     pub result: Result<String, Error>,
 }
 
@@ -36,7 +34,6 @@ impl Reply {
     pub fn text(text: &str) -> Self {
         Self {
             delay: Duration::ZERO,
-            tools: Vec::new(),
             result: Ok(text.to_owned()),
         }
     }
@@ -48,15 +45,9 @@ impl Reply {
         }
     }
 
-    pub fn with_tools(mut self, tools: Vec<&'static str>) -> Self {
-        self.tools = tools;
-        self
-    }
-
     pub fn failing(error: Error) -> Self {
         Self {
             delay: Duration::ZERO,
-            tools: Vec::new(),
             result: Err(error),
         }
     }
@@ -132,12 +123,7 @@ impl Assistant for FakeAssistant {
         Ok(ChatRef { id })
     }
 
-    async fn ask(
-        &self,
-        chat: &ChatRef,
-        question: &str,
-        progress: UnboundedSender<ToolStarted>,
-    ) -> Result<Answer, Error> {
+    async fn ask(&self, chat: &ChatRef, question: &str) -> Result<Answer, Error> {
         self.0
             .asked
             .lock()
@@ -148,9 +134,6 @@ impl Assistant for FakeAssistant {
         let reply = self.0.script.lock().unwrap().pop_front();
         let result = match reply {
             Some(reply) => {
-                for tool in reply.tools {
-                    let _ = progress.send(ToolStarted { name: tool.into() });
-                }
                 tokio::time::sleep(reply.delay).await;
                 reply.result
             }

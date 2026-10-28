@@ -16,6 +16,8 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 const ACCOUNT: u64 = 2;
 const INBOX: u64 = 1;
 const NUMBER: &str = "+12015550100";
+const STAFF: &str = "staff-token";
+const BOT: &str = "bot-token";
 
 fn reply(status: u16, body: impl Into<String>) -> ResponseTemplate {
     ResponseTemplate::new(status).set_body_raw(body.into(), "application/json")
@@ -32,11 +34,11 @@ impl Desk {
         }
     }
 
-    fn client(&self) -> ChatwootClient {
+    fn client(&self, token: &str) -> ChatwootClient {
         ChatwootClient::new(
             Url::parse(&self.chatwoot.uri()).unwrap(),
             ACCOUNT,
-            SecretString::from("staff-token"),
+            SecretString::from(token),
             None,
         )
     }
@@ -83,7 +85,14 @@ impl Desk {
         drop(queue);
         tokio::time::timeout(
             Duration::from_secs(10),
-            write(self.client(), INBOX, NUMBER.into(), "k1".into(), to_write),
+            write(
+                self.client(STAFF),
+                self.client(BOT),
+                INBOX,
+                NUMBER.into(),
+                "k1".into(),
+                to_write,
+            ),
         )
         .await
         .expect("the writer finishes");
@@ -102,6 +111,27 @@ impl Desk {
                     request.method.to_string(),
                     request.url.path().trim_start_matches(&prefix).to_owned(),
                     serde_json::from_slice(&request.body).unwrap_or(Value::Null),
+                )
+            })
+            .collect()
+    }
+
+    /// (method, route after the account, bearer token) of every call Chatwoot received.
+    async fn tokens(&self) -> Vec<(String, String, String)> {
+        let prefix = format!("/api/v1/accounts/{ACCOUNT}/");
+        self.chatwoot
+            .received_requests()
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|request| {
+                (
+                    request.method.to_string(),
+                    request.url.path().trim_start_matches(&prefix).to_owned(),
+                    request.headers["api_access_token"]
+                        .to_str()
+                        .unwrap()
+                        .to_owned(),
                 )
             })
             .collect()
@@ -392,4 +422,122 @@ async fn no_conversation_means_the_call_still_runs_to_its_end() {
     .await;
 
     assert!(desk.posted(1).await.is_empty());
+}
+
+// Chatwoot names the sender of a message from the token that wrote it, and only a bot that opens a
+// conversation sets off its handoff to staff.
+#[tokio::test]
+async fn the_bot_writes_and_the_staff_token_only_finds_the_contact_and_the_teams() {
+    let desk = Desk::start().await;
+    desk.known_caller().await;
+    desk.mount("GET", "teams", 200, fixture("teams")).await;
+    desk.mount("POST", "conversations/1/assignments", 200, "{}")
+        .await;
+    desk.mount(
+        "POST",
+        "conversations/1/toggle_status",
+        200,
+        fixture("bot_handoff_opened"),
+    )
+    .await;
+
+    desk.write(vec![
+        line(Speaker::Caller, "My console is dead."),
+        line(Speaker::Agent, "I am sorry to hear that."),
+        DeskMessage::Transfer {
+            department: "Probe Repairs".into(),
+            summary: "The console is dead.".into(),
+        },
+        DeskMessage::Ended("end".into()),
+    ])
+    .await;
+
+    let calls = desk.tokens().await;
+    let used_by = |token: &str| -> Vec<(String, String)> {
+        calls
+            .iter()
+            .filter(|(_, _, who)| who == token)
+            .map(|(verb, route, _)| (verb.clone(), route.clone()))
+            .collect()
+    };
+    let get = |route: &str| ("GET".to_owned(), route.to_owned());
+    let post = |route: &str| ("POST".to_owned(), route.to_owned());
+    assert_eq!(
+        used_by(STAFF),
+        [
+            get("contacts/search"),
+            get("contacts/7/conversations"),
+            get("teams")
+        ]
+    );
+    assert_eq!(
+        used_by(BOT),
+        [
+            post("conversations/1/messages"),
+            post("conversations/1/messages"),
+            post("conversations/1/messages"),
+            post("conversations/1/messages"),
+            post("conversations/1/assignments"),
+            post("conversations/1/toggle_status"),
+            post("conversations/1/messages"),
+        ]
+    );
+}
+
+// Inbox 1 is set to reopen the same conversation: Chatwoot gives back the contact's conversation
+// when a new one is asked for with the contact's own key in that inbox.
+#[tokio::test]
+async fn a_known_caller_with_only_a_resolved_conversation_keeps_it() {
+    let desk = Desk::start().await;
+    desk.mount(
+        "GET",
+        "contacts/search",
+        200,
+        fixture("phone_contacts_found"),
+    )
+    .await;
+    let mut earlier: Value = serde_json::from_str(&fixture("contact_conversations")).unwrap();
+    earlier["payload"][0]["status"] = json!("resolved");
+    desk.mount("GET", "contacts/7/conversations", 200, earlier.to_string())
+        .await;
+    // Chatwoot's answer for a key that already has a conversation: that conversation, 1.
+    let mut reused: Value = serde_json::from_str(&fixture("phone_conversation_created")).unwrap();
+    reused["id"] = json!(1);
+    desk.mount("POST", "conversations", 200, reused.to_string())
+        .await;
+    desk.mount(
+        "POST",
+        "conversations/1/messages",
+        200,
+        fixture("message_created"),
+    )
+    .await;
+
+    desk.write(vec![
+        line(Speaker::Caller, "My console is dead again."),
+        DeskMessage::Ended("end".into()),
+    ])
+    .await;
+
+    let calls = desk.calls().await;
+    let asked_for = calls
+        .iter()
+        .find(|(verb, route, _)| verb == "POST" && route == "conversations")
+        .map(|(_, _, body)| body["source_id"].clone());
+    assert_eq!(
+        asked_for,
+        Some(json!("5f0c6c2e-0000-4000-8000-000000000007"))
+    );
+    assert_eq!(
+        desk.posted(1)
+            .await
+            .iter()
+            .map(|body| body["content"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>(),
+        [
+            "📞 AI phone call from +12015550100",
+            "My console is dead again.",
+            "end"
+        ]
+    );
 }

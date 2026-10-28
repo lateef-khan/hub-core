@@ -78,12 +78,19 @@ impl World {
             SecretString::from("staff"),
             None,
         );
+        let bot = ChatwootClient::new(
+            Url::parse(&chatwoot.uri()).unwrap(),
+            1,
+            SecretString::from("bot"),
+            None,
+        );
         let app = App::new(
             assistant.clone(),
             sessions.clone(),
             None,
             client,
             AppOptions {
+                bot,
                 phone: support::departments("sip-refer"),
                 instructions: "You answer the phone.".into(),
                 greeting: "Thanks for calling.".into(),
@@ -460,6 +467,12 @@ async fn goto_mode_needs_a_phone_system() {
             None,
         ),
         AppOptions {
+            bot: ChatwootClient::new(
+                Url::parse("http://127.0.0.1:9").unwrap(),
+                1,
+                SecretString::from("bot"),
+                None,
+            ),
             phone: support::departments("goto"),
             instructions: String::new(),
             greeting: String::new(),
@@ -506,6 +519,12 @@ async fn a_returning_caller_s_brief_is_added_to_the_instructions() {
             None,
         ),
         AppOptions {
+            bot: ChatwootClient::new(
+                Url::parse(&chatwoot.uri()).unwrap(),
+                1,
+                SecretString::from("bot"),
+                None,
+            ),
             phone: support::departments("sip-refer"),
             instructions: "You answer the phone.".into(),
             greeting: "Hello.".into(),

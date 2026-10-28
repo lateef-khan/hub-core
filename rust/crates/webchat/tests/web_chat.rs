@@ -234,7 +234,7 @@ async fn ask_failure_sends_sorry_text() {
     let fake = FakeAssistant::default()
         .with_chat("chatwoot:24", "chat-24")
         .script(vec![
-            Reply::failing(Error::SocketClosed),
+            Reply::failing(Error::EmptyAnswer),
             Reply::failing(Error::Timeout),
             Reply::text("Back to normal."),
         ]);

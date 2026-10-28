@@ -1,22 +1,19 @@
 #![allow(dead_code, unused_imports)] // each test file uses part of this
-//! A stand-in for Open WebUI: wiremock answers the REST calls, and a small socket.io server
-//! replays recorded events once the completion request names the reply they belong to.
+//! A stand-in for Open WebUI: wiremock answers the REST calls and keeps the saved chat.
 
-mod after;
-mod fake_socket;
-mod trigger;
+mod fake_open_webui;
+mod finish;
 
-pub use after::After;
-pub use fake_socket::FakeSocket;
-pub use trigger::Trigger;
+pub use fake_open_webui::FakeOpenWebUi;
+pub use finish::Finish;
 
 use open_webui::OpenWebUiClient;
 use secrecy::SecretString;
 use url::Url;
 use wiremock::{MockServer, ResponseTemplate};
 
-pub const TOKEN: &str = "dummy-token";
-pub const SOCKET_SID: &str = "wZX3oN0bSVIhsaknAAAI";
+// An API key, which is what the hub signs in with.
+pub const TOKEN: &str = "sk-0123456789abcdef0123456789abcdef";
 
 pub fn fixture(name: &str) -> String {
     std::fs::read_to_string(format!("tests/fixtures/{name}.json")).unwrap()

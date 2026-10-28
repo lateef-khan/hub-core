@@ -1,5 +1,4 @@
 use secrecy::{ExposeSecret, SecretString};
-use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::Method;
@@ -7,28 +6,23 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
 use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
 use serde::{Serialize, de::DeserializeOwned};
-use tokio::sync::Mutex;
 use url::Url;
 
-use crate::socket::Socket;
 use crate::{
     AdminSettings, Auths, Chats, Completions, Error, Functions, Groups, Models, OpenAiConnections,
     Skills, TerminalServers, ToolServers, Users,
 };
 
-/// The client for one Open WebUI server. Cloning is cheap and shares the connections and the
-/// socket.
+/// The client for one Open WebUI server. Cloning is cheap and shares the connections.
 ///
 /// Reads are tried again on a connection error or a 5xx; writes are sent once, so a chat
 /// message is never posted twice because an answer was lost.
 #[derive(Debug, Clone)]
 pub struct OpenWebUiClient {
     base: Url,
-    socket_base: Url,
     token: SecretString,
     reads: ClientWithMiddleware,
     writes: ClientWithMiddleware,
-    socket: Arc<Mutex<Option<Arc<Socket>>>>,
 }
 
 impl OpenWebUiClient {
@@ -46,23 +40,13 @@ impl OpenWebUiClient {
             .retry_bounds(Duration::from_millis(200), Duration::from_secs(5))
             .build_with_max_retries(3);
         Self {
-            socket_base: base.clone(),
             base,
             token,
             reads: ClientBuilder::new(http.clone())
                 .with(RetryTransientMiddleware::new_with_policy(backoff))
                 .build(),
             writes: ClientBuilder::new(http).build(),
-            socket: Arc::new(Mutex::new(None)),
         }
-    }
-
-    /// Opens the socket at another address than the REST API, for a deployment that routes
-    /// the two apart. By default both use the base address.
-    #[must_use]
-    pub fn with_socket_base(mut self, socket_base: Url) -> Self {
-        self.socket_base = socket_base;
-        self
     }
 
     pub fn chats(&self) -> Chats<'_> {
@@ -158,7 +142,7 @@ impl OpenWebUiClient {
         url: Url,
         body: &impl Serialize,
     ) -> Result<T, Error> {
-        let text = self.execute(token, method, url, body).await?;
+        let text = self.execute(token, method, url, body, None).await?;
         Ok(serde_json::from_str(&text)?)
     }
 
@@ -169,7 +153,22 @@ impl OpenWebUiClient {
         url: Url,
         body: &impl Serialize,
     ) -> Result<(), Error> {
-        self.execute(&self.token, method, url, body).await.map(drop)
+        self.execute(&self.token, method, url, body, None)
+            .await
+            .map(drop)
+    }
+
+    /// Like [`Self::send_unit`], for a call that may last longer than the usual 30 seconds.
+    pub(crate) async fn send_unit_within(
+        &self,
+        method: Method,
+        url: Url,
+        body: &impl Serialize,
+        within: Duration,
+    ) -> Result<(), Error> {
+        self.execute(&self.token, method, url, body, Some(within))
+            .await
+            .map(drop)
     }
 
     async fn execute(
@@ -178,6 +177,7 @@ impl OpenWebUiClient {
         method: Method,
         url: Url,
         body: &impl Serialize,
+        within: Option<Duration>,
     ) -> Result<String, Error> {
         let mut value = HeaderValue::from_str(&format!("Bearer {}", token.expose_secret()))
             .map_err(|_| Error::InvalidToken)?;
@@ -189,6 +189,9 @@ impl OpenWebUiClient {
             &self.writes
         };
         let mut request = client.request(method, url).header(AUTHORIZATION, value);
+        if let Some(within) = within {
+            request = request.timeout(within);
+        }
         let body = serde_json::to_string(body)?;
         if body != "null" {
             request = request.header(CONTENT_TYPE, "application/json").body(body);
@@ -205,16 +208,5 @@ impl OpenWebUiClient {
                 body: text,
             })
         }
-    }
-
-    /// The open socket; a new one when there is none or the last one dropped.
-    pub(crate) async fn socket(&self) -> Result<Arc<Socket>, Error> {
-        let mut slot = self.socket.lock().await;
-        if let Some(socket) = slot.as_ref().filter(|socket| !socket.is_closed()) {
-            return Ok(socket.clone());
-        }
-        let socket = Arc::new(Socket::connect(&self.socket_base, &self.token).await?);
-        *slot = Some(socket.clone());
-        Ok(socket)
     }
 }

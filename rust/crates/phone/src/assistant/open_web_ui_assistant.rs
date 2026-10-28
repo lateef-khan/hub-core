@@ -1,8 +1,7 @@
 use std::time::Duration;
 
-use open_webui::models::{Answer, ChatRef, ToolStarted};
+use open_webui::models::{Answer, ChatRef};
 use open_webui::{Error, OpenWebUiClient};
-use tokio::sync::mpsc::UnboundedSender;
 
 use super::Assistant;
 
@@ -33,15 +32,10 @@ impl Assistant for OpenWebUiAssistant {
         }
     }
 
-    async fn ask(
-        &self,
-        chat: &ChatRef,
-        question: &str,
-        progress: UnboundedSender<ToolStarted>,
-    ) -> Result<Answer, Error> {
+    async fn ask(&self, chat: &ChatRef, question: &str) -> Result<Answer, Error> {
         self.client
             .completions()
-            .ask(chat, &self.model, question, Some(progress), self.wait)
+            .ask(chat, &self.model, question, self.wait)
             .await
     }
 

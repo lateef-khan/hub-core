@@ -1918,7 +1918,6 @@ dependencies = [
  "serde_with",
  "thiserror 2.0.21",
  "tokio",
- "tokio-tungstenite",
  "url",
  "uuid",
  "wiremock",

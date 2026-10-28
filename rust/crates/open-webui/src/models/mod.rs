@@ -29,7 +29,6 @@ mod terminal_connection;
 mod tool_server_config;
 pub(crate) mod tool_server_connection;
 mod tool_server_info;
-mod tool_started;
 mod user;
 
 pub use access_grant::AccessGrant;
@@ -61,5 +60,4 @@ pub use terminal_connection::TerminalConnection;
 pub use tool_server_config::ToolServerConfig;
 pub use tool_server_connection::ToolServerConnection;
 pub use tool_server_info::ToolServerInfo;
-pub use tool_started::ToolStarted;
 pub use user::User;

@@ -36,17 +36,29 @@ impl ModelError {
 mod tests {
     use serde_json::{Value, json};
 
-    use crate::socket::ChatCompletion;
+    use crate::chats::Chat;
+    use crate::completions::Reply;
 
-    /// The recorded `done: true` data of the X100 console answer, with `error` set.
-    fn done_with_error(error: Value) -> ChatCompletion {
-        let log: Vec<Value> = serde_json::from_str(include_str!(
-            "../../tests/fixtures/socket_x100_console.json"
+    #[derive(serde::Deserialize)]
+    struct Record {
+        chat: Chat,
+    }
+
+    /// The reply Open WebUI v0.12.3 saved after a tool call, with `error` set.
+    fn done_with_error(error: Value) -> Reply {
+        let record: Record = serde_json::from_str(include_str!(
+            "../../tests/fixtures/saved_chat_tool_answer.json"
         ))
         .unwrap();
-        let mut data = log[1]["data"]["data"].clone();
-        data["error"] = error;
-        serde_json::from_value(data).unwrap()
+        let mut reply = record
+            .chat
+            .history
+            .messages
+            .into_values()
+            .find(|message| message.role == "assistant")
+            .unwrap();
+        reply.extra.insert("error".into(), error);
+        Reply::of(&reply)
     }
 
     fn reason(error: Value) -> String {
