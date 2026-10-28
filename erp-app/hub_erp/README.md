@@ -2596,6 +2596,9 @@ Then:
   "Visits that need a person" counts and opens them. A person books it with Book visit.
 - Book visit by a person (a contractor, or "No contractor can take it") withdraws an open offer, and the visit's Contractor
   Assignment is Booked by a Person, so no rule offers it again.
+- A visit saved with a contractor, or as Completed or Cancelled, another way (on its form) withdraws its open offers, with
+  why in the offer's note (Task `on_update`). An answer to an offer whose visit already has a contractor or is finished
+  changes nothing on the visit and withdraws the offer; the link or the button says the offer is closed.
 
 Each step writes a comment on the visit's timeline.
 

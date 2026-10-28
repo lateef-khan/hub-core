@@ -11,6 +11,12 @@ from hub_erp.service.contractors import offers as module
 NOW = 1_000_000
 
 
+class Row(dict):
+	"""A row read `as_dict`, like `frappe._dict`."""
+
+	__getattr__ = dict.get
+
+
 class Refused(Exception):
 	pass
 
@@ -21,7 +27,9 @@ class Denied(Exception):
 
 @pytest.fixture
 def site():
-	"""OFFER-1 of visit TASK-1 to Bay Gym Techs, Offered until NOW + 10, and a staff user who may edit the visit."""
+	"""OFFER-1 of visit TASK-1 to Bay Gym Techs, Offered until NOW + 10, and a staff user who may edit the visit. TASK-1
+	is Open with no contractor."""
+	visit = {"name": "TASK-1", "contractor": None, "status": "Open"}
 	offer = {
 		"status": offer_flow.OFFERED,
 		"link_expires": NOW + 10,
@@ -32,6 +40,8 @@ def site():
 	}
 
 	def get_value(doctype, name, fields, as_dict=False, for_update=False):
+		if doctype == module.TASK and name == "TASK-1":
+			return Row({field: visit[field] for field in fields})
 		if doctype != module.OFFER or name != "OFFER-1":
 			return None
 		if as_dict:
@@ -41,11 +51,16 @@ def site():
 	def db_set(values):
 		offer.update(values)
 
+	def withdraw_open(task, note):
+		if task == "TASK-1" and offer["status"] == offer_flow.OFFERED:
+			offer.update(status=offer_flow.WITHDRAWN, note=note)
+
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "time") as clock,
 		mock.patch.object(module, "advance") as advance,
 		mock.patch.object(module, "comment") as comment,
+		mock.patch.object(module, "withdraw_open", side_effect=withdraw_open) as withdraw,
 		mock.patch.object(module, "now_datetime", return_value="2026-10-28 09:00:00"),
 		mock.patch.object(module, "cint", lambda value: int(value or 0)),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
@@ -56,7 +71,14 @@ def site():
 		frappe.db.get_value.side_effect = get_value
 		frappe.get_doc.return_value = SimpleNamespace(**offer, db_set=db_set)
 		yield SimpleNamespace(
-			frappe=frappe, offer=offer, clock=clock, advance=advance, comment=comment, db_set=db_set
+			frappe=frappe,
+			offer=offer,
+			visit=visit,
+			clock=clock,
+			advance=advance,
+			comment=comment,
+			withdraw=withdraw,
+			db_set=db_set,
 		)
 
 
@@ -87,7 +109,7 @@ def test_staff_declining_an_open_offer_sends_the_visit_to_the_next_contractor(si
 	[
 		(offer_flow.ACCEPTED, NOW, "This offer was already answered."),
 		(offer_flow.DECLINED, NOW, "This offer was already answered."),
-		(offer_flow.WITHDRAWN, NOW, "This offer is closed: the visit was booked another way."),
+		(offer_flow.WITHDRAWN, NOW, "This offer is closed: the visit was booked or closed another way."),
 		(offer_flow.EXPIRED, NOW, "The time to answer this offer has passed."),
 		(offer_flow.OFFERED, NOW + 10, "The time to answer this offer has passed."),
 	],
@@ -119,3 +141,72 @@ def test_an_answer_to_an_offer_no_longer_open_changes_nothing(site):
 	assert module.answer("OFFER-1", False) is False
 	site.advance.assert_not_called()
 	site.comment.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	("contractor", "status", "note"),
+	[
+		("Coast Fitness Repair", "Open", "The visit was given to Coast Fitness Repair."),
+		(None, "Cancelled", "The visit is Cancelled."),
+		(None, "Completed", "The visit is Completed."),
+	],
+)
+def test_an_answer_to_an_offer_whose_visit_was_closed_another_way_withdraws_it(
+	site, contractor, status, note
+):
+	site.visit.update(contractor=contractor, status=status)
+	assert module.answer("OFFER-1", True) is False
+	assert site.offer["status"] == offer_flow.WITHDRAWN
+	assert site.offer["note"] == note
+	site.frappe.db.set_value.assert_not_called()
+	site.advance.assert_not_called()
+	site.comment.assert_not_called()
+
+
+def test_staff_accepting_an_offer_whose_visit_has_a_contractor_is_told_it_is_closed(site):
+	site.visit["contractor"] = "Coast Fitness Repair"
+	with pytest.raises(Refused, match="This offer is closed"):
+		module.answer_by_staff("OFFER-1", 1)
+	site.frappe.db.set_value.assert_not_called()
+
+
+def visit_doc(**fields):
+	values = {
+		"name": "TASK-1",
+		"contractor": None,
+		"status": "Open",
+		"assignment_status": None,
+		"warranty_claim": "WC-1",
+		**fields,
+	}
+	return SimpleNamespace(name=values["name"], get=values.get)
+
+
+@pytest.mark.parametrize(
+	("fields", "note"),
+	[
+		({"contractor": "Coast Fitness Repair"}, "The visit was given to Coast Fitness Repair."),
+		({"status": "Cancelled"}, "The visit is Cancelled."),
+		({"status": "Completed"}, "The visit is Completed."),
+	],
+)
+def test_saving_a_visit_closed_another_way_withdraws_its_open_offers(fields, note):
+	with (
+		mock.patch.object(module, "withdraw_open") as withdraw,
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		module.on_task_update(visit_doc(**fields))
+	withdraw.assert_called_once_with("TASK-1", note)
+	frappe.enqueue.assert_not_called()
+
+
+def test_saving_an_open_visit_with_no_contractor_leaves_its_offers_alone():
+	with (
+		mock.patch.object(module, "withdraw_open") as withdraw,
+		mock.patch.object(module, "rules") as rules,
+		mock.patch.object(module, "frappe"),
+	):
+		rules.rule_for.return_value = None
+		module.on_task_update(visit_doc(assignment_status="Offered"))
+	withdraw.assert_not_called()

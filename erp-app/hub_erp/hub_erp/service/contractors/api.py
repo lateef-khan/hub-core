@@ -133,8 +133,8 @@ def book_visit(task: str, contractor: str | None = None, no_contractor_reason: s
 	visit.no_contractor_reason = None if contractor else reason
 	visit.assignment_status = offers.BOOKED
 	visit.assignment_note = None
-	visit.save()
 	offers.withdraw_open(visit.name, _("{0} booked the visit.").format(frappe.session.user))
+	visit.save()
 	problem = send_job(visit, contractor) if contractor else None
 	return {
 		"task": visit.name,

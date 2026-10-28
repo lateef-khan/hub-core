@@ -33,8 +33,12 @@ VISIT_LINKS = ("warranty_claim", "maintenance_schedule_detail")
 
 
 def on_task_update(doc, method=None) -> None:
-	"""Task `on_update`: a visit that may be offered is offered after the save commits."""
-	if doc.flags.get("from_offer") or not may_start(doc):
+	"""Task `on_update`: a visit that got a contractor or is finished another way withdraws its open offers; a visit that
+	may be offered is offered after the save commits."""
+	note = closed_note(doc)
+	if note:
+		withdraw_open(doc.name, note)
+	if not may_start(doc):
 		return
 	rule = rules.rule_for(doc)
 	if rule and rule.auto_assign:
@@ -53,6 +57,15 @@ def may_start(doc) -> bool:
 		and doc.get("status") not in FINISHED
 		and any(doc.get(field) for field in VISIT_LINKS)
 	)
+
+
+def closed_note(visit) -> str | None:
+	"""Why the visit's open offers may not be answered any more, or None while they may."""
+	if visit.get("contractor"):
+		return _("The visit was given to {0}.").format(visit.get("contractor"))
+	if visit.get("status") in FINISHED:
+		return _("The visit is {0}.").format(visit.get("status"))
+	return None
 
 
 def advance(task: str) -> str:
@@ -140,7 +153,10 @@ def answer_by_staff(offer: str, accepted: int | str) -> str:
 		frappe.throw(_("Contractor Offer {0} is not there.").format(offer), frappe.DoesNotExistError)
 	frappe.has_permission(values.reference_doctype, "write", values.reference_name, throw=True)
 	state = offer_flow.link_state(True, values.status, cint(values.link_expires), time.time())
-	if state != offer_flow.LINK_OK or not answer(offer, bool(cint(accepted))):
+	if state == offer_flow.LINK_OK and not answer(offer, bool(cint(accepted))):
+		status = frappe.db.get_value(OFFER, offer, "status")
+		state = offer_flow.link_state(True, status, cint(values.link_expires), time.time())
+	if state != offer_flow.LINK_OK:
 		frappe.throw(staff_refusal(state))
 	return frappe.db.get_value(OFFER, offer, "status")
 
@@ -149,16 +165,24 @@ def staff_refusal(state: str) -> str:
 	if state == offer_flow.LINK_EXPIRED:
 		return _("The time to answer this offer has passed.")
 	if state == offer_flow.LINK_CLOSED:
-		return _("This offer is closed: the visit was booked another way.")
+		return _("This offer is closed: the visit was booked or closed another way.")
 	return _("This offer was already answered.")
 
 
 def answer(offer_name: str, accepted: bool) -> bool:
-	"""Accepts or declines an offer still open. Returns False, and changes nothing, when it is not open any more."""
+	"""Accepts or declines an offer still open. Returns False, and changes nothing on the visit, when it is not open any
+	more, or when its visit already has a contractor or is finished; such an offer is withdrawn."""
 	status = frappe.db.get_value(OFFER, offer_name, "status", for_update=True)
 	if status != offer_flow.OFFERED:
 		return False
 	offer = frappe.get_doc(OFFER, offer_name)
+	visit = frappe.db.get_value(
+		TASK, offer.reference_name, ["name", "contractor", "status"], as_dict=True, for_update=True
+	)
+	note = closed_note(visit)
+	if note:
+		withdraw_open(visit.name, note)
+		return False
 	offer.db_set(
 		{"status": offer_flow.ACCEPTED if accepted else offer_flow.DECLINED, "replied_on": now_datetime()}
 	)
@@ -205,7 +229,7 @@ def expire_offers() -> None:
 
 
 def withdraw_open(task: str, note: str) -> None:
-	"""Withdraws the visit's open offers, so their links say the visit was booked another way."""
+	"""Withdraws the visit's open offers, so their links say the visit was booked or closed another way."""
 	for name in frappe.get_all(
 		OFFER,
 		filters={"reference_doctype": TASK, "reference_name": task, "status": offer_flow.OFFERED},

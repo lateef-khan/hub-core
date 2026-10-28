@@ -32,7 +32,7 @@ def refusal(state: str) -> tuple[str, str]:
 		),
 		offer_flow.LINK_CLOSED: (
 			_("Offer Closed"),
-			_("This job was booked another way, so the offer is closed. Nothing was changed."),
+			_("This job was booked or closed another way, so the offer is closed. Nothing was changed."),
 		),
 	}.get(state, (_("Invalid Link"), _("This link is invalid.")))
 
@@ -107,7 +107,7 @@ def answer_offer(offer: str, action: str, exp: str):
 	state = offer_link.state(offer, action, exp)
 	accepting = action == offer_link.ACCEPT
 	if state != offer_flow.LINK_OK or not offers.answer(offer, accepting):
-		refuse(state if state != offer_flow.LINK_OK else offer_flow.LINK_USED)
+		refuse(state if state != offer_flow.LINK_OK else offer_link.state(offer, action, exp))
 		return
 	if accepting:
 		frappe.respond_as_web_page(
