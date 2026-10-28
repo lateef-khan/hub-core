@@ -2711,6 +2711,9 @@ rule as every screen, and the company's start-date hook when the serial is typed
 Mandatory, or "Allow in Quick Entry" in Customize Form, is in the dialog too (`registration.extra_fields`); `register_serial` takes
 no value for any other field.
 
+- When the typed serial exists, the dialog fills the Model by itself (`registration.item_of_serial`). A serial new to ERPNext needs
+  the Model picked. When the serial changes to a new one, a Model the dialog filled is cleared; a Model the person picked is kept.
+
 - A serial that does not exist is made with the customer as owner (`Serial No.customer`), so it is theirs also when the model gives no
   coverage; the Warranty Coverage it gets has the serial itself as its source.
 - A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the customer. A serial of another
