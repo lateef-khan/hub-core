@@ -45,11 +45,23 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 					line.html($(`<div class="indicator-pill ${covered ? "green" : "gray"}"></div>`).text(answer.line));
 				});
 		};
+		// A serial that exists has its Item already: fill it, so the person does not pick one. A new serial leaves the field alone.
+		const fill_item = () => {
+			const serial_no = (dialog.get_value("serial_no") || "").trim();
+			if (!serial_no) return preview();
+			frappe.xcall(`${REGISTRATION}.item_of_serial`, { serial_no }).then((item_code) => {
+				if (item_code && (dialog.get_value("serial_no") || "").trim() === serial_no) {
+					// Setting the value runs the Item field's own change, which draws the line.
+					if (dialog.get_value("item_code") !== item_code) return dialog.set_value("item_code", item_code);
+				}
+				preview();
+			});
+		};
 		const dialog = new frappe.ui.Dialog({
 			title: __("Register a serial"),
 			fields: [
 				{ fieldname: "customer", label: __("Customer"), fieldtype: "Link", options: "Customer", reqd: 1, default: customer },
-				{ fieldname: "serial_no", label: __("Serial No"), fieldtype: "Data", reqd: 1, change: preview },
+				{ fieldname: "serial_no", label: __("Serial No"), fieldtype: "Data", reqd: 1, change: fill_item },
 				{
 					fieldname: "item_code",
 					label: __("Model"),

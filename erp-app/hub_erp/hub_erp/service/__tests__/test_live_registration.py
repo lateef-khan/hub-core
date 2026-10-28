@@ -81,6 +81,18 @@ class TestRegistrationLive(IntegrationTestCase):
 		assert previewed["line"] == registered["line"]
 		assert previewed["parts_covered_until"] == add_days(self.bought, 365)
 
+	def test_a_serial_that_exists_gives_its_item_and_a_new_one_gives_none(self):
+		frappe.get_doc(
+			{"doctype": "Serial No", "serial_no": "SR-LOOSE-2", "item_code": MODEL, "company": COMPANY}
+		).insert()
+		with as_user(REP):
+			assert registration.item_of_serial("SR-LOOSE-2") == MODEL
+			assert registration.item_of_serial("SR-NEVER-SEEN") is None
+
+	def test_a_user_who_may_not_make_serials_is_not_told_the_item(self):
+		with as_user("Guest"), self.assertRaises(frappe.PermissionError):
+			registration.item_of_serial("SR-LOOSE-2")
+
 	def test_a_model_that_gives_no_coverage_is_registered_with_no_coverage(self):
 		registered = self.register("SR-PLAIN-1", item_code=PLAIN)
 		assert registered["coverage"] is None
