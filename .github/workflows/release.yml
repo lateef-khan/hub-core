@@ -1,7 +1,7 @@
 name: release
 
-# Push a tag such as v0.1.0 to publish. The tag is the version of all seven NuGet packages, of
-# the npm package, and the tag of the hub-desk and hub-erp files images and the hub-agents and hub-terminal images on GHCR. It is also the
+# Push a tag such as v0.1.0 to publish. The tag is the version of the npm package and the tag of
+# the hub-desk and hub-erp files images and the hub-agents and hub-terminal images on GHCR. It is also the
 # version of the ops kit: a company takes copier.yml and template/ at the tag itself
 # (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag.
 on:
@@ -12,85 +12,13 @@ on:
 permissions:
   contents: read
 
-env:
-  DOTNET_NOLOGO: true
-  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
-
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  nuget:
-    runs-on: [self-hosted, hubcore-lab]
-
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
-      # in the job's own temp folder, which the runner clears at the start of the next job.
-      - name: Keep tool state in the job temp folder
-        run: |
-          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
-          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
-
-      # MinVer reads tag history to derive the version; a shallow clone gives it none and every
-      # package would ship as 0.0.0-alpha.
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      # The default install folder, /usr/share/dotnet, is not the runner user's to write.
-      - uses: actions/setup-dotnet@v4
-        env:
-          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Restore
-        run: dotnet restore HubCore.slnx -p:UseLocalAgentCore=false
-
-      - name: Build
-        run: dotnet build HubCore.slnx --no-restore -c Release -p:UseLocalAgentCore=false
-
-      - name: Tests
-        run: dotnet test HubCore.slnx --no-build -c Release -p:UseLocalAgentCore=false
-
-      # OpenApiDocumentTests rewrites web/openapi/hub.json from the routes. A route change nobody committed shows up here.
-      - name: OpenAPI document is committed
-        run: git diff --exit-code -- web/openapi/hub.json
-
-      - name: Pack
-        run: dotnet pack HubCore.slnx --no-build -c Release -p:UseLocalAgentCore=false -o artifacts
-
-      # IsPackable decides what becomes a package; this asserts that decision rather than trusting
-      # it. The seven ship as a set.
-      - name: Exactly seven packages
-        run: |
-          count=$(ls artifacts/*.nupkg | wc -l)
-          if [ "$count" -ne 7 ]; then
-            echo "Expected 7 packages, found $count:"
-            ls artifacts/
-            exit 1
-          fi
-
-      # --skip-duplicate makes a re-run of the same tag succeed. GitHub Packages takes no symbol
-      # packages, so the .snupkg files stay in the build output.
-      - name: Push packages
-        run: dotnet nuget push "artifacts/*.nupkg"
-             --source https://nuget.pkg.github.com/lateef-khan/index.json
-             --api-key "${{ secrets.GITHUB_TOKEN }}"
-             --skip-duplicate
-             --no-symbols
-
   npm:
     runs-on: [self-hosted, hubcore-lab]
-
-    # Packages go out together: npm waits for the NuGet job's build, tests and push.
-    needs: nuget
 
     permissions:
       contents: read
@@ -101,7 +29,8 @@ jobs:
         working-directory: web
 
     steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
+      # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
+      # in the job's own temp folder, which the runner clears at the start of the next job.
       - name: Keep tool state in the job temp folder
         working-directory: ${{ runner.temp }}
         run: |
@@ -153,8 +82,8 @@ jobs:
   desk-image:
     runs-on: [self-hosted, hubcore-lab]
 
-    # The image appears only after the build, tests and push of the NuGet job.
-    needs: nuget
+    # The image appears only after the build, tests and publish of the npm job.
+    needs: npm
 
     permissions:
       contents: read
@@ -193,8 +122,8 @@ jobs:
   erp-image:
     runs-on: [self-hosted, hubcore-lab]
 
-    # The image appears only after the build, tests and push of the NuGet job.
-    needs: nuget
+    # The image appears only after the build, tests and publish of the npm job.
+    needs: npm
 
     permissions:
       contents: read
@@ -255,8 +184,8 @@ jobs:
   agents-image:
     runs-on: [self-hosted, hubcore-lab]
 
-    # The image appears only after the build, tests and push of the NuGet job.
-    needs: nuget
+    # The image appears only after the build, tests and publish of the npm job.
+    needs: npm
 
     permissions:
       contents: read
@@ -295,8 +224,8 @@ jobs:
   terminal-image:
     runs-on: [self-hosted, hubcore-lab]
 
-    # The image appears only after the build, tests and push of the NuGet job.
-    needs: nuget
+    # The image appears only after the build, tests and publish of the npm job.
+    needs: npm
 
     permissions:
       contents: read

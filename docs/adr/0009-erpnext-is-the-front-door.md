@@ -7,3 +7,5 @@ Hub Core still never knows how a Caller signs in (ADR 0002). It adds two things 
 The ERP sign-in itself is reusable, not Spirit's: for an ERP on Frappe, Hub Core ships `AddErpSignIn` (OpenID Connect with PKCE against Frappe's OAuth server, the Hub's own one-hour sliding session cookie, the API guard, and a reader of the ERP's users) and `AddErpDeskSweep` (takes the Desk user out of Chatwoot when the ERP user is off, missing, or loses the Desk role). The Implementation supplies what Hub Core must not know (ADR 0002): which ERP roles mean which Permissions, and which role gives the Desk. Frappe will always be there for the companies that use it, so the code belongs in the shared base.
 
 We chose this over keeping the Hub as the front door beside ERPNext, which meant two user lists and two role systems kept in step by glue. This supersedes ADR 0003 (the CRM is now a tile in ERPNext, so its sign-in add-on has no Hub to serve) and the tile and sign-in parts of ADR 0008.
+
+> Superseded in part by ADR 0015: the C# libraries this describes are deleted. Read its ports, packages and calls as history.

@@ -83,7 +83,7 @@ just hub-core-bump 0.11.0
 ```
 
 It runs `copier update` to the tag `v0.11.0`, which rewrites `hub/` and leaves the company's files
-alone, and writes the new `HubCoreVersion` into `Directory.Build.props`. The NuGet and npm packages
+alone, and writes the new `HubCoreVersion` into `Directory.Build.props`. The npm package
 and the Chatwoot and ERPNext image builds all read that pin, so the whole stack moves together.
 Review the change, commit it, and deploy. Copier needs read access to the Hub Core repo.
 

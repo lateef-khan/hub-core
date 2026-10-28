@@ -64,7 +64,7 @@ def apply(
 		("desk_client_secret", desk_client_secret),
 	):
 		if secret is not None and len(secret) < MIN_SECRET_LENGTH:
-			# The server checks the ID token's HS256 signature with this secret; .NET refuses a key under 256 bits.
+			# The server checks the ID token's HS256 signature with this secret; HS256 needs a key of at least 256 bits.
 			raise SetupError(f"{name} must be at least {MIN_SECRET_LENGTH} characters.")
 	if open_webui_url and not open_webui_client_secret:
 		raise SetupError("open_webui_url needs open_webui_client_secret.")

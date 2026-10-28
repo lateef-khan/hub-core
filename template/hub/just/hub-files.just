@@ -3,8 +3,8 @@
 # files-only images, and both are tagged with the Hub Core release. The company's Dockerfile takes
 # the version and the source as build arguments, which Hub Core's compose files pass in.
 
-# The one Hub Core pin: HubCoreVersion in Directory.Build.props, the same number as the NuGet and
-# npm packages and the copier answers (hub/ci/check-version.sh).
+# The one Hub Core pin: HubCoreVersion in Directory.Build.props, the same number as the
+# npm package and the copier answers (hub/ci/check-version.sh).
 export HUB_CORE_VERSION := shell('grep -oP "<HubCoreVersion>\K[^<]+" "$1"', module_directory() / "../Directory.Build.props")
 
 # registry, or local with HUB_CORE_LOCAL=1: the build then reads the Hub Core checkout next to this

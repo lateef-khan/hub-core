@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.1",
   "info": {
-    "title": "HubCore.Tests | v1",
+    "title": "Hub Core | v1",
     "version": "1.0.0"
   },
   "servers": [

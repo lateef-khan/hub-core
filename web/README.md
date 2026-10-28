@@ -4,6 +4,9 @@ The Hub web parts: the staff chat, the customer widget, and what they share. The
 owns the Vite app and mounts these parts; this package never knows how a Caller signs in, except in `AuthGate`, the
 optional gate for a host that signs Callers in through the ERP.
 
+The C# library that served the routes these parts call is gone (see ADR 0015). An app that uses this
+package must serve the routes in `openapi/hub.json` itself.
+
 ## Use
 
 Wrap the parts in `HubAuthProvider` and give it the Implementation's sign-in:
@@ -33,8 +36,7 @@ as they are, with no `Authorization` header and no retry, and the browser attach
 
 ## The sign-in gate
 
-A host that signs Callers in through the ERP and adds `AddErpAccess` on the .NET side (see the
-[Access section of the main README](../README.md#access)) needs no `HubAuthProvider` of its own. `AuthGate` is the
+A host that signs Callers in through the ERP and answers `GET /v1/me` needs no `HubAuthProvider` of its own. `AuthGate` is the
 gate and the provider in one:
 
 ```tsx
@@ -129,8 +131,7 @@ npm run format:check && npm run lint && npm test && npm run build
 under `legacy-peer-deps` npm would otherwise hoist ajv 6 for both.
 
 The API client under `src/api/` is generated, not committed. `npm test` and `npm run build` write it
-from `openapi/hub.json` (`npm run gen:api`). That file is written by the .NET test
-`OpenApiDocumentTests` from the routes Hub Core maps, and is committed; change a route, run
-`dotnet test tests/HubCore.Tests`, and commit the new `hub.json`. A part never calls the client on
+from `openapi/hub.json` (`npm run gen:api`). That file is committed; when a route
+changes, change `hub.json` to match. A part never calls the client on
 its own: it makes one with `createApiClient(useHubAuth().fetch)` (or `useHubApiClient()`) and passes
 it as `client`.

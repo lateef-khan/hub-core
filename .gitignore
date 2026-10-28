@@ -4,12 +4,7 @@ bin/
 !desk-image/bin/
 !terminal-image/bin/
 !rust/crates/phone/src/bin/
-obj/
-artifacts/
 node_modules/
-TestResults/
-.vs/
-*.user
 
 # Cargo's build output, wherever CARGO_TARGET_DIR puts it
 target/

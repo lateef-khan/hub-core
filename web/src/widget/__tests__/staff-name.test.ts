@@ -4,8 +4,8 @@ import { staffName } from "../utils/staff-name.util.ts";
 
 /*
  * Chatwoot's `available_name` is the display name when one is set and the account name when not
- * (UserAttributeHelpers#available_name, 4.18.0). Hub Core applies the same rule in
- * StaffName.cs, with the same cases.
+ * (UserAttributeHelpers#available_name, 4.18.0). The cases are ported from v0.16.0
+ * StaffName.cs tests.
  */
 
 describe("staffName", () => {

@@ -4,8 +4,7 @@ import { defineConfig } from "@hey-api/openapi-ts";
  * The web package's client for the routes Hub Core maps, generated from the document the host
  * emits.
  *
- * `openapi/hub.json` is written by `OpenApiDocumentTests` and checked in, so this runs with no
- * host, no secrets and no network.
+ * `openapi/hub.json` is checked in, so this runs with no host, no secrets and no network.
  */
 export default defineConfig({
   input: "./openapi/hub.json",
