@@ -333,11 +333,6 @@ step "The version check fails when a part takes another version"
 sed -i 's|<HubCoreVersion>0.0.2</HubCoreVersion>|<HubCoreVersion>0.0.1</HubCoreVersion>|' Directory.Build.props
 if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a pin that is not the ops kit's"; fi
 git checkout --quiet -- Directory.Build.props
-printf '{ "dependencies": { "@lateef-khan/hub-core-web": "0.0.1" } }\n' > package.json
-if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed an npm package at another version"; fi
-printf '{ "dependencies": { "@lateef-khan/hub-core-web": "file:../hub-core/web" } }\n' > package.json
-hub/ci/check-version.sh >/dev/null
-rm package.json
 cp chatwoot/compose.override.yaml "$work/override"
 printf 'services:\n  chatwoot:\n    build:\n      args:\n        HUB_CORE_VERSION: "0.0.1"\n' > chatwoot/compose.override.yaml
 if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a HUB_CORE_VERSION build arg at another version"; fi

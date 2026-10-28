@@ -1,10 +1,10 @@
 # Hub Core
 
-Hub Core is the part of the Hub that is the same for every company: the chat web components, the
-files a company's Desk and ERP images copy in, the `hub-agents` program (web chat, phone, knowledge
-search, the call log and staff sign-in), and the server tooling. It is a set of private packages and
-images, not an app. The Implementation owns its web app, signs its Persons in, decides their access and
-keeps its own data. Hub Core owns no database.
+Hub Core is the part of the Hub that is the same for every company: the files a company's Desk and ERP
+images copy in, the `hub-agents` program (web chat, phone, knowledge search, the call log and staff
+sign-in), and the server tooling. It is a set of private packages and images, not an app. The
+Implementation signs its Persons in, decides their access and keeps its own data. Hub Core owns no
+database.
 
 Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/adr](docs/adr).
 
@@ -12,54 +12,37 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 
 | Package | What it holds |
 |---|---|
-| `@lateef-khan/hub-core-web` | The Hub web components (npm) |
 | `hub-agents` (image) | One image on GHCR with the one Rust program, `hub-agents` (commands `serve`, `setup`, `health`): web chat, phone, knowledge search, the call log and staff sign-in side by side; built from [rust/](rust/README.md) |
 | `rust/crates/*` | The Rust workspace: the `hub-settings` helper, the Chatwoot, Open WebUI and GoTo SDK crates, and the programs (not published; see [rust/README.md](rust/README.md)) |
 
-The npm package shares one version, taken from the release tag
-(`v0.1.0` gives `0.1.0`). So do two files-only images on GHCR: `hub-desk`, the Hub files for the
-company's Chatwoot image, and `hub-erp`, the `hub_erp` Frappe app for its ERPNext image. So does the
-ops kit, the server tooling a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
+Every image shares one version, taken from the release tag (`v0.1.0` gives `0.1.0`): `hub-agents`, the
+files-only images `hub-desk` (the Hub files for the company's Chatwoot image) and `hub-erp` (the
+`hub_erp` Frappe app for its ERPNext image), and `hub-terminal`. So does the ops kit, the server tooling
+a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
 Pushing a tag runs `.github/workflows/release.yml`.
 
 ## Develop Hub Core
 
 To check an ERPNext change in a live site of your own, see [erp-app/test-site](erp-app/test-site/README.md): one ready-made starter snapshot, copied into a separate site per branch in a few minutes.
 
-The web package is in `web/` (see [web/README.md](web/README.md)). The Rust workspace is in `rust/`
-(see [rust/README.md](rust/README.md)). The ops kit's test is
+The Rust workspace is in `rust/` (see [rust/README.md](rust/README.md)). The ops kit's test is
 `tests/ops-kit/self-test.sh`; it needs copier, just, docker, shellcheck and jq.
 
 ## Use Hub Core in an Implementation
 
 ### Locally, next to the Implementation
 
-Check this repo out beside the Implementation (`../hub-core`) so an edit here shows up there with
-no pack. For the web package, point at the checkout: `"@lateef-khan/hub-core-web": "file:../../../hub-core/web"`.
-A `file:` link resolves the package's peers from `hub-core/web/node_modules`, which gives the page two
-copies of React and of the contexts. Set `resolve.dedupe` in the web app's Vite config to `react`,
-`react-dom`, `@tanstack/react-query`, and the `@assistant-ui/*` packages.
+Check this repo out beside the Implementation (`../hub-core`) and set `HUB_CORE_LOCAL=1`: the Chatwoot
+and ERPNext image builds then copy the Hub files from the checkout, with no pack and no login.
 
 ### From the private feeds
 
-The packages live on GitHub Packages under the `lateef-khan` account. Reading them needs a classic
-personal access token with `read:packages`. One such token reads every Hub Core artifact: the npm
-package, and the `hub-desk` and `hub-erp` files images on GHCR (see
-[The Desk image](#the-desk-image) and [The ERP app](#the-erp-app)).
+The images live on GHCR under the `lateef-khan` account. Reading them needs a classic personal access
+token with `read:packages`. One such token reads every Hub Core artifact: the `hub-desk` and `hub-erp`
+files images (see [The Desk image](#the-desk-image) and [The ERP app](#the-erp-app)).
 A consuming repository can keep it as a secret, so nobody has to grant that repository access to each
 package by hand. (A workflow's built-in `GITHUB_TOKEN` also works, but only after the owner gives the
 repository access to each package.) Keep the token in an environment variable, never in the file.
-
-`.npmrc` in the web app:
-
-```ini
-@lateef-khan:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
-legacy-peer-deps=true
-```
-
-`legacy-peer-deps` is needed because of a zustand peer range, explained in the
-[web README](web/README.md#install).
 
 ## The Desk image
 
@@ -121,7 +104,7 @@ names (`up`, `down`, `logs` for local dev, `prod-up`, `prod-update`, `prod-down`
 extend each.
 
 Upgrade with one recipe, which runs `copier update` to the new tag and writes the new
-`HubCoreVersion`, so the npm package, the image builds and the kit move together:
+`HubCoreVersion`, so the image builds and the kit move together:
 
 ```sh
 just hub-core-bump 0.11.0
@@ -133,29 +116,3 @@ The company's CI runs `hub/ci/check-version.sh` (every part takes the pinned ver
 Hub Core's CI tests the template with `tests/ops-kit/self-test.sh`: it makes a company repo from sample
 answers, parses every justfile, checks every script and every compose file, and upgrades it to a newer
 release to prove the company's files stay as they were.
-
-## The web package
-
-`@lateef-khan/hub-core-web` gives the Implementation its Vite app's parts; the Implementation keeps
-the page shell, routing, and sign-in.
-
-```tsx
-import { HubAuthProvider, ChatApp, WidgetApp } from "@lateef-khan/hub-core-web";
-import "@lateef-khan/hub-core-web/style.css";
-```
-
-- `HubAuthProvider` wraps the signed-in parts and takes the Implementation's `getToken`, `caller`,
-  `signOut`, and `loginUrl`. Leave `getToken` out when the host signs Callers in with its own session
-  cookie: requests then go out as they are, and the browser attaches the cookie.
-- `AuthGate` (`title`, `loginUrl`): the sign-in gate for a host that answers `GET /v1/me`. It asks that route, sends a
-  signed-out page through the ERP's sign-in (`loginUrl`, default `/signin`) and back, tells a Person the ERP turned off that
-  `<title>` is closed to them, and draws its children with the session already handed to every Hub part, so the Hub parts go
-  straight inside it: `<AuthGate title="Acme"><ChatApp assistantName="Acme" /></AuthGate>`.
-- `embed.js`: the one script another site adds to put the widget on its page. It is plain JavaScript, shipped as
-  `@lateef-khan/hub-core-web/embed.js` (`dist/embed.js`); the Implementation serves it from the folder that holds its
-  `widget.html`. See [web/README.md](web/README.md#the-embed-script).
-- `ChatApp`: the staff chat and thread list (`assistantName`, `endpoint` — the AG-UI route, default the page's `data-agentcore-endpoint`, then `/v1/chat/agui`).
-- `WidgetApp`: the Visitor's chat; no provider needed (`welcome`, and `visitorKey` / `visitorHeader`
-  if they differ from `hub.visitor` / `X-Hub-Visitor`).
-
-Peer dependencies, styles, and the generated API client are in [web/README.md](web/README.md).
