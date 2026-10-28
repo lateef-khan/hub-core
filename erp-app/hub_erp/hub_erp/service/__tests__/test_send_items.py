@@ -55,13 +55,13 @@ def test_the_claim_forms_parts_covered_is_the_quotes(site, covered_today):
 
 
 def test_a_case_with_an_open_claim_quotes_the_claims_parts_covered_not_todays_coverage(site, covered_today):
-	site.get_all.return_value = ["SER-WRN-1"]
 	site.db.get_value.return_value = 0
-	assert module._parts_covered("SN-1", "ISS-1", None) == 0
+	with mock.patch.object(module.claims, "open_claim_of", return_value="SER-WRN-1"):
+		assert module._parts_covered("SN-1", "ISS-1", None) == 0
 	site.db.get_value.assert_called_once_with("Warranty Claim", "SER-WRN-1", "parts_covered")
 
 
 def test_a_case_with_no_open_claim_quotes_what_the_coverage_says_today(site, covered_today):
-	site.get_all.return_value = []
-	assert module._parts_covered("SN-1", "ISS-1", None) == 1
+	with mock.patch.object(module.claims, "open_claim_of", return_value=None):
+		assert module._parts_covered("SN-1", "ISS-1", None) == 1
 	covered_today.resolve.assert_called_once_with("SN-1")

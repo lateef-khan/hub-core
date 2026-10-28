@@ -1,16 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-function load({ frappe } = {}) {
-	const service = { show_coverage: vi.fn(), show_glance: vi.fn() };
+// `path` is what the Case path call answers: nothing for a case with no claim.
+function load({ frappe, path } = {}) {
+	const service = {
+		show_coverage: vi.fn(),
+		show_glance: vi.fn(),
+		show_case_path: vi.fn().mockResolvedValue(path),
+		solve_remotely: vi.fn(),
+	};
 	const loaded = runDeskScript("issue.js", { globals: { hub_erp: { service } }, frappe });
 	return { ...loaded, service, handlers: loaded.form_handlers.Issue };
 }
 
-function form(doc, { is_new = false } = {}) {
+function form(doc, { is_new = false, dirty = false } = {}) {
 	return {
 		doc,
 		is_new: () => is_new,
+		is_dirty: () => dirty,
+		save: vi.fn().mockResolvedValue(undefined),
 		set_query: vi.fn(),
 		add_custom_button: vi.fn(),
 		set_value: vi.fn(),
@@ -141,7 +149,7 @@ describe("the buttons of a case", () => {
 
 	it("opens the registered serials of the case from the serial button", () => {
 		const pick_serial = vi.fn();
-		const service = { show_coverage: vi.fn(), show_glance: vi.fn(), pick_serial };
+		const service = { show_coverage: vi.fn(), show_glance: vi.fn(), show_case_path: vi.fn().mockResolvedValue(), pick_serial };
 		const { form_handlers } = runDeskScript("issue.js", { globals: { hub_erp: { service } } });
 		const frm = form({ customer: "C", status: "Open" });
 		form_handlers.Issue.refresh(frm);
@@ -195,5 +203,83 @@ describe("Send items", () => {
 		});
 		expect(dialog.hide).toHaveBeenCalled();
 		expect(set_route).toHaveBeenCalledWith("Form", "Sales Order", "SAL-ORD-1");
+	});
+});
+
+describe("the next-step buttons", () => {
+	const flush = () => new Promise((resolve) => setTimeout(resolve));
+	const CLAIM_PATH = { claim: "WC-1", next: "order", steps: [] };
+	const top = (frm) =>
+		buttons(frm)
+			.map(([label]) => label)
+			.filter((label) => ["Solved remotely", "Book visit"].includes(label));
+
+	it("shows the case path bar for the case", async () => {
+		const { handlers, service } = load();
+		const frm = form({ name: "ISS-1", customer: "C", status: "Open" });
+		handlers.refresh(frm);
+		expect(service.show_case_path).toHaveBeenCalledWith(frm);
+	});
+
+	it("offers Solved remotely and Book visit on an open case that has no claim", async () => {
+		const { handlers } = load();
+		const frm = form({ name: "ISS-1", customer: "C", status: "Open" });
+		handlers.refresh(frm);
+		await flush();
+		expect(top(frm)).toEqual(["Solved remotely", "Book visit"]);
+	});
+
+	it("offers only Book visit once the case has a claim", async () => {
+		const { handlers } = load({ path: CLAIM_PATH });
+		const frm = form({ name: "ISS-1", customer: "C", status: "Open" });
+		handlers.refresh(frm);
+		await flush();
+		expect(top(frm)).toEqual(["Book visit"]);
+	});
+
+	it.each(["Resolved", "Closed"])("offers neither on a %s case", async (status) => {
+		const { handlers } = load();
+		const frm = form({ name: "ISS-1", customer: "C", status });
+		handlers.refresh(frm);
+		await flush();
+		expect(top(frm)).toEqual([]);
+	});
+
+	it("offers neither on a case that is not saved yet", async () => {
+		const { handlers } = load();
+		const frm = form({ customer: "C", status: "Open" }, { is_new: true });
+		handlers.refresh(frm);
+		await flush();
+		expect(top(frm)).toEqual([]);
+	});
+
+	it("offers nothing to a form that has moved to another case before the answer came", async () => {
+		const { handlers } = load();
+		const frm = form({ name: "ISS-1", customer: "C", status: "Open" });
+		handlers.refresh(frm);
+		frm.doc.name = "ISS-2";
+		await flush();
+		expect(top(frm)).toEqual([]);
+	});
+
+	it("opens the dialog of Solved remotely for this case", async () => {
+		const { handlers, service } = load();
+		const frm = form({ name: "ISS-1", customer: "C", status: "Open" });
+		handlers.refresh(frm);
+		await flush();
+		frm.add_custom_button.mock.calls.find(([label]) => label === "Solved remotely")[1]();
+		expect(service.solve_remotely).toHaveBeenCalledWith(frm);
+	});
+
+	it("opens the visit that the server makes for the case, after saving a changed form", async () => {
+		const open_mapped_doc = vi.fn();
+		const { handlers } = load({ frappe: { model: { open_mapped_doc } } });
+		const frm = form({ name: "ISS-1", customer: "C", status: "Open" }, { dirty: true });
+		handlers.refresh(frm);
+		await flush();
+		frm.add_custom_button.mock.calls.find(([label]) => label === "Book visit")[1]();
+		await flush();
+		expect(frm.save).toHaveBeenCalledOnce();
+		expect(open_mapped_doc).toHaveBeenCalledWith({ method: "hub_erp.service.visits.make_task_of_issue", frm });
 	});
 });

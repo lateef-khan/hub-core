@@ -71,16 +71,9 @@ hub_erp.service.glance_html = function (summary, current = {}) {
 	);
 };
 
-// Puts the strip on the form: in the form's dashboard when the form has no tabs (the Issue), and at the top of its first tab
-// when it has them (the Customer), since a tabbed form keeps its dashboard in the Connections tab, out of sight.
+// Puts the strip on the form (form_section.js).
 hub_erp.service.place_glance = function (frm, html) {
-	const title = __("Customer at a glance");
-	frm.layout.wrapper.find(".hub-glance-holder").remove();
-	const tabs = frm.layout.tabs || [];
-	if (tabs.length < 2) return frm.dashboard.add_section(html, title, "hub-glance-holder");
-	$(
-		`<div class="form-section card-section visible-section hub-glance-holder"><div class="section-head">${title}</div><div class="section-body">${html}</div></div>`
-	).prependTo(tabs[0].wrapper);
+	hub_erp.service.place_section(frm, "hub-glance-holder", __("Customer at a glance"), html);
 };
 
 // Shows the strip for `customer`. A slow answer for a customer the form has since moved away from is dropped. A failed

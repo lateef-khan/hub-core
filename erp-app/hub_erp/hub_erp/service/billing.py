@@ -261,11 +261,27 @@ def billing_summary(source_name: str) -> dict:
 		"warranty_cost": totals.warranty_cost,
 		"customer_pays": totals.customer_pays,
 		"currency": frappe.get_cached_value("Company", claim.company, "default_currency"),
-		"to_order": len(rule.to_order(claim.parts, _held(claim))),
+		"to_order": to_order_count(claim),
 		"to_receive": len(rule.to_receive(claim.parts, _received(claim))),
 		"to_send_out": len(rule.to_send_out(claim.parts, _in_stock(claim), _gone_out(claim))),
 		"can_invoice": bool(_orders_to_bill(claim.name) or _time_rows(claim.name, unbilled_only=True)),
 	}
+
+
+def to_order_count(claim) -> int:
+	"""How many `Add` part rows of the claim are on no live Quotation or Sales Order."""
+	return len(rule.to_order(claim.get("parts"), _held(claim)))
+
+
+def quotation_to_order(claim) -> str | None:
+	"""A live Quotation that holds an `Add` part row no Sales Order holds yet, if any. Its Sales Order is made from it."""
+	held = _held(claim)
+	quoted = {
+		held[row.name][1]
+		for row in claim.get("parts")
+		if row.action == rule.ADD and held.get(row.name, (None, None))[0] == QUOTATION
+	}
+	return max(quoted) if quoted else None
 
 
 def on_order_update(doc, method=None) -> None:
@@ -331,7 +347,7 @@ def close_when_parts_done(claim_name: str, doc) -> None:
 		TASK, {"warranty_claim": claim_name, "status": ("not in", (COMPLETED, CANCELLED))}
 	):
 		return
-	if not _parts_done(claim):
+	if not parts_done(claim):
 		return
 	claim.update(
 		{
@@ -347,7 +363,7 @@ def close_when_parts_done(claim_name: str, doc) -> None:
 	claim.save()
 
 
-def _parts_done(claim) -> bool:
+def parts_done(claim) -> bool:
 	"""Whether the claim's `Add` parts are all done (`rule.parts_done`), with what the site says is invoiced and kept in
 	stock."""
 	rows = claim.get("parts") or []
@@ -408,7 +424,7 @@ def reopen_when_parts_undone(claim_name: str, doc) -> None:
 		TASK, {"warranty_claim": claim_name, "status": COMPLETED, "completion_status": FULLY_COMPLETED}
 	):
 		return
-	if _parts_done(claim):
+	if parts_done(claim):
 		return
 	claim.update({"status": "Open", "resolution_date": None, "resolved_by": None, "resolution_details": None})
 	claim.flags.ignore_permissions = True

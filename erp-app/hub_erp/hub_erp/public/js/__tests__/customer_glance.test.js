@@ -136,7 +136,8 @@ describe("show_glance", () => {
 		layout: { tabs, wrapper: { find: () => ({ remove: vi.fn() }) } },
 	});
 
-	const loadWithCall = (answer) => runDeskScript("customer_glance.js", { frappe: { xcall: vi.fn().mockResolvedValue(answer) } });
+	const loadWithCall = (answer) =>
+		runDeskScript(["form_section.js", "customer_glance.js"], { frappe: { xcall: vi.fn().mockResolvedValue(answer) } });
 
 	it("asks for the customer once and puts the strip in the dashboard of a form with no tabs", async () => {
 		const { hub_erp, frappe } = loadWithCall(SUMMARY);
@@ -166,7 +167,7 @@ describe("show_glance", () => {
 	});
 
 	it("shows nothing when the call fails", async () => {
-		const { hub_erp } = runDeskScript("customer_glance.js", {
+		const { hub_erp } = runDeskScript(["form_section.js", "customer_glance.js"], {
 			frappe: { xcall: vi.fn().mockRejectedValue(new Error("no")) },
 		});
 		const frm = form({ customer: "Jane Alvarez" });
@@ -177,7 +178,7 @@ describe("show_glance", () => {
 	it("puts the strip at the top of the first tab of a tabbed form, the Customer", async () => {
 		const prependTo = vi.fn();
 		const $ = vi.fn(() => ({ prependTo }));
-		const { hub_erp } = runDeskScript("customer_glance.js", {
+		const { hub_erp } = runDeskScript(["form_section.js", "customer_glance.js"], {
 			globals: { $ },
 			frappe: { xcall: vi.fn().mockResolvedValue(SUMMARY) },
 		});

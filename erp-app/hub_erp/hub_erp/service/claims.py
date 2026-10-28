@@ -132,6 +132,18 @@ def make_warranty_claim(source_name: str, target_doc=None):
 	return claim
 
 
+def open_claim_of(issue: str) -> str | None:
+	"""The name of the Issue's newest Warranty Claim that is not Closed or Cancelled, if it has one."""
+	names = frappe.get_all(
+		WARRANTY_CLAIM,
+		filters={"issue": issue, "status": ("not in", (CLOSED, CANCELLED))},
+		order_by="creation desc",
+		limit=1,
+		pluck="name",
+	)
+	return names[0] if names else None
+
+
 def resolve_issue_of(claim, method=None) -> None:
 	"""The `on_update` hook of Warranty Claim, and the call a visit makes when it closes the claim: when this claim
 	is Closed or Cancelled, its Issue may be Resolved (`resolve_issue`).

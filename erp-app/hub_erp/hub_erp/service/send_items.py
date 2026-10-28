@@ -26,7 +26,6 @@ WARRANTY_CLAIM = "Warranty Claim"
 SALES_ORDER = "Sales Order"
 SERIAL_NO = "Serial No"
 BOM = "BOM"
-CLAIM_DONE = ("Closed", "Cancelled")
 
 
 @frappe.whitelist()
@@ -100,19 +99,8 @@ def send(issue: str, items: str | list) -> dict:
 	return {"claim": claim.name, "sales_order": order.name}
 
 
-def _open_claim_name(issue: str) -> str | None:
-	names = frappe.get_all(
-		WARRANTY_CLAIM,
-		filters={"issue": issue, "status": ("not in", CLAIM_DONE)},
-		order_by="creation desc",
-		limit=1,
-		pluck="name",
-	)
-	return names[0] if names else None
-
-
 def _open_claim(issue: str):
-	name = _open_claim_name(issue)
+	name = claims.open_claim_of(issue)
 	if not name:
 		return None
 	claim = frappe.get_doc(WARRANTY_CLAIM, name)
@@ -123,7 +111,7 @@ def _open_claim(issue: str):
 def _parts_covered(serial_no: str | None, issue: str | None, parts_covered: int | str | None) -> int:
 	if parts_covered is not None:
 		return int(parts_covered)
-	open_claim = _open_claim_name(issue) if issue else None
+	open_claim = claims.open_claim_of(issue) if issue else None
 	if open_claim:
 		frappe.has_permission(WARRANTY_CLAIM, "read", doc=open_claim, throw=True)
 		return int(frappe.db.get_value(WARRANTY_CLAIM, open_claim, "parts_covered") or 0)

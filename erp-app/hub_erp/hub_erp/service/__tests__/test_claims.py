@@ -388,3 +388,19 @@ def test_a_maintenance_visit_with_no_claim_resolves_nothing():
 	with mock.patch.object(module, "resolve_issue_of") as resolve:
 		module.on_maintenance_visit_submit(visit(purpose(None, None)))
 	resolve.assert_not_called()
+
+
+def test_the_open_claim_of_an_issue_is_its_newest_one_that_is_not_closed_or_cancelled(site):
+	site.frappe.get_all.return_value = ["WC-2"]
+	assert module.open_claim_of("ISS-1") == "WC-2"
+	assert site.frappe.get_all.call_args.kwargs == {
+		"filters": {"issue": "ISS-1", "status": ("not in", ("Closed", "Cancelled"))},
+		"order_by": "creation desc",
+		"limit": 1,
+		"pluck": "name",
+	}
+
+
+def test_an_issue_with_no_open_claim_has_none(site):
+	site.frappe.get_all.return_value = []
+	assert module.open_claim_of("ISS-1") is None
