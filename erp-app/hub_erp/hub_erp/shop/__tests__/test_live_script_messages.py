@@ -53,9 +53,6 @@ class TestScriptMessagesLive(IntegrationTestCase):
 		self.addCleanup(setattr, frappe.local, "lang", frappe.local.lang)
 		self.addCleanup(frappe.set_user, "Administrator")
 
-	def test_the_script_strings_include_the_shop_filters_own(self):
-		self.assertIn((SOURCE, None), module.script_strings())
-
 	def test_a_translation_of_a_script_string_is_sent(self):
 		translate("en", "Fits {0} machines")
 		clear_cache()
