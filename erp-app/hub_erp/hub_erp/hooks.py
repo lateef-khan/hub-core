@@ -35,7 +35,14 @@ required_apps = ["erpnext", "payments", "webshop"]
 # key and all, to Frappe's `login_via_key`, so Frappe checks the key and does the redirect after sign-in.
 # The old address works as before. A 302, so no browser keeps it. Frappe's `login_via_key` is overridden below,
 # so a person whose role has a home page lands there after the link, as after a password.
-jinja = {"methods": ["hub_erp.front_door.sign_in_link.short_sign_in_link"]}
+# `contractor_offer_links(doc)` gives a Notification on a Contractor Offer the signed Accept and Decline links
+# (service/contractors/offer_link.py).
+jinja = {
+	"methods": [
+		"hub_erp.front_door.sign_in_link.short_sign_in_link",
+		"hub_erp.service.contractors.offer_link.contractor_offer_links",
+	]
+}
 website_redirects = [
 	{
 		"source": "/signin",
@@ -331,9 +338,11 @@ after_migrate = [
 # `after_install` and `after_migrate` hooks above.
 # A Contractor Assignment Rule ranks the contractors by fixed steps with settings (the dealer's Preferred Contractors, a
 # Sales Partner table; the area; the skills; the price), and can offer a visit by itself, one contractor at a time
-# (service/contractors/offers.py): the Task `on_update` hook above starts it, a signed email link (`/contractor-offer` in
-# `website_redirects`) accepts or declines, and the hourly job below expires an offer past its reply time and moves the
-# visit to the next contractor, or to the Needs a Person list.
+# (service/contractors/offers.py): the Task `on_update` hook above starts it and makes a Contractor Offer, which staff
+# answer with its buttons, or the contractor with the signed links (`/contractor-offer` in `website_redirects`) that the
+# Notification "New contractor offer" emails once a company turns it on (the `jinja` method above); the hourly job below
+# expires an offer past its reply time and moves the visit to the next contractor, or to the Needs a Person list. The
+# visit's Connections list its offers (`override_doctype_dashboards` below).
 
 # The Case path bar (service/case_path.py, `public/js/case_path.js`) shows on the Issue, Warranty Claim, Sales Order, Delivery Note and
 # visit Task forms where the record stands in its case, Case, Claim, Order, Shipped and Visit, with a link to each record. Each of
@@ -489,6 +498,7 @@ override_doctype_dashboards = {
 	"Item": "hub_erp.exploded_view.dashboard.extend_item_dashboard",
 	"Issue": ["hub_erp.service.claims.issue_dashboard"],
 	"Warranty Claim": ["hub_erp.service.visits.claim_dashboard"],
+	"Task": ["hub_erp.service.contractors.offers.task_dashboard"],
 }
 
 # Typed attachments (typed_attachments/): two Custom Fields on Frappe's File, `document_type` (a Link to the list

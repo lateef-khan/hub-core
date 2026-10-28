@@ -10,6 +10,7 @@
   "reference_name",
   "contractor",
   "rule",
+  "contractor_email",
   "column_break_offer",
   "status",
   "offer_number",
@@ -18,7 +19,8 @@
   "reply_by",
   "column_break_times",
   "replied_on",
-  "note"
+  "note",
+  "link_expires"
  ],
  "fields": [
   {
@@ -58,6 +60,15 @@
    "options": "Contractor Assignment Rule",
    "label": "Rule",
    "read_only": 1
+  },
+  {
+   "fieldname": "contractor_email",
+   "fieldtype": "Data",
+   "options": "Email",
+   "label": "Contractor Email",
+   "fetch_from": "contractor.job_email",
+   "read_only": 1,
+   "description": "The contractor's Email for Job Requests, for the Notification \"New contractor offer\"."
   },
   {
    "fieldname": "column_break_offer",
@@ -116,6 +127,15 @@
    "fieldtype": "Small Text",
    "label": "Note",
    "read_only": 1
+  },
+  {
+   "fieldname": "link_expires",
+   "fieldtype": "Int",
+   "label": "Links Expire At",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "description": "The reply time as a unix time: the expiry of the signed Accept and Decline links."
   }
  ],
  "in_create": 1,

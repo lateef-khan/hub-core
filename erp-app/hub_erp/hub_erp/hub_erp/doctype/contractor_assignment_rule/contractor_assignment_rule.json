@@ -36,8 +36,7 @@
   "column_break_auto_assign",
   "reply_days",
   "after_limit",
-  "max_offers",
-  "email_template"
+  "max_offers"
  ],
  "fields": [
   {
@@ -199,7 +198,7 @@
    "fieldname": "auto_assign",
    "fieldtype": "Check",
    "label": "Offer by Itself",
-   "description": "Offer the job by email to the best-ranked contractor, one at a time. Off: a person books it with Book visit."
+   "description": "Offer the job to the best-ranked contractor, one at a time, as a Contractor Offer. Off: a person books it with Book visit."
   },
   {
    "default": "1",
@@ -253,14 +252,6 @@
    "non_negative": 1,
    "depends_on": "eval:doc.auto_assign",
    "description": "After this many contractors were offered the job and none took it, it goes on the Needs a Person list."
-  },
-  {
-   "fieldname": "email_template",
-   "fieldtype": "Link",
-   "options": "Email Template",
-   "label": "Offer Email Template",
-   "depends_on": "eval:doc.auto_assign",
-   "description": "The offer email, with the job's fields; the Accept and Decline links follow it. Empty: the Contractor Job Email Template of Support Settings, else a short text."
   }
  ],
  "index_web_pages_for_search": 0,

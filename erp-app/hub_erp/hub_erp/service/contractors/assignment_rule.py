@@ -41,7 +41,6 @@ class Rule:
 	reply_days: float = DEFAULT_REPLY_DAYS
 	after_limit: str = NEXT_CONTRACTOR
 	max_offers: int = DEFAULT_MAX_OFFERS
-	email_template: str = ""
 
 
 @dataclass(frozen=True)
@@ -73,9 +72,7 @@ def choose(rules: list[Rule], job: Job) -> Rule | None:
 
 
 def may_offer(rule: Rule, row: dict) -> bool:
-	"""Whether the rule may offer the job to the contractor of `row` by itself. It needs an Email for Job Requests."""
-	if not row.get("job_email"):
-		return False
+	"""Whether the rule may offer the job to the contractor of `row` by itself."""
 	if row.get("preferred") is not None and rule.steps.use_preferred:
 		return rule.offer_preferred
 	return rule.offer_others and (not rule.offer_skill or rule.offer_skill in (row.get("skill_names") or []))

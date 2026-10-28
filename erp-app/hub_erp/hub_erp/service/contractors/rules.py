@@ -39,7 +39,6 @@ RULE_FIELDS = (
 	"reply_days",
 	"after_limit",
 	"max_offers",
-	"email_template",
 	*STEP_FIELDS,
 )
 
@@ -70,7 +69,6 @@ def rule_of(values: dict) -> assignment_rule.Rule:
 		reply_days=flt(values.get("reply_days")) or assignment_rule.DEFAULT_REPLY_DAYS,
 		after_limit=values.get("after_limit") or assignment_rule.NEXT_CONTRACTOR,
 		max_offers=cint(values.get("max_offers")) or assignment_rule.DEFAULT_MAX_OFFERS,
-		email_template=values.get("email_template") or "",
 	)
 
 

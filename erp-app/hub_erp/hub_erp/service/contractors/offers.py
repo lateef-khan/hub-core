@@ -1,11 +1,14 @@
 # License: MIT
-"""The offers of an assignment rule: a visit offered by email to one contractor at a time (`offer_flow.py`).
+"""The offers of an assignment rule: a visit offered to one contractor at a time (`offer_flow.py`).
 
 - A saved visit with no contractor, not started and not finished, whose rule offers by itself (Task `on_update`), is
   offered in a background job after the save (`advance`).
-- The offer goes to the best-ranked contractor the rule may offer it to (the Contractor Explorer's ranking, the steps of
-  the rule), by email to its Email for Job Requests, with signed Accept and Decline links (`offer_link.py`).
-- Accept writes the contractor on the visit. Decline sends the visit to the next contractor.
+- The offer is a Contractor Offer to the best-ranked contractor the rule may offer it to (the Contractor Explorer's
+  ranking, the steps of the rule). The record is the channel: staff who reach the contractor answer with its Accept and
+  Decline buttons (`answer_by_staff`), and the Notification "New contractor offer" (`offer_notification.py`), once a
+  company turns it on, emails the contractor signed Accept and Decline links (`offer_link.py`). This code sends no email.
+- Accept writes the contractor on the visit. Decline sends the visit to the next contractor. Both ways of answering go
+  through `answer`.
 - Each hour, an offer past its reply time expires (`expire_offers`), and the visit goes to the next contractor, or to a
   person when the rule says so.
 - After the rule's most offers, or with no contractor left, the visit goes on the Needs a Person list: its Contractor
@@ -17,15 +20,13 @@ import time
 
 import frappe
 from frappe import _
-from frappe.email.doctype.email_template.email_template import get_email_template
-from frappe.utils import format_datetime, get_datetime, now_datetime
+from frappe.utils import cint, format_datetime, get_datetime, now_datetime
 
-from hub_erp.service.contractors import explorer, offer_flow, offer_link, rules, settings
+from hub_erp.service.contractors import explorer, offer_flow, rules
 from hub_erp.service.contractors.custom_fields import ACCEPTED, BOOKED, NEEDS_PERSON, OFFERED
 
 OFFER = "Contractor Offer"
 TASK = "Task"
-SUPPLIER = "Supplier"
 FINISHED = ("Completed", "Cancelled")
 # A visit is a Task that serves a claim or a schedule row; other Tasks are not jobs for a contractor.
 VISIT_LINKS = ("warranty_claim", "maintenance_schedule_detail")
@@ -105,6 +106,8 @@ def reason_text(reason: str, rule) -> str:
 
 def make_offer(visit, rule, contractor: str, number: int) -> None:
 	sent = now_datetime()
+	# The signed links expire with the offer: the same reply time, as a unix time.
+	expires = int(time.time() + rule.reply_days * 24 * 60 * 60)
 	offer = frappe.get_doc(
 		{
 			"doctype": OFFER,
@@ -116,14 +119,9 @@ def make_offer(visit, rule, contractor: str, number: int) -> None:
 			"offer_number": number,
 			"sent_on": sent,
 			"reply_by": offer_flow.reply_by(sent, rule),
+			"link_expires": expires,
 		}
 	).insert(ignore_permissions=True)
-	expires = int(time.time() + rule.reply_days * 24 * 60 * 60)
-	problem = send_offer(visit, offer, rule, expires)
-	if problem:
-		offer.db_set({"status": offer_flow.WITHDRAWN, "note": problem})
-		needs_person(visit, problem)
-		return
 	set_assignment(visit.name, OFFERED, None)
 	visit.add_comment(
 		"Info",
@@ -131,35 +129,28 @@ def make_offer(visit, rule, contractor: str, number: int) -> None:
 	)
 
 
-def send_offer(visit, offer, rule, expires: int) -> str | None:
-	"""Emails the offer with its Accept and Decline links. Returns what went wrong when the site cannot send it."""
-	address = frappe.db.get_value(SUPPLIER, offer.contractor, "job_email")
-	links = offer_link.links(offer.name, expires)
-	reply_by = format_datetime(offer.reply_by)
-	template = rule.email_template or settings.job_email_template()
-	if template:
-		email = get_email_template(
-			template,
-			{**visit.as_dict(), "offer": offer.name, "reply_by": reply_by, **links},
-		)
-		subject, message = email["subject"], email["message"]
-	else:
-		subject = _("Job offer: {0}").format(visit.get("subject") or visit.name)
-		message = ""
-	message += offer_link.links_html(links, reply_by)
-	messages_before = len(frappe.local.message_log)
-	try:
-		frappe.sendmail(
-			recipients=[address],
-			subject=subject,
-			message=message,
-			reference_doctype=TASK,
-			reference_name=visit.name,
-		)
-	except frappe.OutgoingEmailError:
-		del frappe.local.message_log[messages_before:]
-		return _("The offer was not emailed: this site has no outgoing Email Account.")
-	return None
+@frappe.whitelist(methods=["POST"])
+def answer_by_staff(offer: str, accepted: int | str) -> str:
+	"""The Accept and Decline buttons of a Contractor Offer, for staff who heard the contractor's answer another way. The
+	same checks as a link: the offer must still be Offered and before its reply time. Needs write on the visit."""
+	values = frappe.db.get_value(
+		OFFER, offer, ["status", "link_expires", "reference_doctype", "reference_name"], as_dict=True
+	)
+	if not values:
+		frappe.throw(_("Contractor Offer {0} is not there.").format(offer), frappe.DoesNotExistError)
+	frappe.has_permission(values.reference_doctype, "write", values.reference_name, throw=True)
+	state = offer_flow.link_state(True, values.status, cint(values.link_expires), time.time())
+	if state != offer_flow.LINK_OK or not answer(offer, bool(cint(accepted))):
+		frappe.throw(staff_refusal(state))
+	return frappe.db.get_value(OFFER, offer, "status")
+
+
+def staff_refusal(state: str) -> str:
+	if state == offer_flow.LINK_EXPIRED:
+		return _("The time to answer this offer has passed.")
+	if state == offer_flow.LINK_CLOSED:
+		return _("This offer is closed: the visit was booked another way.")
+	return _("This offer was already answered.")
 
 
 def answer(offer_name: str, accepted: bool) -> bool:
@@ -234,3 +225,10 @@ def set_assignment(task: str, status: str, note: str | None) -> None:
 
 def comment(task: str, text: str) -> None:
 	frappe.get_doc(TASK, task).add_comment("Info", text)
+
+
+def task_dashboard(data):
+	"""The `override_doctype_dashboards` hook of Task: its Connections list the visit's Contractor Offers."""
+	data.setdefault("transactions", []).append({"label": _("Contractor"), "items": [OFFER]})
+	data.setdefault("non_standard_fieldnames", {})[OFFER] = "reference_name"
+	return data

@@ -47,7 +47,7 @@ copies it from a files-only image at build time.
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, nine shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
-| `service/contractors/`, `hub_erp/page/contractor_explorer/` | Outside repair companies: a contractor is a Supplier in the contractor group, with the area it serves, its skills (the DocType `Service Skill`; a model it is certified for is one kind) and its labor pricing; a visit needs skills, must-have or nice-to-have; a dealer (Sales Partner) has preferred contractors; a Contractor Assignment Rule ranks the contractors by fixed steps with settings and can offer a visit by email, one contractor at a time, with signed Accept and Decline links and an hourly job that expires an offer past its reply time (the DocTypes `Contractor Assignment Rule`, `Contractor Offer`, `Preferred Contractor`); the Desk page "Contractor Explorer" lists the contractors ranked for a visit, and "Book visit" on a visit opens it in a dialog to pick one (see "Service: contractors") |
+| `service/contractors/`, `hub_erp/page/contractor_explorer/` | Outside repair companies: a contractor is a Supplier in the contractor group, with the area it serves, its skills (the DocType `Service Skill`; a model it is certified for is one kind) and its labor pricing; a visit needs skills, must-have or nice-to-have; a dealer (Sales Partner) has preferred contractors; a Contractor Assignment Rule ranks the contractors by fixed steps with settings and can offer a visit by itself, one contractor at a time, as a Contractor Offer that staff answer with its buttons or the contractor with signed Accept and Decline links (the Notification "New contractor offer", off until a company turns it on, emails them), and an hourly job that expires an offer past its reply time (the DocTypes `Contractor Assignment Rule`, `Contractor Offer`, `Preferred Contractor`); the Desk page "Contractor Explorer" lists the contractors ranked for a visit, and "Book visit" on a visit opens it in a dialog to pick one (see "Service: contractors") |
 | `service/registration.py`, `service/send_items.py`, `public/js/register_serial.js`, `serial_picker.js` | The pickers inside the case's forms: "Pick a serial" and "Register a serial" on the Issue, and "Send items" on the Issue and "Pick items" on the Warranty Claim, which open the Item Explorer in a dialog (see "Service: the pickers of the case") |
 | `public/js/explorer_grid/` | The parts every explorer grid shares (the Item Explorer, the Contractor Explorer): paging, the filter boxes under the headings, the sort, the picks and the Picked tray, and the grid's look (`grid.css`) |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
@@ -2567,14 +2567,26 @@ priority, Enabled), but its conditions are fields, not code, and it assigns Supp
 | Applies to | `document_type` (Task), `enabled`, `priority`: a visit takes the enabled rule of the highest priority whose conditions it meets; two of the same priority go by name |
 | Conditions (blank: every visit) | `brand` (of the visit's model, or of its template), `item_group` (the model is in it or under it), `territory` (the visit is in it or under it), `needs_dealer` |
 | Ranking, each step on or off, in this order | `use_preferred` (the dealer's preferred contractors first); `use_area`, with `area_required` (leave out those outside the area, but not a dealer's preferred one) and `postal_prefix_length` (only that many characters of the visit's postal code are compared; 0: all); `use_skills`, with `must_have_required` (leave out those who lack a must-have); `use_price` (the lower estimate first), with `max_estimate` (leave out an estimate above it; 0: no limit) |
-| Offer the job by itself | `auto_assign`; `offer_preferred` (to a dealer's preferred contractor), `offer_others` (to the others), `offer_skill` (the others only with this skill); `reply_days` (default 2); `after_limit` (Next contractor, the default, or A person); `max_offers` (default 3); `email_template` |
+| Offer the job by itself | `auto_assign`; `offer_preferred` (to a dealer's preferred contractor), `offer_others` (to the others), `offer_skill` (the others only with this skill); `reply_days` (default 2); `after_limit` (Next contractor, the default, or A person); `max_offers` (default 3) |
 
 **Offers** (`offers.py`, `offer_flow.py`). When a visit (a Task of a claim or a schedule row) with no contractor and no
 Contractor Assignment is saved and its rule offers by itself, a background job after the save offers it to the best-ranked
-contractor the rule may offer it to that has an Email for Job Requests. The offer is a **Contractor Offer** (the job as a
-reference, the contractor, the rule, Offered, Accepted, Declined, Expired or Withdrawn, sent on, reply by), and the email is
-the rule's Email Template (else the Contractor Job Email Template of Support Settings, else a short text) with the visit's
-fields, `accept_url`, `decline_url` and `reply_by`, followed by the two links. The visit's Contractor Assignment is Offered.
+contractor the rule may offer it to. The offer is a **Contractor Offer** (the job as a reference, the contractor, its
+`contractor_email` from the Supplier's Email for Job Requests, the rule, Offered, Accepted, Declined, Expired or Withdrawn,
+sent on, reply by), and the visit's Contractor Assignment is Offered. The offer record is the channel; this code sends no
+email. The visit's Connections list its offers, and so does the Contractor Offer list (in the Quality sidebar).
+
+The contractor answers in one of two ways, both through the same answer (`offers.answer`), with the same checks: the offer
+must still be Offered and before its reply time.
+
+- Staff who hear the answer by phone press **Accept** or **Decline** on the Contractor Offer form (`answer_by_staff`; needs
+  write on the visit).
+- The contractor opens a signed link (see "The links"). The Notification **New contractor offer** (document Contractor
+  Offer, event New, channel Email, to `contractor_email`) emails the visit's subject, the reply time and both links, from
+  the Jinja method `contractor_offer_links(doc)` (`hooks.py` `jinja`). It is made once, turned off
+  (`offer_notification.py`); a company turns it on, and changes its text, in the Notification list.
+
+Then:
 
 - **Accept** writes the contractor on the visit; its Contractor Assignment is Accepted.
 - **Decline** sends the visit to the next contractor at once.
@@ -2590,7 +2602,8 @@ Each step writes a comment on the visit's timeline.
 
 **The links** (`offer_link.py`, `offer_pages.py`). A link is `/contractor-offer?offer=...&action=accept|decline&exp=...&_signature=...`
 (a `website_redirects` rule sends it to `offer_pages.open_offer`). The signature is Frappe's `get_signed_params`, an HMAC with
-the site's secret over the offer, the action and the expiry, which is the reply time; nothing is stored. Opening a link
+the site's secret over the offer, the action and the expiry, which is the reply time (the offer's `link_expires`); nothing
+else is stored. Opening a link
 signs no one in and changes nothing: it shows the job (its subject, model, postal code and reply time, not the customer)
 and a button that posts the answer (`answer_offer`), so a mail scanner that opens links cannot answer. A link works once,
 while its offer is Offered and before its reply time; a used, expired or closed link, or one changed in any part, says so and

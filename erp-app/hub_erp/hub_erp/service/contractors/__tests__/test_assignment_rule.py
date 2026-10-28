@@ -35,8 +35,8 @@ def test_the_job_takes_the_matching_rule_of_the_highest_priority_then_by_name():
 	assert module.choose(rules[1:], module.Job()) is None
 
 
-def offerable(name="C", preferred=None, skills=(), email="jobs@c.example.com"):
-	return {"supplier": name, "preferred": preferred, "skill_names": list(skills), "job_email": email}
+def offerable(name="C", preferred=None, skills=()):
+	return {"supplier": name, "preferred": preferred, "skill_names": list(skills)}
 
 
 # The plan's example of which jobs are offered by themselves: a dealer's preferred contractor, or another contractor
@@ -48,7 +48,6 @@ def test_the_rule_offers_by_itself_to_a_preferred_contractor_or_one_with_its_ski
 	assert module.may_offer(rule, offerable(preferred=1))
 	assert module.may_offer(rule, offerable(skills=("Same rate",)))
 	assert not module.may_offer(rule, offerable(skills=("Other",)))
-	assert not module.may_offer(rule, offerable(preferred=1, email=""))
 
 
 def test_a_rule_can_offer_only_to_preferred_contractors_or_only_to_others():

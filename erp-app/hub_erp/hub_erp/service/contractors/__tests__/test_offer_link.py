@@ -30,6 +30,7 @@ def site():
 		mock.patch.object(module, "get_signed_params", side_effect=sign),
 		mock.patch.object(module, "get_url", side_effect=lambda path: "https://erp.test" + path),
 		mock.patch.object(module, "time") as clock,
+		mock.patch.object(module, "cint", lambda value: int(value or 0)),
 	):
 		clock.time.return_value = NOW
 		frappe.form_dict = {"_signature": signature("OFFER-1", "accept", EXP)}
@@ -83,3 +84,11 @@ def test_a_used_link_and_an_expired_one_say_so(site):
 	site.statuses["OFFER-1"] = offer_flow.OFFERED
 	site.clock.time.return_value = NOW + 10
 	assert module.state("OFFER-1", "accept", EXP) == offer_flow.LINK_EXPIRED
+
+
+def test_a_notification_gets_the_links_of_its_offer_signed_with_the_offers_expiry(site):
+	offer = SimpleNamespace(name="OFFER-7", get=lambda field: {"link_expires": 1_000_010}.get(field))
+	assert module.contractor_offer_links(offer) == module.links("OFFER-7", 1_000_010)
+	assert module.contractor_offer_links(offer)["decline_url"].startswith(
+		"https://erp.test/contractor-offer?offer=OFFER-7&action=decline&exp=1000010&"
+	)
