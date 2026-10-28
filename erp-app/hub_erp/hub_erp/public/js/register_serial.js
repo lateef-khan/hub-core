@@ -45,15 +45,19 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 					line.html($(`<div class="indicator-pill ${covered ? "green" : "gray"}"></div>`).text(answer.line));
 				});
 		};
-		// A serial that exists has its Item already: fill it, so the person does not pick one. A new serial leaves the field alone.
+		// A serial that exists has its Item already: fill it, so the person does not pick one. A new serial keeps the Item the
+		// person picked, but not one the dialog filled for the serial before it.
+		let filled = null;
 		const fill_item = () => {
 			const serial_no = (dialog.get_value("serial_no") || "").trim();
-			if (!serial_no) return preview();
-			frappe.xcall(`${REGISTRATION}.item_of_serial`, { serial_no }).then((item_code) => {
-				if (item_code && (dialog.get_value("serial_no") || "").trim() === serial_no) {
-					// Setting the value runs the Item field's own change, which draws the line.
-					if (dialog.get_value("item_code") !== item_code) return dialog.set_value("item_code", item_code);
-				}
+			const found = serial_no ? frappe.xcall(`${REGISTRATION}.item_of_serial`, { serial_no }) : Promise.resolve(null);
+			found.then((item_code) => {
+				if ((dialog.get_value("serial_no") || "").trim() !== serial_no) return;
+				const current = dialog.get_value("item_code");
+				const next = item_code || (current && current === filled ? "" : current);
+				filled = item_code || null;
+				// Setting the value runs the Item field's own change, which draws the line.
+				if ((current || "") !== (next || "")) return dialog.set_value("item_code", next);
 				preview();
 			});
 		};
