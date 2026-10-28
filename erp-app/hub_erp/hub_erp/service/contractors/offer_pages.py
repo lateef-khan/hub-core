@@ -65,7 +65,7 @@ def job_html(offer: str) -> str:
 	postal_code = frappe.db.get_value("Address", address, "pincode") if address else ""
 	rows = (
 		(_("Job"), subject),
-		(_("Model"), model),
+		(_("Item"), model),
 		(_("Postal Code"), postal_code),
 		(_("Answer By"), format_datetime(reply_by)),
 	)

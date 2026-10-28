@@ -52,7 +52,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 				{ fieldname: "serial_no", label: __("Serial No"), fieldtype: "Data", reqd: 1, change: preview },
 				{
 					fieldname: "item_code",
-					label: __("Model"),
+					label: __("Item"),
 					fieldtype: "Link",
 					options: "Item",
 					reqd: 1,

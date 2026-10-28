@@ -190,9 +190,9 @@ def support_settings_fields() -> list[dict]:
 			"fieldname": settings.MODEL_SKILL_IMPORTANCE,
 			"fieldtype": "Select",
 			"options": "\n".join(IMPORTANCES),
-			"label": "A Visit Needs Its Model's Skills As",
+			"label": "A Visit Needs Its Item's Skills As",
 			"default": settings.DEFAULT_MODEL_SKILL_IMPORTANCE,
-			"description": "The skills of a visit's model are added to its Required Skills with this importance.",
+			"description": "The skills of a visit's Item are added to its Required Skills with this importance.",
 		},
 	]
 
