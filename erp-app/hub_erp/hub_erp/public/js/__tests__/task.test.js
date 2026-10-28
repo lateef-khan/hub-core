@@ -19,6 +19,11 @@ describe("the visit of a Warranty Claim", () => {
 		expect(frm.add_custom_button.mock.calls.map(([label]) => label)).toEqual(["Book visit"]);
 	});
 
+	it("has Book visit on an unsaved visit of an Issue whose claim is made when it is saved", () => {
+		const { frm } = refreshed({ name: "new-task-1", status: "Open", make_claim: 1 });
+		expect(frm.add_custom_button.mock.calls.map(([label]) => label)).toEqual(["Book visit"]);
+	});
+
 	it("shows no bar for a visit of a Maintenance Schedule row, which is in no claim's case", () => {
 		const { service } = refreshed({ name: "TASK-2", status: "Open", maintenance_schedule_detail: "ROW-1" });
 		expect(service.show_case_path).not.toHaveBeenCalled();

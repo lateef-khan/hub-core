@@ -2864,7 +2864,7 @@ step that is next on each form.
   | --- | --- | --- |
   | Case | The claim serves an Issue | Always: the bar is drawn from a claim |
   | Claim | Always | Always |
-  | Order | The claim has an `Add` item or an order | A submitted Sales Order holds every item. Next, with the action "Make Sales Order", while an item is on no Quotation or order, "Submit the order" for a draft, and "Make Sales Order from the Quotation" (the step links the Quotation) while an item is on a Quotation only |
+  | Order | The claim has an `Add` item or an order | A submitted Sales Order holds every item. Next, with the action "Make Sales Order", while an item is on no Quotation or order, "Submit the order" for a draft, and, while an item is on a Quotation only, "Submit the Quotation" for a draft Quotation and "Make Sales Order from the Quotation" for a submitted one (the step links the Quotation) |
   | Shipped | With Order | Every item has gone out (the rule of "Service: parts and billing" that closes a claim of parts only). Its action is "Ship items" |
   | Visit | Always | A visit exists and every visit is Completed. With no visit it is **optional**, and shows "if needed"; a visit that is booked and not finished is work still to do |
 

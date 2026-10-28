@@ -8,7 +8,7 @@ frappe.provide("hub_erp.service");
 
 const CONTRACTORS_API = "hub_erp.service.contractors.api";
 
-hub_erp.service.is_visit = (doc) => !!(doc.warranty_claim || doc.maintenance_schedule_detail);
+hub_erp.service.is_visit = (doc) => !!(doc.warranty_claim || doc.make_claim || doc.maintenance_schedule_detail);
 
 frappe.ui.form.on("Task", {
 	setup(frm) {

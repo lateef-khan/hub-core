@@ -23,6 +23,7 @@ from hub_erp.service.types.case_facts import CaseFacts, Visit
 ISSUE = "Issue"
 WARRANTY_CLAIM = "Warranty Claim"
 SALES_ORDER = "Sales Order"
+QUOTATION = "Quotation"
 DELIVERY_NOTE = "Delivery Note"
 TASK = "Task"
 CANCELLED = "Cancelled"
@@ -91,6 +92,7 @@ def _claim_of(doctype: str, name: str) -> str | None:
 def _facts(claim) -> CaseFacts:
 	rows = claim.get("parts") or []
 	order = claim.get("sales_order")
+	quotation = billing.quotation_to_order(claim)
 	shipped_rows = [part for part in rows if part.get("delivery_name")]
 	shipment = (shipped_rows[-1].delivery_doctype, shipped_rows[-1].delivery_name) if shipped_rows else None
 	visits = tuple(
@@ -108,7 +110,8 @@ def _facts(claim) -> CaseFacts:
 		issue=claim.get("issue"),
 		items=sum(1 for part in rows if part.action == rule.ADD),
 		to_order=billing.to_order_count(claim),
-		quotation=billing.quotation_to_order(claim),
+		quotation=quotation,
+		quotation_submitted=bool(quotation) and frappe.db.get_value(QUOTATION, quotation, "docstatus") == 1,
 		order=order,
 		order_submitted=bool(order) and frappe.db.get_value(SALES_ORDER, order, "docstatus") == 1,
 		shipment=shipment,

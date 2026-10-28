@@ -16,6 +16,7 @@ hub_erp.service.case_path_labels = () => ({
 hub_erp.service.case_path_actions = () => ({
 	make_order: __("Make Sales Order"),
 	submit_order: __("Submit the order"),
+	submit_quotation: __("Submit the Quotation"),
 	order_quotation: __("Make Sales Order from the Quotation"),
 	ship: __("Ship items"),
 	book_visit: __("Book visit"),

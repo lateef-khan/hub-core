@@ -34,6 +34,7 @@ VISIT = "visit"
 MAKE_ORDER = "make_order"
 SUBMIT_ORDER = "submit_order"
 ORDER_QUOTATION = "order_quotation"
+SUBMIT_QUOTATION = "submit_quotation"
 SHIP = "ship"
 BOOK_VISIT = "book_visit"
 
@@ -73,13 +74,14 @@ def steps(facts: CaseFacts) -> list[PathStep]:
 
 def _order_row(facts: CaseFacts) -> _Row:
 	"""Items on no document get a Sales Order made, a draft order is submitted, and items on a Quotation only are ordered
-	from that Quotation."""
+	from that Quotation once it is submitted."""
 	ordered = bool(facts.order) and facts.order_submitted and not facts.to_order and not facts.quotation
 	if facts.to_order or not (facts.order or facts.quotation):
 		return _Row(ORDER, SALES_ORDER, facts.order, ordered, action=MAKE_ORDER)
 	if (facts.order and not facts.order_submitted) or not facts.quotation:
 		return _Row(ORDER, SALES_ORDER, facts.order, ordered, action=SUBMIT_ORDER)
-	return _Row(ORDER, QUOTATION, facts.quotation, ordered, action=ORDER_QUOTATION)
+	action = ORDER_QUOTATION if facts.quotation_submitted else SUBMIT_QUOTATION
+	return _Row(ORDER, QUOTATION, facts.quotation, ordered, action=action)
 
 
 def _with_states(rows: list[_Row], closed: bool, hidden: frozenset[str]) -> list[PathStep]:

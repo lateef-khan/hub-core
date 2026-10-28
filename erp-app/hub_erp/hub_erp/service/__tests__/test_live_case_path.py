@@ -233,6 +233,9 @@ class TestCasePathLive(IntegrationTestCase):
 		claim = new_claim([part(item_code=BELT, qty=1)])
 		quotation = billing.make_quotation(claim.name).insert()
 		step = case_path.case_path("Warranty Claim", claim.name)["steps"][1]
+		assert (step["state"], step["action"], step["name"]) == ("next", "submit_quotation", quotation.name)
+		quotation.submit()
+		step = case_path.case_path("Warranty Claim", claim.name)["steps"][1]
 		assert (step["state"], step["action"], step["doctype"], step["name"]) == (
 			"next",
 			"order_quotation",
