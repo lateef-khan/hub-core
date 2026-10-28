@@ -13,7 +13,7 @@ const API = "hub_erp.service.contractors.api";
 // Rows are kept for this long after the grid stops showing them, so going back to filters seen before costs no call.
 const KEEP_MS = 30 * 60 * 1000;
 // The columns the dialog shows: what the person who books needs to choose. The page shows them all.
-const DIALOG_COLUMNS = ["supplier_name", "serves_area", "certified", "pricing", "estimate", "postal_code_prefixes", "models"];
+const DIALOG_COLUMNS = ["supplier_name", "preferred", "serves_area", "has_skills", "missing_skills", "left_out", "pricing", "estimate", "skills"];
 // The labor pricings of a Supplier (`service/contractors/pricing.py`).
 const LABOR_PRICINGS = ["Per hour", "Flat per visit", "Visit fee + per hour"];
 
@@ -28,7 +28,16 @@ function filterFields(change) {
 			change,
 		},
 		{ fieldname: "territory", label: __("Territory"), fieldtype: "Link", options: "Territory", change },
-		{ fieldname: "item_code", label: __("Model"), fieldtype: "Link", options: "Item", change },
+		{ fieldname: "item_code", label: __("Model"), fieldtype: "Link", options: "Item", description: __("Its skills count"), change },
+		{ fieldname: "skill", label: __("Must Have Skill"), fieldtype: "Link", options: "Service Skill", change },
+		{
+			fieldname: "dealer",
+			label: __("Dealer"),
+			fieldtype: "Link",
+			options: "Sales Partner",
+			description: __("Its preferred contractors first"),
+			change,
+		},
 		{
 			fieldname: "labor_pricing",
 			label: __("Labor Pricing"),
@@ -38,6 +47,14 @@ function filterFields(change) {
 		},
 		{ fieldname: "hours", label: __("Hours"), fieldtype: "Float", description: __("Of the visit, for the estimate"), change },
 		{ fieldname: "area_only", label: __("Only those who serve the area"), fieldtype: "Check", change },
+		{
+			fieldname: "rule",
+			label: __("Assignment Rule"),
+			fieldtype: "Link",
+			options: "Contractor Assignment Rule",
+			description: __("Rank by its steps"),
+			change,
+		},
 	];
 }
 
@@ -80,14 +97,18 @@ function mount(host, options) {
 	};
 }
 
-// The explorer in a dialog, opened with `filters` (the visit's postal code, territory and model). The primary button
-// calls `onPick(row, dialog)` with the picked contractor's row; "No contractor can take it" calls `onNone(dialog)`.
+// The explorer in a dialog, opened with `filters` (the visit's postal code, territory, model and dealer, and `task`, the
+// visit, whose Required Skills and assignment rule the ranking reads). The primary button calls `onPick(row, dialog)` with the picked contractor's row; "No
+// contractor can take it" calls `onNone(dialog)`.
 function pick({ title, filters, onPick, onNone }) {
 	let grid = null;
+	// The filters that are not controls of the dialog, such as the visit, go with every call.
+	const fixed = { task: (filters || {}).task || "" };
+	const read = () => ({ ...readFilters((name) => dialog.get_value(name)), ...fixed });
 	const changed = () => {
-		if (grid) grid.store.filters = readFilters((name) => dialog.get_value(name));
+		if (grid) grid.store.filters = read();
 	};
-	const [postal, territory, model, pricing, hours, areaOnly] = filterFields(changed);
+	const [postal, territory, model, skill, dealer, pricing, hours, areaOnly] = filterFields(changed);
 	const dialog = new frappe.ui.Dialog({
 		title,
 		size: "extra-large",
@@ -96,8 +117,10 @@ function pick({ title, filters, onPick, onNone }) {
 			territory,
 			{ fieldtype: "Column Break" },
 			model,
-			pricing,
+			skill,
 			{ fieldtype: "Column Break" },
+			dealer,
+			pricing,
 			hours,
 			areaOnly,
 			{ fieldtype: "Section Break" },
@@ -123,7 +146,7 @@ function pick({ title, filters, onPick, onNone }) {
 			const host = $("<div></div>").appendTo(dialog.fields_dict.grid.$wrapper).get(0);
 			grid = mount(host, {
 				columns: columns.filter((column) => DIALOG_COLUMNS.includes(column.fieldname)),
-				filters: readFilters((name) => dialog.get_value(name)),
+				filters: read(),
 				pickable: true,
 			});
 		});

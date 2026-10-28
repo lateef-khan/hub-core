@@ -1,5 +1,5 @@
 // License: MIT
-// The Supplier form (hooks.py `doctype_js`): the "Contractor" section (area, certified models, labor pricing) shows only
+// The Supplier form (hooks.py `doctype_js`): the "Contractor" section (area, skills, labor pricing) shows only
 // for a Supplier of the contractor group of Support Settings, or of a group under it.
 frappe.provide("hub_erp.service");
 

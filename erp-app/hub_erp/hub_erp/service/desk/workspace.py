@@ -97,6 +97,20 @@ PLANS_TO_FINISH = {
 	"color": "Orange",
 }
 
+# A visit the assignment rule could not give to a contractor by itself waits for a person (`contractors/offers.py`). The
+# shortcut counts them and opens that list.
+NEEDS_A_PERSON = {
+	"label": "Visits that need a person",
+	"type": "DocType",
+	"link_to": "Task",
+	"doc_view": "List",
+	"stats_filter": json.dumps(
+		[["Task", "assignment_status", "=", "Needs a Person"], ["Task", "contractor", "is", "not set"]]
+	),
+	"format": "{} need a person",
+	"color": "Red",
+}
+
 SHORTCUTS = (
 	{"label": "Find a customer", "type": "DocType", "link_to": "Customer", "doc_view": "List"},
 	{"label": "Customer 360", "type": "Page", "link_to": CUSTOMER_360},
@@ -110,6 +124,7 @@ SHORTCUTS = (
 		"report_ref_doctype": "Serial No",
 	},
 	PLANS_TO_FINISH,
+	NEEDS_A_PERSON,
 	{"label": "RMAs", "type": "DocType", "link_to": "RMA", "doc_view": "List"},
 )
 

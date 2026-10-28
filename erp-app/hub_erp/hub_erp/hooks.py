@@ -35,7 +35,14 @@ required_apps = ["erpnext", "payments", "webshop"]
 # key and all, to Frappe's `login_via_key`, so Frappe checks the key and does the redirect after sign-in.
 # The old address works as before. A 302, so no browser keeps it. Frappe's `login_via_key` is overridden below,
 # so a person whose role has a home page lands there after the link, as after a password.
-jinja = {"methods": ["hub_erp.front_door.sign_in_link.short_sign_in_link"]}
+# `contractor_offer_links(doc)` gives a Notification on a Contractor Offer the signed Accept and Decline links
+# (service/contractors/offer_link.py).
+jinja = {
+	"methods": [
+		"hub_erp.front_door.sign_in_link.short_sign_in_link",
+		"hub_erp.service.contractors.offer_link.contractor_offer_links",
+	]
+}
 website_redirects = [
 	{
 		"source": "/signin",
@@ -46,6 +53,13 @@ website_redirects = [
 	{
 		"source": "/guest-order",
 		"target": "/api/method/hub_erp.shop.guest.order_link.open_order",
+		"redirect_http_status": 302,
+		"forward_query_parameters": True,
+	},
+	# The Accept and Decline links of a contractor's offer email (service/contractors/offer_link.py).
+	{
+		"source": "/contractor-offer",
+		"target": "/api/method/hub_erp.service.contractors.offer_pages.open_offer",
 		"redirect_http_status": 302,
 		"forward_query_parameters": True,
 	},
@@ -173,8 +187,14 @@ doc_events = {
 	"Task": {
 		"before_insert": "hub_erp.service.visits.claim_on_insert",
 		"after_insert": "hub_erp.service.agent_access.workflows.start_accepted",
-		"validate": "hub_erp.service.visits.require_completion_status",
-		"on_update": "hub_erp.service.visits.on_task_update",
+		"validate": [
+			"hub_erp.service.visits.require_completion_status",
+			"hub_erp.service.contractors.visit_skills.add_model_skills",
+		],
+		"on_update": [
+			"hub_erp.service.visits.on_task_update",
+			"hub_erp.service.contractors.offers.on_task_update",
+		],
 	},
 	"Timesheet": {"before_validate": "hub_erp.service.visits.default_billable"},
 	"*": {
@@ -311,10 +331,18 @@ after_migrate = [
 # made by the `after_install` and `after_migrate` hooks above.
 
 # Contractors (service/contractors/): a contractor is a Supplier in the contractor group of Support Settings, with the area it
-# serves, the models it is certified for and its labor pricing (`public/js/supplier.js` shows that section). The Contractor
-# Explorer page lists them ranked for a visit, and "Book visit" on a visit (`public/js/task.js`) opens it in a dialog; the pick
-# fills the visit's Contractor. The fields, the group and the two price Items are made by the `after_install` and
-# `after_migrate` hooks above.
+# serves, its skills (Service Skill; a model it is certified for is one) and its labor pricing (`public/js/supplier.js` shows
+# that section). A visit needs skills (its Required Skills); the Task `validate` hook above adds its model's skills. The
+# Contractor Explorer page lists the contractors ranked for a visit, and "Book visit" on a visit (`public/js/task.js`) opens
+# it in a dialog; the pick fills the visit's Contractor. The fields, the group and the two price Items are made by the
+# `after_install` and `after_migrate` hooks above.
+# A Contractor Assignment Rule ranks the contractors by fixed steps with settings (the dealer's Preferred Contractors, a
+# Sales Partner table; the area; the skills; the price), and can offer a visit by itself, one contractor at a time
+# (service/contractors/offers.py): the Task `on_update` hook above starts it and makes a Contractor Offer, which staff
+# answer with its buttons, or the contractor with the signed links (`/contractor-offer` in `website_redirects`) that the
+# Notification "New contractor offer" emails once a company turns it on (the `jinja` method above); the hourly job below
+# expires an offer past its reply time and moves the visit to the next contractor, or to the Needs a Person list. The
+# visit's Connections list its offers (`override_doctype_dashboards` below).
 
 # The Case path bar (service/case_path.py, `public/js/case_path.js`) shows on the Issue, Warranty Claim, Sales Order, Delivery Note and
 # visit Task forms where the record stands in its case, Case, Claim, Order, Shipped and Visit, with a link to each record. Each of
@@ -367,12 +395,13 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 # of a serial and a daily job put the Serial No's warranty dates, maintenance status and customer back from it.
 # The custom fields and the setting are made by `after_install` and `after_migrate` above (see the README).
 scheduler_events = {
+	"hourly": ["hub_erp.service.contractors.offers.expire_offers"],
 	"daily": [
 		"hub_erp.usage.job.recompute_usage",
 		"hub_erp.ordering.job.make_due_drafts",
 		"hub_erp.service.coverage.restamp_all",
 		"hub_erp.shop.guest.cleanup.delete_stale_shoppers",
-	]
+	],
 }
 
 # Guest checkout (shop/guest/): a guest who adds to the cart is signed in as a throwaway Website User, so Webshop's
@@ -469,6 +498,7 @@ override_doctype_dashboards = {
 	"Item": "hub_erp.exploded_view.dashboard.extend_item_dashboard",
 	"Issue": ["hub_erp.service.claims.issue_dashboard"],
 	"Warranty Claim": ["hub_erp.service.visits.claim_dashboard"],
+	"Task": ["hub_erp.service.contractors.offers.task_dashboard"],
 }
 
 # Typed attachments (typed_attachments/): two Custom Fields on Frappe's File, `document_type` (a Link to the list
