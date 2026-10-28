@@ -55,7 +55,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 				if ((dialog.get_value("serial_no") || "").trim() !== serial_no) return;
 				const current = dialog.get_value("item_code");
 				const next = item_code || (current && current === filled ? "" : current);
-				filled = item_code || null;
+				filled = item_code && (current !== item_code || current === filled) ? item_code : null;
 				// Setting the value runs the Item field's own change, which draws the line.
 				if ((current || "") !== (next || "")) return dialog.set_value("item_code", next);
 				preview();
