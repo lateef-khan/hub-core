@@ -28,14 +28,15 @@ def get_columns() -> list[dict]:
 	columns = [
 		("supplier_name", _("Contractor"), "Link", SUPPLIER, 220),
 		("serves_area", _("Serves the Area"), "Data", "", 130),
-		("certified", _("Certified"), "Check", "", 90),
+		("has_skills", _("Has the Skills"), "Check", "", 110),
+		("missing_skills", _("Lacks"), "Data", "", 140),
 		("pricing", _("Labor Pricing"), "Data", "", 230),
 		("estimate", _("Estimate"), "Currency", "", 110),
 		("visit_fee", _("Visit Fee"), "Currency", "", 100),
 		("hourly_rate", _("Per Hour"), "Currency", "", 100),
 		("postal_code_prefixes", _("Postal Code Prefixes"), "Data", "", 160),
 		("territories", _("Territories"), "Data", "", 160),
-		("models", _("Certified Models"), "Data", "", 160),
+		("skills", _("Skills"), "Data", "", 160),
 		("job_email", _("Email for Job Requests"), "Data", "", 200),
 	]
 	return [
@@ -61,9 +62,11 @@ def find_contractors(
 	sort_order: str = "asc",
 ) -> dict:
 	"""One page of the contractors, ranked for the visit the filters describe: those who serve its area first (its
-	`postal_code` and `territory`), then those certified for its model (`item_code`), then by the estimate of a visit of
-	`hours`. `labor_pricing`, `area_only` and `certified_only` narrow the list, and so does the text under the column
-	headings (`columns`, by column). `sort_by` is a column of `explorer.SORT_COLUMNS`, else the call is refused.
+	`postal_code` and `territory`), then those with every must-have skill it needs, then those with more of its
+	nice-to-have skills, then by the estimate of a visit of `hours`. The skills are those of its model (`item_code`), the
+	`skill` picked, and, for Book visit, the Required Skills of the visit (`task`). `labor_pricing`, `area_only` and
+	`skilled_only` narrow the list, and so does the text under the column headings (`columns`, by column). `sort_by` is a
+	column of `explorer.SORT_COLUMNS`, else the call is refused.
 
 	Returns `rows`, `total`, `next_start` (None on the last page), `max_page_length`, the `hours` the estimates count, and the
 	contractor `group` (blank when Support Settings names none, and then there are no rows).
@@ -74,7 +77,8 @@ def find_contractors(
 
 @frappe.whitelist()
 def picker_filters(task: str) -> dict:
-	"""The filters Book visit opens the explorer with: the visit's postal code (of its Service Address), territory and model."""
+	"""The filters Book visit opens the explorer with: the visit's postal code (of its Service Address), territory and model,
+	and the visit itself, whose Required Skills the ranking reads."""
 	visit = frappe.get_doc(TASK, task)
 	visit.check_permission("read")
 	address = visit.get("service_address")
@@ -82,6 +86,7 @@ def picker_filters(task: str) -> dict:
 		"postal_code": (frappe.db.get_value("Address", address, "pincode") if address else "") or "",
 		"territory": visit.get("territory") or "",
 		"item_code": visit.get("item_code") or "",
+		"task": visit.name,
 		"hours": settings.estimate_hours(),
 	}
 

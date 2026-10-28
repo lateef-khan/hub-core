@@ -1,31 +1,30 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-10-27 09:00:00.000000",
+ "creation": "2026-10-28 09:00:00.000000",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
-  "item_code"
+  "skill"
  ],
  "fields": [
   {
-   "description": "An Item, or an Item template: a template covers each of its variants.",
-   "fieldname": "item_code",
+   "fieldname": "skill",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "Model",
-   "options": "Item",
+   "label": "Skill",
+   "options": "Service Skill",
    "reqd": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-10-27 09:00:00.000000",
+ "modified": "2026-10-28 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
- "name": "Contractor Model",
+ "name": "Contractor Skill",
  "owner": "Administrator",
  "permissions": [],
  "row_format": "Dynamic",

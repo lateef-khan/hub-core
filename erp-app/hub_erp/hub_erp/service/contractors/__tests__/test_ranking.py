@@ -34,21 +34,20 @@ def test_a_territory_serves_the_territories_under_it_and_the_nearest_is_named():
 	assert module.territory_match(["Texas"], []) == ""
 
 
-def test_a_contractor_certified_for_a_template_is_certified_for_its_variants():
-	assert module.is_certified(["T85"], "T85")
-	assert module.is_certified(["T85"], "T85-BLK", "T85")
-	assert not module.is_certified(["T85"], "E35")
-	assert not module.is_certified(["T85"], "", "T85")
-
-
-# The ranked list of the design's mock (the rep's journey report, section 14.4): a visit at 78704 for a T85.
-def test_those_who_serve_the_area_come_first_then_the_certified_then_the_cheaper():
+# The ranked list of the design's mock (the rep's journey report, section 14.4): a visit at 78704 for a T85, whose model
+# skill FixRight and No Price Yet have.
+def test_those_who_serve_the_area_come_first_then_those_with_the_skills_then_the_cheaper():
 	rows = [
-		{"supplier_name": "Hill Country Service", "serves_area": "", "certified": 0, "estimate": 165.0},
-		{"supplier_name": "Bay Gym Techs", "serves_area": "787", "certified": 0, "estimate": 150.0},
-		{"supplier_name": "FixRight Fitness Repair", "serves_area": "787", "certified": 1, "estimate": 191.5},
-		{"supplier_name": "No Price Yet", "serves_area": "787", "certified": 1, "estimate": None},
-		{"supplier_name": "Cheap Faraway", "serves_area": "", "certified": 0, "estimate": 20.0},
+		{"supplier_name": "Hill Country Service", "serves_area": "", "has_skills": 0, "estimate": 165.0},
+		{"supplier_name": "Bay Gym Techs", "serves_area": "787", "has_skills": 0, "estimate": 150.0},
+		{
+			"supplier_name": "FixRight Fitness Repair",
+			"serves_area": "787",
+			"has_skills": 1,
+			"estimate": 191.5,
+		},
+		{"supplier_name": "No Price Yet", "serves_area": "787", "has_skills": 1, "estimate": None},
+		{"supplier_name": "Cheap Faraway", "serves_area": "", "has_skills": 0, "estimate": 20.0},
 	]
 	assert [row["supplier_name"] for row in sorted(rows, key=module.rank_key)] == [
 		"FixRight Fitness Repair",
@@ -57,3 +56,12 @@ def test_those_who_serve_the_area_come_first_then_the_certified_then_the_cheaper
 		"Cheap Faraway",
 		"Hill Country Service",
 	]
+
+
+def test_more_nice_to_have_skills_rank_higher_than_a_lower_estimate():
+	rows = [
+		{"supplier_name": "A", "serves_area": "787", "has_skills": 1, "nice_count": 0, "estimate": 100.0},
+		{"supplier_name": "B", "serves_area": "787", "has_skills": 1, "nice_count": 2, "estimate": 300.0},
+		{"supplier_name": "C", "serves_area": "787", "has_skills": 1, "nice_count": 1, "estimate": 200.0},
+	]
+	assert [row["supplier_name"] for row in sorted(rows, key=module.rank_key)] == ["B", "C", "A"]

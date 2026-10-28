@@ -173,7 +173,10 @@ doc_events = {
 	"Task": {
 		"before_insert": "hub_erp.service.visits.claim_on_insert",
 		"after_insert": "hub_erp.service.agent_access.workflows.start_accepted",
-		"validate": "hub_erp.service.visits.require_completion_status",
+		"validate": [
+			"hub_erp.service.visits.require_completion_status",
+			"hub_erp.service.contractors.visit_skills.add_model_skills",
+		],
 		"on_update": "hub_erp.service.visits.on_task_update",
 	},
 	"Timesheet": {"before_validate": "hub_erp.service.visits.default_billable"},
@@ -311,10 +314,11 @@ after_migrate = [
 # made by the `after_install` and `after_migrate` hooks above.
 
 # Contractors (service/contractors/): a contractor is a Supplier in the contractor group of Support Settings, with the area it
-# serves, the models it is certified for and its labor pricing (`public/js/supplier.js` shows that section). The Contractor
-# Explorer page lists them ranked for a visit, and "Book visit" on a visit (`public/js/task.js`) opens it in a dialog; the pick
-# fills the visit's Contractor. The fields, the group and the two price Items are made by the `after_install` and
-# `after_migrate` hooks above.
+# serves, its skills (Service Skill; a model it is certified for is one) and its labor pricing (`public/js/supplier.js` shows
+# that section). A visit needs skills (its Required Skills); the Task `validate` hook above adds its model's skills. The
+# Contractor Explorer page lists the contractors ranked for a visit, and "Book visit" on a visit (`public/js/task.js`) opens
+# it in a dialog; the pick fills the visit's Contractor. The fields, the group and the two price Items are made by the
+# `after_install` and `after_migrate` hooks above.
 
 # The Case path bar (service/case_path.py, `public/js/case_path.js`) shows on the Issue, Warranty Claim, Sales Order, Delivery Note and
 # visit Task forms where the record stands in its case, Case, Claim, Order, Shipped and Visit, with a link to each record. Each of

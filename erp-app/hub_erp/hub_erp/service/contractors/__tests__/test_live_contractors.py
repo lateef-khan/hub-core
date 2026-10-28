@@ -33,6 +33,7 @@ CITY = "CT City"
 MODEL = "CT-MODEL"
 VARIANT = "CT-MODEL-BLK"
 OTHER_MODEL = "CT-OTHER"
+MODEL_SKILL = "CT Model certified"
 CERTIFIED = "CT Certified Repair"
 NEARBY = "CT Nearby Techs"
 FARAWAY = "CT Faraway Service"
@@ -67,7 +68,7 @@ def make_user(email, roles):
 		user.insert(ignore_permissions=True)
 
 
-def make_contractor(name, group, prefixes="", territories=(), models=(), pricing="", fee=None, rate=None):
+def make_contractor(name, group, prefixes="", territories=(), skills=(), pricing="", fee=None, rate=None):
 	ensure(
 		"Supplier",
 		name,
@@ -76,7 +77,7 @@ def make_contractor(name, group, prefixes="", territories=(), models=(), pricing
 			"supplier_group": group,
 			"postal_code_prefixes": prefixes,
 			"contractor_territories": [{"territory": territory} for territory in territories],
-			"certified_models": [{"item_code": model} for model in models],
+			"contractor_skills": [{"skill": skill} for skill in skills],
 			"labor_pricing": pricing,
 			"job_email": f"jobs@{name.lower().replace(' ', '-')}.example.com",
 			"default_price_list": PRICE_LIST,
@@ -127,11 +128,12 @@ class TestContractorsLive(IntegrationTestCase):
 			{"item_code": VARIANT, "item_group": item_group, "stock_uom": "Nos", "description": VARIANT},
 		)
 		frappe.db.set_value("Item", VARIANT, "variant_of", MODEL)
+		ensure("Service Skill", MODEL_SKILL, {"skill_name": MODEL_SKILL, "item_code": MODEL})
 		# The design's example: the certified contractor charges a visit fee and hours, the nearby one a flat fee, the
 		# faraway one only hours, and is cheaper for a short visit.
-		make_contractor(CERTIFIED, group, "787", (), (MODEL,), "Visit fee + per hour", 49, 95)
+		make_contractor(CERTIFIED, group, "787", (), (MODEL_SKILL,), "Visit fee + per hour", 49, 95)
 		make_contractor(NEARBY, group, "", (STATE,), (), "Flat per visit", 150)
-		make_contractor(FARAWAY, group, "786", (), (MODEL,), "Per hour", None, 20)
+		make_contractor(FARAWAY, group, "786", (), (MODEL_SKILL,), "Per hour", None, 20)
 		ensure(
 			"Supplier",
 			NOT_A_CONTRACTOR,
@@ -176,11 +178,12 @@ class TestContractorsLive(IntegrationTestCase):
 		for doctype, fieldname in (
 			("Supplier", "postal_code_prefixes"),
 			("Supplier", "contractor_territories"),
-			("Supplier", "certified_models"),
+			("Supplier", "contractor_skills"),
 			("Supplier", "labor_pricing"),
 			("Supplier", "job_email"),
 			("Task", "contractor"),
 			("Task", "no_contractor_reason"),
+			("Task", "required_skills"),
 			("Support Settings", settings.GROUP),
 		):
 			self.assertTrue(frappe.get_meta(doctype).has_field(fieldname), f"{doctype}.{fieldname}")
@@ -190,7 +193,7 @@ class TestContractorsLive(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Item", "Labor hour", "is_stock_item"), 0)
 		self.assertEqual(apply_service(), [])
 
-	def test_the_list_is_ranked_by_area_then_certification_then_estimate(self):
+	def test_the_list_is_ranked_by_area_then_skills_then_estimate(self):
 		page = api.find_contractors(
 			{"postal_code": "78704", "territory": CITY, "item_code": VARIANT, "hours": 1.5}
 		)
@@ -199,11 +202,30 @@ class TestContractorsLive(IntegrationTestCase):
 		self.assertEqual(rows[CERTIFIED]["serves_area"], "787")
 		self.assertEqual(rows[NEARBY]["serves_area"], STATE)
 		self.assertEqual(rows[FARAWAY]["serves_area"], "")
-		self.assertEqual([rows[name]["certified"] for name in (CERTIFIED, NEARBY, FARAWAY)], [1, 0, 1])
+		self.assertEqual([rows[name]["has_skills"] for name in (CERTIFIED, NEARBY, FARAWAY)], [0, 0, 0])
+		self.assertEqual(
+			[rows[name]["nice_count"] for name in (CERTIFIED, NEARBY, FARAWAY)],
+			[1, 0, 1],
+			"a model skill is a nice-to-have until Support Settings says otherwise",
+		)
 		self.assertEqual(rows[CERTIFIED]["estimate"], 191.5)
 		self.assertEqual(rows[NEARBY]["estimate"], 150)
 		self.assertEqual(rows[FARAWAY]["estimate"], 30)
 		self.assertNotIn(NOT_A_CONTRACTOR, names(page))
+
+	def test_a_visit_of_a_variant_needs_its_templates_skill(self):
+		visit = self.visit()
+		self.assertEqual(
+			[(row.skill, row.importance) for row in visit.required_skills], [(MODEL_SKILL, "Nice to have")]
+		)
+
+	def test_a_must_have_skill_ranks_those_who_have_it_first(self):
+		page = api.find_contractors({"postal_code": "78704", "territory": CITY, "skill": MODEL_SKILL})
+		self.assertEqual(ours(page), [CERTIFIED, NEARBY, FARAWAY])
+		rows = {row["supplier"]: row for row in page["rows"]}
+		self.assertEqual(rows[NEARBY]["missing_skills"], MODEL_SKILL)
+		skilled = api.find_contractors({"skill": MODEL_SKILL, "skilled_only": 1})
+		self.assertEqual(sorted(ours(skilled)), sorted([CERTIFIED, FARAWAY]))
 
 	def test_the_filters_narrow_the_list(self):
 		area = api.find_contractors({"postal_code": "78704", "territory": CITY, "area_only": 1})

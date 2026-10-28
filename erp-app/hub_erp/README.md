@@ -47,7 +47,7 @@ copies it from a files-only image at build time.
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, eight shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
-| `service/contractors/`, `hub_erp/page/contractor_explorer/` | Outside repair companies: a contractor is a Supplier in the contractor group, with the area it serves, the models it is certified for and its labor pricing; the Desk page "Contractor Explorer" lists them ranked for a visit, and "Book visit" on a visit opens it in a dialog to pick one (see "Service: contractors") |
+| `service/contractors/`, `hub_erp/page/contractor_explorer/` | Outside repair companies: a contractor is a Supplier in the contractor group, with the area it serves, its skills (the DocType `Service Skill`; a model it is certified for is one kind) and its labor pricing; a visit needs skills, must-have or nice-to-have; the Desk page "Contractor Explorer" lists the contractors ranked for a visit, and "Book visit" on a visit opens it in a dialog to pick one (see "Service: contractors") |
 | `service/registration.py`, `service/send_items.py`, `public/js/register_serial.js`, `serial_picker.js` | The pickers inside the case's forms: "Pick a serial" and "Register a serial" on the Issue, and "Send items" on the Issue and "Pick items" on the Warranty Claim, which open the Item Explorer in a dialog (see "Service: the pickers of the case") |
 | `public/js/explorer_grid/` | The parts every explorer grid shares (the Item Explorer, the Contractor Explorer): paging, the filter boxes under the headings, the sort, the picks and the Picked tray, and the grid's look (`grid.css`) |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
@@ -1808,7 +1808,7 @@ Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the 
 | Quality | top, after Quality's own row | Service Desk (the Workspace) |
 | Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, My visits, Contractor Explorer |
 | Quality | Reports | Installed Base, Service History |
-| Quality | Setup | RMA Type, Resolution Type |
+| Quality | Setup | RMA Type, Resolution Type, Service Skill |
 | Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Finished Good Filter, File Document Type |
 
 Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it
@@ -2484,15 +2484,17 @@ List and purchase invoices.
 | --- | --- | --- |
 | Supplier, section "Contractor", after `image` (shown only for a Supplier of the contractor group, `public/js/supplier.js`) | `postal_code_prefixes` (Small Text) | The area it serves: a visit whose postal code starts with one of these, separated by commas or spaces, is in it. Spaces and case do not count |
 | | `contractor_territories` (Table MultiSelect of ERPNext's Territory Item) | The area too: a visit in one of these territories, or in one under it |
-| | `certified_models` (Table MultiSelect of `Contractor Model`, a Link Item) | The models it is certified to repair. A template covers its variants |
+| | `contractor_skills` (Table MultiSelect of `Contractor Skill`, a Link Service Skill) | What it can do, such as the models it is certified to repair |
 | | `labor_pricing` (Per hour, Flat per visit, Visit fee + per hour) | How it charges. The company picks it for each contractor |
 | | `job_email` (Data, Email) | Where Book visit sends a visit |
 | Task (the visit), after `territory` | `contractor` (Link Supplier) | The contractor that takes the visit. Filled by Book visit; the field offers only the contractor group |
 | | `no_contractor_reason` (Small Text) | Why no contractor takes it. Shown while there is no contractor |
+| | `required_skills` (Table of `Required Skill`: a Service Skill and Must have or Nice to have) | The skills a contractor needs for the visit. Its model's skills are added (see "Skills") |
 | Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
 | | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |
 | | `contractor_estimate_hours` (Float, default 1) | The hours of a visit an estimate counts. The person who books can change it |
 | | `contractor_job_email_template` (Link Email Template) | What Book visit sends to the contractor, with the visit's fields. Empty: no email |
+| | `contractor_model_skill_importance` (Must have, Nice to have; default Nice to have) | How much a visit needs its model's skills |
 
 **The starting setup** (`service/contractors/seeds.py`): the Supplier Group **Contractors** and the non-stock Items **Visit fee**
 (Nos) and **Labor hour** (Hour, in the Item Group Services), named in the three settings. Each is made once, the first time its
@@ -2512,19 +2514,29 @@ one visit (`pricing.estimate`):
 
 A pricing that is not set, or an amount it needs that has no price, gives no estimate.
 
+**Skills.** A skill (the DocType `Service Skill`, module Hub ERP) is the company's: a model a contractor is certified to repair
+is one kind, a trade or a language is another. A skill with a **Model** (Link Item) is a model skill: a visit of that Item, or of a
+variant of that template, needs it. A contractor has skills (Supplier `contractor_skills`). A visit needs skills, each a **Must
+have** or a **Nice to have** (Task `required_skills`). A new visit, or one whose model changes, gets its model's skills, with the
+importance of Support Settings (`visit_skills.add_model_skills`, Task `validate`); a skill a person took out stays out until the
+model changes again. A contractor lacks the must-haves it does not have, and has the nice-to-haves it has (`skills.fit`).
+
 **The Contractor Explorer** (`/app/contractor-explorer`, roles Purchase Manager and User, Projects Manager and User, Support
 Team and System Manager; in the Quality sidebar, see "Where the screens are"). Desk's page head holds the filters: Postal Code,
-Territory, Model, Labor Pricing, Hours, and "Only those who serve the area". Under them is the same Vue grid as the Item
+Territory, Model (its skills count), Must Have Skill, Labor Pricing, Hours, and "Only those who serve the area". Under them is the same Vue grid as the Item
 Explorer (`public/js/contractor_explorer.bundle.js`, `public/js/contractor_explorer/`, and the shared `public/js/explorer_grid/`):
 filter boxes under the text headings, a sort on Contractor, Visit Fee, Per Hour and Estimate, and rows loaded as the user
-scrolls. The rows are ranked (`ranking.rank_key`): those who serve the area first, then those certified for the model, then
-by the estimate (none last), then by name. A contractor serves the area when the postal code starts with one of its prefixes
+scrolls. The rows are ranked (`ranking.rank_key`): those who serve the area first, then those with every must-have skill, then
+those with more of the nice-to-have skills, then by the estimate (none last), then by name. The skills counted are the model's,
+the Must Have Skill, and in Book visit the visit's Required Skills; "Has the Skills" marks a contractor with every must-have,
+and "Lacks" names the must-haves it does not have. A contractor serves the area when the postal code starts with one of its prefixes
 (the longest is shown, "serves 787"), or the territory is one of its territories or under one (the nearest is shown). A link
 fills the filters: `/app/contractor-explorer?postal_code=78704&item_code=<model>`.
 
 **Book visit.** A visit (a Task of a Warranty Claim or a Maintenance Schedule row) that is not Completed or Cancelled has a
 **Book visit** button (`public/js/task.js`). It saves the visit if needed, then opens the Contractor Explorer in a dialog, with
-the postal code of the visit's Service Address, its territory and its model as the filters (`api.picker_filters`). Each row has
+the postal code of the visit's Service Address, its territory and its model as the filters, and the visit itself, whose Required
+Skills the ranking reads (`api.picker_filters`). Each row has
 a round button; the pick shows in the Picked tray with its pricing and estimate. **Book visit** writes the contractor on the
 visit and, when the contractor has an Email for Job Requests and Support Settings names a template, emails it the visit; the
 email is kept on the visit's timeline. A site with no outgoing Email Account still books the visit, and an orange note says the job was not emailed. **No contractor can take it** asks why and writes the reason instead, clearing the

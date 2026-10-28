@@ -1,9 +1,10 @@
 # License: MIT
-"""Who serves the visit's area, who is certified for its model, and the order the contractors are listed in.
+"""Who serves the visit's area, and the order the contractors are listed in.
 
 A contractor serves the area when the visit's postal code starts with one of its postal code prefixes, or the visit's
-territory is one of its territories or under one. The list is ranked: those who serve the area first, then those certified
-for the model, then by the estimate (none last), then by name.
+territory is one of its territories or under one. The list is ranked: those who serve the area first, then those with
+every must-have skill of the visit, then those with more of its nice-to-have skills (`skills.py`), then by the estimate
+(none last), then by name.
 
 No Frappe here, so the rules can be tested without a site.
 """
@@ -37,16 +38,12 @@ def territory_match(territories: list[str], area: list[str]) -> str:
 	return next((territory for territory in area if territory in territories), "")
 
 
-def is_certified(models: list[str], item_code: str | None, template: str | None = None) -> bool:
-	"""Whether the contractor is certified for the model: the Item itself, or the template it is a variant of."""
-	return bool(item_code) and (item_code in models or (bool(template) and template in models))
-
-
 def rank_key(row: dict) -> tuple:
 	estimate = row.get("estimate")
 	return (
 		not row.get("serves_area"),
-		not row.get("certified"),
+		not row.get("has_skills"),
+		-(row.get("nice_count") or 0),
 		estimate is None,
 		estimate or 0,
 		(row.get("supplier_name") or row.get("supplier") or "").lower(),

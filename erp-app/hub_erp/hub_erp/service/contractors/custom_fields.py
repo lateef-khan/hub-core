@@ -2,10 +2,11 @@
 """The custom fields of the contractors, made on every install and migrate with the other service fields.
 
 - Supplier, section "Contractor" (the form shows it only for a Supplier of the contractor group, `public/js/supplier.js`):
-  `postal_code_prefixes` and `contractor_territories` (the area it serves), `certified_models` (Contractor Model rows),
+  `postal_code_prefixes` and `contractor_territories` (the area it serves), `contractor_skills` (Contractor Skill rows),
   `labor_pricing` (`pricing.py`) and `job_email` (where a booked visit is sent).
 - Task (the visit): `contractor`, the Supplier that takes it, and `no_contractor_reason`, why none does. Book visit fills
-  them (`api.book_visit`).
+  them (`api.book_visit`). `required_skills` (Required Skill rows), the skills it needs; its model's skills are added
+  (`visit_skills.py`).
 - Support Settings, section "Contractors" (`settings.py`).
 """
 
@@ -14,6 +15,7 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from hub_erp.purchasing.custom_fields import after
 from hub_erp.service.contractors import settings
 from hub_erp.service.contractors.pricing import LABOR_PRICINGS
+from hub_erp.service.contractors.skills import IMPORTANCES
 
 SUPPLIER = "Supplier"
 TASK = "Task"
@@ -54,11 +56,11 @@ def supplier_fields() -> list[dict]:
 			"description": "A visit in one of these territories, or in a territory under one, is in the area too.",
 		},
 		{
-			"fieldname": "certified_models",
+			"fieldname": "contractor_skills",
 			"fieldtype": "Table MultiSelect",
-			"options": "Contractor Model",
-			"label": "Certified Models",
-			"description": "The models this contractor is certified to repair. A template covers its variants.",
+			"options": "Contractor Skill",
+			"label": "Skills",
+			"description": "What this contractor can do, such as the models it is certified to repair.",
 		},
 		{"fieldname": "column_break_contractor", "fieldtype": "Column Break"},
 		{
@@ -95,6 +97,14 @@ def task_fields() -> list[dict]:
 			"label": "No Contractor Reason",
 			"depends_on": "eval:!doc.contractor",
 			"description": "Why no contractor takes this visit. Book visit asks for it.",
+		},
+		{
+			"fieldname": "required_skills",
+			"fieldtype": "Table",
+			"options": "Required Skill",
+			"label": "Required Skills",
+			"description": "The skills a contractor needs for this visit. The skills of its model are added when the model "
+			"is set.",
 		},
 	]
 
@@ -140,5 +150,13 @@ def support_settings_fields() -> list[dict]:
 			"label": "Contractor Job Email Template",
 			"description": "What Book visit sends to the contractor's Email for Job Requests, with the visit's fields. "
 			"Empty: no email is sent.",
+		},
+		{
+			"fieldname": settings.MODEL_SKILL_IMPORTANCE,
+			"fieldtype": "Select",
+			"options": "\n".join(IMPORTANCES),
+			"label": "A Visit Needs Its Model's Skills As",
+			"default": settings.DEFAULT_MODEL_SKILL_IMPORTANCE,
+			"description": "The skills of a visit's model are added to its Required Skills with this importance.",
 		},
 	]

@@ -1,7 +1,7 @@
 // License: MIT
 // The Contractor Explorer page: Desk's own page head and filter controls, and under them the Vue grid
 // (public/js/contractor_explorer.bundle.js). It lists the contractors ranked for a visit: those who serve its area
-// (postal code, territory) first, then those certified for its model, then by the estimate of a visit. Book visit on a
+// (postal code, territory) first, then those with the skills it needs, then by the estimate of a visit. Book visit on a
 // visit opens the same grid in a dialog to pick one.
 
 const API = "hub_erp.service.contractors.api";

@@ -92,7 +92,11 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			"DocType",
 			"Quality Feedback Template",
 			True,
-			(Row("DocType", "RMA Type", "RMA Type"), Row("DocType", "Resolution Type", "Resolution Type")),
+			(
+				Row("DocType", "RMA Type", "RMA Type"),
+				Row("DocType", "Resolution Type", "Resolution Type"),
+				Row("DocType", "Service Skill", "Service Skill"),
+			),
 		),
 	),
 	SETUP: (

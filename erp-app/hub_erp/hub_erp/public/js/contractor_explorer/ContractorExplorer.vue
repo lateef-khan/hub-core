@@ -90,8 +90,8 @@
 									<span v-else-if="cell.column.id === 'serves_area'" v-show="cell.getValue()" class="indicator-pill green ce-pill">
 										{{ __("serves {0}", [cell.getValue()]) }}
 									</span>
-									<span v-else-if="cell.column.id === 'certified'" v-show="cell.getValue()" class="indicator-pill green ce-pill">
-										{{ __("certified") }}
+									<span v-else-if="cell.column.id === 'has_skills'" v-show="cell.getValue()" class="indicator-pill green ce-pill">
+										{{ __("has the skills") }}
 									</span>
 									<b v-else-if="cell.column.id === 'estimate'">{{ money(cell.getValue(), entries[item.index].row) }}</b>
 									<span v-else-if="cell.column.columnDef.meta.fieldtype === 'Currency'">

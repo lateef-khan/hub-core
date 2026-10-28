@@ -1,5 +1,5 @@
 # License: MIT
-"""The rows of the Contractor Explorer: every contractor with its area, models and pricing, marked for the visit the
+"""The rows of the Contractor Explorer: every contractor with its area, skills and pricing, marked for the visit the
 filters describe, ranked (`ranking.py`), narrowed and cut into pages.
 
 A site has tens or hundreds of contractors, not thousands, so they are all read and ranked here, and a page is a slice
@@ -9,7 +9,7 @@ of the ranked list.
 import frappe
 from frappe.utils import cint, flt, fmt_money, getdate, today
 
-from hub_erp.service.contractors import pricing, ranking, settings
+from hub_erp.service.contractors import pricing, ranking, settings, skills, visit_skills
 
 SUPPLIER = "Supplier"
 SUPPLIER_GROUP = "Supplier Group"
@@ -23,7 +23,8 @@ TEXT_COLUMNS = (
 	"supplier_name",
 	"postal_code_prefixes",
 	"territories",
-	"models",
+	"skills",
+	"missing_skills",
 	"labor_pricing",
 	"job_email",
 )
@@ -31,17 +32,20 @@ SORT_COLUMNS = ("supplier_name", "visit_fee", "hourly_rate", "estimate")
 
 
 def parse_filters(filters: str | dict | None) -> dict:
-	"""The filters of a call: the page's controls and `columns`, the text under the column headings."""
+	"""The filters of a call: the page's controls and `columns`, the text under the column headings. `task` is the visit
+	Book visit picks for: its Required Skills count too."""
 	chosen = frappe.parse_json(filters) if isinstance(filters, str) else dict(filters or {})
 	hours = flt(chosen.get("hours"))
 	return {
 		"postal_code": (chosen.get("postal_code") or "").strip(),
 		"territory": chosen.get("territory") or "",
 		"item_code": chosen.get("item_code") or "",
+		"skill": chosen.get("skill") or "",
+		"task": chosen.get("task") or "",
 		"labor_pricing": chosen.get("labor_pricing") or "",
 		"hours": hours if hours > 0 else settings.estimate_hours(),
 		"area_only": cint(chosen.get("area_only")),
-		"certified_only": cint(chosen.get("certified_only")),
+		"skilled_only": cint(chosen.get("skilled_only")),
 		"columns": {
 			key: str(text) for key, text in (chosen.get("columns") or {}).items() if str(text).strip()
 		},
@@ -79,7 +83,7 @@ def sort_rows(rows: list[dict], sort_by: str, sort_order: str) -> list[dict]:
 def passes(row: dict, filters: dict) -> bool:
 	if filters["area_only"] and not row["serves_area"]:
 		return False
-	if filters["certified_only"] and not row["certified"]:
+	if filters["skilled_only"] and row["missing_skills"]:
 		return False
 	if filters["labor_pricing"] and row["labor_pricing"] != filters["labor_pricing"]:
 		return False
@@ -90,7 +94,7 @@ def passes(row: dict, filters: dict) -> bool:
 
 
 def contractor_rows(filters: dict) -> list[dict]:
-	"""Every enabled contractor, marked for the area and the model of the filters, ranked."""
+	"""Every enabled contractor, marked for the area and the skills of the filters, ranked."""
 	group = settings.contractor_group()
 	if not group:
 		return []
@@ -110,11 +114,10 @@ def contractor_rows(filters: dict) -> list[dict]:
 		return []
 	names = [supplier.name for supplier in suppliers]
 	territories = _child_values("Territory Item", "contractor_territories", "territory", names)
-	models = _child_values("Contractor Model", "certified_models", "item_code", names)
+	owned = _child_values("Contractor Skill", "contractor_skills", "skill", names)
 	area = territory_chain(filters["territory"])
-	template = (
-		frappe.db.get_value("Item", filters["item_code"], "variant_of") if filters["item_code"] else None
-	)
+	required = required_skills(filters)
+	needs_must = any(importance != skills.NICE for _, importance in required)
 	prices = read_prices(suppliers)
 	rows = []
 	for supplier in suppliers:
@@ -122,24 +125,35 @@ def contractor_rows(filters: dict) -> list[dict]:
 			ranking.prefixes_of(supplier.postal_code_prefixes), filters["postal_code"]
 		)
 		served_in = ranking.territory_match(territories.get(supplier.name, []), area)
+		fit = skills.fit(owned.get(supplier.name, []), required)
 		row = {
 			"key": supplier.name,
 			"supplier": supplier.name,
 			"supplier_name": supplier.supplier_name or supplier.name,
 			"serves_area": served_by_code or served_in,
-			"certified": int(
-				ranking.is_certified(models.get(supplier.name, []), filters["item_code"], template)
-			),
+			"has_skills": int(needs_must and fit.has_must),
+			"missing_skills": ", ".join(fit.missing),
+			"nice_count": len(fit.nice),
 			"labor_pricing": supplier.labor_pricing or "",
 			"postal_code_prefixes": ", ".join(ranking.prefixes_of(supplier.postal_code_prefixes)),
 			"territories": ", ".join(territories.get(supplier.name, [])),
-			"models": ", ".join(models.get(supplier.name, [])),
+			"skills": ", ".join(owned.get(supplier.name, [])),
 			"job_email": supplier.job_email or "",
 			**priced(supplier, prices.get(supplier.name, {}), filters["hours"]),
 		}
 		rows.append(row)
 	rows.sort(key=ranking.rank_key)
 	return rows
+
+
+def required_skills(filters: dict) -> list[tuple[str, str]]:
+	"""The skills the visit of the filters needs: the visit's own rows, its model's skills, and the one skill picked as a
+	must-have."""
+	required = visit_skills.required_of(filters["task"]) if filters["task"] else []
+	required = skills.merge(
+		required, visit_skills.model_skills_of(filters["item_code"]), settings.model_skill_importance()
+	)
+	return skills.merge(required, [filters["skill"]], skills.MUST)
 
 
 def priced(supplier, found: dict, hours: float) -> dict:
