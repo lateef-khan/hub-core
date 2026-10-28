@@ -1322,7 +1322,7 @@ run changes nothing a user set.
 | --- | --- | --- |
 | `stock_warehouse` | empty | The warehouse, with the ones under it, that stock is counted in. The usage job and the ordering job need it (see "Usage", "Ordering") |
 | `usage_days` (label "Usage Window (Days)") | 180 | The rolling window: the last this-many days, today included, of outflow behind an item's daily usage. Above 0 |
-| `reorder_mode` (label "Reorder Mode") | ERPNext default | Who sets the Item Reorder level and quantity: "ERPNext default" (the user types them; the usage job writes no row) or "From usage" (the usage job writes them). See "Usage" |
+| `reorder_mode` (label "Reorder Mode") | Typed by hand | Who sets the Item Reorder level and quantity: "Typed by hand" (the user types them; the usage job writes no row) or "From usage" (the usage job writes them). See "Usage" |
 | `cover_days` (label "Order Cover (Days)") | 30 | Days of usage an order covers. Above 0. Used in the "From usage" reorder mode |
 | `safety_days` (label "Safety Days") | 0 | Days of usage kept as a buffer, added to the lead time days in the reorder level. Not below 0. Used in the "From usage" reorder mode |
 | `usage_stock_entry_types` | one row, "Material Issue" | The Stock Entry Types that count as usage (child DocType `Usage Stock Entry Type`) |
@@ -1426,10 +1426,10 @@ Reorder level and quantity. The usage numbers above are worked out in both modes
 
 | Mode | The usage job | The Item Reorder rows |
 | --- | --- | --- |
-| ERPNext default (the default: a new site changes nothing) | writes `daily_usage` only; it does not read, write, move or delete any Item Reorder row | typed by hand in the Item's Auto re-order table, as in plain ERPNext; ERPNext's own reorder and the ordering job read them |
+| Typed by hand (the default: a new site changes nothing) | writes `daily_usage` only; it does not read, write, move or delete any Item Reorder row | typed by hand in the Item's Auto re-order table, as in plain ERPNext; ERPNext's own reorder and the ordering job read them |
 | From usage | writes `daily_usage` and the Item Reorder row as above | the level and quantity above |
 
-Switching the mode deletes nothing. When the mode becomes "ERPNext default", a row the job wrote earlier stays
+Switching the mode deletes nothing. When the mode becomes "Typed by hand", a row the job wrote earlier stays
 in the Item's table as an ordinary Item Reorder row, with the numbers of its last run, which no later run
 changes. The user edits or deletes it like a row of their own, and ERPNext's reorder and the ordering job
 read it as it is. A row of 0 and 0 does nothing. When the mode becomes "From usage" again, the job takes the

@@ -45,7 +45,7 @@ def test_a_fresh_site_gets_every_default(site):
 	]
 	assert written(site) == {
 		"usage_days": 180,
-		"reorder_mode": "ERPNext default",
+		"reorder_mode": "Typed by hand",
 		"cover_days": 30,
 		"safety_days": 0,
 		"add_lead_time_demand": 1,
@@ -122,7 +122,7 @@ def test_buying_settings_without_the_purchasing_fields_yet_saves(site):
 	[
 		("From usage", True, True),
 		("From usage", False, False),
-		("ERPNext default", True, False),
+		("Typed by hand", True, False),
 	],
 )
 def test_switching_to_from_usage_warns_about_the_rows_the_job_then_owns(site, mode, changed, warned):

@@ -6,7 +6,7 @@ warehouse's company, is an enabled supplier of the group. A retiring part (Allow
 past its End of Life are left out: ERPNext refuses to put either on a Purchase Order, which would roll back the
 whole group's drafts (see `retiring/rule.py`). Each part's order point and quantity are the
 numbers in the Item's own Item Reorder row: the row with request type Purchase and a warehouse inside the stock
-warehouse, the lowest `idx` first. The numbers are the user's own (reorder mode "ERPNext default") or the ones the
+warehouse, the lowest `idx` first. The numbers are the user's own (reorder mode "Typed by hand") or the ones the
 usage job keeps (`usage/reorder.py`, mode "From usage"); this module reads the row and does not care which. A part without such a row
 has no shelf to order for, and is left out.
 
