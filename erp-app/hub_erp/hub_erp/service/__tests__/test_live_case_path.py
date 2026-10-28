@@ -1,7 +1,8 @@
 # License: MIT
 """Checks of the Case path bar on a real ERPNext site: the path of a case read from each record in its chain (the Issue, the
 Warranty Claim, its Sales Order, the Delivery Note and the visit), the step that is next as the records change, a record in no
-case, the steps a user may not read, and "Book visit" on an Issue, which opens the visit of the case's claim.
+case, the steps a user may not read, and "Book visit" on an Issue, which opens the visit of the case's claim and makes that claim
+only when the visit is saved.
 
 They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
 Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
@@ -25,7 +26,7 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 from frappe.tests import IntegrationTestCase
 
-from hub_erp.service import billing, case_path, claims, visits
+from hub_erp.service import billing, case_path, claims, solve_remotely, visits
 from hub_erp.service.__tests__.test_live_billing import BELT, make_task, new_claim, part, price, receive
 from hub_erp.service.__tests__.test_live_claims import (
 	COMPANY,
@@ -201,13 +202,40 @@ class TestCasePathLive(IntegrationTestCase):
 		assert all(step["name"] is None for step in path["steps"] if step["state"] == "hidden")
 		assert path["next"] not in hidden
 
-	def test_book_visit_on_an_issue_makes_its_claim_once_and_opens_a_visit_of_it(self):
+	def test_book_visit_on_an_issue_with_no_claim_closed_without_saving_leaves_no_claim_and_solved_remotely_works(
+		self,
+	):
 		issue = make_issue(serial_no=UNIT).insert()
-		assert claims.open_claim_of(issue.name) is None
+		visit = visits.make_task_of_issue(issue.name)
+		assert visit.is_new() and (visit.issue, visit.customer, visit.serial_no) == (
+			issue.name,
+			CUSTOMER,
+			UNIT,
+		)
+		assert frappe.db.count("Warranty Claim", {"issue": issue.name}) == 0
+		assert case_path.case_path("Issue", issue.name) is None
+		assert solve_remotely.solve(issue.name, "Reset the console.")["status"] == "Closed"
+
+	def test_saving_the_visit_booked_on_an_issue_with_no_claim_makes_exactly_one_claim_linked_to_both(self):
+		issue = make_issue(serial_no=UNIT).insert()
 		first = visits.make_task_of_issue(issue.name)
-		claim = claims.open_claim_of(issue.name)
-		assert claim and first.warranty_claim == claim and first.is_new()
-		assert (first.issue, first.customer, first.serial_no) == (issue.name, CUSTOMER, UNIT)
 		second = visits.make_task_of_issue(issue.name)
+		first.insert()
+		claim = claims.open_claim_of(issue.name)
+		assert claim and first.warranty_claim == claim and not first.make_claim
+		assert frappe.db.get_value("Warranty Claim", claim, "issue") == issue.name
+		second.insert()
 		assert second.warranty_claim == claim
 		assert frappe.db.count("Warranty Claim", {"issue": issue.name}) == 1
+		assert visits.make_task_of_issue(issue.name).warranty_claim == claim
+
+	def test_items_on_a_quotation_only_are_ordered_from_that_quotation(self):
+		claim = new_claim([part(item_code=BELT, qty=1)])
+		quotation = billing.make_quotation(claim.name).insert()
+		step = case_path.case_path("Warranty Claim", claim.name)["steps"][1]
+		assert (step["state"], step["action"], step["doctype"], step["name"]) == (
+			"next",
+			"order_quotation",
+			"Quotation",
+			quotation.name,
+		)

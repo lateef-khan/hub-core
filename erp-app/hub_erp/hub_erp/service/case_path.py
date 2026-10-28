@@ -108,6 +108,7 @@ def _facts(claim) -> CaseFacts:
 		issue=claim.get("issue"),
 		items=sum(1 for part in rows if part.action == rule.ADD),
 		to_order=billing.to_order_count(claim),
+		quotation=billing.quotation_to_order(claim),
 		order=order,
 		order_submitted=bool(order) and frappe.db.get_value(SALES_ORDER, order, "docstatus") == 1,
 		shipment=shipment,

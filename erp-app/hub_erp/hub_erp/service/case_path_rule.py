@@ -7,7 +7,8 @@ The chain is Case, Claim, Order, Shipped, Visit.
 
 - Case and Claim are done: the bar is drawn from a claim. A claim that serves no Issue has no Case step.
 - Order and Shipped are there when the claim has items or an order. Order is done when a submitted Sales Order holds every item,
-  Shipped when every item has gone out.
+  Shipped when every item has gone out. An item that waits on a Quotation only is ordered from that Quotation, so the Order step
+  then names it.
 - Visit is optional until one is booked. A visit that is booked and not finished is work still to do.
 
 The first step that is not done, and is not optional, is `next`; the ones after it are `todo`. A closed claim has no next step.
@@ -21,6 +22,7 @@ from hub_erp.service.types.path_step import PathStep
 ISSUE = "Issue"
 WARRANTY_CLAIM = "Warranty Claim"
 SALES_ORDER = "Sales Order"
+QUOTATION = "Quotation"
 TASK = "Task"
 
 CASE = "case"
@@ -31,6 +33,7 @@ VISIT = "visit"
 
 MAKE_ORDER = "make_order"
 SUBMIT_ORDER = "submit_order"
+ORDER_QUOTATION = "order_quotation"
 SHIP = "ship"
 BOOK_VISIT = "book_visit"
 
@@ -51,9 +54,7 @@ def steps(facts: CaseFacts) -> list[PathStep]:
 		rows.append(_Row(CASE, ISSUE, facts.issue, True))
 	rows.append(_Row(CLAIM, WARRANTY_CLAIM, facts.claim, True))
 	if facts.items or facts.order:
-		ordered = bool(facts.order) and facts.order_submitted and not facts.to_order
-		action = SUBMIT_ORDER if facts.order and not facts.to_order else MAKE_ORDER
-		rows.append(_Row(ORDER, SALES_ORDER, facts.order, ordered, action=action))
+		rows.append(_order_row(facts))
 		doctype, name = facts.shipment or (None, None)
 		rows.append(_Row(SHIPPED, doctype, name, facts.shipped, action=SHIP))
 	visit = facts.visits[-1] if facts.visits else None
@@ -68,6 +69,17 @@ def steps(facts: CaseFacts) -> list[PathStep]:
 		)
 	)
 	return _with_states(rows, facts.closed, facts.hidden)
+
+
+def _order_row(facts: CaseFacts) -> _Row:
+	"""Items on no document get a Sales Order made, a draft order is submitted, and items on a Quotation only are ordered
+	from that Quotation."""
+	ordered = bool(facts.order) and facts.order_submitted and not facts.to_order and not facts.quotation
+	if facts.to_order or not (facts.order or facts.quotation):
+		return _Row(ORDER, SALES_ORDER, facts.order, ordered, action=MAKE_ORDER)
+	if (facts.order and not facts.order_submitted) or not facts.quotation:
+		return _Row(ORDER, SALES_ORDER, facts.order, ordered, action=SUBMIT_ORDER)
+	return _Row(ORDER, QUOTATION, facts.quotation, ordered, action=ORDER_QUOTATION)
 
 
 def _with_states(rows: list[_Row], closed: bool, hidden: frozenset[str]) -> list[PathStep]:

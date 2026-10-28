@@ -273,6 +273,17 @@ def to_order_count(claim) -> int:
 	return len(rule.to_order(claim.get("parts"), _held(claim)))
 
 
+def quotation_to_order(claim) -> str | None:
+	"""A live Quotation that holds an `Add` part row no Sales Order holds yet, if any. Its Sales Order is made from it."""
+	held = _held(claim)
+	quoted = {
+		held[row.name][1]
+		for row in claim.get("parts")
+		if row.action == rule.ADD and held.get(row.name, (None, None))[0] == QUOTATION
+	}
+	return max(quoted) if quoted else None
+
+
 def on_order_update(doc, method=None) -> None:
 	"""The `on_update` hook of Sales Order: a saved order of a claim tells the claim and its part rows."""
 	if doc.get("warranty_claim"):

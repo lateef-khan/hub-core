@@ -170,6 +170,7 @@ doc_events = {
 		"on_cancel": "hub_erp.service.installation.on_installation_note_cancel",
 	},
 	"Task": {
+		"before_insert": "hub_erp.service.visits.claim_on_insert",
 		"after_insert": "hub_erp.service.agent_access.workflows.start_accepted",
 		"validate": "hub_erp.service.visits.require_completion_status",
 		"on_update": "hub_erp.service.visits.on_task_update",

@@ -15,6 +15,7 @@ def site():
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module.billing, "to_order_count", return_value=0) as to_order_count,
 		mock.patch.object(module.billing, "parts_done", return_value=False) as parts_done,
+		mock.patch.object(module.billing, "quotation_to_order", return_value=None),
 	):
 		frappe.whitelist = lambda *args, **kwargs: lambda function: function
 		frappe.has_permission.return_value = True

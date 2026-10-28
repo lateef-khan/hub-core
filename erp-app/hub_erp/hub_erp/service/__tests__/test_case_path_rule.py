@@ -54,6 +54,23 @@ def test_a_draft_order_holding_every_item_is_to_be_submitted():
 	)
 
 
+def test_items_on_a_quotation_only_are_ordered_from_that_quotation():
+	facts = CaseFacts(claim="WC-1", items=1, quotation="QTN-1")
+	order = {step.key: step for step in module.steps(facts)}["order"]
+	assert (order.state, order.action, order.doctype, order.name) == (
+		"next",
+		"order_quotation",
+		"Quotation",
+		"QTN-1",
+	)
+
+
+def test_a_submitted_order_is_not_done_while_an_item_waits_on_a_quotation():
+	facts = CaseFacts(claim="WC-1", items=2, quotation="QTN-1", order="SO-1", order_submitted=True)
+	order = {step.key: step for step in module.steps(facts)}["order"]
+	assert (order.state, order.action, order.name) == ("next", "order_quotation", "QTN-1")
+
+
 def test_an_order_that_leaves_an_item_out_is_not_done():
 	facts = CaseFacts(claim="WC-1", items=2, to_order=1, order="SO-1", order_submitted=True)
 	assert states(facts)["order"] == "next"

@@ -2395,6 +2395,7 @@ ERPNext's own "Maintenance Visit" buttons stay. No ERPNext field is hidden or ch
 | --- | --- | --- |
 | Support Settings, section "Warranty and Service" | `field_service_project` (Link Project) | The Project a new visit goes under. Empty (the default): the visit has no Project |
 | Task, section "Service Visit", in the Details tab after `is_milestone` (ERPNext puts a tab break right after `description`, so a field placed there fell in Dependencies) | `warranty_claim` (Link Warranty Claim) | The order this visit serves |
+| | `make_claim` (Check, hidden) | Set on a visit opened by **Book visit** on an Issue with no claim: its first save makes the claim (`visits.claim_on_insert`) and clears it |
 | | `maintenance_schedule_detail` (Link, read-only) | The planned visit of a Maintenance Schedule this Task serves |
 | | `customer`, `service_address`, `territory` | Where the visit is. Fetched from the claim when empty, so a person can change them. `territory` is for an Assignment Rule that sends the visit to a technician |
 | | `serial_no`, `item_code` | The unit (fetched from the claim when empty) and its product (read-only) |
@@ -2405,7 +2406,7 @@ The visit's window is the Task's own `exp_start_date` and `exp_end_date`; its ti
 **Make a visit**
 
 - **Warranty Claim**: the button **Book visit** on a saved claim that is not Closed or Cancelled (`visits.make_task`; the server refuses a Cancelled claim). It opens a Task with
-  the claim's customer, address, unit, territory, Issue and complaint, under `field_service_project`. A claim that has no address or territory (the one made from an Issue has neither) gives the visit the customer's primary address and territory (`visits.customer_place`); a claim's own value wins. ERPNext's own **Maintenance Visit** button stays under Create, and the Issue's Create > Task is ERPNext's own. The Issue has a **Book visit** too: it opens the visit of the Issue's open claim, and saves that claim first when the Issue has none, since a visit serves a claim (`visits.make_task_of_issue`; see "Service: the case path"). A claim can have many visits.
+  the claim's customer, address, unit, territory, Issue and complaint, under `field_service_project`. A claim that has no address or territory (the one made from an Issue has neither) gives the visit the customer's primary address and territory (`visits.customer_place`); a claim's own value wins. ERPNext's own **Maintenance Visit** button stays under Create, and the Issue's Create > Task is ERPNext's own. The Issue has a **Book visit** too: it opens the visit of the Issue's open claim. When the Issue has none, the visit is made from the Issue and its claim is made only when the visit is saved, in the same save, since a visit serves a claim; a visit closed without saving leaves nothing (`visits.make_task_of_issue`, `visits.claim_on_insert`; see "Service: the case path"). A claim can have many visits.
   The claim's **Connections** list them. A part row's `task` can name only a visit of this claim.
 - **Maintenance Schedule**: Create > **Task** on a submitted schedule that still has a Pending row asks which row, then opens a
   planned visit for it (`visits.make_task_from_schedule`), dated on the row's scheduled date. A row has one open Task at a time,
@@ -2863,13 +2864,13 @@ step that is next on each form.
   | --- | --- | --- |
   | Case | The claim serves an Issue | Always: the bar is drawn from a claim |
   | Claim | Always | Always |
-  | Order | The claim has an `Add` item or an order | A submitted Sales Order holds every item. Next, with the action "Make Sales Order", while an item is on no order, and "Submit the order" for a draft |
+  | Order | The claim has an `Add` item or an order | A submitted Sales Order holds every item. Next, with the action "Make Sales Order", while an item is on no Quotation or order, "Submit the order" for a draft, and "Make Sales Order from the Quotation" (the step links the Quotation) while an item is on a Quotation only |
   | Shipped | With Order | Every item has gone out (the rule of "Service: parts and billing" that closes a claim of parts only). Its action is "Ship items" |
   | Visit | Always | A visit exists and every visit is Completed. With no visit it is **optional**, and shows "if needed"; a visit that is booked and not finished is work still to do |
 
   The first step that is not done and not optional is the next step, and the ones after it are to do. A Closed or Cancelled claim has no next step. An Issue's claim is its newest one that is not Cancelled.
 - **The next-step buttons**, in the top bar, not under Create, each only when it is a step the form can take:
-  - **Issue** (open, saved): **Book visit** (`visits.make_task_of_issue` opens a visit of the case's open claim, and saves that claim first when there is none) and **Solved remotely**, while the case has no claim.
+  - **Issue** (open, saved): **Book visit** (`visits.make_task_of_issue` opens a visit of the case's open claim; with none, the claim is made when the visit is saved, so a visit closed without saving leaves nothing) and **Solved remotely**, while the case has no claim.
   - **Warranty Claim** (not Closed or Cancelled): **Book visit** (`visits.make_task`) and **Make Sales Order** (while an item is on no order). **Make Quotation**, **Make Sales Invoice** and the stock buttons stay under Create.
   - **Sales Order** of a claim (submitted, not Closed or On Hold, with an item still to ship): **Ship items**, the Delivery Note that ERPNext's own Create > Delivery Note opens. That menu item stays.
   - **Visit Task**: **Book visit** is the contractor picker (see "Service: contractors").

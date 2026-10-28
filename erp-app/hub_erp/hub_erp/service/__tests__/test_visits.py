@@ -526,12 +526,50 @@ def test_a_visit_of_an_issue_is_the_visit_of_its_open_claim(site):
 	site.claims.make_warranty_claim.assert_not_called()
 
 
-def test_an_issue_with_no_open_claim_gets_its_claim_saved_first_since_a_visit_serves_a_claim(site):
+def test_an_issue_with_no_open_claim_opens_a_visit_that_saves_nothing_until_the_visit_is_saved(site):
+	site.claims.open_claim_of.return_value = None
+	unsaved = Record(
+		name=None,
+		new=True,
+		insert=mock.Mock(),
+		issue="ISS-1",
+		company="Acme",
+		complaint="Belt slips",
+		customer="Customer",
+		customer_address="Home",
+		territory="North",
+		serial_no="SN-1",
+		item_code="TREADMILL",
+	)
+	site.claims.make_warranty_claim.return_value = unsaved
+	site.new_doc.return_value = Record()
+	made = module.make_task_of_issue("ISS-1")
+	unsaved.insert.assert_not_called()
+	assert (made.issue, made.warranty_claim, made.make_claim) == ("ISS-1", None, 1)
+	assert (made.customer, made.serial_no, made.service_address) == ("Customer", "SN-1", "Home")
+
+
+def test_saving_a_visit_of_an_issue_with_no_claim_makes_its_claim_and_links_it(site):
 	site.claims.open_claim_of.return_value = None
 	made = Record(name="SER-WRN-2", insert=mock.Mock())
 	site.claims.make_warranty_claim.return_value = made
-	with mock.patch.object(module, "make_task", return_value="the visit") as make_task:
-		assert module.make_task_of_issue("ISS-1") == "the visit"
+	visit = Record(issue="ISS-1", warranty_claim=None, make_claim=1)
+	module.claim_on_insert(visit)
 	site.claims.make_warranty_claim.assert_called_once_with("ISS-1")
 	made.insert.assert_called_once_with()
-	make_task.assert_called_once_with("SER-WRN-2")
+	assert (visit.warranty_claim, visit.make_claim) == ("SER-WRN-2", 0)
+
+
+def test_saving_a_visit_of_an_issue_that_got_a_claim_meanwhile_takes_that_claim(site):
+	site.claims.open_claim_of.return_value = "SER-WRN-1"
+	visit = Record(issue="ISS-1", warranty_claim=None, make_claim=1)
+	module.claim_on_insert(visit)
+	site.claims.make_warranty_claim.assert_not_called()
+	assert visit.warranty_claim == "SER-WRN-1"
+
+
+def test_a_task_not_marked_to_make_a_claim_makes_none(site):
+	visit = Record(issue="ISS-1", warranty_claim=None, make_claim=0)
+	module.claim_on_insert(visit)
+	site.claims.make_warranty_claim.assert_not_called()
+	assert visit.warranty_claim is None

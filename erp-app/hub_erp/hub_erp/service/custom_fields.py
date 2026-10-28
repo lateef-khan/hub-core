@@ -19,7 +19,8 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
   filled from the Installation Note (`installation.py`); the installed base is a list of these units.
 - Support Settings `field_service_project`: the Project a new visit Task goes under (`visits.py`).
 - Task: the visit (`visits.py`). Where it is (`customer`, `service_address`, `territory`), the unit (`serial_no`,
-  `item_code`), what it serves (`warranty_claim`, `maintenance_schedule_detail`), and how it ended
+  `item_code`), what it serves (`warranty_claim`, `maintenance_schedule_detail`; `make_claim` marks a visit
+  of an Issue with no claim yet), and how it ended
   (`completion_status`, `work_done`, `signed_by`, `customer_signature`).
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this
@@ -303,6 +304,14 @@ def task_fields() -> list[dict]:
 			"search_index": 1,
 			"no_copy": 1,
 			"description": "The order this visit serves. A Completed visit closes it.",
+		},
+		{
+			"fieldname": "make_claim",
+			"fieldtype": "Check",
+			"label": "Make Warranty Claim on Save",
+			"hidden": 1,
+			"no_copy": 1,
+			"description": "Set on a visit opened from an Issue with no claim: its first save makes the claim.",
 		},
 		{
 			"fieldname": "maintenance_schedule_detail",

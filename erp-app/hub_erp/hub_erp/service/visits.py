@@ -5,8 +5,9 @@ serve every kind of field work.
 - "Book visit" on a Warranty Claim (`make_task`) opens a visit with the claim's customer, address, unit, territory and text,
   under the Project named in Support Settings (`field_service_project`). A claim can have many visits. A claim
   with no address or territory gives the visit the customer's primary address and territory (`customer_place`).
-- "Book visit" on an Issue (`make_task_of_issue`) opens the visit of the Issue's open claim, and makes that claim first when the
-  Issue has none: a visit serves a claim.
+- "Book visit" on an Issue (`make_task_of_issue`) opens the visit of the Issue's open claim. When the Issue has none, the visit
+  opens from the Issue and is marked `make_claim`: saving it makes its claim in the same save (`claim_on_insert`), since a visit
+  serves a claim. A visit closed without saving leaves nothing.
 - "Task" on a submitted Maintenance Schedule (`make_task_from_schedule`) opens a planned visit for one of its
   pending rows, dated on the row. ERPNext's own "Maintenance Visit" buttons stay.
 - A Task moves what it serves when its status, completion status or link changes (`on_task_update`), as ERPNext's
@@ -60,23 +61,32 @@ def make_task(source_name: str, target_doc=None):
 	the person saves it."""
 	claim = frappe.get_doc(WARRANTY_CLAIM, source_name)
 	claim.check_permission("read")
-	frappe.has_permission(TASK, "create", throw=True)
 	if claim.status == CANCELLED:
 		frappe.throw(_("{0} is Cancelled.").format(claim.name))
-	address, territory = customer_place(claim.customer, claim.customer_address, claim.territory)
+	return visit_of(claim)
+
+
+def visit_of(claim):
+	"""The unsaved visit of a claim, saved or not. A claim not saved yet is named by its Issue."""
+	frappe.has_permission(TASK, "create", throw=True)
+	new = claim.is_new()
+	address, territory = customer_place(
+		claim.get("customer"), claim.get("customer_address"), claim.get("territory")
+	)
 	task = frappe.new_doc(TASK)
 	task.update(
 		{
-			"subject": _("Service visit {0}").format(claim.name),
-			"description": claim.complaint,
+			"subject": _("Service visit {0}").format(claim.get("issue") if new else claim.name),
+			"description": claim.get("complaint"),
 			"project": field_service_project(),
-			"company": claim.company,
+			"company": claim.get("company"),
 			"issue": claim.get("issue"),
-			"warranty_claim": claim.name,
-			"customer": claim.customer,
+			"warranty_claim": None if new else claim.name,
+			"make_claim": int(new),
+			"customer": claim.get("customer"),
 			"service_address": address,
-			"serial_no": claim.serial_no,
-			"item_code": claim.item_code,
+			"serial_no": claim.get("serial_no"),
+			"item_code": claim.get("item_code"),
 			"territory": territory,
 		}
 	)
@@ -85,16 +95,27 @@ def make_task(source_name: str, target_doc=None):
 
 @frappe.whitelist()
 def make_task_of_issue(source_name: str, target_doc=None):
-	"""Opens a visit for an Issue: the visit of its open Warranty Claim. The claim is made and saved now when there is none, since
-	a visit serves a claim. The Task is not saved until the person saves it."""
+	"""Opens a visit for an Issue: the visit of its open Warranty Claim. With no claim, the visit of the claim the Issue would
+	make, which is saved with the visit (`claim_on_insert`). Nothing is saved until the person saves the Task."""
 	issue = frappe.get_doc(ISSUE, source_name)
 	issue.check_permission("read")
 	claim_name = claims.open_claim_of(source_name)
-	if not claim_name:
-		claim = claims.make_warranty_claim(source_name)
+	if claim_name:
+		return make_task(claim_name)
+	return visit_of(claims.make_warranty_claim(source_name))
+
+
+def claim_on_insert(doc, method=None) -> None:
+	"""The `before_insert` hook of Task: a visit opened from an Issue with no claim gets its claim now, in the same save. The
+	Issue's open claim is taken when one was made since the visit opened, so two visits do not make two claims."""
+	if not doc.get("make_claim") or doc.get("warranty_claim") or not doc.get("issue"):
+		return
+	doc.warranty_claim = claims.open_claim_of(doc.issue)
+	if not doc.warranty_claim:
+		claim = claims.make_warranty_claim(doc.issue)
 		claim.insert()
-		claim_name = claim.name
-	return make_task(claim_name)
+		doc.warranty_claim = claim.name
+	doc.make_claim = 0
 
 
 def customer_place(customer: str | None, address: str | None, territory: str | None) -> tuple:
