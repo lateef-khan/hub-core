@@ -4,6 +4,9 @@ The Hub web parts: the staff chat, the customer widget, and what they share. The
 owns the Vite app and mounts these parts; this package never knows how a Caller signs in, except in `AuthGate`, the
 optional gate for a host that signs Callers in through the ERP.
 
+The C# library that served the routes these parts call is gone (see ADR 0015). An app that uses this
+package must serve the routes in `openapi/hub.json` itself.
+
 ## Use
 
 Wrap the parts in `HubAuthProvider` and give it the Implementation's sign-in:
