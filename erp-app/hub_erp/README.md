@@ -107,6 +107,7 @@ migrate of a site with ERPNext, and a second run saves nothing. It makes:
   when it has a type, and its types (EAN, UPC and so on) are number formats, which an item code does not follow.
   Turning the setting on later changes no Item until it is saved again; an Item made before can be filled once
   with a script (it is not part of this app).
+  A renamed Item keeps its old Item Barcode row; add a row for the new code by hand.
 - The Print Formats **Part Label** (Item: the item code as a Code 128 barcode, then the code and the item name) and
   **Bin Label** (Warehouse: the warehouse name as a Code 128 barcode, then the name). They use the same
   `<svg data-barcode-value>` tag as Frappe's Barcode field, so Frappe's print page draws them. They are made

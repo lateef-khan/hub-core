@@ -25,14 +25,14 @@ STYLE = """
 PART_LABEL_HTML = f"""<style>{STYLE}</style>
 <div class="hub-label">
 	<svg data-barcode-value="{{{{ doc.item_code | e }}}}" data-options='{BARCODE_OPTIONS}'></svg>
-	<div class="code">{{{{ doc.item_code }}}}</div>
-	<div class="name">{{{{ doc.item_name }}}}</div>
+	<div class="code">{{{{ doc.item_code | e }}}}</div>
+	<div class="name">{{{{ doc.item_name | e }}}}</div>
 </div>
 """
 BIN_LABEL_HTML = f"""<style>{STYLE}</style>
 <div class="hub-label">
 	<svg data-barcode-value="{{{{ doc.name | e }}}}" data-options='{BARCODE_OPTIONS}'></svg>
-	<div class="code">{{{{ doc.name }}}}</div>
+	<div class="code">{{{{ doc.name | e }}}}</div>
 </div>
 """
 LABELS = (

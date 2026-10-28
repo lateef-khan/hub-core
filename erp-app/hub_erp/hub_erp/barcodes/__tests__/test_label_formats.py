@@ -2,6 +2,7 @@
 
 from unittest import mock
 
+import jinja2
 import pytest
 
 from hub_erp.barcodes import label_formats as module
@@ -26,11 +27,22 @@ def test_a_new_site_gets_a_part_label_for_item_and_a_bin_label_for_warehouse(sit
 	assert module.apply_label_formats() == ["Part Label", "Bin Label"]
 	part = state["docs"][("Print Format", "Part Label")]
 	assert (part["doc_type"], part["print_format_type"], part["custom_format"]) == ("Item", "Jinja", 1)
-	assert 'data-barcode-value="{{ doc.item_code | e }}"' in part["html"]
-	assert "{{ doc.item_name }}" in part["html"]
 	bin_label = state["docs"][("Print Format", "Bin Label")]
 	assert bin_label["doc_type"] == "Warehouse"
-	assert 'data-barcode-value="{{ doc.name | e }}"' in bin_label["html"]
+
+
+def test_a_label_prints_a_code_or_name_with_markup_characters_as_text():
+	# Frappe's print environment does not autoescape, so the template must.
+	env = jinja2.Environment(autoescape=False)
+	part = env.from_string(module.PART_LABEL_HTML).render(
+		doc={"item_code": "A&B-1", "item_name": "Bolt <M8>"}
+	)
+	assert 'data-barcode-value="A&amp;B-1"' in part
+	assert '<div class="code">A&amp;B-1</div>' in part
+	assert '<div class="name">Bolt &lt;M8&gt;</div>' in part
+	bin_label = env.from_string(module.BIN_LABEL_HTML).render(doc={"name": "Shelf <3> - SC"})
+	assert 'data-barcode-value="Shelf &lt;3&gt; - SC"' in bin_label
+	assert '<div class="code">Shelf &lt;3&gt; - SC</div>' in bin_label
 
 
 def test_the_next_migrate_makes_nothing(site):
