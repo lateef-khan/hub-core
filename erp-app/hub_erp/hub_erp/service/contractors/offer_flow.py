@@ -6,7 +6,9 @@ the job another way (Withdrawn). While one is Offered the job waits. When the la
 goes to the next contractor of the ranked list that the rule may offer it to and that was not offered it before. After
 the rule's most offers, or with no contractor left, or when a reply time passed and the rule says "A person", the job
 goes on the Needs a Person list. A Withdrawn offer was not the contractor saying no: it does not count toward the most
-offers, and its contractor may be offered the job again, so a visit that is opened again starts fresh.
+offers, and its contractor may be offered the job again. A visit that is opened again goes on with its offers: its
+Declined and Expired offers still count toward the most offers and their contractors are not offered it again, so it may
+go straight back to the Needs a Person list.
 
 No Frappe here, so the rules can be tested without a site.
 """

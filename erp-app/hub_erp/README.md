@@ -2601,8 +2601,9 @@ Then:
   Contractor Assignment is Booked by a Person, and finished with none it is blank, with why in its Assignment Note. An answer to an offer whose visit already has a contractor or is finished
   changes nothing on the visit and withdraws the offer; the link or the button says the offer is closed.
 - A Withdrawn offer was not the contractor saying no. It does not count toward the rule's most offers, and its contractor
-  may be offered the visit again. So a finished visit that is opened again (blank Contractor Assignment) starts the offers
-  again.
+  may be offered the visit again. A finished visit that is opened again (blank Contractor Assignment) goes on with its
+  offers: its Declined and Expired offers still count toward the most offers and their contractors are not offered it
+  again, so it may go straight back to the Needs a Person list.
 
 Each step writes a comment on the visit's timeline.
 
