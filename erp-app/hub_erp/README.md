@@ -188,6 +188,7 @@ Frappe's own hooks follow Frappe's rules:
 
 - **`doc_events` all run.** This app's User `before_validate` gives the Person id and, with
   `hub_erp_first_name_usernames`, the username; its User `validate` sets the blocked modules; its Item
+  `before_validate` gives the item-code barcode (when the Stock Settings checkbox is on); its Item
   `validate` fills `supplier_part_numbers` and the spec attribute rows, and checks their values. The
   company app may add its own handlers for User or Item; all run.
 - **`boot_session`, `extend_bootinfo`, `after_migrate`, `before_request`, `before_job` and
