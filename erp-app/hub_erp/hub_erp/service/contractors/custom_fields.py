@@ -6,7 +6,9 @@
   `labor_pricing` (`pricing.py`) and `job_email` (where a booked visit is sent).
 - Task (the visit): `contractor`, the Supplier that takes it, and `no_contractor_reason`, why none does. Book visit fills
   them (`api.book_visit`). `required_skills` (Required Skill rows), the skills it needs; its model's skills are added
-  (`visit_skills.py`).
+  (`visit_skills.py`). `dealer`, the Sales Partner whose preferred contractors rank first, from the customer.
+  `assignment_status` and `assignment_note`: where the offers of an assignment rule stand (`offers.py`).
+- Sales Partner (the dealer), section "Preferred Contractors": `preferred_contractors` (Preferred Contractor rows).
 - Support Settings, section "Contractors" (`settings.py`).
 """
 
@@ -20,12 +22,22 @@ from hub_erp.service.contractors.skills import IMPORTANCES
 SUPPLIER = "Supplier"
 TASK = "Task"
 SUPPORT_SETTINGS = "Support Settings"
+SALES_PARTNER = "Sales Partner"
+
+# Where the offers of a visit stand. Blank: no rule offered it.
+OFFERED = "Offered"
+ACCEPTED = "Accepted"
+NEEDS_PERSON = "Needs a Person"
+BOOKED = "Booked by a Person"
+ASSIGNMENT_STATUSES = (OFFERED, ACCEPTED, NEEDS_PERSON, BOOKED)
 
 # The last field of the Supplier's first section, so the contractor section follows it on the Details tab.
 SUPPLIER_ANCHOR = "image"
 # The visit's place on the Task (`service/custom_fields.py`): the contractor goes under it.
 TASK_ANCHOR = "territory"
 SETTINGS_ANCHOR = "field_service_project"
+# The dealer's targets table, the last of its own fields: the preferred contractors follow it.
+SALES_PARTNER_ANCHOR = "targets"
 
 
 def apply_contractor_fields() -> None:
@@ -34,6 +46,7 @@ def apply_contractor_fields() -> None:
 			SUPPLIER: after(supplier_fields(), SUPPLIER_ANCHOR),
 			TASK: after(task_fields(), TASK_ANCHOR),
 			SUPPORT_SETTINGS: after(support_settings_fields(), SETTINGS_ANCHOR),
+			SALES_PARTNER: after(sales_partner_fields(), SALES_PARTNER_ANCHOR),
 		}
 	)
 
@@ -99,6 +112,34 @@ def task_fields() -> list[dict]:
 			"description": "Why no contractor takes this visit. Book visit asks for it.",
 		},
 		{
+			"fieldname": "dealer",
+			"fieldtype": "Link",
+			"options": SALES_PARTNER,
+			"label": "Dealer",
+			"fetch_from": "customer.default_sales_partner",
+			"fetch_if_empty": 1,
+			"description": "The dealer's preferred contractors rank first. Taken from the customer's sales partner.",
+		},
+		{
+			"fieldname": "assignment_status",
+			"fieldtype": "Select",
+			"options": "\n" + "\n".join(ASSIGNMENT_STATUSES),
+			"label": "Contractor Assignment",
+			"read_only": 1,
+			"no_copy": 1,
+			"search_index": 1,
+			"in_standard_filter": 1,
+			"description": "Where the offers of the assignment rule stand. Needs a Person: book it with Book visit.",
+		},
+		{
+			"fieldname": "assignment_note",
+			"fieldtype": "Small Text",
+			"label": "Assignment Note",
+			"read_only": 1,
+			"no_copy": 1,
+			"depends_on": "eval:doc.assignment_note",
+		},
+		{
 			"fieldname": "required_skills",
 			"fieldtype": "Table",
 			"options": "Required Skill",
@@ -158,5 +199,23 @@ def support_settings_fields() -> list[dict]:
 			"label": "A Visit Needs Its Model's Skills As",
 			"default": settings.DEFAULT_MODEL_SKILL_IMPORTANCE,
 			"description": "The skills of a visit's model are added to its Required Skills with this importance.",
+		},
+	]
+
+
+def sales_partner_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "preferred_contractors_section",
+			"fieldtype": "Section Break",
+			"label": "Preferred Contractors",
+		},
+		{
+			"fieldname": "preferred_contractors",
+			"fieldtype": "Table",
+			"options": "Preferred Contractor",
+			"label": "Preferred Contractors",
+			"description": "The contractors this dealer wants its customers' visits to go to first, 1 first. A row with "
+			"an area holds only for a visit in it.",
 		},
 	]

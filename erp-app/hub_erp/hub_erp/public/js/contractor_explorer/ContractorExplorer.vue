@@ -87,6 +87,12 @@
 									<a v-else-if="cell.column.id === 'supplier_name'" :href="supplierLink(entries[item.index].row.supplier)">
 										{{ cell.getValue() }}
 									</a>
+									<span v-else-if="cell.column.id === 'preferred'" v-show="cell.getValue()" class="indicator-pill blue ce-pill">
+										{{ __("dealer's #{0}", [cell.getValue()]) }}
+									</span>
+									<span v-else-if="cell.column.id === 'left_out'" v-show="cell.getValue()" class="indicator-pill red ce-pill">
+										{{ cell.getValue() }}
+									</span>
 									<span v-else-if="cell.column.id === 'serves_area'" v-show="cell.getValue()" class="indicator-pill green ce-pill">
 										{{ __("serves {0}", [cell.getValue()]) }}
 									</span>

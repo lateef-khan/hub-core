@@ -77,6 +77,7 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 				Row("DocType", "RMA", "RMA"),
 				Row("Page", "my-visits", "My visits"),
 				Row("Page", "contractor-explorer", "Contractor Explorer"),
+				Row("DocType", "Contractor Offer", "Contractor Offer"),
 			),
 		),
 		Placement(
@@ -96,6 +97,7 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 				Row("DocType", "RMA Type", "RMA Type"),
 				Row("DocType", "Resolution Type", "Resolution Type"),
 				Row("DocType", "Service Skill", "Service Skill"),
+				Row("DocType", "Contractor Assignment Rule", "Contractor Assignment Rule"),
 			),
 		),
 	),

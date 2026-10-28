@@ -1,17 +1,47 @@
 # License: MIT
-"""Who serves the visit's area, and the order the contractors are listed in.
+"""Who serves the visit's area, who the dealer prefers, and the order the contractors are listed in.
 
 A contractor serves the area when the visit's postal code starts with one of its postal code prefixes, or the visit's
-territory is one of its territories or under one. The list is ranked: those who serve the area first, then those with
-every must-have skill of the visit, then those with more of its nice-to-have skills (`skills.py`), then by the estimate
-(none last), then by name.
+territory is one of its territories or under one. The list is ranked by the steps of an assignment rule
+(`RankingSteps`), each on or off, in a fixed order: the dealer's preferred contractors first, by their priority; then
+those who serve the area; then those with every must-have skill of the visit, then those with more of its nice-to-have
+skills (`skills.py`); then by the estimate (none last); then by name. A step can also leave a contractor out: one outside
+the area, one that lacks a must-have skill, one whose estimate is above a limit.
 
 No Frappe here, so the rules can be tested without a site.
 """
 
 import re
+from dataclasses import dataclass
 
 SEPARATORS = re.compile(r"[\s,;]+")
+
+# Why a step left a contractor out. The explorer shows them translated.
+OUTSIDE_AREA = "Outside the area"
+LACKS_SKILLS = "Lacks a must-have skill"
+ABOVE_PRICE = "Estimate above the limit"
+
+
+@dataclass(frozen=True)
+class RankingSteps:
+	"""The ranking steps of an assignment rule, each on or off, with its settings. A step that is off neither orders the
+	list nor leaves anyone out."""
+
+	use_preferred: bool = True
+	use_area: bool = True
+	# Leave out a contractor outside the area, unless the dealer prefers it for this job.
+	area_required: bool = False
+	# Compare only the first this many characters of the visit's postal code; 0 compares all of it.
+	postal_prefix_length: int = 0
+	use_skills: bool = True
+	must_have_required: bool = False
+	use_price: bool = True
+	# Leave out a contractor whose estimate is above this; 0 is no limit.
+	max_estimate: float = 0.0
+
+
+# The steps of the Contractor Explorer when no rule applies: every step orders, none leaves anyone out.
+DEFAULT_STEPS = RankingSteps()
 
 
 def prefixes_of(text: str | None) -> list[str]:
@@ -24,9 +54,12 @@ def _postal(code: str) -> str:
 	return re.sub(r"\s+", "", code or "").upper()
 
 
-def postal_match(prefixes: list[str], postal_code: str | None) -> str:
-	"""The longest prefix the postal code starts with, or blank."""
+def postal_match(prefixes: list[str], postal_code: str | None, length: int = 0) -> str:
+	"""The longest prefix the postal code starts with, or blank. With a `length`, only that many characters of the
+	postal code count, so "78704" cut to 3 is "787", which the prefix "7870" does not match."""
 	code = _postal(postal_code)
+	if length > 0:
+		code = code[:length]
 	if not code:
 		return ""
 	matching = [prefix for prefix in prefixes if prefix and code.startswith(prefix)]
@@ -38,13 +71,66 @@ def territory_match(territories: list[str], area: list[str]) -> str:
 	return next((territory for territory in area if territory in territories), "")
 
 
-def rank_key(row: dict) -> tuple:
+def preferred_priority(
+	rows: list[dict], contractor: str, postal_code: str | None, area: list[str], length: int = 0
+) -> int | None:
+	"""The dealer's priority for the contractor on this visit (1 is first), or None when the dealer does not prefer it
+	here. `rows` are the dealer's Preferred Contractor rows; a row with no area holds everywhere, a row with postal code
+	prefixes or a territory holds only in that area."""
+	found = [
+		int(row.get("priority") or 0)
+		for row in rows
+		if row.get("contractor") == contractor and _row_holds(row, postal_code, area, length)
+	]
+	return min(found) if found else None
+
+
+def _row_holds(row: dict, postal_code: str | None, area: list[str], length: int) -> bool:
+	prefixes = prefixes_of(row.get("postal_code_prefixes"))
+	territory = row.get("territory") or ""
+	if not prefixes and not territory:
+		return True
+	return bool(
+		(prefixes and postal_match(prefixes, postal_code, length))
+		or (territory and territory_match([territory], area))
+	)
+
+
+def left_out_reason(row: dict, steps: RankingSteps = DEFAULT_STEPS) -> str:
+	"""Why the steps leave the contractor out, or blank when they keep it."""
+	preferred = steps.use_preferred and row.get("preferred") is not None
+	if steps.use_area and steps.area_required and not row.get("serves_area") and not preferred:
+		return OUTSIDE_AREA
+	if steps.use_skills and steps.must_have_required and row.get("missing_skills"):
+		return LACKS_SKILLS
 	estimate = row.get("estimate")
-	return (
-		not row.get("serves_area"),
-		not row.get("has_skills"),
-		-(row.get("nice_count") or 0),
-		estimate is None,
-		estimate or 0,
-		(row.get("supplier_name") or row.get("supplier") or "").lower(),
+	if steps.use_price and steps.max_estimate > 0 and estimate is not None and estimate > steps.max_estimate:
+		return ABOVE_PRICE
+	return ""
+
+
+def rank_key(row: dict, steps: RankingSteps = DEFAULT_STEPS) -> tuple:
+	key: list = []
+	if steps.use_preferred:
+		preferred = row.get("preferred")
+		key += [preferred is None, preferred or 0]
+	if steps.use_area:
+		key.append(not row.get("serves_area"))
+	if steps.use_skills:
+		key += [not row.get("has_skills"), -(row.get("nice_count") or 0)]
+	if steps.use_price:
+		estimate = row.get("estimate")
+		key += [estimate is None, estimate or 0]
+	key.append((row.get("supplier_name") or row.get("supplier") or "").lower())
+	return tuple(key)
+
+
+def rank(rows: list[dict], steps: RankingSteps = DEFAULT_STEPS) -> tuple[list[dict], list[dict]]:
+	"""The rows the steps keep, ranked, and the rows they leave out, ranked too, each with its `left_out` reason."""
+	kept, out = [], []
+	for row in rows:
+		reason = left_out_reason(row, steps)
+		(out if reason else kept).append({**row, "left_out": reason})
+	return sorted(kept, key=lambda row: rank_key(row, steps)), sorted(
+		out, key=lambda row: rank_key(row, steps)
 	)

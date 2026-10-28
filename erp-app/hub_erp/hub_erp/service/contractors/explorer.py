@@ -1,12 +1,14 @@
 # License: MIT
 """The rows of the Contractor Explorer: every contractor with its area, skills and pricing, marked for the visit the
-filters describe, ranked (`ranking.py`), narrowed and cut into pages.
+filters describe, ranked by the steps of an assignment rule (`ranking.py`), narrowed and cut into pages. The offers of
+an assignment rule rank with the same rows (`offers.py`).
 
 A site has tens or hundreds of contractors, not thousands, so they are all read and ranked here, and a page is a slice
 of the ranked list.
 """
 
 import frappe
+from frappe import _
 from frappe.utils import cint, flt, fmt_money, getdate, today
 
 from hub_erp.service.contractors import pricing, ranking, settings, skills, visit_skills
@@ -25,6 +27,7 @@ TEXT_COLUMNS = (
 	"territories",
 	"skills",
 	"missing_skills",
+	"left_out",
 	"labor_pricing",
 	"job_email",
 )
@@ -33,7 +36,7 @@ SORT_COLUMNS = ("supplier_name", "visit_fee", "hourly_rate", "estimate")
 
 def parse_filters(filters: str | dict | None) -> dict:
 	"""The filters of a call: the page's controls and `columns`, the text under the column headings. `task` is the visit
-	Book visit picks for: its Required Skills count too."""
+	Book visit picks for: its Required Skills count too, and its assignment rule ranks the list unless a `rule` is picked."""
 	chosen = frappe.parse_json(filters) if isinstance(filters, str) else dict(filters or {})
 	hours = flt(chosen.get("hours"))
 	return {
@@ -42,6 +45,8 @@ def parse_filters(filters: str | dict | None) -> dict:
 		"item_code": chosen.get("item_code") or "",
 		"skill": chosen.get("skill") or "",
 		"task": chosen.get("task") or "",
+		"dealer": chosen.get("dealer") or "",
+		"rule": chosen.get("rule") or "",
 		"labor_pricing": chosen.get("labor_pricing") or "",
 		"hours": hours if hours > 0 else settings.estimate_hours(),
 		"area_only": cint(chosen.get("area_only")),
@@ -52,11 +57,20 @@ def parse_filters(filters: str | dict | None) -> dict:
 	}
 
 
-def page(filters: dict, start: int, page_length: int | None, sort_by: str | None, sort_order: str) -> dict:
-	"""One page of the ranked rows, as the grid that loads more as the user scrolls wants it."""
+def page(
+	filters: dict,
+	start: int,
+	page_length: int | None,
+	sort_by: str | None,
+	sort_order: str,
+	steps: ranking.RankingSteps = ranking.DEFAULT_STEPS,
+	rule: str = "",
+) -> dict:
+	"""One page of the rows ranked by `steps`, the steps of `rule`, as the grid that loads more as the user scrolls
+	wants it."""
 	if sort_by and sort_by not in SORT_COLUMNS:
-		frappe.throw(frappe._("The contractors cannot be sorted by {0}.").format(sort_by))
-	rows = [row for row in contractor_rows(filters) if passes(row, filters)]
+		frappe.throw(_("The contractors cannot be sorted by {0}.").format(sort_by))
+	rows = [row for row in contractor_rows(filters, steps) if passes(row, filters)]
 	if sort_by:
 		rows = sort_rows(rows, sort_by, sort_order)
 	length = min(max(1, cint(page_length) or MAX_PAGE_LENGTH), MAX_PAGE_LENGTH)
@@ -68,6 +82,7 @@ def page(filters: dict, start: int, page_length: int | None, sort_by: str | None
 		"max_page_length": MAX_PAGE_LENGTH,
 		"hours": filters["hours"],
 		"group": settings.contractor_group(),
+		"rule": rule,
 	}
 
 
@@ -93,8 +108,9 @@ def passes(row: dict, filters: dict) -> bool:
 	return True
 
 
-def contractor_rows(filters: dict) -> list[dict]:
-	"""Every enabled contractor, marked for the area and the skills of the filters, ranked."""
+def contractor_rows(filters: dict, steps: ranking.RankingSteps = ranking.DEFAULT_STEPS) -> list[dict]:
+	"""Every enabled contractor, marked for the dealer, the area and the skills of the filters, ranked by `steps`: those
+	the steps keep, then those they leave out, each with why in `left_out`."""
 	group = settings.contractor_group()
 	if not group:
 		return []
@@ -117,12 +133,14 @@ def contractor_rows(filters: dict) -> list[dict]:
 	owned = _child_values("Contractor Skill", "contractor_skills", "skill", names)
 	area = territory_chain(filters["territory"])
 	required = required_skills(filters)
-	needs_must = any(importance != skills.NICE for _, importance in required)
+	needs_must = any(importance != skills.NICE for _skill, importance in required)
+	dealer_rows = preferred_rows(filters["dealer"])
+	length = steps.postal_prefix_length
 	prices = read_prices(suppliers)
 	rows = []
 	for supplier in suppliers:
 		served_by_code = ranking.postal_match(
-			ranking.prefixes_of(supplier.postal_code_prefixes), filters["postal_code"]
+			ranking.prefixes_of(supplier.postal_code_prefixes), filters["postal_code"], length
 		)
 		served_in = ranking.territory_match(territories.get(supplier.name, []), area)
 		fit = skills.fit(owned.get(supplier.name, []), required)
@@ -130,6 +148,9 @@ def contractor_rows(filters: dict) -> list[dict]:
 			"key": supplier.name,
 			"supplier": supplier.name,
 			"supplier_name": supplier.supplier_name or supplier.name,
+			"preferred": ranking.preferred_priority(
+				dealer_rows, supplier.name, filters["postal_code"], area, length
+			),
 			"serves_area": served_by_code or served_in,
 			"has_skills": int(needs_must and fit.has_must),
 			"missing_skills": ", ".join(fit.missing),
@@ -138,12 +159,25 @@ def contractor_rows(filters: dict) -> list[dict]:
 			"postal_code_prefixes": ", ".join(ranking.prefixes_of(supplier.postal_code_prefixes)),
 			"territories": ", ".join(territories.get(supplier.name, [])),
 			"skills": ", ".join(owned.get(supplier.name, [])),
+			"skill_names": owned.get(supplier.name, []),
 			"job_email": supplier.job_email or "",
 			**priced(supplier, prices.get(supplier.name, {}), filters["hours"]),
 		}
 		rows.append(row)
-	rows.sort(key=ranking.rank_key)
-	return rows
+	kept, out = ranking.rank(rows, steps)
+	return kept + [{**row, "left_out": _(row["left_out"])} for row in out]
+
+
+def preferred_rows(dealer: str) -> list[dict]:
+	"""The dealer's Preferred Contractor rows."""
+	if not dealer:
+		return []
+	return frappe.get_all(
+		"Preferred Contractor",
+		filters={"parenttype": "Sales Partner", "parentfield": "preferred_contractors", "parent": dealer},
+		fields=["contractor", "priority", "postal_code_prefixes", "territory"],
+		order_by="idx asc",
+	)
 
 
 def required_skills(filters: dict) -> list[tuple[str, str]]:

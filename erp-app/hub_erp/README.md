@@ -45,9 +45,9 @@ copies it from a files-only image at build time.
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's daily usage from the Stock Ledger, and, in the reorder mode "From usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
-| `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, eight shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
+| `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, nine shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
-| `service/contractors/`, `hub_erp/page/contractor_explorer/` | Outside repair companies: a contractor is a Supplier in the contractor group, with the area it serves, its skills (the DocType `Service Skill`; a model it is certified for is one kind) and its labor pricing; a visit needs skills, must-have or nice-to-have; the Desk page "Contractor Explorer" lists the contractors ranked for a visit, and "Book visit" on a visit opens it in a dialog to pick one (see "Service: contractors") |
+| `service/contractors/`, `hub_erp/page/contractor_explorer/` | Outside repair companies: a contractor is a Supplier in the contractor group, with the area it serves, its skills (the DocType `Service Skill`; a model it is certified for is one kind) and its labor pricing; a visit needs skills, must-have or nice-to-have; a dealer (Sales Partner) has preferred contractors; a Contractor Assignment Rule ranks the contractors by fixed steps with settings and can offer a visit by email, one contractor at a time, with signed Accept and Decline links and an hourly job that expires an offer past its reply time (the DocTypes `Contractor Assignment Rule`, `Contractor Offer`, `Preferred Contractor`); the Desk page "Contractor Explorer" lists the contractors ranked for a visit, and "Book visit" on a visit opens it in a dialog to pick one (see "Service: contractors") |
 | `service/registration.py`, `service/send_items.py`, `public/js/register_serial.js`, `serial_picker.js` | The pickers inside the case's forms: "Pick a serial" and "Register a serial" on the Issue, and "Send items" on the Issue and "Pick items" on the Warranty Claim, which open the Item Explorer in a dialog (see "Service: the pickers of the case") |
 | `public/js/explorer_grid/` | The parts every explorer grid shares (the Item Explorer, the Contractor Explorer): paging, the filter boxes under the headings, the sort, the picks and the Picked tray, and the grid's look (`grid.css`) |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
@@ -1806,9 +1806,9 @@ Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the 
 | Stock | Reports | Same Spec Items |
 | Selling | main screens, after Customer | Customer 360 |
 | Quality | top, after Quality's own row | Service Desk (the Workspace) |
-| Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, My visits, Contractor Explorer |
+| Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, My visits, Contractor Explorer, Contractor Offer |
 | Quality | Reports | Installed Base, Service History |
-| Quality | Setup | RMA Type, Resolution Type, Service Skill |
+| Quality | Setup | RMA Type, Resolution Type, Service Skill, Contractor Assignment Rule |
 | Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Finished Good Filter, File Document Type |
 
 Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it
@@ -2489,12 +2489,16 @@ List and purchase invoices.
 | | `job_email` (Data, Email) | Where Book visit sends a visit |
 | Task (the visit), after `territory` | `contractor` (Link Supplier) | The contractor that takes the visit. Filled by Book visit; the field offers only the contractor group |
 | | `no_contractor_reason` (Small Text) | Why no contractor takes it. Shown while there is no contractor |
+| | `dealer` (Link Sales Partner, from the customer's `default_sales_partner` when empty) | Whose preferred contractors rank first |
+| | `assignment_status` (Offered, Accepted, Needs a Person, Booked by a Person; read only) | Where the offers of an assignment rule stand. Blank: no rule offered it |
+| | `assignment_note` (Small Text, read only) | Why the visit needs a person |
 | | `required_skills` (Table of `Required Skill`: a Service Skill and Must have or Nice to have) | The skills a contractor needs for the visit. Its model's skills are added (see "Skills") |
 | Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
 | | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |
 | | `contractor_estimate_hours` (Float, default 1) | The hours of a visit an estimate counts. The person who books can change it |
 | | `contractor_job_email_template` (Link Email Template) | What Book visit sends to the contractor, with the visit's fields. Empty: no email |
 | | `contractor_model_skill_importance` (Must have, Nice to have; default Nice to have) | How much a visit needs its model's skills |
+| Sales Partner (the dealer), section "Preferred Contractors", after `targets` | `preferred_contractors` (Table of `Preferred Contractor`: a contractor, a priority, 1 first, and an optional area of postal code prefixes or a territory) | The contractors the dealer wants its customers' visits to go to first. A row with an area holds only for a visit in it |
 
 **The starting setup** (`service/contractors/seeds.py`): the Supplier Group **Contractors** and the non-stock Items **Visit fee**
 (Nos) and **Labor hour** (Hour, in the Item Group Services), named in the three settings. Each is made once, the first time its
@@ -2523,11 +2527,15 @@ model changes again. A contractor lacks the must-haves it does not have, and has
 
 **The Contractor Explorer** (`/app/contractor-explorer`, roles Purchase Manager and User, Projects Manager and User, Support
 Team and System Manager; in the Quality sidebar, see "Where the screens are"). Desk's page head holds the filters: Postal Code,
-Territory, Model (its skills count), Must Have Skill, Labor Pricing, Hours, and "Only those who serve the area". Under them is the same Vue grid as the Item
+Territory, Model (its skills count), Must Have Skill, Dealer, Labor Pricing, Hours, "Only those who serve the area", and
+Assignment Rule (rank by that rule's steps). Under them is the same Vue grid as the Item
 Explorer (`public/js/contractor_explorer.bundle.js`, `public/js/contractor_explorer/`, and the shared `public/js/explorer_grid/`):
 filter boxes under the text headings, a sort on Contractor, Visit Fee, Per Hour and Estimate, and rows loaded as the user
-scrolls. The rows are ranked (`ranking.rank_key`): those who serve the area first, then those with every must-have skill, then
-those with more of the nice-to-have skills, then by the estimate (none last), then by name. The skills counted are the model's,
+scrolls. The rows are ranked by the steps of an assignment rule (`ranking.rank`, see "Assignment rules"): the rule picked, else
+the rule of the visit Book visit picks for, else every step on and none leaving anyone out: the dealer's preferred contractors
+first, by their priority ("dealer's #1"), then those who serve the area, then those with every must-have skill, then those with
+more of the nice-to-have skills, then by the estimate (none last), then by name. A contractor the rule's steps leave out comes
+last, with why ("Left Out By the Rule"). The skills counted are the model's,
 the Must Have Skill, and in Book visit the visit's Required Skills; "Has the Skills" marks a contractor with every must-have,
 and "Lacks" names the must-haves it does not have. A contractor serves the area when the postal code starts with one of its prefixes
 (the longest is shown, "serves 787"), or the territory is one of its territories or under one (the nearest is shown). A link
@@ -2548,6 +2556,45 @@ buying role. `book_visit(task, contractor | no_contractor_reason)` needs write o
 contractor group or a disabled one. `picker_filters(task)` needs read on the visit. `contractor_group()` and
 `is_contractor_group(group)` answer any Desk user: the forms that need them are opened by people who may not read Support
 Settings.
+
+**Assignment rules.** A **Contractor Assignment Rule** (`/app/contractor-assignment-rule`, in the Quality sidebar's Setup;
+roles System Manager, Projects Manager and Purchase Manager, Support Team reads) says how the contractors of a visit are
+ranked and whether the visit is offered by itself. It has the shape of Frappe's Assignment Rule (what it applies to, a
+priority, Enabled), but its conditions are fields, not code, and it assigns Suppliers, not Users (`assignment_rule.py`):
+
+| Part | Fields |
+| --- | --- |
+| Applies to | `document_type` (Task), `enabled`, `priority`: a visit takes the enabled rule of the highest priority whose conditions it meets; two of the same priority go by name |
+| Conditions (blank: every visit) | `brand` (of the visit's model, or of its template), `item_group` (the model is in it or under it), `territory` (the visit is in it or under it), `needs_dealer` |
+| Ranking, each step on or off, in this order | `use_preferred` (the dealer's preferred contractors first); `use_area`, with `area_required` (leave out those outside the area, but not a dealer's preferred one) and `postal_prefix_length` (only that many characters of the visit's postal code are compared; 0: all); `use_skills`, with `must_have_required` (leave out those who lack a must-have); `use_price` (the lower estimate first), with `max_estimate` (leave out an estimate above it; 0: no limit) |
+| Offer the job by itself | `auto_assign`; `offer_preferred` (to a dealer's preferred contractor), `offer_others` (to the others), `offer_skill` (the others only with this skill); `reply_days` (default 2); `after_limit` (Next contractor, the default, or A person); `max_offers` (default 3); `email_template` |
+
+**Offers** (`offers.py`, `offer_flow.py`). When a visit (a Task of a claim or a schedule row) with no contractor and no
+Contractor Assignment is saved and its rule offers by itself, a background job after the save offers it to the best-ranked
+contractor the rule may offer it to that has an Email for Job Requests. The offer is a **Contractor Offer** (the job as a
+reference, the contractor, the rule, Offered, Accepted, Declined, Expired or Withdrawn, sent on, reply by), and the email is
+the rule's Email Template (else the Contractor Job Email Template of Support Settings, else a short text) with the visit's
+fields, `accept_url`, `decline_url` and `reply_by`, followed by the two links. The visit's Contractor Assignment is Offered.
+
+- **Accept** writes the contractor on the visit; its Contractor Assignment is Accepted.
+- **Decline** sends the visit to the next contractor at once.
+- No reply by the reply time: the hourly job (`expire_offers`) makes the offer Expired, and the visit goes to the next
+  contractor, or, when the rule says "A person", onto the Needs a Person list.
+- After the rule's most offers, or when no contractor is left that the rule may offer it to, the visit goes onto the **Needs a
+  Person** list: its Contractor Assignment is Needs a Person, with why in its Assignment Note. The Service Desk shortcut
+  "Visits that need a person" counts and opens them. A person books it with Book visit.
+- Book visit by a person (a contractor, or "No contractor can take it") withdraws an open offer, and the visit's Contractor
+  Assignment is Booked by a Person, so no rule offers it again.
+
+Each step writes a comment on the visit's timeline.
+
+**The links** (`offer_link.py`, `offer_pages.py`). A link is `/contractor-offer?offer=...&action=accept|decline&exp=...&_signature=...`
+(a `website_redirects` rule sends it to `offer_pages.open_offer`). The signature is Frappe's `get_signed_params`, an HMAC with
+the site's secret over the offer, the action and the expiry, which is the reply time; nothing is stored. Opening a link
+signs no one in and changes nothing: it shows the job (its subject, model, postal code and reply time, not the customer)
+and a button that posts the answer (`answer_offer`), so a mail scanner that opens links cannot answer. A link works once,
+while its offer is Offered and before its reply time; a used, expired or closed link, or one changed in any part, says so and
+changes nothing. These links serve until there is a contractor portal.
 
 A map of the contractors is not part of this; it would need map points for the addresses.
 
@@ -2778,8 +2825,9 @@ beyond one `validate` hook. `service.desk.apply.apply_service_desk` makes it on 
 changes nothing.
 
 **The Service Desk.** A public Workspace, `Service Desk`, with five Number Cards (Open cases, Past SLA, Open claims, Visits
-to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), eight shortcuts
-(Find a customer, Customer 360, New case, Warranty claims, Visit calendar, Installed base, Plans to finish, RMAs) and two quick lists (My open cases, My
+to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), nine shortcuts
+(Find a customer, Customer 360, New case, Warranty claims, Visit calendar, Installed base, Plans to finish, Visits that need a
+person, RMAs) and two quick lists (My open cases, My
 visits: the ones assigned to the signed-in user). The roles `Support Team` and `Maintenance User` see it, and it is the
 Home Page of the role `Support Team`, so a person with that role lands on it after sign-in, with a password or with
 the email link (Frappe sends the link's sign-in to the first app's home; `front_door/sign_in_link.py` sends a desk user
@@ -2787,7 +2835,10 @@ whose role has a home page there instead). Opening `/login` when already signed 
 **Plans to finish** shows how many draft Warranty
 Coverages have no unit (a plan sold with no unit, or with more than one; see "Drafts" under "Service: warranty coverage")
 and opens that list, so a person adds the unit and submits each one. A site that made the Workspace before it came gets
-the shortcut, after Installed base, on its next migrate (`patches/add_plans_to_finish_shortcut.py`). It is the Workspace of Quality
+the shortcut, after Installed base, on its next migrate (`patches/add_plans_to_finish_shortcut.py`). **Visits that need a
+person** counts the visits an assignment rule could not give to a contractor by itself (see "Offers" under "Service:
+contractors") and opens that list; a site gets it after Plans to finish the same way (`patches/add_needs_a_person_shortcut.py`).
+It is the Workspace of Quality
 Management, not Hub ERP: Frappe opens a Workspace inside the sidebar of its module, and Hub ERP has none, so a Hub ERP
 Workspace would open under Accounts. Its Number Cards are of Hub ERP. A row for it sits at the top of the Quality sidebar,
 and Issue and Task are rows beside Warranty Claim (see "Where the screens are"). A company with the module map
