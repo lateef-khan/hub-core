@@ -36,29 +36,6 @@ from hub_erp.shop import finished_good_filter as module
 from hub_erp.shop.in_tree import InTree
 
 
-class Setup:
-	label = "Find parts for your finished good"
-	levels = ("brand", "item_group")
-	filters: ClassVar[dict] = {"disabled": 0}
-
-
-class SoleOnly(Setup):
-	"""A list in the filters: only the finished goods of these brands (here, one) are in the tree."""
-
-	filters: ClassVar[dict] = {"disabled": 0, "brand": ["Sole"]}
-
-
-class SoleAndSpirit(Setup):
-	filters: ClassVar[dict] = {"disabled": 0, "brand": ["Sole", "Spirit"]}
-
-
-class FinishedGoodsTree(Setup):
-	"""Item Group says what a finished good is: the group MF Finished goods and every group under it."""
-
-	levels = ("item_group",)
-	filters: ClassVar[dict] = {"disabled": 0, "item_group": InTree("MF Finished Goods")}
-
-
 COMPANY = "Test Company"
 BELT, DECK, MOTOR, NUT = "MF-BELT", "MF-DECK", "MF-MOTOR", "MF-NUT"
 FINISHED_GOODS = {
@@ -72,10 +49,29 @@ FINISHED_GOODS = {
 }
 
 
-class OnlyTheseFinishedGoods(Setup):
-	"""The filters of Setup, with the Items limited to the ones this file makes: a site can hold other finished goods."""
+class Setup:
+	"""The Items are limited to the ones this file makes: a site can hold other finished goods."""
 
+	label = "Find parts for your finished good"
+	levels = ("brand", "item_group")
 	filters: ClassVar[dict] = {"disabled": 0, "item_code": list(FINISHED_GOODS)}
+
+
+class SoleOnly(Setup):
+	"""A list in the filters: only the finished goods of these brands (here, one) are in the tree."""
+
+	filters: ClassVar[dict] = {**Setup.filters, "brand": ["Sole"]}
+
+
+class SoleAndSpirit(Setup):
+	filters: ClassVar[dict] = {**Setup.filters, "brand": ["Sole", "Spirit"]}
+
+
+class FinishedGoodsTree(Setup):
+	"""Item Group says what a finished good is: the group MF Finished goods and every group under it."""
+
+	levels = ("item_group",)
+	filters: ClassVar[dict] = {"disabled": 0, "item_group": InTree("MF Finished Goods")}
 
 
 def make_group(name, parent="All Item Groups"):
@@ -155,8 +151,7 @@ class TestFinishedGoodFilterLive(IntegrationTestCase):
 		self.addCleanup(patcher.stop)
 
 	def test_the_top_of_the_tree_counts_the_current_finished_goods_of_each_brand(self):
-		with mock.patch.object(module, "finished_good_setup", return_value=OnlyTheseFinishedGoods):
-			answer = module.get_finished_good_nodes()
+		answer = module.get_finished_good_nodes()
 		counts = {node["value"]: node["count"] for node in answer["nodes"]}
 		# MF-OLD is disabled, so Spirit has one; MF-NEW has no brand and is listed as "".
 		self.assertEqual(counts, {"Sole": 3, "Spirit": 1, "": 1})
