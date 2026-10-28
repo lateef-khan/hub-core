@@ -9,7 +9,7 @@ The chain is Case, Claim, Order, Shipped, Visit.
 - Order and Shipped are there when the claim has items or an order. Order is done when a submitted Sales Order holds every item,
   Shipped when every item has gone out. An item that waits on a Quotation only is ordered from that Quotation, so the Order step
   then names it.
-- Visit is optional until one is booked. A visit that is booked and not finished is work still to do.
+- Visit is optional until one is booked. A visit that is booked and not finished is work still to do: finish it.
 
 The first step that is not done, and is not optional, is `next`; the ones after it are `todo`. A closed claim has no next step.
 """
@@ -37,6 +37,7 @@ ORDER_QUOTATION = "order_quotation"
 SUBMIT_QUOTATION = "submit_quotation"
 SHIP = "ship"
 BOOK_VISIT = "book_visit"
+FINISH_VISIT = "finish_visit"
 
 
 class _Row(NamedTuple):
@@ -66,7 +67,7 @@ def steps(facts: CaseFacts) -> list[PathStep]:
 			visit.name if visit else None,
 			complete=bool(visit) and all(v.done for v in facts.visits),
 			optional=not visit,
-			action=BOOK_VISIT,
+			action=FINISH_VISIT if visit else BOOK_VISIT,
 		)
 	)
 	return _with_states(rows, facts.closed, facts.hidden)

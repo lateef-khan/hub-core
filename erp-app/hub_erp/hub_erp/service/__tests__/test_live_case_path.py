@@ -122,6 +122,7 @@ class TestCasePathLive(IntegrationTestCase):
 		note.submit()
 		path = case_path.case_path("Issue", issue.name)
 		assert states(path)[2:] == [("order", "done"), ("shipped", "done"), ("visit", "next")]
+		assert (path["steps"][-1]["name"], path["steps"][-1]["action"]) == (visit.name, "finish_visit")
 		assert [step["name"] for step in path["steps"]][3] == note.name
 
 	def test_a_claim_that_shipped_everything_and_closed_has_no_next_step(self):

@@ -20,6 +20,7 @@ hub_erp.service.case_path_actions = () => ({
 	order_quotation: __("Make Sales Order from the Quotation"),
 	ship: __("Ship items"),
 	book_visit: __("Book visit"),
+	finish_visit: __("Finish visit"),
 });
 
 const CHEVRON = "polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%)";

@@ -39,6 +39,15 @@ describe("case_path_html", () => {
 		expect(step("visit")).not.toContain("Book visit");
 	});
 
+	it("says to finish a visit that is booked, and links it", () => {
+		const booked = load().case_path_html({
+			steps: [{ key: "visit", state: "next", doctype: "Task", name: "TASK-1", action: "finish_visit" }],
+		});
+		expect(booked).toContain('href="/desk/task/TASK-1"');
+		expect(booked).toContain("TASK-1</a> Finish visit &rarr;");
+		expect(booked).not.toContain("Book visit");
+	});
+
 	it("says a step the user may not read is not shown", () => {
 		const hidden = load().case_path_html({ steps: [{ key: "order", state: "hidden", doctype: null, name: null }] });
 		expect(hidden).toContain("not shown to your role");

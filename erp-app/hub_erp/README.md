@@ -2866,7 +2866,7 @@ step that is next on each form.
   | Claim | Always | Always |
   | Order | The claim has an `Add` item or an order | A submitted Sales Order holds every item. Next, with the action "Make Sales Order", while an item is on no Quotation or order, "Submit the order" for a draft, and, while an item is on a Quotation only, "Submit the Quotation" for a draft Quotation and "Make Sales Order from the Quotation" for a submitted one (the step links the Quotation) |
   | Shipped | With Order | Every item has gone out (the rule of "Service: parts and billing" that closes a claim of parts only). Its action is "Ship items" |
-  | Visit | Always | A visit exists and every visit is Completed. With no visit it is **optional**, and shows "if needed"; a visit that is booked and not finished is work still to do |
+  | Visit | Always | A visit exists and every visit is Completed. With no visit it is **optional**, and shows "if needed"; a visit that is booked and not finished is work still to do, with the action "Finish visit" (the step links the visit). "Book visit" is the action only while no visit exists |
 
   The first step that is not done and not optional is the next step, and the ones after it are to do. A Closed or Cancelled claim has no next step. An Issue's claim is its newest one that is not Cancelled.
 - **The next-step buttons**, in the top bar, not under Create, each only when it is a step the form can take:

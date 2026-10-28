@@ -103,6 +103,12 @@ def test_a_booked_visit_that_is_not_finished_is_the_next_step_once_the_items_are
 		visits=(Visit("TASK-1", done=False),),
 	)
 	assert states(facts) == {"claim": "done", "order": "done", "shipped": "done", "visit": "next"}
+	visit = module.steps(facts)[-1]
+	assert (visit.doctype, visit.name, visit.action) == ("Task", "TASK-1", "finish_visit")
+
+
+def test_with_no_visit_the_visit_step_offers_to_book_one():
+	assert module.steps(CaseFacts(claim="WC-1"))[-1].action == "book_visit"
 
 
 def test_a_booked_visit_waits_behind_the_shipping():
