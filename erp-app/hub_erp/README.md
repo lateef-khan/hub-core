@@ -3170,7 +3170,7 @@ app's source at `/hub_erp` and nothing else. It is not a base image. The company
 starts from its own frappe_docker build, and copies the app in.
 
 Hub Core is private, so the registry needs a login. Use a classic personal access token with
-`read:packages`, the same token that reads the Hub Core npm package and the `hub-desk`
+`read:packages`, the same token that reads the `hub-desk`
 image:
 
 ```sh

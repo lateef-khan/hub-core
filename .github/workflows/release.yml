@@ -1,7 +1,7 @@
 name: release
 
-# Push a tag such as v0.1.0 to publish. The tag is the version of the npm package and the tag of
-# the hub-desk and hub-erp files images and the hub-agents and hub-terminal images on GHCR. It is also the
+# Push a tag such as v0.1.0 to publish. The tag is the tag of the hub-desk and
+# hub-erp files images and the hub-agents and hub-terminal images on GHCR. It is also the
 # version of the ops kit: a company takes copier.yml and template/ at the tag itself
 # (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag.
 on:
@@ -17,80 +17,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  npm:
-    runs-on: [self-hosted, hubcore-lab]
-
-    permissions:
-      contents: read
-      packages: write
-
-    defaults:
-      run:
-        working-directory: web
-
-    steps:
-      # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
-      # in the job's own temp folder, which the runner clears at the start of the next job.
-      - name: Keep tool state in the job temp folder
-        working-directory: ${{ runner.temp }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
-          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
-
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-          registry-url: https://npm.pkg.github.com
-          scope: '@lateef-khan'
-
-      - name: Install
-        run: npm ci
-
-      - name: Format
-        run: npm run format:check
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Tests
-        run: npm test
-
-      # package.json carries version 0.0.0; the tag is the version.
-      - name: Version from the tag
-        run: npm version --no-git-tag-version "${GITHUB_REF_NAME#v}"
-
-      # GitHub Packages links a package to its repository through this field, and the workflow
-      # token can publish only to a linked package.
-      - name: Link the repository
-        run: npm pkg set repository.type=git repository.url=git+https://github.com/lateef-khan/hub-core.git repository.directory=web
-
-      - name: Build
-        run: npm run build
-
-      - name: Publish
-        run: npm publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
   # The Chatwoot files a company's Dockerfile copies in (desk-image/README.md), as a files-only image
   # on GHCR: ghcr.io/lateef-khan/hub-desk:<version>. It holds no Chatwoot and cannot run.
   desk-image:
     runs-on: [self-hosted, hubcore-lab]
 
-    # The image appears only after the build, tests and publish of the npm job.
-    needs: npm
-
     permissions:
       contents: read
       packages: write
 
     steps:
-      # Shared runner: tool state stays in the job temp folder (see the first job).
+      # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
+      # in the job's own temp folder, which the runner clears at the start of the next job.
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -121,9 +59,6 @@ jobs:
   # ghcr.io/lateef-khan/hub-erp:<version>. It holds no Frappe and cannot run.
   erp-image:
     runs-on: [self-hosted, hubcore-lab]
-
-    # The image appears only after the build, tests and publish of the npm job.
-    needs: npm
 
     permissions:
       contents: read
@@ -184,9 +119,6 @@ jobs:
   agents-image:
     runs-on: [self-hosted, hubcore-lab]
 
-    # The image appears only after the build, tests and publish of the npm job.
-    needs: npm
-
     permissions:
       contents: read
       packages: write
@@ -223,9 +155,6 @@ jobs:
   # Compose runs it as the open-terminal service when a company turns it on.
   terminal-image:
     runs-on: [self-hosted, hubcore-lab]
-
-    # The image appears only after the build, tests and publish of the npm job.
-    needs: npm
 
     permissions:
       contents: read

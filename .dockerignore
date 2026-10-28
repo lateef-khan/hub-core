@@ -9,7 +9,6 @@ desk-image
 docs
 erp-app
 tests
-web
 rust/target
 secrets
 **/node_modules
