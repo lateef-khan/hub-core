@@ -35,7 +35,6 @@ from frappe.tests import IntegrationTestCase
 from hub_erp.shop import finished_good_filter as module
 from hub_erp.shop.in_tree import InTree
 
-
 COMPANY = "Test Company"
 BELT, DECK, MOTOR, NUT = "MF-BELT", "MF-DECK", "MF-MOTOR", "MF-NUT"
 FINISHED_GOODS = {
