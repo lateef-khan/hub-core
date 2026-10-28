@@ -18,6 +18,8 @@ services:
     <<: *logging
     environment:
       WEBUI_URL: ${PUBLIC_URL:?OPENWEBUI_PUBLIC_URL must be set in secrets/prod.env}
+      # The chat site and, when CHATWOOT_FRONTEND_URL is set, the Chatwoot desk.
+      CORS_ALLOW_ORIGIN: ${PUBLIC_URL:?OPENWEBUI_PUBLIC_URL must be set in secrets/prod.env}${DESK_FRONTEND_URL:+;${DESK_FRONTEND_URL}}
       DATABASE_URL: ${DATABASE_URL:?OPENWEBUI_DATABASE_URL must be set in secrets/prod.env}
       # Uploaded files go to an S3 bucket (Backblaze B2), not the data volume. Open WebUI v0.12.3's
       # names: STORAGE_PROVIDER and S3_* in backend/open_webui/config.py. The endpoint has https://.
