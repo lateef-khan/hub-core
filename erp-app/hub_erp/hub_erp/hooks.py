@@ -438,6 +438,7 @@ override_whitelisted_methods = {
 # above the list (js/shop_drawing_cards.js) and the "See it on the drawing" links on a part's page.
 override_doctype_class = {"Payment Request": "hub_erp.shop.payment.PaymentRequest"}
 web_include_js = [
+	"/shop_script_messages.js",
 	"/assets/hub_erp/js/shop_grid_view.js",
 	"/assets/hub_erp/js/guest_checkout.js",
 	"/assets/hub_erp/js/shop_drawing_cards.js",
@@ -445,6 +446,8 @@ web_include_js = [
 ]
 website_route_rules = [{"from_route": "/parts-diagram/<path:finished_good>", "to_route": "parts_diagram"}]
 web_include_css = ["/assets/hub_erp/css/shop_finished_good_filter.css"]
+# Frappe fills `__()`'s dictionary only on Desk. The first script is a page (www/shop_script_messages.js) that hands `__()` the
+# translated strings, the Translation list included, of the scripts below it, in the visitor's language (shop/script_messages.py).
 
 # The apps ERPNext opens in a frame (`hub_erp_external_apps`, such as Desk) get their own tiles in the same
 # drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after Frappe reads

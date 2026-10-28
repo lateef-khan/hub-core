@@ -45,6 +45,7 @@ FRAPPE_MODULES = (
 	"frappe.model",
 	"frappe.permissions",
 	"frappe.rate_limiter",
+	"frappe.translate",
 	"frappe.query_builder",
 	"frappe.query_builder.functions",
 	"frappe.utils",

@@ -409,6 +409,7 @@ The tick is kept in the address (`?field_filters={"finished_good": ["F63"]}`), s
 The company hook is `hub_erp_shop_finished_good_filter` and the address key is `finished_good`.
 
 Every word a shopper sees in the box, on a part's page and on the drawing page goes through `_()` or `__()`, so a company sets its own words (for example "machine" for "finished good") in ERPNext's Translation list, and the box title in the settings.
+On a public page Frappe leaves the dictionary `__()` reads empty, so the first script of `web_include_js` is a page, `/shop_script_messages.js` (`www/shop_script_messages.js`, and `shop/script_messages.py`), that fills it for the visitor's language with the translated strings of the scripts after it. A new `__()` in one of those scripts needs nothing more.
 
 Two ways set the tree. The page wins when it is on.
 
