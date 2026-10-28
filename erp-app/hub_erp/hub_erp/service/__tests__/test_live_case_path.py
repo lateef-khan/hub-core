@@ -126,7 +126,7 @@ class TestCasePathLive(IntegrationTestCase):
 		assert [step["name"] for step in path["steps"]][3] == note.name
 
 	def test_a_claim_that_shipped_everything_and_closed_has_no_next_step(self):
-		issue, claim, order = case_with_a_submitted_order()
+		_, claim, order = case_with_a_submitted_order()
 		note = make_delivery_note(order.name)
 		note.insert()
 		note.submit()
@@ -170,7 +170,7 @@ class TestCasePathLive(IntegrationTestCase):
 	def test_a_sales_order_of_no_claim_and_an_issue_with_no_claim_have_no_path(self):
 		issue = make_issue(serial_no=UNIT).insert()
 		assert case_path.case_path("Issue", issue.name) is None
-		_, _, order = case_with_a_submitted_order()
+		case_with_a_submitted_order()
 		plain = frappe.get_doc(
 			{
 				"doctype": "Sales Order",
