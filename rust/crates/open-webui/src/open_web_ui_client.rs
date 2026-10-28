@@ -1,4 +1,5 @@
 use secrecy::{ExposeSecret, SecretString};
+use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::Method;
@@ -6,27 +7,35 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
 use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
 use serde::{Serialize, de::DeserializeOwned};
+use tokio::sync::Mutex;
 use url::Url;
 
+use crate::socket::Socket;
 use crate::{
     AdminSettings, Auths, Chats, Completions, Error, Functions, Groups, Models, OpenAiConnections,
     Skills, TerminalServers, ToolServers, Users,
 };
 
-/// The client for one Open WebUI server. Cloning is cheap and shares the connections.
+/// The client for one Open WebUI server. Cloning is cheap and shares the connections and the
+/// socket.
 ///
 /// Reads are tried again on a connection error or a 5xx; writes are sent once, so a chat
 /// message is never posted twice because an answer was lost.
 #[derive(Debug, Clone)]
 pub struct OpenWebUiClient {
     base: Url,
+    socket_base: Url,
     token: SecretString,
+    /// The account's address and password, when the socket must sign in as it.
+    socket_login: Option<(String, SecretString)>,
     reads: ClientWithMiddleware,
     writes: ClientWithMiddleware,
+    socket: Arc<Mutex<Option<Arc<Socket>>>>,
 }
 
 impl OpenWebUiClient {
-    /// `token` is an API key (`sk-...`) or the sign-in token of the user the calls act as.
+    /// `token` is an API key (`sk-...`) or the sign-in token of the user the calls act as. The socket
+    /// needs a sign-in token: with an API key, give the account's password too ([`Self::with_socket_login`]).
     ///
     /// # Panics
     ///
@@ -40,13 +49,40 @@ impl OpenWebUiClient {
             .retry_bounds(Duration::from_millis(200), Duration::from_secs(5))
             .build_with_max_retries(3);
         Self {
+            socket_base: base.clone(),
             base,
             token,
+            socket_login: None,
             reads: ClientBuilder::new(http.clone())
                 .with(RetryTransientMiddleware::new_with_policy(backoff))
                 .build(),
             writes: ClientBuilder::new(http).build(),
+            socket: Arc::new(Mutex::new(None)),
         }
+    }
+
+    /// Opens the socket at another address than the REST API, for a deployment that routes
+    /// the two apart. By default both use the base address.
+    #[must_use]
+    pub fn with_socket_base(mut self, socket_base: Url) -> Self {
+        self.socket_base = socket_base;
+        self
+    }
+
+    /// Has the socket sign in as the account `email` with `password` each time it connects,
+    /// instead of presenting `token`. An API key is not a sign-in token: Open WebUI takes a
+    /// socket that presents one but sends it nothing. The sign-in token is not kept.
+    #[must_use]
+    pub fn with_socket_login(mut self, email: impl Into<String>, password: SecretString) -> Self {
+        self.socket_login = Some((email.into(), password));
+        self
+    }
+
+    /// Opens the socket if it is not open, and fails when Open WebUI does not take it as a
+    /// signed-in user's. Run it at start, so a wrong password shows at once and not as an answer
+    /// that never comes.
+    pub async fn check_socket(&self) -> Result<(), Error> {
+        self.socket().await.map(drop)
     }
 
     pub fn chats(&self) -> Chats<'_> {
@@ -142,7 +178,7 @@ impl OpenWebUiClient {
         url: Url,
         body: &impl Serialize,
     ) -> Result<T, Error> {
-        let text = self.execute(token, method, url, body, None).await?;
+        let text = self.execute(token, method, url, body).await?;
         Ok(serde_json::from_str(&text)?)
     }
 
@@ -153,22 +189,7 @@ impl OpenWebUiClient {
         url: Url,
         body: &impl Serialize,
     ) -> Result<(), Error> {
-        self.execute(&self.token, method, url, body, None)
-            .await
-            .map(drop)
-    }
-
-    /// Like [`Self::send_unit`], for a call that may last longer than the usual 30 seconds.
-    pub(crate) async fn send_unit_within(
-        &self,
-        method: Method,
-        url: Url,
-        body: &impl Serialize,
-        within: Duration,
-    ) -> Result<(), Error> {
-        self.execute(&self.token, method, url, body, Some(within))
-            .await
-            .map(drop)
+        self.execute(&self.token, method, url, body).await.map(drop)
     }
 
     async fn execute(
@@ -177,7 +198,6 @@ impl OpenWebUiClient {
         method: Method,
         url: Url,
         body: &impl Serialize,
-        within: Option<Duration>,
     ) -> Result<String, Error> {
         let mut value = HeaderValue::from_str(&format!("Bearer {}", token.expose_secret()))
             .map_err(|_| Error::InvalidToken)?;
@@ -189,9 +209,6 @@ impl OpenWebUiClient {
             &self.writes
         };
         let mut request = client.request(method, url).header(AUTHORIZATION, value);
-        if let Some(within) = within {
-            request = request.timeout(within);
-        }
         let body = serde_json::to_string(body)?;
         if body != "null" {
             request = request.header(CONTENT_TYPE, "application/json").body(body);
@@ -208,5 +225,20 @@ impl OpenWebUiClient {
                 body: text,
             })
         }
+    }
+
+    /// The open socket; a new one when there is none or the last one dropped.
+    pub(crate) async fn socket(&self) -> Result<Arc<Socket>, Error> {
+        let mut slot = self.socket.lock().await;
+        if let Some(socket) = slot.as_ref().filter(|socket| !socket.is_closed()) {
+            return Ok(socket.clone());
+        }
+        let token = match &self.socket_login {
+            Some((email, password)) => self.auths().sign_in(email, password).await?,
+            None => self.token.clone(),
+        };
+        let socket = Arc::new(Socket::connect(&self.socket_base, &token).await?);
+        *slot = Some(socket.clone());
+        Ok(socket)
     }
 }

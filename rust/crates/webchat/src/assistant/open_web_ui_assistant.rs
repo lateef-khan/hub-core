@@ -35,7 +35,7 @@ impl Assistant for OpenWebUiAssistant {
     async fn ask(&self, chat: &ChatRef, question: &str) -> Result<Answer, Error> {
         self.client
             .completions()
-            .ask(chat, &self.model, question, self.wait)
+            .ask(chat, &self.model, question, None, self.wait)
             .await
     }
 

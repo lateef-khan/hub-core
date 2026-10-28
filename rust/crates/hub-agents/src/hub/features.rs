@@ -11,6 +11,17 @@ use webchat::WebchatFeature;
 
 use super::wiring::Wiring;
 
+/// The program does not start a feature that asks Open WebUI until the hub account is signed in on
+/// the socket that carries the answers. A wrong password shows here, in `/health`, and is tried
+/// again; it is not found out by an answer that never comes.
+async fn signed_in(client: &OpenWebUiClient) -> Result<(), StartError> {
+    client.check_socket().await.map_err(|error| {
+        StartError::failed(std::io::Error::other(format!(
+            "Open WebUI did not sign the hub account in on its socket: {error}. Check OPENWEBUI_HUB_PASSWORD and OPENWEBUI_HUB_URL"
+        )))
+    })
+}
+
 /// Knowledge search: the MCP endpoint at `/kb/mcp` on the private port.
 pub(super) fn kb(wiring: &mut Wiring<'_>, ctx: &HostContext) {
     let slot = wiring.private_under("kb", "/kb");
@@ -58,6 +69,7 @@ pub(super) fn webchat(
         let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
         async move {
             let client = open_webui.map_err(StartError::from)?;
+            signed_in(&client).await?;
             WebchatFeature::start(&ctx, &client).await
         }
     });
@@ -79,6 +91,7 @@ pub(super) fn phone(
             let (ctx, open_webui) = (ctx.clone(), open_webui.clone());
             async move {
                 let client = open_webui.map_err(StartError::from)?;
+                signed_in(&client).await?;
                 PhoneFeature::start(&ctx, &client).await
             }
         });

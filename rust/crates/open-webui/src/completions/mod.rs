@@ -1,32 +1,21 @@
-mod content_part;
-mod model_error;
-mod output_item;
-mod raw_text;
-mod reply;
-mod tool_output;
-mod tool_output_part;
 mod utils;
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use reqwest::Method;
 use serde::Serialize;
+use tokio::sync::mpsc::UnboundedSender;
 
 use crate::chats::{ChatMessage, Turn, append_turn, now};
-use crate::models::{Answer, ChatRef};
+use crate::models::{Answer, ChatRef, ToolStarted};
+use crate::socket::ChatCompletion;
 use crate::{Error, OpenWebUiClient};
 use utils::answer_text::answer_text;
+use utils::event::{ChatEvent, parse};
 
-pub(crate) use content_part::ContentPart;
-pub(crate) use model_error::ModelError;
-pub(crate) use output_item::OutputItem;
-pub(crate) use raw_text::RawText;
-pub(crate) use reply::Reply;
-pub(crate) use tool_output::ToolOutput;
-pub(crate) use tool_output_part::ToolOutputPart;
-
-/// How often the saved reply is read again when the request came back before the model was done.
-const READ_EVERY: Duration = Duration::from_millis(500);
+/// A pause before a new socket is opened, so a server that is restarting is not asked in a tight loop.
+const RECONNECT_AFTER: Duration = Duration::from_millis(500);
 
 /// The completion request for a reply in a saved chat.
 #[derive(Serialize)]
@@ -35,6 +24,7 @@ struct CompletionRequest<'a> {
     stream: bool,
     chat_id: &'a str,
     id: &'a str,
+    session_id: &'a str,
     user_message: &'a ChatMessage,
     messages: [Question<'a>; 1],
     background_tasks: BackgroundTasks,
@@ -65,31 +55,37 @@ impl<'a> Completions<'a> {
 
     /// Asks `model` the `question` in the saved `chat` and waits for the answer.
     ///
-    /// The request names no socket session, so Open WebUI answers it only when the model and its
-    /// tools are done, and saves the reply into the chat itself. The answer is read from that
-    /// saved reply, so no live socket is needed and an API key is enough. The chat is the
-    /// conversation's memory: the question and the reply stay in it, and the next ask carries the
-    /// whole history. When `wait` runs out first, this is [`Error::Timeout`]. One ask at a time
-    /// per chat.
+    /// Open WebUI runs the model and its tools itself and sends the finished answer over the
+    /// socket, which is signed in as the account (see [`OpenWebUiClient::with_socket_login`]).
+    /// `progress` gets a [`ToolStarted`] the first time each tool call begins. When the socket
+    /// drops before the answer, the ask signs in again, listens on the new socket and reads the
+    /// saved reply once, in case the answer came while it was away; Open WebUI keeps writing the
+    /// reply into the chat whether or not anyone listens. When `wait` runs out first, this is
+    /// [`Error::Timeout`]. One ask at a time per chat.
     pub async fn ask(
         &self,
         chat: &ChatRef,
         model: &str,
         question: &str,
+        progress: Option<UnboundedSender<ToolStarted>>,
         wait: Duration,
     ) -> Result<Answer, Error> {
-        tokio::time::timeout(wait, self.ask_and_read(chat, model, question, wait))
+        tokio::time::timeout(wait, self.ask_and_listen(chat, model, question, progress))
             .await
             .map_err(|_| Error::Timeout)?
     }
 
-    async fn ask_and_read(
+    async fn ask_and_listen(
         &self,
         chat: &ChatRef,
         model: &str,
         question: &str,
-        wait: Duration,
+        progress: Option<UnboundedSender<ToolStarted>>,
     ) -> Result<Answer, Error> {
+        let mut socket = self.client.socket().await?;
+        // Listen before asking, so no event of the answer can be missed.
+        let mut events = socket.subscribe(&chat.id)?;
+
         let user_id = new_id();
         let reply_id = new_id();
         let chats = self.client.chats();
@@ -109,14 +105,14 @@ impl<'a> Completions<'a> {
         // Open WebUI replaces `messages` with the chat's own history, tool results included,
         // because the request names a saved chat and a user message. There is no
         // `title_generation` key at all: with it present, even as false, the first turn would
-        // retitle the chat to the question. There is no `session_id` either: with one, Open WebUI
-        // answers at once and sends the reply to the user's socket room, which an API key never
-        // joins.
+        // retitle the chat to the question. The `session_id` stays: without it Open WebUI offers
+        // the model none of its built-in tools and skills.
         let body = CompletionRequest {
             model,
             stream: true,
             chat_id: &chat.id,
             id: &reply_id,
+            session_id: socket.sid(),
             user_message: &user_message,
             messages: [Question {
                 role: "user",
@@ -128,31 +124,58 @@ impl<'a> Completions<'a> {
             },
         };
         let url = self.client.url(&["api", "chat", "completions"]);
-        // The request lasts as long as the model and its tools do, so the client's usual limit
-        // does not apply; `ask` ends it by its own wait.
-        self.client
-            .send_unit_within(Method::POST, url, &body, wait + READ_EVERY)
-            .await?;
+        self.client.send_unit(Method::POST, url, &body).await?;
 
+        let mut started = HashSet::new();
         loop {
-            let saved = chats.load(&chat.id).await?;
-            let reply = saved
-                .history
-                .messages
-                .get(&reply_id)
-                .ok_or_else(|| Error::Unexpected("the chat lost the reply".into()))?;
-            let reply = Reply::of(reply);
-            if reply.is_done() {
-                if let Some(error) = &reply.error {
-                    return Err(Error::ModelFailed(error.message()));
+            let Some(event) = events.recv().await else {
+                // The socket is gone, and events sent while it was are not sent again. Listen on
+                // a new one first, then read the saved reply, so nothing falls between the two.
+                tokio::time::sleep(RECONNECT_AFTER).await;
+                socket = self.client.socket().await?;
+                events = socket.subscribe(&chat.id)?;
+                if let Some(done) = self.saved_reply(&chat.id, &reply_id).await? {
+                    return finish(&done);
                 }
-                return answer_text(&reply)
-                    .map(|text| Answer { text })
-                    .ok_or(Error::EmptyAnswer);
+                continue;
+            };
+            match parse(event, &reply_id) {
+                ChatEvent::ToolStarted { item_id, name } => {
+                    if let Some(progress) = &progress
+                        && started.insert(item_id)
+                    {
+                        let _ = progress.send(ToolStarted { name });
+                    }
+                }
+                ChatEvent::Done(done) => return finish(&done),
+                ChatEvent::Ignored => {}
             }
-            tokio::time::sleep(READ_EVERY).await;
         }
     }
+
+    /// The reply, when the saved chat has it finished.
+    async fn saved_reply(
+        &self,
+        chat_id: &str,
+        reply_id: &str,
+    ) -> Result<Option<ChatCompletion>, Error> {
+        let saved = self.client.chats().load(chat_id).await?;
+        Ok(saved
+            .history
+            .messages
+            .get(reply_id)
+            .map(ChatCompletion::of)
+            .filter(ChatCompletion::is_done))
+    }
+}
+
+fn finish(done: &ChatCompletion) -> Result<Answer, Error> {
+    if let Some(error) = &done.error {
+        return Err(Error::ModelFailed(error.message()));
+    }
+    answer_text(done)
+        .map(|text| Answer { text })
+        .ok_or(Error::EmptyAnswer)
 }
 
 fn new_id() -> String {

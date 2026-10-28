@@ -136,6 +136,9 @@ services:
       # The `hub` account's API key, which `just open-webui setup` writes. Web chat and phone are off
       # without it.
       OPENWEBUI_HUB_TOKEN:
+      # The same account's password, which setup writes too. The socket that carries the answers
+      # signs in with it. Web chat and phone are off without it.
+      OPENWEBUI_HUB_PASSWORD:
       OPENWEBUI_HUB_PUBLIC_PORT: "8800"
       OPENWEBUI_HUB_PRIVATE_PORT: "8801"
       OPENWEBUI_HUB_DRAIN_SECONDS: ${HUB_DRAIN_SECONDS:-50}
@@ -261,6 +264,9 @@ services:
       OPENWEBUI_SETUP_URL: ${SETUP_URL:-http://open-webui:8080}
       # An Open WebUI administrator's API key.
       OPENWEBUI_SETUP_TOKEN:
+      # The password of the `hub` account from an earlier run. With it setup leaves the password
+      # alone; without it setup gives the account a new one and prints it.
+      OPENWEBUI_HUB_PASSWORD:
       OPENWEBUI_SETUP_AGENTS: /config/agents.yaml
       OPENWEBUI_SETUP_HUB_DIR: /opt/hub/open-webui
       OPENWEBUI_SETUP_COMPANY_TOOLS: /config/tools

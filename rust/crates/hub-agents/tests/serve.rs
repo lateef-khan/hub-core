@@ -245,9 +245,16 @@ fn the_public_port_serves_the_goto_webhook_and_the_private_port_does_not() {
     });
 }
 
-const WEBCHAT_ENV: [(&str, &str); 8] = [
-    ("OPENWEBUI_HUB_URL", "http://open-webui.invalid:8080"),
-    ("OPENWEBUI_HUB_TOKEN", "sk-hub"),
+/// The hub's Open WebUI account at `url`, a stand-in that takes `support::PASSWORD`.
+fn hub_account(url: &str) -> Vec<(&str, &str)> {
+    vec![
+        ("OPENWEBUI_HUB_URL", url),
+        ("OPENWEBUI_HUB_TOKEN", "sk-hub"),
+        ("OPENWEBUI_HUB_PASSWORD", support::PASSWORD),
+    ]
+}
+
+const WEBCHAT_ENV: [(&str, &str); 6] = [
     ("OPENWEBUI_WEBCHAT_MODEL", "guest"),
     ("OPENWEBUI_WEBCHAT_WEBSITE_INBOX", "5"),
     ("CHATWOOT_URL", "http://chatwoot.invalid"),
@@ -268,7 +275,10 @@ fn bot_event() -> Request<Body> {
 
 #[test]
 fn the_private_port_serves_the_webchat_route_and_the_public_port_does_not() {
-    with_env(&WEBCHAT_ENV, || async {
+    let (_open_webui, url) = support::open_webui();
+    let mut vars = hub_account(&url);
+    vars.extend(WEBCHAT_ENV);
+    with_env(&vars, || async {
         let (hub, _ctx) = start_hub();
 
         let (status, _) = support::once_started(&hub.private(), bot_event).await;
@@ -281,8 +291,7 @@ fn the_private_port_serves_the_webchat_route_and_the_public_port_does_not() {
 
 #[test]
 fn without_the_hub_account_webchat_is_off_and_names_the_variable() {
-    let vars = &WEBCHAT_ENV[2..];
-    with_env(vars, || async {
+    with_env(&WEBCHAT_ENV, || async {
         let (hub, _ctx) = start_hub();
         tokio::time::sleep(Duration::from_millis(200)).await;
 
@@ -292,6 +301,46 @@ fn without_the_hub_account_webchat_is_off_and_names_the_variable() {
             health["features"]["webchat"],
             json!({ "state": "off", "reason": "OPENWEBUI_HUB_URL is not set" })
         );
+    });
+}
+
+#[test]
+fn without_the_hub_password_webchat_is_off_and_names_the_variable() {
+    let (_open_webui, url) = support::open_webui();
+    let mut vars = hub_account(&url);
+    vars.retain(|(name, _)| *name != "OPENWEBUI_HUB_PASSWORD");
+    vars.extend(WEBCHAT_ENV);
+    with_env(&vars, || async {
+        let (hub, _ctx) = start_hub();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+
+        let (_, health) = get(&hub.private(), "/health").await;
+
+        assert_eq!(
+            health["features"]["webchat"],
+            json!({ "state": "off", "reason": "OPENWEBUI_HUB_PASSWORD is not set" })
+        );
+    });
+}
+
+// Open WebUI takes a connection with any token and sends it nothing, so a wrong password would
+// show only as answers that never come. The feature must not run, and /health must say why.
+#[test]
+fn a_wrong_hub_password_keeps_webchat_from_starting_and_health_names_the_variable() {
+    let (_open_webui, url) = support::open_webui();
+    let mut vars = hub_account(&url);
+    vars.retain(|(name, _)| *name != "OPENWEBUI_HUB_PASSWORD");
+    vars.push(("OPENWEBUI_HUB_PASSWORD", "not-the-password"));
+    vars.extend(WEBCHAT_ENV);
+    with_env(&vars, || async {
+        let (hub, _ctx) = start_hub();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+
+        let (_, health) = get(&hub.private(), "/health").await;
+
+        assert_ne!(health["features"]["webchat"]["state"], "running");
+        let reason = health["features"]["webchat"]["reason"].as_str().unwrap();
+        assert!(reason.contains("OPENWEBUI_HUB_PASSWORD"), "{reason}");
     });
 }
 
@@ -329,25 +378,10 @@ fn the_phone_webhook_is_public_and_the_tools_are_private() {
     let instructions = write("instructions.md", "You answer the phone.");
     let greeting = write("greeting.txt", "Thanks for calling.");
 
-    let open_webui = tokio::runtime::Runtime::new().unwrap();
-    let server = open_webui.block_on(async {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .respond_with(wiremock::ResponseTemplate::new(404))
-            .mount(&server)
-            .await;
-        server
-    });
-    let url = server.uri();
-    let mut vars = Vec::new();
-    vars.extend(
-        WEBCHAT_ENV
-            .iter()
-            .filter(|(name, _)| !name.contains("HUB_URL"))
-            .copied(),
-    );
+    let (_open_webui, url) = support::open_webui();
+    let mut vars = hub_account(&url);
+    vars.extend(WEBCHAT_ENV);
     vars.extend(PHONE_ENV);
-    vars.push(("OPENWEBUI_HUB_URL", url.as_str()));
     vars.push(("OPENWEBUI_PHONE_FILE", phone.as_str()));
     vars.push(("OPENWEBUI_PHONE_INSTRUCTIONS_FILE", instructions.as_str()));
     vars.push(("OPENWEBUI_PHONE_GREETING_FILE", greeting.as_str()));
@@ -387,7 +421,6 @@ fn the_phone_webhook_is_public_and_the_tools_are_private() {
             "{answer}"
         );
     });
-    drop(server);
 }
 
 #[test]

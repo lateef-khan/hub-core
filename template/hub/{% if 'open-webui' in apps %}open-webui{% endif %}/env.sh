@@ -69,7 +69,7 @@ done
 
 # The programs' settings with no default. One that is empty stays out, so the program stops at
 # start and names it.
-for key in OPENWEBUI_HUB_TOKEN OPENWEBUI_PHONE_WEBHOOK_SECRET \
+for key in OPENWEBUI_HUB_TOKEN OPENWEBUI_HUB_PASSWORD OPENWEBUI_PHONE_WEBHOOK_SECRET \
     OPENWEBUI_PHONE_FALLBACK_NUMBER OPENWEBUI_DESK_CLIENT_SECRET OPENWEBUI_DESK_ROLE \
     OPENWEBUI_DESK_PUBLIC_URL OPENWEBUI_SETUP_TOKEN; do
     share "$key" "$key"

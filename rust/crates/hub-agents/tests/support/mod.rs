@@ -3,6 +3,10 @@
 // figment's Jail closure must return figment::Error, which is large.
 #![allow(clippy::result_large_err)]
 
+mod fake_open_webui;
+
+pub use fake_open_webui::{FakeOpenWebUi, PASSWORD};
+
 use std::future::Future;
 use std::time::Duration;
 
@@ -64,4 +68,11 @@ pub async fn once_started(
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     panic!("the feature did not start in five seconds");
+}
+
+/// A stand-in Open WebUI that lives as long as the returned runtime does.
+pub fn open_webui() -> (tokio::runtime::Runtime, String) {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let url = runtime.block_on(FakeOpenWebUi::start()).url;
+    (runtime, url)
 }

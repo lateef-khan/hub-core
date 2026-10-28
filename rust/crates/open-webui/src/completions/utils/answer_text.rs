@@ -1,9 +1,9 @@
-use crate::completions::{ContentPart, OutputItem, Reply, ToolOutput};
+use crate::socket::{ChatCompletion, ContentPart, OutputItem, ToolOutput};
 
 /// The text to give back: what the model wrote last, else the chat's `content`, else the text of
 /// the last tool result. A model may end on a tool whose result is the whole answer (a
 /// transfer's one sentence) and write nothing after it.
-pub(crate) fn answer_text(done: &Reply) -> Option<String> {
+pub(crate) fn answer_text(done: &ChatCompletion) -> Option<String> {
     last_message_text(done.output())
         .or_else(|| {
             done.content
@@ -61,8 +61,8 @@ mod tests {
 
     use super::*;
 
-    fn done(content: &str, output: Value) -> Reply {
-        Reply {
+    fn done(content: &str, output: Value) -> ChatCompletion {
+        ChatCompletion {
             done: Some(true),
             content: Some(content.into()),
             output: Some(serde_json::from_value(output).unwrap()),

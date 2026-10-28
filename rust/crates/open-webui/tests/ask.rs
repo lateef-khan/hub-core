@@ -2,38 +2,84 @@ mod support;
 
 use std::time::Duration;
 
-use open_webui::Error;
-use open_webui::models::ChatRef;
-use serde::Deserialize;
+use open_webui::models::{ChatRef, ToolStarted};
+use open_webui::{Error, OpenWebUiClient};
 use serde_json::{Value, json};
-use support::{FakeOpenWebUi, Finish, TOKEN, client, fixture};
+use support::{
+    After, EMAIL, FakeChat, FakeSocket, JWT, PASSWORD, SOCKET_SID, TOKEN, client, fixture,
+    json_reply, signed_in_client,
+};
+use tokio::sync::mpsc::unbounded_channel;
+use wiremock::matchers::{body_partial_json, header, method, path};
+use wiremock::{Mock, MockServer};
 
 const WAIT: Duration = Duration::from_secs(5);
 
-#[derive(Deserialize)]
-struct Record {
-    chat: Chat,
+struct World {
+    server: MockServer,
+    socket: FakeSocket,
+    client: OpenWebUiClient,
 }
 
-#[derive(Deserialize)]
-struct Chat {
-    history: History,
+/// Open WebUI with the saved chat `chat-1`, and a socket that replays `fixture_name`. With
+/// `finished`, Open WebUI also saves that finished reply into the chat when the request comes.
+async fn open_webui(fixture_name: &str, after: After, finished: Option<Value>) -> World {
+    let events: Vec<Value> = serde_json::from_str(&fixture(fixture_name)).unwrap();
+    let socket = FakeSocket::start(events, after).await;
+    let server = MockServer::start().await;
+    let chat = FakeChat::new(&fixture("chat_after_one_turn"));
+    Mock::given(path("/api/v1/chats/chat-1"))
+        .respond_with(chat.clone())
+        .mount(&server)
+        .await;
+    let completion = Mock::given(method("POST"))
+        .and(path("/api/chat/completions"))
+        .and(header("authorization", format!("Bearer {TOKEN}").as_str()))
+        .and(body_partial_json(json!({
+            "model": "guest",
+            "stream": true,
+            "chat_id": "chat-1",
+            "session_id": SOCKET_SID,
+        })));
+    match finished {
+        Some(fields) => completion.respond_with(socket.saving_completion_responder(&chat, fields)),
+        None => completion.respond_with(socket.completion_responder()),
+    }
+    .mount(&server)
+    .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/auths/signin"))
+        .and(body_partial_json(
+            json!({ "email": EMAIL, "password": PASSWORD }),
+        ))
+        .respond_with(json_reply(200, json!({ "token": JWT }).to_string()))
+        .with_priority(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/auths/signin"))
+        .respond_with(json_reply(
+            400,
+            r#"{"detail":"The email or password provided is incorrect."}"#,
+        ))
+        .mount(&server)
+        .await;
+    let client = signed_in_client(&server, socket.url.clone());
+    World {
+        server,
+        socket,
+        client,
+    }
 }
 
-#[derive(Deserialize)]
-struct History {
-    messages: std::collections::BTreeMap<String, Value>,
-}
-
-/// The reply Open WebUI v0.12.3 saved after a tool call (recorded): its text, its output items
-/// and `done`.
+/// The finished reply Open WebUI v0.12.3 saved after a tool call (recorded): text, output
+/// items and `done`.
 fn recorded_reply() -> Value {
-    let record: Record = serde_json::from_str(&fixture("saved_chat_tool_answer")).unwrap();
-    let reply = record
-        .chat
-        .history
-        .messages
-        .into_values()
+    let record: Value = serde_json::from_str(&fixture("saved_chat_tool_answer")).unwrap();
+    let reply = record["chat"]["history"]["messages"]
+        .as_object()
+        .unwrap()
+        .values()
         .find(|message| message["role"] == "assistant")
         .unwrap();
     json!({ "content": reply["content"], "output": reply["output"] })
@@ -47,118 +93,173 @@ fn chat() -> ChatRef {
     }
 }
 
-async fn open_webui(finish: Finish) -> FakeOpenWebUi {
-    FakeOpenWebUi::start(&fixture("chat_after_one_turn"), finish).await
-}
-
-#[tokio::test]
-async fn an_api_key_gets_the_answer_saved_in_the_chat() {
-    let owui = open_webui(Finish::WithTheRequest(recorded_reply())).await;
-
-    let answer = client(&owui.server)
-        .completions()
-        .ask(&chat(), "guest", "It's a 2021.", WAIT)
+async fn signins(server: &MockServer) -> usize {
+    server
+        .received_requests()
         .await
-        .unwrap();
-
-    assert_eq!(answer.text, RECORDED_ANSWER);
-    // The request names the chat and the reply, and no socket session: with one, Open WebUI
-    // answers on the user's socket room, which an API key never joins.
-    let asked = owui.asked.lock().unwrap().clone();
-    assert_eq!(asked.len(), 1);
-    assert_eq!(asked[0]["chat_id"], "chat-1");
-    assert_eq!(asked[0]["model"], "guest");
-    assert!(asked[0].get("session_id").is_none(), "{}", asked[0]);
-    assert!(
-        TOKEN.starts_with("sk-"),
-        "the stand-in checks an API key, as the hub signs in with"
-    );
-}
-
-#[tokio::test]
-async fn the_question_and_the_answer_stay_in_the_saved_chat() {
-    let owui = open_webui(Finish::WithTheRequest(recorded_reply())).await;
-    let client = client(&owui.server);
-
-    client
-        .completions()
-        .ask(&chat(), "guest", "It's a 2021.", WAIT)
-        .await
-        .unwrap();
-    client
-        .completions()
-        .ask(&chat(), "guest", "And in black?", WAIT)
-        .await
-        .unwrap();
-
-    let turns = owui.saved_turns();
-    let said: Vec<(&str, &str)> = turns
+        .unwrap()
         .iter()
-        .map(|(role, content)| (role.as_str(), content.as_str()))
-        .collect();
+        .filter(|request| request.url.path() == "/api/v1/auths/signin")
+        .count()
+}
+
+#[tokio::test]
+async fn ask_returns_final_text_on_done() {
+    let world = open_webui("socket_x100_console", After::StayOpen, None).await;
+
+    let answer = world
+        .client
+        .completions()
+        .ask(&chat(), "guest", "It's a 2021.", None, WAIT)
+        .await
+        .unwrap();
+
     assert_eq!(
-        said,
-        [
-            ("user", "Do you have a console for the X100 machine?"),
-            (
-                "assistant",
-                "What year is your X100? The console part and price can differ by year."
-            ),
-            ("user", "It's a 2021."),
-            ("assistant", RECORDED_ANSWER),
-            ("user", "And in black?"),
-            ("assistant", RECORDED_ANSWER),
-        ]
+        answer.text,
+        "Yes. The 2021 X100 console is part P000123 and costs $100; it\u{2019}s in stock."
+    );
+    // The socket presents the sign-in token and joins the room with it; the API key is not sent.
+    let received = world.socket.received.lock().unwrap().clone();
+    assert_eq!(received[0], format!(r#"40{{"token":"{JWT}"}}"#));
+    assert!(
+        received.contains(&format!(
+            r#"421["user-join",{{"auth":{{"token":"{JWT}"}}}}]"#
+        )),
+        "{received:?}"
+    );
+    assert!(received.iter().all(|frame| !frame.contains(TOKEN)));
+    assert!(
+        received.contains(&"3".to_owned()),
+        "the client answers a ping with a pong"
     );
 }
 
 #[tokio::test]
-async fn a_reply_that_is_finished_after_the_request_is_waited_for() {
-    let owui = open_webui(Finish::OnTheSecondRead(recorded_reply())).await;
+async fn ask_reports_each_tool_once() {
+    let world = open_webui("socket_find_model_twice", After::StayOpen, None).await;
+    let (progress, mut started) = unbounded_channel();
 
-    let answer = client(&owui.server)
+    world
+        .client
         .completions()
-        .ask(&chat(), "guest", "It's a 2021.", WAIT)
+        .ask(&chat(), "guest", "It's a 2021.", Some(progress), WAIT)
         .await
         .unwrap();
 
-    assert_eq!(answer.text, RECORDED_ANSWER);
+    let mut names = Vec::new();
+    while let Ok(ToolStarted { name }) = started.try_recv() {
+        names.push(name);
+    }
+    assert_eq!(names, ["dab_find_model", "dab_search_parts"]);
 }
 
-// Open WebUI saves a model's failure on the reply as `error: {content}`.
 #[tokio::test]
-async fn a_failed_model_is_an_error_with_its_reason() {
-    let owui = open_webui(Finish::WithTheRequest(
-        json!({ "error": { "content": "Model not found" } }),
-    ))
-    .await;
+async fn ask_without_text_uses_last_tool_output() {
+    let world = open_webui("socket_transfer_no_text", After::StayOpen, None).await;
 
-    let error = client(&owui.server)
+    let answer = world
+        .client
         .completions()
-        .ask(&chat(), "guest", "It's a 2021.", WAIT)
+        .ask(&chat(), "guest", "Can I talk to a person?", None, WAIT)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        answer.text,
+        "The caller is put through to a person right after your answer. Tell them in one short sentence that you are connecting them now."
+    );
+}
+
+#[tokio::test]
+async fn ask_times_out() {
+    let world = open_webui("socket_no_done", After::StayOpen, None).await;
+
+    let error = world
+        .client
+        .completions()
+        .ask(
+            &chat(),
+            "guest",
+            "It's a 2021.",
+            None,
+            Duration::from_millis(400),
+        )
+        .await
+        .unwrap_err();
+
+    assert!(matches!(error, Error::Timeout), "got {error:?}");
+}
+
+// Open WebUI takes a socket that presents an API key and sends it nothing. The ask must say so
+// at once, not wait for an answer that cannot come.
+#[tokio::test]
+async fn an_api_key_on_the_socket_is_a_loud_error() {
+    let world = open_webui("socket_x100_console", After::StayOpen, None).await;
+    let api_key_only = client(&world.server).with_socket_base(world.socket.url.clone());
+
+    let error = api_key_only
+        .completions()
+        .ask(&chat(), "guest", "It's a 2021.", None, WAIT)
         .await
         .unwrap_err();
 
     assert!(
-        matches!(&error, Error::ModelFailed(reason) if reason == "Model not found"),
+        matches!(&error, Error::Socket(why) if why.contains("sign-in token")),
         "got {error:?}"
     );
 }
 
 #[tokio::test]
-async fn a_request_that_outlasts_the_wait_times_out() {
-    let owui = FakeOpenWebUi::start_slow(
-        &fixture("chat_after_one_turn"),
-        Finish::Never,
-        Duration::from_secs(30),
-    )
-    .await;
+async fn a_wrong_password_is_an_error_and_no_socket_is_opened() {
+    let world = open_webui("socket_x100_console", After::StayOpen, None).await;
+    let wrong = client(&world.server)
+        .with_socket_base(world.socket.url.clone())
+        .with_socket_login(EMAIL, "not-the-password".to_owned().into());
 
-    let error = client(&owui.server)
+    let error = wrong.check_socket().await.unwrap_err();
+
+    assert!(
+        matches!(error, Error::Api { status: 400, .. }),
+        "got {error:?}"
+    );
+    assert!(world.socket.received.lock().unwrap().is_empty());
+}
+
+// The socket drops after the request was made. The reply is saved in the chat by then.
+#[tokio::test]
+async fn a_dropped_socket_is_replaced_and_the_saved_reply_is_read() {
+    let world = open_webui("socket_x100_console", After::Vanish, Some(recorded_reply())).await;
+
+    let answer = world
+        .client
         .completions()
-        .ask(&chat(), "guest", "It's a 2021.", Duration::from_millis(400))
+        .ask(&chat(), "guest", "And in black?", None, WAIT)
         .await
-        .unwrap_err();
+        .unwrap();
 
-    assert!(matches!(error, Error::Timeout), "got {error:?}");
+    assert_eq!(answer.text, RECORDED_ANSWER);
+    assert_eq!(
+        signins(&world.server).await,
+        2,
+        "the socket signs in again, and the token is not kept"
+    );
+}
+
+// The socket drops and the reply is not done yet: the new socket gets the done event.
+#[tokio::test]
+async fn a_dropped_socket_is_replaced_and_the_done_event_ends_the_ask() {
+    let world = open_webui("socket_x100_console", After::VanishThenReplay, None).await;
+
+    let answer = world
+        .client
+        .completions()
+        .ask(&chat(), "guest", "It's a 2021.", None, WAIT)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        answer.text,
+        "Yes. The 2021 X100 console is part P000123 and costs $100; it\u{2019}s in stock."
+    );
+    assert_eq!(signins(&world.server).await, 2);
 }

@@ -100,6 +100,33 @@ async fn no_new_words_is_not_asked_again() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn each_tool_the_backend_runs_is_told_to_the_voice() {
+    let assistant = FakeAssistant::default().script(vec![
+        Reply::text("Done.").with_tools(vec!["find_model", "search_parts"]),
+    ]);
+    let mut call = Harness::start(assistant);
+
+    call.caller_says("A part for my x80, please.");
+    call.delegates("item_1");
+    call.settle().await;
+
+    assert_eq!(
+        appends(&call.sent()),
+        [
+            thinking(
+                Some("item_1"),
+                "The backend is running the tool find_model. No answer yet."
+            ),
+            thinking(
+                Some("item_1"),
+                "The backend is running the tool search_parts. No answer yet."
+            ),
+            commentary("item_1", "Done."),
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_failed_ask_tells_the_voice_to_say_sorry() {
     let assistant = FakeAssistant::default().script(vec![Reply::failing(Error::Timeout)]);
     let mut call = Harness::start(assistant);

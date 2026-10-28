@@ -1,0 +1,62 @@
+[
+  {
+    "chat_id": "chat-1",
+    "message_id": "MESSAGE_ID",
+    "data": {
+      "type": "response:completion",
+      "data": {
+        "type": "response.output_item.added",
+        "sequence_number": 4,
+        "output_index": 0,
+        "item": {
+          "id": "fc_0eb28c04db5be8f3006adc1beda83487d195b994359a4cba18",
+          "type": "function_call",
+          "status": "in_progress",
+          "name": "dab_find_model",
+          "call_id": "call_oNU1MUOXo6XbWZ7kSA6KckOX",
+          "arguments": ""
+        }
+      }
+    }
+  },
+  {
+    "chat_id": "chat-1",
+    "message_id": "MESSAGE_ID",
+    "data": {
+      "type": "response:completion",
+      "data": {
+        "type": "response.output_item.added",
+        "sequence_number": 4,
+        "output_index": 0,
+        "item": {
+          "id": "fc_0eb28c04db5be8f3006adc1beda83487d195b994359a4cba18",
+          "type": "function_call",
+          "status": "in_progress",
+          "name": "dab_find_model",
+          "call_id": "call_oNU1MUOXo6XbWZ7kSA6KckOX",
+          "arguments": ""
+        }
+      }
+    }
+  },
+  {
+    "chat_id": "chat-1",
+    "message_id": "MESSAGE_ID",
+    "data": {
+      "type": "response:completion",
+      "data": {
+        "type": "response.output_item.added",
+        "sequence_number": 4,
+        "output_index": 0,
+        "item": {
+          "id": "fc_061b2b184f78dbf6006adc1bfc27f087d1b0b1be1badb2af3d",
+          "type": "function_call",
+          "status": "in_progress",
+          "name": "dab_search_parts",
+          "call_id": "call_eutw6nFXwxYYkHvUXZh3mKl6",
+          "arguments": ""
+        }
+      }
+    }
+  }
+]

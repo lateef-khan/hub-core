@@ -1,6 +1,6 @@
 [package]
 name = "open-webui"
-description = "Open WebUI SDK: chats, completions, models, groups, users, tool servers, functions"
+description = "Open WebUI SDK: chats, completions with the live socket, models, groups, users, tool servers, functions"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -19,6 +19,7 @@ serde_with = "3"
 serde-transcode = "1"
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "time"] }
+tokio-tungstenite.workspace = true
 url.workspace = true
 uuid.workspace = true
 

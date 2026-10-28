@@ -152,13 +152,33 @@ async fn the_key_of_each_service_account_is_reported_under_the_name_its_program_
     let report = world.run().await;
 
     let names: Vec<_> = report.keys.iter().map(|(name, _)| name.as_str()).collect();
-    assert_eq!(names, ["OPENWEBUI_HUB_TOKEN"]);
-    assert!(
-        report
-            .keys
-            .iter()
-            .all(|(_, key)| key.expose_secret().starts_with("sk-"))
-    );
+    assert_eq!(names, ["OPENWEBUI_HUB_TOKEN", "OPENWEBUI_HUB_PASSWORD"]);
+    assert!(report.keys[0].1.expose_secret().starts_with("sk-"));
+    assert!(!report.keys[1].1.expose_secret().is_empty());
+}
+
+// The program signs its socket in with the account's password. A new password would end that
+// sign-in, so a password an earlier run wrote down is kept: it is reported again, not replaced.
+#[tokio::test]
+async fn a_password_from_an_earlier_run_is_kept_and_reported_again() {
+    let mut world = World::new().await;
+    world.store_password("OPENWEBUI_HUB_PASSWORD", "from-the-last-run");
+
+    let report = world.run().await;
+
+    let password = report
+        .keys
+        .iter()
+        .find(|(name, _)| name == "OPENWEBUI_HUB_PASSWORD")
+        .unwrap();
+    assert_eq!(password.1.expose_secret(), "from-the-last-run");
+    let updates: Vec<_> = world
+        .requests()
+        .await
+        .into_iter()
+        .filter(|(method, path)| method == "POST" && path.starts_with("/api/v1/users/"))
+        .collect();
+    assert_eq!(updates, Vec::<(String, String)>::new());
 }
 
 #[tokio::test]

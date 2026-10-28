@@ -41,8 +41,9 @@ logs:
     {{dev}} logs --follow --tail=100
 
 # Make Open WebUI match agents.yaml (hub/open-webui/compose.yaml, service setup). The program prints
-# the service accounts' keys as KEY=value lines; this writes each into secrets/<env>.env, then makes
-# the hub program again so it signs in with the key. Safe to run again. Needs OPENWEBUI_SETUP_TOKEN, an
+# the service accounts' keys and passwords as KEY=value lines; this writes each into
+# secrets/<env>.env, then makes the hub program again so it signs in with them. A password that is
+# already there is kept, so a running program stays signed in. Safe to run again. Needs OPENWEBUI_SETUP_TOKEN, an
 # administrator's API key (Settings > Account > API keys, after the first administrator signs in).
 # Make or update the service accounts, groups, models, tool connections and Python tools.
 setup env="dev":
@@ -58,7 +59,7 @@ setup env="dev":
     keys="$(bash -c "$compose --profile setup run --rm --no-deps -T setup")" || status=$?
     while IFS= read -r line; do
         case "$line" in
-            OPENWEBUI_*_TOKEN=*) ../hub/secrets/set.sh "{{env}}" "${line%%=*}" "${line#*=}" ;;
+            OPENWEBUI_*_TOKEN=*|OPENWEBUI_*_PASSWORD=*) ../hub/secrets/set.sh "{{env}}" "${line%%=*}" "${line#*=}" ;;
         esac
     done <<<"$keys"
     just _up {{env}}
