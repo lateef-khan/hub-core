@@ -66,9 +66,9 @@
    "fieldtype": "Data",
    "options": "Email",
    "label": "Contractor Email",
-   "fetch_from": "contractor.job_email",
+   "fetch_from": "contractor.email_id",
    "read_only": 1,
-   "description": "The contractor's Email for Job Requests, for the Notification \"New contractor offer\"."
+   "description": "The contractor's email (the Supplier's Email Id, of its primary contact), for the Notification \"New contractor offer\"."
   },
   {
    "fieldname": "column_break_offer",

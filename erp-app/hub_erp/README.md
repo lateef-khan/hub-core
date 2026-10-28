@@ -2486,7 +2486,6 @@ List and purchase invoices.
 | | `contractor_territories` (Table MultiSelect of ERPNext's Territory Item) | The area too: a visit in one of these territories, or in one under it |
 | | `contractor_skills` (Table MultiSelect of `Contractor Skill`, a Link Service Skill) | What it can do, such as the models it is certified to repair |
 | | `labor_pricing` (Per hour, Flat per visit, Visit fee + per hour) | How it charges. The company picks it for each contractor |
-| | `job_email` (Data, Email) | Where Book visit sends a visit |
 | Task (the visit), after `territory` | `contractor` (Link Supplier) | The contractor that takes the visit. Filled by Book visit; the field offers only the contractor group |
 | | `no_contractor_reason` (Small Text) | Why no contractor takes it. Shown while there is no contractor |
 | | `dealer` (Link Sales Partner, from the customer's `default_sales_partner` when empty) | Whose preferred contractors rank first |
@@ -2496,7 +2495,7 @@ List and purchase invoices.
 | Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
 | | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |
 | | `contractor_estimate_hours` (Float, default 1) | The hours of a visit an estimate counts. The person who books can change it |
-| | `contractor_job_email_template` (Link Email Template) | What Book visit sends to the contractor, with the visit's fields. Empty: no email |
+| | `contractor_job_email_template` (Link Email Template) | What Book visit sends to the contractor's email (ERPNext's Supplier `email_id`, the email of its primary contact), with the visit's fields. Empty: no email |
 | | `contractor_model_skill_importance` (Must have, Nice to have; default Nice to have) | How much a visit needs its model's skills |
 | Sales Partner (the dealer), section "Preferred Contractors", after `targets` | `preferred_contractors` (Table of `Preferred Contractor`: a contractor, a priority, 1 first, and an optional area of postal code prefixes or a territory) | The contractors the dealer wants its customers' visits to go to first. A row with an area holds only for a visit in it |
 
@@ -2546,7 +2545,7 @@ fills the filters: `/app/contractor-explorer?postal_code=78704&item_code=<model>
 the postal code of the visit's Service Address, its territory and its model as the filters, and the visit itself, whose Required
 Skills the ranking reads (`api.picker_filters`). Each row has
 a round button; the pick shows in the Picked tray with its pricing and estimate. **Book visit** writes the contractor on the
-visit and, when the contractor has an Email for Job Requests and Support Settings names a template, emails it the visit; the
+visit and, when the contractor has an email (ERPNext's Supplier Email Id, from its primary contact) and Support Settings names a template, emails it the visit; the
 email is kept on the visit's timeline. A site with no outgoing Email Account still books the visit, and an orange note says the job was not emailed. **No contractor can take it** asks why and writes the reason instead, clearing the
 contractor (`api.book_visit`).
 
@@ -2572,7 +2571,7 @@ priority, Enabled), but its conditions are fields, not code, and it assigns Supp
 **Offers** (`offers.py`, `offer_flow.py`). When a visit (a Task of a claim or a schedule row) with no contractor and no
 Contractor Assignment is saved and its rule offers by itself, a background job after the save offers it to the best-ranked
 contractor the rule may offer it to. The offer is a **Contractor Offer** (the job as a reference, the contractor, its
-`contractor_email` from the Supplier's Email for Job Requests, the rule, Offered, Accepted, Declined, Expired or Withdrawn,
+`contractor_email` from the Supplier's own Email Id (of its primary contact), the rule, Offered, Accepted, Declined, Expired or Withdrawn,
 sent on, reply by), and the visit's Contractor Assignment is Offered. The offer record is the channel; this code sends no
 email. The visit's Connections list its offers, and so does the Contractor Offer list (in the Quality sidebar).
 

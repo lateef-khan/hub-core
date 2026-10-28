@@ -4,7 +4,7 @@
 An offer (a Contractor Offer) is the channel by itself: staff answer it with its buttons. A company that wants the
 contractor emailed turns this Notification on. It is the ordinary Frappe Notification, so the company changes it in
 the Notification list at any time: the text, the channel, who gets it. It goes to the offer's `contractor_email` (the
-contractor's Email for Job Requests) and shows the visit, the reply time and the signed Accept and Decline links
+Supplier's own `email_id`, the email of its primary contact) and shows the visit, the reply time and the signed Accept and Decline links
 (`offer_link.contractor_offer_links`, a Jinja method of `hooks.py`).
 
 It is made on the first run only, and only when a Notification of that name is not there. A site default then

@@ -29,7 +29,7 @@ TEXT_COLUMNS = (
 	"missing_skills",
 	"left_out",
 	"labor_pricing",
-	"job_email",
+	"email_id",
 )
 SORT_COLUMNS = ("supplier_name", "visit_fee", "hourly_rate", "estimate")
 
@@ -122,7 +122,7 @@ def contractor_rows(filters: dict, steps: ranking.RankingSteps = ranking.DEFAULT
 			"supplier_name",
 			"postal_code_prefixes",
 			"labor_pricing",
-			"job_email",
+			"email_id",
 			"default_price_list",
 		],
 	)
@@ -160,7 +160,7 @@ def contractor_rows(filters: dict, steps: ranking.RankingSteps = ranking.DEFAULT
 			"territories": ", ".join(territories.get(supplier.name, [])),
 			"skills": ", ".join(owned.get(supplier.name, [])),
 			"skill_names": owned.get(supplier.name, []),
-			"job_email": supplier.job_email or "",
+			"email_id": supplier.email_id or "",
 			**priced(supplier, prices.get(supplier.name, {}), filters["hours"]),
 		}
 		rows.append(row)

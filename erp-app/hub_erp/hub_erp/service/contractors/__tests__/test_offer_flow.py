@@ -8,13 +8,10 @@ from hub_erp.service.contractors import offer_flow as module
 from hub_erp.service.contractors.assignment_rule import A_PERSON, NEXT_CONTRACTOR, Rule
 
 NOW = datetime(2026, 10, 28, 9, 0)
-EMAIL = "jobs@example.com"
 
 
 def rows(*names, preferred=None):
-	return [
-		{"supplier": name, "preferred": preferred, "skill_names": [], "job_email": EMAIL} for name in names
-	]
+	return [{"supplier": name, "preferred": preferred, "skill_names": []} for name in names]
 
 
 RANKED = rows("First", "Second", "Third", "Fourth")

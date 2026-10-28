@@ -39,7 +39,7 @@ def get_columns() -> list[dict]:
 		("postal_code_prefixes", _("Postal Code Prefixes"), "Data", "", 160),
 		("territories", _("Territories"), "Data", "", 160),
 		("skills", _("Skills"), "Data", "", 160),
-		("job_email", _("Email for Job Requests"), "Data", "", 200),
+		("email_id", _("Email"), "Data", "", 200),
 	]
 	return [
 		{
@@ -117,7 +117,7 @@ def book_visit(task: str, contractor: str | None = None, no_contractor_reason: s
 	"""Writes the contractor that takes the visit, or why none does, on the visit, and sends the contractor the job.
 
 	A booking by a person ends the offers of an assignment rule: an open offer is Withdrawn, and the visit's Contractor
-	Assignment is "Booked by a Person". The email goes to the contractor's Email for Job Requests, made from the Email
+	Assignment is "Booked by a Person". The email goes to the contractor's email (Supplier `email_id`, of its primary contact), made from the Email
 	Template of Support Settings with the visit's fields, and is kept on the visit's timeline. With no template or no address, no email is sent. A site with no
 	outgoing Email Account keeps the booking and says so in `email_problem`, so the person can tell the contractor another way.
 	Returns `{task, contractor, emailed, email_problem}`.
@@ -159,7 +159,7 @@ def send_job(visit, contractor: str) -> str | None:
 	"""Sends the visit to the contractor. Returns "" when an email was queued, None when none is meant to be sent (no
 	template or no address), and what went wrong when the site cannot send one."""
 	template = settings.job_email_template()
-	address = frappe.db.get_value(SUPPLIER, contractor, "job_email")
+	address = frappe.db.get_value(SUPPLIER, contractor, "email_id")
 	if not template or not address:
 		return None
 	email = get_email_template(template, visit.as_dict())

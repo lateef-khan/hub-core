@@ -79,7 +79,7 @@ def make_contractor(name, group, prefixes="", territories=(), skills=(), pricing
 			"contractor_territories": [{"territory": territory} for territory in territories],
 			"contractor_skills": [{"skill": skill} for skill in skills],
 			"labor_pricing": pricing,
-			"job_email": f"jobs@{name.lower().replace(' ', '-')}.example.com",
+			"email_id": f"jobs@{name.lower().replace(' ', '-')}.example.com",
 			"default_price_list": PRICE_LIST,
 		},
 	)
@@ -180,7 +180,6 @@ class TestContractorsLive(IntegrationTestCase):
 			("Supplier", "contractor_territories"),
 			("Supplier", "contractor_skills"),
 			("Supplier", "labor_pricing"),
-			("Supplier", "job_email"),
 			("Task", "contractor"),
 			("Task", "no_contractor_reason"),
 			("Task", "required_skills"),
@@ -241,7 +240,7 @@ class TestContractorsLive(IntegrationTestCase):
 		paged = api.find_contractors({}, start=0, page_length=1)
 		self.assertEqual((len(paged["rows"]), paged["next_start"]), (1, 1))
 		with self.assertRaises(frappe.ValidationError):
-			api.find_contractors({}, sort_by="job_email")
+			api.find_contractors({}, sort_by="email_id")
 
 	def test_book_visit_opens_with_the_visits_postal_code_territory_and_model(self):
 		task = self.visit()
@@ -251,6 +250,8 @@ class TestContractorsLive(IntegrationTestCase):
 				"postal_code": "78704",
 				"territory": CITY,
 				"item_code": VARIANT,
+				"dealer": "",
+				"task": task.name,
 				"hours": settings.estimate_hours(),
 			},
 		)

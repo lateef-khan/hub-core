@@ -3,7 +3,8 @@
 
 - Supplier, section "Contractor" (the form shows it only for a Supplier of the contractor group, `public/js/supplier.js`):
   `postal_code_prefixes` and `contractor_territories` (the area it serves), `contractor_skills` (Contractor Skill rows),
-  `labor_pricing` (`pricing.py`) and `job_email` (where a booked visit is sent).
+  and `labor_pricing` (`pricing.py`). A booked visit and an offer go to ERPNext's own Supplier `email_id`, the email of
+  its primary contact.
 - Task (the visit): `contractor`, the Supplier that takes it, and `no_contractor_reason`, why none does. Book visit fills
   them (`api.book_visit`). `required_skills` (Required Skill rows), the skills it needs; its model's skills are added
   (`visit_skills.py`). `dealer`, the Sales Partner whose preferred contractors rank first, from the customer.
@@ -83,13 +84,6 @@ def supplier_fields() -> list[dict]:
 			"label": "Labor Pricing",
 			"description": "The amounts are the prices of the Visit Fee and Labor Hour Items of Support Settings on this "
 			"supplier's Price List.",
-		},
-		{
-			"fieldname": "job_email",
-			"fieldtype": "Data",
-			"options": "Email",
-			"label": "Email for Job Requests",
-			"description": "Book visit sends the visit here, with the Email Template of Support Settings.",
 		},
 	]
 
@@ -189,7 +183,7 @@ def support_settings_fields() -> list[dict]:
 			"fieldtype": "Link",
 			"options": "Email Template",
 			"label": "Contractor Job Email Template",
-			"description": "What Book visit sends to the contractor's Email for Job Requests, with the visit's fields. "
+			"description": "What Book visit sends to the contractor's email (of its primary contact), with the visit's fields. "
 			"Empty: no email is sent.",
 		},
 		{
