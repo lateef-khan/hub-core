@@ -103,8 +103,14 @@ services:
         condition: service_started
     restart: "no"
 
+  # gunicorn believes the frontend's X-Forwarded-Proto only from an address on this list, and its
+  # default is 127.0.0.1, but the frontend is another container. Without it Frappe sees plain HTTP and
+  # leaves Secure off the session cookie. Any address is fine: nothing but the frontend can reach the
+  # backend's port, which is not published.
   backend:
     <<: [*erpnext, *after-migrate]
+    environment:
+      FORWARDED_ALLOW_IPS: "*"
 
   # nginx in front of backend and websocket. Every request goes to the site `erp`, whatever the
   # host name, so the tunnel's hostname needs no site of its own.

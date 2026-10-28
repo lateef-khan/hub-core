@@ -41,8 +41,12 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # Same as the ops kit's backend: gunicorn trusts the frontend's X-Forwarded-Proto, which is how Frappe
+  # knows a visitor came in over HTTPS and marks its cookies Secure.
   backend:
     <<: [*frappe, *after-configurator]
+    environment:
+      FORWARDED_ALLOW_IPS: "*"
 
   # nginx in front of backend and websocket. Every request goes to the site `erp`, whatever the host
   # name. Docker picks a free host port, on 127.0.0.1 only. nginx looks up backend and websocket once,
