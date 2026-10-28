@@ -19,7 +19,7 @@
    "reqd": 1
   },
   {
-   "description": "One value on each line. One value: the field equals it. Several: the field is any of them.",
+   "description": "One value on each line. Any of them can match.",
    "fieldname": "values",
    "fieldtype": "Small Text",
    "in_list_view": 1,
@@ -28,7 +28,7 @@
   },
   {
    "default": "0",
-   "description": "For an Item field that links to a tree, such as Item Group: the values and every group under them, at any depth.",
+   "description": "Also match the groups under these values.",
    "fieldname": "include_children",
    "fieldtype": "Check",
    "in_list_view": 1,

@@ -127,7 +127,7 @@ def test_a_quantity_above_the_level_is_ordered_in_full():
 
 
 def test_a_row_typed_by_hand_is_ordered_like_a_computed_one():
-	# ERPNext default mode: the user typed a level of 20 and a quantity of 50, whatever the usage is.
+	# Typed by hand mode: the user typed a level of 20 and a quantity of 50, whatever the usage is.
 	typed = part(order_point=20, reorder_qty=50)
 	assert quantity_to_order(typed, StockLevels(actual=19)) == 50
 	assert quantity_to_order(typed, StockLevels(actual=20)) == 0

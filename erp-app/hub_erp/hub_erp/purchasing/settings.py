@@ -18,10 +18,10 @@ DEFAULT_COVER_DAYS = 30
 DEFAULT_SAFETY_DAYS = 0
 DEFAULT_PI_PRICE_TOLERANCE = 5
 # The two ways the Item Reorder level and quantity are set. The value is what Buying Settings stores.
-# The default writes no Item Reorder row, so a new site keeps ERPNext's own reorder.
-REORDER_MODE_ERPNEXT = "ERPNext default"
+# The default writes no Item Reorder row, so a new site keeps the rows its users type.
+REORDER_MODE_TYPED = "Typed by hand"
 REORDER_MODE_USAGE = "From usage"
-DEFAULT_REORDER_MODE = REORDER_MODE_ERPNEXT
+DEFAULT_REORDER_MODE = REORDER_MODE_TYPED
 DEFAULT_USAGE_STOCK_ENTRY_TYPE = "Material Issue"
 
 USAGE_STOCK_ENTRY_TYPES = "usage_stock_entry_types"
@@ -59,9 +59,7 @@ def validate_buying_settings(settings, method=None) -> None:
 	if settings.get("reorder_mode") == REORDER_MODE_USAGE and settings.has_value_changed("reorder_mode"):
 		frappe.msgprint(
 			_(
-				"Reorder Mode is From usage. From the next run the usage job writes the first Purchase row of each "
-				"stock Item in the stock warehouse, and removes the other such rows. Keep rows you typed by hand on "
-				"another request type, or on a warehouse outside the stock warehouse."
+				"The usage job now writes the Auto re-order rows of stock items and removes extra Purchase rows."
 			),
 			indicator="orange",
 		)

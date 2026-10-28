@@ -117,7 +117,7 @@ class TestUsageLive(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Item", ITEM, "daily_usage"), 2.926829268)
 
 	def test_in_the_erpnext_default_mode_the_usage_is_written_and_no_row_is(self):
-		settings(180, 30, 0, 1, mode="ERPNext default")
+		settings(180, 30, 0, 1, mode="Typed by hand")
 		recompute_usage()
 		self.assertEqual(frappe.db.get_value("Item", ITEM, "daily_usage"), 0.666666667)
 		self.assertIsNone(reorder_row())

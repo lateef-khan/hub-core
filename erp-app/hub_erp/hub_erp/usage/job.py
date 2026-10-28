@@ -1,7 +1,7 @@
 # License: MIT
 """The usage job: writes each stock item's daily usage from the Stock Ledger, and, in the reorder mode
 "From usage", its reorder level and quantity into the Item's own Item Reorder table (`reorder.py`). In the
-mode "ERPNext default" it writes the usage only and leaves every Item Reorder row as the user has it.
+mode "Typed by hand" it writes the usage only and leaves every Item Reorder row as the user has it.
 
 It runs once a day (`hooks.py`), and the "Recompute usage" button on Buying Settings runs the same
 function in the background. An item with no outflow in the window gets a usage of 0 and, as ERPNext's report

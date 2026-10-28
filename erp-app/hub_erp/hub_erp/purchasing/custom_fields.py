@@ -24,7 +24,7 @@ from hub_erp.purchasing.settings import (
 	DEFAULT_REORDER_MODE,
 	DEFAULT_SAFETY_DAYS,
 	DEFAULT_USAGE_DAYS,
-	REORDER_MODE_ERPNEXT,
+	REORDER_MODE_TYPED,
 	REORDER_MODE_USAGE,
 )
 
@@ -117,77 +117,63 @@ def buying_settings_fields() -> list[dict]:
 			"fieldtype": "Link",
 			"options": "Warehouse",
 			"label": "Stock Warehouse",
-			"description": "The warehouse, with all the warehouses under it, that purchasing counts stock in. "
-			"It must be set for the usage job to work: while it is empty, the job does nothing.",
+			"description": "Stock is counted in this warehouse and the ones under it.",
 		},
 		{
 			"fieldname": "usage_days",
 			"fieldtype": "Int",
 			"label": "Usage Window (Days)",
 			"default": str(DEFAULT_USAGE_DAYS),
-			"description": "The rolling window of the daily usage: the last this-many days, today included. "
-			"The daily usage of an item is the stock that left in the window, divided by this number.",
+			"description": "How many recent days the daily usage is counted over.",
 		},
 		{
 			"fieldname": "reorder_mode",
 			"fieldtype": "Select",
 			"label": "Reorder Mode",
-			"options": f"{REORDER_MODE_ERPNEXT}\n{REORDER_MODE_USAGE}",
+			"options": f"{REORDER_MODE_TYPED}\n{REORDER_MODE_USAGE}",
 			"default": DEFAULT_REORDER_MODE,
-			"description": f"{REORDER_MODE_ERPNEXT}: the usage job does not write the Auto re-order rows of the items. "
-			"You type them, and ERPNext's reorder and the ordering job read them. "
-			f"{REORDER_MODE_USAGE}: the usage job writes each stock item's Auto re-order row: the level is the daily "
-			"usage x (the item's Lead Time Days, if Add Lead Time Demand is on, + Safety Days) + the item's Safety Stock; "
-			"the quantity is the daily usage x Order Cover Days. Rows the job wrote earlier are not removed when the mode changes.",
+			"description": "Who sets the Auto re-order rows: you, or the usage job.",
 		},
 		{
 			"fieldname": "cover_days",
 			"fieldtype": "Int",
 			"label": "Order Cover (Days)",
 			"default": str(DEFAULT_COVER_DAYS),
-			"description": "How many days of usage an order covers: the reorder quantity of the item's Auto re-order row. "
-			f"Used in the {REORDER_MODE_USAGE} reorder mode.",
+			"description": "How many days of usage one order covers.",
 		},
 		{
 			"fieldname": "safety_days",
 			"fieldtype": "Int",
 			"label": "Safety Days",
 			"default": str(DEFAULT_SAFETY_DAYS),
-			"description": "Days of usage kept as a buffer: added to the lead time days in the reorder level. It grows with "
-			"the usage; the item's own Safety Stock is a fixed quantity that is added too. "
-			f"Used in the {REORDER_MODE_USAGE} reorder mode.",
+			"description": "Extra days of usage kept as a buffer.",
 		},
 		{
 			"fieldname": "usage_stock_entry_types",
 			"fieldtype": "Table MultiSelect",
 			"options": "Usage Stock Entry Type",
 			"label": "Usage Stock Entry Types",
-			"description": "The Stock Entry Types whose stock outflow counts as usage. A Material Transfer counts only "
-			"when it moves stock to a warehouse outside the stock warehouse.",
+			"description": "Stock entries of these types count as usage.",
 		},
 		{
 			"fieldname": "add_lead_time_demand",
 			"fieldtype": "Check",
 			"label": "Add Lead Time Demand",
 			"default": "1",
-			"description": "Add the usage during an item's Lead Time Days to its reorder level, as ERPNext's own "
-			'"Itemwise Recommended Reorder Level" report does. '
-			f"Used in the {REORDER_MODE_USAGE} reorder mode.",
+			"description": "Add the usage during the lead time to the reorder level.",
 		},
 		{
 			"fieldname": "pi_price_tolerance",
 			"fieldtype": "Percent",
 			"label": "PI Price Tolerance",
 			"default": "5",
-			"description": "How far, in percent, a supplier's invoice price may be from the price list and "
-			"still be accepted. The check of a Supplier Quotation that has a Purchase Order uses it.",
+			"description": "How many percent an invoice price may differ from the price list.",
 		},
 		{
 			"fieldname": "po_excel_template",
 			"fieldtype": "Attach",
 			"label": "PO Excel template",
-			"description": 'The .xlsx that "Send to supplier" fills with the PO lines: one header row, matched by '
-			f"header text. Empty: the blank template ({BLANK_TEMPLATE_URL}).",
+			"description": f'The Excel file "Send to supplier" fills. Empty: the blank template ({BLANK_TEMPLATE_URL}).',
 		},
 	]
 
@@ -244,11 +230,7 @@ def item_fields() -> list[dict]:
 			"label": "Daily Usage",
 			"read_only": 1,
 			"no_copy": 1,
-			"description": "The stock that left the stock warehouse in the Usage Window (Days), divided by that number. "
-			f"In the {REORDER_MODE_USAGE} reorder mode the usage job also keeps from it the item's one Auto re-order "
-			"row with request type Purchase and a warehouse inside the stock warehouse; for numbers of your own "
-			f"there, use another request type or a warehouse outside it. In the {REORDER_MODE_ERPNEXT} mode the "
-			"job leaves the Auto re-order rows to you.",
+			"description": "Stock that left per day, over the Usage Window.",
 		},
 		{
 			"fieldname": "hub_erp_usage_column",
