@@ -34,6 +34,7 @@ pub struct App<A> {
     pub(crate) voice: Arc<dyn VoiceProvider>,
     /// The phone system that transfers a call in mode `goto`.
     pub(crate) phone_system: Option<Arc<dyn PhoneSystem>>,
+    /// Finds and makes the caller's contact and conversation, and reads.
     pub(crate) chatwoot: ChatwootClient,
     pub(crate) options: AppOptions,
     pub(crate) clock: Clock,

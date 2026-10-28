@@ -45,7 +45,10 @@ type Stream = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 const OPEN_WITHIN: Duration = Duration::from_secs(10);
 
-/// One socket.io connection to Open WebUI, joined with the token. A background task answers
+/// The number of the `user-join` event, the only event the client sends that asks for an answer.
+const JOIN: u64 = 1;
+
+/// One socket.io connection to Open WebUI, joined with a user's sign-in token. A background task answers
 /// pings and hands each `events` message to whoever waits on its chat.
 #[derive(Debug)]
 pub(crate) struct Socket {
@@ -113,12 +116,16 @@ fn socket_url(base: &Url) -> Result<Url, Error> {
 }
 
 /// Opens the websocket and runs the handshake: open packet, connect with the token, connect
-/// reply. Returns the stream, the sid, and how long the server may stay silent.
+/// reply, then `user-join`. Open WebUI takes a connection with any token but puts it in the user's
+/// room only for a sign-in token (an API key is not one), and it says so only in the answer to
+/// `user-join`. An answer without the user is an error here, because no reply would ever arrive.
+/// Returns the stream, the sid, and how long the server may stay silent.
 async fn open(url: &str, token: &SecretString) -> Result<(Stream, String, Duration), Error> {
     let (mut stream, _) = connect_async(url)
         .await
         .map_err(|error| Error::Socket(error.to_string()))?;
     let mut ping_window = Duration::from_secs(45);
+    let mut sid = None;
     loop {
         let Some(frame) = stream.next().await else {
             return Err(Error::Socket("closed during the handshake".into()));
@@ -134,12 +141,28 @@ async fn open(url: &str, token: &SecretString) -> Result<(Stream, String, Durati
                 send(&mut stream, packet::connect_frame(token)?).await?;
             }
             Packet::Ping => send(&mut stream, packet::PONG.into()).await?,
-            Packet::Connected { sid } => return Ok((stream, sid, ping_window)),
+            Packet::Connected { sid: connected } => {
+                send(&mut stream, packet::user_join_frame(JOIN, token)?).await?;
+                sid = Some(connected);
+            }
+            Packet::Answer {
+                id: JOIN,
+                signed_in,
+            } => {
+                let Some(sid) = sid else { continue };
+                if !signed_in {
+                    return Err(Error::Socket(
+                        "Open WebUI did not take the token as a user's sign-in token; an API key joins no room"
+                            .into(),
+                    ));
+                }
+                return Ok((stream, sid, ping_window));
+            }
             Packet::Refused(message) => return Err(Error::Socket(message)),
             Packet::Close | Packet::Disconnected => {
                 return Err(Error::Socket("closed during the handshake".into()));
             }
-            Packet::Events(_) | Packet::Other => {}
+            Packet::Events(_) | Packet::Answer { .. } | Packet::Other => {}
         }
     }
 }

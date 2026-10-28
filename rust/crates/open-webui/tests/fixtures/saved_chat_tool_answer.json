@@ -1,0 +1,94 @@
+{
+  "id": "36f87003-a2db-41f2-b594-0e82211727c7",
+  "user_id": "a9ffdc80-1ea0-4b8d-9580-7d3d63ab7d30",
+  "title": "probe",
+  "chat": {
+    "title": "probe",
+    "models": [
+      "brain-native"
+    ],
+    "history": {
+      "currentId": "e92c4f3d-49b3-4d91-abf8-43b0e028078c",
+      "messages": {
+        "2d47ca53-9e81-474b-af7d-2826ad5f4c4c": {
+          "id": "2d47ca53-9e81-474b-af7d-2826ad5f4c4c",
+          "parentId": null,
+          "childrenIds": [
+            "e92c4f3d-49b3-4d91-abf8-43b0e028078c"
+          ],
+          "role": "user",
+          "content": "Please look up bolts",
+          "models": [
+            "brain-native"
+          ],
+          "timestamp": 1793212681,
+          "user_id": "a9ffdc80-1ea0-4b8d-9580-7d3d63ab7d30",
+          "user": {
+            "id": "a9ffdc80-1ea0-4b8d-9580-7d3d63ab7d30",
+            "name": "Lab Admin"
+          }
+        },
+        "e92c4f3d-49b3-4d91-abf8-43b0e028078c": {
+          "id": "e92c4f3d-49b3-4d91-abf8-43b0e028078c",
+          "parentId": "2d47ca53-9e81-474b-af7d-2826ad5f4c4c",
+          "childrenIds": [],
+          "role": "assistant",
+          "content": "TOOL SAID {\n  \"result\": \"the bin for bolts is B-17\"\n}",
+          "model": "brain-native",
+          "modelName": "brain-native",
+          "modelIdx": null,
+          "done": true,
+          "timestamp": 1793212681,
+          "user_id": "a9ffdc80-1ea0-4b8d-9580-7d3d63ab7d30",
+          "output": [
+            {
+              "type": "function_call",
+              "id": "call_1",
+              "call_id": "call_1",
+              "name": "lookup",
+              "arguments": "{\"topic\":\"bolts\"}",
+              "status": "completed"
+            },
+            {
+              "type": "function_call_output",
+              "id": "fco_2a7d636894ac4bb4bcc871c0",
+              "call_id": "call_1",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "{\n  \"result\": \"the bin for bolts is B-17\"\n}"
+                }
+              ],
+              "status": "completed"
+            },
+            {
+              "type": "message",
+              "id": "msg_a122cda49475464bb6fce135",
+              "status": "completed",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "TOOL SAID {\n  \"result\": \"the bin for bolts is B-17\"\n}"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "share_mode": "continue"
+  },
+  "updated_at": 1793212682,
+  "created_at": 1793212681,
+  "share_id": null,
+  "archived": false,
+  "pinned": false,
+  "meta": {},
+  "variables": {},
+  "folder_id": null,
+  "tasks": null,
+  "summary": null,
+  "current_message_id": "e92c4f3d-49b3-4d91-abf8-43b0e028078c",
+  "context_usage": null
+}

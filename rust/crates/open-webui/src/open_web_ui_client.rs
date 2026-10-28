@@ -26,13 +26,16 @@ pub struct OpenWebUiClient {
     base: Url,
     socket_base: Url,
     token: SecretString,
+    /// The account's address and password, when the socket must sign in as it.
+    socket_login: Option<(String, SecretString)>,
     reads: ClientWithMiddleware,
     writes: ClientWithMiddleware,
     socket: Arc<Mutex<Option<Arc<Socket>>>>,
 }
 
 impl OpenWebUiClient {
-    /// `token` is an API key (`sk-...`) or the sign-in token of the user the calls act as.
+    /// `token` is an API key (`sk-...`) or the sign-in token of the user the calls act as. The socket
+    /// needs a sign-in token: with an API key, give the account's password too ([`Self::with_socket_login`]).
     ///
     /// # Panics
     ///
@@ -49,6 +52,7 @@ impl OpenWebUiClient {
             socket_base: base.clone(),
             base,
             token,
+            socket_login: None,
             reads: ClientBuilder::new(http.clone())
                 .with(RetryTransientMiddleware::new_with_policy(backoff))
                 .build(),
@@ -63,6 +67,22 @@ impl OpenWebUiClient {
     pub fn with_socket_base(mut self, socket_base: Url) -> Self {
         self.socket_base = socket_base;
         self
+    }
+
+    /// Has the socket sign in as the account `email` with `password` each time it connects,
+    /// instead of presenting `token`. An API key is not a sign-in token: Open WebUI takes a
+    /// socket that presents one but sends it nothing. The sign-in token is not kept.
+    #[must_use]
+    pub fn with_socket_login(mut self, email: impl Into<String>, password: SecretString) -> Self {
+        self.socket_login = Some((email.into(), password));
+        self
+    }
+
+    /// Opens the socket if it is not open, and fails when Open WebUI does not take it as a
+    /// signed-in user's. Run it at start, so a wrong password shows at once and not as an answer
+    /// that never comes.
+    pub async fn check_socket(&self) -> Result<(), Error> {
+        self.socket().await.map(drop)
     }
 
     pub fn chats(&self) -> Chats<'_> {
@@ -213,7 +233,11 @@ impl OpenWebUiClient {
         if let Some(socket) = slot.as_ref().filter(|socket| !socket.is_closed()) {
             return Ok(socket.clone());
         }
-        let socket = Arc::new(Socket::connect(&self.socket_base, &self.token).await?);
+        let token = match &self.socket_login {
+            Some((email, password)) => self.auths().sign_in(email, password).await?,
+            None => self.token.clone(),
+        };
+        let socket = Arc::new(Socket::connect(&self.socket_base, &token).await?);
         *slot = Some(socket.clone());
         Ok(socket)
     }

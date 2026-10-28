@@ -27,6 +27,7 @@ use crate::skill_files::SkillFiles;
 use crate::terminal::Terminal;
 
 pub use report::Report;
+pub(crate) use service_accounts::password_name;
 
 #[derive(Debug)]
 pub struct Apply<'a> {

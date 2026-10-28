@@ -34,13 +34,16 @@ pub(super) async fn apply(apply: &Apply<'_>, report: &mut Report) {
                     .add_users(group, std::slice::from_ref(&user.id))
                     .await?;
             }
-            apply.client.auths().api_key(&user).await
+            // The password a run wrote down is the account's: it is not set again.
+            let stored = apply.secrets.get(&password_name(name));
+            apply.client.auths().api_key(&user, stored).await
         }
         .await;
         match key {
-            Ok(key) => {
-                tracing::info!("{item} has its API key");
-                report.keys.push((key_name(name), key));
+            Ok(login) => {
+                tracing::info!("{item} has its API key and password");
+                report.keys.push((key_name(name), login.api_key));
+                report.keys.push((password_name(name), login.password));
             }
             Err(error) => report.failed(item, error),
         }
@@ -87,7 +90,17 @@ async fn key_group(apply: &Apply<'_>) -> Result<Group, open_webui::Error> {
 
 /// `hub` is `OPENWEBUI_HUB_TOKEN`: the name the program reads.
 fn key_name(account: &str) -> String {
-    let account: String = account
+    format!("OPENWEBUI_{}_TOKEN", upper(account))
+}
+
+/// `hub` is `OPENWEBUI_HUB_PASSWORD`: the password the program signs its socket in with. Setup
+/// reads it back from the environment, so a run keeps the password the last run made.
+pub(crate) fn password_name(account: &str) -> String {
+    format!("OPENWEBUI_{}_PASSWORD", upper(account))
+}
+
+fn upper(account: &str) -> String {
+    account
         .chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() {
@@ -96,8 +109,7 @@ fn key_name(account: &str) -> String {
                 '_'
             }
         })
-        .collect();
-    format!("OPENWEBUI_{account}_TOKEN")
+        .collect()
 }
 
 #[cfg(test)]
@@ -108,5 +120,10 @@ mod tests {
     fn the_key_is_named_after_the_account_for_the_program_that_reads_it() {
         assert_eq!(key_name("hub"), "OPENWEBUI_HUB_TOKEN");
         assert_eq!(key_name("side-band"), "OPENWEBUI_SIDE_BAND_TOKEN");
+    }
+
+    #[test]
+    fn the_password_is_named_after_the_account_too() {
+        assert_eq!(password_name("hub"), "OPENWEBUI_HUB_PASSWORD");
     }
 }

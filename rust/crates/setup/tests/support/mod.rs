@@ -168,6 +168,13 @@ impl World {
         self.skills = SkillFiles::load(&root.join("hub"), &root.join("skills")).unwrap();
     }
 
+    /// The environment holds this password for `name` from now on, as after a run wrote it into
+    /// the secrets file.
+    pub fn store_password(&mut self, name: &str, password: &str) {
+        self.secrets
+            .insert(name.to_owned(), SecretString::from(password));
+    }
+
     /// Makes the Hub terminal reachable at the compose service's address with this key.
     pub fn set_terminal_key(&mut self, key: &str) {
         self.terminal = Some(Terminal {

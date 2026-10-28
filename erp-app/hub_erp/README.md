@@ -1315,7 +1315,7 @@ run changes nothing a user set.
   `order_weekday` on or after `order_start_date`. It is empty while the cycle is not complete. The weekday
   and start date are required when `order_every_weeks` is above 0. The rule is the plain function
   `purchasing.order_cycle.next_order_date`, which the ordering job uses again after it sets `last_order_date`.
-- **"Purchasing" section of Buying Settings**, after the last field ERPNext declares:
+- **"Purchasing" section of Buying Settings**, on its first tab, Defaults, after `supplier_group`:
 
 | Field | Default | Is |
 | --- | --- | --- |

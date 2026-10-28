@@ -22,7 +22,7 @@ touches them again.
 | `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's Frappe app |
 | `postgres/Dockerfile`, `schedule.sh`, `setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and its skills |
-| `registry/with-registry.sh`: the ghcr.io login for the image builds | `.github/workflows/deploy.yml` |
+| `registry/with-registry.sh`: the ghcr.io login for the image builds and the Open WebUI prod pulls | `.github/workflows/deploy.yml` |
 | `ci/check-drift.sh`, `ci/check-version.sh` | |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |
 

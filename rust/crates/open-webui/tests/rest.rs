@@ -9,7 +9,7 @@ use open_webui::models::{
 };
 use serde_json::{Value, json};
 use support::{TOKEN, client, fixture, json_reply};
-use wiremock::matchers::{body_json, header, method, path, query_param};
+use wiremock::matchers::{body_json, body_partial_json, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 fn not_found() -> ResponseTemplate {
@@ -462,9 +462,92 @@ async fn api_key_is_made_as_the_service_account_itself() {
         group_ids: vec![],
     };
 
-    let key = client(&server).auths().api_key(&user).await.unwrap();
+    let login = client(&server).auths().api_key(&user, None).await.unwrap();
 
-    assert_eq!(key.expose_secret(), "sk-dummy");
+    assert_eq!(login.api_key.expose_secret(), "sk-dummy");
+    // The account got a new password, and the caller is given the one it signed in with.
+    let requests = server.received_requests().await.unwrap();
+    let set: Value = serde_json::from_slice(&requests[0].body).unwrap();
+    let signed_in: Value = serde_json::from_slice(&requests[1].body).unwrap();
+    assert_eq!(set["password"], signed_in["password"]);
+    assert_eq!(
+        login.password.expose_secret(),
+        set["password"].as_str().unwrap()
+    );
+}
+
+// A password that was stored by an earlier run is the account's: setup signs in with it and does
+// not set a new one, or a program that signed in with it would be signed out.
+#[tokio::test]
+async fn a_stored_password_is_used_and_not_replaced() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/auths/signin"))
+        .and(body_partial_json(
+            json!({ "email": "webchat@service.local", "password": "stored-password" }),
+        ))
+        .respond_with(json_reply(200, r#"{"token": "dummy-jwt"}"#))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/auths/api_key"))
+        .and(header("authorization", "Bearer dummy-jwt"))
+        .respond_with(json_reply(200, r#"{"api_key": "sk-owner"}"#))
+        .mount(&server)
+        .await;
+    let user = User {
+        id: "u1".into(),
+        name: "webchat".into(),
+        email: "webchat@service.local".into(),
+        role: "user".into(),
+        profile_image_url: None,
+        group_ids: vec![],
+    };
+    let stored = SecretString::from("stored-password");
+
+    let login = client(&server)
+        .auths()
+        .api_key(&user, Some(&stored))
+        .await
+        .unwrap();
+
+    assert_eq!(login.api_key.expose_secret(), "sk-owner");
+    assert_eq!(login.password.expose_secret(), "stored-password");
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 2, "a sign-in and a key read, no update");
+}
+
+#[tokio::test]
+async fn a_stored_password_that_does_not_sign_in_says_how_to_start_over() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/auths/signin"))
+        .respond_with(json_reply(
+            400,
+            r#"{"detail":"The email or password provided is incorrect."}"#,
+        ))
+        .mount(&server)
+        .await;
+    let user = User {
+        id: "u1".into(),
+        name: "webchat".into(),
+        email: "webchat@service.local".into(),
+        role: "user".into(),
+        profile_image_url: None,
+        group_ids: vec![],
+    };
+    let stored = SecretString::from("old-password");
+
+    let error = client(&server)
+        .auths()
+        .api_key(&user, Some(&stored))
+        .await
+        .unwrap_err();
+
+    assert!(
+        error.to_string().contains("remove it and run again"),
+        "{error}"
+    );
 }
 
 #[tokio::test]
@@ -500,7 +583,7 @@ async fn api_key_keeps_the_role_of_the_account() {
         group_ids: vec![],
     };
 
-    client(&server).auths().api_key(&user).await.unwrap();
+    client(&server).auths().api_key(&user, None).await.unwrap();
 
     let update: Value =
         serde_json::from_slice(&server.received_requests().await.unwrap()[0].body).unwrap();

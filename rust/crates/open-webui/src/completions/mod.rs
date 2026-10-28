@@ -9,9 +9,13 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use crate::chats::{ChatMessage, Turn, append_turn, now};
 use crate::models::{Answer, ChatRef, ToolStarted};
+use crate::socket::ChatCompletion;
 use crate::{Error, OpenWebUiClient};
 use utils::answer_text::answer_text;
 use utils::event::{ChatEvent, parse};
+
+/// A pause before a new socket is opened, so a server that is restarting is not asked in a tight loop.
+const RECONNECT_AFTER: Duration = Duration::from_millis(500);
 
 /// The completion request for a reply in a saved chat.
 #[derive(Serialize)]
@@ -52,9 +56,12 @@ impl<'a> Completions<'a> {
     /// Asks `model` the `question` in the saved `chat` and waits for the answer.
     ///
     /// Open WebUI runs the model and its tools itself and sends the finished answer over the
-    /// socket. `progress` gets a [`ToolStarted`] the first time each tool call begins. When the
-    /// socket drops or Open WebUI restarts before the answer, this is [`Error::SocketClosed`];
-    /// when `wait` runs out first, [`Error::Timeout`]. One ask at a time per chat.
+    /// socket, which is signed in as the account (see [`OpenWebUiClient::with_socket_login`]).
+    /// `progress` gets a [`ToolStarted`] the first time each tool call begins. When the socket
+    /// drops before the answer, the ask signs in again, listens on the new socket and reads the
+    /// saved reply once, in case the answer came while it was away; Open WebUI keeps writing the
+    /// reply into the chat whether or not anyone listens. When `wait` runs out first, this is
+    /// [`Error::Timeout`]. One ask at a time per chat.
     pub async fn ask(
         &self,
         chat: &ChatRef,
@@ -75,7 +82,7 @@ impl<'a> Completions<'a> {
         question: &str,
         progress: Option<UnboundedSender<ToolStarted>>,
     ) -> Result<Answer, Error> {
-        let socket = self.client.socket().await?;
+        let mut socket = self.client.socket().await?;
         // Listen before asking, so no event of the answer can be missed.
         let mut events = socket.subscribe(&chat.id)?;
 
@@ -98,7 +105,8 @@ impl<'a> Completions<'a> {
         // Open WebUI replaces `messages` with the chat's own history, tool results included,
         // because the request names a saved chat and a user message. There is no
         // `title_generation` key at all: with it present, even as false, the first turn would
-        // retitle the chat to the question.
+        // retitle the chat to the question. The `session_id` stays: without it Open WebUI offers
+        // the model none of its built-in tools and skills.
         let body = CompletionRequest {
             model,
             stream: true,
@@ -121,7 +129,15 @@ impl<'a> Completions<'a> {
         let mut started = HashSet::new();
         loop {
             let Some(event) = events.recv().await else {
-                return Err(Error::SocketClosed);
+                // The socket is gone, and events sent while it was are not sent again. Listen on
+                // a new one first, then read the saved reply, so nothing falls between the two.
+                tokio::time::sleep(RECONNECT_AFTER).await;
+                socket = self.client.socket().await?;
+                events = socket.subscribe(&chat.id)?;
+                if let Some(done) = self.saved_reply(&chat.id, &reply_id).await? {
+                    return finish(&done);
+                }
+                continue;
             };
             match parse(event, &reply_id) {
                 ChatEvent::ToolStarted { item_id, name } => {
@@ -131,18 +147,35 @@ impl<'a> Completions<'a> {
                         let _ = progress.send(ToolStarted { name });
                     }
                 }
-                ChatEvent::Done(done) => {
-                    if let Some(error) = &done.error {
-                        return Err(Error::ModelFailed(error.message()));
-                    }
-                    return answer_text(&done)
-                        .map(|text| Answer { text })
-                        .ok_or(Error::EmptyAnswer);
-                }
+                ChatEvent::Done(done) => return finish(&done),
                 ChatEvent::Ignored => {}
             }
         }
     }
+
+    /// The reply, when the saved chat has it finished.
+    async fn saved_reply(
+        &self,
+        chat_id: &str,
+        reply_id: &str,
+    ) -> Result<Option<ChatCompletion>, Error> {
+        let saved = self.client.chats().load(chat_id).await?;
+        Ok(saved
+            .history
+            .messages
+            .get(reply_id)
+            .map(ChatCompletion::of)
+            .filter(ChatCompletion::is_done))
+    }
+}
+
+fn finish(done: &ChatCompletion) -> Result<Answer, Error> {
+    if let Some(error) = &done.error {
+        return Err(Error::ModelFailed(error.message()));
+    }
+    answer_text(done)
+        .map(|text| Answer { text })
+        .ok_or(Error::EmptyAnswer)
 }
 
 fn new_id() -> String {

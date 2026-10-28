@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chatwoot::ChatwootClient;
-use open_webui::OpenWebUiClient;
+use open_webui::{OpenWebUiClient, Users};
 use phone::app::{App, AppOptions, new_key};
 use phone::assistant::OpenWebUiAssistant;
 use phone::phone_file::{PhoneFile, TransferMode};
@@ -26,6 +26,8 @@ use url::Url;
 struct OpenWebUiSettings {
     url: Url,
     token: SecretString,
+    /// The password the socket signs in with.
+    password: SecretString,
 }
 
 #[derive(Debug, Deserialize)]
@@ -86,7 +88,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     };
     let instructions = std::fs::read_to_string(&settings.instructions_file)?;
     let assistant = OpenWebUiAssistant::new(
-        OpenWebUiClient::new(open_webui.url, open_webui.token),
+        OpenWebUiClient::new(open_webui.url, open_webui.token)
+            .with_socket_login(Users::service_account_email("hub"), open_webui.password),
         settings.model.clone(),
         Duration::from_secs(settings.answer_wait_seconds),
     );
@@ -96,17 +99,21 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         number: settings.fallback_number.clone(),
         instructions: instructions.clone(),
     };
+    let client = |token: &SecretString| {
+        ChatwootClient::new(
+            chatwoot.url.clone(),
+            chatwoot.account_id,
+            token.clone(),
+            None,
+        )
+    };
     let app = App::new(
         assistant,
         Arc::new(OpenAiVoice::new(openai.api_key)),
         phone_system,
-        ChatwootClient::new(
-            chatwoot.url,
-            chatwoot.account_id,
-            SecretString::from(chatwoot.admin_token.expose_secret()),
-            None,
-        ),
+        client(&chatwoot.admin_token),
         AppOptions {
+            bot: client(&chatwoot.bot_token),
             phone,
             instructions,
             greeting: std::fs::read_to_string(&settings.greeting_file)?

@@ -1,10 +1,14 @@
+use chatwoot::ChatwootClient;
 use tokio_util::task::TaskTracker;
 
 use crate::phone_file::PhoneFile;
 
-/// What the program is set up with besides its clients.
+/// What the program is set up with besides the clients that ask and find.
 #[derive(Debug, Clone)]
 pub struct AppOptions {
+    /// The agent bot's Chatwoot client. What a call writes into its conversation is the bot's,
+    /// not a person's: Chatwoot names the sender from the token.
+    pub bot: ChatwootClient,
     /// The company's `voice/phone.yaml`.
     pub phone: PhoneFile,
     /// What the voice is told to be.

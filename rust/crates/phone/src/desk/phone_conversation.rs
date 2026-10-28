@@ -3,6 +3,10 @@ use chatwoot::{ChatwootClient, Error};
 
 /// The caller's conversation in the phone inbox: their open one, else a new pending one. The
 /// contact is the one with this exact number, else a new one.
+///
+/// A new conversation is asked for with the contact's own key in the inbox, when there is one.
+/// An inbox set to reopen the same conversation then gives back the caller's earlier one, even
+/// a resolved one, and the caller's first line reopens it. A second key would hide it.
 pub async fn find_or_make(
     chatwoot: &ChatwootClient,
     inbox: u64,
@@ -20,11 +24,16 @@ pub async fn find_or_make(
         return Ok(open.id);
     }
 
-    let source_id = chatwoot
-        .contacts()
-        .add_inbox(contact.id, inbox)
-        .await?
-        .source_id;
+    let source_id = match key_in(&contact, inbox) {
+        Some(source_id) => source_id,
+        None => {
+            chatwoot
+                .contacts()
+                .add_inbox(contact.id, inbox)
+                .await?
+                .source_id
+        }
+    };
     let made = chatwoot
         .conversations()
         .create(&NewConversation {
@@ -35,6 +44,15 @@ pub async fn find_or_make(
         })
         .await?;
     Ok(made.id)
+}
+
+/// The contact's key in the inbox, if it has one.
+fn key_in(contact: &Contact, inbox: u64) -> Option<String> {
+    contact
+        .contact_inboxes
+        .iter()
+        .find(|place| place.inbox.as_ref().is_some_and(|known| known.id == inbox))
+        .map(|place| place.source_id.clone())
 }
 
 /// Chatwoot's search matches part of a number, so only the exact one counts.

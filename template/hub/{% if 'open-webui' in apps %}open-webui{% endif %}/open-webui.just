@@ -41,8 +41,9 @@ logs:
     {{dev}} logs --follow --tail=100
 
 # Make Open WebUI match agents.yaml (hub/open-webui/compose.yaml, service setup). The program prints
-# the service accounts' keys as KEY=value lines; this writes each into secrets/<env>.env, then makes
-# the hub program again so it signs in with the key. Safe to run again. Needs OPENWEBUI_SETUP_TOKEN, an
+# the service accounts' keys and passwords as KEY=value lines; this writes each into
+# secrets/<env>.env, then makes the hub program again so it signs in with them. A password that is
+# already there is kept, so a running program stays signed in. Safe to run again. Needs OPENWEBUI_SETUP_TOKEN, an
 # administrator's API key (Settings > Account > API keys, after the first administrator signs in).
 # Make or update the service accounts, groups, models, tool connections and Python tools.
 setup env="dev":
@@ -58,7 +59,7 @@ setup env="dev":
     keys="$(bash -c "$compose --profile setup run --rm --no-deps -T setup")" || status=$?
     while IFS= read -r line; do
         case "$line" in
-            OPENWEBUI_*_TOKEN=*) ../hub/secrets/set.sh "{{env}}" "${line%%=*}" "${line#*=}" ;;
+            OPENWEBUI_*_TOKEN=*|OPENWEBUI_*_PASSWORD=*) ../hub/secrets/set.sh "{{env}}" "${line%%=*}" "${line#*=}" ;;
         esac
     done <<<"$keys"
     just _up {{env}}
@@ -83,16 +84,16 @@ check env="dev":
     ../hub/open-webui/check.sh "$compose"
 
 # Production: start the shared database server's client side: Open WebUI and the hub program. Needs
-# `just postgres prod-up` first.
+# `just postgres prod-up` first. Logged in to ghcr.io (hub/registry/with-registry.sh), because the
+# hub-agents image is private.
 prod-up: _edge _db
-    just _up prod
+    ../hub/registry/with-registry.sh prod just _up prod
 
-# Production: pull the images again and restart.
+# Production: pull the images again and restart, logged in to ghcr.io (hub/registry/with-registry.sh).
 prod-update: _edge _db
     #!/usr/bin/env bash
     set -euo pipefail
-    bash -c '{{prod}} --profile setup pull'
-    just _up prod
+    ../hub/registry/with-registry.sh prod bash -c '{{prod}} --profile setup pull && just _up prod'
 
 # Production: stop everything. Keeps the data volumes, also the Hub terminal's.
 prod-down:

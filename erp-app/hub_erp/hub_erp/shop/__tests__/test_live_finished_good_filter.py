@@ -35,30 +35,6 @@ from frappe.tests import IntegrationTestCase
 from hub_erp.shop import finished_good_filter as module
 from hub_erp.shop.in_tree import InTree
 
-
-class Setup:
-	label = "Find parts for your finished good"
-	levels = ("brand", "item_group")
-	filters: ClassVar[dict] = {"disabled": 0}
-
-
-class SoleOnly(Setup):
-	"""A list in the filters: only the finished goods of these brands (here, one) are in the tree."""
-
-	filters: ClassVar[dict] = {"disabled": 0, "brand": ["Sole"]}
-
-
-class SoleAndSpirit(Setup):
-	filters: ClassVar[dict] = {"disabled": 0, "brand": ["Sole", "Spirit"]}
-
-
-class FinishedGoodsTree(Setup):
-	"""Item Group says what a finished good is: the group MF Finished goods and every group under it."""
-
-	levels = ("item_group",)
-	filters: ClassVar[dict] = {"disabled": 0, "item_group": InTree("MF Finished Goods")}
-
-
 COMPANY = "Test Company"
 BELT, DECK, MOTOR, NUT = "MF-BELT", "MF-DECK", "MF-MOTOR", "MF-NUT"
 FINISHED_GOODS = {
@@ -70,6 +46,31 @@ FINISHED_GOODS = {
 	"MF-OLD": ("Spirit", "MF Treadmills", [DECK]),
 	"MF-NEW": ("", "MF Treadmills", [NUT]),
 }
+
+
+class Setup:
+	"""The Items are limited to the ones this file makes: a site can hold other finished goods."""
+
+	label = "Find parts for your finished good"
+	levels = ("brand", "item_group")
+	filters: ClassVar[dict] = {"disabled": 0, "item_code": list(FINISHED_GOODS)}
+
+
+class SoleOnly(Setup):
+	"""A list in the filters: only the finished goods of these brands (here, one) are in the tree."""
+
+	filters: ClassVar[dict] = {**Setup.filters, "brand": ["Sole"]}
+
+
+class SoleAndSpirit(Setup):
+	filters: ClassVar[dict] = {**Setup.filters, "brand": ["Sole", "Spirit"]}
+
+
+class FinishedGoodsTree(Setup):
+	"""Item Group says what a finished good is: the group MF Finished goods and every group under it."""
+
+	levels = ("item_group",)
+	filters: ClassVar[dict] = {"disabled": 0, "item_group": InTree("MF Finished Goods")}
 
 
 def make_group(name, parent="All Item Groups"):
@@ -152,7 +153,7 @@ class TestFinishedGoodFilterLive(IntegrationTestCase):
 		answer = module.get_finished_good_nodes()
 		counts = {node["value"]: node["count"] for node in answer["nodes"]}
 		# MF-OLD is disabled, so Spirit has one; MF-NEW has no brand and is listed as "".
-		self.assertEqual({k: counts[k] for k in ("Sole", "Spirit", "")}, {"Sole": 3, "Spirit": 1, "": 1})
+		self.assertEqual(counts, {"Sole": 3, "Spirit": 1, "": 1})
 
 	def test_a_brand_lists_its_finished_good_types_and_a_type_its_finished_goods(self):
 		types = module.get_finished_good_nodes('["Sole"]')

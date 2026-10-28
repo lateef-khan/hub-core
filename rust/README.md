@@ -38,8 +38,11 @@ has endpoints and hosted services.
 The routes on 8801 have no password. The tunnel row is a whole host to port 8800, so it can never
 reach a route with no password: the public port does not have one.
 
-One Open WebUI account, `hub`, serves web chat and phone; its API key is `OPENWEBUI_HUB_TOKEN`, which
-`hub-agents setup` writes. One sweep, every ten minutes, deletes the idle chats of both: the titles
+One Open WebUI account, `hub`, serves web chat and phone; its API key is `OPENWEBUI_HUB_TOKEN` and its
+password `OPENWEBUI_HUB_PASSWORD`, which `hub-agents setup` writes. The key is for REST calls. The answers
+come over Open WebUI's live socket, which takes a sign-in token and not a key (it accepts a connection
+that presents a key and sends it nothing), so the program signs in with the password at every connect and
+keeps no token. A start whose sign-in does not work shows in `/health`, naming the variable. One sweep, every ten minutes, deletes the idle chats of both: the titles
 `chatwoot:<conversation>` and `call:<key>` keep them apart, and each running feature gives the sweep
 its rule (the idle time). A phone call's chat is also deleted when the call ends.
 
@@ -93,6 +96,7 @@ as not set.
 |---|---|
 | `OPENWEBUI_HUB_URL` | Open WebUI's address. Web chat and phone are off without it, or when it is not a valid address; the other features still run |
 | `OPENWEBUI_HUB_TOKEN` | API key of the `hub` Open WebUI account, written by `setup`. Web chat and phone are off without it |
+| `OPENWEBUI_HUB_PASSWORD` | Password of the same account, written by `setup`. The socket signs in with it. Web chat and phone are off without it; with a wrong one they do not start, and `/health` names the variable |
 | `OPENWEBUI_HUB_PUBLIC_PORT` | The public port, `8800` by default |
 | `OPENWEBUI_HUB_PRIVATE_PORT` | The private port, `8801` by default |
 | `OPENWEBUI_HUB_DRAIN_SECONDS` | How long a stop waits for live calls and answers, `50` by default |
@@ -110,7 +114,7 @@ as not set.
 | `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token, to read the history and teams and to change contacts (required) |
 | `CHATWOOT_BOT_TOKEN` | The agent bot's token, to post answers and to hand a chat to staff (required) |
 
-webchat also needs `OPENWEBUI_HUB_URL` and `OPENWEBUI_HUB_TOKEN`. Chatwoot's agent bot posts to
+webchat also needs `OPENWEBUI_HUB_URL`, `OPENWEBUI_HUB_TOKEN` and `OPENWEBUI_HUB_PASSWORD`. Chatwoot's agent bot posts to
 `POST /webchat/chatwoot` on the private port (the bot's URL is `OPENWEBUI_WEBCHAT_BOT_URL` in the secrets
 file, `http://hub-agents:8801/webchat`). The Open WebUI tool posts `{ chat_id, name, args }` to
 `POST /webchat/tool`. Both are for the private network only.
@@ -158,7 +162,9 @@ any other server, or uses Open WebUI's own Knowledge.
 | `OPENWEBUI_PHONE_FALLBACK_NUMBER` | The number written to Chatwoot for a caller whose own does not come through, such as `+12015550100` (required) |
 | `OPENWEBUI_PHONE_ANSWER_WAIT_SECONDS` | How long one answer may take before the caller is told it failed, `120` by default |
 | `OPENAI_API_KEY` | Shared name; the key that accepts and ends calls (required) |
-| `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID`, `CHATWOOT_ADMIN_TOKEN` | Shared names; where Chatwoot is, and an administrator's token (required) |
+| `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
+| `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token: finds and makes the caller's contact and conversation and lists the teams (required) |
+| `CHATWOOT_BOT_TOKEN` | Shared name; the agent bot's token: writes the call's lines and notes, sets the team and opens the conversation, so Chatwoot shows the bot as the sender (required) |
 | `GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`, `GOTO_ACCOUNT_KEY` | Shared names; GoTo's keys, needed only when `transfer.mode` is `goto` (the call log reads the token as `GOTO_PERSONAL_ACCESS_TOKEN`) |
 
 `voice/phone.yaml` names the Chatwoot inboxes, who puts a call through to staff, and where:
@@ -180,11 +186,11 @@ In mode `goto` the feature checks at start that every department's extension exi
 and does not start, naming the department, when one does not: GoTo answers a transfer to a missing
 extension with success, and the caller is lost. It is tried again, as any start that fails, while
 the other features run. Nobody is put through while the office is closed. The phone also needs
-`OPENWEBUI_HUB_URL` and `OPENWEBUI_HUB_TOKEN`.
+`OPENWEBUI_HUB_URL`, `OPENWEBUI_HUB_TOKEN` and `OPENWEBUI_HUB_PASSWORD`.
 
 `test-caller` is a dev tool, not part of the image: a scripted caller that opens a direct
 GPT-Live session and plays recorded lines (`tests/audio/*.pcm`, PCM16 at 24 kHz) into the same
-call code. The lines in `tests/audio` are `price` ("how much was that again"), `person` ("can I talk to a person") and `bye` ("no, that's all, thanks, bye"). The first line, `console`, which names a machine, is not kept in the repository: it is recorded at the release test pass with a placeholder model ("x80") and put in `OPENWEBUI_TEST_CALLER_AUDIO_DIR`. It uses the feature's settings and `OPENWEBUI_HUB_URL` and `OPENWEBUI_HUB_TOKEN`, plus `OPENWEBUI_TEST_CALLER_SCRIPTS` (such as
+call code. The lines in `tests/audio` are `price` ("how much was that again"), `person` ("can I talk to a person") and `bye` ("no, that's all, thanks, bye"). The first line, `console`, which names a machine, is not kept in the repository: it is recorded at the release test pass with a placeholder model ("x80") and put in `OPENWEBUI_TEST_CALLER_AUDIO_DIR`. It uses the feature's settings and `OPENWEBUI_HUB_URL`, `OPENWEBUI_HUB_TOKEN` and `OPENWEBUI_HUB_PASSWORD`, plus `OPENWEBUI_TEST_CALLER_SCRIPTS` (such as
 `console,price,person;console,bye`, one call per script), `OPENWEBUI_TEST_CALLER_AUDIO_DIR`,
 `OPENWEBUI_TEST_CALLER_CALLS` and `OPENWEBUI_TEST_CALLER_TOOL_PORT` (`8790`; Open WebUI's phone tool must point at it). It talks to the real model and to OpenAI.
 
@@ -224,7 +230,7 @@ A company's own files are not rewritten by an upgrade, so change these things by
 files show the new values), then run `just open-webui setup`:
 
 1. `agents.yaml`: `service_accounts: [hub]` in place of `[glue, sideband]`. Setup writes
-   `OPENWEBUI_HUB_TOKEN`, removes the two old accounts, and the old `OPENWEBUI_GLUE_TOKEN` and
+   `OPENWEBUI_HUB_TOKEN` and `OPENWEBUI_HUB_PASSWORD` (the program needs both), removes the two old accounts, and the old `OPENWEBUI_GLUE_TOKEN` and
    `OPENWEBUI_SIDEBAND_TOKEN` keys can be deleted from `secrets/<env>.env`.
 2. `agents.yaml`: `servers.kb.url` is `http://hub-agents:8801/kb/mcp` (the old `http://kb:8791/mcp` has no host).
 3. `agents.yaml`: list the `Service accounts` group in the `groups` of the guest and phone agents, else the
@@ -267,6 +273,7 @@ Every name that changed, so nothing is missed in the company's files (`secrets/<
 | `kb.yaml` `qdrant: { url, collection, vector }` | `store: { kind: qdrant, url, collection, vector }` |
 | `kb.yaml` `embeddings: { model, dimensions }` | `provider: { kind: openai, model, dimensions }` |
 | the skill `excel-and-charts` in the terminal image | a skill of Open WebUI, shipped in `hub/open-webui/skills/`; the agent lists it |
+| the old ERPNext URL key in `secrets/<env>.env` | `ERPNEXT_HUB_URL`: the Hub's public origin, `https://chat.<domain>`. `just erpnext front-door-setup live` reads only the new key, so rename it before you run that recipe again |
 
 ## desk settings
 
@@ -297,8 +304,12 @@ off, missing, or no longer holds the role. Members the program did not link are 
 
 `hub-agents setup` runs once, on demand, and is safe to run again: it finds every item by name and
 writes only what differs. An item that fails is logged and skipped; the exit status is then 1.
-Standard output holds only `OPENWEBUI_<ACCOUNT>_TOKEN=<key>` lines, one for each service account
-(`OPENWEBUI_HUB_TOKEN`); everything else is on standard error. The service accounts go in a
+Standard output holds only `OPENWEBUI_<ACCOUNT>_TOKEN=<key>` and `OPENWEBUI_<ACCOUNT>_PASSWORD=<password>`
+lines, two for each service account (`OPENWEBUI_HUB_TOKEN`, `OPENWEBUI_HUB_PASSWORD`); everything else is
+on standard error. A run sets an account's password only when the environment holds none for it
+(`OPENWEBUI_<ACCOUNT>_PASSWORD`); with one, it signs in with it and leaves the password alone, because a
+new password would end the sign-in of the running program. A stored password the account does not take
+is an error that says to empty it and run again. The service accounts go in a
 `Service accounts` group, the only group setup lets make API keys. An account at `@service.local`
 that `agents.yaml` no longer lists is removed, so the two accounts the `hub` account replaced go at
 the next run; no other address is touched.

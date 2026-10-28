@@ -1,7 +1,7 @@
 //! The program's settings, read from the environment.
 //!
 //! `OPENWEBUI_PHONE_*` belong to this feature. `OPENAI_API_KEY`, `CHATWOOT_URL`,
-//! `CHATWOOT_ACCOUNT_ID`, `CHATWOOT_ADMIN_TOKEN` and `GOTO_*` are shared names.
+//! `CHATWOOT_ACCOUNT_ID`, `CHATWOOT_ADMIN_TOKEN`, `CHATWOOT_BOT_TOKEN` and `GOTO_*` are shared names.
 
 mod chatwoot_settings;
 mod goto_settings;

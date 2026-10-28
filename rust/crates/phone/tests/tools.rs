@@ -52,6 +52,12 @@ impl World {
                 None,
             ),
             AppOptions {
+                bot: ChatwootClient::new(
+                    Url::parse(&chatwoot.uri()).unwrap(),
+                    2,
+                    SecretString::from("bot"),
+                    None,
+                ),
                 phone: support::departments("sip-refer"),
                 instructions: String::new(),
                 greeting: String::new(),

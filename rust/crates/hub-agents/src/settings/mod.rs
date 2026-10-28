@@ -4,10 +4,13 @@
 use std::time::Duration;
 
 use hub_settings::SettingsError;
-use open_webui::OpenWebUiClient;
+use open_webui::{OpenWebUiClient, Users};
 use secrecy::SecretString;
 use serde::Deserialize;
 use url::Url;
+
+/// The Open WebUI account the programs ask as; setup makes it.
+const HUB_ACCOUNT: &str = "hub";
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct HubSettings {
@@ -16,6 +19,9 @@ pub struct HubSettings {
     /// The API key of the `hub` Open WebUI account, which setup writes. Web chat and phone are
     /// off without it.
     token: Option<SecretString>,
+    /// The `hub` account's password, which setup writes. The socket that carries the answers
+    /// signs in with it: an API key joins no room. Web chat and phone are off without it.
+    password: Option<SecretString>,
     /// The port the tunnel reaches.
     #[serde(default = "default_public_port")]
     pub public_port: u16,
@@ -60,7 +66,14 @@ impl HubSettings {
         let token = self.token.clone().ok_or_else(|| SettingsError::Missing {
             name: "OPENWEBUI_HUB_TOKEN".into(),
         })?;
-        Ok(OpenWebUiClient::new(url, token))
+        let password = self
+            .password
+            .clone()
+            .ok_or_else(|| SettingsError::Missing {
+                name: "OPENWEBUI_HUB_PASSWORD".into(),
+            })?;
+        Ok(OpenWebUiClient::new(url, token)
+            .with_socket_login(Users::service_account_email(HUB_ACCOUNT), password))
     }
 }
 

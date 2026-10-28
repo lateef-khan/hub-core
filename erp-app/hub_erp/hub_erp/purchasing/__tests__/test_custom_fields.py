@@ -23,11 +23,11 @@ def site():
 		yield SimpleNamespace(frappe=frappe, create=create)
 
 
-def test_the_purchasing_section_goes_after_the_last_field_erpnext_declares(site):
+def test_the_purchasing_section_goes_on_the_defaults_tab_of_buying_settings(site):
 	module.apply_custom_fields()
 	fields = site.create.call_args.args[0][module.BUYING_SETTINGS]
 	assert fields[0]["fieldname"] == "hub_erp_purchasing_section"
-	assert fields[0]["insert_after"] == "buying_price_list"
+	assert fields[0]["insert_after"] == "supplier_group"
 	assert all(later["insert_after"] == earlier["fieldname"] for earlier, later in itertools.pairwise(fields))
 
 

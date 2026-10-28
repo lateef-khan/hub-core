@@ -60,3 +60,26 @@ fn a_malformed_address_loads_and_open_webui_names_the_variable() {
         Ok(())
     });
 }
+
+// An API key joins no room on Open WebUI's socket, so the answers need the account's password.
+#[test]
+fn without_the_password_open_webui_names_the_variable() {
+    Jail::expect_with(|jail| {
+        jail.set_env("OPENWEBUI_HUB_URL", "http://open-webui:8080");
+        jail.set_env("OPENWEBUI_HUB_TOKEN", "sk-abc");
+        let error = HubSettings::load().unwrap().open_webui().unwrap_err();
+        assert_eq!(
+            error,
+            SettingsError::Missing {
+                name: "OPENWEBUI_HUB_PASSWORD".into()
+            }
+        );
+
+        jail.set_env("OPENWEBUI_HUB_PASSWORD", "  ");
+        assert!(HubSettings::load().unwrap().open_webui().is_err());
+
+        jail.set_env("OPENWEBUI_HUB_PASSWORD", "a-password");
+        assert!(HubSettings::load().unwrap().open_webui().is_ok());
+        Ok(())
+    });
+}

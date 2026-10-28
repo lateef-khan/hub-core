@@ -8,8 +8,13 @@ use crate::ledger::Speaker;
 
 /// Writes the call into Chatwoot until the end note, which is last. A step Chatwoot refuses is
 /// logged and skipped: the call goes on, and so does the rest of its record.
+///
+/// `chatwoot` finds and makes the caller's contact and conversation and lists the teams. `bot`
+/// writes: Chatwoot shows the owner of the token as the sender, so the lines and notes are the
+/// bot's, and only a bot that opens the conversation sets off Chatwoot's handoff to staff.
 pub async fn write(
     chatwoot: ChatwootClient,
+    bot: ChatwootClient,
     inbox: u64,
     number: String,
     call: String,
@@ -31,10 +36,9 @@ pub async fn write(
         }
     };
     let post = |content: String, message_type: MessageType, private: bool| {
-        let chatwoot = &chatwoot;
+        let bot = &bot;
         async move {
-            chatwoot
-                .messages()
+            bot.messages()
                 .create(
                     conversation,
                     &NewMessage {
@@ -80,12 +84,11 @@ pub async fn write(
                 );
                 skip(
                     "team",
-                    assign_team(&chatwoot, conversation, &department).await,
+                    assign_team(&chatwoot, &bot, conversation, &department).await,
                 );
                 skip(
                     "open",
-                    chatwoot
-                        .conversations()
+                    bot.conversations()
                         .toggle_status(conversation, ConversationStatus::Open)
                         .await
                         .map(drop),
@@ -99,9 +102,11 @@ pub async fn write(
     }
 }
 
-/// Sets the team whose name is `name`, when there is one.
+/// Sets the team whose name is `name`, when there is one. `chatwoot` reads the teams and `bot`
+/// sets the one.
 async fn assign_team(
     chatwoot: &ChatwootClient,
+    bot: &ChatwootClient,
     conversation: u64,
     name: &str,
 ) -> Result<(), chatwoot::Error> {
@@ -112,12 +117,7 @@ async fn assign_team(
             .is_some_and(|team| team.eq_ignore_ascii_case(name))
     });
     match team {
-        Some(team) => {
-            chatwoot
-                .conversations()
-                .assign_team(conversation, team.id)
-                .await
-        }
+        Some(team) => bot.conversations().assign_team(conversation, team.id).await,
         None => Ok(()),
     }
 }

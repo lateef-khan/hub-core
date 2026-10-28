@@ -146,7 +146,7 @@ done
 just open-webui _compose-base || fail "docker compose config for open-webui and hub-agents without the features' keys"
 # The rest of the programs' keys, with sample values.
 for env in dev prod; do
-    for key in OPENWEBUI_SETUP_TOKEN OPENWEBUI_HUB_TOKEN OPENWEBUI_PHONE_WEBHOOK_SECRET \
+    for key in OPENWEBUI_SETUP_TOKEN OPENWEBUI_HUB_TOKEN OPENWEBUI_HUB_PASSWORD OPENWEBUI_PHONE_WEBHOOK_SECRET \
         OPENWEBUI_PHONE_FALLBACK_NUMBER OPENWEBUI_DESK_ROLE OPENWEBUI_DESK_PUBLIC_URL \
         OPENAI_API_KEY QDRANT_API_KEY GOTO_CLIENT_ID GOTO_CLIENT_SECRET GOTO_PERSONAL_ACCESS_TOKEN GOTO_ACCOUNT_KEY \
         Chatwoot__BaseUrl Chatwoot__AccountId Chatwoot__Admin__ApiAccessToken \
@@ -220,6 +220,14 @@ printf '\n_defaults:\n    {{dev}} config --format json | jq -r %s\n' \
     "'[.services.\"open-webui\".environment.ENABLE_MEMORY_SYSTEM_CONTEXT, .services.\"open-webui\".environment.BYPASS_EMBEDDING_AND_RETRIEVAL, .services.\"hub-agents\".environment.OPENWEBUI_HUB_PUBLIC_PORT, .services.\"hub-agents\".environment.OPENWEBUI_HUB_PRIVATE_PORT, .services.\"hub-agents\".environment.OPENWEBUI_KB_ALLOWED_HOSTS] | join(\" \")'" >> open-webui/justfile
 [ "$(just open-webui _defaults)" = "false true 8800 8801 hub-agents:8801" ] \
     || fail "the Open WebUI defaults and the hub ports: $(just open-webui _defaults)"
+# Open WebUI allows browsers to call it from its public address and the Chatwoot desk's, not from
+# every origin. The desk is Chatwoot's own default on dev, and left out in prod while it has no address.
+printf '\n_cors:\n    {{dev}} config --format json | jq -r %s\n' "'.services.\"open-webui\".environment.CORS_ALLOW_ORIGIN'" >> open-webui/justfile
+printf '\n_cors-prod:\n    {{prod}} config --format json | jq -r %s\n' "'.services.\"open-webui\".environment.CORS_ALLOW_ORIGIN'" >> open-webui/justfile
+[ "$(just open-webui _cors)" = "http://localhost:3080;http://desk.acme.localhost:53000" ] || fail "the dev CORS origins: $(just open-webui _cors)"
+hub/secrets/set.sh prod CHATWOOT_FRONTEND_URL https://desk.example.test
+[ "$(just open-webui _cors-prod)" = "sample;https://desk.example.test" ] || fail "the prod CORS origins: $(just open-webui _cors-prod)"
+hub/secrets/set.sh prod CHATWOOT_FRONTEND_URL sample
 # Open WebUI's OTLP/HTTP exporters take the whole URL of each signal, so the app adds the path.
 printf '\n_otel:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
     "'[.services.\"open-webui\".environment.ENABLE_OTEL, .services.\"open-webui\".environment.OTEL_EXPORTER_OTLP_ENDPOINT, .services.\"open-webui\".environment.OTEL_METRICS_EXPORTER_OTLP_ENDPOINT, .services.\"hub-agents\".environment.OTEL_EXPORTER_OTLP_ENDPOINT] | join(\" \")'" >> open-webui/justfile

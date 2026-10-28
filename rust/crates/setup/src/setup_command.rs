@@ -51,6 +51,16 @@ async fn run() -> Result<bool, Box<dyn std::error::Error>> {
         let value = std::env::var(name).map_err(|_| format!("{name} is not set"))?;
         secrets.insert(name.to_owned(), SecretString::from(value));
     }
+    // The passwords the last run made, so this run does not set new ones.
+    for account in &file.service_accounts {
+        let name = crate::apply::password_name(account);
+        if let Some(value) = std::env::var(&name)
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+        {
+            secrets.insert(name, SecretString::from(value));
+        }
+    }
 
     let terminal = settings.terminal();
     let client = OpenWebUiClient::new(settings.url, settings.token);

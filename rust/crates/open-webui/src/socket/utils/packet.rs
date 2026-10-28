@@ -1,7 +1,8 @@
 //! The few Engine.IO 4 / Socket.IO 5 packets the socket speaks, one per websocket text frame.
 //!
 //! Engine.IO: `0` open, `1` close, `2` ping, `3` pong, `4` a Socket.IO packet. Socket.IO (after
-//! the `4`): `0` connect, `1` disconnect, `2` event, `4` connect error.
+//! the `4`): `0` connect, `1` disconnect, `2` event, `3` the answer to an event that asked for one,
+//! `4` connect error.
 
 use secrecy::{ExposeSecret, SecretString};
 use std::fmt;
@@ -30,6 +31,12 @@ pub(crate) enum Packet {
     Disconnected,
     /// An `events` event, the one Open WebUI sends a chat's progress in.
     Events(Box<SocketEvent>),
+    /// The answer to the event numbered `id`: `signed_in` when it holds the user's `{id, name}`,
+    /// and not when it is empty, which is how Open WebUI says the token is not a user's.
+    Answer {
+        id: u64,
+        signed_in: bool,
+    },
     Other,
 }
 
@@ -55,6 +62,14 @@ struct ConnectError {
 #[derive(Serialize)]
 struct ConnectAuth<'a> {
     token: &'a str,
+}
+
+/// The user Open WebUI names in its answer to `user-join`.
+#[derive(Deserialize)]
+struct JoinedUser {
+    id: String,
+    #[allow(dead_code)]
+    name: Option<String>,
 }
 
 /// An event packet, `["name", payload]`. The payload is read only for `events`; any other
@@ -101,6 +116,16 @@ pub(crate) fn connect_frame(token: &SecretString) -> Result<String, Error> {
     Ok(format!("40{}", serde_json::to_string(&auth)?))
 }
 
+/// The `user-join` event, numbered `id` so its answer can be told: Open WebUI puts the socket in
+/// the user's room only for a sign-in token, and answers an empty list for any other.
+pub(crate) fn user_join_frame(id: u64, token: &SecretString) -> Result<String, Error> {
+    let auth = serde_json::json!({ "auth": { "token": token.expose_secret() } });
+    Ok(format!(
+        "42{id}[\"user-join\",{}]",
+        serde_json::to_string(&auth)?
+    ))
+}
+
 pub(crate) fn parse(frame: &str) -> Packet {
     let Some(kind) = frame.chars().next() else {
         return Packet::Other;
@@ -138,6 +163,7 @@ fn parse_message(body: &str) -> Packet {
             Ok(EventFrame(Some(event))) => Packet::Events(Box::new(event)),
             _ => Packet::Other,
         },
+        '3' => parse_answer(rest),
         '4' => Packet::Refused(
             serde_json::from_str::<ConnectError>(rest)
                 .ok()
@@ -146,6 +172,17 @@ fn parse_message(body: &str) -> Packet {
         ),
         _ => Packet::Other,
     }
+}
+
+/// `<id>[<arguments>]`, the arguments being what the server's handler returned.
+fn parse_answer(body: &str) -> Packet {
+    let split = body.find('[').unwrap_or(body.len());
+    let Ok(id) = body[..split].parse::<u64>() else {
+        return Packet::Other;
+    };
+    let signed_in = serde_json::from_str::<Vec<JoinedUser>>(&body[split..])
+        .is_ok_and(|answers| answers.first().is_some_and(|user| !user.id.is_empty()));
+    Packet::Answer { id, signed_in }
 }
 
 #[cfg(test)]
@@ -208,6 +245,34 @@ mod tests {
         assert_eq!(
             connect_frame(&SecretString::from("dummy")).unwrap(),
             r#"40{"token":"dummy"}"#
+        );
+    }
+
+    // The Socket.IO protocol document: an event sent with an id is answered `43<id>[<arguments>]`.
+    // Open WebUI's `user-join` returns `{id, name}` for a sign-in token and nothing for any other.
+    #[test]
+    fn user_join_is_answered_with_the_user_or_with_nothing() {
+        assert_eq!(
+            parse(r#"431[{"id":"50df4167-47eb-42d6-a416-7d4b6d5d5f5c","name":"hub"}]"#),
+            Packet::Answer {
+                id: 1,
+                signed_in: true
+            }
+        );
+        assert_eq!(
+            parse("431[]"),
+            Packet::Answer {
+                id: 1,
+                signed_in: false
+            }
+        );
+    }
+
+    #[test]
+    fn user_join_frame_numbers_the_event_and_carries_the_token() {
+        assert_eq!(
+            user_join_frame(1, &SecretString::from("dummy")).unwrap(),
+            r#"421["user-join",{"auth":{"token":"dummy"}}]"#
         );
     }
 }
