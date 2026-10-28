@@ -34,6 +34,7 @@ copies it from a files-only image at build time.
 | `hub_api/` | The Hub's API user `hub-api@erp.invalid` and its role `Hub User Manager` |
 | `site_defaults/site_defaults.py` | `apply_site_defaults`, on every install and migrate: System Settings `disable_system_update_notification` on; with Frappe CRM installed, CRM's standard "About" menu item hidden |
 | `shop/` | The shop, on Frappe's Webshop (`required_apps` brings `webshop` and its `payments`): on every install and migrate, the site defaults of a shop, the Website Theme "Hub Shop", and the order of the installed apps; the Pay button and `set_as_paid` fixes for Frappe 16; search that puts the exact part code first; the script that opens the product list as a grid; the catalog rule, which says which Items the shop lists (Shop Catalog Settings, see "The catalog rule"); the finished good filter, a box with a tree of finished goods (levels the company sets) that narrows the product list to the parts that fit the finished goods a visitor ticks (see "Shop" and "Finished good filter") |
+| `barcodes/` | Barcodes made from the id, so a scan field finds a part or a bin: Stock Settings `barcode_from_item_code` (off) makes Item `before_validate` give a stock Item with no barcode an Item Barcode equal to its item code; the Print Formats "Part Label" (Item) and "Bin Label" (Warehouse), made once (see "Barcodes") |
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `typed_attachments/` | A kind and a language for any attached file: the Custom Fields `document_type` and `file_language` on Frappe's File, the DocType `File Document Type` (the list of kinds, in `hub_erp/`), and `public/js/typed_attachments.js`, which asks for both before a form's sidebar attaches a file (see "Typed attachments") |
@@ -90,6 +91,33 @@ one a user set in Customize Form, and adds only the one name. It removes none. I
 once: the site default `hub_erp_supplier_part_numbers_search_field_added` records that it did. A user
 who then removes the name in Customize Form keeps it removed. Suppliers and numbers are
 data: add Item Supplier rows by hand or with Data Import of Item.
+
+## Barcodes
+
+ERPNext's scan field (Scan Mode in a Pick List, or the barcode box of a Stock Entry or Delivery Note) finds an
+Item Barcode, a Serial No, a Batch or a Warehouse. It never finds a plain item code. A bin is a Warehouse, so a
+scanned bin name already works. A part needs an Item Barcode row. `apply_barcodes` runs on every install and
+migrate of a site with ERPNext, and a second run saves nothing. It makes:
+
+- Stock Settings `barcode_from_item_code`, a checkbox, **off**. Turn it on (Stock Settings, Item Defaults) and the
+  Item `before_validate` hook gives a stock Item that has no barcode one Item Barcode equal to its item code, when
+  it is saved. It leaves alone an Item that is not a stock Item, a template (Has Variants), and an Item that
+  has a barcode already. If another Item already holds that code as its barcode, the save goes on with no new row,
+  since ERPNext refuses a barcode two Items share. The row has a blank Barcode Type. ERPNext checks a code only
+  when it has a type, and its types (EAN, UPC and so on) are number formats, which an item code does not follow.
+  Turning the setting on later changes no Item until it is saved again; an Item made before can be filled once
+  with a script (it is not part of this app).
+  A renamed Item keeps its old Item Barcode row; add a row for the new code by hand.
+- The Print Formats **Part Label** (Item: the item code as a Code 128 barcode, then the code and the item name) and
+  **Bin Label** (Warehouse: the warehouse name as a Code 128 barcode, then the name). They use the same
+  `<svg data-barcode-value>` tag as Frappe's Barcode field, so Frappe's print page draws them. They are made
+  once, when missing: after the first run a site default `hub_erp_barcode_labels_made` records it, and a format a
+  user edited, renamed or deleted is not touched or made again.
+
+**Print many labels at once.** Open the Item list (or the Warehouse list), tick the rows, then Actions > Print.
+Pick **Part Label** (or **Bin Label**) in "Print Format". Each row is one page, so a label printer prints one
+label per row. Above 25 rows, tick "Background Print". Set the page size in Print Settings, or edit the
+Print Format's CSS, to match the label stock.
 
 ## The company app's hooks
 
@@ -160,6 +188,7 @@ Frappe's own hooks follow Frappe's rules:
 
 - **`doc_events` all run.** This app's User `before_validate` gives the Person id and, with
   `hub_erp_first_name_usernames`, the username; its User `validate` sets the blocked modules; its Item
+  `before_validate` gives the item-code barcode (when the Stock Settings checkbox is on); its Item
   `validate` fills `supplier_part_numbers` and the spec attribute rows, and checks their values. The
   company app may add its own handlers for User or Item; all run.
 - **`boot_session`, `extend_bootinfo`, `after_migrate`, `before_request`, `before_job` and

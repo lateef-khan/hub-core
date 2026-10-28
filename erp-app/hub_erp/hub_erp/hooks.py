@@ -67,6 +67,7 @@ doc_events = {
 		"validate": "hub_erp.module_access.apply.set_blocked_modules",
 	},
 	"Item": {
+		"before_validate": "hub_erp.barcodes.item_barcode.add_item_code_barcode",
 		"validate": [
 			"hub_erp.item_suppliers.part_numbers.fill_supplier_part_numbers",
 			"hub_erp.spec_attributes.expected.add_expected_rows",
@@ -251,6 +252,7 @@ doctype_list_js = {
 after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
+	"hub_erp.barcodes.apply.apply_barcodes",
 	"hub_erp.purchasing.apply.apply_purchasing",
 	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
@@ -264,6 +266,7 @@ after_install = [
 after_migrate = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
+	"hub_erp.barcodes.apply.apply_barcodes",
 	"hub_erp.purchasing.apply.apply_purchasing",
 	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
