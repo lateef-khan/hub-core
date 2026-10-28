@@ -2489,7 +2489,7 @@ List and purchase invoices.
 | Task (the visit), after `territory` | `contractor` (Link Supplier) | The contractor that takes the visit. Filled by Book visit; the field offers only the contractor group |
 | | `no_contractor_reason` (Small Text) | Why no contractor takes it. Shown while there is no contractor |
 | | `dealer` (Link Sales Partner, from the customer's `default_sales_partner` when empty) | Whose preferred contractors rank first |
-| | `assignment_status` (Offered, Accepted, Needs a Person, Booked by a Person; read only) | Where the offers of an assignment rule stand. Blank: no rule offered it |
+| | `assignment_status` (Offered, Accepted, Needs a Person, Booked by a Person; read only) | Where the offers of an assignment rule stand. Blank: no rule offered it, or the visit closed before a contractor took it |
 | | `assignment_note` (Small Text, read only) | Why the visit needs a person |
 | | `required_skills` (Table of `Required Skill`: a Service Skill and Must have or Nice to have) | The skills a contractor needs for the visit. Its model's skills are added (see "Skills") |
 | Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
@@ -2597,7 +2597,8 @@ Then:
 - Book visit by a person (a contractor, or "No contractor can take it") withdraws an open offer, and the visit's Contractor
   Assignment is Booked by a Person, so no rule offers it again.
 - A visit saved with a contractor, or as Completed or Cancelled, another way (on its form) withdraws its open offers, with
-  why in the offer's note (Task `on_update`). An answer to an offer whose visit already has a contractor or is finished
+  why in the offer's note (Task `on_update`). An Offered or Needs a Person visit leaves those lists: with a contractor its
+  Contractor Assignment is Booked by a Person, and finished with none it is blank, with why in its Assignment Note. An answer to an offer whose visit already has a contractor or is finished
   changes nothing on the visit and withdraws the offer; the link or the button says the offer is closed.
 
 Each step writes a comment on the visit's timeline.

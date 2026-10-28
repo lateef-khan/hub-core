@@ -25,7 +25,7 @@ TASK = "Task"
 SUPPORT_SETTINGS = "Support Settings"
 SALES_PARTNER = "Sales Partner"
 
-# Where the offers of a visit stand. Blank: no rule offered it.
+# Where the offers of a visit stand. Blank: no rule offered it, or the visit closed before a contractor took it.
 OFFERED = "Offered"
 ACCEPTED = "Accepted"
 NEEDS_PERSON = "Needs a Person"

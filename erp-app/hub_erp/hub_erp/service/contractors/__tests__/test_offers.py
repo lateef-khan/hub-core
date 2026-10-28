@@ -179,7 +179,7 @@ def visit_doc(**fields):
 		"warranty_claim": "WC-1",
 		**fields,
 	}
-	return SimpleNamespace(name=values["name"], get=values.get)
+	return SimpleNamespace(name=values["name"], get=values.get, db_set=values.update)
 
 
 @pytest.mark.parametrize(
@@ -210,3 +210,47 @@ def test_saving_an_open_visit_with_no_contractor_leaves_its_offers_alone():
 		rules.rule_for.return_value = None
 		module.on_task_update(visit_doc(assignment_status="Offered"))
 	withdraw.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	("assignment", "fields", "status", "note"),
+	[
+		("Needs a Person", {"status": "Cancelled"}, None, "The visit is Cancelled."),
+		("Offered", {"status": "Completed"}, None, "The visit is Completed."),
+		(
+			"Offered",
+			{"contractor": "Coast Fitness Repair"},
+			"Booked by a Person",
+			"The visit was given to Coast Fitness Repair.",
+		),
+		(
+			"Needs a Person",
+			{"contractor": "Coast Fitness Repair"},
+			"Booked by a Person",
+			"The visit was given to Coast Fitness Repair.",
+		),
+	],
+)
+def test_a_visit_closed_another_way_leaves_the_offers_and_the_needs_a_person_list(
+	assignment, fields, status, note
+):
+	visit = visit_doc(assignment_status=assignment, **fields)
+	with (
+		mock.patch.object(module, "withdraw_open"),
+		mock.patch.object(module, "frappe"),
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		module.on_task_update(visit)
+	assert (visit.get("assignment_status"), visit.get("assignment_note")) == (status, note)
+
+
+@pytest.mark.parametrize("assignment", ["Accepted", "Booked by a Person"])
+def test_a_visit_a_contractor_took_keeps_how_it_was_taken(assignment):
+	visit = visit_doc(assignment_status=assignment, contractor="Coast Fitness Repair", status="Completed")
+	with (
+		mock.patch.object(module, "withdraw_open"),
+		mock.patch.object(module, "frappe"),
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		module.on_task_update(visit)
+	assert visit.get("assignment_status") == assignment

@@ -33,11 +33,16 @@ VISIT_LINKS = ("warranty_claim", "maintenance_schedule_detail")
 
 
 def on_task_update(doc, method=None) -> None:
-	"""Task `on_update`: a visit that got a contractor or is finished another way withdraws its open offers; a visit that
-	may be offered is offered after the save commits."""
+	"""Task `on_update`: a visit that got a contractor or is finished another way withdraws its open offers and leaves
+	the offers and the Needs a Person list; a visit that may be offered is offered after the save commits."""
 	note = closed_note(doc)
 	if note:
 		withdraw_open(doc.name, note)
+		if doc.get("assignment_status") in (OFFERED, NEEDS_PERSON):
+			# A person gave it a contractor, or it ended with none. Blank keeps a closed visit off both lists.
+			doc.db_set(
+				{"assignment_status": BOOKED if doc.get("contractor") else None, "assignment_note": note}
+			)
 	if not may_start(doc):
 		return
 	rule = rules.rule_for(doc)
