@@ -87,6 +87,7 @@ doc_events = {
 			"hub_erp.spec_attributes.expected.add_expected_rows",
 			"hub_erp.spec_attributes.values.validate_spec_values",
 			"hub_erp.retiring.warning.warn_of_open_orders",
+			"hub_erp.service.terms.check_terms",
 		],
 		# After Webshop's own `on_update`, which unpublishes the Website Item of a disabled Item (shop/catalog_rule.py).
 		"on_update": "hub_erp.shop.catalog_rule.on_item_update",

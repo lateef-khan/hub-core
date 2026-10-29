@@ -7,6 +7,7 @@ from unittest import mock
 import pytest
 
 from hub_erp.service import claims as module
+from hub_erp.service.types.component_answer import ComponentAnswer
 from hub_erp.service.types.coverage_answer import CoverageAnswer
 
 
@@ -64,6 +65,55 @@ def test_the_sentence_says_covered_until_ended_on_or_not_covered(site):
 	line = module.coverage_line(answer(parts_until=date(2027, 1, 1), labor_until=date(2026, 1, 1)))
 	assert line == "Parts covered until 2027-01-01. Labor coverage ended on 2026-01-01."
 	assert module.coverage_line(answer()) == "Parts not covered. Labor not covered."
+
+
+def test_the_sentence_names_each_component_for_life_until_a_date_or_ended(site):
+	# The design's banner for a unit bought on 1 May 2026.
+	bought = CoverageAnswer(
+		parts_covered_until=date(2029, 5, 1),
+		labor_covered_until=date(2026, 5, 1),
+		parts_covered=True,
+		labor_covered=False,
+		coverages=("WC-7",),
+		components=(
+			ComponentAnswer(component="Frame", covered_until=None, covered=True, lifetime=True),
+			ComponentAnswer(component="Motor", covered_until=None, covered=True, lifetime=True),
+			ComponentAnswer(component="Deck", covered_until=date(2034, 5, 1), covered=True, lifetime=False),
+		),
+	)
+	assert module.coverage_line(bought) == (
+		"Parts covered until 2029-05-01. Labor coverage ended on 2026-05-01. Frame: lifetime. Motor: lifetime. "
+		"Deck covered until 2034-05-01."
+	)
+
+
+def test_a_part_line_starts_covered_as_the_coverage_says_of_its_component(site):
+	site.frappe.get_cached_value.return_value = "Motor"
+	site.coverage.resolve.return_value = CoverageAnswer(
+		parts_covered_until=date(2026, 1, 1),
+		labor_covered_until=None,
+		parts_covered=False,
+		labor_covered=False,
+		coverages=("WC-7",),
+		components=(ComponentAnswer(component="Motor", covered_until=None, covered=True, lifetime=True),),
+	)
+	assert module.part_coverage("SN-1", "P-MOTOR", "2026-10-21", 0) == {
+		"warranty_component": "Motor",
+		"covered": 1,
+	}
+	site.coverage.resolve.assert_called_once_with("SN-1", "2026-10-21")
+
+
+def test_a_part_line_of_the_default_parts_starts_as_the_coverage_says_not_the_claims_parts_covered(site):
+	site.frappe.get_cached_value.return_value = None
+	site.coverage.resolve.return_value = answer(parts_until=date(2027, 1, 1))
+	assert module.part_coverage("SN-1", "P-BELT", "2026-10-21", "0")["covered"] == 1
+
+
+def test_a_part_line_of_a_claim_with_no_unit_starts_as_the_claims_parts_covered(site):
+	site.frappe.get_cached_value.return_value = None
+	assert module.part_coverage(None, "P-BELT", "2026-10-21", "1")["covered"] == 1
+	assert module.part_coverage(None, "P-BELT", "2026-10-21", "0")["covered"] == 0
 
 
 def test_a_new_claim_takes_the_answer_of_the_coverage_on_the_day_of_the_complaint(site):

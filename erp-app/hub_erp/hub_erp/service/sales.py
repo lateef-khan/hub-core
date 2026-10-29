@@ -1,7 +1,7 @@
 # License: MIT
 """The coverage a sale makes, and the coverage a return or a cancel voids.
 
-- A Delivery Note makes the standard coverage of each serial it delivers whose Item has a warranty period,
+- A Delivery Note makes the standard coverage of each serial it delivers whose Item gives a warranty (`terms.py`),
   when the setting "Warranty Starts On" is Delivery date. A Sales Invoice that updates stock does the same,
   and a Sales Invoice that does not makes it for the serials of its Delivery Notes when the setting is
   Invoice date. With Invoice date, a Delivery Note made from an invoice billed before it makes the coverage
@@ -29,7 +29,7 @@ from erpnext.stock.serial_batch_bundle import get_serial_nos
 from frappe import _
 from frappe.utils import cint, getdate
 
-from hub_erp.service import coverage, rule
+from hub_erp.service import coverage, terms
 from hub_erp.service.dealers import shipment
 from hub_erp.service.dealers.settings import is_dealer
 from hub_erp.service.settings import DELIVERY_DATE, INVOICE_DATE, warranty_starts_on
@@ -159,8 +159,7 @@ def _register_standard(doc, units: list[tuple[str, str, str]], start=None) -> No
 		return
 	sources = [doc.name] + [row.delivery_note for row in doc.get("items") or [] if row.get("delivery_note")]
 	for item_code, serial_no, source_detail in units:
-		item = coverage.item_values(item_code)
-		if item.is_warranty_plan or not rule.periods_of(item).any:
+		if coverage.item_values(item_code).is_warranty_plan or not terms.terms_of(item_code):
 			continue
 		made_here = {
 			"serial_no": serial_no,
@@ -214,7 +213,7 @@ def _register_plans(doc) -> None:
 	if len(units) == 1:
 		sole_unit = next(iter(units))
 	for row in _plan_rows(doc):
-		if not rule.periods_of(coverage.item_values(row.item_code)).any:
+		if not terms.terms_of(row.item_code):
 			continue
 		serial_no = row.get("covers_serial_no") or sole_unit
 		start = getdate(doc.posting_date)

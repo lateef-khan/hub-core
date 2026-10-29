@@ -297,17 +297,56 @@ def test_the_proof_of_purchase_is_pointed_at_the_document_with_its_kind():
 def test_the_proof_goes_on_the_coverage_or_else_on_the_serial(coverage_name, document):
 	with (
 		mock.patch.object(module, "frappe") as frappe,
-		mock.patch.object(module, "rule") as rule,
+		mock.patch.object(module, "terms") as terms,
 		mock.patch.object(module, "coverage") as coverage,
 		mock.patch.object(module, "claims"),
 		mock.patch.object(module, "_make"),
 		mock.patch.object(module, "_own_values", return_value={}),
+		mock.patch.object(module, "_check_use", return_value=None),
 		mock.patch.object(module, "_start_date"),
 		mock.patch.object(module, "_proof_file", return_value="abc123"),
 		mock.patch.object(module, "_attach_proof") as attach,
+		mock.patch.object(module, "nowdate", return_value="2026-10-28"),
+		mock.patch.object(module, "getdate", side_effect=date.fromisoformat),
 	):
 		frappe.db.exists.side_effect = lambda doctype, name=None: doctype == "Customer"
-		rule.periods_of.return_value.any = coverage_name is not None
+		terms.terms_of.return_value = coverage_name is not None
 		coverage.register.return_value = coverage_name
 		module.register_serial("Jane", "SR-1", "T85", "2026-05-01", proof_of_purchase="/private/files/r.pdf")
 	attach.assert_called_once_with("abc123", document)
+
+
+@pytest.fixture
+def uses():
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+		mock.patch.object(module.terms, "uses_of", return_value=["Residential", "Commercial"]) as uses_of,
+	):
+		frappe.throw.side_effect = RuntimeError
+		yield mock.Mock(frappe=frappe, uses_of=uses_of)
+
+
+def test_a_model_with_home_and_business_terms_needs_the_use(uses):
+	with pytest.raises(RuntimeError):
+		module._check_use("T85", None)
+	uses.frappe.throw.assert_called_once_with("Pick the Use: T85 has terms for Residential, Commercial.")
+
+
+def test_a_use_the_model_has_no_terms_for_is_refused(uses):
+	with pytest.raises(RuntimeError):
+		module._check_use("T85", "Rental")
+
+
+def test_the_use_picked_is_kept(uses):
+	assert module._check_use("T85", "Commercial") == "Commercial"
+
+
+def test_a_model_with_one_use_takes_it_without_asking(uses):
+	uses.uses_of.return_value = ["Residential"]
+	assert module._check_use("T85", None) == "Residential"
+
+
+def test_a_model_whose_terms_name_no_use_has_none(uses):
+	uses.uses_of.return_value = []
+	assert module._check_use("F63", None) is None

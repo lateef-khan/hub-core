@@ -33,6 +33,31 @@ describe("the arguments of the Register call", () => {
 	it("has an empty extra when the site adds no field", () => {
 		expect(load().register_args(values, []).extra).toEqual({});
 	});
+
+	it("carries the Use when the dialog asked it", () => {
+		expect(load().register_args({ ...values, use: "Commercial" }, []).use).toBe("Commercial");
+	});
+});
+
+describe("the Use field for the Item picked", () => {
+	const use_for_item = (uses, current) => load().use_for_item(uses, current);
+
+	it("asks when the Item's terms name two uses or more", () => {
+		expect(use_for_item(["Residential", "Commercial"], "")).toEqual({ asks: true, next: "" });
+	});
+
+	it("keeps a Use picked that the new Item has too", () => {
+		expect(use_for_item(["Residential", "Commercial"], "Commercial")).toEqual({ asks: true, next: "Commercial" });
+	});
+
+	it("clears a Use the new Item does not have", () => {
+		expect(use_for_item(["Residential", "Light commercial"], "Commercial")).toEqual({ asks: true, next: "" });
+	});
+
+	it("does not ask, and clears the Use, for an Item with one use or none", () => {
+		expect(use_for_item(["Residential"], "Residential")).toEqual({ asks: false, next: "" });
+		expect(use_for_item([], "Commercial")).toEqual({ asks: false, next: "" });
+	});
 });
 
 describe("a company's own field in the dialog", () => {
@@ -84,7 +109,7 @@ describe("the pills under the form", () => {
 	// Desk's own `__` puts the values in the {0} places.
 	const fill = (text, values = []) => text.replace(/\{(\d)\}/g, (_, index) => values[index]);
 	const pills = (answer) => runDeskScript("register_serial.js", { globals: { __: fill } }).hub_erp.service.preview_pills(answer);
-	const answer = { line: "Parts covered until 05-01-2027.", parts_covered_until: "2027-05-01", labor_covered_until: null };
+	const answer = { line: "Parts covered until 05-01-2027.", covered: true };
 
 	it("is the coverage alone for a serial that is new", () => {
 		expect(pills({ ...answer, sold_through: null, shipped_on: null, warning: null })).toEqual([
@@ -93,7 +118,7 @@ describe("the pills under the form", () => {
 	});
 
 	it("says a model with no coverage in gray", () => {
-		expect(pills({ line: "Not covered.", parts_covered_until: null, labor_covered_until: null })).toEqual([
+		expect(pills({ line: "Not covered.", covered: false })).toEqual([
 			{ text: "Not covered.", indicator: "gray" },
 		]);
 	});

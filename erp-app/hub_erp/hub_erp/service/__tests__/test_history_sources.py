@@ -7,10 +7,20 @@ from unittest import mock
 import pytest
 
 from hub_erp.service import history_sources as module
+from hub_erp.service.types.default_components import DefaultComponents
 
 
 class Row(dict):
 	__getattr__ = dict.get
+
+
+def with_rows(site):
+	def put(rows):
+		for row in rows:
+			row.components = site.rows.get("Warranty Coverage Component", {}).get(row.name, [])
+		return rows
+
+	return put
 
 
 @pytest.fixture
@@ -21,6 +31,10 @@ def site():
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "strip_html", side_effect=lambda text: text),
 		mock.patch.object(module, "cstr", side_effect=lambda value: value or ""),
+		mock.patch.object(
+			module, "default_components", return_value=DefaultComponents(parts="Parts", labor="Labor")
+		),
+		mock.patch.object(module, "with_components", side_effect=with_rows(site)),
 	):
 		frappe.has_permission.side_effect = lambda *_a, **_k: site.readable
 		frappe.get_all.side_effect = lambda doctype, **_k: site.rows.get(doctype, [])
@@ -101,6 +115,25 @@ def test_a_coverage_event_says_when_parts_and_labor_end(site):
 	[event] = module.coverage("SN-1")
 	assert (event.when, event.name, event.status) == (date(2026, 2, 1), "WC-1", "Active")
 	assert event.detail == "TREADMILL: parts until 2027-02-01, labor until none"
+
+
+def test_a_coverage_event_says_which_components_it_covers_for_life(site):
+	site.rows["Warranty Coverage"] = [
+		Row(name="WC-2", coverage_item="TREADMILL", start_date=date(2026, 5, 1),
+			parts_end_date=None, labor_end_date=date(2027, 5, 1), status="Active"),
+	]  # fmt: skip
+	site.rows["Warranty Coverage Component"] = {
+		"WC-2": [
+			Row(component="Parts", end_date=None, lifetime=1),
+			Row(component="Labor", end_date=date(2027, 5, 1), lifetime=0),
+			Row(component="Frame", end_date=None, lifetime=1),
+			Row(component="Deck", end_date=date(2034, 5, 1), lifetime=0),
+		]
+	}
+	[event] = module.coverage("SN-1")
+	assert event.detail == (
+		"TREADMILL: parts: lifetime, labor until 2027-05-01, Frame: lifetime, Deck until 2034-05-01"
+	)
 
 
 def test_a_source_the_user_may_not_read_gives_nothing(site):
