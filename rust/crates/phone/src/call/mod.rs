@@ -6,6 +6,7 @@ mod end_reason;
 mod endings;
 mod leg;
 mod leg_error;
+mod plan;
 mod serve;
 mod state;
 mod utils;
