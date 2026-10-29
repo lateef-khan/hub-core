@@ -56,9 +56,9 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 		const preview = () => {
 			const values = dialog.get_values(true) || {};
 			const line = dialog.fields_dict.coverage.$wrapper;
+			const mine = ++token;
 			if (!values.item_code || !values.bought_on) return line.empty();
 			if (uses.length > 1 && !values.use) return line.empty();
-			const mine = ++token;
 			frappe
 				.xcall(`${REGISTRATION}.preview`, {
 					item_code: values.item_code,

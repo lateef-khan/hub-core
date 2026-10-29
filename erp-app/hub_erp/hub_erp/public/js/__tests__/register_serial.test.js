@@ -143,6 +143,26 @@ describe("the Register dialog's unit area and coverage view", () => {
 		expect(dialog.fields_dict.coverage.$wrapper.html.mock.calls[0][0]).toContain('<span class="indicator green">Covered</span>');
 	});
 
+	it("drops a late coverage answer for an Item the dialog has moved away from", async () => {
+		const { dialog, xcall } = open({ extra_fields: [] });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		let answer_for_a;
+		xcall.mockImplementation((method, args) => {
+			const name = method.split(".").pop();
+			if (name === "uses_of") return Promise.resolve(args.item_code === "A" ? ["Home"] : ["Home", "Business"]);
+			if (name === "preview") return new Promise((resolve) => (answer_for_a = resolve));
+			return Promise.resolve();
+		});
+		dialog.set_value("item_code", "A");
+		await vi.waitFor(() => expect(answer_for_a).toBeDefined());
+
+		dialog.set_value("item_code", "B");
+		await vi.waitFor(() => expect(dialog.set_df_property).toHaveBeenCalledWith("use", "hidden", 0));
+		answer_for_a({ view: VIEW });
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(dialog.fields_dict.coverage.$wrapper.html).not.toHaveBeenCalled();
+	});
+
 	it("draws the facts and warnings it is given in the unit area", async () => {
 		const { dialog, service } = open({ extra_fields: [] });
 		await vi.waitFor(() => expect(dialog.config).toBeDefined());
