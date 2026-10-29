@@ -1,0 +1,15 @@
+# License: MIT
+
+from dataclasses import dataclass
+from datetime import date
+
+
+@dataclass(frozen=True)
+class ComponentAnswer:
+	"""What the coverage of one unit says about one component on one day (`CoverageAnswer.components`)."""
+
+	component: str
+	# The latest end date of the coverage that has started. None: it covers for life, or has ended with none.
+	covered_until: date | None
+	covered: bool
+	lifetime: bool

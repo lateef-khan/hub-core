@@ -1780,7 +1780,7 @@ Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the 
 | Quality | top, after Quality's own row | Service Desk (the Workspace) |
 | Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, My visits, Contractor Explorer, Contractor Offer |
 | Quality | Reports | Installed Base, Service History |
-| Quality | Setup | RMA Type, Resolution Type, Service Skill, Contractor Assignment Rule |
+| Quality | Setup | RMA Type, Resolution Type, Warranty Component, Warranty Use, Service Skill, Contractor Assignment Rule |
 | Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Finished Good Filter, File Document Type |
 
 Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it
@@ -2176,10 +2176,12 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 | --- | --- |
 | `serial_no`, `item_code`, `customer` | The unit, its product and its owner. A coverage is for one unit; it cannot be submitted without `serial_no` |
 | `coverage_item` | What gives the coverage: the product itself for its standard warranty, or the plan Item that was sold. The Item Group of a plan Item is its type, so there is no list of types |
-| `start_date`, `parts_end_date`, `labor_end_date` | With neither end date typed, they are the `coverage_item`'s periods counted from `start_date`. Editable on a draft |
+| `use` | The Warranty Use the `coverage_item`'s terms are read for (see "Warranty components" below). Empty: the use for the customer's Customer Type, else the first use its terms name |
+| `start_date` | The day the coverage starts |
+| `components` | Table of **Warranty Coverage Component**: `component`, `end_date`, `lifetime`. Until when the coverage covers each component of the unit, the default Parts and Labor among them. Filled when empty from the `coverage_item`'s terms for the `use`, counted from `start_date`. A coverage with no component is refused |
 | `source_doctype`, `source_name` | The Delivery Note, Sales Invoice or other document that made it. Empty: made by hand |
 | `source_detail` | Read-only: the line of that document that made it (a Delivery Note Item or Sales Invoice Item name, like ERPNext's `so_detail`). A credit note row's `sales_invoice_item` is matched against it |
-| `status` | Read-only: Active until the later end date has passed, then Expired (the daily job); Void after a cancel |
+| `status` | Read-only: Active until the latest end date of all its components has passed, then Expired (the daily job); a lifetime component keeps it Active. Void after a cancel |
 | `void_reason` | Needed to cancel: type it on the submitted coverage, save, then cancel. `coverage.void` sets it for you. A draft has none, so an amended coverage asks for a new reason |
 
 **Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
@@ -2194,11 +2196,51 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 | Serial No, after `customer` | `installed_at` (Link Address), `installation_date` (Date), `installation_note` (Link Installation Note, read-only) | Where and when the unit was installed (see "Service: installed base") |
 | | `dealer` (Link Customer, label "Sold Through"), `shipped_on` (Date) | The dealer the unit was sold through, and the day it left the company (see "Service: dealers") |
 | Support Settings, section "Dealers" | `dealer_group` (Link Customer Group) | Who the dealers are (see "Service: dealers") |
+| Item, Sales tab, after `plan_labor_period` | `warranty_terms` (Table of **Item Warranty Term**), in a section "Warranty Terms" | The Item's warranty, component by component (see "Warranty components") |
+
+**Warranty components** (`service/terms.py`, `rule.py`). A warranty covers the parts of a unit on different terms: three years of
+parts, two of labor, the frame for life. Hub Core keeps that as a generic structure; which components and uses there are is a
+company's data.
+
+| DocType | Is |
+| --- | --- |
+| **Warranty Component** (`component_name`, `kind`, `is_default`) | One part of a unit a warranty covers on its own terms, or the labor to repair it. `kind` is Parts or Labor. One component of each kind is the default: ticking it on one unticks it on the other; the default cannot be unticked, moved to the other kind or deleted. Hub Core makes "Parts" and "Labor" once, each the default of its kind (`terms.seed_components`, on every install and migrate; a component of that name is not made again). |
+| **Warranty Use** (`use_name`, `customer_type`) | How a unit is used when the terms differ by use, such as home or business use. `customer_type` (Company, Individual or Partnership, as ERPNext's Customer Type) is the buyer this use is for. Hub Core makes none |
+| **Item Warranty Term** (rows of Item `warranty_terms`) | `component`, `use` (empty: any use), `days` (Int) or `lifetime`. A component has one row for each use and one for any use (`terms.check_terms`, a `validate` hook of Item) |
+
+- **The terms of a use** (`rule.terms_of`). A coverage for a use takes that use's rows and, for a component the use has no row of
+  its own for, the row for any use. A use's row with 0 days takes the component out of that use. With no use given (a delivery, an
+  invoice, a plan, another system), the coverage takes the use whose `customer_type` is its customer's Customer Type
+  (`rule.use_for`), else the first use the table names. The Register dialog asks for the use.
+- **An Item with no terms** gives its two old periods to the default components: `warranty_period` (or a plan's `plan_parts_period`)
+  to the default Parts and `warranty_labor_period` (or `plan_labor_period`) to the default Labor. An Item set up before terms keeps its
+  warranty, and an Item a company sells with only those two fields needs no terms.
+- **Parts and labor are rows.** A coverage keeps no end date of its own: what it says of parts and of labor is what its Components rows
+  of the default Parts and Labor say. Every reader (claims, Send items, billing, RMA, the Serial No copy, the history, the reports)
+  reads those rows. A lifetime component has no end date and covers while the coverage is not void.
+- **The answer** (`coverage.resolve`) still says parts and labor (a lifetime default covers with no date), and lists every other
+  component the coverage names with its own date, or lifetime. Two coverages never add up: per component the latest end wins, and
+  lifetime wins over any date.
+- **The coverage view** (`coverage.view`, drawn by `public/js/service_coverage.js`) is the same on the Issue, the Warranty Claim, the
+  Warranty Coverage form and the Register dialog. First one short status line with a coloured dot: "Covered" (every component),
+  "Partly covered: 6 of 8 parts" or "Not covered". Under it a small table, one row per component: Component, Covered until
+  ("Lifetime" for life) and Status (Covered, or Ended in grey); the covered rows come first. On the claim the table is folded under
+  "See parts". On a phone the table stacks, each component over its date. Facts about a unit are label and value lines, and each
+  warning is its own yellow alert (`unit_facts_html`). The Warranty Coverage form shows what that one coverage says
+  (`coverage.coverage_view`); one that starts on a day to come shows what it will say on its first day, and a voided one shows
+  "Not covered".
+- **The sentence** (`claims.coverage_line`) says the same in words, for an RMA line and a company app: "Parts covered until
+  01-05-2029. Labor coverage ended on 01-05-2026. Frame: lifetime. Motor: lifetime. Deck covered until 01-05-2034."
+- **A claim line** is not mapped to a component. It starts Covered as the claim's Parts Covered says, and the person (or the agent)
+  sets it line by line, with the coverage view on the claim showing what each component of the unit's warranty covers. Send items
+  prices its lines by the same rule.
+- **Known limit: the Serial No copy.** ERPNext keeps one `warranty_expiry_date` on a Serial No. It is the latest end of the default
+  Parts and Labor; ERPNext's one date cannot say "the frame for life". The coverage view says it.
 
 **What makes and voids coverage** (`service/sales.py`):
 
-- A **Delivery Note** makes one standard coverage for each serial it delivers whose Item has a warranty period or a labor
-  period, when `warranty_starts_on` is Delivery date. A **Sales Invoice** that updates stock does the same. A Sales Invoice
+- A **Delivery Note** makes one standard coverage for each serial it delivers whose Item gives a warranty (terms, a warranty period
+  or a labor period), when `warranty_starts_on` is Delivery date. A **Sales Invoice** that updates stock does the same. A Sales Invoice
   that does not update stock does it for the serials on the Delivery Notes it bills, when the setting is Invoice date (a line
   billed for part of a Delivery Note line takes that many units, the ones without coverage first). With Invoice date, a Delivery
   Note made from an invoice billed before it makes the coverage of those lines, from that invoice's posting date. Otherwise the
@@ -2228,7 +2270,7 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 **The Serial No copy** (`coverage.restamp`). After every coverage change, after every Stock Ledger Entry of the serial (a
 `doc_events` hook on Stock Ledger Entry, which runs after ERPNext's own update of the Serial No), and in a daily job
 (`coverage.restamp_all`, which also ends the coverage whose last day has passed), the Serial No gets
-`warranty_expiry_date` (the latest end date of its submitted coverage; empty when none is left), `maintenance_status` (by
+`warranty_expiry_date` (the latest end date of the default Parts and Labor of its submitted coverage; empty when none is left), `maintenance_status` (by
 ERPNext's own rule, so it is never blank or stale) and `customer` (the customer of the coverage that started last). A unit that has
 never had a coverage is left as ERPNext has it, so units delivered before this app was installed keep their dates. `modified`
 of the Serial No does not change. So a unit that is received into stock and sent back (ERPNext erases its dates on any move that is not a
@@ -2238,10 +2280,11 @@ delivery) gets its dates back.
 
 | Function | Does |
 | --- | --- |
-| `resolve(serial_no, on_date=None)` | A `CoverageAnswer`: `parts_covered_until`, `labor_covered_until`, `parts_covered`, `labor_covered` on that day, and the names of the coverages that cover it. Only submitted coverage that has started counts. Every screen uses this one rule |
-| `register(*, coverage_item, start_date, serial_no=None, customer=None, parts_end_date=None, labor_end_date=None, source_doctype=None, source_name=None, source_detail=None, submit=True)` | Makes a coverage and returns its name, for example from the sync of another system's invoices. With `submit=False` it stays a draft |
+| `resolve(serial_no, on_date=None)` | A `CoverageAnswer`: `parts_covered_until`, `labor_covered_until`, `parts_covered`, `labor_covered` on that day, `parts_lifetime`, `labor_lifetime`, `components` (a `ComponentAnswer` for every other component: `component`, `covered_until`, `covered`, `lifetime`), and the names of the coverages that cover it. Only submitted coverage that has started counts. Every screen uses this one rule |
+| `register(*, coverage_item, start_date, serial_no=None, customer=None, source_doctype=None, source_name=None, source_detail=None, submit=True, use=None, components=None)` | Makes a coverage and returns its name, for example from the sync of another system's invoices. `components` are its Components rows (`component`, `end_date`, `lifetime`); with none, the Item's terms for `use`. With `submit=False` it stays a draft |
+| `view(answer)` | What the coverage screens draw of an answer: `status` (covered, partly or none), `covered`, `total` and `rows` (`component`, `covered_until` as an ISO date, `covered`, `lifetime`), the covered rows first |
 | `void(name, reason)`, `void_serial(serial_no, reason)`, `void_by_source(source_doctype, source_name, reason, coverage_item=None, source_detail=None)` | Cancels coverage with a reason. `void_by_source` also deletes the matching drafts |
-| `move(from_serial, to_serial, reason, source_doctype=None, source_name=None)` | A replacement unit takes over the coverage of the unit it replaces, with the **same end dates**; the old coverage is voided. The new coverage's source is the given document (empty when none). When an earlier move with the same `reason` already voided the old coverage, the new unit takes that voided coverage's dates (it stays voided). The RMA uses it (see "Service: RMA") |
+| `move(from_serial, to_serial, reason, source_doctype=None, source_name=None)` | A replacement unit takes over the coverage of the unit it replaces, with the **same use and end dates**, component by component; the old coverage is voided. The new coverage's source is the given document (empty when none). When an earlier move with the same `reason` already voided the old coverage, the new unit takes that voided coverage's dates (it stays voided). The RMA uses it (see "Service: RMA") |
 
 **The start date hook.** A company that starts the warranty some other day names a function in its `hooks.py`:
 
@@ -2260,7 +2303,8 @@ the old start, makes the new coverage start again from that date, from the Item'
 decides *which* document makes the standard coverage; the hook only changes the date.
 
 **Permissions.** Warranty Coverage may be read by Stock User, Sales User and Maintenance User, and created, changed,
-submitted and cancelled by System Manager, Stock Manager, Sales Manager and Support Team.
+submitted and cancelled by System Manager, Stock Manager, Sales Manager and Support Team. Warranty Component and Warranty Use may be
+read by Stock User, Sales User, Maintenance User and Support Team, and kept by System Manager and Item Manager.
 
 ## Service: intake and order
 
@@ -2294,10 +2338,11 @@ Desk (Chatwoot) stays where the conversation is.
 
 **What happens**
 
-- **Coverage on the forms.** An Issue or a Warranty Claim with a `serial_no` shows one sentence at the top, from
-  `coverage.resolve`: "Parts covered until 20-10-2027. Labor coverage ended on 01-01-2026." The claim asks for the day of its
-  Issue Date; the Issue, for today. It is a whitelisted call, `hub_erp.service.claims.coverage_of(serial_no, on_date)`, open to a user who
-  may read Issues or Warranty Claims (Support Team and Maintenance User have no right on Serial No in ERPNext).
+- **Coverage on the forms.** An Issue or a Warranty Claim with a `serial_no` shows the coverage view at the top (see "Warranty
+  components"), from `coverage.resolve`; the claim folds the table under "See parts". The claim asks for the day of its Issue Date;
+  the Issue, for today. It is a whitelisted call, `hub_erp.service.claims.coverage_of(serial_no, on_date)` (`view`, and the sentence
+  as `line`), open to a user who may read Issues or Warranty Claims (Support Team and Maintenance User have no right on Serial No in
+  ERPNext).
 - **Parts Covered and Labor Covered.** A claim that is **new**, or whose `serial_no` **changes**, takes the answer of the
   coverage on its Issue Date (`claims.fill_coverage`, a `before_validate` hook of Warranty Claim). The form shows the same answer as
   soon as the unit is typed, and keeps the two checks read-only until the claim is first saved and while its `serial_no` has an
@@ -2346,7 +2391,7 @@ coverage today, then its events, newest day first:
 | Event | Is from |
 | --- | --- |
 | Stock In, Stock Out | Each stock movement of the unit (the voucher is the Document: a Purchase Receipt, a Delivery Note, a Stock Entry, a return) |
-| Coverage | Each submitted or voided Warranty Coverage, on its start date, with its parts and labor end dates |
+| Coverage | Each submitted or voided Warranty Coverage, on its start date, with the end date of parts, labor and each other component it names, or lifetime |
 | Installed | The unit's installation record, linked to its Installation Note |
 | Issue | Each Issue that names the unit in its `serial_no` (see "Service: intake and order") |
 | RMA | Each RMA that was not cancelled with a line for the unit, on its posting date: the line's RMA Type when the unit came back, "Replaces SN-1" when the unit went out to replace SN-1 (see "Service: RMA") |
@@ -2716,9 +2761,12 @@ call. The customer can be changed in the dialog; a pick puts the serial, and the
 form's own handler then shows the coverage). The dialog's button **Register a serial** opens the Register dialog.
 
 **Register a serial** (`public/js/register_serial.js`, `service/registration.py`). The customer's unit is made in one step: the Serial No
-and a Warranty Coverage from the day it was bought. Customer, Serial No, Item (a registrable Item, see below) and Bought on are asked;
-the line under them says what the coverage will be (`registration.preview`: the Item's periods counted from that day, by the same
-rule as every screen, and the company's start-date hook when the serial is typed). A Serial No field a company added and marked
+and a Warranty Coverage from the day it was bought. Customer, Serial No, Item (a registrable Item, see below) and Bought on are asked,
+and Use when the Item's terms name two uses or more (`registration.uses_of`). Under them, the unit area holds what is known of the
+serial as soon as it is typed, before a Use is picked (`show_unit`: label and value lines and yellow warnings, see "Warranty
+components"). Under it, the coverage view says what the coverage will be (`registration.preview`: the Item's terms for that use
+counted from that day, component by component, by the same rule as every screen, and the company's start-date hook when the serial
+is typed); it waits for the Use when one is asked. A Serial No field a company added and marked
 Mandatory, or "Allow in Quick Entry" in Customize Form, is in the dialog too (`registration.extra_fields`); `register_serial` takes
 no value for any other field.
 
@@ -2727,12 +2775,16 @@ no value for any other field.
 
 - The Item list is `registration.registrable_items`, and a new serial's Item is checked again on the server with the same rule
   (`rule.is_registrable`). An Item is registrable when it is enabled, is not a template (`has_variants`) and is not a warranty plan,
-  and it either gives a warranty (the Item's `warranty_period` or `warranty_labor_period` gives days) or has Has Serial No on. A
+  and it either gives a warranty (a Warranty Terms row gives days or lifetime, or the Item's `warranty_period` or
+  `warranty_labor_period` gives days) or has Has Serial No on. A
   serial that exists keeps its own Item, whatever that Item is. There is no shop filter, flag or setting in the rule.
 - Bought on cannot be a day to come; the server refuses it. A Bought on before the day the unit shipped (`Serial No.shipped_on`) only
-  warns: the line under the form says so, and the registration goes through, since a caller's dates are rough.
-- For a serial that exists, the line under the form also says who sold it ("Sold through": the unit's `dealer`, or the dealer that owns
-  it) and "Shipped on" (`registration.preview`). They are read-only: a person who cannot take the serial over sees neither.
+  warns: the unit area under the form says so, and the registration goes through, since a caller's dates are rough.
+- For a serial that exists, the unit area under the form also says who sold it ("Sold through": the unit's `dealer`, or the dealer that
+  owns it) and "Shipped on" (`registration.preview`, drawn by `unit_notes`). They are read-only: a person who cannot take the serial
+  over sees neither. They show with the coverage view, so after the Use when the Item asks for one.
+- **Use.** An Item whose terms name two uses or more needs one of them; the server refuses none, and a use the terms do not name. An
+  Item with one use takes it without asking. The coverage keeps the use (`Warranty Coverage.use`).
 - A serial that does not exist is made with the customer as owner (`Serial No.customer`), so it is theirs also when the model gives no
   coverage; the Warranty Coverage it gets has the serial itself as its source.
 - A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the customer. So is a serial a

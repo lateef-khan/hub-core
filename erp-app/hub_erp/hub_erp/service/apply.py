@@ -15,16 +15,25 @@ from hub_erp.service.resolution_types import seed_resolution_types
 from hub_erp.service.rma.custom_fields import apply_rma_custom_fields
 from hub_erp.service.rma.seeds import seed_types
 from hub_erp.service.settings import apply_defaults
+from hub_erp.service.terms import seed_components
 
 ERPNEXT_APP = "erpnext"
 
 
 def apply_service() -> list[str]:
 	"""The `after_install` and `after_migrate` hook for the service side. Returns the defaults, the RMA Types, the
-	Resolution Types, the dealer group and the contractor settings it wrote; a second run returns none."""
+	Resolution Types, the Warranty Components, the dealer group and the contractor settings it wrote; a second run
+	returns none."""
 	if ERPNEXT_APP not in frappe.get_installed_apps():
 		return []
 	apply_custom_fields()
 	apply_rma_custom_fields()
 	apply_billing_custom_fields()
-	return apply_defaults() + seed_types() + seed_resolution_types() + apply_dealers() + apply_contractors()
+	return (
+		apply_defaults()
+		+ seed_types()
+		+ seed_resolution_types()
+		+ seed_components()
+		+ apply_dealers()
+		+ apply_contractors()
+	)

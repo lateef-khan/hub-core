@@ -9,36 +9,42 @@ once a day (`restamp_all`). ERPNext's Warranty Claim, which reads those fields, 
 
 A company app uses three functions:
 
-- `resolve(serial_no, on_date)`: what the coverage says on a day. Every screen asks this one rule.
+- `resolve(serial_no, on_date)`: what the coverage says on a day, for parts, labor and each other component the
+  coverage names (`terms.py`). Every screen asks this one rule.
 - `register(...)`: makes a coverage, such as an extended warranty read from an invoice in another system.
 - `move(...)`: takes the coverage of a unit over to the unit that replaces it.
+
+`view(answer)` is what the coverage screens draw of an answer: a short status and a row per component.
 
 A unit is "managed" once it has had a coverage that was submitted or voided. Only a managed unit is
 restamped, so a unit delivered before this app was installed keeps the dates ERPNext wrote.
 """
 
 from datetime import date
+from types import SimpleNamespace
 
 import frappe
 from frappe import _
 from frappe.utils import getdate, nowdate
 
-from hub_erp.service import rule
+from hub_erp.service import rule, terms
 from hub_erp.service.start_date import MOVE, start_date_for
+from hub_erp.service.types.component_end import ComponentEnd
 from hub_erp.service.types.coverage_answer import CoverageAnswer
 
 WARRANTY_COVERAGE = "Warranty Coverage"
+COMPONENT = "Warranty Coverage Component"
 SERIAL_NO = "Serial No"
 ROW_FIELDS = [
 	"name",
 	"docstatus",
 	"serial_no",
 	"coverage_item",
+	"use",
 	"customer",
 	"start_date",
-	"parts_end_date",
-	"labor_end_date",
 ]
+COMPONENT_FIELDS = ["parent", "component", "end_date", "lifetime"]
 SERIAL_FIELDS = [
 	"name",
 	"warehouse",
@@ -68,7 +74,7 @@ def standard_start(serial_no: str) -> date | None:
 
 def resolve(serial_no: str, on_date: date | str | None = None) -> CoverageAnswer:
 	"""What the submitted coverage of `serial_no` says on `on_date` (default: today)."""
-	return rule.answer(_rows(serial_no, (1,)), getdate(on_date or nowdate()))
+	return rule.answer(_rows(serial_no, (1,)), getdate(on_date or nowdate()), terms.default_components())
 
 
 def resolve_many(serial_nos: list[str], on_date: date | str | None = None) -> dict[str, CoverageAnswer]:
@@ -83,7 +89,54 @@ def resolve_many(serial_nos: list[str], on_date: date | str | None = None) -> di
 			order_by="creation asc",
 		):
 			rows.setdefault(row.serial_no, []).append(row)
-	return {serial_no: rule.answer(rows.get(serial_no, []), day) for serial_no in serial_nos}
+	with_components([row for unit in rows.values() for row in unit])
+	defaults = terms.default_components()
+	return {serial_no: rule.answer(rows.get(serial_no, []), day, defaults) for serial_no in serial_nos}
+
+
+def view(answer: CoverageAnswer) -> dict:
+	"""What the coverage screens show of an answer (`rule.view_of`), as the browser's shared renderer
+	(`hub_erp.service.coverage_view_html`) reads it: `status`, `covered`, `total` and `rows`, one per component."""
+	shown = rule.view_of(answer)
+	return {
+		"status": shown.status,
+		"covered": shown.covered,
+		"total": shown.total,
+		"rows": [
+			{
+				"component": row.component,
+				"covered_until": row.covered_until.isoformat() if row.covered_until else None,
+				"covered": int(row.covered),
+				"lifetime": int(row.lifetime),
+			}
+			for row in shown.rows
+		],
+	}
+
+
+@frappe.whitelist()
+def coverage_view(name: str) -> dict:
+	"""What one Warranty Coverage says today (`view`), for its form. A voided one covers nothing."""
+	doc = frappe.get_doc(WARRANTY_COVERAGE, name)
+	doc.check_permission("read")
+	if doc.docstatus == 2:
+		return view(rule.answer([], getdate(nowdate()), terms.default_components()))
+	start = getdate(doc.start_date)
+	row = SimpleNamespace(
+		name=doc.name,
+		start_date=start,
+		customer=doc.customer,
+		components=[
+			ComponentEnd(
+				component=part.component,
+				end_date=getdate(part.end_date) if part.end_date else None,
+				lifetime=bool(part.lifetime),
+			)
+			for part in doc.components
+		],
+	)
+	# A coverage that starts on a day to come shows what it will say on that day, not "not covered".
+	return view(rule.answer([row], max(getdate(nowdate()), start), terms.default_components()))
 
 
 def register(
@@ -92,16 +145,17 @@ def register(
 	start_date: date | str,
 	serial_no: str | None = None,
 	customer: str | None = None,
-	parts_end_date: date | str | None = None,
-	labor_end_date: date | str | None = None,
 	source_doctype: str | None = None,
 	source_name: str | None = None,
 	source_detail: str | None = None,
 	submit: bool = True,
+	use: str | None = None,
+	components: list | None = None,
 ) -> str:
 	"""Makes a Warranty Coverage and returns its name.
 
-	With neither end date, they are worked out from the periods of `coverage_item`, counted from `start_date`.
+	`components` are its Components rows (each with `component`, `end_date`, `lifetime`). With none, each component's
+	end is worked out from the terms of `coverage_item` for `use`, counted from `start_date`.
 	With `submit` off the coverage stays a draft for a person to finish and submit; a coverage with no
 	`serial_no` can only be a draft.
 	"""
@@ -112,8 +166,11 @@ def register(
 			"start_date": start_date,
 			"serial_no": serial_no,
 			"customer": customer,
-			"parts_end_date": parts_end_date,
-			"labor_end_date": labor_end_date,
+			"use": use,
+			"components": [
+				{"component": row.component, "end_date": row.end_date, "lifetime": int(bool(row.lifetime))}
+				for row in components or ()
+			],
 			"source_doctype": source_doctype,
 			"source_name": source_name,
 			"source_detail": source_detail,
@@ -169,8 +226,9 @@ def move(
 	"""Takes the coverage of `from_serial` over to `to_serial`, the unit that replaces it. Returns the names of
 	the new coverages. The old ones are voided with `reason`.
 
-	The new coverage keeps the old end dates (a replacement is not a new sale). A company app that wants it to
-	start again answers the start date hook (`start_date.py`) with another day for the kind "move".
+	The new coverage keeps the old use and end dates, component by component (a replacement is not a new sale). A
+	company app that wants it to start again answers the start date hook (`start_date.py`) with another day for the
+	kind "move".
 
 	When `from_serial` has no submitted coverage left because an earlier move with the same `reason` voided it
 	(the replacement's delivery was cancelled, and it is delivered again), the new coverage takes the dates of
@@ -194,10 +252,10 @@ def move(
 				start_date=start,
 				serial_no=to_serial,
 				customer=old.customer,
-				parts_end_date=old.parts_end_date if keeps_dates else None,
-				labor_end_date=old.labor_end_date if keeps_dates else None,
 				source_doctype=source_doctype,
 				source_name=source_name,
+				use=old.use,
+				components=old.components if keeps_dates else None,
 			)
 		)
 		if old.docstatus == 1:
@@ -206,15 +264,17 @@ def move(
 
 
 def _moved_before(serial_no: str, reason: str) -> list:
-	return frappe.get_all(
-		WARRANTY_COVERAGE,
-		filters={
-			"serial_no": serial_no,
-			"docstatus": 2,
-			"void_reason": ("like", _("{0}: moved to {1}").format(reason, "%")),
-		},
-		fields=ROW_FIELDS,
-		order_by="creation asc",
+	return with_components(
+		frappe.get_all(
+			WARRANTY_COVERAGE,
+			filters={
+				"serial_no": serial_no,
+				"docstatus": 2,
+				"void_reason": ("like", _("{0}: moved to {1}").format(reason, "%")),
+			},
+			fields=ROW_FIELDS,
+			order_by="creation asc",
+		)
 	)
 
 
@@ -227,7 +287,8 @@ def restamp(serial_no: str) -> bool:
 	if not rows:
 		return False
 	serial = frappe.db.get_value(SERIAL_NO, serial_no, SERIAL_FIELDS, as_dict=True)
-	return serial is not None and _write_stamp(serial, [row for row in rows if row.docstatus == 1])
+	submitted = [row for row in rows if row.docstatus == 1]
+	return serial is not None and _write_stamp(serial, submitted, terms.default_components())
 
 
 def restamp_all() -> int:
@@ -243,6 +304,8 @@ def restamp_all() -> int:
 		order_by="creation asc",
 	):
 		by_serial.setdefault(row.serial_no, []).append(row)
+	with_components([row for rows in by_serial.values() for row in rows])
+	defaults = terms.default_components()
 	names = list(by_serial)
 	changed = 0
 	for start in range(0, len(names), CHUNK):
@@ -251,17 +314,36 @@ def restamp_all() -> int:
 		)
 		for serial in serials:
 			submitted = [row for row in by_serial[serial.name] if row.docstatus == 1]
-			changed += _write_stamp(serial, submitted)
+			changed += _write_stamp(serial, submitted, defaults)
 	return changed
 
 
 def _rows(serial_no: str, docstatus: tuple[int, ...]) -> list:
-	return frappe.get_all(
-		WARRANTY_COVERAGE,
-		filters={"serial_no": serial_no, "docstatus": ("in", docstatus)},
-		fields=ROW_FIELDS,
-		order_by="creation asc",
+	return with_components(
+		frappe.get_all(
+			WARRANTY_COVERAGE,
+			filters={"serial_no": serial_no, "docstatus": ("in", docstatus)},
+			fields=ROW_FIELDS,
+			order_by="creation asc",
+		)
 	)
+
+
+def with_components(rows: list) -> list:
+	"""Puts each coverage row's Components rows on it, as `components`, in a few queries. Returns the rows."""
+	names = [row.name for row in rows]
+	by_parent: dict[str, list] = {}
+	for start in range(0, len(names), CHUNK):
+		for part in frappe.get_all(
+			COMPONENT,
+			filters={"parenttype": WARRANTY_COVERAGE, "parent": ("in", names[start : start + CHUNK])},
+			fields=COMPONENT_FIELDS,
+			order_by="idx asc",
+		):
+			by_parent.setdefault(part.parent, []).append(part)
+	for row in rows:
+		row.components = by_parent.get(row.name, [])
+	return rows
 
 
 def _void_all(filters: dict, reason: str) -> list[str]:
@@ -272,19 +354,20 @@ def _void_all(filters: dict, reason: str) -> list[str]:
 
 
 def _expire_finished(today: date) -> None:
-	for row in frappe.get_all(
+	rows = frappe.get_all(
 		WARRANTY_COVERAGE,
 		filters={"docstatus": 1, "status": rule.ACTIVE},
-		fields=["name", "parts_end_date", "labor_end_date"],
-	):
-		if rule.status_of(row.parts_end_date, row.labor_end_date, today) == rule.EXPIRED:
+		fields=["name"],
+	)
+	for row in with_components(rows):
+		if rule.status_of(today, row.components) == rule.EXPIRED:
 			frappe.db.set_value(WARRANTY_COVERAGE, row.name, "status", rule.EXPIRED, update_modified=False)
 
 
-def _write_stamp(serial, submitted: list) -> bool:
+def _write_stamp(serial, submitted: list, defaults) -> bool:
 	"""Writes what differs. The Serial No's `modified` stays as it was: this is a copy, not an edit.
 	The customer is the newest coverage's; a unit in stock with no coverage has none."""
-	stamp = rule.stamp(submitted)
+	stamp = rule.stamp(submitted, defaults)
 	values = {
 		"warranty_expiry_date": stamp.warranty_expiry_date,
 		"maintenance_status": _maintenance_status(stamp.warranty_expiry_date, serial.amc_expiry_date),

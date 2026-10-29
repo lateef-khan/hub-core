@@ -5,8 +5,10 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.service import rule
 from hub_erp.service import sales as module
 from hub_erp.service.settings import DELIVERY_DATE, INVOICE_DATE
+from hub_erp.service.types.default_components import DefaultComponents
 
 POSTED = date(2026, 10, 20)
 
@@ -68,6 +70,7 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "coverage") as coverage,
+		mock.patch.object(module, "terms") as terms,
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "warranty_starts_on", side_effect=lambda: site.starts_on),
 		mock.patch.object(module, "is_dealer", side_effect=lambda customer: customer in site.dealers),
@@ -76,6 +79,10 @@ def site():
 		mock.patch.object(module, "start_date_for", side_effect=lambda **kw: kw["default"]),
 	):
 		coverage.item_values.side_effect = ITEMS.__getitem__
+		# These Items have no Warranty Terms rows: their periods are the default Parts and Labor.
+		terms.terms_of.side_effect = lambda item_code, use=None: rule.terms_of(
+			ITEMS[item_code], [], use, DefaultComponents(parts="Parts", labor="Labor")
+		)
 		coverage.standard_start.side_effect = lambda serial_no: site.standard.get(serial_no)
 		frappe.db.exists.side_effect = lambda *_a, **_k: site.existing
 		frappe.db.get_value.side_effect = lambda doctype, name, fields, **_k: (

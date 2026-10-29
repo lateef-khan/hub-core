@@ -255,3 +255,39 @@ def test_a_day_bought_before_the_ship_day_warns_with_the_ship_day():
 		)
 		assert module._shipped_warning("2026-03-02", date(2026, 3, 2)) is None
 		assert module._shipped_warning("2026-03-01", None) is None
+
+
+@pytest.fixture
+def uses():
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+		mock.patch.object(module.terms, "uses_of", return_value=["Residential", "Commercial"]) as uses_of,
+	):
+		frappe.throw.side_effect = RuntimeError
+		yield mock.Mock(frappe=frappe, uses_of=uses_of)
+
+
+def test_a_model_with_home_and_business_terms_needs_the_use(uses):
+	with pytest.raises(RuntimeError):
+		module._check_use("T85", None)
+	uses.frappe.throw.assert_called_once_with("Pick the Use: T85 has terms for Residential, Commercial.")
+
+
+def test_a_use_the_model_has_no_terms_for_is_refused(uses):
+	with pytest.raises(RuntimeError):
+		module._check_use("T85", "Rental")
+
+
+def test_the_use_picked_is_kept(uses):
+	assert module._check_use("T85", "Commercial") == "Commercial"
+
+
+def test_a_model_with_one_use_takes_it_without_asking(uses):
+	uses.uses_of.return_value = ["Residential"]
+	assert module._check_use("T85", None) == "Residential"
+
+
+def test_a_model_whose_terms_name_no_use_has_none(uses):
+	uses.uses_of.return_value = []
+	assert module._check_use("F63", None) is None
