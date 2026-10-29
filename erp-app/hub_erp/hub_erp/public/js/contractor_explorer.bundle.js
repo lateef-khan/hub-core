@@ -32,7 +32,7 @@ function filterFields(change) {
 		{ fieldname: "skill", label: __("Must Have Skill"), fieldtype: "Link", options: "Service Skill", change },
 		{
 			fieldname: "dealer",
-			label: __("Dealer"),
+			label: __("Customer"),
 			fieldtype: "Link",
 			options: "Customer",
 			description: __("Its preferred contractors first"),

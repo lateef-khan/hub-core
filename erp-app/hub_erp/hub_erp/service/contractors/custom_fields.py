@@ -9,8 +9,7 @@
   them (`api.book_visit`). `required_skills` (Required Skill rows), the skills it needs; its model's skills are added
   (`visit_skills.py`). `dealer`, the dealer Customer whose preferred contractors rank first, from the unit's Serial No.
   `assignment_status` and `assignment_note`: where the offers of an assignment rule stand (`offers.py`).
-- Customer (a dealer), section "Preferred Contractors" (the form shows it only for a Customer of the dealer group,
-  `public/js/customer.js`): `preferred_contractors` (Preferred Contractor rows).
+- Customer, section "Preferred Contractors": `preferred_contractors` (Preferred Contractor rows). Every Customer can have them.
 - Support Settings, section "Contractors" (`settings.py`).
 """
 
@@ -208,7 +207,7 @@ def customer_fields() -> list[dict]:
 			"fieldtype": "Table",
 			"options": "Preferred Contractor",
 			"label": "Preferred Contractors",
-			"description": "The contractors this dealer wants its customers' visits to go to first, 1 first. A row with "
+			"description": "The contractors this customer wants its visits to go to first, 1 first. A row with "
 			"an area holds only for a visit in it.",
 		},
 	]
