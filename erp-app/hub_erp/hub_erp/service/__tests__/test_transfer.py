@@ -71,9 +71,7 @@ def test_a_transfer_takes_the_coverage_to_the_new_owner_and_says_who_gave_what(s
 	}
 	site.coverage.transfer.assert_called_once_with("SN-1", "Ken Wu", "Sold on")
 	site.unit.save.assert_not_called()
-	site.unit.add_comment.assert_called_once_with(
-		"Info", "Moved from {0} to {1}. {2}".format("Jane Alvarez", "Ken Wu", "Sold on")
-	)
+	site.unit.add_comment.assert_called_once_with("Info", "Moved from Jane Alvarez to Ken Wu. Sold on")
 
 
 def test_a_unit_with_no_coverage_left_changes_owner_by_hand(site):
@@ -100,4 +98,4 @@ def test_void_warranty_voids_every_coverage_with_the_reason(site):
 	site.coverage.void_serial.return_value = ["WC-1", "WC-2"]
 	assert module.void_warranty("SN-1", " Bought used ") == {"serial_no": "SN-1", "voided": ["WC-1", "WC-2"]}
 	site.coverage.void_serial.assert_called_once_with("SN-1", "Bought used")
-	site.unit.add_comment.assert_called_once_with("Info", "Warranty voided. {0}".format("Bought used"))
+	site.unit.add_comment.assert_called_once_with("Info", "Warranty voided. Bought used")
