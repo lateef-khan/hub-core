@@ -37,6 +37,7 @@ from typing import NamedTuple
 import frappe
 from frappe import _
 from frappe.utils import getdate
+from frappe.utils.nestedset import get_descendants_of
 from webshop.webshop.doctype.website_item.website_item import make_website_item
 from webshop.webshop.redisearch_utils import insert_item_to_index
 
@@ -159,14 +160,12 @@ def _read_row(saved) -> Row | None:
 
 
 def with_subgroups(groups: list[str]) -> list[str]:
-	"""The groups and every group below them, from the Item Group tree's left and right numbers."""
+	"""The groups and every group below them, by Frappe's own tree walk. A group that does not exist is left out."""
 	names = set()
-	for lft, rgt in frappe.get_all(
-		ITEM_GROUP, filters={"name": ["in", groups]}, fields=["lft", "rgt"], as_list=True
-	):
-		names.update(
-			frappe.get_all(ITEM_GROUP, filters={"lft": [">=", lft], "rgt": ["<=", rgt]}, pluck="name")
-		)
+	for group in groups:
+		if frappe.db.exists(ITEM_GROUP, group):
+			names.add(group)
+			names.update(get_descendants_of(ITEM_GROUP, group, ignore_permissions=True))
 	return sorted(names)
 
 
