@@ -57,6 +57,7 @@ def document(doctype, items=(), **values):
 		"update_stock": 0,
 		"items": list(items),
 		"packed_items": [],
+		"flags": Row(),
 	}
 	return Row({**fields, **values})
 
@@ -350,3 +351,49 @@ def test_cancelling_a_return_from_a_dealer_writes_the_dealer_and_the_ship_day_of
 		)
 	)
 	assert written(site) == [("SN-3", {"dealer": "Fitness Outlet", "shipped_on": date(2026, 10, 2)})]
+
+
+def dropped_bundles(doc):
+	"""What ERPNext's own `on_cancel` does to a cancelled document before Hub Core's hook runs."""
+	for row in doc["items"]:
+		row["serial_and_batch_bundle"] = None
+
+
+def test_cancelling_a_delivery_to_a_dealer_clears_units_read_before_erpnext_drops_the_bundles(site):
+	site.serials = {"SN-1": {"dealer": "Fitness Outlet", "shipped_on": POSTED}}
+	delivery = document("Delivery Note", [line(bundle="B-1")], customer="Fitness Outlet")
+	module.before_cancel(delivery)
+	dropped_bundles(delivery)
+	module.on_cancel(delivery)
+	assert written(site) == [("SN-1", {"dealer": None, "shipped_on": None})]
+
+
+def test_cancelling_a_return_from_a_dealer_writes_the_dealer_back_for_units_read_before_the_bundles_drop(
+	site,
+):
+	site.dealers = ("Fitness Outlet",)
+	serial_no = site.frappe.db.get_value.side_effect
+	site.frappe.db.get_value.side_effect = lambda doctype, name, fields, **kw: (
+		"2026-10-02"
+		if (doctype, name) == ("Delivery Note", "DN-0")
+		else serial_no(doctype, name, fields, **kw)
+	)
+	returned = document(
+		"Delivery Note",
+		[line(bundle="B-2")],
+		customer="Fitness Outlet",
+		is_return=1,
+		return_against="DN-0",
+	)
+	module.before_cancel(returned)
+	dropped_bundles(returned)
+	module.on_cancel(returned)
+	assert written(site) == [("SN-3", {"dealer": "Fitness Outlet", "shipped_on": date(2026, 10, 2)})]
+
+
+def test_an_invoice_that_moves_no_stock_reads_no_units_before_it_is_cancelled(site):
+	invoice = document("Sales Invoice", [line(bundle="B-2")], customer="Fitness Outlet")
+	module.before_cancel(invoice)
+	assert invoice.flags["hub_erp_units"] == []
+	module.on_cancel(invoice)
+	assert written(site) == []
