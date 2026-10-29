@@ -97,7 +97,7 @@ def _coverage_detail(row, defaults) -> str:
 			if part.component not in (defaults.parts, defaults.labor)
 		),
 	]
-	return "{0}: {1}".format(row.coverage_item, ", ".join(periods))
+	return "{}: {}".format(row.coverage_item, ", ".join(periods))
 
 
 def _period(label: str, end, lifetime) -> str:
