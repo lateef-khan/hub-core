@@ -11,7 +11,8 @@
   starts when the end customer registers the unit (`registration.py`). It writes the dealer, and the ship day when it
   moved stock, on each unit instead (`dealers/shipment.py`), where the unit has none yet. A Delivery Note to a dealer
   does so whatever the setting "Warranty Starts On" is. Cancelling or returning a document that moved stock clears the
-  dealer and ship day of its units that still name its customer.
+  dealer and ship day of its units that still name its customer. Cancelling a return from a dealer writes them again, with
+  the ship day of the delivery it returned.
 - A Sales Invoice line for a plan Item (`is_warranty_plan`) makes a plan coverage of the unit named in the
   line's `covers_serial_no`, or of the one unit on the invoice. With no unit it is a draft for a person to
   finish. One plan line covers one unit: sell two plans as two lines.
@@ -47,7 +48,7 @@ def on_delivery_note_submit(doc, method=None) -> None:
 	if doc.is_return:
 		_void_returned_units(doc)
 	elif is_dealer(doc.customer):
-		_record_dealer(doc, _delivered_units(doc))
+		_record_dealer(doc, _delivered_units(doc), getdate(doc.posting_date))
 	elif warranty_starts_on() == DELIVERY_DATE:
 		_register_standard(doc, _delivered_units(doc))
 	else:
@@ -75,8 +76,13 @@ def on_cancel(doc, method=None) -> None:
 	coverage.void_by_source(
 		doc.doctype, doc.name, _("{0} {1} was cancelled").format(_(doc.doctype), doc.name)
 	)
-	if not doc.is_return and _moved_stock(doc):
+	if not _moved_stock(doc):
+		return
+	if not doc.is_return:
 		_clear_dealer(doc, _delivered_units(doc))
+	elif is_dealer(doc.customer):
+		shipped = doc.return_against and frappe.db.get_value(doc.doctype, doc.return_against, "posting_date")
+		_record_dealer(doc, _delivered_units(doc), getdate(shipped) if shipped else None)
 
 
 def _units(rows) -> list[tuple[str, str, str]]:
@@ -149,7 +155,7 @@ def _register_standard(doc, units: list[tuple[str, str, str]], start=None) -> No
 	"""A unit that already has a submitted coverage from this document, or from the Delivery Note it bills (such
 	as the coverage a replacement took over), gets no second one. A dealer's units get none at all."""
 	if is_dealer(doc.customer):
-		_record_dealer(doc, units)
+		_record_dealer(doc, units, getdate(doc.posting_date) if _moved_stock(doc) else None)
 		return
 	sources = [doc.name] + [row.delivery_note for row in doc.get("items") or [] if row.get("delivery_note")]
 	for item_code, serial_no, source_detail in units:
@@ -186,8 +192,7 @@ def _moved_stock(doc) -> bool:
 	return doc.doctype == DELIVERY_NOTE or bool(doc.get("update_stock"))
 
 
-def _record_dealer(doc, units: list[tuple[str, str, str]]) -> None:
-	shipped_on = getdate(doc.posting_date) if _moved_stock(doc) else None
+def _record_dealer(doc, units: list[tuple[str, str, str]], shipped_on) -> None:
 	for _item_code, serial_no, _line in units:
 		current = frappe.db.get_value(SERIAL_NO, serial_no, ["dealer", "shipped_on"], as_dict=True) or {}
 		fill = shipment.fields_to_fill(current, doc.customer, shipped_on)

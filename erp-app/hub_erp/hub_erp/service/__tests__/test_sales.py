@@ -330,3 +330,23 @@ def test_a_return_from_a_dealer_clears_the_dealer_and_ship_day(site):
 		document("Delivery Note", [line(bundle="B-2")], customer="Fitness Outlet", is_return=1)
 	)
 	assert written(site) == [("SN-3", {"dealer": None, "shipped_on": None})]
+
+
+def test_cancelling_a_return_from_a_dealer_writes_the_dealer_and_the_ship_day_of_the_delivery_again(site):
+	site.dealers = ("Fitness Outlet",)
+	serial_no = site.frappe.db.get_value.side_effect
+	site.frappe.db.get_value.side_effect = lambda doctype, name, fields, **kw: (
+		"2026-10-02"
+		if (doctype, name) == ("Delivery Note", "DN-0")
+		else serial_no(doctype, name, fields, **kw)
+	)
+	module.on_cancel(
+		document(
+			"Delivery Note",
+			[line(bundle="B-2")],
+			customer="Fitness Outlet",
+			is_return=1,
+			return_against="DN-0",
+		)
+	)
+	assert written(site) == [("SN-3", {"dealer": "Fitness Outlet", "shipped_on": date(2026, 10, 2)})]
