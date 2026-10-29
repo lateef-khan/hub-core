@@ -2224,7 +2224,8 @@ company's data.
   ("Lifetime" for life) and Status (Covered, or Ended in grey); the covered rows come first. On the claim the table is folded under
   "See parts". On a phone the table stacks, each component over its date. Facts about a unit are label and value lines, and each
   warning is its own yellow alert (`unit_facts_html`). The Warranty Coverage form shows what that one coverage says
-  (`coverage.coverage_view`); one that starts on a day to come shows what it will say on its first day.
+  (`coverage.coverage_view`); one that starts on a day to come shows what it will say on its first day, and a voided one shows
+  "Not covered".
 - **The sentence** (`claims.coverage_line`) says the same in words, for an RMA line and a company app: "Parts covered until
   01-05-2029. Labor coverage ended on 01-05-2026. Frame: lifetime. Motor: lifetime. Deck covered until 01-05-2034."
 - **A claim line** is not mapped to a component. It starts Covered as the claim's Parts Covered says, and the person (or the agent)
