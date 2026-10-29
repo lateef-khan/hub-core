@@ -41,3 +41,35 @@ describe("a company's own field in the dialog", () => {
 		});
 	});
 });
+
+describe("the Item after the serial changed", () => {
+	const item_for_serial = (current, filled, found) => load().item_for_serial(current, filled, found);
+
+	it("fills the Item of a serial that exists", () => {
+		expect(item_for_serial("", null, "T85")).toEqual({ next: "T85", filled: "T85" });
+	});
+
+	it("puts the existing serial's Item over one the person picked", () => {
+		expect(item_for_serial("F80", null, "T85")).toEqual({ next: "T85", filled: "T85" });
+	});
+
+	it("keeps an Item the person picked that matches the existing serial, as theirs", () => {
+		expect(item_for_serial("T85", null, "T85")).toEqual({ next: "T85", filled: null });
+	});
+
+	it("keeps the Item it filled when the next serial has the same Item", () => {
+		expect(item_for_serial("T85", "T85", "T85")).toEqual({ next: "T85", filled: "T85" });
+	});
+
+	it("clears the Item it filled when the serial is new", () => {
+		expect(item_for_serial("T85", "T85", null)).toEqual({ next: "", filled: null });
+	});
+
+	it("keeps the Item the person picked when the serial is new", () => {
+		expect(item_for_serial("F80", null, null)).toEqual({ next: "F80", filled: null });
+	});
+
+	it("leaves an empty Item empty when the serial is new", () => {
+		expect(item_for_serial("", null, null)).toEqual({ next: "", filled: null });
+	});
+});

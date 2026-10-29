@@ -23,6 +23,14 @@ hub_erp.service.extra_dialog_field = function (field) {
 	return { fieldname: field.fieldname, label: field.label, fieldtype: field.fieldtype, options: field.options, reqd: field.reqd };
 };
 
+// The Item field after the serial changed. `current` is the field's value, `filled` the Item the dialog itself put there (or
+// null), `found` the Item of the new serial (or null when the serial is new). A serial that exists gives its Item; a new serial
+// keeps the Item the person picked, but not one the dialog filled for the serial before it.
+hub_erp.service.item_for_serial = function (current, filled, found) {
+	if (found) return { next: found, filled: current !== found || current === filled ? found : null };
+	return { next: current && current === filled ? "" : current || "", filled: null };
+};
+
 // Opens the dialog for `customer` (it can be changed). `onDone(registered, customer)` runs after it saved, with the answer of the
 // call (`serial_no`, `coverage`, `line`) and the customer the serial was registered to.
 hub_erp.service.register_serial = function ({ customer, onDone }) {
@@ -45,11 +53,30 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 					line.html($(`<div class="indicator-pill ${covered ? "green" : "gray"}"></div>`).text(answer.line));
 				});
 		};
+		let filled = null;
+		const fill_item = () => {
+			const serial_no = (dialog.get_value("serial_no") || "").trim();
+			const found = serial_no ? frappe.xcall(`${REGISTRATION}.item_of_serial`, { serial_no }) : Promise.resolve(null);
+			found.then((item_code) => {
+				if ((dialog.get_value("serial_no") || "").trim() !== serial_no) return;
+				const current = dialog.get_value("item_code") || "";
+				const item = hub_erp.service.item_for_serial(current, filled, item_code);
+				filled = item.filled;
+				// Setting the value runs the Item field's own change, which draws the line.
+				if (current !== item.next) return dialog.set_value("item_code", item.next);
+				preview();
+			});
+		};
+		// An Item the person picks is theirs, even when it is the one the dialog filled before.
+		const pick_item = () => {
+			if (dialog.get_value("item_code") !== filled) filled = null;
+			preview();
+		};
 		const dialog = new frappe.ui.Dialog({
 			title: __("Register a serial"),
 			fields: [
 				{ fieldname: "customer", label: __("Customer"), fieldtype: "Link", options: "Customer", reqd: 1, default: customer },
-				{ fieldname: "serial_no", label: __("Serial No"), fieldtype: "Data", reqd: 1, change: preview },
+				{ fieldname: "serial_no", label: __("Serial No"), fieldtype: "Data", reqd: 1, change: fill_item },
 				{
 					fieldname: "item_code",
 					label: __("Item"),
@@ -57,7 +84,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 					options: "Item",
 					reqd: 1,
 					get_query: () => ({ filters: { has_serial_no: 1, disabled: 0 } }),
-					change: preview,
+					change: pick_item,
 				},
 				{ fieldtype: "Column Break" },
 				{

@@ -8,6 +8,7 @@ registers a unit the company never delivered, such as one a dealer sold: today t
   transaction. A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the
   customer; a serial that belongs to another customer, is another model, or is still in the company's stock (it has a
   warehouse), is refused.
+- `item_of_serial` is the Item of a serial that exists, so the dialog fills the Item by itself.
 - `preview` is the sentence the dialog shows before saving: what the Item's periods give from the day bought.
 - `extra_fields` lists the Serial No fields a company added and marked Mandatory or "Allow in Quick Entry", which the
   dialog shows too.
@@ -54,6 +55,18 @@ def extra_fields() -> list[dict]:
 		for field in frappe.get_meta(SERIAL_NO).fields
 		if is_extra_field(field)
 	]
+
+
+@frappe.whitelist()
+def item_of_serial(serial_no: str) -> str | None:
+	"""The Item of the serial `serial_no` when it exists, else None (a serial new to ERPNext: the person picks the Item).
+	It needs the permission `register_serial` needs to take the serial over, so it tells no more than that call."""
+	frappe.has_permission(SERIAL_NO, "create", throw=True)
+	serial_no = (serial_no or "").strip()
+	if not serial_no or not frappe.db.exists(SERIAL_NO, serial_no):
+		return None
+	frappe.has_permission(SERIAL_NO, "write", serial_no, throw=True)
+	return frappe.db.get_value(SERIAL_NO, serial_no, "item_code")
 
 
 @frappe.whitelist()
