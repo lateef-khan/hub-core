@@ -157,7 +157,13 @@ def _proof_file(file_url: str | None) -> str | None:
 	if not file_url:
 		return None
 	name = frappe.db.get_value(
-		"File", {"file_url": file_url, "is_private": 1, "attached_to_doctype": ("is", "not set")}
+		"File",
+		{
+			"file_url": file_url,
+			"is_private": 1,
+			"attached_to_doctype": ("is", "not set"),
+			"owner": frappe.session.user,
+		},
 	)
 	if not name:
 		frappe.throw(_("The proof of purchase must be a private file that was just uploaded."))
@@ -167,11 +173,10 @@ def _proof_file(file_url: str | None) -> str | None:
 
 def _attach_proof(file_name: str, document: tuple[str, str]) -> None:
 	doctype, name = document
-	frappe.db.set_value(
-		"File",
-		file_name,
-		{"attached_to_doctype": doctype, "attached_to_name": name, "document_type": PROOF_OF_PURCHASE},
-	)
+	values = {"attached_to_doctype": doctype, "attached_to_name": name}
+	if frappe.db.exists("File Document Type", PROOF_OF_PURCHASE):
+		values["document_type"] = PROOF_OF_PURCHASE
+	frappe.db.set_value("File", file_name, values)
 
 
 def _make(serial_no: str, customer: str, item_code: str, values: dict) -> None:
