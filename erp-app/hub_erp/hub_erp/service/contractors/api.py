@@ -27,7 +27,7 @@ def get_columns() -> list[dict]:
 	check_access()
 	columns = [
 		("supplier_name", _("Contractor"), "Link", SUPPLIER, 220),
-		("preferred", _("Dealer's Priority"), "Int", "", 110),
+		("preferred", _("Preferred"), "Int", "", 110),
 		("serves_area", _("Serves the Area"), "Data", "", 130),
 		("has_skills", _("Has the Skills"), "Check", "", 110),
 		("missing_skills", _("Lacks"), "Data", "", 140),
