@@ -74,11 +74,12 @@ class TestRegistrationLive(IntegrationTestCase):
 		assert frappe.db.get_value("Warranty Coverage", registered["coverage"], "source_name") == "SR-NEW-1"
 		assert registered["line"].startswith("Parts covered until")
 
-	def make_receipt(self, name):
-		receipt = frappe.get_doc(
-			{"doctype": "File", "file_name": name, "content": b"receipt", "is_private": 1}
-		).insert(ignore_permissions=True)
-		return receipt
+	def make_receipt(self, name, is_private=1):
+		"""The receipt is the rep's own upload, as the dialog makes it."""
+		with as_user(REP):
+			return frappe.get_doc(
+				{"doctype": "File", "file_name": name, "content": b"receipt", "is_private": is_private}
+			).insert()
 
 	def test_a_proof_of_purchase_is_kept_on_the_coverage(self):
 		receipt = self.make_receipt("sr-receipt-1.txt")
@@ -104,9 +105,7 @@ class TestRegistrationLive(IntegrationTestCase):
 		assert (kept.attached_to_doctype, kept.attached_to_name) == ("Serial No", "SR-PROOF-2")
 
 	def test_a_public_file_is_refused_as_a_proof_of_purchase(self):
-		receipt = frappe.get_doc(
-			{"doctype": "File", "file_name": "sr-receipt-3.txt", "content": b"receipt", "is_private": 0}
-		).insert(ignore_permissions=True)
+		receipt = self.make_receipt("sr-receipt-3.txt", is_private=0)
 		with self.assertRaises(frappe.ValidationError):
 			self.register("SR-PROOF-3", proof_of_purchase=receipt.file_url)
 		assert not frappe.db.exists("Serial No", "SR-PROOF-3")
