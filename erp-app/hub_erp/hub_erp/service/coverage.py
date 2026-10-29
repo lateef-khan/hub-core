@@ -116,9 +116,11 @@ def view(answer: CoverageAnswer) -> dict:
 
 @frappe.whitelist()
 def coverage_view(name: str) -> dict:
-	"""What one Warranty Coverage says today (`view`), for its form."""
+	"""What one Warranty Coverage says today (`view`), for its form. A voided one covers nothing."""
 	doc = frappe.get_doc(WARRANTY_COVERAGE, name)
 	doc.check_permission("read")
+	if doc.docstatus == 2:
+		return view(rule.answer([], getdate(nowdate()), terms.default_components()))
 	start = getdate(doc.start_date)
 	row = SimpleNamespace(
 		name=doc.name,
