@@ -11,9 +11,9 @@ the service side knows:
   is made when it has none), and the order is made from the claim's lines that no live order holds
   (`billing.make_sales_order`). Nothing is submitted: a person reviews the order and submits it.
 
-A line is covered as a claim line is (`rule.part_covered`): a part of another component of the warranty (its Item's
-`warranty_component`, such as a motor) when the serial's coverage covers that component; any other part when the claim's
-Parts Covered is, which comes from the serial's coverage, as `claims.fill_coverage` works it out for any claim.
+A line is covered as a claim line is (`rule.part_covered`): when the serial's coverage covers its component (its Item's
+`warranty_component`, such as a motor; none: the default Parts). With no serial there is no coverage, and a line is
+covered when the claim's Parts Covered is.
 """
 
 import frappe
@@ -52,10 +52,9 @@ def quote(
 	issue: str | None = None,
 	parts_covered: int | str | None = None,
 ) -> dict:
-	"""What the picked `items` (`[{item_code, qty}]`) cost, for a unit and a customer. A line of another component is
-	covered as the serial's coverage says of it today; any other line as the claim that takes it is: `parts_covered`
-	when the claim form gives it, else the Parts Covered of the `issue`'s open claim, else what the serial's coverage
-	says today. Returns `lines` (each `item_code`, `covered`, `amount` the customer pays and `cost` the warranty pays),
+	"""What the picked `items` (`[{item_code, qty}]`) cost, for a unit and a customer. A line is covered as the serial's
+	coverage says of its component today; with no serial, as the claim that takes it is: `parts_covered` when the claim
+	form gives it, else the Parts Covered of the `issue`'s open claim. Returns `lines` (each `item_code`, `covered`, `amount` the customer pays and `cost` the warranty pays),
 	`warranty_cost`, `customer_pays` and `currency`."""
 	frappe.has_permission(WARRANTY_CLAIM, "read", throw=True)
 	lines = _lines(items)
@@ -101,11 +100,12 @@ def send(issue: str, items: str | list) -> dict:
 
 
 def _add_lines(claim, lines: list[dict], on_date) -> None:
-	"""Adds the lines to the claim as Add parts, each covered as the claim and the serial's coverage on `on_date` say."""
+	"""Adds the lines to the claim as Add parts, each covered as the serial's coverage on `on_date` says of its
+	component, or as the claim's Parts Covered says when it has no serial."""
 	answer = coverage.resolve(claim.serial_no, on_date) if claim.serial_no else None
 	for line in lines:
 		component = frappe.get_cached_value("Item", line["item_code"], "warranty_component")
-		covered = part_covered(answer, component, claim.parts_covered) if answer else claim.parts_covered
+		covered = part_covered(answer, component) if answer else claim.parts_covered
 		claim.append(
 			"parts",
 			{**line, "action": rule.ADD, "warranty_component": component, "covered": int(bool(covered))},
@@ -122,17 +122,20 @@ def _open_claim(issue: str):
 
 
 def _parts_covered(serial_no: str | None, issue: str | None, parts_covered: int | str | None) -> int:
+	"""The Parts Covered that covers the lines of a claim with no serial; a serial's coverage covers them itself."""
+	if serial_no:
+		return 0
 	if parts_covered is not None:
 		return int(parts_covered)
 	open_claim = claims.open_claim_of(issue) if issue else None
 	if open_claim:
 		frappe.has_permission(WARRANTY_CLAIM, "read", doc=open_claim, throw=True)
 		return int(frappe.db.get_value(WARRANTY_CLAIM, open_claim, "parts_covered") or 0)
-	return int(coverage.resolve(serial_no).parts_covered) if serial_no else 0
+	return 0
 
 
 def _draft_claim(serial_no: str | None, customer: str | None, parts_covered: int):
-	"""A claim that is never saved: the rows to price, with the Parts Covered the real claim gives them."""
+	"""A claim that is never saved: the rows to price, with the Parts Covered a claim with no serial gives them."""
 	claim = frappe.new_doc(WARRANTY_CLAIM)
 	claim.update(
 		{
