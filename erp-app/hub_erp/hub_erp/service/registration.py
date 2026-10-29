@@ -181,7 +181,8 @@ def register_serial(
 	`bought_on`, for `use`. `use` is needed when the Item's terms name two uses or more, and must be one of them.
 	`extra` holds the values of the company's own fields (`extra_fields`); a name that is not one of them is
 	refused. `proof_of_purchase` is the URL of a private file the person uploaded: it becomes an attachment of the
-	coverage, or of the Serial No when the model gives none. Returns `serial_no`, `coverage` (the Warranty Coverage's name, None when the model gives none) and `line`."""
+	coverage, or of the Serial No when the model gives none. Returns `serial_no`, `coverage` (the Warranty Coverage's
+	name, None when the model gives none) and `line`."""
 	frappe.has_permission(SERIAL_NO, "create", throw=True)
 	frappe.has_permission(WARRANTY_COVERAGE, "create", throw=True)
 	serial_no = (serial_no or "").strip()
