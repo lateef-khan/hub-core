@@ -7,6 +7,11 @@ pub enum ToolError {
     NotACall,
     #[error("{0} is missing")]
     MissingArgument(&'static str),
+    #[error(
+        "the plan has {0} characters; a plan holds at most {limit}, so send a shorter one",
+        limit = super::utils::plan_text::PLAN_LIMIT
+    )]
+    PlanTooLong(usize),
     #[error(transparent)]
     OpenWebUi(#[from] open_webui::Error),
     #[error(transparent)]

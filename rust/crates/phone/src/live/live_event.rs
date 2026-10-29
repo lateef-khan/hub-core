@@ -152,8 +152,34 @@ mod tests {
                 code: Some("invalid_event".into()),
                 message: Some("The 'type' field is missing.".into()),
                 param: None,
+                client_event_id: None,
                 event_id: Some("event_567".into()),
             }))
+        );
+    }
+
+    // The error event of OpenAI's Live API reference, which names the cause `client_event_id`.
+    #[test]
+    fn a_live_error_names_the_command_that_caused_it() {
+        let frame = json!({
+            "type": "error",
+            "event_id": "evt_error_001",
+            "error": {
+                "type": "invalid_request_error",
+                "code": "unknown_parameter",
+                "message": "Unknown parameter: 'session.voice'.",
+                "param": "session.voice",
+                "client_event_id": "evt_invalid_001",
+            },
+        })
+        .to_string();
+
+        let Some(LiveEvent::Error(fault)) = LiveEvent::parse(&frame) else {
+            panic!("not an error");
+        };
+        assert_eq!(
+            fault.to_string(),
+            "Unknown parameter: 'session.voice'. (type invalid_request_error, code unknown_parameter, param session.voice, event evt_invalid_001)"
         );
     }
 
@@ -180,6 +206,7 @@ mod tests {
                 code: None,
                 message: Some("The 'type' field is missing.".into()),
                 param: None,
+                client_event_id: None,
                 event_id: Some("event_567".into()),
             }))
         );

@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use tokio::time::Instant;
 
 use super::EndReason;
+use super::utils::plan_hold::PlanHold;
 use crate::ledger::Ledger;
 
 /// What changes during a call, under one lock.
@@ -17,7 +18,7 @@ pub struct State {
     pub voice_spoke: bool,
     /// Questions to the model that are not answered yet.
     pub open_asks: usize,
-    pub plans: usize,
+    pub plans: PlanHold,
     /// Why the call is ending, once it is.
     pub ending: Option<EndReason>,
     /// The extension a call that is to be put through goes to, until the transfer is sent.
@@ -40,7 +41,7 @@ impl State {
             last_caller: now,
             voice_spoke: false,
             open_asks: 0,
-            plans: 0,
+            plans: PlanHold::default(),
             ending: None,
             transfer_to: None,
             ending_started: false,
