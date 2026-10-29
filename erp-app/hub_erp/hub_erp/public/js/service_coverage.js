@@ -28,13 +28,17 @@ const COVERAGE_LIST = "/assets/hub_erp/frontend/coverage_list/";
 
 // Draws the rows of `view` as a frappe-ui list (frontend/src/pages/coverage_list/, built into public/frontend/coverage_list/ by
 // `bench build`) in the place `coverage_view_html` left in `container`. `owner`, the form or the dialog, keeps the list it
-// drew last, and that one is taken down first. When the place is gone by the time the app has loaded, a newer view was drawn.
+// drew last, and that one is taken down first. Each call takes a new draw number; when the app has loaded, only the owner's
+// latest draw is mounted, and only while its place is still in the page.
 hub_erp.service.mount_coverage_list = function (owner, container, view) {
+	const draw = (owner.hub_coverage_draw || 0) + 1;
+	owner.hub_coverage_draw = draw;
 	hub_erp.service.drop_coverage_list(owner);
 	const host = container.querySelector(".hub-coverage-list");
 	if (!host) return Promise.resolve();
 	return frappe.require([`${COVERAGE_LIST}coverage_list.css`, `${COVERAGE_LIST}coverage_list.js`]).then(() => {
-		if (!host.isConnected) return;
+		if (owner.hub_coverage_draw !== draw || !host.isConnected) return;
+		hub_erp.service.drop_coverage_list(owner);
 		owner.hub_coverage_list = hub_erp.coverage_list.mount(host, view.rows, { formatDate: (iso) => frappe.datetime.str_to_user(iso) });
 	});
 };

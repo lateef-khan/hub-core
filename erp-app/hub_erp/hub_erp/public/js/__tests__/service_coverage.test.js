@@ -103,6 +103,22 @@ describe("the coverage list", () => {
 		expect(owner.hub_coverage_list).toBeNull();
 	});
 
+	it("draws only the latest of two views whose app loads overlap, in that view's own place", async () => {
+		const { service, mount, require } = loadList();
+		const loads = [];
+		require.mockImplementation(() => new Promise((resolve) => loads.push(resolve)));
+		const owner = {};
+		const first = place();
+		const second = place();
+		const drawn = [service.mount_coverage_list(owner, first.container, VIEW), service.mount_coverage_list(owner, second.container, VIEW)];
+		loads.forEach((resolve) => resolve());
+		await Promise.all(drawn);
+
+		expect(mount).toHaveBeenCalledTimes(1);
+		expect(mount).toHaveBeenCalledWith(second.host, ROWS, expect.anything());
+		expect(owner.hub_coverage_list).toBe(mount.mock.results[0].value);
+	});
+
 	it("loads nothing for a view with no components", async () => {
 		const { service, require } = loadList();
 		await service.mount_coverage_list({}, { querySelector: () => null }, { status: "none", covered: 0, total: 0, rows: [] });
