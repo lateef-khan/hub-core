@@ -16,10 +16,9 @@ stack-down: (_stack "prod-down" "reverse")
 # Production: show the containers of every app.
 stack-status: (_stack "prod-status")
 
-# Writes the new HubCoreVersion into Directory.Build.props, the one pin the image builds read, and
-# runs `copier update` to the tag v<version>, which rewrites hub/ and leaves the company's files
-# alone. Needs copier, a clean working tree, and read access to the Hub Core repo. Review the
-# change, then commit it.
+# Runs `copier update` to the tag v<version>, which rewrites hub/ and leaves the company's files
+# alone, and writes _commit in .copier-answers.yml, the one pin the image builds read. Needs copier,
+# a clean working tree, and read access to the Hub Core repo. Review the change, then commit it.
 # Move the whole stack to another Hub Core release: `just hub-core-bump 0.11.0`.
 hub-core-bump version:
     #!/usr/bin/env bash
@@ -28,10 +27,7 @@ hub-core-bump version:
     version="{{version}}"
     version="${version#v}"
     command -v copier >/dev/null || { echo "copier is missing. Install it: pipx install copier" >&2; exit 1; }
-    grep -q '<HubCoreVersion>[^<]*</HubCoreVersion>' Directory.Build.props \
-        || { echo "Directory.Build.props has no <HubCoreVersion>." >&2; exit 1; }
     copier update --defaults --vcs-ref "v$version"
-    sed -i "s|<HubCoreVersion>[^<]*</HubCoreVersion>|<HubCoreVersion>$version</HubCoreVersion>|" Directory.Build.props
     hub/ci/check-version.sh
     echo "Hub Core is $version everywhere. Review the change (git diff), then commit it."
 

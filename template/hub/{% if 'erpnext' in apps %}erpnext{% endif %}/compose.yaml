@@ -65,8 +65,8 @@ services:
         # This folder: the Dockerfile copies nginx/ from it.
         hub-erpnext: ../hub/erpnext
       args:
-        # The recipes set both (hub/just/hub-files.just). HUB_CORE_VERSION is HubCoreVersion in
-        # ../Directory.Build.props.
+        # The recipes set both (hub/just/hub-files.just). HUB_CORE_VERSION is _commit in
+        # ../.copier-answers.yml.
         HUB_CORE_VERSION: ${HUB_CORE_VERSION:-unset}
         HUB_ERP_SOURCE: ${HUB_CORE_SOURCE:-registry}
     entrypoint: ["bash", "-c"]

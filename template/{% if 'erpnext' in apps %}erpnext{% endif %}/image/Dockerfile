@@ -1,7 +1,7 @@
 # The company's ERPNext image: frappe_docker's image (Frappe and the apps in ../apps.json), plus the
 # Solufy S3 app, Hub Core's hub_erp app, the company's own Frappe app, and the frame header. Hub
 # Core's compose file (hub/erpnext/compose.yaml) passes in `frappe` (the image its frappe-image
-# service builds), HUB_CORE_VERSION (HubCoreVersion in ../../Directory.Build.props), and the
+# service builds), HUB_CORE_VERSION (_commit in ../../.copier-answers.yml), and the
 # `hub-erpnext` context (hub/erpnext/).
 #
 # Hub Core ships its hub_erp app as a files-only image, ghcr.io/lateef-khan/hub-erp:<version>. It is
