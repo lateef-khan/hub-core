@@ -27,6 +27,11 @@
 	margin: var(--margin-xs) 0 0;
 	background: var(--card-bg);
 }
+/* Frappe's table gives each cell its own text colour, so the grey of an ended row must be set on its cells. */
+.hub-coverage-table tr.text-muted td {
+	color: var(--text-muted);
+	background: var(--subtle-fg);
+}
 .hub-coverage-parts > summary {
 	cursor: pointer;
 	color: var(--text-muted);
@@ -34,6 +39,10 @@
 .hub-unit-warning {
 	margin: var(--margin-xs) 0 0;
 	padding: var(--padding-xs) var(--padding-sm);
+}
+/* The unit area's HTML field has no space under it, so the next field's label would touch the last warning. */
+.hub-unit-facts {
+	margin-bottom: var(--margin-md);
 }
 /* On a phone the table stacks: each component on its own line, its date and status under it. */
 @media (max-width: 575.98px) {
