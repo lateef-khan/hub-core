@@ -2478,8 +2478,8 @@ returned as `shipped_on`, each only where the unit has none.
 dealer moves to `dealer` when that is empty, and the coverage starts on the day the customer says (see "Service: the pickers of the
 case"). The dialog's line says "Sold through" and "Shipped on", and warns, without refusing, when Bought on is before Shipped on.
 
-**Preferred contractors** are the Customer's section "Preferred Contractors", on every Customer, a dealer or not. A visit's `dealer`
-is its unit's `dealer` (see "Service: contractors").
+**Preferred contractors** are the Customer's section "Preferred Contractors", on every Customer, a dealer or not. A visit uses its
+own customer's first; when that customer has none, it falls back to the unit's `dealer` (see "Service: contractors").
 
 ## Service: contractors
 
@@ -2497,7 +2497,7 @@ List and purchase invoices.
 | | `labor_pricing` (Per hour, Flat per visit, Visit fee + per hour) | How it charges. The company picks it for each contractor |
 | Task (the visit), after `territory` | `contractor` (Link Supplier) | The contractor that takes the visit. Filled by Book visit; the field offers only the contractor group |
 | | `no_contractor_reason` (Small Text) | Why no contractor takes it. Shown while there is no contractor |
-| | `dealer` (Link Customer, from the unit's `Serial No.dealer` when empty) | Whose preferred contractors rank first |
+| | `dealer` (Link Customer, from the unit's `Serial No.dealer` when empty) | The dealer of the unit. Its preferred contractors rank first when the visit's own customer has none |
 | | `assignment_status` (Offered, Accepted, Needs a Person, Booked by a Person; read only) | Where the offers of an assignment rule stand. Blank: no rule offered it, or the visit closed before a contractor took it |
 | | `assignment_note` (Small Text, read only) | Why the visit needs a person |
 | | `required_skills` (Table of `Required Skill`: a Service Skill and Must have or Nice to have) | The skills a contractor needs for the visit. Its model's skills are added (see "Skills") |
@@ -2535,7 +2535,8 @@ model changes again. A contractor lacks the must-haves it does not have, and has
 
 **The Contractor Explorer** (`/app/contractor-explorer`, roles Purchase Manager and User, Projects Manager and User, Support
 Team and System Manager; in the Quality sidebar, see "Where the screens are"). Desk's page head holds the filters: Postal Code,
-Territory, Item (its skills count), Must Have Skill, Customer (any Customer; its preferred contractors first), Labor Pricing, Hours, "Only those who serve the area", and
+Territory, Item (its skills count), Must Have Skill, Customer (any Customer; its preferred contractors first; Book visit opens it with the visit's own customer when
+that customer has preferred contractors, else the visit's dealer), Labor Pricing, Hours, "Only those who serve the area", and
 Assignment Rule (rank by that rule's steps). Under them is the same Vue grid as the Item
 Explorer (`public/js/contractor_explorer.bundle.js`, `public/js/contractor_explorer/`, and the shared `public/js/explorer_grid/`):
 filter boxes under the text headings, a sort on Contractor, Visit Fee, Per Hour and Estimate, and rows loaded as the user

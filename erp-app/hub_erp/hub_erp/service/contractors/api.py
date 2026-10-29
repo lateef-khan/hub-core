@@ -84,7 +84,7 @@ def find_contractors(
 @frappe.whitelist()
 def picker_filters(task: str) -> dict:
 	"""The filters Book visit opens the explorer with: the visit's postal code (of its Service Address), territory, model
-	and dealer, and the visit itself, whose Required Skills and assignment rule the ranking reads."""
+	and the Customer whose preferred contractors rank first (`rules.preferred_party`), and the visit itself, whose Required Skills and assignment rule the ranking reads."""
 	visit = frappe.get_doc(TASK, task)
 	visit.check_permission("read")
 	address = visit.get("service_address")
@@ -92,7 +92,7 @@ def picker_filters(task: str) -> dict:
 		"postal_code": (frappe.db.get_value("Address", address, "pincode") if address else "") or "",
 		"territory": visit.get("territory") or "",
 		"item_code": visit.get("item_code") or "",
-		"dealer": visit.get("dealer") or "",
+		"dealer": rules.preferred_party(visit),
 		"task": visit.name,
 		"hours": settings.estimate_hours(),
 	}

@@ -3,7 +3,8 @@
 
 `assignment_rule.py` decides which rule a job takes; this reads the enabled rules and what their conditions need of a
 visit (Task): the brand and Item Groups of its model, its territories and its dealer. `filters_of` is the visit as the
-Contractor Explorer's filters, so the explorer and the offers rank the same way.
+Contractor Explorer's filters, so the explorer and the offers rank the same way. Whose preferred contractors rank first
+for a visit is `preferred_party`: its own customer when that customer has any, else the dealer of its unit.
 """
 
 import frappe
@@ -112,15 +113,25 @@ def job_of(visit) -> assignment_rule.Job:
 	)
 
 
+def preferred_party(visit) -> str:
+	"""The Customer whose Preferred Contractors rank first for the visit: the visit's own customer when it has any, else
+	the dealer of the visit's unit (Sold Through), else none."""
+	customer = visit.get("customer") or ""
+	if customer and explorer.preferred_rows(customer):
+		return customer
+	return visit.get("dealer") or ""
+
+
 def filters_of(visit) -> dict:
-	"""The visit as the Contractor Explorer's filters: its postal code, territory, model, dealer and Required Skills."""
+	"""The visit as the Contractor Explorer's filters: its postal code, territory, model, preferred party (the filter
+	`dealer`) and Required Skills."""
 	address = visit.get("service_address")
 	return explorer.parse_filters(
 		{
 			"postal_code": (frappe.db.get_value("Address", address, "pincode") if address else "") or "",
 			"territory": visit.get("territory") or "",
 			"item_code": visit.get("item_code") or "",
-			"dealer": visit.get("dealer") or "",
+			"dealer": preferred_party(visit),
 			"task": visit.name,
 			"hours": settings.estimate_hours(),
 		}
