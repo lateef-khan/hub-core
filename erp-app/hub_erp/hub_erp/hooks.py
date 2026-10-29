@@ -126,6 +126,8 @@ doc_events = {
 			"hub_erp.service.sales.on_delivery_note_submit",
 			"hub_erp.service.billing.on_shipment_submit",
 		],
+		# Read before ERPNext's own on_cancel drops the serial and batch bundles of the lines.
+		"before_cancel": "hub_erp.service.sales.before_cancel",
 		"on_cancel": [
 			"hub_erp.service.sales.on_cancel",
 			"hub_erp.service.rma.events.forget",
@@ -143,6 +145,8 @@ doc_events = {
 			"hub_erp.service.rma.events.on_sales_invoice_submit",
 			"hub_erp.service.billing.on_shipment_submit",
 		],
+		# Read before ERPNext's own on_cancel drops the serial and batch bundles of the lines.
+		"before_cancel": "hub_erp.service.sales.before_cancel",
 		"on_cancel": [
 			"hub_erp.service.sales.on_cancel",
 			"hub_erp.service.rma.events.forget",
