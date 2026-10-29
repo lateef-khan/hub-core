@@ -1,9 +1,9 @@
 # License: MIT
-"""Who serves the visit's area, who the dealer prefers, and the order the contractors are listed in.
+"""Who serves the visit's area, who the visit's customer or dealer prefers, and the order the contractors are listed in.
 
 A contractor serves the area when the visit's postal code starts with one of its postal code prefixes, or the visit's
 territory is one of its territories or under one. The list is ranked by the steps of an assignment rule
-(`RankingSteps`), each on or off, in a fixed order: the dealer's preferred contractors first, by their priority; then
+(`RankingSteps`), each on or off, in a fixed order: the preferred contractors first, by their priority; then
 those who serve the area; then those with every must-have skill of the visit, then those with more of its nice-to-have
 skills (`skills.py`); then by the estimate (none last); then by name. A step can also leave a contractor out: one outside
 the area, one that lacks a must-have skill, one whose estimate is above a limit.
