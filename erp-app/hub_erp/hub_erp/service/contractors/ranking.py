@@ -80,12 +80,13 @@ def preferred_priority(
 	found = [
 		int(row.get("priority") or 0)
 		for row in rows
-		if row.get("contractor") == contractor and _row_holds(row, postal_code, area, length)
+		if row.get("contractor") == contractor and row_holds(row, postal_code, area, length)
 	]
 	return min(found) if found else None
 
 
-def _row_holds(row: dict, postal_code: str | None, area: list[str], length: int) -> bool:
+def row_holds(row: dict, postal_code: str | None, area: list[str], length: int = 0) -> bool:
+	"""Whether a Preferred Contractor row holds for the visit: it has no area, or the visit is in its area."""
 	prefixes = prefixes_of(row.get("postal_code_prefixes"))
 	territory = row.get("territory") or ""
 	if not prefixes and not territory:
