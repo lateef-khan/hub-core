@@ -2204,8 +2204,7 @@ coverage is never deleted (see "Drafts" below), and Amend works.
   Note made from an invoice billed before it makes the coverage of those lines, from that invoice's posting date. Otherwise the
   start is the posting date of the document that makes it. The parts of a Product Bundle (Packed Items) count.
 - A document **to a dealer** (a Customer of the dealer group) makes no standard coverage: the warranty starts when the end customer
-  registers the unit (see "Service: dealers"). It writes the dealer on each unit's `dealer`, and, when it moved stock, the posting
-  date on `shipped_on`, each only where the unit has none.
+  registers the unit. What it writes on the unit is in "Service: dealers".
 - A **plan line** (an Item with `is_warranty_plan`) on a Sales Invoice makes a plan coverage of the unit in `covers_serial_no`, or,
   when that is empty, of the one unit on the invoice. It starts when the unit's standard warranty started (else on the invoice
   date). With no unit, or with more than one, it is a **draft** with no serial for a person to finish. One plan line covers one unit:
@@ -2469,8 +2468,11 @@ has never been saved. A setting the company cleared stays clear, and with none, 
 
 **A sale to a dealer** (`service/sales.py`): a Delivery Note, or a Sales Invoice that updates stock, to a dealer makes **no standard
 coverage**, since the warranty starts when the end customer buys. It writes the dealer on each unit's `dealer`, and the posting date on
-`shipped_on`, each only where the unit has none. A Sales Invoice that moves no stock writes the dealer alone. A return of such a
-delivery still voids whatever coverage the unit has.
+`shipped_on`, each only where the unit has none, whatever the setting `warranty_starts_on` is. A Sales Invoice that moves no stock,
+when the setting is Invoice date, writes the dealer alone. Cancelling such a delivery, or a return of it (a Delivery Note return, or
+a Sales Invoice return that updates stock), clears `dealer` and `shipped_on` on each unit that still names that dealer; a return
+also voids whatever coverage the unit has. Cancelling the return writes the dealer back, with the posting date of the delivery it
+returned as `shipped_on`, each only where the unit has none.
 
 **The end customer registers the unit** (the Register a serial dialog): a unit owned by a dealer is taken over by the customer, the
 dealer moves to `dealer` when that is empty, and the coverage starts on the day the customer says (see "Service: the pickers of the
