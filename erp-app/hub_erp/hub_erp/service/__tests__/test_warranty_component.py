@@ -32,7 +32,7 @@ def module():
 
 def component(module, before=None, **values):
 	doc = module.WarrantyComponent()
-	doc.__dict__.update({"name": "Parts", "kind": "Parts", "is_default": 1, "item_groups": [], **values})
+	doc.__dict__.update({"name": "Parts", "kind": "Parts", "is_default": 1, **values})
 	doc.get_doc_before_save = lambda: before and SimpleNamespace(**before)
 	return doc
 
@@ -66,26 +66,3 @@ def test_the_default_cannot_be_deleted(module):
 def test_another_component_can_be_deleted(module):
 	component(module, name="Deck", is_default=0).on_trash()
 	module.frappe.throw.assert_not_called()
-
-
-def groups(*names):
-	return [SimpleNamespace(idx=index, item_group=name) for index, name in enumerate(names, start=1)]
-
-
-def test_an_item_group_listed_twice_on_a_component_is_refused(module):
-	with pytest.raises(RuntimeError):
-		component(module, name="Motor", is_default=0, item_groups=groups("Motors", "Motors")).validate()
-	module.frappe.throw.assert_called_once_with("Row 2 of Item Groups: Motors is listed already.")
-
-
-def test_an_item_group_listed_on_another_component_is_refused(module):
-	module.frappe.get_all.return_value = [("Motors", "Drive Motor")]
-	with pytest.raises(RuntimeError):
-		component(module, name="Motor", is_default=0, item_groups=groups("Motors")).validate()
-	module.frappe.throw.assert_called_once_with("The Item Group Motors is listed on Drive Motor already.")
-
-
-def test_a_labor_component_lists_no_item_groups(module):
-	doc = component(module, name="Labor", kind="Labor", is_default=0, item_groups=groups("Motors"))
-	doc.validate()
-	assert doc.item_groups == []

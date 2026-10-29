@@ -11,14 +11,12 @@ warranty. The rule is `rule.terms_of`; these read what it needs.
 - `uses_of(item_code)`: the uses its terms name. The Register dialog asks for one when there are two or more.
 - `use_types(uses)`: the Customer Type each use is for, so a coverage made with no use takes the buyer's.
 - `default_components()`: the default Parts and Labor components.
-- `component_of_item(item_code)`: the component a part falls under on a claim, by its Item Group.
 - `check_terms`: the Item's `validate` hook. A component has one row for each use.
 - `seed_components`: the components a site starts with, "Parts" and "Labor", each the default of its kind.
 """
 
 import frappe
 from frappe import _
-from frappe.utils.nestedset import get_ancestors_of
 
 from hub_erp.service import rule
 from hub_erp.service.types.default_components import DefaultComponents
@@ -29,8 +27,6 @@ TERM = "Item Warranty Term"
 TERMS_FIELD = "warranty_terms"
 WARRANTY_COMPONENT = "Warranty Component"
 WARRANTY_USE = "Warranty Use"
-ITEM_GROUP = "Item Group"
-COMPONENT_ITEM_GROUP = "Warranty Component Item Group"
 PARTS = "Parts"
 LABOR = "Labor"
 # A site default holding how many batches of starting components were made.
@@ -84,23 +80,6 @@ def default_components(required: bool = False) -> DefaultComponents:
 			if not name:
 				frappe.throw(_("Tick Is Default on a Warranty Component of the kind {0}.").format(_(kind)))
 	return defaults
-
-
-def component_of_item(item_code: str | None) -> str | None:
-	"""The Warranty Component a part of `item_code` falls under on a claim: the one that lists its Item Group, or the
-	nearest group above it (`rule.component_of_groups`); else the default Parts."""
-	default = _default_of(PARTS)
-	group = frappe.get_cached_value(ITEM, item_code, "item_group") if item_code else None
-	if not group:
-		return default
-	groups = [group, *get_ancestors_of(ITEM_GROUP, group, order_by="lft desc")]
-	listed = frappe.get_all(
-		COMPONENT_ITEM_GROUP,
-		filters={"parenttype": WARRANTY_COMPONENT, "item_group": ("in", groups)},
-		fields=["item_group", "parent"],
-		as_list=True,
-	)
-	return rule.component_of_groups(groups, dict(listed), default)
 
 
 def _default_of(kind: str) -> str | None:

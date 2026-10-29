@@ -8,9 +8,7 @@
  "field_order": [
   "component_name",
   "kind",
-  "is_default",
-  "section_item_groups",
-  "item_groups"
+  "is_default"
  ],
  "fields": [
   {
@@ -34,29 +32,16 @@
   },
   {
    "default": "0",
-   "description": "The component an Item's Warranty Period (Parts) or Warranty Labor Period (Labor) gives, and a part in no listed Item Group falls under. One of each kind is the default: ticking it here unticks the other.",
+   "description": "The component an Item's Warranty Period (Parts) or Warranty Labor Period (Labor) gives. One of each kind is the default: ticking it here unticks the other.",
    "fieldname": "is_default",
    "fieldtype": "Check",
    "in_list_view": 1,
    "label": "Is Default"
-  },
-  {
-   "depends_on": "eval:doc.kind=='Parts'",
-   "fieldname": "section_item_groups",
-   "fieldtype": "Section Break",
-   "label": "Item Groups"
-  },
-  {
-   "description": "A part in one of these Item Groups, or in a group under one, falls under this component on a claim. A part whose groups no component lists falls under the default Parts. A group is listed on one component only.",
-   "fieldname": "item_groups",
-   "fieldtype": "Table",
-   "label": "Item Groups",
-   "options": "Warranty Component Item Group"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-29 12:00:00.000000",
+ "modified": "2026-10-28 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Warranty Component",

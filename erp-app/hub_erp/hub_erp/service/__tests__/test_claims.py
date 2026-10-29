@@ -26,12 +26,11 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "coverage") as coverage,
-		mock.patch.object(module, "terms") as terms,
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "formatdate", side_effect=str),
 	):
 		coverage.resolve.return_value = answer()
-		yield mock.Mock(frappe=frappe, coverage=coverage, terms=terms)
+		yield mock.Mock(frappe=frappe, coverage=coverage)
 
 
 class Claim(SimpleNamespace):
@@ -86,49 +85,6 @@ def test_the_sentence_names_each_component_for_life_until_a_date_or_ended(site):
 		"Parts covered until 2029-05-01. Labor coverage ended on 2026-05-01. Frame: lifetime. Motor: lifetime. "
 		"Deck covered until 2034-05-01."
 	)
-
-
-def test_a_part_line_starts_covered_as_the_coverage_says_of_its_component(site):
-	site.terms.component_of_item.return_value = "Motor"
-	site.coverage.resolve.return_value = CoverageAnswer(
-		parts_covered_until=date(2026, 1, 1),
-		labor_covered_until=None,
-		parts_covered=False,
-		labor_covered=False,
-		coverages=("WC-7",),
-		components=(ComponentAnswer(component="Motor", covered_until=None, covered=True, lifetime=True),),
-	)
-	assert module.part_coverage("SN-1", "P-MOTOR", "2026-10-21", 0) == {
-		"warranty_component": "Motor",
-		"covered": 1,
-	}
-	site.coverage.resolve.assert_called_once_with("SN-1", "2026-10-21")
-
-
-def test_a_part_line_of_the_default_parts_starts_as_the_coverage_says_not_the_claims_parts_covered(site):
-	site.terms.component_of_item.return_value = "Parts"
-	site.coverage.resolve.return_value = answer(parts_until=date(2027, 1, 1))
-	assert module.part_coverage("SN-1", "P-BELT", "2026-10-21", "0")["covered"] == 1
-
-
-def test_a_part_line_of_a_claim_with_no_unit_starts_as_the_claims_parts_covered(site):
-	site.terms.component_of_item.return_value = "Parts"
-	assert module.part_coverage(None, "P-BELT", "2026-10-21", "1")["covered"] == 1
-	assert module.part_coverage(None, "P-BELT", "2026-10-21", "0")["covered"] == 0
-
-
-def test_each_part_line_shows_the_component_its_item_group_falls_under(site):
-	site.terms.component_of_item.side_effect = {"P-MOTOR": "Motor", "P-BELT": "Parts"}.get
-	claim = SimpleNamespace(
-		parts=[
-			SimpleNamespace(item_code="P-MOTOR"),
-			SimpleNamespace(item_code="P-BELT"),
-			SimpleNamespace(item_code=""),
-		]
-	)
-	claim.get = lambda field: getattr(claim, field)
-	module.fill_part_components(claim)
-	assert [row.warranty_component for row in claim.parts] == ["Motor", "Parts", None]
 
 
 def test_a_new_claim_takes_the_answer_of_the_coverage_on_the_day_of_the_complaint(site):

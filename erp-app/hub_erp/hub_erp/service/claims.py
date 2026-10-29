@@ -8,10 +8,8 @@
   and `labor_covered` (`fill_coverage`). They are the person's to change after that, as Odoo's
   `under_warranty` is. The browser shows the same answer as soon as the unit is typed, and keeps the checks
   read-only until that answer is saved (`warranty_claim.js`).
-- A part line falls under the Warranty Component that lists its Item's Item Group, or the nearest group above it (none:
-  the default Parts, `terms.component_of_item`); the line's `warranty_component` shows it (`fill_part_components`). A new
-  line starts Covered as the coverage says of that component on the claim's day (`part_coverage`, `rule.part_covered`); a
-  claim with no unit has no coverage, so its line starts as its Parts Covered says. A person can change it.
+- A new part line starts Covered as the claim's Parts Covered says. The person (or the agent) sets it line by line,
+  with the coverage view at the top of the form showing what each component of the unit's warranty covers.
 - The Issue is Resolved when its last open work is over: the last of its claims is Closed or Cancelled
   (`resolve_issue_of`), or the last of its RMAs is Completed or Cancelled (`resolve_issue_of_rma`), so the case does
   not stay open after the work is done. A Draft RMA is not open work.
@@ -30,7 +28,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html, formatdate
 
-from hub_erp.service import coverage, rule, terms
+from hub_erp.service import coverage
 from hub_erp.service.types.coverage_answer import CoverageAnswer
 
 ISSUE = "Issue"
@@ -57,24 +55,6 @@ def coverage_of(serial_no: str, on_date: str | None = None) -> dict:
 		"line": coverage_line(answer),
 		"view": coverage.view(answer),
 	}
-
-
-@frappe.whitelist()
-def part_coverage(
-	serial_no: str | None,
-	item_code: str,
-	on_date: str | None = None,
-	parts_covered: int | str | None = None,
-) -> dict:
-	"""Whether a part line of `item_code` starts Covered on a claim of the unit `serial_no` on `on_date`
-	(`rule.part_covered`). `parts_covered` is the claim's own Parts Covered, for a claim with no unit. Returns the
-	part's `warranty_component` and `covered`."""
-	_check_coverage_reader()
-	component = terms.component_of_item(item_code)
-	if not serial_no:
-		return {"warranty_component": component, "covered": int(bool(int(parts_covered or 0)))}
-	answer = coverage.resolve(serial_no, on_date)
-	return {"warranty_component": component, "covered": int(rule.part_covered(answer, component))}
 
 
 def _check_coverage_reader() -> None:
@@ -116,12 +96,6 @@ def fill_coverage(doc, method=None) -> None:
 		answer = coverage.resolve(doc.serial_no, doc.complaint_date)
 		doc.parts_covered = int(answer.parts_covered)
 		doc.labor_covered = int(answer.labor_covered)
-
-
-def fill_part_components(doc, method=None) -> None:
-	"""The `validate` hook of Warranty Claim: each part line shows the Warranty Component its Item falls under."""
-	for row in doc.get("parts") or []:
-		row.warranty_component = terms.component_of_item(row.item_code) if row.item_code else None
 
 
 def check_parts(doc, method=None) -> None:
