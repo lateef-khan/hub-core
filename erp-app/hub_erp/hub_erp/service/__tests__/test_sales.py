@@ -63,12 +63,13 @@ def document(doctype, items=(), **values):
 
 @pytest.fixture
 def site():
-	site = mock.Mock(starts_on=DELIVERY_DATE, existing=False, standard={})
+	site = mock.Mock(starts_on=DELIVERY_DATE, existing=False, standard={}, dealers=(), serials={})
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "coverage") as coverage,
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "warranty_starts_on", side_effect=lambda: site.starts_on),
+		mock.patch.object(module, "is_dealer", side_effect=lambda customer: customer in site.dealers),
 		mock.patch.object(module, "getdate", side_effect=lambda value: date.fromisoformat(str(value))),
 		mock.patch.object(module, "get_serial_nos", side_effect=lambda bundle: BUNDLES.get(bundle, [])),
 		mock.patch.object(module, "start_date_for", side_effect=lambda **kw: kw["default"]),
@@ -76,7 +77,11 @@ def site():
 		coverage.item_values.side_effect = ITEMS.__getitem__
 		coverage.standard_start.side_effect = lambda serial_no: site.standard.get(serial_no)
 		frappe.db.exists.side_effect = lambda *_a, **_k: site.existing
-		frappe.db.get_value.return_value = Row(item_code="TREADMILL", serial_and_batch_bundle="B-DN")
+		frappe.db.get_value.side_effect = lambda doctype, name, fields, **_k: (
+			Row(site.serials.get(name, {}))
+			if doctype == "Serial No"
+			else Row(item_code="TREADMILL", serial_and_batch_bundle="B-DN")
+		)
 		frappe.get_all.return_value = []
 		site.frappe, site.coverage = frappe, coverage
 		yield site
@@ -247,3 +252,54 @@ def test_a_credit_note_voids_only_the_plan_its_line_made(site):
 	)
 	module.on_sales_invoice_submit(credit)
 	assert site.coverage.void_by_source.call_args.kwargs["source_detail"] == "SII-2"
+
+
+def written(site):
+	return [(call.args[1], call.args[2]) for call in site.frappe.db.set_value.call_args_list]
+
+
+def test_a_delivery_to_a_dealer_makes_no_coverage_and_writes_the_dealer_and_ship_day_on_each_unit(site):
+	site.dealers = ("Fitness Outlet",)
+	module.on_delivery_note_submit(document("Delivery Note", [line(bundle="B-1")], customer="Fitness Outlet"))
+	site.coverage.register.assert_not_called()
+	assert written(site) == [
+		("SN-1", {"dealer": "Fitness Outlet", "shipped_on": POSTED}),
+		("SN-2", {"dealer": "Fitness Outlet", "shipped_on": POSTED}),
+	]
+
+
+def test_a_delivery_to_a_dealer_keeps_the_dealer_and_ship_day_a_unit_has(site):
+	site.dealers = ("Fitness Outlet",)
+	site.serials = {"SN-3": {"dealer": "First Dealer", "shipped_on": date(2026, 1, 5)}}
+	module.on_delivery_note_submit(document("Delivery Note", [line(bundle="B-2")], customer="Fitness Outlet"))
+	assert written(site) == []
+
+
+def test_an_invoice_to_a_dealer_that_moves_no_stock_writes_the_dealer_and_no_ship_day(site):
+	site.dealers = ("Fitness Outlet",)
+	site.starts_on = INVOICE_DATE
+	invoice = document("Sales Invoice", [line(dn_detail="DNI-1")], customer="Fitness Outlet")
+	module.on_sales_invoice_submit(invoice)
+	site.coverage.register.assert_not_called()
+	assert written(site) == [("SN-4", {"dealer": "Fitness Outlet"})]
+
+
+def test_an_invoice_to_a_dealer_that_updates_stock_writes_the_ship_day_too(site):
+	site.dealers = ("Fitness Outlet",)
+	invoice = document(
+		"Sales Invoice",
+		[line(bundle="B-2")],
+		update_stock=1,
+		customer="Fitness Outlet",
+		posting_date="2026-10-25",
+	)
+	module.on_sales_invoice_submit(invoice)
+	site.coverage.register.assert_not_called()
+	assert written(site) == [("SN-3", {"dealer": "Fitness Outlet", "shipped_on": date(2026, 10, 25)})]
+
+
+def test_a_delivery_to_another_customer_writes_no_dealer(site):
+	site.dealers = ("Fitness Outlet",)
+	module.on_delivery_note_submit(document("Delivery Note", [line(bundle="B-2")]))
+	assert written(site) == []
+	site.coverage.register.assert_called_once()

@@ -25,12 +25,14 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
 from hub_erp.service import coverage, registration
+from hub_erp.service.dealers import settings as dealers
 from hub_erp.service.__tests__.test_live_claims import COMPANY, CUSTOMER, as_user, make_masters
 from hub_erp.service.__tests__.test_live_send_items import REP, make_rep
 
 MODEL = "SR-TREADMILL"  # 365 days of parts coverage and 90 of labor
 PLAIN = "SR-PLAIN"  # gives no coverage
 OTHER = "Other Customer"
+DEALER = "Fitness Outlet"  # a Customer of the dealer group
 
 
 def make_model(code, **values):
@@ -58,6 +60,10 @@ class TestRegistrationLive(IntegrationTestCase):
 		make_model(PLAIN)
 		if not frappe.db.exists("Customer", OTHER):
 			frappe.get_doc({"doctype": "Customer", "customer_name": OTHER}).insert()
+		if not frappe.db.exists("Customer", DEALER):
+			frappe.get_doc(
+				{"doctype": "Customer", "customer_name": DEALER, "customer_group": dealers.dealer_group()}
+			).insert()
 		cls.bought = add_days(nowdate(), -10)
 
 	def register(self, serial_no, item_code=MODEL, customer=CUSTOMER, **values):
@@ -106,6 +112,42 @@ class TestRegistrationLive(IntegrationTestCase):
 		self.register("SR-LOOSE-1")
 		assert frappe.db.get_value("Serial No", "SR-LOOSE-1", "customer") == CUSTOMER
 		assert coverage.resolve("SR-LOOSE-1").parts_covered
+
+	def test_a_serial_a_dealer_owns_is_taken_over_and_the_dealer_stays_as_sold_through(self):
+		frappe.get_doc(
+			{
+				"doctype": "Serial No",
+				"serial_no": "SR-DEALER-1",
+				"item_code": MODEL,
+				"company": COMPANY,
+				"customer": DEALER,
+			}
+		).insert()
+		self.register("SR-DEALER-1")
+		unit = frappe.get_doc("Serial No", "SR-DEALER-1")
+		assert (unit.customer, unit.dealer) == (CUSTOMER, DEALER)
+		assert coverage.resolve("SR-DEALER-1").parts_covered
+
+	def test_the_preview_of_a_serial_that_exists_says_who_sold_it_and_warns_of_a_day_before_it_shipped(self):
+		shipped = add_days(self.bought, 5)
+		frappe.get_doc(
+			{
+				"doctype": "Serial No",
+				"serial_no": "SR-DEALER-2",
+				"item_code": MODEL,
+				"company": COMPANY,
+				"dealer": DEALER,
+				"shipped_on": shipped,
+			}
+		).insert()
+		with as_user(REP):
+			early = registration.preview(MODEL, self.bought, "SR-DEALER-2")
+			late = registration.preview(MODEL, shipped, "SR-DEALER-2")
+			new = registration.preview(MODEL, self.bought, "SR-NEVER-SEEN")
+		assert (early["sold_through"], early["shipped_on"]) == (DEALER, shipped)
+		assert early["warning"]
+		assert late["warning"] is None
+		assert (new["sold_through"], new["shipped_on"], new["warning"]) == (None, None, None)
 
 	def test_a_serial_still_in_the_companys_stock_is_refused(self):
 		warehouse = frappe.db.get_value("Warehouse", {"company": COMPANY, "is_group": 0}, "name")

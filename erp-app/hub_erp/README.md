@@ -47,7 +47,8 @@ copies it from a files-only image at build time.
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void` and `move` are the API for a company app; the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, nine shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
-| `service/contractors/`, `hub_erp/page/contractor_explorer/` | Outside repair companies: a contractor is a Supplier in the contractor group, with the area it serves, its skills (the DocType `Service Skill`; a model it is certified for is one kind) and its labor pricing; a visit needs skills, must-have or nice-to-have; a dealer (Sales Partner) has preferred contractors; a Contractor Assignment Rule ranks the contractors by fixed steps with settings and can offer a visit by itself, one contractor at a time, as a Contractor Offer that staff answer with its buttons or the contractor with signed Accept and Decline links (the Notification "New contractor offer", off until a company turns it on, emails them), and an hourly job that expires an offer past its reply time (the DocTypes `Contractor Assignment Rule`, `Contractor Offer`, `Preferred Contractor`); the Desk page "Contractor Explorer" lists the contractors ranked for a visit, and "Book visit" on a visit opens it in a dialog to pick one (see "Service: contractors") |
+| `service/dealers/`, `public/js/customer.js` | Dealers, the ERPNext way: a dealer is a **Customer** in the dealer group of Support Settings (ERPNext's Sales Partner is a commission record, not a buyer). A unit keeps the dealer it was sold through (`Serial No.dealer`, `shipped_on`), a delivery to a dealer starts no warranty, and the end customer's registration takes the unit over (see "Service: dealers") |
+| `service/contractors/`, `hub_erp/page/contractor_explorer/` | Outside repair companies: a contractor is a Supplier in the contractor group, with the area it serves, its skills (the DocType `Service Skill`; a model it is certified for is one kind) and its labor pricing; a visit needs skills, must-have or nice-to-have; a dealer (a Customer of the dealer group) has preferred contractors; a Contractor Assignment Rule ranks the contractors by fixed steps with settings and can offer a visit by itself, one contractor at a time, as a Contractor Offer that staff answer with its buttons or the contractor with signed Accept and Decline links (the Notification "New contractor offer", off until a company turns it on, emails them), and an hourly job that expires an offer past its reply time (the DocTypes `Contractor Assignment Rule`, `Contractor Offer`, `Preferred Contractor`); the Desk page "Contractor Explorer" lists the contractors ranked for a visit, and "Book visit" on a visit opens it in a dialog to pick one (see "Service: contractors") |
 | `service/registration.py`, `service/send_items.py`, `public/js/register_serial.js`, `serial_picker.js` | The pickers inside the case's forms: "Pick a serial" and "Register a serial" on the Issue, and "Send items" on the Issue and "Pick items" on the Warranty Claim, which open the Item Explorer in a dialog (see "Service: the pickers of the case") |
 | `public/js/explorer_grid/` | The parts every explorer grid shares (the Item Explorer, the Contractor Explorer): paging, the filter boxes under the headings, the sort, the picks and the Picked tray, and the grid's look (`grid.css`) |
 | `service/rma/` | The return authorization: the DocTypes `RMA`, `RMA Item` and `RMA Type` (module `Hub ERP`), the buttons that make ERPNext's own documents for each outcome (Refund, Replace, Repair, Return), and the hooks that tell a line when those documents are submitted or cancelled. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one (see "Service: RMA") |
@@ -2220,6 +2221,8 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 | Support Settings, section "Warranty and Service" | `warranty_starts_on` (Delivery date, the default, or Invoice date) | Which document starts a standard warranty. The default goes in only where nobody saved the setting |
 | Company, after `default_expense_account` | `warranty_expense_account` (Link Account, Expense) | Where the cost of parts given under warranty is posted. Nothing reads it yet |
 | Serial No, after `customer` | `installed_at` (Link Address), `installation_date` (Date), `installation_note` (Link Installation Note, read-only) | Where and when the unit was installed (see "Service: installed base") |
+| | `dealer` (Link Customer, label "Sold Through"), `shipped_on` (Date) | The dealer the unit was sold through, and the day it left the company (see "Service: dealers") |
+| Support Settings, section "Dealers" | `dealer_group` (Link Customer Group) | Who the dealers are (see "Service: dealers") |
 
 **What makes and voids coverage** (`service/sales.py`):
 
@@ -2229,6 +2232,9 @@ coverage is never deleted (see "Drafts" below), and Amend works.
   billed for part of a Delivery Note line takes that many units, the ones without coverage first). With Invoice date, a Delivery
   Note made from an invoice billed before it makes the coverage of those lines, from that invoice's posting date. Otherwise the
   start is the posting date of the document that makes it. The parts of a Product Bundle (Packed Items) count.
+- A document **to a dealer** (a Customer of the dealer group) makes no standard coverage: the warranty starts when the end customer
+  registers the unit (see "Service: dealers"). It writes the dealer on each unit's `dealer`, and, when it moved stock, the posting
+  date on `shipped_on`, each only where the unit has none.
 - A **plan line** (an Item with `is_warranty_plan`) on a Sales Invoice makes a plan coverage of the unit in `covers_serial_no`, or,
   when that is empty, of the one unit on the invoice. It starts when the unit's standard warranty started (else on the invoice
   date). With no unit, or with more than one, it is a **draft** with no serial for a person to finish. One plan line covers one unit:
@@ -2472,6 +2478,36 @@ unless the claim's Labor Covered is set (`visits.default_billable`, a `before_va
 row is new: after that save the person's choice stays. A Task with no claim keeps ERPNext's default. "Make Sales Invoice" on the claim adds the
 billable rows to the invoice (see "Service: parts and billing").
 
+## Service: dealers
+
+A **dealer** is a Customer that buys units from the company to sell on, kept the way ERPNext keeps any buyer: a **Customer** in the
+**dealer group** of Support Settings (section "Dealers", `dealer_group`), or in a group under it. The group also carries what ERPNext
+keeps on a Customer Group, such as a default price list. ERPNext's Sales Partner is a commission record and is not used. A dealer that
+also repairs is a Supplier of the contractor group, tied to its Customer with ERPNext's Party Link.
+
+**The starting setup** (`service/dealers/seeds.py`): the Customer Group **Dealers** (a group, so a company can add child groups such as
+one for each sales channel), under ERPNext's root Customer Group, named in `dealer_group`. It is made once, the first time the setting
+has never been saved. A setting the company cleared stays clear, and with none, no Customer is a dealer.
+
+**On the unit** (Serial No custom fields, made by `service.apply.apply_service`):
+
+| Field | Is |
+| --- | --- |
+| `dealer` (Link Customer, "Sold Through") | The dealer the unit was sold through. It stays when the end customer registers the unit |
+| `shipped_on` (Date) | The day the unit left the company. A company that loads shipments from another system fills it too |
+
+**A sale to a dealer** (`service/sales.py`): a Delivery Note, or a Sales Invoice that updates stock, to a dealer makes **no standard
+coverage**, since the warranty starts when the end customer buys. It writes the dealer on each unit's `dealer`, and the posting date on
+`shipped_on`, each only where the unit has none. A Sales Invoice that moves no stock writes the dealer alone. A return of such a
+delivery still voids whatever coverage the unit has.
+
+**The end customer registers the unit** (the Register a serial dialog): a unit owned by a dealer is taken over by the customer, the
+dealer moves to `dealer` when that is empty, and the coverage starts on the day the customer says (see "Service: the pickers of the
+case"). The dialog's line says "Sold through" and "Shipped on", and warns, without refusing, when Bought on is before Shipped on.
+
+**The dealer's preferred contractors** are the Customer's section "Preferred Contractors" (shown on the form only for a Customer of the
+dealer group). A visit's `dealer` is its unit's `dealer` (see "Service: contractors").
+
 ## Service: contractors
 
 A **contractor** is an outside company sent to repair a unit: a Supplier in the **contractor group** of Support Settings
@@ -2488,7 +2524,7 @@ List and purchase invoices.
 | | `labor_pricing` (Per hour, Flat per visit, Visit fee + per hour) | How it charges. The company picks it for each contractor |
 | Task (the visit), after `territory` | `contractor` (Link Supplier) | The contractor that takes the visit. Filled by Book visit; the field offers only the contractor group |
 | | `no_contractor_reason` (Small Text) | Why no contractor takes it. Shown while there is no contractor |
-| | `dealer` (Link Sales Partner, from the customer's `default_sales_partner` when empty) | Whose preferred contractors rank first |
+| | `dealer` (Link Customer, from the unit's `Serial No.dealer` when empty) | Whose preferred contractors rank first |
 | | `assignment_status` (Offered, Accepted, Needs a Person, Booked by a Person; read only) | Where the offers of an assignment rule stand. Blank: no rule offered it, or the visit closed before a contractor took it |
 | | `assignment_note` (Small Text, read only) | Why the visit needs a person |
 | | `required_skills` (Table of `Required Skill`: a Service Skill and Must have or Nice to have) | The skills a contractor needs for the visit. Its model's skills are added (see "Skills") |
@@ -2497,7 +2533,7 @@ List and purchase invoices.
 | | `contractor_estimate_hours` (Float, default 1) | The hours of a visit an estimate counts. The person who books can change it |
 | | `contractor_job_email_template` (Link Email Template) | What Book visit sends to the contractor's email (ERPNext's Supplier `email_id`, the email of its primary contact), with the visit's fields. Empty: no email |
 | | `contractor_model_skill_importance` (Must have, Nice to have; default Nice to have) | How much a visit needs its model's skills |
-| Sales Partner (the dealer), section "Preferred Contractors", after `targets` | `preferred_contractors` (Table of `Preferred Contractor`: a contractor, a priority, 1 first, and an optional area of postal code prefixes or a territory) | The contractors the dealer wants its customers' visits to go to first. A row with an area holds only for a visit in it |
+| Customer (a dealer), section "Preferred Contractors", at the end of the form (shown only for a Customer of the dealer group, `public/js/customer.js`) | `preferred_contractors` (Table of `Preferred Contractor`: a contractor, a priority, 1 first, and an optional area of postal code prefixes or a territory) | The contractors the dealer wants its customers' visits to go to first. A row with an area holds only for a visit in it |
 
 **The starting setup** (`service/contractors/seeds.py`): the Supplier Group **Contractors** and the non-stock Items **Visit fee**
 (Nos) and **Labor hour** (Hour, in the Item Group Services), named in the three settings. Each is made once, the first time its
@@ -2718,11 +2754,15 @@ no value for any other field.
   (`rule.is_registrable`). An Item is registrable when it is enabled, is not a template (`has_variants`) and is not a warranty plan,
   and it either gives a warranty (the Item's `warranty_period` or `warranty_labor_period` gives days) or has Has Serial No on. A
   serial that exists keeps its own Item, whatever that Item is. There is no shop filter, flag or setting in the rule.
-- Bought on cannot be a day to come; the server refuses it.
+- Bought on cannot be a day to come; the server refuses it. A Bought on before the day the unit shipped (`Serial No.shipped_on`) only
+  warns: the line under the form says so, and the registration goes through, since a caller's dates are rough.
+- For a serial that exists, the line under the form also says who sold it ("Sold through": the unit's `dealer`, or the dealer that owns
+  it) and "Shipped on" (`registration.preview`). They are read-only: a person who cannot take the serial over sees neither.
 - A serial that does not exist is made with the customer as owner (`Serial No.customer`), so it is theirs also when the model gives no
   coverage; the Warranty Coverage it gets has the serial itself as its source.
-- A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the customer. A serial of another
-  customer, of another model, still in the company's stock (it has a warehouse), or that is registered to this customer already, is
+- A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the customer. So is a serial a
+  dealer owns (a Customer of the dealer group, such as the buyer on a Delivery Note): the dealer moves to the unit's `dealer`
+  ("Sold Through") when that is empty, and stays there. A serial of another customer that is not a dealer, of another model, still in the company's stock (it has a warehouse), or that is registered to this customer already, is
   refused.
 - The Serial No and the coverage are one transaction. The person needs the right to create a Serial No and a Warranty Coverage, which
   the Service Agent's roles have (see "What Support Team lacks in ERPNext").

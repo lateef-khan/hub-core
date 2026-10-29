@@ -6,16 +6,20 @@ registers a unit the company never delivered, such as one a dealer sold: today t
 
 - `register_serial` makes the Serial No for the customer, and a Warranty Coverage from the day it was bought, in one
   transaction. A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the
-  customer; a serial that belongs to another customer, is another model, or is still in the company's stock (it has a
-  warehouse), is refused.
+  customer, and so is one owned by a dealer (a Customer of the dealer group): the dealer moves to the unit's "Sold
+  Through" and stays there. A serial that belongs to another customer, is another model, or is still in the company's
+  stock (it has a warehouse), is refused.
 - `registrable_items` is the Item field's list: the Items a customer can register a unit of (`rule.is_registrable`). A new
   serial's Item must be one; a serial that exists keeps its own Item, whatever it is.
 - `item_of_serial` is the Item of a serial that exists, so the dialog fills the Item by itself.
-- `preview` is the sentence the dialog shows before saving: what the Item's periods give from the day bought.
+- `preview` is the sentence the dialog shows before saving: what the Item's periods give from the day bought. For a
+  serial that exists it also says who sold it and when it shipped, and warns when the day bought is before it shipped
+  (a warning only: a caller's dates are rough).
 - `extra_fields` lists the Serial No fields a company added and marked Mandatory or "Allow in Quick Entry", which the
   dialog shows too.
 """
 
+from datetime import date
 from itertools import islice
 from types import SimpleNamespace
 
@@ -23,9 +27,11 @@ import frappe
 from frappe import _
 from frappe.desk.reportview import get_match_cond
 from frappe.model import no_value_fields, table_fields
-from frappe.utils import getdate, nowdate
+from frappe.utils import formatdate, getdate, nowdate
 
 from hub_erp.service import claims, coverage, rule
+from hub_erp.service.dealers import shipment
+from hub_erp.service.dealers.settings import is_dealer
 from hub_erp.service.start_date import STANDARD, start_date_for
 
 SERIAL_NO = "Serial No"
@@ -127,7 +133,8 @@ def item_of_serial(serial_no: str) -> str | None:
 def preview(item_code: str, bought_on: str, serial_no: str | None = None) -> dict:
 	"""What the coverage of a unit of `item_code` bought on `bought_on` will say today: `parts_covered_until`,
 	`labor_covered_until` (ISO dates, or None) and `line`, the sentence the forms show. A model that gives no
-	coverage says "not covered"."""
+	coverage says "not covered". For a serial the person may take over: `sold_through` (the dealer, or None),
+	`shipped_on` (an ISO date, or None) and `warning`, which says so when `bought_on` is before `shipped_on`."""
 	frappe.has_permission(SERIAL_NO, "create", throw=True)
 	start = _start_date(serial_no, item_code, bought_on)
 	periods = rule.periods_of(coverage.item_values(item_code))
@@ -139,11 +146,36 @@ def preview(item_code: str, bought_on: str, serial_no: str | None = None) -> dic
 		customer=None,
 	)
 	answer = rule.answer([row], getdate(nowdate()))
+	sold_through, shipped_on = _sold_through(serial_no)
 	return {
 		"parts_covered_until": _iso(answer.parts_covered_until),
 		"labor_covered_until": _iso(answer.labor_covered_until),
 		"line": claims.coverage_line(answer),
+		"sold_through": sold_through,
+		"shipped_on": _iso(shipped_on),
+		"warning": _shipped_warning(bought_on, shipped_on),
 	}
+
+
+def _sold_through(serial_no: str | None) -> tuple[str | None, date | None]:
+	"""The dealer and the ship day of a serial that exists and that the person may take over, else (None, None). A unit
+	a dealer owns (a delivery to it) is sold through that dealer too."""
+	serial_no = (serial_no or "").strip()
+	if not serial_no or not frappe.db.exists(SERIAL_NO, serial_no):
+		return None, None
+	if not frappe.has_permission(SERIAL_NO, "write", serial_no):
+		return None, None
+	unit = frappe.db.get_value(SERIAL_NO, serial_no, ["dealer", "shipped_on", "customer"], as_dict=True)
+	dealer = unit.dealer or (unit.customer if is_dealer(unit.customer) else None)
+	return dealer or None, unit.shipped_on or None
+
+
+def _shipped_warning(bought_on: str, shipped_on: date | None) -> str | None:
+	if not shipment.bought_before_shipped(getdate(bought_on), shipped_on):
+		return None
+	return _("Bought on is before the day this unit shipped, {0}. Check the date.").format(
+		formatdate(shipped_on)
+	)
 
 
 @frappe.whitelist()
@@ -229,8 +261,13 @@ def _take_over(serial_no: str, customer: str, item_code: str, values: dict) -> N
 		WARRANTY_COVERAGE, {"serial_no": serial_no, "customer": customer, "docstatus": 1}
 	):
 		frappe.throw(_("{0} is registered to {1} already.").format(serial_no, customer))
-	if unit.customer and unit.customer != customer:
+	owned_by_another = bool(unit.customer) and unit.customer != customer
+	# A dealer's unit is the end customer's to register. The dealer stays on the unit as "Sold Through".
+	from_dealer = owned_by_another and is_dealer(unit.customer)
+	if owned_by_another and not from_dealer:
 		frappe.throw(_("{0} is registered to {1}.").format(serial_no, unit.customer))
+	if from_dealer and not unit.dealer:
+		unit.dealer = unit.customer
 	unit.update({"customer": customer, **values})
 	unit.save()
 

@@ -153,3 +153,105 @@ def test_a_serial_bought_on_a_day_to_come_is_refused():
 			module.register_serial("Jane Alvarez", "SR-1", "T85", "2026-10-29")
 		frappe.throw.assert_called_once_with("Bought on cannot be a day to come.")
 		frappe.get_doc.assert_not_called()
+
+
+def taken_over(unit, dealers=("Fitness Outlet",)):
+	"""`_take_over` of a serial by Jane Alvarez, on a site whose dealers are `dealers`."""
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+		mock.patch.object(module, "is_dealer", side_effect=lambda customer: customer in dealers),
+	):
+		frappe.get_doc.return_value = unit
+		frappe.throw.side_effect = RuntimeError
+		module._take_over("SR-1", "Jane Alvarez", "T85", {})
+	return unit
+
+
+def a_unit(**values):
+	return mock.Mock(**{"item_code": "T85", "warehouse": None, "customer": None, "dealer": None, **values})
+
+
+def test_a_unit_a_dealer_owns_is_taken_over_and_the_dealer_moves_to_sold_through():
+	unit = taken_over(a_unit(customer="Fitness Outlet"))
+	assert unit.dealer == "Fitness Outlet"
+	unit.update.assert_called_once_with({"customer": "Jane Alvarez"})
+	unit.save.assert_called_once_with()
+
+
+def test_the_dealer_a_unit_was_sold_through_stays_when_a_dealer_owned_unit_is_taken_over():
+	unit = taken_over(a_unit(customer="Fitness Outlet", dealer="First Dealer"))
+	assert unit.dealer == "First Dealer"
+	unit.save.assert_called_once_with()
+
+
+def test_a_unit_with_no_owner_is_taken_over_and_keeps_its_dealer():
+	unit = taken_over(a_unit(dealer="First Dealer"))
+	assert unit.dealer == "First Dealer"
+	unit.update.assert_called_once_with({"customer": "Jane Alvarez"})
+
+
+def test_a_unit_another_customer_owns_is_not_taken_over():
+	unit = a_unit(customer="Ken Wu")
+	with pytest.raises(RuntimeError):
+		taken_over(unit)
+	unit.save.assert_not_called()
+
+
+def test_the_sold_through_dealer_and_ship_day_of_a_unit_are_read_for_the_person_who_may_take_it_over():
+	unit = Row(dealer="Fitness Outlet", shipped_on=date(2026, 3, 2), customer=None)
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "is_dealer", return_value=False),
+	):
+		frappe.db.get_value.return_value = unit
+		assert module._sold_through(" SR-1 ") == ("Fitness Outlet", date(2026, 3, 2))
+		frappe.db.exists.assert_called_once_with("Serial No", "SR-1")
+
+
+def test_a_unit_a_dealer_owns_is_sold_through_that_dealer():
+	unit = Row(dealer=None, shipped_on=None, customer="Fitness Outlet")
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "is_dealer", return_value=True),
+	):
+		frappe.db.get_value.return_value = unit
+		assert module._sold_through("SR-1") == ("Fitness Outlet", None)
+
+
+def test_a_unit_a_customer_owns_is_sold_through_no_one():
+	unit = Row(dealer=None, shipped_on=None, customer="Ken Wu")
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "is_dealer", return_value=False),
+	):
+		frappe.db.get_value.return_value = unit
+		assert module._sold_through("SR-1") == (None, None)
+
+
+def test_a_serial_that_does_not_exist_says_nothing_about_its_dealer():
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.db.exists.return_value = False
+		assert module._sold_through("SR-NEW") == (None, None)
+		assert module._sold_through("") == (None, None)
+
+
+def test_a_serial_the_person_may_not_take_over_says_nothing_about_its_dealer():
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.has_permission.return_value = False
+		assert module._sold_through("SR-1") == (None, None)
+		frappe.db.get_value.assert_not_called()
+
+
+def test_a_day_bought_before_the_ship_day_warns_with_the_ship_day():
+	with (
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+		mock.patch.object(module, "getdate", side_effect=date.fromisoformat),
+		mock.patch.object(module, "formatdate", side_effect=lambda day: day.strftime("%m-%d-%Y")),
+	):
+		assert (
+			module._shipped_warning("2026-03-01", date(2026, 3, 2))
+			== "Bought on is before the day this unit shipped, 03-02-2026. Check the date."
+		)
+		assert module._shipped_warning("2026-03-02", date(2026, 3, 2)) is None
+		assert module._shipped_warning("2026-03-01", None) is None

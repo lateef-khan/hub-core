@@ -174,7 +174,7 @@ def preferred_rows(dealer: str) -> list[dict]:
 		return []
 	return frappe.get_all(
 		"Preferred Contractor",
-		filters={"parenttype": "Sales Partner", "parentfield": "preferred_contractors", "parent": dealer},
+		filters={"parenttype": "Customer", "parentfield": "preferred_contractors", "parent": dealer},
 		fields=["contractor", "priority", "postal_code_prefixes", "territory"],
 		order_by="idx asc",
 	)
