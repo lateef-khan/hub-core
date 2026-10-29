@@ -15,7 +15,7 @@ touches them again.
 | `just/app.just`, `just/service.just`: the shared recipes of every app | `<app>/justfile`: imports Hub Core's recipes, adds its own, overrides any |
 | `<app>/<app>.just`, `<app>/compose*.yaml`: Postgres, Chatwoot, ERPNext, Open WebUI, the tunnel | `<app>/compose.override.yaml`: any compose change, merged last |
 | `just/stack.just`: `stack-up`, `stack-down`, `stack-status`, `hub-core-bump`, `hub-check` | `justfile`: the root, with a `mod` per app |
-| `server/server.just`: ship the code over ssh and run recipes on the server | `Directory.Build.props`: `HubCoreVersion`, the one Hub Core pin |
+| `server/server.just`: ship the code over ssh and run recipes on the server | `.copier-answers.yml`: `_commit`, the one Hub Core pin |
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
 | `chatwoot/desk-setup.sh`, `branding.sh`, `check-hub.sh`, `oklch-hex.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv` |
@@ -83,7 +83,7 @@ just hub-core-bump 0.11.0
 ```
 
 It runs `copier update` to the tag `v0.11.0`, which rewrites `hub/` and leaves the company's files
-alone, and writes the new `HubCoreVersion` into `Directory.Build.props`. The Chatwoot
+alone, and writes the new `_commit` into `.copier-answers.yml`. The Chatwoot
 and ERPNext image builds read that pin, so the whole stack moves together.
 Review the change, commit it, and deploy. Copier needs read access to the Hub Core repo.
 

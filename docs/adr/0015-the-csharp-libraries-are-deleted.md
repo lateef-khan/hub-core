@@ -11,3 +11,5 @@ The ADRs before this one describe the C# libraries by their ports, packages and 
 The ops kit keeps one file with a C# name, `Directory.Build.props` in a company's repo. It holds `HubCoreVersion`, the one pin that the image builds and the version check read, and nothing reads it as MSBuild. It keeps its name so that a company's pin does not move.
 
 > Superseded in part by ADR 0016: the npm package is deleted too.
+
+> Superseded in part by ADR 0017: the pin is `_commit` in `.copier-answers.yml`, and `Directory.Build.props` is gone.
