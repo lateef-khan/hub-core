@@ -14,6 +14,9 @@ registers a unit the company never delivered, such as one a dealer sold: today t
 - `registrable_items` is the Item field's list: the Items a customer can register a unit of (`rule.is_registrable`). A new
   serial's Item must be one; a serial that exists keeps its own Item, whatever it is.
 - `item_of_serial` is the Item of a serial that exists, so the dialog fills the Item by itself.
+- `unit_notes` is what the dialog shows of a serial as soon as it is typed, in the unit area before the Use: for a serial that
+  exists, who sold it ("Sold through": the unit's `dealer`, or the dealer that owns it) and "Shipped on", and a warning when the
+  day bought is before it shipped (a warning only: a caller's dates are rough).
 - `uses_of` is the uses the Item's warranty terms name (`terms.py`). With two or more, the dialog asks "Use", and
   `register_serial` needs one of them.
 - `preview` is the coverage view the dialog shows before saving: what the Item's terms give each component, for the use, from
@@ -140,6 +143,22 @@ def item_of_serial(serial_no: str) -> str | None:
 		return None
 	frappe.has_permission(SERIAL_NO, "write", serial_no, throw=True)
 	return frappe.db.get_value(SERIAL_NO, serial_no, "item_code")
+
+
+@frappe.whitelist()
+def unit_notes(serial_no: str, bought_on: str | None = None) -> dict:
+	"""What the dialog shows of a serial as soon as it is typed, before the Use: `facts`, the lines "Sold through" (the
+	dealer) and "Shipped on" for a serial that exists and that the person may take over, and `warnings`, which says so when
+	`bought_on` is before it shipped (a warning only: a caller's dates are rough). A new serial has neither."""
+	frappe.has_permission(SERIAL_NO, "create", throw=True)
+	sold_through, shipped_on = _sold_through(serial_no)
+	facts = []
+	if sold_through:
+		facts.append({"label": _("Sold through"), "value": sold_through})
+	if shipped_on:
+		facts.append({"label": _("Shipped on"), "value": formatdate(shipped_on)})
+	warning = _shipped_warning(bought_on, shipped_on) if bought_on else None
+	return {"facts": facts, "warnings": [warning] if warning else []}
 
 
 @frappe.whitelist()

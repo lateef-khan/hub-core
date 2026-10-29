@@ -2539,7 +2539,7 @@ returned as `shipped_on`, each only where the unit has none.
 
 **The end customer registers the unit** (the Register a serial dialog): a unit owned by a dealer is taken over by the customer, the
 dealer moves to `dealer` when that is empty, and the coverage starts on the day the customer says (see "Service: the pickers of the
-case"). The dialog's line says "Sold through" and "Shipped on", and warns, without refusing, when Bought on is before Shipped on.
+case"). The dialog's unit area says "Sold through" and "Shipped on" as soon as the serial is typed, and warns, without refusing, when Bought on is before Shipped on.
 
 **Preferred contractors** are the Customer's section "Preferred Contractors", on every Customer, a dealer or not. A visit uses its
 own customer's first when one of that customer's rows holds for the visit's postal code or territory; else it falls back to the
@@ -2781,8 +2781,8 @@ form's own handler then shows the coverage). The dialog's button **Register a se
 **Register a serial** (`public/js/register_serial.js`, `service/registration.py`). The customer's unit is made in one step: the Serial No
 and a Warranty Coverage from the day it was bought. Customer, Serial No, Item (a registrable Item, see below) and Bought on are asked,
 and Use when the Item's terms name two uses or more (`registration.uses_of`). Under them, the unit area holds what is known of the
-serial as soon as it is typed, before a Use is picked (`show_unit`: label and value lines and yellow warnings, see "Warranty
-components"). Under it, the coverage view says what the coverage will be (`registration.preview`: the Item's terms for that use
+serial as soon as it is typed, before a Use is picked (`show_unit` with `registration.unit_notes`: label and value lines and
+yellow warnings, see "Warranty components"; it asks again when Bought on changes). Under it, the coverage view says what the coverage will be (`registration.preview`: the Item's terms for that use
 counted from that day, component by component, by the same rule as every screen, and the company's start-date hook when the serial
 is typed); it waits for the Use when one is asked. A Serial No field a company added and marked
 Mandatory, or "Allow in Quick Entry" in Customize Form, is in the dialog too (`registration.extra_fields`); `register_serial` takes
@@ -2797,9 +2797,9 @@ no value for any other field.
   `warranty_labor_period` gives days) or has Has Serial No on. A
   serial that exists keeps its own Item, whatever that Item is. There is no shop filter, flag or setting in the rule.
 - Bought on cannot be a day to come; the server refuses it. A Bought on before the day the unit shipped (`Serial No.shipped_on`) only
-  warns: the line under the form says so, and the registration goes through, since a caller's dates are rough.
-- For a serial that exists, the line under the form also says who sold it ("Sold through": the unit's `dealer`, or the dealer that owns
-  it) and "Shipped on" (`registration.preview`). They are read-only: a person who cannot take the serial over sees neither.
+  warns: the unit area says so, and the registration goes through, since a caller's dates are rough.
+- For a serial that exists, the unit area also says who sold it ("Sold through": the unit's `dealer`, or the dealer that owns it) and
+  "Shipped on" (`registration.unit_notes`), as soon as the serial is typed, before the Use is picked. They are read-only: a person who cannot take the serial over sees neither.
 - **Use.** An Item whose terms name two uses or more needs one of them; the server refuses none, and a use the terms do not name. An
   Item with one use takes it without asking. The coverage keeps the use (`Warranty Coverage.use`).
 - A serial that does not exist is made with the customer as owner (`Serial No.customer`), so it is theirs also when the model gives no

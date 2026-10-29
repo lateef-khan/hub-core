@@ -72,6 +72,19 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 					line.html(hub_erp.service.coverage_view_html(answer.view));
 				});
 		};
+		// The unit area: who sold the serial and when it shipped, drawn as soon as the serial is typed, and the warning when
+		// "Bought on" is before that. A late answer for a serial that has since been changed is dropped.
+		let unit_token = 0;
+		const load_unit = () => {
+			const serial_no = (dialog.get_value("serial_no") || "").trim();
+			const mine = ++unit_token;
+			if (!serial_no) return hub_erp.service.show_unit(dialog, {});
+			frappe
+				.xcall(`${REGISTRATION}.unit_notes`, { serial_no, bought_on: dialog.get_value("bought_on") })
+				.then((notes) => {
+					if (mine === unit_token) hub_erp.service.show_unit(dialog, notes);
+				});
+		};
 		let uses = [];
 		// The uses of the Item picked: the Use field shows when there are two or more. Clearing a Use that no longer fits
 		// runs the field's own change, which draws the line.
@@ -91,11 +104,11 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 		};
 		let filled = null;
 		const fill_item = () => {
+			load_unit();
 			const serial_no = (dialog.get_value("serial_no") || "").trim();
 			const found = serial_no ? frappe.xcall(`${REGISTRATION}.item_of_serial`, { serial_no }) : Promise.resolve(null);
 			found.then((item_code) => {
 				if ((dialog.get_value("serial_no") || "").trim() !== serial_no) return;
-				hub_erp.service.show_unit(dialog, {});
 				const current = dialog.get_value("item_code") || "";
 				const item = hub_erp.service.item_for_serial(current, filled, item_code);
 				filled = item.filled;
@@ -139,7 +152,10 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 					fieldtype: "Date",
 					reqd: 1,
 					default: frappe.datetime.get_today(),
-					change: preview,
+					change: () => {
+						load_unit();
+						preview();
+					},
 				},
 				// Frappe's uploader makes a file private unless the document's DocType says otherwise; a receipt holds a name and an address.
 				{ fieldname: "proof_of_purchase", label: __("Proof of purchase"), fieldtype: "Attach" },

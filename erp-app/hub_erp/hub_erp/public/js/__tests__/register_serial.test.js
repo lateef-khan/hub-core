@@ -149,6 +149,44 @@ describe("the Register dialog's unit area and coverage view", () => {
 		expect(dialog.fields_dict.coverage.$wrapper.html.mock.calls[0][0]).toContain('<span class="indicator green">Covered</span>');
 	});
 
+	it("draws who sold the serial and when it shipped as soon as the serial is typed, before the Use is picked", async () => {
+		const notes = {
+			facts: [
+				{ label: "Sold through", value: "Fitness Outlet" },
+				{ label: "Shipped on", value: "03-02-2026" },
+			],
+			warnings: [],
+		};
+		const { dialog, values, xcall } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], unit_notes: notes });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		values.serial_no = "SR-1";
+		dialog.set_value("serial_no", "SR-1");
+		await vi.waitFor(() =>
+			expect(dialog.fields_dict.unit.$wrapper.html).toHaveBeenCalledWith(
+				'<div class="hub-unit-facts">' +
+					'<div class="hub-unit-fact"><span class="text-muted">Sold through</span> Fitness Outlet</div>' +
+					'<div class="hub-unit-fact"><span class="text-muted">Shipped on</span> 03-02-2026</div>' +
+					"</div>"
+			)
+		);
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.registration.unit_notes", { serial_no: "SR-1", bought_on: "2026-10-01" });
+		expect(dialog.fields_dict.coverage.$wrapper.html).not.toHaveBeenCalled();
+	});
+
+	it("asks for the unit notes again when Bought on changes, so the warning follows the day", async () => {
+		const warning = "Bought on is before the day this unit shipped, 03-02-2026. Check the date.";
+		const { dialog, values, xcall } = open({ extra_fields: [], unit_notes: { facts: [], warnings: [warning] } });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		values.serial_no = "SR-1";
+		dialog.set_value("bought_on", "2026-02-01");
+		await vi.waitFor(() =>
+			expect(dialog.fields_dict.unit.$wrapper.html).toHaveBeenCalledWith(
+				`<div class="hub-unit-facts"><div class="alert alert-warning hub-unit-warning">${warning}</div></div>`
+			)
+		);
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.registration.unit_notes", { serial_no: "SR-1", bought_on: "2026-02-01" });
+	});
+
 	it("drops a late coverage answer for an Item the dialog has moved away from", async () => {
 		const { dialog, xcall } = open({ extra_fields: [] });
 		await vi.waitFor(() => expect(dialog.config).toBeDefined());

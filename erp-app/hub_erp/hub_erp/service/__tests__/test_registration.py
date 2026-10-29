@@ -363,3 +363,34 @@ def test_a_model_with_one_use_takes_it_without_asking(uses):
 def test_a_model_whose_terms_name_no_use_has_none(uses):
 	uses.uses_of.return_value = []
 	assert module._check_use("F63", None) is None
+
+
+def unit_notes_for(sold_through, shipped_on, bought_on=None):
+	with (
+		mock.patch.object(module, "frappe"),
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+		mock.patch.object(module, "_sold_through", return_value=(sold_through, shipped_on)),
+		mock.patch.object(module, "getdate", side_effect=date.fromisoformat),
+		mock.patch.object(module, "formatdate", side_effect=lambda day: day.strftime("%m-%d-%Y")),
+	):
+		return module.unit_notes("SR-1", bought_on)
+
+
+def test_the_unit_notes_say_who_sold_the_serial_and_when_it_shipped():
+	assert unit_notes_for("Fitness Outlet", date(2026, 3, 2)) == {
+		"facts": [
+			{"label": "Sold through", "value": "Fitness Outlet"},
+			{"label": "Shipped on", "value": "03-02-2026"},
+		],
+		"warnings": [],
+	}
+
+
+def test_the_unit_notes_of_a_serial_with_no_dealer_or_ship_day_are_empty():
+	assert unit_notes_for(None, None, "2026-03-01") == {"facts": [], "warnings": []}
+
+
+def test_the_unit_notes_warn_when_the_day_bought_is_before_the_ship_day():
+	notes = unit_notes_for("Fitness Outlet", date(2026, 3, 2), "2026-03-01")
+	assert notes["warnings"] == ["Bought on is before the day this unit shipped, 03-02-2026. Check the date."]
+	assert unit_notes_for("Fitness Outlet", date(2026, 3, 2), "2026-03-02")["warnings"] == []
