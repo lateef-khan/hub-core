@@ -41,7 +41,7 @@ class Tools:
 
     async def plan(self, text: str, __chat_id__: str = "") -> str:
         """
-        Send the voice a plan: the next step, what to ask the caller, and when to delegate to you again, in a few sentences. The caller never hears it.
+        Send the voice a plan: the next step, what to ask the caller, and when to delegate to you again, in a few sentences. The voice gets the plan right after your answer and may speak it, so write a short direction for the voice, never words for the caller.
         :param text: The plan.
         """
         return await self._post("plan", __chat_id__, {"text": text})
