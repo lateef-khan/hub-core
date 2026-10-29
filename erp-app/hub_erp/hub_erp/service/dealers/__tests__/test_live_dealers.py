@@ -30,7 +30,7 @@ from hub_erp.service.dealers import settings
 
 # A name no real dealer has: MariaDB names are case-blind, so a plain name could reuse a real Customer.
 DEALER = "ZZ Hub ERP Test Dealer"
-# Spirit's setup gives Dealers subgroups, so the test dealer sits in a leaf group under the dealer group.
+# A site may give the dealer group subgroups, so the test dealer sits in a leaf group under the dealer group.
 LEAF_GROUP = "ZZ Hub ERP Test Dealers"
 
 
