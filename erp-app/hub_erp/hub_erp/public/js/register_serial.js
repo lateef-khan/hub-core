@@ -1,8 +1,8 @@
 // License: MIT
 // The Register dialog (hooks.py `doctype_js`): a customer's serial and its coverage in one step, for a unit the company
-// never delivered. The Serial No and the Warranty Coverage are made by `hub_erp.service.registration.register_serial`. Under
-// the form, the unit area holds what is known of the serial as soon as it is typed (`show_unit`); under it, the coverage view
-// (service_coverage.js) says what the coverage will be, from the Item's warranty terms and the day bought. When the Item's
+// never delivered. The Serial No and the Warranty Coverage are made by `hub_erp.service.registration.register_serial`. Between
+// Item and Use, the unit area holds what is known of the serial as soon as it is typed (`show_unit`); under the form, the
+// coverage view (service_coverage.js) says what the coverage will be, from the Item's warranty terms and the day bought. When the Item's
 // terms name two uses or more (such as home and business use), the dialog asks "Use" (`registration.uses_of`), and the
 // coverage view waits for it. A company's own Serial No field that is Mandatory or "Allow in Quick Entry" is in the dialog too
 // (`registration.extra_fields`).
