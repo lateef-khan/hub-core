@@ -75,10 +75,8 @@ fn thinking(content: &str) -> (String, Option<String>, String) {
 // The field report: a plan that lands while the backend works is spoken before the answer.
 #[tokio::test(start_paused = true)]
 async fn a_plan_sent_while_the_backend_works_reaches_the_voice_after_the_answer() {
-    let assistant = FakeAssistant::default().script(vec![Reply::slow(
-        "It is in stock.",
-        Duration::from_secs(5),
-    )]);
+    let assistant = FakeAssistant::default()
+        .script(vec![Reply::slow("It is in stock.", Duration::from_secs(5))]);
     let (mut call, router) = start(assistant).await;
     call.settle().await;
 
@@ -107,10 +105,8 @@ async fn a_plan_sent_while_the_backend_works_reaches_the_voice_after_the_answer(
 
 #[tokio::test(start_paused = true)]
 async fn only_the_newest_plan_from_a_long_answer_is_sent() {
-    let assistant = FakeAssistant::default().script(vec![Reply::slow(
-        "It is in stock.",
-        Duration::from_secs(5),
-    )]);
+    let assistant = FakeAssistant::default()
+        .script(vec![Reply::slow("It is in stock.", Duration::from_secs(5))]);
     let (mut call, router) = start(assistant).await;
     call.settle().await;
 
