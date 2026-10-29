@@ -20,6 +20,13 @@ hub_erp.service.register_args = function (values, extra) {
 	};
 };
 
+// The line under the form: the coverage sentence as plain text that wraps, green when it covers any component. A pill is
+// built for a short label, and a model with many components gives a long sentence.
+hub_erp.service.coverage_preview_html = function (answer) {
+	const colour = answer.covered ? "text-success" : "text-muted";
+	return `<div class="${colour}" style="white-space: normal; overflow-wrap: anywhere">${frappe.utils.escape_html(answer.line)}</div>`;
+};
+
 // The Use field for an Item whose terms name `uses`: asked only when there are two or more, and keeping `current` only when
 // it is one of them.
 hub_erp.service.use_for_item = function (uses, current) {
@@ -60,7 +67,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 				})
 				.then((answer) => {
 					if (mine !== token) return;
-					line.html($(`<div class="indicator-pill ${answer.covered ? "green" : "gray"}"></div>`).text(answer.line));
+					line.html(hub_erp.service.coverage_preview_html(answer));
 				});
 		};
 		let uses = [];
