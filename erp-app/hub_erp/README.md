@@ -2230,7 +2230,7 @@ company's data.
 
 | DocType | Is |
 | --- | --- |
-| **Warranty Component** (`component_name`, `kind`, `is_default`, `item_groups`) | One part of a unit a warranty covers on its own terms, or the labor to repair it. `kind` is Parts or Labor. One component of each kind is the default: ticking it on one unticks it on the other; the default cannot be unticked, moved to the other kind or deleted. Hub Core makes "Parts" and "Labor" once, each the default of its kind (`terms.seed_components`, on every install and migrate; a component of that name is not made again). A Parts component lists the Item Groups whose parts fall under it (`item_groups`, rows of **Warranty Component Item Group**: `item_group`). A group is listed on one component only; a Labor component lists none |
+| **Warranty Component** (`component_name`, `kind`, `is_default`) | One part of a unit a warranty covers on its own terms, or the labor to repair it. `kind` is Parts or Labor. One component of each kind is the default: ticking it on one unticks it on the other; the default cannot be unticked, moved to the other kind or deleted. Hub Core makes "Parts" and "Labor" once, each the default of its kind (`terms.seed_components`, on every install and migrate; a component of that name is not made again). |
 | **Warranty Use** (`use_name`, `customer_type`) | How a unit is used when the terms differ by use, such as home or business use. `customer_type` (Company, Individual or Partnership, as ERPNext's Customer Type) is the buyer this use is for. Hub Core makes none |
 | **Item Warranty Term** (rows of Item `warranty_terms`) | `component`, `use` (empty: any use), `days` (Int) or `lifetime`. A component has one row for each use and one for any use (`terms.check_terms`, a `validate` hook of Item) |
 
@@ -2256,14 +2256,11 @@ company's data.
   (`coverage.coverage_view`); one that starts on a day to come shows what it will say on its first day.
 - **The sentence** (`claims.coverage_line`) says the same in words, for an RMA line and a company app: "Parts covered until
   01-05-2029. Labor coverage ended on 01-05-2026. Frame: lifetime. Motor: lifetime. Deck covered until 01-05-2034."
-- **A claim line** falls under the component that lists its Item's Item Group, or the nearest group above it (Frappe's nested set:
-  a group under a listed group counts too); a part in no listed group falls under the default Parts (`terms.component_of_item`,
-  `rule.component_of_groups`). The line's `warranty_component` shows it. It starts Covered when the coverage covers that component on
-  the claim's day; a line of a component the coverage does not name falls under the default Parts (`rule.part_covered`). The claim's
-  own Parts Covered does not change it; only a claim with no unit starts its lines as its Parts Covered says. A person can change
-  it. Send items prices its lines by the same rule.
+- **A claim line** is not mapped to a component. It starts Covered as the claim's Parts Covered says, and the person (or the agent)
+  sets it line by line, with the coverage view on the claim showing what each component of the unit's warranty covers. Send items
+  prices its lines by the same rule.
 - **Known limit: the Serial No copy.** ERPNext keeps one `warranty_expiry_date` on a Serial No. It is the latest end of the default
-  Parts and Labor; ERPNext's one date cannot say "the frame for life". The coverage view and the claim lines say it.
+  Parts and Labor; ERPNext's one date cannot say "the frame for life". The coverage view says it.
 
 **What makes and voids coverage** (`service/sales.py`):
 
@@ -2355,9 +2352,8 @@ Desk (Chatwoot) stays where the conversation is.
 | --- | --- |
 | `action` | `Add` (a part for the customer) or `Remove` (the faulty part that comes out). The two do different things in "Service: parts and billing", so this one is a fixed list |
 | `item_code`, `item_name`, `qty`, `serial_no` | The part. A quantity must be more than 0 |
-| `warranty_component` | Read-only: the component of the unit's warranty the part falls under, by its Item's Item Group (`claims.fill_part_components`, a `validate` hook of Warranty Claim; see "Warranty components"). None listed: the default Parts |
 | `warehouse` | Where an Added part is taken from, or a Removed part is put |
-| `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row; in the form a new row starts as the coverage says of its component, or, on a claim with no unit, as the claim's Parts Covered (`claims.part_coverage`, see "Warranty components") |
+| `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row; in the form a new row starts with the claim's Parts Covered |
 | `task` | The visit (a Task) that used or removed the part. It must be a Task of this claim (see "Service: the visit") |
 | `sales_order_item`, `stock_entry` | Read-only. Filled when the part is on a Sales Order, or received into stock (see "Service: parts and billing") |
 | `delivery_doctype`, `delivery_name` ("Shipped On") | Read-only. The Delivery Note, or Sales Invoice that updates stock, that shipped the last of an `Add` part (see "Service: parts and billing") |
@@ -2792,10 +2788,8 @@ More than one drawing adds a **Drawing** box. The dialog opens on the default BO
 
 - Under each picked item the tray says **covered · $0.00** or **charged · $12.00**, and under the grid the dialog says "Warranty cost
   ... · Customer pays ...". The server prices the lines as the Sales Order will (`send_items.quote`: ERPNext prices the lines, a covered line
-  is free, the warranty's cost is the stock cost). An item is covered as the unit's coverage says of its component (the one
-  that lists its Item Group, such as a motor; none: the default Parts), by the rule of a claim line (`rule.part_covered`). With no unit, it
-  is covered as the claim that takes it says: the Parts Covered the claim form gives, else that of the Issue's open claim. A person
-  changes a row on the claim afterwards.
+  is free, the warranty's cost is the stock cost). An item is covered as the claim that takes it says: the Parts Covered of the Issue's
+  open claim, or, with none, the unit's parts coverage today (`claims.fill_coverage`); a person changes a row on the claim afterwards.
   A quote needs the right to read a Warranty Claim.
 - **Create claim and order** (`send_items.send(issue, items)`) makes the Issue's Warranty Claim with the picked items (the Issue's open
   claim takes them when there is one) and a draft Sales Order for the claim's items that no live order holds
@@ -2805,8 +2799,8 @@ More than one drawing adds a **Drawing** box. The dialog opens on the default BO
 - A quote saves nothing.
 
 **Pick items** on a Warranty Claim: the Items table has the same dialog with the button **Add to Items**. The picks go into the table
-through `hub_erp.item_explorer.add_to_table` (`uom_field: null`: the table has no UOM), each row starting Covered as a new row does
-(its component's coverage; with no unit, the claim's Parts Covered), and the tray prices them by the same rule. A Closed or Cancelled claim takes none.
+through `hub_erp.item_explorer.add_to_table` (`uom_field: null`: the table has no UOM), each row starting Covered as the claim's Parts
+Covered says, and the tray prices them with that Parts Covered. A Closed or Cancelled claim takes none.
 
 Map, Registered-serial list on Customer 360 and the Serial No list, and the Case path bar and the other next-step buttons are not part of
 this.

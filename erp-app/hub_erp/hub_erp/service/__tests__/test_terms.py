@@ -96,35 +96,3 @@ def test_a_kind_with_no_default_is_refused_when_one_is_needed(frappe):
 	assert module.default_components().labor is None
 	with pytest.raises(RuntimeError):
 		module.default_components(required=True)
-
-
-# Item Groups as a company might set them up: AC Motors under Motors, under Spare Parts; the Motor component lists Motors.
-ANCESTORS = {
-	"AC Motors": ["Motors", "Spare Parts", "All Item Groups"],
-	"Belts": ["Spare Parts", "All Item Groups"],
-}
-
-
-@pytest.fixture
-def groups(frappe):
-	frappe.db.get_value.return_value = "Parts"
-	frappe.get_cached_value.side_effect = lambda doctype, name, field: {
-		"P-MOTOR": "AC Motors",
-		"P-BELT": "Belts",
-	}.get(name)
-	frappe.get_all.side_effect = lambda doctype, filters, **_: [
-		(group, component) for group, component in (("Motors", "Motor"),) if group in filters["item_group"][1]
-	]
-	with mock.patch.object(
-		module, "get_ancestors_of", side_effect=lambda doctype, name, **_: ANCESTORS[name]
-	):
-		yield frappe
-
-
-def test_a_part_in_a_group_under_a_listed_group_falls_under_its_component(groups):
-	assert module.component_of_item("P-MOTOR") == "Motor"
-
-
-def test_a_part_in_no_listed_group_falls_under_the_default_parts(groups):
-	assert module.component_of_item("P-BELT") == "Parts"
-	assert module.component_of_item("P-NO-GROUP") == "Parts"

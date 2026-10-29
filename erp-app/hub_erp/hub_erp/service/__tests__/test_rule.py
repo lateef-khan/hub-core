@@ -260,14 +260,6 @@ def test_a_lifetime_default_parts_covers_parts_with_no_end_date():
 	assert answer.components == ()
 
 
-def test_a_part_is_covered_by_its_component_and_any_other_part_by_parts():
-	answer = rule.answer([BOUGHT], date(2035, 1, 1), DEFAULTS)
-	assert rule.part_covered(answer, "Motor") is True
-	assert rule.part_covered(answer, "Deck") is False
-	assert rule.part_covered(answer, None) is False
-	assert rule.part_covered(answer, "Console") is False
-
-
 # Uses as a company might set them up: one for its business buyers, one for its home buyers, one for neither.
 USE_TYPES = {"Commercial": "Company", "Residential": "Individual"}
 
@@ -316,33 +308,3 @@ def test_the_view_is_covered_when_every_component_is_and_not_covered_when_none_i
 	assert rule.view_of(rule.answer([STANDARD], date(2027, 2, 1), DEFAULTS)).status == rule.NOT_COVERED
 	nothing = rule.view_of(rule.answer([], date(2026, 6, 1), DEFAULTS))
 	assert (nothing.status, nothing.covered, nothing.total, nothing.rows) == (rule.NOT_COVERED, 0, 0, ())
-
-
-# Item Groups as a company might list them: Motors is a group under Spare Parts, AC Motors a group under Motors.
-GROUP_COMPONENTS = {"Motors": "Motor", "Frames": "Frame"}
-
-
-def test_a_part_falls_under_the_component_of_its_item_group_or_of_a_group_above_it():
-	assert (
-		rule.component_of_groups(["Motors", "Spare Parts", "All Item Groups"], GROUP_COMPONENTS, "Parts")
-		== "Motor"
-	)
-	assert (
-		rule.component_of_groups(
-			["AC Motors", "Motors", "Spare Parts", "All Item Groups"], GROUP_COMPONENTS, "Parts"
-		)
-		== "Motor"
-	)
-
-
-def test_the_nearest_listed_group_wins():
-	listed = {**GROUP_COMPONENTS, "AC Motors": "AC Motor"}
-	assert rule.component_of_groups(["AC Motors", "Motors", "All Item Groups"], listed, "Parts") == "AC Motor"
-
-
-def test_a_part_in_no_listed_group_falls_under_the_default_parts():
-	assert (
-		rule.component_of_groups(["Belts", "Spare Parts", "All Item Groups"], GROUP_COMPONENTS, "Parts")
-		== "Parts"
-	)
-	assert rule.component_of_groups([], GROUP_COMPONENTS, "Parts") == "Parts"
