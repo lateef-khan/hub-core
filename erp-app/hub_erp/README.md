@@ -2244,7 +2244,9 @@ company's data.
   invoice, a plan, another system), the coverage takes the use whose `customer_type` is its customer's Customer Type
   (`rule.use_for`), else the first use the table names. A coverage for a dealer (a Customer in the dealer group, see "Service:
   dealers") takes the first use the table names, whatever the dealer's Customer Type is: a dealer resells the unit, so it is not the
-  user, and the use stays the first until the owner registers the unit and picks theirs. The Register dialog asks for the use.
+  user. A delivery or an invoice to a dealer makes no coverage; the owner's coverage starts when they register the unit, with the
+  use they pick. A coverage made for a dealer (a plan sold to a dealer, or one made by hand) keeps the first use and stays the
+  dealer's when the owner registers. The Register dialog asks for the use.
 - **An Item with no terms** gives its two old periods to the default components: `warranty_period` (or a plan's `plan_parts_period`)
   to the default Parts and `warranty_labor_period` (or `plan_labor_period`) to the default Labor. An Item set up before terms keeps its
   warranty, and an Item a company sells with only those two fields needs no terms.

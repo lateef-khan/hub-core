@@ -83,8 +83,7 @@ def use_for(
 ) -> str | None:
 	"""The use a coverage takes when none is given: the first of `uses` whose Warranty Use is for the buyer's
 	`customer_type` (`use_types`, each use's Customer Type), else the first of `uses`. A coverage for a dealer takes the
-	first of `uses` too: a dealer is a reseller, not the user, so its Customer Type says nothing about the use, and the
-	owner picks the use when they register."""
+	first of `uses` too: a dealer is a reseller, not the user, so its Customer Type says nothing about the use."""
 	if for_dealer:
 		return next(iter(uses), None)
 	mine = (use for use in uses if customer_type and use_types.get(use) == customer_type)
