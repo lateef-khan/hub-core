@@ -5,6 +5,7 @@ mod tool;
 mod tool_answer;
 mod tool_error;
 mod tool_request;
+mod utils;
 
 use std::sync::Arc;
 
@@ -15,11 +16,11 @@ use axum::{Json, Router};
 use crate::app::App;
 use crate::assistant::Assistant;
 use crate::call::{Call, TITLE_PREFIX};
-use crate::live::AppendKind;
 
 pub use tool::Tool;
 pub use tool_answer::ToolAnswer;
 pub use tool_error::ToolError;
+use utils::plan_text::plan_text;
 
 const CALL_AGAIN: &str = "A person cannot be put on this call. Tell the caller you cannot connect them now, and ask them to call again in office hours.";
 pub use tool_request::ToolRequest;
@@ -47,10 +48,8 @@ impl<A: Assistant> App<A> {
         let call = self.call_of_chat(&request.chat_id).await?;
         match &request.tool {
             Tool::Plan { text } => {
-                let text = text
-                    .as_deref()
-                    .ok_or(ToolError::MissingArgument("the plan text"))?;
-                Ok(plan(&call, text))
+                call.plan(plan_text(text.as_deref())?);
+                Ok("The plan is sent to the voice.".to_owned())
             }
             Tool::BusinessHours => Ok(serde_json::to_string(&self.office_hours().await?)?),
             Tool::TransferToStaff {
@@ -112,19 +111,4 @@ impl<A: Assistant> App<A> {
             .request_transfer(&line, summary.unwrap_or_default())
             .to_owned())
     }
-}
-
-/// The plan goes to the voice as a note it alone sees; the newest plan replaces the others.
-fn plan(call: &Call, text: &str) -> String {
-    let number = {
-        let mut state = call.state();
-        state.plans += 1;
-        state.plans
-    };
-    call.out.append(
-        AppendKind::Thinking,
-        None,
-        &format!("Plan {number}. This replaces every earlier plan.\n{text}"),
-    );
-    "The plan is sent to the voice.".to_owned()
 }
