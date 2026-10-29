@@ -74,9 +74,9 @@ def territory_match(territories: list[str], area: list[str]) -> str:
 def preferred_priority(
 	rows: list[dict], contractor: str, postal_code: str | None, area: list[str], length: int = 0
 ) -> int | None:
-	"""The dealer's priority for the contractor on this visit (1 is first), or None when the dealer does not prefer it
-	here. `rows` are the dealer's Preferred Contractor rows; a row with no area holds everywhere, a row with postal code
-	prefixes or a territory holds only in that area."""
+	"""The customer's priority for the contractor on this visit (1 is first), or None when the customer does not prefer
+	it here. `rows` are the Preferred Contractor rows of the customer `rules.preferred_party` picks; a row with no area
+	holds everywhere, a row with postal code prefixes or a territory holds only in that area."""
 	found = [
 		int(row.get("priority") or 0)
 		for row in rows
