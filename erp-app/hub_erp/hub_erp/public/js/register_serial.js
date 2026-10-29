@@ -2,7 +2,8 @@
 // The Register dialog (hooks.py `doctype_js`): a customer's serial and its coverage in one step, for a unit the company
 // never delivered. The Serial No and the Warranty Coverage are made by `hub_erp.service.registration.register_serial`; the
 // line under the form says what the coverage will be, from the Item's periods and the day bought. A company's own Serial No
-// field that is Mandatory or "Allow in Quick Entry" is in the dialog too (`registration.extra_fields`).
+// field that is Mandatory or "Allow in Quick Entry" is in the dialog too (`registration.extra_fields`). An optional private
+// "Proof of purchase" file is attached to the Warranty Coverage it made.
 frappe.provide("hub_erp.service");
 
 const REGISTRATION = "hub_erp.service.registration";
@@ -14,6 +15,7 @@ hub_erp.service.register_args = function (values, extra) {
 		serial_no: values.serial_no,
 		item_code: values.item_code,
 		bought_on: values.bought_on,
+		proof_of_purchase: values.proof_of_purchase,
 		extra: Object.fromEntries(extra.map((field) => [field.fieldname, values[field.fieldname]])),
 	};
 };
@@ -95,6 +97,8 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 					default: frappe.datetime.get_today(),
 					change: preview,
 				},
+				// Frappe's uploader makes a file private unless the document's DocType says otherwise; a receipt holds a name and an address.
+				{ fieldname: "proof_of_purchase", label: __("Proof of purchase"), fieldtype: "Attach" },
 				...extra.map(hub_erp.service.extra_dialog_field),
 				{ fieldtype: "Section Break" },
 				{ fieldtype: "HTML", fieldname: "coverage" },

@@ -74,6 +74,43 @@ class TestRegistrationLive(IntegrationTestCase):
 		assert frappe.db.get_value("Warranty Coverage", registered["coverage"], "source_name") == "SR-NEW-1"
 		assert registered["line"].startswith("Parts covered until")
 
+	def make_receipt(self, name):
+		receipt = frappe.get_doc(
+			{"doctype": "File", "file_name": name, "content": b"receipt", "is_private": 1}
+		).insert(ignore_permissions=True)
+		return receipt
+
+	def test_a_proof_of_purchase_is_kept_on_the_coverage(self):
+		receipt = self.make_receipt("sr-receipt-1.txt")
+		registered = self.register("SR-PROOF-1", proof_of_purchase=receipt.file_url)
+		kept = frappe.db.get_value(
+			"File",
+			receipt.name,
+			["attached_to_doctype", "attached_to_name", "document_type", "is_private"],
+			as_dict=True,
+		)
+		assert (kept.attached_to_doctype, kept.attached_to_name) == (
+			"Warranty Coverage",
+			registered["coverage"],
+		)
+		assert (kept.document_type, kept.is_private) == ("Proof of purchase", 1)
+
+	def test_a_proof_of_purchase_of_a_model_with_no_coverage_is_kept_on_the_serial(self):
+		receipt = self.make_receipt("sr-receipt-2.txt")
+		self.register("SR-PROOF-2", item_code=PLAIN, proof_of_purchase=receipt.file_url)
+		kept = frappe.db.get_value(
+			"File", receipt.name, ["attached_to_doctype", "attached_to_name"], as_dict=True
+		)
+		assert (kept.attached_to_doctype, kept.attached_to_name) == ("Serial No", "SR-PROOF-2")
+
+	def test_a_public_file_is_refused_as_a_proof_of_purchase(self):
+		receipt = frappe.get_doc(
+			{"doctype": "File", "file_name": "sr-receipt-3.txt", "content": b"receipt", "is_private": 0}
+		).insert(ignore_permissions=True)
+		with self.assertRaises(frappe.ValidationError):
+			self.register("SR-PROOF-3", proof_of_purchase=receipt.file_url)
+		assert not frappe.db.exists("Serial No", "SR-PROOF-3")
+
 	def test_the_preview_says_what_the_registration_then_says(self):
 		with as_user(REP):
 			previewed = registration.preview(MODEL, self.bought, "SR-NEW-2")
