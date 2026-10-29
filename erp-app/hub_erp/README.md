@@ -2206,7 +2206,7 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 | --- | --- |
 | `serial_no`, `item_code`, `customer` | The unit, its product and its owner. A coverage is for one unit; it cannot be submitted without `serial_no` |
 | `coverage_item` | What gives the coverage: the product itself for its standard warranty, or the plan Item that was sold. The Item Group of a plan Item is its type, so there is no list of types |
-| `use` | The Warranty Use the `coverage_item`'s terms are read for (see "Warranty components" below). Empty: the use for the customer's Customer Type, else the first use its terms name |
+| `use` | The Warranty Use the `coverage_item`'s terms are read for (see "Warranty components" below). Empty: the use for the customer's Customer Type, else the first use its terms name; for a dealer (a Customer in the dealer group), always the first use |
 | `start_date`, `parts_end_date`, `labor_end_date` | The two end dates are the ends of the default Parts and Labor components. With no Components and neither end date typed, they come from the `coverage_item`'s terms counted from `start_date`. Editable on a draft until it has Components; then they are read from them |
 | `components` | Table of **Warranty Coverage Component**: `component`, `end_date`, `lifetime`. Until when the coverage covers each component of the unit. Filled when empty: from the two end dates typed, else from the Item's terms |
 | `source_doctype`, `source_name` | The Delivery Note, Sales Invoice or other document that made it. Empty: made by hand |
@@ -2242,7 +2242,9 @@ company's data.
 - **The terms of a use** (`rule.terms_of`). A coverage for a use takes that use's rows and, for a component the use has no row of
   its own for, the row for any use. A use's row with 0 days takes the component out of that use. With no use given (a delivery, an
   invoice, a plan, another system), the coverage takes the use whose `customer_type` is its customer's Customer Type
-  (`rule.use_for`), else the first use the table names. The Register dialog asks for the use.
+  (`rule.use_for`), else the first use the table names. A coverage for a dealer (a Customer in the dealer group, see "Service:
+  dealers") takes the first use the table names, whatever the dealer's Customer Type is: a dealer resells the unit, so it is not the
+  user, and the use stays the first until the owner registers the unit and picks theirs. The Register dialog asks for the use.
 - **An Item with no terms** gives its two old periods to the default components: `warranty_period` (or a plan's `plan_parts_period`)
   to the default Parts and `warranty_labor_period` (or `plan_labor_period`) to the default Labor. An Item set up before terms keeps its
   warranty, and an Item a company sells with only those two fields needs no terms.

@@ -7,6 +7,7 @@ from frappe.utils import getdate, nowdate
 
 from hub_erp.service import rule, terms
 from hub_erp.service.coverage import restamp
+from hub_erp.service.dealers.settings import is_dealer
 from hub_erp.service.types.component_end import ComponentEnd
 
 
@@ -47,7 +48,8 @@ class WarrantyCoverage(Document):
 
 	def pick_use(self) -> str | None:
 		"""The Use the Item's terms are read for: the one set, which must be one the terms name, else the one for the
-		customer's Customer Type (`rule.use_for`), else their first."""
+		customer's Customer Type (`rule.use_for`), else their first. A dealer's coverage takes the first, whatever the dealer's
+		Customer Type is."""
 		uses = terms.uses_of(self.coverage_item)
 		if self.use and uses and self.use not in uses:
 			frappe.throw(
@@ -56,7 +58,9 @@ class WarrantyCoverage(Document):
 				)
 			)
 		if not self.use and uses:
-			self.use = rule.use_for(uses, terms.use_types(uses), self.customer_type())
+			self.use = rule.use_for(
+				uses, terms.use_types(uses), self.customer_type(), is_dealer(self.customer)
+			)
 		return self.use
 
 	def customer_type(self) -> str | None:

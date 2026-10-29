@@ -58,7 +58,14 @@ def controller(module):
 def coverage(controller, **values):
 	doc = controller()
 	doc.__dict__.update(
-		{"components": [], "use": None, "parts_end_date": None, "labor_end_date": None, **values}
+		{
+			"components": [],
+			"use": None,
+			"customer": None,
+			"parts_end_date": None,
+			"labor_end_date": None,
+			**values,
+		}
 	)
 	return doc
 
@@ -84,13 +91,14 @@ HOME_TERMS = [
 ]
 
 
-def made(module, terms=(), uses=(), use_types=None, customer_type=None, **values):
+def made(module, terms=(), uses=(), use_types=None, customer_type=None, dealer=False, **values):
 	doc = coverage(module.WarrantyCoverage, coverage_item="T85", start_date="2026-05-01", **values)
 	with (
 		mock.patch.object(module.terms, "terms_of", return_value=list(terms)) as terms_of,
 		mock.patch.object(module.terms, "uses_of", return_value=list(uses)),
 		mock.patch.object(module.terms, "use_types", return_value=use_types or {}),
 		mock.patch.object(doc, "customer_type", return_value=customer_type),
+		mock.patch.object(module, "is_dealer", return_value=dealer),
 	):
 		doc.fill_components()
 		doc.fill_end_dates()
@@ -129,6 +137,20 @@ def test_with_no_use_a_company_buyer_gets_the_use_for_companies(module):
 	)
 	assert doc.use == "Business"
 	doc.terms_of.assert_called_once_with("T85", "Business")
+
+
+def test_with_no_use_a_dealer_gets_the_first_use_whatever_its_customer_type_is(module):
+	doc = made(
+		module,
+		HOME_TERMS,
+		uses=["Home", "Business"],
+		use_types={"Business": "Company", "Home": "Individual"},
+		customer_type="Company",
+		dealer=True,
+		customer="Fitness Outlet",
+	)
+	assert doc.use == "Home"
+	doc.terms_of.assert_called_once_with("T85", "Home")
 
 
 def test_a_use_the_item_terms_do_not_name_is_refused(module):

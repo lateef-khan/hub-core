@@ -78,9 +78,15 @@ def uses_of(term_rows: Iterable[Mapping[str, Any]]) -> list[str]:
 	return uses
 
 
-def use_for(uses: list[str], use_types: Mapping[str, str], customer_type: str | None) -> str | None:
+def use_for(
+	uses: list[str], use_types: Mapping[str, str], customer_type: str | None, for_dealer: bool = False
+) -> str | None:
 	"""The use a coverage takes when none is given: the first of `uses` whose Warranty Use is for the buyer's
-	`customer_type` (`use_types`, each use's Customer Type), else the first of `uses`."""
+	`customer_type` (`use_types`, each use's Customer Type), else the first of `uses`. A coverage for a dealer takes the
+	first of `uses` too: a dealer is a reseller, not the user, so its Customer Type says nothing about the use, and the
+	owner picks the use when they register."""
+	if for_dealer:
+		return next(iter(uses), None)
 	mine = (use for use in uses if customer_type and use_types.get(use) == customer_type)
 	return next(mine, next(iter(uses), None))
 

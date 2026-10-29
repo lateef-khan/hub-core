@@ -291,6 +291,15 @@ def test_a_coverage_with_no_use_takes_the_use_for_the_buyers_customer_type():
 	assert rule.use_for(uses, USE_TYPES, "Individual") == "Residential"
 
 
+def test_a_coverage_for_a_dealer_takes_the_first_use_whatever_its_customer_type_is():
+	uses = ["Residential", "Commercial", "Rental"]
+	assert rule.use_for(uses, USE_TYPES, "Company", for_dealer=True) == "Residential"
+	assert (
+		rule.use_for(["Commercial", "Residential"], USE_TYPES, "Individual", for_dealer=True) == "Commercial"
+	)
+	assert rule.use_for([], USE_TYPES, "Company", for_dealer=True) is None
+
+
 def test_with_no_use_for_the_buyers_customer_type_the_coverage_takes_the_first_use():
 	uses = ["Rental", "Commercial"]
 	assert rule.use_for(uses, USE_TYPES, "Partnership") == "Rental"
