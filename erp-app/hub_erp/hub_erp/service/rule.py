@@ -188,15 +188,6 @@ def answer(rows: Iterable, on_date: date, defaults: DefaultComponents = NO_DEFAU
 	)
 
 
-def part_covered(answer: CoverageAnswer, component: str | None) -> bool:
-	"""Whether a part of `component` is covered, by the answer of the unit's coverage. A part of a component the
-	coverage does not name, or of none, falls under the default Parts."""
-	for row in answer.components:
-		if row.component == component:
-			return row.covered
-	return answer.parts_covered
-
-
 def view_of(answer: CoverageAnswer) -> CoverageView:
 	"""What the coverage screens show of an answer: covered when every component it names is, partly when some are,
 	else not covered; and its components, the covered ones first."""
@@ -214,15 +205,6 @@ def view_of(answer: CoverageAnswer) -> CoverageView:
 		total=len(rows),
 		rows=tuple(sorted(rows, key=lambda row: not row.covered)),
 	)
-
-
-def component_of_groups(
-	groups: Iterable[str], components: Mapping[str, str], default: str | None
-) -> str | None:
-	"""The Warranty Component a part falls under: the one that lists the nearest of `groups` (the part's Item Group,
-	then the groups it is under, nearest first), else `default`. `components` maps each listed Item Group to its
-	component."""
-	return next((components[group] for group in groups if group in components), default)
 
 
 def stamp(rows: Iterable, defaults: DefaultComponents) -> Stamp:

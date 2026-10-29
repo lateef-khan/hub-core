@@ -168,7 +168,6 @@ doc_events = {
 	"Warranty Claim": {
 		"before_validate": "hub_erp.service.claims.fill_coverage",
 		"validate": [
-			"hub_erp.service.claims.fill_part_components",
 			"hub_erp.service.claims.check_parts",
 			"hub_erp.service.visits.check_part_visits",
 			"hub_erp.service.visits.refuse_cancel_with_open_task",
