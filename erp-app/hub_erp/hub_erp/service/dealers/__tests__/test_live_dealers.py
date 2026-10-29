@@ -30,6 +30,22 @@ from hub_erp.service.dealers import settings
 
 # A name no real dealer has: MariaDB names are case-blind, so a plain name could reuse a real Customer.
 DEALER = "ZZ Hub ERP Test Dealer"
+# A site may give the dealer group subgroups, so the test dealer sits in a leaf group under the dealer group.
+LEAF_GROUP = "ZZ Hub ERP Test Dealers"
+
+
+def make_dealer(name=DEALER):
+	"""A Customer in a leaf Customer Group under the dealer group."""
+	if not frappe.db.exists("Customer Group", LEAF_GROUP):
+		frappe.get_doc(
+			{
+				"doctype": "Customer Group",
+				"customer_group_name": LEAF_GROUP,
+				"parent_customer_group": settings.dealer_group(),
+			}
+		).insert()
+	if not frappe.db.exists("Customer", name):
+		frappe.get_doc({"doctype": "Customer", "customer_name": name, "customer_group": LEAF_GROUP}).insert()
 
 
 def facts(serial_no):
@@ -41,10 +57,7 @@ class TestDealerDeliveryLive(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		make_masters()
-		if not frappe.db.exists("Customer", DEALER):
-			frappe.get_doc(
-				{"doctype": "Customer", "customer_name": DEALER, "customer_group": settings.dealer_group()}
-			).insert()
+		make_dealer()
 
 	def setUp(self):
 		frappe.set_user("Administrator")

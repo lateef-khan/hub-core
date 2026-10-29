@@ -110,7 +110,8 @@ def task_fields() -> list[dict]:
 			"label": "Dealer",
 			"fetch_from": "serial_no.dealer",
 			"fetch_if_empty": 1,
-			"description": "The dealer's preferred contractors rank first. Taken from the unit's Sold Through.",
+			"description": "The visit customer's preferred contractors rank first, else this dealer's. Taken from the unit's "
+			"Sold Through.",
 		},
 		{
 			"fieldname": "assignment_status",

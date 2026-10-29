@@ -2606,7 +2606,7 @@ Explorer (`public/js/contractor_explorer.bundle.js`, `public/js/contractor_explo
 filter boxes under the text headings, a sort on Contractor, Visit Fee, Per Hour and Estimate, and rows loaded as the user
 scrolls. The rows are ranked by the steps of an assignment rule (`ranking.rank`, see "Assignment rules"): the rule picked, else
 the rule of the visit Book visit picks for, else every step on and none leaving anyone out: the preferred contractors (of the Customer filter)
-first, by their priority ("dealer's #1"), then those who serve the area, then those with every must-have skill, then those with
+first, by their priority ("#1"), then those who serve the area, then those with every must-have skill, then those with
 more of the nice-to-have skills, then by the estimate (none last), then by name. A contractor the rule's steps leave out comes
 last, with why ("Left Out By the Rule"). The skills counted are the model's,
 the Must Have Skill, and in Book visit the visit's Required Skills; "Has the Skills" marks a contractor with every must-have,

@@ -27,13 +27,11 @@ from frappe.utils import add_days, nowdate
 from hub_erp.service import coverage, registration
 from hub_erp.service.__tests__.test_live_claims import COMPANY, CUSTOMER, as_user, make_masters
 from hub_erp.service.__tests__.test_live_send_items import REP, make_rep
-from hub_erp.service.dealers import settings as dealers
+from hub_erp.service.dealers.__tests__.test_live_dealers import DEALER, make_dealer
 
 MODEL = "SR-TREADMILL"  # 365 days of parts coverage and 90 of labor
 PLAIN = "SR-PLAIN"  # gives no coverage
 OTHER = "Other Customer"
-# A name no real dealer has: MariaDB names are case-blind, so a plain name could reuse a real Customer.
-DEALER = "ZZ Hub ERP Test Dealer"  # a Customer of the dealer group
 
 
 def make_model(code, **values):
@@ -61,10 +59,7 @@ class TestRegistrationLive(IntegrationTestCase):
 		make_model(PLAIN)
 		if not frappe.db.exists("Customer", OTHER):
 			frappe.get_doc({"doctype": "Customer", "customer_name": OTHER}).insert()
-		if not frappe.db.exists("Customer", DEALER):
-			frappe.get_doc(
-				{"doctype": "Customer", "customer_name": DEALER, "customer_group": dealers.dealer_group()}
-			).insert()
+		make_dealer()
 		cls.bought = add_days(nowdate(), -10)
 
 	def register(self, serial_no, item_code=MODEL, customer=CUSTOMER, **values):
