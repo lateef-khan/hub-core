@@ -136,6 +136,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 					get_query: () => ({ query: `${REGISTRATION}.registrable_items` }),
 					change: pick_item,
 				},
+				{ fieldtype: "HTML", fieldname: "unit" },
 				{
 					fieldname: "use",
 					label: __("Use"),
@@ -161,7 +162,6 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 				{ fieldname: "proof_of_purchase", label: __("Proof of purchase"), fieldtype: "Attach" },
 				...extra.map(hub_erp.service.extra_dialog_field),
 				{ fieldtype: "Section Break" },
-				{ fieldtype: "HTML", fieldname: "unit" },
 				{ fieldtype: "HTML", fieldname: "coverage" },
 			],
 			primary_action_label: __("Register"),

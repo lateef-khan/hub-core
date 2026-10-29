@@ -2780,9 +2780,9 @@ form's own handler then shows the coverage). The dialog's button **Register a se
 
 **Register a serial** (`public/js/register_serial.js`, `service/registration.py`). The customer's unit is made in one step: the Serial No
 and a Warranty Coverage from the day it was bought. Customer, Serial No, Item (a registrable Item, see below) and Bought on are asked,
-and Use when the Item's terms name two uses or more (`registration.uses_of`). Under them, the unit area holds what is known of the
+and Use when the Item's terms name two uses or more (`registration.uses_of`). Between Item and Use, the unit area holds what is known of the
 serial as soon as it is typed, before a Use is picked (`show_unit` with `registration.unit_notes`: label and value lines and
-yellow warnings, see "Warranty components"; it asks again when Bought on changes). Under it, the coverage view says what the coverage will be (`registration.preview`: the Item's terms for that use
+yellow warnings, see "Warranty components"; it asks again when Bought on changes). Under the form, the coverage view says what the coverage will be (`registration.preview`: the Item's terms for that use
 counted from that day, component by component, by the same rule as every screen, and the company's start-date hook when the serial
 is typed); it waits for the Use when one is asked. A Serial No field a company added and marked
 Mandatory, or "Allow in Quick Entry" in Customize Form, is in the dialog too (`registration.extra_fields`); `register_serial` takes

@@ -135,6 +135,14 @@ describe("the Register dialog's unit area and coverage view", () => {
 	}
 	const VIEW = { status: "covered", covered: 1, total: 1, rows: [{ component: "Parts", covered_until: "2027-10-01", covered: 1, lifetime: 0 }] };
 
+	it("puts the unit area between Item and Use, and the coverage view below the form", async () => {
+		const { dialog } = open({ extra_fields: [] });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		const order = dialog.config.fields.map((df) => df.fieldname || df.fieldtype);
+		expect(order.slice(order.indexOf("item_code"), order.indexOf("use") + 1)).toEqual(["item_code", "unit", "use"]);
+		expect(order.slice(-2)).toEqual(["Section Break", "coverage"]);
+	});
+
 	it("draws the unit area as soon as the serial is known, and the coverage waits for the Use", async () => {
 		const { dialog, values } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], preview: { view: VIEW } });
 		await vi.waitFor(() => expect(dialog.config).toBeDefined());
