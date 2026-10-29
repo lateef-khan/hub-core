@@ -169,7 +169,7 @@ def contractor_rows(filters: dict, steps: ranking.RankingSteps = ranking.DEFAULT
 
 
 def preferred_rows(dealer: str) -> list[dict]:
-	"""The dealer's Preferred Contractor rows."""
+	"""The Preferred Contractor rows of a Customer: the visit's own customer, or the unit's dealer."""
 	if not dealer:
 		return []
 	return frappe.get_all(
