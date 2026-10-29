@@ -9,6 +9,8 @@ registers a unit the company never delivered, such as one a dealer sold: today t
   customer, and so is one owned by a dealer (a Customer of the dealer group): the dealer moves to the unit's "Sold
   Through" and stays there. A serial that belongs to another customer, is another model, or is still in the company's
   stock (it has a warehouse), is refused.
+  An optional private file (the proof of purchase) is kept as a "Proof of purchase" attachment of the Warranty Coverage, or of
+  the Serial No when the model gives no coverage.
 - `registrable_items` is the Item field's list: the Items a customer can register a unit of (`rule.is_registrable`). A new
   serial's Item must be one; a serial that exists keeps its own Item, whatever it is.
 - `item_of_serial` is the Item of a serial that exists, so the dialog fills the Item by itself.
@@ -36,6 +38,8 @@ from hub_erp.service.start_date import STANDARD, start_date_for
 
 SERIAL_NO = "Serial No"
 WARRANTY_COVERAGE = "Warranty Coverage"
+# The File Document Type `typed_attachments/apply.py` makes for the receipt.
+PROOF_OF_PURCHASE = "Proof of purchase"
 # What the dialog asks for itself (or sets), so it never lists them again as a company's field.
 OWN_FIELDS = ("serial_no", "item_code", "customer", "company")
 
@@ -180,11 +184,17 @@ def _shipped_warning(bought_on: str, shipped_on: date | None) -> str | None:
 
 @frappe.whitelist()
 def register_serial(
-	customer: str, serial_no: str, item_code: str, bought_on: str, extra: str | dict | None = None
+	customer: str,
+	serial_no: str,
+	item_code: str,
+	bought_on: str,
+	extra: str | dict | None = None,
+	proof_of_purchase: str | None = None,
 ) -> dict:
 	"""Makes the Serial No (or takes the ownerless one that exists) for the customer, and the coverage the Item gives from
 	`bought_on`. `extra` holds the values of the company's own fields (`extra_fields`); a name that is not one of them is
-	refused. Returns `serial_no`, `coverage` (the Warranty Coverage's name, None when the model gives none) and `line`."""
+	refused. `proof_of_purchase` is the URL of a private file the person uploaded: it becomes an attachment of the
+	coverage, or of the Serial No when the model gives none. Returns `serial_no`, `coverage` (the Warranty Coverage's name, None when the model gives none) and `line`."""
 	frappe.has_permission(SERIAL_NO, "create", throw=True)
 	frappe.has_permission(WARRANTY_COVERAGE, "create", throw=True)
 	serial_no = (serial_no or "").strip()
@@ -195,6 +205,7 @@ def register_serial(
 	if getdate(bought_on) > getdate(nowdate()):
 		frappe.throw(_("Bought on cannot be a day to come."))
 	values = _own_values(extra)
+	proof = _proof_file(proof_of_purchase)
 	if frappe.db.exists(SERIAL_NO, serial_no):
 		_take_over(serial_no, customer, item_code, values)
 	else:
@@ -210,6 +221,8 @@ def register_serial(
 			source_doctype=SERIAL_NO,
 			source_name=serial_no,
 		)
+	if proof:
+		_attach_proof(proof, (WARRANTY_COVERAGE, made) if made else (SERIAL_NO, serial_no))
 	return {
 		"serial_no": serial_no,
 		"coverage": made,
@@ -234,6 +247,30 @@ def _check_registrable(item_code: str) -> None:
 				"{0} cannot be registered: only an enabled Item, not a template or plan, with a warranty or serials can."
 			).format(item_code)
 		)
+
+
+def _proof_file(file_url: str | None) -> str | None:
+	"""The name of the File record for `file_url`, which must be a private file of the person's own: a receipt holds a
+	name and an address, so a public file is refused."""
+	file_url = (file_url or "").strip()
+	if not file_url:
+		return None
+	name = frappe.db.get_value(
+		"File", {"file_url": file_url, "is_private": 1, "attached_to_doctype": ("is", "not set")}
+	)
+	if not name:
+		frappe.throw(_("The proof of purchase must be a private file that was just uploaded."))
+	frappe.get_doc("File", name).check_permission("write")
+	return name
+
+
+def _attach_proof(file_name: str, document: tuple[str, str]) -> None:
+	doctype, name = document
+	frappe.db.set_value(
+		"File",
+		file_name,
+		{"attached_to_doctype": doctype, "attached_to_name": name, "document_type": PROOF_OF_PURCHASE},
+	)
 
 
 def _make(serial_no: str, customer: str, item_code: str, values: dict) -> None:
