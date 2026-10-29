@@ -104,11 +104,16 @@ def test_a_part_line_starts_covered_as_the_coverage_says_of_its_component(site):
 	site.coverage.resolve.assert_called_once_with("SN-1", "2026-10-21")
 
 
-def test_a_part_line_of_the_default_parts_starts_as_the_claims_parts_covered(site):
+def test_a_part_line_of_the_default_parts_starts_as_the_coverage_says_not_the_claims_parts_covered(site):
 	site.frappe.get_cached_value.return_value = None
 	site.coverage.resolve.return_value = answer(parts_until=date(2027, 1, 1))
-	assert module.part_coverage("SN-1", "P-BELT", "2026-10-21", "0")["covered"] == 0
-	assert module.part_coverage("SN-1", "P-BELT", "2026-10-21", None)["covered"] == 1
+	assert module.part_coverage("SN-1", "P-BELT", "2026-10-21", "0")["covered"] == 1
+
+
+def test_a_part_line_of_a_claim_with_no_unit_starts_as_the_claims_parts_covered(site):
+	site.frappe.get_cached_value.return_value = None
+	assert module.part_coverage(None, "P-BELT", "2026-10-21", "1")["covered"] == 1
+	assert module.part_coverage(None, "P-BELT", "2026-10-21", "0")["covered"] == 0
 
 
 def test_a_new_claim_takes_the_answer_of_the_coverage_on_the_day_of_the_complaint(site):

@@ -9,8 +9,8 @@
   `under_warranty` is. The browser shows the same answer as soon as the unit is typed, and keeps the checks
   read-only until that answer is saved (`warranty_claim.js`).
 - A part line falls under its Item's Warranty Component (`warranty_component`; none: the default Parts). A new line
-  starts Covered as the coverage says of that component on the claim's day, and a line of the default Parts as the
-  claim's Parts Covered says (`part_coverage`, `rule.part_covered`). A person can change it.
+  starts Covered as the coverage says of that component on the claim's day (`part_coverage`, `rule.part_covered`); a
+  claim with no unit has no coverage, so its line starts as its Parts Covered says. A person can change it.
 - The Issue is Resolved when its last open work is over: the last of its claims is Closed or Cancelled
   (`resolve_issue_of`), or the last of its RMAs is Completed or Cancelled (`resolve_issue_of_rma`), so the case does
   not stay open after the work is done. A Draft RMA is not open work.
@@ -65,15 +65,14 @@ def part_coverage(
 	parts_covered: int | str | None = None,
 ) -> dict:
 	"""Whether a part line of `item_code` starts Covered on a claim of the unit `serial_no` on `on_date`
-	(`rule.part_covered`). `parts_covered` is the claim's own Parts Covered, for a part of the default Parts. Returns
-	the part's `warranty_component` and `covered`."""
+	(`rule.part_covered`). `parts_covered` is the claim's own Parts Covered, for a claim with no unit. Returns the
+	part's `warranty_component` and `covered`."""
 	_check_coverage_reader()
 	component = frappe.get_cached_value("Item", item_code, "warranty_component") if item_code else None
-	given = None if parts_covered in (None, "") else bool(int(parts_covered))
 	if not serial_no:
-		return {"warranty_component": component, "covered": int(bool(given))}
+		return {"warranty_component": component, "covered": int(bool(int(parts_covered or 0)))}
 	answer = coverage.resolve(serial_no, on_date)
-	return {"warranty_component": component, "covered": int(rule.part_covered(answer, component, given))}
+	return {"warranty_component": component, "covered": int(rule.part_covered(answer, component))}
 
 
 def _check_coverage_reader() -> None:

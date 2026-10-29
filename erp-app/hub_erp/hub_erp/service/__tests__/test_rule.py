@@ -281,10 +281,22 @@ def test_a_part_is_covered_by_its_component_and_any_other_part_by_parts():
 	assert rule.part_covered(answer, "Console") is False
 
 
-def test_a_part_of_the_default_parts_follows_the_claims_own_parts_covered():
-	answer = rule.answer([BOUGHT], date(2026, 6, 1), DEFAULTS)
-	assert rule.part_covered(answer, None, parts_covered=False) is False
-	assert rule.part_covered(answer, "Motor", parts_covered=False) is True
+# Uses as a company might set them up: one for its business buyers, one for its home buyers, one for neither.
+USE_TYPES = {"Commercial": "Company", "Residential": "Individual"}
+
+
+def test_a_coverage_with_no_use_takes_the_use_for_the_buyers_customer_type():
+	uses = ["Residential", "Commercial", "Rental"]
+	assert rule.use_for(uses, USE_TYPES, "Company") == "Commercial"
+	assert rule.use_for(uses, USE_TYPES, "Individual") == "Residential"
+
+
+def test_with_no_use_for_the_buyers_customer_type_the_coverage_takes_the_first_use():
+	uses = ["Rental", "Commercial"]
+	assert rule.use_for(uses, USE_TYPES, "Partnership") == "Rental"
+	assert rule.use_for(uses, USE_TYPES, None) == "Rental"
+	assert rule.use_for(uses, {}, "Company") == "Rental"
+	assert rule.use_for([], USE_TYPES, "Company") is None
 
 
 def test_a_coverage_with_a_lifetime_component_never_expires():

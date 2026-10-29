@@ -46,7 +46,8 @@ class WarrantyCoverage(Document):
 			)
 
 	def pick_use(self) -> str | None:
-		"""The Use the Item's terms are read for: the one set, which must be one the terms name, else their first."""
+		"""The Use the Item's terms are read for: the one set, which must be one the terms name, else the one for the
+		customer's Customer Type (`rule.use_for`), else their first."""
 		uses = terms.uses_of(self.coverage_item)
 		if self.use and uses and self.use not in uses:
 			frappe.throw(
@@ -55,8 +56,11 @@ class WarrantyCoverage(Document):
 				)
 			)
 		if not self.use and uses:
-			self.use = uses[0]
+			self.use = rule.use_for(uses, terms.use_types(uses), self.customer_type())
 		return self.use
+
+	def customer_type(self) -> str | None:
+		return frappe.db.get_value("Customer", self.customer, "customer_type") if self.customer else None
 
 	def fill_end_dates(self):
 		"""The Parts End Date and Labor End Date are the ends of the default components in the Components table."""

@@ -7,7 +7,8 @@
 // Closed or Cancelled has the button "Book visit", the visit (hub_erp.service.visits.make_task; task.js then books the
 // contractor); ERPNext's own "Maintenance Visit" button stays under Create. A new part row starts Covered when the claim's Parts
 // Covered is set; once its item is picked, it is Covered as the unit's coverage says of the item's Warranty Component on the
-// Issue Date, and an item of the default Parts as the claim's Parts Covered says (`hub_erp.service.claims.part_coverage`).
+// Issue Date (none: the default Parts), or as the claim's Parts Covered says when it has no unit
+// (`hub_erp.service.claims.part_coverage`).
 // A saved claim that is not Cancelled shows what it costs the warranty and what the customer pays under the parts, and
 // has the button "Make Sales Order" and, under Create, "Make Quotation", "Make Sales Invoice" and "Receive removed parts" when
 // each has work to do (hub_erp.service.billing). A removed part in stock has "Scrap removed parts" and "Return removed parts to
