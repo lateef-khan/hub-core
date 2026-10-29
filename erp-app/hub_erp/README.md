@@ -2571,7 +2571,7 @@ Assignment Rule (rank by that rule's steps). Under them is the same Vue grid as 
 Explorer (`public/js/contractor_explorer.bundle.js`, `public/js/contractor_explorer/`, and the shared `public/js/explorer_grid/`):
 filter boxes under the text headings, a sort on Contractor, Visit Fee, Per Hour and Estimate, and rows loaded as the user
 scrolls. The rows are ranked by the steps of an assignment rule (`ranking.rank`, see "Assignment rules"): the rule picked, else
-the rule of the visit Book visit picks for, else every step on and none leaving anyone out: the dealer's preferred contractors
+the rule of the visit Book visit picks for, else every step on and none leaving anyone out: the preferred contractors (of the Customer filter)
 first, by their priority ("dealer's #1"), then those who serve the area, then those with every must-have skill, then those with
 more of the nice-to-have skills, then by the estimate (none last), then by name. A contractor the rule's steps leave out comes
 last, with why ("Left Out By the Rule"). The skills counted are the model's,
@@ -2605,8 +2605,8 @@ priority, Enabled), but its conditions are fields, not code, and it assigns Supp
 | --- | --- |
 | Applies to | `document_type` (Task), `enabled`, `priority`: a visit takes the enabled rule of the highest priority whose conditions it meets; two of the same priority go by name |
 | Conditions (blank: every visit) | `brand` (of the visit's model, or of its template), `item_group` (the model is in it or under it), `territory` (the visit is in it or under it), `needs_dealer` |
-| Ranking, each step on or off, in this order | `use_preferred` (the dealer's preferred contractors first); `use_area`, with `area_required` (leave out those outside the area, but not a dealer's preferred one) and `postal_prefix_length` (only that many characters of the visit's postal code are compared; 0: all); `use_skills`, with `must_have_required` (leave out those who lack a must-have); `use_price` (the lower estimate first), with `max_estimate` (leave out an estimate above it; 0: no limit) |
-| Offer the job by itself | `auto_assign`; `offer_preferred` (to a dealer's preferred contractor), `offer_others` (to the others), `offer_skill` (the others only with this skill); `reply_days` (default 2); `after_limit` (Next contractor, the default, or A person); `max_offers` (default 3) |
+| Ranking, each step on or off, in this order | `use_preferred` (the preferred contractors of the visit's customer, else of its dealer, first; `rules.preferred_party`); `use_area`, with `area_required` (leave out those outside the area, but not a preferred one) and `postal_prefix_length` (only that many characters of the visit's postal code are compared; 0: all); `use_skills`, with `must_have_required` (leave out those who lack a must-have); `use_price` (the lower estimate first), with `max_estimate` (leave out an estimate above it; 0: no limit) |
+| Offer the job by itself | `auto_assign`; `offer_preferred` (to a preferred contractor), `offer_others` (to the others), `offer_skill` (the others only with this skill); `reply_days` (default 2); `after_limit` (Next contractor, the default, or A person); `max_offers` (default 3) |
 
 **Offers** (`offers.py`, `offer_flow.py`). When a visit (a Task of a claim or a schedule row) with no contractor and no
 Contractor Assignment is saved and its rule offers by itself, a background job after the save offers it to the best-ranked
