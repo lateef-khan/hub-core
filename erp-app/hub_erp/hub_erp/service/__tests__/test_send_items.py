@@ -53,22 +53,15 @@ def covered_today():
 		yield coverage
 
 
-def test_the_claim_forms_parts_covered_is_the_quotes(site, covered_today):
-	assert module._parts_covered("SN-1", None, "0") == 0
-	covered_today.resolve.assert_not_called()
+def test_the_claim_forms_parts_covered_is_the_quote_of_a_claim_with_no_serial(site, covered_today):
+	assert module._parts_covered(None, None, "1") == 1
 
 
-def test_a_case_with_an_open_claim_quotes_the_claims_parts_covered_not_todays_coverage(site, covered_today):
-	site.db.get_value.return_value = 0
+def test_a_case_with_no_serial_quotes_its_open_claims_parts_covered(site, covered_today):
+	site.db.get_value.return_value = 1
 	with mock.patch.object(module.claims, "open_claim_of", return_value="SER-WRN-1"):
-		assert module._parts_covered("SN-1", "ISS-1", None) == 0
+		assert module._parts_covered(None, "ISS-1", None) == 1
 	site.db.get_value.assert_called_once_with("Warranty Claim", "SER-WRN-1", "parts_covered")
-
-
-def test_a_case_with_no_open_claim_quotes_what_the_coverage_says_today(site, covered_today):
-	with mock.patch.object(module.claims, "open_claim_of", return_value=None):
-		assert module._parts_covered("SN-1", "ISS-1", None) == 1
-	covered_today.resolve.assert_called_once_with("SN-1")
 
 
 class Claim(SimpleNamespace):
@@ -76,7 +69,9 @@ class Claim(SimpleNamespace):
 		getattr(self, field).append(values)
 
 
-def test_a_motor_part_is_covered_by_the_motor_while_a_belt_follows_parts_covered(site, covered_today):
+def test_a_motor_part_is_covered_by_the_motor_and_a_belt_by_the_default_parts_not_the_claims_check(
+	site, covered_today
+):
 	covered_today.resolve.return_value = CoverageAnswer(
 		parts_covered_until=date(2026, 1, 1),
 		labor_covered_until=None,
@@ -86,7 +81,7 @@ def test_a_motor_part_is_covered_by_the_motor_while_a_belt_follows_parts_covered
 		components=(ComponentAnswer(component="Motor", covered_until=None, covered=True, lifetime=True),),
 	)
 	site.get_cached_value.side_effect = lambda doctype, name, field: {"P-MOTOR": "Motor"}.get(name)
-	claim = Claim(serial_no="SN-1", parts_covered=0, parts=[])
+	claim = Claim(serial_no="SN-1", parts_covered=1, parts=[])
 	module._add_lines(
 		claim, [{"item_code": "P-MOTOR", "qty": 1}, {"item_code": "P-BELT", "qty": 1}], "2026-10-21"
 	)

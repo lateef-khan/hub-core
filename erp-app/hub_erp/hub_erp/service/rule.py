@@ -68,14 +68,21 @@ def is_registrable(item: Mapping[str, Any]) -> bool:
 
 
 def uses_of(term_rows: Iterable[Mapping[str, Any]]) -> list[str]:
-	"""The uses an Item's terms name, in the order of its table. The first is the one a coverage takes when no use is
-	given."""
+	"""The uses an Item's terms name, in the order of its table. A coverage with no use given picks one of them
+	(`use_for`)."""
 	uses = []
 	for row in term_rows:
 		use = row.get("use")
 		if use and use not in uses:
 			uses.append(use)
 	return uses
+
+
+def use_for(uses: list[str], use_types: Mapping[str, str], customer_type: str | None) -> str | None:
+	"""The use a coverage takes when none is given: the first of `uses` whose Warranty Use is for the buyer's
+	`customer_type` (`use_types`, each use's Customer Type), else the first of `uses`."""
+	mine = (use for use in uses if customer_type and use_types.get(use) == customer_type)
+	return next(mine, next(iter(uses), None))
 
 
 def terms_of(
@@ -189,14 +196,13 @@ def answer(rows: Iterable, on_date: date, defaults: DefaultComponents = NO_DEFAU
 	)
 
 
-def part_covered(answer: CoverageAnswer, component: str | None, parts_covered: bool | None = None) -> bool:
+def part_covered(answer: CoverageAnswer, component: str | None) -> bool:
 	"""Whether a part of `component` is covered, by the answer of the unit's coverage. A part of a component the
-	coverage does not name, or of none, falls under the default Parts: `parts_covered` when a claim gives its own
-	Parts Covered, else the answer's."""
+	coverage does not name, or of none, falls under the default Parts."""
 	for row in answer.components:
 		if row.component == component:
 			return row.covered
-	return answer.parts_covered if parts_covered is None else bool(parts_covered)
+	return answer.parts_covered
 
 
 def stamp(rows: Iterable) -> Stamp:

@@ -6,7 +6,8 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "use_name"
+  "use_name",
+  "customer_type"
  ],
  "fields": [
   {
@@ -16,11 +17,19 @@
    "label": "Use",
    "reqd": 1,
    "unique": 1
+  },
+  {
+   "description": "A coverage made with no Use (a delivery, an invoice, a plan) takes the Use for its customer's Customer Type, when the Item's terms name more than one.",
+   "fieldname": "customer_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "For Customer Type",
+   "options": "\nCompany\nIndividual\nPartnership"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-28 12:00:00.000000",
+ "modified": "2026-10-28 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Warranty Use",
