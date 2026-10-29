@@ -12,7 +12,7 @@ hub_erp.service.show_coverage = function (frm, date) {
 	return frappe.xcall("hub_erp.service.claims.coverage_of", { serial_no, on_date: date }).then((answer) => {
 		// A slow answer for a Serial No that has since been changed is dropped.
 		if (frm.doc.serial_no !== serial_no) return;
-		frm.set_intro(answer.line, answer.parts_covered || answer.labor_covered ? "green" : "orange");
+		frm.set_intro(answer.line, answer.covered ? "green" : "orange");
 		return answer;
 	});
 };

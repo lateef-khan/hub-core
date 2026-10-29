@@ -16,10 +16,13 @@
   "status",
   "section_coverage",
   "coverage_item",
+  "use",
   "start_date",
   "column_break_ends",
   "parts_end_date",
   "labor_end_date",
+  "section_components",
+  "components",
   "section_source",
   "source_doctype",
   "column_break_source",
@@ -116,6 +119,13 @@
    "reqd": 1
   },
   {
+   "description": "The use the Item's terms are read for, such as home or business use. Empty: the first use the Item's terms name.",
+   "fieldname": "use",
+   "fieldtype": "Link",
+   "label": "Use",
+   "options": "Warranty Use"
+  },
+  {
    "fieldname": "start_date",
    "fieldtype": "Date",
    "in_list_view": 1,
@@ -127,18 +137,32 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "The last day parts are covered. Worked out from the Item's periods when both end dates are empty.",
+   "description": "The end of the default Parts component. Worked out from the Item's terms when nothing is typed; once the coverage has Components, it is read from them.",
    "fieldname": "parts_end_date",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "Parts End Date"
+   "label": "Parts End Date",
+   "read_only_depends_on": "eval:(doc.components || []).length"
   },
   {
-   "description": "The last day labor is covered.",
+   "description": "The end of the default Labor component.",
    "fieldname": "labor_end_date",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "Labor End Date"
+   "label": "Labor End Date",
+   "read_only_depends_on": "eval:(doc.components || []).length"
+  },
+  {
+   "fieldname": "section_components",
+   "fieldtype": "Section Break",
+   "label": "Components"
+  },
+  {
+   "description": "Until when each component of the unit is covered. Filled from the Item's terms, or from the two end dates above, when empty.",
+   "fieldname": "components",
+   "fieldtype": "Table",
+   "label": "Components",
+   "options": "Warranty Coverage Component"
   },
   {
    "fieldname": "section_source",
@@ -200,7 +224,7 @@
  "index_web_pages_for_search": 0,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-20 13:00:00.000000",
+ "modified": "2026-10-28 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Warranty Coverage",
