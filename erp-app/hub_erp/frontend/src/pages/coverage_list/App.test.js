@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+
+import { fakeHost, mountWith } from "../../shared/test-support.js";
+import App from "./App.vue";
+
+// Desk writes a user's date as MM-DD-YYYY by default.
+const formatDate = (iso) => iso.split("-").slice(1).concat(iso.split("-")[0]).join("-");
+
+// The rows of the design: a covered component, one covered for life, and one that has ended.
+const ROWS = [
+	{ component: "Parts", covered_until: "2036-10-17", covered: 1, lifetime: 0 },
+	{ component: "Motor", covered_until: null, covered: 1, lifetime: 1 },
+	{ component: "Cosmetic / wear", covered_until: "2027-04-20", covered: 0, lifetime: 0 },
+];
+
+const show = (rows) => mountWith(App, fakeHost({}, { formatDate }), { rows });
+const cells = (row) => row.findAll('[role="cell"]').map((cell) => cell.text());
+
+describe("the coverage list", () => {
+	it("is a table of Component, Covered until and Status, a row per component in the server's order", async () => {
+		const wrapper = await show(ROWS);
+
+		expect(wrapper.findAll('[role="columnheader"]').map((cell) => cell.text())).toEqual(["Component", "Covered until", "Status"]);
+		expect(wrapper.findAll('[role="row"]').slice(1).map(cells)).toEqual([
+			["Parts", "10-17-2036", "Covered"],
+			["Motor", "Lifetime", "Lifetime"],
+			["Cosmetic / wear", "04-20-2027", "Ended"],
+		]);
+	});
+
+	it("draws an ended row grey", async () => {
+		const wrapper = await show(ROWS);
+		const rows = wrapper.findAll('[role="row"]').slice(1);
+
+		expect(rows.map((row) => row.findAll('[role="cell"]').every((cell) => cell.classes("text-ink-gray-4")))).toEqual([false, false, true]);
+	});
+
+	it("shows a component name as text, not as markup", async () => {
+		const wrapper = await show([{ component: "<b>Deck</b>", covered_until: null, covered: 1, lifetime: 1 }]);
+
+		expect(wrapper.find('[role="cell"]').text()).toBe("<b>Deck</b>");
+	});
+
+	it("draws nothing for a coverage with no components", async () => {
+		const wrapper = await show([]);
+
+		expect(wrapper.text()).toBe("");
+	});
+});

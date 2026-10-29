@@ -58,8 +58,12 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 			const values = dialog.get_values(true) || {};
 			const line = dialog.fields_dict.coverage.$wrapper;
 			const mine = ++token;
-			if (!values.item_code || !values.bought_on) return line.empty();
-			if (uses.length > 1 && !values.use) return line.empty();
+			const clear = () => {
+				hub_erp.service.drop_coverage_list(dialog);
+				line.empty();
+			};
+			if (!values.item_code || !values.bought_on) return clear();
+			if (uses.length > 1 && !values.use) return clear();
 			frappe
 				.xcall(`${REGISTRATION}.preview`, {
 					item_code: values.item_code,
@@ -70,6 +74,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 				.then((answer) => {
 					if (mine !== token) return;
 					line.html(hub_erp.service.coverage_view_html(answer.view));
+					hub_erp.service.mount_coverage_list(dialog, line.get(0), answer.view);
 				});
 		};
 		// The unit area: who sold the serial and when it shipped, drawn as soon as the serial is typed, and the warning when

@@ -1,6 +1,7 @@
 // License: MIT
-// Builds every page of src/pages/ (a folder with a main.js) into hub_erp/public/frontend/<page>/<page>.js and <page>.css, one
-// classic script and one stylesheet each, which the Desk page of that name loads with `frappe.require`. git ignores the output.
+// Builds every app of src/pages/ (a folder with a main.js) into hub_erp/public/frontend/<page>/<page>.js and <page>.css, one
+// classic script and one stylesheet each, which Desk loads with `frappe.require`: a Desk page of that name, or a form's script
+// for a part of the form (coverage_list). git ignores the output.
 // Frappe's `bench build` runs it through ../package.json "build". `node build.mjs my_visits` builds only the pages named.
 //
 // To add a page: make src/pages/<page>/main.js (see my_visits/main.js), and a Desk page that loads

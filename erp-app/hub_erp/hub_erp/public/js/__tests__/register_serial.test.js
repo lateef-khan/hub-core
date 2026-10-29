@@ -109,7 +109,9 @@ describe("the Register dialog's unit area and coverage view", () => {
 	// A fake of Frappe's Dialog: values by field, and each HTML field's wrapper.
 	function open(answers) {
 		const values = { customer: "Jane Alvarez", bought_on: "2026-10-01" };
-		const wrapper = () => ({ html: vi.fn(), empty: vi.fn() });
+		// `get(0)` is the field's element; the coverage list goes in the place the view left there.
+		const place = { isConnected: true };
+		const wrapper = () => ({ html: vi.fn(), empty: vi.fn(), get: () => ({ querySelector: () => place }) });
 		const dialog = {
 			fields_dict: { unit: { $wrapper: wrapper() }, coverage: { $wrapper: wrapper() } },
 			get_values: () => values,
@@ -128,10 +130,11 @@ describe("the Register dialog's unit area and coverage view", () => {
 		});
 		const xcall = vi.fn((method) => Promise.resolve(answers[method.split(".").pop()]));
 		const { hub_erp } = runDeskScript(["service_coverage.js", "register_serial.js"], {
-			frappe: { ui: { Dialog }, xcall, datetime: { get_today: () => "2026-10-29", str_to_user: (iso) => iso } },
+			frappe: { ui: { Dialog }, xcall, require: vi.fn(() => Promise.resolve()), datetime: { get_today: () => "2026-10-29", str_to_user: (iso) => iso } },
 		});
+		hub_erp.coverage_list = { mount: vi.fn(() => ({ destroy: vi.fn() })) };
 		hub_erp.service.register_serial({ customer: "Jane Alvarez" });
-		return { dialog, values, xcall, service: hub_erp.service };
+		return { dialog, values, xcall, place, service: hub_erp.service, list: hub_erp.coverage_list };
 	}
 	const VIEW = { status: "covered", covered: 1, total: 1, rows: [{ component: "Parts", covered_until: "2027-10-01", covered: 1, lifetime: 0 }] };
 
@@ -144,7 +147,7 @@ describe("the Register dialog's unit area and coverage view", () => {
 	});
 
 	it("draws the unit area as soon as the serial is known, and the coverage waits for the Use", async () => {
-		const { dialog, values } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], preview: { view: VIEW } });
+		const { dialog, values, place, list } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], preview: { view: VIEW } });
 		await vi.waitFor(() => expect(dialog.config).toBeDefined());
 		values.serial_no = "T85-JA-0001";
 		dialog.set_value("serial_no", "T85-JA-0001");
@@ -155,6 +158,7 @@ describe("the Register dialog's unit area and coverage view", () => {
 		dialog.set_value("use", "Home");
 		await vi.waitFor(() => expect(dialog.fields_dict.coverage.$wrapper.html).toHaveBeenCalled());
 		expect(dialog.fields_dict.coverage.$wrapper.html.mock.calls[0][0]).toContain('<span class="indicator green">Covered</span>');
+		await vi.waitFor(() => expect(list.mount).toHaveBeenCalledWith(place, VIEW.rows, expect.anything()));
 	});
 
 	it("draws who sold the serial and when it shipped as soon as the serial is typed, before the Use is picked", async () => {

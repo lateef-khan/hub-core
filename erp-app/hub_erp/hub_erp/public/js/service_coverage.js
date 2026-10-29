@@ -1,7 +1,7 @@
 // License: MIT
 // What the coverage of a unit says, drawn the same way on the Issue, the Warranty Claim and the Warranty Coverage forms
 // (hooks.py `doctype_js`) and in the Register dialog. The server gives the view (`hub_erp.service.coverage.view`), the one
-// rule every screen asks; these draw it with Frappe's own indicator, table and alert styles.
+// rule every screen asks; these draw its status line with Frappe's own indicator, and its components as a frappe-ui list.
 frappe.provide("hub_erp.service");
 
 const COVERAGE_STATUS = {
@@ -16,27 +16,39 @@ hub_erp.service.coverage_status_html = function (view) {
 	return `<div class="hub-coverage-status"><span class="indicator ${status.colour}">${frappe.utils.escape_html(status.text(view))}</span></div>`;
 };
 
-// A row per component, the covered ones first (the server's order). An ended row is grey.
-hub_erp.service.coverage_table_html = function (rows) {
-	if (!rows.length) return "";
-	const body = rows
-		.map((row) => {
-			const until = row.lifetime ? __("Lifetime") : row.covered_until ? frappe.datetime.str_to_user(row.covered_until) : "";
-			return (
-				`<tr${row.covered ? "" : ' class="text-muted"'}>` +
-				`<td>${frappe.utils.escape_html(row.component)}</td><td>${until}</td><td>${row.covered ? __("Covered") : __("Ended")}</td></tr>`
-			);
-		})
-		.join("");
-	const head = [__("Component"), __("Covered until"), __("Status")].map((label) => `<th>${label}</th>`).join("");
-	return `<table class="table table-sm table-bordered hub-coverage-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+// The status line, then the place of the list of components, which `mount_coverage_list` fills; `collapsed` puts the list
+// under "See parts", for a banner that must stay short.
+hub_erp.service.coverage_view_html = function (view, { collapsed = false } = {}) {
+	const list = (view.rows || []).length ? '<div class="hub-coverage-list"></div>' : "";
+	const shown = collapsed && list ? `<details class="hub-coverage-parts"><summary>${__("See parts")}</summary>${list}</details>` : list;
+	return `<div class="hub-coverage">${hub_erp.service.coverage_status_html(view)}${shown}</div>`;
 };
 
-// The status line, then the table; `collapsed` puts the table under "See parts", for a banner that must stay short.
-hub_erp.service.coverage_view_html = function (view, { collapsed = false } = {}) {
-	const table = hub_erp.service.coverage_table_html(view.rows || []);
-	const shown = collapsed && table ? `<details class="hub-coverage-parts"><summary>${__("See parts")}</summary>${table}</details>` : table;
-	return `<div class="hub-coverage">${hub_erp.service.coverage_status_html(view)}${shown}</div>`;
+const COVERAGE_LIST = "/assets/hub_erp/frontend/coverage_list/";
+
+// Draws the rows of `view` as a frappe-ui list (frontend/src/pages/coverage_list/, built into public/frontend/coverage_list/ by
+// `bench build`) in the place `coverage_view_html` left in `container`. `owner`, the form or the dialog, keeps the list it
+// drew last, and that one is taken down first. When the place is gone by the time the app has loaded, a newer view was drawn.
+hub_erp.service.mount_coverage_list = function (owner, container, view) {
+	hub_erp.service.drop_coverage_list(owner);
+	const host = container.querySelector(".hub-coverage-list");
+	if (!host) return Promise.resolve();
+	return frappe.require([`${COVERAGE_LIST}coverage_list.css`, `${COVERAGE_LIST}coverage_list.js`]).then(() => {
+		if (!host.isConnected) return;
+		owner.hub_coverage_list = hub_erp.coverage_list.mount(host, view.rows, { formatDate: (iso) => frappe.datetime.str_to_user(iso) });
+	});
+};
+
+// Takes down the list `owner` drew last, when its place is cleared.
+hub_erp.service.drop_coverage_list = function (owner) {
+	owner.hub_coverage_list?.destroy();
+	owner.hub_coverage_list = null;
+};
+
+// The view in the form's intro, on a plain background: the status line carries the colour.
+hub_erp.service.show_coverage_view = function (frm, view, { collapsed = false } = {}) {
+	frm.set_intro(hub_erp.service.coverage_view_html(view, { collapsed }), "white");
+	return hub_erp.service.mount_coverage_list(frm, frm.wrapper, view);
 };
 
 // Facts about the unit as label and value lines (`facts`: {label, value}), and each warning in its own yellow alert.
@@ -49,16 +61,17 @@ hub_erp.service.unit_facts_html = function ({ facts = [], warnings = [] } = {}) 
 	return lines || alerts ? `<div class="hub-unit-facts">${lines}${alerts}</div>` : "";
 };
 
-// Asks for the coverage of the form's Serial No on `date` and draws it in the form's intro, on a plain background: the
-// status line carries the colour. Returns the answer, or nothing when the form has no Serial No.
+// Asks for the coverage of the form's Serial No on `date` and draws it in the form's intro. Returns the answer, or nothing
+// when the form has no Serial No.
 hub_erp.service.show_coverage = function (frm, date, { collapsed = false } = {}) {
 	frm.set_intro("");
+	hub_erp.service.drop_coverage_list(frm);
 	if (!frm.doc.serial_no) return Promise.resolve();
 	const serial_no = frm.doc.serial_no;
 	return frappe.xcall("hub_erp.service.claims.coverage_of", { serial_no, on_date: date }).then((answer) => {
 		// A slow answer for a Serial No that has since been changed is dropped.
 		if (frm.doc.serial_no !== serial_no) return;
-		frm.set_intro(hub_erp.service.coverage_view_html(answer.view, { collapsed }), "white");
+		hub_erp.service.show_coverage_view(frm, answer.view, { collapsed });
 		return answer;
 	});
 };

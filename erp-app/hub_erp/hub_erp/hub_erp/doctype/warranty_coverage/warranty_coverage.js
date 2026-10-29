@@ -6,11 +6,12 @@
 frappe.ui.form.on("Warranty Coverage", {
 	refresh(frm) {
 		frm.set_intro("");
+		hub_erp.service.drop_coverage_list(frm);
 		if (frm.is_new()) return;
 		const name = frm.doc.name;
 		frappe.xcall("hub_erp.service.coverage.coverage_view", { name }).then((view) => {
 			if (frm.doc.name !== name) return;
-			frm.set_intro(hub_erp.service.coverage_view_html(view), "white");
+			hub_erp.service.show_coverage_view(frm, view);
 		});
 	},
 	before_cancel(frm) {
