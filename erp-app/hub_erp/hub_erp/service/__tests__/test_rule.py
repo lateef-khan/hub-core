@@ -97,3 +97,25 @@ def test_the_copy_of_no_coverage_has_no_date():
 def test_coverage_is_active_until_the_later_end_date_has_passed():
 	assert rule.status_of(date(2026, 1, 1), date(2026, 3, 1), date(2026, 3, 1)) == rule.ACTIVE
 	assert rule.status_of(date(2026, 1, 1), date(2026, 3, 1), date(2026, 3, 2)) == rule.EXPIRED
+
+
+@pytest.mark.parametrize(
+	("item", "expected"),
+	[
+		({"has_serial_no": 1}, True),
+		({"warranty_period": "365"}, True),
+		({"warranty_labor_period": "90"}, True),
+		({"warranty_period": "1 year"}, False),
+		({"warranty_period": "0"}, False),
+		({}, False),
+		({"has_serial_no": 1, "disabled": 1}, False),
+		({"has_serial_no": 1, "has_variants": 1}, False),
+		({"has_serial_no": 1, "is_warranty_plan": 1}, False),
+		({"is_warranty_plan": 1, "plan_parts_period": 730}, False),
+		({"warranty_period": "365", "disabled": 1}, False),
+	],
+)
+def test_an_item_that_gives_a_warranty_or_has_serials_is_registrable_unless_off_or_a_template_or_a_plan(
+	item, expected
+):
+	assert rule.is_registrable(item) is expected

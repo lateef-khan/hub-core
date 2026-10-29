@@ -83,7 +83,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 					fieldtype: "Link",
 					options: "Item",
 					reqd: 1,
-					get_query: () => ({ filters: { has_serial_no: 1, disabled: 0 } }),
+					get_query: () => ({ query: `${REGISTRATION}.registrable_items` }),
 					change: pick_item,
 				},
 				{ fieldtype: "Column Break" },
