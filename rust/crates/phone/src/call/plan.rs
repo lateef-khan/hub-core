@@ -2,7 +2,7 @@ use super::Call;
 use crate::live::AppendKind;
 
 impl Call {
-    /// Gives the voice a plan as a note it alone is meant to see; the newest plan replaces the
+    /// Gives the voice a plan as a thinking note, which it may speak; the newest plan replaces the
     /// others. A plan that comes while a question waits for its answer is sent after the answer.
     pub(crate) fn plan(&self, text: &str) {
         let mut state = self.state();
