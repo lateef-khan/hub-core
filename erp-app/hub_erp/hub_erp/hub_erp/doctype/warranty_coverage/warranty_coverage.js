@@ -1,7 +1,18 @@
 // License: MIT
+// A saved Warranty Coverage shows what it says today at the top of the form, drawn as on the case screens
+// (public/js/service_coverage.js, hooks.py `doctype_js`; `hub_erp.service.coverage.coverage_view`).
 // Cancelling a Warranty Coverage voids it, and a void needs a reason. When the coverage has none yet, Cancel asks
 // for it, saves it on the coverage, and then goes on with the cancel; closing the question stops the cancel.
 frappe.ui.form.on("Warranty Coverage", {
+	refresh(frm) {
+		frm.set_intro("");
+		if (frm.is_new()) return;
+		const name = frm.doc.name;
+		frappe.xcall("hub_erp.service.coverage.coverage_view", { name }).then((view) => {
+			if (frm.doc.name !== name) return;
+			frm.set_intro(hub_erp.service.coverage_view_html(view), "white");
+		});
+	},
 	before_cancel(frm) {
 		if ((frm.doc.void_reason || "").trim()) {
 			return;

@@ -80,21 +80,23 @@ def test_a_motor_part_is_covered_by_the_motor_and_a_belt_by_the_default_parts_no
 		coverages=("WC-7",),
 		components=(ComponentAnswer(component="Motor", covered_until=None, covered=True, lifetime=True),),
 	)
-	site.get_cached_value.side_effect = lambda doctype, name, field: {"P-MOTOR": "Motor"}.get(name)
 	claim = Claim(serial_no="SN-1", parts_covered=1, parts=[])
-	module._add_lines(
-		claim, [{"item_code": "P-MOTOR", "qty": 1}, {"item_code": "P-BELT", "qty": 1}], "2026-10-21"
-	)
+	with mock.patch.object(
+		module.terms, "component_of_item", side_effect={"P-MOTOR": "Motor", "P-BELT": "Parts"}.get
+	):
+		module._add_lines(
+			claim, [{"item_code": "P-MOTOR", "qty": 1}, {"item_code": "P-BELT", "qty": 1}], "2026-10-21"
+		)
 	assert [(row["item_code"], row["warranty_component"], row["covered"]) for row in claim.parts] == [
 		("P-MOTOR", "Motor", 1),
-		("P-BELT", None, 0),
+		("P-BELT", "Parts", 0),
 	]
 	covered_today.resolve.assert_called_once_with("SN-1", "2026-10-21")
 
 
 def test_a_claim_with_no_unit_covers_its_lines_as_its_parts_covered(site, covered_today):
-	site.get_cached_value.return_value = "Motor"
 	claim = Claim(serial_no=None, parts_covered=1, parts=[])
-	module._add_lines(claim, [{"item_code": "P-MOTOR", "qty": 1}], None)
+	with mock.patch.object(module.terms, "component_of_item", return_value="Motor"):
+		module._add_lines(claim, [{"item_code": "P-MOTOR", "qty": 1}], None)
 	assert claim.parts[0]["covered"] == 1
 	covered_today.resolve.assert_not_called()

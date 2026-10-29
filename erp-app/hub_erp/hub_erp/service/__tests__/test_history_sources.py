@@ -109,9 +109,11 @@ def test_a_unit_that_was_never_installed_has_no_installation_event(site):
 
 def test_a_coverage_event_says_when_parts_and_labor_end(site):
 	site.rows["Warranty Coverage"] = [
-		Row(name="WC-1", coverage_item="TREADMILL", start_date=date(2026, 2, 1),
-			parts_end_date=date(2027, 2, 1), labor_end_date=None, status="Active"),
+		Row(name="WC-1", coverage_item="TREADMILL", start_date=date(2026, 2, 1), status="Active"),
 	]  # fmt: skip
+	site.rows["Warranty Coverage Component"] = {
+		"WC-1": [Row(component="Parts", end_date=date(2027, 2, 1), lifetime=0)]
+	}
 	[event] = module.coverage("SN-1")
 	assert (event.when, event.name, event.status) == (date(2026, 2, 1), "WC-1", "Active")
 	assert event.detail == "TREADMILL: parts until 2027-02-01, labor until none"
@@ -119,8 +121,7 @@ def test_a_coverage_event_says_when_parts_and_labor_end(site):
 
 def test_a_coverage_event_says_which_components_it_covers_for_life(site):
 	site.rows["Warranty Coverage"] = [
-		Row(name="WC-2", coverage_item="TREADMILL", start_date=date(2026, 5, 1),
-			parts_end_date=None, labor_end_date=date(2027, 5, 1), status="Active"),
+		Row(name="WC-2", coverage_item="TREADMILL", start_date=date(2026, 5, 1), status="Active"),
 	]  # fmt: skip
 	site.rows["Warranty Coverage Component"] = {
 		"WC-2": [

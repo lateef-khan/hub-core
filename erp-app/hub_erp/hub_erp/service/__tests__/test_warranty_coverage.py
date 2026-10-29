@@ -49,7 +49,7 @@ def controller(module):
 	"""The controller with its date work off, for the tests of what `validate` does around it."""
 	with (
 		mock.patch.object(module.WarrantyCoverage, "fill_components"),
-		mock.patch.object(module.WarrantyCoverage, "fill_end_dates"),
+		mock.patch.object(module.WarrantyCoverage, "clear_lifetime_ends"),
 		mock.patch.object(module.WarrantyCoverage, "check_dates"),
 	):
 		yield module.WarrantyCoverage
@@ -57,9 +57,7 @@ def controller(module):
 
 def coverage(controller, **values):
 	doc = controller()
-	doc.__dict__.update(
-		{"components": [], "use": None, "parts_end_date": None, "labor_end_date": None, **values}
-	)
+	doc.__dict__.update({"components": [], "use": None, **values})
 	return doc
 
 
@@ -93,7 +91,7 @@ def made(module, terms=(), uses=(), use_types=None, customer_type=None, **values
 		mock.patch.object(doc, "customer_type", return_value=customer_type),
 	):
 		doc.fill_components()
-		doc.fill_end_dates()
+		doc.clear_lifetime_ends()
 	doc.terms_of = terms_of
 	return doc
 
@@ -109,7 +107,6 @@ def test_a_new_coverage_takes_each_component_from_the_item_terms(module):
 		("Labor", date(2028, 4, 30), 0),
 		("Frame", None, 1),
 	]
-	assert (doc.parts_end_date, doc.labor_end_date) == (date(2029, 4, 30), date(2028, 4, 30))
 
 
 def test_with_no_use_the_coverage_takes_the_first_use_the_terms_name(module):
@@ -136,18 +133,18 @@ def test_a_use_the_item_terms_do_not_name_is_refused(module):
 		made(module, HOME_TERMS, uses=["Home", "Business"], use="Rental")
 
 
-def test_typed_end_dates_are_the_default_parts_and_labor(module):
-	doc = made(module, parts_end_date="2027-05-01", labor_end_date="2026-07-30")
-	assert ends(doc) == [("Parts", date(2027, 5, 1), 0), ("Labor", date(2026, 7, 30), 0)]
-	doc.terms_of.assert_not_called()
-
-
-def test_a_lifetime_default_parts_has_no_parts_end_date(module):
+def test_a_lifetime_component_has_no_end_date(module):
 	doc = made(
 		module, components=[SimpleNamespace(idx=1, component="Parts", end_date="2030-01-01", lifetime=1)]
 	)
-	assert doc.parts_end_date is None
 	assert doc.components[0].end_date is None
+
+
+def test_a_coverage_whose_item_gives_nothing_is_refused(module):
+	doc = made(module)
+	with pytest.raises(RuntimeError):
+		doc.check_dates()
+	module.frappe.throw.assert_called_once_with("T85 gives no warranty. Add a Component.")
 
 
 def test_a_component_with_no_end_and_no_lifetime_is_refused(module):
@@ -163,6 +160,14 @@ def test_a_component_that_ends_before_the_start_is_refused(module):
 	)
 	with pytest.raises(RuntimeError):
 		doc.check_dates()
+
+
+def test_a_coverage_is_expired_once_its_last_component_has_ended(module):
+	doc = made(module, HOME_TERMS[:2])
+	with mock.patch.object(module, "nowdate", return_value="2029-04-30"):
+		assert doc.status_now() == "Active"
+	with mock.patch.object(module, "nowdate", return_value="2029-05-01"):
+		assert doc.status_now() == "Expired"
 
 
 def test_a_coverage_with_a_lifetime_component_stays_active_after_its_dates(module):
