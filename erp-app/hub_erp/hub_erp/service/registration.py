@@ -8,16 +8,20 @@ registers a unit the company never delivered, such as one a dealer sold: today t
   transaction. A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the
   customer; a serial that belongs to another customer, is another model, or is still in the company's stock (it has a
   warehouse), is refused.
+- `registrable_items` is the Item field's list: the Items a customer can register a unit of (`rule.is_registrable`). A new
+  serial's Item must be one; a serial that exists keeps its own Item, whatever it is.
 - `item_of_serial` is the Item of a serial that exists, so the dialog fills the Item by itself.
 - `preview` is the sentence the dialog shows before saving: what the Item's periods give from the day bought.
 - `extra_fields` lists the Serial No fields a company added and marked Mandatory or "Allow in Quick Entry", which the
   dialog shows too.
 """
 
+from itertools import islice
 from types import SimpleNamespace
 
 import frappe
 from frappe import _
+from frappe.desk.reportview import get_match_cond
 from frappe.model import no_value_fields, table_fields
 from frappe.utils import getdate, nowdate
 
@@ -28,6 +32,22 @@ SERIAL_NO = "Serial No"
 WARRANTY_COVERAGE = "Warranty Coverage"
 # What the dialog asks for itself (or sets), so it never lists them again as a company's field.
 OWN_FIELDS = ("serial_no", "item_code", "customer", "company")
+
+# The Items that can be registrable, by the cheap part of the rule: the exact rule (`rule.is_registrable`) decides
+# after, because the periods are text.
+REGISTRABLE_QUERY = """
+SELECT `tabItem`.name, `tabItem`.item_name, {fields}
+FROM `tabItem`
+WHERE `tabItem`.disabled = 0 AND `tabItem`.has_variants = 0 AND `tabItem`.is_warranty_plan = 0
+	AND (
+		`tabItem`.has_serial_no = 1
+		OR IFNULL(TRIM(`tabItem`.warranty_period), '') != ''
+		OR IFNULL(TRIM(`tabItem`.warranty_labor_period), '') != ''
+	)
+	{conditions}
+	{match_conditions}
+ORDER BY `tabItem`.name
+"""
 
 
 def is_extra_field(field) -> bool:
@@ -55,6 +75,27 @@ def extra_fields() -> list[dict]:
 		for field in frappe.get_meta(SERIAL_NO).fields
 		if is_extra_field(field)
 	]
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def registrable_items(doctype, txt, searchfield, start, page_len, filters=None) -> list[tuple[str, str]]:
+	"""The Item field's choices: `(Item, Item name)` for each Item that can be registered, by its name or Item name.
+	The user's Item permissions (User Permissions and the like) apply."""
+	frappe.has_permission("Item", "read", throw=True)
+	params, conditions = {}, []
+	for index, word in enumerate((txt or "").split()):
+		params[f"word{index}"] = f"%{word}%"
+		conditions.append(
+			f"AND (`tabItem`.name LIKE %(word{index})s OR `tabItem`.item_name LIKE %(word{index})s)"
+		)
+	query = REGISTRABLE_QUERY.format(
+		fields=", ".join(f"`tabItem`.{fieldname}" for fieldname in rule.REGISTRABLE_FIELDS),
+		conditions="\n\t".join(conditions),
+		match_conditions=get_match_cond("Item"),
+	)
+	rows = (item for item in frappe.db.sql(query, params, as_dict=True) if rule.is_registrable(item))
+	return [(item.name, item.item_name) for item in islice(rows, int(start), int(start) + int(page_len))]
 
 
 @frappe.whitelist()
@@ -106,10 +147,13 @@ def register_serial(
 		frappe.throw(_("Name the serial."))
 	if not frappe.db.exists("Customer", customer):
 		frappe.throw(_("Customer {0} does not exist.").format(customer), frappe.DoesNotExistError)
+	if getdate(bought_on) > getdate(nowdate()):
+		frappe.throw(_("Bought on cannot be a day to come."))
 	values = _own_values(extra)
 	if frappe.db.exists(SERIAL_NO, serial_no):
 		_take_over(serial_no, customer, item_code, values)
 	else:
+		_check_registrable(item_code)
 		_make(serial_no, customer, item_code, values)
 	made = None
 	if rule.periods_of(coverage.item_values(item_code)).any:
@@ -135,6 +179,16 @@ def _own_values(extra: str | dict | None) -> dict:
 	if unknown:
 		frappe.throw(_("{0} is not a field of the Register dialog.").format(", ".join(unknown)))
 	return dict(given)
+
+
+def _check_registrable(item_code: str) -> None:
+	item = frappe.get_cached_value("Item", item_code, rule.REGISTRABLE_FIELDS, as_dict=True)
+	if not item or not rule.is_registrable(item):
+		frappe.throw(
+			_("{0} gives no warranty and has no serials, so a unit of it cannot be registered.").format(
+				item_code
+			)
+		)
 
 
 def _make(serial_no: str, customer: str, item_code: str, values: dict) -> None:

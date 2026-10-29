@@ -2705,7 +2705,7 @@ call. The customer can be changed in the dialog; a pick puts the serial, and the
 form's own handler then shows the coverage). The dialog's button **Register a serial** opens the Register dialog.
 
 **Register a serial** (`public/js/register_serial.js`, `service/registration.py`). The customer's unit is made in one step: the Serial No
-and a Warranty Coverage from the day it was bought. Customer, Serial No, Item (an Item that has serials) and Bought on are asked;
+and a Warranty Coverage from the day it was bought. Customer, Serial No, Item (a registrable Item, see below) and Bought on are asked;
 the line under them says what the coverage will be (`registration.preview`: the Item's periods counted from that day, by the same
 rule as every screen, and the company's start-date hook when the serial is typed). A Serial No field a company added and marked
 Mandatory, or "Allow in Quick Entry" in Customize Form, is in the dialog too (`registration.extra_fields`); `register_serial` takes
@@ -2714,6 +2714,11 @@ no value for any other field.
 - When the typed serial exists, the dialog fills the Model by itself (`registration.item_of_serial`). A serial new to ERPNext needs
   the Model picked. When the serial changes to a new one, a Model the dialog filled is cleared; a Model the person picked is kept.
 
+- The Item list is `registration.registrable_items`, and a new serial's Item is checked again on the server with the same rule
+  (`rule.is_registrable`). An Item is registrable when it is enabled, is not a template (`has_variants`) and is not a warranty plan,
+  and it either gives a warranty (the Item's `warranty_period` or `warranty_labor_period` gives days) or has Has Serial No on. A
+  serial that exists keeps its own Item, whatever that Item is. There is no shop filter, flag or setting in the rule.
+- Bought on cannot be a day to come; the server refuses it.
 - A serial that does not exist is made with the customer as owner (`Serial No.customer`), so it is theirs also when the model gives no
   coverage; the Warranty Coverage it gets has the serial itself as its source.
 - A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the customer. A serial of another

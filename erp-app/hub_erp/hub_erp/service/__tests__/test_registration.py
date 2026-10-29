@@ -1,5 +1,6 @@
 # License: MIT
 
+from datetime import date
 from types import SimpleNamespace
 from unittest import mock
 
@@ -79,3 +80,59 @@ def test_a_serial_still_in_stock_is_not_taken_over():
 			module._take_over("SR-STOCK-1", "Jane Alvarez", "SR-TREADMILL", {})
 		frappe.throw.assert_called_once_with("SR-STOCK-1 is still in stock. Check the number.")
 	unit.save.assert_not_called()
+
+
+class Row(dict):
+	"""A database row: read by key or by name, like Frappe's."""
+
+	__getattr__ = dict.__getitem__
+
+
+def test_the_item_list_has_the_registrable_items_a_page_at_a_time():
+	rows = [
+		Row(name="T85", item_name="Treadmill", has_serial_no=1),
+		Row(name="F63", item_name="Treadmill F63", warranty_period="365"),
+		Row(name="PART", item_name="A belt", warranty_period="1 year"),
+		Row(name="E35", item_name="Elliptical", warranty_labor_period="90"),
+	]
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "get_match_cond", return_value=""),
+	):
+		frappe.db.sql.return_value = rows
+		first = module.registrable_items("Item", "", "name", 0, 2)
+		second = module.registrable_items("Item", "", "name", 2, 2)
+	assert first == [("T85", "Treadmill"), ("F63", "Treadmill F63")]
+	assert second == [("E35", "Elliptical")]
+
+
+def test_a_new_serial_of_an_item_that_gives_no_warranty_is_refused():
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		frappe.get_cached_value.return_value = {"warranty_period": "1 year"}
+		frappe.throw.side_effect = RuntimeError
+		with pytest.raises(RuntimeError):
+			module._check_registrable("PART")
+
+
+def test_a_new_serial_of_a_registrable_item_is_accepted():
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.get_cached_value.return_value = {"has_serial_no": 1}
+		module._check_registrable("T85")
+		frappe.throw.assert_not_called()
+
+
+def test_a_serial_bought_on_a_day_to_come_is_refused():
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+		mock.patch.object(module, "nowdate", return_value="2026-10-28"),
+		mock.patch.object(module, "getdate", side_effect=date.fromisoformat),
+	):
+		frappe.throw.side_effect = RuntimeError
+		with pytest.raises(RuntimeError):
+			module.register_serial("Jane Alvarez", "SR-1", "T85", "2026-10-29")
+		frappe.throw.assert_called_once_with("Bought on cannot be a day to come.")
+		frappe.get_doc.assert_not_called()

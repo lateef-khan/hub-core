@@ -22,6 +22,8 @@ ITEM_FIELDS = [
 	"plan_parts_period",
 	"plan_labor_period",
 ]
+# The Item fields `is_registrable` reads.
+REGISTRABLE_FIELDS = [*ITEM_FIELDS, "disabled", "has_variants", "has_serial_no"]
 ACTIVE = "Active"
 EXPIRED = "Expired"
 VOID = "Void"
@@ -41,6 +43,14 @@ def periods_of(item: Mapping[str, Any]) -> Periods:
 	parts_days = _days(parts)
 	labor_days = parts_days if _is_blank(labor) else _days(labor)
 	return Periods(parts_days=parts_days or None, labor_days=labor_days or None)
+
+
+def is_registrable(item: Mapping[str, Any]) -> bool:
+	"""Whether a customer can register a unit of this Item: it gives a warranty (it has coverage periods) or tracks
+	serials (Has Serial No), and it is enabled, not a template and not a warranty plan."""
+	if item.get("disabled") or item.get("has_variants") or item.get("is_warranty_plan"):
+		return False
+	return bool(item.get("has_serial_no")) or periods_of(item).any
 
 
 def end_date(start: date, days: int | None) -> date | None:
