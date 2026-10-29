@@ -25,7 +25,6 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_module_access  the modules each role shows (module_access/); none: users' modules are left alone
 #   hub_erp_first_name_usernames  True: a new user's username is their first name (usernames/)
 #   hub_erp_external_apps  the apps the drawer opens in a frame inside ERPNext (external_apps/)
-#   hub_erp_warranty_start_date  a function that picks the day a unit's coverage starts (service/start_date.py)
 #   hub_erp_order_exclusions  the functions that leave parts out of the ordering job's drafts, called once per run (ordering/exclusions.py)
 #   hub_erp_service_history  the functions that add events to a unit's Service History (service/history.py); hub_erp's own
 #                         are named below

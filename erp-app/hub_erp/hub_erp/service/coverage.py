@@ -29,7 +29,6 @@ from frappe import _
 from frappe.utils import getdate, nowdate
 
 from hub_erp.service import rule, terms
-from hub_erp.service.start_date import MOVE, start_date_for
 from hub_erp.service.types.component_end import ComponentEnd
 from hub_erp.service.types.coverage_answer import CoverageAnswer
 
@@ -230,36 +229,24 @@ def move(
 	"""Takes the coverage of `from_serial` over to `to_serial`, the unit that replaces it. Returns the names of
 	the new coverages. The old ones are voided with `reason`.
 
-	The new coverage keeps the old use and end dates, component by component (a replacement is not a new sale). A
-	company app that wants it to start again answers the start date hook (`start_date.py`) with another day for the
-	kind "move".
+	The new coverage keeps the old use and end dates, component by component (a replacement is not a new sale).
 
 	When `from_serial` has no submitted coverage left because an earlier move with the same `reason` voided it
 	(the replacement's delivery was cancelled, and it is delivered again), the new coverage takes the dates of
 	the coverage that move voided, which stays voided.
 	"""
-	item_code = frappe.db.get_value(SERIAL_NO, to_serial, "item_code")
 	moved = []
 	for old in _rows(from_serial, (1,)) or _moved_before(from_serial, reason):
-		start = start_date_for(
-			serial_no=to_serial,
-			item_code=item_code,
-			kind=MOVE,
-			voucher_doctype=source_doctype,
-			voucher_name=source_name,
-			default=old.start_date,
-		)
-		keeps_dates = start == old.start_date
 		moved.append(
 			register(
 				coverage_item=old.coverage_item,
-				start_date=start,
+				start_date=old.start_date,
 				serial_no=to_serial,
 				customer=old.customer,
 				source_doctype=source_doctype,
 				source_name=source_name,
 				use=old.use,
-				components=old.components if keeps_dates else None,
+				components=old.components,
 			)
 		)
 		if old.docstatus == 1:

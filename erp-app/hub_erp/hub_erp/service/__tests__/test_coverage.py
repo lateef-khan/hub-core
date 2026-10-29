@@ -168,7 +168,6 @@ def test_a_replacement_keeps_the_old_end_dates(site):
 	with (
 		mock.patch.object(module, "register", return_value="WC-9") as register,
 		mock.patch.object(module, "void") as void,
-		mock.patch.object(module, "start_date_for", side_effect=lambda **kw: kw["default"]),
 	):
 		assert module.move("SN-1", "SN-2", "Replaced by RMA-1", "RMA", "RMA-1") == ["WC-9"]
 	register.assert_called_once_with(
@@ -193,7 +192,6 @@ def test_a_replacement_keeps_the_old_use_and_every_component(site):
 	with (
 		mock.patch.object(module, "register", return_value="WC-9") as register,
 		mock.patch.object(module, "void"),
-		mock.patch.object(module, "start_date_for", side_effect=lambda **kw: kw["default"]),
 	):
 		module.move("SN-1", "SN-2", "Replaced")
 	kwargs = register.call_args.kwargs
@@ -202,21 +200,6 @@ def test_a_replacement_keeps_the_old_use_and_every_component(site):
 		("Parts", date(2027, 1, 1), 0),
 		("Frame", None, 1),
 	]
-
-
-def test_a_company_that_starts_the_replacement_again_gets_dates_from_the_item(site):
-	site.rows = [coverage_row("WC-1", labor=date(2026, 4, 1))]
-	with (
-		mock.patch.object(module, "register", return_value="WC-9") as register,
-		mock.patch.object(module, "void"),
-		mock.patch.object(module, "start_date_for", return_value=date(2026, 10, 1)),
-	):
-		module.move("SN-1", "SN-2", "Replaced")
-	kwargs = register.call_args.kwargs
-	assert kwargs["start_date"] == date(2026, 10, 1)
-	assert kwargs["components"] is None
-	assert kwargs["source_doctype"] is None
-	assert kwargs["source_name"] is None
 
 
 def deleted(site):

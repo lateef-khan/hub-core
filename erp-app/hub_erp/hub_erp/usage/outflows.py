@@ -23,7 +23,6 @@ import frappe
 from hub_erp.usage.types.outflow import Outflow
 from hub_erp.usage.types.usage_settings import UsageSettings
 
-SALES_VOUCHER_TYPES = ("Delivery Note", "Sales Invoice", "POS Invoice")
 STOCK_ENTRY = "Stock Entry"
 
 # `%(name)s` parameters only, so one statement serves MariaDB and the tests' stand-in database.

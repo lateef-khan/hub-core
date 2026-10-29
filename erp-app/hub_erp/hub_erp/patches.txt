@@ -1,12 +1,5 @@
-[pre_model_sync]
-hub_erp.patches.merge_service_into_hub_erp
-hub_erp.patches.rename_parts_explorer_settings
-
 [post_model_sync]
-hub_erp.patches.remove_parts_explorer_report
-hub_erp.patches.remove_parts_explorer_page
 hub_erp.service.patches.turn_on_sla_tracking
 hub_erp.service.patches.let_people_accept_their_own_review
-hub_erp.patches.move_catalog_groups_into_a_row
 hub_erp.service.patches.add_customer_360_shortcut
 hub_erp.service.patches.add_plans_to_finish_shortcut

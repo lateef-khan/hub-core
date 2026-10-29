@@ -37,10 +37,6 @@ export function addPick(picks, entry) {
 	return true;
 }
 
-export function removePick(picks, itemCode) {
-	return picks.delete(itemCode);
-}
-
 export function setQty(picks, itemCode, qty) {
 	const pick = picks.get(itemCode);
 	if (pick) pick.qty = qty;
