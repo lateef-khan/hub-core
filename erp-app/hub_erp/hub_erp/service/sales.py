@@ -9,7 +9,9 @@
   makes it, unless a company app answers the start date hook (`start_date.py`).
 - A document to a dealer (a Customer of the dealer group, `dealers/settings.py`) makes no standard coverage: the warranty
   starts when the end customer registers the unit (`registration.py`). It writes the dealer, and the ship day when it
-  moved stock, on each unit instead (`dealers/shipment.py`), where the unit has none yet.
+  moved stock, on each unit instead (`dealers/shipment.py`), where the unit has none yet. A Delivery Note to a dealer
+  does so whatever the setting "Warranty Starts On" is. Cancelling or returning a document that moved stock clears the
+  dealer and ship day of its units that still name its customer.
 - A Sales Invoice line for a plan Item (`is_warranty_plan`) makes a plan coverage of the unit named in the
   line's `covers_serial_no`, or of the one unit on the invoice. With no unit it is a draft for a person to
   finish. One plan line covers one unit: sell two plans as two lines.
@@ -44,6 +46,8 @@ def on_delivery_note_submit(doc, method=None) -> None:
 	"""The `on_submit` hook of Delivery Note."""
 	if doc.is_return:
 		_void_returned_units(doc)
+	elif is_dealer(doc.customer):
+		_record_dealer(doc, _delivered_units(doc))
 	elif warranty_starts_on() == DELIVERY_DATE:
 		_register_standard(doc, _delivered_units(doc))
 	else:
@@ -71,6 +75,8 @@ def on_cancel(doc, method=None) -> None:
 	coverage.void_by_source(
 		doc.doctype, doc.name, _("{0} {1} was cancelled").format(_(doc.doctype), doc.name)
 	)
+	if not doc.is_return and _moved_stock(doc):
+		_clear_dealer(doc, _delivered_units(doc))
 
 
 def _units(rows) -> list[tuple[str, str, str]]:
@@ -176,14 +182,25 @@ def _register_standard(doc, units: list[tuple[str, str, str]], start=None) -> No
 		)
 
 
+def _moved_stock(doc) -> bool:
+	return doc.doctype == DELIVERY_NOTE or bool(doc.get("update_stock"))
+
+
 def _record_dealer(doc, units: list[tuple[str, str, str]]) -> None:
-	moved_stock = doc.doctype == DELIVERY_NOTE or bool(doc.get("update_stock"))
-	shipped_on = getdate(doc.posting_date) if moved_stock else None
+	shipped_on = getdate(doc.posting_date) if _moved_stock(doc) else None
 	for _item_code, serial_no, _line in units:
 		current = frappe.db.get_value(SERIAL_NO, serial_no, ["dealer", "shipped_on"], as_dict=True) or {}
 		fill = shipment.fields_to_fill(current, doc.customer, shipped_on)
 		if fill:
 			frappe.db.set_value(SERIAL_NO, serial_no, fill)
+
+
+def _clear_dealer(doc, units: list[tuple[str, str, str]]) -> None:
+	for _item_code, serial_no, _line in units:
+		current = frappe.db.get_value(SERIAL_NO, serial_no, ["dealer", "shipped_on"], as_dict=True) or {}
+		clear = shipment.fields_to_clear(current, doc.customer)
+		if clear:
+			frappe.db.set_value(SERIAL_NO, serial_no, clear)
 
 
 def _register_plans(doc) -> None:
@@ -219,8 +236,10 @@ def _register_plans(doc) -> None:
 
 def _void_returned_units(doc) -> None:
 	reason = _("Returned on {0} {1}").format(_(doc.doctype), doc.name)
-	for unit in _delivered_units(doc):
+	units = _delivered_units(doc)
+	for unit in units:
 		coverage.void_serial(unit[1], reason)
+	_clear_dealer(doc, units)
 
 
 def _void_refunded_plans(doc) -> None:

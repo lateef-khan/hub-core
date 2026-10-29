@@ -43,3 +43,13 @@ def test_a_day_after_the_ship_day_is_not_before_it():
 
 def test_a_unit_with_no_ship_day_was_never_bought_before_it():
 	assert not module.bought_before_shipped(date(2026, 3, 1), None)
+
+
+def test_a_cancelled_delivery_clears_the_dealer_and_ship_day_of_a_unit_that_names_its_dealer():
+	current = {"dealer": "Fitness Outlet", "shipped_on": SHIPPED}
+	assert module.fields_to_clear(current, "Fitness Outlet") == {"dealer": None, "shipped_on": None}
+
+
+def test_a_cancelled_delivery_keeps_a_unit_that_names_another_dealer():
+	current = {"dealer": "Second Dealer", "shipped_on": SHIPPED}
+	assert module.fields_to_clear(current, "Fitness Outlet") == {}
