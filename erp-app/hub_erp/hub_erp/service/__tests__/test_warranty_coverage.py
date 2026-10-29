@@ -84,11 +84,13 @@ HOME_TERMS = [
 ]
 
 
-def made(module, terms=(), uses=(), **values):
+def made(module, terms=(), uses=(), use_types=None, customer_type=None, **values):
 	doc = coverage(module.WarrantyCoverage, coverage_item="T85", start_date="2026-05-01", **values)
 	with (
 		mock.patch.object(module.terms, "terms_of", return_value=list(terms)) as terms_of,
 		mock.patch.object(module.terms, "uses_of", return_value=list(uses)),
+		mock.patch.object(module.terms, "use_types", return_value=use_types or {}),
+		mock.patch.object(doc, "customer_type", return_value=customer_type),
 	):
 		doc.fill_components()
 		doc.fill_end_dates()
@@ -114,6 +116,19 @@ def test_with_no_use_the_coverage_takes_the_first_use_the_terms_name(module):
 	doc = made(module, HOME_TERMS, uses=["Home", "Business"])
 	assert doc.use == "Home"
 	doc.terms_of.assert_called_once_with("T85", "Home")
+
+
+def test_with_no_use_a_company_buyer_gets_the_use_for_companies(module):
+	doc = made(
+		module,
+		HOME_TERMS,
+		uses=["Home", "Business"],
+		use_types={"Business": "Company", "Home": "Individual"},
+		customer_type="Company",
+		customer="Gym Co",
+	)
+	assert doc.use == "Business"
+	doc.terms_of.assert_called_once_with("T85", "Business")
 
 
 def test_a_use_the_item_terms_do_not_name_is_refused(module):

@@ -9,6 +9,7 @@ warranty. The rule is `rule.terms_of`; these read what it needs.
 
 - `terms_of(item_code, use)`: the Item's terms for a use.
 - `uses_of(item_code)`: the uses its terms name. The Register dialog asks for one when there are two or more.
+- `use_types(uses)`: the Customer Type each use is for, so a coverage made with no use takes the buyer's.
 - `default_components()`: the default Parts and Labor components.
 - `check_terms`: the Item's `validate` hook. A component has one row for each use.
 - `seed_components`: the components a site starts with, "Parts" and "Labor", each the default of its kind.
@@ -25,6 +26,7 @@ ITEM = "Item"
 TERM = "Item Warranty Term"
 TERMS_FIELD = "warranty_terms"
 WARRANTY_COMPONENT = "Warranty Component"
+WARRANTY_USE = "Warranty Use"
 PARTS = "Parts"
 LABOR = "Labor"
 # A site default holding how many batches of starting components were made.
@@ -56,6 +58,18 @@ def terms_of(item_code: str, use: str | None = None) -> list[Term]:
 def uses_of(item_code: str) -> list[str]:
 	"""The uses the Item's terms name, in the order of its table."""
 	return rule.uses_of(term_rows(item_code))
+
+
+def use_types(uses: list[str]) -> dict[str, str]:
+	"""The Customer Type each of the uses is for (its `customer_type`), for the uses that name one."""
+	return dict(
+		frappe.get_all(
+			WARRANTY_USE,
+			filters={"name": ("in", uses), "customer_type": ("is", "set")},
+			fields=["name", "customer_type"],
+			as_list=True,
+		)
+	)
 
 
 def default_components(required: bool = False) -> DefaultComponents:
