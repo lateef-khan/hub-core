@@ -16,9 +16,8 @@ registers a unit the company never delivered, such as one a dealer sold: today t
 - `item_of_serial` is the Item of a serial that exists, so the dialog fills the Item by itself.
 - `uses_of` is the uses the Item's warranty terms name (`terms.py`). With two or more, the dialog asks "Use", and
   `register_serial` needs one of them.
-- `preview` is the sentence the dialog shows before saving: what the Item's terms give each component, for the use, from
-  the day bought. For a serial that exists it also says who sold it and when it shipped, and warns when the day bought is
-  before it shipped (a warning only: a caller's dates are rough).
+- `preview` is the coverage view the dialog shows before saving: what the Item's terms give each component, for the use, from
+  the day bought.
 - `extra_fields` lists the Serial No fields a company added and marked Mandatory or "Allow in Quick Entry", which the
   dialog shows too.
 """
@@ -154,33 +153,21 @@ def uses_of(item_code: str) -> list[str]:
 @frappe.whitelist()
 def preview(item_code: str, bought_on: str, serial_no: str | None = None, use: str | None = None) -> dict:
 	"""What the coverage of a unit of `item_code` bought on `bought_on`, for `use`, will say today:
-	`parts_covered_until`, `labor_covered_until` (ISO dates, or None), `covered` (whether it covers any component today)
-	and `line`, the sentence the forms show. A model that gives no coverage says "not covered". For a serial the person
-	may take over: `sold_through` (the dealer, or None), `shipped_on` (an ISO date, or None) and `warning`, which says so
-	when `bought_on` is before `shipped_on`."""
+	`parts_covered_until`, `labor_covered_until` (ISO dates, or None), `covered` (whether it covers any component today),
+	`line`, the coverage in one sentence, and `view`, what the dialog draws (`coverage.view`). A model that gives no
+	coverage says "not covered"."""
 	frappe.has_permission(SERIAL_NO, "create", throw=True)
 	start = _start_date(serial_no, item_code, bought_on)
 	defaults = terms.default_components()
 	ends = rule.ends_of(start, terms.terms_of(item_code, use or None))
-	parts_end_date, labor_end_date = rule.default_ends(ends, defaults)
-	row = SimpleNamespace(
-		name="",
-		start_date=start,
-		parts_end_date=parts_end_date,
-		labor_end_date=labor_end_date,
-		customer=None,
-		components=ends,
-	)
+	row = SimpleNamespace(name="", start_date=start, customer=None, components=ends)
 	answer = rule.answer([row], getdate(nowdate()), defaults)
-	sold_through, shipped_on = _sold_through(serial_no)
 	return {
 		"parts_covered_until": _iso(answer.parts_covered_until),
 		"labor_covered_until": _iso(answer.labor_covered_until),
 		"covered": answer.any_covered,
 		"line": claims.coverage_line(answer),
-		"sold_through": sold_through,
-		"shipped_on": _iso(shipped_on),
-		"warning": _shipped_warning(bought_on, shipped_on),
+		"view": coverage.view(answer),
 	}
 
 

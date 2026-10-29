@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
 const load = () => runDeskScript("register_serial.js").hub_erp.service;
@@ -105,35 +105,76 @@ describe("the Item after the serial changed", () => {
 	});
 });
 
-describe("the pills under the form", () => {
-	// Desk's own `__` puts the values in the {0} places.
-	const fill = (text, values = []) => text.replace(/\{(\d)\}/g, (_, index) => values[index]);
-	const pills = (answer) => runDeskScript("register_serial.js", { globals: { __: fill } }).hub_erp.service.preview_pills(answer);
-	const answer = { line: "Parts covered until 05-01-2027.", covered: true };
+describe("the Register dialog's unit area and coverage view", () => {
+	// A fake of Frappe's Dialog: values by field, and each HTML field's wrapper.
+	function open(answers) {
+		const values = { customer: "Jane Alvarez", bought_on: "2026-10-01" };
+		const wrapper = () => ({ html: vi.fn(), empty: vi.fn() });
+		const dialog = {
+			fields_dict: { unit: { $wrapper: wrapper() }, coverage: { $wrapper: wrapper() } },
+			get_values: () => values,
+			get_value: (name) => values[name],
+			set_value(name, value) {
+				values[name] = value;
+				const field = dialog.config.fields.find((df) => df.fieldname === name);
+				return field.change ? field.change() : undefined;
+			},
+			set_df_property: vi.fn(),
+			show: vi.fn(),
+		};
+		const Dialog = vi.fn(function (config) {
+			dialog.config = config;
+			return dialog;
+		});
+		const xcall = vi.fn((method) => Promise.resolve(answers[method.split(".").pop()]));
+		const { hub_erp } = runDeskScript(["service_coverage.js", "register_serial.js"], {
+			frappe: { ui: { Dialog }, xcall, datetime: { get_today: () => "2026-10-29", str_to_user: (iso) => iso } },
+		});
+		hub_erp.service.register_serial({ customer: "Jane Alvarez" });
+		return { dialog, values, xcall, service: hub_erp.service };
+	}
+	const VIEW = { status: "covered", covered: 1, total: 1, rows: [{ component: "Parts", covered_until: "2027-10-01", covered: 1, lifetime: 0 }] };
 
-	it("is the coverage alone for a serial that is new", () => {
-		expect(pills({ ...answer, sold_through: null, shipped_on: null, warning: null })).toEqual([
-			{ text: "Parts covered until 05-01-2027.", indicator: "green" },
-		]);
+	it("draws the unit area as soon as the serial is known, and the coverage waits for the Use", async () => {
+		const { dialog, values } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], preview: { view: VIEW } });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		values.serial_no = "T85-JA-0001";
+		dialog.set_value("serial_no", "T85-JA-0001");
+		await vi.waitFor(() => expect(dialog.set_df_property).toHaveBeenCalledWith("use", "hidden", 0));
+		expect(dialog.fields_dict.unit.$wrapper.html).toHaveBeenCalled();
+		expect(dialog.fields_dict.coverage.$wrapper.empty).toHaveBeenCalled();
+
+		dialog.set_value("use", "Home");
+		await vi.waitFor(() => expect(dialog.fields_dict.coverage.$wrapper.html).toHaveBeenCalled());
+		expect(dialog.fields_dict.coverage.$wrapper.html.mock.calls[0][0]).toContain('<span class="indicator green">Covered</span>');
 	});
 
-	it("says a model with no coverage in gray", () => {
-		expect(pills({ line: "Not covered.", covered: false })).toEqual([
-			{ text: "Not covered.", indicator: "gray" },
-		]);
+	it("drops a late coverage answer for an Item the dialog has moved away from", async () => {
+		const { dialog, xcall } = open({ extra_fields: [] });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		let answer_for_a;
+		xcall.mockImplementation((method, args) => {
+			const name = method.split(".").pop();
+			if (name === "uses_of") return Promise.resolve(args.item_code === "A" ? ["Home"] : ["Home", "Business"]);
+			if (name === "preview") return new Promise((resolve) => (answer_for_a = resolve));
+			return Promise.resolve();
+		});
+		dialog.set_value("item_code", "A");
+		await vi.waitFor(() => expect(answer_for_a).toBeDefined());
+
+		dialog.set_value("item_code", "B");
+		await vi.waitFor(() => expect(dialog.set_df_property).toHaveBeenCalledWith("use", "hidden", 0));
+		answer_for_a({ view: VIEW });
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(dialog.fields_dict.coverage.$wrapper.html).not.toHaveBeenCalled();
 	});
 
-	it("adds who sold the serial and when it shipped, the day in the user's format", () => {
-		expect(pills({ ...answer, sold_through: "Fitness Outlet", shipped_on: "2026-03-02", warning: null })).toEqual([
-			{ text: "Parts covered until 05-01-2027.", indicator: "green" },
-			{ text: "Sold through Fitness Outlet", indicator: "blue" },
-			{ text: "Shipped on 03-02-2026", indicator: "gray" },
-		]);
-	});
-
-	it("ends with the warning when the day bought is before the ship day", () => {
-		const warning = "Bought on is before the day this unit shipped, 03-02-2026. Check the date.";
-		const last = pills({ ...answer, sold_through: null, shipped_on: "2026-03-02", warning }).at(-1);
-		expect(last).toEqual({ text: warning, indicator: "orange" });
+	it("draws the facts and warnings it is given in the unit area", async () => {
+		const { dialog, service } = open({ extra_fields: [] });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		service.show_unit(dialog, { facts: [{ label: "Sold through", value: "Example Dealer" }], warnings: [] });
+		expect(dialog.fields_dict.unit.$wrapper.html).toHaveBeenCalledWith(
+			'<div class="hub-unit-facts"><div class="hub-unit-fact"><span class="text-muted">Sold through</span> Example Dealer</div></div>'
+		);
 	});
 });

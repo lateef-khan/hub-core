@@ -3,13 +3,13 @@
 No keeps as a copy.
 
 Plain functions with no Frappe in them, so the coverage code (`coverage.py`) and the tests use the same rule.
-A coverage row is any object with `name`, `start_date`, `parts_end_date`, `labor_end_date` and `customer`, and
-optionally `components`: its Components rows, each with `component`, `end_date` and `lifetime`.
+A coverage row is any object with `name`, `start_date`, `customer` and `components`: its Components rows, each with
+`component`, `end_date` and `lifetime`.
 
 A warranty has components (parts, labor, a frame, a motor...). An Item's terms (its Warranty Terms table, each row a
 component, a use or none, and days or lifetime) give each component its end. An Item with no terms gives the default
-Parts and Labor components its two old periods. A coverage's Parts End Date and Labor End Date are the ends of those two
-default components, so every reader of the two dates keeps working.
+Parts and Labor components its two old periods. What a coverage says of parts and of labor is what its rows of the
+default Parts and Labor components say.
 """
 
 from collections.abc import Iterable, Mapping
@@ -19,6 +19,7 @@ from typing import Any
 from hub_erp.service.types.component_answer import ComponentAnswer
 from hub_erp.service.types.component_end import ComponentEnd
 from hub_erp.service.types.coverage_answer import CoverageAnswer
+from hub_erp.service.types.coverage_view import CoverageView
 from hub_erp.service.types.default_components import DefaultComponents
 from hub_erp.service.types.periods import Periods
 from hub_erp.service.types.stamp import Stamp
@@ -40,6 +41,10 @@ NO_DEFAULTS = DefaultComponents(parts=None, labor=None)
 ACTIVE = "Active"
 EXPIRED = "Expired"
 VOID = "Void"
+# The status of a coverage view (`view_of`).
+COVERED = "covered"
+PARTLY = "partly"
+NOT_COVERED = "none"
 
 
 def periods_of(item: Mapping[str, Any]) -> Periods:
@@ -134,18 +139,6 @@ def ends_of(start: date, terms: Iterable[Term]) -> list[ComponentEnd]:
 	]
 
 
-def default_ends(ends: Iterable, defaults: DefaultComponents) -> tuple[date | None, date | None]:
-	"""The Parts End Date and Labor End Date of a coverage with these Components rows: the end dates of the default Parts
-	and Labor components. None: the coverage does not name that component, or covers it for life."""
-	by_name = {row.component: row for row in ends}
-
-	def end(name: str | None) -> date | None:
-		row = by_name.get(name)
-		return None if row is None or row.lifetime else row.end_date
-
-	return end(defaults.parts), end(defaults.labor)
-
-
 def end_date(start: date, days: int | None) -> date | None:
 	"""The last day of `days` days of coverage from `start`. None when there are no days."""
 	return start + timedelta(days=days) if days else None
@@ -156,15 +149,13 @@ def latest(dates: Iterable[date | None]) -> date | None:
 	return max((d for d in dates if d), default=None)
 
 
-def status_of(
-	parts_end_date: date | None, labor_end_date: date | None, today: date, components: Iterable = ()
-) -> str:
-	"""Active until the latest end date of the coverage has passed, then Expired. A component covered for life keeps it
-	Active."""
+def status_of(today: date, components: Iterable) -> str:
+	"""Active until the latest end date of the coverage's components has passed, then Expired. A component covered
+	for life keeps it Active."""
 	components = list(components)
 	if any(row.lifetime for row in components):
 		return ACTIVE
-	end = latest((parts_end_date, labor_end_date, *(row.end_date for row in components)))
+	end = latest(row.end_date for row in components)
 	return EXPIRED if end and end < today else ACTIVE
 
 
@@ -175,11 +166,20 @@ def answer(rows: Iterable, on_date: date, defaults: DefaultComponents = NO_DEFAU
 	life when one coverage covers it for life. `defaults` names the components the parts and labor answers are about.
 	"""
 	started = [row for row in rows if row.start_date <= on_date]
-	parts_until = latest(row.parts_end_date for row in started)
-	labor_until = latest(row.labor_end_date for row in started)
 	merged = _merge(started)
-	parts_lifetime = merged.get(defaults.parts, (None, False))[1]
-	labor_lifetime = merged.get(defaults.labor, (None, False))[1]
+	parts_until, parts_lifetime = merged.get(defaults.parts, (None, False))
+	labor_until, labor_lifetime = merged.get(defaults.labor, (None, False))
+	named = tuple(
+		ComponentAnswer(
+			component=name,
+			covered_until=None if lifetime else until,
+			covered=lifetime or (until is not None and on_date <= until),
+			lifetime=lifetime,
+		)
+		for name, (until, lifetime) in sorted(
+			merged.items(), key=lambda item: (item[0] != defaults.parts, item[0] != defaults.labor)
+		)
+	)
 	return CoverageAnswer(
 		parts_covered_until=parts_until,
 		labor_covered_until=labor_until,
@@ -188,38 +188,46 @@ def answer(rows: Iterable, on_date: date, defaults: DefaultComponents = NO_DEFAU
 		coverages=tuple(row.name for row in started if _covers(row, on_date)),
 		parts_lifetime=parts_lifetime,
 		labor_lifetime=labor_lifetime,
-		components=tuple(
-			ComponentAnswer(
-				component=name,
-				covered_until=None if lifetime else until,
-				covered=lifetime or (until is not None and on_date <= until),
-				lifetime=lifetime,
-			)
-			for name, (until, lifetime) in merged.items()
-			if name not in (defaults.parts, defaults.labor)
-		),
+		components=tuple(row for row in named if row.component not in (defaults.parts, defaults.labor)),
+		named=named,
 	)
 
 
-def part_covered(answer: CoverageAnswer, component: str | None) -> bool:
-	"""Whether a part of `component` is covered, by the answer of the unit's coverage. A part of a component the
-	coverage does not name, or of none, falls under the default Parts."""
-	for row in answer.components:
-		if row.component == component:
-			return row.covered
-	return answer.parts_covered
+def view_of(answer: CoverageAnswer) -> CoverageView:
+	"""What the coverage screens show of an answer: covered when every component it names is, partly when some are,
+	else not covered; and its components, the covered ones first."""
+	rows = answer.named
+	covered = sum(row.covered for row in rows)
+	if rows and covered == len(rows):
+		status = COVERED
+	elif covered:
+		status = PARTLY
+	else:
+		status = NOT_COVERED
+	return CoverageView(
+		status=status,
+		covered=covered,
+		total=len(rows),
+		rows=tuple(sorted(rows, key=lambda row: not row.covered)),
+	)
 
 
-def stamp(rows: Iterable) -> Stamp:
-	"""The Serial No's copy of its submitted coverage: the latest end date of all of them, and the customer of
-	the one that started last. `rows` are in the order they were made, so a tie goes to the newest."""
+def stamp(rows: Iterable, defaults: DefaultComponents) -> Stamp:
+	"""The Serial No's copy of its submitted coverage: the latest end date of their default Parts and Labor components,
+	and the customer of the one that started last. `rows` are in the order they were made, so a tie goes to the
+	newest."""
 	rows = list(rows)
 	newest = sorted(
 		(row for row in rows if row.customer),
 		key=lambda row: row.start_date,
 	)
 	return Stamp(
-		warranty_expiry_date=latest(end for row in rows for end in (row.parts_end_date, row.labor_end_date)),
+		warranty_expiry_date=latest(
+			part.end_date
+			for row in rows
+			for part in _components(row)
+			if part.component in (defaults.parts, defaults.labor)
+		),
 		customer=newest[-1].customer if newest else None,
 	)
 
@@ -239,9 +247,8 @@ def _merge(rows: Iterable) -> dict[str, tuple[date | None, bool]]:
 
 
 def _covers(row, on_date: date) -> bool:
-	ends = (row.parts_end_date, row.labor_end_date, *(part.end_date for part in _components(row)))
-	return any(part.lifetime for part in _components(row)) or any(
-		end is not None and on_date <= end for end in ends
+	return any(
+		part.lifetime or (part.end_date is not None and on_date <= part.end_date) for part in _components(row)
 	)
 
 

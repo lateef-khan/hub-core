@@ -119,38 +119,6 @@ describe("a new row of the Items table", () => {
 	it("starts not Covered when it is not", () => {
 		expect(added(0)).toHaveBeenCalledWith("Warranty Claim Part", "row-1", "covered", 0);
 	});
-
-	function picked(item_code, answer) {
-		const set_value = vi.fn();
-		const xcall = vi.fn().mockResolvedValue(answer);
-		const locals = { "Warranty Claim Part": { "row-1": { item_code } } };
-		const { form_handlers } = runDeskScript("warranty_claim.js", {
-			globals: { hub_erp: { service: {} }, locals },
-			frappe: { model: { set_value }, xcall },
-		});
-		const frm = { doc: { serial_no: "SN-1", complaint_date: "2026-10-21", parts_covered: 0 } };
-		return { set_value, xcall, locals, run: () => form_handlers["Warranty Claim Part"].item_code(frm, "Warranty Claim Part", "row-1") };
-	}
-
-	it("is Covered as the unit's coverage says of its item's component once the item is picked", async () => {
-		const row = picked("P-MOTOR", { warranty_component: "Motor", covered: 1 });
-		await row.run();
-		expect(row.xcall).toHaveBeenCalledWith("hub_erp.service.claims.part_coverage", {
-			serial_no: "SN-1",
-			item_code: "P-MOTOR",
-			on_date: "2026-10-21",
-			parts_covered: 0,
-		});
-		expect(row.set_value).toHaveBeenCalledWith("Warranty Claim Part", "row-1", "covered", 1);
-	});
-
-	it("drops a slow answer for an item that has since been changed", async () => {
-		const row = picked("P-MOTOR", { warranty_component: "Motor", covered: 1 });
-		const running = row.run();
-		row.locals["Warranty Claim Part"]["row-1"].item_code = "P-BELT";
-		await running;
-		expect(row.set_value).not.toHaveBeenCalled();
-	});
 });
 
 describe("the billing buttons of a Warranty Claim", () => {

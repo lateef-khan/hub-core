@@ -18,9 +18,6 @@
   "coverage_item",
   "use",
   "start_date",
-  "column_break_ends",
-  "parts_end_date",
-  "labor_end_date",
   "section_components",
   "components",
   "section_source",
@@ -94,7 +91,7 @@
    "read_only": 1
   },
   {
-   "description": "Active until the later end date has passed, then Expired. Cancelling a coverage voids it.",
+   "description": "Active until the last component has ended, then Expired. A component covered for life keeps it Active. Cancelling a coverage voids it.",
    "fieldname": "status",
    "fieldtype": "Select",
    "in_list_view": 1,
@@ -133,32 +130,12 @@
    "reqd": 1
   },
   {
-   "fieldname": "column_break_ends",
-   "fieldtype": "Column Break"
-  },
-  {
-   "description": "The end of the default Parts component. Worked out from the Item's terms when nothing is typed; once the coverage has Components, it is read from them.",
-   "fieldname": "parts_end_date",
-   "fieldtype": "Date",
-   "in_list_view": 1,
-   "label": "Parts End Date",
-   "read_only_depends_on": "eval:(doc.components || []).length"
-  },
-  {
-   "description": "The end of the default Labor component.",
-   "fieldname": "labor_end_date",
-   "fieldtype": "Date",
-   "in_list_view": 1,
-   "label": "Labor End Date",
-   "read_only_depends_on": "eval:(doc.components || []).length"
-  },
-  {
    "fieldname": "section_components",
    "fieldtype": "Section Break",
    "label": "Components"
   },
   {
-   "description": "Until when each component of the unit is covered. Filled from the Item's terms, or from the two end dates above, when empty.",
+   "description": "Until when each component of the unit is covered, the default Parts and Labor among them. Filled from the Item's terms for the Use when empty.",
    "fieldname": "components",
    "fieldtype": "Table",
    "label": "Components",
@@ -224,7 +201,7 @@
  "index_web_pages_for_search": 0,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-28 12:00:00.000000",
+ "modified": "2026-10-29 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Warranty Coverage",

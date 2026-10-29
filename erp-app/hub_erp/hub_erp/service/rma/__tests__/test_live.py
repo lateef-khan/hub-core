@@ -206,19 +206,21 @@ def status(rma):
 
 
 def coverage_of(serial_no, docstatus=1):
-	return frappe.get_all(
+	"""The unit's coverages, each with `ends`: its Components rows as (component, end date, lifetime)."""
+	rows = frappe.get_all(
 		"Warranty Coverage",
 		filters={"serial_no": serial_no, "docstatus": docstatus},
-		fields=[
-			"name",
-			"status",
-			"parts_end_date",
-			"labor_end_date",
-			"start_date",
-			"source_doctype",
-			"source_name",
-		],
+		fields=["name", "status", "start_date", "source_doctype", "source_name"],
 	)
+	for row in rows:
+		row.ends = frappe.get_all(
+			"Warranty Coverage Component",
+			filters={"parenttype": "Warranty Coverage", "parent": row.name},
+			fields=["component", "end_date", "lifetime"],
+			order_by="idx asc",
+			as_list=True,
+		)
+	return rows
 
 
 def serial(serial_no):
@@ -332,10 +334,8 @@ class TestRMALive(IntegrationTestCase):
 		assert status(rma) == "Completed"
 		assert coverage_of(units[0]) == []
 		moved = coverage_of(new_unit)
-		assert [(c.parts_end_date, c.labor_end_date, c.start_date) for c in moved] == [
-			(before.parts_end_date, before.labor_end_date, before.start_date)
-		]
-		assert serial(new_unit).warranty_expiry_date == before.parts_end_date
+		assert [(c.ends, c.start_date) for c in moved] == [(before.ends, before.start_date)]
+		assert serial(new_unit).warranty_expiry_date == max(end for _part, end, _life in before.ends if end)
 
 	def test_a_sales_invoice_that_updates_stock_cannot_deliver_a_replacement(self):
 		units, _delivery = sell("RMA-P5", posting_date=SOLD_ON)
@@ -376,7 +376,7 @@ class TestRMALive(IntegrationTestCase):
 		assert (first.returned_on, first.replacement_serial_no) == (None, None)
 		assert (second.replacement_serial_no, second.delivery_note) == (new_unit, note.name)
 		assert len(coverage_of(units[0])) == 1
-		assert [c.parts_end_date for c in coverage_of(new_unit)] == [before.parts_end_date]
+		assert [c.ends for c in coverage_of(new_unit)] == [before.ends]
 
 		note.cancel()
 		second = line(rma, 1)
@@ -403,9 +403,7 @@ class TestRMALive(IntegrationTestCase):
 		again.items[0].update({"use_serial_batch_fields": 1, "serial_no": second})
 		again.insert().submit()
 		assert line(rma).replacement_serial_no == second
-		assert [(c.parts_end_date, c.labor_end_date, c.start_date) for c in coverage_of(second)] == [
-			(before.parts_end_date, before.labor_end_date, before.start_date)
-		]
+		assert [(c.ends, c.start_date) for c in coverage_of(second)] == [(before.ends, before.start_date)]
 		assert coverage_of(units[0]) == []
 		assert frappe.db.get_value("Warranty Coverage", before.name, "docstatus") == 2
 
@@ -431,9 +429,7 @@ class TestRMALive(IntegrationTestCase):
 		note.insert().submit()
 
 		make_invoice(note.name).insert().submit()
-		assert [(c.parts_end_date, c.start_date) for c in coverage_of(new_unit)] == [
-			(before.parts_end_date, before.start_date)
-		]
+		assert [(c.ends, c.start_date) for c in coverage_of(new_unit)] == [(before.ends, before.start_date)]
 
 	def test_a_repair_line_that_becomes_a_refund_after_it_arrived_can_still_be_received(self):
 		units, _delivery = sell("RMA-X2")

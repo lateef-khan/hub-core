@@ -1,11 +1,11 @@
 // License: MIT
 // The Register dialog (hooks.py `doctype_js`): a customer's serial and its coverage in one step, for a unit the company
-// never delivered. The Serial No and the Warranty Coverage are made by `hub_erp.service.registration.register_serial`; the
-// line under the form says what the coverage will be, from the Item's warranty terms and the day bought. When the Item's terms
-// name two uses or more (such as home and business use), the dialog asks "Use" (`registration.uses_of`). A company's own
-// Serial No field that is Mandatory or "Allow in Quick Entry" is in the dialog too (`registration.extra_fields`). For a serial
-// that exists the line also says which dealer sold it and when it shipped, and warns when "Bought on" is before it shipped. An
-// optional private "Proof of purchase" file is attached to the Warranty Coverage it made.
+// never delivered. The Serial No and the Warranty Coverage are made by `hub_erp.service.registration.register_serial`. Under
+// the form, the unit area holds what is known of the serial as soon as it is typed (`show_unit`); under it, the coverage view
+// (service_coverage.js) says what the coverage will be, from the Item's warranty terms and the day bought. When the Item's
+// terms name two uses or more (such as home and business use), the dialog asks "Use" (`registration.uses_of`), and the
+// coverage view waits for it. A company's own Serial No field that is Mandatory or "Allow in Quick Entry" is in the dialog too
+// (`registration.extra_fields`).
 frappe.provide("hub_erp.service");
 
 const REGISTRATION = "hub_erp.service.registration";
@@ -21,6 +21,12 @@ hub_erp.service.register_args = function (values, extra) {
 		...(values.use ? { use: values.use } : {}),
 		extra: Object.fromEntries(extra.map((field) => [field.fieldname, values[field.fieldname]])),
 	};
+};
+
+// Draws the unit area of the dialog: `notes` are the facts and warnings of the serial (`unit_facts_html`). They do not
+// depend on the Use, so they show before it is picked.
+hub_erp.service.show_unit = function (dialog, notes) {
+	dialog.fields_dict.unit.$wrapper.html(hub_erp.service.unit_facts_html(notes));
 };
 
 // The Use field for an Item whose terms name `uses`: asked only when there are two or more, and keeping `current` only when
@@ -43,16 +49,6 @@ hub_erp.service.item_for_serial = function (current, filled, found) {
 	return { next: current && current === filled ? "" : current || "", filled: null };
 };
 
-// The pills under the form from the answer of `registration.preview`: the coverage, then, for a serial that exists, who sold it, when
-// it shipped, and the warning that the day bought is before that.
-hub_erp.service.preview_pills = function (answer) {
-	const pills = [{ text: answer.line, indicator: answer.covered ? "green" : "gray" }];
-	if (answer.sold_through) pills.push({ text: __("Sold through {0}", [answer.sold_through]), indicator: "blue" });
-	if (answer.shipped_on) pills.push({ text: __("Shipped on {0}", [frappe.datetime.str_to_user(answer.shipped_on)]), indicator: "gray" });
-	if (answer.warning) pills.push({ text: answer.warning, indicator: "orange" });
-	return pills;
-};
-
 // Opens the dialog for `customer` (it can be changed). `onDone(registered, customer)` runs after it saved, with the answer of the
 // call (`serial_no`, `coverage`, `line`) and the customer the serial was registered to.
 hub_erp.service.register_serial = function ({ customer, onDone }) {
@@ -61,9 +57,9 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 		const preview = () => {
 			const values = dialog.get_values(true) || {};
 			const line = dialog.fields_dict.coverage.$wrapper;
+			const mine = ++token;
 			if (!values.item_code || !values.bought_on) return line.empty();
 			if (uses.length > 1 && !values.use) return line.empty();
-			const mine = ++token;
 			frappe
 				.xcall(`${REGISTRATION}.preview`, {
 					item_code: values.item_code,
@@ -73,10 +69,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 				})
 				.then((answer) => {
 					if (mine !== token) return;
-					line.empty();
-					for (const pill of hub_erp.service.preview_pills(answer)) {
-						line.append($("<div></div>").append($(`<div class="indicator-pill ${pill.indicator}"></div>`).text(pill.text)));
-					}
+					line.html(hub_erp.service.coverage_view_html(answer.view));
 				});
 		};
 		let uses = [];
@@ -102,6 +95,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 			const found = serial_no ? frappe.xcall(`${REGISTRATION}.item_of_serial`, { serial_no }) : Promise.resolve(null);
 			found.then((item_code) => {
 				if ((dialog.get_value("serial_no") || "").trim() !== serial_no) return;
+				hub_erp.service.show_unit(dialog, {});
 				const current = dialog.get_value("item_code") || "";
 				const item = hub_erp.service.item_for_serial(current, filled, item_code);
 				filled = item.filled;
@@ -151,6 +145,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 				{ fieldname: "proof_of_purchase", label: __("Proof of purchase"), fieldtype: "Attach" },
 				...extra.map(hub_erp.service.extra_dialog_field),
 				{ fieldtype: "Section Break" },
+				{ fieldtype: "HTML", fieldname: "unit" },
 				{ fieldtype: "HTML", fieldname: "coverage" },
 			],
 			primary_action_label: __("Register"),

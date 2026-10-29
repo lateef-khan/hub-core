@@ -12,7 +12,7 @@ class WarrantyComponent(Document):
 
 	The list is the company's. One component of each kind is the default (`is_default`): an Item with no Warranty Terms
 	gives its Warranty Period to the default Parts and its Warranty Labor Period to the default Labor, and a coverage's
-	Parts End Date and Labor End Date are their ends. Ticking the default on one component unticks it on the other of its
+	parts and labor answers are theirs. Ticking the default on one component unticks it on the other of its
 	kind; the default itself cannot be unticked, moved to another kind or deleted, so a kind that has one keeps one."""
 
 	def validate(self):
