@@ -8,6 +8,9 @@
   and `labor_covered` (`fill_coverage`). They are the person's to change after that, as Odoo's
   `under_warranty` is. The browser shows the same answer as soon as the unit is typed, and keeps the checks
   read-only until that answer is saved (`warranty_claim.js`).
+- A part line falls under its Item's Warranty Component (`warranty_component`; none: the default Parts). A new line
+  starts Covered as the coverage says of that component on the claim's day, and a line of the default Parts as the
+  claim's Parts Covered says (`part_coverage`, `rule.part_covered`). A person can change it.
 - The Issue is Resolved when its last open work is over: the last of its claims is Closed or Cancelled
   (`resolve_issue_of`), or the last of its RMAs is Completed or Cancelled (`resolve_issue_of_rma`), so the case does
   not stay open after the work is done. A Draft RMA is not open work.
@@ -26,7 +29,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html, formatdate
 
-from hub_erp.service import coverage
+from hub_erp.service import coverage, rule
 from hub_erp.service.types.coverage_answer import CoverageAnswer
 
 ISSUE = "Issue"
@@ -42,30 +45,62 @@ RMA_NOT_OPEN = ("Draft", "Completed", "Cancelled")
 
 @frappe.whitelist()
 def coverage_of(serial_no: str, on_date: str | None = None) -> dict:
-	"""What the coverage of a unit says on a day: the two answers and the sentence the forms show."""
-	if not any(frappe.has_permission(doctype, "read") for doctype in (ISSUE, WARRANTY_CLAIM)):
-		frappe.throw(
-			_("You need to read Issues or Warranty Claims to see a unit's coverage."), frappe.PermissionError
-		)
+	"""What the coverage of a unit says on a day: the two answers, `covered` (whether it covers any component) and the
+	sentence the forms show."""
+	_check_coverage_reader()
 	answer = coverage.resolve(serial_no, on_date)
 	return {
 		"parts_covered": int(answer.parts_covered),
 		"labor_covered": int(answer.labor_covered),
+		"covered": int(answer.any_covered),
 		"line": coverage_line(answer),
 	}
 
 
+@frappe.whitelist()
+def part_coverage(
+	serial_no: str | None,
+	item_code: str,
+	on_date: str | None = None,
+	parts_covered: int | str | None = None,
+) -> dict:
+	"""Whether a part line of `item_code` starts Covered on a claim of the unit `serial_no` on `on_date`
+	(`rule.part_covered`). `parts_covered` is the claim's own Parts Covered, for a part of the default Parts. Returns
+	the part's `warranty_component` and `covered`."""
+	_check_coverage_reader()
+	component = frappe.get_cached_value("Item", item_code, "warranty_component") if item_code else None
+	given = None if parts_covered in (None, "") else bool(int(parts_covered))
+	if not serial_no:
+		return {"warranty_component": component, "covered": int(bool(given))}
+	answer = coverage.resolve(serial_no, on_date)
+	return {"warranty_component": component, "covered": int(rule.part_covered(answer, component, given))}
+
+
+def _check_coverage_reader() -> None:
+	if not any(frappe.has_permission(doctype, "read") for doctype in (ISSUE, WARRANTY_CLAIM)):
+		frappe.throw(
+			_("You need to read Issues or Warranty Claims to see a unit's coverage."), frappe.PermissionError
+		)
+
+
 def coverage_line(answer: CoverageAnswer) -> str:
-	"""One sentence for parts and one for labor: covered until a date, ended on a date, or not covered."""
+	"""One sentence for parts, one for labor and one for each other component the coverage names: covered until a
+	date, for life, ended on a date, or not covered."""
 	return " ".join(
 		(
-			_period_line(_("Parts"), answer.parts_covered, answer.parts_covered_until),
-			_period_line(_("Labor"), answer.labor_covered, answer.labor_covered_until),
+			_period_line(_("Parts"), answer.parts_covered, answer.parts_covered_until, answer.parts_lifetime),
+			_period_line(_("Labor"), answer.labor_covered, answer.labor_covered_until, answer.labor_lifetime),
+			*(
+				_period_line(part.component, part.covered, part.covered_until, part.lifetime)
+				for part in answer.components
+			),
 		)
 	)
 
 
-def _period_line(kind: str, covered: bool, until) -> str:
+def _period_line(kind: str, covered: bool, until, lifetime: bool = False) -> str:
+	if lifetime:
+		return _("{0}: lifetime.").format(kind)
 	if covered:
 		return _("{0} covered until {1}.").format(kind, formatdate(until))
 	if until:

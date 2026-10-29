@@ -96,6 +96,8 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			(
 				Row("DocType", "RMA Type", "RMA Type"),
 				Row("DocType", "Resolution Type", "Resolution Type"),
+				Row("DocType", "Warranty Component", "Warranty Component"),
+				Row("DocType", "Warranty Use", "Warranty Use"),
 				Row("DocType", "Service Skill", "Service Skill"),
 				Row("DocType", "Contractor Assignment Rule", "Contractor Assignment Rule"),
 			),

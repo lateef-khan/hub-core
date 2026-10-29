@@ -6,7 +6,8 @@
 // back to their saved values. The Case path bar (case_path.js) shows where the claim is in its case. A saved claim that is not
 // Closed or Cancelled has the button "Book visit", the visit (hub_erp.service.visits.make_task; task.js then books the
 // contractor); ERPNext's own "Maintenance Visit" button stays under Create. A new part row starts Covered when the claim's Parts
-// Covered is set.
+// Covered is set; once its item is picked, it is Covered as the unit's coverage says of the item's Warranty Component on the
+// Issue Date, and an item of the default Parts as the claim's Parts Covered says (`hub_erp.service.claims.part_coverage`).
 // A saved claim that is not Cancelled shows what it costs the warranty and what the customer pays under the parts, and
 // has the button "Make Sales Order" and, under Create, "Make Quotation", "Make Sales Invoice" and "Receive removed parts" when
 // each has work to do (hub_erp.service.billing). A removed part in stock has "Scrap removed parts" and "Return removed parts to
@@ -107,6 +108,24 @@ function show_billing(frm) {
 frappe.ui.form.on("Warranty Claim Part", {
 	parts_add(frm, cdt, cdn) {
 		frappe.model.set_value(cdt, cdn, "covered", frm.doc.parts_covered ? 1 : 0);
+	},
+
+	item_code(frm, cdt, cdn) {
+		const row = locals[cdt][cdn];
+		const item_code = row.item_code;
+		if (!item_code) return;
+		return frappe
+			.xcall("hub_erp.service.claims.part_coverage", {
+				serial_no: frm.doc.serial_no || null,
+				item_code,
+				on_date: frm.doc.complaint_date,
+				parts_covered: frm.doc.parts_covered ? 1 : 0,
+			})
+			.then((answer) => {
+				// A slow answer for an item that has since been changed is dropped.
+				if (locals[cdt][cdn]?.item_code !== item_code) return;
+				return frappe.model.set_value(cdt, cdn, "covered", answer.covered);
+			});
 	},
 });
 
