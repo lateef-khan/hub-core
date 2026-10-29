@@ -33,7 +33,7 @@ class Rule:
 	needs_dealer: bool = False
 	steps: RankingSteps = DEFAULT_STEPS
 	auto_assign: bool = False
-	# Who the rule may offer a job to by itself: a dealer's preferred contractor, and the others, those only with
+	# Who the rule may offer a job to by itself: a preferred contractor, and the others, those only with
 	# `offer_skill` when it is set.
 	offer_preferred: bool = True
 	offer_others: bool = True
