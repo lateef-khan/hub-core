@@ -1,7 +1,7 @@
 # The company's Chatwoot image: stock Chatwoot, Hub Core's Desk files, and the brand. To update
 # Chatwoot, change the tag, then run `just chatwoot down && just chatwoot up` (local) or
 # `just chatwoot prod-update` (production). Hub Core's compose file (hub/chatwoot/compose.yaml)
-# passes in HUB_CORE_VERSION, HubCoreVersion in ../Directory.Build.props, and the build contexts.
+# passes in HUB_CORE_VERSION, _commit in ../.copier-answers.yml, and the build contexts.
 #
 # Hub Core ships its Desk files (two initializers and bin/brand-icons) as a files-only image,
 # ghcr.io/lateef-khan/hub-desk:<version>. It is not a base image: Chatwoot below is the stock image.

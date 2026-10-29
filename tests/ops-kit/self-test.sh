@@ -44,7 +44,7 @@ mkdir "$acme"
 git -C "$acme" init --quiet
 copier copy --quiet --defaults --vcs-ref v0.0.1 --data-file "$here/answers.yml" "$tpl" "$acme"
 cd "$acme"
-grep -q '<HubCoreVersion>0.0.1</HubCoreVersion>' Directory.Build.props || fail "Directory.Build.props does not pin 0.0.1"
+grep -q '^_commit: v0.0.1$' .copier-answers.yml || fail "the answers do not pin v0.0.1"
 
 # The company's own app, `api`, on Hub Core's service recipes, as hub/README.md shows it.
 mkdir api
@@ -307,7 +307,7 @@ echo "BRAND_TAGLINE=Acme's own key" >> brand/brand.env
 echo "# Acme's own team." >> chatwoot/desk-teams.tsv
 echo "# Acme's own step." >> .github/workflows/deploy.yml
 commit "$acme" "the company's edits"
-owned() { git ls-files | grep -v -e '^hub/' -e '^\.copier-answers\.yml$' -e '^Directory\.Build\.props$' | sort | xargs sha256sum; }
+owned() { git ls-files | grep -v -e '^hub/' -e '^\.copier-answers\.yml$' | sort | xargs sha256sum; }
 owned > "$work/owned-before"
 
 step "The template as release v0.0.2: a hub file and a starter file change"
@@ -324,15 +324,11 @@ just hub-core-bump 0.0.2
 commit "$acme" "Hub Core 0.0.2"
 grep -q '^Release v0.0.2\.$' hub/README.md || fail "the upgrade did not rewrite hub/README.md"
 grep -q '^_commit: v0.0.2$' .copier-answers.yml || fail "the answers do not record v0.0.2"
-grep -q '<HubCoreVersion>0.0.2</HubCoreVersion>' Directory.Build.props || fail "the pin is not 0.0.2"
 owned > "$work/owned-after"
 diff "$work/owned-before" "$work/owned-after" || fail "the upgrade changed a company-owned file"
 hub/ci/check-drift.sh
 
 step "The version check fails when a part takes another version"
-sed -i 's|<HubCoreVersion>0.0.2</HubCoreVersion>|<HubCoreVersion>0.0.1</HubCoreVersion>|' Directory.Build.props
-if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a pin that is not the ops kit's"; fi
-git checkout --quiet -- Directory.Build.props
 cp chatwoot/compose.override.yaml "$work/override"
 printf 'services:\n  chatwoot:\n    build:\n      args:\n        HUB_CORE_VERSION: "0.0.1"\n' > chatwoot/compose.override.yaml
 if hub/ci/check-version.sh 2>/dev/null; then fail "the version check passed a HUB_CORE_VERSION build arg at another version"; fi
