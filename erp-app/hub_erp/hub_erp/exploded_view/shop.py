@@ -4,8 +4,8 @@
 
 A drawing shows in the shop only when both of these say yes:
 - staff ticked **Show in shop** on it (once its hotspots are checked), and
-- its finished good is one the shop's finished good filter lists (`finished_good_filter.finished_good_setup`: Shop Finished Good Filter Settings,
-  else the company app's hook): a default BOM, and the filter's conditions. The filter decides which finished goods may
+- its finished good is one the shop's finished good filter lists (`finished_good_filter.finished_good_setup`: Shop Finished Good Filter Settings):
+  a default BOM, and the filter's conditions. The filter decides which finished goods may
   have a drawing in the shop; the box decides which drawings are ready. With no finished good filter, no drawing shows.
 The site must also name the callout number's BOM Item field (Exploded View Settings): without it no callout names a part.
 

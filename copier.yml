@@ -17,7 +17,6 @@ _answers_file: .copier-answers.yml
 # Company-owned: written once, then never touched again by copier.
 _skip_if_exists:
   - justfile
-  - Directory.Build.props
   - .gitignore
   - .github/workflows/deploy.yml
   - brand/brand.env
@@ -82,6 +81,6 @@ server_dir:
 server_extra_paths:
   type: str
   help: >-
-    More paths the server needs besides the root justfile, Directory.Build.props, hub/, brand/,
+    More paths the server needs besides the root justfile, .copier-answers.yml, hub/, brand/,
     secrets/ and the stack apps' folders, such as the files a root `mod` names. Space-separated.
   default: ""

@@ -23,7 +23,7 @@ x-otel: &otel
   OTEL_BASIC_AUTH_USERNAME: ${OTEL_USERNAME:-}
   OTEL_BASIC_AUTH_PASSWORD: ${OTEL_PASSWORD:-}
 
-# The program is one image, `hub-agents`, at the Hub Core release in Directory.Build.props.
+# The program is one image, `hub-agents`, at the Hub Core release in .copier-answers.yml (_commit).
 x-program: &program
   image: ghcr.io/lateef-khan/hub-agents:${HUB_CORE_VERSION:?run compose through the app's justfile}
   restart: unless-stopped

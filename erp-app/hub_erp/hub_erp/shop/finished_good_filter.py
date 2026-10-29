@@ -2,16 +2,13 @@
 """The shop's finished good filter: pick a finished good in a tree on the left, and the list shows the parts that fit.
 
 The tree is whatever the company says: its levels are Item fields, for example Brand > Type > Model, or Item Group
-alone, or three levels of anything. It is set in Shop Finished Good Filter Settings (`finished_good_settings.py`). When that page
-is not enabled, a company app can turn it on with the `hub_erp_shop_finished_good_filter` hook: a dotted path to an object
-with
+alone, or three levels of anything. It is set in Shop Finished Good Filter Settings (`finished_good_settings.py`), which gives
 - `label`: the title of the box,
 - `levels`: the Item fields the tree is made of, top to bottom (`("brand", "item_group")`). The finished good is the last level,
-- `filters`: Item filters that say which Items are finished goods, or an empty dict. A value is what the field equals
-  (`{"disabled": 0}`); a list is the values it may have, any of them (`{"brand": ["Spirit", "Sole"]}`); an `InTree`
-  is a group and every group under it (`{"item_group": InTree("Finished Goods")}`, for a field that links to a tree such as
-  Item Group).
-Neither is there: the shop is Webshop's own.
+- `filters`: Item filters in Frappe's own filter format (a list of `[doctype, fieldname, operator, value]`) that say
+  which Items are finished goods, or an empty list. They are Frappe's: `descendants of (inclusive)` is a group and every
+  group under it. The shop's catalog rule reads its filters the same way (`catalog_filters.py`).
+When the page is off, the shop has no finished good filter: the shop is Webshop's own.
 
 The filters define which Items are finished goods. A BOM does not: a parent part (a sub-assembly) has a BOM too. So an Item
 is a finished good when it passes the filters and has a default, active, submitted BOM, which is where its parts are read
@@ -30,11 +27,8 @@ from frappe.query_builder.functions import Count, IfNull
 from frappe.utils import cint
 from pypika import Field
 
-from hub_erp.shared.company_hooks import hook_functions
 from hub_erp.shop import finished_good_settings
-from hub_erp.shop.in_tree import InTree
 
-HOOK = "hub_erp_shop_finished_good_filter"
 # The `field_filters` key that carries the picked finished goods (Item codes).
 KEY = "finished_good"
 PAGE = 50
@@ -47,21 +41,17 @@ NO_PART = "\x00"
 
 
 def finished_good_setup():
-	"""The setup of the finished good filter: Shop Finished Good Filter Settings when it is enabled, else the last installed app's
-	finished good filter object, or None when neither is there."""
-	from_settings = finished_good_settings.settings_setup()
-	if from_settings:
-		return from_settings
-	found = hook_functions(HOOK)
-	return found[-1] if found else None
+	"""The setup of the finished good filter: Shop Finished Good Filter Settings when it is enabled, else None."""
+	return finished_good_settings.settings_setup()
 
 
 def _finished_goods(setup):
 	"""The finished good Items (they pass the filters, and have a default, active, submitted BOM) as a query."""
 	item, bom = frappe.qb.DocType("Item"), frappe.qb.DocType("BOM")
 	query = frappe.qb.from_(item).join(bom).on(bom.item == item.name).where(_is_default_bom(bom))
-	for field, value in (setup.filters or {}).items():
-		query = query.where(_passes(item, field, value))
+	if setup.filters:
+		matching = frappe.db.get_all("Item", filters=setup.filters, fields=["name"], run=False)
+		query = query.where(item.name.isin(matching))
 	return item, query
 
 
@@ -93,38 +83,6 @@ def parents_of_part(part: str) -> list[str]:
 	"""The Items that have this Item on their default, active, submitted BOM."""
 	bom, line, query = _default_bom_lines()
 	return query.where(line.item_code == part).select(bom.item).distinct().run(pluck="item")
-
-
-def _passes(item, field, value):
-	"""The condition that an Item's field equals `value`, or, for a list of values, is any of them, or, for an
-	`InTree`, is one of its groups or under one. An empty list lets no finished good pass."""
-	column = Field(field, table=item)
-	if isinstance(value, InTree):
-		return _in_tree(item, field, value)
-	if not isinstance(value, list | tuple | set | frozenset):
-		return column == value
-	return column.isin(list(value)) if value else item.name == NO_PART
-
-
-def _in_tree(item, field, value: InTree):
-	"""The condition that an Item's field is one of the groups, or a group under one: a group is under another when
-	its `lft` and `rgt` (the nested set) lie inside the other's."""
-	tree = finished_good_settings.tree_doctype(field)
-	if not tree:
-		frappe.throw(
-			_("The finished good filter reads {0} as a tree, but it is not a link to one.").format(field)
-		)
-	if not value.values:
-		return item.name == NO_PART
-	group, top = frappe.qb.DocType(tree), frappe.qb.DocType(tree).as_("top")
-	under = (
-		frappe.qb.from_(group)
-		.join(top)
-		.on((group.lft >= top.lft) & (group.rgt <= top.rgt))
-		.where(top.name.isin(list(value.values)))
-		.select(group.name)
-	)
-	return Field(field, table=item).isin(under)
 
 
 def _level(item, field):

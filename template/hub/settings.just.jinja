@@ -13,4 +13,4 @@ server_host := "{{ server_host }}"
 server_dir := "{{ server_dir }}"
 
 # The paths the server needs. Only committed files under them ship (hub/server/server.just).
-server_paths := "justfile Directory.Build.props hub brand secrets " + stack_apps{% if server_extra_paths %} + " {{ server_extra_paths }}"{% endif %}
+server_paths := "justfile .copier-answers.yml hub brand secrets " + stack_apps{% if server_extra_paths %} + " {{ server_extra_paths }}"{% endif %}

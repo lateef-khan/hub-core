@@ -5,7 +5,7 @@
 # Local dev and production use different compose projects, so `down` can never touch the production
 # volume. Open WebUI keeps its data in the shared Postgres server (postgres/databases.tsv), so
 # `up` starts that first. The program is the hub-agents image at the Hub Core release in
-# Directory.Build.props.
+# .copier-answers.yml (_commit).
 #
 # Order on a server: `just erpnext setup`, `just open-webui up`, `just open-webui setup`. Setup makes
 # the hub account's API key, and web chat and phone come on once it is in secrets/<env>.env. A feature

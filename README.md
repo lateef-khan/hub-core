@@ -93,8 +93,7 @@ What it writes:
   `hub/ci/check-drift.sh` fails when a file there differs from the template at the pinned tag. It is
   committed, so the server deploy (`git archive`) ships it.
 - **The starter files are the company's.** Copier writes each one only when it is missing, then never
-  touches it again: the root `justfile`, `Directory.Build.props` (`HubCoreVersion`, the one pin),
-  `.gitignore`, `brand/brand.env` and `brand/README.md`, `secrets/justfile` and `secrets/company.example.env`, each app's
+  touches it again: the root `justfile`, `.gitignore`, `brand/brand.env` and `brand/README.md`, `secrets/justfile` and `secrets/company.example.env`, each app's
   `justfile` and `compose.override.yaml`, `postgres/databases.tsv`, `chatwoot/Dockerfile` and
   `desk-teams.tsv`, `erpnext/apps.json`, `erpnext/image/Dockerfile` and `.dockerignore`, and `.github/workflows/deploy.yml`.
 
@@ -104,7 +103,7 @@ names (`up`, `down`, `logs` for local dev, `prod-up`, `prod-update`, `prod-down`
 extend each.
 
 Upgrade with one recipe, which runs `copier update` to the new tag and writes the new
-`HubCoreVersion`, so the image builds and the kit move together:
+pin (`_commit` in `.copier-answers.yml`), so the image builds and the kit move together:
 
 ```sh
 just hub-core-bump 0.11.0

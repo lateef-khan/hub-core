@@ -3,7 +3,7 @@
 // levels are the company's, for example Brand > Type > Model), and the search box over the list filters the list. It
 // adds to Webshop's own list script and changes none of its files: the picked finished goods travel in the page address as
 // `field_filters={"finished_good": [...]}`, the way Webshop's own filters do, so back, refresh and a link keep them. It does
-// all this only when a tree is set (Shop Finished Good Filter Settings, or a company app's `hub_erp_shop_finished_good_filter`).
+// all this only when a tree is set (Shop Finished Good Filter Settings).
 // Webshop's list waits for that answer before it draws; when the call answers
 // `enabled: false`, nothing is changed and the page is Webshop's own, with its search drop-down and its paging.
 // With finished goods picked, the drawing cards of those that have a drawing in the shop sit above the list

@@ -263,12 +263,14 @@ def test_a_proof_of_purchase_that_is_not_a_private_upload_is_refused():
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 	):
 		frappe.db.get_value.return_value = None
+		frappe.session.user = "rep@example.com"
 		frappe.throw.side_effect = RuntimeError
 		with pytest.raises(RuntimeError):
 			module._proof_file("/files/receipt.pdf")
 		filters = frappe.db.get_value.call_args.args[1]
 		assert filters["is_private"] == 1
 		assert filters["file_url"] == "/files/receipt.pdf"
+		assert filters["owner"] == "rep@example.com"
 
 
 def test_no_proof_of_purchase_is_no_file():
@@ -278,6 +280,7 @@ def test_no_proof_of_purchase_is_no_file():
 
 def test_the_proof_of_purchase_is_pointed_at_the_document_with_its_kind():
 	with mock.patch.object(module, "frappe") as frappe:
+		frappe.db.exists.return_value = True
 		module._attach_proof("abc123", ("Warranty Coverage", "WC-0001"))
 	frappe.db.set_value.assert_called_once_with(
 		"File",
@@ -287,6 +290,16 @@ def test_the_proof_of_purchase_is_pointed_at_the_document_with_its_kind():
 			"attached_to_name": "WC-0001",
 			"document_type": "Proof of purchase",
 		},
+	)
+
+
+def test_the_proof_of_purchase_is_still_attached_when_staff_removed_its_kind():
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.db.exists.return_value = None
+		module._attach_proof("abc123", ("Serial No", "SR-1"))
+	frappe.db.exists.assert_called_once_with("File Document Type", "Proof of purchase")
+	frappe.db.set_value.assert_called_once_with(
+		"File", "abc123", {"attached_to_doctype": "Serial No", "attached_to_name": "SR-1"}
 	)
 
 

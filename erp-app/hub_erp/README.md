@@ -170,7 +170,6 @@ hub_erp_external_apps = [
 | `hub_erp_module_access` | dict of lists | `module_access` | Each role, and the modules it shows (the lines of each app's `modules.txt`). `All` lists the modules every user sees. List a module only System Manager should see under `System Manager`, so setup does not report it as unmapped. None: nothing here changes a user's modules (see "Module access") |
 | `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
 | `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see "External apps"). None: no external apps |
-| `hub_erp_shop_finished_good_filter` | one object | `shop` | The shop's finished good filter: a dotted path to an object with `label`, `levels` and `filters` (see "Finished good filter"). Read only when Shop Finished Good Filter Settings is not enabled. Neither: no filter box, and the product list is Webshop's own |
 | `hub_erp_warranty_start_date` | one function | `service` | A function that picks the day a unit's coverage starts: `warranty_start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_)` returns a date, or None to keep `default` (see "Service: warranty coverage"). None: the setting "Warranty Starts On" decides |
 | `hub_erp_service_history` | list of functions | `service` | Functions that add events to a unit's Service History: `service_history(serial_no)` returns a list of `HistoryEvent` (see "Service: installed base"). hub_erp's own sources are named under this key in its `hooks.py`; yours run with them. None: only those |
 | `hub_erp_order_exclusions` | list of functions | `ordering` | Functions that leave parts out of the ordering job's drafts: each takes the list of due `OrderPart` once per run and returns the item codes to leave out (see "Ordering") |
@@ -406,12 +405,10 @@ searches inside them, and with nothing ticked the list is every part. The list i
 and the box opens one level at a time (a page of 50 finished goods at the last level), so nothing loads whole.
 The tick is kept in the address (`?field_filters={"finished_good": ["F63"]}`), so refresh, back and a shared link keep it.
 
-The company hook is `hub_erp_shop_finished_good_filter` and the address key is `finished_good`.
+The address key is `finished_good`.
 
 Every word a shopper sees in the box, on a part's page and on the drawing page goes through `_()` or `__()`, so a company sets its own words (for example "machine" for "finished good") in ERPNext's Translation list, and the box title in the settings.
 On a public page Frappe leaves the dictionary `__()` reads empty, so the first script of `web_include_js` is a page, `/shop_script_messages.js` (`www/shop_script_messages.js`, and `shop/script_messages.py`), that fills it for the visitor's language with the translated strings of the scripts after it. A new `__()` in one of those scripts needs nothing more.
-
-Two ways set the tree. The page wins when it is on.
 
 **The page: Shop Finished Good Filter Settings** (System Manager; Setup > Settings > Shop Finished Good Filter). Tick **Enabled**, then fill:
 
@@ -419,38 +416,13 @@ Two ways set the tree. The page wins when it is on.
 | --- | --- |
 | Title | The title of the box |
 | Levels | A table of Item fields, top to bottom, for example Brand, then Item Group. The finished good is the last level |
-| Finished good filters | These say which Items are finished goods. A table of Item field and values, one value on each line. One value means *equals*. Several mean *any of these*. Every row must pass. A Check field takes `0` or `1`. **Include child groups**, for a field that links to a tree such as Item Group, takes the groups under the values too, at any depth |
+| Finished good filters | These say which Items are finished goods. They are in Frappe's own filter format, the one a list view and a Number Card save: a JSON list of `[doctype, fieldname, operator, value]`. **Set filters** opens Frappe's filter picker on Item. Every filter must pass. Any operator of the picker works. **descendants of (inclusive)** on a field that links to a tree, such as Item Group, takes the group and every group under it, at any depth. Shop Catalog Settings keeps its filters the same way |
 
-Saving refuses a field that Item does not have, a level or a filter named twice, a filter with no value, a value that is not a number for a number field, and Include child groups on a field that is not a link to a tree. With no filter, saving warns that every Item with a default BOM is a finished good. Enabled with no level is refused. Not enabled: the page is not read, and the hook below works as before. No deploy is needed to change a brand.
+Saving refuses a level that Item does not have or names twice, and filters that are not a list of filters, that read a field Item does not have, or that Item cannot run. With no filter, saving warns that every Item with a default BOM is a finished good. Enabled with no level is refused. No deploy is needed to change a brand.
 
-**The hook.** The tree is also a company app's choice, so with the page off it is off until the app names it in `hooks.py`:
+A company app that wants a filter writes this page. It sets `enabled`, `title`, `levels` and `filters` (a JSON text of the list) and saves the page, so the checks above run.
 
-```python
-hub_erp_shop_finished_good_filter = "acme_custom.shop.finished_goods.finished_goods"
-```
-
-```python
-# acme_custom/shop/finished_goods.py
-from hub_erp.shop.in_tree import InTree
-
-
-class FinishedGoods:
-	label = "Find parts for your finished good"
-	levels = ("brand", "item_group")  # Item fields, top to bottom; the finished good is the last level
-	# Item filters that say which Items are finished goods; {} for none
-	filters = {"disabled": 0, "item_group": InTree("Finished Goods")}
-
-
-finished_goods = FinishedGoods()
-```
-
-| Field | What it is |
-| --- | --- |
-| `label` | The title of the box (translated) |
-| `levels` | The Item fields the tree is made of, top to bottom. `("brand", "item_group")` is one example, Brand > Item Group > Finished Good. One level or three work the same. An Item with the field empty is listed under `-` |
-| `filters` | Item fields and values that say which Items are finished goods. A single value means *equals*: `{"disabled": 0}` shows the finished goods that are still sold. A list means *any of these* (SQL `IN`): `{"brand": ["Spirit", "Sole", "Xterra"]}` shows only the finished goods of those three brands. `InTree("FinishedGoods")` is the group `FinishedGoods` and every group under it (the nested set `lft` and `rgt`), for a field that links to a tree such as Item Group: `{"item_group": InTree("FinishedGoods")}`. The fields all must pass. An empty list lets no finished good pass. `{}` shows every finished good. A finished good the filters leave out is not in the tree, the chips or the "Fits" list, and a pick of it written in the address lists no part |
-
-The last installed app's object wins. Neither the page nor an app names one: the page is Webshop's own and nothing is drawn. The
+Not enabled: the shop has no finished good filter. The page is Webshop's own and nothing is drawn. The
 script still loads, but it changes nothing: the search box keeps Webshop's drop-down of ten parts, the paging is
 Webshop's Prev and Next with no count, and the listing call answers what Webshop answers (with the exact-code-first
 order of `shop/search.py`).
@@ -462,15 +434,15 @@ order of `shop/search.py`).
   A part that is not published as a Website Item is not in the list, as in Webshop's own.
 - **The call.** `get_product_filter_data` (`shop/search.py`, which stands in for Webshop's) first turns the ticked
   finished goods into `field_filters.item_code` (the parts that fit), then runs Webshop's own query, so its paging,
-  price, stock and cart state stay Webshop's. A pick with no part on it lists nothing. With a finished good filter named,
+  price, stock and cart state stay Webshop's. A pick with no part on it lists nothing. With the finished good filter on,
   it adds `total_count`, the parts the whole search has, which the page shows as "1-24 of 193 parts". A pick of more than 100 finished goods reads
   the first 100.
 - **Whitelisted, guest allowed** (the shop is public): `get_finished_good_nodes(path, query, start)` (one level, or a page
   of finished goods, or a find across the whole tree), `get_finished_good_names(codes)` (the chips) and
   `get_finished_goods_for_part(item_code, start)` (the "Fits N finished goods" list on a part's page, each a link that ticks that
-  finished good; a finished good whose BOM holds the part on two lines counts once). The field names come only from the hook; every value is a bound parameter.
+  finished good; a finished good whose BOM holds the part on two lines counts once). The field names come from the Levels and filters of the settings page, and Frappe checks the filters; every value is a bound parameter.
 - **Indexes.** Finished good to parts uses BOM `item`, then BOM Item `parent`. Part to finished goods uses BOM Item `item_code`,
-  then the BOM. No new index. Measured with Spirit's data (30,850 Items, 734 finished goods, 106,978 BOM lines): 0.7 ms for
+  then the BOM. The one new index is BOM Item (`parent`, `item_code`), which holds the part code so the read stays inside the index (`shop/indexes.py`, with the Website Item index of the list). Measured with Spirit's data (30,850 Items, 734 finished goods, 106,978 BOM lines): 0.7 ms for
   the parts of one finished good, 13 ms for 50.
 - **Multi-level BOMs** are not followed: a part counts only when it is a line of the finished good's own BOM. A company with
   sub-assemblies adds ERPNext's `BOM Explosion Item` rows to `parts_fitting`.
@@ -1242,8 +1214,7 @@ A customer opens a finished good's drawing in the shop, picks a number and buys 
 **Which drawings show.** A drawing shows only when both say yes:
 
 - **Show in shop** is ticked on the Exploded View. Staff tick it once the hotspots are checked. It is off by default.
-- Its finished good (`item`) is one the shop's **finished good filter** lists: Shop Finished Good Filter Settings, else the company app's
-  `hub_erp_shop_finished_good_filter` hook (see "Finished good filter"). That is a default, active, submitted BOM and the filter's
+- Its finished good (`item`) is one the shop's **finished good filter** lists: Shop Finished Good Filter Settings (see "Finished good filter"). That is a default, active, submitted BOM and the filter's
   conditions. So the filter decides which finished goods may have a drawing in the shop, and the box decides which drawings are ready.
   A drawing of a finished good the filter leaves out never shows, even when ticked. With no finished good filter, no drawing shows.
 
@@ -2832,8 +2803,8 @@ no value for any other field.
   the Service Agent's roles have (see "What Support Team lacks in ERPNext").
 - **Proof of purchase** is an optional Attach field. `register_serial` takes the file URL (`proof_of_purchase`) and points the File at the
   Warranty Coverage it made (`attached_to_doctype`, `attached_to_name`) with `document_type` "Proof of purchase" (see "Typed
-  attachments"); when the model gives no coverage the File goes on the Serial No. The file must be a private upload that is not
-  attached to a document yet (a receipt holds a name and an address), and the person needs the right to write it; any other file is
+  attachments"; when staff deleted or renamed that kind the File is attached with no kind); when the model gives no coverage the
+  File goes on the Serial No. The file must be the person's own private upload that is not attached to a document yet (a receipt holds a name and an address), and the person needs the right to write it; any other file is
   refused and nothing is saved. Hub Core does not ask for it: whether a receipt is required is a company's rule.
 - Not in the dialog: where the unit was bought. It is not a field of Hub Core; a company adds it as a Serial No field and it comes into
   the dialog by the rule above.

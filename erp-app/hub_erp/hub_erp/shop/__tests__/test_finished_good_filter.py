@@ -13,7 +13,7 @@ from hub_erp.shop import search
 class Spirit:
 	label = "Find parts for your finished good"
 	levels = ("brand", "item_group")
-	filters: ClassVar[dict] = {"disabled": 0}
+	filters: ClassVar[list] = [["Item", "disabled", "=", 0]]
 
 
 class Query:
@@ -64,35 +64,7 @@ def finished_good_row(code, name, brand="Sole", group="Treadmills"):
 	return {"value": code, "label": name, "level_0": brand, "level_1": group}
 
 
-def test_the_last_app_that_names_a_finished_good_filter_wins():
-	first, second = object(), object()
-	with (
-		mock.patch.object(module.finished_good_settings, "settings_setup", return_value=None),
-		mock.patch.object(module, "hook_functions", return_value=[first, second]) as found,
-	):
-		assert module.finished_good_setup() is second
-	found.assert_called_once_with("hub_erp_shop_finished_good_filter")
-
-
-def test_no_app_naming_a_finished_good_filter_means_no_setup():
-	with (
-		mock.patch.object(module.finished_good_settings, "settings_setup", return_value=None),
-		mock.patch.object(module, "hook_functions", return_value=[]),
-	):
-		assert module.finished_good_setup() is None
-
-
-def test_the_settings_page_wins_over_the_hook_when_it_is_enabled():
-	page = object()
-	with (
-		mock.patch.object(module.finished_good_settings, "settings_setup", return_value=page),
-		mock.patch.object(module, "hook_functions", return_value=[object()]) as found,
-	):
-		assert module.finished_good_setup() is page
-	found.assert_not_called()
-
-
-def test_the_tree_is_off_when_no_app_names_one():
+def test_the_tree_is_off_when_the_settings_page_is_off():
 	with mock.patch.object(module, "finished_good_setup", return_value=None):
 		assert module.get_finished_good_nodes() == {"enabled": False}
 		assert module.get_finished_good_names('["A"]') == []
@@ -234,20 +206,7 @@ def test_the_fits_list_of_a_published_part_has_the_total_and_a_page_of_finished_
 	assert answer["has_more"] is False
 
 
-# --- the app's filters: a value is "equals", a list is "any of these" -----------------------------------------------
-
-
-class Column:
-	"""A column that answers `==` and `isin` with a description of the condition, so a test can read it."""
-
-	def __init__(self, name):
-		self.name = name
-
-	def __eq__(self, value):
-		return ("=", self.name, value)
-
-	def isin(self, values):
-		return ("in", self.name, values)
+# --- the filters: Frappe's own format, run by Frappe's own query ---------------------------------------------------
 
 
 class Filtering(Query):
@@ -262,64 +221,42 @@ class Filtering(Query):
 		return self
 
 
-@pytest.fixture
-def columns():
-	"""`Field` makes the described columns, and the Item has a `name` column of the same kind."""
-	item = mock.MagicMock()
-	item.name = Column("name")
-	with mock.patch.object(module, "Field", side_effect=lambda name, table=None: Column(name)):
-		yield item
-
-
-def finished_good_filters(item, filters):
-	"""The conditions `_finished_goods` adds for an app's filters, after its own three on the BOM."""
-	query = Filtering()
-	with mock.patch.object(module.frappe, "qb") as qb:
-		qb.DocType.return_value = item
-		qb.from_.return_value = query
-		module._finished_goods(SimpleSetup(filters))
-	return query.conditions[1:]
-
-
 class SimpleSetup:
 	def __init__(self, filters):
 		self.filters = filters
 
 
-def test_a_single_value_in_the_filters_means_equals(columns):
-	assert finished_good_filters(columns, {"disabled": 0}) == [("=", "disabled", 0)]
+def finished_good_conditions(filters):
+	"""The conditions `_finished_goods` adds, after its own one on the BOM, and the Items query it was given."""
+	item, query = mock.MagicMock(), Filtering()
+	item.name.isin.side_effect = lambda matching: ("in", "name", matching)
+	with (
+		mock.patch.object(module.frappe, "qb") as qb,
+		mock.patch.object(module.frappe.db, "get_all", return_value="MATCHING-ITEMS") as get_all,
+	):
+		qb.DocType.return_value = item
+		qb.from_.return_value = query
+		module._finished_goods(SimpleSetup(filters))
+	return query.conditions[1:], get_all
 
 
-def test_a_list_in_the_filters_means_any_of_the_values(columns):
-	assert finished_good_filters(columns, {"disabled": 0, "brand": ["Spirit", "Sole", "Xterra"]}) == [
-		("=", "disabled", 0),
-		("in", "brand", ["Spirit", "Sole", "Xterra"]),
-	]
+def test_the_filters_pick_the_finished_goods_with_frappes_own_item_query():
+	filters = [["Item", "item_group", "descendants of (inclusive)", "Finished Goods"]]
+	conditions, get_all = finished_good_conditions(filters)
+	assert conditions == [("in", "name", "MATCHING-ITEMS")]
+	get_all.assert_called_once_with("Item", filters=filters, fields=["name"], run=False)
 
 
-@pytest.mark.parametrize("values", [("Sole", "Spirit"), {"Sole"}, frozenset({"Sole"})])
-def test_a_tuple_or_a_set_is_a_list_of_values_too(columns, values):
-	[condition] = finished_good_filters(columns, {"brand": values})
-	assert condition[:2] == ("in", "brand")
-	assert sorted(condition[2]) == sorted(values)
-
-
-def test_a_list_with_one_value_is_any_of_that_one(columns):
-	assert finished_good_filters(columns, {"brand": ["Sole"]}) == [("in", "brand", ["Sole"])]
-
-
-def test_an_empty_list_lets_no_finished_good_pass_and_never_makes_an_empty_in(columns):
-	assert finished_good_filters(columns, {"brand": []}) == [("=", "name", module.NO_PART)]
-
-
-def test_no_filters_add_no_condition(columns):
-	assert finished_good_filters(columns, {}) == []
-	assert finished_good_filters(columns, None) == []
+@pytest.mark.parametrize("filters", [[], None])
+def test_no_filters_add_no_condition(filters):
+	conditions, get_all = finished_good_conditions(filters)
+	assert conditions == []
+	get_all.assert_not_called()
 
 
 def test_the_parts_of_a_pick_are_read_through_the_same_finished_good_filters():
 	item, query = mock.MagicMock(), Query(["P-1"])
-	setup = SimpleSetup({"brand": ["Sole"]})
+	setup = SimpleSetup([["Item", "brand", "in", ["Sole"]]])
 	with mock.patch.object(module, "_finished_goods", return_value=(item, query)) as finished_goods:
 		assert module.parts_fitting(setup, ["M-1", "M-2"]) == ["P-1"]
 	finished_goods.assert_called_once_with(setup)
