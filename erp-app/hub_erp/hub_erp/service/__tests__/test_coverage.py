@@ -337,6 +337,7 @@ def test_the_view_of_a_unit_is_its_status_and_a_row_per_component_the_covered_on
 def test_a_coverage_that_starts_on_a_day_to_come_shows_what_it_will_cover(site):
 	site.frappe.get_doc.return_value = SimpleNamespace(
 		name="WC-1",
+		docstatus=0,
 		start_date="2026-11-01",
 		customer="Acme",
 		components=[SimpleNamespace(component="Parts", end_date="2027-11-01", lifetime=0)],
@@ -348,4 +349,17 @@ def test_a_coverage_that_starts_on_a_day_to_come_shows_what_it_will_cover(site):
 		"total": 1,
 		"rows": [{"component": "Parts", "covered_until": "2027-11-01", "covered": 1, "lifetime": 0}],
 	}
+	site.frappe.get_doc.return_value.check_permission.assert_called_once_with("read")
+
+
+def test_a_voided_coverage_shows_as_not_covered(site):
+	site.frappe.get_doc.return_value = SimpleNamespace(
+		name="WC-1",
+		docstatus=2,
+		start_date="2026-01-01",
+		customer="Acme",
+		components=[SimpleNamespace(component="Parts", end_date="2030-01-01", lifetime=0)],
+		check_permission=mock.Mock(),
+	)
+	assert module.coverage_view("WC-1") == {"status": "none", "covered": 0, "total": 0, "rows": []}
 	site.frappe.get_doc.return_value.check_permission.assert_called_once_with("read")
