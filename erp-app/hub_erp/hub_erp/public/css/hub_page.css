@@ -14,3 +14,61 @@
 	overflow: visible;
 	text-overflow: clip;
 }
+
+/* The coverage view (public/js/service_coverage.js): a status line, then a small table of the components. Its text keeps the
+   page's colour; only the indicator's dot is coloured. */
+.hub-coverage-status,
+.hub-unit-fact {
+	margin-bottom: var(--margin-xs);
+}
+.hub-coverage-table {
+	width: auto;
+	min-width: 50%;
+	margin: var(--margin-xs) 0 0;
+	background: var(--card-bg);
+}
+/* Frappe's table gives each cell its own text colour, so the grey of an ended row must be set on its cells. */
+.hub-coverage-table tr.text-muted td {
+	color: var(--text-muted);
+	background: var(--subtle-fg);
+}
+.hub-coverage-parts > summary {
+	cursor: pointer;
+	color: var(--text-muted);
+}
+.hub-unit-warning {
+	margin: var(--margin-xs) 0 0;
+	padding: var(--padding-xs) var(--padding-sm);
+}
+/* The unit area's HTML field has no space under it, so the next field's label would touch the last warning. */
+.hub-unit-facts {
+	margin-bottom: var(--margin-md);
+}
+/* On a phone the table stacks: each component on its own line, its date and status under it. */
+@media (max-width: 575.98px) {
+	.hub-coverage-table,
+	.hub-coverage-table tbody,
+	.hub-coverage-table tr,
+	.hub-coverage-table td {
+		display: block;
+		width: 100%;
+	}
+	.hub-coverage-table thead {
+		display: none;
+	}
+	.hub-coverage-table tr {
+		border-bottom: 1px solid var(--border-color);
+		padding: var(--padding-xs) 0;
+	}
+	/* A stacked row's padding sits outside its cells, so the row is grey too: one grey block, no white strips. */
+	.hub-coverage-table tr.text-muted {
+		background: var(--subtle-fg);
+	}
+	.hub-coverage-table td {
+		border: 0;
+		padding: 0 var(--padding-sm);
+	}
+	.hub-coverage-table td:first-child {
+		font-weight: var(--weight-medium);
+	}
+}

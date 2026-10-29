@@ -11,7 +11,10 @@ registers a unit the company never delivered, such as one a dealer sold: today t
 - `registrable_items` is the Item field's list: the Items a customer can register a unit of (`rule.is_registrable`). A new
   serial's Item must be one; a serial that exists keeps its own Item, whatever it is.
 - `item_of_serial` is the Item of a serial that exists, so the dialog fills the Item by itself.
-- `preview` is the sentence the dialog shows before saving: what the Item's periods give from the day bought.
+- `uses_of` is the uses the Item's warranty terms name (`terms.py`). With two or more, the dialog asks "Use", and
+  `register_serial` needs one of them.
+- `preview` is the coverage view the dialog shows before saving: what the Item's terms give each component, for the use, from
+  the day bought.
 - `extra_fields` lists the Serial No fields a company added and marked Mandatory or "Allow in Quick Entry", which the
   dialog shows too.
 """
@@ -25,7 +28,7 @@ from frappe.desk.reportview import get_match_cond
 from frappe.model import no_value_fields, table_fields
 from frappe.utils import getdate, nowdate
 
-from hub_erp.service import claims, coverage, rule
+from hub_erp.service import claims, coverage, rule, terms
 from hub_erp.service.start_date import STANDARD, start_date_for
 
 SERIAL_NO = "Serial No"
@@ -33,16 +36,23 @@ WARRANTY_COVERAGE = "Warranty Coverage"
 # What the dialog asks for itself (or sets), so it never lists them again as a company's field.
 OWN_FIELDS = ("serial_no", "item_code", "customer", "company")
 
+# A warranty term of the Item that gives something.
+HAS_TERMS = """EXISTS (
+	SELECT 1 FROM `tabItem Warranty Term` term
+	WHERE term.parent = `tabItem`.name AND term.parenttype = 'Item' AND term.parentfield = 'warranty_terms'
+		AND (term.lifetime = 1 OR term.days > 0)
+)"""
 # The Items that can be registrable, by the cheap part of the rule: the exact rule (`rule.is_registrable`) decides
 # after, because the periods are text.
 REGISTRABLE_QUERY = """
-SELECT `tabItem`.name, `tabItem`.item_name, {fields}
+SELECT `tabItem`.name, `tabItem`.item_name, {fields}, {has_terms} AS has_warranty_terms
 FROM `tabItem`
 WHERE `tabItem`.disabled = 0 AND `tabItem`.has_variants = 0 AND `tabItem`.is_warranty_plan = 0
 	AND (
 		`tabItem`.has_serial_no = 1
 		OR IFNULL(TRIM(`tabItem`.warranty_period), '') != ''
 		OR IFNULL(TRIM(`tabItem`.warranty_labor_period), '') != ''
+		OR {has_terms}
 	)
 	{conditions}
 	{match_conditions}
@@ -92,6 +102,7 @@ def registrable_items(doctype, txt, searchfield, start, page_len, filters=None) 
 		)
 	query = REGISTRABLE_QUERY.format(
 		fields=", ".join(f"`tabItem`.{fieldname}" for fieldname in rule.REGISTRABLE_FIELDS),
+		has_terms=HAS_TERMS,
 		conditions="\n\t".join(conditions),
 		match_conditions=get_match_cond("Item"),
 	)
@@ -124,34 +135,46 @@ def item_of_serial(serial_no: str) -> str | None:
 
 
 @frappe.whitelist()
-def preview(item_code: str, bought_on: str, serial_no: str | None = None) -> dict:
-	"""What the coverage of a unit of `item_code` bought on `bought_on` will say today: `parts_covered_until`,
-	`labor_covered_until` (ISO dates, or None) and `line`, the sentence the forms show. A model that gives no
+def uses_of(item_code: str) -> list[str]:
+	"""The uses the warranty terms of `item_code` name, in the order of its table. The dialog asks "Use" when there are
+	two or more."""
+	frappe.has_permission(SERIAL_NO, "create", throw=True)
+	return terms.uses_of(item_code) if item_code else []
+
+
+@frappe.whitelist()
+def preview(item_code: str, bought_on: str, serial_no: str | None = None, use: str | None = None) -> dict:
+	"""What the coverage of a unit of `item_code` bought on `bought_on`, for `use`, will say today:
+	`parts_covered_until`, `labor_covered_until` (ISO dates, or None), `covered` (whether it covers any component today),
+	`line`, the coverage in one sentence, and `view`, what the dialog draws (`coverage.view`). A model that gives no
 	coverage says "not covered"."""
 	frappe.has_permission(SERIAL_NO, "create", throw=True)
 	start = _start_date(serial_no, item_code, bought_on)
-	periods = rule.periods_of(coverage.item_values(item_code))
-	row = SimpleNamespace(
-		name="",
-		start_date=start,
-		parts_end_date=rule.end_date(start, periods.parts_days),
-		labor_end_date=rule.end_date(start, periods.labor_days),
-		customer=None,
-	)
-	answer = rule.answer([row], getdate(nowdate()))
+	defaults = terms.default_components()
+	ends = rule.ends_of(start, terms.terms_of(item_code, use or None))
+	row = SimpleNamespace(name="", start_date=start, customer=None, components=ends)
+	answer = rule.answer([row], getdate(nowdate()), defaults)
 	return {
 		"parts_covered_until": _iso(answer.parts_covered_until),
 		"labor_covered_until": _iso(answer.labor_covered_until),
+		"covered": answer.any_covered,
 		"line": claims.coverage_line(answer),
+		"view": coverage.view(answer),
 	}
 
 
 @frappe.whitelist()
 def register_serial(
-	customer: str, serial_no: str, item_code: str, bought_on: str, extra: str | dict | None = None
+	customer: str,
+	serial_no: str,
+	item_code: str,
+	bought_on: str,
+	extra: str | dict | None = None,
+	use: str | None = None,
 ) -> dict:
 	"""Makes the Serial No (or takes the ownerless one that exists) for the customer, and the coverage the Item gives from
-	`bought_on`. `extra` holds the values of the company's own fields (`extra_fields`); a name that is not one of them is
+	`bought_on`, for `use`. `use` is needed when the Item's terms name two uses or more, and must be one of them.
+	`extra` holds the values of the company's own fields (`extra_fields`); a name that is not one of them is
 	refused. Returns `serial_no`, `coverage` (the Warranty Coverage's name, None when the model gives none) and `line`."""
 	frappe.has_permission(SERIAL_NO, "create", throw=True)
 	frappe.has_permission(WARRANTY_COVERAGE, "create", throw=True)
@@ -163,13 +186,14 @@ def register_serial(
 	if getdate(bought_on) > getdate(nowdate()):
 		frappe.throw(_("Bought on cannot be a day to come."))
 	values = _own_values(extra)
+	use = _check_use(item_code, use or None)
 	if frappe.db.exists(SERIAL_NO, serial_no):
 		_take_over(serial_no, customer, item_code, values)
 	else:
 		_check_registrable(item_code)
 		_make(serial_no, customer, item_code, values)
 	made = None
-	if rule.periods_of(coverage.item_values(item_code)).any:
+	if terms.terms_of(item_code, use):
 		made = coverage.register(
 			coverage_item=item_code,
 			serial_no=serial_no,
@@ -177,6 +201,7 @@ def register_serial(
 			start_date=_start_date(serial_no, item_code, bought_on),
 			source_doctype=SERIAL_NO,
 			source_name=serial_no,
+			use=use,
 		)
 	return {
 		"serial_no": serial_no,
@@ -194,8 +219,21 @@ def _own_values(extra: str | dict | None) -> dict:
 	return dict(given)
 
 
+def _check_use(item_code: str, use: str | None) -> str | None:
+	"""The use the coverage is made for. An Item whose terms name two uses or more needs one of them; with one, it is
+	that one. A use the terms do not name is refused when they name any."""
+	uses = terms.uses_of(item_code)
+	if use and uses and use not in uses:
+		frappe.throw(_("{0} has no terms for the use {1}.").format(item_code, use))
+	if not use and len(uses) > 1:
+		frappe.throw(_("Pick the Use: {0} has terms for {1}.").format(item_code, ", ".join(uses)))
+	return use or next(iter(uses), None)
+
+
 def _check_registrable(item_code: str) -> None:
 	item = frappe.get_cached_value("Item", item_code, rule.REGISTRABLE_FIELDS, as_dict=True)
+	if item:
+		item = {**item, "has_warranty_terms": bool(terms.terms_of(item_code))}
 	if not item or not rule.is_registrable(item):
 		frappe.throw(
 			_(

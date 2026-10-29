@@ -32,6 +32,7 @@ from hub_erp.service.__tests__.test_live_claims import (
 	ITEM,
 	OUTSIDER,
 	as_user,
+	default_ends,
 	make_issue,
 	make_masters,
 	make_serial,
@@ -59,8 +60,7 @@ def make_world(tag, covered_days=365, ended_days=-30):
 			start_date=add_days(nowdate(), -100),
 			serial_no=name,
 			customer=customer,
-			parts_end_date=add_days(nowdate(), parts_days),
-			labor_end_date=add_days(nowdate(), labor_days),
+			components=default_ends(parts_days, labor_days),
 		)
 		frappe.db.set_value("Serial No", name, "customer", customer)
 		units.append(name)

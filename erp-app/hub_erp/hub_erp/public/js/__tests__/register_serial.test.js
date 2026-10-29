@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
 const load = () => runDeskScript("register_serial.js").hub_erp.service;
@@ -26,6 +26,31 @@ describe("the arguments of the Register call", () => {
 
 	it("has an empty extra when the site adds no field", () => {
 		expect(load().register_args(values, []).extra).toEqual({});
+	});
+
+	it("carries the Use when the dialog asked it", () => {
+		expect(load().register_args({ ...values, use: "Commercial" }, []).use).toBe("Commercial");
+	});
+});
+
+describe("the Use field for the Item picked", () => {
+	const use_for_item = (uses, current) => load().use_for_item(uses, current);
+
+	it("asks when the Item's terms name two uses or more", () => {
+		expect(use_for_item(["Residential", "Commercial"], "")).toEqual({ asks: true, next: "" });
+	});
+
+	it("keeps a Use picked that the new Item has too", () => {
+		expect(use_for_item(["Residential", "Commercial"], "Commercial")).toEqual({ asks: true, next: "Commercial" });
+	});
+
+	it("clears a Use the new Item does not have", () => {
+		expect(use_for_item(["Residential", "Light commercial"], "Commercial")).toEqual({ asks: true, next: "" });
+	});
+
+	it("does not ask, and clears the Use, for an Item with one use or none", () => {
+		expect(use_for_item(["Residential"], "Residential")).toEqual({ asks: false, next: "" });
+		expect(use_for_item([], "Commercial")).toEqual({ asks: false, next: "" });
 	});
 });
 
@@ -71,5 +96,79 @@ describe("the Item after the serial changed", () => {
 
 	it("leaves an empty Item empty when the serial is new", () => {
 		expect(item_for_serial("", null, null)).toEqual({ next: "", filled: null });
+	});
+});
+
+describe("the Register dialog's unit area and coverage view", () => {
+	// A fake of Frappe's Dialog: values by field, and each HTML field's wrapper.
+	function open(answers) {
+		const values = { customer: "Jane Alvarez", bought_on: "2026-10-01" };
+		const wrapper = () => ({ html: vi.fn(), empty: vi.fn() });
+		const dialog = {
+			fields_dict: { unit: { $wrapper: wrapper() }, coverage: { $wrapper: wrapper() } },
+			get_values: () => values,
+			get_value: (name) => values[name],
+			set_value(name, value) {
+				values[name] = value;
+				const field = dialog.config.fields.find((df) => df.fieldname === name);
+				return field.change ? field.change() : undefined;
+			},
+			set_df_property: vi.fn(),
+			show: vi.fn(),
+		};
+		const Dialog = vi.fn(function (config) {
+			dialog.config = config;
+			return dialog;
+		});
+		const xcall = vi.fn((method) => Promise.resolve(answers[method.split(".").pop()]));
+		const { hub_erp } = runDeskScript(["service_coverage.js", "register_serial.js"], {
+			frappe: { ui: { Dialog }, xcall, datetime: { get_today: () => "2026-10-29", str_to_user: (iso) => iso } },
+		});
+		hub_erp.service.register_serial({ customer: "Jane Alvarez" });
+		return { dialog, values, xcall, service: hub_erp.service };
+	}
+	const VIEW = { status: "covered", covered: 1, total: 1, rows: [{ component: "Parts", covered_until: "2027-10-01", covered: 1, lifetime: 0 }] };
+
+	it("draws the unit area as soon as the serial is known, and the coverage waits for the Use", async () => {
+		const { dialog, values } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], preview: { view: VIEW } });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		values.serial_no = "T85-JA-0001";
+		dialog.set_value("serial_no", "T85-JA-0001");
+		await vi.waitFor(() => expect(dialog.set_df_property).toHaveBeenCalledWith("use", "hidden", 0));
+		expect(dialog.fields_dict.unit.$wrapper.html).toHaveBeenCalled();
+		expect(dialog.fields_dict.coverage.$wrapper.empty).toHaveBeenCalled();
+
+		dialog.set_value("use", "Home");
+		await vi.waitFor(() => expect(dialog.fields_dict.coverage.$wrapper.html).toHaveBeenCalled());
+		expect(dialog.fields_dict.coverage.$wrapper.html.mock.calls[0][0]).toContain('<span class="indicator green">Covered</span>');
+	});
+
+	it("drops a late coverage answer for an Item the dialog has moved away from", async () => {
+		const { dialog, xcall } = open({ extra_fields: [] });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		let answer_for_a;
+		xcall.mockImplementation((method, args) => {
+			const name = method.split(".").pop();
+			if (name === "uses_of") return Promise.resolve(args.item_code === "A" ? ["Home"] : ["Home", "Business"]);
+			if (name === "preview") return new Promise((resolve) => (answer_for_a = resolve));
+			return Promise.resolve();
+		});
+		dialog.set_value("item_code", "A");
+		await vi.waitFor(() => expect(answer_for_a).toBeDefined());
+
+		dialog.set_value("item_code", "B");
+		await vi.waitFor(() => expect(dialog.set_df_property).toHaveBeenCalledWith("use", "hidden", 0));
+		answer_for_a({ view: VIEW });
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(dialog.fields_dict.coverage.$wrapper.html).not.toHaveBeenCalled();
+	});
+
+	it("draws the facts and warnings it is given in the unit area", async () => {
+		const { dialog, service } = open({ extra_fields: [] });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		service.show_unit(dialog, { facts: [{ label: "Sold through", value: "Example Dealer" }], warnings: [] });
+		expect(dialog.fields_dict.unit.$wrapper.html).toHaveBeenCalledWith(
+			'<div class="hub-unit-facts"><div class="hub-unit-fact"><span class="text-muted">Sold through</span> Example Dealer</div></div>'
+		);
 	});
 });

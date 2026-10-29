@@ -87,6 +87,7 @@ doc_events = {
 			"hub_erp.spec_attributes.expected.add_expected_rows",
 			"hub_erp.spec_attributes.values.validate_spec_values",
 			"hub_erp.retiring.warning.warn_of_open_orders",
+			"hub_erp.service.terms.check_terms",
 		],
 		# After Webshop's own `on_update`, which unpublishes the Website Item of a disabled Item (shop/catalog_rule.py).
 		"on_update": "hub_erp.shop.catalog_rule.on_item_update",
@@ -237,6 +238,7 @@ doctype_js = {
 	"Sales Invoice": "public/js/rma_buttons.js",
 	"Serial No": "public/js/rma_buttons.js",
 	"Item": "public/js/item.js",
+	"Warranty Coverage": "public/js/service_coverage.js",
 	"Warranty Claim": [
 		"public/js/service_coverage.js",
 		"public/js/form_section.js",
@@ -307,7 +309,7 @@ after_migrate = [
 # Intake and order (service/claims.py): an Issue names the unit (`serial_no`) and has a "Warranty Claim" button; the
 # Warranty Claim has a table of parts, the Issue it serves and what the unit's coverage says (`parts_covered`,
 # `labor_covered`). The claim's `before_validate` hook fills the two checks when it is new or its unit changes;
-# the Issue's Connections list its claims. The forms show the coverage sentence (`doctype_js` above). The custom
+# the Issue's Connections list its claims. The forms show the coverage view (`doctype_js` above). The custom
 # fields and the Warranty Claim Part DocType are made by the `after_install` and `after_migrate` hooks above; they
 # also turn on ERPNext's SLA tracking the first time, and `patches.txt` turns it on once on a site that had the
 # service side before. The Issue's Connections come from `override_doctype_dashboards` below.

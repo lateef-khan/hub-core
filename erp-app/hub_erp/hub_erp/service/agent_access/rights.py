@@ -69,6 +69,8 @@ MASTERS = (
 	"Selling Settings",
 	"Buying Settings",
 	"RMA Type",
+	"Warranty Component",
+	"Warranty Use",
 )
 
 RIGHTS_BY_DOCTYPE = dict.fromkeys(DRAFTS, DRAFT) | dict.fromkeys(MASTERS, READ) | {"Comment": READ_AND_CREATE}

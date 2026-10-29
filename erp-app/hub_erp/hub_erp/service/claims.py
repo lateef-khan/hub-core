@@ -8,6 +8,8 @@
   and `labor_covered` (`fill_coverage`). They are the person's to change after that, as Odoo's
   `under_warranty` is. The browser shows the same answer as soon as the unit is typed, and keeps the checks
   read-only until that answer is saved (`warranty_claim.js`).
+- A new part line starts Covered as the claim's Parts Covered says. The person (or the agent) sets it line by line,
+  with the coverage view at the top of the form showing what each component of the unit's warranty covers.
 - The Issue is Resolved when its last open work is over: the last of its claims is Closed or Cancelled
   (`resolve_issue_of`), or the last of its RMAs is Completed or Cancelled (`resolve_issue_of_rma`), so the case does
   not stay open after the work is done. A Draft RMA is not open work.
@@ -42,30 +44,44 @@ RMA_NOT_OPEN = ("Draft", "Completed", "Cancelled")
 
 @frappe.whitelist()
 def coverage_of(serial_no: str, on_date: str | None = None) -> dict:
-	"""What the coverage of a unit says on a day: the two answers and the sentence the forms show."""
-	if not any(frappe.has_permission(doctype, "read") for doctype in (ISSUE, WARRANTY_CLAIM)):
-		frappe.throw(
-			_("You need to read Issues or Warranty Claims to see a unit's coverage."), frappe.PermissionError
-		)
+	"""What the coverage of a unit says on a day: the two answers, `covered` (whether it covers any component), `line`
+	(the coverage in one sentence) and `view`, what the forms draw (`coverage.view`)."""
+	_check_coverage_reader()
 	answer = coverage.resolve(serial_no, on_date)
 	return {
 		"parts_covered": int(answer.parts_covered),
 		"labor_covered": int(answer.labor_covered),
+		"covered": int(answer.any_covered),
 		"line": coverage_line(answer),
+		"view": coverage.view(answer),
 	}
 
 
+def _check_coverage_reader() -> None:
+	if not any(frappe.has_permission(doctype, "read") for doctype in (ISSUE, WARRANTY_CLAIM)):
+		frappe.throw(
+			_("You need to read Issues or Warranty Claims to see a unit's coverage."), frappe.PermissionError
+		)
+
+
 def coverage_line(answer: CoverageAnswer) -> str:
-	"""One sentence for parts and one for labor: covered until a date, ended on a date, or not covered."""
+	"""One sentence for parts, one for labor and one for each other component the coverage names: covered until a
+	date, for life, ended on a date, or not covered."""
 	return " ".join(
 		(
-			_period_line(_("Parts"), answer.parts_covered, answer.parts_covered_until),
-			_period_line(_("Labor"), answer.labor_covered, answer.labor_covered_until),
+			_period_line(_("Parts"), answer.parts_covered, answer.parts_covered_until, answer.parts_lifetime),
+			_period_line(_("Labor"), answer.labor_covered, answer.labor_covered_until, answer.labor_lifetime),
+			*(
+				_period_line(part.component, part.covered, part.covered_until, part.lifetime)
+				for part in answer.components
+			),
 		)
 	)
 
 
-def _period_line(kind: str, covered: bool, until) -> str:
+def _period_line(kind: str, covered: bool, until, lifetime: bool = False) -> str:
+	if lifetime:
+		return _("{0}: lifetime.").format(kind)
 	if covered:
 		return _("{0} covered until {1}.").format(kind, formatdate(until))
 	if until:
