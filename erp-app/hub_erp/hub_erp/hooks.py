@@ -337,7 +337,7 @@ after_migrate = [
 # it in a dialog; the pick fills the visit's Contractor. The fields, the group and the two price Items are made by the
 # `after_install` and `after_migrate` hooks above.
 # A Contractor Assignment Rule ranks the contractors by fixed steps with settings (the dealer's Preferred Contractors, a
-# Sales Partner table; the area; the skills; the price), and can offer a visit by itself, one contractor at a time
+# Customer table; the area; the skills; the price), and can offer a visit by itself, one contractor at a time
 # (service/contractors/offers.py): the Task `on_update` hook above starts it and makes a Contractor Offer, which staff
 # answer with its buttons, or the contractor with the signed links (`/contractor-offer` in `website_redirects`) that the
 # Notification "New contractor offer" emails once a company turns it on (the `jinja` method above); the hourly job below

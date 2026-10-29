@@ -73,3 +73,36 @@ describe("the Item after the serial changed", () => {
 		expect(item_for_serial("", null, null)).toEqual({ next: "", filled: null });
 	});
 });
+
+describe("the pills under the form", () => {
+	// Desk's own `__` puts the values in the {0} places.
+	const fill = (text, values = []) => text.replace(/\{(\d)\}/g, (_, index) => values[index]);
+	const pills = (answer) => runDeskScript("register_serial.js", { globals: { __: fill } }).hub_erp.service.preview_pills(answer);
+	const answer = { line: "Parts covered until 05-01-2027.", parts_covered_until: "2027-05-01", labor_covered_until: null };
+
+	it("is the coverage alone for a serial that is new", () => {
+		expect(pills({ ...answer, sold_through: null, shipped_on: null, warning: null })).toEqual([
+			{ text: "Parts covered until 05-01-2027.", indicator: "green" },
+		]);
+	});
+
+	it("says a model with no coverage in gray", () => {
+		expect(pills({ line: "Not covered.", parts_covered_until: null, labor_covered_until: null })).toEqual([
+			{ text: "Not covered.", indicator: "gray" },
+		]);
+	});
+
+	it("adds who sold the serial and when it shipped, the day in the user's format", () => {
+		expect(pills({ ...answer, sold_through: "Fitness Outlet", shipped_on: "2026-03-02", warning: null })).toEqual([
+			{ text: "Parts covered until 05-01-2027.", indicator: "green" },
+			{ text: "Sold through Fitness Outlet", indicator: "blue" },
+			{ text: "Shipped on 03-02-2026", indicator: "gray" },
+		]);
+	});
+
+	it("ends with the warning when the day bought is before the ship day", () => {
+		const warning = "Bought on is before the day this unit shipped, 03-02-2026. Check the date.";
+		const last = pills({ ...answer, sold_through: null, shipped_on: "2026-03-02", warning }).at(-1);
+		expect(last).toEqual({ text: warning, indicator: "orange" });
+	});
+});

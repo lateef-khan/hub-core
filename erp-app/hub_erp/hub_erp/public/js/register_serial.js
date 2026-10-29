@@ -2,7 +2,8 @@
 // The Register dialog (hooks.py `doctype_js`): a customer's serial and its coverage in one step, for a unit the company
 // never delivered. The Serial No and the Warranty Coverage are made by `hub_erp.service.registration.register_serial`; the
 // line under the form says what the coverage will be, from the Item's periods and the day bought. A company's own Serial No
-// field that is Mandatory or "Allow in Quick Entry" is in the dialog too (`registration.extra_fields`).
+// field that is Mandatory or "Allow in Quick Entry" is in the dialog too (`registration.extra_fields`). For a serial that exists
+// the line also says which dealer sold it and when it shipped, and warns when "Bought on" is before it shipped.
 frappe.provide("hub_erp.service");
 
 const REGISTRATION = "hub_erp.service.registration";
@@ -31,6 +32,17 @@ hub_erp.service.item_for_serial = function (current, filled, found) {
 	return { next: current && current === filled ? "" : current || "", filled: null };
 };
 
+// The pills under the form from the answer of `registration.preview`: the coverage, then, for a serial that exists, who sold it, when
+// it shipped, and the warning that the day bought is before that.
+hub_erp.service.preview_pills = function (answer) {
+	const covered = answer.parts_covered_until || answer.labor_covered_until;
+	const pills = [{ text: answer.line, indicator: covered ? "green" : "gray" }];
+	if (answer.sold_through) pills.push({ text: __("Sold through {0}", [answer.sold_through]), indicator: "blue" });
+	if (answer.shipped_on) pills.push({ text: __("Shipped on {0}", [frappe.datetime.str_to_user(answer.shipped_on)]), indicator: "gray" });
+	if (answer.warning) pills.push({ text: answer.warning, indicator: "orange" });
+	return pills;
+};
+
 // Opens the dialog for `customer` (it can be changed). `onDone(registered, customer)` runs after it saved, with the answer of the
 // call (`serial_no`, `coverage`, `line`) and the customer the serial was registered to.
 hub_erp.service.register_serial = function ({ customer, onDone }) {
@@ -49,8 +61,10 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 				})
 				.then((answer) => {
 					if (mine !== token) return;
-					const covered = answer.parts_covered_until || answer.labor_covered_until;
-					line.html($(`<div class="indicator-pill ${covered ? "green" : "gray"}"></div>`).text(answer.line));
+					line.empty();
+					for (const pill of hub_erp.service.preview_pills(answer)) {
+						line.append($("<div></div>").append($(`<div class="indicator-pill ${pill.indicator}"></div>`).text(pill.text)));
+					}
 				});
 		};
 		let filled = null;

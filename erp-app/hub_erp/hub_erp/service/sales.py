@@ -7,6 +7,9 @@
   Invoice date. With Invoice date, a Delivery Note made from an invoice billed before it makes the coverage
   of those lines, from that invoice's posting date. The start date is the posting date of the document that
   makes it, unless a company app answers the start date hook (`start_date.py`).
+- A document to a dealer (a Customer of the dealer group, `dealers/settings.py`) makes no standard coverage: the warranty
+  starts when the end customer registers the unit (`registration.py`). It writes the dealer, and the ship day when it
+  moved stock, on each unit instead (`dealers/shipment.py`), where the unit has none yet.
 - A Sales Invoice line for a plan Item (`is_warranty_plan`) makes a plan coverage of the unit named in the
   line's `covers_serial_no`, or of the one unit on the invoice. With no unit it is a draft for a person to
   finish. One plan line covers one unit: sell two plans as two lines.
@@ -24,10 +27,13 @@ from frappe import _
 from frappe.utils import cint, getdate
 
 from hub_erp.service import coverage, rule
+from hub_erp.service.dealers import shipment
+from hub_erp.service.dealers.settings import is_dealer
 from hub_erp.service.settings import DELIVERY_DATE, INVOICE_DATE, warranty_starts_on
 from hub_erp.service.start_date import PLAN, STANDARD, start_date_for
 
 WARRANTY_COVERAGE = "Warranty Coverage"
+SERIAL_NO = "Serial No"
 DELIVERY_NOTE = "Delivery Note"
 SALES_INVOICE = "Sales Invoice"
 DELIVERY_NOTE_ITEM = "Delivery Note Item"
@@ -135,7 +141,10 @@ def _has_standard(item_code: str, serial_no: str) -> bool:
 
 def _register_standard(doc, units: list[tuple[str, str, str]], start=None) -> None:
 	"""A unit that already has a submitted coverage from this document, or from the Delivery Note it bills (such
-	as the coverage a replacement took over), gets no second one."""
+	as the coverage a replacement took over), gets no second one. A dealer's units get none at all."""
+	if is_dealer(doc.customer):
+		_record_dealer(doc, units)
+		return
 	sources = [doc.name] + [row.delivery_note for row in doc.get("items") or [] if row.get("delivery_note")]
 	for item_code, serial_no, source_detail in units:
 		item = coverage.item_values(item_code)
@@ -165,6 +174,16 @@ def _register_standard(doc, units: list[tuple[str, str, str]], start=None) -> No
 			source_name=doc.name,
 			source_detail=source_detail,
 		)
+
+
+def _record_dealer(doc, units: list[tuple[str, str, str]]) -> None:
+	moved_stock = doc.doctype == DELIVERY_NOTE or bool(doc.get("update_stock"))
+	shipped_on = getdate(doc.posting_date) if moved_stock else None
+	for _item_code, serial_no, _line in units:
+		current = frappe.db.get_value(SERIAL_NO, serial_no, ["dealer", "shipped_on"], as_dict=True) or {}
+		fill = shipment.fields_to_fill(current, doc.customer, shipped_on)
+		if fill:
+			frappe.db.set_value(SERIAL_NO, serial_no, fill)
 
 
 def _register_plans(doc) -> None:

@@ -34,7 +34,7 @@ function filterFields(change) {
 			fieldname: "dealer",
 			label: __("Dealer"),
 			fieldtype: "Link",
-			options: "Sales Partner",
+			options: "Customer",
 			description: __("Its preferred contractors first"),
 			change,
 		},
