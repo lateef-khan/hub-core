@@ -79,3 +79,59 @@ def test_a_serial_still_in_stock_is_not_taken_over():
 			module._take_over("SR-STOCK-1", "Jane Alvarez", "SR-TREADMILL", {})
 		frappe.throw.assert_called_once_with("SR-STOCK-1 is still in stock. Check the number.")
 	unit.save.assert_not_called()
+
+
+def test_a_proof_of_purchase_that_is_not_a_private_upload_is_refused():
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		frappe.db.get_value.return_value = None
+		frappe.throw.side_effect = RuntimeError
+		with pytest.raises(RuntimeError):
+			module._proof_file("/files/receipt.pdf")
+		filters = frappe.db.get_value.call_args.args[1]
+		assert filters["is_private"] == 1
+		assert filters["file_url"] == "/files/receipt.pdf"
+
+
+def test_no_proof_of_purchase_is_no_file():
+	assert module._proof_file(None) is None
+	assert module._proof_file("  ") is None
+
+
+def test_the_proof_of_purchase_is_pointed_at_the_document_with_its_kind():
+	with mock.patch.object(module, "frappe") as frappe:
+		module._attach_proof("abc123", ("Warranty Coverage", "WC-0001"))
+	frappe.db.set_value.assert_called_once_with(
+		"File",
+		"abc123",
+		{
+			"attached_to_doctype": "Warranty Coverage",
+			"attached_to_name": "WC-0001",
+			"document_type": "Proof of purchase",
+		},
+	)
+
+
+@pytest.mark.parametrize(
+	"coverage_name, document",
+	[("WC-0001", ("Warranty Coverage", "WC-0001")), (None, ("Serial No", "SR-1"))],
+)
+def test_the_proof_goes_on_the_coverage_or_else_on_the_serial(coverage_name, document):
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "rule") as rule,
+		mock.patch.object(module, "coverage") as coverage,
+		mock.patch.object(module, "claims"),
+		mock.patch.object(module, "_make"),
+		mock.patch.object(module, "_own_values", return_value={}),
+		mock.patch.object(module, "_start_date"),
+		mock.patch.object(module, "_proof_file", return_value="abc123"),
+		mock.patch.object(module, "_attach_proof") as attach,
+	):
+		frappe.db.exists.side_effect = lambda doctype, name=None: doctype == "Customer"
+		rule.periods_of.return_value.any = coverage_name is not None
+		coverage.register.return_value = coverage_name
+		module.register_serial("Jane", "SR-1", "T85", "2026-05-01", proof_of_purchase="/private/files/r.pdf")
+	attach.assert_called_once_with("abc123", document)

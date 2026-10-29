@@ -657,8 +657,9 @@ a document. `apply_typed_attachments` runs on every install and migrate; a secon
   the user's language default, so every new File would say `en`.
 - `File Document Type` (module Hub ERP) is the list of kinds. Its name is the kind. System Manager has full
   rights, a Desk User may read, add and rename a kind. Website users cannot read it. A site starts with Owner manual,
-  Service manual, Spec sheet, Photo, Drawing, Certificate, Safety data sheet and Contract, made once: a kind
-  staff delete or rename is not made again. A site made before the last three gets only those three, once.
+  Service manual, Spec sheet, Photo, Drawing, Certificate, Safety data sheet, Contract and Proof of purchase (the
+  receipt the Register dialog attaches), made once: a kind staff delete or rename is not made again. A site made
+  before the last four gets only those four, once; a site that has the first eight gets only Proof of purchase.
   Add a kind in the list, or with the "+ Create a new File Document Type" row of the `document_type` field.
 - The form sidebar's "Attach File" opens a small dialog first, with Document Type and Language, then Frappe's
   own uploader. Both are optional. Each file the uploader saves gets the two values (written to the File right
@@ -2692,8 +2693,13 @@ no value for any other field.
   refused.
 - The Serial No and the coverage are one transaction. The person needs the right to create a Serial No and a Warranty Coverage, which
   the Service Agent's roles have (see "What Support Team lacks in ERPNext").
-- Not in the dialog: where the unit was bought, and a proof of purchase. They are not fields of Hub Core; a company adds them as Serial
-  No fields and they come into the dialog by the rule above, and the form's sidebar attaches a file.
+- **Proof of purchase** is an optional Attach field. `register_serial` takes the file URL (`proof_of_purchase`) and points the File at the
+  Warranty Coverage it made (`attached_to_doctype`, `attached_to_name`) with `document_type` "Proof of purchase" (see "Typed
+  attachments"); when the model gives no coverage the File goes on the Serial No. The file must be a private upload that is not
+  attached to a document yet (a receipt holds a name and an address), and the person needs the right to write it; any other file is
+  refused and nothing is saved. Hub Core does not ask for it: whether a receipt is required is a company's rule.
+- Not in the dialog: where the unit was bought. It is not a field of Hub Core; a company adds it as a Serial No field and it comes into
+  the dialog by the rule above.
 
 **Send items** (`issue.js`, `send_items.py`, `item_explorer.bundle.js`). A saved Issue that is not Closed has a **Send items** button. It
 opens the **Item Explorer in a dialog**: the grid with its filter boxes, the Picked tray, and, when the model has an Exploded View, the
