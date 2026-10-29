@@ -88,7 +88,7 @@
 										{{ cell.getValue() }}
 									</a>
 									<span v-else-if="cell.column.id === 'preferred'" v-show="cell.getValue()" class="indicator-pill blue ce-pill">
-										{{ __("dealer's #{0}", [cell.getValue()]) }}
+										{{ __("#{0}", [cell.getValue()]) }}
 									</span>
 									<span v-else-if="cell.column.id === 'left_out'" v-show="cell.getValue()" class="indicator-pill red ce-pill">
 										{{ cell.getValue() }}
