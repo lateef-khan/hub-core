@@ -98,3 +98,26 @@ describe("the Item after the serial changed", () => {
 		expect(item_for_serial("", null, null)).toEqual({ next: "", filled: null });
 	});
 });
+
+describe("the coverage line under the Register form", () => {
+	const html = (answer) => load().coverage_preview_html(answer);
+	// The sentence of a model with many components, as the end-to-end test saw it.
+	const LONG =
+		"Parts covered until 10-17-2036. Labor covered until 10-19-2028. Cosmetic / wear covered until 04-20-2027. Motor: lifetime.";
+
+	it("is plain text that wraps, green when the coverage covers a component", () => {
+		expect(html({ covered: true, line: LONG })).toBe(
+			`<div class="text-success" style="white-space: normal; overflow-wrap: anywhere">${LONG}</div>`
+		);
+	});
+
+	it("is grey when it covers nothing", () => {
+		expect(html({ covered: false, line: "Parts not covered. Labor not covered." })).toBe(
+			'<div class="text-muted" style="white-space: normal; overflow-wrap: anywhere">Parts not covered. Labor not covered.</div>'
+		);
+	});
+
+	it("shows a component name as text, not as markup", () => {
+		expect(html({ covered: true, line: "<b>Deck</b>: lifetime." })).toContain("&lt;b&gt;Deck&lt;/b&gt;: lifetime.");
+	});
+});
