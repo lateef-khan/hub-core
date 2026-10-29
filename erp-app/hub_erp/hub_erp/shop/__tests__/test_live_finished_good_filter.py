@@ -33,7 +33,6 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 from frappe.tests import IntegrationTestCase
 
 from hub_erp.shop import finished_good_filter as module
-from hub_erp.shop.in_tree import InTree
 
 COMPANY = "Test Company"
 BELT, DECK, MOTOR, NUT = "MF-BELT", "MF-DECK", "MF-MOTOR", "MF-NUT"
@@ -53,24 +52,30 @@ class Setup:
 
 	label = "Find parts for your finished good"
 	levels = ("brand", "item_group")
-	filters: ClassVar[dict] = {"disabled": 0, "item_code": list(FINISHED_GOODS)}
+	filters: ClassVar[list] = [
+		["Item", "disabled", "=", 0],
+		["Item", "item_code", "in", list(FINISHED_GOODS)],
+	]
 
 
 class SoleOnly(Setup):
 	"""A list in the filters: only the finished goods of these brands (here, one) are in the tree."""
 
-	filters: ClassVar[dict] = {**Setup.filters, "brand": ["Sole"]}
+	filters: ClassVar[list] = [*Setup.filters, ["Item", "brand", "in", ["Sole"]]]
 
 
 class SoleAndSpirit(Setup):
-	filters: ClassVar[dict] = {**Setup.filters, "brand": ["Sole", "Spirit"]}
+	filters: ClassVar[list] = [*Setup.filters, ["Item", "brand", "in", ["Sole", "Spirit"]]]
 
 
 class FinishedGoodsTree(Setup):
 	"""Item Group says what a finished good is: the group MF Finished goods and every group under it."""
 
 	levels = ("item_group",)
-	filters: ClassVar[dict] = {"disabled": 0, "item_group": InTree("MF Finished Goods")}
+	filters: ClassVar[list] = [
+		["Item", "disabled", "=", 0],
+		["Item", "item_group", "descendants of (inclusive)", "MF Finished Goods"],
+	]
 
 
 def make_group(name, parent="All Item Groups"):
@@ -280,18 +285,18 @@ class TestFinishedGoodFilterLive(IntegrationTestCase):
 			self.assertEqual(module.parts_fitting(FinishedGoodsTree, ["MF-SUB", "MF-F63"]), [])
 
 		class DeepOnly(Setup):
-			filters: ClassVar[dict] = {"item_group": InTree("MF Mach Deep")}
+			filters: ClassVar[list] = [["Item", "item_group", "descendants of (inclusive)", "MF Mach Deep"]]
 
 		self.assertEqual(sorted(module.finished_goods_in_scope(DeepOnly, ["MF-T1", "MF-T2"])), ["MF-T2"])
 
 		class ParentOnly(Setup):
-			filters: ClassVar[dict] = {"item_group": "MF Finished Goods"}
+			filters: ClassVar[list] = [["Item", "item_group", "=", "MF Finished Goods"]]
 
 		# A plain value is only that group: no Item sits directly in MF Finished Goods.
 		self.assertEqual(module.finished_goods_in_scope(ParentOnly, ["MF-T1", "MF-T2"]), {})
 
 		class NoGroupFilter(Setup):
-			filters: ClassVar[dict] = {"disabled": 0}
+			filters: ClassVar[list] = [["Item", "disabled", "=", 0]]
 
 		# With no group filter the sub-assembly is a finished good too: a BOM alone does not say what a finished good is.
 		self.assertIn("MF-SUB", module.finished_goods_in_scope(NoGroupFilter, ["MF-SUB"]))

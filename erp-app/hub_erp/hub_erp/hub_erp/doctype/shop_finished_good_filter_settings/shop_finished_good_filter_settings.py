@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from hub_erp.shop import finished_good_settings
+from hub_erp.shop import catalog_filters, finished_good_settings
 
 
 class ShopFinishedGoodFilterSettings(Document):
@@ -16,33 +16,13 @@ class ShopFinishedGoodFilterSettings(Document):
 		seen = set()
 		for row in self.levels:
 			row.item_field = row.item_field.strip()
-			_check_field(row, row.item_field)
+			if not finished_good_settings.is_item_field(row.item_field):
+				frappe.throw(_("Row {0}: Item has no field {1}.").format(row.idx, row.item_field))
 			if row.item_field in seen:
 				frappe.throw(_("Row {0}: {1} is a level twice.").format(row.idx, row.item_field))
 			seen.add(row.item_field)
-		seen = set()
-		for row in self.conditions:
-			row.item_field = row.item_field.strip()
-			_check_field(row, row.item_field)
-			if row.item_field in seen:
-				frappe.throw(_("Row {0}: {1} is a filter twice.").format(row.idx, row.item_field))
-			seen.add(row.item_field)
-			values = finished_good_settings.value_lines(row.values)
-			if not values:
-				frappe.throw(_("Row {0}: add a value.").format(row.idx))
-			for value in values:
-				try:
-					finished_good_settings.typed(row.item_field, value)
-				except ValueError:
-					frappe.throw(_("Row {0}: {1} is not a number.").format(row.idx, value))
-			row.values = "\n".join(values)
-			if row.include_children and not finished_good_settings.tree_doctype(row.item_field):
-				frappe.throw(
-					_("Row {0}: {1} is not a link to a tree, so it has no child groups.").format(
-						row.idx, row.item_field
-					)
-				)
-		if not self.conditions:
+		self.filters = catalog_filters.check(self.filters)
+		if not self.filters:
 			frappe.msgprint(
 				_(
 					"No finished good filters: every Item with a default BOM is a finished good, a parent part too. "
@@ -50,8 +30,3 @@ class ShopFinishedGoodFilterSettings(Document):
 				),
 				indicator="orange",
 			)
-
-
-def _check_field(row, fieldname: str) -> None:
-	if not finished_good_settings.is_item_field(fieldname):
-		frappe.throw(_("Row {0}: Item has no field {1}.").format(row.idx, fieldname))
