@@ -7,12 +7,13 @@
   "enabled",
   "title",
   "levels",
-  "conditions"
+  "filters",
+  "set_filters"
  ],
  "fields": [
   {
    "default": "0",
-   "description": "On: this page sets the filter. Off: a company app sets it.",
+   "description": "On: this page sets the filter. Off: the shop has no finished good filter.",
    "fieldname": "enabled",
    "fieldtype": "Check",
    "label": "Enabled"
@@ -32,17 +33,23 @@
    "options": "Shop Finished Good Level"
   },
   {
-   "description": "Rules an Item must pass to be a finished good.",
-   "fieldname": "conditions",
-   "fieldtype": "Table",
+   "description": "The Item must match these filters to be a finished good. Any Item field counts, custom fields too. Empty: every Item with a default BOM is a finished good.",
+   "fieldname": "filters",
+   "fieldtype": "Code",
    "label": "Finished good filters",
-   "options": "Shop Finished Good Condition"
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "set_filters",
+   "fieldtype": "Button",
+   "label": "Set filters"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-27 18:00:00.000000",
+ "modified": "2026-10-28 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Shop Finished Good Filter Settings",

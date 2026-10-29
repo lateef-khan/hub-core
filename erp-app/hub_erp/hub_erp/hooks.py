@@ -458,10 +458,8 @@ override_whitelisted_methods = {
 # and `after_delete` hooks above bring one Item to the rule, and the settings' "Publish now" button runs every Item
 # in the background. The mark it keeps on a Website Item is a Custom Field made by `apply_shop`.
 # The finished good filter (shop/finished_good_filter.py) is the tree of finished goods on the left of the product list.
-# It is off until Shop Finished Good Filter Settings is enabled, or a company app names the object that says what the tree is,
-# in `hub_erp_shop_finished_good_filter` (a dotted path to an object with `label`, `levels` and `filters`; see "Finished good filter"
-# in the README). Its script and styles load on every shop page and change nothing (search, paging, listing) on a site
-# where neither names one.
+# It is off until Shop Finished Good Filter Settings is enabled (see "Finished good filter" in the README). Its script and
+# styles load on every shop page and change nothing (search, paging, listing) on a site where it is off.
 # The parts diagrams (exploded_view/shop.py) are an Exploded View with "Show in shop" of a finished good the filter lists: its
 # page is `/parts-diagram/<finished_good>` (www/parts_diagram.py, `website_route_rules` below), reached from the drawing cards
 # above the list (js/shop_drawing_cards.js) and the "See it on the drawing" links on a part's page.

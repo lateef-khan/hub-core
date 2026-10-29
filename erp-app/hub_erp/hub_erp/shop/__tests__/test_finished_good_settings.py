@@ -1,6 +1,7 @@
 # License: MIT
 
 import importlib
+import json
 import sys
 import types
 from types import SimpleNamespace
@@ -9,7 +10,6 @@ from unittest import mock
 import pytest
 
 from hub_erp.shop import finished_good_settings as module
-from hub_erp.shop.in_tree import InTree
 
 FIELDS = {
 	"disabled": "Check",
@@ -22,16 +22,10 @@ FIELDS = {
 }
 
 
-# The DocType a Link field points at, and whether that DocType is a tree (has a parent, `lft` and `rgt`).
-LINKS = {"brand": "Brand", "item_group": "Item Group"}
-TREES = {"Item Group"}
-
-
-def meta_of(doctype):
+def meta_of(_doctype):
 	meta = mock.MagicMock()
-	meta.is_tree = doctype in TREES
 	meta.get_field.side_effect = lambda name: (
-		SimpleNamespace(fieldtype=FIELDS[name], options=LINKS.get(name)) if name in FIELDS else None
+		SimpleNamespace(fieldtype=FIELDS[name]) if name in FIELDS else None
 	)
 	return meta
 
@@ -46,33 +40,23 @@ def item_meta():
 		yield
 
 
-def _with_flag(row):
-	"""A filter row as (field, values) or (field, values, include_children); the flag defaults to off."""
-	return (*row, 0) if len(row) == 2 else row
-
-
-def settings(enabled=1, title="Find parts", levels=("brand", "item_group"), conditions=()):
+def settings(enabled=1, title="Find parts", levels=("brand", "item_group"), filters=""):
 	return SimpleNamespace(
 		enabled=enabled,
 		title=title,
 		levels=[SimpleNamespace(item_field=field) for field in levels],
-		conditions=[
-			SimpleNamespace(item_field=field, values=values, include_children=children)
-			for field, values, children in map(_with_flag, conditions)
-		],
+		filters=filters,
 	)
 
 
 def setup_of(doc):
-	with mock.patch.object(module.frappe, "get_cached_doc", return_value=doc) as found:
+	with (
+		mock.patch.object(module.frappe, "get_cached_doc", return_value=doc) as found,
+		mock.patch.object(module.frappe, "parse_json", side_effect=json.loads),
+	):
 		result = module.settings_setup()
 	found.assert_called_once_with("Shop Finished Good Filter Settings")
 	return result
-
-
-def test_value_lines_keep_order_and_drop_blanks_and_repeats():
-	assert module.value_lines(" Spirit\n\nSole \nSpirit\n") == ["Spirit", "Sole"]
-	assert module.value_lines(None) == []
 
 
 @pytest.mark.parametrize(
@@ -96,29 +80,27 @@ def test_a_page_with_no_level_gives_no_setup():
 	assert setup_of(settings(levels=())) is None
 
 
-def test_the_page_gives_the_shape_the_hook_gives():
-	result = setup_of(
-		settings(conditions=[("disabled", "0"), ("brand", "Spirit\nXterra"), ("item_group", "Treadmills")])
-	)
+def test_the_page_gives_its_title_levels_and_filters_in_frappes_format():
+	saved = '[["Item", "disabled", "=", 0], ["Item", "item_group", "descendants of (inclusive)", "Finished Goods"]]'
+	result = setup_of(settings(filters=saved))
 
 	assert result.label == "Find parts"
 	assert result.levels == ("brand", "item_group")
-	# One value is equals (a Check field holds a number), several are any of.
-	assert result.filters == {"disabled": 0, "brand": ["Spirit", "Xterra"], "item_group": "Treadmills"}
+	assert result.filters == [
+		["Item", "disabled", "=", 0],
+		["Item", "item_group", "descendants of (inclusive)", "Finished Goods"],
+	]
 
 
-def test_a_float_field_value_is_a_number():
-	result = setup_of(settings(conditions=[("weight_per_unit", "2.5")]))
-	assert result.filters == {"weight_per_unit": 2.5}
-
-
-def test_a_bad_number_for_a_number_field_is_refused():
-	with pytest.raises(ValueError):
-		module.typed("disabled", "yes")
-	assert module.typed("brand", "yes") == "yes"
+def test_a_page_with_no_filters_gives_an_empty_list():
+	assert setup_of(settings(filters=None)).filters == []
 
 
 CONTROLLER = "hub_erp.hub_erp.doctype.shop_finished_good_filter_settings.shop_finished_good_filter_settings"
+
+
+# What the catalog filter check answers for a text: the filters as the text to save, or empty text for none.
+CHECKED = {"": "", '[ ["Item","disabled","=",0] ]': '[["Item", "disabled", "=", 0]]'}
 
 
 class Refused(Exception):
@@ -140,54 +122,52 @@ def controller():
 		with (
 			mock.patch.object(controller, "_", side_effect=lambda text: text),
 			mock.patch.object(controller.frappe, "throw", side_effect=refuse),
+			mock.patch.object(controller.frappe, "msgprint") as msgprint,
+			mock.patch.object(controller.catalog_filters, "check", side_effect=lambda raw: CHECKED[raw]),
 		):
-			yield controller.ShopFinishedGoodFilterSettings
+			yield SimpleNamespace(
+				validate=controller.ShopFinishedGoodFilterSettings.validate, msgprint=msgprint
+			)
 	sys.modules.pop(CONTROLLER, None)
 
 
-def page(conditions):
-	doc = settings(conditions=conditions)
-	for idx, row in enumerate(doc.conditions, start=1):
+def page(levels=("brand",), filters=""):
+	doc = settings(levels=levels, filters=filters)
+	for idx, row in enumerate(doc.levels, start=1):
 		row.idx = idx
 	return doc
 
 
-def test_saving_refuses_a_filter_named_twice(controller):
-	with pytest.raises(Refused, match="Row 2: brand is a filter twice"):
-		controller.validate(page([("brand", "Spirit"), ("brand", "Xterra")]))
+def test_saving_refuses_an_item_field_that_does_not_exist(controller):
+	with pytest.raises(Refused, match="Row 1: Item has no field no_such_field"):
+		controller.validate(page(levels=("no_such_field",)))
 
 
-def test_saving_refuses_a_value_that_is_not_a_number_for_a_number_field(controller):
-	with pytest.raises(Refused, match="Row 1: yes is not a number"):
-		controller.validate(page([("disabled", "yes")]))
+def test_saving_refuses_a_level_named_twice(controller):
+	with pytest.raises(Refused, match="Row 2: brand is a level twice"):
+		controller.validate(page(levels=("brand", "brand")))
 
 
-def test_saving_keeps_good_filters_one_value_on_each_line(controller):
-	doc = page([("disabled", "0"), ("brand", " Spirit\n\nXterra\n")])
+def test_saving_refuses_a_page_with_no_level(controller):
+	with pytest.raises(Refused, match="Add at least one level"):
+		controller.validate(page(levels=()))
+
+
+def test_saving_keeps_the_filters_the_catalog_filter_check_gives_back(controller):
+	doc = page(filters='[ ["Item","disabled","=",0] ]')
 	controller.validate(doc)
-	assert [row.values for row in doc.conditions] == ["0", "Spirit\nXterra"]
+	assert doc.filters == '[["Item", "disabled", "=", 0]]'
+	controller.msgprint.assert_not_called()
 
 
-def test_a_filter_with_child_groups_ticked_is_a_group_and_every_group_under_it():
-	result = setup_of(
-		settings(conditions=[("item_group", "Finished Goods\nSpare Finished Goods", 1), ("disabled", "0")])
-	)
-	assert result.filters == {"item_group": InTree("Finished Goods", "Spare Finished Goods"), "disabled": 0}
+def test_saving_with_no_filters_says_every_item_with_a_bom_is_a_finished_good(controller):
+	controller.validate(page())
+	controller.msgprint.assert_called_once()
 
 
-def test_only_a_link_to_a_tree_has_child_groups():
-	assert module.tree_doctype("item_group") == "Item Group"
-	assert module.tree_doctype("brand") is None
-	assert module.tree_doctype("customer_code") is None
-	assert module.tree_doctype("no_such_field") is None
-
-
-def test_saving_refuses_child_groups_on_a_field_that_is_not_a_tree(controller):
-	with pytest.raises(Refused, match="Row 1: brand is not a link to a tree"):
-		controller.validate(page([("brand", "Spirit", 1)]))
-
-
-def test_saving_takes_child_groups_on_a_tree_field(controller):
-	doc = page([("item_group", "Finished Goods", 1)])
+def test_a_page_that_is_off_is_not_checked(controller):
+	doc = page()
+	doc.enabled = 0
+	doc.levels = []
 	controller.validate(doc)
-	assert doc.conditions[0].values == "Finished Goods"
+	controller.msgprint.assert_not_called()
