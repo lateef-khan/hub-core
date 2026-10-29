@@ -22,7 +22,7 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, formatdate, nowdate
 
 from hub_erp.service import coverage, registration
 from hub_erp.service.__tests__.test_live_claims import COMPANY, CUSTOMER, as_user, make_masters
@@ -160,7 +160,7 @@ class TestRegistrationLive(IntegrationTestCase):
 		assert (unit.customer, unit.dealer) == (CUSTOMER, DEALER)
 		assert coverage.resolve("SR-DEALER-1").parts_covered
 
-	def test_the_preview_of_a_serial_that_exists_says_who_sold_it_and_warns_of_a_day_before_it_shipped(self):
+	def test_the_unit_notes_of_a_serial_that_exists_say_who_sold_it_and_warn_of_a_day_before_it_shipped(self):
 		shipped = add_days(self.bought, 5)
 		frappe.get_doc(
 			{
@@ -173,13 +173,16 @@ class TestRegistrationLive(IntegrationTestCase):
 			}
 		).insert()
 		with as_user(REP):
-			early = registration.preview(MODEL, self.bought, "SR-DEALER-2")
-			late = registration.preview(MODEL, shipped, "SR-DEALER-2")
-			new = registration.preview(MODEL, self.bought, "SR-NEVER-SEEN")
-		assert (early["sold_through"], early["shipped_on"]) == (DEALER, shipped)
-		assert early["warning"]
-		assert late["warning"] is None
-		assert (new["sold_through"], new["shipped_on"], new["warning"]) == (None, None, None)
+			early = registration.unit_notes("SR-DEALER-2", self.bought)
+			late = registration.unit_notes("SR-DEALER-2", shipped)
+			new = registration.unit_notes("SR-NEVER-SEEN", self.bought)
+		assert [(fact["label"], fact["value"]) for fact in early["facts"]] == [
+			("Sold through", DEALER),
+			("Shipped on", formatdate(shipped)),
+		]
+		assert early["warnings"]
+		assert late["warnings"] == []
+		assert new == {"facts": [], "warnings": []}
 
 	def test_a_serial_still_in_the_companys_stock_is_refused(self):
 		warehouse = frappe.db.get_value("Warehouse", {"company": COMPANY, "is_group": 0}, "name")
