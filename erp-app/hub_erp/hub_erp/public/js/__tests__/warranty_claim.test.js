@@ -141,7 +141,7 @@ describe("a new row of the Items table", () => {
 			on_date: "2026-10-21",
 			parts_covered: 0,
 		});
-		expect(row.set_value).toHaveBeenCalledWith("Warranty Claim Part", "row-1", "covered", 1);
+		expect(row.set_value).toHaveBeenCalledWith("Warranty Claim Part", "row-1", { warranty_component: "Motor", covered: 1 });
 	});
 
 	it("drops a slow answer for an item that has since been changed", async () => {

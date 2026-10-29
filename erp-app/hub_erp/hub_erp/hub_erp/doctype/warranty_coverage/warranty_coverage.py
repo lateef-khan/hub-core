@@ -16,30 +16,26 @@ class WarrantyCoverage(Document):
 
 	Submit makes it active; cancel voids it, with a reason. A submitted coverage is never deleted. A draft is
 	deleted when its source is cancelled or its plan line refunded (`coverage.void_by_source`); Frappe keeps it
-	in Deleted Document. The unit's Serial No keeps a copy of the latest parts or labor end date (`coverage.restamp`).
-	The Parts End Date and Labor End Date are the ends of the default Parts and Labor components, so the readers of the
-	two dates read the same coverage as the Components table."""
+	in Deleted Document. The unit's Serial No keeps a copy of the latest end date of the default Parts and Labor
+	components (`coverage.restamp`)."""
 
 	def validate(self):
 		self.fill_components()
-		self.fill_end_dates()
+		self.clear_lifetime_ends()
 		self.check_dates()
 		self.status = self.status_now() if self.docstatus == 1 else None
 		if self.docstatus == 0:
 			self.void_reason = None
 
 	def fill_components(self):
-		"""With no Components, they are the two end dates typed, as the default Parts and Labor; with neither typed,
-		the Item's terms for the Use, counted from the start date."""
+		"""With no Components, they are the Item's terms for the Use, counted from the start date."""
 		if self.components or not (self.coverage_item and self.start_date):
 			return
-		defaults = terms.default_components(required=True)
-		if self.parts_end_date or self.labor_end_date:
-			typed = ((defaults.parts, self.parts_end_date), (defaults.labor, self.labor_end_date))
-			ends = [ComponentEnd(component=name, end_date=getdate(end)) for name, end in typed if end]
-		else:
-			ends = rule.ends_of(getdate(self.start_date), terms.terms_of(self.coverage_item, self.pick_use()))
-		for end in ends:
+		# An Item with no terms gives its periods to the default Parts and Labor, so both must be named.
+		terms.default_components(required=True)
+		for end in rule.ends_of(
+			getdate(self.start_date), terms.terms_of(self.coverage_item, self.pick_use())
+		):
 			self.append(
 				"components",
 				{"component": end.component, "end_date": end.end_date, "lifetime": int(end.lifetime)},
@@ -62,16 +58,10 @@ class WarrantyCoverage(Document):
 	def customer_type(self) -> str | None:
 		return frappe.db.get_value("Customer", self.customer, "customer_type") if self.customer else None
 
-	def fill_end_dates(self):
-		"""The Parts End Date and Labor End Date are the ends of the default components in the Components table."""
-		if not self.components:
-			return
+	def clear_lifetime_ends(self):
 		for row in self.components:
 			if row.lifetime:
 				row.end_date = None
-		self.parts_end_date, self.labor_end_date = rule.default_ends(
-			self.component_ends(), terms.default_components(required=True)
-		)
 
 	def component_ends(self) -> list[ComponentEnd]:
 		return [
@@ -84,30 +74,16 @@ class WarrantyCoverage(Document):
 		]
 
 	def check_dates(self):
-		if not (self.parts_end_date or self.labor_end_date or self.components):
-			frappe.throw(
-				_(
-					"{0} gives no warranty. Add a Component, or set a Parts End Date or a Labor End Date."
-				).format(self.coverage_item)
-			)
+		if not self.components:
+			frappe.throw(_("{0} gives no warranty. Add a Component.").format(self.coverage_item))
 		for row in self.components:
 			if not (row.lifetime or row.end_date):
 				frappe.throw(_("Row {0} of Components: set an End Date or tick Lifetime.").format(row.idx))
-		for label, end in (
-			(_("Parts End Date"), self.parts_end_date),
-			(_("Labor End Date"), self.labor_end_date),
-			*((_("Row {0} of Components").format(row.idx), row.end_date) for row in self.components),
-		):
-			if end and getdate(end) < getdate(self.start_date):
-				frappe.throw(_("{0} cannot be before the Start Date.").format(label))
+			if row.end_date and getdate(row.end_date) < getdate(self.start_date):
+				frappe.throw(_("Row {0} of Components cannot be before the Start Date.").format(row.idx))
 
 	def status_now(self) -> str:
-		return rule.status_of(
-			getdate(self.parts_end_date) if self.parts_end_date else None,
-			getdate(self.labor_end_date) if self.labor_end_date else None,
-			getdate(nowdate()),
-			self.component_ends(),
-		)
+		return rule.status_of(getdate(nowdate()), self.component_ends())
 
 	def before_submit(self):
 		if not self.serial_no:

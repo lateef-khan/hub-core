@@ -10,7 +10,7 @@ from hub_erp.service.types.component_answer import ComponentAnswer
 class CoverageAnswer:
 	"""What the coverage of one unit says on one day (`coverage.resolve`)."""
 
-	# The latest parts and labor end dates of the coverage that has started. None: none has one.
+	# The latest end dates of the default Parts and Labor components of the coverage that has started. None: none has one.
 	parts_covered_until: date | None
 	labor_covered_until: date | None
 	parts_covered: bool
@@ -22,6 +22,8 @@ class CoverageAnswer:
 	labor_lifetime: bool = False
 	# Every other component the coverage names (a frame, a motor), in the order the coverage lists them.
 	components: tuple[ComponentAnswer, ...] = ()
+	# Every component the coverage names: the default Parts and Labor first, then the others in the order listed.
+	named: tuple[ComponentAnswer, ...] = ()
 
 	@property
 	def any_covered(self) -> bool:

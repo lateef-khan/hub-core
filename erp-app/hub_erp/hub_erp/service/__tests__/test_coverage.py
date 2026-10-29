@@ -35,8 +35,9 @@ def coverage_row(
 		source_detail=source_detail,
 		customer=customer,
 		start_date=start,
-		parts_end_date=parts,
-		labor_end_date=labor,
+		# Its Components rows of the default Parts and Labor (`ends`).
+		parts=parts,
+		labor=labor,
 	)
 
 
@@ -46,6 +47,16 @@ class Serial(dict):
 
 def component(parent, name, end=None, lifetime=0):
 	return SimpleNamespace(parent=parent, component=name, end_date=end, lifetime=lifetime)
+
+
+def ends(rows):
+	"""The Components rows of the default Parts and Labor of each coverage row."""
+	return [
+		component(row.name, name, end)
+		for row in rows
+		for name, end in (("Parts", row.parts), ("Labor", row.labor))
+		if end
+	]
 
 
 def serial(**values):
@@ -66,7 +77,8 @@ def site():
 
 	def get_all(doctype, filters=None, pluck=None, **_):
 		if doctype == module.COMPONENT:
-			return [part for part in site.components if part.parent in filters["parent"][1]]
+			parts = ends(site.rows) + site.components
+			return [part for part in parts if part.parent in filters["parent"][1]]
 		assert doctype == module.WARRANTY_COVERAGE
 		wanted = (
 			filters["docstatus"][1] if isinstance(filters["docstatus"], tuple) else (filters["docstatus"],)
@@ -164,18 +176,16 @@ def test_a_replacement_keeps_the_old_end_dates(site):
 		start_date=date(2026, 1, 1),
 		serial_no="SN-2",
 		customer="Acme",
-		parts_end_date=date(2027, 1, 1),
-		labor_end_date=date(2026, 4, 1),
 		source_doctype="RMA",
 		source_name="RMA-1",
 		use=None,
-		components=[],
+		components=ends(site.rows),
 	)
 	assert void.call_args.args[0] == "WC-1"
 
 
 def test_a_replacement_keeps_the_old_use_and_every_component(site):
-	site.rows = [coverage_row("WC-1", use="Home")]
+	site.rows = [coverage_row("WC-1", use="Home", parts=None)]
 	site.components = [
 		component("WC-1", "Parts", date(2027, 1, 1)),
 		component("WC-1", "Frame", lifetime=1),
@@ -204,8 +214,6 @@ def test_a_company_that_starts_the_replacement_again_gets_dates_from_the_item(si
 		module.move("SN-1", "SN-2", "Replaced")
 	kwargs = register.call_args.kwargs
 	assert kwargs["start_date"] == date(2026, 10, 1)
-	assert kwargs["parts_end_date"] is None
-	assert kwargs["labor_end_date"] is None
 	assert kwargs["components"] is None
 	assert kwargs["source_doctype"] is None
 	assert kwargs["source_name"] is None
@@ -264,7 +272,7 @@ def test_the_daily_job_ends_old_coverage_and_restamps_the_unit(site):
 	rows = [coverage_row("WC-1", parts=date(2026, 10, 19))]
 	site.frappe.get_all.side_effect = lambda doctype, **kwargs: {
 		module.WARRANTY_COVERAGE: rows if kwargs.get("fields") else [],
-		module.COMPONENT: [],
+		module.COMPONENT: ends(rows),
 		module.SERIAL_NO: [serial()],
 	}[doctype]
 	assert module.restamp_all() == 1
@@ -277,7 +285,7 @@ def test_the_daily_job_does_not_end_a_coverage_that_still_covers_a_component(sit
 	parts = [component("WC-1", "Frame", lifetime=1), component("WC-2", "Deck", date(2036, 10, 19))]
 	site.frappe.get_all.side_effect = lambda doctype, **kwargs: {
 		module.WARRANTY_COVERAGE: rows if kwargs.get("fields") else [],
-		module.COMPONENT: parts,
+		module.COMPONENT: ends(rows) + parts,
 		module.SERIAL_NO: [],
 	}[doctype]
 	module.restamp_all()
@@ -286,11 +294,7 @@ def test_the_daily_job_does_not_end_a_coverage_that_still_covers_a_component(sit
 
 def test_resolve_answers_each_component_of_the_coverage(site):
 	site.rows = [coverage_row("WC-1", labor=date(2026, 4, 1))]
-	site.components = [
-		component("WC-1", "Parts", date(2027, 1, 1)),
-		component("WC-1", "Labor", date(2026, 4, 1)),
-		component("WC-1", "Motor", lifetime=1),
-	]
+	site.components = [component("WC-1", "Motor", lifetime=1)]
 	answer = module.resolve("SN-1", "2026-06-01")
 	assert (answer.parts_covered, answer.labor_covered) == (True, False)
 	assert [(part.component, part.covered, part.lifetime) for part in answer.components] == [
@@ -301,8 +305,9 @@ def test_resolve_answers_each_component_of_the_coverage(site):
 def test_resolve_many_answers_each_unit_in_two_queries_and_a_unit_with_no_coverage_is_uncovered(site):
 	other = coverage_row("WC-2", parts=date(2027, 6, 1))
 	other.serial_no = "SN-2"
+	rows = [coverage_row("WC-1"), other]
 	site.frappe.get_all.side_effect = lambda doctype, **_k: (
-		[coverage_row("WC-1"), other] if doctype == module.WARRANTY_COVERAGE else []
+		rows if doctype == module.WARRANTY_COVERAGE else ends(rows)
 	)
 	answers = module.resolve_many(["SN-1", "SN-2", "SN-3"])
 	assert {sn: answer.parts_covered_until for sn, answer in answers.items()} == {
@@ -312,3 +317,35 @@ def test_resolve_many_answers_each_unit_in_two_queries_and_a_unit_with_no_covera
 	}
 	assert answers["SN-3"].parts_covered is False
 	assert site.frappe.get_all.call_count == 2
+
+
+def test_the_view_of_a_unit_is_its_status_and_a_row_per_component_the_covered_ones_first(site):
+	site.rows = [coverage_row("WC-1", labor=date(2026, 4, 1))]
+	site.components = [component("WC-1", "Motor", lifetime=1)]
+	assert module.view(module.resolve("SN-1", "2026-06-01")) == {
+		"status": "partly",
+		"covered": 2,
+		"total": 3,
+		"rows": [
+			{"component": "Parts", "covered_until": "2027-01-01", "covered": 1, "lifetime": 0},
+			{"component": "Motor", "covered_until": None, "covered": 1, "lifetime": 1},
+			{"component": "Labor", "covered_until": "2026-04-01", "covered": 0, "lifetime": 0},
+		],
+	}
+
+
+def test_a_coverage_that_starts_on_a_day_to_come_shows_what_it_will_cover(site):
+	site.frappe.get_doc.return_value = SimpleNamespace(
+		name="WC-1",
+		start_date="2026-11-01",
+		customer="Acme",
+		components=[SimpleNamespace(component="Parts", end_date="2027-11-01", lifetime=0)],
+		check_permission=mock.Mock(),
+	)
+	assert module.coverage_view("WC-1") == {
+		"status": "covered",
+		"covered": 1,
+		"total": 1,
+		"rows": [{"component": "Parts", "covered_until": "2027-11-01", "covered": 1, "lifetime": 0}],
+	}
+	site.frappe.get_doc.return_value.check_permission.assert_called_once_with("read")

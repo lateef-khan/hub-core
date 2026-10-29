@@ -69,7 +69,7 @@ def coverage(serial_no: str) -> list[HistoryEvent]:
 	rows = frappe.get_list(
 		"Warranty Coverage",
 		filters={"serial_no": serial_no, "docstatus": ("in", (1, 2))},
-		fields=["name", "coverage_item", "start_date", "parts_end_date", "labor_end_date", "status"],
+		fields=["name", "coverage_item", "start_date", "status"],
 		order_by="start_date asc, creation asc",
 	)
 	defaults = default_components()
@@ -87,10 +87,15 @@ def coverage(serial_no: str) -> list[HistoryEvent]:
 
 
 def _coverage_detail(row, defaults) -> str:
-	lifetime = {part.component for part in row.components if part.lifetime}
+	by_name = {part.component: part for part in row.components}
+
+	def default(label: str, name: str | None) -> str:
+		part = by_name.get(name)
+		return _period(label, part.end_date if part else None, bool(part and part.lifetime))
+
 	periods = [
-		_period(_("parts"), row.parts_end_date, defaults.parts in lifetime),
-		_period(_("labor"), row.labor_end_date, defaults.labor in lifetime),
+		default(_("parts"), defaults.parts),
+		default(_("labor"), defaults.labor),
 		*(
 			_period(part.component, part.end_date, part.lifetime)
 			for part in row.components

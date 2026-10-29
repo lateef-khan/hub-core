@@ -14,3 +14,48 @@
 	overflow: visible;
 	text-overflow: clip;
 }
+
+/* The coverage view (public/js/service_coverage.js): a status line, then a small table of the components. Its text keeps the
+   page's colour; only the indicator's dot is coloured. */
+.hub-coverage-status,
+.hub-unit-fact {
+	margin-bottom: var(--margin-xs);
+}
+.hub-coverage-table {
+	width: auto;
+	min-width: 50%;
+	margin: var(--margin-xs) 0 0;
+	background: var(--card-bg);
+}
+.hub-coverage-parts > summary {
+	cursor: pointer;
+	color: var(--text-muted);
+}
+.hub-unit-warning {
+	margin: var(--margin-xs) 0 0;
+	padding: var(--padding-xs) var(--padding-sm);
+}
+/* On a phone the table stacks: each component on its own line, its date and status under it. */
+@media (max-width: 575.98px) {
+	.hub-coverage-table,
+	.hub-coverage-table tbody,
+	.hub-coverage-table tr,
+	.hub-coverage-table td {
+		display: block;
+		width: 100%;
+	}
+	.hub-coverage-table thead {
+		display: none;
+	}
+	.hub-coverage-table tr {
+		border-bottom: 1px solid var(--border-color);
+		padding: var(--padding-xs) 0;
+	}
+	.hub-coverage-table td {
+		border: 0;
+		padding: 0 var(--padding-sm);
+	}
+	.hub-coverage-table td:first-child {
+		font-weight: var(--weight-medium);
+	}
+}
