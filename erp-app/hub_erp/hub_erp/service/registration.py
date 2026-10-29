@@ -47,6 +47,7 @@ WHERE `tabItem`.disabled = 0 AND `tabItem`.has_variants = 0 AND `tabItem`.is_war
 	{conditions}
 	{match_conditions}
 ORDER BY `tabItem`.name
+LIMIT %(limit)s OFFSET %(offset)s
 """
 
 
@@ -94,8 +95,20 @@ def registrable_items(doctype, txt, searchfield, start, page_len, filters=None) 
 		conditions="\n\t".join(conditions),
 		match_conditions=get_match_cond("Item"),
 	)
-	rows = (item for item in frappe.db.sql(query, params, as_dict=True) if rule.is_registrable(item))
-	return [(item.name, item.item_name) for item in islice(rows, int(start), int(start) + int(page_len))]
+	start, stop = int(start), int(start) + int(page_len)
+	rows = _registrable_rows(query, params, max(stop, 1))
+	return [(item.name, item.item_name) for item in islice(rows, start, stop)]
+
+
+def _registrable_rows(query: str, params: dict, chunk: int):
+	"""The registrable Items of `query`, read `chunk` rows at a time, only as far as the caller takes them."""
+	offset = 0
+	while True:
+		rows = frappe.db.sql(query, {**params, "limit": chunk, "offset": offset}, as_dict=True)
+		yield from (item for item in rows if rule.is_registrable(item))
+		if len(rows) < chunk:
+			return
+		offset += chunk
 
 
 @frappe.whitelist()
@@ -185,9 +198,9 @@ def _check_registrable(item_code: str) -> None:
 	item = frappe.get_cached_value("Item", item_code, rule.REGISTRABLE_FIELDS, as_dict=True)
 	if not item or not rule.is_registrable(item):
 		frappe.throw(
-			_("{0} gives no warranty and has no serials, so a unit of it cannot be registered.").format(
-				item_code
-			)
+			_(
+				"{0} cannot be registered: only an enabled Item, not a template or plan, with a warranty or serials can."
+			).format(item_code)
 		)
 
 

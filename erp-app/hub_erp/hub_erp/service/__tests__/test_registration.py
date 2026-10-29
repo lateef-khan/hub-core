@@ -99,11 +99,28 @@ def test_the_item_list_has_the_registrable_items_a_page_at_a_time():
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "get_match_cond", return_value=""),
 	):
-		frappe.db.sql.return_value = rows
+		frappe.db.sql.side_effect = lambda query, params, as_dict: rows[
+			params["offset"] : params["offset"] + params["limit"]
+		]
 		first = module.registrable_items("Item", "", "name", 0, 2)
 		second = module.registrable_items("Item", "", "name", 2, 2)
 	assert first == [("T85", "Treadmill"), ("F63", "Treadmill F63")]
 	assert second == [("E35", "Elliptical")]
+
+
+def test_the_first_page_reads_no_more_of_a_large_catalog_than_it_shows():
+	rows = [Row(name=f"T{index:04}", item_name="Treadmill", has_serial_no=1) for index in range(5000)]
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "get_match_cond", return_value=""),
+	):
+		frappe.db.sql.side_effect = lambda query, params, as_dict: rows[
+			params["offset"] : params["offset"] + params["limit"]
+		]
+		page = module.registrable_items("Item", "", "name", 0, 20)
+	assert page == [(row.name, "Treadmill") for row in rows[:20]]
+	frappe.db.sql.assert_called_once()
+	assert frappe.db.sql.call_args.args[1]["limit"] == 20
 
 
 def test_a_new_serial_of_an_item_that_gives_no_warranty_is_refused():
