@@ -7,12 +7,13 @@ So the Serial No's `warranty_expiry_date`, `maintenance_status` and `customer` a
 back by `restamp` after every coverage change and every stock movement of the serial (`stock.py`), and
 once a day (`restamp_all`). ERPNext's Warranty Claim, which reads those fields, then keeps working.
 
-A company app uses three functions:
+A company app uses these functions:
 
 - `resolve(serial_no, on_date)`: what the coverage says on a day, for parts, labor and each other component the
   coverage names (`terms.py`). Every screen asks this one rule.
 - `register(...)`: makes a coverage, such as an extended warranty read from an invoice in another system.
 - `move(...)`: takes the coverage of a unit over to the unit that replaces it.
+- `transfer(...)`: takes the coverage of a unit over to the unit's new owner.
 
 `view(answer)` is what the coverage screens draw of an answer: a short status and a row per component.
 
@@ -43,6 +44,9 @@ ROW_FIELDS = [
 	"use",
 	"customer",
 	"start_date",
+	"source_doctype",
+	"source_name",
+	"source_detail",
 ]
 COMPONENT_FIELDS = ["parent", "component", "end_date", "lifetime"]
 SERIAL_FIELDS = [
@@ -260,6 +264,31 @@ def move(
 		)
 		if old.docstatus == 1:
 			void(old.name, _("{0}: moved to {1}").format(reason, to_serial))
+	return moved
+
+
+def transfer(serial_no: str, to_customer: str, reason: str) -> list[str]:
+	"""Takes the coverage of `serial_no` over to its new owner `to_customer`: the coverage follows the unit. Returns the
+	names of the new coverages. Each submitted coverage is made again for the new owner, with the same Item, use, dates
+	(component by component) and source (so a cancelled invoice or a credit note still finds it), and the old one is
+	voided with `reason`. A coverage that is void already stays void.
+	"""
+	moved = []
+	for old in _rows(serial_no, (1,)):
+		moved.append(
+			register(
+				coverage_item=old.coverage_item,
+				start_date=old.start_date,
+				serial_no=serial_no,
+				customer=to_customer,
+				source_doctype=old.source_doctype,
+				source_name=old.source_name,
+				source_detail=old.source_detail,
+				use=old.use,
+				components=old.components,
+			)
+		)
+		void(old.name, _("Transferred to {0}: {1}").format(to_customer, reason))
 	return moved
 
 

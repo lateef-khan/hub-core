@@ -7,6 +7,13 @@
   Invoice date. With Invoice date, a Delivery Note made from an invoice billed before it makes the coverage
   of those lines, from that invoice's posting date. The start date is the posting date of the document that
   makes it, unless a company app answers the start date hook (`start_date.py`).
+- A document to a dealer (a Customer of the dealer group, `dealers/settings.py`) makes no standard coverage: the warranty
+  starts when the end customer registers the unit (`registration.py`). It writes the dealer, and the ship day when it
+  moved stock, on each unit instead (`dealers/shipment.py`), where the unit has none yet. A Delivery Note to a dealer
+  does so whatever the setting "Warranty Starts On" is. Cancelling or returning a document that moved stock clears the
+  dealer and ship day of its units that still name its customer. Cancelling a return from a dealer writes them again, with
+  the ship day of the delivery it returned. It reads those units in `before_cancel`, since ERPNext drops the bundles of a
+  cancelled document in its own `on_cancel`.
 - A Sales Invoice line for a plan Item (`is_warranty_plan`) makes a plan coverage of the unit named in the
   line's `covers_serial_no`, or of the one unit on the invoice. With no unit it is a draft for a person to
   finish. One plan line covers one unit: sell two plans as two lines.
@@ -24,10 +31,13 @@ from frappe import _
 from frappe.utils import cint, getdate
 
 from hub_erp.service import coverage, terms
+from hub_erp.service.dealers import shipment
+from hub_erp.service.dealers.settings import is_dealer
 from hub_erp.service.settings import DELIVERY_DATE, INVOICE_DATE, warranty_starts_on
 from hub_erp.service.start_date import PLAN, STANDARD, start_date_for
 
 WARRANTY_COVERAGE = "Warranty Coverage"
+SERIAL_NO = "Serial No"
 DELIVERY_NOTE = "Delivery Note"
 SALES_INVOICE = "Sales Invoice"
 DELIVERY_NOTE_ITEM = "Delivery Note Item"
@@ -38,6 +48,8 @@ def on_delivery_note_submit(doc, method=None) -> None:
 	"""The `on_submit` hook of Delivery Note."""
 	if doc.is_return:
 		_void_returned_units(doc)
+	elif is_dealer(doc.customer):
+		_record_dealer(doc, _delivered_units(doc), getdate(doc.posting_date))
 	elif warranty_starts_on() == DELIVERY_DATE:
 		_register_standard(doc, _delivered_units(doc))
 	else:
@@ -60,11 +72,27 @@ def on_sales_invoice_submit(doc, method=None) -> None:
 	_register_plans(doc)
 
 
+def before_cancel(doc, method=None) -> None:
+	"""The `before_cancel` hook of Delivery Note and Sales Invoice: reads the units now, because ERPNext's own `on_cancel`
+	drops each line's serial and batch bundle before ours runs."""
+	doc.flags["hub_erp_units"] = _delivered_units(doc) if _moved_stock(doc) else []
+
+
 def on_cancel(doc, method=None) -> None:
 	"""The `on_cancel` hook of Delivery Note and Sales Invoice: the coverage the document made is void."""
 	coverage.void_by_source(
 		doc.doctype, doc.name, _("{0} {1} was cancelled").format(_(doc.doctype), doc.name)
 	)
+	if not _moved_stock(doc):
+		return
+	units = doc.flags.get("hub_erp_units")
+	if units is None:
+		units = _delivered_units(doc)
+	if not doc.is_return:
+		_clear_dealer(doc, units)
+	elif is_dealer(doc.customer):
+		shipped = doc.return_against and frappe.db.get_value(doc.doctype, doc.return_against, "posting_date")
+		_record_dealer(doc, units, getdate(shipped) if shipped else None)
 
 
 def _units(rows) -> list[tuple[str, str, str]]:
@@ -135,7 +163,10 @@ def _has_standard(item_code: str, serial_no: str) -> bool:
 
 def _register_standard(doc, units: list[tuple[str, str, str]], start=None) -> None:
 	"""A unit that already has a submitted coverage from this document, or from the Delivery Note it bills (such
-	as the coverage a replacement took over), gets no second one."""
+	as the coverage a replacement took over), gets no second one. A dealer's units get none at all."""
+	if is_dealer(doc.customer):
+		_record_dealer(doc, units, getdate(doc.posting_date) if _moved_stock(doc) else None)
+		return
 	sources = [doc.name] + [row.delivery_note for row in doc.get("items") or [] if row.get("delivery_note")]
 	for item_code, serial_no, source_detail in units:
 		if coverage.item_values(item_code).is_warranty_plan or not terms.terms_of(item_code):
@@ -164,6 +195,26 @@ def _register_standard(doc, units: list[tuple[str, str, str]], start=None) -> No
 			source_name=doc.name,
 			source_detail=source_detail,
 		)
+
+
+def _moved_stock(doc) -> bool:
+	return doc.doctype == DELIVERY_NOTE or bool(doc.get("update_stock"))
+
+
+def _record_dealer(doc, units: list[tuple[str, str, str]], shipped_on) -> None:
+	for _item_code, serial_no, _line in units:
+		current = frappe.db.get_value(SERIAL_NO, serial_no, ["dealer", "shipped_on"], as_dict=True) or {}
+		fill = shipment.fields_to_fill(current, doc.customer, shipped_on)
+		if fill:
+			frappe.db.set_value(SERIAL_NO, serial_no, fill)
+
+
+def _clear_dealer(doc, units: list[tuple[str, str, str]]) -> None:
+	for _item_code, serial_no, _line in units:
+		current = frappe.db.get_value(SERIAL_NO, serial_no, ["dealer", "shipped_on"], as_dict=True) or {}
+		clear = shipment.fields_to_clear(current, doc.customer)
+		if clear:
+			frappe.db.set_value(SERIAL_NO, serial_no, clear)
 
 
 def _register_plans(doc) -> None:
@@ -199,8 +250,10 @@ def _register_plans(doc) -> None:
 
 def _void_returned_units(doc) -> None:
 	reason = _("Returned on {0} {1}").format(_(doc.doctype), doc.name)
-	for unit in _delivered_units(doc):
+	units = _delivered_units(doc)
+	for unit in units:
 		coverage.void_serial(unit[1], reason)
+	_clear_dealer(doc, units)
 
 
 def _void_refunded_plans(doc) -> None:

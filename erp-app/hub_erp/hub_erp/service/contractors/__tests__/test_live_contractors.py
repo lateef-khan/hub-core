@@ -185,7 +185,7 @@ class TestContractorsLive(IntegrationTestCase):
 			("Task", "required_skills"),
 			("Task", "dealer"),
 			("Task", "assignment_status"),
-			("Sales Partner", "preferred_contractors"),
+			("Customer", "preferred_contractors"),
 			("Support Settings", settings.GROUP),
 		):
 			self.assertTrue(frappe.get_meta(doctype).has_field(fieldname), f"{doctype}.{fieldname}")

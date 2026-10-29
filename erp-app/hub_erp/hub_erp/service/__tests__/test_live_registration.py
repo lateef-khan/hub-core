@@ -22,11 +22,12 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, formatdate, nowdate
 
 from hub_erp.service import coverage, registration
 from hub_erp.service.__tests__.test_live_claims import COMPANY, CUSTOMER, as_user, make_masters
 from hub_erp.service.__tests__.test_live_send_items import REP, make_rep
+from hub_erp.service.dealers.__tests__.test_live_dealers import DEALER, make_dealer
 
 MODEL = "SR-TREADMILL"  # 365 days of parts coverage and 90 of labor
 PLAIN = "SR-PLAIN"  # gives no coverage
@@ -58,6 +59,7 @@ class TestRegistrationLive(IntegrationTestCase):
 		make_model(PLAIN)
 		if not frappe.db.exists("Customer", OTHER):
 			frappe.get_doc({"doctype": "Customer", "customer_name": OTHER}).insert()
+		make_dealer()
 		cls.bought = add_days(nowdate(), -10)
 
 	def register(self, serial_no, item_code=MODEL, customer=CUSTOMER, **values):
@@ -73,6 +75,42 @@ class TestRegistrationLive(IntegrationTestCase):
 		assert str(answer.labor_covered_until) == add_days(self.bought, 90)
 		assert frappe.db.get_value("Warranty Coverage", registered["coverage"], "source_name") == "SR-NEW-1"
 		assert registered["line"].startswith("Parts covered until")
+
+	def make_receipt(self, name, is_private=1):
+		"""The receipt is the rep's own upload, as the dialog makes it."""
+		with as_user(REP):
+			return frappe.get_doc(
+				{"doctype": "File", "file_name": name, "content": b"receipt", "is_private": is_private}
+			).insert()
+
+	def test_a_proof_of_purchase_is_kept_on_the_coverage(self):
+		receipt = self.make_receipt("sr-receipt-1.txt")
+		registered = self.register("SR-PROOF-1", proof_of_purchase=receipt.file_url)
+		kept = frappe.db.get_value(
+			"File",
+			receipt.name,
+			["attached_to_doctype", "attached_to_name", "document_type", "is_private"],
+			as_dict=True,
+		)
+		assert (kept.attached_to_doctype, kept.attached_to_name) == (
+			"Warranty Coverage",
+			registered["coverage"],
+		)
+		assert (kept.document_type, kept.is_private) == ("Proof of purchase", 1)
+
+	def test_a_proof_of_purchase_of_a_model_with_no_coverage_is_kept_on_the_serial(self):
+		receipt = self.make_receipt("sr-receipt-2.txt")
+		self.register("SR-PROOF-2", item_code=PLAIN, proof_of_purchase=receipt.file_url)
+		kept = frappe.db.get_value(
+			"File", receipt.name, ["attached_to_doctype", "attached_to_name"], as_dict=True
+		)
+		assert (kept.attached_to_doctype, kept.attached_to_name) == ("Serial No", "SR-PROOF-2")
+
+	def test_a_public_file_is_refused_as_a_proof_of_purchase(self):
+		receipt = self.make_receipt("sr-receipt-3.txt", is_private=0)
+		with self.assertRaises(frappe.ValidationError):
+			self.register("SR-PROOF-3", proof_of_purchase=receipt.file_url)
+		assert not frappe.db.exists("Serial No", "SR-PROOF-3")
 
 	def test_the_preview_says_what_the_registration_then_says(self):
 		with as_user(REP):
@@ -106,6 +144,45 @@ class TestRegistrationLive(IntegrationTestCase):
 		self.register("SR-LOOSE-1")
 		assert frappe.db.get_value("Serial No", "SR-LOOSE-1", "customer") == CUSTOMER
 		assert coverage.resolve("SR-LOOSE-1").parts_covered
+
+	def test_a_serial_a_dealer_owns_is_taken_over_and_the_dealer_stays_as_sold_through(self):
+		frappe.get_doc(
+			{
+				"doctype": "Serial No",
+				"serial_no": "SR-DEALER-1",
+				"item_code": MODEL,
+				"company": COMPANY,
+				"customer": DEALER,
+			}
+		).insert()
+		self.register("SR-DEALER-1")
+		unit = frappe.get_doc("Serial No", "SR-DEALER-1")
+		assert (unit.customer, unit.dealer) == (CUSTOMER, DEALER)
+		assert coverage.resolve("SR-DEALER-1").parts_covered
+
+	def test_the_unit_notes_of_a_serial_that_exists_say_who_sold_it_and_warn_of_a_day_before_it_shipped(self):
+		shipped = add_days(self.bought, 5)
+		frappe.get_doc(
+			{
+				"doctype": "Serial No",
+				"serial_no": "SR-DEALER-2",
+				"item_code": MODEL,
+				"company": COMPANY,
+				"dealer": DEALER,
+				"shipped_on": shipped,
+			}
+		).insert()
+		with as_user(REP):
+			early = registration.unit_notes("SR-DEALER-2", self.bought)
+			late = registration.unit_notes("SR-DEALER-2", shipped)
+			new = registration.unit_notes("SR-NEVER-SEEN", self.bought)
+		assert [(fact["label"], fact["value"]) for fact in early["facts"]] == [
+			("Sold through", DEALER),
+			("Shipped on", formatdate(shipped)),
+		]
+		assert early["warnings"]
+		assert late["warnings"] == []
+		assert new == {"facts": [], "warnings": []}
 
 	def test_a_serial_still_in_the_companys_stock_is_refused(self):
 		warehouse = frappe.db.get_value("Warehouse", {"company": COMPANY, "is_group": 0}, "name")

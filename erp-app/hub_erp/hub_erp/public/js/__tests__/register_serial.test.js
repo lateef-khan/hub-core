@@ -24,6 +24,12 @@ describe("the arguments of the Register call", () => {
 		});
 	});
 
+	it("carries the uploaded proof of purchase", () => {
+		expect(load().register_args({ ...values, proof_of_purchase: "/private/files/receipt.pdf" }, []).proof_of_purchase).toBe(
+			"/private/files/receipt.pdf",
+		);
+	});
+
 	it("has an empty extra when the site adds no field", () => {
 		expect(load().register_args(values, []).extra).toEqual({});
 	});
@@ -129,6 +135,14 @@ describe("the Register dialog's unit area and coverage view", () => {
 	}
 	const VIEW = { status: "covered", covered: 1, total: 1, rows: [{ component: "Parts", covered_until: "2027-10-01", covered: 1, lifetime: 0 }] };
 
+	it("puts the unit area between Item and Use, and the coverage view below the form", async () => {
+		const { dialog } = open({ extra_fields: [] });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		const order = dialog.config.fields.map((df) => df.fieldname || df.fieldtype);
+		expect(order.slice(order.indexOf("item_code"), order.indexOf("use") + 1)).toEqual(["item_code", "unit", "use"]);
+		expect(order.slice(-2)).toEqual(["Section Break", "coverage"]);
+	});
+
 	it("draws the unit area as soon as the serial is known, and the coverage waits for the Use", async () => {
 		const { dialog, values } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], preview: { view: VIEW } });
 		await vi.waitFor(() => expect(dialog.config).toBeDefined());
@@ -141,6 +155,44 @@ describe("the Register dialog's unit area and coverage view", () => {
 		dialog.set_value("use", "Home");
 		await vi.waitFor(() => expect(dialog.fields_dict.coverage.$wrapper.html).toHaveBeenCalled());
 		expect(dialog.fields_dict.coverage.$wrapper.html.mock.calls[0][0]).toContain('<span class="indicator green">Covered</span>');
+	});
+
+	it("draws who sold the serial and when it shipped as soon as the serial is typed, before the Use is picked", async () => {
+		const notes = {
+			facts: [
+				{ label: "Sold through", value: "Fitness Outlet" },
+				{ label: "Shipped on", value: "03-02-2026" },
+			],
+			warnings: [],
+		};
+		const { dialog, values, xcall } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], unit_notes: notes });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		values.serial_no = "SR-1";
+		dialog.set_value("serial_no", "SR-1");
+		await vi.waitFor(() =>
+			expect(dialog.fields_dict.unit.$wrapper.html).toHaveBeenCalledWith(
+				'<div class="hub-unit-facts">' +
+					'<div class="hub-unit-fact"><span class="text-muted">Sold through</span> Fitness Outlet</div>' +
+					'<div class="hub-unit-fact"><span class="text-muted">Shipped on</span> 03-02-2026</div>' +
+					"</div>"
+			)
+		);
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.registration.unit_notes", { serial_no: "SR-1", bought_on: "2026-10-01" });
+		expect(dialog.fields_dict.coverage.$wrapper.html).not.toHaveBeenCalled();
+	});
+
+	it("asks for the unit notes again when Bought on changes, so the warning follows the day", async () => {
+		const warning = "Bought on is before the day this unit shipped, 03-02-2026. Check the date.";
+		const { dialog, values, xcall } = open({ extra_fields: [], unit_notes: { facts: [], warnings: [warning] } });
+		await vi.waitFor(() => expect(dialog.config).toBeDefined());
+		values.serial_no = "SR-1";
+		dialog.set_value("bought_on", "2026-02-01");
+		await vi.waitFor(() =>
+			expect(dialog.fields_dict.unit.$wrapper.html).toHaveBeenCalledWith(
+				`<div class="hub-unit-facts"><div class="alert alert-warning hub-unit-warning">${warning}</div></div>`
+			)
+		);
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.registration.unit_notes", { serial_no: "SR-1", bought_on: "2026-02-01" });
 	});
 
 	it("drops a late coverage answer for an Item the dialog has moved away from", async () => {

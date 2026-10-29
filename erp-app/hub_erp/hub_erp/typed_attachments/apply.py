@@ -29,6 +29,7 @@ TYPES_SEEDED = "hub_erp_file_document_types_seeded"
 STARTING_TYPE_BATCHES = (
 	("Owner manual", "Service manual", "Spec sheet", "Photo", "Drawing"),
 	("Certificate", "Safety data sheet", "Contract"),
+	("Proof of purchase",),
 )
 STARTING_TYPES = tuple(name for batch in STARTING_TYPE_BATCHES for name in batch)
 

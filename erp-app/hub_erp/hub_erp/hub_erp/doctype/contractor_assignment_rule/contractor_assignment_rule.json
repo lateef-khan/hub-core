@@ -127,8 +127,8 @@
    "default": "1",
    "fieldname": "use_preferred",
    "fieldtype": "Check",
-   "label": "Dealer's Preferred Contractors First",
-   "description": "The dealer's Preferred Contractors for the job's area, by their priority."
+   "label": "Preferred Contractors First",
+   "description": "The Preferred Contractors of the visit customer, else of its dealer, for the job area."
   },
   {
    "default": "1",
@@ -142,7 +142,7 @@
    "fieldname": "area_required",
    "fieldtype": "Check",
    "label": "Leave Out Those Outside the Area",
-   "description": "A dealer's preferred contractor stays.",
+   "description": "A preferred contractor stays.",
    "depends_on": "eval:doc.use_area"
   },
   {
@@ -204,7 +204,7 @@
    "default": "1",
    "fieldname": "offer_preferred",
    "fieldtype": "Check",
-   "label": "To a Dealer's Preferred Contractor",
+   "label": "To a Preferred Contractor",
    "depends_on": "eval:doc.auto_assign"
   },
   {

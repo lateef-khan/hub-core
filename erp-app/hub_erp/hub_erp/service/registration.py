@@ -6,11 +6,17 @@ registers a unit the company never delivered, such as one a dealer sold: today t
 
 - `register_serial` makes the Serial No for the customer, and a Warranty Coverage from the day it was bought, in one
   transaction. A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the
-  customer; a serial that belongs to another customer, is another model, or is still in the company's stock (it has a
-  warehouse), is refused.
+  customer, and so is one owned by a dealer (a Customer of the dealer group): the dealer moves to the unit's "Sold
+  Through" and stays there. A serial that belongs to another customer, is another model, or is still in the company's
+  stock (it has a warehouse), is refused.
+  An optional private file (the proof of purchase) is kept as a "Proof of purchase" attachment of the Warranty Coverage, or of
+  the Serial No when the model gives no coverage.
 - `registrable_items` is the Item field's list: the Items a customer can register a unit of (`rule.is_registrable`). A new
   serial's Item must be one; a serial that exists keeps its own Item, whatever it is.
 - `item_of_serial` is the Item of a serial that exists, so the dialog fills the Item by itself.
+- `unit_notes` is what the dialog shows of a serial as soon as it is typed, in the unit area before the Use: for a serial that
+  exists, who sold it ("Sold through": the unit's `dealer`, or the dealer that owns it) and "Shipped on", and a warning when the
+  day bought is before it shipped (a warning only: a caller's dates are rough).
 - `uses_of` is the uses the Item's warranty terms name (`terms.py`). With two or more, the dialog asks "Use", and
   `register_serial` needs one of them.
 - `preview` is the coverage view the dialog shows before saving: what the Item's terms give each component, for the use, from
@@ -19,6 +25,7 @@ registers a unit the company never delivered, such as one a dealer sold: today t
   dialog shows too.
 """
 
+from datetime import date
 from itertools import islice
 from types import SimpleNamespace
 
@@ -26,13 +33,17 @@ import frappe
 from frappe import _
 from frappe.desk.reportview import get_match_cond
 from frappe.model import no_value_fields, table_fields
-from frappe.utils import getdate, nowdate
+from frappe.utils import formatdate, getdate, nowdate
 
 from hub_erp.service import claims, coverage, rule, terms
+from hub_erp.service.dealers import shipment
+from hub_erp.service.dealers.settings import is_dealer
 from hub_erp.service.start_date import STANDARD, start_date_for
 
 SERIAL_NO = "Serial No"
 WARRANTY_COVERAGE = "Warranty Coverage"
+# The File Document Type `typed_attachments/apply.py` makes for the receipt.
+PROOF_OF_PURCHASE = "Proof of purchase"
 # What the dialog asks for itself (or sets), so it never lists them again as a company's field.
 OWN_FIELDS = ("serial_no", "item_code", "customer", "company")
 
@@ -135,6 +146,22 @@ def item_of_serial(serial_no: str) -> str | None:
 
 
 @frappe.whitelist()
+def unit_notes(serial_no: str, bought_on: str | None = None) -> dict:
+	"""What the dialog shows of a serial as soon as it is typed, before the Use: `facts`, the lines "Sold through" (the
+	dealer) and "Shipped on" for a serial that exists and that the person may take over, and `warnings`, which says so when
+	`bought_on` is before it shipped (a warning only: a caller's dates are rough). A new serial has neither."""
+	frappe.has_permission(SERIAL_NO, "create", throw=True)
+	sold_through, shipped_on = _sold_through(serial_no)
+	facts = []
+	if sold_through:
+		facts.append({"label": _("Sold through"), "value": sold_through})
+	if shipped_on:
+		facts.append({"label": _("Shipped on"), "value": formatdate(shipped_on)})
+	warning = _shipped_warning(bought_on, shipped_on) if bought_on else None
+	return {"facts": facts, "warnings": [warning] if warning else []}
+
+
+@frappe.whitelist()
 def uses_of(item_code: str) -> list[str]:
 	"""The uses the warranty terms of `item_code` name, in the order of its table. The dialog asks "Use" when there are
 	two or more."""
@@ -163,6 +190,27 @@ def preview(item_code: str, bought_on: str, serial_no: str | None = None, use: s
 	}
 
 
+def _sold_through(serial_no: str | None) -> tuple[str | None, date | None]:
+	"""The dealer and the ship day of a serial that exists and that the person may take over, else (None, None). A unit
+	a dealer owns (a delivery to it) is sold through that dealer too."""
+	serial_no = (serial_no or "").strip()
+	if not serial_no or not frappe.db.exists(SERIAL_NO, serial_no):
+		return None, None
+	if not frappe.has_permission(SERIAL_NO, "write", serial_no):
+		return None, None
+	unit = frappe.db.get_value(SERIAL_NO, serial_no, ["dealer", "shipped_on", "customer"], as_dict=True)
+	dealer = unit.dealer or (unit.customer if is_dealer(unit.customer) else None)
+	return dealer or None, unit.shipped_on or None
+
+
+def _shipped_warning(bought_on: str, shipped_on: date | None) -> str | None:
+	if not shipment.bought_before_shipped(getdate(bought_on), shipped_on):
+		return None
+	return _("Bought on is before the day this unit shipped, {0}. Check the date.").format(
+		formatdate(shipped_on)
+	)
+
+
 @frappe.whitelist()
 def register_serial(
 	customer: str,
@@ -170,12 +218,14 @@ def register_serial(
 	item_code: str,
 	bought_on: str,
 	extra: str | dict | None = None,
+	proof_of_purchase: str | None = None,
 	use: str | None = None,
 ) -> dict:
 	"""Makes the Serial No (or takes the ownerless one that exists) for the customer, and the coverage the Item gives from
 	`bought_on`, for `use`. `use` is needed when the Item's terms name two uses or more, and must be one of them.
 	`extra` holds the values of the company's own fields (`extra_fields`); a name that is not one of them is
-	refused. Returns `serial_no`, `coverage` (the Warranty Coverage's name, None when the model gives none) and `line`."""
+	refused. `proof_of_purchase` is the URL of a private file the person uploaded: it becomes an attachment of the
+	coverage, or of the Serial No when the model gives none. Returns `serial_no`, `coverage` (the Warranty Coverage's name, None when the model gives none) and `line`."""
 	frappe.has_permission(SERIAL_NO, "create", throw=True)
 	frappe.has_permission(WARRANTY_COVERAGE, "create", throw=True)
 	serial_no = (serial_no or "").strip()
@@ -186,6 +236,7 @@ def register_serial(
 	if getdate(bought_on) > getdate(nowdate()):
 		frappe.throw(_("Bought on cannot be a day to come."))
 	values = _own_values(extra)
+	proof = _proof_file(proof_of_purchase)
 	use = _check_use(item_code, use or None)
 	if frappe.db.exists(SERIAL_NO, serial_no):
 		_take_over(serial_no, customer, item_code, values)
@@ -203,6 +254,8 @@ def register_serial(
 			source_name=serial_no,
 			use=use,
 		)
+	if proof:
+		_attach_proof(proof, (WARRANTY_COVERAGE, made) if made else (SERIAL_NO, serial_no))
 	return {
 		"serial_no": serial_no,
 		"coverage": made,
@@ -242,6 +295,35 @@ def _check_registrable(item_code: str) -> None:
 		)
 
 
+def _proof_file(file_url: str | None) -> str | None:
+	"""The name of the File record for `file_url`, which must be a private file of the person's own: a receipt holds a
+	name and an address, so a public file is refused."""
+	file_url = (file_url or "").strip()
+	if not file_url:
+		return None
+	name = frappe.db.get_value(
+		"File",
+		{
+			"file_url": file_url,
+			"is_private": 1,
+			"attached_to_doctype": ("is", "not set"),
+			"owner": frappe.session.user,
+		},
+	)
+	if not name:
+		frappe.throw(_("The proof of purchase must be a private file that was just uploaded."))
+	frappe.get_doc("File", name).check_permission("write")
+	return name
+
+
+def _attach_proof(file_name: str, document: tuple[str, str]) -> None:
+	doctype, name = document
+	values = {"attached_to_doctype": doctype, "attached_to_name": name}
+	if frappe.db.exists("File Document Type", PROOF_OF_PURCHASE):
+		values["document_type"] = PROOF_OF_PURCHASE
+	frappe.db.set_value("File", file_name, values)
+
+
 def _make(serial_no: str, customer: str, item_code: str, values: dict) -> None:
 	"""The unit is the customer's from the start, so it is theirs even when its model gives no coverage to stamp it."""
 	frappe.get_doc(
@@ -267,8 +349,13 @@ def _take_over(serial_no: str, customer: str, item_code: str, values: dict) -> N
 		WARRANTY_COVERAGE, {"serial_no": serial_no, "customer": customer, "docstatus": 1}
 	):
 		frappe.throw(_("{0} is registered to {1} already.").format(serial_no, customer))
-	if unit.customer and unit.customer != customer:
+	owned_by_another = bool(unit.customer) and unit.customer != customer
+	# A dealer's unit is the end customer's to register. The dealer stays on the unit as "Sold Through".
+	from_dealer = owned_by_another and is_dealer(unit.customer)
+	if owned_by_another and not from_dealer:
 		frappe.throw(_("{0} is registered to {1}.").format(serial_no, unit.customer))
+	if from_dealer and not unit.dealer:
+		unit.dealer = unit.customer
 	unit.update({"customer": customer, **values})
 	unit.save()
 

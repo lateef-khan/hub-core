@@ -7,15 +7,15 @@
   its primary contact.
 - Task (the visit): `contractor`, the Supplier that takes it, and `no_contractor_reason`, why none does. Book visit fills
   them (`api.book_visit`). `required_skills` (Required Skill rows), the skills it needs; its model's skills are added
-  (`visit_skills.py`). `dealer`, the Sales Partner whose preferred contractors rank first, from the customer.
+  (`visit_skills.py`). `dealer`, the dealer Customer whose preferred contractors rank first, from the unit's Serial No.
   `assignment_status` and `assignment_note`: where the offers of an assignment rule stand (`offers.py`).
-- Sales Partner (the dealer), section "Preferred Contractors": `preferred_contractors` (Preferred Contractor rows).
+- Customer, section "Preferred Contractors": `preferred_contractors` (Preferred Contractor rows). Every Customer can have them.
 - Support Settings, section "Contractors" (`settings.py`).
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-from hub_erp.purchasing.custom_fields import after
+from hub_erp.purchasing.custom_fields import after, last_native_field
 from hub_erp.service.contractors import settings
 from hub_erp.service.contractors.pricing import LABOR_PRICINGS
 from hub_erp.service.contractors.skills import IMPORTANCES
@@ -23,7 +23,7 @@ from hub_erp.service.contractors.skills import IMPORTANCES
 SUPPLIER = "Supplier"
 TASK = "Task"
 SUPPORT_SETTINGS = "Support Settings"
-SALES_PARTNER = "Sales Partner"
+CUSTOMER = "Customer"
 
 # Where the offers of a visit stand. Blank: no rule offered it, or the visit closed before a contractor took it.
 OFFERED = "Offered"
@@ -37,8 +37,6 @@ SUPPLIER_ANCHOR = "image"
 # The visit's place on the Task (`service/custom_fields.py`): the contractor goes under it.
 TASK_ANCHOR = "territory"
 SETTINGS_ANCHOR = "field_service_project"
-# The dealer's targets table, the last of its own fields: the preferred contractors follow it.
-SALES_PARTNER_ANCHOR = "targets"
 
 
 def apply_contractor_fields() -> None:
@@ -47,7 +45,7 @@ def apply_contractor_fields() -> None:
 			SUPPLIER: after(supplier_fields(), SUPPLIER_ANCHOR),
 			TASK: after(task_fields(), TASK_ANCHOR),
 			SUPPORT_SETTINGS: after(support_settings_fields(), SETTINGS_ANCHOR),
-			SALES_PARTNER: after(sales_partner_fields(), SALES_PARTNER_ANCHOR),
+			CUSTOMER: after(customer_fields(), last_native_field(CUSTOMER)),
 		}
 	)
 
@@ -108,11 +106,12 @@ def task_fields() -> list[dict]:
 		{
 			"fieldname": "dealer",
 			"fieldtype": "Link",
-			"options": SALES_PARTNER,
+			"options": CUSTOMER,
 			"label": "Dealer",
-			"fetch_from": "customer.default_sales_partner",
+			"fetch_from": "serial_no.dealer",
 			"fetch_if_empty": 1,
-			"description": "The dealer's preferred contractors rank first. Taken from the customer's sales partner.",
+			"description": "The visit customer's preferred contractors rank first, else this dealer's. Taken from the unit's "
+			"Sold Through.",
 		},
 		{
 			"fieldname": "assignment_status",
@@ -197,7 +196,7 @@ def support_settings_fields() -> list[dict]:
 	]
 
 
-def sales_partner_fields() -> list[dict]:
+def customer_fields() -> list[dict]:
 	return [
 		{
 			"fieldname": "preferred_contractors_section",
@@ -209,7 +208,7 @@ def sales_partner_fields() -> list[dict]:
 			"fieldtype": "Table",
 			"options": "Preferred Contractor",
 			"label": "Preferred Contractors",
-			"description": "The contractors this dealer wants its customers' visits to go to first, 1 first. A row with "
+			"description": "The contractors this customer wants its visits to go to first, 1 first. A row with "
 			"an area holds only for a visit in it.",
 		},
 	]
