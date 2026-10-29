@@ -24,6 +24,12 @@ describe("the arguments of the Register call", () => {
 		});
 	});
 
+	it("carries the uploaded proof of purchase", () => {
+		expect(load().register_args({ ...values, proof_of_purchase: "/private/files/receipt.pdf" }, []).proof_of_purchase).toBe(
+			"/private/files/receipt.pdf",
+		);
+	});
+
 	it("has an empty extra when the site adds no field", () => {
 		expect(load().register_args(values, []).extra).toEqual({});
 	});

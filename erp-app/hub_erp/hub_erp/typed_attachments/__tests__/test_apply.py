@@ -54,13 +54,14 @@ def test_a_new_site_starts_with_the_common_types(site):
 		"Certificate",
 		"Safety data sheet",
 		"Contract",
+		"Proof of purchase",
 	]
 
 
 def test_a_second_run_makes_nothing(site):
 	module.apply_typed_attachments()
 	assert module.apply_typed_attachments() == []
-	assert len(site.made) == 8
+	assert len(site.made) == 9
 
 
 def test_a_type_that_staff_deleted_is_not_made_again(site):
@@ -82,7 +83,22 @@ def test_a_type_the_site_already_has_is_left_as_it_is(site):
 	indirect=True,
 )
 def test_a_site_that_ran_the_first_batch_gets_only_the_new_types_once(site):
-	assert module.apply_typed_attachments() == ["Certificate", "Safety data sheet", "Contract"]
+	assert module.apply_typed_attachments() == [
+		"Certificate",
+		"Safety data sheet",
+		"Contract",
+		"Proof of purchase",
+	]
 	site.types.discard("Contract")
 	assert module.apply_typed_attachments() == []
 	assert "Contract" not in site.types
+
+
+@pytest.mark.parametrize(
+	"site",
+	[{"defaults": {"hub_erp_file_document_types_seeded": "2"}}],
+	indirect=True,
+)
+def test_a_site_that_ran_the_second_batch_gets_only_proof_of_purchase_once(site):
+	assert module.apply_typed_attachments() == ["Proof of purchase"]
+	assert module.apply_typed_attachments() == []
