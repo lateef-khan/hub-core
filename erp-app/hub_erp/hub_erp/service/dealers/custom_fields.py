@@ -3,7 +3,7 @@
 
 - Support Settings, section "Dealers": `dealer_group`, the Customer Group a dealer is in (`settings.py`).
 - Serial No: `dealer`, the dealer the unit was sold through, and `shipped_on`, the day it left the company. The Register
-  dialog shows both (`registration.preview`). A delivery to a dealer fills them (`service/sales.py`); a company that
+  dialog shows both (`registration.unit_of_serial`). A delivery to a dealer fills them (`service/sales.py`); a company that
   loads shipments from another system fills them too.
 """
 

@@ -130,12 +130,14 @@ describe("the Register dialog's unit area and coverage view", () => {
 	const VIEW = { status: "covered", covered: 1, total: 1, rows: [{ component: "Parts", covered_until: "2027-10-01", covered: 1, lifetime: 0 }] };
 
 	it("draws the unit area as soon as the serial is known, and the coverage waits for the Use", async () => {
-		const { dialog, values } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], preview: { view: VIEW } });
+		const unit_of_serial = { sold_through: "Example Dealer", shipped_on: null, warning: null };
+		const { dialog, values } = open({ extra_fields: [], item_of_serial: "T85", uses_of: ["Home", "Business"], unit_of_serial, preview: { view: VIEW } });
 		await vi.waitFor(() => expect(dialog.config).toBeDefined());
 		values.serial_no = "T85-JA-0001";
 		dialog.set_value("serial_no", "T85-JA-0001");
 		await vi.waitFor(() => expect(dialog.set_df_property).toHaveBeenCalledWith("use", "hidden", 0));
-		expect(dialog.fields_dict.unit.$wrapper.html).toHaveBeenCalled();
+		await vi.waitFor(() => expect(dialog.fields_dict.unit.$wrapper.html).toHaveBeenCalled());
+		expect(dialog.fields_dict.unit.$wrapper.html.mock.calls.at(-1)[0]).toContain("Example Dealer");
 		expect(dialog.fields_dict.coverage.$wrapper.empty).toHaveBeenCalled();
 
 		dialog.set_value("use", "Home");

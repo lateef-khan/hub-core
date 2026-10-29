@@ -2781,8 +2781,8 @@ no value for any other field.
 - Bought on cannot be a day to come; the server refuses it. A Bought on before the day the unit shipped (`Serial No.shipped_on`) only
   warns: the unit area under the form says so, and the registration goes through, since a caller's dates are rough.
 - For a serial that exists, the unit area under the form also says who sold it ("Sold through": the unit's `dealer`, or the dealer that
-  owns it) and "Shipped on" (`registration.preview`, drawn by `unit_notes`). They are read-only: a person who cannot take the serial
-  over sees neither. They show with the coverage view, so after the Use when the Item asks for one.
+  owns it) and "Shipped on" (`registration.unit_of_serial`, drawn by `unit_notes`). They are read-only: a person who cannot take the serial
+  over sees neither. They show as soon as the serial is typed, before a Use is picked, and the warning follows Bought on.
 - **Use.** An Item whose terms name two uses or more needs one of them; the server refuses none, and a use the terms do not name. An
   Item with one use takes it without asking. The coverage keeps the use (`Warranty Coverage.use`).
 - A serial that does not exist is made with the customer as owner (`Serial No.customer`), so it is theirs also when the model gives no

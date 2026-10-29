@@ -291,3 +291,15 @@ def test_a_model_with_one_use_takes_it_without_asking(uses):
 def test_a_model_whose_terms_name_no_use_has_none(uses):
 	uses.uses_of.return_value = []
 	assert module._check_use("F63", None) is None
+
+
+def test_a_serial_typed_before_bought_on_says_who_sold_it_and_when_it_shipped_with_no_warning():
+	with (
+		mock.patch.object(module, "frappe"),
+		mock.patch.object(module, "_sold_through", return_value=("Fitness Outlet", date(2026, 3, 2))),
+	):
+		assert module.unit_of_serial("SR-1", None) == {
+			"sold_through": "Fitness Outlet",
+			"shipped_on": "2026-03-02",
+			"warning": None,
+		}

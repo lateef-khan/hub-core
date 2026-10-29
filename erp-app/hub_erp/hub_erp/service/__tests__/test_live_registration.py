@@ -124,7 +124,7 @@ class TestRegistrationLive(IntegrationTestCase):
 		assert (unit.customer, unit.dealer) == (CUSTOMER, DEALER)
 		assert coverage.resolve("SR-DEALER-1").parts_covered
 
-	def test_the_preview_of_a_serial_that_exists_says_who_sold_it_and_warns_of_a_day_before_it_shipped(self):
+	def test_a_serial_that_exists_says_who_sold_it_and_warns_of_a_day_before_it_shipped(self):
 		shipped = add_days(self.bought, 5)
 		frappe.get_doc(
 			{
@@ -137,9 +137,9 @@ class TestRegistrationLive(IntegrationTestCase):
 			}
 		).insert()
 		with as_user(REP):
-			early = registration.preview(MODEL, self.bought, "SR-DEALER-2")
-			late = registration.preview(MODEL, shipped, "SR-DEALER-2")
-			new = registration.preview(MODEL, self.bought, "SR-NEVER-SEEN")
+			early = registration.unit_of_serial("SR-DEALER-2", self.bought)
+			late = registration.unit_of_serial("SR-DEALER-2", shipped)
+			new = registration.unit_of_serial("SR-NEVER-SEEN", self.bought)
 		assert (early["sold_through"], early["shipped_on"]) == (DEALER, shipped)
 		assert early["warning"]
 		assert late["warning"] is None

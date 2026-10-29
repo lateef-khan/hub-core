@@ -15,8 +15,10 @@ registers a unit the company never delivered, such as one a dealer sold: today t
 - `uses_of` is the uses the Item's warranty terms name (`terms.py`). With two or more, the dialog asks "Use", and
   `register_serial` needs one of them.
 - `preview` is the coverage view the dialog shows before saving: what the Item's terms give each component, for the use, from
-  the day bought. For a serial that exists it also says who sold it and when it shipped, and warns when the day bought is
-  before it shipped (a warning only: a caller's dates are rough).
+  the day bought.
+- `unit_of_serial` is what the dialog says of a serial that exists as soon as it is typed, before a Use is picked: who sold
+  it and when it shipped, and a warning when the day bought is before it shipped (a warning only: a caller's dates are
+  rough).
 - `extra_fields` lists the Serial No fields a company added and marked Mandatory or "Allow in Quick Entry", which the
   dialog shows too.
 """
@@ -152,24 +154,32 @@ def preview(item_code: str, bought_on: str, serial_no: str | None = None, use: s
 	"""What the coverage of a unit of `item_code` bought on `bought_on`, for `use`, will say today:
 	`parts_covered_until`, `labor_covered_until` (ISO dates, or None), `covered` (whether it covers any component today),
 	`line`, the coverage in one sentence, and `view`, what the dialog draws (`coverage.view`). A model that gives no
-	coverage says "not covered". For a serial the person may take over: `sold_through` (the dealer, or None),
-	`shipped_on` (an ISO date, or None) and `warning`, which says so when `bought_on` is before `shipped_on`."""
+	coverage says "not covered"."""
 	frappe.has_permission(SERIAL_NO, "create", throw=True)
 	start = _start_date(serial_no, item_code, bought_on)
 	defaults = terms.default_components()
 	ends = rule.ends_of(start, terms.terms_of(item_code, use or None))
 	row = SimpleNamespace(name="", start_date=start, customer=None, components=ends)
 	answer = rule.answer([row], getdate(nowdate()), defaults)
-	sold_through, shipped_on = _sold_through(serial_no)
 	return {
 		"parts_covered_until": _iso(answer.parts_covered_until),
 		"labor_covered_until": _iso(answer.labor_covered_until),
 		"covered": answer.any_covered,
 		"line": claims.coverage_line(answer),
 		"view": coverage.view(answer),
+	}
+
+
+@frappe.whitelist()
+def unit_of_serial(serial_no: str, bought_on: str | None = None) -> dict:
+	"""For a serial the person may take over: `sold_through` (the dealer, or None), `shipped_on` (an ISO date, or None)
+	and `warning`, which says so when `bought_on` is before `shipped_on`. None of them depends on the Item or the Use."""
+	frappe.has_permission(SERIAL_NO, "create", throw=True)
+	sold_through, shipped_on = _sold_through(serial_no)
+	return {
 		"sold_through": sold_through,
 		"shipped_on": _iso(shipped_on),
-		"warning": _shipped_warning(bought_on, shipped_on),
+		"warning": _shipped_warning(bought_on, shipped_on) if bought_on else None,
 	}
 
 

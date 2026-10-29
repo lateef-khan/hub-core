@@ -6,7 +6,7 @@
 // terms name two uses or more (such as home and business use), the dialog asks "Use" (`registration.uses_of`), and the
 // coverage view waits for it. A company's own Serial No field that is Mandatory or "Allow in Quick Entry" is in the dialog too
 // (`registration.extra_fields`). For a serial that exists, the unit area also says which dealer sold it and when it shipped, and
-// warns when "Bought on" is before it shipped (`unit_notes`).
+// warns when "Bought on" is before it shipped (`registration.unit_of_serial`, drawn by `unit_notes`).
 frappe.provide("hub_erp.service");
 
 const REGISTRATION = "hub_erp.service.registration";
@@ -49,7 +49,7 @@ hub_erp.service.item_for_serial = function (current, filled, found) {
 	return { next: current && current === filled ? "" : current || "", filled: null };
 };
 
-// The facts and warnings of the unit area from the answer of `registration.preview`: for a serial that exists, which dealer sold it, when
+// The facts and warnings of the unit area from the answer of `registration.unit_of_serial`: for a serial that exists, which dealer sold it, when
 // it shipped, and the warning that the day bought is before that.
 hub_erp.service.unit_notes = function (answer) {
 	const facts = [];
@@ -62,6 +62,17 @@ hub_erp.service.unit_notes = function (answer) {
 // call (`serial_no`, `coverage`, `line`) and the customer the serial was registered to.
 hub_erp.service.register_serial = function ({ customer, onDone }) {
 	frappe.xcall(`${REGISTRATION}.extra_fields`).then((extra) => {
+		let unit_token = 0;
+		const show_notes = () => {
+			const serial_no = (dialog.get_value("serial_no") || "").trim();
+			const bought_on = dialog.get_value("bought_on") || null;
+			const mine = ++unit_token;
+			if (!serial_no) return hub_erp.service.show_unit(dialog, {});
+			frappe.xcall(`${REGISTRATION}.unit_of_serial`, { serial_no, bought_on }).then((answer) => {
+				if (mine !== unit_token) return;
+				hub_erp.service.show_unit(dialog, hub_erp.service.unit_notes(answer));
+			});
+		};
 		let token = 0;
 		const preview = () => {
 			const values = dialog.get_values(true) || {};
@@ -78,7 +89,6 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 				})
 				.then((answer) => {
 					if (mine !== token) return;
-					hub_erp.service.show_unit(dialog, hub_erp.service.unit_notes(answer));
 					line.html(hub_erp.service.coverage_view_html(answer.view));
 				});
 		};
@@ -105,7 +115,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 			const found = serial_no ? frappe.xcall(`${REGISTRATION}.item_of_serial`, { serial_no }) : Promise.resolve(null);
 			found.then((item_code) => {
 				if ((dialog.get_value("serial_no") || "").trim() !== serial_no) return;
-				hub_erp.service.show_unit(dialog, {});
+				show_notes();
 				const current = dialog.get_value("item_code") || "";
 				const item = hub_erp.service.item_for_serial(current, filled, item_code);
 				filled = item.filled;
@@ -149,7 +159,10 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 					fieldtype: "Date",
 					reqd: 1,
 					default: frappe.datetime.get_today(),
-					change: preview,
+					change: () => {
+						show_notes();
+						preview();
+					},
 				},
 				...extra.map(hub_erp.service.extra_dialog_field),
 				{ fieldtype: "Section Break" },
