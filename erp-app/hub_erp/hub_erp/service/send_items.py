@@ -11,15 +11,15 @@ the service side knows:
   is made when it has none), and the order is made from the claim's lines that no live order holds
   (`billing.make_sales_order`). Nothing is submitted: a person reviews the order and submits it.
 
-A line is covered as a claim line is (`rule.part_covered`): when the serial's coverage covers its component (its Item's
-`warranty_component`, such as a motor; none: the default Parts). With no serial there is no coverage, and a line is
-covered when the claim's Parts Covered is.
+A line is covered as a claim line is (`rule.part_covered`): when the serial's coverage covers its component (the one
+that lists its Item's Item Group, such as a motor; none: the default Parts, `terms.component_of_item`). With no serial
+there is no coverage, and a line is covered when the claim's Parts Covered is.
 """
 
 import frappe
 from frappe import _
 
-from hub_erp.service import billing, claims, coverage
+from hub_erp.service import billing, claims, coverage, terms
 from hub_erp.service import billing_rule as rule
 from hub_erp.service.rule import part_covered
 
@@ -104,7 +104,7 @@ def _add_lines(claim, lines: list[dict], on_date) -> None:
 	component, or as the claim's Parts Covered says when it has no serial."""
 	answer = coverage.resolve(claim.serial_no, on_date) if claim.serial_no else None
 	for line in lines:
-		component = frappe.get_cached_value("Item", line["item_code"], "warranty_component")
+		component = terms.component_of_item(line["item_code"])
 		covered = part_covered(answer, component) if answer else claim.parts_covered
 		claim.append(
 			"parts",

@@ -23,11 +23,12 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, getdate, nowdate
 
-from hub_erp.service import claims, coverage
+from hub_erp.service import claims, coverage, terms
 from hub_erp.service.agent_access.rights import USER as AGENT
 from hub_erp.service.apply import apply_service
+from hub_erp.service.types.component_end import ComponentEnd
 
 COMPANY = "Test Company"
 CUSTOMER = "SC Customer"
@@ -98,9 +99,17 @@ def cover(serial_no, parts_days, labor_days):
 		start_date=add_days(nowdate(), -100),
 		serial_no=serial_no,
 		customer=CUSTOMER,
-		parts_end_date=add_days(nowdate(), parts_days),
-		labor_end_date=add_days(nowdate(), labor_days),
+		components=default_ends(parts_days, labor_days),
 	)
+
+
+def default_ends(parts_days, labor_days):
+	"""The default Parts and Labor ending these days from today, as Components rows."""
+	defaults = terms.default_components()
+	return [
+		ComponentEnd(component=defaults.parts, end_date=getdate(add_days(nowdate(), parts_days))),
+		ComponentEnd(component=defaults.labor, end_date=getdate(add_days(nowdate(), labor_days))),
+	]
 
 
 def make_issue(**values):

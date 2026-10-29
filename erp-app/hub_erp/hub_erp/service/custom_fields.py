@@ -8,7 +8,6 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
   plan, sold on a Sales Invoice. Its periods are totals from the start of the unit's warranty, not extra
   days; the unit is covered until the latest end date (`rule.py`).
 - Item `warranty_terms`: its Warranty Terms, a component, a use and days or lifetime per row (`terms.py`).
-  `warranty_component`: the component of a warranty a part Item falls under on a claim; blank, the default Parts.
 - Sales Invoice Item `covers_serial_no`: the unit a plan line covers.
 - Support Settings `warranty_starts_on`: Delivery date or Invoice date (`settings.py`).
 - Company `warranty_expense_account`: where the cost of free parts goes (`billing.set_warranty_expense_account`).
@@ -126,14 +125,6 @@ def item_term_fields() -> list[dict]:
 			"label": "Warranty Terms",
 			"description": "How long a unit of this Item is covered, component by component, for each use. A row with no "
 			"use is for any use. Empty: the Warranty Period and the Warranty Labor Period are the default Parts and Labor.",
-		},
-		{
-			"fieldname": "warranty_component",
-			"fieldtype": "Link",
-			"options": "Warranty Component",
-			"label": "Warranty Component",
-			"description": "For a part: the component of a unit's warranty it falls under on a claim. "
-			"Empty: the default Parts.",
 		},
 	]
 
