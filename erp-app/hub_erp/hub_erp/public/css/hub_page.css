@@ -60,6 +60,10 @@
 		border-bottom: 1px solid var(--border-color);
 		padding: var(--padding-xs) 0;
 	}
+	/* A stacked row's padding sits outside its cells, so the row is grey too: one grey block, no white strips. */
+	.hub-coverage-table tr.text-muted {
+		background: var(--subtle-fg);
+	}
 	.hub-coverage-table td {
 		border: 0;
 		padding: 0 var(--padding-sm);
