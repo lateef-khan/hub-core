@@ -54,8 +54,10 @@ impl Call {
         };
         // The ask has let go of its end of the channel; the teller tells what is left and stops.
         let _ = teller.await;
-        self.state().open_asks -= 1;
-        let answer = answer?;
+        let Some(answer) = answer else {
+            self.close_ask();
+            return None;
+        };
 
         let text = match answer {
             Ok(text) => text,
@@ -71,6 +73,8 @@ impl Call {
                     .append(AppendKind::Commentary, delegation.as_deref(), &piece),
             );
         }
+        // A plan held while the backend worked goes right after the answer.
+        self.close_ask();
         self.finish_ending(last.clone()).await;
         last
     }

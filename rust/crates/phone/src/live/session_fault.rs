@@ -20,10 +20,21 @@ pub struct SessionFault {
     #[serde(default)]
     #[serde_as(as = "DefaultOnError")]
     pub param: Option<String>,
-    /// The program's event that caused the fault.
+    /// The program's event that caused the fault, as the live session names it.
+    #[serde(default)]
+    #[serde_as(as = "DefaultOnError")]
+    pub client_event_id: Option<String>,
+    /// The same, as the older realtime API names it.
     #[serde(default)]
     #[serde_as(as = "DefaultOnError")]
     pub event_id: Option<String>,
+}
+
+impl SessionFault {
+    /// The program's event that caused the fault.
+    pub fn cause(&self) -> Option<&String> {
+        self.client_event_id.as_ref().or(self.event_id.as_ref())
+    }
 }
 
 impl fmt::Display for SessionFault {
@@ -33,7 +44,7 @@ impl fmt::Display for SessionFault {
             ("type", &self.kind),
             ("code", &self.code),
             ("param", &self.param),
-            ("event", &self.event_id),
+            ("event", &self.cause().cloned()),
         ]
         .into_iter()
         .filter_map(|(name, value)| value.as_ref().map(|value| format!("{name} {value}")))
