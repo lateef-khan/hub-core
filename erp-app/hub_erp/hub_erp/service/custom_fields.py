@@ -7,6 +7,8 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
 - Item `is_warranty_plan`, `plan_parts_period`, `plan_labor_period`: an Item that is an extended warranty
   plan, sold on a Sales Invoice. Its periods are totals from the start of the unit's warranty, not extra
   days; the unit is covered until the latest end date (`rule.py`).
+- Item `warranty_terms`: its Warranty Terms, a component, a use and days or lifetime per row (`terms.py`).
+  `warranty_component`: the component of a warranty a part Item falls under on a claim; blank, the default Parts.
 - Sales Invoice Item `covers_serial_no`: the unit a plan line covers.
 - Support Settings `warranty_starts_on`: Delivery date or Invoice date (`settings.py`).
 - Company `warranty_expense_account`: where the cost of free parts goes (`billing.set_warranty_expense_account`).
@@ -52,7 +54,9 @@ def apply_custom_fields() -> None:
 	"""Makes the fields of every doctype. Each follows an ERPNext field."""
 	create_custom_fields(
 		{
-			ITEM: after(item_fields(), "warranty_period") + after(item_plan_fields(), "max_discount"),
+			ITEM: after(item_fields(), "warranty_period")
+			+ after(item_plan_fields(), "max_discount")
+			+ after(item_term_fields(), "plan_labor_period"),
 			SALES_INVOICE_ITEM: after(sales_invoice_item_fields(), "item_name"),
 			SUPPORT_SETTINGS: after(support_settings_fields(), last_native_field(SUPPORT_SETTINGS)),
 			COMPANY: after(company_fields(), "default_expense_account"),
@@ -102,6 +106,34 @@ def item_plan_fields() -> list[dict]:
 			"label": "Plan Labor Period (in days)",
 			"depends_on": "eval:doc.is_warranty_plan",
 			"description": "Total days labor is covered. Blank: the same as the Plan Parts Period. 0: labor is not covered.",
+		},
+	]
+
+
+def item_term_fields() -> list[dict]:
+	"""On the Sales tab, after the plan fields, so a non-stock Item (whose Warranty Period ERPNext hides) shows them."""
+	return [
+		{
+			"fieldname": "warranty_terms_section",
+			"fieldtype": "Section Break",
+			"label": "Warranty Terms",
+			"collapsible": 1,
+		},
+		{
+			"fieldname": "warranty_terms",
+			"fieldtype": "Table",
+			"options": "Item Warranty Term",
+			"label": "Warranty Terms",
+			"description": "How long a unit of this Item is covered, component by component, for each use. A row with no "
+			"use is for any use. Empty: the Warranty Period and the Warranty Labor Period are the default Parts and Labor.",
+		},
+		{
+			"fieldname": "warranty_component",
+			"fieldtype": "Link",
+			"options": "Warranty Component",
+			"label": "Warranty Component",
+			"description": "For a part: the component of a unit's warranty it falls under on a claim. "
+			"Empty: the default Parts.",
 		},
 	]
 
