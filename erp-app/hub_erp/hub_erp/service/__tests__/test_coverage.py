@@ -249,3 +249,58 @@ def test_resolve_many_answers_each_unit_in_one_query_and_a_unit_with_no_coverage
 	}
 	assert answers["SN-3"].parts_covered is False
 	assert site.frappe.get_all.call_count == 1
+
+
+def test_transfer_makes_each_coverage_again_for_the_new_owner_with_the_same_dates_and_source(site):
+	site.rows = [
+		coverage_row("WC-1", labor=date(2026, 4, 1), source_detail="DNI-1"),
+		coverage_row("WC-2", start=date(2026, 3, 1), parts=date(2029, 3, 1), coverage_item="PLAN-3Y"),
+	]
+	with (
+		mock.patch.object(module, "register", side_effect=["WC-3", "WC-4"]) as register,
+		mock.patch.object(module, "void"),
+	):
+		assert module.transfer("SN-1", "Ken Wu", "Sold on") == ["WC-3", "WC-4"]
+	assert [call.kwargs for call in register.call_args_list] == [
+		{
+			"coverage_item": "TREADMILL",
+			"start_date": date(2026, 1, 1),
+			"serial_no": "SN-1",
+			"customer": "Ken Wu",
+			"parts_end_date": date(2027, 1, 1),
+			"labor_end_date": date(2026, 4, 1),
+			"source_doctype": "Sales Invoice",
+			"source_name": "SINV-1",
+			"source_detail": "DNI-1",
+		},
+		{
+			"coverage_item": "PLAN-3Y",
+			"start_date": date(2026, 3, 1),
+			"serial_no": "SN-1",
+			"customer": "Ken Wu",
+			"parts_end_date": date(2029, 3, 1),
+			"labor_end_date": None,
+			"source_doctype": "Sales Invoice",
+			"source_name": "SINV-1",
+			"source_detail": None,
+		},
+	]
+
+
+def test_transfer_voids_the_old_coverage_with_the_reason(site):
+	site.rows = [coverage_row("WC-1")]
+	with (
+		mock.patch.object(module, "register", return_value="WC-2"),
+		mock.patch.object(module, "void") as void,
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		module.transfer("SN-1", "Ken Wu", "Sold on")
+	void.assert_called_once_with("WC-1", "Transferred to Ken Wu: Sold on")
+
+
+def test_transfer_leaves_a_void_coverage_void(site):
+	site.rows = [coverage_row("WC-1", docstatus=2)]
+	with mock.patch.object(module, "register") as register, mock.patch.object(module, "void") as void:
+		assert module.transfer("SN-1", "Ken Wu", "Sold on") == []
+	register.assert_not_called()
+	void.assert_not_called()

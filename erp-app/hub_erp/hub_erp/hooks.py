@@ -235,7 +235,7 @@ doctype_js = {
 	],
 	"Sales Order": ["public/js/form_section.js", "public/js/case_path.js", "public/js/sales_order.js"],
 	"Sales Invoice": "public/js/rma_buttons.js",
-	"Serial No": "public/js/rma_buttons.js",
+	"Serial No": ["public/js/rma_buttons.js", "public/js/serial_warranty.js"],
 	"Item": "public/js/item.js",
 	"Warranty Claim": [
 		"public/js/service_coverage.js",
