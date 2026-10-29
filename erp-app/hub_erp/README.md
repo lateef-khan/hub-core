@@ -2780,10 +2780,10 @@ More than one drawing adds a **Drawing** box. The dialog opens on the default BO
 
 - Under each picked item the tray says **covered · $0.00** or **charged · $12.00**, and under the grid the dialog says "Warranty cost
   ... · Customer pays ...". The server prices the lines as the Sales Order will (`send_items.quote`: ERPNext prices the lines, a covered line
-  is free, the warranty's cost is the stock cost). An item of another component of the warranty (its `warranty_component`, such as a
-  motor) is covered as the unit's coverage says of that component; any other item as the claim that takes it says: the Parts Covered of
-  the Issue's open claim, or, with none, the unit's parts coverage today (`claims.fill_coverage`); a person changes a row on the claim
-  afterwards.
+  is free, the warranty's cost is the stock cost). An item is covered as the unit's coverage says of its component (its
+  `warranty_component`, such as a motor; none: the default Parts), by the rule of a claim line (`rule.part_covered`). With no unit, it
+  is covered as the claim that takes it says: the Parts Covered the claim form gives, else that of the Issue's open claim. A person
+  changes a row on the claim afterwards.
   A quote needs the right to read a Warranty Claim.
 - **Create claim and order** (`send_items.send(issue, items)`) makes the Issue's Warranty Claim with the picked items (the Issue's open
   claim takes them when there is one) and a draft Sales Order for the claim's items that no live order holds
