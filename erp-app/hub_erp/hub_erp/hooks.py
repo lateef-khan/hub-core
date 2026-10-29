@@ -127,6 +127,8 @@ doc_events = {
 			"hub_erp.service.sales.on_delivery_note_submit",
 			"hub_erp.service.billing.on_shipment_submit",
 		],
+		# Read before ERPNext's own on_cancel drops the serial and batch bundles of the lines.
+		"before_cancel": "hub_erp.service.sales.before_cancel",
 		"on_cancel": [
 			"hub_erp.service.sales.on_cancel",
 			"hub_erp.service.rma.events.forget",
@@ -144,6 +146,8 @@ doc_events = {
 			"hub_erp.service.rma.events.on_sales_invoice_submit",
 			"hub_erp.service.billing.on_shipment_submit",
 		],
+		# Read before ERPNext's own on_cancel drops the serial and batch bundles of the lines.
+		"before_cancel": "hub_erp.service.sales.before_cancel",
 		"on_cancel": [
 			"hub_erp.service.sales.on_cancel",
 			"hub_erp.service.rma.events.forget",
@@ -337,11 +341,12 @@ after_migrate = [
 # Contractor Explorer page lists the contractors ranked for a visit, and "Book visit" on a visit (`public/js/task.js`) opens
 # it in a dialog; the pick fills the visit's Contractor. The fields, the group and the two price Items are made by the
 # `after_install` and `after_migrate` hooks above.
-# A Contractor Assignment Rule ranks the contractors by fixed steps with settings (the dealer's Preferred Contractors, a
-# Customer table; the area; the skills; the price), and can offer a visit by itself, one contractor at a time
-# (service/contractors/offers.py): the Task `on_update` hook above starts it and makes a Contractor Offer, which staff
-# answer with its buttons, or the contractor with the signed links (`/contractor-offer` in `website_redirects`) that the
-# Notification "New contractor offer" emails once a company turns it on (the `jinja` method above); the hourly job below
+# A Contractor Assignment Rule ranks the contractors by fixed steps with settings (the Preferred Contractors of the
+# visit's customer, else of its dealer, a Customer table; the area; the skills; the price), and can offer a visit by
+# itself, one contractor at a time (service/contractors/offers.py): the Task `on_update` hook above starts it and
+# makes a Contractor Offer, which staff answer with its buttons, or the contractor with the signed links
+# (`/contractor-offer` in `website_redirects`) that the Notification "New contractor offer" emails once a company turns
+# it on (the `jinja` method above); the hourly job below
 # expires an offer past its reply time and moves the visit to the next contractor, or to the Needs a Person list. The
 # visit's Connections list its offers (`override_doctype_dashboards` below).
 

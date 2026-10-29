@@ -32,7 +32,8 @@ from hub_erp.service.dealers import settings as dealers
 MODEL = "SR-TREADMILL"  # 365 days of parts coverage and 90 of labor
 PLAIN = "SR-PLAIN"  # gives no coverage
 OTHER = "Other Customer"
-DEALER = "Fitness Outlet"  # a Customer of the dealer group
+# A name no real dealer has: MariaDB names are case-blind, so a plain name could reuse a real Customer.
+DEALER = "ZZ Hub ERP Test Dealer"  # a Customer of the dealer group
 
 
 def make_model(code, **values):

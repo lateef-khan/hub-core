@@ -3,13 +3,15 @@
 
 `assignment_rule.py` decides which rule a job takes; this reads the enabled rules and what their conditions need of a
 visit (Task): the brand and Item Groups of its model, its territories and its dealer. `filters_of` is the visit as the
-Contractor Explorer's filters, so the explorer and the offers rank the same way.
+Contractor Explorer's filters, so the explorer and the offers rank the same way. Whose preferred contractors rank first
+for a visit is `preferred_party`: its own customer when one of that customer's rows holds for the visit's area, else the
+dealer of its unit.
 """
 
 import frappe
 from frappe.utils import cint, flt
 
-from hub_erp.service.contractors import assignment_rule, explorer, settings
+from hub_erp.service.contractors import assignment_rule, explorer, ranking, settings
 from hub_erp.service.contractors.ranking import DEFAULT_STEPS, RankingSteps
 
 RULE = "Contractor Assignment Rule"
@@ -112,15 +114,36 @@ def job_of(visit) -> assignment_rule.Job:
 	)
 
 
-def filters_of(visit) -> dict:
-	"""The visit as the Contractor Explorer's filters: its postal code, territory, model, dealer and Required Skills."""
+def postal_code_of(visit) -> str:
+	"""The postal code of the visit's Service Address."""
 	address = visit.get("service_address")
+	return (frappe.db.get_value("Address", address, "pincode") if address else "") or ""
+
+
+def preferred_party(visit, postal_code: str) -> str:
+	"""The Customer whose Preferred Contractors rank first for the visit: the visit's own customer when one of its rows
+	holds for the visit's postal code or territory, else the dealer of the visit's unit (Sold Through), else none."""
+	customer = visit.get("customer") or ""
+	rows = explorer.preferred_rows(customer)
+	if rows:
+		rule = rule_for(visit)
+		length = (rule.steps if rule else DEFAULT_STEPS).postal_prefix_length
+		area = explorer.territory_chain(visit.get("territory") or "")
+		if any(ranking.row_holds(row, postal_code, area, length) for row in rows):
+			return customer
+	return visit.get("dealer") or ""
+
+
+def filters_of(visit) -> dict:
+	"""The visit as the Contractor Explorer's filters: its postal code, territory, model, preferred party (the filter
+	`dealer`) and Required Skills."""
+	postal_code = postal_code_of(visit)
 	return explorer.parse_filters(
 		{
-			"postal_code": (frappe.db.get_value("Address", address, "pincode") if address else "") or "",
+			"postal_code": postal_code,
 			"territory": visit.get("territory") or "",
 			"item_code": visit.get("item_code") or "",
-			"dealer": visit.get("dealer") or "",
+			"dealer": preferred_party(visit, postal_code),
 			"task": visit.name,
 			"hours": settings.estimate_hours(),
 		}
