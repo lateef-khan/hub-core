@@ -2695,8 +2695,8 @@ no value for any other field.
   the Service Agent's roles have (see "What Support Team lacks in ERPNext").
 - **Proof of purchase** is an optional Attach field. `register_serial` takes the file URL (`proof_of_purchase`) and points the File at the
   Warranty Coverage it made (`attached_to_doctype`, `attached_to_name`) with `document_type` "Proof of purchase" (see "Typed
-  attachments"); when the model gives no coverage the File goes on the Serial No. The file must be a private upload that is not
-  attached to a document yet (a receipt holds a name and an address), and the person needs the right to write it; any other file is
+  attachments"; when staff deleted or renamed that kind the File is attached with no kind); when the model gives no coverage the
+  File goes on the Serial No. The file must be the person's own private upload that is not attached to a document yet (a receipt holds a name and an address), and the person needs the right to write it; any other file is
   refused and nothing is saved. Hub Core does not ask for it: whether a receipt is required is a company's rule.
 - Not in the dialog: where the unit was bought. It is not a field of Hub Core; a company adds it as a Serial No field and it comes into
   the dialog by the rule above.
