@@ -18,6 +18,4 @@ class ContractorAssignmentRule(Document):
 		if self.auto_assign and self.max_offers < 1:
 			frappe.throw(_("Most Offers must be 1 or more."))
 		if self.auto_assign and not (self.offer_preferred or self.offer_others):
-			frappe.throw(
-				_("Offer the job to a dealer's preferred contractor, to the other contractors, or to both.")
-			)
+			frappe.throw(_("Offer the job to a preferred contractor, to the other contractors, or to both."))
