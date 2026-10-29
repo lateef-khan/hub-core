@@ -417,11 +417,11 @@ On a public page Frappe leaves the dictionary `__()` reads empty, so the first s
 | Levels | A table of Item fields, top to bottom, for example Brand, then Item Group. The finished good is the last level |
 | Finished good filters | These say which Items are finished goods. They are in Frappe's own filter format, the one a list view and a Number Card save: a JSON list of `[doctype, fieldname, operator, value]`. **Set filters** opens Frappe's filter picker on Item. Every filter must pass. Any operator of the picker works. **descendants of (inclusive)** on a field that links to a tree, such as Item Group, takes the group and every group under it, at any depth. Shop Catalog Settings keeps its filters the same way |
 
-Saving refuses a level that Item does not have or names twice, and filters that are not a list of filters, that read a field Item does not have, or that Item cannot run. With no filter, saving warns that every Item with a default BOM is a finished good. Enabled with no level is refused. Not enabled: the shop has no finished good filter. No deploy is needed to change a brand.
+Saving refuses a level that Item does not have or names twice, and filters that are not a list of filters, that read a field Item does not have, or that Item cannot run. With no filter, saving warns that every Item with a default BOM is a finished good. Enabled with no level is refused. No deploy is needed to change a brand.
 
 A company app that wants a filter writes this page. It sets `enabled`, `title`, `levels` and `filters` (a JSON text of the list) and saves the page, so the checks above run.
 
-Not enabled: the page is Webshop's own and nothing is drawn. The
+Not enabled: the shop has no finished good filter. The page is Webshop's own and nothing is drawn. The
 script still loads, but it changes nothing: the search box keeps Webshop's drop-down of ten parts, the paging is
 Webshop's Prev and Next with no count, and the listing call answers what Webshop answers (with the exact-code-first
 order of `shop/search.py`).
