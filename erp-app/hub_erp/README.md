@@ -2426,8 +2426,10 @@ and a manager's goodwill is a separate, recorded decision. The case itself is ne
   role ticks **Coverage Override** on the claim, gives the **Override Reason**, ticks the lines to give free and saves. The override
   covers the lines that are Covered when the approver saves: the server ticks their **Override Covered** (Warranty Claim Part,
   read-only, set only by the server), and it covers Parts Covered and Labor Covered when they are ticked then. A line another person
-  adds or ticks Covered later, or whose Item changes, and a Parts Covered or Labor Covered another person ticks later, are checked
-  against the coverage as above; the approver covers them by saving the claim again. The server writes **Override By** and **Override
+  adds or ticks Covered later, or whose Item changes or Qty goes up, and a Parts Covered or Labor Covered another person ticks later,
+  are checked against the coverage as above (a lower Qty keeps the override). When another person changes the claim's unit or Issue
+  Date, no Override Covered holds: every Covered line, Parts Covered and Labor Covered are checked against the new coverage. The
+  approver covers them by saving the claim again. The server writes **Override By** and **Override
   On**, and a Comment on the claim and on its Issue: "Covered by override: <reason> - <user>". Unticking the override clears the four
   fields and every Override Covered, and every Covered line is checked again. The fields are at permlevel 1:
   the approver role reads and writes them, and Maintenance User and the AI agent's role (`Hub Agent`) read them
@@ -3021,7 +3023,7 @@ Issue's **Connections** list its RMAs.
 | Shipment, after `shipment_delivery_note` | `rma` (Link RMA) | The return a parcel belongs to |
 | Purchase Receipt, after `supplier_delivery_note` | `supplier_rma_no` (Data, shown on a return) | The supplier's own number for a return to them |
 | Support Settings, after `warranty_starts_on` | `rma_receipt_stock_entry_type` (Link Stock Entry Type) | What takes a replaced unit in. Empty: Material Receipt |
-| Sales Order Item, after `item_name` | `rma_item` (Data, hidden) | The RMA line a replacement line replaces (see "Service: the warranty gate") |
+| Sales Order Item, after `item_name` | `rma_item` (Data, hidden) | The RMA line a replacement line replaces (see "Service: the warranty gate"). It is copied like `given_under_warranty`, so an amended order keeps it |
 
 **Left for the other parts of the service side.** A free replacement line is marked `given_under_warranty` and its rate is 0; the Delivery Note and the Sales Invoice post its cost to the Company's
 `warranty_expense_account` (see "Service: parts and billing"). A company app adds its own RMA Types and Workflow states. Permissions: RMA and RMA Type may be read by Stock User, Sales User, Support Team and Maintenance User; RMA may

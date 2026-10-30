@@ -70,11 +70,12 @@ class Doc(SimpleNamespace):
 		return self.before
 
 
-def line(name, item_code, covered=1, action="Add", idx=1, override_covered=0):
+def line(name, item_code, covered=1, action="Add", idx=1, override_covered=0, qty=1):
 	return Doc(
 		name=name,
 		idx=idx,
 		item_code=item_code,
+		qty=qty,
 		covered=covered,
 		action=action,
 		override_covered=override_covered,
@@ -117,6 +118,7 @@ def site():
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "formatdate", side_effect=str),
 		mock.patch.object(module, "now_datetime", return_value=NOW),
+		mock.patch.object(module, "getdate", side_effect=lambda value: value),
 	):
 		frappe.throw.side_effect = throw
 		frappe.get_roles.return_value = ["Maintenance User"]
@@ -275,6 +277,34 @@ def test_labor_another_person_ticks_on_an_overridden_claim_is_asked(site):
 	assert refused(doc) == (
 		"Labor Covered is ticked. Labor coverage of SN-123 ended on 2026-03-01. Ask a Maintenance Manager to override."
 	)
+
+
+def test_a_qty_another_person_raises_on_an_overridden_line_is_asked_and_a_lower_one_is_kept(site):
+	# Decision (b): more free parts need the approver; fewer do not.
+	saved = overridden([line("p1", "P-MOTOR", override_covered=1, qty=2)])
+	raised = overridden([line("p1", "P-MOTOR", override_covered=1, qty=5)], before=saved)
+	assert refused(raised) == f"Row 1: P-MOTOR is Covered. {MOTOR_ENDED}"
+	lowered = overridden([line("p1", "P-MOTOR", override_covered=1, qty=1)], before=saved)
+	module.check_claim(lowered)
+	assert lowered.parts[0].override_covered == 1
+
+
+def test_another_person_changing_the_unit_or_issue_date_asks_every_overridden_line_again(site):
+	# The override was given for one unit on one day: on another, the new coverage decides.
+	saved = overridden([line("p1", "P-MOTOR", override_covered=1)], labor_covered=1)
+	unit = overridden(
+		[line("p1", "P-MOTOR", override_covered=1)], before=saved, serial_no="SN-999", labor_covered=1
+	)
+	assert refused(unit) == (
+		"Labor Covered is ticked. Labor coverage of SN-999 ended on 2026-03-01. Ask a Maintenance Manager to override."
+	)
+	day = overridden(
+		[line("p1", "P-MOTOR", override_covered=1)],
+		before=overridden([line("p1", "P-MOTOR", override_covered=1)]),
+		complaint_date=date(2026, 11, 2),
+	)
+	assert refused(day) == f"Row 1: P-MOTOR is Covered. {MOTOR_ENDED}"
+	assert day.parts[0].override_covered == 0
 
 
 def test_the_approver_covers_a_later_line_by_saving_again(site):

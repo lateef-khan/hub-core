@@ -11,7 +11,8 @@ says so with a reason.
 - **The override.** The role in Support Settings' Warranty Approver Role (default Maintenance Manager) ticks Coverage
   Override and gives the reason. It covers the lines that are Covered when the approver saves the claim (each gets
   Override Covered, which only the server sets), and Parts Covered and Labor Covered when ticked then. A line or check
-  that another person ticks or adds later is checked as above; the approver covers it by saving again. The fields are at
+  that another person ticks or adds later, or whose Qty another person raises, is checked as above, and so is every one
+  when another person changes the claim's unit or Issue Date; the approver covers them by saving again. The fields are at
   permlevel 1 (`override_rights.py`), and the gate asks for the role too. The server writes who and when, and a Comment on the claim and on its Issue
   (`comment_override`, its `on_update` hook): "Covered by override: <reason> - <user>".
 - **The order** (`check_order`, a `validate` hook of Sales Order). A line Given Under Warranty must come from a claim
@@ -36,7 +37,8 @@ PART = "Warranty Claim Part"
 RMA_ITEM = "RMA Item"
 ISSUE = "Issue"
 # The claim fields that, when they change, mean every line is checked again.
-CLAIM_KEYS = ("serial_no", "complaint_date", "coverage_override")
+UNIT_KEYS = ("serial_no", "complaint_date")
+CLAIM_KEYS = (*UNIT_KEYS, "coverage_override")
 
 
 @frappe.whitelist()
@@ -76,17 +78,19 @@ def check_claim(doc, method=None) -> None:
 		return
 	before = doc.get_doc_before_save()
 	everything = before is None or any(_changed(doc, before, field) for field in CLAIM_KEYS)
+	held = overriding and not any(_changed(doc, before, field) for field in UNIT_KEYS)
 	old_rows = {row.name: row for row in (before.get("parts") or [])} if before else {}
 	for row in rows:
 		old = old_rows.get(row.name)
 		row.override_covered = int(
 			bool(
-				overriding
+				held
 				and row.action == ADD
 				and row.covered
 				and old
 				and old.get("override_covered")
 				and old.item_code == row.item_code
+				and (row.qty or 0) <= (old.qty or 0)
 			)
 		)
 	answer = coverage.resolve(doc.serial_no, doc.complaint_date) if doc.serial_no else None
@@ -98,7 +102,7 @@ def check_claim(doc, method=None) -> None:
 			("labor_covered", _("Labor Covered"), defaults.labor),
 		)
 		if doc.get(field)
-		and not (overriding and before.get(field))
+		and not (held and before.get(field))
 		and (everything or _changed(doc, before, field))
 	]
 	for field, label, component in checks:
@@ -110,7 +114,13 @@ def check_claim(doc, method=None) -> None:
 		if row.action != ADD or not row.covered or row.override_covered:
 			continue
 		old = old_rows.get(row.name)
-		if not (everything or old is None or old.item_code != row.item_code or not old.covered):
+		if not (
+			everything
+			or old is None
+			or old.item_code != row.item_code
+			or not old.covered
+			or old.get("override_covered")
+		):
 			continue
 		component = part_component(row.item_code, answer)
 		if not _covers(answer, component):

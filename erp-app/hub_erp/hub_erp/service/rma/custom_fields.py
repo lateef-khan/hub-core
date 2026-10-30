@@ -6,7 +6,8 @@
 - Purchase Receipt `supplier_rma_no`: the supplier's own number for a return to them.
 - Support Settings `rma_receipt_stock_entry_type`: the Stock Entry Type that takes a replaced unit in.
 - Sales Order Item `rma_item`: the RMA line a replacement line replaces, so the order checks that the old unit is covered
-  when the line is free (`warranty_gate.check_order`).
+  when the line is free (`warranty_gate.check_order`). It is copied like `given_under_warranty`, so an amended order
+  keeps it.
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -54,7 +55,6 @@ def sales_order_item_fields() -> list[dict]:
 			"label": "RMA Item",
 			"read_only": 1,
 			"hidden": 1,
-			"no_copy": 1,
 			"description": "The RMA line this replacement line replaces.",
 		}
 	]
