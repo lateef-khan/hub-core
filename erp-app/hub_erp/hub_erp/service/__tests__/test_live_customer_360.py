@@ -109,7 +109,9 @@ class TestCustomer360Live(IntegrationTestCase):
 			[m["serial_no"] for m in page["machines"]], [u["serial_no"] for u in summary["units"]]
 		)
 
-	def test_a_customer_with_more_open_cases_than_one_page_of_the_summary_shows_has_them_all_counted_and_on_its_units(self):
+	def test_a_customer_with_more_open_cases_than_one_page_of_the_summary_shows_has_them_all_counted_and_on_its_units(
+		self,
+	):
 		world = make_world("Many")
 		oldest = make_issue(customer=world.customer, serial_no=world.covered).insert()
 		frappe.db.set_value("Issue", oldest.name, "modified", add_days(nowdate(), -1), update_modified=False)
