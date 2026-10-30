@@ -100,24 +100,18 @@ bench +args:
     tty=(); [ -t 0 ] || tty=(-T)
     {{stack}} exec "${tty[@]}" backend bench --site {{site}} "$@"
 
-# prep: the roles of hub_erp_roles, the Person ids, the issuer and host_name at ERPNEXT_HOST_NAME. No
-# OAuth Client, so no one sees a change.
-# live: the same, then the OAuth Client for the Hub at ERPNEXT_HUB_URL, and the site keys hub_url
-# and desk_url (CHATWOOT_FRONTEND_URL) that show the app tiles.
-# In either stage, also the OAuth Client for Open WebUI once OPENWEBUI_OAUTH_CLIENT_SECRET is set (at
+# Make the ERP the front door (hub_erp's README, "Run the front door"): the roles of hub_erp_roles, the
+# Person ids, the issuer and host_name at ERPNEXT_HOST_NAME, the OAuth Client for the Hub at
+# ERPNEXT_HUB_URL, and the site keys hub_url and desk_url (CHATWOOT_FRONTEND_URL) that show the app tiles.
+# Also the OAuth Client for Open WebUI once OPENWEBUI_OAUTH_CLIENT_SECRET is set (at
 # OPENWEBUI_PUBLIC_URL; on dev an empty one is http://localhost:<OPENWEBUI_HOST_PORT or 3080>, Open
 # WebUI's own default), and the one for the desk program once OPENWEBUI_DESK_PUBLIC_URL and
 # OPENWEBUI_DESK_CLIENT_SECRET are set (at OPENWEBUI_DESK_PUBLIC_URL, the address desk sends).
 # Reads those keys and Auth__Erp__ClientSecret from secrets/<env>.env. The secret reaches the
 # container as an environment variable, never on a command line.
-# Make the ERP the front door, in two stages: prep or live (hub_erp's README, "Run the front door").
-front-door-setup stage:
+front-door-setup:
     #!/usr/bin/env bash
     set -euo pipefail
-    case "{{stage}}" in
-        prep|live) ;;
-        *) echo "The stage is prep or live." >&2; exit 1 ;;
-    esac
     file="../secrets/{{target}}.env"
     value() {
         grep -m1 "^$1=" "$file" | cut -d= -f2- || true
@@ -127,20 +121,16 @@ front-door-setup stage:
     }
     need ERPNEXT_HOST_NAME
     need Auth__Erp__ClientSecret
+    need ERPNEXT_HUB_URL
+    need CHATWOOT_FRONTEND_URL
     export FD_ERP_URL FD_CLIENT_SECRET FD_HUB_URL FD_DESK_URL
     FD_ERP_URL="$(value ERPNEXT_HOST_NAME)"
     FD_CLIENT_SECRET="$(value Auth__Erp__ClientSecret)"
-    kwargs="dict(erp_url=E['FD_ERP_URL'], client_secret=E['FD_CLIENT_SECRET'])"
-    names=(-e FD_ERP_URL -e FD_CLIENT_SECRET)
-    if [ "{{stage}}" = "live" ]; then
-        need ERPNEXT_HUB_URL
-        need CHATWOOT_FRONTEND_URL
-        FD_HUB_URL="$(value ERPNEXT_HUB_URL)"
-        FD_DESK_URL="$(value CHATWOOT_FRONTEND_URL)"
-        kwargs="dict(erp_url=E['FD_ERP_URL'], client_secret=E['FD_CLIENT_SECRET'], hub_url=E['FD_HUB_URL'], desk_url=E['FD_DESK_URL'])"
-        names+=(-e FD_HUB_URL -e FD_DESK_URL)
-    fi
-    # Open WebUI's sign-in client, in either stage, once its address and secret are set. On dev an
+    FD_HUB_URL="$(value ERPNEXT_HUB_URL)"
+    FD_DESK_URL="$(value CHATWOOT_FRONTEND_URL)"
+    kwargs="dict(erp_url=E['FD_ERP_URL'], client_secret=E['FD_CLIENT_SECRET'], hub_url=E['FD_HUB_URL'], desk_url=E['FD_DESK_URL'])"
+    names=(-e FD_ERP_URL -e FD_CLIENT_SECRET -e FD_HUB_URL -e FD_DESK_URL)
+    # Open WebUI's sign-in client once its address and secret are set. On dev an
     # empty address is Open WebUI's local one, so sign-in works there with the login form off.
     open_webui_url="$(value OPENWEBUI_PUBLIC_URL)"
     if [ -z "$open_webui_url" ] && [ "{{target}}" = dev ]; then
@@ -154,7 +144,7 @@ front-door-setup stage:
         kwargs="${kwargs%)}, open_webui_url=E['FD_OPEN_WEBUI_URL'], open_webui_client_secret=E['FD_OPEN_WEBUI_CLIENT_SECRET'])"
         names+=(-e FD_OPEN_WEBUI_URL -e FD_OPEN_WEBUI_CLIENT_SECRET)
     fi
-    # The desk program's sign-in client, in either stage. Its redirect is the one desk sends,
+    # The desk program's sign-in client. Its redirect is the one desk sends,
     # <OPENWEBUI_DESK_PUBLIC_URL>/desk/callback, which is not Chatwoot's address.
     if [ -n "$(value OPENWEBUI_DESK_PUBLIC_URL)" ] && [ -n "$(value OPENWEBUI_DESK_CLIENT_SECRET)" ]; then
         export FD_DESK_PROGRAM_URL FD_DESK_CLIENT_SECRET

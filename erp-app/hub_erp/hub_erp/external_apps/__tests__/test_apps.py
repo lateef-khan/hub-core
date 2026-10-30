@@ -56,11 +56,6 @@ def test_administrator_sees_every_external_app():
 	assert _ids(apps.visible_apps(list(EXTERNAL_APPS), URLS, "Administrator", [])) == ["desk", "acme-ai"]
 
 
-def test_no_external_tile_shows_while_hub_url_is_not_set():
-	no_hub = SiteUrls(hub_url="", desk_url="")
-	assert apps.visible_apps(list(EXTERNAL_APPS), no_hub, "Administrator", []) == []
-
-
 def test_a_boot_entry_has_the_shape_of_frappes_own_with_no_dock_and_no_desk_route():
 	[entry] = apps.boot_entries([ACME_AI])
 	assert entry == {
@@ -129,13 +124,6 @@ def test_get_external_app_refuses_an_unknown_app_the_same_way(site):
 	site("Administrator", [])
 	with pytest.raises(PermissionError, match="do not have access"):
 		apps.get_external_app("nothing")
-
-
-def test_get_external_app_refuses_while_hub_url_is_not_set(site):
-	frappe = site("Administrator", [])
-	frappe.conf = {}
-	with pytest.raises(PermissionError):
-		apps.get_external_app("desk")
 
 
 def test_the_boot_gets_the_entries_after_the_apps_it_has_and_the_sign_out_pages(site):

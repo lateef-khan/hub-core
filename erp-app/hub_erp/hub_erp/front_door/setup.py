@@ -1,19 +1,18 @@
 # License: MIT
 """Makes the ERP the front door: the Hub's roles, a UUID Person id for every user, the issuer URL and
-the site URL, and, once the Hub is live, its OAuth client and its address. Run again at any time;
-each step leaves a record that already holds its value.
+the site URL, the Hub's OAuth client and the Hub's address. Run again at any time; each step leaves a
+record that already holds its value.
 
     bench --site erp execute hub_erp.front_door.setup.apply --kwargs \
-        '{"erp_url": "https://erp.example.com", "client_secret": "..."}'
+        '{"erp_url": "https://erp.example.com", "client_secret": "...", "hub_url": "https://hub.example.com"}'
 
 `erp_url` must be the host ERPNext is served on now. When ERPNext moves to another host, run `apply`
 again with the new one, so the issuer and `host_name` follow.
 
-Two stages: with only `erp_url` and `client_secret` it prepares the ERP and nothing points at the Hub
-yet; with `hub_url` (and `desk_url`) it also writes the OAuth client and the two site config keys the
-front end reads. The OAuth client's secret is the Hub's `Auth__Erp__ClientSecret`.
+`hub_url` (and `desk_url`) are the two site config keys the front end reads. The OAuth client's secret
+is the Hub's `Auth__Erp__ClientSecret`.
 
-Independent of `hub_url`: with `open_webui_url` and `open_webui_client_secret` it writes the OAuth Client
+With `open_webui_url` and `open_webui_client_secret` it writes the OAuth Client
 `open-webui`, and with `desk_program_url` and `desk_client_secret` the OAuth Client `desk`. Staff sign in
 to those programs with ERPNext, and no Allow page asks them first.
 
@@ -42,7 +41,7 @@ _ORIGIN = re.compile(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?")
 def apply(
 	erp_url: str,
 	client_secret: str,
-	hub_url: str | None = None,
+	hub_url: str,
 	desk_url: str | None = None,
 	open_webui_url: str | None = None,
 	open_webui_client_secret: str | None = None,
@@ -51,8 +50,7 @@ def apply(
 ) -> None:
 	"""`erp_url` is the ERP's public origin: the issuer of the ID tokens, and the site's `host_name`.
 
-	`hub_url` is the Hub's origin and `desk_url` Chatwoot's. They are written, with the OAuth client,
-	only when `hub_url` is given.
+	`hub_url` is the Hub's origin and `desk_url` Chatwoot's. They are written, with the OAuth client.
 
 	`open_webui_url` is Open WebUI's origin. With it, `open_webui_client_secret` is needed.
 	`desk_program_url` is the desk program's public origin, the one it sends its sign-in back to (not
@@ -71,13 +69,14 @@ def apply(
 	if desk_program_url and not desk_client_secret:
 		raise SetupError("desk_program_url needs desk_client_secret.")
 	erp_url = _origin("erp_url", erp_url)
-	hub_url = _origin("hub_url", hub_url) if hub_url else None
+	hub_url = _origin("hub_url", hub_url)
 	desk_url = _origin("desk_url", desk_url) if desk_url else None
 	open_webui_url = _origin("open_webui_url", open_webui_url) if open_webui_url else None
 	desk_program_url = _origin("desk_program_url", desk_program_url) if desk_program_url else None
 	# Read every hook value before the first change, so a missing one costs nothing.
 	roles = hook_list("hub_erp_roles")
-	client = (hook_value("hub_erp_client_id"), hook_value("hub_erp_client_name")) if hub_url else None
+	client_id = hook_value("hub_erp_client_id")
+	client_name = hook_value("hub_erp_client_name")
 
 	_say(f"Roles: made {_names(ensure_roles(roles))}.")
 	_say(f"Person ids: gave a UUID to {_names(give_every_user_a_person_id())}.")
@@ -85,15 +84,11 @@ def apply(
 		f"Issuer: Social Login Key frappe at {erp_url}; {'saved' if _ensure_issuer(erp_url) else 'already set'}."
 	)
 	written = _write_site_config({"host_name": erp_url})
-	if client:
-		client_id, client_name = client
-		client_saved = _ensure_client(client_id, client_name, roles, hub_url, client_secret)
-		_say(f"OAuth Client {client_id}: {'saved' if client_saved else 'already set'}.")
-		written += _write_site_config(
-			{"hub_url": hub_url, "desk_url": desk_url} if desk_url else {"hub_url": hub_url}
-		)
-	else:
-		_say("No hub_url: the OAuth Client and the front end's keys are left as they are.")
+	client_saved = _ensure_client(client_id, client_name, roles, hub_url, client_secret)
+	_say(f"OAuth Client {client_id}: {'saved' if client_saved else 'already set'}.")
+	written += _write_site_config(
+		{"hub_url": hub_url, "desk_url": desk_url} if desk_url else {"hub_url": hub_url}
+	)
 	if open_webui_url:
 		saved = _ensure_program_client(
 			OPEN_WEBUI_CLIENT_ID,

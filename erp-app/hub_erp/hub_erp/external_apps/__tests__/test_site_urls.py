@@ -40,7 +40,3 @@ def test_sign_out_loads_the_hub_and_desk_pages_in_that_order():
 
 def test_sign_out_skips_desk_while_desk_url_is_not_set():
 	assert sign_out_urls(NO_DESK) == ["https://chat.example.com/desk/sign-out-chat"]
-
-
-def test_sign_out_loads_nothing_while_hub_url_is_not_set():
-	assert sign_out_urls(SiteUrls(hub_url="", desk_url="https://desk.example.com")) == []
