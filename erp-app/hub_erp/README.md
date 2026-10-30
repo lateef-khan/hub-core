@@ -2221,9 +2221,10 @@ company's data.
   lifetime wins over any date.
 - **The coverage view** (`coverage.view`, drawn by `public/js/service_coverage.js`) is the same on the Issue, the Warranty Claim, the
   Warranty Coverage form and the Register dialog. First one short status line with a coloured dot: "Covered" (every component),
-  "Partly covered: 6 of 8 parts" or "Not covered". Under it a small table, one row per component: Component, Covered until
-  ("Lifetime" for life) and Status (Covered, or Ended in grey); the covered rows come first. On the claim the table is folded under
-  "See parts". On a phone the table stacks, each component over its date. Facts about a unit are label and value lines, and each
+  "Partly covered: 6 of 8 parts" or "Not covered". Under it a frappe-ui list (`frontend/src/pages/coverage_list/`, see "The
+  frappe-ui pages"), one row per component: Component, Covered until ("Lifetime" for life) and Status, a badge (Covered green,
+  Lifetime blue, Ended grey); an ended row is grey, and the covered rows come first. On the claim the list is folded under
+  "See parts". On a phone a long component name is cut short; the date and the badge keep their width. Facts about a unit are label and value lines, and each
   warning is its own yellow alert (`unit_facts_html`). The Warranty Coverage form shows what that one coverage says
   (`coverage.coverage_view`); one that starts on a day to come shows what it will say on its first day, and a voided one shows
   "Not covered".
@@ -2334,7 +2335,7 @@ Desk (Chatwoot) stays where the conversation is.
 **What happens**
 
 - **Coverage on the forms.** An Issue or a Warranty Claim with a `serial_no` shows the coverage view at the top (see "Warranty
-  components"), from `coverage.resolve`; the claim folds the table under "See parts". The claim asks for the day of its Issue Date;
+  components"), from `coverage.resolve`; the claim folds the list under "See parts". The claim asks for the day of its Issue Date;
   the Issue, for today. It is a whitelisted call, `hub_erp.service.claims.coverage_of(serial_no, on_date)` (`view`, and the sentence
   as `line`), open to a user who may read Issues or Warranty Claims (Support Team and Maintenance User have no right on Serial No in
   ERPNext).
@@ -3117,12 +3118,14 @@ resolves the Issue: `bench --site erp run-tests --module hub_erp.service.__tests
 Desk pages that are built with frappe-ui share one project, `frontend/`: its own npm package (Vue, frappe-ui, Tailwind 3, Vite;
 `package-lock.json`), with one folder for each page in `src/pages/` and what they share in `src/shared/`. The technician's phone
 page (`src/pages/my_visits/`, see "Service: the phone page") is the first, and the Customer 360 page (`src/pages/customer_360/`) the second.
+`src/pages/coverage_list/` is not a page: it is the list of a coverage's components, a part of the forms and the dialog that show a
+coverage (see "Warranty components"), mounted by `public/js/service_coverage.js` with `mountPart`.
 
 | Where | Is |
 | --- | --- |
 | `src/pages/<page>/main.js` | The page's entry: it puts `window.hub_erp.<page>.mount(host, options)` on the window, with `mountPage(App, host, options)` |
 | `src/pages/<page>/` | The page's own components, helpers and tests (`*.test.js`) |
-| `src/shared/mount.js` | `mountPage`: gives the element the classes `hub-ui` and `hub-page` (see "Padding" below), provides what Desk gives the app (`host.js`), points frappe-ui's overlays at the element, and returns `show(route)` and `destroy` |
+| `src/shared/mount.js` | `mountPage`: gives the element the classes `hub-ui` and `hub-page` (see "Padding" below), provides what Desk gives the app (`host.js`), points frappe-ui's overlays at the element, and returns `show(route)` and `destroy`. `mountPart` does the same for a part of a form or a dialog, with `hub-ui` only, and returns `destroy` |
 | `src/shared/host.js`, `i18n.js` | What the app asks Desk for (`call`, `open`, `user`, `storage`, `go`, `now`), and Desk's `__` |
 | `src/shared/style.css` | The few rules of Tailwind's reset that a frappe-ui component leans on, inside `.hub-ui` |
 | `src/shared/test-setup.js`, `test-support.js` | What jsdom lacks, and fakes of Desk's side for component tests |

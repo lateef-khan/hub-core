@@ -11,13 +11,9 @@ const ROWS = [
 	{ component: "Motor", covered_until: null, covered: 1, lifetime: 1 },
 	{ component: "Cosmetic / wear", covered_until: "2027-04-20", covered: 0, lifetime: 0 },
 ];
-const TABLE =
-	'<table class="table table-sm table-bordered hub-coverage-table">' +
-	"<thead><tr><th>Component</th><th>Covered until</th><th>Status</th></tr></thead><tbody>" +
-	"<tr><td>Parts</td><td>10-17-2036</td><td>Covered</td></tr>" +
-	"<tr><td>Motor</td><td>Lifetime</td><td>Covered</td></tr>" +
-	'<tr class="text-muted"><td>Cosmetic / wear</td><td>04-20-2027</td><td>Ended</td></tr>' +
-	"</tbody></table>";
+// The place `mount_coverage_list` fills with the frappe-ui list (frontend/src/pages/coverage_list/).
+const LIST = '<div class="hub-coverage-list"></div>';
+const BUNDLE = ["/assets/hub_erp/frontend/coverage_list/coverage_list.css", "/assets/hub_erp/frontend/coverage_list/coverage_list.js"];
 
 describe("the coverage status line", () => {
 	const status = (view) => load().coverage_status_html(view);
@@ -44,17 +40,17 @@ describe("the coverage status line", () => {
 describe("the coverage view", () => {
 	const VIEW = { status: "partly", covered: 2, total: 3, rows: ROWS };
 
-	it("puts a row per component under the status line, Lifetime in the date column and an ended row grey", () => {
+	it("puts the place of the list under the status line", () => {
 		expect(load().coverage_view_html(VIEW)).toBe(
 			'<div class="hub-coverage"><div class="hub-coverage-status"><span class="indicator orange">Partly covered: 2 of 3 parts</span></div>' +
-				`${TABLE}</div>`
+				`${LIST}</div>`
 		);
 	});
 
-	it("keeps the table under See parts when collapsed", () => {
+	it("keeps the list under See parts when collapsed", () => {
 		expect(load().coverage_view_html(VIEW, { collapsed: true })).toBe(
 			'<div class="hub-coverage"><div class="hub-coverage-status"><span class="indicator orange">Partly covered: 2 of 3 parts</span></div>' +
-				`<details class="hub-coverage-parts"><summary>See parts</summary>${TABLE}</details></div>`
+				`<details class="hub-coverage-parts"><summary>See parts</summary>${LIST}</details></div>`
 		);
 	});
 
@@ -64,9 +60,70 @@ describe("the coverage view", () => {
 		);
 	});
 
-	it("shows a component name as text, not as markup", () => {
-		const view = { status: "covered", covered: 1, total: 1, rows: [{ component: "<b>Deck</b>", covered_until: null, covered: 1, lifetime: 1 }] };
-		expect(load().coverage_view_html(view)).toContain("<td>&lt;b&gt;Deck&lt;/b&gt;</td>");
+});
+
+describe("the coverage list", () => {
+	// A fake of the place the view left: `host` is the list's element, in the page unless a newer view replaced it.
+	function place(connected = true) {
+		const host = { isConnected: connected };
+		return { host, container: { querySelector: vi.fn((selector) => (selector === ".hub-coverage-list" ? host : null)) } };
+	}
+	function loadList() {
+		const lists = [];
+		const mount = vi.fn(() => {
+			const list = { destroy: vi.fn() };
+			lists.push(list);
+			return list;
+		});
+		const require = vi.fn(() => Promise.resolve());
+		const { hub_erp } = runDeskScript("service_coverage.js", { frappe: { require } });
+		hub_erp.coverage_list = { mount };
+		return { service: hub_erp.service, mount, require, lists };
+	}
+	const VIEW = { status: "covered", covered: 1, total: 1, rows: ROWS };
+
+	it("loads the list's app and draws the view's rows in its place, with the user's dates", async () => {
+		const { service, mount, require } = loadList();
+		const { host, container } = place();
+		await service.mount_coverage_list({}, container, VIEW);
+
+		expect(require).toHaveBeenCalledWith(BUNDLE);
+		expect(mount).toHaveBeenCalledWith(host, ROWS, { formatDate: expect.any(Function) });
+		expect(mount.mock.calls[0][2].formatDate("2036-10-17")).toBe("10-17-2036");
+	});
+
+	it("takes down the list it drew before, and draws none when a newer view replaced the place", async () => {
+		const { service, mount, lists } = loadList();
+		const owner = {};
+		await service.mount_coverage_list(owner, place().container, VIEW);
+		await service.mount_coverage_list(owner, place(false).container, VIEW);
+
+		expect(lists[0].destroy).toHaveBeenCalled();
+		expect(mount).toHaveBeenCalledTimes(1);
+		expect(owner.hub_coverage_list).toBeNull();
+	});
+
+	it("draws only the latest of two views whose app loads overlap, in that view's own place", async () => {
+		const { service, mount, require } = loadList();
+		const loads = [];
+		require.mockImplementation(() => new Promise((resolve) => loads.push(resolve)));
+		const owner = {};
+		const first = place();
+		const second = place();
+		const drawn = [service.mount_coverage_list(owner, first.container, VIEW), service.mount_coverage_list(owner, second.container, VIEW)];
+		loads.forEach((resolve) => resolve());
+		await Promise.all(drawn);
+
+		expect(mount).toHaveBeenCalledTimes(1);
+		expect(mount).toHaveBeenCalledWith(second.host, ROWS, expect.anything());
+		expect(owner.hub_coverage_list).toBe(mount.mock.results[0].value);
+	});
+
+	it("loads nothing for a view with no components", async () => {
+		const { service, require } = loadList();
+		await service.mount_coverage_list({}, { querySelector: () => null }, { status: "none", covered: 0, total: 0, rows: [] });
+
+		expect(require).not.toHaveBeenCalled();
 	});
 });
 
@@ -90,13 +147,27 @@ describe("the facts of a unit", () => {
 });
 
 describe("the coverage banner of a form", () => {
-	it("draws the view of the form's unit on a plain background", async () => {
+	it("draws the view of the form's unit on a plain background, and its list in the form", async () => {
 		const view = { status: "covered", covered: 1, total: 1, rows: [ROWS[0]] };
 		const xcall = vi.fn().mockResolvedValue({ covered: 1, view });
-		const service = load({ frappe: { xcall } });
-		const frm = { doc: { serial_no: "T85-JA-0001" }, set_intro: vi.fn() };
-		await service.show_coverage(frm, "2026-10-29", { collapsed: true });
+		const { hub_erp } = runDeskScript("service_coverage.js", { globals: { __: translate }, frappe: { xcall, require: vi.fn(() => Promise.resolve()) } });
+		hub_erp.coverage_list = { mount: vi.fn(() => ({ destroy: vi.fn() })) };
+		const host = { isConnected: true };
+		const frm = { doc: { serial_no: "T85-JA-0001" }, set_intro: vi.fn(), wrapper: { querySelector: () => host } };
+		await hub_erp.service.show_coverage(frm, "2026-10-29", { collapsed: true });
+
 		expect(xcall).toHaveBeenCalledWith("hub_erp.service.claims.coverage_of", { serial_no: "T85-JA-0001", on_date: "2026-10-29" });
-		expect(frm.set_intro).toHaveBeenLastCalledWith(service.coverage_view_html(view, { collapsed: true }), "white");
+		expect(frm.set_intro).toHaveBeenLastCalledWith(hub_erp.service.coverage_view_html(view, { collapsed: true }), "white");
+		await vi.waitFor(() => expect(hub_erp.coverage_list.mount).toHaveBeenCalledWith(host, [ROWS[0]], expect.anything()));
+	});
+
+	it("takes the list down when the form's unit is cleared", async () => {
+		const { hub_erp } = runDeskScript("service_coverage.js");
+		const list = { destroy: vi.fn() };
+		const frm = { doc: { serial_no: "" }, set_intro: vi.fn(), hub_coverage_list: list };
+		await hub_erp.service.show_coverage(frm);
+
+		expect(list.destroy).toHaveBeenCalled();
+		expect(frm.set_intro).toHaveBeenLastCalledWith("");
 	});
 });
