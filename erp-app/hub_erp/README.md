@@ -45,7 +45,7 @@ copies it from a files-only image at build time.
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's daily usage from the Stock Ledger, and, in the reorder mode "From usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
 | `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void`, `move` and `transfer` are the API for a company app; `transfer.py` and `public/js/serial_warranty.js`: the buttons of the Serial No form that move a unit to a second owner or void its warranty (see "A second owner"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the serial picker of the Issue form and the Customer 360 page (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
-| `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, nine shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
+| `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, nine shortcuts) that is the home of the role Support Team, the Role Profiles "Service Agent" and "Service Manager", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
 | `service/dealers/` | Dealers, the ERPNext way: a dealer is a **Customer** in the dealer group of Support Settings (ERPNext's Sales Partner is a commission record, not a buyer). A unit keeps the dealer it was sold through (`Serial No.dealer`, `shipped_on`), a delivery to a dealer starts no warranty, and the end customer's registration takes the unit over (see "Service: dealers") |
 | `service/contractors/`, `hub_erp/page/contractor_explorer/` | Outside repair companies: a contractor is a Supplier in the contractor group, with the area it serves, its skills (the DocType `Service Skill`; a model it is certified for is one kind) and its labor pricing; a visit needs skills, must-have or nice-to-have; a Customer (a dealer, for one) has preferred contractors; a Contractor Assignment Rule ranks the contractors by fixed steps with settings and can offer a visit by itself, one contractor at a time, as a Contractor Offer that staff answer with its buttons or the contractor with signed Accept and Decline links (the Notification "New contractor offer", off until a company turns it on, emails them), and an hourly job that expires an offer past its reply time (the DocTypes `Contractor Assignment Rule`, `Contractor Offer`, `Preferred Contractor`); the Desk page "Contractor Explorer" lists the contractors ranked for a visit, and "Book visit" on a visit opens it in a dialog to pick one (see "Service: contractors") |
@@ -2235,7 +2235,9 @@ company's data.
 
 | DocType | Is |
 | --- | --- |
-| **Warranty Component** (`component_name`, `kind`, `is_default`) | One part of a unit a warranty covers on its own terms, or the labor to repair it. `kind` is Parts or Labor. One component of each kind is the default: ticking it on one unticks it on the other; the default cannot be unticked, moved to the other kind or deleted. Hub Core makes "Parts" and "Labor" once, each the default of its kind (`terms.seed_components`, on every install and migrate; a component of that name is not made again). |
+| **Warranty Component** (`component_name`, `kind`, `is_default`, `items`, `item_groups`) | One part of a unit a warranty covers on its own terms, or the labor to repair it. `kind` is Parts or Labor. One component of each kind is the default: ticking it on one unticks it on the other; the default cannot be unticked, moved to the other kind or deleted. Hub Core makes "Parts" and "Labor" once, each the default of its kind (`terms.seed_components`, on every install and migrate; a component of that name is not made again). A Parts component lists the spare parts it covers in **Items** and **Item Groups** (see "The parts of a component") |
+| **Warranty Component Item** (rows of `items`) | `item_code`, `item_name` (fetched), `is_excluded` |
+| **Warranty Component Item Group** (rows of `item_groups`) | `item_group`, `is_excluded` |
 | **Warranty Use** (`use_name`, `customer_type`) | How a unit is used when the terms differ by use, such as home or business use. `customer_type` (Company, Individual or Partnership, as ERPNext's Customer Type) is the buyer this use is for. Hub Core makes none |
 | **Item Warranty Term** (rows of Item `warranty_terms`) | `component`, `use` (empty: any use), `days` (Int) or `lifetime`. A component has one row for each use and one for any use (`terms.check_terms`, a `validate` hook of Item) |
 
@@ -2267,9 +2269,17 @@ company's data.
   "Not covered".
 - **The sentence** (`claims.coverage_line`) says the same in words, for an RMA line and a company app: "Parts covered until
   01-05-2029. Labor coverage ended on 01-05-2026. Frame: lifetime. Motor: lifetime. Deck covered until 01-05-2034."
-- **A claim line** is not mapped to a component. It starts Covered as the claim's Parts Covered says, and the person (or the agent)
-  sets it line by line, with the coverage view on the claim showing what each component of the unit's warranty covers. Send items
-  prices its lines by the same rule.
+- **A claim line** is covered by its Item's own component (see "The parts of a component"), else by the default Parts. It starts
+  Covered as that coverage says, and a Covered line the coverage does not cover needs the approver's override (see "Service: the
+  warranty gate"). Send items prices its lines by the same rule.
+- **The parts of a component** (`service/components.py`, the rule in `component_rule.py`). A Parts component lists its spare parts as
+  ERPNext's Pricing Rule does, in two tables, **Items** and **Item Groups**, each row with **Is Excluded**. A part listed in a
+  component's Items is in that component, whatever its group. Else it is in the component that lists its Item Group or a group above it,
+  unless that component excludes the part, its group or a group above it. A part in no component is covered as the default Parts
+  component says, so the list can be filled bit by bit. A part is in **one** component at most: the save of a component is refused
+  when it would list an Item another component lists, or an Item Group another component reaches (the same group, or one above or
+  below it that is not excluded), and the message names the other component. A Labor component lists no parts. No field is added to
+  Item.
 - **Known limit: the Serial No copy.** ERPNext keeps one `warranty_expiry_date` on a Serial No. It is the latest end of the default
   Parts and Labor; ERPNext's one date cannot say "the frame for life". The coverage view says it.
 
@@ -2353,7 +2363,8 @@ Desk (Chatwoot) stays where the conversation is.
 | Issue, after `issue_type` | `serial_no` (Link Serial No), `item_code` (Link Item, read-only: the unit's product), `conversation_url` (Data, URL) | The unit the customer reports on, and the link to the chat or call the case came from (see "Service: the case screen") |
 | Issue, after `resolution_details` | `resolution_type` (Link Resolution Type) | How a case solved with "Solved remotely" was solved (see "Service: the case path") |
 | Warranty Claim, after `customer` | `issue` (Link Issue), `sales_order` (Link Sales Order) | The report this claim serves, and the order that bills it (a saved Sales Order made from the claim fills it; see "Service: parts and billing"). Neither is needed: a claim can start without an Issue |
-| Warranty Claim, after `amc_expiry_date` | `parts_covered`, `labor_covered` (Check) | What the unit's coverage says, a person's to change |
+| Warranty Claim, after `amc_expiry_date` | `parts_covered`, `labor_covered` (Check) | What the unit's coverage says. A person may untick them; ticking one the coverage does not cover needs the override (see "Service: the warranty gate") |
+| Warranty Claim, after those, section "Coverage Override" (permlevel 1) | `coverage_override` (Check), `override_reason` (Small Text, needed when ticked), `override_by` (Link User, read-only), `override_on` (Datetime, read-only) | The approver's override of the coverage (see "Service: the warranty gate") |
 | Warranty Claim, after those | `parts` (Table of **Warranty Claim Part**, labelled "Items") | The items to add to the unit or take out of it. A company that calls them "parts" changes the label with a Translation (Customize Form, Change Label) |
 
 **Warranty Claim Part** (a child table, module Hub ERP), Odoo's repair line:
@@ -2363,7 +2374,7 @@ Desk (Chatwoot) stays where the conversation is.
 | `action` | `Add` (a part for the customer) or `Remove` (the faulty part that comes out). The two do different things in "Service: parts and billing", so this one is a fixed list |
 | `item_code`, `item_name`, `qty`, `serial_no` | The part. A quantity must be more than 0 |
 | `warehouse` | Where an Added part is taken from, or a Removed part is put |
-| `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row; in the form a new row starts with the claim's Parts Covered |
+| `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row; a row whose Item is set starts Covered as the unit's coverage covers that Item (its own component, else Parts). Only the coverage or the override lets it be ticked (see "Service: the warranty gate") |
 | `task` | The visit (a Task) that used or removed the part. It must be a Task of this claim (see "Service: the visit") |
 | `sales_order_item`, `stock_entry` | Read-only. Filled when the part is on a Sales Order, or received into stock (see "Service: parts and billing") |
 | `delivery_doctype`, `delivery_name` ("Shipped On") | Read-only. The Delivery Note, or Sales Invoice that updates stock, that shipped the last of an `Add` part (see "Service: parts and billing") |
@@ -2379,8 +2390,9 @@ Desk (Chatwoot) stays where the conversation is.
 - **Parts Covered and Labor Covered.** A claim that is **new**, or whose `serial_no` **changes**, takes the answer of the
   coverage on its Issue Date (`claims.fill_coverage`, a `before_validate` hook of Warranty Claim). The form shows the same answer as
   soon as the unit is typed, and keeps the two checks read-only until the claim is first saved and while its `serial_no` has an
-  unsaved change. After that a person can change them, and every later save keeps what the person set. To mark a covered unit as
-  not covered, save the claim and then untick the check.
+  unsaved change. After that a person can untick them, and every later save keeps what the person set. To mark a covered unit as
+  not covered, save the claim and then untick the check. Ticking a check the coverage does not cover needs the override (see
+  "Service: the warranty gate").
 - **Warranty Claim button.** Create > **Warranty Claim** on a saved Issue that is not Closed (`claims.make_warranty_claim`, like
   ERPNext's "Task" button). It opens a claim with the Issue's customer, unit, company, text (`description`, else `subject`) and sender,
   and keeps the `issue` link. The claim is not saved until the person
@@ -2392,6 +2404,38 @@ Desk (Chatwoot) stays where the conversation is.
 - **The AI agent** opens the claim as a draft: it starts in the review Workflow state **Proposed**, and a person
   moves it on (see "Agent access"). A claim a person makes starts Open. Its parts rows go with it.
 - A Warranty Claim is not submittable in ERPNext, and still is not. Its `status` is ERPNext's own.
+
+## Service: the warranty gate
+
+A part or labor is free under the warranty only when the unit's coverage covers it, or when an approver says so with a reason
+(`service/warranty_gate.py`). It is the common pattern of service systems: the coverage decides, a "not covered" line is charged,
+and a manager's goodwill is a separate, recorded decision. The case itself is never blocked: a line that is not covered is a paid line.
+
+- **The claim** (`check_claim`, a `validate` hook of Warranty Claim). An `Add` line ticked **Covered** must be covered by the unit's
+  coverage on the claim's Issue Date: by its Item's own Warranty Component (see "The parts of a component"), else by the default
+  Parts component. **Parts Covered** needs the default Parts component, and **Labor Covered** the default Labor component. Else the
+  save is refused with the reason, for example "Row 1: P-MOTOR is Covered. Motor coverage of SN-123 ended on 01-03-2026. Ask a
+  Maintenance Manager to override." A claim with no Serial No covers nothing. A line is checked when it is new or its Item or Covered
+  changes, and every line when the claim's unit, Issue Date or override changes; a save that changes none of them (a delivery that
+  closes the claim) is not stopped by coverage that ended later. Unticking is always allowed.
+- **The override.** Support Settings, section "Warranty and Service", has **Warranty Approver Role** (`warranty_approver_role`,
+  Link Role; empty: Maintenance Manager, ERPNext's own role for Warranty Claims and visits, which has no right on manufacturing). That
+  role ticks **Coverage Override** on the claim and gives the **Override Reason**; then every line of the claim may be Covered. The
+  server writes **Override By** and **Override On**, and a Comment on the claim and on its Issue: "Covered by override: <reason> -
+  <user>". Unticking the override clears the four fields, and every Covered line is checked again. The fields are at permlevel 1:
+  the approver role reads and writes them, and Maintenance User and the AI agent's role (`Hub Agent`) read them
+  (`service/override_rights.py`). Each right is given once per role on install or migrate, and a new approver role gets its rights
+  when Support Settings is saved; a right a company takes away in Role Permissions Manager stays away. The gate also asks for the role
+  in the setting, so a role that was approver before can no longer change the override. Track Changes keeps every change.
+- **The order** (`check_order`, a `validate` hook of Sales Order). A line **Given Under Warranty** must come from a claim line that is
+  Covered and allowed (by the coverage on the claim's Issue Date, or the claim's override), or be an RMA replacement whose old unit's
+  parts are covered on the order's date. The RMA's **Make Replacement Order** writes the RMA line on each order line (Sales Order Item
+  `rma_item`, hidden) and makes a line free by the same rule (`replacement_covered`). An RMA has no override. A free line from
+  neither is refused.
+- **Who approves.** The Role Profile **Service Manager** is the Service Agent's four roles and Maintenance Manager (see "Service: the
+  front door"). Service Agent and Technician do not change. A company that wants another approver role names it in Support Settings.
+- What the override does not do: it does not tick the lines. The approver ticks each line to give free. Payment for the lines that
+  are charged is not part of this.
 
 ## Service: installed base
 
@@ -2803,8 +2847,9 @@ counts as an advance, and leaves the status as it was. To send the email again, 
 4. **Rights**: Create > Payment Request shows to a user who may create a Payment Request. Accounts User may; for the people
    who take the calls, give their role Read, Write, Create and Submit on Payment Request in the Role Permission Manager.
 
-**Good to know.** A part with no price in the price list is a line at rate 0 for the person to fill in, as ERPNext does. The Warranty Claim form starts a new part
-row with the claim's **Parts Covered**; the server does not guess, so a row made through the API is covered only when it says so.
+**Good to know.** A part with no price in the price list is a line at rate 0 for the person to fill in, as ERPNext does. The Warranty Claim form starts a part
+row Covered as the unit's coverage covers its Item; the server does not guess, so a row made through the API is covered only when it says so, and the
+warranty gate refuses one the coverage does not cover (see "Service: the warranty gate").
 
 ## Service: the pickers of the case
 
@@ -2868,8 +2913,8 @@ More than one drawing adds a **Drawing** box. The dialog opens on the default BO
 
 - Under each picked item the tray says **covered · $0.00** or **charged · $12.00**, and under the grid the dialog says "Warranty cost
   ... · Customer pays ...". The server prices the lines as the Sales Order will (`send_items.quote`: ERPNext prices the lines, a covered line
-  is free, the warranty's cost is the stock cost). An item is covered as the claim that takes it says: the Parts Covered of the Issue's
-  open claim, or, with none, the unit's parts coverage today (`claims.fill_coverage`); a person changes a row on the claim afterwards.
+  is free, the warranty's cost is the stock cost). An item is covered when the unit's coverage covers it, by the item's own Warranty
+  Component, else the default Parts (`warranty_gate.covered_items`), on the Issue Date of the Issue's open claim, or today when it has none.
   A quote needs the right to read a Warranty Claim.
 - **Create claim and order** (`send_items.send(issue, items)`) makes the Issue's Warranty Claim with the picked items (the Issue's open
   claim takes them when there is one) and a draft Sales Order for the claim's items that no live order holds
@@ -2879,8 +2924,8 @@ More than one drawing adds a **Drawing** box. The dialog opens on the default BO
 - A quote saves nothing.
 
 **Pick items** on a Warranty Claim: the Items table has the same dialog with the button **Add to Items**. The picks go into the table
-through `hub_erp.item_explorer.add_to_table` (`uom_field: null`: the table has no UOM), each row starting Covered as the claim's Parts
-Covered says, and the tray prices them with that Parts Covered. A Closed or Cancelled claim takes none.
+through `hub_erp.item_explorer.add_to_table` (`uom_field: null`: the table has no UOM), each row starting Covered as the unit's coverage on
+the claim's Issue Date covers its Item, and the tray prices them the same way. A Closed or Cancelled claim takes none.
 
 Map, Registered-serial list on Customer 360 and the Serial No list, and the Case path bar and the other next-step buttons are not part of
 this.
@@ -2926,7 +2971,7 @@ Each makes a **draft** and writes its name on the line, so a person submits it. 
 | Refund | Receive | a sales return of the sale, limited to the line's unit: a Delivery Note return with *Issue Credit Note* on (ERPNext makes the credit note when it is submitted), or, for a sale on a Sales Invoice that updated stock, a Sales Invoice return that updates stock | comes in, becomes the company's |
 | Refund, type's `receive_unit` off | Make Credit Note | a Sales Invoice return that does not update stock, against the invoice that billed the sale | stays |
 | Replace | Receive | one Stock Entry (type from the Support Settings entry *RMA Receipt Stock Entry Type*, default Material Receipt) that takes the unit into the type's receipt warehouse at **zero value** | comes in, becomes the company's |
-| Replace | Make Replacement Order | one Sales Order for the new unit, at **rate 0 when the old unit's parts are covered** (`coverage.resolve`), else at the price list's rate. Change the Item first if the replacement is another product | goes out |
+| Replace | Make Replacement Order | one Sales Order for the new unit, at **rate 0 when the old unit's parts are covered** on the order's date (`warranty_gate.replacement_covered`), else at the price list's rate. Each line keeps its RMA line (`rma_item`), so the order's warranty gate checks it on every save. Change the Item first if the replacement is another product | goes out |
 | Repair | Mark Received, then Make Warranty Claim, then Mark Returned | a Warranty Claim (`rma`, serial, customer, Issue and the coverage answer filled). The other two buttons only record the date | **not put into stock** |
 | Return | Mark Received, Mark Returned | nothing | **not put into stock** |
 | Refund, Replace (unit in stock) | Return to Supplier | a Purchase Receipt return against the receipt that brought the unit in (the one on its Serial No, or the one you name) with the supplier's own number in `supplier_rma_no` | goes out |
@@ -2967,6 +3012,7 @@ Issue's **Connections** list its RMAs.
 | Shipment, after `shipment_delivery_note` | `rma` (Link RMA) | The return a parcel belongs to |
 | Purchase Receipt, after `supplier_delivery_note` | `supplier_rma_no` (Data, shown on a return) | The supplier's own number for a return to them |
 | Support Settings, after `warranty_starts_on` | `rma_receipt_stock_entry_type` (Link Stock Entry Type) | What takes a replaced unit in. Empty: Material Receipt |
+| Sales Order Item, after `item_name` | `rma_item` (Data, hidden) | The RMA line a replacement line replaces (see "Service: the warranty gate") |
 
 **Left for the other parts of the service side.** A free replacement line is marked `given_under_warranty` and its rate is 0; the Delivery Note and the Sales Invoice post its cost to the Company's
 `warranty_expense_account` (see "Service: parts and billing"). A company app adds its own RMA Types and Workflow states. Permissions: RMA and RMA Type may be read by Stock User, Sales User, Support Team and Maintenance User; RMA may
@@ -3005,6 +3051,11 @@ and Issue and Task are rows beside Warranty Claim (see "Where the screens are").
 Warranty Claim, Task and Serial No to four different roles, and a user with only some of them is refused when they make a
 claim. The Workspace, its cards and the profile are made once (the site default `hub_erp_service_desk_made`), so a company
 that edits or deletes them is not put back. Roles are the company's (ADR 0011).
+
+**The Role Profile "Service Manager".** The Service Agent's four roles and Maintenance Manager, the default Warranty Approver Role
+(see "Service: the warranty gate"): the person who may give a line under the warranty that the coverage does not cover. Maintenance
+Manager is ERPNext's role for Warranty Claims and visits and gives no right on manufacturing. Made once like the others (the site
+default `hub_erp_service_manager_profile_made`); a site that made the other profiles before gets it on its next migrate.
 
 **What Support Team lacks in ERPNext** (`service/desk/rights.py`). The role gets **read** on Support Settings, because ERPNext's Issue form
 reads two of its fields as it opens and only System Manager may read it, so every Issue showed "No permission for Support Settings". It

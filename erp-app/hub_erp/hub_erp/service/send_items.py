@@ -5,20 +5,20 @@ The picker is the Item Explorer in a dialog (`public/js/item_explorer.bundle.js`
 the service side knows:
 
 - `picker_filters` opens it on the default BOM of the serial's model, so the list holds that model's items.
-- `quote` says, for the picked lines, which are covered (as the claim that takes them says) and what the customer pays,
-  priced the way the Sales Order will price them (`billing.priced_parts`), and what the warranty costs.
+- `quote` says, for the picked lines, which are covered and what the customer pays, priced the way the Sales Order will
+  price them (`billing.priced_parts`), and what the warranty costs.
 - `send` makes the Warranty Claim and the Sales Order in one step: the Issue's open claim takes the lines (a new claim
   is made when it has none), and the order is made from the claim's lines that no live order holds
   (`billing.make_sales_order`). Nothing is submitted: a person reviews the order and submits it.
 
-A line is covered when the claim's Parts Covered is: it comes from the serial's coverage, as `claims.fill_coverage`
-works it out for any claim.
+A line is covered when the serial's coverage covers its Item: by the Item's own Warranty Component, else by the default
+Parts component (`warranty_gate.covered_items`), on the claim's Issue Date.
 """
 
 import frappe
 from frappe import _
 
-from hub_erp.service import billing, claims, coverage
+from hub_erp.service import billing, claims, warranty_gate
 from hub_erp.service import billing_rule as rule
 
 ISSUE = "Issue"
@@ -48,17 +48,16 @@ def quote(
 	serial_no: str | None = None,
 	customer: str | None = None,
 	issue: str | None = None,
-	parts_covered: int | str | None = None,
+	on_date: str | None = None,
 ) -> dict:
-	"""What the picked `items` (`[{item_code, qty}]`) cost, for a unit and a customer. A line is covered as the claim
-	that takes it is: `parts_covered` when the claim form gives it, else the Parts Covered of the `issue`'s open claim,
-	else what the serial's coverage says today. Returns `lines` (each `item_code`, `covered`, `amount` the customer pays
-	and `cost` the warranty pays), `warranty_cost`, `customer_pays` and `currency`."""
+	"""What the picked `items` (`[{item_code, qty}]`) cost, for a unit and a customer. A line is covered when the
+	serial's coverage covers its Item on the day of the claim that takes it: `on_date` when the claim form gives it, else
+	the Issue Date of the `issue`'s open claim, else today. Returns `lines` (each `item_code`, `covered`, `amount` the
+	customer pays and `cost` the warranty pays), `warranty_cost`, `customer_pays` and `currency`."""
 	frappe.has_permission(WARRANTY_CLAIM, "read", throw=True)
 	lines = _lines(items)
-	claim = _draft_claim(serial_no, customer, _parts_covered(serial_no, issue, parts_covered))
-	for line in lines:
-		claim.append("parts", {**line, "action": rule.ADD, "covered": claim.parts_covered})
+	claim = _draft_claim(serial_no, customer)
+	_append(claim, lines, _quote_day(issue, on_date))
 	priced = billing.priced_parts(claim)
 	totals = rule.totals(priced, rule.labor_of([]))
 	return {
@@ -91,8 +90,7 @@ def send(issue: str, items: str | list) -> dict:
 	if not case.customer:
 		frappe.throw(_("Name the customer on {0} first.").format(issue))
 	claim = _open_claim(issue) or claims.make_warranty_claim(issue)
-	for line in lines:
-		claim.append("parts", {**line, "action": rule.ADD, "covered": claim.parts_covered})
+	_append(claim, lines, claim.complaint_date)
 	claim.save()
 	order = billing.make_sales_order(claim.name)
 	order.insert()
@@ -108,18 +106,27 @@ def _open_claim(issue: str):
 	return claim
 
 
-def _parts_covered(serial_no: str | None, issue: str | None, parts_covered: int | str | None) -> int:
-	if parts_covered is not None:
-		return int(parts_covered)
+def _append(claim, lines: list[dict], on_date) -> None:
+	"""Adds the lines to the claim, each Covered as the serial's coverage on `on_date` covers its Item."""
+	covered = warranty_gate.covered_items(claim.serial_no, [line["item_code"] for line in lines], on_date)
+	for line in lines:
+		claim.append("parts", {**line, "action": rule.ADD, "covered": covered[line["item_code"]]})
+
+
+def _quote_day(issue: str | None, on_date: str | None) -> str | None:
+	"""The day a quote asks the coverage about: `on_date`, else the Issue Date of the Issue's open claim, else today
+	(None)."""
+	if on_date:
+		return on_date
 	open_claim = claims.open_claim_of(issue) if issue else None
-	if open_claim:
-		frappe.has_permission(WARRANTY_CLAIM, "read", doc=open_claim, throw=True)
-		return int(frappe.db.get_value(WARRANTY_CLAIM, open_claim, "parts_covered") or 0)
-	return int(coverage.resolve(serial_no).parts_covered) if serial_no else 0
+	if not open_claim:
+		return None
+	frappe.has_permission(WARRANTY_CLAIM, "read", doc=open_claim, throw=True)
+	return frappe.db.get_value(WARRANTY_CLAIM, open_claim, "complaint_date")
 
 
-def _draft_claim(serial_no: str | None, customer: str | None, parts_covered: int):
-	"""A claim that is never saved: the rows to price, with the Parts Covered the real claim gives them."""
+def _draft_claim(serial_no: str | None, customer: str | None):
+	"""A claim that is never saved: the rows to price."""
 	claim = frappe.new_doc(WARRANTY_CLAIM)
 	claim.update(
 		{
@@ -127,7 +134,6 @@ def _draft_claim(serial_no: str | None, customer: str | None, parts_covered: int
 			"customer": customer,
 			"company": frappe.defaults.get_user_default("Company")
 			or frappe.defaults.get_global_default("company"),
-			"parts_covered": parts_covered,
 		}
 	)
 	return claim

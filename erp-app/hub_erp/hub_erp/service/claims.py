@@ -5,11 +5,11 @@
   (`coverage_of`, the one rule `coverage.resolve`).
 - "Warranty Claim" on an Issue (`make_warranty_claim`) opens a claim with the Issue's customer, unit and text.
 - A new claim, or one whose unit changes, takes the answer of the coverage for its two checks `parts_covered`
-  and `labor_covered` (`fill_coverage`). They are the person's to change after that, as Odoo's
-  `under_warranty` is. The browser shows the same answer as soon as the unit is typed, and keeps the checks
-  read-only until that answer is saved (`warranty_claim.js`).
-- A new part line starts Covered as the claim's Parts Covered says. The person (or the agent) sets it line by line,
-  with the coverage view at the top of the form showing what each component of the unit's warranty covers.
+  and `labor_covered` (`fill_coverage`). The browser shows the same answer as soon as the unit is typed, and keeps the
+  checks read-only until that answer is saved (`warranty_claim.js`).
+- A new part line starts Covered as the coverage covers its Item: the Item's own Warranty Component, else the default
+  Parts. A person may untick a check or a line; ticking one the coverage does not cover needs the approver's
+  Coverage Override (`warranty_gate.py`).
 - The Issue is Resolved when its last open work is over: the last of its claims is Closed or Cancelled
   (`resolve_issue_of`), or the last of its RMAs is Completed or Cancelled (`resolve_issue_of_rma`), so the case does
   not stay open after the work is done. A Draft RMA is not open work.

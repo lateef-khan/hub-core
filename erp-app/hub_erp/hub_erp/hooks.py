@@ -106,7 +106,10 @@ doc_events = {
 	"Customer": {"validate": "hub_erp.service.desk.search.fill_phone_digits"},
 	"Contact": {"validate": "hub_erp.service.desk.search.fill_phone_digits"},
 	"Sales Order": {
-		"validate": "hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
+		"validate": [
+			"hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
+			"hub_erp.service.warranty_gate.check_order",
+		],
 		"before_update_after_submit": "hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
 		"on_update": "hub_erp.service.billing.on_order_update",
 		"on_cancel": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
@@ -172,16 +175,20 @@ doc_events = {
 		"before_validate": "hub_erp.service.claims.fill_coverage",
 		"validate": [
 			"hub_erp.service.claims.check_parts",
+			"hub_erp.service.warranty_gate.check_claim",
 			"hub_erp.service.visits.check_part_visits",
 			"hub_erp.service.visits.refuse_cancel_with_open_task",
 		],
 		"on_update": [
+			"hub_erp.service.warranty_gate.comment_override",
 			"hub_erp.service.rma.events.on_claim_update",
 			"hub_erp.service.claims.resolve_issue_of",
 		],
 		"on_trash": "hub_erp.service.rma.events.forget",
 		"after_insert": "hub_erp.service.agent_access.workflows.start_accepted",
 	},
+	# A new Warranty Approver Role gets its rights on the claim's override at once (service/override_rights.py).
+	"Support Settings": {"on_update": "hub_erp.service.override_rights.on_support_settings_update"},
 	# ERPNext's own visit closes a claim with no hooks; this resolves its Issue afterwards (service/claims.py).
 	"Maintenance Visit": {"on_submit": "hub_erp.service.claims.on_maintenance_visit_submit"},
 	"Installation Note": {
@@ -312,7 +319,10 @@ after_migrate = [
 # Intake and order (service/claims.py): an Issue names the unit (`serial_no`) and has a "Warranty Claim" button; the
 # Warranty Claim has a table of parts, the Issue it serves and what the unit's coverage says (`parts_covered`,
 # `labor_covered`). The claim's `before_validate` hook fills the two checks when it is new or its unit changes;
-# the Issue's Connections list its claims. The forms show the coverage view (`doctype_js` above). The custom
+# the Issue's Connections list its claims. The warranty gate (service/warranty_gate.py): the claim's and the Sales Order's
+# `validate` hooks refuse a line free under the warranty that the coverage does not cover, unless the approver role of
+# Support Settings ticked the claim's Coverage Override; its `on_update` hook says the override on the claim and its Issue.
+# A Warranty Component lists the spare parts it covers (service/components.py). The forms show the coverage view (`doctype_js` above). The custom
 # fields and the Warranty Claim Part DocType are made by the `after_install` and `after_migrate` hooks above; they
 # also turn on ERPNext's SLA tracking the first time, and `patches.txt` turns it on once on a site that had the
 # service side before. The Issue's Connections come from `override_doctype_dashboards` below.

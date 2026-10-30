@@ -25,7 +25,7 @@ from erpnext.stock.serial_batch_bundle import get_serial_nos
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
 
-from hub_erp.service import claims, coverage, sales
+from hub_erp.service import claims, sales, warranty_gate
 from hub_erp.service.agent_access.rights import ROLE as AGENT_ROLE
 from hub_erp.service.rma import lines, rule
 from hub_erp.service.settings import SUPPORT_SETTINGS
@@ -134,7 +134,8 @@ def make_replacement_order(name: str, rows=None) -> list[dict]:
 	"""A Replace line: one draft Sales Order for the new units. A unit whose parts are covered is sold at rate 0;
 	the others at the price list's rate. The person can change the Item first: a replacement need not be the same
 	product. A free line is marked `given_under_warranty`: the Delivery Note and the Sales Invoice post its cost
-	to the Company's Warranty Expense Account (`billing.set_warranty_expense_account`)."""
+	to the Company's Warranty Expense Account (`billing.set_warranty_expense_account`). Each line keeps its RMA line
+	(`rma_item`), so the order's own check (`warranty_gate.check_order`) finds the old unit on every save."""
 	rma = _authorized(name)
 	picked = _pick(rma, rows, _can_replace, _("get a replacement order"))
 	frappe.has_permission(SALES_ORDER, "create", throw=True)
@@ -152,7 +153,8 @@ def make_replacement_order(name: str, rows=None) -> list[dict]:
 		order.append("items", {"item_code": line.item_code, "qty": line.qty, "delivery_date": nowdate()})
 	order.run_method("set_missing_values")
 	for line, row in zip(picked, order.items, strict=True):
-		if line.serial_no and coverage.resolve(line.serial_no).parts_covered:
+		row.rma_item = line.name
+		if warranty_gate.replacement_covered(line.serial_no, order.transaction_date):
 			row.rate = 0
 			row.price_list_rate = 0
 			row.discount_percentage = 0

@@ -86,8 +86,8 @@ function mount(host, options) {
 // The explorer in a dialog, opened on the default BOM of `serial_no`'s model (`send_items.picker_filters`), with the Drawing
 // pane beside the grid when the BOM has a drawing: the user picks "List" or "List + Drawing", and the choice is remembered. The
 // tray says for each picked item whether it is covered and what the customer pays, and the dialog's last line the totals
-// (`send_items.quote`, for `serial_no` and `customer`, and `quote_args`: the case's `issue` or the claim's `parts_covered`,
-// so a line is covered as the claim that takes it says). The primary button calls `onDone(picks, dialog)`, with the picks as
+// (`send_items.quote`, for `serial_no` and `customer`, and `quote_args`: the case's `issue` or the claim's Issue Date as
+// `on_date`, so a line is covered as the unit's coverage on the claim's day covers its Item). The primary button calls `onDone(picks, dialog)`, with the picks as
 // `grid.picked()` gives them, once at least one is picked with a quantity above 0.
 function pick({ title, serial_no, customer, quote_args, primary_label, onDone }) {
 	let grid = null;

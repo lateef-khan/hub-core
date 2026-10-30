@@ -5,6 +5,8 @@
 - Shipment `rma`: the RMA a parcel belongs to, in either direction.
 - Purchase Receipt `supplier_rma_no`: the supplier's own number for a return to them.
 - Support Settings `rma_receipt_stock_entry_type`: the Stock Entry Type that takes a replaced unit in.
+- Sales Order Item `rma_item`: the RMA line a replacement line replaces, so the order checks that the old unit is covered
+  when the line is free (`warranty_gate.check_order`).
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -15,6 +17,7 @@ WARRANTY_CLAIM = "Warranty Claim"
 SHIPMENT = "Shipment"
 PURCHASE_RECEIPT = "Purchase Receipt"
 SUPPORT_SETTINGS = "Support Settings"
+SALES_ORDER_ITEM = "Sales Order Item"
 
 
 def apply_rma_custom_fields() -> None:
@@ -24,6 +27,7 @@ def apply_rma_custom_fields() -> None:
 			SHIPMENT: after(shipment_fields(), "shipment_delivery_note"),
 			PURCHASE_RECEIPT: after(purchase_receipt_fields(), "supplier_delivery_note"),
 			SUPPORT_SETTINGS: after(support_settings_fields(), "warranty_starts_on"),
+			SALES_ORDER_ITEM: after(sales_order_item_fields(), "item_name"),
 		}
 	)
 
@@ -38,6 +42,20 @@ def claim_fields() -> list[dict]:
 			"no_copy": 1,
 			"search_index": 1,
 			"description": "The return this repair claim was made for.",
+		}
+	]
+
+
+def sales_order_item_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "rma_item",
+			"fieldtype": "Data",
+			"label": "RMA Item",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1,
+			"description": "The RMA line this replacement line replaces.",
 		}
 	]
 

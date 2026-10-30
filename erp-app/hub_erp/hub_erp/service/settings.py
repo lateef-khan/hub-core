@@ -18,12 +18,22 @@ INVOICE_DATE = "Invoice date"
 DEFAULT_STARTS_ON = DELIVERY_DATE
 TRACK_SLA = "track_service_level_agreement"
 STARTS_ON = "warranty_starts_on"
+# Who may give a line under the warranty that the coverage does not cover (`warranty_gate.py`). Blank: the default.
+APPROVER_ROLE = "warranty_approver_role"
+DEFAULT_APPROVER_ROLE = "Maintenance Manager"
 DEFAULTS = {STARTS_ON: DEFAULT_STARTS_ON, TRACK_SLA: 1}
 
 
 def warranty_starts_on() -> str:
 	"""When a standard warranty starts: the day of the delivery, or the day of the invoice."""
 	return frappe.db.get_single_value(SUPPORT_SETTINGS, "warranty_starts_on") or DEFAULT_STARTS_ON
+
+
+def approver_role() -> str:
+	"""The role that may override the coverage on a Warranty Claim."""
+	return (
+		frappe.db.get_single_value(SUPPORT_SETTINGS, APPROVER_ROLE) or ""
+	).strip() or DEFAULT_APPROVER_ROLE
 
 
 def field_service_project() -> str | None:
