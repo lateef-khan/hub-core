@@ -222,7 +222,7 @@ doctype_js = {
 	"Issue": [
 		"public/js/service_coverage.js",
 		"public/js/form_section.js",
-		"public/js/customer_glance.js",
+		"public/js/coverage_pill.js",
 		"public/js/register_serial.js",
 		"public/js/serial_picker.js",
 		"public/js/case_path.js",
@@ -230,7 +230,7 @@ doctype_js = {
 		"public/js/issue.js",
 		"public/js/rma_buttons.js",
 	],
-	"Customer": ["public/js/form_section.js", "public/js/customer_glance.js", "public/js/customer.js"],
+	"Customer": ["public/js/customer.js"],
 	"Delivery Note": [
 		"public/js/form_section.js",
 		"public/js/case_path.js",
@@ -386,8 +386,7 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 # phone number typed without spaces. The `after_install` and `after_migrate` hooks above make them; the `doc_events`
 # above fill `phone_digits`.
 #
-# The case screen (service/customer_summary.py): the "Customer at a glance" strip on the Issue and Customer forms reads one
-# whitelisted call. A Warranty Claim that becomes Closed resolves its Issue when it was the Issue's last open claim (the
+# The case screen: a Warranty Claim that becomes Closed resolves its Issue when it was the Issue's last open claim (the
 # Warranty Claim `on_update` hook above, and `visits.update_claim` for a visit). The two list scripts in `doctype_list_js`
 # show the real status of a claim and a Task, and "Proposed" only while a draft waits.
 #

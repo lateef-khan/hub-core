@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-// customer_glance.js draws the pills; the picker only places them.
+// coverage_pill.js draws the pills; the picker only places them.
 const coverage_pill = (unit, kind, label) => `[${label}:${unit[`${kind}_covered`]}]`;
 const load = () => runDeskScript("serial_picker.js", { globals: { hub_erp: { service: { coverage_pill } } } }).hub_erp.service;
 
@@ -58,7 +58,7 @@ describe("picking a serial", () => {
 		return { dialog, list, handlers, xcall, service: hub_erp.service };
 	}
 
-	it("lists the units of the customer on the case with the call behind Customer at a glance", async () => {
+	it("lists the units of the customer on the case with customer_summary.get", async () => {
 		const frm = { doc: { customer: "Jane Alvarez", serial_no: "" }, set_value: vi.fn() };
 		const { xcall, list } = open({ frm });
 		await Promise.resolve();

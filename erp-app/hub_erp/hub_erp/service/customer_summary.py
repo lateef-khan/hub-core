@@ -1,9 +1,8 @@
 # License: MIT
 """What a service agent needs to know about a customer, in one call: `get(customer)`.
 
-The "Customer at a glance" strip on the Issue and Customer forms (`public/js/customer_glance.js`) shows it, and the
-Customer 360 page reads the same summary (`summary_of`), so the coverage of a unit and the list of open work have one
-source.
+The serial picker of the Issue form (`public/js/serial_picker.js`) lists the units from it, and the Customer 360 page
+reads the same summary (`summary_of`), so the coverage of a unit and the list of open work have one source.
 
 Every part is read with the caller's own rights (`frappe.get_list`, `has_permission`). A part the caller may not
 read is left out and named in `hidden`, so a screen can say so instead of showing a wrong zero. Coverage comes from
@@ -11,7 +10,7 @@ read is left out and named in `hidden`, so a screen can say so instead of showin
 
 A caller who reads none of Customer, Issue, Warranty Claim and Serial No is refused.
 
-The strip's lists are short on purpose: the open ones (up to `OPEN_LIMIT`) and a few of the latest finished Issues
+The lists are short on purpose: the open ones (up to `OPEN_LIMIT`) and a few of the latest finished Issues
 (`RECENT_LIMIT`). The full lists are the Connections of the Customer. The Customer 360 page reads every open record
 (`summary_of(customer, open_limit=0)`), since its counts and steps are only right when nothing is cut.
 """

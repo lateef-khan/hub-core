@@ -1,8 +1,8 @@
 // License: MIT
 // The serial picker of a case (the Issue form, hooks.py `doctype_js`): "Pick a serial" opens the customer's registered serials with
-// what each one's coverage says (the pills of customer_glance.js), "Pick" puts one on the case, and "Register a serial" opens the
+// what each one's coverage says (the pills of coverage_pill.js), "Pick" puts one on the case, and "Register a serial" opens the
 // Register dialog (register_serial.js) for a unit that is not there yet. The list is the customer's units from
-// `hub_erp.service.customer_summary.get`, the call behind "Customer at a glance".
+// `hub_erp.service.customer_summary.get`.
 frappe.provide("hub_erp.service");
 
 // The rows of the list as HTML. `current` is the serial on the case: it says so and has no Pick button.

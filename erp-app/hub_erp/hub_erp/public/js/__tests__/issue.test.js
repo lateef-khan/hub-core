@@ -5,7 +5,6 @@ import { runDeskScript } from "./desk_script.js";
 function load({ frappe, path } = {}) {
 	const service = {
 		show_coverage: vi.fn(),
-		show_glance: vi.fn(),
 		show_case_path: vi.fn().mockResolvedValue(path),
 		solve_remotely: vi.fn(),
 	};
@@ -71,16 +70,12 @@ describe("a case made from a unit", () => {
 	});
 });
 
-describe("the strip and the coverage", () => {
-	it("shows the customer at a glance for this unit and this case", () => {
+describe("the coverage", () => {
+	it("shows the coverage of this unit", () => {
 		const { handlers, service } = load();
 		const frm = form({ name: "ISS-1", customer: "Jane Alvarez", serial_no: "F85-JA-0001", status: "Open" });
 		handlers.refresh(frm);
 		expect(service.show_coverage).toHaveBeenCalledWith(frm);
-		expect(service.show_glance).toHaveBeenCalledWith(frm, "Jane Alvarez", {
-			serial_no: "F85-JA-0001",
-			issue: "ISS-1",
-		});
 	});
 });
 
@@ -149,7 +144,7 @@ describe("the buttons of a case", () => {
 
 	it("opens the registered serials of the case from the serial button", () => {
 		const pick_serial = vi.fn();
-		const service = { show_coverage: vi.fn(), show_glance: vi.fn(), show_case_path: vi.fn().mockResolvedValue(), pick_serial };
+		const service = { show_coverage: vi.fn(), show_case_path: vi.fn().mockResolvedValue(), pick_serial };
 		const { form_handlers } = runDeskScript("issue.js", { globals: { hub_erp: { service } } });
 		const frm = form({ customer: "C", status: "Open" });
 		form_handlers.Issue.refresh(frm);

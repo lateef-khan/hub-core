@@ -44,7 +44,7 @@ copies it from a files-only image at build time.
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's daily usage from the Stock Ledger, and, in the reorder mode "From usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
-| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void`, `move` and `transfer` are the API for a company app; `transfer.py` and `public/js/serial_warranty.js`: the buttons of the Serial No form that move a unit to a second owner or void its warranty (see "A second owner"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
+| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void`, `move` and `transfer` are the API for a company app; `transfer.py` and `public/js/serial_warranty.js`: the buttons of the Serial No form that move a unit to a second owner or void its warranty (see "A second owner"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the serial picker of the Issue form and the Customer 360 page (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, nine shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
 | `service/dealers/` | Dealers, the ERPNext way: a dealer is a **Customer** in the dealer group of Support Settings (ERPNext's Sales Partner is a commission record, not a buyer). A unit keeps the dealer it was sold through (`Serial No.dealer`, `shipped_on`), a delivery to a dealer starts no warranty, and the end customer's registration takes the unit over (see "Service: dealers") |
@@ -2751,7 +2751,7 @@ a Serial No, an "item" is an Item. A company that says "machine" or "part" renam
 Change Label), which is data and not code.
 
 **Pick a serial** (`public/js/serial_picker.js`, a button of the Issue form that is not Closed, also while the Issue is new). The
-dialog lists the customer's registered serials, each with the model and its coverage pills (the ones of "Customer at a glance"), and
+dialog lists the customer's registered serials, each with the model and its coverage pills, and
 a **Pick** button; the serial of the case says **This case**. The list is `hub_erp.service.customer_summary.get`, so there is no new
 call. The customer can be changed in the dialog; a pick puts the serial, and the customer when the case had none, on the form (the
 form's own handler then shows the coverage). The dialog's button **Register a serial** opens the Register dialog.
@@ -2978,16 +2978,10 @@ is found once its contact is its primary contact.
 
 ## Service: the case screen
 
-The agent's screen for one customer's report: the strip that shows who the customer is, what they own and what is open; a unit
-picker that offers only their units; the link to the chat; an Issue that closes itself when its work is done; and a title that
+The agent's screen for one customer's report: a unit picker that offers only their units; the link to the chat; an Issue that closes itself when its work is done; and a title that
 tells the truth. No ERPNext field is hidden or changed.
 
-- **Customer at a glance.** A strip on the **Issue** form (in its dashboard, above the fields) and on the **Customer** form (at the top
-  of the Details tab, since a tabbed form keeps its dashboard in the Connections tab). Three columns, in Desk's own classes:
-  *Contact* (phone, email, address), *Units* (each unit of the customer with a green "Parts until ..." and "Labor until ..." pill, orange
-  once ended, gray when never covered, and "This case" on the unit of the Issue) and *Cases* (the open Issues, the latest finished
-  ones muted, and the counts of open claims, visits and returns). `public/js/customer_glance.js`, `customer.js` and `issue.js`.
-- **One call, for any screen.** The strip reads `hub_erp.service.customer_summary.get(customer)` (whitelisted, one request). The Customer
+- **One call, for any screen.** The serial picker reads `hub_erp.service.customer_summary.get(customer)` (whitelisted, one request). The Customer
   360 page reads the same summary (`summary_of`, see "Service: the Customer 360 page"), so the coverage of a unit and the list of
   open work have one source. It returns:
 
@@ -3001,7 +2995,7 @@ tells the truth. No ERPNext field is hidden or changed.
 
 - **Serial No picker.** The Issue's Serial No offers only the units whose `customer` is the Issue's customer (`Serial No.customer`, which the
   delivery and `coverage.restamp` keep). With no customer yet, it offers every unit. The **Pick a serial** button (**Change serial** once
-  there is one) opens the customer's registered serials with their coverage pills, and Register a serial (see "Service: the pickers of the case").
+  there is one) opens the customer's registered serials with their coverage pills (`public/js/coverage_pill.js`), and Register a serial (see "Service: the pickers of the case").
 - **A case on a unit is its owner's.** An Issue that names a unit and no customer takes the unit's owner: the form fills it as soon as the
   unit is there (`issue.js`, also for "Issue +" on a Serial No), and the server on save (`claims.fill_customer_from_unit`, `before_validate`).
   A unit with no owner leaves the customer empty.
@@ -3174,8 +3168,8 @@ the Customer form (**View > Customer 360**). A link may also say `?customer=<Cus
 - **Steps open a draft; the page saves nothing.** Make claim is `claims.make_warranty_claim` and Start RMA is `rma.actions.make_rma`, the calls of the
   Create menu on the Issue and the Serial No, and the draft opens in its form. A step is offered only when the caller may create that document and, for
   Start RMA, may read the Issues, Claims and RMAs that would say the unit is busy.
-- **One source.** `customer_360.get(customer)` is `customer_summary.summary_of` (the summary of the "Customer at a glance" strip, with its per-DocType
-  rights and `hidden` list), with every open record instead of the strip's first 20, so the counts and steps are right for a big customer, plus `machines`, `now`, `orders`, `chat_url` and `history`. A part the caller may not read is empty and named in `hidden`, and the page says so.
+- **One source.** `customer_360.get(customer)` is `customer_summary.summary_of` (the summary the serial picker reads, with its per-DocType
+  rights and `hidden` list), with every open record instead of the first 20, so the counts and steps are right for a big customer, plus `machines`, `now`, `orders`, `chat_url` and `history`. A part the caller may not read is empty and named in `hidden`, and the page says so.
   The Customer's address, which ERPNext keeps with `<br>` line breaks, reads as one line in both.
 - **Look and build.** A frappe-ui page, on the shared setup of `frontend/` (see "The frappe-ui pages"): `frontend/src/pages/customer_360/`, built into
   `public/frontend/customer_360/` by `bench build`. Desk's page frame and head hold the app, and frappe-ui draws it: `TextInput`, `Avatar`, `Button`, `Badge`,

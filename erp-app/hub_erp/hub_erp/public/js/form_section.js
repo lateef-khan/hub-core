@@ -1,6 +1,6 @@
 // License: MIT
 // Puts a section on a form (hooks.py `doctype_js`): in the form's dashboard when the form has no tabs (the Issue), and at the top of
-// its first tab when it has them (the Customer, the Sales Order), since a tabbed form keeps its dashboard in the Connections tab,
+// its first tab when it has them (the Sales Order), since a tabbed form keeps its dashboard in the Connections tab,
 // out of sight. `holder` is the section's CSS class: a section of that class that is already on the form is replaced. A section
 // in a tab with no form control in it is hidden by Desk (`refresh_sections`), so the body is marked as a control.
 frappe.provide("hub_erp.service");
