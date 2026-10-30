@@ -1930,6 +1930,7 @@ What a user sees:
   (Open WebUI v0.12.3 signs out only on POST) with the token the app keeps in `localStorage`, then removes
   that token. Without Redis, Open WebUI does not revoke the token on the server (`invalidate_token` writes
   a revocation key only when Redis is set), so a copy of the token stays valid until it expires.
+  A site without front-door setup signs out of ERPNext only.
 
 The page and the script are files of this app, so the image runs `bench build --app hub_erp`.
 

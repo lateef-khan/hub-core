@@ -40,3 +40,7 @@ def test_sign_out_loads_the_hub_and_desk_pages_in_that_order():
 
 def test_sign_out_skips_desk_while_desk_url_is_not_set():
 	assert sign_out_urls(NO_DESK) == ["https://chat.example.com/desk/sign-out-chat"]
+
+
+def test_a_site_without_front_door_setup_signs_out_of_erpnext_only():
+	assert sign_out_urls(NEITHER) == []
