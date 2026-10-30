@@ -68,20 +68,23 @@ def _made(site) -> list[dict]:
 	return [call.args[0] for call in site.frappe.get_doc.call_args_list if isinstance(call.args[0], dict)]
 
 
-def test_the_stage_without_hub_url_makes_the_roles_the_issuer_and_host_name_and_no_client(site):
-	setup.apply(ERP, SECRET)
+def test_it_makes_the_roles_the_issuer_and_the_hub_client_and_writes_host_name_and_hub_url(site):
+	setup.apply(ERP, SECRET, hub_url=HUB)
 
 	made = _made(site)
 	assert [d["role_name"] for d in made if d["doctype"] == "Role"] == OWN_ROLES
-	assert [d["doctype"] for d in made if d["doctype"] not in ("Role",)] == ["Social Login Key"]
+	assert [d["doctype"] for d in made if d["doctype"] not in ("Role",)] == [
+		"Social Login Key",
+		"OAuth Client",
+	]
 	issuer = next(d for d in made if d["doctype"] == "Social Login Key")
 	assert (issuer["base_url"], issuer["custom_base_url"], issuer["enable_social_login"]) == (ERP, 1, 0)
-	assert [call.args for call in site.config.call_args_list] == [("host_name", ERP)]
+	assert dict(call.args for call in site.config.call_args_list) == {"host_name": ERP, "hub_url": HUB}
 	site.frappe.db.commit.assert_called_once_with()
 
 
 def test_the_roles_are_made_with_desk_access_and_support_team_that_exists_is_not_made(site):
-	setup.apply(ERP, SECRET)
+	setup.apply(ERP, SECRET, hub_url=HUB)
 
 	role_docs = [d for d in _made(site) if d["doctype"] == "Role"]
 	assert all(d["desk_access"] == 1 for d in role_docs)
@@ -92,14 +95,14 @@ def test_a_role_that_exists_is_not_made_again(site):
 	site.frappe.db.exists.side_effect = lambda doctype, name=None: (
 		doctype == "Role" and name in (SUPPORT_TEAM, "Hub-Staff")
 	)
-	setup.apply(ERP, SECRET)
+	setup.apply(ERP, SECRET, hub_url=HUB)
 
 	assert "Hub-Staff" not in {d["role_name"] for d in _made(site) if d["doctype"] == "Role"}
 
 
 def test_the_roles_of_every_app_are_made_each_once(site):
 	site.hooks["hub_erp_roles"] = [*ROLES, "Hub-Dealer", "Hub-Staff"]
-	setup.apply(ERP, SECRET)
+	setup.apply(ERP, SECRET, hub_url=HUB)
 
 	assert [d["role_name"] for d in _made(site) if d["doctype"] == "Role"] == [
 		"Hub-Admin",
@@ -109,14 +112,11 @@ def test_the_roles_of_every_app_are_made_each_once(site):
 	]
 
 
-@pytest.mark.parametrize(
-	("missing", "hub_url"),
-	[("hub_erp_roles", None), ("hub_erp_client_id", HUB), ("hub_erp_client_name", HUB)],
-)
-def test_a_hook_the_company_app_does_not_set_stops_before_anything_changes(site, missing, hub_url, capsys):
+@pytest.mark.parametrize("missing", ["hub_erp_roles", "hub_erp_client_id", "hub_erp_client_name"])
+def test_a_hook_the_company_app_does_not_set_stops_before_anything_changes(site, missing, capsys):
 	del site.hooks[missing]
 	with pytest.raises(SystemExit) as exit_:
-		setup.apply(ERP, SECRET, hub_url=hub_url)
+		setup.apply(ERP, SECRET, hub_url=HUB)
 
 	assert exit_.value.code == 1
 	assert f"Set {missing} in the company app's hooks.py." in capsys.readouterr().err
@@ -125,15 +125,7 @@ def test_a_hook_the_company_app_does_not_set_stops_before_anything_changes(site,
 	site.frappe.db.commit.assert_not_called()
 
 
-def test_the_stage_without_hub_url_needs_no_client_hooks(site):
-	del site.hooks["hub_erp_client_id"]
-	del site.hooks["hub_erp_client_name"]
-	setup.apply(ERP, SECRET)
-
-	site.frappe.db.commit.assert_called_once_with()
-
-
-def test_the_stage_with_hub_url_also_makes_the_client_and_writes_the_two_keys(site):
+def test_it_makes_the_client_and_writes_the_two_keys(site):
 	setup.apply(ERP, SECRET, hub_url=HUB, desk_url=DESK)
 
 	client = next(d for d in _made(site) if d["doctype"] == "OAuth Client")
@@ -155,12 +147,6 @@ def test_hub_url_without_desk_url_writes_no_desk_url(site):
 	setup.apply(ERP, SECRET, hub_url=HUB)
 
 	assert "desk_url" not in dict(call.args for call in site.config.call_args_list)
-
-
-def test_desk_url_without_hub_url_is_not_written(site):
-	setup.apply(ERP, SECRET, desk_url=DESK)
-
-	assert [call.args[0] for call in site.config.call_args_list] == ["host_name"]
 
 
 def test_trailing_slashes_are_dropped_from_every_url(site):
@@ -197,7 +183,7 @@ def test_a_secret_under_32_characters_is_refused_before_anything_changes(site, s
 )
 def test_an_erp_url_that_is_not_one_origin_is_refused(site, erp_url, capsys):
 	with pytest.raises(SystemExit):
-		setup.apply(erp_url, SECRET)
+		setup.apply(erp_url, SECRET, hub_url=HUB)
 
 	assert "erp_url must be one origin" in capsys.readouterr().err
 	assert _made(site) == []
@@ -293,6 +279,7 @@ def _apply_new_clients() -> None:
 	setup.apply(
 		ERP,
 		SECRET,
+		hub_url=HUB,
 		open_webui_url=OPEN_WEBUI,
 		open_webui_client_secret=OPEN_WEBUI_SECRET,
 		desk_client_secret=DESK_SECRET,
@@ -394,7 +381,7 @@ def test_an_existing_client_takes_the_roles_of_the_hooks(site):
 
 def test_open_webui_url_without_its_secret_is_refused_before_anything_changes(site, capsys):
 	with pytest.raises(SystemExit) as exit_:
-		setup.apply(ERP, SECRET, open_webui_url=OPEN_WEBUI)
+		setup.apply(ERP, SECRET, hub_url=HUB, open_webui_url=OPEN_WEBUI)
 
 	assert exit_.value.code == 1
 	assert "open_webui_client_secret" in capsys.readouterr().err
@@ -404,7 +391,7 @@ def test_open_webui_url_without_its_secret_is_refused_before_anything_changes(si
 
 def test_desk_program_url_without_its_secret_is_refused_before_anything_changes(site, capsys):
 	with pytest.raises(SystemExit) as exit_:
-		setup.apply(ERP, SECRET, desk_program_url=DESK_PROGRAM)
+		setup.apply(ERP, SECRET, hub_url=HUB, desk_program_url=DESK_PROGRAM)
 
 	assert exit_.value.code == 1
 	assert "desk_client_secret" in capsys.readouterr().err
@@ -428,14 +415,13 @@ def test_desk_client_redirects_to_the_desk_program_while_desk_url_stays_chatwoot
 
 def test_a_new_client_secret_under_32_characters_is_refused(site, capsys):
 	with pytest.raises(SystemExit):
-		setup.apply(ERP, SECRET, open_webui_url=OPEN_WEBUI, open_webui_client_secret="w" * 31)
+		setup.apply(ERP, SECRET, hub_url=HUB, open_webui_url=OPEN_WEBUI, open_webui_client_secret="w" * 31)
 
 	assert "at least 32 characters" in capsys.readouterr().err
 	assert _made(site) == []
 
 
-def test_the_new_clients_need_no_hub_url(site):
+def test_the_new_clients_are_made_beside_the_hub_client(site):
 	_apply_new_clients()
 
-	assert sorted(_inserts(site)) == ["desk", "open-webui"]
-	assert dict(call.args for call in site.config.call_args_list) == {"host_name": ERP}
+	assert sorted(_inserts(site)) == ["acme-hub", "desk", "open-webui"]

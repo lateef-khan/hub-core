@@ -32,7 +32,7 @@ def resolve_url(url: str, site_urls: SiteUrls) -> str | None:
 def sign_out_urls(site_urls: SiteUrls) -> list[str]:
 	"""The pages ERPNext loads in hidden frames when a user signs out, so the other apps sign them out too.
 
-	An empty list while `hub_url` is not set. Desk's page is added only when `desk_url` is set.
+	Desk's page is added only when `desk_url` is set. A site without front-door setup signs out of ERPNext only.
 	"""
 	if not site_urls.hub_url:
 		return []

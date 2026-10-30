@@ -26,7 +26,7 @@ copies it from a files-only image at build time.
 | Folder | Does |
 | --- | --- |
 | `front_door/person_id.py` | Gives every user a UUID Person id in their `frappe` Social Logins row (`doc_events`, User `before_validate`) |
-| `front_door/setup.py` | `apply`: the roles, a UUID for each user that lacks one, the issuer, `host_name`; with `hub_url`, the OAuth Client and the site config keys `hub_url` and `desk_url`; with `open_webui_url` or `desk_program_url`, the OAuth Client of Open WebUI or of the desk program |
+| `front_door/setup.py` | `apply`: the roles, a UUID for each user that lacks one, the issuer, `host_name`, the OAuth Client and the site config keys `hub_url` and `desk_url`; with `open_webui_url` or `desk_program_url`, the OAuth Client of Open WebUI or of the desk program |
 | `front_door/email.py` | `apply_email`: the one outgoing Email Account and email-link sign-in |
 | `front_door/sign_in_link.py` | The email-link email carries `<site>/signin?key=...`. `templates/emails/login_with_email_link.html` and a `website_redirects` rule in `hooks.py` send `/signin` to Frappe's `login_via_key`. `login_via_key` (an `override_whitelisted_methods` hook) lets Frappe sign the person in, then sends a desk user whose role has a home page to it, as the password sign-in does |
 | `front_door/passwords.py` | `lock_passwords` / `unlock_passwords`: password sign-in off / on |
@@ -162,8 +162,8 @@ hub_erp_external_apps = [
 | Key | Kind | Used by | What it is |
 | --- | --- | --- | --- |
 | `hub_erp_roles` | list | `setup.apply` | The roles that may sign in to the Hub: the OAuth Client's allowed roles. `apply` makes each one the site lacks, with desk access. A role that is there, such as ERPNext's own `Support Team`, is left as it is |
-| `hub_erp_client_id` | one value | `setup.apply` with `hub_url` | The OAuth Client's name. It is the Hub's `Auth:Erp:ClientId` |
-| `hub_erp_client_name` | one value | `setup.apply` with `hub_url` | The OAuth Client's app name: the Hub's name |
+| `hub_erp_client_id` | one value | `setup.apply` | The OAuth Client's name. It is the Hub's `Auth:Erp:ClientId` |
+| `hub_erp_client_name` | one value | `setup.apply` | The OAuth Client's app name: the Hub's name |
 | `hub_erp_email_account` | one value | `email.apply_email` with an SMTP host | The name of the outgoing Email Account |
 | `hub_erp_company` | dict | `site_setup.run` | The setup wizard's answers: `company_name`, `company_abbr` (at most 10 characters), `country`, `currency`, `time_zone` and `language_code` (a Frappe language code such as `en`). All six are needed. Two more may be left out: `fiscal_year_start`, the month-day the fiscal year starts on (such as `04-01` for April to March; default `01-01`, a calendar year), and `chart_of_accounts`, an ERPNext chart name (default `Standard`) |
 | `hub_erp_setup_steps` | list, in order | `site_setup.run` | The company app's own setup steps, as dotted paths. Each is a function that takes the environment (a mapping) and returns a line for the log, or None. They run after this app's steps (see "Site setup"). None: no company steps |
@@ -1914,7 +1914,7 @@ case letters, digits and hyphens or is there twice, no title or URL, or a placeh
 What a user sees:
 
 - **The tile** shows only for a user with one of the app's roles, and only while the site config has
-  every address its `url` names, so no tile shows before `setup.apply` ran with `hub_url`. The boot
+  every address its `url` names, so no tile shows before `setup.apply` ran. The boot
   entries are added in `extend_bootinfo`, which Frappe runs after it reads the cached boot, so a change
   to the record or the site config reaches a signed-in user on the next page load. `get_apps` adds the
   same entries.
@@ -1929,8 +1929,8 @@ What a user sees:
   page runs on the Hub's origin, the one Open WebUI keeps its sign-in on: it posts `POST /api/v1/auths/signout`
   (Open WebUI v0.12.3 signs out only on POST) with the token the app keeps in `localStorage`, then removes
   that token. Without Redis, Open WebUI does not revoke the token on the server (`invalidate_token` writes
-  a revocation key only when Redis is set), so a copy of the token stays valid until it expires. With no
-  `hub_url`, sign-out is Frappe's own.
+  a revocation key only when Redis is set), so a copy of the token stays valid until it expires.
+  A site without front-door setup signs out of ERPNext only.
 
 The page and the script are files of this app, so the image runs `bench build --app hub_erp`.
 
@@ -3198,14 +3198,13 @@ its message and exits with status 1. Progress goes to stderr.
 
 | Function | Arguments | Does |
 | --- | --- | --- |
-| `setup.apply` | `erp_url`, `client_secret`, `hub_url=None`, `desk_url=None`, `open_webui_url=None`, `open_webui_client_secret=None`, `desk_client_secret=None`, `desk_program_url=None` | Always: makes the roles of `hub_erp_roles`; gives a new UUID to each user whose `frappe` row is not a UUID; sets the Social Login Key `frappe` (its `base_url` is the issuer; the key stays off); writes `host_name` = `erp_url`. Only with `hub_url`: the OAuth Client `hub_erp_client_id` (redirect `<hub_url>/signin-erp`, allowed roles `hub_erp_roles`, no Allow/Deny screen) and the site config keys `hub_url` and `desk_url`. `client_secret` is the Hub's `Auth:Erp:ClientSecret`, at least 32 characters, because it signs the ID token. With or without `hub_url`: `open_webui_url` (needs `open_webui_client_secret`) makes the OAuth Client `open-webui` (redirect `<open_webui_url>/oauth/oidc/callback`), and `desk_program_url` (needs `desk_client_secret`) makes the OAuth Client `desk` (redirect `<desk_program_url>/desk/callback`, the address the desk program sends; `desk_url` stays Chatwoot's origin for the site config). Both: Authorization Code, scopes `all openid`, no Allow/Deny screen, allowed roles `hub_erp_roles`, secret at least 32 characters. A second run finds each by name and updates it, so there is one of each |
+| `setup.apply` | `erp_url`, `client_secret`, `hub_url`, `desk_url=None`, `open_webui_url=None`, `open_webui_client_secret=None`, `desk_client_secret=None`, `desk_program_url=None` | Always: makes the roles of `hub_erp_roles`; gives a new UUID to each user whose `frappe` row is not a UUID; sets the Social Login Key `frappe` (its `base_url` is the issuer; the key stays off); writes `host_name` = `erp_url`; makes the OAuth Client `hub_erp_client_id` (redirect `<hub_url>/signin-erp`, allowed roles `hub_erp_roles`, no Allow/Deny screen) and writes the site config keys `hub_url` and `desk_url`. `client_secret` is the Hub's `Auth:Erp:ClientSecret`, at least 32 characters, because it signs the ID token. With `open_webui_url` (needs `open_webui_client_secret`) makes the OAuth Client `open-webui` (redirect `<open_webui_url>/oauth/oidc/callback`), and `desk_program_url` (needs `desk_client_secret`) makes the OAuth Client `desk` (redirect `<desk_program_url>/desk/callback`, the address the desk program sends; `desk_url` stays Chatwoot's origin for the site config). Both: Authorization Code, scopes `all openid`, no Allow/Deny screen, allowed roles `hub_erp_roles`, secret at least 32 characters. A second run finds each by name and updates it, so there is one of each |
 | `email.apply_email` | none (reads the environment) | The one outgoing Email Account, `hub_erp_email_account`, set as the default outgoing account. System Settings: email-link sign-in on, the link good for 10 minutes, 30 asks an hour. Frappe logs in to the SMTP server when it saves the account. Port 465 uses SSL; any other port uses STARTTLS. Password sign-in stays on |
 | `passwords.lock_passwords` | none | Turns password sign-in off, the Administrator's too. Refused while email-link sign-in is off. The break-glass is `bench --site <site> browse --user Administrator` |
 | `passwords.unlock_passwords` | none | Turns password sign-in on again |
 
-Run `apply` in two stages, so nothing points at the Hub before it is live. First with `erp_url` and
-`client_secret` only. Then, when the Hub is live, again with `hub_url` and `desk_url`. When the ERP
-moves to another host, run `apply` again with the new `erp_url`.
+Run `apply` with `erp_url`, `client_secret`, `hub_url` and `desk_url`. When the ERP moves to another
+host, run `apply` again with the new `erp_url`.
 
 The Hub's API user is not a function of its own. Site setup (`site_setup.run.run`, step 6) makes it,
 and prints a new key pair on stdout as `HUB_API_PAIR <key> <secret>`, for the setup script to write
