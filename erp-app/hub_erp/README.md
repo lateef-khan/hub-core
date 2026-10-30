@@ -731,7 +731,7 @@ does not use Frappe UI.
     drawing (an Item listed alone, an alternative, a line of a sub-BOM) says so in the note. When a number is drawn in
     several places, the drawing flies to the first.
   - *Add from the drawing:* the panel's **Add to Picked** under each BOM line puts the part in the Picked tray, with
-    the line's BOM quantity in the part's stock UOM and `from <BOM>`, as a tick on its row would; the button then reads
+    the line's BOM quantity in the part's stock UOM, as a tick on its row would; the button then reads
     **Picked** and is off, also after the tray takes the part out (it turns on again). The part's row shows the tick.
   The pane needs the right to read Exploded Views; without it the button and the icons never show.
 - The page opens with its controls filled from `frappe.route_options` (`frappe.set_route("item-explorer", {bom: "..."})`,
