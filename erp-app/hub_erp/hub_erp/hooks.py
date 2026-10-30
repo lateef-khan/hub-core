@@ -111,7 +111,10 @@ doc_events = {
 		"on_update": "hub_erp.service.billing.on_order_update",
 		"on_cancel": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
 		"on_trash": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
+		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
 	},
+	"Stock Reservation Entry": {"on_change": "hub_erp.shipping.orders.on_reservation_change"},
+	"Stock Settings": {"on_update": "hub_erp.shipping.settings.on_stock_settings_update"},
 	"Supplier Group": {"validate": "hub_erp.purchasing.order_cycle.validate_supplier_group"},
 	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
 	"Supplier Quotation": {
@@ -134,6 +137,8 @@ doc_events = {
 			"hub_erp.service.billing.on_shipment_gone",
 		],
 		"on_trash": "hub_erp.service.rma.events.forget",
+		"on_change": "hub_erp.shipping.orders.on_delivery_note_change",
+		"after_delete": "hub_erp.shipping.orders.on_delivery_note_change",
 	},
 	"Sales Invoice": {
 		"validate": [
@@ -261,6 +266,7 @@ doctype_js = {
 }
 doctype_list_js = {
 	"Purchase Order": "public/js/purchase_order_list.js",
+	"Sales Order": "public/js/sales_order_list.js",
 	"Warranty Claim": "public/js/warranty_claim_list.js",
 	"Task": "public/js/task_list.js",
 }
@@ -286,6 +292,7 @@ after_install = [
 	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
+	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.navigation.apply.apply_navigation",
 ]
 after_migrate = [
@@ -300,6 +307,7 @@ after_migrate = [
 	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
+	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
@@ -367,6 +375,14 @@ after_migrate = [
 # Purchase Orders for it are still open. The Sales Order `validate` hook refuses a line beyond the part's
 # free stock, and its `before_update_after_submit` hook refuses what ERPNext's Update Items adds beyond it.
 # The usage and ordering jobs below leave a retiring part, and one past its End of Life, alone.
+
+# The ship queue (shipping/): each submitted Sales Order has a stage, worked out from ERPNext's own records and never set
+# by hand: On hold, Back ordered, Ready (its stock is reserved), Picking (a draft Delivery Note), Shipped. The Sales Order,
+# Delivery Note and Stock Reservation Entry `on_change` hooks above (and the Delivery Note's `after_delete`) work it out
+# again, and the Stock Settings `on_update` hook does it for every open order when the rule for partly reserved orders
+# changes. The Sales Order list script adds "Print pick sheets" (draft Delivery Notes of the reserved stock, printed in
+# the "Pick Sheet" format) and "Reserve stock". The fields, the format and the list layouts (the queue's tabs) are made
+# by the `after_install` and `after_migrate` hooks above.
 
 # The usage job (usage/) writes each stock item's daily usage from the Stock Ledger once a day, and, in the
 # reorder mode "From usage", its reorder level and quantity. Buying Settings has a "Recompute usage" button that runs the same function in the background.
