@@ -76,7 +76,6 @@ def site():
 		mock.patch.object(module, "is_dealer", side_effect=lambda customer: customer in site.dealers),
 		mock.patch.object(module, "getdate", side_effect=lambda value: date.fromisoformat(str(value))),
 		mock.patch.object(module, "get_serial_nos", side_effect=lambda bundle: BUNDLES.get(bundle, [])),
-		mock.patch.object(module, "start_date_for", side_effect=lambda **kw: kw["default"]),
 	):
 		coverage.item_values.side_effect = ITEMS.__getitem__
 		# These Items have no Warranty Terms rows: their periods are the default Parts and Labor.

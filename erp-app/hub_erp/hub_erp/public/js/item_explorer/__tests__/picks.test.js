@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPick, applySelection, firstQty, invalidPicks, makePick, removePick, selectionOf, setQty, sourceText } from "../picks.js";
+import { addPick, applySelection, firstQty, invalidPicks, makePick, selectionOf, setQty, sourceText } from "../picks.js";
 
 const line = (item_code, stock_qty, extra = {}) => ({
 	key: `bom:B1/line:${item_code}`,
@@ -61,8 +61,6 @@ describe("picks", () => {
 		setQty(picks, "NUT", 7);
 		expect(picks.get("BOLT").qty).toBe(7);
 		expect(picks.has("NUT")).toBe(false);
-		expect(removePick(picks, "BOLT")).toBe(true);
-		expect(removePick(picks, "BOLT")).toBe(false);
 	});
 
 	it("names the picks whose quantity is not more than 0, an empty box included", () => {

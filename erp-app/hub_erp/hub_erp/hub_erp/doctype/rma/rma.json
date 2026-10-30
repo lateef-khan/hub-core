@@ -13,7 +13,6 @@
   "column_break_head",
   "company",
   "posting_date",
-  "return_by",
   "status",
   "section_contact",
   "contact_person",
@@ -81,12 +80,6 @@
    "label": "Request Date",
    "no_copy": 1,
    "reqd": 1
-  },
-  {
-   "description": "The day the customer should send the unit in by.",
-   "fieldname": "return_by",
-   "fieldtype": "Date",
-   "label": "Return By"
   },
   {
    "allow_on_submit": 1,

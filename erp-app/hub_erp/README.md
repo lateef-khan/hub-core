@@ -44,7 +44,7 @@ copies it from a files-only image at build time.
 | `supplier_pi/` | A supplier's PI on ERPNext's Supplier Quotation: the Item filled from the supplier part number, a Purchase Order link, the check of each line against the price list and the PO, and a "Check again" button (see "Supplier PI") |
 | `usage/` | A daily job, and the "Recompute usage" button on Buying Settings, that write each stock item's daily usage from the Stock Ledger, and, in the reorder mode "From usage", its Auto re-order row (see "Usage") |
 | `exploded_view/` | A drawing of a machine with hotspots at its callouts: the DocTypes `Exploded View` and `Exploded View Hotspot`, the setting "BOM Item field that holds the callout number" (Exploded View Settings), the whitelisted call `get_view` that joins the hotspots to the machine's BOM lines by that field, the "Import from PDF" action that makes the web drawing and the callouts from the PDF, the calls for the viewer's panel (`get_part_info`, `drawings_for_part`, `drawings_for_bom`), and the Item form's list of its drawings (see "Exploded View"); its Desk viewer is the page `exploded-view-viewer` and the bundle `public/js/exploded_view/` |
-| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void`, `move` and `transfer` are the API for a company app; `transfer.py` and `public/js/serial_warranty.js`: the buttons of the Serial No form that move a unit to a second owner or void its warranty (see "A second owner"); the hook `hub_erp_warranty_start_date` picks a unit's start date (see "Service: warranty coverage"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
+| `service/` | Warranty coverage as its own record: the DocType `Warranty Coverage` (module `Hub ERP`), made by a Delivery Note or a Sales Invoice, voided by a sales return or a cancel, with the Serial No's warranty dates, maintenance status and customer kept as a copy of it. `coverage.resolve`, `register`, `void`, `move` and `transfer` are the API for a company app; `transfer.py` and `public/js/serial_warranty.js`: the buttons of the Serial No form that move a unit to a second owner or void its warranty (see "A second owner"). `claims.py`: an Issue that names the unit, a "Warranty Claim" button on it, the claim's `parts` table (`Warranty Claim Part`), and the coverage the forms and the claim show (see "Service: intake and order"). `customer_summary.py`: the one whitelisted call `get(customer)` behind the "Customer at a glance" strip on the Issue and Customer forms (see "Service: the case screen"). It bills a claim too (`billing.py`: a Quotation, a Sales Order and a Sales Invoice made from its parts and its visits' time, the free lines of covered parts, and a Stock Entry for the parts that came out; see "Service: parts and billing"). It also keeps the installed base: where and when a unit was installed (from the Installation Note), the Script Reports "Installed Base" and "Service History", and the hook `hub_erp_service_history` (see "Service: installed base") |
 | `service/desk/` | The front door of the service side: the Workspace "Service Desk" (five Number Cards, two quick lists, nine shortcuts) that is the home of the role Support Team, the Role Profile "Service Agent", the rights Support Team lacks, a new Issue in its full form, a "Service" group in the Connections of Customer and Serial No, and what Ctrl+K finds: a unit by its owner, a return by its customer, a claim by its unit, a customer by a phone number typed without spaces (see "Service: the front door") |
 | `service/phone_visit.py`, `frontend/`, `hub_erp/page/my_visits/` | The technician's phone page: the Desk page `my-visits`, a Vue app built with frappe-ui (`frontend/`), and the calls behind it (see "Service: the phone page") |
 | `service/dealers/` | Dealers, the ERPNext way: a dealer is a **Customer** in the dealer group of Support Settings (ERPNext's Sales Partner is a commission record, not a buyer). A unit keeps the dealer it was sold through (`Serial No.dealer`, `shipped_on`), a delivery to a dealer starts no warranty, and the end customer's registration takes the unit over (see "Service: dealers") |
@@ -170,7 +170,6 @@ hub_erp_external_apps = [
 | `hub_erp_module_access` | dict of lists | `module_access` | Each role, and the modules it shows (the lines of each app's `modules.txt`). `All` lists the modules every user sees. List a module only System Manager should see under `System Manager`, so setup does not report it as unmapped. None: nothing here changes a user's modules (see "Module access") |
 | `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see "Usernames"). None or `False`: Frappe's own usernames |
 | `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see "External apps"). None: no external apps |
-| `hub_erp_warranty_start_date` | one function | `service` | A function that picks the day a unit's coverage starts: `warranty_start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_)` returns a date, or None to keep `default` (see "Service: warranty coverage"). None: the setting "Warranty Starts On" decides |
 | `hub_erp_service_history` | list of functions | `service` | Functions that add events to a unit's Service History: `service_history(serial_no)` returns a list of `HistoryEvent` (see "Service: installed base"). hub_erp's own sources are named under this key in its `hooks.py`; yours run with them. None: only those |
 | `hub_erp_order_exclusions` | list of functions | `ordering` | Functions that leave parts out of the ordering job's drafts: each takes the list of due `OrderPart` once per run and returns the item codes to leave out (see "Ordering") |
 
@@ -558,9 +557,7 @@ during an install, a migrate or a patch. The rule does not change what Webshop d
 Website" box. It does not change the shop's own filters either, which are Webshop's, and the finished good filter (see
 "Finished good filter") is its own change.
 
-**Migrating.** The settings used to hold a list of Item Groups. The patch `move_catalog_groups_into_a_row` (after the
-model sync) turns that list into one row with those groups and no filter, so a site keeps the Items it lists. A row
-whose Item Groups are all gone from the site takes no Item, and does not turn the rule off.
+A row whose Item Groups are all gone from the site takes no Item, and does not turn the rule off.
 
 **Checking it on a site.** `shop/__tests__/test_live_catalog_rule.py` makes groups, Items, brands, machines with a BOM
 and prices, and checks the rows, both filters, the price check, the settings' refusals and the job's message:
@@ -675,15 +672,13 @@ own kinds go in the list as data, not in this app.
 ## Item Explorer
 
 The screen was called "Parts Explorer" before. It is the Item Explorer everywhere now: the page `item-explorer`, the Python
-package `item_explorer/` and `public/js/item_explorer/`. The settings DocType is **Item Explorer Settings**; the patch `rename_parts_explorer_settings` renames it on an existing
-site and keeps its value. The migrate removes the old `parts-explorer` Page record (the patch `remove_parts_explorer_page`
-is a safety net for it). The old route `/app/parts-explorer`, the old hook and the old DocType name are gone, with no alias. The hook `hub_erp_item_explorer_filters` that replaced the old one is gone too: the text boxes under the column headings do its work (see "Filters under the column headings"); a company's `hooks.py` that still names it is ignored.
+package `item_explorer/` and `public/js/item_explorer/`. The settings DocType is **Item Explorer Settings**. The old route `/app/parts-explorer`, the old hook and the old DocType name are gone, with no alias. The hook `hub_erp_item_explorer_filters` that replaced the old one is gone too: the text boxes under the column headings do its work (see "Filters under the column headings"); a company's `hooks.py` that still names it is ignored.
 
 A parts grid in place of a report for each question. It is a Desk page, **Item Explorer** (`/app/item-explorer`,
 module Hub ERP). The code is in `item_explorer/`: one row builder behind the whitelisted calls
 (`item_explorer/api.py`): `get_page`, `get_columns` and `get_children` for the page's grid, which loads more rows as
 the user scrolls (see "Paged rows"). The page shows in the Stock sidebar (see "Where the screens are"). The page replaced a Script Report of the
-same name; the patch `hub_erp.patches.remove_parts_explorer_report` deletes that Report's record on `bench migrate`.
+same name.
 
 **The page.** `hub_erp/page/item_explorer/` has Desk's own page head and filter controls (Item Group,
 Warehouse, BOM, Compare with, Show unchanged, Show disabled). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
@@ -1760,9 +1755,7 @@ With no `hub_erp_module_access`, none of this runs: each user keeps the blocked 
 Module Profile works as Frappe made it.
 
 A company's `hub_erp_module_access` names modules, so it names **Hub ERP** only, where it named "Hub ERP" and
-"Service" before. A site that updates moves each user's blocked "Service" to "Hub ERP"
-(the patch `merge_service_into_hub_erp`); the company's map still has to drop "Service", or the next `bench migrate`
-blocks the module again for the roles whose list lacks it. Hub ERP has no menu of its own, so blocking it
+"Service" before. A map that still lists "Service" blocks the module again for the roles whose list lacks it on the next `bench migrate`. Hub ERP has no menu of its own, so blocking it
 hides no screen: each screen sits in an ERPNext sidebar (see "Where the screens are").
 
 ## Where the screens are
@@ -2303,22 +2296,6 @@ Sales Manager and System Manager have them). The reason stays in the voided cove
 | Void Warranty (`void_warranty(serial_no, reason)`) | Voids every submitted coverage of the unit, standard and plan. The unit keeps its owner and has no warranty. Refused when it has none. Shown only while the Serial No has a warranty end date |
 
 Neither action brings a voided coverage back: to give a unit a warranty again, register it again or make a Warranty Coverage by hand.
-
-**The start date hook.** A company that starts the warranty some other day names a function in its `hooks.py`:
-
-```python
-hub_erp_warranty_start_date = ["acme_custom.warranty.start_date"]
-
-
-# acme_custom/warranty.py
-def start_date(*, serial_no, item_code, kind, voucher_doctype, voucher_name, default, **_):
-	return None  # a date to start then, or None to keep `default`
-```
-
-`kind` is `standard` (the Item's own warranty), `plan` (a sold plan) or `move` (a replacement unit; a date other than `default`,
-the old start, makes the new coverage start again from that date, from the Item's periods, instead of keeping the old end dates).
-`default` is the posting date of the document that makes the coverage. The last installed app's function is called. The setting
-decides *which* document makes the standard coverage; the hook only changes the date.
 
 **Permissions.** Warranty Coverage may be read by Stock User, Sales User and Maintenance User, and created, changed,
 submitted and cancelled by System Manager, Stock Manager, Sales Manager and Support Team. Warranty Component and Warranty Use may be
@@ -2861,7 +2838,7 @@ changed.
   Return*). `disabled` stops a type being picked on a new line. **Refund**, **Replace**, **Repair** and **Return** (one per outcome) are made
   once, on install or the first migrate that has them; rename, disable or delete them as you like and they are not made again. **Disable Repair** to turn repair send-ins off: RMA still
   works for the other outcomes.
-- **RMA** (submittable, `RMA-.YYYY.-`) has the customer, company, request date, `return_by`, the `issue` that started it, the return-from
+- **RMA** (submittable, `RMA-.YYYY.-`) has the customer, company, request date, the `issue` that started it, the return-from
   contact and address, the lines, and a read-only `status`. **Submit authorizes the return**: the number goes to the customer. A
   company that wants a second approval adds a Workflow, which is user data. An AI agent can only open a draft.
 - **RMA Item** is one unit (or one quantity of a product with no serial numbers): `serial_no`, `item_code`, `qty`, `rma_type`, the sale it came
@@ -2904,8 +2881,7 @@ Sales Order and Warranty Claim):
 - A return Sales Invoice sets `credit_note`: the one a button made, or the one ERPNext made when the return Delivery Note was submitted. A credit note that takes
   no unit back also **voids the unit's coverage**, as a return that takes it back does (`sales.py`; the refund voids the coverage, Q7 of the design).
 - A Delivery Note that delivers the order row made for a line (its `so_detail`) sets `returned_on`, `replacement_serial_no` and `delivery_note` and calls `coverage.move`: the new unit **keeps the old unit's end dates**, the
-  old coverage is voided with "Replaced under RMA-…". A company that wants the new unit to start again answers the start date hook with the kind `move`
-  (see "Service: warranty coverage"). This hook runs before the sale's own, so the new unit does not also get a second standard coverage; a replacement of a unit that had no
+  old coverage is voided with "Replaced under RMA-…". This runs before the sale's own, so the new unit does not also get a second standard coverage; a replacement of a unit that had no
   coverage gets the Item's standard coverage as any delivery does.
 - A replacement goes out on a Delivery Note. A Sales Invoice that updates stock is refused when a row delivers a replacement order row
   ("Deliver an RMA replacement on a Delivery Note"), since only the Delivery Note moves the coverage.

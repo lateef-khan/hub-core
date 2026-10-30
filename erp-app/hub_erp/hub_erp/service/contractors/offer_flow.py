@@ -23,7 +23,6 @@ ACCEPTED = "Accepted"
 DECLINED = "Declined"
 EXPIRED = "Expired"
 WITHDRAWN = "Withdrawn"
-STATUSES = (OFFERED, ACCEPTED, DECLINED, EXPIRED, WITHDRAWN)
 
 # What the job does next.
 WAIT = "wait"

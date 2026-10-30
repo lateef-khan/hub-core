@@ -316,7 +316,6 @@ def test_the_proof_goes_on_the_coverage_or_else_on_the_serial(coverage_name, doc
 		mock.patch.object(module, "_make"),
 		mock.patch.object(module, "_own_values", return_value={}),
 		mock.patch.object(module, "_check_use", return_value=None),
-		mock.patch.object(module, "_start_date"),
 		mock.patch.object(module, "_proof_file", return_value="abc123"),
 		mock.patch.object(module, "_attach_proof") as attach,
 		mock.patch.object(module, "nowdate", return_value="2026-10-28"),

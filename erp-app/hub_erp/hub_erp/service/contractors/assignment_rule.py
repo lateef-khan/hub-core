@@ -16,7 +16,6 @@ from hub_erp.service.contractors.ranking import DEFAULT_STEPS, RankingSteps
 # What the rule does when a contractor does not reply in time.
 NEXT_CONTRACTOR = "Next contractor"
 A_PERSON = "A person"
-AFTER_LIMITS = (NEXT_CONTRACTOR, A_PERSON)
 
 # A company sets its own; these only keep a new rule from waiting forever or offering without end.
 DEFAULT_REPLY_DAYS = 2.0

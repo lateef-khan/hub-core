@@ -8,7 +8,6 @@ export const MIN_SIZE = 2;
 export const FALLBACK_SIZE = { w: 8, h: 6 };
 // How near a screen pixel must be to a handle to take it.
 export const HANDLE_PX = 9;
-export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 
 const hundredths = (value) => Math.round(value * 100) / 100;
 

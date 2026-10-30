@@ -6,7 +6,7 @@
   and a Sales Invoice that does not makes it for the serials of its Delivery Notes when the setting is
   Invoice date. With Invoice date, a Delivery Note made from an invoice billed before it makes the coverage
   of those lines, from that invoice's posting date. The start date is the posting date of the document that
-  makes it, unless a company app answers the start date hook (`start_date.py`).
+  makes it.
 - A document to a dealer (a Customer of the dealer group, `dealers/settings.py`) makes no standard coverage: the warranty
   starts when the end customer registers the unit (`registration.py`). It writes the dealer, and the ship day when it
   moved stock, on each unit instead (`dealers/shipment.py`), where the unit has none yet. A Delivery Note to a dealer
@@ -34,7 +34,6 @@ from hub_erp.service import coverage, terms
 from hub_erp.service.dealers import shipment
 from hub_erp.service.dealers.settings import is_dealer
 from hub_erp.service.settings import DELIVERY_DATE, INVOICE_DATE, warranty_starts_on
-from hub_erp.service.start_date import PLAN, STANDARD, start_date_for
 
 WARRANTY_COVERAGE = "Warranty Coverage"
 SERIAL_NO = "Serial No"
@@ -183,14 +182,7 @@ def _register_standard(doc, units: list[tuple[str, str, str]], start=None) -> No
 			coverage_item=item_code,
 			serial_no=serial_no,
 			customer=doc.customer,
-			start_date=start_date_for(
-				serial_no=serial_no,
-				item_code=item_code,
-				kind=STANDARD,
-				voucher_doctype=doc.doctype,
-				voucher_name=doc.name,
-				default=start or getdate(doc.posting_date),
-			),
+			start_date=start or getdate(doc.posting_date),
 			source_doctype=doc.doctype,
 			source_name=doc.name,
 			source_detail=source_detail,
@@ -228,14 +220,7 @@ def _register_plans(doc) -> None:
 		serial_no = row.get("covers_serial_no") or sole_unit
 		start = getdate(doc.posting_date)
 		if serial_no:
-			start = start_date_for(
-				serial_no=serial_no,
-				item_code=row.item_code,
-				kind=PLAN,
-				voucher_doctype=doc.doctype,
-				voucher_name=doc.name,
-				default=coverage.standard_start(serial_no) or start,
-			)
+			start = coverage.standard_start(serial_no) or start
 		coverage.register(
 			coverage_item=row.item_code,
 			serial_no=serial_no,

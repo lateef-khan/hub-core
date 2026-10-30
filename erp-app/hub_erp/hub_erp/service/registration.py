@@ -38,7 +38,6 @@ from frappe.utils import formatdate, getdate, nowdate
 from hub_erp.service import claims, coverage, rule, terms
 from hub_erp.service.dealers import shipment
 from hub_erp.service.dealers.settings import is_dealer
-from hub_erp.service.start_date import STANDARD, start_date_for
 
 SERIAL_NO = "Serial No"
 WARRANTY_COVERAGE = "Warranty Coverage"
@@ -176,7 +175,7 @@ def preview(item_code: str, bought_on: str, serial_no: str | None = None, use: s
 	`line`, the coverage in one sentence, and `view`, what the dialog draws (`coverage.view`). A model that gives no
 	coverage says "not covered"."""
 	frappe.has_permission(SERIAL_NO, "create", throw=True)
-	start = _start_date(serial_no, item_code, bought_on)
+	start = getdate(bought_on)
 	defaults = terms.default_components()
 	ends = rule.ends_of(start, terms.terms_of(item_code, use or None))
 	row = SimpleNamespace(name="", start_date=start, customer=None, components=ends)
@@ -249,7 +248,7 @@ def register_serial(
 			coverage_item=item_code,
 			serial_no=serial_no,
 			customer=customer,
-			start_date=_start_date(serial_no, item_code, bought_on),
+			start_date=getdate(bought_on),
 			source_doctype=SERIAL_NO,
 			source_name=serial_no,
 			use=use,
@@ -365,21 +364,6 @@ def _company() -> str:
 	if not company:
 		frappe.throw(_("Set a default Company before registering a serial."))
 	return company
-
-
-def _start_date(serial_no: str | None, item_code: str, bought_on: str):
-	"""The day the coverage starts: the day bought, or the company's hook answer for it."""
-	day = getdate(bought_on)
-	if not serial_no:
-		return day
-	return start_date_for(
-		serial_no=serial_no,
-		item_code=item_code,
-		kind=STANDARD,
-		voucher_doctype=SERIAL_NO,
-		voucher_name=serial_no,
-		default=day,
-	)
 
 
 def _iso(day) -> str | None:
