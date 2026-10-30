@@ -13,6 +13,7 @@
   "serial_no",
   "warehouse",
   "covered",
+  "override_covered",
   "task",
   "sales_order_item",
   "stock_entry",
@@ -79,6 +80,15 @@
    "label": "Covered"
   },
   {
+   "default": "0",
+   "description": "Covered by the claim's Coverage Override: the line was Covered when an approver saved the claim with the override. Set by the server.",
+   "fieldname": "override_covered",
+   "fieldtype": "Check",
+   "label": "Override Covered",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "description": "The visit (Task) that used or removed this part.",
    "fieldname": "task",
    "fieldtype": "Link",
@@ -141,7 +151,7 @@
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-10-23 12:00:00.000000",
+ "modified": "2026-10-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Warranty Claim Part",

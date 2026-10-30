@@ -2269,14 +2269,16 @@ company's data.
   "Not covered".
 - **The sentence** (`claims.coverage_line`) says the same in words, for an RMA line and a company app: "Parts covered until
   01-05-2029. Labor coverage ended on 01-05-2026. Frame: lifetime. Motor: lifetime. Deck covered until 01-05-2034."
-- **A claim line** is covered by its Item's own component (see "The parts of a component"), else by the default Parts. It starts
+- **A claim line** is covered by its Item's own component when the unit's coverage names it (see "The parts of a component"),
+  else by the default Parts. It starts
   Covered as that coverage says, and a Covered line the coverage does not cover needs the approver's override (see "Service: the
   warranty gate"). Send items prices its lines by the same rule.
 - **The parts of a component** (`service/components.py`, the rule in `component_rule.py`). A Parts component lists its spare parts as
   ERPNext's Pricing Rule does, in two tables, **Items** and **Item Groups**, each row with **Is Excluded**. A part listed in a
   component's Items is in that component, whatever its group. Else it is in the component that lists its Item Group or a group above it,
   unless that component excludes the part, its group or a group above it. A part in no component is covered as the default Parts
-  component says, so the list can be filled bit by bit. A part is in **one** component at most: the save of a component is refused
+  component says, so the list can be filled bit by bit. So is a part whose component the unit's coverage does not name (a model whose
+  Warranty Terms have no row for it, or a coverage made before the component was): mapping a part takes no free part away. A part is in **one** component at most: the save of a component is refused
   when it would list an Item another component lists, or an Item Group another component reaches (the same group, or one above or
   below it that is not excluded), and the message names the other component. A Labor component lists no parts. No field is added to
   Item.
@@ -2375,6 +2377,7 @@ Desk (Chatwoot) stays where the conversation is.
 | `item_code`, `item_name`, `qty`, `serial_no` | The part. A quantity must be more than 0 |
 | `warehouse` | Where an Added part is taken from, or a Removed part is put |
 | `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row; a row whose Item is set starts Covered as the unit's coverage covers that Item (its own component, else Parts). Only the coverage or the override lets it be ticked (see "Service: the warranty gate") |
+| `override_covered` ("Override Covered") | Read-only, set only by the server. The row was Covered when an approver saved the claim with the Coverage Override (see "Service: the warranty gate") |
 | `task` | The visit (a Task) that used or removed the part. It must be a Task of this claim (see "Service: the visit") |
 | `sales_order_item`, `stock_entry` | Read-only. Filled when the part is on a Sales Order, or received into stock (see "Service: parts and billing") |
 | `delivery_doctype`, `delivery_name` ("Shipped On") | Read-only. The Delivery Note, or Sales Invoice that updates stock, that shipped the last of an `Add` part (see "Service: parts and billing") |
@@ -2412,29 +2415,35 @@ A part or labor is free under the warranty only when the unit's coverage covers 
 and a manager's goodwill is a separate, recorded decision. The case itself is never blocked: a line that is not covered is a paid line.
 
 - **The claim** (`check_claim`, a `validate` hook of Warranty Claim). An `Add` line ticked **Covered** must be covered by the unit's
-  coverage on the claim's Issue Date: by its Item's own Warranty Component (see "The parts of a component"), else by the default
-  Parts component. **Parts Covered** needs the default Parts component, and **Labor Covered** the default Labor component. Else the
+  coverage on the claim's Issue Date: by its Item's own Warranty Component when the coverage names it (see "The parts of a
+  component"), else by the default Parts component. **Parts Covered** needs the default Parts component, and **Labor Covered** the default Labor component. Else the
   save is refused with the reason, for example "Row 1: P-MOTOR is Covered. Motor coverage of SN-123 ended on 01-03-2026. Ask a
   Maintenance Manager to override." A claim with no Serial No covers nothing. A line is checked when it is new or its Item or Covered
   changes, and every line when the claim's unit, Issue Date or override changes; a save that changes none of them (a delivery that
   closes the claim) is not stopped by coverage that ended later. Unticking is always allowed.
 - **The override.** Support Settings, section "Warranty and Service", has **Warranty Approver Role** (`warranty_approver_role`,
   Link Role; empty: Maintenance Manager, ERPNext's own role for Warranty Claims and visits, which has no right on manufacturing). That
-  role ticks **Coverage Override** on the claim and gives the **Override Reason**; then every line of the claim may be Covered. The
-  server writes **Override By** and **Override On**, and a Comment on the claim and on its Issue: "Covered by override: <reason> -
-  <user>". Unticking the override clears the four fields, and every Covered line is checked again. The fields are at permlevel 1:
+  role ticks **Coverage Override** on the claim, gives the **Override Reason**, ticks the lines to give free and saves. The override
+  covers the lines that are Covered when the approver saves: the server ticks their **Override Covered** (Warranty Claim Part,
+  read-only, set only by the server), and it covers Parts Covered and Labor Covered when they are ticked then. A line another person
+  adds or ticks Covered later, or whose Item changes, and a Parts Covered or Labor Covered another person ticks later, are checked
+  against the coverage as above; the approver covers them by saving the claim again. The server writes **Override By** and **Override
+  On**, and a Comment on the claim and on its Issue: "Covered by override: <reason> - <user>". Unticking the override clears the four
+  fields and every Override Covered, and every Covered line is checked again. The fields are at permlevel 1:
   the approver role reads and writes them, and Maintenance User and the AI agent's role (`Hub Agent`) read them
   (`service/override_rights.py`). Each right is given once per role on install or migrate, and a new approver role gets its rights
   when Support Settings is saved; a right a company takes away in Role Permissions Manager stays away. The gate also asks for the role
   in the setting, so a role that was approver before can no longer change the override. Track Changes keeps every change.
 - **The order** (`check_order`, a `validate` hook of Sales Order). A line **Given Under Warranty** must come from a claim line that is
-  Covered and allowed (by the coverage on the claim's Issue Date, or the claim's override), or be an RMA replacement whose old unit's
-  parts are covered on the order's date. The RMA's **Make Replacement Order** writes the RMA line on each order line (Sales Order Item
-  `rma_item`, hidden) and makes a line free by the same rule (`replacement_covered`). An RMA has no override. A free line from
+  Covered and allowed (by the coverage on the claim's Issue Date, or Override Covered on a claim with the override), or be an RMA
+  replacement whose old unit's parts are covered on the order's date. The RMA's **Make Replacement Order** writes the RMA line on each
+  order line (Sales Order Item `rma_item`, hidden) and makes a line free by the same rule (`replacement_covered`). An order made
+  before `rma_item` was is found from the RMA side (the RMA Item whose `sales_order_item` is the order line), so it needs no change. An RMA has no override. A free line from
   neither is refused.
 - **Who approves.** The Role Profile **Service Manager** is the Service Agent's four roles and Maintenance Manager (see "Service: the
   front door"). Service Agent and Technician do not change. A company that wants another approver role names it in Support Settings.
-- What the override does not do: it does not tick the lines. The approver ticks each line to give free. Payment for the lines that
+- What the override does not do: it does not tick the lines, and it does not cover lines added after the approver's save. The
+  approver ticks each line to give free. Payment for the lines that
   are charged is not part of this.
 
 ## Service: installed base

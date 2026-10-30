@@ -70,8 +70,15 @@ class Doc(SimpleNamespace):
 		return self.before
 
 
-def line(name, item_code, covered=1, action="Add", idx=1):
-	return SimpleNamespace(name=name, idx=idx, item_code=item_code, covered=covered, action=action)
+def line(name, item_code, covered=1, action="Add", idx=1, override_covered=0):
+	return Doc(
+		name=name,
+		idx=idx,
+		item_code=item_code,
+		covered=covered,
+		action=action,
+		override_covered=override_covered,
+	)
 
 
 def claim(parts=(), before=None, **values):
@@ -145,10 +152,14 @@ def test_a_part_in_no_component_is_covered_as_the_default_parts_says(site):
 	module.check_claim(claim([line("p1", "P-SCREW")]))
 
 
-def test_a_unit_with_no_coverage_of_the_component_says_so(site):
+def test_a_part_whose_component_the_units_coverage_does_not_name_is_covered_as_the_default_parts_says(site):
+	# B2: the mapping can be filled gradually, so mapping a part takes no free part away from a unit whose terms lack it.
 	site.coverage.resolve.return_value = answer(part("Parts", date(2027, 3, 1), covered=True))
+	module.check_claim(claim([line("p1", "P-MOTOR")]))
+	site.coverage.resolve.return_value = answer(part("Parts", date(2026, 3, 1)))
 	assert refused(claim([line("p1", "P-MOTOR")])) == (
-		"Row 1: P-MOTOR is Covered. SN-123 has no Motor coverage. Ask a Maintenance Manager to override."
+		"Row 1: P-MOTOR is Covered. Parts coverage of SN-123 ended on 2026-03-01. "
+		"Ask a Maintenance Manager to override."
 	)
 
 
@@ -189,11 +200,11 @@ def test_a_line_newly_ticked_is_asked(site):
 	)
 
 
-def test_the_approvers_override_with_a_reason_lets_every_line_through_and_says_who_and_when(site):
+def test_the_approvers_override_with_a_reason_covers_the_lines_ticked_then_and_says_who_and_when(site):
 	site.frappe.get_roles.return_value = ["Maintenance User", APPROVER]
 	site.frappe.session.user = "manager@example.com"
 	doc = claim(
-		[line("p1", "P-MOTOR")],
+		[line("p1", "P-MOTOR"), line("p2", "P-SCREW", covered=0, idx=2)],
 		labor_covered=1,
 		coverage_override=1,
 		override_reason="Goodwill: second fault",
@@ -202,6 +213,7 @@ def test_the_approvers_override_with_a_reason_lets_every_line_through_and_says_w
 	module.check_claim(doc)
 
 	assert (doc.override_by, doc.override_on, doc.flags.override_given) == ("manager@example.com", NOW, True)
+	assert [row.override_covered for row in doc.parts] == [1, 0]
 	site.coverage.resolve.assert_not_called()
 
 
@@ -217,26 +229,80 @@ def test_the_override_needs_a_reason(site):
 	)
 
 
+def overridden(parts=(), **values):
+	return claim(
+		parts,
+		coverage_override=1,
+		override_reason="Goodwill",
+		override_by="manager@example.com",
+		**values,
+	)
+
+
 def test_another_persons_save_keeps_an_override_given_before(site):
-	saved = claim(coverage_override=1, override_reason="Goodwill", override_by="manager@example.com")
-	doc = claim([line("p1", "P-MOTOR")], before=saved, coverage_override=1, override_reason="Goodwill")
-	doc.override_by = "manager@example.com"
+	saved = overridden([line("p1", "P-MOTOR", override_covered=1)], labor_covered=1)
+	doc = overridden([line("p1", "P-MOTOR", override_covered=1)], before=saved, labor_covered=1)
 
 	module.check_claim(doc)
 
 	assert doc.override_by == "manager@example.com"
+	assert doc.parts[0].override_covered == 1
+	assert not doc.flags.override_given
+
+
+def test_a_line_another_person_adds_to_an_overridden_claim_is_asked(site):
+	# A1: the approver approves; a line added after the approver's save is not theirs, whatever it says.
+	saved = overridden([line("p1", "P-MOTOR", override_covered=1)])
+	doc = overridden(
+		[line("p1", "P-MOTOR", override_covered=1), line("p2", "P-MOTOR", idx=2, override_covered=1)],
+		before=saved,
+	)
+	assert refused(doc) == f"Row 2: P-MOTOR is Covered. {MOTOR_ENDED}"
+
+
+def test_a_line_another_person_ticks_or_changes_on_an_overridden_claim_is_asked(site):
+	saved = overridden([line("p1", "P-FRAME", override_covered=1), line("p2", "P-MOTOR", covered=0, idx=2)])
+	ticked = overridden(
+		[line("p1", "P-FRAME", override_covered=1), line("p2", "P-MOTOR", idx=2)], before=saved
+	)
+	assert refused(ticked) == f"Row 2: P-MOTOR is Covered. {MOTOR_ENDED}"
+	changed = overridden([line("p1", "P-MOTOR", override_covered=1)], before=saved)
+	assert refused(changed) == f"Row 1: P-MOTOR is Covered. {MOTOR_ENDED}"
+
+
+def test_labor_another_person_ticks_on_an_overridden_claim_is_asked(site):
+	doc = overridden(before=overridden(), labor_covered=1)
+	assert refused(doc) == (
+		"Labor Covered is ticked. Labor coverage of SN-123 ended on 2026-03-01. Ask a Maintenance Manager to override."
+	)
+
+
+def test_the_approver_covers_a_later_line_by_saving_again(site):
+	site.frappe.get_roles.return_value = [APPROVER]
+	saved = overridden([line("p1", "P-MOTOR", override_covered=1)])
+	doc = overridden([line("p1", "P-MOTOR", override_covered=1), line("p2", "P-MOTOR", idx=2)], before=saved)
+
+	module.check_claim(doc)
+
+	assert [row.override_covered for row in doc.parts] == [1, 1]
 	assert not doc.flags.override_given
 
 
 def test_taking_the_override_away_clears_it_and_asks_about_every_line_again(site):
 	site.frappe.get_roles.return_value = [APPROVER]
-	saved = claim([line("p1", "P-MOTOR")], coverage_override=1, override_reason="Goodwill")
+	saved = claim(
+		[line("p1", "P-MOTOR", override_covered=1)], coverage_override=1, override_reason="Goodwill"
+	)
 	doc = claim(
-		[line("p1", "P-MOTOR")], before=saved, override_reason="Goodwill", override_by="manager@example.com"
+		[line("p1", "P-MOTOR", override_covered=1)],
+		before=saved,
+		override_reason="Goodwill",
+		override_by="manager@example.com",
 	)
 
 	assert refused(doc) == f"Row 1: P-MOTOR is Covered. {MOTOR_ENDED}"
 	assert (doc.override_reason, doc.override_by, doc.override_on) == (None, None, None)
+	assert doc.parts[0].override_covered == 0
 
 
 def test_the_override_is_said_on_the_claim_and_on_its_issue(site):
@@ -267,9 +333,9 @@ def order_line(item_code="P-MOTOR", **values):
 	return Doc(**{"idx": 1, "item_code": item_code, "given_under_warranty": 1, **values})
 
 
-def claim_line(site, covered=1, coverage_override=0):
+def claim_line(site, covered=1, coverage_override=0, override_covered=0):
 	site.frappe.db.get_value.side_effect = [
-		SimpleNamespace(parent="SER-WRN-1", covered=covered),
+		SimpleNamespace(parent="SER-WRN-1", covered=covered, override_covered=override_covered),
 		SimpleNamespace(
 			serial_no="SN-123", complaint_date=date(2026, 10, 30), coverage_override=coverage_override
 		),
@@ -288,9 +354,16 @@ def test_a_free_order_line_from_a_covered_claim_line_passes(site):
 	module.check_order(order(order_line("P-FRAME", warranty_claim_part="p1")))
 
 
-def test_a_free_order_line_of_a_claim_with_an_override_passes(site):
-	claim_line(site, coverage_override=1)
+def test_a_free_order_line_the_claims_override_covers_passes(site):
+	claim_line(site, coverage_override=1, override_covered=1)
 	module.check_order(order(order_line(warranty_claim_part="p1")))
+
+
+def test_a_free_order_line_the_claims_override_does_not_cover_is_refused(site):
+	claim_line(site, coverage_override=1)
+	assert refused(order(order_line(warranty_claim_part="p1")), module.check_order) == (
+		f"Row 1: P-MOTOR is Given Under Warranty, but {MOTOR_ENDED}"
+	)
 
 
 def test_a_free_order_line_whose_claim_line_is_charged_is_refused(site):
@@ -301,7 +374,8 @@ def test_a_free_order_line_whose_claim_line_is_charged_is_refused(site):
 
 
 def test_a_free_order_line_from_nowhere_is_refused(site):
-	assert refused(order(order_line()), module.check_order) == (
+	site.frappe.db.get_value.return_value = None
+	assert refused(order(order_line(name="so-1")), module.check_order) == (
 		"Row 1: P-MOTOR is Given Under Warranty, but it comes from no Warranty Claim line and no RMA line."
 	)
 
@@ -318,3 +392,19 @@ def test_a_free_rma_replacement_needs_the_old_units_parts_covered_on_the_orders_
 	site.coverage.resolve.assert_called_with("SN-123", date(2026, 10, 30))
 	site.coverage.resolve.return_value = ALL_COVERED
 	module.check_order(order(order_line("T-85", rma_item="r1")))
+
+
+def test_a_free_replacement_made_before_the_order_line_kept_its_rma_line_is_found_from_the_rma(site):
+	# An RMA line names the order line it made (RMA Item.sales_order_item): the order needs no change to pass.
+	site.coverage.resolve.return_value = ALL_COVERED
+	site.frappe.db.get_value.side_effect = ["r1", "SN-123"]
+	module.check_order(order(order_line("T-85", name="so-1")))
+	assert site.frappe.db.get_value.call_args_list == [
+		mock.call("RMA Item", {"sales_order_item": "so-1"}, "name"),
+		mock.call("RMA Item", "r1", "serial_no"),
+	]
+	site.coverage.resolve.return_value = PARTS_ENDED
+	site.frappe.db.get_value.side_effect = ["r1", "SN-123"]
+	assert refused(order(order_line("T-85", name="so-1")), module.check_order) == (
+		"Row 1: T-85 is Given Under Warranty, but Parts coverage of SN-123 ended on 2026-03-01."
+	)
