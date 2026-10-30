@@ -94,6 +94,8 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			"Quality Feedback Template",
 			True,
 			(
+				Row("DocType", "Issue Type", "Issue Type"),
+				Row("DocType", "Issue Priority", "Issue Priority"),
 				Row("DocType", "RMA Type", "RMA Type"),
 				Row("DocType", "Resolution Type", "Resolution Type"),
 				Row("DocType", "Warranty Component", "Warranty Component"),
