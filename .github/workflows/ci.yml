@@ -49,7 +49,7 @@ jobs:
             [erp-app]='^erp-app/'
             [rust]='^rust/'
             [agents-image]='^(rust/|template/hub/|\.dockerignore$)'
-            [terminal-image]='^terminal-image/'
+            [terminal-image]='^(terminal-image/|template/hub/[^/]*open-webui[^/]*/skills/)'
             [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
           )
           if [ "$EVENT" = pull_request ]; then
