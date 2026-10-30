@@ -48,6 +48,10 @@ class Row:
 	available: float = 0.0
 	on_order: float = 0.0
 	alternatives: int = 0
+	# The part's alternatives that have stock no customer is promised (Available above 0), as
+	# `{item_code, item_name, stock_uom, available}`, the most available first. A disabled alternative is never one.
+	# Empty on an alternative's own row. The grid and the Picked tray hint at them when the part itself is short.
+	alternatives_in_stock: list[dict[str, Any]] = field(default_factory=list)
 	# The files attached to the Item: how many, and the first few (`items.ATTACHMENT_PREVIEW`) as `{url, name, image}`
 	# (`image`: the file is a picture, and `url` is a small one of it when the site made one).
 	attachment_count: int = 0

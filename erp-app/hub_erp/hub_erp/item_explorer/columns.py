@@ -125,7 +125,7 @@ def grid_columns(
 		column("brand", _("Brand"), "Link", 110, "Brand"),
 		column("stock", _("Stock"), "Float", 90),
 		column("reserved", _("Reserved"), "Float", 90),
-		column("back_order", _("Back Order"), "Float", 100),
+		column("back_order", _("Backorder"), "Float", 100),
 		column("available", _("Available"), "Float", 90),
 		column("on_order", _("On Order"), "Float", 90),
 		column("attachments", _("Attachments"), "Attachments", 140),

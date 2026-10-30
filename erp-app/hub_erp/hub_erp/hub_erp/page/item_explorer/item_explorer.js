@@ -86,13 +86,6 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 
 	page.set_secondary_action(__("Refresh"), () => state.grid && state.grid.refresh(), "refresh");
 	page.add_inner_button(__("Compare with previous version"), () => compare_with_previous(wrapper));
-	for (const doctype of ["Sales Order", "Material Request", "Purchase Order"]) {
-		page.add_inner_button(
-			__(doctype),
-			() => state.grid && hub_erp.item_explorer.make_order(doctype, state.grid.picked()),
-			__("Make")
-		);
-	}
 	page.add_menu_item(__("Rows per call"), () => ask_page_size(wrapper));
 
 	// The labels of the BOM Item fields that a changed line names, such as Amount and Rate.
@@ -111,6 +104,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 			columns,
 			filters: read(),
 			pageSize: saved.page_size,
+			make: true,
 		});
 		state.grid.store.onOpenDrawing = (row) => open_drawing_of_row(state, row);
 	});

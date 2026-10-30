@@ -379,8 +379,12 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 	codes = sorted({row.item_code for row in rows})
 	_load_items(scope, codes)
 	items = {code: scope.items[code] for code in codes}
-	levels = read_stock_levels(codes, scope.warehouse)
 	alternatives = read_alternatives(codes, scope.filters.show_disabled)
+	# A disabled part is never offered in place of another, also when Show disabled lists it.
+	offered = read_alternatives(codes, False) if scope.filters.show_disabled else alternatives
+	offered_codes = sorted({code for found in offered.values() for code in found} - set(codes))
+	_load_items(scope, offered_codes)
+	levels = read_stock_levels(sorted({*codes, *offered_codes}), scope.warehouse)
 	attachments = read_attachments(items)
 	money = prices.read_prices(scope.price_columns, items, scope.today, scope.warehouse)
 	machines = read_default_boms(sorted({row.item_code for row in rows if row.kind == ITEM}))
@@ -408,6 +412,9 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 				available=stock.available,
 				on_order=stock.ordered,
 				alternatives=count,
+				alternatives_in_stock=[]
+				if row.kind == ALTERNATIVE
+				else _in_stock(scope, offered.get(item.name, []), levels),
 				attachment_count=attached,
 				attachments=previews,
 				prices={name: found[item.name] for name, found in money.items() if item.name in found},
@@ -417,6 +424,23 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 			)
 		)
 	return filled
+
+
+def _in_stock(scope: Scope, codes: list[str], levels: dict[str, StockLevels]) -> list[dict]:
+	"""The alternatives in `codes` with Available above 0, the most available first."""
+	found = [
+		{
+			"item_code": code,
+			"item_name": scope.items[code].item_name,
+			"stock_uom": scope.items[code].stock_uom,
+			"available": levels.get(code, StockLevels()).available,
+		}
+		for code in codes
+		if code in scope.items
+	]
+	return sorted(
+		(one for one in found if one["available"] > 0), key=lambda one: (-one["available"], one["item_code"])
+	)
 
 
 def _with_placeholders(rows: list[Row]) -> list[Row]:

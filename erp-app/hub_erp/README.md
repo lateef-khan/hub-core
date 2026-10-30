@@ -37,7 +37,7 @@ copies it from a files-only image at build time.
 | `item_suppliers/` | Many suppliers per Item, found by any of their part numbers: `apply_item_suppliers` (every install and migrate) makes the Item Supplier fields `supplier_part_name` and `min_order_qty` and the Item field `supplier_part_numbers`, and adds that field to the Item's search fields; `part_numbers.py` fills it on Item `validate` (see "Supplier part numbers") |
 | `spec_attributes/` | Descriptive attributes of a part that make no variants (Odoo's no-variant attributes): `apply_spec_attributes` (every install and migrate) makes the Item table `spec_attributes` and the Item Group table `spec_attributes`; Item `validate` fills the expected rows and checks the values; the Query Report "Same Spec Items" (see "Spec attributes") |
 | `typed_attachments/` | A kind and a language for any attached file: the Custom Fields `document_type` and `file_language` on Frappe's File, the DocType `File Document Type` (the list of kinds, in `hub_erp/`), and `public/js/typed_attachments.js`, which asks for both before a form's sidebar attaches a file (see "Typed attachments") |
-| `item_explorer/` | The Desk page "Item Explorer" (a Vue grid in `public/js/item_explorer/`) and the whitelisted calls `get_page`, `get_columns`, `get_children`, `get_files`, `search_boms` and `previous_bom`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Back Order, Available and On Order, a compare of two BOMs, a site limit on the rows of a call and money columns a company adds (Item Explorer Settings), and a filter box under the heading of Item, Item Name and the text fields of BOM Item (see "Item Explorer") |
+| `item_explorer/` | The Desk page "Item Explorer" (a Vue grid in `public/js/item_explorer/`) and the whitelisted calls `get_page`, `get_columns`, `get_children`, `get_files`, `search_boms` and `previous_bom`: every Item, or the parts of a BOM or an Item Group, paged on the server, with a tree, stock, Reserved, Backorder, Available and On Order, a hint at an alternative in stock for a short part, a compare of two BOMs, a site limit on the rows of a call and money columns a company adds (Item Explorer Settings), and a filter box under the heading of Item, Item Name and the text fields of BOM Item (see "Item Explorer") |
 | `purchasing/` | On a site with ERPNext, on every install and migrate: the order cycle fields on Supplier Group, with the rule for its next order date, and the "Purchasing" section of Buying Settings, with its defaults; the "Draft Purchase Orders Ready" Notification, made once (see "Purchasing settings"); a Contact mark for who gets the PO email, a Purchase Order's "Send to supplier" button that mails an Excel with no prices, and the "Sent" state of a draft PO (see "Purchasing"); an "Apply" button on a supplier's PI (a Supplier Quotation) that writes its accepted prices, quantities and links to the draft PO and confirms it (see "Apply a supplier's PI") |
 | `ordering/` | A daily job, and the "Make drafts now" button on Supplier Group, that make each group's draft Purchase Orders for the parts that are due, through ERPNext's own Material Request code (see "Ordering") |
 | `retiring/` | A retiring part is an Item with Allow Purchase off: the ordering and usage jobs leave it alone, turning Allow Purchase off warns about open Purchase Orders (Item `validate`), and a Sales Order cannot take more of it than the free stock (Sales Order `validate`, and `before_update_after_submit` for Update Items) (see "Retiring a part") |
@@ -692,11 +692,14 @@ does not use Frappe UI.
 
 - **Picking parts.** The first column of the grid is a tick box. A part is picked once, whichever row of it was ticked,
   and every row of that part shows the tick; the picks are kept by item code, outside the rows, so they stay across
-  scrolling, paging, a sort, a filter change and Refresh. The **Picked** tray (a Vue component beside the grid) lists the
-  picks, each with the quantity to type, the stock UOM, where it came from (`from <BOM>`, or `alternative for <part>`)
-  and a button to take it out; it opens with a new pick, and Hide leaves a **Picked (n)** button above the grid. A part
-  is first picked with its BOM quantity in the part's stock UOM; an alternative takes the quantity of the line it stands
-  for; a part with no BOM line starts at 1. The page's **Make** menu (Sales Order, Material Request, Purchase Order)
+  scrolling, paging, a sort, a filter change and Refresh. The **Picked** tray (`explorer_grid/PickedTray.vue`) sits under
+  the grid, as wide as it, so the grid keeps its whole width: a bar with the count ("5 picked"), the stock warnings,
+  **Clear**, **Show picks** and **Make**, and over the bar, when **Show picks** (or a warning) opens it, a sheet that lists
+  each pick in full: Item, Item Name, the quantity to type, the stock UOM, Available, and a button to take it out. A pick
+  that stands for another part has an **Alt** mark (hover: `alternative for <part>`). The user drags the sheet's top edge
+  to make it taller or shorter; the grid gets shorter or taller by as much. A part is first picked with its BOM quantity
+  in the part's stock UOM; an alternative takes the quantity of the line it stands for; a part with no BOM line starts
+  at 1. The bar's **Make** menu (Sales Order, Material Request, Purchase Order; on the page only)
   opens a new order with the picks, through `public/js/item_explorer/add_to_table.js`: each part goes in through
   ERPNext's own `item_code` trigger (the price, warehouse and the rest fill in as when a person types the part), then
   its row's UOM is set to the stock UOM and the quantity written, so the Item's Sales UOM or Purchase UOM does not turn
@@ -742,6 +745,28 @@ does not use Frappe UI.
   `for await`, which Frappe's default es2017 target can not compile, so hub_erp is built with `ESBUILD_TARGET=es2020`
   (every browser Frappe v16 supports runs it). Frappe installs an app's npm packages only when the app has a build script,
   so the image installs them itself (see "Install it in the ERPNext image").
+
+**Alternative in stock.** When a part is short, the grid and the Picked tray point to an alternative that has stock, so
+the order need not go on backorder. Hub Core decides nothing for the user: it never swaps a part by itself. A part's
+alternatives are ERPNext's Item Alternative, as the grid's Alt rows show them (from the part to its alternative, and back
+only when Two-way is ticked); a disabled Item is never offered, also with Show disabled. Stock is Available (Stock -
+Reserved), in the warehouse of the stock columns. Each row (`Row.alternatives_in_stock`) carries the part's alternatives
+with Available above 0, the most first, as `{item_code, item_name, stock_uom, available}`; they are read with the page's
+other stock, in the same query. The rules are in `public/js/item_explorer/stock_hint.js`. There is no setting: a site
+with no Item Alternative never sees a hint.
+
+- *In the grid:* a part whose Available is below its line's quantity (1 for a part listed with no BOM line), with an
+  alternative in stock, has a yellow **Out of stock: use alt** mark in the Item column (**Only 3 available: use alt** when
+  it has some). A click opens the row and highlights the alternative row with the most stock. A part with enough shows
+  nothing, and an alternative's own row has no mark.
+- *In the tray:* under a pick its Available cannot fill, one line. When an alternative has the whole quantity: "Out of
+  stock: alt BOLT-SS has 12 available." and **Swap to BOLT-SS**, which puts the alternative in the pick's place with
+  the same quantity and an **Alt** mark; **Undo** puts the part back until the picks change again. When the alternative
+  with the most has only part of it: "Out of stock: alt BOLT-SS has only 12 of 20." and **Backorder: 20**, with no
+  Swap. When no alternative has any: "Out of stock. No alternative in stock." and **Backorder: 1**. An alternative that is
+  picked already is not offered. A part picked from the drawing has no stock on it, so it has no hint.
+- *In the bar:* a yellow "1 out of stock: use alt" counts the picks an alternative can help, and a red "1 backorder" the
+  ones none can; a click opens the sheet.
 
 **Filters** (the filter bar):
 
@@ -800,7 +825,7 @@ Brand, then:
 | --- | --- | --- |
 | Stock | What is on the shelf | Bin `actual_qty` |
 | Reserved | Customer Sales Orders not yet delivered | Bin `reserved_qty`: submitted orders, not on hold or closed, undelivered quantity |
-| Back Order | Customer orders that stock on hand cannot fill now | `max(0, Reserved - Stock)` |
+| Backorder | Customer orders that stock on hand cannot fill now | `max(0, Reserved - Stock)` |
 | Available | Stock not promised to a customer; negative when short | `Stock - Reserved` |
 | On Order | Ordered from suppliers, not yet received | Bin `ordered_qty`: submitted Purchase Orders; drafts and Material Requests are not counted |
 
@@ -910,7 +935,7 @@ rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total
 `get_columns()` answers the grid's columns (`filterable` marks the ones with a box under the heading; `currency` is a money column's currency), with the Change column of a compare first; the grid shows Change only in a
 compare.
 
-Stock (Stock, Reserved, Back Order, Available, On Order), Attachments, the money columns and the default BOM are worked out for
+Stock (Stock, Reserved, Backorder, Available, On Order, and each part's alternatives in stock), Attachments, the money columns and the default BOM are worked out for
 the rows of the page only, with one query of each kind. That is why **the server sorts only by a column of the Item
 itself**: Item (`item_code`), Item Name (`item_name`), Item Group (`item_group`), Brand (`brand`) and UOM
 (`stock_uom`). Sorting by a stock column or a count would mean working it out for every Item first, which is what
@@ -2596,7 +2621,7 @@ fills the filters: `/app/contractor-explorer?postal_code=78704&item_code=<model>
 **Book visit** button (`public/js/task.js`). It saves the visit if needed, then opens the Contractor Explorer in a dialog, with
 the postal code of the visit's Service Address, its territory and its model as the filters, and the visit itself, whose Required
 Skills the ranking reads (`api.picker_filters`). Each row has
-a round button; the pick shows in the Picked tray with its pricing and estimate. **Book visit** writes the contractor on the
+a round button; the pick shows in the Picked tray's sheet with its pricing and estimate. **Book visit** writes the contractor on the
 visit and, when the contractor has an email (ERPNext's Supplier Email Id, from its primary contact) and Support Settings names a template, emails it the visit; the
 email is kept on the visit's timeline. A site with no outgoing Email Account still books the visit, and an orange note says the job was not emailed. **No contractor can take it** asks why and writes the reason instead, clearing the
 contractor (`api.book_visit`).

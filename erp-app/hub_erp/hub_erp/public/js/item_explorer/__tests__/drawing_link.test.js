@@ -151,7 +151,15 @@ describe("the link between the drawing and the grid", () => {
 		lineAction.run(nut);
 		lineAction.run(nut);
 		expect([...store.picks.values()]).toEqual([
-			{ item_code: "NUT", item_name: "NUT name", qty: 24, stock_uom: "Nos", source: { bom: "BOM-GT85-001", alternative_of: "" } },
+			{
+				item_code: "NUT",
+				item_name: "NUT name",
+				qty: 24,
+				stock_uom: "Nos",
+				source: { bom: "BOM-GT85-001", alternative_of: "" },
+				available: null,
+				alternatives: [],
+			},
 		]);
 		expect(lineAction.isDone(nut)).toBe(true);
 	});

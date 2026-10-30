@@ -9,6 +9,7 @@ import ItemExplorer from "./item_explorer/ItemExplorer.vue";
 import { toColumns } from "./item_explorer/columns.js";
 import { add_to_table, make_order } from "./item_explorer/add_to_table.js";
 import { pageSizeFor } from "./explorer_grid/paging.js";
+import { SHEET_START_PX } from "./explorer_grid/picks.js";
 import { debounce } from "./explorer_grid/column_filters.js";
 import { invalidPicks } from "./item_explorer/picks.js";
 import { VIEW_DRAWING, VIEW_LIST, linesOf, quotable, quoteOf, startView, totalsText } from "./item_explorer/picker.js";
@@ -26,10 +27,16 @@ const PICKER_API = "hub_erp.service.send_items";
 const SETTINGS = "item-explorer";
 // The delay between the last change of the picks and the call that prices them.
 const QUOTE_DELAY_MS = 300;
+// What the Make menu of the Picked tray's bar opens, on the page.
+const MAKE_DOCTYPES = ["Sales Order", "Material Request", "Purchase Order"];
 
 // `host` is an element the page made for the grid: Vue empties what it mounts on, and Desk's filter row is in the
-// page's own main element. `options`: `columns` (the server's), `filters`, `pageSize`.
+// page's own main element. `options`: `columns` (the server's), `filters`, `pageSize`, and `make` (the page: the tray's bar
+// has the Make menu).
 function mount(host, options) {
+	// The picked parts, in the order they were picked: `{item_code, item_name, qty, stock_uom, source, available,
+	// alternatives}`.
+	const picked = () => [...store.picks.values()].map((pick) => ({ ...pick }));
 	// The page's filter controls write `store.filters`; the grid reads it.
 	const store = reactive({
 		filters: options.filters || {},
@@ -38,9 +45,13 @@ function mount(host, options) {
 		columnFilters: {},
 		maxPageLength: 0,
 		refreshes: 0,
-		// The parts the user ticked, by item code (see picks.js), and whether the user hid the Picked tray.
+		// The parts the user ticked, by item code (see picks.js), and whether the Picked tray's sheet is open, and how tall.
 		picks: new Map(),
-		trayHidden: false,
+		sheetOpen: false,
+		sheetHeight: SHEET_START_PX,
+		// The Make menu of the tray's bar: what it opens, and what a choice calls (the doctype).
+		makeTargets: options.make ? MAKE_DOCTYPES : [],
+		onMake: (doctype) => make_order(doctype, picked()),
 		// The Drawing pane (drawing_link.js): the rows it asks the grid to highlight, whether the grid found one, and what the
 		// grid calls with the rows the user ticked.
 		focus: null,
@@ -60,8 +71,7 @@ function mount(host, options) {
 	app.mount(host);
 	return {
 		store,
-		// The picked parts, in the order they were picked: `{item_code, item_name, qty, stock_uom, source}`.
-		picked: () => [...store.picks.values()].map((pick) => ({ ...pick })),
+		picked,
 		// Calls `callback` when what `getter(store)` returns changes. Returns the function that stops it.
 		watch: (getter, callback) => watch(() => getter(store), callback),
 		// Forget what is cached and read the first page again (the stock changed).

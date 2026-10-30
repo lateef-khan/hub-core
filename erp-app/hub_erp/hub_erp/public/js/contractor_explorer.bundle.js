@@ -8,6 +8,7 @@ import "./explorer_grid/grid.css";
 import ContractorExplorer from "./contractor_explorer/ContractorExplorer.vue";
 import { toColumns } from "./contractor_explorer/grid_keys.js";
 import { pageSizeFor } from "./explorer_grid/paging.js";
+import { SHEET_START_PX } from "./explorer_grid/picks.js";
 
 const API = "hub_erp.service.contractors.api";
 // Rows are kept for this long after the grid stops showing them, so going back to filters seen before costs no call.
@@ -78,9 +79,10 @@ function mount(host, options) {
 		pageSize: pageSizeFor(options.pageSize),
 		columnFilters: {},
 		maxPageLength: 0,
-		// The contractor picked, by supplier (explorer_grid/picks.js), and whether the user hid the Picked tray.
+		// The contractor picked, by supplier (explorer_grid/picks.js), and whether the Picked tray's sheet is open, and how tall.
 		picks: new Map(),
-		trayHidden: false,
+		sheetOpen: false,
+		sheetHeight: SHEET_START_PX,
 	});
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { gcTime: KEEP_MS, refetchOnWindowFocus: false, retry: false } },

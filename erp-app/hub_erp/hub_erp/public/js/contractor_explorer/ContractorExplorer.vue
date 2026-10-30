@@ -1,12 +1,9 @@
 <template>
-	<div class="pe ce">
+	<div class="pe ce" :style="{ '--pe-tray-space': (pickable ? traySpace(store) : 0) + 'px' }">
 		<div class="pe-main">
-			<div v-if="statusText || busy || trayHidden" class="pe-status text-muted">
+			<div v-if="statusText || busy" class="pe-status text-muted">
 				<span>{{ statusText }}</span>
 				<span v-if="busy" class="pe-busy">{{ __("Loading...") }}</span>
-				<button v-if="trayHidden" class="btn btn-default btn-xs pe-tray-show" @click="store.trayHidden = false">
-					{{ __("Picked ({0})", [store.picks.size]) }}
-				</button>
 			</div>
 			<div ref="scroller" class="pe-scroll">
 				<div class="pe-table" role="grid" :style="{ width: totalWidth + 'px' }">
@@ -113,7 +110,7 @@
 				<div v-if="emptyText" class="pe-empty text-muted">{{ emptyText }}</div>
 			</div>
 		</div>
-		<PickedTray v-if="pickable && store.picks.size && !store.trayHidden" :store="store" :label="__('Picked contractor')">
+		<PickedTray v-if="pickable && store.picks.size" :store="store" :label="__('Picked contractor')">
 			<template #default="{ pick }">
 				<div class="ce-pick">
 					<b>{{ pick.supplier_name }}</b>
@@ -144,7 +141,7 @@ import {
 import PickedTray from "../explorer_grid/PickedTray.vue";
 import { FILTER_DELAY_MS, cleanTexts, debounce } from "../explorer_grid/column_filters.js";
 import { needsNextPage, nextPageParam, showsBusyLine } from "../explorer_grid/paging.js";
-import { applySelection, selectionOf } from "../explorer_grid/picks.js";
+import { applySelection, selectionOf, traySpace } from "../explorer_grid/picks.js";
 import { MIN_COLUMN_WIDTH } from "../explorer_grid/columns.js";
 import { pageKey } from "./grid_keys.js";
 
@@ -231,13 +228,6 @@ const query = useInfiniteQuery({
 const pages = computed(() => query.data.value?.pages || []);
 const entries = computed(() => pages.value.flatMap((page) => page.rows).map((row) => ({ key: row.key, row, parent: null })));
 const selection = computed(() => selectionOf(props.store.picks, entries.value, CONTRACTOR.keyOf));
-const trayHidden = computed(() => props.pickable && props.store.picks.size > 0 && props.store.trayHidden);
-watch(
-	() => props.store.picks.size,
-	(size, before) => {
-		if (size > before) props.store.trayHidden = false;
-	}
-);
 
 const table = useTable({
 	features,
@@ -375,11 +365,7 @@ defineExpose({ query });
 }
 /* In a dialog the grid is as tall as the dialog allows, not the page. */
 .ce-dialog .pe-scroll {
-	height: min(60vh, 560px);
-}
-.ce-dialog .pe-tray {
-	max-height: min(60vh, 560px);
+	height: max(200px, calc(min(60vh, 560px) - var(--pe-tray-space, 0px)));
 	min-height: 0;
-	width: 280px;
 }
 </style>

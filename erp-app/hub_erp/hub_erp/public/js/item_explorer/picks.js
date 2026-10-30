@@ -22,12 +22,45 @@ export function makePick(row, parent) {
 		item_name: row.item_name || "",
 		qty: firstQty(row, parent),
 		stock_uom: row.stock_uom || "",
-		// Shown in the tray. Not written into the order: ERPNext's item tables have no place for it.
+		// Not written into the order: ERPNext's item tables have no place for it. The tray marks a pick that stands for
+		// another part.
 		source: {
 			bom: row.line_bom || "",
 			alternative_of: row.kind === "alternative" && parent ? parent.item_code : "",
 		},
+		// The stock the tray's hint reads (stock_hint.js), as the row had it. A part picked from a drawing has none.
+		available: typeof row.available === "number" ? row.available : null,
+		alternatives: row.alternatives_in_stock || [],
 	};
+}
+
+// Puts `alternative` (an entry of the row's `alternatives_in_stock`) in the place of the pick of `itemCode`, with its
+// quantity. Returns what `undoSwap` needs.
+export function swapPick(picks, itemCode, alternative) {
+	const from = picks.get(itemCode);
+	const to = {
+		item_code: alternative.item_code,
+		item_name: alternative.item_name || "",
+		qty: from.qty,
+		stock_uom: alternative.stock_uom || "",
+		source: { bom: from.source.bom, alternative_of: from.item_code },
+		available: alternative.available,
+		alternatives: [],
+	};
+	replaceEntry(picks, itemCode, to);
+	return { from, to: to.item_code };
+}
+
+// Puts the part back that `swap` (what `swapPick` returned) took out, in its place.
+export function undoSwap(picks, swap) {
+	if (picks.has(swap.to)) replaceEntry(picks, swap.to, swap.from);
+}
+
+// The Map keeps the order the parts were picked in, so the new pick takes the old one's place.
+function replaceEntry(picks, key, pick) {
+	const entries = [...picks.entries()].map(([one, value]) => (one === key ? [pick.item_code, pick] : [one, value]));
+	picks.clear();
+	for (const [one, value] of entries) picks.set(one, value);
 }
 
 // Adds the part of `entry` ({row, parent}) when it is not picked yet. Returns whether it was added.
@@ -62,10 +95,3 @@ export function applySelection(picks, entries, before, after) {
 
 // Fills {0}, {1}... as Desk's `__` does.
 export const fill = (text, args = []) => text.replace(/\{(\d+)\}/g, (_, index) => args[index]);
-
-// The tray's second line: where the part came from. `translate` is Desk's `__`.
-export function sourceText(source, translate = fill) {
-	if (!source) return "";
-	if (source.alternative_of) return translate("alternative for {0}", [source.alternative_of]);
-	return source.bom ? translate("from {0}", [source.bom]) : "";
-}
