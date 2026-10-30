@@ -1,6 +1,7 @@
 // License: MIT
 // The ship queue's two bulk actions in the Sales Order list (hooks.py `doctype_list_js`), on the ticked orders:
-// "Print pick sheets" for orders in Ready and "Reserve stock" for orders in Back ordered (shipping/actions.py).
+// "Print pick sheets" for orders in Ready and "Reserve stock" for orders in Back ordered, and with "Allow part
+// shipments" also for partly reserved orders in Ready (shipping/actions.py).
 // Frappe loads this after ERPNext's own list script, so ERPNext's onload and its actions run first and stay.
 (() => {
 	const settings = (frappe.listview_settings["Sales Order"] ||= {});
@@ -87,7 +88,7 @@
 						message.reserved.length,
 						ready,
 					]),
-					...not_done(message, __("not in Back ordered")),
+					...not_done(message, __("nothing to reserve in this stage")),
 				];
 				frappe.msgprint({ title: __("Reserve stock"), message: lines.join("<br>") });
 			});

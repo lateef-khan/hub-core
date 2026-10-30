@@ -20,10 +20,6 @@ def stock_needed(lines: Iterable[ReserveLine]) -> dict[tuple[str, str], float] |
 	return needed
 
 
-def can_fill(
-	needed: Mapping[tuple[str, str], float] | None, available: Mapping[tuple[str, str], float]
-) -> bool:
+def can_fill(needed: Mapping[tuple[str, str], float], available: Mapping[tuple[str, str], float]) -> bool:
 	"""True when the free stock covers everything the order needs."""
-	if needed is None:
-		return False
 	return all(available.get(key, 0) >= qty - TOLERANCE for key, qty in needed.items())

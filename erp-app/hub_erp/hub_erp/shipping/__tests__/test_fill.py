@@ -23,8 +23,7 @@ def test_an_order_is_filled_only_when_every_part_has_enough_free_stock():
 
 
 def test_a_line_erpnext_will_not_reserve_means_the_order_cannot_be_filled():
-	needed = stock_needed([line(5), line(1, reservable=False)])
-	assert not can_fill(needed, {("BOLT", "Bin A"): 100})
+	assert stock_needed([line(5), line(1, reservable=False)]) is None
 
 
 def test_a_line_already_reserved_needs_nothing_more():

@@ -164,16 +164,21 @@ ERPNext 16 refuses a Pick List for an order that has reserved stock (`create_pic
 **Reserve stock** (after a restock). Stock that arrives on a Purchase Receipt not made for a Sales Order reserves
 nothing by itself. In "Ship queue: Back ordered", tick the orders, then Actions > Reserve stock. It runs ERPNext's own
 Sales Order reserve on each order still in Back ordered, one at a time in queue order, so the first orders get the
-stock first. The orders that are now fully reserved move to Ready. It needs the rights of ERPNext's Stock Reservation >
-Reserve (write on Sales Order, create on Stock Reservation Entry).
+stock first. The orders that are now fully reserved move to Ready. With "Allow part shipments", a partly reserved
+order is already in Ready: tick it there too, and Reserve stock tops up its missing lines in the same queue order.
+It needs the rights of ERPNext's Stock Reservation > Reserve (write on each Sales Order, create on Stock Reservation
+Entry); an order you may not change is skipped with "no permission for this order". An order with a line ERPNext
+will not reserve (its Reserve Stock box off, or a group warehouse) stays Back ordered, and with "Fill whole orders
+first" Reserve stock skips it with "a line cannot be reserved". Both actions lock each order while they work on it,
+so two people running them at once cannot pick or reserve one order twice.
 
 **Two choices in Stock Settings**, right after "Auto Reserve Stock" (`shipping/settings.py`):
 
 - **Ship Queue: Partly Reserved Orders**: "Ship whole orders only" (the default) or "Allow part shipments". With part
   shipments, a partly reserved order is Ready too, and its pick sheet carries only what is reserved. Changing it
   works out the stage of every open order again, in the background.
-- **Ship Queue: Reserve Stock After a Restock**: "Fill whole orders first" (the default) skips an order the free stock
-  cannot fully cover, so stock is not spread over orders that still cannot ship. "Spread in queue order" lets each
+- **Ship Queue: Reserve Stock After a Restock**: "Fill whole orders first" (the default) skips an order whose missing
+  lines the free stock cannot fully cover, so stock is not spread over orders that still cannot ship. "Spread in queue order" lets each
   order in turn take what it can (ERPNext's own "Allow Partial Reservation" still applies).
 
 ERPNext reserves stock only in the warehouse of the order's line, never in a group warehouse. Keep each part's stock
