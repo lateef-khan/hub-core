@@ -28,7 +28,7 @@ Chatwoot, and the build copies these files in. The layout is fixed:
 
 A later release may add files. The three above keep their paths, so a Dockerfile that copies them by
 name keeps working. `desk-image/Dockerfile` builds it; the release workflow pushes it and CI builds
-it on every pull request.
+it on every pull request that changes `desk-image/`.
 
 ## Pulling it
 
