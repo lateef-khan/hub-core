@@ -13,6 +13,7 @@ declaration, so a second run changes nothing. No ERPNext field is changed, hidde
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from hub_erp.purchasing.custom_fields import after
+from hub_erp.shipping.orders import SALES_ORDER
 from hub_erp.shipping.settings import (
 	ALLOW_PART_SHIPMENTS,
 	FILL_WHOLE_ORDERS,
@@ -22,7 +23,6 @@ from hub_erp.shipping.settings import (
 	STOCK_SETTINGS,
 	WHOLE_ORDERS_ONLY,
 )
-from hub_erp.shipping.orders import SALES_ORDER
 from hub_erp.shipping.stage import STAGES
 
 
