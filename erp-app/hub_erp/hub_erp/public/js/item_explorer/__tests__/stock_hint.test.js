@@ -5,7 +5,7 @@ import { hintCounts, pickHint, pickHintText, rowHint, rowHintText } from "../sto
 const z1 = { item_code: "BOLT-SS", item_name: "BOLT-SS name", stock_uom: "Nos", available: 12 };
 const z9 = { item_code: "BOLT-ZN", item_name: "BOLT-ZN name", stock_uom: "Nos", available: 2 };
 const row = (extra) => ({ kind: "line", item_code: "BOLT", stock_qty: 1, available: 0, alternatives_in_stock: [z1], ...extra });
-const pick = (extra) => ({ item_code: "BOLT", qty: 1, available: 0, alternatives: [z1], ...extra });
+const pick = (extra) => ({ item_code: "BOLT", qty: 1, stock_uom: "Nos", available: 0, alternatives: [z1], ...extra });
 
 describe("rowHint", () => {
 	it("points to an alternative with free stock when the part has too little for its line", () => {
@@ -48,6 +48,16 @@ describe("pickHint", () => {
 		});
 	});
 
+	it("offers no swap and no quantity check when the alternative is stocked in another UOM", () => {
+		const box = { item_code: "BOLT-BX", item_name: "BOLT-BX name", stock_uom: "Box", available: 20 };
+		expect(pickHint(pick({ qty: 4, alternatives: [box] }), new Map())).toEqual({
+			kind: "uom",
+			alternative: box,
+			available: 0,
+			backorder: 4,
+		});
+	});
+
 	it("says what goes on backorder when no alternative has stock", () => {
 		expect(pickHint(pick({ qty: 5, available: 2, alternatives: [] }), new Map())).toEqual({
 			kind: "short",
@@ -78,6 +88,11 @@ describe("pickHintText", () => {
 		expect(pickHintText({ kind: "partial", alternative: z1, available: 0, backorder: 20 }, 20)).toEqual({
 			text: "Out of stock: alt BOLT-SS has only 12 of 20.",
 			backorder: "Backorder: 20",
+		});
+		const box = { item_code: "BOLT-BX", stock_uom: "Box", available: 20 };
+		expect(pickHintText({ kind: "uom", alternative: box, available: 0, backorder: 4 }, 4)).toEqual({
+			text: "Out of stock: alt BOLT-BX has 20 Box available.",
+			backorder: "Backorder: 4",
 		});
 		expect(pickHintText({ kind: "short", alternative: null, available: 0, backorder: 1 }, 1)).toEqual({
 			text: "Out of stock. No alternative in stock.",

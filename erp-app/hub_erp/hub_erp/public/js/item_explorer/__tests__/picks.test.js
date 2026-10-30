@@ -129,7 +129,7 @@ describe("the tick of a row", () => {
 });
 
 describe("swapPick", () => {
-	const alternative = { item_code: "BOLT-ZN", item_name: "BOLT-ZN name", stock_uom: "Box", available: 20 };
+	const alternative = { item_code: "BOLT-ZN", item_name: "BOLT-ZN name", stock_uom: "Nos", available: 20 };
 	const picked = () => {
 		const picks = new Map();
 		addPick(picks, entry(line("NUT", 2)));
@@ -147,7 +147,7 @@ describe("swapPick", () => {
 			item_code: "BOLT-ZN",
 			item_name: "BOLT-ZN name",
 			qty: 6,
-			stock_uom: "Box",
+			stock_uom: "Nos",
 			source: { bom: "BOM-M-001", alternative_of: "BOLT" },
 			available: 20,
 			alternatives: [],

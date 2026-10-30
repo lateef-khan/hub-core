@@ -17,15 +17,22 @@ export function rowHintText(hint, translate = fill) {
 }
 
 // The hint under a pick that its part's stock cannot fill, or null. `kind`: `swap` (an alternative has the whole
-// quantity), `partial` (the one with the most has some of it) or `short` (none has any). An alternative that is picked
-// already is not offered.
+// quantity), `partial` (the one with the most has some of it), `uom` (it is stocked in another UOM, and Item Alternative
+// has no conversion, so its stock cannot be held against the quantity) or `short` (none has any). An alternative that is
+// picked already is not offered.
 export function pickHint(pick, picks) {
 	if (pick.available === null || pick.available === undefined || !(pick.qty > 0) || pick.available >= pick.qty) {
 		return null;
 	}
 	const available = Math.max(pick.available, 0);
 	const best = (pick.alternatives || []).find((alternative) => !picks.has(alternative.item_code)) || null;
-	const kind = !best ? "short" : best.available >= pick.qty ? "swap" : "partial";
+	const kind = !best
+		? "short"
+		: best.stock_uom !== pick.stock_uom
+			? "uom"
+			: best.available >= pick.qty
+				? "swap"
+				: "partial";
 	return { kind, alternative: best, available, backorder: pick.qty - available };
 }
 
@@ -39,6 +46,10 @@ export function pickHintText(hint, qty, translate = fill) {
 		};
 	}
 	const backorder = translate("Backorder: {0}", [hint.backorder]);
+	if (hint.kind === "uom") {
+		const { item_code, available, stock_uom } = hint.alternative;
+		return { text: translate("{0}: alt {1} has {2} {3} available.", [stock, item_code, available, stock_uom]), backorder };
+	}
 	if (hint.kind === "partial") {
 		const text = translate("{0}: alt {1} has only {2} of {3}.", [stock, hint.alternative.item_code, hint.alternative.available, qty]);
 		return { text, backorder };

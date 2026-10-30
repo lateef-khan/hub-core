@@ -763,7 +763,8 @@ with no Item Alternative never sees a hint.
   stock: alt BOLT-SS has 12 available." and **Swap to BOLT-SS**, which puts the alternative in the pick's place with
   the same quantity and an **Alt** mark; **Undo** puts the part back until the picks change again. When the alternative
   with the most has only part of it: "Out of stock: alt BOLT-SS has only 12 of 20." and **Backorder: 20**, with no
-  Swap. When no alternative has any: "Out of stock. No alternative in stock." and **Backorder: 1**. An alternative that is
+  Swap. When the alternative is stocked in another UOM (Item Alternative has no conversion): "Out of stock: alt BOLT-BX
+  has 20 Box available." and **Backorder: 4**, with no Swap. When no alternative has any: "Out of stock. No alternative in stock." and **Backorder: 1**. An alternative that is
   picked already is not offered. A part picked from the drawing has no stock on it, so it has no hint.
 - *In the bar:* a yellow "1 out of stock: use alt" counts the picks an alternative can help, and a red "1 backorder" the
   ones none can; a click opens the sheet.
