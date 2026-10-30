@@ -5,9 +5,15 @@
 // here swaps a part: the user does. No Vue here, so the rules can be tested without a browser.
 import { fill, firstQty } from "./picks.js";
 
+// The alternative to point to, or null: the one with the most in `stockUom` first, as Item Alternative has no
+// conversion between UOMs; else the one with the most in another UOM.
+function bestAlternative(alternatives, stockUom) {
+	return alternatives.find((alternative) => alternative.stock_uom === stockUom) || alternatives[0] || null;
+}
+
 // The hint of a grid row, or null: the part has less than its line needs (1 with no line) and an alternative has stock.
 export function rowHint(row) {
-	const best = (row.alternatives_in_stock || [])[0];
+	const best = bestAlternative(row.alternatives_in_stock || [], row.stock_uom);
 	if (row.kind === "alternative" || !best || !(row.available < firstQty(row))) return null;
 	return { alternative: best, available: Math.max(row.available, 0) };
 }
@@ -19,14 +25,14 @@ export function rowHintText(hint, translate = fill) {
 // The hint under a pick that its part's stock cannot fill, or null. `kind`: `swap` (an alternative has the whole
 // quantity), `partial` (the one with the most has some of it), `uom` (only alternatives stocked in another UOM have
 // stock, and Item Alternative has no conversion, so their stock cannot be held against the quantity) or `short` (none
-// has any). An alternative in the pick's UOM comes first. An alternative that is picked already is not offered.
+// has any). An alternative that is picked already is not offered.
 export function pickHint(pick, picks) {
 	if (pick.available === null || pick.available === undefined || !(pick.qty > 0) || pick.available >= pick.qty) {
 		return null;
 	}
 	const available = Math.max(pick.available, 0);
 	const open = (pick.alternatives || []).filter((alternative) => !picks.has(alternative.item_code));
-	const best = open.find((alternative) => alternative.stock_uom === pick.stock_uom) || open[0] || null;
+	const best = bestAlternative(open, pick.stock_uom);
 	const kind = !best
 		? "short"
 		: best.stock_uom !== pick.stock_uom

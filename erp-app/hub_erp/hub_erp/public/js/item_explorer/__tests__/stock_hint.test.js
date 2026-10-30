@@ -19,6 +19,15 @@ describe("rowHint", () => {
 		expect(rowHint(row({ kind: "alternative", alternatives_in_stock: [] }))).toBe(null);
 	});
 
+	it("points to an alternative in the row's UOM before one with more stock in another UOM", () => {
+		const box = { item_code: "BOLT-BX", item_name: "BOLT-BX name", stock_uom: "Box", available: 20 };
+		const nos = { item_code: "BOLT-ZN", item_name: "BOLT-ZN name", stock_uom: "Nos", available: 10 };
+		expect(rowHint(row({ stock_qty: 4, stock_uom: "Nos", alternatives_in_stock: [box, nos] }))).toEqual({
+			alternative: nos,
+			available: 0,
+		});
+	});
+
 	it("needs 1 of a part listed with no BOM line", () => {
 		expect(rowHint({ kind: "item", item_code: "BOLT", available: 0, alternatives_in_stock: [z1] })).toEqual({
 			alternative: z1,

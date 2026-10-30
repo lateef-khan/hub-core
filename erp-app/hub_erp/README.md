@@ -757,8 +757,8 @@ with no Item Alternative never sees a hint.
 
 - *In the grid:* a part whose Available is below its line's quantity (1 for a part listed with no BOM line), with an
   alternative in stock, has a yellow **Out of stock: use alt** mark in the Item column (**Only 3 available: use alt** when
-  it has some). A click opens the row and highlights the alternative row with the most stock. A part with enough shows
-  nothing, and an alternative's own row has no mark.
+  it has some). A click opens the row and highlights the alternative row with the most stock, one in the part's UOM
+  first. A part with enough shows nothing, and an alternative's own row has no mark.
 - *In the tray:* under a pick its Available cannot fill, one line. When an alternative has the whole quantity: "Out of
   stock: alt BOLT-SS has 12 available." and **Swap to BOLT-SS**, which puts the alternative in the pick's place with
   the same quantity and an **Alt** mark; **Undo** puts the part back until the picks change again. When the alternative
