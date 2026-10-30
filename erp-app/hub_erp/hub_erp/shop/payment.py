@@ -1,5 +1,5 @@
 # License: MIT
-"""Paying for a shop order on Frappe 16, where Webshop's two payment steps fail for a customer.
+"""Paying for a shop order on Frappe 16, where three of Webshop's payment steps fail for a customer.
 
 A shop customer has the Customer role. Customers see their orders through the portal rule
 (`has_website_permission`), not through Desk rights, and Desk rights are not safe to give them: they would
