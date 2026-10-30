@@ -346,7 +346,7 @@ a custom page. Nothing in it names a company, a logo or a colour of one.
 
 ### Paying on Frappe 16 (`shop/payment.py`)
 
-Two of Webshop's steps fail for a customer on Frappe 16. Both are carried here as overrides. They are not
+Three of Webshop's steps fail for a customer on Frappe 16. All three are carried here as overrides. They are not
 sent upstream: the captain decided the shop's payment code stays in Hub Core.
 
 1. **The Pay button gives 403.** Webshop's order page links to ERPNext's `make_payment_request`
@@ -371,8 +371,18 @@ sent upstream: the captain decided the shop's payment code stays in Hub Core.
    so the card is charged, the customer sees "payment success", and the request stays "Requested" with no
    Payment Entry (frappe/payments issue 204). `hub_erp.shop.payment.PaymentRequest` extends Webshop's class
    (`override_doctype_class`) and runs `set_as_paid` with raised rights.
+3. **A payment made while not signed in stays unpaid.** Webshop's `on_payment_authorized` returns at once for a Guest
+   session (`webshop/webshop/doctype/override_doctype/payment_request.py:18-19`), and ERPNext 16's own Payment Request
+   has no `on_payment_authorized`. So a customer who opens a Payment Request's email and pays without signing in is
+   charged, sees the gateway's "Payment Success" page, and the request stays "Requested". `PaymentRequest` marks such
+   a payment paid itself, with raised rights, for any Payment Request against a Sales Order: a guest's shop order
+   (then it goes back to the order's signed link) and an order staff asked payment for with Create > Payment Request
+   (then the gateway's success page stays, and its Continue goes to the home page). Only a gateway's callback calls
+   `on_payment_authorized` (PayPal's `confirm_payment`, Stripe's and Braintree's `finalize_request`, Razorpay's), after
+   the gateway confirmed the payment, with the status "Completed" (or "Authorized"); it is not a whitelisted method,
+   so a request cannot call it. A Phone request (M-Pesa) is left to Webshop: its callback is not signed.
 
-Both raise rights the way Webshop's `place_order` does: `system_permissions()`
+All three raise rights the way Webshop's `place_order` does: `system_permissions()`
 (`webshop/webshop/shopping_cart/cart.py:25-48`, used at `:125`).
 
 Frappe lets the app that comes last in the installed apps win a hook that two apps set, so Webshop's own
@@ -2739,6 +2749,32 @@ the default account.
 *Warranty cost (covered parts)*: the quantity of each covered `Add` part times its stock cost (the valuation rate of the warehouse that has most of it, else the
 Item's valuation rate or last purchase rate); *Customer pays*: the uncovered `Add` parts at the price the Sales Order would give, plus the
 billable time of the claim's submitted Timesheets (parts and labor are shown apart). It counts all the claim's parts and time, billed or not.
+
+**Taking payment before shipping.** A claim's order has free lines and paid lines, and its Grand Total counts only the paid
+ones. When the customer must pay first, staff use ERPNext's own Payment Request; Hub Core adds no button for it:
+
+1. On the submitted Sales Order, **Create > Payment Request**. ERPNext opens the request for what is still due (the Rounded
+   Total, else the Grand Total, less the advance paid), to the order's contact email, through the Company's default Payment
+   Gateway Account. Check it: the draft is the preview.
+2. **Submit** it. ERPNext emails the pay link.
+3. The customer pays on the gateway's page, signed in or not (see "Paying on Frappe 16" under "Shop"). The request becomes
+   Paid, ERPNext makes a Payment Entry against the order (an advance), and the order's **Advance Payment Status** becomes
+   **Fully Paid**.
+4. Ship it ("Ship items"). A customer with Payment Terms ships first and pays the invoice.
+
+Advance Payment Status counts Payment Requests only: a Payment Entry made by hand against the order (a card taken by phone)
+counts as an advance, and leaves the status as it was. To send the email again, use **Resend Payment Email** on the request.
+
+**Set up the gateway** (once, in ERPNext; Hub Core holds no gateway keys). For PayPal:
+
+1. **Outgoing email**: an Email Account with "Enable Outgoing" and "Default Outgoing" on. The pay link goes out by email.
+2. **PayPal Settings**: API Username, API Password and Signature ("Use Sandbox" to try it first). Saving it makes the
+   Payment Gateway "PayPal".
+3. **Payment Gateway Account**: Payment Gateway "PayPal", the Company, the Payment Account (the bank or cash account the money
+   goes to, in the order's currency), Payment Channel "Email", and **Is Default** on. Its "Default Payment Request Message" is
+   the email's text.
+4. **Rights**: Create > Payment Request shows to a user who may create a Payment Request. Accounts User may; for the people
+   who take the calls, give their role Read, Write, Create and Submit on Payment Request in the Role Permission Manager.
 
 **Good to know.** A part with no price in the price list is a line at rate 0 for the person to fill in, as ERPNext does. The Warranty Claim form starts a new part
 row with the claim's **Parts Covered**; the server does not guess, so a row made through the API is covered only when it says so.
