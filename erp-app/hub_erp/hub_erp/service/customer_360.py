@@ -2,8 +2,8 @@
 """The calls of the Customer 360 page (`page/customer_360/`): `find(query)` picks a customer, `get(customer)` gives
 everything the page shows for one.
 
-`get` starts from the summary the "Customer at a glance" strip reads (`customer_summary.summary_of`), so the coverage of
-a unit and the list of open work have one source. It reads every open record, not the strip's first few, since the
+`get` starts from the summary of `customer_summary.summary_of`, so the coverage of
+a unit and the list of open work have one source. It reads every open record, not the first few, since the
 counts and the steps are only right when nothing is cut. It adds what only this page needs:
 
 - `machines`: each unit with its open case, claim and return, and the one next step the page offers: "Make claim" for a

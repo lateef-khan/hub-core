@@ -1,5 +1,5 @@
 # License: MIT
-"""Checks of the case screen on a real ERPNext site: the customer summary the "Customer at a glance" strip reads,
+"""Checks of the case screen on a real ERPNext site: the customer summary,
 the Issue that resolves when its last claim closes, the visit that starts with the customer's address, and the
 Conversation field.
 

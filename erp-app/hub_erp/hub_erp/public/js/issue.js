@@ -1,6 +1,5 @@
 // License: MIT
-// The Issue form (hooks.py `doctype_js`): what the coverage of its unit says, the "Customer at a glance" strip
-// (customer_glance.js), the Case path bar (case_path.js), a Serial No picker that offers only the customer's units, the unit's
+// The Issue form (hooks.py `doctype_js`): what the coverage of its unit says, the Case path bar (case_path.js), a Serial No picker that offers only the customer's units, the unit's
 // owner as the customer of a case made from the unit, "Pick a serial" (serial_picker.js: the customer's registered serials, and
 // Register a serial), "Send items" (the item picker, which makes the claim and its order in one step), "Open chat" for the
 // conversation the case came from, and "Warranty Claim" under Create, like ERPNext's own "Task" button. An open case has the
@@ -72,7 +71,6 @@ frappe.ui.form.on("Issue", {
 
 	refresh(frm) {
 		hub_erp.service.show_coverage(frm);
-		hub_erp.service.show_glance(frm, frm.doc.customer, { serial_no: frm.doc.serial_no, issue: frm.doc.name });
 		const name = frm.doc.name;
 		hub_erp.service.show_case_path(frm).then((path) => {
 			if (frm.doc.name !== name || frm.is_new() || ["Resolved", "Closed"].includes(frm.doc.status)) return;
