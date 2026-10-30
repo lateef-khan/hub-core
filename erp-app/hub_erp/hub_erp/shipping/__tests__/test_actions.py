@@ -147,8 +147,15 @@ def back_orders(site, erpnext):
 
 	def reserve(order):
 		def run(notify):
-			stock["free"] -= 4
-			state["stages"][order.name] = "Ready"
+			line = order.items[0]
+			if not line.reserve_stock:
+				return
+			reserved = stock["reserved"].setdefault(order.name, {})
+			taken = min(stock["free"], line.stock_qty - reserved.get(line.name, 0))
+			stock["free"] -= taken
+			reserved[line.name] = reserved.get(line.name, 0) + taken
+			if reserved[line.name] >= line.stock_qty:
+				state["stages"][order.name] = "Ready"
 
 		return run
 
@@ -170,12 +177,35 @@ def test_fill_whole_orders_first_gives_the_stock_to_the_first_order_and_skips_th
 	orders["SO-3"].create_stock_reservation_entries.assert_not_called()
 
 
-def test_spread_in_queue_order_reserves_for_every_back_ordered_order(back_orders):
-	orders, stock = back_orders
-	stock["free"] = 0
+def test_spread_in_queue_order_lets_each_order_take_what_it_can(back_orders):
+	_orders, stock = back_orders
+	stock["free"] = 6
 	with mock.patch.object(module, "fill_whole_orders_first", return_value=False):
 		result = module.reserve_stock(["SO-1", "SO-3"])
-	assert [row["order"] for row in result["reserved"]] == ["SO-1", "SO-3"]
+	assert result["reserved"] == [
+		{"order": "SO-1", "stage": "Ready"},
+		{"order": "SO-3", "stage": "Back ordered"},
+	]
+	assert stock["reserved"] == {"SO-1": {"SO-1-line-1": 4}, "SO-3": {"SO-3-line-1": 2}}
+
+
+def test_spread_in_queue_order_skips_an_order_that_got_no_stock(back_orders):
+	_orders, _stock = back_orders
+	with mock.patch.object(module, "fill_whole_orders_first", return_value=False):
+		result = module.reserve_stock(["SO-1", "SO-3"])
+	assert result["reserved"] == [{"order": "SO-1", "stage": "Ready"}]
+	assert result["skipped"] == [{"order": "SO-3", "stage": "Back ordered", "reason": "no free stock"}]
+
+
+def test_spread_in_queue_order_skips_an_order_whose_line_cannot_be_reserved(back_orders):
+	orders, _stock = back_orders
+	orders["SO-1"] = back_ordered_order("SO-1", reserve_stock=0)
+	with mock.patch.object(module, "fill_whole_orders_first", return_value=False):
+		result = module.reserve_stock(["SO-1"])
+	assert result["reserved"] == []
+	assert result["skipped"] == [
+		{"order": "SO-1", "stage": "Back ordered", "reason": "a line cannot be reserved"}
+	]
 
 
 def test_an_order_with_a_line_erpnext_will_not_reserve_is_skipped_for_that_reason(back_orders):

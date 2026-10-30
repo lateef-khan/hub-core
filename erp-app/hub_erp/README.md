@@ -178,8 +178,9 @@ so two people running them at once cannot pick or reserve one order twice.
   shipments, a partly reserved order is Ready too, and its pick sheet carries only what is reserved. Changing it
   works out the stage of every open order again, in the background.
 - **Ship Queue: Reserve Stock After a Restock**: "Fill whole orders first" (the default) skips an order whose missing
-  lines the free stock cannot fully cover, so stock is not spread over orders that still cannot ship. "Spread in queue order" lets each
-  order in turn take what it can (ERPNext's own "Allow Partial Reservation" still applies).
+  lines the free stock cannot fully cover, so stock is not spread over orders that still cannot ship. "Spread in
+  queue order" lets each order in turn take what it can, and an order that got nothing is skipped with "no free
+  stock" or "a line cannot be reserved" (ERPNext's own "Allow Partial Reservation" still applies).
 
 ERPNext reserves stock only in the warehouse of the order's line, never in a group warehouse. Keep each part's stock
 in the warehouse its Sales Order lines use (the Item's default warehouse), or nothing gets reserved and every order

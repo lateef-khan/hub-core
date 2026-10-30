@@ -49,6 +49,7 @@ def in_queue_order(names: list[str]) -> list[str]:
 # Why an order was skipped, besides being in another stage.
 NO_PERMISSION = "no permission for this order"
 NOT_ENOUGH_STOCK = "not enough free stock"
+NO_FREE_STOCK = "no free stock"
 CANNOT_RESERVE = "a line cannot be reserved"
 ALL_RESERVED = "every line is reserved"
 
@@ -148,6 +149,10 @@ def reserve_stock(orders) -> dict:
 			frappe.db.rollback(save_point=SAVEPOINT)
 			result["failed"].append(failed(name, error))
 			continue
+		if missing_qty(reserve_lines(order)) >= missing_qty(lines) - TOLERANCE:
+			reason = CANNOT_RESERVE if stock_needed(lines) is None else NO_FREE_STOCK
+			result["skipped"].append(skipped(name, stage, reason))
+			continue
 		result["reserved"].append({"order": name, "stage": refresh_order(name, part_shipments)})
 	return result
 
@@ -172,6 +177,11 @@ def reserve_lines(order) -> list[ReserveLine]:
 		for row in order.items
 		if not row.delivered_by_supplier and is_stock_item(row.item_code)
 	]
+
+
+def missing_qty(lines: list[ReserveLine]) -> float:
+	"""The stock the order's lines still need reserved, all together."""
+	return sum(max(line.unreserved_qty, 0) for line in lines)
 
 
 def why_not_filled(lines: list[ReserveLine]) -> str:
