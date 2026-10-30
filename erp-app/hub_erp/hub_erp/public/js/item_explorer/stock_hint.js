@@ -17,15 +17,16 @@ export function rowHintText(hint, translate = fill) {
 }
 
 // The hint under a pick that its part's stock cannot fill, or null. `kind`: `swap` (an alternative has the whole
-// quantity), `partial` (the one with the most has some of it), `uom` (it is stocked in another UOM, and Item Alternative
-// has no conversion, so its stock cannot be held against the quantity) or `short` (none has any). An alternative that is
-// picked already is not offered.
+// quantity), `partial` (the one with the most has some of it), `uom` (only alternatives stocked in another UOM have
+// stock, and Item Alternative has no conversion, so their stock cannot be held against the quantity) or `short` (none
+// has any). An alternative in the pick's UOM comes first. An alternative that is picked already is not offered.
 export function pickHint(pick, picks) {
 	if (pick.available === null || pick.available === undefined || !(pick.qty > 0) || pick.available >= pick.qty) {
 		return null;
 	}
 	const available = Math.max(pick.available, 0);
-	const best = (pick.alternatives || []).find((alternative) => !picks.has(alternative.item_code)) || null;
+	const open = (pick.alternatives || []).filter((alternative) => !picks.has(alternative.item_code));
+	const best = open.find((alternative) => alternative.stock_uom === pick.stock_uom) || open[0] || null;
 	const kind = !best
 		? "short"
 		: best.stock_uom !== pick.stock_uom

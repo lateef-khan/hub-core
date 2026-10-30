@@ -58,6 +58,17 @@ describe("pickHint", () => {
 		});
 	});
 
+	it("offers an alternative in the pick's UOM before one with more stock in another UOM", () => {
+		const box = { item_code: "BOLT-BX", item_name: "BOLT-BX name", stock_uom: "Box", available: 20 };
+		const nos = { item_code: "BOLT-ZN", item_name: "BOLT-ZN name", stock_uom: "Nos", available: 10 };
+		expect(pickHint(pick({ qty: 4, alternatives: [box, nos] }), new Map())).toEqual({
+			kind: "swap",
+			alternative: nos,
+			available: 0,
+			backorder: 4,
+		});
+	});
+
 	it("says what goes on backorder when no alternative has stock", () => {
 		expect(pickHint(pick({ qty: 5, available: 2, alternatives: [] }), new Map())).toEqual({
 			kind: "short",
