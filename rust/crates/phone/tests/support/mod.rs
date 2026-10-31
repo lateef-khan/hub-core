@@ -17,8 +17,11 @@ use phone::phone_system::PhoneSystem;
 use phone::sip::SipError;
 use phone::voice_provider::VoiceProvider;
 use serde_json::Value;
-use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::{self, Receiver, Sender};
 use tokio::task::JoinHandle;
+
+/// Room in every test queue; no test sends this many before reading.
+pub const QUEUE: usize = 1024;
 
 pub fn fixture(name: &str) -> String {
     std::fs::read_to_string(format!("tests/fixtures/{name}.json")).unwrap()
@@ -136,7 +139,7 @@ impl Assistant for FakeAssistant {
         &self,
         chat: &ChatRef,
         question: &str,
-        progress: UnboundedSender<ToolStarted>,
+        progress: mpsc::UnboundedSender<ToolStarted>,
     ) -> Result<Answer, Error> {
         self.0
             .asked
@@ -188,7 +191,7 @@ pub struct FakeLeg {
     /// Makes the next transfer fail with this.
     pub transfer_refused: Arc<Mutex<Option<String>>>,
     /// When set, a transfer ends the session, as a real one does.
-    closes_session: Arc<Mutex<Option<UnboundedSender<LiveEvent>>>>,
+    closes_session: Arc<Mutex<Option<Sender<LiveEvent>>>>,
     pub refused: Arc<Mutex<Option<String>>>,
 }
 
@@ -202,7 +205,7 @@ impl FakeLeg {
         self.transfers.lock().unwrap().clone()
     }
 
-    pub fn session_closes_on_transfer(&self, events: UnboundedSender<LiveEvent>) {
+    pub fn session_closes_on_transfer(&self, events: Sender<LiveEvent>) {
         *self.closes_session.lock().unwrap() = Some(events);
     }
 }
@@ -223,7 +226,7 @@ impl Leg for FakeLeg {
             return Err(LegError(why));
         }
         if let Some(events) = &*self.closes_session.lock().unwrap() {
-            let _ = events.send(LiveEvent::Closed { reason: None });
+            let _ = events.try_send(LiveEvent::Closed { reason: None });
         }
         Ok(())
     }
@@ -307,14 +310,14 @@ impl VoiceProvider for FakeVoice {
 pub struct Line {
     pub connection: Connection,
     /// The events the voice sends.
-    pub events: UnboundedSender<LiveEvent>,
+    pub events: Sender<LiveEvent>,
     /// The frames the program sends to the voice.
-    pub frames: UnboundedReceiver<String>,
+    pub frames: Receiver<String>,
 }
 
 pub fn line() -> Line {
-    let (to_voice, frames) = mpsc::unbounded_channel();
-    let (events, from_voice) = mpsc::unbounded_channel();
+    let (to_voice, frames) = mpsc::channel(QUEUE);
+    let (events, from_voice) = mpsc::channel(QUEUE);
     Line {
         connection: Connection {
             outbox: Outbox::new(to_voice),
@@ -330,9 +333,9 @@ pub struct Harness {
     pub call: Arc<Call>,
     pub assistant: FakeAssistant,
     pub leg: FakeLeg,
-    pub events: UnboundedSender<LiveEvent>,
-    pub frames: UnboundedReceiver<String>,
-    pub desk: UnboundedReceiver<DeskMessage>,
+    pub events: Sender<LiveEvent>,
+    pub frames: Receiver<String>,
+    pub desk: Receiver<DeskMessage>,
     pub served: JoinHandle<()>,
 }
 
@@ -343,7 +346,7 @@ impl Harness {
             events,
             frames,
         } = line();
-        let (desk_queue, desk) = mpsc::unbounded_channel();
+        let (desk_queue, desk) = mpsc::channel(QUEUE);
         let leg = FakeLeg::default();
         let call = Call::new(
             "k1".into(),
@@ -369,25 +372,25 @@ impl Harness {
 
     pub fn voice_says(&self, text: &str) {
         self.events
-            .send(LiveEvent::VoiceWords(text.into()))
+            .try_send(LiveEvent::VoiceWords(text.into()))
             .unwrap();
     }
 
     pub fn caller_says(&self, text: &str) {
         self.events
-            .send(LiveEvent::CallerWords(text.into()))
+            .try_send(LiveEvent::CallerWords(text.into()))
             .unwrap();
     }
 
     pub fn delegates(&self, id: &str) {
         self.events
-            .send(LiveEvent::Delegation { id: id.into() })
+            .try_send(LiveEvent::Delegation { id: id.into() })
             .unwrap();
     }
 
     pub fn closes(&self) {
         self.events
-            .send(LiveEvent::Closed {
+            .try_send(LiveEvent::Closed {
                 reason: Some("closed".into()),
             })
             .unwrap();

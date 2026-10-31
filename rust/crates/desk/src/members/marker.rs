@@ -46,7 +46,7 @@ mod tests {
 
     use super::*;
 
-    fn agent(attributes: Value) -> Agent {
+    fn agent(attributes: &Value) -> Agent {
         serde_json::from_value(json!({ "id": 5, "custom_attributes": attributes })).unwrap()
     }
 
@@ -56,7 +56,7 @@ mod tests {
 
     #[test]
     fn a_member_with_both_attributes_carries_the_marker() {
-        let member = agent(json!({ "hub_erp_user": "pat@example.test", "hub_desk_ready": true }));
+        let member = agent(&json!({ "hub_erp_user": "pat@example.test", "hub_desk_ready": true }));
 
         assert_eq!(
             Marker::of(&member),
@@ -69,14 +69,14 @@ mod tests {
 
     #[test]
     fn a_member_with_only_the_erp_user_is_not_ready() {
-        let member = agent(json!({ "hub_erp_user": "pat@example.test" }));
+        let member = agent(&json!({ "hub_erp_user": "pat@example.test" }));
 
         assert!(!Marker::of(&member).unwrap().ready);
     }
 
     #[test]
     fn a_member_without_an_erp_user_is_not_linked() {
-        assert_eq!(Marker::of(&agent(json!({ "team": "sales" }))), None);
+        assert_eq!(Marker::of(&agent(&json!({ "team": "sales" }))), None);
     }
 
     #[test]

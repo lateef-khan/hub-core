@@ -26,6 +26,7 @@ impl Store for FakeStore {
         let mut asked = self.asked.lock().unwrap();
         asked.push(request.clone());
         let step = (asked.len() - 1).min(self.searches.len() - 1);
+        drop(asked);
         self.searches[step].clone().map_err(StoreError::Query)
     }
 
@@ -54,10 +55,10 @@ fn card_hit(card_id: &str, body: &str, extra: serde_json::Value) -> Hit {
         "source": { "title": "Owner's manual", "locator": "p. 4" },
         "facets": { "model": "x80-2021" },
     });
-    payload
-        .as_object_mut()
-        .unwrap()
-        .extend(extra.as_object().unwrap().clone());
+    let serde_json::Value::Object(extra) = extra else {
+        panic!("the extra fields are an object");
+    };
+    payload.as_object_mut().unwrap().extend(extra);
     Hit {
         id: card_id.into(),
         payload: Payload::try_from(payload).unwrap().into(),
@@ -87,7 +88,7 @@ async fn filtered_empty_falls_back_to_unfiltered() {
         .await;
 
     assert!(text.starts_with("[1] Source: Owner's manual, p. 4\nHold Start."));
-    let asked = searcher.store.asked.lock().unwrap();
+    let asked = searcher.store.asked.lock().unwrap().clone();
     assert_eq!(asked.len(), 2);
     assert_eq!(
         asked[0].filters,
@@ -184,7 +185,7 @@ async fn linked_cards_follow_the_hits_and_are_not_repeated() {
     let text = searcher.answer("console", vec![]).await;
 
     // `c1` is shown already, and `x80-console` is listed twice: one fetch of one id.
-    let fetched = searcher.store.fetched.lock().unwrap();
+    let fetched = searcher.store.fetched.lock().unwrap().clone();
     assert_eq!(
         fetched.as_slice(),
         [vec![

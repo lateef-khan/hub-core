@@ -23,6 +23,7 @@ impl FakeChat {
             reply[name] = value.clone();
         }
         reply["done"] = true.into();
+        drop(record);
     }
 }
 

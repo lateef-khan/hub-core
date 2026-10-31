@@ -239,6 +239,7 @@ impl OpenWebUiClient {
         };
         let socket = Arc::new(Socket::connect(&self.socket_base, &token).await?);
         *slot = Some(socket.clone());
+        drop(slot);
         Ok(socket)
     }
 }

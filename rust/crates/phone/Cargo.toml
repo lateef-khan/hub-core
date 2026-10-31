@@ -24,7 +24,7 @@ rustls.workspace = true
 secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-serde_with = "3"
+serde_with.workspace = true
 serde_norway.workspace = true
 standardwebhooks.workspace = true
 thiserror.workspace = true
@@ -43,7 +43,7 @@ path = "src/bin/test-caller.rs"
 [dev-dependencies]
 figment = { workspace = true, features = ["test"] }
 tokio = { workspace = true, features = ["test-util"] }
-tower = { version = "0.5", features = ["util"] }
+tower = { workspace = true, features = ["util"] }
 wiremock.workspace = true
 
 [lints]

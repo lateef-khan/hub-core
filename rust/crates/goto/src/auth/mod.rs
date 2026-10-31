@@ -62,6 +62,7 @@ impl Auth {
         let fresh = self.swap().await?;
         let value = fresh.value.clone();
         *kept = Some(fresh);
+        drop(kept);
         Ok(value)
     }
 

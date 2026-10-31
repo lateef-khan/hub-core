@@ -15,7 +15,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use open_webui::models::ChatRef;
-use tokio::sync::{Notify, mpsc::UnboundedSender, watch};
+use tokio::sync::mpsc::Sender;
+use tokio::sync::mpsc::error::TrySendError;
+use tokio::sync::{Notify, watch};
 use tokio::time::Instant;
 
 use crate::desk::DeskMessage;
@@ -51,7 +53,7 @@ pub struct Call {
     pub(crate) title: String,
     started: Instant,
     pub(crate) out: Outbox,
-    desk: UnboundedSender<DeskMessage>,
+    desk: Sender<DeskMessage>,
     pub(crate) leg: Arc<dyn Leg>,
     state: Mutex<State>,
     /// Woken when the voice acknowledges an append, and when the call closes.
@@ -76,7 +78,7 @@ impl Call {
     pub fn new(
         key: String,
         out: Outbox,
-        desk: UnboundedSender<DeskMessage>,
+        desk: Sender<DeskMessage>,
         leg: Arc<dyn Leg>,
     ) -> Arc<Self> {
         let now = Instant::now();
@@ -185,6 +187,7 @@ impl Call {
         state.last_caller = Instant::now();
         let lines = state.ledger.hear(Speaker::Caller, delta);
         self.post(&mut state, lines);
+        drop(state);
     }
 
     /// Words of the voice's transcript.
@@ -194,6 +197,7 @@ impl Call {
         state.voice_spoke = true;
         let lines = state.ledger.hear(Speaker::Agent, delta);
         self.post(&mut state, lines);
+        drop(state);
     }
 
     /// Closes the open line and posts everything held.
@@ -201,6 +205,7 @@ impl Call {
         let mut state = self.state();
         let lines = state.ledger.flush();
         self.post(&mut state, lines);
+        drop(state);
     }
 
     /// Closes a line that has gone quiet.
@@ -214,8 +219,21 @@ impl Call {
         }
     }
 
+    /// Never waits, because it runs under the call's lock. When Chatwoot is so slow that the
+    /// queue is full, the message is dropped rather than held in memory for the rest of the call.
     pub(crate) fn tell_desk(&self, message: DeskMessage) {
-        let _ = self.desk.send(message);
+        if let Err(TrySendError::Full(_)) = self.desk.try_send(message) {
+            tracing::warn!(
+                call = self.key,
+                "Chatwoot is behind; a message for it is dropped"
+            );
+        }
+    }
+
+    /// The end note waits for room instead: the writer stops only at it, and the writer always
+    /// drains the queue, so the wait ends. The transfer note waits the same way.
+    pub(crate) async fn end_desk(&self, note: String) {
+        let _ = self.desk.send(DeskMessage::Ended(note)).await;
     }
 
     pub(crate) fn elapsed(&self) -> Duration {

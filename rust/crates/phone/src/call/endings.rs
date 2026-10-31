@@ -22,7 +22,7 @@ impl Call {
     /// The model put the caller through to staff. The note for staff is written now; the call
     /// itself is put through once the voice has read the answer. Gives the sentence for the
     /// model.
-    pub fn request_transfer(&self, line: &TransferLine, summary: &str) -> &'static str {
+    pub async fn request_transfer(&self, line: &TransferLine, summary: &str) -> &'static str {
         {
             let mut state = self.state();
             if state.ending.is_some() {
@@ -36,10 +36,14 @@ impl Call {
             department = line.department,
             "transfer asked for"
         );
-        self.tell_desk(DeskMessage::Transfer {
-            department: line.department.clone(),
-            summary: summary.to_owned(),
-        });
+        // Staff need the handoff note, so this waits for room instead of being dropped.
+        let _ = self
+            .desk
+            .send(DeskMessage::Transfer {
+                department: line.department.clone(),
+                summary: summary.to_owned(),
+            })
+            .await;
         CONNECTING
     }
 

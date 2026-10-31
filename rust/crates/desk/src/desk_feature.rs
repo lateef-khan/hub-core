@@ -26,20 +26,22 @@ impl DeskFeature {
             chatwoot_settings.url.clone(),
             chatwoot_settings.account_id,
             chatwoot_settings.admin_token.clone(),
-            Some(chatwoot_settings.platform_token.clone()),
+            Some(chatwoot_settings.platform_token),
         );
         let members = Members::new(chatwoot.clone(), settings.inbox_ids());
         let alerts = Alerts::new(chatwoot);
 
-        let sweep = Sweep::new(
-            members.clone(),
-            ErpClient::new(
-                settings.erp_url.clone(),
-                settings.erp_api_key.clone(),
-                settings.erp_api_secret.clone(),
-            ),
-            settings.role.clone(),
-        );
+        let erp = ErpClient::new(
+            settings.erp_url.clone(),
+            &settings.erp_api_key,
+            &settings.erp_api_secret,
+        )
+        .map_err(|error| {
+            StartError::Off(format!(
+                "OPENWEBUI_DESK_ERP_API_KEY or OPENWEBUI_DESK_ERP_API_SECRET: {error}"
+            ))
+        })?;
+        let sweep = Sweep::new(members.clone(), erp, settings.role.clone());
         let every = Duration::from_secs(settings.sweep_every.max(1) * 60);
 
         let sign_in = SignIn::new(

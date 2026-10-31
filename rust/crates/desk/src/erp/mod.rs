@@ -18,8 +18,8 @@ pub use erp_user::ErpUser;
 pub struct ErpClient {
     http: reqwest::Client,
     base: Url,
-    api_key: String,
-    api_secret: SecretString,
+    /// Built once, so a key that cannot be a header fails at start and not on every call.
+    token: HeaderValue,
 }
 
 /// One ERPNext filter, `[field, operator, value]`, which serializes as a JSON array.
@@ -50,19 +50,26 @@ struct RoleRow {
 }
 
 impl ErpClient {
+    /// # Errors
+    ///
+    /// [`ErpError::InvalidKey`] when the key or secret holds a character a header cannot carry.
+    ///
     /// # Panics
     ///
     /// When the TLS backend cannot start, which no caller can recover from.
-    pub fn new(base: Url, api_key: String, api_secret: SecretString) -> Self {
-        Self {
+    pub fn new(base: Url, api_key: &str, api_secret: &SecretString) -> Result<Self, ErpError> {
+        let mut token =
+            HeaderValue::from_str(&format!("token {api_key}:{}", api_secret.expose_secret()))
+                .map_err(|_| ErpError::InvalidKey)?;
+        token.set_sensitive(true);
+        Ok(Self {
             http: reqwest::Client::builder()
                 .timeout(Duration::from_secs(30))
                 .build()
                 .expect("the HTTP client starts"),
             base,
-            api_key,
-            api_secret,
-        }
+            token,
+        })
     }
 
     /// The user whose email is `email`. `None` when there is no such user. The email is looked
@@ -99,18 +106,10 @@ impl ErpClient {
     }
 
     async fn get<T: DeserializeOwned>(&self, url: Url) -> Result<T, ErpError> {
-        let mut token = HeaderValue::from_str(&format!(
-            "token {}:{}",
-            self.api_key,
-            self.api_secret.expose_secret()
-        ))
-        .expect("an API key and secret are header text");
-        token.set_sensitive(true);
-
         let response = self
             .http
             .get(url)
-            .header(AUTHORIZATION, token)
+            .header(AUTHORIZATION, self.token.clone())
             .send()
             .await?;
         let status = response.status();
@@ -120,5 +119,21 @@ impl ErpClient {
             });
         }
         Ok(serde_json::from_slice(&response.bytes().await?)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_with_a_control_character_is_refused_at_start() {
+        let result = ErpClient::new(
+            Url::parse("http://erp.test").unwrap(),
+            "api\nkey",
+            &SecretString::from("api-secret"),
+        );
+
+        assert!(matches!(result, Err(ErpError::InvalidKey)));
     }
 }

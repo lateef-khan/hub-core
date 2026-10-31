@@ -109,6 +109,7 @@ impl<A: Assistant> App<A> {
         }
         Ok(call
             .request_transfer(&line, summary.unwrap_or_default())
+            .await
             .to_owned())
     }
 }

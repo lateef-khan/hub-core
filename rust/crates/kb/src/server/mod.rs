@@ -25,10 +25,10 @@ pub use kb_server::KbServer;
 /// caller never has to open an event stream.
 pub fn router<S: Store>(
     searcher: Arc<Searcher<S>>,
-    config: Arc<Config>,
+    config: &Config,
     options: HttpOptions,
 ) -> Router {
-    let server = KbServer::new(searcher, &config);
+    let server = KbServer::new(searcher, config);
     let mut http = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_json_response(true)

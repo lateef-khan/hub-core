@@ -129,7 +129,8 @@ impl<'a> Completions<'a> {
         let mut started = HashSet::new();
         loop {
             let Some(event) = events.recv().await else {
-                // The socket is gone, and events sent while it was are not sent again. Listen on
+                // The socket is gone, or this wait fell behind and was cut off, and the events
+                // missed are not sent again. Listen on
                 // a new one first, then read the saved reply, so nothing falls between the two.
                 tokio::time::sleep(RECONNECT_AFTER).await;
                 socket = self.client.socket().await?;

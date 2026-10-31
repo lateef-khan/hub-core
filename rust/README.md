@@ -288,7 +288,7 @@ they land in Chatwoot with a one-time sign-in link. Both routes are on the publi
 | `OPENWEBUI_DESK_CLIENT_ID`, `OPENWEBUI_DESK_CLIENT_SECRET` | The ERPNext OAuth client staff sign in with: grant `Authorization Code`, scopes `all openid`, redirect `<public url>/desk/callback` (required) |
 | `OPENWEBUI_DESK_ROLE` | The ERPNext role that gives access to Chatwoot; the same role the sweep checks (required) |
 | `OPENWEBUI_DESK_PUBLIC_URL` | Where staff reach this program from outside, such as `https://desk.example.com`; the redirect URI is `<public url>/desk/callback` (required) |
-| `OPENWEBUI_DESK_ERP_API_KEY`, `OPENWEBUI_DESK_ERP_API_SECRET` | An ERPNext API user that may read `User`; the sweep uses it (required) |
+| `OPENWEBUI_DESK_ERP_API_KEY`, `OPENWEBUI_DESK_ERP_API_SECRET` | An ERPNext API user that may read `User`; the sweep uses it (required). A key or secret that cannot go in an HTTP header turns `desk` off, and the log names both settings |
 | `OPENWEBUI_DESK_PHONE_INBOX`, `OPENWEBUI_DESK_WEBSITE_INBOX` | Chatwoot inboxes new staff are put in; one left blank is skipped |
 | `OPENWEBUI_DESK_SWEEP_EVERY` | Minutes between two sweeps, `5` by default; the first runs at start |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |

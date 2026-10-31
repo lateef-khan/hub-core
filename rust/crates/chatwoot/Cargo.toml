@@ -16,7 +16,7 @@ reqwest-retry.workspace = true
 secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-serde_with = "3"
+serde_with.workspace = true
 thiserror.workspace = true
 url.workspace = true
 

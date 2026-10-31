@@ -89,6 +89,7 @@ impl FakeOpenWebUi {
             "id": id, "name": name, "email": email, "role": "user",
             "profile_image_url": "/user.png",
         }));
+        drop(state);
     }
 
     pub fn users(&self) -> Vec<Value> {
@@ -129,6 +130,7 @@ impl FakeOpenWebUi {
             .find(|c| c["info"]["id"] == connection["info"]["id"])
             .unwrap();
         *saved = connection;
+        drop(state);
     }
 
     /// Sets the API type of the AI connection at `index`, as a person does in the admin settings.
@@ -222,6 +224,7 @@ impl FakeOpenWebUi {
                 "access_grants": [], "version_id": "v1",
             }),
         );
+        drop(state);
     }
 
     pub fn function(&self, id: &str) -> Option<Value> {
@@ -234,14 +237,14 @@ fn recorded(name: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-fn reply(status: u16, body: Value) -> ResponseTemplate {
+fn reply(status: u16, body: &Value) -> ResponseTemplate {
     ResponseTemplate::new(status).set_body_raw(body.to_string(), "application/json")
 }
 
 fn not_found() -> ResponseTemplate {
     reply(
         404,
-        json!({"detail": "We could not find what you're looking for :/"}),
+        &json!({"detail": "We could not find what you're looking for :/"}),
     )
 }
 
@@ -315,6 +318,10 @@ fn query(request: &Request, key: &str) -> Option<String> {
 }
 
 impl Respond for FakeOpenWebUi {
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "the fake answers one request at a time, under its lock"
+    )]
     fn respond(&self, request: &Request) -> ResponseTemplate {
         let mut state = self.state.lock().unwrap();
         let method = request.method.as_str();
@@ -326,7 +333,7 @@ impl Respond for FakeOpenWebUi {
             && let Some(prefix) = &state.refuse
             && path.starts_with(prefix.as_str())
         {
-            return reply(500, json!({"detail": "refused"}));
+            return reply(500, &json!({"detail": "refused"}));
         }
 
         match (method, segments.as_slice()) {
@@ -363,12 +370,12 @@ impl Respond for FakeOpenWebUi {
                         user
                     })
                     .collect();
-                reply(200, json!({"users": found, "total": found.len()}))
+                reply(200, &json!({"users": found, "total": found.len()}))
             }
             ("DELETE", ["api", "v1", "users", id]) => {
                 state.users.retain(|user| user["id"] != *id);
                 state.members.retain(|(_, user)| user != id);
-                reply(200, json!(true))
+                reply(200, &json!(true))
             }
             ("POST", ["api", "v1", "auths", "add"]) => {
                 let user = json!({
@@ -377,35 +384,35 @@ impl Respond for FakeOpenWebUi {
                     "profile_image_url": body["profile_image_url"],
                 });
                 state.users.push(user.clone());
-                reply(200, user)
+                reply(200, &user)
             }
             ("POST", ["api", "v1", "users", id, "update"]) => {
                 match state.users.iter().find(|user| user["id"] == *id) {
-                    Some(user) => reply(200, user.clone()),
+                    Some(user) => reply(200, &user.clone()),
                     None => not_found(),
                 }
             }
             ("POST", ["api", "v1", "auths", "signin"]) => reply(
                 200,
-                json!({"token": format!("jwt-{}", body["email"].as_str().unwrap_or_default())}),
+                &json!({"token": format!("jwt-{}", body["email"].as_str().unwrap_or_default())}),
             ),
             ("GET" | "POST", ["api", "v1", "auths", "api_key"])
                 if !state.may_make_api_keys(&bearer(request)) =>
             {
                 reply(
                     403,
-                    json!({"detail": "API key creation is not allowed in the environment."}),
+                    &json!({"detail": "API key creation is not allowed in the environment."}),
                 )
             }
             ("GET", ["api", "v1", "auths", "api_key"]) => {
-                reply(404, json!({"detail": "API key not found"}))
+                reply(404, &json!({"detail": "API key not found"}))
             }
             ("POST", ["api", "v1", "auths", "api_key"]) => {
                 let token = bearer(request);
                 let account = token
                     .trim_start_matches("jwt-")
                     .trim_end_matches("@service.local");
-                reply(200, json!({"api_key": format!("sk-{account}")}))
+                reply(200, &json!({"api_key": format!("sk-{account}")}))
             }
 
             ("GET", ["api", "v1", "groups"]) => {
@@ -415,12 +422,12 @@ impl Respond for FakeOpenWebUi {
                     .filter(|group| state.refused_group.as_deref() != group["name"].as_str())
                     .cloned()
                     .collect();
-                reply(200, Value::Array(listed))
+                reply(200, &Value::Array(listed))
             }
             ("POST", ["api", "v1", "groups", "create"])
                 if state.refused_group.as_deref() == body["name"].as_str() =>
             {
-                reply(500, json!({"detail": "refused"}))
+                reply(500, &json!({"detail": "refused"}))
             }
             ("POST", ["api", "v1", "groups", "create"]) => {
                 let group = json!({
@@ -428,7 +435,7 @@ impl Respond for FakeOpenWebUi {
                     "description": body["description"], "permissions": body["permissions"],
                 });
                 state.groups.push(group.clone());
-                reply(200, group)
+                reply(200, &group)
             }
             ("POST", ["api", "v1", "groups", "id", id, "update"]) => {
                 match state.groups.iter_mut().find(|group| group["id"] == *id) {
@@ -436,7 +443,7 @@ impl Respond for FakeOpenWebUi {
                         group["name"] = body["name"].clone();
                         group["description"] = body["description"].clone();
                         group["permissions"] = body["permissions"].clone();
-                        reply(200, group.clone())
+                        reply(200, &group.clone())
                     }
                     None => not_found(),
                 }
@@ -449,14 +456,14 @@ impl Respond for FakeOpenWebUi {
                     }
                 }
                 match state.groups.iter().find(|group| group["id"] == *id) {
-                    Some(group) => reply(200, group.clone()),
+                    Some(group) => reply(200, &group.clone()),
                     None => not_found(),
                 }
             }
 
             ("GET", ["api", "v1", "models", "model"]) => {
                 match state.models.get(&query(request, "id").unwrap_or_default()) {
-                    Some(model) => reply(200, model.clone()),
+                    Some(model) => reply(200, &model.clone()),
                     None => not_found(),
                 }
             }
@@ -470,14 +477,14 @@ impl Respond for FakeOpenWebUi {
                 {
                     return reply(
                         400,
-                        json!({"detail": "The referenced terminal is missing or inaccessible."}),
+                        &json!({"detail": "The referenced terminal is missing or inaccessible."}),
                     );
                 }
                 let id = body["id"].as_str().unwrap_or_default().to_owned();
                 state.models.insert(id, body.clone());
-                reply(200, body)
+                reply(200, &body)
             }
-            ("GET", ["openai", "config"]) => reply(200, state.openai_config.clone().unwrap()),
+            ("GET", ["openai", "config"]) => reply(200, &state.openai_config.clone().unwrap()),
             ("GET", ["api", "models"]) => {
                 let data: Vec<_> = state
                     .provider_models
@@ -491,11 +498,11 @@ impl Respond for FakeOpenWebUi {
                             .map(|model| json!({"id": model["id"], "name": model["name"]})),
                     )
                     .collect();
-                reply(200, json!({"data": data}))
+                reply(200, &json!({"data": data}))
             }
 
             ("GET", ["api", "v1", "auths", "admin", "config"]) => {
-                reply(200, state.admin_config.clone().unwrap())
+                reply(200, &state.admin_config.clone().unwrap())
             }
             // Like Open WebUI: the body must hold every field, so a missing one is a 422.
             ("POST", ["api", "v1", "auths", "admin", "config"]) => {
@@ -510,7 +517,7 @@ impl Respond for FakeOpenWebUi {
                 {
                     return reply(
                         403,
-                        json!({"detail": "A human administrator session is required to change MFA settings."}),
+                        &json!({"detail": "A human administrator session is required to change MFA settings."}),
                     );
                 }
                 let held = state.admin_config.as_ref().unwrap().as_object().unwrap();
@@ -519,17 +526,17 @@ impl Respond for FakeOpenWebUi {
                     .filter(|key| !key.contains("MFA"))
                     .find(|key| body.get(key.as_str()).is_none())
                 {
-                    Some(key) => reply(422, json!({"detail": format!("{key} is required")})),
+                    Some(key) => reply(422, &json!({"detail": format!("{key} is required")})),
                     None => {
                         for (key, value) in body.as_object().unwrap() {
                             state.admin_config.as_mut().unwrap()[key] = value.clone();
                         }
-                        reply(200, body)
+                        reply(200, &body)
                     }
                 }
             }
             ("GET", ["api", "v1", "retrieval", "config"]) => {
-                reply(200, state.retrieval.clone().unwrap())
+                reply(200, &state.retrieval.clone().unwrap())
             }
             // Like Open WebUI: only the fields sent are written.
             ("POST", ["api", "v1", "retrieval", "config", "update"]) => {
@@ -537,49 +544,50 @@ impl Respond for FakeOpenWebUi {
                 for (key, value) in body.as_object().unwrap() {
                     retrieval[key] = value.clone();
                 }
-                reply(200, retrieval.clone())
+                reply(200, &retrieval.clone())
             }
             ("GET", ["api", "v1", "chats", "config"]) => {
-                reply(200, state.chats_config.clone().unwrap())
+                reply(200, &state.chats_config.clone().unwrap())
             }
             ("POST", ["api", "v1", "chats", "config"]) => {
                 let held = state.chats_config.as_ref().unwrap().as_object().unwrap();
                 match held.keys().find(|key| body.get(key.as_str()).is_none()) {
-                    Some(key) => reply(422, json!({"detail": format!("{key} is required")})),
+                    Some(key) => reply(422, &json!({"detail": format!("{key} is required")})),
                     None => {
                         state.chats_config = Some(body.clone());
-                        reply(200, body)
+                        reply(200, &body)
                     }
                 }
             }
             ("GET", ["api", "v1", "tasks", "config"]) => {
-                reply(200, state.tasks_config.clone().unwrap())
+                reply(200, &state.tasks_config.clone().unwrap())
             }
             ("POST", ["api", "v1", "tasks", "config", "update"]) => {
                 let held = state.tasks_config.as_ref().unwrap().as_object().unwrap();
                 match held.keys().find(|key| body.get(key.as_str()).is_none()) {
-                    Some(key) => reply(422, json!({"detail": format!("{key} is required")})),
+                    Some(key) => reply(422, &json!({"detail": format!("{key} is required")})),
                     None => {
                         state.tasks_config = Some(body.clone());
-                        reply(200, body)
+                        reply(200, &body)
                     }
                 }
             }
 
             ("GET", ["api", "v1", "configs", "tool_servers"]) => {
-                reply(200, json!({"TOOL_SERVER_CONNECTIONS": state.connections}))
+                reply(200, &json!({"TOOL_SERVER_CONNECTIONS": state.connections}))
             }
             ("POST", ["api", "v1", "configs", "tool_servers"]) => {
                 state.connections = body["TOOL_SERVER_CONNECTIONS"]
                     .as_array()
                     .cloned()
                     .unwrap_or_default();
-                reply(200, body)
+                reply(200, &body)
             }
 
-            ("GET", ["api", "v1", "configs", "terminal_servers"]) => {
-                reply(200, json!({"TERMINAL_SERVER_CONNECTIONS": state.terminals}))
-            }
+            ("GET", ["api", "v1", "configs", "terminal_servers"]) => reply(
+                200,
+                &json!({"TERMINAL_SERVER_CONNECTIONS": state.terminals}),
+            ),
             // routers/configs.py saves each connection with `model_dump` of a pydantic model, so
             // the fields it has a default for come back filled.
             ("POST", ["api", "v1", "configs", "terminal_servers"]) => {
@@ -608,22 +616,22 @@ impl Respond for FakeOpenWebUi {
                     })
                     .collect();
                 state.terminals = Some(saved);
-                reply(200, body)
+                reply(200, &body)
             }
 
             ("GET", ["api", "v1", "tools", "id", id]) => match state.tools.get(*id) {
-                Some(tool) => reply(200, tool.clone()),
+                Some(tool) => reply(200, &tool.clone()),
                 None => not_found(),
             },
             ("POST", ["api", "v1", "tools", "create"])
             | ("POST", ["api", "v1", "tools", "id", _, "update"]) => {
                 let id = body["id"].as_str().unwrap_or_default().to_owned();
                 state.tools.insert(id, body.clone());
-                reply(200, body)
+                reply(200, &body)
             }
 
             ("GET", ["api", "v1", "functions", "id", id]) => match state.functions.get(*id) {
-                Some(function) => reply(200, function.clone()),
+                Some(function) => reply(200, &function.clone()),
                 None => not_found(),
             },
             ("POST", ["api", "v1", "functions", "create"])
@@ -638,26 +646,26 @@ impl Respond for FakeOpenWebUi {
                 saved["is_active"] = flags["is_active"].clone();
                 saved["is_global"] = flags["is_global"].clone();
                 state.functions.insert(id, saved.clone());
-                reply(200, saved)
+                reply(200, &saved)
             }
             ("POST", ["api", "v1", "functions", "id", id, "toggle"]) => {
                 if let Some(function) = state.functions.get_mut(*id) {
                     function["is_active"] = json!(function["is_active"] != true);
                 }
-                reply(200, json!({}))
+                reply(200, &json!({}))
             }
             ("POST", ["api", "v1", "functions", "id", id, "toggle", "global"]) => {
                 if let Some(function) = state.functions.get_mut(*id) {
                     function["is_global"] = json!(function["is_global"] != true);
                 }
-                reply(200, json!({}))
+                reply(200, &json!({}))
             }
 
             // routers/skills.py. The list leaves the files out, the export has them, and a write
             // that changes the files must name the version it read.
             ("GET", ["api", "v1", "skills"]) => {
                 let listed: Vec<_> = state.skills.values().map(skill_summary).collect();
-                reply(200, Value::Array(listed))
+                reply(200, &Value::Array(listed))
             }
             ("GET", ["api", "v1", "skills", "export"]) => {
                 match query(request, "ids").and_then(|id| state.skills.get(&id)) {
@@ -665,13 +673,13 @@ impl Respond for FakeOpenWebUi {
                         let mut exported = skill.clone();
                         exported.as_object_mut().unwrap().remove("version_id");
                         exported.as_object_mut().unwrap().remove("access_grants");
-                        reply(200, exported)
+                        reply(200, &exported)
                     }
                     None => not_found(),
                 }
             }
             ("GET", ["api", "v1", "skills", "id", id]) => match state.skills.get(*id) {
-                Some(skill) => reply(200, skill_summary(skill)),
+                Some(skill) => reply(200, &skill_summary(skill)),
                 None => not_found(),
             },
             ("POST", ["api", "v1", "skills", "create"]) => {
@@ -681,12 +689,12 @@ impl Respond for FakeOpenWebUi {
                         .chars()
                         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-_".contains(c))
                 {
-                    return reply(400, json!({"detail": "[ERROR: Invalid skill ID]"}));
+                    return reply(400, &json!({"detail": "[ERROR: Invalid skill ID]"}));
                 }
                 if state.skills.contains_key(&id) {
                     return reply(
                         400,
-                        json!({"detail": "Uh-oh! This id is already registered."}),
+                        &json!({"detail": "Uh-oh! This id is already registered."}),
                     );
                 }
                 if state
@@ -696,12 +704,12 @@ impl Respond for FakeOpenWebUi {
                 {
                     return reply(
                         409,
-                        json!({"detail": "A skill with this name already exists"}),
+                        &json!({"detail": "A skill with this name already exists"}),
                     );
                 }
                 let skill = saved_skill(&id, &body, "v1");
                 state.skills.insert(id, skill.clone());
-                reply(200, skill_summary(&skill))
+                reply(200, &skill_summary(&skill))
             }
             ("POST", ["api", "v1", "skills", "id", id, "update"]) => {
                 let Some(old) = state.skills.get(*id) else {
@@ -710,13 +718,13 @@ impl Respond for FakeOpenWebUi {
                 let Some(expected) = body["expected_version_id"].as_str() else {
                     return reply(
                         400,
-                        json!({"detail": "expected_version_id is required for file updates"}),
+                        &json!({"detail": "expected_version_id is required for file updates"}),
                     );
                 };
                 if old["version_id"] != expected {
                     return reply(
                         409,
-                        json!({"detail": {"code": "version_conflict", "current_version_id": old["version_id"]}}),
+                        &json!({"detail": {"code": "version_conflict", "current_version_id": old["version_id"]}}),
                     );
                 }
                 let next = format!(
@@ -728,16 +736,16 @@ impl Respond for FakeOpenWebUi {
                 );
                 let skill = saved_skill(id, &body, &next);
                 state.skills.insert((*id).to_owned(), skill.clone());
-                reply(200, skill_summary(&skill))
+                reply(200, &skill_summary(&skill))
             }
             ("DELETE", ["api", "v1", "skills", "id", id, "delete"]) => {
                 state.skills.remove(*id);
-                reply(200, json!(true))
+                reply(200, &json!(true))
             }
 
             _ => reply(
                 404,
-                json!({"detail": format!("the fake has no {method} {path}")}),
+                &json!({"detail": format!("the fake has no {method} {path}")}),
             ),
         }
     }

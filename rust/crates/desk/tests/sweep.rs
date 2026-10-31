@@ -16,9 +16,10 @@ fn sweep(chatwoot: &MockServer, erp: &MockServer) -> Sweep {
         members(chatwoot),
         ErpClient::new(
             Url::parse(&erp.uri()).unwrap(),
-            "api-key".into(),
-            SecretString::from("api-secret"),
-        ),
+            "api-key",
+            &SecretString::from("api-secret"),
+        )
+        .unwrap(),
         ROLE.into(),
     )
 }
@@ -274,9 +275,10 @@ async fn erp_user_reads_the_enabled_flag_and_the_roles() {
     .await;
     let client = ErpClient::new(
         Url::parse(&erp.uri()).unwrap(),
-        "api-key".into(),
-        SecretString::from("api-secret"),
-    );
+        "api-key",
+        &SecretString::from("api-secret"),
+    )
+    .unwrap();
 
     let user = client.user(PAT).await.unwrap().unwrap();
 
@@ -293,9 +295,10 @@ async fn erp_user_keeps_the_status_of_a_refusal() {
         .await;
     let client = ErpClient::new(
         Url::parse(&erp.uri()).unwrap(),
-        "api-key".into(),
-        SecretString::from("api-secret"),
-    );
+        "api-key",
+        &SecretString::from("api-secret"),
+    )
+    .unwrap();
 
     let error = client.user(PAT).await.unwrap_err();
 
