@@ -1,0 +1,19 @@
+# Environment keys
+
+The company's site setup script passes each setting as an environment variable, never on a command
+line. Each one comes from an `ERPNEXT_<NAME>` key of `secrets/<env>.env`, passed as `<NAME>`.
+
+| Key | Read by | What it is |
+| --- | --- | --- |
+| `HUB_ERP_ENV` | `email.apply_email` | `dev` or `prod`: which `secrets/<env>.env` the settings came from. Dev may leave the SMTP keys empty |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SENDER` | `email.apply_email` | The mail server. Prod needs all five. Dev with `SMTP_HOST` empty makes no Email Account |
+| `HUB_API_KEY`, `HUB_API_SECRET` | `load_known_pair`, `site_setup.run` | The API pair the Hub holds now, if any |
+| `BRAND_NAME`, `BRAND_LOGO_FILE` | `site_setup.run` (brand) | The company's name and the logo's file name, from the company's `brand/brand.env`. Both needed |
+| `BRAND_LOGO_PATH` | `site_setup.run` (brand) | Where the setup script copied the logo inside the container. Needed |
+| `S3_BUCKET` | `site_setup.run` (S3) | The bucket for attachments and backups. Empty: files stay on the site's volume (prod warns). Read only with the S3 app installed |
+| `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `site_setup.run` (S3) | The bucket's endpoint, region and key. Needed when `S3_BUCKET` is set |
+| `S3_BACKUP_RETENTION_DAYS`, `S3_BACKUP_CRON` | `site_setup.run` (S3) | Days the bucket keeps a daily backup (1 or more), and when the backup runs (cron, site time). Empty: 30 and `0 2 * * *` |
+
+The brand keys are not secrets: the setup script reads them from the company's `brand/` folder, not
+from `secrets/<env>.env`. A missing key stops setup with its name: `ERPNEXT_<NAME> must be set in
+secrets/<env>.env.`, or `<NAME> is empty.` for a brand key.

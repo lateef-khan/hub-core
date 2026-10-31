@@ -1,0 +1,146 @@
+# Service: contractors
+
+A **contractor** is an outside company sent to repair a unit: a Supplier in the **contractor group** of Support Settings
+(or in a group under it). It needs no Desk login. ERPNext's own Supplier keeps everything else: its address, contacts, Price
+List and purchase invoices.
+
+**Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
+
+| Where | Field | Is |
+| --- | --- | --- |
+| Supplier, section "Contractor", after `image` (shown only for a Supplier of the contractor group, `public/js/supplier.js`) | `postal_code_prefixes` (Small Text) | The area it serves: a visit whose postal code starts with one of these, separated by commas or spaces, is in it. Spaces and case do not count |
+| | `contractor_territories` (Table MultiSelect of ERPNext's Territory Item) | The area too: a visit in one of these territories, or in one under it |
+| | `contractor_skills` (Table MultiSelect of `Contractor Skill`, a Link Service Skill) | What it can do, such as the models it is certified to repair |
+| | `labor_pricing` (Per hour, Flat per visit, Visit fee + per hour) | How it charges. The company picks it for each contractor |
+| Task (the visit), after `territory` | `contractor` (Link Supplier) | The contractor that takes the visit. Filled by Book visit; the field offers only the contractor group |
+| | `no_contractor_reason` (Small Text) | Why no contractor takes it. Shown while there is no contractor |
+| | `dealer` (Link Customer, from the unit's `Serial No.dealer` when empty) | The dealer of the unit. Its preferred contractors rank first when none of the visit's own customer's hold for the visit's area |
+| | `assignment_status` (Offered, Accepted, Needs a Person, Booked by a Person; read only) | Where the offers of an assignment rule stand. Blank: no rule offered it, or the visit closed before a contractor took it |
+| | `assignment_note` (Small Text, read only) | Why the visit needs a person |
+| | `required_skills` (Table of `Required Skill`: a Service Skill and Must have or Nice to have) | The skills a contractor needs for the visit. Its model's skills are added (see "Skills") |
+| Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
+| | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |
+| | `contractor_estimate_hours` (Float, default 1) | The hours of a visit an estimate counts. The person who books can change it |
+| | `contractor_job_email_template` (Link Email Template) | What Book visit sends to the contractor's email (ERPNext's Supplier `email_id`, the email of its primary contact), with the visit's fields. Empty: no email |
+| | `contractor_model_skill_importance` (Must have, Nice to have; default Nice to have) | How much a visit needs its model's skills |
+| Customer, section "Preferred Contractors", at the end of the form | `preferred_contractors` (Table of `Preferred Contractor`: a contractor, a priority, 1 first, and an optional area of postal code prefixes or a territory) | The contractors this customer wants its visits to go to first. A row with an area holds only for a visit in it |
+
+**The starting setup** (`service/contractors/seeds.py`): the Supplier Group **Contractors** and the non-stock Items **Visit fee**
+(Nos) and **Labor hour** (Hour, in the Item Group Services), named in the three settings. Each is made once, the first time its
+setting has never been saved, and only once ERPNext's setup has made the root Supplier Group and the Item Group Services. A
+setting the company cleared stays clear.
+
+**Labor pricing.** The amounts are not fields of their own. They are the buying prices of the two Items on the contractor's
+Price List (the Supplier's `default_price_list`), so the purchase invoice of the visit uses the same prices. An Item Price made
+for that supplier wins over one for every supplier, and only a price valid today counts (`pricing.choose_price`). The estimate of
+one visit (`pricing.estimate`):
+
+| Labor pricing | Estimate |
+| --- | --- |
+| Per hour | hours × the Labor hour price |
+| Flat per visit | the Visit fee price |
+| Visit fee + per hour | the Visit fee price + hours × the Labor hour price |
+
+A pricing that is not set, or an amount it needs that has no price, gives no estimate.
+
+**Skills.** A skill (the DocType `Service Skill`, module Hub ERP) is the company's: a model a contractor is certified to repair
+is one kind, a trade or a language is another. A skill with an **Item** (Link Item) is a model skill: a visit of that Item, or of a
+variant of that template, needs it. A contractor has skills (Supplier `contractor_skills`). A visit needs skills, each a **Must
+have** or a **Nice to have** (Task `required_skills`). A new visit, or one whose model changes, gets its model's skills, with the
+importance of Support Settings (`visit_skills.add_model_skills`, Task `validate`); a skill a person took out stays out until the
+model changes again. A contractor lacks the must-haves it does not have, and has the nice-to-haves it has (`skills.fit`).
+
+**The Contractor Explorer** (`/app/contractor-explorer`, roles Purchase Manager and User, Projects Manager and User, Support
+Team and System Manager; in the Quality sidebar, see [Where the screens are](../screens.md#where-the-screens-are)). Desk's page head holds the filters: Postal Code,
+Territory, Item (its skills count), Must Have Skill, Customer (any Customer; its preferred contractors first; Book visit opens it with the visit's own customer when
+one of that customer's preferred contractors holds for the visit's area, else the visit's dealer), Labor Pricing, Hours, "Only those who serve the area", and
+Assignment Rule (rank by that rule's steps). Under them is the same Vue grid as the Item
+Explorer (`public/js/contractor_explorer.bundle.js`, `public/js/contractor_explorer/`, and the shared `public/js/explorer_grid/`):
+filter boxes under the text headings, a sort on Contractor, Visit Fee, Per Hour and Estimate, and rows loaded as the user
+scrolls. The rows are ranked by the steps of an assignment rule (`ranking.rank`, see "Assignment rules"): the rule picked, else
+the rule of the visit Book visit picks for, else every step on and none leaving anyone out: the preferred contractors (of the Customer filter)
+first, by their priority ("#1"), then those who serve the area, then those with every must-have skill, then those with
+more of the nice-to-have skills, then by the estimate (none last), then by name. A contractor the rule's steps leave out comes
+last, with why ("Left Out By the Rule"). The skills counted are the model's,
+the Must Have Skill, and in Book visit the visit's Required Skills; "Has the Skills" marks a contractor with every must-have,
+and "Lacks" names the must-haves it does not have. A contractor serves the area when the postal code starts with one of its prefixes
+(the longest is shown, "serves 787"), or the territory is one of its territories or under one (the nearest is shown). A link
+fills the filters: `/app/contractor-explorer?postal_code=78704&item_code=<model>`.
+
+**Book visit.** A visit (a Task of a Warranty Claim or a Maintenance Schedule row) that is not Completed or Cancelled has a
+**Book visit** button (`public/js/task.js`). It saves the visit if needed, then opens the Contractor Explorer in a dialog, with
+the postal code of the visit's Service Address, its territory and its model as the filters, and the visit itself, whose Required
+Skills the ranking reads (`api.picker_filters`). Each row has
+a round button; the pick shows in the Picked tray's sheet with its pricing and estimate. **Book visit** writes the contractor on the
+visit and, when the contractor has an email (ERPNext's Supplier Email Id, from its primary contact) and Support Settings names a template, emails it the visit; the
+email is kept on the visit's timeline. A site with no outgoing Email Account still books the visit, and an orange note says the job was not emailed. **No contractor can take it** asks why and writes the reason instead, clearing the
+contractor (`api.book_visit`).
+
+**The calls** (`service/contractors/api.py`). `find_contractors(filters, start, page_length, sort_by, sort_order)` and
+`get_columns()` let in a user who may read Suppliers or may edit Tasks: the person who books a visit has Projects User, not a
+buying role. `book_visit(task, contractor | no_contractor_reason)` needs write on the visit and refuses a Supplier outside the
+contractor group or a disabled one. `picker_filters(task)` needs read on the visit. `contractor_group()` and
+`is_contractor_group(group)` answer any Desk user: the forms that need them are opened by people who may not read Support
+Settings.
+
+**Assignment rules.** A **Contractor Assignment Rule** (`/app/contractor-assignment-rule`, in the Quality sidebar's Setup;
+roles System Manager, Projects Manager and Purchase Manager, Support Team reads) says how the contractors of a visit are
+ranked and whether the visit is offered by itself. It has the shape of Frappe's Assignment Rule (what it applies to, a
+priority, Enabled), but its conditions are fields, not code, and it assigns Suppliers, not Users (`assignment_rule.py`):
+
+| Part | Fields |
+| --- | --- |
+| Applies to | `document_type` (Task), `enabled`, `priority`: a visit takes the enabled rule of the highest priority whose conditions it meets; two of the same priority go by name |
+| Conditions (blank: every visit) | `brand` (of the visit's model, or of its template), `item_group` (the model is in it or under it), `territory` (the visit is in it or under it), `needs_dealer` |
+| Ranking, each step on or off, in this order | `use_preferred` (the preferred contractors of the visit's customer, else of its dealer, first; `rules.preferred_party`); `use_area`, with `area_required` (leave out those outside the area, but not a preferred one) and `postal_prefix_length` (only that many characters of the visit's postal code are compared; 0: all); `use_skills`, with `must_have_required` (leave out those who lack a must-have); `use_price` (the lower estimate first), with `max_estimate` (leave out an estimate above it; 0: no limit) |
+| Offer the job by itself | `auto_assign`; `offer_preferred` (to a preferred contractor), `offer_others` (to the others), `offer_skill` (the others only with this skill); `reply_days` (default 2); `after_limit` (Next contractor, the default, or A person); `max_offers` (default 3) |
+
+**Offers** (`offers.py`, `offer_flow.py`). When a visit (a Task of a claim or a schedule row) with no contractor and no
+Contractor Assignment is saved and its rule offers by itself, a background job after the save offers it to the best-ranked
+contractor the rule may offer it to. The offer is a **Contractor Offer** (the job as a reference, the contractor, its
+`contractor_email` from the Supplier's own Email Id (of its primary contact), the rule, Offered, Accepted, Declined, Expired or Withdrawn,
+sent on, reply by), and the visit's Contractor Assignment is Offered. The offer record is the channel; this code sends no
+email. The visit's Connections list its offers, and so does the Contractor Offer list (in the Quality sidebar).
+
+The contractor answers in one of two ways, both through the same answer (`offers.answer`), with the same checks: the offer
+must still be Offered and before its reply time.
+
+- Staff who hear the answer by phone press **Accept** or **Decline** on the Contractor Offer form (`answer_by_staff`; needs
+  write on the visit).
+- The contractor opens a signed link (see "The links"). The Notification **New contractor offer** (document Contractor
+  Offer, event New, channel Email, to `contractor_email`) emails the visit's subject, the reply time and both links, from
+  the Jinja method `contractor_offer_links(doc)` (`hooks.py` `jinja`). It is made once, turned off
+  (`offer_notification.py`); a company turns it on, and changes its text, in the Notification list.
+
+Then:
+
+- **Accept** writes the contractor on the visit; its Contractor Assignment is Accepted.
+- **Decline** sends the visit to the next contractor at once.
+- No reply by the reply time: the hourly job (`expire_offers`) makes the offer Expired, and the visit goes to the next
+  contractor, or, when the rule says "A person", onto the Needs a Person list.
+- After the rule's most offers, or when no contractor is left that the rule may offer it to, the visit goes onto the **Needs a
+  Person** list: its Contractor Assignment is Needs a Person, with why in its Assignment Note. The Service Desk shortcut
+  "Visits that need a person" counts and opens them. A person books it with Book visit.
+- Book visit by a person (a contractor, or "No contractor can take it") withdraws an open offer, and the visit's Contractor
+  Assignment is Booked by a Person, so no rule offers it again.
+- A visit saved with a contractor, or as Completed or Cancelled, another way (on its form) withdraws its open offers, with
+  why in the offer's note (Task `on_update`). An Offered or Needs a Person visit leaves those lists: with a contractor its
+  Contractor Assignment is Booked by a Person, and finished with none it is blank, with why in its Assignment Note. An answer to an offer whose visit already has a contractor or is finished
+  changes nothing on the visit and withdraws the offer; the link or the button says the offer is closed.
+- A Withdrawn offer was not the contractor saying no. It does not count toward the rule's most offers, and its contractor
+  may be offered the visit again. A finished visit that is opened again (blank Contractor Assignment) goes on with its
+  offers: its Declined and Expired offers still count toward the most offers and their contractors are not offered it
+  again, so it may go straight back to the Needs a Person list.
+
+Each step writes a comment on the visit's timeline.
+
+**The links** (`offer_link.py`, `offer_pages.py`). A link is `/contractor-offer?offer=...&action=accept|decline&exp=...&_signature=...`
+(a `website_redirects` rule sends it to `offer_pages.open_offer`). The signature is Frappe's `get_signed_params`, an HMAC with
+the site's secret over the offer, the action and the expiry, which is the reply time (the offer's `link_expires`); nothing
+else is stored. Opening a link
+signs no one in and changes nothing: it shows the job (its subject, model, postal code and reply time, not the customer)
+and a button that posts the answer (`answer_offer`), so a mail scanner that opens links cannot answer. A link works once,
+while its offer is Offered and before its reply time; a used, expired or closed link, or one changed in any part, says so and
+changes nothing. These links serve until there is a contractor portal.
+
+A map of the contractors is not part of this; it would need map points for the addresses.
