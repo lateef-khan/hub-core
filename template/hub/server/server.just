@@ -2,7 +2,8 @@
 # this file as a module (`mod server 'hub/server/server.just'`), so `just server <recipe>`. Nothing
 # here runs on the server itself.
 #
-# Only committed code ships, with `git archive`. The server never needs GitHub. A deploy never
+# Only committed code ships, with `git archive`. The server pulls its images: the company's from its
+# image registry (image_registry in hub/settings.just) and Hub Core's from ghcr.io. A deploy never
 # touches the files that live only on the server: each app's .secrets.env, secrets/prod.env (only
 # the secrets recipe writes it), and the Docker volumes. The server and its folder are server_host
 # and server_dir in hub/settings.just.

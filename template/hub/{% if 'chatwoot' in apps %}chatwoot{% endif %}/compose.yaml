@@ -3,26 +3,15 @@
 # with a local default is written ${NAME:-default} below, so a near-empty dev.env works. The
 # database is Chatwoot's own on the shared server in postgres/, which `just chatwoot up` starts.
 #
-# The image is the company's: chatwoot/Dockerfile, from stock Chatwoot plus Hub Core's Desk files.
+# The image is the company's: chatwoot/Dockerfile, from stock Chatwoot plus Hub Core's Desk files,
+# built by hub/chatwoot/build.sh.
 
 name: ${STACK_NAME:?run compose through the app's justfile}-chatwoot
 
 x-chatwoot: &chatwoot
-  build:
-    context: .
-    # The repo's brand/ folder: the Dockerfile copies logos/ and reads brand.env from it.
-    additional_contexts:
-      brand: ../brand
-      # Hub Core's desk-image folder, read only when HUB_DESK_SOURCE is local (HUB_CORE_LOCAL=1 in
-      # the recipes). Otherwise the Dockerfile never reads it; `.` is a path that always exists,
-      # because Compose fails on a context path that does not.
-      hub-core: ${HUB_CORE_DESK_DIR:-.}
-    args:
-      # The recipes set both (hub/just/hub-files.just). HUB_CORE_VERSION is _commit in
-      # ../.copier-answers.yml.
-      HUB_CORE_VERSION: ${HUB_CORE_VERSION:-unset}
-      HUB_DESK_SOURCE: ${HUB_CORE_SOURCE:-registry}
-  image: ${STACK_NAME}-chatwoot:local
+  # Built by hub/chatwoot/build.sh. Compose never builds or pulls it.
+  image: ${HUB_APP_IMAGE:?run compose through the app's justfile}
+  pull_policy: never
   env_file:
     - .secrets.env
   environment:

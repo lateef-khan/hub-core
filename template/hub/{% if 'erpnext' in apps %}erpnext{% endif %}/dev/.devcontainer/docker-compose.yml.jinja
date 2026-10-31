@@ -1,6 +1,6 @@
 # Frappe's devcontainer from frappe_docker (devcontainer-example/, commit 71a9a3d). Changes from it:
 # the project name, the pinned bench image, and the company's erpnext/apps.json and
-# erpnext/image/Dockerfile and Hub Core's hub/erpnext/compose.yaml mounted read-only, so dev installs
+# erpnext/image/Dockerfile and Hub Core's hub/erpnext/build.sh mounted read-only, so dev installs
 # the same versions as production. See ../README.md.
 name: {{ stack_name }}-erpnext-dev
 
@@ -56,7 +56,7 @@ services:
     volumes:
       - ..:/workspace:cached
       - ../../../../erpnext/apps.json:/opt/stack/apps.json:ro
-      - ../../compose.yaml:/opt/stack/compose.yaml:ro
+      - ../../build.sh:/opt/stack/build.sh:ro
       - ../../../../erpnext/image/Dockerfile:/opt/stack/Dockerfile:ro
       # Enable if you require git cloning
       # - ${HOME}/.ssh:/home/frappe/.ssh

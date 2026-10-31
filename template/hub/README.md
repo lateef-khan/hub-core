@@ -18,11 +18,11 @@ touches them again.
 | `server/server.just`: ship the code over ssh and run recipes on the server | `.copier-answers.yml`: `_commit`, the one Hub Core pin |
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
-| `chatwoot/desk-setup.sh`, `branding.sh`, `check-hub.sh`, `oklch-hex.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv` |
+| `chatwoot/build.sh`, `desk-setup.sh`, `branding.sh`, `check-hub.sh`, `oklch-hex.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv` |
 | `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's Frappe app |
 | `postgres/Dockerfile`, `schedule.sh`, `setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and its skills |
-| `registry/with-registry.sh`: the ghcr.io login for the image builds and the Open WebUI prod pulls | `.github/workflows/deploy.yml` |
+| `registry/with-registry.sh`: the registry logins for the image builds and pulls | `.github/workflows/deploy.yml` |
 | `ci/check-drift.sh`, `ci/check-version.sh` | |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |
 
@@ -36,6 +36,11 @@ touches them again.
   `<stack>-postgres`, the compose projects `<stack>-chatwoot` and `<stack>-chatwoot-prod`, and the
   images. Never change it on a running server: the volumes carry it.
 - `stack_apps`: every app on the server, in start order, the company's own included.
+- `image_registry` (`HUB_IMAGE_REGISTRY`): where the company's images live, the prefix of every image
+  name, such as `ghcr.io/<owner>`. Any registry that takes `docker login <host>` works. Keep the
+  packages private: the images hold the company's code. No default: copier asks for it. A registry
+  that needs a credential helper (AWS ECR) is not supported.
+- `image_keep` (`HUB_IMAGE_KEEP`): how many releases of each image the server keeps. Default 3.
 - `server_host`, `server_dir`: the ssh alias of the server and its folder there.
 - `server_extra_paths`: more paths the server needs.
 
@@ -91,6 +96,22 @@ Two checks keep it that way, in CI (`just hub-check` runs both):
 
 - `hub/ci/check-version.sh` fails when any part takes another Hub Core version than the pin.
 - `hub/ci/check-drift.sh` fails when a file under `hub/` differs from the template at the pin.
+
+## The images
+
+The Chatwoot and ERPNext images are the company's. Each app has one build definition, a plain
+`docker build` that needs no secrets and no compose file: `hub/chatwoot/build.sh` and
+`hub/erpnext/build.sh` (the base image first, then the company's on top; the base is tagged with the
+hash of its inputs, so a new `apps.json`, Frappe tag or frappe_docker pin builds it again). Local dev
+(`just <app> up`) and CI run the same script. Compose only runs an image: it takes the name from
+`HUB_APP_IMAGE`, which each app's justfile sets to `<image_registry>/<stack>-<app>:<tag>`
+(`local` for the laptop's build), and never builds or pulls.
+
+`hub/registry/with-registry.sh` logs in for a build or a pull, and out again. Hub Core's host,
+`ghcr.io`, takes `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`. The company's host, the
+part of `image_registry` before the first `/`, takes `IMAGES_REGISTRY_USER` and
+`IMAGES_REGISTRY_TOKEN`. Docker keeps one login per host, so when both hosts are `ghcr.io`, the
+company's keys replace Hub Core's and that one token must read both.
 
 ## Local Hub Core
 

@@ -6,13 +6,16 @@
 # Local dev and production use different compose projects, so `down` can never touch the
 # production volumes. The image is frappe_docker's with the company's erpnext/apps.json, plus the
 # company's erpnext/image/Dockerfile, which takes Hub Core's hub_erp app at the pinned version
-# (hub/just/hub-files.just).
+# (hub/just/hub-files.just). hub/erpnext/build.sh builds it; compose only runs it.
 
 import '../just/app.just'
 import '../just/hub-files.just'
 
-# The hash of what the base image (frappe-image) bakes in: apps.json, FRAPPE_BRANCH, the frappe_docker pin.
-export BASE_INPUTS_HASH := `../hub/erpnext/base-inputs-hash.sh apps.json ../hub/erpnext/compose.yaml`
+# The image the app's containers run: <image_registry>/<stack>-erpnext:local, the one name compose.yaml takes.
+export HUB_APP_IMAGE := HUB_IMAGE_REGISTRY + "/" + STACK_NAME + "-erpnext:local"
+
+# The hash of what the base image bakes in: apps.json, FRAPPE_BRANCH, the frappe_docker pin.
+export BASE_INPUTS_HASH := `../hub/erpnext/base-inputs-hash.sh apps.json ../hub/erpnext/build.sh`
 
 # Each command first writes this app's settings and secrets from secrets/<env>.env into .secrets.env.
 dev := "../hub/secrets/export.sh dev ERPNEXT_ .secrets.env && docker compose --project-directory . --file ../hub/erpnext/compose.yaml" + override + " --env-file .secrets.env"
@@ -169,14 +172,7 @@ unlock-passwords:
 
 # Build the images, logged in to ghcr.io for Hub Core's hub_erp files (hub/registry/with-registry.sh).
 _build env:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [ "{{env}}" = "prod" ]; then
-        compose='{{prod}}'
-    else
-        compose='{{dev}}'
-    fi
-    ../hub/registry/with-registry.sh {{env}} ../hub/erpnext/build.sh "$compose"
+    ../hub/registry/with-registry.sh {{env}} ../hub/erpnext/build.sh
 
 # Asks the frontend from inside its container, because production has no port on the host.
 _wait compose:

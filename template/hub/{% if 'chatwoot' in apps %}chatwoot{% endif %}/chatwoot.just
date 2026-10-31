@@ -2,10 +2,14 @@
 #
 # Local dev and production use different compose projects, so `down` can never touch the
 # production volumes. The image is the company's chatwoot/Dockerfile; it takes Hub Core's Desk
-# files at the pinned version (hub/just/hub-files.just).
+# files at the pinned version (hub/just/hub-files.just). hub/chatwoot/build.sh builds it; compose
+# only runs it.
 
 import '../just/app.just'
 import '../just/hub-files.just'
+
+# The image the app's containers run: <image_registry>/<stack>-chatwoot:local, the one name compose.yaml takes.
+export HUB_APP_IMAGE := HUB_IMAGE_REGISTRY + "/" + STACK_NAME + "-chatwoot:local"
 
 # Each command first writes this app's settings and secrets from secrets/<env>.env into .secrets.env.
 # The admin token is only for `setup`, never the container's.
@@ -107,14 +111,7 @@ prod-console:
 
 # Build the image, logged in to ghcr.io for Hub Core's Desk files (hub/registry/with-registry.sh).
 _build env:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [ "{{env}}" = "prod" ]; then
-        compose='{{prod}}'
-    else
-        compose='{{dev}}'
-    fi
-    ../hub/registry/with-registry.sh {{env}} bash -c "$compose build"
+    ../hub/registry/with-registry.sh {{env}} ../hub/chatwoot/build.sh
 
 # Production: the shared database server must answer first.
 _db:

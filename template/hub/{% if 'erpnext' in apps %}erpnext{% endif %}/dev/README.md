@@ -14,7 +14,7 @@ Core's: the bench it makes under `development/` is ignored, so it never shows up
   touches `<stack>-erpnext` or `<stack>-erpnext-prod`.
 - The bench image is pinned (`frappe/bench:v5.30.0`), not `latest`.
 - The company's `erpnext/apps.json` and `erpnext/image/Dockerfile`, and Hub Core's
-  `hub/erpnext/compose.yaml`, are mounted read-only at `/opt/stack/`. The bench is built from
+  `hub/erpnext/build.sh`, are mounted read-only at `/opt/stack/`. The bench is built from
   them, so dev runs the same Frappe, ERPNext and S3 app versions as production.
 - The VS Code launch configs are in `development/.vscode/` already, so there is nothing to copy.
 
@@ -27,7 +27,7 @@ Core's: the bench it makes under `development/` is ignored, so it never shows up
    ```bash
    python installer.py \
        --apps-json /opt/stack/apps.json \
-       --frappe-branch "$(grep -oP 'FRAPPE_BRANCH: \K\S+' /opt/stack/compose.yaml)" \
+       --frappe-branch "$(grep -oP '^FRAPPE_BRANCH="\K[^"]+' /opt/stack/build.sh)" \
        --site-name erp.localhost
    ```
 

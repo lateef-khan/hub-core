@@ -5,6 +5,13 @@
 # Never change it on a running server: the volumes carry it.
 export STACK_NAME := "{{ stack_name }}"
 
+# Where the company's images live: the prefix of every image name (<registry>/<stack>-<app>:<tag>).
+# CI builds and pushes them there, the server pulls them, and local dev builds them under it.
+export HUB_IMAGE_REGISTRY := "{{ image_registry }}"
+
+# How many releases of each image the server keeps: the running one and the older ones.
+export HUB_IMAGE_KEEP := "{{ image_keep }}"
+
 # Every app on the server, in start order. Each is a folder with its own justfile.
 stack_apps := "{{ stack_apps }}"
 

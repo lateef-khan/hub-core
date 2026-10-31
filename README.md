@@ -71,8 +71,9 @@ release pushes, with the same `read:packages` token. See
 The server tooling every company runs next to its Hub is a copier template in this repo (`copier.yml`,
 `template/`, ADR 0012): the justfile recipes of each app, the compose files for PostgreSQL, Chatwoot,
 ERPNext and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
-branding, ERPNext's site setup, the ssh deploy to the company server, the ghcr.io login for the image
-builds, and two CI checks. Postgres, Chatwoot and ERPNext stay stock images plus these files.
+branding, ERPNext's site setup, the ssh deploy to the company server, the registry logins, the one
+build script of each of the Chatwoot and ERPNext images (`hub/<app>/build.sh`), and two CI checks.
+Postgres, Chatwoot and ERPNext stay stock images plus these files.
 
 A company starts it once, from the root of its own repo, at a release tag:
 
