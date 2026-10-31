@@ -5,14 +5,16 @@
 // person's change; a person can change them after that. When the Serial No goes back to the saved one, the checks go
 // back to their saved values. The Case path bar (case_path.js) shows where the claim is in its case. A saved claim that is not
 // Closed or Cancelled has the button "Book visit", the visit (hub_erp.service.visits.make_task; task.js then books the
-// contractor); ERPNext's own "Maintenance Visit" button stays under Create. A new part row starts Covered when the claim's Parts
-// Covered is set. The coverage banner shows its status line, with the parts under "See parts".
+// contractor); ERPNext's own "Maintenance Visit" button stays under Create. A part row whose Item is set starts Covered when the
+// unit's coverage covers that Item (its own Warranty Component, else the default Parts; hub_erp.service.warranty_gate.line_covered).
+// The server refuses a Covered line the coverage does not cover, unless an approver ticked Coverage Override.
+// The coverage banner shows its status line, with the parts under "See parts".
 // A saved claim that is not Cancelled shows what it costs the warranty and what the customer pays under the parts, and
 // has the button "Make Sales Order" and, under Create, "Make Quotation", "Make Sales Invoice" and "Receive removed parts" when
 // each has work to do (hub_erp.service.billing). A removed part in stock has "Scrap removed parts" and "Return removed parts to
 // supplier", which asks for the supplier.
 // The Items table has "Pick items": the Item Explorer in a dialog, on the model of the claim's serial, whose picks fill the table
-// (`hub_erp.item_explorer.add_to_table`), each with the claim's Parts Covered.
+// (`hub_erp.item_explorer.add_to_table`), each Covered as its coverage says on the claim's Issue Date.
 const COVERAGE_CHECKS = ["parts_covered", "labor_covered"];
 
 function pick_items(frm) {
@@ -25,7 +27,7 @@ function pick_items(frm) {
 			title: __("Pick items · {0}", [frm.doc.name || __("New Warranty Claim")]),
 			serial_no: frm.doc.serial_no,
 			customer: frm.doc.customer,
-			quote_args: { parts_covered: frm.doc.parts_covered ? 1 : 0 },
+			quote_args: { on_date: frm.doc.complaint_date },
 			primary_label: __("Add to Items"),
 			onDone: (picks, dialog) => {
 				dialog.hide();
@@ -103,10 +105,22 @@ function show_billing(frm) {
 	});
 }
 
-// Desk runs a table's add event from the handlers of the child DocType, not of the form's.
+// Desk runs a table's field events from the handlers of the child DocType, not of the form's. The answer is dropped when
+// the row's Item changed again while it was on its way.
 frappe.ui.form.on("Warranty Claim Part", {
-	parts_add(frm, cdt, cdn) {
-		frappe.model.set_value(cdt, cdn, "covered", frm.doc.parts_covered ? 1 : 0);
+	item_code(frm, cdt, cdn) {
+		const item_code = locals[cdt][cdn].item_code;
+		if (!item_code) return;
+		return frappe
+			.xcall("hub_erp.service.warranty_gate.line_covered", {
+				serial_no: frm.doc.serial_no,
+				item_code,
+				on_date: frm.doc.complaint_date,
+			})
+			.then((covered) => {
+				const row = locals[cdt][cdn];
+				if (row && row.item_code === item_code) return frappe.model.set_value(cdt, cdn, "covered", covered);
+			});
 	},
 });
 

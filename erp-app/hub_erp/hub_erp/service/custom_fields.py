@@ -15,10 +15,12 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
   chat or call the case came from; the form has an "Open chat" button for it. `resolution_type`: how a case solved remotely
   was solved (`solve_remotely.py`).
 - Warranty Claim `issue`, `sales_order`: the Issue it serves and the Sales Order that bills it. `parts_covered`,
-  `labor_covered`: what the unit's coverage says, a person's to change. `parts`: the Warranty Claim Part rows.
+  `labor_covered`: what the unit's coverage says. `coverage_override`, `override_reason`, `override_by`, `override_on`
+  (permlevel 1): the approver's override of the coverage (`warranty_gate.py`). `parts`: the Warranty Claim Part rows.
 - Serial No `installed_at`, `installation_date`, `installation_note`: where and when the unit was installed,
   filled from the Installation Note (`installation.py`); the installed base is a list of these units.
 - Support Settings `field_service_project`: the Project a new visit Task goes under (`visits.py`).
+  `warranty_approver_role`: the role that may override the coverage on a claim (`warranty_gate.py`).
 - Task: the visit (`visits.py`). Where it is (`customer`, `service_address`, `territory`), the unit (`serial_no`,
   `item_code`), what it serves (`warranty_claim`, `maintenance_schedule_detail`; `make_claim` marks a visit
   of an Issue with no claim yet), and how it ended
@@ -31,7 +33,13 @@ declaration, so a second run changes nothing. No ERPNext field is changed, hidde
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from hub_erp.purchasing.custom_fields import after, last_native_field
-from hub_erp.service.settings import DEFAULT_STARTS_ON, DELIVERY_DATE, INVOICE_DATE
+from hub_erp.service.settings import (
+	APPROVER_ROLE,
+	DEFAULT_APPROVER_ROLE,
+	DEFAULT_STARTS_ON,
+	DELIVERY_DATE,
+	INVOICE_DATE,
+)
 
 ITEM = "Item"
 SALES_INVOICE_ITEM = "Sales Invoice Item"
@@ -47,6 +55,9 @@ TASK = "Task"
 TASK_ANCHOR = "is_milestone"
 
 COMPLETION_STATUSES = ("Partially Completed", "Fully Completed")
+
+# The Warranty Claim's override fields: only a role with Write at this level changes them (`warranty_gate.py`).
+OVERRIDE_PERMLEVEL = 1
 
 
 def apply_custom_fields() -> None:
@@ -176,6 +187,15 @@ def support_settings_fields() -> list[dict]:
 			"description": "The Project a new visit (a Task made from a Warranty Claim or a Maintenance Schedule) goes "
 			"under. Empty: the visit has no Project.",
 		},
+		{
+			"fieldname": APPROVER_ROLE,
+			"fieldtype": "Link",
+			"options": "Role",
+			"label": "Warranty Approver Role",
+			"default": DEFAULT_APPROVER_ROLE,
+			"description": "The role that may tick Coverage Override on a Warranty Claim, to give a line under the "
+			f"warranty that the coverage does not cover. Empty: {DEFAULT_APPROVER_ROLE}.",
+		},
 	]
 
 
@@ -264,7 +284,7 @@ def claim_coverage_fields() -> list[dict]:
 			"fieldtype": "Check",
 			"label": "Parts Covered",
 			"description": "From the unit's coverage on the Issue Date when the claim is new or its Serial No "
-			"changes. Change it when the company decides otherwise.",
+			"changes. It can be ticked only while the coverage covers parts, or with Coverage Override.",
 		},
 		{"fieldname": "column_break_service_coverage", "fieldtype": "Column Break"},
 		{
@@ -272,6 +292,51 @@ def claim_coverage_fields() -> list[dict]:
 			"fieldtype": "Check",
 			"label": "Labor Covered",
 			"description": "The same, for the technician's time.",
+		},
+		{
+			"fieldname": "section_coverage_override",
+			"fieldtype": "Section Break",
+			"label": "Coverage Override",
+			"collapsible": 1,
+			"collapsible_depends_on": "coverage_override",
+		},
+		{
+			"fieldname": "coverage_override",
+			"fieldtype": "Check",
+			"label": "Coverage Override",
+			"no_copy": 1,
+			"permlevel": OVERRIDE_PERMLEVEL,
+			"description": "Ticked by the Warranty Approver Role of Support Settings: the lines may be Covered even "
+			"where the unit's coverage does not cover them.",
+		},
+		{
+			"fieldname": "override_reason",
+			"fieldtype": "Small Text",
+			"label": "Override Reason",
+			"no_copy": 1,
+			"permlevel": OVERRIDE_PERMLEVEL,
+			"depends_on": "coverage_override",
+			"mandatory_depends_on": "coverage_override",
+		},
+		{"fieldname": "column_break_coverage_override", "fieldtype": "Column Break"},
+		{
+			"fieldname": "override_by",
+			"fieldtype": "Link",
+			"options": "User",
+			"label": "Override By",
+			"no_copy": 1,
+			"read_only": 1,
+			"permlevel": OVERRIDE_PERMLEVEL,
+			"depends_on": "coverage_override",
+		},
+		{
+			"fieldname": "override_on",
+			"fieldtype": "Datetime",
+			"label": "Override On",
+			"no_copy": 1,
+			"read_only": 1,
+			"permlevel": OVERRIDE_PERMLEVEL,
+			"depends_on": "coverage_override",
 		},
 		{"fieldname": "section_service_parts", "fieldtype": "Section Break", "label": "Items"},
 		{

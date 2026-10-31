@@ -8,7 +8,10 @@
  "field_order": [
   "component_name",
   "kind",
-  "is_default"
+  "is_default",
+  "section_items",
+  "items",
+  "item_groups"
  ],
  "fields": [
   {
@@ -37,11 +40,32 @@
    "fieldtype": "Check",
    "in_list_view": 1,
    "label": "Is Default"
+  },
+  {
+   "depends_on": "eval:doc.kind == 'Parts'",
+   "description": "The spare parts this component covers. A part in no component is covered as the default Parts component says.",
+   "fieldname": "section_items",
+   "fieldtype": "Section Break",
+   "label": "Parts it covers"
+  },
+  {
+   "description": "An Item listed here is in this component, whatever its Item Group is. Is Excluded takes it out.",
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Warranty Component Item"
+  },
+  {
+   "description": "The Items of a group listed here, and of the groups under it, are in this component. Is Excluded takes a group out.",
+   "fieldname": "item_groups",
+   "fieldtype": "Table",
+   "label": "Item Groups",
+   "options": "Warranty Component Item Group"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-28 12:00:00.000000",
+ "modified": "2026-10-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Warranty Component",

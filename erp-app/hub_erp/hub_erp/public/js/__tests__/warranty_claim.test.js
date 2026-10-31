@@ -68,7 +68,7 @@ describe("Pick items on the Items table of a Warranty Claim", () => {
 		});
 		const button = vi.fn();
 		const frm = {
-			doc: { name: "SER-WRN-1", status: "Open", serial_no: "SN-1", customer: "Jane Alvarez", parts_covered: 1 },
+			doc: { name: "SER-WRN-1", status: "Open", serial_no: "SN-1", customer: "Jane Alvarez", complaint_date: "2026-10-30" },
 			fields_dict: { parts: { grid: { add_custom_button: button } } },
 			is_new: () => false,
 			is_dirty: () => false,
@@ -82,7 +82,7 @@ describe("Pick items on the Items table of a Warranty Claim", () => {
 			title: "Pick items · SER-WRN-1",
 			serial_no: "SN-1",
 			customer: "Jane Alvarez",
-			quote_args: { parts_covered: 1 },
+			quote_args: { on_date: "2026-10-30" },
 			primary_label: "Add to Items",
 		});
 		const picks = [{ item_code: "P-BELT", qty: 1 }];
@@ -100,24 +100,32 @@ describe("Pick items on the Items table of a Warranty Claim", () => {
 	});
 });
 
-describe("a new row of the Items table", () => {
-	function added(parts_covered) {
+describe("a row of the Items table whose Item is set", () => {
+	function itemSet(item_code, covered) {
 		const set_value = vi.fn();
+		const xcall = vi.fn().mockResolvedValue(covered);
 		const { form_handlers } = runDeskScript("warranty_claim.js", {
-			globals: { hub_erp: { service: {} } },
-			frappe: { model: { set_value } },
+			globals: { hub_erp: { service: {} }, locals: { "Warranty Claim Part": { "row-1": { item_code } } } },
+			frappe: { model: { set_value }, xcall },
 		});
-		// Desk runs the add event of a table from the handlers of the child DocType.
-		form_handlers["Warranty Claim Part"].parts_add({ doc: { parts_covered } }, "Warranty Claim Part", "row-1");
-		return set_value;
+		const frm = { doc: { serial_no: "SN-123", complaint_date: "2026-10-30" } };
+		const done = form_handlers["Warranty Claim Part"].item_code(frm, "Warranty Claim Part", "row-1");
+		return { done, set_value, xcall };
 	}
 
-	it("starts Covered when the claim's Parts Covered is set", () => {
-		expect(added(1)).toHaveBeenCalledWith("Warranty Claim Part", "row-1", "covered", 1);
+	it("starts Covered as the unit's coverage on the Issue Date covers that Item", async () => {
+		const { done, set_value, xcall } = itemSet("P-MOTOR", 1);
+		await done;
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.warranty_gate.line_covered", {
+			serial_no: "SN-123",
+			item_code: "P-MOTOR",
+			on_date: "2026-10-30",
+		});
+		expect(set_value).toHaveBeenCalledWith("Warranty Claim Part", "row-1", "covered", 1);
 	});
 
-	it("starts not Covered when it is not", () => {
-		expect(added(0)).toHaveBeenCalledWith("Warranty Claim Part", "row-1", "covered", 0);
+	it("asks nothing when the Item is cleared", () => {
+		expect(itemSet("", 0).xcall).not.toHaveBeenCalled();
 	});
 });
 
