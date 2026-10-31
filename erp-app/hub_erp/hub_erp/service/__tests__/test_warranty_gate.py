@@ -202,6 +202,13 @@ def test_a_line_newly_ticked_is_asked(site):
 	)
 
 
+def test_a_removed_part_changed_to_an_added_part_is_asked(site):
+	saved = claim([line("p1", "P-MOTOR", action="Remove")])
+	assert (
+		refused(claim([line("p1", "P-MOTOR")], before=saved)) == f"Row 1: P-MOTOR is Covered. {MOTOR_ENDED}"
+	)
+
+
 def test_the_approvers_override_with_a_reason_covers_the_lines_ticked_then_and_says_who_and_when(site):
 	site.frappe.get_roles.return_value = ["Maintenance User", APPROVER]
 	site.frappe.session.user = "manager@example.com"

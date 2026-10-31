@@ -2418,8 +2418,8 @@ and a manager's goodwill is a separate, recorded decision. The case itself is ne
   coverage on the claim's Issue Date: by its Item's own Warranty Component when the coverage names it (see "The parts of a
   component"), else by the default Parts component. **Parts Covered** needs the default Parts component, and **Labor Covered** the default Labor component. Else the
   save is refused with the reason, for example "Row 1: P-MOTOR is Covered. Motor coverage of SN-123 ended on 01-03-2026. Ask a
-  Maintenance Manager to override." A claim with no Serial No covers nothing. A line is checked when it is new or its Item or Covered
-  changes, and every line when the claim's unit, Issue Date or override changes; a save that changes none of them (a delivery that
+  Maintenance Manager to override." A claim with no Serial No covers nothing. A line is checked when it is new or its Item, Action or
+  Covered changes, and every line when the claim's unit, Issue Date or override changes; a save that changes none of them (a delivery that
   closes the claim) is not stopped by coverage that ended later. Unticking is always allowed.
 - **The override.** Support Settings, section "Warranty and Service", has **Warranty Approver Role** (`warranty_approver_role`,
   Link Role; empty: Maintenance Manager, ERPNext's own role for Warranty Claims and visits, which has no right on manufacturing). That

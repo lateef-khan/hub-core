@@ -5,8 +5,8 @@ says so with a reason.
 - **The claim** (`check_claim`, a `validate` hook of Warranty Claim). An Add line ticked Covered must be covered by the
   coverage on the claim's Issue Date: by its Item's own Warranty Component (`components.component_of`) when the coverage
   names that component, else by the default Parts component. Parts Covered must be covered by the default Parts component, and Labor Covered by the default
-  Labor component. Else the save is refused with the reason in words. A line is checked when it is new or its Item or
-  Covered changes, and every line when the claim's unit, Issue Date or override changes; so a save that changes none of
+  Labor component. Else the save is refused with the reason in words. A line is checked when it is new or its Item,
+  Action or Covered changes, and every line when the claim's unit, Issue Date or override changes; so a save that changes none of
   them (a delivery that closes the claim) is not stopped by coverage that ended later.
 - **The override.** The role in Support Settings' Warranty Approver Role (default Maintenance Manager) ticks Coverage
   Override and gives the reason. It covers the lines that are Covered when the approver saves the claim (each gets
@@ -118,6 +118,7 @@ def check_claim(doc, method=None) -> None:
 			everything
 			or old is None
 			or old.item_code != row.item_code
+			or old.action != ADD
 			or not old.covered
 			or old.get("override_covered")
 		):
