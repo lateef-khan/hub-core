@@ -53,7 +53,7 @@ filterable:
         .unwrap(),
     );
     let searcher = Arc::new(Searcher::new(OneCardStore, config.clone()));
-    router(searcher, config, options)
+    router(searcher, &config, options)
 }
 
 async fn post(app: Router, token: Option<&str>, body: Value) -> (StatusCode, Value) {

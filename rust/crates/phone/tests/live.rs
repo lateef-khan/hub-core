@@ -100,7 +100,7 @@ async fn the_events_end_when_the_socket_closes() {
 
 #[tokio::test]
 async fn event_ids_count_up_from_c1() {
-    let (frames, mut sent) = tokio::sync::mpsc::unbounded_channel();
+    let (frames, mut sent) = tokio::sync::mpsc::channel(8);
     let outbox = phone::live::Outbox::new(frames);
 
     let first = outbox.append(AppendKind::Thinking, None, "a");
@@ -114,7 +114,7 @@ async fn event_ids_count_up_from_c1() {
 // The session start the scripted caller sent before its events were typed.
 #[tokio::test]
 async fn a_direct_session_starts_with_pcm_audio_and_client_delegation() {
-    let (frames, mut sent) = tokio::sync::mpsc::unbounded_channel();
+    let (frames, mut sent) = tokio::sync::mpsc::channel(8);
     let outbox = phone::live::Outbox::new(frames);
 
     outbox.send(&ClientEvent::SessionStart {

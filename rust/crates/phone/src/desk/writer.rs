@@ -1,6 +1,6 @@
 use chatwoot::ChatwootClient;
 use chatwoot::models::{ConversationStatus, MessageType, NewMessage};
-use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::sync::mpsc::Receiver;
 
 use super::DeskMessage;
 use super::phone_conversation::find_or_make;
@@ -18,7 +18,7 @@ pub async fn write(
     inbox: u64,
     number: String,
     call: String,
-    mut queue: UnboundedReceiver<DeskMessage>,
+    mut queue: Receiver<DeskMessage>,
 ) {
     let conversation = match find_or_make(&chatwoot, inbox, &number).await {
         Ok(id) => id,

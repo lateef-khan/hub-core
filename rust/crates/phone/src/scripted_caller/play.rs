@@ -19,6 +19,14 @@ const GRACE: Duration = Duration::from_secs(4);
 /// A call that nobody hangs up is ended this long after the script is done.
 const SCRIPT_DONE_AFTER: Duration = Duration::from_secs(120);
 
+/// The lines are 24 kHz 16-bit mono PCM.
+const BYTES_PER_SECOND: u64 = 48_000;
+
+/// How long a line of audio plays, counted in integers, which hold any length exactly.
+fn play_time(audio: &[u8]) -> Duration {
+    Duration::from_micros(audio.len() as u64 * 1_000_000 / BYTES_PER_SECOND)
+}
+
 /// A line of the script: its name and its audio.
 pub type Line = (String, Vec<u8>);
 
@@ -35,7 +43,7 @@ pub async fn stream_audio(call: Arc<Call>, outbox: Outbox, mut lines: UnboundedR
             tracing::info!(
                 call = call.key,
                 line = name,
-                seconds = audio.len() as f32 / 48_000.0,
+                seconds = play_time(&audio).as_secs_f32(),
                 "the caller speaks"
             );
             pending = audio;
@@ -81,7 +89,7 @@ pub async fn play_script(
             );
             return;
         };
-        let length = Duration::from_secs_f32(audio.len() as f32 / 48_000.0);
+        let length = play_time(&audio);
         let _ = lines.send((name, audio));
         tokio::time::sleep(length).await;
         line_ended = Instant::now();

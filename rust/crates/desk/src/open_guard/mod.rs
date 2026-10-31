@@ -43,11 +43,12 @@ impl OpenGuard {
         });
 
         let times = opens.entry(person.to_owned()).or_default();
-        if times.len() >= ALLOWED {
-            return false;
+        let allowed = times.len() < ALLOWED;
+        if allowed {
+            times.push(now);
         }
-        times.push(now);
-        true
+        drop(opens);
+        allowed
     }
 }
 

@@ -16,6 +16,9 @@ use crate::sip::{Incoming, SipError, SipLeg, TransferVia};
 /// The caller hears the phone ring until the call is accepted, so the brief gets this long.
 const BRIEF_WAIT: Duration = Duration::from_secs(3);
 
+/// Messages waiting for Chatwoot. A call says far fewer lines than this while Chatwoot is up.
+const DESK_LIMIT: usize = 256;
+
 impl<A: Assistant> App<A> {
     /// Answers a ringing call and serves it to its end.
     pub(crate) async fn run_sip_call(self: Arc<Self>, incoming: Incoming) -> Result<(), SipError> {
@@ -59,7 +62,7 @@ impl<A: Assistant> App<A> {
         leg: Arc<dyn Leg>,
         on_start: impl FnOnce(&Arc<Call>),
     ) {
-        let (desk_queue, to_write) = mpsc::unbounded_channel();
+        let (desk_queue, to_write) = mpsc::channel(DESK_LIMIT);
         let writer = tokio::spawn(desk::write(
             self.chatwoot.clone(),
             self.options.bot.clone(),

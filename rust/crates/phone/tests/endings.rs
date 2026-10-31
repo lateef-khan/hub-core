@@ -60,7 +60,7 @@ async fn answer_id(call: &mut Harness, answer: &str) -> String {
 
 fn voice_takes(call: &Harness, event_id: &str) {
     call.events
-        .send(LiveEvent::Appended {
+        .try_send(LiveEvent::Appended {
             event_id: event_id.into(),
         })
         .unwrap();

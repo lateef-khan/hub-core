@@ -20,6 +20,8 @@ impl<A> App<A> {
             *read = Some((Instant::now(), self.staff.inboxes().get(inbox_id).await?));
         }
         let (_, inbox) = read.as_ref().expect("the inbox was just read");
-        Ok(office_hours(inbox, now))
+        let hours = office_hours(inbox, now);
+        drop(read);
+        Ok(hours)
     }
 }

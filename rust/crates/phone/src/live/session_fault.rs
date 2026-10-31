@@ -32,8 +32,8 @@ pub struct SessionFault {
 
 impl SessionFault {
     /// The program's event that caused the fault.
-    pub fn cause(&self) -> Option<&String> {
-        self.client_event_id.as_ref().or(self.event_id.as_ref())
+    pub fn cause(&self) -> Option<&str> {
+        self.client_event_id.as_deref().or(self.event_id.as_deref())
     }
 }
 
@@ -44,7 +44,7 @@ impl fmt::Display for SessionFault {
             ("type", &self.kind),
             ("code", &self.code),
             ("param", &self.param),
-            ("event", &self.cause().cloned()),
+            ("event", &self.cause().map(str::to_owned)),
         ]
         .into_iter()
         .filter_map(|(name, value)| value.as_ref().map(|value| format!("{name} {value}")))

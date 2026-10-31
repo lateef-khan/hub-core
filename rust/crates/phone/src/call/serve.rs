@@ -1,13 +1,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::sync::mpsc::Receiver;
 use tokio::time::{MissedTickBehavior, interval};
 
 use super::utils::ended_note::ended_note;
 use super::{Call, EndReason};
 use crate::assistant::Assistant;
-use crate::desk::DeskMessage;
 use crate::live::{AppendKind, LiveEvent};
 use crate::watchdog;
 
@@ -20,7 +19,7 @@ impl Call {
     pub async fn serve<A: Assistant>(
         self: &Arc<Self>,
         assistant: &Arc<A>,
-        mut events: UnboundedReceiver<LiveEvent>,
+        mut events: Receiver<LiveEvent>,
     ) {
         let mut ticker = interval(TICK);
         ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -100,7 +99,7 @@ impl Call {
                 ending => ending.unwrap_or(EndReason::Other),
             }
         };
-        self.tell_desk(DeskMessage::Ended(ended_note(self.elapsed(), reason)));
+        self.end_desk(ended_note(self.elapsed(), reason)).await;
 
         // A question still waiting for its answer has been dropped by now, so the chat is free.
         if let Some(chat) = self.chat.lock().await.take() {

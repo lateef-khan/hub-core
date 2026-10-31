@@ -98,7 +98,7 @@ mod tests {
 
     use super::Incoming;
 
-    fn event(kind: &str, headers: serde_json::Value) -> Vec<u8> {
+    fn event(kind: &str, headers: &serde_json::Value) -> Vec<u8> {
         json!({ "type": kind, "data": { "call_id": "call_abc", "sip_headers": headers } })
             .to_string()
             .into_bytes()
@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn both_incoming_event_types_are_read() {
         for kind in ["realtime.call.incoming", "live.transport.incoming"] {
-            let incoming = Incoming::read(&event(kind, json!([]))).unwrap();
+            let incoming = Incoming::read(&event(kind, &json!([]))).unwrap();
 
             assert_eq!(incoming.call_id, "call_abc");
         }
@@ -137,7 +137,7 @@ mod tests {
             { "name": "From", "value": "\"Alice\" <sip:+12015550142@atlanta.example.com>;tag=1928301774" },
             { "name": "X-GoTo-Call-Id", "value": "9f2a" },
         ]);
-        let incoming = Incoming::read(&event("realtime.call.incoming", headers)).unwrap();
+        let incoming = Incoming::read(&event("realtime.call.incoming", &headers)).unwrap();
 
         assert_eq!(incoming.from_user().as_deref(), Some("+12015550142"));
         assert_eq!(incoming.header("x-goto-call-id"), Some("9f2a"));
@@ -151,7 +151,7 @@ mod tests {
             { "name": "Via", "value": "one" },
             { "name": "via", "value": "two" },
         ]);
-        let incoming = Incoming::read(&event("realtime.call.incoming", headers)).unwrap();
+        let incoming = Incoming::read(&event("realtime.call.incoming", &headers)).unwrap();
 
         assert_eq!(incoming.from_user().as_deref(), Some("+12015550143"));
         assert_eq!(incoming.header("via"), Some("one, two"));
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn null_sip_headers_still_ring() {
-        let incoming = Incoming::read(&event("realtime.call.incoming", json!(null))).unwrap();
+        let incoming = Incoming::read(&event("realtime.call.incoming", &json!(null))).unwrap();
 
         assert_eq!(incoming.call_id, "call_abc");
         assert_eq!(incoming.from_user(), None);
@@ -174,7 +174,7 @@ mod tests {
             { "name": "X-GoTo-Call-Id", "value": 9 },
             "Via: one",
         ]);
-        let incoming = Incoming::read(&event("realtime.call.incoming", headers)).unwrap();
+        let incoming = Incoming::read(&event("realtime.call.incoming", &headers)).unwrap();
 
         assert_eq!(incoming.from_user().as_deref(), Some("+12015550142"));
         assert_eq!(incoming.headers.len(), 1);
@@ -182,7 +182,7 @@ mod tests {
 
     #[test]
     fn no_from_header_means_no_caller() {
-        let incoming = Incoming::read(&event("realtime.call.incoming", json!([]))).unwrap();
+        let incoming = Incoming::read(&event("realtime.call.incoming", &json!([]))).unwrap();
 
         assert_eq!(incoming.from_user(), None);
     }

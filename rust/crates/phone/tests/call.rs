@@ -324,7 +324,7 @@ async fn quiet_after_waits_for_the_voice_to_take_the_append_and_go_quiet() {
     assert!(!waiting.is_finished());
 
     call.events
-        .send(phone::live::LiveEvent::Appended {
+        .try_send(phone::live::LiveEvent::Appended {
             event_id: "c1".into(),
         })
         .unwrap();

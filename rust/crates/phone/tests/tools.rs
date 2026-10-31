@@ -26,7 +26,7 @@ struct World {
     voice: support::Line,
     chatwoot: MockServer,
     call: Arc<Call>,
-    desk: mpsc::UnboundedReceiver<DeskMessage>,
+    desk: mpsc::Receiver<DeskMessage>,
 }
 
 impl World {
@@ -69,7 +69,7 @@ impl World {
         )
         .unwrap();
         let mut voice = line();
-        let (desk_queue, desk) = mpsc::unbounded_channel();
+        let (desk_queue, desk) = mpsc::channel(support::QUEUE);
         let outbox = std::mem::replace(&mut voice.connection, line().connection).outbox;
         let call = Call::new(
             "k1".into(),

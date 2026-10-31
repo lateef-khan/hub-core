@@ -93,7 +93,7 @@ impl CallsFeature {
                     goto,
                     nickname.to_owned(),
                     webhook_url,
-                    goto_settings.account_key.clone(),
+                    goto_settings.account_key,
                 ));
                 jobs.push(Job::forever("channel-keeper", move || {
                     let keeper = keeper.clone();
@@ -113,7 +113,7 @@ impl CallsFeature {
 
         Ok(Mount {
             public: Some(webhook::router(WebhookState {
-                secret: settings.webhook_secret.clone(),
+                secret: settings.webhook_secret,
                 queue: events,
             })),
             jobs,

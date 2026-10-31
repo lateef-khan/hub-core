@@ -36,6 +36,7 @@ impl<T> TimedCache<T> {
         }
         let value = Arc::new(load().await?);
         *slot = Some((Instant::now(), Arc::clone(&value)));
+        drop(slot);
         Ok(value)
     }
 }

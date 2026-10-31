@@ -36,7 +36,7 @@ webchat = { path = "../webchat" }
 
 [dev-dependencies]
 rustls-pki-types = { version = "1", features = ["std"] }
-tempfile = "3"
+tempfile.workspace = true
 figment = { workspace = true, features = ["test"] }
 futures-util.workspace = true
 reqwest.workspace = true

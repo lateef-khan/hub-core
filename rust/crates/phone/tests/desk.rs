@@ -78,9 +78,9 @@ impl Desk {
 
     /// Plays a whole call into the desk and waits for the writer to finish.
     async fn write(&self, messages: Vec<DeskMessage>) {
-        let (queue, to_write) = mpsc::unbounded_channel();
+        let (queue, to_write) = mpsc::channel(messages.len().max(1));
         for message in messages {
-            queue.send(message).unwrap();
+            queue.try_send(message).unwrap();
         }
         drop(queue);
         tokio::time::timeout(

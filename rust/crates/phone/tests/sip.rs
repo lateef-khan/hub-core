@@ -217,7 +217,7 @@ async fn a_signed_webhook_accepts_the_call_with_the_instructions_and_greets() {
     // The caller hangs up; the call is served to its end.
     voice
         .events
-        .send(phone::live::LiveEvent::Closed { reason: None })
+        .try_send(phone::live::LiveEvent::Closed { reason: None })
         .unwrap();
     until(|| world.app.calls_is_empty().then_some(())).await;
 }
@@ -441,7 +441,7 @@ async fn duplicate_webhook_after_hangup_is_ignored() {
     until(|| Some(world.sessions.accepted()).filter(|a| !a.is_empty())).await;
     voice
         .events
-        .send(phone::live::LiveEvent::Closed { reason: None })
+        .try_send(phone::live::LiveEvent::Closed { reason: None })
         .unwrap();
     until(|| world.app.calls_is_empty().then_some(())).await;
     tokio::time::sleep(Duration::from_millis(100)).await;

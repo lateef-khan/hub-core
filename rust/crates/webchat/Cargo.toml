@@ -17,7 +17,7 @@ open-webui.workspace = true
 secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-serde_with = "3"
+serde_with.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
@@ -27,7 +27,7 @@ url.workspace = true
 [dev-dependencies]
 figment = { workspace = true, features = ["test"] }
 tokio = { workspace = true, features = ["test-util"] }
-tower = { version = "0.5", features = ["util"] }
+tower = { workspace = true, features = ["util"] }
 wiremock.workspace = true
 
 [lints]

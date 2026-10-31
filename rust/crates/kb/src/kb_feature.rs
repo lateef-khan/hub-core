@@ -31,7 +31,7 @@ impl KbFeature {
             token: settings.token,
         };
         Ok(Mount {
-            private: Some(router(searcher, config, options)),
+            private: Some(router(searcher, &config, options)),
             ..Mount::default()
         })
     }

@@ -33,7 +33,10 @@ secrecy = { version = "0.10", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_norway = "0.9"
+serde_with = "3"
 standardwebhooks = "1"
+subtle = "2"
+tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tokio-util = "0.7"
@@ -52,3 +55,7 @@ missing_debug_implementations = "warn"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+redundant_clone = "warn"
+significant_drop_tightening = "warn"
+needless_pass_by_value = "warn"
+cast_precision_loss = "warn"
