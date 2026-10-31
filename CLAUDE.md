@@ -1,4 +1,9 @@
-# Hub Core: rules for the Rust workspace (`rust/`)
+# Hub Core: rules for all code
+
+- Inside a function, put one blank line between logical steps (Ruff never adds them). Applies to new
+  and touched code in every language.
+
+## Rules for the Rust workspace (`rust/`)
 
 - Hub Core code, docs, tests and messages never name a company; company values come from settings.
 - An SDK crate has resource groups (`client.contacts()`), serde wire models, one `Error` enum
