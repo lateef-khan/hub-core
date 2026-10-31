@@ -97,8 +97,10 @@ prod-update: _edge _db
     ../hub/registry/with-registry.sh prod bash -c '{{prod}} --profile setup pull && just _up prod'
 
     # docker rmi refuses an image that a container, running or stopped, still uses. A failed removal does not fail the update.
-    docker images ghcr.io/lateef-khan/hub-agents ghcr.io/lateef-khan/hub-terminal \
-        | awk -v now="$HUB_CORE_VERSION" 'NR > 1 && $2 != now { print $1 ":" $2 }' \
+    for repo in ghcr.io/lateef-khan/hub-agents ghcr.io/lateef-khan/hub-terminal; do
+        docker images "$repo" | tail -n +2
+    done \
+        | awk -v now="$HUB_CORE_VERSION" '$2 != now { print $1 ":" $2 }' \
         | xargs -r docker rmi >/dev/null 2>&1 || true
 
 # Production: stop everything. Keeps the data volumes, also the Hub terminal's.
