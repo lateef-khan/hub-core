@@ -21,7 +21,8 @@ def stage_is(stage: str) -> list:
 	return [SALES_ORDER, "ship_stage", "=", stage]
 
 
-# The name, the filters, and the sort.
+# The name, the filters, and the sort. Shipped counts its 7 days from the last submitted Delivery Note
+# (`orders.last_shipped_on`), not from `modified`, so an edit or an invoice on an old order does not bring it back.
 LAYOUTS = (
 	("Ship queue: Ready", [stage_is(READY)], "ship_queue_order", "asc"),
 	("Ship queue: Back ordered", [stage_is(BACK_ORDERED)], "ship_queue_order", "asc"),
@@ -29,8 +30,8 @@ LAYOUTS = (
 	("Ship queue: On hold", [stage_is(ON_HOLD)], "ship_queue_order", "asc"),
 	(
 		"Ship queue: Shipped (7 days)",
-		[stage_is(SHIPPED), [SALES_ORDER, "modified", "Timespan", "last 7 days"]],
-		"modified",
+		[stage_is(SHIPPED), [SALES_ORDER, "last_shipped_on", "Timespan", "last 7 days"]],
+		"last_shipped_on",
 		"desc",
 	),
 )

@@ -148,8 +148,10 @@ The sort key is the hidden `ship_queue_order`, since a list sorts by one field.
 
 **The tabs.** Five list layouts of Sales Order for everyone, in the list's layout menu: "Ship queue: Ready",
 "Ship queue: Back ordered", "Ship queue: Picking", "Ship queue: On hold" (each in queue order), and
-"Ship queue: Shipped (7 days)". They are made once (site default `hub_erp_ship_queue_layouts_made`), so a layout staff
-change or delete stays as they left it. The Ship Stage filter in the list's filter bar does the same for any stage.
+"Ship queue: Shipped (7 days)". Shipped counts its 7 days from the order's last ship date (`last_shipped_on`, read
+only): the posting date of its latest submitted Delivery Note, kept up to date with the stage. It does not count from
+`modified`, so an edit or an invoice on an old order does not bring it back. The tabs are made once (site default
+`hub_erp_ship_queue_layouts_made`), so a layout staff change or delete stays as they left it. The Ship Stage filter in the list's filter bar does the same for any stage.
 
 **Print pick sheets** (packer). In "Ship queue: Ready", tick the orders, then Actions > Print pick sheets. For each
 order still in Ready it makes one draft Delivery Note of its reserved stock, with ERPNext's own

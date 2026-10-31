@@ -3,6 +3,7 @@
 
 - Sales Order `ship_priority`: a person's call, the order goes first in its stage. `ship_stage`: the stage, read only,
   worked out by `orders.py` (`stage.py` has the rules). `ship_queue_order`: the hidden key the queue sorts by.
+  `last_shipped_on`: the posting date of the latest submitted Delivery Note; the "Shipped (7 days)" tab counts from it.
 - Stock Settings `ship_queue_partly_reserved` and `ship_queue_restock_reserve`: the company's two choices
   (`settings.py`), right after "Auto Reserve Stock" in the Stock Reservation tab.
 
@@ -58,6 +59,15 @@ def sales_order_fields() -> list[dict]:
 			"in_standard_filter": 1,
 			"search_index": 1,
 			"description": "Worked out from the order's reserved stock, its Delivery Notes and its status.",
+		},
+		{
+			"fieldname": "last_shipped_on",
+			"fieldtype": "Date",
+			"label": "Last Shipped On",
+			"read_only": 1,
+			"allow_on_submit": 1,
+			"no_copy": 1,
+			"description": "The posting date of the order's latest submitted Delivery Note.",
 		},
 		{
 			"fieldname": "ship_queue_order",
