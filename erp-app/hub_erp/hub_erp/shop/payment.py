@@ -1,5 +1,5 @@
 # License: MIT
-"""Paying for a shop order on Frappe 16, where Webshop's two payment steps fail for a customer.
+"""Paying for a shop order on Frappe 16, where three of Webshop's payment steps fail for a customer.
 
 A shop customer has the Customer role. Customers see their orders through the portal rule
 (`has_website_permission`), not through Desk rights, and Desk rights are not safe to give them: they would
@@ -27,8 +27,15 @@ Both raise rights the way Webshop's `place_order` does (webshop/webshop/shopping
 
 A guest's signed order link (`shop/guest/order_link.py`) signs no one in, so its Pay button runs in a Guest
 session. `pay_guest_order` makes the Payment Request for the link's one order, as `make_shop_payment_request`
-does. Webshop's `on_payment_authorized` returns at once for a Guest session, so `PaymentRequest` below marks a
-guest's order paid there itself and sends the guest back to the order's link.
+does.
+
+3. Paying while not signed in. Webshop's `on_payment_authorized` returns at once for a Guest session, so a customer
+   who pays a Sales Order's Payment Request from its email without signing in is charged and the request stays
+   "Requested". `PaymentRequest` below marks any such payment paid itself: a guest's shop order, and an order staff
+   asked payment for with the Sales Order's Create > Payment Request. The Payment Entry is an advance on the order,
+   and the order's Advance Payment Status becomes Fully Paid. A guest's shop order then goes back to its link; any
+   other payer gets the gateway's success page. Only a gateway calls `on_payment_authorized`, after the gateway
+   confirmed the payment (it is not a whitelisted method, so a request cannot call it).
 """
 
 import frappe
@@ -111,19 +118,22 @@ def _passes_erpnext_checks(doctype, name) -> bool:
 
 class PaymentRequest(WebshopPaymentRequest):
 	"""Webshop's Payment Request (`override_doctype_class` in hooks.py), with `set_as_paid` run with raised
-	rights so a customer's payment makes its Payment Entry, and a guest's order marked paid in a Guest session."""
+	rights so a customer's payment makes its Payment Entry, and a Sales Order's request marked paid in a Guest session."""
 
 	def set_as_paid(self):
 		with system_permissions():
 			return super().set_as_paid()
 
 	def on_payment_authorized(self, status=None):
-		if not self._is_guest_order_payment(status):
+		if not self._is_guest_payment(status):
 			return super().on_payment_authorized(status)
 		self.set_as_paid()
-		return order_link(self.reference_name)
+		if shopper_of_order(self.reference_name):
+			return order_link(self.reference_name)
+		return None
 
-	def _is_guest_order_payment(self, status) -> bool:
+	def _is_guest_payment(self, status) -> bool:
+		# A Phone request is left to Webshop: the M-Pesa callback that confirms it is not signed, so anyone could send it.
 		session = getattr(frappe.local, "session", None)
 		return bool(
 			status in ("Authorized", "Completed")
@@ -131,5 +141,4 @@ class PaymentRequest(WebshopPaymentRequest):
 			and session.user == "Guest"
 			and self.payment_channel != "Phone"
 			and self.reference_doctype == "Sales Order"
-			and shopper_of_order(self.reference_name)
 		)

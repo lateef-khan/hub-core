@@ -201,17 +201,25 @@ def test_a_guests_payment_in_a_guest_session_marks_the_order_paid_and_goes_back_
 	authorized.raised.assert_called_once_with()
 
 
+def test_a_guests_payment_of_an_order_staff_asked_payment_for_marks_it_paid_and_shows_the_gateways_page(
+	authorized,
+):
+	module.shopper_of_order.side_effect = lambda order: None
+
+	assert authorized_request().on_payment_authorized("Completed") is None
+	assert authorized.steps == ["set_as_paid"]
+	authorized.raised.assert_called_once_with()
+
+
 @pytest.mark.parametrize(
 	"case",
-	["signed_in", "not_a_guests_order", "not_authorized", "phone", "invoice"],
+	["signed_in", "not_authorized", "phone", "invoice"],
 )
 def test_every_other_payment_goes_to_webshop_as_before(authorized, case):
 	request = authorized_request()
 	status = "Completed"
 	if case == "signed_in":
 		authorized.frappe.local.session.user = "buyer@example.com"
-	elif case == "not_a_guests_order":
-		module.shopper_of_order.side_effect = lambda order: None
 	elif case == "not_authorized":
 		status = "Failed"
 	elif case == "phone":
