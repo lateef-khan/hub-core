@@ -231,7 +231,7 @@ impl Call {
     }
 
     /// The end note waits for room instead: the writer stops only at it, and the writer always
-    /// drains the queue, so the wait ends.
+    /// drains the queue, so the wait ends. The transfer note waits the same way.
     pub(crate) async fn end_desk(&self, note: String) {
         let _ = self.desk.send(DeskMessage::Ended(note)).await;
     }

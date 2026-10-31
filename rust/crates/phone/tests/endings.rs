@@ -79,7 +79,9 @@ async fn a_transfer_runs_once_the_voice_has_read_the_answer_and_gone_quiet() {
     // The model's tool call comes while its answer is being made.
     call.settle().await;
     assert_eq!(
-        call.call.request_transfer(&sales(), "The console is dead."),
+        call.call
+            .request_transfer(&sales(), "The console is dead.")
+            .await,
         CONNECTING
     );
     tokio::time::sleep(Duration::from_secs(2)).await;
@@ -109,7 +111,7 @@ async fn a_transfer_runs_once_the_voice_has_read_the_answer_and_gone_quiet() {
 #[tokio::test(start_paused = true)]
 async fn a_caller_who_hangs_up_before_the_transfer_is_not_put_through() {
     let mut call = asking("Connecting you now.", "Put me through.").await;
-    call.call.request_transfer(&sales(), "x");
+    call.call.request_transfer(&sales(), "x").await;
     let id = answer_id(&mut call, "Connecting you now.").await;
     voice_takes(&call, &id);
     call.voice_says("Connecting you now.");
@@ -130,7 +132,7 @@ async fn a_caller_who_hangs_up_before_the_transfer_is_not_put_through() {
 async fn transfer_wait_expires_speaks_failure() {
     let mut call = asking("Connecting you now.", "Put me through.").await;
     // The phone side takes the request, but the session stays up.
-    call.call.request_transfer(&sales(), "x");
+    call.call.request_transfer(&sales(), "x").await;
     let id = answer_id(&mut call, "Connecting you now.").await;
     voice_takes(&call, &id);
     tokio::time::sleep(Duration::from_secs(5)).await;
@@ -163,7 +165,7 @@ async fn transfer_wait_expires_speaks_failure() {
 async fn a_transfer_the_phone_side_refuses_speaks_failure_at_once() {
     let mut call = asking("Connecting you now.", "Put me through.").await;
     *call.leg.transfer_refused.lock().unwrap() = Some("GoTo answered 409".into());
-    call.call.request_transfer(&sales(), "x");
+    call.call.request_transfer(&sales(), "x").await;
     let id = answer_id(&mut call, "Connecting you now.").await;
     voice_takes(&call, &id);
 
@@ -206,7 +208,10 @@ async fn a_call_that_is_ending_refuses_a_second_ending() {
     assert_eq!(call.call.request_end(), CALL_ENDS);
 
     assert_eq!(call.call.request_end(), ALREADY_ENDING);
-    assert_eq!(call.call.request_transfer(&sales(), "x"), ALREADY_ENDING);
+    assert_eq!(
+        call.call.request_transfer(&sales(), "x").await,
+        ALREADY_ENDING
+    );
 }
 
 #[tokio::test(start_paused = true)]
