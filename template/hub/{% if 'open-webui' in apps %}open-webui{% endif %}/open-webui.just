@@ -90,10 +90,18 @@ prod-up: _edge _db
     ../hub/registry/with-registry.sh prod just _up prod
 
 # Production: pull the images again and restart, logged in to ghcr.io (hub/registry/with-registry.sh).
+# Then removes the other versions of the hub-agents and hub-terminal images that no container uses.
 prod-update: _edge _db
     #!/usr/bin/env bash
     set -euo pipefail
     ../hub/registry/with-registry.sh prod bash -c '{{prod}} --profile setup pull && just _up prod'
+
+    # docker rmi refuses an image that a container, running or stopped, still uses. A failed removal does not fail the update.
+    for repo in ghcr.io/lateef-khan/hub-agents ghcr.io/lateef-khan/hub-terminal; do
+        docker images --format '{{{{.Repository}} {{{{.Tag}}' "$repo"
+    done \
+        | awk -v now="$HUB_CORE_VERSION" '$2 != now { print $1 ":" $2 }' \
+        | xargs -r docker rmi >/dev/null 2>&1 || true
 
 # Production: stop everything. Keeps the data volumes, also the Hub terminal's.
 prod-down:
