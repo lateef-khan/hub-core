@@ -27,7 +27,7 @@ Changed from upstream (2 links, because of the flattening):
 |---|---|
 | `skills/source/ops/frappe-ops-website-deploy/` (skill 61) | It needs `scripts/deploy.py`, a script that calls the Frappe REST API with an API key. We do not copy scripts. |
 | `tools/`, `package.json`, `.github/`, `agents/openai.yaml` | Scripts, build tooling and Codex config. Not skill content. |
-| `frappe-ops-deployment`, `frappe-ops-backup`, `frappe-ops-bench`, `frappe-ops-cloud`, `frappe-ops-upgrades`, `frappe-ops-app-lifecycle`, `frappe-agent-migrator` | Owner decision: server administration by hand (install, deploy, back up, upgrade, `bench` commands, Frappe Cloud). SpiritAI runs ERPNext in Docker with its own `just` recipes in `erpnext/`. `frappe-agent-migrator` is a version-upgrade runbook built on `bench switch-to-branch`, backup and restore. |
+| `frappe-ops-deployment`, `frappe-ops-backup`, `frappe-ops-bench`, `frappe-ops-cloud`, `frappe-ops-upgrades`, `frappe-ops-app-lifecycle`, `frappe-agent-migrator` | Owner decision: server administration by hand (install, deploy, back up, upgrade, `bench` commands, Frappe Cloud). The project runs ERPNext in Docker with its own deploy recipes. `frappe-agent-migrator` is a version-upgrade runbook built on `bench switch-to-branch`, backup and restore. |
 | `.gitkeep` files | Empty placeholders. |
 | Root docs (`README.md`, `INDEX.md`, `CLAUDE.md`, `docs/`, ...) | Not skills. |
 
@@ -46,7 +46,7 @@ Claude Code still asks before it runs a command.
   The owner decided to keep both.
 - Mentions of the removed skills in kept skills were deleted. Debugger rows that named `frappe-ops-bench` now show `-`.
 
-## SpiritAI note
+## Deployment note
 
-SpiritAI runs ERPNext in Docker. Apply server-file advice (MariaDB conf, Procfile, Gunicorn workers) through the repo's
-compose and config files (see `erpnext/README.md`), not by editing a server by hand.
+The project runs ERPNext in Docker. Apply server-file advice (MariaDB conf, Procfile, Gunicorn workers) through the repo's
+compose and config files, not by editing a server by hand.
