@@ -1,5 +1,18 @@
-# Hub Core: rules for the Rust workspace (`rust/`)
+# Hub Core: rules for all code
 
+- Inside a function, put one blank line between logical steps (Ruff never adds them). Applies to new
+  and touched code in every language.
+
+## Rules for the ERPNext app (`erp-app/`)
+
+- For every ERPNext change, use ERPNext or Frappe built-ins first (existing DocTypes, settings, reports,
+  standard practice). Add custom code only when no built-in fits, and say which built-ins you checked and
+  why each does not fit.
+- This repo ships the Frappe/ERPNext skills in `.claude/skills/`. Use them for ERPNext work.
+
+## Rules for the Rust workspace (`rust/`)
+
+- Use the `rust-skills` skill (`.claude/skills/rust-skills/`) for Rust work.
 - Hub Core code, docs, tests and messages never name a company; company values come from settings.
 - An SDK crate has resource groups (`client.contacts()`), serde wire models, one `Error` enum
   (`thiserror`) and no app logic.
