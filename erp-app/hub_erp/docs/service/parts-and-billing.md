@@ -75,7 +75,7 @@ ones. When the customer must pay first, staff use ERPNext's own Payment Request;
    Total, else the Grand Total, less the advance paid), to the order's contact email, through the Company's default Payment
    Gateway Account. Check it: the draft is the preview.
 2. **Submit** it. ERPNext emails the pay link.
-3. The customer pays on the gateway's page, signed in or not (see [Paying on Frappe 16](../shop.md#paying-on-frappe-16-shoppaymentpy) under "Shop"). The request becomes
+3. The customer pays on the gateway's page, signed in or not (see [Paying on Frappe 16](../shop.md#paying-on-frappe-16-shoppaymentpy)). The request becomes
    Paid, ERPNext makes a Payment Entry against the order (an advance), and the order's **Advance Payment Status** becomes
    **Fully Paid**.
 4. Ship it ("Ship items"). A customer with Payment Terms ships first and pays the invoice.

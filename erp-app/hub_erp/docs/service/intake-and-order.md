@@ -20,7 +20,7 @@ Desk (Chatwoot) stays where the conversation is.
 
 | Field | Is |
 | --- | --- |
-| `action` | `Add` (a part for the customer) or `Remove` (the faulty part that comes out). The two do different things in "Service: parts and billing", so this one is a fixed list |
+| `action` | `Add` (a part for the customer) or `Remove` (the faulty part that comes out). The two do different things in [Parts and billing](parts-and-billing.md), so this one is a fixed list |
 | `item_code`, `item_name`, `qty`, `serial_no` | The part. A quantity must be more than 0 |
 | `warehouse` | Where an Added part is taken from, or a Removed part is put |
 | `covered` | Given under warranty, so sold at rate 0 and charged to the Company's `warranty_expense_account`. Set per row; a row whose Item is set starts Covered as the unit's coverage covers that Item (its own component, else Parts). Only the coverage or the override lets it be ticked (see [Service: the warranty gate](warranty-gate.md#service-the-warranty-gate)) |
@@ -42,7 +42,7 @@ Desk (Chatwoot) stays where the conversation is.
   soon as the unit is typed, and keeps the two checks read-only until the claim is first saved and while its `serial_no` has an
   unsaved change. After that a person can untick them, and every later save keeps what the person set. To mark a covered unit as
   not covered, save the claim and then untick the check. Ticking a check the coverage does not cover needs the override (see
-  "Service: the warranty gate").
+  [The warranty gate](warranty-gate.md)).
 - **Warranty Claim button.** Create > **Warranty Claim** on a saved Issue that is not Closed (`claims.make_warranty_claim`, like
   ERPNext's "Task" button). It opens a claim with the Issue's customer, unit, company, text (`description`, else `subject`) and sender,
   and keeps the `issue` link. The claim is not saved until the person

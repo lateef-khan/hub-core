@@ -13,11 +13,11 @@ Home Page of the role `Support Team`, so a person with that role lands on it aft
 the email link (Frappe sends the link's sign-in to the first app's home; `front_door/sign_in_link.py` sends a desk user
 whose role has a home page there instead). Opening `/login` when already signed in still goes to the first app's home.
 **Plans to finish** shows how many draft Warranty
-Coverages have no unit (a plan sold with no unit, or with more than one; see [Drafts](warranty-coverage.md) under "Service: warranty coverage")
+Coverages have no unit (a plan sold with no unit, or with more than one; see [Drafts](warranty-coverage.md))
 and opens that list, so a person adds the unit and submits each one. A site that made the Workspace before it came gets
 the shortcut, after Installed base, on its next migrate (`patches/add_plans_to_finish_shortcut.py`). **Visits that need a
-person** counts the visits an assignment rule could not give to a contractor by itself (see [Offers](contractors.md) under "Service:
-contractors") and opens that list.
+person** counts the visits an assignment rule could not give to a contractor by itself (see [Offers](contractors.md))
+and opens that list.
 It is the Workspace of Quality
 Management, not Hub ERP: Frappe opens a Workspace inside the sidebar of its module, and Hub ERP has none, so a Hub ERP
 Workspace would open under Accounts. Its Number Cards are of Hub ERP. A row for it sits at the top of the Quality sidebar,

@@ -3,7 +3,7 @@
 The technician's page for a phone: "My visits" (today's list) and "One visit" (Call, Navigate, the unit, the problem, the parts, a
 timer, the signature and one Complete visit button). It is a Desk Page, `/desk/my-visits` and `/desk/my-visits/<task>`, so it sits inside
 Desk's own frame and head, and it has no data of its own. It reads and writes the Task's fields with the signed-in person's rights, so the
-claim and its Issue close by the hooks of "Service: the visit".
+claim and its Issue close by the hooks of [The visit](visit.md).
 
 - **The look.** Built with **frappe-ui** (Button, Badge, Alert, TextInput, Textarea, TabButtons, Skeleton), in Desk's Espresso tokens; the
   setup is shared with the other frappe-ui pages (see [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)).

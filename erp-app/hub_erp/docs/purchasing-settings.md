@@ -2,7 +2,7 @@
 
 The first part of the supplier and purchase order work: fields and settings. The usage job reads some of
 them (see [Usage](usage.md#usage)), the ordering job reads the order cycle (see [Ordering](ordering.md#ordering)), and the Supplier PI check reads
-the price tolerance (see [Supplier PI](supplier-pi.md#supplier-pi)). The fields that "Send to supplier" reads are in "Purchasing". No
+the price tolerance (see [Supplier PI](supplier-pi.md#supplier-pi)). The fields that "Send to supplier" reads are in [Purchasing](purchasing.md). No
 ERPNext field is hidden or changed. `hooks.py` runs `purchasing.apply.apply_purchasing` as `after_install` and `after_migrate`,
 on a site with ERPNext, and site setup runs it again after the setup wizard (see [Site setup](site-setup.md#site-setup)). A second
 run changes nothing a user set.

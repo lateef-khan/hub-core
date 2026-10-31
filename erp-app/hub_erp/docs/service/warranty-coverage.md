@@ -102,7 +102,7 @@ company's data.
   Note made from an invoice billed before it makes the coverage of those lines, from that invoice's posting date. Otherwise the
   start is the posting date of the document that makes it. The parts of a Product Bundle (Packed Items) count.
 - A document **to a dealer** (a Customer of the dealer group) makes no standard coverage: the warranty starts when the end customer
-  registers the unit. What it writes on the unit is in "Service: dealers".
+  registers the unit. What it writes on the unit is in [Dealers](dealers.md).
 - A **plan line** (an Item with `is_warranty_plan`) on a Sales Invoice makes a plan coverage of the unit in `covers_serial_no`, or,
   when that is empty, of the one unit on the invoice. It starts when the unit's standard warranty started (else on the invoice
   date). With no unit, or with more than one, it is a **draft** with no serial for a person to finish. One plan line covers one unit:
