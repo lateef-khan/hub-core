@@ -3,6 +3,13 @@
 - Inside a function, put one blank line between logical steps (Ruff never adds them). Applies to new
   and touched code in every language.
 
+## Rules for the ERPNext app (`erp-app/`)
+
+- For every ERPNext change, use ERPNext or Frappe built-ins first (existing DocTypes, settings, reports,
+  standard practice). Add custom code only when no built-in fits, and say which built-ins you checked and
+  why each does not fit.
+- Use the Frappe/ERPNext skills when your session has them.
+
 ## Rules for the Rust workspace (`rust/`)
 
 - Hub Core code, docs, tests and messages never name a company; company values come from settings.
