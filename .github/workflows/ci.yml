@@ -10,7 +10,65 @@ permissions:
   contents: read
 
 jobs:
+  # Works out which areas a pull request changed, so each job below runs only when the code it covers
+  # changed. A push to main runs every job. A change to this file runs every job too.
+  changes:
+    runs-on: [self-hosted, hubcore-lab]
+    outputs:
+      desk-image: ${{ steps.areas.outputs.desk-image }}
+      erp-app: ${{ steps.areas.outputs.erp-app }}
+      rust: ${{ steps.areas.outputs.rust }}
+      agents-image: ${{ steps.areas.outputs.agents-image }}
+      terminal-image: ${{ steps.areas.outputs.terminal-image }}
+      ops-kit: ${{ steps.areas.outputs.ops-kit }}
+
+    steps:
+      # Shared runner: tool state stays in the job temp folder (see the desk-image job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Each pattern lists the folders and files its job builds or tests. agents-image builds from the
+      # repository root but copies only rust/ and template/hub/ (rust/Dockerfile), and .dockerignore says
+      # what it is sent.
+      - name: Find the changed areas
+        id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          declare -A patterns=(
+            [desk-image]='^desk-image/'
+            [erp-app]='^erp-app/'
+            [rust]='^rust/'
+            [agents-image]='^(rust/|template/hub/|\.dockerignore$)'
+            [terminal-image]='^(terminal-image/|template/hub/[^/]*open-webui[^/]*/skills/)'
+            [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
+          )
+          if [ "$EVENT" = pull_request ]; then
+            files="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
+          fi
+          for area in "${!patterns[@]}"; do
+            if [ "$EVENT" != pull_request ] \
+              || grep -qx '.github/workflows/ci.yml' <<<"$files" \
+              || grep -qE "${patterns[$area]}" <<<"$files"; then
+              echo "$area=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$area=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
+          cat "$GITHUB_OUTPUT"
+
   desk-image:
+    needs: changes
+    if: needs.changes.outputs.desk-image == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
@@ -78,6 +136,8 @@ jobs:
         run: docker rmi -f ghcr.io/lateef-khan/hub-desk:ci hub-desk-example hub-desk-example-local || true
 
   erp-app:
+    needs: changes
+    if: needs.changes.outputs.erp-app == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
@@ -168,6 +228,8 @@ jobs:
   # The runner has no C compiler and some crates (ring, aws-lc-sys) build C code, so the checks run in the
   # Rust image, which has one.
   rust:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
@@ -202,6 +264,8 @@ jobs:
   # settings, serve with every feature off and say so, and stop at once on SIGTERM; test-caller must
   # not be in the image.
   agents-image:
+    needs: changes
+    if: needs.changes.outputs.agents-image == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
@@ -268,6 +332,8 @@ jobs:
   # does and checks what the admin agent relies on. It needs the package index (PyPI) and the NET_ADMIN
   # capability for the egress filter.
   terminal-image:
+    needs: changes
+    if: needs.changes.outputs.terminal-image == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
@@ -298,6 +364,8 @@ jobs:
   # keep its names on STACK_NAME, pass the drift and version checks, and keep the company's files on
   # an upgrade. tests/ops-kit/self-test.sh says what it checks.
   ops-kit:
+    needs: changes
+    if: needs.changes.outputs.ops-kit == 'true'
     runs-on: [self-hosted, hubcore-lab]
 
     steps:
