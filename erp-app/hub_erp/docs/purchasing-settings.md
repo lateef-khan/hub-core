@@ -21,7 +21,7 @@ run changes nothing a user set.
 | --- | --- | --- |
 | `stock_warehouse` | empty | The warehouse, with the ones under it, that stock is counted in. The usage job and the ordering job need it (see [Usage](usage.md#usage), [Ordering](ordering.md#ordering)) |
 | `usage_days` (label "Usage Window (Days)") | 180 | The rolling window: the last this-many days, today included, of outflow behind an item's daily usage. Above 0 |
-| `reorder_mode` (label "Reorder Mode") | Typed by hand | Who sets the Item Reorder level and quantity: "Typed by hand" (the user types them; the usage job writes no row) or "From usage" (the usage job writes them). See "Usage" |
+| `reorder_mode` (label "Reorder Mode") | Typed by hand | Who sets the Item Reorder level and quantity: "Typed by hand" (the user types them; the usage job writes no row) or "From usage" (the usage job writes them). See [Usage](usage.md#usage) |
 | `cover_days` (label "Order Cover (Days)") | 30 | Days of usage an order covers. Above 0. Used in the "From usage" reorder mode |
 | `safety_days` (label "Safety Days") | 0 | Days of usage kept as a buffer, added to the lead time days in the reorder level. Not below 0. Used in the "From usage" reorder mode |
 | `usage_stock_entry_types` | one row, "Material Issue" | The Stock Entry Types that count as usage (child DocType `Usage Stock Entry Type`) |

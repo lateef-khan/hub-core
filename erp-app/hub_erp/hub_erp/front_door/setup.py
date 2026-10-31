@@ -17,7 +17,7 @@ With `open_webui_url` and `open_webui_client_secret` it writes the OAuth Client
 to those programs with ERPNext, and no Allow page asks them first.
 
 The company app's `hooks.py` names the roles (`hub_erp_roles`) and the OAuth client
-(`hub_erp_client_id`, `hub_erp_client_name`). See the README.
+(`hub_erp_client_id`, `hub_erp_client_name`). See docs/company-hooks.md.
 """
 
 import re

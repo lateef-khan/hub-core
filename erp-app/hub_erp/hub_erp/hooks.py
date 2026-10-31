@@ -15,7 +15,7 @@ app_license = "mit"
 # Webshop and the Payments app it sits on install first too.
 required_apps = ["erpnext", "payments", "webshop"]
 
-# The company app sets its own values in its hooks.py, under these keys (see the README):
+# The company app sets its own values in its hooks.py, under these keys (see docs/company-hooks.md):
 #   hub_erp_roles          the roles that may sign in to the Hub (front_door/setup.py)
 #   hub_erp_client_id      the name of the Hub's OAuth Client (front_door/setup.py)
 #   hub_erp_client_name    the OAuth Client's app name, the Hub's name (front_door/setup.py)
@@ -424,7 +424,7 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 # Coverage (service/) is a Warranty Coverage per unit and source, in the module "Hub ERP". A Delivery Note or a
 # Sales Invoice makes the standard coverage and the plan coverage; a sales return voids it; each stock movement
 # of a serial and a daily job put the Serial No's warranty dates, maintenance status and customer back from it.
-# The custom fields and the setting are made by `after_install` and `after_migrate` above (see the README).
+# The custom fields and the setting are made by `after_install` and `after_migrate` above (see docs/service/warranty-coverage.md).
 scheduler_events = {
 	"hourly": ["hub_erp.service.contractors.offers.expire_offers"],
 	"daily": [
@@ -464,7 +464,7 @@ hub_erp_service_history = [
 # Hub's icons (app_drawer/). `boot_session` brands the boot's `app_data`; the override brands `get_apps`
 # and adds the external apps the user may open.
 # The second override refuses a private file in S3 to a user who may not read it (s3/private_files.py).
-# hub_erp owns both methods: an app that loads later and overrides one replaces hub_erp's (see the README).
+# hub_erp owns both methods: an app that loads later and overrides one replaces hub_erp's (see docs/app-drawer.md and docs/s3.md).
 boot_session = "hub_erp.app_drawer.app_brands.extend_boot"
 override_whitelisted_methods = {
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",

@@ -58,9 +58,9 @@ check (see [Finished good filter](docs/shop.md#finished-good-filter-shopfinished
 erp-app/
   Dockerfile                  the files image (ghcr.io/lateef-khan/hub-erp)
   hub_erp/                    the app (pyproject.toml, this README, docs/)
-    docs/                     one file for each topic (see the index above); docs/service/ for the service side
+    docs/                     one file for each topic (see the index below); docs/service/ for the service side
     package.json  .npmrc      the Desk bundles' npm packages (TanStack) and the JavaScript tests (Vitest)
-    frontend/                 the frappe-ui pages: one Vite project, a folder for each page in src/pages/, built by `npm run build` (see [The frappe-ui pages](docs/frappe-ui-pages.md))
+    frontend/                 the frappe-ui pages: one Vite project, a folder for each page in src/pages/, built by `npm run build` (see docs/frappe-ui-pages.md)
     browser-check/            the shop finished good filter in headless Chrome, against Webshop's script (`npm run check:shop`)
     conftest.py               puts a mock in place of frappe when it is not installed
     hub_erp/                  the Python package

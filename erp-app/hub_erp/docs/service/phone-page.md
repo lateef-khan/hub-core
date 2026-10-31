@@ -36,7 +36,7 @@ claim and its Issue close by the hooks of "Service: the visit".
   reads the Customer and the Serial No. A site that already made the Service Desk gets the profile on its next migrate.
 - **Menu.** A row "My visits" in Quality, Maintenance, beside RMA (see [Where the screens are](../screens.md#where-the-screens-are)).
 
-**Build.** See "The frappe-ui pages (`frontend/`)" below.
+**Build.** See [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend).
 
 **Checking it.** `service/__tests__/test_phone_visit.py` checks the logic with Frappe mocked, and `frontend/src/**/*.test.js` the screens.
 `service/__tests__/test_live_phone_visit.py` checks the calls on a test site as a person with only the Technician roles: the list and
