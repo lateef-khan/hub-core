@@ -12,6 +12,7 @@
 
 ## Rules for the Rust workspace (`rust/`)
 
+- Use the `rust-skills` skill (`.claude/skills/rust-skills/`) for Rust work.
 - Hub Core code, docs, tests and messages never name a company; company values come from settings.
 - An SDK crate has resource groups (`client.contacts()`), serde wire models, one `Error` enum
   (`thiserror`) and no app logic.
