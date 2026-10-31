@@ -1,0 +1,119 @@
+// License: MIT
+// The ship queue's two bulk actions in the Sales Order list (hooks.py `doctype_list_js`), on the ticked orders:
+// "Print pick sheets" for orders in Ready and "Reserve stock" for orders in Back ordered, and with "Allow part
+// shipments" also for partly reserved orders in Ready (shipping/actions.py).
+// Frappe loads this after ERPNext's own list script, so ERPNext's onload and its actions run first and stay.
+(() => {
+	const settings = (frappe.listview_settings["Sales Order"] ||= {});
+	const erpnext_onload = settings.onload;
+	const PICK_SHEET = "Pick Sheet";
+	const COLORS = {
+		"On hold": "red",
+		"Back ordered": "orange",
+		Ready: "blue",
+		Picking: "purple",
+		Shipped: "green",
+	};
+
+	settings.add_fields = [...(settings.add_fields || []), "ship_stage", "ship_priority"];
+	settings.formatters = {
+		...(settings.formatters || {}),
+		ship_stage(value) {
+			if (!value) return "";
+			const color = COLORS[value] || "gray";
+			return `<span class="indicator-pill ${color}">${frappe.utils.escape_html(__(value))}</span>`;
+		},
+	};
+
+	settings.onload = (listview) => {
+		if (erpnext_onload) erpnext_onload(listview);
+		if (frappe.model.can_create("Delivery Note")) {
+			listview.page.add_action_item(__("Print pick sheets"), () => print_pick_sheets(listview));
+		}
+		if (frappe.model.can_write("Sales Order")) {
+			listview.page.add_action_item(__("Reserve stock"), () => reserve_stock(listview));
+		}
+	};
+
+	const ticked = (listview) => listview.get_checked_items(true);
+
+	function print_pick_sheets(listview) {
+		const orders = ticked(listview);
+		if (!orders.length) return;
+		frappe
+			.call({
+				method: "hub_erp.shipping.actions.make_pick_sheets",
+				args: { orders },
+				freeze: true,
+				freeze_message: __("Making pick sheets..."),
+			})
+			.then(({ message }) => {
+				listview.refresh();
+				const notes = message.delivery_notes;
+				const lines = [
+					__("{0} pick sheets made.", [notes.length]),
+					...not_done(message, __("not in Ready")),
+				];
+				if (!notes.length) {
+					frappe.msgprint({ title: __("Print pick sheets"), message: lines.join("<br>") });
+					return;
+				}
+				// The PDF opens from the dialog's button: a click, so the browser does not block the new tab.
+				frappe.msgprint({
+					title: __("Print pick sheets"),
+					message: lines.join("<br>"),
+					primary_action: {
+						label: __("Open the PDF"),
+						action: () => window.open(pdf_url(notes)),
+					},
+				});
+			});
+	}
+
+	function reserve_stock(listview) {
+		const orders = ticked(listview);
+		if (!orders.length) return;
+		frappe
+			.call({
+				method: "hub_erp.shipping.actions.reserve_stock",
+				args: { orders },
+				freeze: true,
+				freeze_message: __("Reserving stock..."),
+			})
+			.then(({ message }) => {
+				listview.refresh();
+				const ready = message.reserved.filter((row) => row.stage === "Ready").length;
+				const lines = [
+					__("Stock reserved for {0} orders; {1} of them are Ready.", [
+						message.reserved.length,
+						ready,
+					]),
+					...not_done(message, __("nothing to reserve in this stage")),
+				];
+				frappe.msgprint({ title: __("Reserve stock"), message: lines.join("<br>") });
+			});
+	}
+
+	// One line per order skipped or failed, with why.
+	function not_done(message, wrong_stage) {
+		const esc = frappe.utils.escape_html;
+		return [
+			...message.skipped.map(
+				(row) =>
+					`${esc(row.order)}: ${esc(row.reason ? __(row.reason) : wrong_stage)}` +
+					(row.stage && !row.reason ? ` (${esc(__(row.stage))})` : "")
+			),
+			...message.failed.map((row) => `${esc(row.order)}: ${esc(row.error)}`),
+		];
+	}
+
+	function pdf_url(notes) {
+		const query = new URLSearchParams({
+			doctype: "Delivery Note",
+			name: JSON.stringify(notes),
+			format: PICK_SHEET,
+			no_letterhead: "1",
+		});
+		return `/api/method/frappe.utils.print_format.download_multi_pdf?${query}`;
+	}
+})();

@@ -1,0 +1,158 @@
+# License: MIT
+
+from unittest import mock
+
+import pytest
+
+from hub_erp.shipping import orders as module
+
+
+class Row(dict):
+	"""A row as Frappe returns it: a dict whose keys read as attributes too."""
+
+	__getattr__ = dict.get
+
+
+@pytest.fixture
+def site():
+	"""One submitted order, SO-1, with a stock line of 5 and a service line, and what was last stored on it."""
+	state = {
+		"order": Row(
+			docstatus=1,
+			status="To Deliver and Bill",
+			per_delivered=0,
+			delivery_date="2026-10-27",
+			ship_priority=0,
+			ship_stage="",
+			ship_queue_order="",
+			last_shipped_on=None,
+		),
+		"lines": [
+			Row(item_code="BOLT", stock_qty=5, delivered_qty=0, conversion_factor=1, stock_reserved_qty=5),
+			Row(
+				item_code="FITTING-SERVICE",
+				stock_qty=1,
+				delivered_qty=0,
+				conversion_factor=1,
+				stock_reserved_qty=0,
+			),
+		],
+		"draft": False,
+		# Posting dates of submitted Delivery Notes of the order, latest first.
+		"shipped_on": [],
+		"part_shipments": False,
+	}
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "flt", side_effect=lambda value=0: float(value or 0)),
+		mock.patch.object(module, "part_shipments_allowed", side_effect=lambda: state["part_shipments"]),
+	):
+		frappe.db.get_value.side_effect = lambda *_args, **_kwargs: state["order"]
+		frappe.get_all.side_effect = lambda doctype, **_kwargs: (
+			state["lines"] if doctype == "Sales Order Item" else state["shipped_on"]
+		)
+		frappe.db.exists.side_effect = lambda *_args, **_kwargs: state["draft"]
+		frappe.get_cached_value.side_effect = lambda _doctype, code, _field: code == "BOLT"
+		yield frappe, state
+
+
+def stored(frappe):
+	return frappe.db.set_value.call_args.args[2]
+
+
+def test_an_order_with_its_stock_reserved_is_stored_as_ready_in_queue_order(site):
+	# The service line has nothing reserved and holds nothing back: only stock lines are picked.
+	frappe, _state = site
+	assert module.refresh_order("SO-1") == "Ready"
+	assert stored(frappe) == {
+		"ship_stage": "Ready",
+		"ship_queue_order": "1 2026-10-27 SO-1",
+		"last_shipped_on": None,
+	}
+
+
+def test_a_short_line_stores_back_ordered(site):
+	frappe, state = site
+	state["lines"][0]["stock_reserved_qty"] = 3
+	assert module.refresh_order("SO-1") == "Back ordered"
+	assert stored(frappe)["ship_stage"] == "Back ordered"
+
+
+def test_a_stage_that_did_not_change_is_not_written_again(site):
+	frappe, state = site
+	state["order"].update(ship_stage="Ready", ship_queue_order="1 2026-10-27 SO-1")
+	module.refresh_order("SO-1")
+	frappe.db.set_value.assert_not_called()
+
+
+def test_a_priority_order_sorts_first(site):
+	frappe, state = site
+	state["order"]["ship_priority"] = 1
+	module.refresh_order("SO-1")
+	assert stored(frappe)["ship_queue_order"] == "0 2026-10-27 SO-1"
+
+
+def test_a_cancelled_order_leaves_the_queue(site):
+	frappe, state = site
+	state["order"].update(
+		docstatus=2, status="Cancelled", ship_stage="Ready", ship_queue_order="1 2026-10-27 SO-1"
+	)
+	assert module.refresh_order("SO-1") == ""
+	assert stored(frappe) == {"ship_stage": "", "ship_queue_order": "", "last_shipped_on": None}
+
+
+def test_a_shipped_order_stores_its_last_delivery_note_date(site):
+	frappe, state = site
+	state["order"]["per_delivered"] = 100
+	state["shipped_on"] = ["2026-10-20"]
+	assert module.refresh_order("SO-1") == "Shipped"
+	assert stored(frappe)["last_shipped_on"] == "2026-10-20"
+
+
+def test_an_edit_or_invoice_on_an_old_shipped_order_keeps_its_ship_date(site):
+	# The Shipped tab counts 7 days from this date: a save that ships nothing must not move it.
+	frappe, state = site
+	state["order"].update(
+		per_delivered=100,
+		status="Completed",
+		ship_stage="Shipped",
+		ship_queue_order="1 2026-10-27 SO-1",
+		last_shipped_on="2026-09-01",
+	)
+	state["shipped_on"] = ["2026-09-01"]
+	module.refresh_order("SO-1")
+	frappe.db.set_value.assert_not_called()
+
+
+def test_a_cancelled_delivery_note_moves_the_ship_date_back(site):
+	frappe, state = site
+	state["order"].update(
+		per_delivered=50,
+		ship_stage="Shipped",
+		ship_queue_order="1 2026-10-27 SO-1",
+		last_shipped_on="2026-10-28",
+	)
+	state["lines"][0].update(delivered_qty=2, stock_reserved_qty=3)
+	state["shipped_on"] = ["2026-10-20"]
+	module.refresh_order("SO-1")
+	assert stored(frappe)["last_shipped_on"] == "2026-10-20"
+
+
+def test_a_delivery_note_save_restages_the_orders_it_lost_too(site):
+	_frappe, _state = site
+	note = mock.Mock(items=[Row(against_sales_order="SO-1")])
+	note.get.side_effect = lambda field: note.items
+	note.get_doc_before_save.return_value.get.side_effect = lambda field: [
+		Row(against_sales_order="SO-1"),
+		Row(against_sales_order="SO-2"),
+	]
+	with mock.patch.object(module, "refresh_order") as refresh_order:
+		module.on_delivery_note_change(note, "on_change")
+	assert [call.args[0] for call in refresh_order.call_args_list] == ["SO-1", "SO-2"]
+
+
+def test_a_reservation_restages_its_sales_order(site):
+	with mock.patch.object(module, "refresh_order") as refresh_order:
+		module.on_reservation_change(mock.Mock(voucher_type="Sales Order", voucher_no="SO-1"))
+		module.on_reservation_change(mock.Mock(voucher_type="Work Order", voucher_no="WO-1"))
+	assert [call.args[0] for call in refresh_order.call_args_list] == ["SO-1"]

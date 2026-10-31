@@ -1,0 +1,282 @@
+# License: MIT
+
+import json
+import sys
+from unittest import mock
+
+import pytest
+
+from hub_erp.shipping import actions as module
+
+
+class Row(dict):
+	__getattr__ = dict.get
+
+
+class Refused(Exception):
+	"""Stands in for frappe.ValidationError, which ERPNext raises when it refuses a document."""
+
+
+@pytest.fixture
+def site():
+	"""Three orders. SO-2 has priority, so the queue takes it first whatever was ticked first."""
+	state = {
+		"orders": [
+			Row(name="SO-1", ship_priority=0, delivery_date="2026-10-20"),
+			Row(name="SO-2", ship_priority=1, delivery_date="2026-10-29"),
+			Row(name="SO-3", ship_priority=0, delivery_date="2026-10-25"),
+		],
+		"stages": {"SO-1": "Ready", "SO-2": "Ready", "SO-3": "Back ordered"},
+		"part_shipments": False,
+	}
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(
+			module, "refresh_order", side_effect=lambda name, part_shipments=None: state["stages"][name]
+		),
+		mock.patch.object(module, "part_shipments_allowed", side_effect=lambda: state["part_shipments"]),
+		mock.patch.object(module, "flt", side_effect=lambda value=0: float(value or 0)),
+		mock.patch.object(module, "is_stock_item", side_effect=lambda code: code != "SERVICE"),
+	):
+		frappe.ValidationError = Refused
+		frappe.parse_json = json.loads
+		frappe.get_all.side_effect = lambda doctype, **kwargs: (
+			[row for row in state["orders"] if row.name in kwargs["filters"]["name"][1]]
+			if doctype == "Sales Order"
+			else ["SO-1-line-1"]
+		)
+		yield frappe, state
+
+
+@pytest.fixture
+def erpnext():
+	"""ERPNext's own mappers, as the actions import them."""
+	selling = mock.MagicMock()
+	reservation = mock.MagicMock()
+	with mock.patch.dict(
+		sys.modules,
+		{
+			"erpnext.selling.doctype.sales_order.sales_order": selling,
+			"erpnext.stock.doctype.stock_reservation_entry.stock_reservation_entry": reservation,
+		},
+	):
+		yield selling, reservation
+
+
+def delivery_note(order):
+	note = mock.Mock(
+		items=[
+			Row(item_code="BOLT", so_detail=f"{order}-line-1", idx=1),
+			Row(item_code="NUT", so_detail=f"{order}-line-2", idx=2),
+			Row(item_code="SERVICE", so_detail=f"{order}-line-3", idx=3),
+		]
+	)
+	note.name = f"DN-{order}"
+	return note
+
+
+def test_pick_sheets_are_made_for_ready_orders_in_queue_order(site, erpnext):
+	_frappe, _state = site
+	selling, _reservation = erpnext
+	selling.make_delivery_note.side_effect = lambda name, kwargs: delivery_note(name)
+	result = module.make_pick_sheets('["SO-1", "SO-3", "SO-2"]')
+	assert result["delivery_notes"] == ["DN-SO-2", "DN-SO-1"]
+	assert result["skipped"] == [{"order": "SO-3", "stage": "Back ordered", "reason": ""}]
+	assert selling.make_delivery_note.call_args.kwargs == {"kwargs": {"for_reserved_stock": 1}}
+
+
+def test_a_pick_sheet_carries_only_reserved_stock_and_the_non_stock_lines(site, erpnext):
+	_frappe, _state = site
+	selling, _reservation = erpnext
+	note = delivery_note("SO-1")
+	selling.make_delivery_note.return_value = note
+	module.make_pick_sheets(["SO-1"])
+	# Only SO-1-line-1 is reserved; NUT has nothing reserved, and SERVICE is not a stock item.
+	assert [(row.item_code, row.idx) for row in note.items] == [("BOLT", 1), ("SERVICE", 2)]
+	note.insert.assert_called_once()
+
+
+def test_an_order_erpnext_refuses_is_rolled_back_and_the_others_go_on(site, erpnext):
+	frappe, _state = site
+	selling, _reservation = erpnext
+
+	def make(name, kwargs):
+		if name == "SO-2":
+			raise Refused("SO-2 is out of date")
+		return delivery_note(name)
+
+	selling.make_delivery_note.side_effect = make
+	result = module.make_pick_sheets(["SO-1", "SO-2"])
+	assert result["delivery_notes"] == ["DN-SO-1"]
+	assert result["failed"] == [{"order": "SO-2", "error": "SO-2 is out of date"}]
+	frappe.db.rollback.assert_called_once_with(save_point=module.SAVEPOINT)
+
+
+def back_ordered_order(name, reserve_stock=1):
+	order = mock.Mock(
+		items=[
+			Row(
+				name=f"{name}-line-1",
+				item_code="BOLT",
+				warehouse="Bin A",
+				stock_qty=4,
+				delivered_qty=0,
+				conversion_factor=1,
+				reserve_stock=reserve_stock,
+			),
+		]
+	)
+	order.name = name
+	return order
+
+
+@pytest.fixture
+def back_orders(site, erpnext):
+	"""SO-1 and SO-3 back ordered, each needing 4 BOLT in Bin A, with `free` BOLT free to reserve."""
+	frappe, state = site
+	_selling, reservation = erpnext
+	state["stages"] = {"SO-1": "Back ordered", "SO-2": "Ready", "SO-3": "Back ordered"}
+	orders = {name: back_ordered_order(name) for name in ("SO-1", "SO-2", "SO-3")}
+	stock = {"free": 4, "reserved": {}}
+	reservation.get_sre_reserved_qty_details_for_voucher.side_effect = lambda doctype, name: stock[
+		"reserved"
+	].get(name, {})
+	reservation.get_available_qty_to_reserve.side_effect = lambda item, warehouse: stock["free"]
+	frappe.get_doc.side_effect = lambda doctype, name: orders[name]
+	frappe.get_cached_value.return_value = 0
+
+	def reserve(order):
+		def run(notify):
+			line = order.items[0]
+			if not line.reserve_stock:
+				return
+			reserved = stock["reserved"].setdefault(order.name, {})
+			taken = min(stock["free"], line.stock_qty - reserved.get(line.name, 0))
+			stock["free"] -= taken
+			reserved[line.name] = reserved.get(line.name, 0) + taken
+			if reserved[line.name] >= line.stock_qty:
+				state["stages"][order.name] = "Ready"
+
+		return run
+
+	for order in orders.values():
+		order.create_stock_reservation_entries.side_effect = reserve(order)
+	yield orders, stock
+
+
+def test_fill_whole_orders_first_gives_the_stock_to_the_first_order_and_skips_the_next(back_orders):
+	orders, _stock = back_orders
+	with mock.patch.object(module, "fill_whole_orders_first", return_value=True):
+		result = module.reserve_stock(["SO-3", "SO-1", "SO-2"])
+	# SO-1 has the older Delivery Date, so it is first in the queue.
+	assert result["reserved"] == [{"order": "SO-1", "stage": "Ready"}]
+	assert result["skipped"] == [
+		{"order": "SO-2", "stage": "Ready", "reason": ""},
+		{"order": "SO-3", "stage": "Back ordered", "reason": "not enough free stock"},
+	]
+	orders["SO-3"].create_stock_reservation_entries.assert_not_called()
+
+
+def test_spread_in_queue_order_lets_each_order_take_what_it_can(back_orders):
+	_orders, stock = back_orders
+	stock["free"] = 6
+	with mock.patch.object(module, "fill_whole_orders_first", return_value=False):
+		result = module.reserve_stock(["SO-1", "SO-3"])
+	assert result["reserved"] == [
+		{"order": "SO-1", "stage": "Ready"},
+		{"order": "SO-3", "stage": "Back ordered"},
+	]
+	assert stock["reserved"] == {"SO-1": {"SO-1-line-1": 4}, "SO-3": {"SO-3-line-1": 2}}
+
+
+def test_spread_in_queue_order_skips_an_order_that_got_no_stock(back_orders):
+	_orders, _stock = back_orders
+	with mock.patch.object(module, "fill_whole_orders_first", return_value=False):
+		result = module.reserve_stock(["SO-1", "SO-3"])
+	assert result["reserved"] == [{"order": "SO-1", "stage": "Ready"}]
+	assert result["skipped"] == [{"order": "SO-3", "stage": "Back ordered", "reason": "no free stock"}]
+
+
+def test_spread_in_queue_order_skips_an_order_whose_line_cannot_be_reserved(back_orders):
+	orders, _stock = back_orders
+	orders["SO-1"] = back_ordered_order("SO-1", reserve_stock=0)
+	with mock.patch.object(module, "fill_whole_orders_first", return_value=False):
+		result = module.reserve_stock(["SO-1"])
+	assert result["reserved"] == []
+	assert result["skipped"] == [
+		{"order": "SO-1", "stage": "Back ordered", "reason": "a line cannot be reserved"}
+	]
+
+
+def test_an_order_with_a_line_erpnext_will_not_reserve_is_skipped_for_that_reason(back_orders):
+	orders, _stock = back_orders
+	orders["SO-1"] = back_ordered_order("SO-1", reserve_stock=0)
+	with mock.patch.object(module, "fill_whole_orders_first", return_value=True):
+		result = module.reserve_stock(["SO-1"])
+	assert result["skipped"] == [
+		{"order": "SO-1", "stage": "Back ordered", "reason": "a line cannot be reserved"}
+	]
+	orders["SO-1"].create_stock_reservation_entries.assert_not_called()
+
+
+def test_a_line_in_a_group_warehouse_cannot_be_reserved(site, erpnext):
+	frappe, _state = site
+	frappe.get_cached_value.return_value = 1
+	lines = module.reserve_lines(back_ordered_order("SO-1"))
+	assert module.why_not_filled(lines) == "a line cannot be reserved"
+
+
+def test_with_part_shipments_a_partly_reserved_ready_order_is_topped_up(site, back_orders):
+	_frappe, state = site
+	orders, stock = back_orders
+	state["part_shipments"] = True
+	state["stages"] = {"SO-1": "Ready", "SO-2": "Ready", "SO-3": "Back ordered"}
+	# SO-1 has 2 of its 4 reserved, and the 4 free cover the other 2. SO-2 has all 4 reserved.
+	stock["reserved"] = {"SO-1": {"SO-1-line-1": 2}, "SO-2": {"SO-2-line-1": 4}}
+	with mock.patch.object(module, "fill_whole_orders_first", return_value=True):
+		result = module.reserve_stock(["SO-1", "SO-2"])
+	assert result["reserved"] == [{"order": "SO-1", "stage": "Ready"}]
+	assert result["skipped"] == [{"order": "SO-2", "stage": "Ready", "reason": "every line is reserved"}]
+	orders["SO-2"].create_stock_reservation_entries.assert_not_called()
+
+
+def test_with_whole_orders_only_a_ready_order_is_not_reserved_again(site, back_orders):
+	_frappe, state = site
+	orders, _stock = back_orders
+	state["stages"]["SO-1"] = "Ready"
+	result = module.reserve_stock(["SO-1"])
+	assert result["skipped"] == [{"order": "SO-1", "stage": "Ready", "reason": ""}]
+	orders["SO-1"].create_stock_reservation_entries.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	("action", "right"), [(module.make_pick_sheets, "read"), (module.reserve_stock, "write")]
+)
+def test_an_order_the_user_may_not_open_is_skipped_without_its_stage(site, back_orders, action, right):
+	frappe, _state = site
+	frappe.has_permission.side_effect = lambda doctype, ptype="read", name=None, **kwargs: (
+		not (doctype == "Sales Order" and name == "SO-2")
+	)
+	result = action(["SO-2"])
+	assert result["skipped"] == [{"order": "SO-2", "stage": "", "reason": "no permission for this order"}]
+	assert frappe.has_permission.call_args.args == ("Sales Order", right, "SO-2")
+	module.refresh_order.assert_not_called()
+
+
+@pytest.mark.parametrize("action", [module.make_pick_sheets, module.reserve_stock])
+def test_each_order_is_locked_before_its_stage_is_read_again(site, back_orders, erpnext, action):
+	frappe, _state = site
+	selling, _reservation = erpnext
+	selling.make_delivery_note.side_effect = lambda name, kwargs: delivery_note(name)
+	steps = []
+	frappe.db.commit.side_effect = lambda: steps.append("commit")
+	frappe.db.get_value.side_effect = lambda doctype, name, field, for_update=False: steps.append(
+		("lock", name) if for_update else ("read", name)
+	)
+	module.refresh_order.side_effect = lambda name, part_shipments=None: (
+		steps.append(("stage", name)) or _state["stages"][name]
+	)
+	action(["SO-1", "SO-3"])
+	for name in ("SO-1", "SO-3"):
+		lock = steps.index(("lock", name))
+		assert steps[lock - 1 : lock + 2] == ["commit", ("lock", name), ("stage", name)]
