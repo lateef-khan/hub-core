@@ -1,12 +1,9 @@
 <template>
-	<div class="pe">
+	<div class="pe" :style="{ '--pe-tray-space': traySpace(store) + 'px' }">
 		<div class="pe-main">
-			<div v-if="statusText || busy || trayHidden" class="pe-status text-muted">
+			<div v-if="statusText || busy" class="pe-status text-muted">
 				<span v-if="statusText">{{ statusText }}</span>
 				<span v-if="busy" class="pe-busy">{{ __("Loading...") }}</span>
-				<button v-if="trayHidden" class="btn btn-default btn-xs pe-tray-show" @click="store.trayHidden = false">
-					{{ __("Picked ({0})", [store.picks.size]) }}
-				</button>
 			</div>
 			<div v-if="comparing && chips.some((chip) => chip.count)" class="pe-compare">
 				<div class="pe-chips">
@@ -139,6 +136,14 @@
 										<span v-if="entries[item.index].row.kind === 'machine'" class="indicator-pill blue pe-pill">{{ __("BOM") }}</span>
 										<span v-if="entries[item.index].row.kind === 'alternative'" class="indicator-pill orange pe-pill">{{ __("Alt") }}</span>
 										<button
+											v-if="gridHint(entries[item.index].row)"
+											class="indicator-pill yellow pe-pill pe-alt-hint"
+											:title="gridHintTitle(entries[item.index].row)"
+											@click.stop="showAlternative(entries[item.index])"
+										>
+											{{ rowHintText(gridHint(entries[item.index].row), __) }}
+										</button>
+										<button
 											v-if="entries[item.index].row.drawing"
 											class="btn btn-xs btn-default pe-drawing"
 											:title="__('Open the drawing of {0}', [entries[item.index].row.bom])"
@@ -202,12 +207,29 @@
 				<div v-if="emptyText" class="pe-empty text-muted">{{ emptyText }}</div>
 			</div>
 		</div>
-		<PickedTray v-if="store.picks.size && !store.trayHidden" :store="store" :label="__('Picked items')">
+		<PickedTray v-if="store.picks.size" :store="store" :label="__('Picked items')">
+			<template #head>
+				<div class="pe-part">
+					<span>{{ __("Item") }}</span>
+					<span>{{ __("Item Name") }}</span>
+					<span class="pe-part-num">{{ __("Qty") }}</span>
+					<span>{{ __("UOM") }}</span>
+					<span class="pe-part-num">{{ __("Available") }}</span>
+				</div>
+			</template>
 			<template #default="{ pick }">
 				<div class="pe-part">
-					<div class="pe-part-name">
-						<b>{{ pick.item_code }}</b> {{ pick.item_name }}
-					</div>
+					<span class="pe-part-code">
+						<b>{{ pick.item_code }}</b>
+						<span
+							v-if="pick.source.alternative_of"
+							class="indicator-pill orange pe-pill"
+							:title="__('alternative for {0}', [pick.source.alternative_of])"
+						>
+							{{ __("Alt") }}
+						</span>
+					</span>
+					<span class="pe-part-name" :title="pick.item_name">{{ pick.item_name }}</span>
 					<input
 						class="form-control input-xs pe-part-qty"
 						:class="{ invalid: !(pick.qty > 0) }"
@@ -218,10 +240,45 @@
 						:aria-label="__('Qty')"
 						@change="changeQty(pick.item_code, $event.target.value)"
 					/>
-					<span class="pe-part-uom">{{ pick.stock_uom }}</span>
-					<div class="pe-part-source text-muted">{{ sourceText(pick.source, __) }}</div>
-					<div v-if="quoted(pick.item_code)" class="pe-part-quote" :class="{ 'pe-covered': quoted(pick.item_code).covered }">
-						{{ quoteLine(pick.item_code) }}
+					<span class="text-muted">{{ pick.stock_uom }}</span>
+					<span class="pe-part-num" :class="{ 'pe-short': pick.available !== null && pick.available < pick.qty }">
+						{{ pick.available === null ? "" : numberText(pick.available) }}
+					</span>
+				</div>
+				<div v-if="undoable(pick)" class="pe-hint pe-hint-green">
+					<span>{{ __("Swapped from {0}. Qty kept.", [lastSwap.swap.from.item_code]) }}</span>
+					<button class="btn btn-default btn-xs" @click="undo">{{ __("Undo") }}</button>
+				</div>
+				<div v-else-if="hints.get(pick.item_code)" class="pe-hint" :class="hintClass(hints.get(pick.item_code))">
+					<span class="pe-hint-text">{{ hints.get(pick.item_code).text }}</span>
+					<b v-if="hints.get(pick.item_code).backorder">{{ hints.get(pick.item_code).backorder }}</b>
+					<button
+						v-if="hints.get(pick.item_code).hint.kind === 'swap'"
+						class="btn btn-default btn-xs"
+						@click="swap(pick, hints.get(pick.item_code).hint.alternative)"
+					>
+						{{ __("Swap to {0}", [hints.get(pick.item_code).hint.alternative.item_code]) }}
+					</button>
+				</div>
+				<div v-if="quoted(pick.item_code)" class="pe-part-quote" :class="{ 'pe-covered': quoted(pick.item_code).covered }">
+					{{ quoteLine(pick.item_code) }}
+				</div>
+			</template>
+			<template #chips="{ open: openSheet }">
+				<button v-if="hintCount.alternative" class="pe-bar-chip pe-bar-chip-yellow" @click="openSheet">
+					{{ __("{0} out of stock: use alt", [hintCount.alternative]) }}
+				</button>
+				<button v-if="hintCount.backorder" class="pe-bar-chip pe-bar-chip-red" @click="openSheet">
+					{{ __("{0} backorder", [hintCount.backorder]) }}
+				</button>
+			</template>
+			<template v-if="store.makeTargets.length" #actions>
+				<div ref="makeMenu" class="pe-make">
+					<button class="btn btn-primary btn-sm" :aria-expanded="makeOpen" @click="makeOpen = !makeOpen">{{ __("Make") }} ▾</button>
+					<div v-if="makeOpen" class="dropdown-menu pe-make-menu" role="menu">
+						<a v-for="doctype in store.makeTargets" :key="doctype" class="dropdown-item" href="#" role="menuitem" @click.prevent="make(doctype)">
+							{{ __(doctype) }}
+						</a>
 					</div>
 				</div>
 			</template>
@@ -239,7 +296,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/vue-query";
 import { useVirtualizer } from "@tanstack/vue-virtual";
 import {
@@ -260,7 +317,9 @@ import { MIN_COLUMN_WIDTH } from "../explorer_grid/columns.js";
 import { numberText, visibleColumns } from "./columns.js";
 import { CHANGES, CHANGE_COLUMN, allOfKindLoaded, changeChips, changedFields, isComparing, isEdited, isStruck, keepChange } from "./compare.js";
 import { focusIndex } from "./drawing_link.js";
-import { applySelection, selectionOf, setQty, sourceText } from "./picks.js";
+import { applySelection, selectionOf, setQty, swapPick, undoSwap } from "./picks.js";
+import { hintCounts, pickHint, pickHintText, rowHint, rowHintText } from "./stock_hint.js";
+import { traySpace } from "../explorer_grid/picks.js";
 import { lineText } from "./picker.js";
 import { needsNextPage, nextPageParam, showsBusyLine } from "../explorer_grid/paging.js";
 import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey } from "./query_keys.js";
@@ -391,7 +450,6 @@ const hasMore = computed(
 // A row is ticked when its part is picked, whichever row of the part the user ticked: a sort, a refresh or rows
 // that come and go as the user scrolls leave the picks alone.
 const selection = computed(() => selectionOf(props.store.picks, entries.value));
-const trayHidden = computed(() => props.store.picks.size > 0 && props.store.trayHidden);
 
 // The quantity is typed in the tray and not in the grid: the grid draws only the rows on screen. An empty box is not a
 // quantity, so it stays invalid until the user types one.
@@ -402,13 +460,47 @@ function changeQty(itemCode, text) {
 const quoted = (itemCode) => props.store.quote && props.store.quote.lines[itemCode];
 const quoteLine = (itemCode) =>
 	lineText(quoted(itemCode), (amount) => format_currency(amount, props.store.quote.currency), __);
-// A new pick opens the tray again; the user can hide it and the picks stay.
-watch(
-	() => props.store.picks.size,
-	(size, before) => {
-		if (size > before) props.store.trayHidden = false;
+
+// The hint under each pick its stock cannot fill (stock_hint.js), by item code, and the bar's counts of them.
+const hints = computed(() => {
+	const found = new Map();
+	for (const pick of props.store.picks.values()) {
+		const hint = pickHint(pick, props.store.picks);
+		if (hint) found.set(pick.item_code, { hint, ...pickHintText(hint, pick.qty, __) });
 	}
-);
+	return found;
+});
+const hintCount = computed(() => hintCounts(props.store.picks));
+const hintClass = (shown) => (shown.hint.kind === "short" ? "pe-hint-red" : "pe-hint-yellow");
+
+// The last Swap, and the picks just after it: Undo shows until the picks change again.
+const lastSwap = ref(null);
+const picksNow = () => JSON.stringify([...props.store.picks.values()].map((pick) => [pick.item_code, pick.qty]));
+const undoable = (pick) => !!lastSwap.value && lastSwap.value.swap.to === pick.item_code && lastSwap.value.after === picksNow();
+
+function swap(pick, alternative) {
+	const done = swapPick(props.store.picks, pick.item_code, alternative);
+	lastSwap.value = { swap: done, after: picksNow() };
+}
+
+function undo() {
+	undoSwap(props.store.picks, lastSwap.value.swap);
+	lastSwap.value = null;
+}
+
+// The page's Make menu, in the tray's bar (`store.makeTargets`, `store.onMake`). A click anywhere else closes it.
+const makeOpen = ref(false);
+const makeMenu = ref(null);
+const closeMake = (event) => {
+	if (makeMenu.value && !makeMenu.value.contains(event.target)) makeOpen.value = false;
+};
+document.addEventListener("click", closeMake);
+onBeforeUnmount(() => document.removeEventListener("click", closeMake));
+
+function make(doctype) {
+	makeOpen.value = false;
+	props.store.onMake(doctype);
+}
 
 const table = useTable({
 	features,
@@ -504,6 +596,7 @@ watch(
 	() => {
 		generation++;
 		changeFilter.value = "";
+		flashed.value = "";
 		for (const key of Object.keys(open)) delete open[key];
 		for (const key of Object.keys(children)) delete children[key];
 		scrollToTop();
@@ -546,6 +639,27 @@ async function toggle(row) {
 		delete children[row.key];
 		open[row.key] = false;
 	}
+}
+
+// The grid's hint on a part that is short when an alternative has stock. It opens the row, so it shows only on a row that
+// can open.
+const gridHint = (row) => (canOpen(row) ? rowHint(row) : null);
+const gridHintTitle = (row) => {
+	const { alternative } = gridHint(row);
+	return __("{0} has {1} available. Open to see it.", [alternative.item_code, numberText(alternative.available)]);
+};
+
+// The alternative row the user jumped to from a hint; it is highlighted.
+const flashed = ref("");
+
+async function showAlternative(entry) {
+	const { alternative } = gridHint(entry.row);
+	if (!open[entry.key]) await toggle(entry.row);
+	const key = `alt:${entry.row.key}/${alternative.item_code}`;
+	flashed.value = key;
+	await nextTick();
+	const at = entries.value.findIndex((one) => one.key === key);
+	if (at >= 0) virtualizer.value.scrollToIndex(at, { align: "center" });
 }
 
 const totalWidth = computed(() => table.getTotalSize());
@@ -648,6 +762,7 @@ function rowClass(entry) {
 		"pe-child": entry.depth > 0,
 		[`pe-${entry.row?.change}`]: !!entry.row?.change,
 		"pe-drawn": !!entry.row && drawnBomItems.value.has(entry.row.bom_item),
+		"pe-flash": entry.key === flashed.value,
 	};
 }
 
@@ -664,27 +779,27 @@ defineExpose({ query });
 </script>
 
 <style>
-/* A part in the Picked tray: its name, the quantity box and the UOM, and under them where it came from. */
+/* A part in the Picked tray's sheet, and the sheet's heading: code, name, qty, UOM, Available. Under them, the stock hint
+   and the picker's quote. */
 .pe-part {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto 32px;
-	gap: 2px var(--margin-sm);
+	grid-template-columns: 200px minmax(0, 1fr) 90px 60px 90px;
+	gap: var(--margin-sm);
 	align-items: center;
+	min-height: 28px;
 }
-.pe-part-name,
-.pe-part-source {
-	grid-column: 1;
+.pe-part-code,
+.pe-part-name {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.pe-part-source {
-	grid-row: 2;
-	font-size: var(--text-xs);
+.pe-part-num {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
 }
 .pe-part-quote {
-	grid-column: 1 / -1;
 	font-size: var(--text-xs);
 	color: var(--text-on-orange);
 }
@@ -692,14 +807,54 @@ defineExpose({ query });
 	color: var(--text-on-green);
 }
 .pe-part-qty {
-	width: 76px;
 	text-align: right;
 }
 .pe-part-qty.invalid {
 	border-color: var(--red-500);
 }
-.pe-part-uom {
-	color: var(--text-muted);
+.pe-hint {
+	display: flex;
+	align-items: center;
+	gap: var(--margin-sm);
+	margin: 4px 0;
+	padding: 4px var(--padding-sm);
+	border-radius: var(--border-radius, 6px);
+	font-size: var(--text-xs);
+}
+.pe-hint-text {
+	flex: 1;
+}
+.pe-hint-yellow {
+	background: var(--bg-yellow);
+	color: var(--text-on-yellow);
+}
+.pe-hint-red {
+	background: var(--bg-red);
+	color: var(--text-on-red);
+}
+.pe-hint-green {
+	background: var(--bg-green);
+	color: var(--text-on-green);
+	justify-content: space-between;
+}
+.pe-alt-hint {
+	border: 0;
+	cursor: pointer;
+}
+/* The alternative row a hint jumped to. */
+.pe-tr.pe-flash {
+	background: var(--bg-yellow);
+	box-shadow: inset 3px 0 0 var(--yellow-500, currentColor);
+}
+.pe-make {
+	position: relative;
+}
+.pe-make-menu {
+	display: block;
+	top: auto;
+	bottom: 100%;
+	right: 0;
+	left: auto;
 }
 .pe-files {
 	display: flex;
@@ -770,12 +925,8 @@ defineExpose({ query });
 }
 /* In the item picker's dialog the grid and the drawing are as tall as the dialog allows, not the page. */
 .ip-dialog .pe-scroll {
-	height: min(52vh, 480px);
-}
-.ip-dialog .pe-tray {
-	max-height: min(52vh, 480px);
+	height: max(200px, calc(min(52vh, 480px) - var(--pe-tray-space, 0px)));
 	min-height: 0;
-	width: 250px;
 }
 .ip-dialog .modal-dialog {
 	max-width: min(1500px, 96vw);

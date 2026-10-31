@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPick, applySelection, firstQty, invalidPicks, makePick, selectionOf, setQty, sourceText } from "../picks.js";
+import { addPick, applySelection, firstQty, invalidPicks, makePick, selectionOf, setQty, swapPick, undoSwap } from "../picks.js";
 
 const line = (item_code, stock_qty, extra = {}) => ({
 	key: `bom:B1/line:${item_code}`,
@@ -30,14 +30,22 @@ describe("firstQty", () => {
 });
 
 describe("makePick", () => {
-	it("keeps what the tray shows, and the BOM the part came from", () => {
-		expect(makePick(line("BOLT", 4))).toEqual({
+	it("keeps what the tray shows, the BOM the part came from, and the stock its hint reads", () => {
+		const alternative = { item_code: "BOLT-SS", item_name: "BOLT-SS name", stock_uom: "Nos", available: 12 };
+		expect(makePick(line("BOLT", 4, { available: 0, alternatives_in_stock: [alternative] }))).toEqual({
 			item_code: "BOLT",
 			item_name: "BOLT name",
 			qty: 4,
 			stock_uom: "Nos",
 			source: { bom: "BOM-M-001", alternative_of: "" },
+			available: 0,
+			alternatives: [alternative],
 		});
+	});
+
+	it("knows no stock for a part picked from a drawing, which sends none", () => {
+		const pick = makePick({ kind: "line", item_code: "BOLT", stock_qty: 2, stock_uom: "Nos", line_bom: "BOM-M-001" });
+		expect([pick.available, pick.alternatives]).toEqual([null, []]);
 	});
 
 	it("names the part an alternative stands for", () => {
@@ -120,10 +128,37 @@ describe("the tick of a row", () => {
 	});
 });
 
-describe("sourceText", () => {
-	it("says where a part came from", () => {
-		expect(sourceText({ bom: "BOM-M-001", alternative_of: "" })).toBe("from BOM-M-001");
-		expect(sourceText({ bom: "", alternative_of: "BOLT" })).toBe("alternative for BOLT");
-		expect(sourceText({ bom: "", alternative_of: "" })).toBe("");
+describe("swapPick", () => {
+	const alternative = { item_code: "BOLT-ZN", item_name: "BOLT-ZN name", stock_uom: "Nos", available: 20 };
+	const picked = () => {
+		const picks = new Map();
+		addPick(picks, entry(line("NUT", 2)));
+		addPick(picks, entry(line("BOLT", 4, { available: 0, alternatives_in_stock: [alternative] })));
+		addPick(picks, entry(line("GEAR", 1)));
+		setQty(picks, "BOLT", 6);
+		return picks;
+	};
+
+	it("puts the alternative in the part's place with the part's quantity, and says what it stands for", () => {
+		const picks = picked();
+		swapPick(picks, "BOLT", alternative);
+		expect([...picks.keys()]).toEqual(["NUT", "BOLT-ZN", "GEAR"]);
+		expect(picks.get("BOLT-ZN")).toEqual({
+			item_code: "BOLT-ZN",
+			item_name: "BOLT-ZN name",
+			qty: 6,
+			stock_uom: "Nos",
+			source: { bom: "BOM-M-001", alternative_of: "BOLT" },
+			available: 20,
+			alternatives: [],
+		});
+	});
+
+	it("is undone: the part comes back in its place, as it was", () => {
+		const picks = picked();
+		const before = [...picks.entries()].map(([key, pick]) => [key, { ...pick }]);
+		const swap = swapPick(picks, "BOLT", alternative);
+		undoSwap(picks, swap);
+		expect([...picks.entries()]).toEqual(before);
 	});
 });

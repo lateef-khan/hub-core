@@ -1,13 +1,13 @@
 /* License: MIT */
 /* The grid of an explorer (the Item Explorer, the Contractor Explorer): its frame, headings, filter boxes, rows and
    status line, so every explorer looks the same. Each bundle imports it; an explorer adds its own cells' styles. */
+/* The grid, and under it the Picked tray (PickedTray.vue), each as wide as the explorer. */
 .pe {
 	display: flex;
-	align-items: flex-start;
-	gap: var(--margin-md);
+	flex-direction: column;
+	gap: var(--margin-sm);
 }
 .pe-main {
-	flex: 1;
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
@@ -27,8 +27,9 @@
 }
 .pe-scroll {
 	position: relative;
-	height: calc(100vh - 125px);
-	min-height: 320px;
+	/* The explorer sets --pe-tray-space to what the Picked tray takes, so the tray's bar stays on screen. */
+	height: calc(100vh - 125px - var(--pe-tray-space, 0px));
+	min-height: 240px;
 	overflow: auto;
 	border: 1px solid var(--border-color);
 	border-radius: var(--radius);

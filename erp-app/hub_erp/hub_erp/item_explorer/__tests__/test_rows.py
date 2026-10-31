@@ -87,6 +87,20 @@ def read_stock(site, codes):
 	return {c: site.levels[c] for c in codes if c in site.levels}
 
 
+def read_alternatives(site, codes, show_disabled):
+	"""Item Alternative of the site: a disabled alternative only with `show_disabled`, as `items.ALTERNATIVES_QUERY`."""
+	found = {}
+	for code in codes:
+		usable = [
+			a
+			for a in site.alternatives.get(code, [])
+			if show_disabled or not site.items.get(a, part(a)).disabled
+		]
+		if usable:
+			found[code] = usable
+	return found
+
+
 @pytest.fixture
 def site():
 	site = Site()
@@ -116,7 +130,7 @@ def site():
 		mock.patch.object(
 			module,
 			"read_alternatives",
-			side_effect=lambda codes, _s: {c: site.alternatives[c] for c in codes if c in site.alternatives},
+			side_effect=lambda codes, show_disabled: read_alternatives(site, codes, show_disabled),
 		),
 		mock.patch.object(
 			module,
@@ -313,6 +327,37 @@ def test_the_alternative_count_and_the_attachments_are_per_part(site):
 	bolt, nut = top_rows(site, bom="BOM-M-001")
 	assert (bolt.alternatives, bolt.attachment_count, bolt.attachments) == (2, 4, site.pictures)
 	assert (nut.alternatives, nut.attachment_count, nut.attachments) == (0, 0, [])
+
+
+def test_a_row_lists_its_alternatives_that_have_free_stock_the_most_first(site):
+	site.boms["BOM-M-001"] = [line("1", "BOLT", 4), line("2", "NUT", 1)]
+	site.items["BOLT-SS"] = part("BOLT-SS")
+	site.items["BOLT-ZN"] = part("BOLT-ZN", stock_uom="Box")
+	site.items["BOLT-CU"] = part("BOLT-CU")
+	site.alternatives = {"BOLT": ["BOLT-CU", "BOLT-SS", "BOLT-ZN"]}
+	# Available is Stock - Reserved: BOLT-CU has 3 - 3 = 0, so it is left out.
+	site.levels = {
+		"BOLT": StockLevels(actual=2, reserved=2),
+		"BOLT-SS": StockLevels(actual=15, reserved=3),
+		"BOLT-ZN": StockLevels(actual=20, reserved=0),
+		"BOLT-CU": StockLevels(actual=3, reserved=3),
+	}
+	bolt, nut = top_rows(site, bom="BOM-M-001")
+	assert bolt.alternatives_in_stock == [
+		{"item_code": "BOLT-ZN", "item_name": "BOLT-ZN name", "stock_uom": "Box", "available": 20},
+		{"item_code": "BOLT-SS", "item_name": "BOLT-SS name", "stock_uom": "Nos", "available": 12},
+	]
+	assert nut.alternatives_in_stock == []
+	assert site.stock_reads == [["BOLT", "BOLT-CU", "BOLT-SS", "BOLT-ZN", "NUT"]]
+
+
+def test_a_disabled_alternative_is_never_offered_even_when_disabled_items_are_shown(site):
+	site.boms["BOM-M-001"] = [line("1", "BOLT", 4)]
+	site.items["BOLT-SS"] = part("BOLT-SS", disabled=True)
+	site.alternatives = {"BOLT": ["BOLT-SS"]}
+	site.levels = {"BOLT-SS": StockLevels(actual=15)}
+	bolt = top_rows(site, bom="BOM-M-001", show_disabled=1)[0]
+	assert (bolt.alternatives, bolt.alternatives_in_stock) == (1, [])
 
 
 def test_a_money_column_is_a_field_of_every_row_that_has_a_price_and_blank_on_the_others(site):

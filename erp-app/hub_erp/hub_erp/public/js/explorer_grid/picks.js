@@ -44,3 +44,21 @@ export function applySelection(picks, entries, before, after, rule) {
 	}
 	return { added, removed, rows };
 }
+
+// The Picked tray (PickedTray.vue): the bar's height, and the sheet's height when it first opens and its least. The sheet
+// is never taller than 60% of the window, so the grid keeps some rows.
+export const BAR_PX = 46;
+export const SHEET_START_PX = 280;
+const SHEET_MIN_PX = 120;
+const SHEET_MAX_SHARE = 0.6;
+
+export function sheetHeightAt(height, windowHeight) {
+	return Math.round(Math.min(Math.max(height, SHEET_MIN_PX), Math.max(SHEET_MIN_PX, windowHeight * SHEET_MAX_SHARE)));
+}
+
+// What the tray takes under the grid: nothing with no picks, the bar, and the sheet when it is open. The explorer makes
+// its grid shorter by as much (`--pe-tray-space`), so the bar stays on screen.
+export function traySpace(store) {
+	if (!store.picks.size) return 0;
+	return BAR_PX + (store.sheetOpen ? store.sheetHeight : 0);
+}
