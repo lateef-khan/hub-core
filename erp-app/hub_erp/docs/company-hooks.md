@@ -1,0 +1,81 @@
+# The company app's hooks
+
+The company's own Frappe app sets these keys in its `hooks.py`. It also names `hub_erp` as a
+required app, so `bench install-app <company app>` installs `hub_erp` first:
+
+```python
+required_apps = ["hub_erp"]
+
+hub_erp_roles = ["Acme-Admin", "Acme-Staff", "Support Team"]
+hub_erp_client_id = "acme-hub"
+hub_erp_client_name = "Acme AI"
+hub_erp_email_account = "Acme Outgoing"
+
+hub_erp_company = {
+	"company_name": "Acme Manufacturing",
+	"company_abbr": "AM",
+	"country": "United States",
+	"currency": "USD",
+	"time_zone": "America/Chicago",
+	"language_code": "en",
+}
+hub_erp_setup_steps = ["acme_custom.parts.setup.run"]
+hub_erp_module_access = {
+	"All": ["Desk", "Contacts", "Communication", "Utilities"],
+	"Sales User": ["Selling", "CRM", "FCRM"],
+	"Stock User": ["Stock"],
+	"System Manager": ["Setup", "Core", "Users", "Custom", "Acme Custom"],
+}
+hub_erp_first_name_usernames = True
+hub_erp_external_apps = [
+	{
+		"app_id": "desk",
+		"title": "Desk",
+		"logo": "/assets/acme_custom/images/app_drawer/desk.svg",
+		"url": "{hub_url}/signin?returnUrl=/v1/hub/desk/open",
+		"roles": ["Support Team"],
+	},
+]
+```
+
+| Key | Kind | Used by | What it is |
+| --- | --- | --- | --- |
+| `hub_erp_roles` | list | `setup.apply` | The roles that may sign in to the Hub: the OAuth Client's allowed roles. `apply` makes each one the site lacks, with desk access. A role that is there, such as ERPNext's own `Support Team`, is left as it is |
+| `hub_erp_client_id` | one value | `setup.apply` | The OAuth Client's name. It is the Hub's `Auth:Erp:ClientId` |
+| `hub_erp_client_name` | one value | `setup.apply` | The OAuth Client's app name: the Hub's name |
+| `hub_erp_email_account` | one value | `email.apply_email` with an SMTP host | The name of the outgoing Email Account |
+| `hub_erp_company` | dict | `site_setup.run` | The setup wizard's answers: `company_name`, `company_abbr` (at most 10 characters), `country`, `currency`, `time_zone` and `language_code` (a Frappe language code such as `en`). All six are needed. Two more may be left out: `fiscal_year_start`, the month-day the fiscal year starts on (such as `04-01` for April to March; default `01-01`, a calendar year), and `chart_of_accounts`, an ERPNext chart name (default `Standard`) |
+| `hub_erp_setup_steps` | list, in order | `site_setup.run` | The company app's own setup steps, as dotted paths. Each is a function that takes the environment (a mapping) and returns a line for the log, or None. They run after this app's steps (see [Site setup](site-setup.md#site-setup)). None: no company steps |
+| `hub_erp_module_access` | dict of lists | `module_access` | Each role, and the modules it shows (the lines of each app's `modules.txt`). `All` lists the modules every user sees. List a module only System Manager should see under `System Manager`, so setup does not report it as unmapped. None: nothing here changes a user's modules (see [Module access](module-access.md#module-access)) |
+| `hub_erp_first_name_usernames` | `True` or `False` | `usernames` | `True`: a new user's username is their first name (see [Usernames](usernames.md#usernames)). None or `False`: Frappe's own usernames |
+| `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see [External apps](external-apps.md#external-apps)). None: no external apps |
+| `hub_erp_service_history` | list of functions | `service` | Functions that add events to a unit's Service History: `service_history(serial_no)` returns a list of `HistoryEvent` (see [Service: installed base](service/installed-base.md#service-installed-base)). hub_erp's own sources are named under this key in its `hooks.py`; yours run with them. None: only those |
+| `hub_erp_order_exclusions` | list of functions | `ordering` | Functions that leave parts out of the ordering job's drafts: each takes the list of due `OrderPart` once per run and returns the item codes to leave out (see [Ordering](ordering.md#ordering)) |
+
+Frappe gathers a hook key from every installed app, in install order. For a list key, this app takes
+the values of every app together, each once; the setup steps and the external apps keep that order,
+then each app's own order (an external app's `app_id` given twice stops setup). For a one-value key,
+the last installed app wins, which is the company app. A dict key is read field by field: each field of `hub_erp_company` is the last installed app's,
+and each role of `hub_erp_module_access` has the modules of every app together. Give a dict's lists
+as lists, not sets. A function that needs a key that no app sets stops with
+`Set <key> in the company app's hooks.py.` (for `hub_erp_company`, `Set <field>, ... in
+hub_erp_company in the company app's hooks.py.`), before it changes anything.
+
+Frappe's own hooks follow Frappe's rules:
+
+- **`doc_events` all run.** This app's User `before_validate` gives the Person id and, with
+  `hub_erp_first_name_usernames`, the username; its User `validate` sets the blocked modules; its Item
+  `before_validate` gives the item-code barcode (when the Stock Settings checkbox is on); its Item
+  `validate` fills `supplier_part_numbers` and the spec attribute rows, and checks their values. The
+  company app may add its own handlers for User or Item; all run.
+- **`boot_session`, `extend_bootinfo`, `after_migrate`, `before_request`, `before_job` and
+  `app_include_js` all run,** this app's first, since the company app installs after it.
+- **Templates: the last installed app wins.** This app's `templates/emails/login_with_email_link.html`
+  replaces Frappe's. A company app that ships the same path replaces this app's. After a Frappe
+  upgrade, compare it with Frappe's.
+- **`override_whitelisted_methods` has one winner,** the app that loads last. This app owns these
+  methods: `frappe.apps.get_apps` (`app_drawer.app_brands.get_branded_apps`),
+  `erpnext_s3_integration.api.get_file` (`s3.private_files.get_file`) and
+  `frappe.www.login.login_via_key` (`front_door.sign_in_link.login_via_key`). The company app must not
+  override any of them. One that does replaces this app's function, so its own must call this app's
+  function itself. To add a tile to the drawer, use `hub_erp_external_apps` instead.

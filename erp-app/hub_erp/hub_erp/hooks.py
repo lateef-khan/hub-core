@@ -15,7 +15,7 @@ app_license = "mit"
 # Webshop and the Payments app it sits on install first too.
 required_apps = ["erpnext", "payments", "webshop"]
 
-# The company app sets its own values in its hooks.py, under these keys (see the README):
+# The company app sets its own values in its hooks.py, under these keys (see docs/company-hooks.md):
 #   hub_erp_roles          the roles that may sign in to the Hub (front_door/setup.py)
 #   hub_erp_client_id      the name of the Hub's OAuth Client (front_door/setup.py)
 #   hub_erp_client_name    the OAuth Client's app name, the Hub's name (front_door/setup.py)
@@ -424,7 +424,7 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 # Coverage (service/) is a Warranty Coverage per unit and source, in the module "Hub ERP". A Delivery Note or a
 # Sales Invoice makes the standard coverage and the plan coverage; a sales return voids it; each stock movement
 # of a serial and a daily job put the Serial No's warranty dates, maintenance status and customer back from it.
-# The custom fields and the setting are made by `after_install` and `after_migrate` above (see the README).
+# The custom fields and the setting are made by `after_install` and `after_migrate` above (see docs/service/warranty-coverage.md).
 scheduler_events = {
 	"hourly": ["hub_erp.service.contractors.offers.expire_offers"],
 	"daily": [
@@ -464,7 +464,7 @@ hub_erp_service_history = [
 # Hub's icons (app_drawer/). `boot_session` brands the boot's `app_data`; the override brands `get_apps`
 # and adds the external apps the user may open.
 # The second override refuses a private file in S3 to a user who may not read it (s3/private_files.py).
-# hub_erp owns both methods: an app that loads later and overrides one replaces hub_erp's (see the README).
+# hub_erp owns both methods: an app that loads later and overrides one replaces hub_erp's (see docs/app-drawer.md and docs/s3.md).
 boot_session = "hub_erp.app_drawer.app_brands.extend_boot"
 override_whitelisted_methods = {
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
@@ -489,7 +489,7 @@ override_whitelisted_methods = {
 # and `after_delete` hooks above bring one Item to the rule, and the settings' "Publish now" button runs every Item
 # in the background. The mark it keeps on a Website Item is a Custom Field made by `apply_shop`.
 # The finished good filter (shop/finished_good_filter.py) is the tree of finished goods on the left of the product list.
-# It is off until Shop Finished Good Filter Settings is enabled (see "Finished good filter" in the README). Its script and
+# It is off until Shop Finished Good Filter Settings is enabled (see docs/shop.md, "Finished good filter"). Its script and
 # styles load on every shop page and change nothing (search, paging, listing) on a site where it is off.
 # The parts diagrams (exploded_view/shop.py) are an Exploded View with "Show in shop" of a finished good the filter lists: its
 # page is `/parts-diagram/<finished_good>` (www/parts_diagram.py, `website_route_rules` below), reached from the drawing cards
@@ -553,8 +553,8 @@ extend_doctype_class = {
 code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
-# signs the user out (see "External apps" in the README). The other hides Frappe's own links (About, Frappe
-# Support, documentation); site setup hides the Help menu rows (help_menu/). See "Frappe's own links".
+# signs the user out (see docs/external-apps.md). The other hides Frappe's own links (About, Frappe
+# Support, documentation); site setup hides the Help menu rows (help_menu/). See docs/frappe-links.md.
 app_include_css = ["/assets/hub_erp/css/hub_page.css"]
 app_include_js = [
 	"/assets/hub_erp/js/sign_out_fan_out.js",

@@ -13,7 +13,7 @@ list of Webshop Settings, no address, no Customer details), and the price and th
 before. Every other user, a guest shopper (`shopper.py`) too, gets Webshop's own answer. Webshop's source is not ours
 to edit, so hooks.py runs `install()` before every web request and every background job, as for `shop/group_stock.py`.
 
-A site that made the Customer "Guest" before keeps it; see "Guest checkout" in the README to delete it.
+A site that made the Customer "Guest" before keeps it; see "Guest checkout" in docs/shop.md to delete it.
 """
 
 import functools

@@ -1,0 +1,29 @@
+# Where the screens are
+
+The app has one Frappe Module, **Hub ERP** (`modules.txt`). It has no sidebar, workspace page or drawer tile
+of its own. Its hook `code_only_modules` tells Frappe so and names the modules that carry its navigation:
+Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the sidebar that lists it.
+
+`navigation/placements.py` says where each screen goes, in the places ERPNext v16 keeps that kind of work:
+
+| Sidebar | Section | Screens |
+| --- | --- | --- |
+| Stock | main screens, after Delivery Note | Item Explorer, Exploded View |
+| Stock | Reports | Same Spec Items |
+| Selling | main screens, after Customer | Customer 360 |
+| Quality | top, after Quality's own row | Service Desk (the Workspace) |
+| Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, My visits, Contractor Explorer, Contractor Offer |
+| Quality | Reports | Installed Base, Service History |
+| Quality | Setup | Issue Type, Issue Priority, RMA Type, Resolution Type, Warranty Component, Warranty Use, Service Skill, Contractor Assignment Rule |
+| Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Finished Good Filter, File Document Type |
+
+Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it
+keeps Maintenance Schedule and Maintenance Visit, so the warranty and service screens sit with them.
+Warranty Claim, Issue and Task are ERPNext's own DocTypes; Hub ERP adds their rows because no sidebar in view lists the first two, and a service agent should not have to look for Task in Projects.
+
+`apply_navigation` (hook `after_install` and `after_migrate`) writes the rows as the site's layer of each
+sidebar (a `Custom Sidebar` with no user, the layer the sidebar editor writes to), through the editor's own
+calls `get_site_sidebar_layer` and `save_site_sidebar`. ERPNext's rows are never copied or changed, so an
+ERPNext update reaches the site as it always did. A row the layer already holds is left where it is, hidden or
+moved, so a second run writes nothing. When ERPNext no longer has the row a placement follows, the rows go at
+the end of that sidebar. On a Frappe without sidebar layers the step does nothing.

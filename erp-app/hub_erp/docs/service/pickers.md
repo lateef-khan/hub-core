@@ -1,0 +1,78 @@
+# Service: the pickers of the case
+
+The two hard choices of a call, made inside the forms: which unit the customer means, and which items to send. Both are Desk
+dialogs on the Issue form and the Warranty Claim form; no ERPNext field or button is changed. The words are generic: a "serial" is
+a Serial No, an "item" is an Item. A company that says "machine" or "part" renames the labels with a Translation (Customize Form,
+Change Label), which is data and not code.
+
+**Pick a serial** (`public/js/serial_picker.js`, a button of the Issue form that is not Closed, also while the Issue is new). The
+dialog lists the customer's registered serials, each with the model and its coverage pills, and
+a **Pick** button; the serial of the case says **This case**. The list is `hub_erp.service.customer_summary.get`, so there is no new
+call. The customer can be changed in the dialog; a pick puts the serial, and the customer when the case had none, on the form (the
+form's own handler then shows the coverage). The dialog's button **Register a serial** opens the Register dialog.
+
+**Register a serial** (`public/js/register_serial.js`, `service/registration.py`). The customer's unit is made in one step: the Serial No
+and a Warranty Coverage from the day it was bought. Customer, Serial No, Item (a registrable Item, see below) and Bought on are asked,
+and Use when the Item's terms name two uses or more (`registration.uses_of`). Between Item and Use, the unit area holds what is known of the
+serial as soon as it is typed, before a Use is picked (`show_unit` with `registration.unit_notes`: label and value lines and
+yellow warnings, see [Warranty components](warranty-coverage.md); it asks again when Bought on changes). Under the form, the coverage view says what the coverage will be (`registration.preview`: the Item's terms for that use
+counted from that day, component by component, by the same rule as every screen, and the company's start-date hook when the serial
+is typed); it waits for the Use when one is asked. A Serial No field a company added and marked
+Mandatory, or "Allow in Quick Entry" in Customize Form, is in the dialog too (`registration.extra_fields`); `register_serial` takes
+no value for any other field.
+
+- When the typed serial exists, the dialog fills the Model by itself (`registration.item_of_serial`). A serial new to ERPNext needs
+  the Model picked. When the serial changes to a new one, a Model the dialog filled is cleared; a Model the person picked is kept.
+
+- The Item list is `registration.registrable_items`, and a new serial's Item is checked again on the server with the same rule
+  (`rule.is_registrable`). An Item is registrable when it is enabled, is not a template (`has_variants`) and is not a warranty plan,
+  and it either gives a warranty (a Warranty Terms row gives days or lifetime, or the Item's `warranty_period` or
+  `warranty_labor_period` gives days) or has Has Serial No on. A
+  serial that exists keeps its own Item, whatever that Item is. There is no shop filter, flag or setting in the rule.
+- Bought on cannot be a day to come; the server refuses it. A Bought on before the day the unit shipped (`Serial No.shipped_on`) only
+  warns: the unit area says so, and the registration goes through, since a caller's dates are rough.
+- For a serial that exists, the unit area also says who sold it ("Sold through": the unit's `dealer`, or the dealer that owns it) and
+  "Shipped on" (`registration.unit_notes`), as soon as the serial is typed, before the Use is picked. They are read-only: a person who cannot take the serial over sees neither.
+- **Use.** An Item whose terms name two uses or more needs one of them; the server refuses none, and a use the terms do not name. An
+  Item with one use takes it without asking. The coverage keeps the use (`Warranty Coverage.use`).
+- A serial that does not exist is made with the customer as owner (`Serial No.customer`), so it is theirs also when the model gives no
+  coverage; the Warranty Coverage it gets has the serial itself as its source.
+- A serial that exists with no owner (it left the factory, or went to a dealer) is taken over by the customer. So is a serial a
+  dealer owns (a Customer of the dealer group, such as the buyer on a Delivery Note): the dealer moves to the unit's `dealer`
+  ("Sold Through") when that is empty, and stays there. A serial of another customer that is not a dealer, of another model, still in the company's stock (it has a warehouse), or that is registered to this customer already, is
+  refused.
+- The Serial No and the coverage are one transaction. The person needs the right to create a Serial No and a Warranty Coverage, which
+  the Service Agent's roles have (see [What Support Team lacks in ERPNext](front-door.md)).
+- **Proof of purchase** is an optional Attach field. `register_serial` takes the file URL (`proof_of_purchase`) and points the File at the
+  Warranty Coverage it made (`attached_to_doctype`, `attached_to_name`) with `document_type` "Proof of purchase" (see [Typed
+  attachments](../typed-attachments.md#typed-attachments); when staff deleted or renamed that kind the File is attached with no kind); when the model gives no coverage the
+  File goes on the Serial No. The file must be the person's own private upload that is not attached to a document yet (a receipt holds a name and an address), and the person needs the right to write it; any other file is
+  refused and nothing is saved. Hub Core does not ask for it: whether a receipt is required is a company's rule.
+- Not in the dialog: where the unit was bought. It is not a field of Hub Core; a company adds it as a Serial No field and it comes into
+  the dialog by the rule above.
+
+**Send items** (`issue.js`, `send_items.py`, `item_explorer.bundle.js`). A saved Issue that is not Closed has a **Send items** button. It
+opens the **Item Explorer in a dialog**: the grid with its filter boxes, the Picked tray, and, when the model has an Exploded View, the
+Drawing pane beside the grid. A **View** box (**List** or **List + Drawing**) shows only when the BOM has a drawing; the dialog opens with
+the drawing unless the user last chose the list, and remembers the choice (the page's user settings, `item-explorer`, `picker_view`).
+More than one drawing adds a **Drawing** box. The dialog opens on the default BOM of the case's serial's model
+(`send_items.picker_filters`; with no BOM the grid lists every Item), and the BOM box changes it.
+
+- Under each picked item the tray says **covered · $0.00** or **charged · $12.00**, and under the grid the dialog says "Warranty cost
+  ... · Customer pays ...". The server prices the lines as the Sales Order will (`send_items.quote`: ERPNext prices the lines, a covered line
+  is free, the warranty's cost is the stock cost). An item is covered when the unit's coverage covers it, by the item's own Warranty
+  Component, else the default Parts (`warranty_gate.covered_items`), on the Issue Date of the Issue's open claim, or today when it has none.
+  A quote needs the right to read a Warranty Claim.
+- **Create claim and order** (`send_items.send(issue, items)`) makes the Issue's Warranty Claim with the picked items (the Issue's open
+  claim takes them when there is one) and a draft Sales Order for the claim's items that no live order holds
+  (`billing.make_sales_order`), in one transaction. Nothing is submitted: the form opens on the order, and a person submits it. Shipping
+  stays the warehouse's Delivery Note (see [Service: parts and billing](parts-and-billing.md#service-parts-and-billing)). A Closed Issue, an Issue with no customer and an item with a
+  quantity of 0 or less are refused.
+- A quote saves nothing.
+
+**Pick items** on a Warranty Claim: the Items table has the same dialog with the button **Add to Items**. The picks go into the table
+through `hub_erp.item_explorer.add_to_table` (`uom_field: null`: the table has no UOM), each row starting Covered as the unit's coverage on
+the claim's Issue Date covers its Item, and the tray prices them the same way. A Closed or Cancelled claim takes none.
+
+Map, Registered-serial list on Customer 360 and the Serial No list, and the Case path bar and the other next-step buttons are not part of
+this.
