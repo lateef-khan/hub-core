@@ -8,7 +8,7 @@
 - For every ERPNext change, use ERPNext or Frappe built-ins first (existing DocTypes, settings, reports,
   standard practice). Add custom code only when no built-in fits, and say which built-ins you checked and
   why each does not fit.
-- Use the Frappe/ERPNext skills when your session has them.
+- This repo ships the Frappe/ERPNext skills in `.claude/skills/`. Use them for ERPNext work.
 
 ## Rules for the Rust workspace (`rust/`)
 
