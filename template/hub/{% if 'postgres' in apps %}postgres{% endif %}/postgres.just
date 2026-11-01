@@ -5,9 +5,15 @@
 #
 # The server is Hub Core's hub-postgres image at the release in .copier-answers.yml (_commit). The
 # recipes download it (`_image`) and compose only runs it. Nothing builds it on a server.
+#
+# A company that needs more in the server (an extension, a tool) adds postgres/Dockerfile, which
+# starts FROM ghcr.io/lateef-khan/hub-postgres:${HUB_CORE_VERSION}. Then Postgres is a company image
+# like Chatwoot's: CI builds <image_registry>/<stack>-postgres:<release> (hub/just/app-image.just),
+# the server pulls it by release, and a laptop builds it on the downloaded hub-postgres.
 
 import '../just/app.just'
 import '../just/hub-files.just'
+import '../just/app-image.just'
 
 # Each command first writes the superuser password from secrets/<env>.env into .secrets.env.
 dev := "../hub/secrets/export.sh dev POSTGRES_SERVER_ .secrets.env && docker compose --project-directory . --file ../hub/postgres/compose.yaml" + override + " --env-file .secrets.env"
@@ -15,6 +21,14 @@ prod := "../hub/secrets/export.sh prod POSTGRES_SERVER_ .secrets.env && docker c
 psql := "docker exec --interactive \"$STACK_NAME-postgres\" psql --username=postgres --set=ON_ERROR_STOP=1 --quiet"
 pgbackrest := "docker exec --user=postgres \"$STACK_NAME-postgres\" pgbackrest"
 postgres_repository := "ghcr.io/lateef-khan/hub-postgres"
+hub_postgres_image := postgres_repository + ":" + HUB_CORE_VERSION
+
+# true when the company adds its own layer, postgres/Dockerfile. `just images-release` builds the
+# image only then.
+app_builds := path_exists(module_directory() / "Dockerfile")
+
+# The one image name compose.yaml takes: the company's layer, or Hub Core's image as it is.
+export POSTGRES_IMAGE := if app_builds == "true" { HUB_APP_IMAGE } else { hub_postgres_image }
 
 # Local dev: start, wait, and make each app's role and database. An app's `up` runs it first.
 up: _db (_image "dev")
@@ -52,12 +66,12 @@ prod-up: _db (_image "prod")
     @just _backup-init
     @echo "PostgreSQL is ready."
 
-# Production: download the image of the shipped Hub Core release and restart on it. A new major
-# version of PostgreSQL needs a restore. Then delete the server's older hub-postgres images past
-# image_keep, except an image a container uses.
+# Production: download the image of the shipped release and restart on it. A new major version of
+# PostgreSQL needs a restore. Then delete the server's older images of it past image_keep, except an
+# image a container uses.
 prod-update: _db (_image "prod")
     {{prod}} $(just _backup-profile) up --detach --wait --wait-timeout 120
-    ../hub/registry/prune-images.sh {{postgres_repository}} "$HUB_IMAGE_KEEP"
+    ../hub/registry/prune-images.sh "${POSTGRES_IMAGE%:*}" "$HUB_IMAGE_KEEP"
 
 # Production: stop. Keeps every database. Stop the apps that use it first.
 prod-down:
@@ -208,24 +222,41 @@ _url env key dev_url part:
         database) echo "${BASH_REMATCH[5]}" ;;
     esac
 
-# Get the hub-postgres image of the pinned Hub Core release: logged in to ghcr.io with Hub Core's key
-# only (hub/registry/with-registry.sh), the server and a laptop download it. With HUB_CORE_LOCAL=1 a
-# laptop builds it from the Hub Core checkout instead, with no login, to try a change to
-# postgres-image/. The server never builds, so prod refuses HUB_CORE_LOCAL=1.
+# Get the image compose runs. The server only downloads: the hub-postgres image of the pinned Hub
+# Core release, logged in to ghcr.io with Hub Core's key only (hub/registry/with-registry.sh), or the
+# release's image of the company's layer (`_pull`), and it refuses HUB_CORE_LOCAL=1. A laptop gets
+# hub-postgres the same way, or with HUB_CORE_LOCAL=1 builds it from the Hub Core checkout with no
+# login, to try a change to postgres-image/. Then it builds the company's layer on it, if there is one.
 _image env:
     #!/usr/bin/env bash
     set -euo pipefail
-    image="{{postgres_repository}}:$HUB_CORE_VERSION"
 
-    if [ "$HUB_CORE_SOURCE" = local ]; then
-        if [ "{{env}}" != dev ]; then
+    if [ "{{env}}" != dev ]; then
+        if [ "$HUB_CORE_SOURCE" = local ]; then
             echo "The server never builds hub-postgres: it downloads Hub Core's release. Unset HUB_CORE_LOCAL and run it again." >&2
             exit 1
         fi
-        docker build --provenance=false --sbom=false --tag "$image" "{{hub_core_root}}/postgres-image"
-    else
-        ../hub/registry/with-registry.sh {{env}} --hub-core-only docker pull "$image"
+        if [ "{{app_builds}}" = true ]; then
+            just _pull
+        else
+            ../hub/registry/with-registry.sh {{env}} --hub-core-only docker pull "{{hub_postgres_image}}"
+        fi
+        exit 0
     fi
+
+    if [ "$HUB_CORE_SOURCE" = local ]; then
+        docker build --provenance=false --sbom=false --tag "{{hub_postgres_image}}" "{{hub_core_root}}/postgres-image"
+    else
+        ../hub/registry/with-registry.sh {{env}} --hub-core-only docker pull "{{hub_postgres_image}}"
+    fi
+    if [ "{{app_builds}}" = true ]; then
+        just _build-script
+    fi
+
+# The build of the company's layer, postgres/Dockerfile, on hub-postgres at the pin. `_image dev`
+# and `just images-release` run it after hub-postgres is on the machine.
+_build-script:
+    ../hub/registry/build-image.sh . --build-arg "HUB_CORE_VERSION=$HUB_CORE_VERSION"
 
 # The network the apps share with the server. No recipe deletes it.
 _db:

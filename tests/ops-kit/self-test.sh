@@ -529,6 +529,42 @@ done
 unset HUB_CORE_PACKAGES_USER HUB_CORE_PACKAGES_TOKEN IMAGES_REGISTRY_USER IMAGES_REGISTRY_TOKEN
 rm -f -- */.secrets.env
 
+step "Postgres with the company's layer: built on hub-postgres on a laptop, pulled by release on the server"
+printf 'ARG HUB_CORE_VERSION\nFROM ghcr.io/lateef-khan/hub-postgres:${HUB_CORE_VERSION}\n' > postgres/Dockerfile
+export HUB_CORE_PACKAGES_USER=hub-user HUB_CORE_PACKAGES_TOKEN=hub-token IMAGES_REGISTRY_USER=ci-user IMAGES_REGISTRY_TOKEN=ci-token
+[ "$(just postgres _names)" = "acme-postgres-prod acme-postgres ghcr.io/acme/acme-postgres:local never acme-postgres-prod_data acme-db" ] \
+    || fail "the production Postgres names with the company's layer: $(just postgres _names)"
+[ "$(just postgres _backup-image)" = "ghcr.io/acme/acme-postgres:local" ] || fail "the backup container's image with the company's layer: $(just postgres _backup-image)"
+
+# A laptop downloads hub-postgres with Hub Core's key only, then builds the layer on it at the pin.
+: > "$log"
+fake just postgres _image dev
+[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|" ] || fail "the layer build's logins: $(cat "$log")"
+pull="$(line_of '^pull ghcr.io/lateef-khan/hub-postgres:0.0.1$')"
+build="$(line_of '^build .*--tag ghcr.io/acme/acme-postgres:local ')"
+{ [ -n "$pull" ] && [ -n "$build" ] && [ "$pull" -lt "$build" ]; } || fail "the laptop must pull hub-postgres, then build the layer: $(cat "$log")"
+layer_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-postgres:local ' "$log")"
+[[ "$layer_build" == *'--build-arg HUB_CORE_VERSION=0.0.1'* && "$layer_build" == *' .' ]] || fail "the layer build must take the pin and the postgres folder: $layer_build"
+
+# The server pulls the release's image with the company's key only, and refuses a ref with no RELEASE.
+: > "$log"
+if out="$(fake just postgres prod-up 2>&1)"; then fail "just postgres prod-up ran the company's layer without a RELEASE file"; fi
+[[ "$out" == *"No image for this ref. Cut a release tag."* ]] || fail "just postgres prod-up did not say why: $out"
+{ [ "$(count '^pull ')" = 0 ] && [ "$(count '^build ')" = 0 ] && [ "$(count ' up ')" = 0 ]; } || fail "just postgres prod-up touched docker without a RELEASE file: $(cat "$log")"
+echo 2026.11.1 > RELEASE
+: > "$log"
+FAKE_DOCKER_TAGS="2026.8.1 2026.9.1 2026.10.1 2026.11.1" fake just postgres prod-update >/dev/null
+[ "$(logins)" = "login ghcr.io --username ci-user --password-stdin token=ci-token|logout ghcr.io|" ] || fail "the server's layer pull must log in to the company's host only: $(cat "$log")"
+pull="$(line_of '^pull ghcr.io/acme/acme-postgres:2026.11.1$')"
+start="$(line_of ' up --detach --wait ')"
+prune="$(line_of '^image ls ghcr.io/acme/acme-postgres ')"
+{ [ -n "$pull" ] && [ -n "$start" ] && [ -n "$prune" ] && [ "$pull" -lt "$start" ] && [ "$start" -lt "$prune" ]; } \
+    || fail "the layer's prod-update must pull, start, then prune (lines $pull $start $prune): $(cat "$log")"
+[ "$(count '^build ')" = 0 ] || fail "the layer's prod-update built an image: $(cat "$log")"
+{ [ "$(count '^rmi ')" = 1 ] && grep -qxF 'rmi ghcr.io/acme/acme-postgres:2026.8.1' "$log"; } || fail "the server must remove only acme-postgres:2026.8.1: $(cat "$log")"
+rm -f RELEASE postgres/Dockerfile -- */.secrets.env
+unset HUB_CORE_PACKAGES_USER HUB_CORE_PACKAGES_TOKEN IMAGES_REGISTRY_USER IMAGES_REGISTRY_TOKEN
+
 step "just server sync writes RELEASE for a release tag only"
 # A fake ssh runs the remote command in a folder that stands for the server's home.
 mkdir "$work/server-home"
@@ -677,6 +713,30 @@ grep -qxF "pull $base" "$log" || fail "the base in the registry is not pulled: $
 { [ "$(count '^build --no-cache ')" = 0 ] && ! grep -qxF "push $base" "$log"; } || fail "a base in the registry must not be built or pushed again: $(cat "$log")"
 { [ "$(count '^build ')" = 3 ] && [ "$(count '^push ')" = 3 ]; } || fail "a release builds and pushes Chatwoot, ERPNext and the worker: $(cat "$log")"
 grep -qF -- 'https://api.github.com/users/acme/packages/container/acme-chatwoot/versions' "$curl_log" || fail "a user's packages are not cleaned through /users: $(cat "$curl_log")"
+
+# The company's Postgres layer: CI pulls hub-postgres with Hub Core's key before the company's login,
+# then builds the layer on it at the pin and pushes it like the other company images.
+printf 'ARG HUB_CORE_VERSION\nFROM ghcr.io/lateef-khan/hub-postgres:${HUB_CORE_VERSION}\n' > postgres/Dockerfile
+ids_for "$releases" > "$work/api/acme-postgres.json"
+: > "$log"; : > "$curl_log"
+env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKER_IN_REGISTRY="ghcr.io/acme/acme-chatwoot:2026.11.1 ghcr.io/acme/acme-erpnext:2026.11.1 ghcr.io/acme/acme-worker:2026.11.1" just images-release 2026.11.1 >/dev/null
+pg_pull="$(line_of '^pull ghcr.io/lateef-khan/hub-postgres:0.0.1$')"
+company_login="$(line_of '^login ghcr.io --username ci-user ')"
+pg_build="$(line_of '^build .*--tag ghcr.io/acme/acme-postgres:2026.11.1 ')"
+pg_push="$(line_of '^push ghcr.io/acme/acme-postgres:2026.11.1$')"
+{ [ -n "$pg_pull" ] && [ -n "$company_login" ] && [ -n "$pg_build" ] && [ -n "$pg_push" ] \
+    && [ "$pg_pull" -lt "$company_login" ] && [ "$company_login" -lt "$pg_build" ] && [ "$pg_build" -lt "$pg_push" ]; } \
+    || fail "images-release must pull hub-postgres with Hub Core's key, then log in as the company, then build and push the layer: $(cat "$log")"
+grep -qF -- 'login ghcr.io --username hub-user --password-stdin token=hub-token' <(sed -n "1,${pg_pull}p" "$log") || fail "hub-postgres is not pulled with Hub Core's key: $(cat "$log")"
+pg_build_line="$(grep -E '^build .*--tag ghcr.io/acme/acme-postgres:2026.11.1 ' "$log")"
+for part in '--build-arg HUB_CORE_VERSION=0.0.1' '--label org.opencontainers.image.version=2026.11.1' '--label hub-core.version=0.0.1'; do
+    [[ "$pg_build_line" == *"$part"* ]] || fail "the Postgres layer build lacks $part: $pg_build_line"
+done
+[ "$(count '^build ')" = 1 ] || fail "only the Postgres layer is new, so only it is built: $(cat "$log")"
+for id in 11 12; do
+    grep -qF -- "--request DELETE https://api.github.com/orgs/acme/packages/container/acme-postgres/versions/$id" "$curl_log" || fail "version $id of acme-postgres is not deleted: $(cat "$curl_log")"
+done
+rm postgres/Dockerfile
 
 # Not a release: nothing runs.
 : > "$log"

@@ -41,9 +41,12 @@ jobs:
   #
   # Two logins, one after the other. First the repo secrets HUB_CORE_PACKAGES_USER and
   # HUB_CORE_PACKAGES_TOKEN, the company's read-only key to Hub Core's packages (the same key the
-  # server has), pull Hub Core's hub-desk and hub-erp images. Then GITHUB_TOKEN, which may write the
-  # repo's packages, builds on those local copies and pushes, labels and removes old versions of the
-  # company's own images. A company with its own build machine sets its labels in runs-on.
+  # server has), pull the Hub Core images the builds start from (hub-desk, hub-erp, and hub-postgres
+  # when the company has postgres/Dockerfile). Then the company's login builds on those local copies
+  # and pushes, labels and removes old versions of the company's own images. On ghcr.io that login is
+  # GITHUB_TOKEN, which may write the repo's packages, and needs no secret. A company registry on
+  # another host sets the repo secrets IMAGES_REGISTRY_USER and IMAGES_REGISTRY_TOKEN, its key for
+  # that host. A company with its own build machine sets its labels in runs-on.
   images:
     name: Build and publish the images
     if: startsWith(github.ref, 'refs/tags/v')
@@ -61,6 +64,6 @@ jobs:
         env:
           HUB_CORE_PACKAGES_USER: ${{ secrets.HUB_CORE_PACKAGES_USER }}
           HUB_CORE_PACKAGES_TOKEN: ${{ secrets.HUB_CORE_PACKAGES_TOKEN }}
-          IMAGES_REGISTRY_USER: ${{ github.actor }}
-          IMAGES_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGES_REGISTRY_USER: ${{ secrets.IMAGES_REGISTRY_USER || github.actor }}
+          IMAGES_REGISTRY_TOKEN: ${{ secrets.IMAGES_REGISTRY_TOKEN || secrets.GITHUB_TOKEN }}
         run: just images-release "${GITHUB_REF_NAME#v}"

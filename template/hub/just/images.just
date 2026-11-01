@@ -32,7 +32,8 @@ images-release version:
         exit 1
     fi
 
-    # The Hub Core files images the builds copy from: hub-desk for Chatwoot, hub-erp for ERPNext.
+    # The Hub Core images the builds start from: hub-desk for Chatwoot, hub-erp for ERPNext, and
+    # hub-postgres for the company's Postgres layer.
     hub_core_version="$(sed -n 's/^_commit: v//p' .copier-answers.yml)"
     image_apps="$(just _image-apps)"
     hub_core_images=()
@@ -40,6 +41,7 @@ images-release version:
         case "$app" in
             chatwoot) hub_core_images+=("ghcr.io/lateef-khan/hub-desk:$hub_core_version") ;;
             erpnext) hub_core_images+=("ghcr.io/lateef-khan/hub-erp:$hub_core_version") ;;
+            postgres) hub_core_images+=("ghcr.io/lateef-khan/hub-postgres:$hub_core_version") ;;
         esac
     done
 
@@ -56,15 +58,21 @@ images-release version:
     hub/registry/with-registry.sh ci --company-only just _images-release "$version"
 
 # An app has an image of its own when its justfile imports hub/just/app-image.just, which defines
-# HUB_APP_IMAGE. Hub Core's Chatwoot and ERPNext do, and so can any app of the company.
+# HUB_APP_IMAGE. Hub Core's Chatwoot and ERPNext do, and so can any app of the company. An app that
+# also sets app_builds builds only when it is true: Postgres, when the company adds postgres/Dockerfile.
 _image-apps:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "{{justfile_directory()}}"
     for app in {{stack_apps}}; do
-        if (cd "$app" && just --dump --dump-format json | jq --exit-status '.assignments | has("HUB_APP_IMAGE")' >/dev/null); then
-            echo "$app"
+        assignments="$(cd "$app" && just --dump --dump-format json | jq -c '.assignments')"
+        if ! jq --exit-status 'has("HUB_APP_IMAGE")' <<<"$assignments" >/dev/null; then
+            continue
         fi
+        if jq --exit-status 'has("app_builds")' <<<"$assignments" >/dev/null && [ "$(cd "$app" && just --evaluate app_builds)" != true ]; then
+            continue
+        fi
+        echo "$app"
     done
 
 # The ERPNext base image is tagged with the hash of its inputs, not with the release: it is reused

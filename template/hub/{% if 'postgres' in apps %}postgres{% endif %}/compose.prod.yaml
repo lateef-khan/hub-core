@@ -53,7 +53,7 @@ services:
   # It reads the data files and talks to the server over the shared socket.
   backup:
     <<: *logging
-    image: ghcr.io/lateef-khan/hub-postgres:${HUB_CORE_VERSION:?run compose through the app's justfile}
+    image: ${POSTGRES_IMAGE:?run compose through the app's justfile}
     pull_policy: never
     profiles: [backup]
     user: postgres
