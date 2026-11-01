@@ -14,7 +14,7 @@ def translate():
 		yield
 
 
-# The worked example of the design (section 14.6 of the rep's journey report): a visit fee of $49 and $95 an hour, a
+# The worked example of the design (section 14.6): a visit fee of $49 and $95 an hour, a
 # 1.5 hour visit, is $191.50.
 @pytest.mark.parametrize(
 	("method", "fee", "rate", "hours", "expected"),

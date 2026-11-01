@@ -29,7 +29,7 @@ mod tests {
         names: Vec<String>,
     }
 
-    // `",".join(tools)` in the experiment's setup script, for the public agent's four tools.
+    // `",".join(tools)` as the setup script wrote it, for the public agent's four tools.
     #[test]
     fn names_are_joined_with_commas_and_split_back() {
         let holder = Holder {

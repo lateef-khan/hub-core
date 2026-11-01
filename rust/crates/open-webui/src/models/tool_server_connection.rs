@@ -133,7 +133,7 @@ mod tests {
 
     use super::*;
 
-    /// The connection setup wrote for the public agent in the experiment.
+    /// The connection setup wrote for the public agent.
     fn recorded() -> Value {
         json!({
             "url": "https://dab.example.test/mcp",

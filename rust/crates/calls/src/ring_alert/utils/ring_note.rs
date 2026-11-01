@@ -26,7 +26,6 @@ pub fn write(outbound: bool, number: &str, code: u64, mentions: &[String]) -> St
     }
 }
 
-/// A mention of one member of staff.
 pub fn mention_user(id: u64, name: &str) -> String {
     format!(
         "[@{name}](mention://user/{id}/{})",

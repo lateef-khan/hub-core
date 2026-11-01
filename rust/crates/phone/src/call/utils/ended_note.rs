@@ -51,7 +51,7 @@ mod tests {
         );
     }
 
-    // The length is rounded, not cut: 125.6 s is 2 min 6 s (a case of the phone path this program replaces).
+    // The length is rounded, not cut: 125.6 s is 2 min 6 s.
     #[test]
     fn a_length_is_rounded_to_the_second() {
         assert_eq!(

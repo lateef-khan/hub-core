@@ -64,7 +64,6 @@ fn an_unknown_transfer_mode_is_an_error() {
     assert!(error.contains("carrier-pigeon"), "{error}");
 }
 
-// Cases of the transfer settings this program replaces.
 #[test]
 fn the_department_is_the_listed_one_spelled_as_the_list_has_it_else_the_operator() {
     let file = file(DEPARTMENTS);

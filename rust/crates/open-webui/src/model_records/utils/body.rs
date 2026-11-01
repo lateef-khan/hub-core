@@ -69,8 +69,7 @@ mod tests {
     use super::*;
     use crate::models::{ApiType, ModelCapabilities, ModelReasoningEffort, ModelTerminal};
 
-    // Setup in the experiment rewrote `meta.toolIds` of a saved model and posted the record
-    // back; the rest of the record stayed.
+    // Setup rewrote `meta.toolIds` of a saved model and posted the record back; the rest stayed.
     #[test]
     fn an_update_replaces_tool_ids_and_keeps_the_rest_of_the_record() {
         let existing = serde_json::from_value(json!({

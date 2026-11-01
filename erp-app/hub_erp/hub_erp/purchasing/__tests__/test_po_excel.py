@@ -19,7 +19,7 @@ SHEET = PoSheet(
 		PoLine("BELT-9", "DY-9", "", "Running belt", 5.0, "Box", None),
 	),
 )
-# The blank template's header row, as the owner gave it.
+# The blank template's header row.
 BLANK_HEADERS = [
 	"PO",
 	"PO Date",

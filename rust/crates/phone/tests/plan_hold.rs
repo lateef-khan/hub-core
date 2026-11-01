@@ -72,7 +72,7 @@ fn thinking(content: &str) -> (String, Option<String>, String) {
     ("session.thinking.append".into(), None, content.into())
 }
 
-// The field report: a plan that lands while the backend works is spoken before the answer.
+// A plan that lands while the backend works is spoken before the answer.
 #[tokio::test(start_paused = true)]
 async fn a_plan_sent_while_the_backend_works_reaches_the_voice_after_the_answer() {
     let assistant = FakeAssistant::default()

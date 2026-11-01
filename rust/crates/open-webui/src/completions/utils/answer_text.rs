@@ -70,7 +70,7 @@ mod tests {
         }
     }
 
-    // Output items as the experiment recorded them (run of the guest agent, X100 console).
+    // Output items as a recorded run of the guest agent gave them (X100 console).
     #[test]
     fn the_last_message_item_is_the_answer() {
         let output = json!([

@@ -222,7 +222,7 @@ mod tests {
         );
     }
 
-    // The program this one replaces read a reason that is not text as none.
+    // A reason that is not text reads as none.
     #[test]
     fn a_close_with_a_reason_that_is_not_text_still_closes() {
         let odd = json!({ "type": "session.closed", "reason": { "code": 1000 } }).to_string();

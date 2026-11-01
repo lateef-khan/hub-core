@@ -46,7 +46,6 @@ struct Labels<'a> {
     labels: &'a [String],
 }
 
-/// Conversations.
 #[derive(Debug, Clone, Copy)]
 pub struct Conversations<'a> {
     client: &'a ChatwootClient,

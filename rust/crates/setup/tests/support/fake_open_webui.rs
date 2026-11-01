@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use wiremock::{Request, Respond, ResponseTemplate};
 
 /// The parts of Open WebUI that setup talks to. It keeps what it is given, so a second run sees
-/// what the first one made. Answer shapes follow the ones Open WebUI v0.12.3 gave the experiment.
+/// what the first one made. Answer shapes follow Open WebUI v0.12.3.
 #[derive(Clone, Default)]
 pub struct FakeOpenWebUi {
     state: Arc<Mutex<State>>,

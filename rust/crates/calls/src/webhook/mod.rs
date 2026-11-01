@@ -20,7 +20,6 @@ pub use webhook_state::WebhookState;
 
 pub const PATTERN: &str = "/goto/webhook/{secret}";
 
-/// The largest event body taken in.
 pub const MAX_BODY_BYTES: usize = 64 * 1024;
 
 /// `OPTIONS` answers `200` with an empty body, which GoTo needs before it makes the channel.
