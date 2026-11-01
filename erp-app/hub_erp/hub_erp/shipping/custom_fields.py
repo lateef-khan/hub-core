@@ -19,6 +19,14 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from hub_erp.purchasing.custom_fields import after
 from hub_erp.shipping.orders import SALES_ORDER
+from hub_erp.shipping.scan import (
+	DELIVERY_NOTE,
+	DELIVERY_NOTE_ITEM,
+	PROMPT_QTY_FIELD,
+	SCAN_FLAG,
+	SCAN_PART_FIELD,
+	SCANNED_FIELD,
+)
 from hub_erp.shipping.settings import (
 	ALLOW_PART_SHIPMENTS,
 	FILL_WHOLE_ORDERS,
@@ -27,14 +35,6 @@ from hub_erp.shipping.settings import (
 	SPREAD_IN_QUEUE_ORDER,
 	STOCK_SETTINGS,
 	WHOLE_ORDERS_ONLY,
-)
-from hub_erp.shipping.scan import (
-	DELIVERY_NOTE,
-	DELIVERY_NOTE_ITEM,
-	PROMPT_QTY_FIELD,
-	SCAN_FLAG,
-	SCAN_PART_FIELD,
-	SCANNED_FIELD,
 )
 from hub_erp.shipping.stage import STAGES
 
