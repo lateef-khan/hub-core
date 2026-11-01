@@ -1,9 +1,10 @@
 # Barcodes
 
 ERPNext's scan field (Scan Mode in a Pick List, or the barcode box of a Stock Entry or Delivery Note) finds an
-Item Barcode, a Serial No, a Batch or a Warehouse. It never finds a plain item code. A bin is a Warehouse, so a
-scanned bin name already works. A part needs an Item Barcode row. `apply_barcodes` runs on every install and
-migrate of a site with ERPNext, and a second run saves nothing. It makes:
+Item Barcode, a Serial No or a Batch. It never finds a plain item code. A bin is a Warehouse, and only a form with a
+Last Scanned Warehouse field (a Delivery Note, a Stock Entry) takes a bin scan; a Pick List does not, so a bin scan
+there gives "Cannot find Item with this Barcode". A part needs an Item Barcode row. `apply_barcodes` runs on every
+install and migrate of a site with ERPNext, and a second run saves nothing. It makes:
 
 - Stock Settings `barcode_from_item_code`, a checkbox, **off**. Turn it on (Stock Settings, Item Defaults) and the
   Item `before_validate` hook gives a stock Item that has no barcode one Item Barcode equal to its item code, when
