@@ -7,7 +7,7 @@ FROM pgvector/pgvector:pg16
 # Read its release notes, then change the version. ca-certificates is only a recommend of
 # pgbackrest, and without it pgBackRest cannot verify the S3 host's HTTPS certificate.
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends pgbackrest=2.59.1-1.pgdg12+1 ca-certificates \
+    && apt-get install --yes --no-install-recommends pgbackrest=2.59.3-1.pgdg12+1 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 COPY schedule.sh /usr/local/bin/
