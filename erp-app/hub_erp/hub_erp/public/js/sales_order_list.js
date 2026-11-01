@@ -6,7 +6,6 @@
 (() => {
 	const settings = (frappe.listview_settings["Sales Order"] ||= {});
 	const erpnext_onload = settings.onload;
-	const PICK_SHEET = "Pick Sheet";
 	const COLORS = {
 		"On hold": "red",
 		"Back ordered": "orange",
@@ -107,11 +106,12 @@
 		];
 	}
 
+	// No `format`: Frappe prints each note in the Delivery Note's default print format, so a company's own default
+	// (a Property Setter on Delivery Note) is what the packer gets.
 	function pdf_url(notes) {
 		const query = new URLSearchParams({
 			doctype: "Delivery Note",
 			name: JSON.stringify(notes),
-			format: PICK_SHEET,
 			no_letterhead: "1",
 		});
 		return `/api/method/frappe.utils.print_format.download_multi_pdf?${query}`;

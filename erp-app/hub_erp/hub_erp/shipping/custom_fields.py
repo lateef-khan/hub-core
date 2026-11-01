@@ -4,6 +4,10 @@
 - Sales Order `ship_priority`: a person's call, the order goes first in its stage. `ship_stage`: the stage, read only,
   worked out by `orders.py` (`stage.py` has the rules). `ship_queue_order`: the hidden key the queue sorts by.
   `last_shipped_on`: the posting date of the latest submitted Delivery Note; the "Shipped (7 days)" tab counts from it.
+- Delivery Note `ship_queue_scan`: set on the draft notes "Print pick sheets" makes, so only they have the scan check.
+  `ship_queue_scan_part`: the box a part's package is scanned (or its part number typed) into.
+  `ship_queue_prompt_qty`: ERPNext's "Prompt Qty" for this scan box, as Pick List has. Delivery Note Item
+  `scanned_qty`: how many stock units of the line are scanned (`scan.py`).
 - Stock Settings `ship_queue_partly_reserved` and `ship_queue_restock_reserve`: the company's two choices
   (`settings.py`), right after "Auto Reserve Stock" in the Stock Reservation tab.
 
@@ -15,6 +19,14 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from hub_erp.purchasing.custom_fields import after
 from hub_erp.shipping.orders import SALES_ORDER
+from hub_erp.shipping.scan import (
+	DELIVERY_NOTE,
+	DELIVERY_NOTE_ITEM,
+	PROMPT_QTY_FIELD,
+	SCAN_FLAG,
+	SCAN_PART_FIELD,
+	SCANNED_FIELD,
+)
 from hub_erp.shipping.settings import (
 	ALLOW_PART_SHIPMENTS,
 	FILL_WHOLE_ORDERS,
@@ -31,6 +43,8 @@ def apply_custom_fields() -> None:
 	create_custom_fields(
 		{
 			SALES_ORDER: after(sales_order_fields(), "delivery_date"),
+			DELIVERY_NOTE: after(delivery_note_fields(), "scan_barcode"),
+			DELIVERY_NOTE_ITEM: after(delivery_note_item_fields(), "qty"),
 			STOCK_SETTINGS: after(stock_settings_fields(), "auto_reserve_stock"),
 		}
 	)
@@ -77,6 +91,54 @@ def sales_order_fields() -> list[dict]:
 			"read_only": 1,
 			"allow_on_submit": 1,
 			"no_copy": 1,
+		},
+	]
+
+
+def delivery_note_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": SCAN_FLAG,
+			"fieldtype": "Check",
+			"label": "Scan Check",
+			"hidden": 1,
+			"read_only": 1,
+			"no_copy": 1,
+			"print_hide": 1,
+			"description": 'Set on a draft made by "Print pick sheets": it cannot be submitted until every stock line is scanned.',
+		},
+		{
+			"fieldname": SCAN_PART_FIELD,
+			"fieldtype": "Data",
+			"options": "Barcode",
+			"label": "Scan Part",
+			"depends_on": f"eval:doc.docstatus==0 && doc.{SCAN_FLAG}",
+			"no_copy": 1,
+			"print_hide": 1,
+			"description": "Scan a part's package, or type its part number and press Enter.",
+		},
+		{
+			"fieldname": PROMPT_QTY_FIELD,
+			"fieldtype": "Check",
+			"label": "Prompt Qty",
+			"depends_on": f"eval:doc.docstatus==0 && doc.{SCAN_FLAG}",
+			"no_copy": 1,
+			"print_hide": 1,
+			"description": "Ask how many after each scan, instead of counting one.",
+		},
+	]
+
+
+def delivery_note_item_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": SCANNED_FIELD,
+			"fieldtype": "Float",
+			"label": "Scanned Qty (Stock UOM)",
+			"in_list_view": 1,
+			"read_only": 1,
+			"no_copy": 1,
+			"print_hide": 1,
 		},
 	]
 

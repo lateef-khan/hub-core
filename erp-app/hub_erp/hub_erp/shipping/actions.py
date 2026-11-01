@@ -3,7 +3,8 @@
 
 - "Print pick sheets": for each ticked order in Ready, one draft Delivery Note of its reserved stock, made with
   ERPNext's own `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse its stock is reserved in.
-  The list then prints them all as one PDF in the "Pick Sheet" format. The orders move to Picking.
+  Each note is marked for the part scan check (`scan.py`). The list then prints them all as one PDF, in the Delivery
+  Note's default print format, so a company changes what is printed there, not here. The orders move to Picking.
 - "Reserve stock": for each ticked order in Back ordered, ERPNext's own Sales Order reserve, one order at a time in
   queue order (priority first, then the oldest), so the first orders get the stock first. With "Allow part
   shipments" (`settings.py`) a partly reserved order in Ready gets its missing lines topped up too. With "Fill whole
@@ -20,11 +21,11 @@ from frappe.utils import flt
 
 from hub_erp.shipping.fill import can_fill, stock_needed
 from hub_erp.shipping.orders import SALES_ORDER, is_stock_item, refresh_order
+from hub_erp.shipping.scan import DELIVERY_NOTE, SCAN_FLAG
 from hub_erp.shipping.settings import fill_whole_orders_first, part_shipments_allowed
 from hub_erp.shipping.stage import BACK_ORDERED, NOT_IN_QUEUE, READY, TOLERANCE, queue_order
 from hub_erp.shipping.types.reserve_line import ReserveLine
 
-DELIVERY_NOTE = "Delivery Note"
 SAVEPOINT = "hub_erp_ship_queue_order"
 
 
@@ -114,6 +115,8 @@ def make_pick_sheet(name: str) -> str:
 	note.items = [row for row in note.items if row.so_detail in reserved or not is_stock_item(row.item_code)]
 	for idx, row in enumerate(note.items, 1):
 		row.idx = idx
+
+	note.set(SCAN_FLAG, 1)
 	note.insert()
 	return note.name
 

@@ -96,6 +96,15 @@ def test_a_pick_sheet_carries_only_reserved_stock_and_the_non_stock_lines(site, 
 	note.insert.assert_called_once()
 
 
+def test_a_pick_sheet_is_marked_for_the_scan_check(site, erpnext):
+	_frappe, _state = site
+	selling, _reservation = erpnext
+	note = delivery_note("SO-1")
+	selling.make_delivery_note.return_value = note
+	module.make_pick_sheets(["SO-1"])
+	note.set.assert_called_once_with("ship_queue_scan", 1)
+
+
 def test_an_order_erpnext_refuses_is_rolled_back_and_the_others_go_on(site, erpnext):
 	frappe, _state = site
 	selling, _reservation = erpnext

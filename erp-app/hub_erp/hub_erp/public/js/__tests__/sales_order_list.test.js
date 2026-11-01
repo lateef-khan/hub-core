@@ -33,7 +33,7 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		expect(erpnext_onload).toHaveBeenCalledWith(listview);
 	});
 
-	it("prints the pick sheets it made as one PDF in the Pick Sheet format", async () => {
+	it("prints the pick sheets it made as one PDF in the Delivery Note\u2019s default print format", async () => {
 		const { actions, call, msgprint, sandbox } = loadList({
 			"hub_erp.shipping.actions.make_pick_sheets": {
 				delivery_notes: ["DN-1"],
@@ -51,7 +51,7 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		expect(url.pathname).toBe("/api/method/frappe.utils.print_format.download_multi_pdf");
 		expect(url.searchParams.get("doctype")).toBe("Delivery Note");
 		expect(JSON.parse(url.searchParams.get("name"))).toEqual(["DN-1"]);
-		expect(url.searchParams.get("format")).toBe("Pick Sheet");
+		expect(url.searchParams.has("format")).toBe(false);
 	});
 
 	it("says which back orders it could not fill", async () => {

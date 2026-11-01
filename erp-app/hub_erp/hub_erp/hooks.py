@@ -126,6 +126,7 @@ doc_events = {
 	},
 	"Delivery Note": {
 		"validate": "hub_erp.service.billing.set_warranty_expense_account",
+		"before_submit": "hub_erp.shipping.scan.check_scanned",
 		# The RMA's hook is first: a replacement unit takes the old unit's coverage before the sale looks for one to make.
 		"on_submit": [
 			"hub_erp.service.rma.events.on_delivery_note_submit",
@@ -247,6 +248,7 @@ doctype_js = {
 		"public/js/form_section.js",
 		"public/js/case_path.js",
 		"public/js/delivery_note.js",
+		"public/js/delivery_note_scan.js",
 		"public/js/rma_buttons.js",
 	],
 	"Sales Order": ["public/js/form_section.js", "public/js/case_path.js", "public/js/sales_order.js"],
@@ -391,8 +393,10 @@ after_migrate = [
 # Delivery Note and Stock Reservation Entry `on_change` hooks above (and the Delivery Note's `after_delete`) work it out
 # again, and the Stock Settings `on_update` hook does it for every open order when the rule for partly reserved orders
 # changes. The Sales Order list script adds "Print pick sheets" (draft Delivery Notes of the reserved stock, printed in
-# the "Pick Sheet" format) and "Reserve stock". The fields, the format and the list layouts (the queue's tabs) are made
-# by the `after_install` and `after_migrate` hooks above.
+# the Delivery Note's default print format) and "Reserve stock". The fields and the list layouts (the queue's tabs) are
+# made by the `after_install` and `after_migrate` hooks above. A draft Delivery Note that "Print pick sheets" made
+# has a scan check: the Delivery Note script (`public/js/delivery_note_scan.js`) scans each part's package, and the
+# Delivery Note `before_submit` hook above refuses a submit until every stock line is scanned (shipping/scan.py).
 
 # The usage job (usage/) writes each stock item's daily usage from the Stock Ledger once a day, and, in the
 # reorder mode "From usage", its reorder level and quantity. Buying Settings has a "Recompute usage" button that runs the same function in the background.

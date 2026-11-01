@@ -11,7 +11,8 @@ The rules, first match wins:
   reserved line is enough;
 - Back ordered: the rest.
 
-Reserved stock is held for the order: no other order and no Pick List can take it. So an order in Ready has its stock.
+Reserved stock is held for the order: no other order can take it, and a Pick List that picks it makes the Delivery
+Note fail. So an order in Ready has its stock.
 """
 
 from hub_erp.shipping.types.order_state import OrderState
