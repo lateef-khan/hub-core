@@ -38,7 +38,7 @@ from hub_erp.service.__tests__.test_live_claims import (
 	make_masters,
 )
 from hub_erp.service.__tests__.test_live_visits import complete, make_task
-from hub_erp.service.apply import apply_service
+from hub_erp.service.apply import apply_service_fields, seed_service
 
 ADDRESS = "SC Customer Home"
 OTHER_CUSTOMER = "SC Other Customer"
@@ -94,7 +94,8 @@ class TestCaseScreenLive(IntegrationTestCase):
 	def test_the_conversation_field_is_made_on_the_issue_and_a_second_run_changes_nothing(self):
 		field = frappe.get_meta("Issue").get_field("conversation_url")
 		assert (field.fieldtype, field.options) == ("Data", "URL")
-		assert apply_service() == []
+		apply_service_fields()
+		assert seed_service() == []
 
 	def test_the_conversation_must_be_a_web_address(self):
 		issue = make_issue(conversation_url="https://chat.example.com/c/42").insert()

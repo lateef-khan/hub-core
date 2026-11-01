@@ -4,7 +4,7 @@ The fourth part of the service side: a claim's parts and time become ERPNext's o
 field is hidden or changed. Every button opens or makes a **draft**: a person has the final say by submitting it (the AI agent may
 press the buttons too; it cannot submit).
 
-**Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
+**Custom fields** (made by `service.apply.apply_service_fields` on every install and migrate; a second run changes nothing):
 
 | Where | Field | Is |
 | --- | --- | --- |

@@ -25,7 +25,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
 from hub_erp.service.agent_access.rights import USER as AGENT
-from hub_erp.service.apply import apply_service
+from hub_erp.service.apply import apply_service_fields, seed_service
 from hub_erp.service.rma import actions
 
 COMPANY = "Test Company"
@@ -256,7 +256,8 @@ class TestRMALive(IntegrationTestCase):
 			("Support Settings", "rma_receipt_stock_entry_type"),
 		):
 			assert frappe.get_meta(doctype).has_field(fieldname), (doctype, fieldname)
-		assert apply_service() == []
+		apply_service_fields()
+		assert seed_service() == []
 
 	def test_a_refund_that_takes_the_unit_back_runs_from_request_to_credit_note_and_voids_the_coverage(self):
 		units, delivery = sell("RMA-R1")

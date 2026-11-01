@@ -23,7 +23,7 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 | `status` | Read-only: Active until the latest end date of all its components has passed, then Expired (the daily job); a lifetime component keeps it Active. Void after a cancel |
 | `void_reason` | Needed to cancel: type it on the submitted coverage, save, then cancel. `coverage.void` sets it for you. A draft has none, so an amended coverage asks for a new reason |
 
-**Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
+**Custom fields** (made by `service.apply.apply_service_fields` on every install and migrate; a second run changes nothing):
 
 | Where | Field | Is |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ company's data.
 
 | DocType | Is |
 | --- | --- |
-| **Warranty Component** (`component_name`, `kind`, `is_default`, `items`, `item_groups`) | One part of a unit a warranty covers on its own terms, or the labor to repair it. `kind` is Parts or Labor. One component of each kind is the default: ticking it on one unticks it on the other; the default cannot be unticked, moved to the other kind or deleted. Hub Core makes "Parts" and "Labor" once, each the default of its kind (`terms.seed_components`, on every install and migrate; a component of that name is not made again). A Parts component lists the spare parts it covers in **Items** and **Item Groups** (see "The parts of a component") |
+| **Warranty Component** (`component_name`, `kind`, `is_default`, `items`, `item_groups`) | One part of a unit a warranty covers on its own terms, or the labor to repair it. `kind` is Parts or Labor. One component of each kind is the default: ticking it on one unticks it on the other; the default cannot be unticked, moved to the other kind or deleted. Hub Core makes "Parts" and "Labor" once, each the default of its kind (`terms.seed_components`, in `service.apply.seed_service`: site setup runs it after the wizard, and every migrate runs it; a component of that name is not made again). A Parts component lists the spare parts it covers in **Items** and **Item Groups** (see "The parts of a component") |
 | **Warranty Component Item** (rows of `items`) | `item_code`, `item_name` (fetched), `is_excluded` |
 | **Warranty Component Item Group** (rows of `item_groups`) | `item_group`, `is_excluded` |
 | **Warranty Use** (`use_name`, `customer_type`) | How a unit is used when the terms differ by use, such as home or business use. `customer_type` (Company, Individual or Partnership, as ERPNext's Customer Type) is the buyer this use is for. Hub Core makes none |

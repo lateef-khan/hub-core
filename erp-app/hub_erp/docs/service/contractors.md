@@ -4,7 +4,7 @@ A **contractor** is an outside company sent to repair a unit: a Supplier in the 
 (or in a group under it). It needs no Desk login. ERPNext's own Supplier keeps everything else: its address, contacts, Price
 List and purchase invoices.
 
-**Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
+**Custom fields** (made by `service.apply.apply_service_fields` on every install and migrate; a second run changes nothing):
 
 | Where | Field | Is |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ List and purchase invoices.
 | Customer, section "Preferred Contractors", at the end of the form | `preferred_contractors` (Table of `Preferred Contractor`: a contractor, a priority, 1 first, and an optional area of postal code prefixes or a territory) | The contractors this customer wants its visits to go to first. A row with an area holds only for a visit in it |
 
 **The starting setup** (`service/contractors/seeds.py`): the Supplier Group **Contractors** and the non-stock Items **Visit fee**
-(Nos) and **Labor hour** (Hour, in the Item Group Services), named in the three settings. Each is made once, the first time its
+(Nos) and **Labor hour** (Hour, in the Item Group Services), named in the three settings. Site setup makes them right after the wizard (`service.apply.seed_service`); a migrate runs them again, with no change when they are there. Each is made once, the first time its
 setting has never been saved, and only once ERPNext's setup has made the root Supplier Group and the Item Group Services. A
 setting the company cleared stays clear.
 

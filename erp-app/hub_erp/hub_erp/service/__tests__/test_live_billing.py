@@ -42,7 +42,7 @@ from hub_erp.service.__tests__.test_live_claims import (
 	make_masters,
 )
 from hub_erp.service.agent_access.rights import USER as AGENT
-from hub_erp.service.apply import apply_service
+from hub_erp.service.apply import apply_service_fields, seed_service
 
 BELT = PART  # a stock part: 40.00 in stock, sold at 60.00
 BOARD = "SB-BOARD"  # a stock part: 100.00 in stock, sold at 249.00
@@ -187,7 +187,8 @@ class TestBillingLive(IntegrationTestCase):
 			("Warranty Claim", "billing_summary"),
 		):
 			assert frappe.get_meta(doctype).has_field(fieldname), (doctype, fieldname)
-		assert apply_service() == []
+		apply_service_fields()
+		assert seed_service() == []
 
 	def test_the_sales_order_has_a_line_per_add_part_and_a_covered_part_is_free(self):
 		claim = new_claim(

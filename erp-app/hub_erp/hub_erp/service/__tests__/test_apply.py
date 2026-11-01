@@ -6,34 +6,68 @@ import pytest
 
 from hub_erp.service import apply as module
 
+FIELDS = (
+	"apply_custom_fields",
+	"apply_rma_custom_fields",
+	"apply_billing_custom_fields",
+	"apply_dealer_fields",
+	"apply_contractor_fields",
+)
+SEEDS = {
+	"apply_defaults": ["warranty_starts_on"],
+	"seed_types": ["Refund"],
+	"seed_resolution_types": ["Guidance given"],
+	"seed_components": ["Parts"],
+	"seed_dealer_group": ["dealer_group"],
+	"seed_contractor_setup": ["contractor_group"],
+	"apply_offer_notification": ["New contractor offer"],
+}
+
 
 @pytest.fixture
 def site():
-	with (
-		mock.patch.object(module, "frappe") as frappe,
-		mock.patch.object(module, "apply_custom_fields") as custom_fields,
-		mock.patch.object(module, "apply_defaults", return_value=["warranty_starts_on"]),
-		mock.patch.object(module, "apply_dealers", return_value=["dealer_group"]) as dealers,
-		mock.patch.object(module, "apply_contractors", return_value=["contractor_group"]) as contractors,
-		mock.patch.object(module, "apply_override_rights", return_value=["Maintenance Manager"]),
-	):
+	calls = mock.Mock()
+	with mock.patch.object(module, "frappe") as frappe:
 		frappe.get_installed_apps.return_value = ["frappe", "erpnext", "hub_erp"]
-		yield mock.Mock(frappe=frappe, custom_fields=custom_fields, dealers=dealers, contractors=contractors)
+		calls.frappe = frappe
+		for name in FIELDS:
+			patch = mock.patch.object(module, name)
+			calls.attach_mock(patch.start(), name)
+		for name, written in SEEDS.items():
+			patch = mock.patch.object(module, name, return_value=written)
+			calls.attach_mock(patch.start(), name)
+		patch = mock.patch.object(module, "apply_override_rights", return_value=["Maintenance Manager"])
+		calls.attach_mock(patch.start(), "apply_override_rights")
+		yield calls
+		mock.patch.stopall()
 
 
-def test_the_fields_and_the_defaults_are_made(site):
-	assert module.apply_service() == [
+def test_the_fields_are_made_and_no_seed_or_right_is_written(site):
+	module.apply_service_fields()
+	for name in FIELDS:
+		getattr(site, name).assert_called_once_with()
+	for name in SEEDS:
+		getattr(site, name).assert_not_called()
+	site.apply_override_rights.assert_not_called()
+
+
+def test_the_seeds_are_written_and_no_field_is_made(site):
+	assert module.seed_service() == [
 		"warranty_starts_on",
+		"Refund",
+		"Guidance given",
+		"Parts",
 		"dealer_group",
 		"contractor_group",
+		"New contractor offer",
 		"Coverage Override rights of Maintenance Manager",
 	]
-	site.custom_fields.assert_called_once_with()
+	for name in FIELDS:
+		getattr(site, name).assert_not_called()
 
 
 def test_a_site_without_erpnext_is_left_alone(site):
 	site.frappe.get_installed_apps.return_value = ["frappe"]
-	assert module.apply_service() == []
-	site.custom_fields.assert_not_called()
-	site.dealers.assert_not_called()
-	site.contractors.assert_not_called()
+	assert module.apply_service_fields() is None
+	assert module.seed_service() == []
+	assert site.mock_calls == []

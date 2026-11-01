@@ -72,7 +72,7 @@ Sales Order and Warranty Claim):
 RMA with the customer, company, Issue and the sale of each unit (`lines.sale_of` reads the unit's last outward Delivery Note or Sales Invoice from its Serial and Batch Bundles). The
 Issue's **Connections** list its RMAs.
 
-**Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
+**Custom fields** (made by `service.apply.apply_service_fields` on every install and migrate; a second run changes nothing):
 
 | Where | Field | Is |
 | --- | --- | --- |

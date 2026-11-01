@@ -27,7 +27,7 @@ from frappe.utils import add_days, getdate, nowdate
 
 from hub_erp.service import claims, coverage, terms
 from hub_erp.service.agent_access.rights import USER as AGENT
-from hub_erp.service.apply import apply_service
+from hub_erp.service.apply import apply_service_fields, seed_service
 from hub_erp.service.types.component_end import ComponentEnd
 
 COMPANY = "Test Company"
@@ -150,15 +150,16 @@ class TestClaimsLive(IntegrationTestCase):
 		):
 			assert frappe.get_meta(doctype).has_field(fieldname), (doctype, fieldname)
 		assert frappe.get_meta("Warranty Claim").get_field("parts").options == "Warranty Claim Part"
-		assert apply_service() == []
+		apply_service_fields()
+		assert seed_service() == []
 
 	def test_the_sla_switch_turns_on_with_the_first_setup_and_stays_as_the_user_leaves_it(self):
 		frappe.db.delete("Singles", {"doctype": "Support Settings", "field": "warranty_starts_on"})
 		frappe.db.set_single_value("Support Settings", "track_service_level_agreement", 0)
-		assert apply_service() == ["warranty_starts_on", "track_service_level_agreement"]
+		assert seed_service() == ["warranty_starts_on", "track_service_level_agreement"]
 		assert frappe.db.get_single_value("Support Settings", "track_service_level_agreement") == 1
 		frappe.db.set_single_value("Support Settings", "track_service_level_agreement", 0)
-		assert apply_service() == []
+		assert seed_service() == []
 		assert frappe.db.get_single_value("Support Settings", "track_service_level_agreement") == 0
 
 	def test_the_issue_takes_the_item_of_its_unit_and_the_claim_made_from_it_keeps_the_link(self):

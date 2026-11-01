@@ -7,6 +7,7 @@ import pytest
 from hub_erp.external_apps.types.app_list_error import AppListError
 from hub_erp.external_apps.types.external_app import ExternalApp
 from hub_erp.hub_api.types.api_pair import ApiPair
+from hub_erp.service.dealers import seeds as dealer_seeds
 from hub_erp.shared.types.setup_error import SetupError
 from hub_erp.site_setup import run
 from hub_erp.site_setup.types.wizard_settings import WizardSettings
@@ -29,6 +30,7 @@ COMPANY = WizardSettings("Acme Inc", "AI", "United States", "USD", "America/Chic
 STEPS = (
 	"strip_object_acl",
 	"complete_setup_wizard",
+	"seed_service",
 	"turn_off_onboarding",
 	"apply_purchasing",
 	"apply_shop",
@@ -196,3 +198,38 @@ def test_run_shows_the_traceback_of_a_failed_step_and_exits_1(steps, capsys):
 	assert "RuntimeError: File insert failed" in capsys.readouterr().err
 	frappe.db.rollback.assert_called_once_with()
 	frappe.set_user.assert_called_once_with("Administrator")
+
+
+def test_on_a_new_site_the_dealer_group_is_set_after_the_wizard_and_before_the_company_steps(steps):
+	# The install hook ran before the wizard, so the root Customer Group did not exist. It exists only once
+	# the wizard has run.
+	site = mock.Mock(wizard_done=False, setting=None)
+
+	def wizard(_settings):
+		site.wizard_done = True
+		return True
+
+	def seed_dealer_group_on_the_site():
+		with mock.patch.object(dealer_seeds, "frappe") as seed_frappe:
+			seed_frappe.db.get_value.return_value = None
+			seed_frappe.db.exists.return_value = False
+			seed_frappe.get_all.return_value = ["All Customer Groups"] if site.wizard_done else []
+			seed_frappe.db.set_single_value.side_effect = lambda _doctype, _field, value: setattr(
+				site, "setting", value
+			)
+			return dealer_seeds.seed_dealer_group()
+
+	seen_by_company_step = []
+
+	def company_step(_environ):
+		seen_by_company_step.append(site.setting)
+
+	steps.complete_setup_wizard.side_effect = wizard
+	steps.seed_service.side_effect = seed_dealer_group_on_the_site
+	steps.hook_functions.return_value = [company_step]
+	assert seed_dealer_group_on_the_site() == []
+	assert site.setting is None
+
+	run.setup_site(DEV)
+
+	assert seen_by_company_step == ["Dealers"]

@@ -5,7 +5,7 @@ ERPNext's **Warranty Claim** (Odoo's repair order). Both now know the unit and w
 warranty coverage](warranty-coverage.md#service-warranty-coverage)). No ERPNext field is hidden or changed, and no Frappe Helpdesk: Issue is the ERP's ticket, and the
 Desk (Chatwoot) stays where the conversation is.
 
-**Custom fields** (made by `service.apply.apply_service` on every install and migrate, with the coverage fields above):
+**Custom fields** (made by `service.apply.apply_service_fields` on every install and migrate, with the coverage fields above):
 
 | Where | Field | Is |
 | --- | --- | --- |

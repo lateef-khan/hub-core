@@ -25,7 +25,7 @@ from frappe.tests import IntegrationTestCase
 
 from hub_erp.service import claims, resolution_types, solve_remotely
 from hub_erp.service.__tests__.test_live_claims import UNIT, as_user, cover, make_issue, make_masters
-from hub_erp.service.apply import apply_service
+from hub_erp.service.apply import apply_service_fields, seed_service
 
 REP = "sr-rep@example.com"
 OUTSIDER = "sr-outsider@example.com"
@@ -59,7 +59,8 @@ class TestSolveRemotelyLive(IntegrationTestCase):
 		assert frappe.db.exists("DocType", "Resolution Type")
 		for name in resolution_types.STARTING_TYPES:
 			assert frappe.db.exists("Resolution Type", name), name
-		assert apply_service() == []
+		apply_service_fields()
+		assert seed_service() == []
 
 	def test_the_case_is_closed_with_what_solved_it_and_how(self):
 		issue = make_issue(serial_no=UNIT).insert()
