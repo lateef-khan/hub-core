@@ -13,7 +13,7 @@ changed.
   `receive_unit` (on by default, for Refund and Replace) says whether the unit comes back: off, the customer is refunded or replaced
   without sending it in. `receipt_warehouse` is where a company-owned unit goes (empty: the Company's *Default Warehouse for Sales
   Return*). `disabled` stops a type being picked on a new line. **Refund**, **Replace**, **Repair** and **Return** (one per outcome) are made
-  once, on install or the first migrate that has them; rename, disable or delete them as you like and they are not made again. **Disable Repair** to turn repair send-ins off: RMA still
+  once, by site setup right after the wizard or by the first migrate that has them; rename, disable or delete them as you like and they are not made again. **Disable Repair** to turn repair send-ins off: RMA still
   works for the other outcomes.
 - **RMA** (submittable, `RMA-.YYYY.-`) has the customer, company, request date, the `issue` that started it, the return-from
   contact and address, the lines, and a read-only `status`. **Submit authorizes the return**: the number goes to the customer. A
