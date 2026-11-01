@@ -530,6 +530,8 @@ unset HUB_CORE_PACKAGES_USER HUB_CORE_PACKAGES_TOKEN IMAGES_REGISTRY_USER IMAGES
 rm -f -- */.secrets.env
 
 step "Postgres with the company's layer: built on hub-postgres on a laptop, pulled by release on the server"
+# The Dockerfile takes ${HUB_CORE_VERSION} as it is: docker expands it, not the shell.
+# shellcheck disable=SC2016
 printf 'ARG HUB_CORE_VERSION\nFROM ghcr.io/lateef-khan/hub-postgres:${HUB_CORE_VERSION}\n' > postgres/Dockerfile
 export HUB_CORE_PACKAGES_USER=hub-user HUB_CORE_PACKAGES_TOKEN=hub-token IMAGES_REGISTRY_USER=ci-user IMAGES_REGISTRY_TOKEN=ci-token
 [ "$(just postgres _names)" = "acme-postgres-prod acme-postgres ghcr.io/acme/acme-postgres:local never acme-postgres-prod_data acme-db" ] \
@@ -716,6 +718,8 @@ grep -qF -- 'https://api.github.com/users/acme/packages/container/acme-chatwoot/
 
 # The company's Postgres layer: CI pulls hub-postgres with Hub Core's key before the company's login,
 # then builds the layer on it at the pin and pushes it like the other company images.
+# The Dockerfile takes ${HUB_CORE_VERSION} as it is: docker expands it, not the shell.
+# shellcheck disable=SC2016
 printf 'ARG HUB_CORE_VERSION\nFROM ghcr.io/lateef-khan/hub-postgres:${HUB_CORE_VERSION}\n' > postgres/Dockerfile
 ids_for "$releases" > "$work/api/acme-postgres.json"
 : > "$log"; : > "$curl_log"
