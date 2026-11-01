@@ -64,15 +64,17 @@
 				if (most_left + TOLERANCE >= this.stock_qty_per_scan) return super.update_table(data);
 
 				this.refuse(
-					!rows.length
-						? __("{0} is not on this Delivery Note.", [data.item_code])
-						: most_left <= TOLERANCE
-							? __("All {0} are scanned already.", [data.item_code])
-							: __("One scan of {0} counts {1}, and only {2} are left to scan.", [
-									data.item_code,
-									this.stock_qty_per_scan,
-									most_left,
-								])
+					!data.item_code
+						? __("Scan a part, not a bin.")
+						: !rows.length
+							? __("{0} is not on this Delivery Note.", [data.item_code])
+							: most_left <= TOLERANCE
+								? __("All {0} are scanned already.", [data.item_code])
+								: __("One scan of {0} counts {1}, and only {2} are left to scan.", [
+										data.item_code,
+										this.stock_qty_per_scan,
+										most_left,
+									])
 				);
 				return Promise.reject();
 			}

@@ -141,6 +141,13 @@ describe("the Delivery Note a pick sheet was made for", () => {
 		expect(items[0].scanned_qty).toBe(0);
 	});
 
+	it("refuses a bin label, with a clear message", async () => {
+		const items = [line("BOLT", 2)];
+		const { alerts } = await scan(form(items), { warehouse: "Shelf A - CO", stock_qty_per_scan: 1 });
+		expect(alerts).toEqual([["Scan a part, not a bin.", "red"]]);
+		expect(items[0].scanned_qty).toBe(0);
+	});
+
 	it("refuses one more of a part that is fully scanned, with a clear message", async () => {
 		const items = [line("BOLT", 2, 2), line("NUT", 1)];
 		const { alerts } = await scan(form(items), { item_code: "BOLT", stock_qty_per_scan: 1 });
