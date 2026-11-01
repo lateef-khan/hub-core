@@ -21,9 +21,9 @@ touches them again.
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
 | `chatwoot/build.sh`, `desk-setup.sh`, `branding.sh`, `check-hub.sh`, `oklch-hex.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv` |
 | `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's Frappe app |
-| `postgres/Dockerfile`, `schedule.sh`, `setup.sql` | `postgres/databases.tsv`: one row per app's database |
+| `postgres/setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and its skills |
-| `registry/`: the registry logins for the image builds and pulls, and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
+| `registry/`: the registry logins for the image builds and pulls, `build-image.sh` (the build of a company app's image) and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
 | `ci/check-drift.sh`, `ci/check-version.sh` | |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |
 
@@ -101,7 +101,15 @@ Two checks keep it that way, in CI (`just hub-check` runs both):
 ## The images
 
 Every image the server runs is built by CI. The server only downloads them, and never builds. Your
-laptop builds them, only for local dev. The Chatwoot and ERPNext images are the company's. Each app
+laptop builds them, only for local dev. Postgres is Hub Core's image, `ghcr.io/lateef-khan/hub-postgres`
+(`postgres-image/` in Hub Core): Hub Core's release workflow builds it at the Hub Core version, and
+`just postgres up`, `prod-up`, `prod-update` and `prod-restore` download the one at your pin
+(logged in to `ghcr.io` with the Hub Core keys, like the `hub-agents` image) and compose only runs it.
+`prod-update` then deletes the server's older `hub-postgres` images past `image_keep`, except one a
+container uses. To try a change to Hub Core's `postgres-image/`, run `HUB_CORE_LOCAL=1 just postgres up`
+next to a Hub Core checkout: it builds that folder under the same name, with no login.
+
+The Chatwoot and ERPNext images are the company's, and so is any image of a company app (below). Each app
 has one build definition, a plain `docker build` that needs no secrets and no compose file:
 `hub/chatwoot/build.sh` and `hub/erpnext/build.sh` (the base image first, then the company's on top;
 the base is tagged with the hash of its inputs, so a new `apps.json`, Frappe tag or frappe_docker pin
@@ -144,6 +152,38 @@ recipe and the same tags. Hub Core keeps the last 10 versions of its
 own `hub-*` images, so take a newer Hub Core release (`just hub-core-bump`) before the one you pin is
 10 releases old.
 
+### Add an image to a company app
+
+A company app that needs an image of its own, such as a small service built from a Dockerfile in its
+folder, joins `just images-release` with three things in its `<app>/justfile`:
+
+```just
+set allow-duplicate-recipes
+import '../hub/just/service.just'
+import '../hub/just/app-image.just'
+
+# CI and `just <app> up` build the image with this. The Dockerfile and its context are this folder.
+_build-script:
+    ../hub/registry/build-image.sh .
+
+prod-up: _edge _pull
+    {{compose}} up --detach --wait --wait-timeout 300
+
+prod-update: _edge _pull
+    {{compose}} up --detach --wait --wait-timeout 300
+    just _prune-images
+```
+
+`app-image.just` is what marks the app: `just images-release` builds, labels, pushes and cleans up
+the image of every app of `stack_apps` that imports it, as it does for Chatwoot and ERPNext. The image is
+`<image_registry>/<stack>-<app>:<release>`. The app's compose file runs it as
+`image: ${HUB_APP_IMAGE}` with `pull_policy: never`; `_pull` downloads the release's image
+(and refuses a ref that is not a release tag) and `_prune-images` removes the older ones on the server.
+`build-image.sh <context> [docker build argument ...]` is a plain `docker build` with the labels and the
+tag; give it `--file` or `--build-arg` when the image needs them. An app that needs more than one
+Dockerfile writes its own `_build-script`, as Hub Core's Chatwoot does. An app with a stock image
+(`hub/just/service.just` only) has no build and is skipped.
+
 ### Deploy a release
 
 From the laptop, with the tag checked out or named:
@@ -155,9 +195,14 @@ just server deploy erpnext v2026.11.1
 
 `just server sync` ships the code at that tag and writes `RELEASE` (`2026.11.1`) next to `DEPLOYED`.
 On the server, `prod-up` and `prod-update` read `RELEASE`, log in to the company's registry, and
-`docker pull` the image. A ref that is not a release tag has no `RELEASE`, so they stop with
-"No image for this ref. Cut a release tag." The first start of a new server is
-`just server setup v2026.11.1`, then each app's `prod-up`.
+`docker pull` the image.
+
+Every deploy ships a release tag, also for an app with a stock image, so `just server deploy`,
+`sync` and `setup` refuse any other ref (a branch, a commit with no release tag, a tag that is not
+`vYYYY.MM.N`) with "No image for this ref. Cut a release tag." The check runs first, before the server
+is touched: its files, `DEPLOYED` and `RELEASE` stay as they were. Local dev does not ship, so it is
+not affected. The first start of a new server is `just server setup v2026.11.1`, then each app's
+`prod-up`.
 
 `erpnext prod-update` takes a backup (`bench backup --with-files`, the `backup` recipe) before the
 migrate. After the new release answers, each `prod-update` deletes the server's images of that app

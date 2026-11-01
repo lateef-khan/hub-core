@@ -20,6 +20,7 @@ jobs:
       rust: ${{ steps.areas.outputs.rust }}
       agents-image: ${{ steps.areas.outputs.agents-image }}
       terminal-image: ${{ steps.areas.outputs.terminal-image }}
+      postgres-image: ${{ steps.areas.outputs.postgres-image }}
       ops-kit: ${{ steps.areas.outputs.ops-kit }}
 
     steps:
@@ -50,6 +51,7 @@ jobs:
             [rust]='^rust/'
             [agents-image]='^(rust/|template/hub/|\.dockerignore$)'
             [terminal-image]='^(terminal-image/|template/hub/[^/]*open-webui[^/]*/skills/)'
+            [postgres-image]='^postgres-image/'
             [ops-kit]='^(copier\.yml$|template/|tests/ops-kit/)'
           )
           if [ "$EVENT" = pull_request ]; then
@@ -359,6 +361,37 @@ jobs:
       - name: Remove this job's image
         if: always()
         run: docker rmi -f ghcr.io/lateef-khan/hub-terminal:ci || true
+
+  # The Hub's PostgreSQL (postgres-image/README.md). The release job pushes this image. Here it must build,
+  # and pgBackRest, the one thing it adds to the stock image, must run.
+  postgres-image:
+    needs: changes
+    if: needs.changes.outputs.postgres-image == 'true'
+    runs-on: [self-hosted, hubcore-lab]
+
+    steps:
+      # Shared runner: tool state stays in the job temp folder (see the first job).
+      - name: Keep tool state in the job temp folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
+          printf '%s\n' "HOME=$RUNNER_TEMP/home" "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/home/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - name: Shellcheck
+        run: shellcheck postgres-image/schedule.sh
+
+      - name: Build the postgres image
+        run: docker build -f postgres-image/Dockerfile -t ghcr.io/lateef-khan/hub-postgres:ci postgres-image
+
+      - name: Run pgBackRest in the postgres image
+        run: docker run --rm --entrypoint pgbackrest ghcr.io/lateef-khan/hub-postgres:ci version
+
+      # The runner is shared: remove the image this job built, and nothing else.
+      - name: Remove this job's image
+        if: always()
+        run: docker rmi -f ghcr.io/lateef-khan/hub-postgres:ci || true
 
   # The ops kit (copier.yml, template/): a company repo made from it must parse, pass compose config,
   # keep its names on STACK_NAME, pass the drift and version checks, and keep the company's files on

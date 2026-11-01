@@ -1,7 +1,9 @@
 # CI's recipe for the company's images: build one release, publish it, and clean up the registry.
 # hub/just/stack.just imports this file, so the root justfile has it: `just images-release 2026.11.1`.
 # The company's deploy.yml runs it when a release tag such as v2026.11.1 is pushed. Nothing else
-# builds an image for the server: the server only pulls (hub/README.md, "The images").
+# builds an image for the server: the server only pulls (hub/README.md, "The images"). It builds the
+# image of every app that imports hub/just/app-image.just: Hub Core's Chatwoot and ERPNext, and each
+# app of the company that adds one (hub/README.md, "Add an image to a company app").
 
 import '../settings.just'
 
@@ -33,9 +35,11 @@ _images-release version:
         exit 1
     fi
 
+    # An app has an image of its own when its justfile imports hub/just/app-image.just, which defines
+    # HUB_APP_IMAGE. Hub Core's Chatwoot and ERPNext do, and so can any app of the company.
     apps=()
     for app in {{stack_apps}}; do
-        if [ -f "hub/$app/build.sh" ]; then
+        if (cd "$app" && just --dump --dump-format json | jq --exit-status '.assignments | has("HUB_APP_IMAGE")' >/dev/null); then
             apps+=("$app")
         fi
     done

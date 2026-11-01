@@ -2,18 +2,23 @@
 #
 # Local dev and production use different compose projects, so `down` can never touch the
 # production volume. The databases to make are the company's postgres/databases.tsv.
+#
+# The server is Hub Core's hub-postgres image at the release in .copier-answers.yml (_commit). The
+# recipes download it (`_image`) and compose only runs it. Nothing builds it on a server.
 
 import '../just/app.just'
+import '../just/hub-files.just'
 
 # Each command first writes the superuser password from secrets/<env>.env into .secrets.env.
 dev := "../hub/secrets/export.sh dev POSTGRES_SERVER_ .secrets.env && docker compose --project-directory . --file ../hub/postgres/compose.yaml" + override + " --env-file .secrets.env"
 prod := "../hub/secrets/export.sh prod POSTGRES_SERVER_ .secrets.env && docker compose --project-directory . --file ../hub/postgres/compose.yaml --file ../hub/postgres/compose.prod.yaml" + override + " --env-file .secrets.env"
 psql := "docker exec --interactive \"$STACK_NAME-postgres\" psql --username=postgres --set=ON_ERROR_STOP=1 --quiet"
 pgbackrest := "docker exec --user=postgres \"$STACK_NAME-postgres\" pgbackrest"
+postgres_repository := "ghcr.io/lateef-khan/hub-postgres"
 
 # Local dev: start, wait, and make each app's role and database. An app's `up` runs it first.
-up: _db
-    @{{dev}} up --detach --build --wait --wait-timeout 120
+up: _db (_image "dev")
+    @{{dev}} up --detach --wait --wait-timeout 120
     @just setup dev
     @echo "PostgreSQL is ready."
 
@@ -40,17 +45,19 @@ logs:
     {{dev}} logs --follow --tail=100
 
 # Production: start, wait, make each app's role and database, and set up backups when S3 is set.
-prod-up: _db
-    @{{prod}} $(just _backup-profile) up --detach --build --wait --wait-timeout 120
+prod-up: _db (_image "prod")
+    @{{prod}} $(just _backup-profile) up --detach --wait --wait-timeout 120
     @just _writable
     @just setup prod
     @just _backup-init
     @echo "PostgreSQL is ready."
 
-# Production: rebuild on the newest base image and restart. A new major version needs a restore.
-prod-update: _db
-    {{prod}} build --pull
+# Production: download the image of the shipped Hub Core release and restart on it. A new major
+# version of PostgreSQL needs a restore. Then delete the server's older hub-postgres images past
+# image_keep, except an image a container uses.
+prod-update: _db (_image "prod")
     {{prod}} $(just _backup-profile) up --detach --wait --wait-timeout 120
+    ../hub/registry/prune-images.sh {{postgres_repository}} "$HUB_IMAGE_KEEP"
 
 # Production: stop. Keeps every database. Stop the apps that use it first.
 prod-down:
@@ -107,8 +114,9 @@ prod-restore target="": _s3-on
         target=(--type=time "--target={{target}}" --target-action=promote)
     fi
     just _db
+    just _image prod
     {{prod}} --profile backup down
-    {{prod}} run --rm --no-deps --build --user=postgres --entrypoint=pgbackrest postgres --delta "${target[@]}" restore
+    {{prod}} run --rm --no-deps --user=postgres --entrypoint=pgbackrest postgres --delta "${target[@]}" restore
     just prod-up
 
 # After a restore, the server answers read-only while it replays WAL from S3. setup must wait.
@@ -199,6 +207,20 @@ _url env key dev_url part:
         password) echo "${BASH_REMATCH[3]}" ;;
         database) echo "${BASH_REMATCH[5]}" ;;
     esac
+
+# Get the hub-postgres image of the pinned Hub Core release: logged in to ghcr.io for it
+# (hub/registry/with-registry.sh), the server and a laptop download it. With HUB_CORE_LOCAL=1 a laptop
+# builds it from the Hub Core checkout instead, with no login, to try a change to postgres-image/.
+_image env:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    image="{{postgres_repository}}:$HUB_CORE_VERSION"
+
+    if [ "$HUB_CORE_SOURCE" = local ]; then
+        docker build --provenance=false --sbom=false --tag "$image" "{{hub_core_root}}/postgres-image"
+    else
+        ../hub/registry/with-registry.sh {{env}} docker pull "$image"
+    fi
 
 # The network the apps share with the server. No recipe deletes it.
 _db:

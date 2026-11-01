@@ -9,9 +9,11 @@
 #      every Docker name carries STACK_NAME;
 #   4. the image builds (hub/<app>/build.sh) run the right `docker build`, and the registry logins
 #      (hub/registry/with-registry.sh) log in to and out of the right hosts, with a fake docker;
-#      `just images-release` builds, labels and pushes a release and cleans up the registry (a fake
-#      docker and curl), the server's prod-update only pulls, backs up and prunes, and `just server
-#      sync` writes RELEASE for a release tag only (a fake ssh);
+#      `just images-release` builds, labels and pushes a release, for Hub Core's apps and for a
+#      company app with an image of its own, and cleans up the registry (a fake docker and curl),
+#      the server's prod-update only pulls, backs up and prunes, Postgres is Hub Core's image, and
+#      `just server sync` and `setup` refuse a ref that is not a release tag before they touch the
+#      server, and write RELEASE for a release tag (a fake ssh);
 #   5. the ERPNext base hash changes with exactly its inputs;
 #   6. the drift check passes, and fails on an edited or added hub file;
 #   7. `just hub-core-bump` to a newer release rewrites hub/, moves the pin, and leaves every
@@ -72,16 +74,48 @@ networks:
     external: true
     name: ${STACK_NAME}-edge
 EOF
-printf '\n# The company app.\nmod api\n' >> justfile
+# A company app with an image of its own: Hub Core's app-image recipes, and build-image.sh for the
+# build. Its `prod-up` and `prod-update` pull the release's image, as Chatwoot's do.
+mkdir worker
+cat > worker/justfile <<'EOF'
+set allow-duplicate-recipes
+import '../hub/just/service.just'
+import '../hub/just/app-image.just'
+compose := "../hub/secrets/export.sh prod WORKER_ .secrets.env && docker compose --file compose.yaml" + override + " --env-file .secrets.env"
+
+prod-up: _edge _pull
+    {{compose}} up --detach --wait --wait-timeout 300
+
+prod-update: _edge _pull
+    {{compose}} up --detach --wait --wait-timeout 300
+    just _prune-images
+
+_build-script:
+    ../hub/registry/build-image.sh .
+EOF
+printf 'FROM alpine:3.20\n' > worker/Dockerfile
+cat > worker/compose.yaml <<'EOF'
+name: ${STACK_NAME}-worker
+services:
+  worker:
+    image: ${HUB_APP_IMAGE:?run compose through the app's justfile}
+    pull_policy: never
+    networks: [edge]
+networks:
+  edge:
+    external: true
+    name: ${STACK_NAME}-edge
+EOF
+printf '\n# The company apps.\nmod api\nmod worker\n' >> justfile
 printf '\n# you fill\nAPI_TOKEN=\n' >> secrets/company.example.env
 commit "$acme" "copier copy"
 
 step "Every justfile parses and evaluates"
 just --list >/dev/null
-for module in secrets server postgres chatwoot erpnext open-webui cloudflared api; do
+for module in secrets server postgres chatwoot erpnext open-webui cloudflared api worker; do
     just --list "$module" >/dev/null || fail "just --list $module"
 done
-for dir in secrets postgres chatwoot erpnext open-webui cloudflared api; do
+for dir in secrets postgres chatwoot erpnext open-webui cloudflared api worker; do
     (cd "$dir" && just --evaluate >/dev/null) || fail "just --evaluate in $dir"
 done
 (cd hub/server && just --justfile server.just --evaluate >/dev/null) || fail "just --evaluate hub/server/server.just"
@@ -142,11 +176,11 @@ done
 # Open WebUI's setup service waits for a profile and is checked too, and so is what `_up` starts.
 printf '\n# The self-test.\n_compose-check:\n    {{dev}} --profile setup --profile terminal config --quiet\n    {{prod}} --profile setup --profile terminal config --quiet\n' >> open-webui/justfile
 printf '\n_compose-base:\n    {{dev}} config --quiet open-webui hub-agents\n    {{prod}} config --quiet open-webui hub-agents\n' >> open-webui/justfile
-for app in cloudflared api; do
+for app in cloudflared api worker; do
     printf '\n# The self-test.\n_compose-check:\n    {{compose}} config --quiet\n' >> "$app/justfile"
 done
 printf 'services:\n  web:\n    environment:\n      ACME: "1"\n' >> chatwoot/compose.override.yaml
-for app in postgres chatwoot erpnext open-webui cloudflared api; do
+for app in postgres chatwoot erpnext open-webui cloudflared api worker; do
     just "$app" _compose-check || fail "docker compose config for $app"
 done
 # A stack with no GoTo account, no desk keys and no hub API key yet still starts Open WebUI and the
@@ -209,11 +243,14 @@ printf '\n_worker:\n    {{prod}} config --format json | jq -r %s\n' "'.services.
 [ "$(just chatwoot _worker)" = "db default edge" ] || fail "the Chatwoot worker's networks: $(just chatwoot _worker)"
 # The names carry STACK_NAME and nothing else, so a stack keeps its volumes and networks.
 printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
-    "'[.name, .services.postgres.container_name, .services.postgres.image, .volumes.data.name, .networks.db.name] | join(\" \")'" >> postgres/justfile
+    "'[.name, .services.postgres.container_name, .services.postgres.image, .services.postgres.pull_policy, .volumes.data.name, .networks.db.name] | join(\" \")'" >> postgres/justfile
+printf '\n_backup-image:\n    {{prod}} --profile backup config --format json | jq -r %s\n' "'.services.backup.image'" >> postgres/justfile
 printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
     "'[.name, .services.web.image, .services.web.environment.ACME, .networks.edge.name, .networks.db.name] | join(\" \")'" >> chatwoot/justfile
-[ "$(just postgres _names)" = "acme-postgres-prod acme-postgres acme-postgres:local acme-postgres-prod_data acme-db" ] \
+[ "$(just postgres _names)" = "acme-postgres-prod acme-postgres ghcr.io/lateef-khan/hub-postgres:0.0.1 never acme-postgres-prod_data acme-db" ] \
     || fail "the production Postgres names: $(just postgres _names)"
+# The backup container runs the same Hub Core image, at the pin.
+[ "$(just postgres _backup-image)" = "ghcr.io/lateef-khan/hub-postgres:0.0.1" ] || fail "the backup container's image: $(just postgres _backup-image)"
 [ "$(just chatwoot _names)" = "acme-chatwoot-prod ghcr.io/acme/acme-chatwoot:local 1 acme-edge acme-db" ] \
     || fail "the production Chatwoot names, with the override: $(just chatwoot _names)"
 # Every ERPNext service runs the one image, which compose never pulls.
@@ -394,7 +431,7 @@ hub/secrets/set.sh prod IMAGES_REGISTRY_USER server-user
 hub/secrets/set.sh prod IMAGES_REGISTRY_TOKEN server-token
 
 # A ref that is not a release tag has no RELEASE file: nothing is pulled, built or started.
-for recipe in "erpnext prod-update" "erpnext prod-up" "chatwoot prod-update" "chatwoot prod-up"; do
+for recipe in "erpnext prod-update" "erpnext prod-up" "chatwoot prod-update" "chatwoot prod-up" "worker prod-update" "worker prod-up"; do
     : > "$log"
     # shellcheck disable=SC2086 # the recipe is the app and the recipe name: two words
     if out="$(fake just $recipe 2>&1)"; then fail "just $recipe ran without a RELEASE file"; fi
@@ -435,15 +472,55 @@ prune="$(line_of '^image ls ghcr.io/acme/acme-chatwoot ')"
 { [ -n "$pull" ] && [ -n "$migrate" ] && [ -n "$prune" ] && [ "$pull" -lt "$migrate" ] && [ "$migrate" -lt "$prune" ]; } \
     || fail "the Chatwoot prod-update must pull, migrate, then prune (lines $pull $migrate $prune): $(cat "$log")"
 [ "$(count '^build ')" = 0 ] || fail "the Chatwoot prod-update built an image: $(cat "$log")"
+
+# A company app with an image of its own gets the same: pull, start, prune.
+[ "$(cd worker && just --evaluate HUB_APP_IMAGE)" = ghcr.io/acme/acme-worker:2026.11.1 ] || fail "the server's worker image is not the RELEASE file's"
+: > "$log"
+fake just worker prod-update >/dev/null
+pull="$(line_of '^pull ghcr.io/acme/acme-worker:2026.11.1$')"
+start="$(line_of ' up --detach --wait ')"
+prune="$(line_of '^image ls ghcr.io/acme/acme-worker ')"
+{ [ -n "$pull" ] && [ -n "$start" ] && [ -n "$prune" ] && [ "$pull" -lt "$start" ] && [ "$start" -lt "$prune" ]; } \
+    || fail "the worker prod-update must pull, start, then prune (lines $pull $start $prune): $(cat "$log")"
+[ "$(count '^build ')" = 0 ] || fail "the worker prod-update built an image: $(cat "$log")"
 rm -f RELEASE -- */.secrets.env
 hub/secrets/set.sh prod IMAGES_REGISTRY_USER ""
 hub/secrets/set.sh prod IMAGES_REGISTRY_TOKEN ""
+
+step "Postgres is Hub Core's image: downloaded at the pin, built only from a Hub Core checkout"
+export HUB_CORE_PACKAGES_USER=hub-user HUB_CORE_PACKAGES_TOKEN=hub-token
+postgres_image=ghcr.io/lateef-khan/hub-postgres:0.0.1
+: > "$log"
+fake just postgres _image dev
+[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|" ] || fail "the Postgres download's logins: $(cat "$log")"
+grep -qxF "pull $postgres_image" "$log" || fail "the Postgres image is not pulled at the Hub Core pin: $(cat "$log")"
+[ "$(count '^build ')" = 0 ] || fail "a laptop's Postgres download built an image: $(cat "$log")"
+
+: > "$log"
+HUB_CORE_LOCAL=1 HUB_CORE_ROOT="$repo" fake just postgres _image dev
+grep -qE "^build .*--tag $postgres_image $repo/postgres-image\$" "$log" || fail "HUB_CORE_LOCAL=1 must build postgres-image/ under the same name: $(cat "$log")"
+{ [ -z "$(logins)" ] && [ "$(count '^pull ')" = 0 ]; } || fail "HUB_CORE_LOCAL=1 must log in and pull nowhere: $(cat "$log")"
+
+# The server downloads the image, restarts on it, then removes the older ones past image_keep (3).
+: > "$log"
+FAKE_DOCKER_TAGS="0.0.9 0.0.10 0.0.11 0.0.12" fake just postgres prod-update >/dev/null
+pull="$(line_of "^pull $postgres_image\$")"
+start="$(line_of ' up --detach --wait ')"
+prune="$(line_of '^image ls ghcr.io/lateef-khan/hub-postgres ')"
+{ [ -n "$pull" ] && [ -n "$start" ] && [ -n "$prune" ] && [ "$pull" -lt "$start" ] && [ "$start" -lt "$prune" ]; } \
+    || fail "the Postgres prod-update must pull, start, then prune (lines $pull $start $prune): $(cat "$log")"
+[ "$(count '^build ')" = 0 ] || fail "the Postgres prod-update built an image: $(cat "$log")"
+[ "$(count '--build')" = 0 ] || fail "the Postgres prod-update passed --build to compose: $(cat "$log")"
+{ [ "$(count '^rmi ')" = 1 ] && grep -qxF 'rmi ghcr.io/lateef-khan/hub-postgres:0.0.9' "$log"; } || fail "the server must remove only hub-postgres:0.0.9: $(cat "$log")"
+unset HUB_CORE_PACKAGES_USER HUB_CORE_PACKAGES_TOKEN
+rm -f -- */.secrets.env
 
 step "just server sync writes RELEASE for a release tag only"
 # A fake ssh runs the remote command in a folder that stands for the server's home.
 mkdir "$work/server-home"
 cat > "$work/bin/ssh" <<'FAKE'
 #!/usr/bin/env bash
+echo "ssh $*" >> "${FAKE_SSH_LOG:-/dev/null}"
 shift
 cd "$FAKE_SERVER_HOME" && bash -c "$*"
 FAKE
@@ -454,10 +531,33 @@ sync_to_server() { (cd "$work/acme-sync" && PATH="$work/bin:$PATH" FAKE_SERVER_H
 git -C "$work/acme-sync" tag v2026.11.1
 sync_to_server
 [ "$(cat "$work/server-home/acme/RELEASE")" = 2026.11.1 ] || fail "sync of a release tag must write RELEASE 2026.11.1"
+# Setup on a release tag (this laptop's just is the server's, so nothing is installed) ships it too.
+rm -rf "$work/server-home/acme"
+(cd "$work/acme-sync" && PATH="$work/bin:$PATH" FAKE_SERVER_HOME="$work/server-home" just server setup >/dev/null)
+[ "$(cat "$work/server-home/acme/RELEASE")" = 2026.11.1 ] || fail "setup of a release tag must ship it and write RELEASE 2026.11.1"
+# A ref that is not a release tag is refused before the server is touched: no ssh at all, and the
+# files, DEPLOYED and RELEASE of the last release stay as they were. Setup refuses too, before it
+# installs anything.
 git -C "$work/acme-sync" tag -d v2026.11.1 >/dev/null
 git -C "$work/acme-sync" tag some-label
-sync_to_server
-[ ! -e "$work/server-home/acme/RELEASE" ] || fail "sync of a commit with no release tag must remove RELEASE"
+before="$(cd "$work/server-home" && find . -type f -exec sha256sum {} + | sort)"
+ssh_log="$work/ssh.log"
+for recipe in sync setup; do
+    : > "$ssh_log"
+    if out="$(cd "$work/acme-sync" && PATH="$work/bin:$PATH" FAKE_SSH_LOG="$ssh_log" FAKE_SERVER_HOME="$work/server-home" just server "$recipe" 2>&1)"; then
+        fail "just server $recipe shipped a commit that has no release tag"
+    fi
+    [[ "$out" == *"No image for this ref. Cut a release tag."* ]] || fail "just server $recipe did not say why: $out"
+    [ ! -s "$ssh_log" ] || fail "just server $recipe touched the server before it refused: $(cat "$ssh_log")"
+done
+[ "$(cd "$work/server-home" && find . -type f -exec sha256sum {} + | sort)" = "$before" ] || fail "a refused sync changed the server's files"
+[ "$(cat "$work/server-home/acme/RELEASE")" = 2026.11.1 ] || fail "a refused sync changed RELEASE"
+# Deploy refuses the same way, whichever app it names.
+: > "$ssh_log"
+if (cd "$work/acme-sync" && PATH="$work/bin:$PATH" FAKE_SSH_LOG="$ssh_log" FAKE_SERVER_HOME="$work/server-home" just server deploy api >/dev/null 2>&1); then
+    fail "just server deploy shipped a commit that has no release tag"
+fi
+[ ! -s "$ssh_log" ] || fail "just server deploy touched the server before it refused: $(cat "$ssh_log")"
 
 step "just images-release builds, labels, pushes, and cleans up the registry"
 # The registry's package list for each image, as GitHub's API answers: two releases past the 5 kept,
@@ -469,6 +569,7 @@ current_base="base-$(hub/erpnext/base-inputs-hash.sh erpnext/apps.json | cut -c1
 mkdir "$work/api"
 ids_for "$releases" > "$work/api/acme-chatwoot.json"
 ids_for "$releases" > "$work/api/acme-erpnext.json"
+ids_for "$releases" > "$work/api/acme-worker.json"
 ids_for "$(version_json 21 "[\"$current_base\"]"),$(version_json 22 '["base-111111111111"]'),$(version_json 23 '["base-222222222222"]')" > "$work/api/acme-erpnext-frappe.json"
 cat > "$work/bin/curl" <<'FAKE'
 #!/usr/bin/env bash
@@ -498,7 +599,7 @@ ghcr.io/acme/acme-erpnext:2026.7.1 base-111111111111"
 env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" just images-release v2026.11.1 >/dev/null
 [ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|login ghcr.io --username ci-user --password-stdin token=ci-token|logout ghcr.io|" ] \
     || fail "images-release logins: $(cat "$log")"
-[ "$(count '^build ')" = 3 ] || fail "images-release must build Chatwoot, the ERPNext base and ERPNext: $(cat "$log")"
+[ "$(count '^build ')" = 4 ] || fail "images-release must build Chatwoot, the ERPNext base, ERPNext and the worker: $(cat "$log")"
 chatwoot_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-chatwoot:2026.11.1 ' "$log")"
 erpnext_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-erpnext:2026.11.1 ' "$log")"
 for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.opencontainers.image.revision=0123abc' \
@@ -508,27 +609,38 @@ for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.op
     [[ "$erpnext_build" == *"$part"* ]] || fail "the ERPNext build lacks $part: $erpnext_build"
 done
 [[ "$erpnext_build" == *"--label hub-core.erpnext-base=$current_base"* ]] || fail "the ERPNext build does not label its base: $erpnext_build"
+# The company's own app: build-image.sh, with the same labels, its folder as the context. The stock-image app api has no build.
+worker_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-worker:2026.11.1 ' "$log")"
+for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.opencontainers.image.revision=0123abc' \
+    '--label org.opencontainers.image.source=https://github.example.test/acme/acme-stack' '--label hub-core.version=0.0.1' \
+    '--provenance=false' '--sbom=false' '--tag ghcr.io/acme/acme-worker:2026.11.1 .'; do
+    [[ "$worker_build" == *"$part"* ]] || fail "the worker build lacks $part: $worker_build"
+done
+[[ "$worker_build" != *hub-core.erpnext-base* ]] || fail "the worker image carries the ERPNext base label: $worker_build"
+grep -q 'acme-api' "$log" && fail "images-release touched the stock-image app api: $(cat "$log")"
 grep -qE "^build --no-cache --provenance=false --sbom=false .*--tag $base " "$log" || fail "the missing base is not built as one manifest: $(cat "$log")"
 base_push="$(line_of "^push $base\$")"
 erpnext_push="$(line_of '^push ghcr.io/acme/acme-erpnext:2026.11.1$')"
 { [ -n "$base_push" ] && [ -n "$erpnext_push" ] && [ "$base_push" -lt "$erpnext_push" ]; } || fail "the new base is pushed before the image on it: $(cat "$log")"
 grep -qxF 'push ghcr.io/acme/acme-chatwoot:2026.11.1' "$log" || fail "the Chatwoot image is not pushed: $(cat "$log")"
-[ "$(count '^push ')" = 3 ] || fail "images-release pushes exactly Chatwoot, the base and ERPNext: $(cat "$log")"
+grep -qxF 'push ghcr.io/acme/acme-worker:2026.11.1' "$log" || fail "the worker image is not pushed: $(cat "$log")"
+[ "$(count '^push ')" = 4 ] || fail "images-release pushes exactly Chatwoot, the base, ERPNext and the worker: $(cat "$log")"
+grep -q "^rmi --force .*ghcr.io/acme/acme-worker:2026.11.1" "$log" || fail "the built worker image is not removed from the machine: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/acme/acme-chatwoot:2026.11.1" "$log" || fail "the built Chatwoot image is not removed from the machine: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/acme/acme-erpnext:2026.11.1" "$log" || fail "the built ERPNext image is not removed from the machine: $(cat "$log")"
 # Registry clean-up: the 5 newest releases and this one stay (ids 13-17), the older ones go, the untagged version stays; the base no kept image uses goes.
 for id in 11 12; do
-    for image in acme-chatwoot acme-erpnext; do
+    for image in acme-chatwoot acme-erpnext acme-worker; do
         grep -qF -- "--request DELETE https://api.github.com/orgs/acme/packages/container/$image/versions/$id" "$curl_log" || fail "version $id of $image is not deleted: $(cat "$curl_log")"
     done
 done
 grep -qF -- '--request DELETE https://api.github.com/orgs/acme/packages/container/acme-erpnext-frappe/versions/23' "$curl_log" || fail "the base no kept image uses is not deleted: $(cat "$curl_log")"
-[ "$(grep -c -- '--request DELETE' "$curl_log")" = 5 ] || fail "images-release deletes exactly 5 versions: $(cat "$curl_log")"
+[ "$(grep -c -- '--request DELETE' "$curl_log")" = 7 ] || fail "images-release deletes exactly 7 versions: $(cat "$curl_log")"
 grep -qF -- 'Authorization: Bearer ci-token' "$curl_log" || fail "the registry API is called without the token"
 
-# The same tag again: both images are in the registry, so nothing is built or pushed.
+# The same tag again: every image is in the registry, so nothing is built or pushed.
 : > "$log"; : > "$curl_log"
-env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKER_IN_REGISTRY="ghcr.io/acme/acme-chatwoot:2026.11.1 ghcr.io/acme/acme-erpnext:2026.11.1" just images-release 2026.11.1 >/dev/null
+env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKER_IN_REGISTRY="ghcr.io/acme/acme-chatwoot:2026.11.1 ghcr.io/acme/acme-erpnext:2026.11.1 ghcr.io/acme/acme-worker:2026.11.1" just images-release 2026.11.1 >/dev/null
 { [ "$(count '^build ')" = 0 ] && [ "$(count '^push ')" = 0 ]; } || fail "a re-run of a release must change nothing in the registry: $(cat "$log")"
 
 # A later release whose base is already in the registry: the base is pulled, not built or pushed. A user's packages use the users path.
@@ -536,7 +648,7 @@ env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKE
 env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_API_USER=1 FAKE_DOCKER_HAVE_BASE=1 FAKE_DOCKER_IN_REGISTRY="$base" just images-release 2026.12.1 >/dev/null
 grep -qxF "pull $base" "$log" || fail "the base in the registry is not pulled: $(cat "$log")"
 { [ "$(count '^build --no-cache ')" = 0 ] && ! grep -qxF "push $base" "$log"; } || fail "a base in the registry must not be built or pushed again: $(cat "$log")"
-{ [ "$(count '^build ')" = 2 ] && [ "$(count '^push ')" = 2 ]; } || fail "a release builds and pushes Chatwoot and ERPNext: $(cat "$log")"
+{ [ "$(count '^build ')" = 3 ] && [ "$(count '^push ')" = 3 ]; } || fail "a release builds and pushes Chatwoot, ERPNext and the worker: $(cat "$log")"
 grep -qF -- 'https://api.github.com/users/acme/packages/container/acme-chatwoot/versions' "$curl_log" || fail "a user's packages are not cleaned through /users: $(cat "$curl_log")"
 
 # Not a release: nothing runs.

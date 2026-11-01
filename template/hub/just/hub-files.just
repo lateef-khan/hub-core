@@ -1,7 +1,8 @@
-# What an app whose image takes Hub Core's files needs: the Chatwoot image copies them from
+# What an app that uses a Hub Core image or Hub Core's files needs: the Chatwoot image copies them from
 # ghcr.io/lateef-khan/hub-desk, the ERPNext image from ghcr.io/lateef-khan/hub-erp. Both are
 # files-only images, and both are tagged with the Hub Core release. The company's Dockerfile takes
-# the version and the source as build arguments, which Hub Core's compose files pass in.
+# the version and the source as build arguments, which Hub Core's compose files pass in. The Postgres app
+# runs ghcr.io/lateef-khan/hub-postgres at the same release.
 
 # The one Hub Core pin: _commit in .copier-answers.yml, without its "v". `copier update` writes it.
 export HUB_CORE_VERSION := shell('sed -n "s/^_commit: v//p" "$1"', module_directory() / "../.copier-answers.yml")

@@ -1,5 +1,6 @@
 # The stock pgvector image plus pgBackRest, which production uses for backups to S3. Dev uses the
-# same image with backups off. Hub Core's compose file builds it with this folder as the context.
+# same image with backups off. The release workflow builds it with this folder as the context and
+# pushes it as ghcr.io/lateef-khan/hub-postgres:<version>.
 FROM pgvector/pgvector:pg16
 
 # Pinned: the PGDG repository drops old versions, so a failed build here means a new release.
