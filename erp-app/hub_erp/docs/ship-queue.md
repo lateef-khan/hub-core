@@ -50,9 +50,16 @@ only those notes have the check; a Delivery Note made any other way is left as E
   the phone camera. A package's barcode is its part number, an Item Barcode equal to the item code (see
   [Barcodes](barcodes.md)). When a package has no barcode, typing the part number into the same box and pressing Enter
   counts as a scan and is checked the same way.
-- Each scan adds one to the line's **Scanned Qty**, with ERPNext's own barcode scanner (`erpnext.utils.BarcodeScanner`).
+- One scan counts one package and adds it to the line's **Scanned Qty (Stock UOM)**, with ERPNext's own barcode
+  scanner (`erpnext.utils.BarcodeScanner`). With no UOM on the Item Barcode, a package is one unit. A carton barcode
+  (an Item Barcode with the carton's UOM) counts one pack: what is in the carton, from the Item's UOM conversion.
+  The line's quantity is compared in stock units (`stock_qty`, "Qty as per Stock UOM"), so a pack scan counts
+  right whatever UOM the line is in.
+- **Prompt Qty** (a switch on the draft, as Pick List has): after a scan, ask how many packages instead of counting
+  one. The count is still capped at what is left on the line. There is no rule to scan every unit one by one.
 - A part that is not on the note is refused ("X is not on this Delivery Note."), and so is one more of a part that is
-  fully scanned ("All X are scanned already."). A scan never adds a line.
+  fully scanned ("All X are scanned already."), and a pack or a count that is more than what is left on the line. A
+  scan never adds a line.
 - It checks the part and the quantity only. There is no bin check: a bin label is refused, and each line keeps the bin
   its stock is reserved in.
 - ERPNext's own Scan Barcode box is hidden on a marked draft, because it adds a line for any part.

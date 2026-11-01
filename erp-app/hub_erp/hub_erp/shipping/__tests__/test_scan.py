@@ -50,13 +50,18 @@ def note(*rows, flagged=True):
 
 def test_a_marked_note_with_every_stock_line_scanned_may_be_submitted(site):
 	module.check_scanned(
-		note(Row(item_code="BOLT", qty=4, scanned_qty=4), Row(item_code="NUT", qty=2, scanned_qty=2))
+		note(
+			Row(item_code="BOLT", stock_qty=4, scanned_qty=4),
+			Row(item_code="NUT", stock_qty=2, scanned_qty=2),
+		)
 	)
 	site.throw.assert_not_called()
 
 
 def test_a_service_line_needs_no_scan(site):
-	module.check_scanned(note(Row(item_code="BOLT", qty=1, scanned_qty=1), Row(item_code="SERVICE", qty=1)))
+	module.check_scanned(
+		note(Row(item_code="BOLT", stock_qty=1, scanned_qty=1), Row(item_code="SERVICE", stock_qty=1))
+	)
 	site.throw.assert_not_called()
 
 
@@ -64,9 +69,9 @@ def test_a_marked_note_is_refused_and_names_each_line_not_fully_scanned(site):
 	with pytest.raises(Refused):
 		module.check_scanned(
 			note(
-				Row(item_code="BOLT", qty=4, scanned_qty=3),
-				Row(item_code="NUT", qty=2, scanned_qty=2),
-				Row(item_code="AXLE", qty=1),
+				Row(item_code="BOLT", stock_qty=4, scanned_qty=3),
+				Row(item_code="NUT", stock_qty=2, scanned_qty=2),
+				Row(item_code="AXLE", stock_qty=1),
 			)
 		)
 	message = site.throw.call_args.args[0]
@@ -77,28 +82,56 @@ def test_a_marked_note_is_refused_and_names_each_line_not_fully_scanned(site):
 
 
 def test_a_note_made_any_other_way_is_not_checked(site):
-	module.check_scanned(note(Row(item_code="BOLT", qty=4, scanned_qty=0), flagged=False))
+	module.check_scanned(note(Row(item_code="BOLT", stock_qty=4, scanned_qty=0), flagged=False))
 	site.throw.assert_not_called()
 
 
 def test_the_item_code_in_the_message_is_escaped(site):
 	with pytest.raises(Refused):
-		module.check_scanned(note(Row(item_code="<b>X</b>", qty=1, scanned_qty=0)))
+		module.check_scanned(note(Row(item_code="<b>X</b>", stock_qty=1, scanned_qty=0)))
 	assert "<b>X</b>" not in site.throw.call_args.args[0]
 
 
 def test_a_barcode_erpnext_knows_is_answered_as_erpnext_answers(site, erpnext_scan):
 	erpnext_scan.return_value = {"item_code": "BOLT", "barcode": "BOLT"}
-	assert module.scan_part("BOLT", {"company": "Co"}) == {"item_code": "BOLT", "barcode": "BOLT"}
+	assert module.scan_part("BOLT", {"company": "Co"}) == {
+		"item_code": "BOLT",
+		"barcode": "BOLT",
+		"stock_qty_per_scan": 1,
+	}
 	erpnext_scan.assert_called_once_with("BOLT", {"company": "Co"})
 
 
 def test_a_typed_part_number_with_no_barcode_counts_as_a_scan(site, erpnext_scan):
 	site.db.get_value.return_value = "BOLT"
-	assert module.scan_part(" bolt ") == {"item_code": "BOLT"}
+	assert module.scan_part(" bolt ") == {"item_code": "BOLT", "stock_qty_per_scan": 1}
 	site.db.get_value.assert_called_once_with("Item", "bolt", "name")
 
 
 def test_text_that_is_no_part_finds_nothing(site, erpnext_scan):
 	site.db.get_value.return_value = None
 	assert module.scan_part("nothing") == {}
+
+
+def test_a_carton_barcode_counts_what_is_in_the_carton(site, erpnext_scan):
+	erpnext_scan.return_value = {"item_code": "BOLT", "barcode": "BOLT-C", "uom": "Carton"}
+	site.db.get_value.return_value = 12
+	assert module.scan_part("BOLT-C")["stock_qty_per_scan"] == 12
+	site.db.get_value.assert_called_once_with(
+		"UOM Conversion Detail", {"parent": "BOLT", "uom": "Carton"}, "conversion_factor"
+	)
+
+
+def test_a_carton_with_no_conversion_counts_one(site, erpnext_scan):
+	erpnext_scan.return_value = {"item_code": "BOLT", "barcode": "BOLT-C", "uom": "Carton"}
+	site.db.get_value.return_value = None
+	assert module.scan_part("BOLT-C")["stock_qty_per_scan"] == 1
+
+
+def test_the_check_compares_stock_units_so_a_pack_scan_counts(site):
+	# 2 cartons of 12 on the line, one carton scanned: half the line.
+	with pytest.raises(Refused):
+		module.check_scanned(note(Row(item_code="BOLT", stock_qty=24, scanned_qty=12)))
+	site.throw.reset_mock()
+	module.check_scanned(note(Row(item_code="BOLT", stock_qty=24, scanned_qty=24)))
+	site.throw.assert_not_called()

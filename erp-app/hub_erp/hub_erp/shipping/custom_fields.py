@@ -5,8 +5,9 @@
   worked out by `orders.py` (`stage.py` has the rules). `ship_queue_order`: the hidden key the queue sorts by.
   `last_shipped_on`: the posting date of the latest submitted Delivery Note; the "Shipped (7 days)" tab counts from it.
 - Delivery Note `ship_queue_scan`: set on the draft notes "Print pick sheets" makes, so only they have the scan check.
-  `ship_queue_scan_part`: the box a part's package is scanned (or its part number typed) into. Delivery Note Item
-  `scanned_qty`: how many of the line are scanned (`scan.py`).
+  `ship_queue_scan_part`: the box a part's package is scanned (or its part number typed) into.
+  `ship_queue_prompt_qty`: ERPNext's "Prompt Qty" for this scan box, as Pick List has. Delivery Note Item
+  `scanned_qty`: how many stock units of the line are scanned (`scan.py`).
 - Stock Settings `ship_queue_partly_reserved` and `ship_queue_restock_reserve`: the company's two choices
   (`settings.py`), right after "Auto Reserve Stock" in the Stock Reservation tab.
 
@@ -27,7 +28,14 @@ from hub_erp.shipping.settings import (
 	STOCK_SETTINGS,
 	WHOLE_ORDERS_ONLY,
 )
-from hub_erp.shipping.scan import DELIVERY_NOTE, DELIVERY_NOTE_ITEM, SCAN_FLAG, SCAN_PART_FIELD, SCANNED_FIELD
+from hub_erp.shipping.scan import (
+	DELIVERY_NOTE,
+	DELIVERY_NOTE_ITEM,
+	PROMPT_QTY_FIELD,
+	SCAN_FLAG,
+	SCAN_PART_FIELD,
+	SCANNED_FIELD,
+)
 from hub_erp.shipping.stage import STAGES
 
 
@@ -109,6 +117,15 @@ def delivery_note_fields() -> list[dict]:
 			"print_hide": 1,
 			"description": "Scan a part's package, or type its part number and press Enter.",
 		},
+		{
+			"fieldname": PROMPT_QTY_FIELD,
+			"fieldtype": "Check",
+			"label": "Prompt Qty",
+			"depends_on": f"eval:doc.docstatus==0 && doc.{SCAN_FLAG}",
+			"no_copy": 1,
+			"print_hide": 1,
+			"description": "Ask how many after each scan, instead of counting one.",
+		},
 	]
 
 
@@ -117,7 +134,7 @@ def delivery_note_item_fields() -> list[dict]:
 		{
 			"fieldname": SCANNED_FIELD,
 			"fieldtype": "Float",
-			"label": "Scanned Qty",
+			"label": "Scanned Qty (Stock UOM)",
 			"in_list_view": 1,
 			"read_only": 1,
 			"no_copy": 1,
