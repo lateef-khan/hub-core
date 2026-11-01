@@ -380,48 +380,51 @@ for app in chatwoot erpnext; do
     [ "$(count '^build ')" = 0 ] || fail "the $app build ran docker build without buildx: $(cat "$log")"
 done
 
-# Without HUB_CORE_LOCAL the build logs in to Hub Core's host with its token, and out again.
+# Without HUB_CORE_LOCAL the build logs in to Hub Core's host with its token only, and out again,
+# also when the company's keys are set for the same host.
 hub/secrets/set.sh dev HUB_CORE_PACKAGES_USER hub-user
 hub/secrets/set.sh dev HUB_CORE_PACKAGES_TOKEN hub-token
+hub/secrets/set.sh dev IMAGES_REGISTRY_USER ci-user
+hub/secrets/set.sh dev IMAGES_REGISTRY_TOKEN ci-token
 : > "$log"
 fake just chatwoot _build dev
 [ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|" ] || fail "the build's logins: $(cat "$log")"
 [[ "$(cat "$log")" == *"--build-arg HUB_DESK_SOURCE=registry"* ]] || fail "the registry build: $(cat "$log")"
 
-# The company's host gets the company's keys, and each host is logged out once.
-hub/secrets/set.sh dev IMAGES_REGISTRY_USER ci-user
-hub/secrets/set.sh dev IMAGES_REGISTRY_TOKEN ci-token
+# Each command logs in to the one host it names, with that host's keys, and out again.
 : > "$log"
-HUB_IMAGE_REGISTRY=registry.example.test:5000/acme fake hub/registry/with-registry.sh dev true
-[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|login registry.example.test:5000 --username ci-user --password-stdin token=ci-token|logout ghcr.io|logout registry.example.test:5000|" ] \
-    || fail "the logins with a company registry on another host: $(cat "$log")"
+HUB_IMAGE_REGISTRY=ghcr.io/acme fake hub/registry/with-registry.sh dev --company-only true
+[ "$(logins)" = "login ghcr.io --username ci-user --password-stdin token=ci-token|logout ghcr.io|" ] \
+    || fail "--company-only with a company registry on Hub Core's host: $(cat "$log")"
 : > "$log"
-HUB_IMAGE_REGISTRY=ghcr.io/acme fake hub/registry/with-registry.sh dev true
-[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|login ghcr.io --username ci-user --password-stdin token=ci-token|logout ghcr.io|" ] \
-    || fail "the logins with a company registry on Hub Core's host: $(cat "$log")"
-: > "$log"
-HUB_CORE_LOCAL=1 HUB_IMAGE_REGISTRY=registry.example.test:5000/acme fake hub/registry/with-registry.sh dev true
+HUB_IMAGE_REGISTRY=registry.example.test:5000/acme fake hub/registry/with-registry.sh dev --company-only true
 [ "$(logins)" = "login registry.example.test:5000 --username ci-user --password-stdin token=ci-token|logout registry.example.test:5000|" ] \
-    || fail "the logins with HUB_CORE_LOCAL=1 and a company registry: $(cat "$log")"
+    || fail "--company-only with a company registry on another host: $(cat "$log")"
+: > "$log"
+HUB_CORE_LOCAL=1 fake hub/registry/with-registry.sh dev --hub-core-only true
+[ -z "$(logins)" ] || fail "HUB_CORE_LOCAL=1 must log in nowhere: $(cat "$log")"
+: > "$log"
+if fake hub/registry/with-registry.sh dev true 2>/dev/null; then fail "a command that names no host must stop"; fi
+[ -z "$(logins)" ] || fail "a command that names no host logged in: $(cat "$log")"
 hub/secrets/set.sh dev IMAGES_REGISTRY_TOKEN ""
-if HUB_IMAGE_REGISTRY=ghcr.io/acme fake hub/registry/with-registry.sh dev true 2>/dev/null; then fail "a company user without a token must stop the login"; fi
+if HUB_IMAGE_REGISTRY=ghcr.io/acme fake hub/registry/with-registry.sh dev --company-only true 2>/dev/null; then fail "a company user without a token must stop the login"; fi
 hub/secrets/set.sh dev IMAGES_REGISTRY_USER ""
 hub/secrets/set.sh dev HUB_CORE_PACKAGES_USER ""
 hub/secrets/set.sh dev HUB_CORE_PACKAGES_TOKEN ""
-if fake hub/registry/with-registry.sh dev true 2>/dev/null; then fail "a build without Hub Core's token must stop unless HUB_CORE_LOCAL=1"; fi
+if fake hub/registry/with-registry.sh dev --hub-core-only true 2>/dev/null; then fail "a build without Hub Core's token must stop unless HUB_CORE_LOCAL=1"; fi
 rm -f -- */.secrets.env
 
-step "The registry login reads the environment when secrets/<env>.env has no key, and --company-only skips Hub Core's host"
+step "The registry login reads the environment when secrets/<env>.env has no key"
 : > "$log"
 HUB_IMAGE_REGISTRY=ghcr.io/acme IMAGES_REGISTRY_USER=env-user IMAGES_REGISTRY_TOKEN=env-token \
-    HUB_CORE_PACKAGES_USER=env-hub-user HUB_CORE_PACKAGES_TOKEN=env-hub-token fake hub/registry/with-registry.sh ci true
-[ "$(logins)" = "login ghcr.io --username env-hub-user --password-stdin token=env-hub-token|login ghcr.io --username env-user --password-stdin token=env-token|logout ghcr.io|" ] \
-    || fail "the logins from the environment: $(cat "$log")"
+    HUB_CORE_PACKAGES_USER=env-hub-user HUB_CORE_PACKAGES_TOKEN=env-hub-token fake hub/registry/with-registry.sh ci --hub-core-only true
+[ "$(logins)" = "login ghcr.io --username env-hub-user --password-stdin token=env-hub-token|logout ghcr.io|" ] \
+    || fail "the Hub Core login from the environment: $(cat "$log")"
 : > "$log"
 HUB_IMAGE_REGISTRY=registry.example.test:5000/acme IMAGES_REGISTRY_USER=env-user IMAGES_REGISTRY_TOKEN=env-token \
-    fake hub/registry/with-registry.sh ci --company-only true
+    HUB_CORE_PACKAGES_USER=env-hub-user HUB_CORE_PACKAGES_TOKEN=env-hub-token fake hub/registry/with-registry.sh ci --company-only true
 [ "$(logins)" = "login registry.example.test:5000 --username env-user --password-stdin token=env-token|logout registry.example.test:5000|" ] \
-    || fail "--company-only must log in to the company's host only: $(cat "$log")"
+    || fail "the company login from the environment: $(cat "$log")"
 
 step "The server pulls the release's image and never builds"
 # The image is the one RELEASE names, or CI's HUB_IMAGE_TAG, or local on a laptop.
@@ -487,8 +490,9 @@ rm -f RELEASE -- */.secrets.env
 hub/secrets/set.sh prod IMAGES_REGISTRY_USER ""
 hub/secrets/set.sh prod IMAGES_REGISTRY_TOKEN ""
 
-step "Postgres is Hub Core's image: downloaded at the pin, built only from a Hub Core checkout"
-export HUB_CORE_PACKAGES_USER=hub-user HUB_CORE_PACKAGES_TOKEN=hub-token
+step "Postgres is Hub Core's image: downloaded at the pin, built only from a Hub Core checkout on a laptop"
+# The company's keys are set for the same host, ghcr.io: the download still logs in with Hub Core's only.
+export HUB_CORE_PACKAGES_USER=hub-user HUB_CORE_PACKAGES_TOKEN=hub-token IMAGES_REGISTRY_USER=ci-user IMAGES_REGISTRY_TOKEN=ci-token
 postgres_image=ghcr.io/lateef-khan/hub-postgres:0.0.1
 : > "$log"
 fake just postgres _image dev
@@ -512,7 +516,17 @@ prune="$(line_of '^image ls ghcr.io/lateef-khan/hub-postgres ')"
 [ "$(count '^build ')" = 0 ] || fail "the Postgres prod-update built an image: $(cat "$log")"
 [ "$(count '--build')" = 0 ] || fail "the Postgres prod-update passed --build to compose: $(cat "$log")"
 { [ "$(count '^rmi ')" = 1 ] && grep -qxF 'rmi ghcr.io/lateef-khan/hub-postgres:0.0.9' "$log"; } || fail "the server must remove only hub-postgres:0.0.9: $(cat "$log")"
-unset HUB_CORE_PACKAGES_USER HUB_CORE_PACKAGES_TOKEN
+[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|" ] || fail "the server's Postgres download's logins: $(cat "$log")"
+
+# The server never builds: HUB_CORE_LOCAL=1 is refused there before docker is touched.
+for recipe in "_image prod" prod-up prod-update; do
+    : > "$log"
+    # shellcheck disable=SC2086 # the recipe and its argument: one or two words
+    if out="$(HUB_CORE_LOCAL=1 HUB_CORE_ROOT="$repo" fake just postgres $recipe 2>&1)"; then fail "just postgres $recipe ran with HUB_CORE_LOCAL=1"; fi
+    [[ "$out" == *"The server never builds hub-postgres"* ]] || fail "just postgres $recipe did not say why: $out"
+    { [ "$(count '^build ')" = 0 ] && [ "$(count '^pull ')" = 0 ] && [ "$(count ' up ')" = 0 ]; } || fail "just postgres $recipe touched docker with HUB_CORE_LOCAL=1: $(cat "$log")"
+done
+unset HUB_CORE_PACKAGES_USER HUB_CORE_PACKAGES_TOKEN IMAGES_REGISTRY_USER IMAGES_REGISTRY_TOKEN
 rm -f -- */.secrets.env
 
 step "just server sync writes RELEASE for a release tag only"
@@ -597,8 +611,21 @@ ghcr.io/acme/acme-erpnext:2026.7.1 base-111111111111"
 # A new release, with no image and no base in the registry.
 : > "$log"; : > "$curl_log"
 env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" just images-release v2026.11.1 >/dev/null
-[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|login ghcr.io --username ci-user --password-stdin token=ci-token|logout ghcr.io|" ] \
+# Hub Core's key pulls the Hub Core files images and logs out, then the company's key builds on
+# those local copies and pushes: never both logins at once.
+[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|login ghcr.io --username ci-user --password-stdin token=ci-token|logout ghcr.io|" ] \
     || fail "images-release logins: $(cat "$log")"
+desk_pull="$(line_of '^pull ghcr.io/lateef-khan/hub-desk:0.0.1$')"
+erp_pull="$(line_of '^pull ghcr.io/lateef-khan/hub-erp:0.0.1$')"
+company_login="$(line_of '^login ghcr.io --username ci-user ')"
+first_build="$(line_of '^build ')"
+first_push="$(line_of '^push ')"
+{ [ -n "$desk_pull" ] && [ -n "$erp_pull" ] && [ -n "$company_login" ] && [ -n "$first_build" ] && [ -n "$first_push" ] \
+    && [ "$desk_pull" -lt "$company_login" ] && [ "$erp_pull" -lt "$company_login" ] \
+    && [ "$company_login" -lt "$first_build" ] && [ "$first_build" -lt "$first_push" ]; } \
+    || fail "images-release must pull hub-desk and hub-erp with Hub Core's key, then log in as the company, then build and push: $(cat "$log")"
+[ "$(count '^pull ghcr.io/lateef-khan/')" = 2 ] || fail "images-release pulls exactly hub-desk and hub-erp: $(cat "$log")"
+grep -q "^rmi --force .*ghcr.io/lateef-khan/hub-desk:0.0.1" "$log" || fail "the pulled hub-desk image is not removed from the machine: $(cat "$log")"
 [ "$(count '^build ')" = 4 ] || fail "images-release must build Chatwoot, the ERPNext base, ERPNext and the worker: $(cat "$log")"
 chatwoot_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-chatwoot:2026.11.1 ' "$log")"
 erpnext_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-erpnext:2026.11.1 ' "$log")"

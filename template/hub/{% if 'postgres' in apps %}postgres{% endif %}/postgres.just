@@ -208,18 +208,23 @@ _url env key dev_url part:
         database) echo "${BASH_REMATCH[5]}" ;;
     esac
 
-# Get the hub-postgres image of the pinned Hub Core release: logged in to ghcr.io for it
-# (hub/registry/with-registry.sh), the server and a laptop download it. With HUB_CORE_LOCAL=1 a laptop
-# builds it from the Hub Core checkout instead, with no login, to try a change to postgres-image/.
+# Get the hub-postgres image of the pinned Hub Core release: logged in to ghcr.io with Hub Core's key
+# only (hub/registry/with-registry.sh), the server and a laptop download it. With HUB_CORE_LOCAL=1 a
+# laptop builds it from the Hub Core checkout instead, with no login, to try a change to
+# postgres-image/. The server never builds, so prod refuses HUB_CORE_LOCAL=1.
 _image env:
     #!/usr/bin/env bash
     set -euo pipefail
     image="{{postgres_repository}}:$HUB_CORE_VERSION"
 
     if [ "$HUB_CORE_SOURCE" = local ]; then
+        if [ "{{env}}" != dev ]; then
+            echo "The server never builds hub-postgres: it downloads Hub Core's release. Unset HUB_CORE_LOCAL and run it again." >&2
+            exit 1
+        fi
         docker build --provenance=false --sbom=false --tag "$image" "{{hub_core_root}}/postgres-image"
     else
-        ../hub/registry/with-registry.sh {{env}} docker pull "$image"
+        ../hub/registry/with-registry.sh {{env}} --hub-core-only docker pull "$image"
     fi
 
 # The network the apps share with the server. No recipe deletes it.

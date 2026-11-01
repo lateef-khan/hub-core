@@ -84,17 +84,18 @@ check env="dev":
     ../hub/open-webui/check.sh "$compose"
 
 # Production: start the shared database server's client side: Open WebUI and the hub program. Needs
-# `just postgres prod-up` first. Logged in to ghcr.io (hub/registry/with-registry.sh), because the
-# hub-agents image is private.
+# `just postgres prod-up` first. Logged in to ghcr.io with Hub Core's key only
+# (hub/registry/with-registry.sh), because the hub-agents image is private.
 prod-up: _edge _db
-    ../hub/registry/with-registry.sh prod just _up prod
+    ../hub/registry/with-registry.sh prod --hub-core-only just _up prod
 
-# Production: pull the images again and restart, logged in to ghcr.io (hub/registry/with-registry.sh).
+# Production: pull the images again and restart, logged in to ghcr.io with Hub Core's key only
+# (hub/registry/with-registry.sh).
 # Then removes the other versions of the hub-agents and hub-terminal images that no container uses.
 prod-update: _edge _db
     #!/usr/bin/env bash
     set -euo pipefail
-    ../hub/registry/with-registry.sh prod bash -c '{{prod}} --profile setup pull && just _up prod'
+    ../hub/registry/with-registry.sh prod --hub-core-only bash -c '{{prod}} --profile setup pull && just _up prod'
 
     # docker rmi refuses an image that a container, running or stopped, still uses. A failed removal does not fail the update.
     for repo in ghcr.io/lateef-khan/hub-agents ghcr.io/lateef-khan/hub-terminal; do

@@ -10,11 +10,62 @@ import '../settings.just'
 # How many releases of each image the registry keeps.
 registry_keep := "5"
 
-# Log in, then build, label, and push every company image as <image_registry>/<stack>-<app>:<version>.
-# The key names are in hub/registry/with-registry.sh: CI has no secrets/ folder, so it takes them from the environment.
+# A release is dotted numbers: tag v2026.11.1 is release 2026.11.1.
+release_pattern := '^[0-9]+(\.[0-9]+)+$'
+
+# Build, label, and push every company image as <image_registry>/<stack>-<app>:<version>. Two logins,
+# one after the other, because Docker keeps one login per host: first Hub Core's read-only key pulls
+# the Hub Core files images the builds copy from, then the company's key builds on those local
+# copies, pushes, and cleans up. The key names are in hub/registry/with-registry.sh: CI has no
+# secrets/ folder, so it takes them from the environment.
 # Build and publish the images of release <version> (the tag without its v), then drop old ones.
 images-release version:
-    hub/registry/with-registry.sh ci just _images-release {{version}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{justfile_directory()}}"
+
+    version="{{version}}"
+    version="${version#v}"
+    release_pattern='{{release_pattern}}'
+    if ! [[ "$version" =~ $release_pattern ]]; then
+        echo "A release is dotted numbers, such as 2026.11.1 (tag v2026.11.1). Got: $version" >&2
+        exit 1
+    fi
+
+    # The Hub Core files images the builds copy from: hub-desk for Chatwoot, hub-erp for ERPNext.
+    hub_core_version="$(sed -n 's/^_commit: v//p' .copier-answers.yml)"
+    image_apps="$(just _image-apps)"
+    hub_core_images=()
+    for app in $image_apps; do
+        case "$app" in
+            chatwoot) hub_core_images+=("ghcr.io/lateef-khan/hub-desk:$hub_core_version") ;;
+            erpnext) hub_core_images+=("ghcr.io/lateef-khan/hub-erp:$hub_core_version") ;;
+        esac
+    done
+
+    remove_hub_core_images() {
+        if [ "${#hub_core_images[@]}" -gt 0 ]; then
+            docker rmi --force "${hub_core_images[@]}" >/dev/null 2>&1 || true
+        fi
+    }
+    trap remove_hub_core_images EXIT
+
+    for image in ${hub_core_images[@]+"${hub_core_images[@]}"}; do
+        hub/registry/with-registry.sh ci --hub-core-only docker pull "$image"
+    done
+    hub/registry/with-registry.sh ci --company-only just _images-release "$version"
+
+# An app has an image of its own when its justfile imports hub/just/app-image.just, which defines
+# HUB_APP_IMAGE. Hub Core's Chatwoot and ERPNext do, and so can any app of the company.
+_image-apps:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{justfile_directory()}}"
+    for app in {{stack_apps}}; do
+        if (cd "$app" && just --dump --dump-format json | jq --exit-status '.assignments | has("HUB_APP_IMAGE")' >/dev/null); then
+            echo "$app"
+        fi
+    done
 
 # The ERPNext base image is tagged with the hash of its inputs, not with the release: it is reused
 # from the registry when it is there, and pushed when this run had to build it. An image whose tag
@@ -28,20 +79,12 @@ _images-release version:
     cd "{{justfile_directory()}}"
 
     version="{{version}}"
-    version="${version#v}"
-    release_pattern='^[0-9]+(\.[0-9]+)+$'
-    if ! [[ "$version" =~ $release_pattern ]]; then
-        echo "A release is dotted numbers, such as 2026.11.1 (tag v2026.11.1). Got: $version" >&2
-        exit 1
-    fi
+    release_pattern='{{release_pattern}}'
 
-    # An app has an image of its own when its justfile imports hub/just/app-image.just, which defines
-    # HUB_APP_IMAGE. Hub Core's Chatwoot and ERPNext do, and so can any app of the company.
+    image_apps="$(just _image-apps)"
     apps=()
-    for app in {{stack_apps}}; do
-        if (cd "$app" && just --dump --dump-format json | jq --exit-status '.assignments | has("HUB_APP_IMAGE")' >/dev/null); then
-            apps+=("$app")
-        fi
+    for app in $image_apps; do
+        apps+=("$app")
     done
     if [ "${#apps[@]}" -eq 0 ]; then
         echo "No app of this stack has an image to build."

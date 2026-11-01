@@ -104,10 +104,12 @@ Every image the server runs is built by CI. The server only downloads them, and 
 laptop builds them, only for local dev. Postgres is Hub Core's image, `ghcr.io/lateef-khan/hub-postgres`
 (`postgres-image/` in Hub Core): Hub Core's release workflow builds it at the Hub Core version, and
 `just postgres up`, `prod-up`, `prod-update` and `prod-restore` download the one at your pin
-(logged in to `ghcr.io` with the Hub Core keys, like the `hub-agents` image) and compose only runs it.
+(logged in to `ghcr.io` with the Hub Core keys only, like the `hub-agents` image) and compose only runs it.
 `prod-update` then deletes the server's older `hub-postgres` images past `image_keep`, except one a
 container uses. To try a change to Hub Core's `postgres-image/`, run `HUB_CORE_LOCAL=1 just postgres up`
-next to a Hub Core checkout: it builds that folder under the same name, with no login.
+next to a Hub Core checkout: it builds that folder under the same name, with no login. Only local dev
+builds it: `prod-up`, `prod-update` and `prod-restore` refuse `HUB_CORE_LOCAL=1`, because the server
+never builds.
 
 The Chatwoot and ERPNext images are the company's, and so is any image of a company app (below). Each app
 has one build definition, a plain `docker build` that needs no secrets and no compose file:
@@ -143,12 +145,14 @@ Pushing the tag runs the `images` job of `.github/workflows/deploy.yml`, which r
   or SBOM), so a release is one tagged version. This works through GitHub's package API, so it runs only when `image_registry` is on `ghcr.io`; for another
   registry, delete old versions yourself.
 
-The CI login keys come from the environment: `IMAGES_REGISTRY_USER` and `IMAGES_REGISTRY_TOKEN` (the
-token needs to write and delete the company's packages), and `HUB_CORE_PACKAGES_USER` and
-`HUB_CORE_PACKAGES_TOKEN` (read Hub Core's `hub-desk` and `hub-erp`). `deploy.yml` fills them from
-the repo secrets and falls back to `GITHUB_TOKEN`. If CI itself is down, run
-`just images-release 2026.11.1` from a laptop with the same four variables set: it is the same
-recipe and the same tags. Hub Core keeps the last 10 versions of its
+It logs in twice, one after the other, because Docker keeps one login per host. First
+`HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`, the company's read-only key to Hub Core's
+packages, pull Hub Core's `hub-desk` and `hub-erp` images at the pin. Then `IMAGES_REGISTRY_USER` and
+`IMAGES_REGISTRY_TOKEN` (a token that writes and deletes the company's packages) build on those local
+copies, push, and clean up. The keys come from the environment: `deploy.yml` takes the Hub Core key
+from the repo secrets `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`, and the company's from
+the workflow's `GITHUB_TOKEN`. If CI itself is down, run `just images-release 2026.11.1` from a
+laptop with the same four variables set: it is the same recipe and the same tags. Hub Core keeps the last 10 versions of its
 own `hub-*` images, so take a newer Hub Core release (`just hub-core-bump`) before the one you pin is
 10 releases old.
 
@@ -217,10 +221,16 @@ ERPNext schema change, also restore the backup that `prod-update` took before th
 `hub/registry/with-registry.sh` logs in for a build, a release or a pull, and out again. Hub Core's
 host, `ghcr.io`, takes `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`. The company's host, the
 part of `image_registry` before the first `/`, takes `IMAGES_REGISTRY_USER` and
-`IMAGES_REGISTRY_TOKEN`. Docker keeps one login per host, so when both hosts are `ghcr.io`, the
-company's keys replace Hub Core's and that one token must read both. The server's pull logs in to the
-company's host only (`--company-only`), and a key missing from `secrets/<env>.env` is read from the
-environment, which is how CI passes them.
+`IMAGES_REGISTRY_TOKEN`. Docker keeps one login per host, and both hosts can be `ghcr.io`, so each
+command logs in to one host only. Whatever reads Hub Core's images (`hub-postgres`, `hub-agents`, and
+the builds' `hub-desk` and `hub-erp`) uses Hub Core's host (`--hub-core-only`), and whatever pulls or
+pushes the company's images uses the company's host (`--company-only`). A key missing from
+`secrets/<env>.env` is read from the environment, which is how CI passes them.
+
+A company needs one read-only key to Hub Core's packages: a classic token with `read:packages` only.
+Put it in two places, as `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`: the repo's Actions
+secrets, for CI, and the server's `secrets/prod.env`. CI needs no other key: the workflow's
+`GITHUB_TOKEN` writes the company's packages.
 
 ## Local Hub Core
 

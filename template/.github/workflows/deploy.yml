@@ -39,12 +39,11 @@ jobs:
   # images"). Pushing a tag such as v2026.11.1 builds the images of release 2026.11.1 with
   # `just images-release`, pushes them to image_registry, and removes old versions there.
   #
-  # IMAGES_REGISTRY_TOKEN is a repo secret: a token that reads Hub Core's hub-desk and hub-erp
-  # packages and writes (and deletes) the company's own. When both are on ghcr.io, Docker keeps
-  # one login per host, so one token must do all of it. Without the secret the job uses
-  # GITHUB_TOKEN, which works once the repo can read the hub-* packages. With a company registry
-  # on another host, the repo secret HUB_CORE_PACKAGES_TOKEN is the token that reads Hub Core's
-  # packages on ghcr.io. A company with its own build machine sets its labels in runs-on.
+  # Two logins, one after the other. First the repo secrets HUB_CORE_PACKAGES_USER and
+  # HUB_CORE_PACKAGES_TOKEN, the company's read-only key to Hub Core's packages (the same key the
+  # server has), pull Hub Core's hub-desk and hub-erp images. Then GITHUB_TOKEN, which may write the
+  # repo's packages, builds on those local copies and pushes, labels and removes old versions of the
+  # company's own images. A company with its own build machine sets its labels in runs-on.
   images:
     name: Build and publish the images
     if: startsWith(github.ref, 'refs/tags/v')
@@ -60,8 +59,8 @@ jobs:
 
       - name: Build and publish the images
         env:
+          HUB_CORE_PACKAGES_USER: ${{ secrets.HUB_CORE_PACKAGES_USER }}
+          HUB_CORE_PACKAGES_TOKEN: ${{ secrets.HUB_CORE_PACKAGES_TOKEN }}
           IMAGES_REGISTRY_USER: ${{ github.actor }}
-          IMAGES_REGISTRY_TOKEN: ${{ secrets.IMAGES_REGISTRY_TOKEN || secrets.GITHUB_TOKEN }}
-          HUB_CORE_PACKAGES_USER: ${{ github.actor }}
-          HUB_CORE_PACKAGES_TOKEN: ${{ secrets.HUB_CORE_PACKAGES_TOKEN || secrets.IMAGES_REGISTRY_TOKEN || secrets.GITHUB_TOKEN }}
+          IMAGES_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: just images-release "${GITHUB_REF_NAME#v}"
