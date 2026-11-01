@@ -107,6 +107,9 @@ hash of its inputs, so a new `apps.json`, Frappe tag or frappe_docker pin builds
 `HUB_APP_IMAGE`, which each app's justfile sets to `<image_registry>/<stack>-<app>:<tag>`
 (`local` for the laptop's build), and never builds or pulls.
 
+The build needs Docker's buildx plugin (`docker buildx version`; on Ubuntu,
+`sudo apt install docker-buildx`). Without it, `build.sh` stops at once and says so.
+
 `hub/registry/with-registry.sh` logs in for a build or a pull, and out again. Hub Core's host,
 `ghcr.io`, takes `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`. The company's host, the
 part of `image_registry` before the first `/`, takes `IMAGES_REGISTRY_USER` and

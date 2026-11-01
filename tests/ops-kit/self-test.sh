@@ -283,6 +283,7 @@ cat > "$work/bin/docker" <<'FAKE'
 line="$*"
 if [ "$1" = login ]; then line="$line token=$(cat)"; fi
 echo "$line" >> "$FAKE_DOCKER_LOG"
+if [ "$1 $2" = "buildx version" ] && [ -n "${FAKE_DOCKER_NO_BUILDX:-}" ]; then exit 1; fi
 if [ "$1 $2" = "image inspect" ] && [ -z "${FAKE_DOCKER_HAVE_BASE:-}" ]; then exit 1; fi
 exit 0
 FAKE
@@ -318,6 +319,13 @@ for part in '--build-context brand=../brand' '--build-arg HUB_CORE_VERSION=0.0.1
     [[ "$(cat "$log")" == *"$part"* ]] || fail "the Chatwoot build lacks $part: $(cat "$log")"
 done
 [ -z "$(logins)" ] || fail "HUB_CORE_LOCAL=1 must log in nowhere: $(cat "$log")"
+
+# Without the buildx plugin, each build stops before any docker build.
+for app in chatwoot erpnext; do
+    : > "$log"
+    if HUB_CORE_LOCAL=1 FAKE_DOCKER_NO_BUILDX=1 fake just "$app" _build dev 2>/dev/null; then fail "the $app build must stop without buildx"; fi
+    [ "$(count '^build ')" = 0 ] || fail "the $app build ran docker build without buildx: $(cat "$log")"
+done
 
 # Without HUB_CORE_LOCAL the build logs in to Hub Core's host with its token, and out again.
 hub/secrets/set.sh dev HUB_CORE_PACKAGES_USER hub-user

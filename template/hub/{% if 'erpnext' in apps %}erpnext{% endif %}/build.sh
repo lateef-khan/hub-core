@@ -23,6 +23,13 @@ FRAPPE_DOCKER_CONTEXT="https://github.com/frappe/frappe_docker.git#71a9a3d6dd0ff
 : "${STACK_NAME:?run it through the erpnext recipes}" "${HUB_IMAGE_REGISTRY:?run it through the erpnext recipes}"
 : "${HUB_APP_IMAGE:?run it through the erpnext recipes}" "${BASE_INPUTS_HASH:?run it through the erpnext recipes}"
 
+# --build-context and --secret are BuildKit features. Without the buildx plugin, docker falls back to
+# the legacy builder, which fails with "unknown flag".
+if ! docker buildx version >/dev/null 2>&1; then
+    echo "The image build needs Docker's buildx plugin. Install it (Ubuntu: sudo apt install docker-buildx) and run it again." >&2
+    exit 1
+fi
+
 base="$HUB_IMAGE_REGISTRY/$STACK_NAME-erpnext-frappe:base-${BASE_INPUTS_HASH:0:12}"
 
 if ! docker image inspect "$base" >/dev/null 2>&1; then

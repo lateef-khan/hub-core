@@ -12,6 +12,13 @@ set -euo pipefail
 
 : "${HUB_APP_IMAGE:?run it through the chatwoot recipes}"
 
+# --build-context and --secret are BuildKit features. Without the buildx plugin, docker falls back to
+# the legacy builder, which fails with "unknown flag".
+if ! docker buildx version >/dev/null 2>&1; then
+    echo "The image build needs Docker's buildx plugin. Install it (Ubuntu: sudo apt install docker-buildx) and run it again." >&2
+    exit 1
+fi
+
 # brand is the repo's brand/ folder: the Dockerfile copies logos/ and reads brand.env from it.
 # hub-core is Hub Core's desk-image folder, read only when HUB_DESK_SOURCE is local
 # (HUB_CORE_LOCAL=1). Otherwise the Dockerfile never reads it; `.` is a path that always exists,
