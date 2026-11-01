@@ -2,14 +2,13 @@
 #
 # Local dev and production use different compose projects, so `down` can never touch the
 # production volumes. The image is the company's chatwoot/Dockerfile; it takes Hub Core's Desk
-# files at the pinned version (hub/just/hub-files.just). hub/chatwoot/build.sh builds it; compose
-# only runs it.
+# files at the pinned version (hub/just/hub-files.just). hub/chatwoot/build.sh builds it: on a laptop
+# for local dev, and in CI for a release (`just images-release`). The server only pulls the release's
+# image, and compose only runs it (hub/just/app-image.just).
 
 import '../just/app.just'
+import '../just/app-image.just'
 import '../just/hub-files.just'
-
-# The image the app's containers run: <image_registry>/<stack>-chatwoot:local, the one name compose.yaml takes.
-export HUB_APP_IMAGE := HUB_IMAGE_REGISTRY + "/" + STACK_NAME + "-chatwoot:local"
 
 # Each command first writes this app's settings and secrets from secrets/<env>.env into .secrets.env.
 # The admin token is only for `setup`, never the container's.
@@ -83,15 +82,17 @@ check-contact-guard inbox_identifier url="http://localhost:53000":
 check-hub desk_url hub_origin login_url:
     ../hub/chatwoot/check-hub.sh {{desk_url}} {{hub_origin}} {{login_url}}
 
-# Production: first start, or start after prod-down. Needs `just postgres prod-up` first.
-prod-up: _edge _db (_build "prod")
+# Production: first start, or start after prod-down. Needs `just postgres prod-up` first. Pulls the shipped release's image.
+prod-up: _edge _db _pull
     {{prod}} up --detach
     just _wait "{{prod}}"
 
-# Production: rebuild, migrate, and restart web and worker only. Redis keeps running.
-prod-update: _edge _db (_build "prod")
+# Production: pull the shipped release's image, migrate, and restart web and worker only. Redis keeps
+# running. The old images past image_keep go last, once the new release answers.
+prod-update: _edge _db _pull
     {{prod}} up --detach migrate web worker
     just _wait "{{prod}}"
+    just _prune-images
 
 # Production: stop everything. Keeps the redis and upload volumes.
 prod-down:
@@ -109,9 +110,13 @@ prod-logs:
 prod-console:
     {{prod}} exec web bundle exec rails console
 
-# Build the image, logged in to ghcr.io for Hub Core's Desk files (hub/registry/with-registry.sh).
+# Build the image for local dev, logged in to ghcr.io for Hub Core's Desk files (hub/registry/with-registry.sh).
 _build env:
-    ../hub/registry/with-registry.sh {{env}} ../hub/chatwoot/build.sh
+    ../hub/registry/with-registry.sh {{env}} just _build-script
+
+# The build itself, with no login: `just images-release` is already logged in.
+_build-script:
+    ../hub/chatwoot/build.sh
 
 # Production: the shared database server must answer first.
 _db:

@@ -5,7 +5,8 @@
 #
 # The recipes run it in chatwoot/, with the settings of hub/settings.just and the Hub Core pin of
 # hub/just/hub-files.just in the environment, logged in to ghcr.io for Hub Core's Desk files
-# (hub/registry/with-registry.sh).
+# (hub/registry/with-registry.sh). HUB_IMAGE_LABELS, a space-separated list of key=value, becomes the
+# image's labels (`just images-release` sets them).
 #
 #   hub/chatwoot/build.sh
 set -euo pipefail
@@ -19,14 +20,23 @@ if ! docker buildx version >/dev/null 2>&1; then
     exit 1
 fi
 
+labels=()
+read -ra label_list <<<"${HUB_IMAGE_LABELS:-}"
+for label in ${label_list[@]+"${label_list[@]}"}; do
+    labels+=(--label "$label")
+done
+
 # brand is the repo's brand/ folder: the Dockerfile copies logos/ and reads brand.env from it.
 # hub-core is Hub Core's desk-image folder, read only when HUB_DESK_SOURCE is local
 # (HUB_CORE_LOCAL=1). Otherwise the Dockerfile never reads it; `.` is a path that always exists,
 # because docker fails on a context path that does not.
 docker build \
+    ${labels[@]+"${labels[@]}"} \
     --build-context brand=../brand \
     --build-context "hub-core=${HUB_CORE_DESK_DIR:-.}" \
     --build-arg "HUB_CORE_VERSION=${HUB_CORE_VERSION:-unset}" \
     --build-arg "HUB_DESK_SOURCE=${HUB_CORE_SOURCE:-registry}" \
+    --provenance=false \
+    --sbom=false \
     --tag "$HUB_APP_IMAGE" \
     .

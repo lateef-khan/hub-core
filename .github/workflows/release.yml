@@ -3,7 +3,9 @@ name: release
 # Push a tag such as v0.1.0 to publish. The tag is the tag of the hub-desk and
 # hub-erp files images and the hub-agents and hub-terminal images on GHCR. It is also the
 # version of the ops kit: a company takes copier.yml and template/ at the tag itself
-# (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag.
+# (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag. The retention
+# job keeps the last 10 versions of each image: a company must take a newer Hub Core release before
+# the one it pins ages out, because its image build reads hub-desk and hub-erp at that version.
 on:
   push:
     tags:
@@ -45,7 +47,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           image="ghcr.io/lateef-khan/hub-desk:$version"
-          docker build -f desk-image/Dockerfile --build-arg "VERSION=$version" -t "$image" desk-image
+          docker build --provenance=false --sbom=false -f desk-image/Dockerfile --build-arg "VERSION=$version" -t "$image" desk-image
           docker push "$image"
 
       # The runner is shared: log out, and remove the image this job built, and nothing else.
@@ -103,7 +105,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           image="ghcr.io/lateef-khan/hub-erp:$version"
-          docker build -f erp-app/Dockerfile --build-arg "VERSION=$version" -t "$image" erp-app
+          docker build --provenance=false --sbom=false -f erp-app/Dockerfile --build-arg "VERSION=$version" -t "$image" erp-app
           docker push "$image"
 
       # The runner is shared: log out, and remove the image this job built, and nothing else.
@@ -141,7 +143,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           image="ghcr.io/lateef-khan/hub-agents:$version"
-          docker build -f rust/Dockerfile -t "$image" .
+          docker build --provenance=false --sbom=false -f rust/Dockerfile -t "$image" .
           docker push "$image"
 
       # The runner is shared: log out, and remove the image this job built, and nothing else.
@@ -178,7 +180,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           image="ghcr.io/lateef-khan/hub-terminal:$version"
-          docker build -f terminal-image/Dockerfile --build-arg "VERSION=$version" -t "$image" terminal-image
+          docker build --provenance=false --sbom=false -f terminal-image/Dockerfile --build-arg "VERSION=$version" -t "$image" terminal-image
           terminal-image/test/test.sh "$image"
           docker push "$image"
 
@@ -213,3 +215,23 @@ jobs:
 
       - name: Self-test
         run: tests/ops-kit/self-test.sh
+
+  # Keeps the 10 newest versions of each hub-* image and deletes the older ones. It runs after every
+  # image is pushed, so the version this tag just published is always among the newest.
+  retention:
+    needs: [desk-image, erp-image, agents-image, terminal-image]
+    runs-on: [self-hosted, hubcore-lab]
+
+    permissions:
+      packages: write
+
+    strategy:
+      matrix:
+        package: [hub-desk, hub-erp, hub-agents, hub-terminal]
+
+    steps:
+      - uses: actions/delete-package-versions@v5
+        with:
+          package-name: ${{ matrix.package }}
+          package-type: container
+          min-versions-to-keep: 10

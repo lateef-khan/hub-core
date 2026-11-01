@@ -6,13 +6,13 @@
 # Local dev and production use different compose projects, so `down` can never touch the
 # production volumes. The image is frappe_docker's with the company's erpnext/apps.json, plus the
 # company's erpnext/image/Dockerfile, which takes Hub Core's hub_erp app at the pinned version
-# (hub/just/hub-files.just). hub/erpnext/build.sh builds it; compose only runs it.
+# (hub/just/hub-files.just). hub/erpnext/build.sh builds it: on a laptop for local dev, and in CI for
+# a release (`just images-release`). The server only pulls the release's image, and compose only runs it
+# (hub/just/app-image.just).
 
 import '../just/app.just'
+import '../just/app-image.just'
 import '../just/hub-files.just'
-
-# The image the app's containers run: <image_registry>/<stack>-erpnext:local, the one name compose.yaml takes.
-export HUB_APP_IMAGE := HUB_IMAGE_REGISTRY + "/" + STACK_NAME + "-erpnext:local"
 
 # The hash of what the base image bakes in: apps.json, FRAPPE_BRANCH, the frappe_docker pin.
 export BASE_INPUTS_HASH := `../hub/erpnext/base-inputs-hash.sh apps.json ../hub/erpnext/build.sh`
@@ -62,16 +62,20 @@ setup env="dev":
 backup:
     {{prod}} exec backend bench --site {{site}} backup --with-files
 
-# Production: first start, or start after prod-down. Makes the site the first time.
-prod-up: _edge (_build "prod")
+# Production: first start, or start after prod-down. Makes the site the first time. Pulls the shipped release's image.
+prod-up: _edge _pull
     {{prod}} up --detach
     just setup prod
     just _wait "{{prod}}"
 
-# Production: rebuild the image, migrate the site, and restart the app. The database and redis keep running.
-prod-update: _edge (_build "prod")
+# The backup is taken from the running site before migrate changes its schema: an image rollback
+# after a schema change needs it (restore it with `just erpnext bench restore`). The old images
+# past image_keep go last, once the new release answers.
+# Production: pull the shipped release's image, back up the site, migrate it, and restart the app. The database and redis keep running.
+prod-update: _edge _pull backup
     {{prod}} up --detach configurator migrate backend frontend websocket queue-short queue-long scheduler
     just _wait "{{prod}}"
+    just _prune-images
 
 # Production: stop everything. Keeps the database, site and queue volumes.
 prod-down:
@@ -170,9 +174,13 @@ lock-passwords:
 unlock-passwords:
     {{stack}} exec -T backend bench --site {{site}} execute hub_erp.front_door.passwords.unlock_passwords
 
-# Build the images, logged in to ghcr.io for Hub Core's hub_erp files (hub/registry/with-registry.sh).
+# Build the images for local dev, logged in to ghcr.io for Hub Core's hub_erp files (hub/registry/with-registry.sh).
 _build env:
-    ../hub/registry/with-registry.sh {{env}} ../hub/erpnext/build.sh
+    ../hub/registry/with-registry.sh {{env}} just _build-script
+
+# The build itself, with no login: `just images-release` is already logged in.
+_build-script:
+    ../hub/erpnext/build.sh
 
 # Asks the frontend from inside its container, because production has no port on the host.
 _wait compose:

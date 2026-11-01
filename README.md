@@ -19,7 +19,8 @@ Every image shares one version, taken from the release tag (`v0.1.0` gives `0.1.
 files-only images `hub-desk` (the Hub files for the company's Chatwoot image) and `hub-erp` (the
 `hub_erp` Frappe app for its ERPNext image), and `hub-terminal`. So does the ops kit, the server tooling
 a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
-Pushing a tag runs `.github/workflows/release.yml`.
+Pushing a tag runs `.github/workflows/release.yml`, which also keeps only the last 10 versions of each
+`hub-*` image on GHCR.
 
 ## Develop Hub Core
 
@@ -115,6 +116,14 @@ just hub-core-bump 0.11.0
 The company's CI runs `hub/ci/check-version.sh` (every part takes the pinned version) and
 `hub/ci/check-drift.sh` (`hub/` is the template at that version); `just hub-check` runs both.
 
+Every image the server runs is built by CI. A company cuts a release tag such as `v2026.11.1`
+(`vYYYY.MM.N`); its `deploy.yml` runs `just images-release`, which builds and pushes the Chatwoot and
+ERPNext images to `image_registry`, tagged with the release, and removes old versions. The server
+never builds: `just server deploy <app> v2026.11.1` ships the code at the tag, and the app's
+`prod-update` pulls that release's image (and, for ERPNext, takes a backup before the migrate). The
+laptop builds only for local dev. `hub/README.md` in the company repo has the whole flow.
+
 Hub Core's CI tests the template with `tests/ops-kit/self-test.sh`: it makes a company repo from sample
-answers, parses every justfile, checks every script and every compose file, and upgrades it to a newer
+answers, parses every justfile, checks every script and every compose file, runs the image release, the
+server pull and the registry clean-up with a fake docker, and upgrades it to a newer
 release to prove the company's files stay as they were.

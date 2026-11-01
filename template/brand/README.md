@@ -16,4 +16,4 @@ logo is one edit here and one `setup` run per app.
 | `BRAND_PRIMARY_COLOR` | The Web chat widget's colour, turned to hex by `hub/chatwoot/oklch-hex.sh` | |
 | `BRAND_LOGO_FILE` | `LOGO`, `LOGO_DARK`, `LOGO_THUMBNAIL`, and the tab icons baked into the image | Website, Navbar and CRM settings |
 
-A new logo in Chatwoot needs a new image (`just chatwoot up`, or `prod-update`) before `setup`.
+A new logo in Chatwoot needs a new image before `setup`: `just chatwoot up` on a laptop, or a new release tag for production (CI builds the image, then `prod-update` pulls it).

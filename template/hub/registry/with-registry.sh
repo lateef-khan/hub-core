@@ -16,20 +16,36 @@
 # credential helper (AWS ECR, whose password lasts 12 hours) is not supported.
 #
 # With HUB_CORE_LOCAL=1 the builds read the Hub Core checkout instead, so Hub Core's host gets no login.
+# With --company-only, Hub Core's host gets no login either: a server that only pulls the company's
+# images needs no Hub Core token.
 #
-#   hub/registry/with-registry.sh <dev|prod> <command> [argument ...]
+# A key that is not in secrets/<env>.env is read from the environment. CI has no secrets/ folder: the
+# workflow puts the keys in the environment, and `ci` names an env file that does not exist.
+#
+#   hub/registry/with-registry.sh <dev|prod|ci> [--company-only] <command> [argument ...]
 set -euo pipefail
 
-env="${1:?usage: with-registry.sh <dev|prod> <command> [argument ...]}"
+env="${1:?usage: with-registry.sh <dev|prod|ci> [--company-only] <command> [argument ...]}"
 shift
+
+company_only=""
+if [ "${1:-}" = "--company-only" ]; then
+    company_only=1
+    shift
+fi
 
 hub_core_host=ghcr.io
 file="$(dirname "$0")/../../secrets/$env.env"
 hosts=()
 
 value() {
-    [ -f "$file" ] || return 0
-    grep -m1 "^$1=" "$file" | cut -d= -f2- || true
+    local found=""
+
+    if [ -f "$file" ]; then
+        found="$(grep -m1 "^$1=" "$file" | cut -d= -f2- || true)"
+    fi
+
+    printf '%s' "${found:-${!1:-}}"
 }
 
 login() { # login <host> <user> <token>
@@ -48,7 +64,7 @@ logout() {
 }
 trap logout EXIT
 
-if [ -z "${HUB_CORE_LOCAL:-}" ]; then
+if [ -z "${HUB_CORE_LOCAL:-}" ] && [ -z "$company_only" ]; then
     user="$(value HUB_CORE_PACKAGES_USER)"
     token="$(value HUB_CORE_PACKAGES_TOKEN)"
     if [ -z "$user" ] || [ -z "$token" ]; then

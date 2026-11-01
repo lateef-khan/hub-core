@@ -31,7 +31,9 @@ setup ref="HEAD":
     echo "Next: the secrets recipe, then each app's prod-up (the run recipe), in the order of stack_apps."
 
 # The ref can be a branch, tag, or commit. Refuses when HEAD is shipped and its paths have
-# uncommitted changes. Writes DEPLOYED on the server with the commit.
+# uncommitted changes. Writes DEPLOYED on the server with the commit. When the commit is a release
+# tag (v2026.11.1), it also writes RELEASE (2026.11.1): the release whose images the server pulls.
+# For any other ref it deletes RELEASE, and an app's prod-up and prod-update refuse to run.
 # Ship the committed code to the server.
 sync ref="HEAD":
     #!/usr/bin/env bash
@@ -50,7 +52,14 @@ sync ref="HEAD":
         git log -1 --format='%H%n%s%n%cI' "$commit"
         echo "shipped $(date -u +%FT%TZ)"
     } | ssh {{server_host}} 'cat > {{server_dir}}/DEPLOYED'
-    echo "Shipped $(git log -1 --format='%h %s' "$commit") to {{server_host}}:~/{{server_dir}}."
+    tag="$(git tag --points-at "$commit" | grep -E '^v[0-9]+(\.[0-9]+)+$' | sort -V | tail -1 || true)"
+    if [ -n "$tag" ]; then
+        echo "${tag#v}" | ssh {{server_host}} 'cat > {{server_dir}}/RELEASE'
+        echo "Shipped $(git log -1 --format='%h %s' "$commit") as release ${tag#v} to {{server_host}}:~/{{server_dir}}."
+    else
+        ssh {{server_host}} 'rm -f {{server_dir}}/RELEASE'
+        echo "Shipped $(git log -1 --format='%h %s' "$commit") to {{server_host}}:~/{{server_dir}}. It is not a release tag, so the server has no image for it."
+    fi
 
 # A setup recipe run on the server (such as `chatwoot setup prod` or `erpnext setup prod`) writes its
 # tokens and keys into the server's copy, so pull it back before the next `secrets`, or that run
