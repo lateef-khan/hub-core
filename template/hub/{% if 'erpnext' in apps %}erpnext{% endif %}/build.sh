@@ -9,7 +9,8 @@
 #
 # The recipes run it in erpnext/, with the settings of hub/settings.just and the Hub Core pin of
 # hub/just/hub-files.just in the environment, logged in to ghcr.io for Hub Core's hub_erp files
-# (hub/registry/with-registry.sh).
+# (hub/registry/with-registry.sh). HUB_IMAGE_LABELS, a space-separated list of key=value, becomes the
+# labels of the company's image (`just images-release` sets them).
 #
 #   hub/erpnext/build.sh
 set -euo pipefail
@@ -43,10 +44,17 @@ if ! docker image inspect "$base" >/dev/null 2>&1; then
         "$FRAPPE_DOCKER_CONTEXT"
 fi
 
+labels=()
+read -ra label_list <<<"${HUB_IMAGE_LABELS:-}"
+for label in ${label_list[@]+"${label_list[@]}"}; do
+    labels+=(--label "$label")
+done
+
 # hub-core is Hub Core's erp-app folder, read only when HUB_ERP_SOURCE is local (HUB_CORE_LOCAL=1).
 # Otherwise the Dockerfile never reads it; `.` is a path that always exists, because docker fails
 # on a context path that does not. hub-erpnext is the nginx files of hub/erpnext/.
 docker build \
+    ${labels[@]+"${labels[@]}"} \
     --build-context "frappe=docker-image://$base" \
     --build-context "hub-core=${HUB_CORE_ERP_DIR:-.}" \
     --build-context hub-erpnext=../hub/erpnext \

@@ -3,7 +3,9 @@ name: release
 # Push a tag such as v0.1.0 to publish. The tag is the tag of the hub-desk and
 # hub-erp files images and the hub-agents and hub-terminal images on GHCR. It is also the
 # version of the ops kit: a company takes copier.yml and template/ at the tag itself
-# (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag.
+# (`copier copy --vcs-ref v0.1.0`), so the ops-kit job only proves the kit at that tag. The retention
+# job keeps the last 10 versions of each image: a company must take a newer Hub Core release before
+# the one it pins ages out, because its image build reads hub-desk and hub-erp at that version.
 on:
   push:
     tags:
@@ -213,3 +215,23 @@ jobs:
 
       - name: Self-test
         run: tests/ops-kit/self-test.sh
+
+  # Keeps the 10 newest versions of each hub-* image and deletes the older ones. It runs after every
+  # image is pushed, so the version this tag just published is always among the newest.
+  retention:
+    needs: [desk-image, erp-image, agents-image, terminal-image]
+    runs-on: [self-hosted, hubcore-lab]
+
+    permissions:
+      packages: write
+
+    strategy:
+      matrix:
+        package: [hub-desk, hub-erp, hub-agents, hub-terminal]
+
+    steps:
+      - uses: actions/delete-package-versions@v5
+        with:
+          package-name: ${{ matrix.package }}
+          package-type: container
+          min-versions-to-keep: 10

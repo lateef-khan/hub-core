@@ -15,14 +15,15 @@ touches them again.
 | `just/app.just`, `just/service.just`: the shared recipes of every app | `<app>/justfile`: imports Hub Core's recipes, adds its own, overrides any |
 | `<app>/<app>.just`, `<app>/compose*.yaml`: Postgres, Chatwoot, ERPNext, Open WebUI, the tunnel | `<app>/compose.override.yaml`: any compose change, merged last |
 | `just/stack.just`: `stack-up`, `stack-down`, `stack-status`, `hub-core-bump`, `hub-check` | `justfile`: the root, with a `mod` per app |
-| `server/server.just`: ship the code over ssh and run recipes on the server | `.copier-answers.yml`: `_commit`, the one Hub Core pin |
+| `just/images.just`: `images-release`, CI's build and publish of a release | `.copier-answers.yml`: `_commit`, the one Hub Core pin |
+| `server/server.just`: ship the code over ssh and run recipes on the server | |
 | `secrets/*.sh`, `secrets/secrets.just`, `secrets/hub.example.env` | `secrets/justfile`, `secrets/company.example.env`: the company's keys |
 | `brand/value.sh`: reads one brand key | `brand/brand.env`, `brand/logos/`: the name, logo and links |
 | `chatwoot/build.sh`, `desk-setup.sh`, `branding.sh`, `check-hub.sh`, `oklch-hex.sh`, `widget-snippet.sh` | `chatwoot/Dockerfile`, `chatwoot/desk-teams.tsv` |
 | `erpnext/site.sh`, `build.sh`, `nginx/`, `dev/` | `erpnext/apps.json`, `erpnext/image/Dockerfile` and the company's Frappe app |
 | `postgres/Dockerfile`, `schedule.sh`, `setup.sql` | `postgres/databases.tsv`: one row per app's database |
 | `open-webui/open-webui.just`, `compose*.yaml`, `env.sh`, `check.sh`, `terminal-profile.sh`, `tools/`, `filters/`, `skills/` | `open-webui/agents.yaml`, `kb.yaml`, `prompts/`, `voice/`, `tools/`, `skills/`: the agents, the knowledge search, the phone voice, the company's own Open WebUI tools and its skills |
-| `registry/with-registry.sh`: the registry logins for the image builds and pulls | `.github/workflows/deploy.yml` |
+| `registry/`: the registry logins for the image builds and pulls, and the clean-up of old images | `.github/workflows/deploy.yml`: CI, and the `images` job that publishes a release |
 | `ci/check-drift.sh`, `ci/check-version.sh` | |
 | `settings.just`: the copier answers (`STACK_NAME`, the server, the apps) | `.copier-answers.yml` is copier's: change an answer with copier |
 
@@ -99,22 +100,81 @@ Two checks keep it that way, in CI (`just hub-check` runs both):
 
 ## The images
 
-The Chatwoot and ERPNext images are the company's. Each app has one build definition, a plain
-`docker build` that needs no secrets and no compose file: `hub/chatwoot/build.sh` and
-`hub/erpnext/build.sh` (the base image first, then the company's on top; the base is tagged with the
-hash of its inputs, so a new `apps.json`, Frappe tag or frappe_docker pin builds it again). Local dev
-(`just <app> up`) and CI run the same script. Compose only runs an image: it takes the name from
-`HUB_APP_IMAGE`, which each app's justfile sets to `<image_registry>/<stack>-<app>:<tag>`
-(`local` for the laptop's build), and never builds or pulls.
+Every image the server runs is built by CI. The server only downloads them, and never builds. Your
+laptop builds them, only for local dev. The Chatwoot and ERPNext images are the company's. Each app
+has one build definition, a plain `docker build` that needs no secrets and no compose file:
+`hub/chatwoot/build.sh` and `hub/erpnext/build.sh` (the base image first, then the company's on top;
+the base is tagged with the hash of its inputs, so a new `apps.json`, Frappe tag or frappe_docker pin
+builds it again). Local dev (`just <app> up`) and CI run the same script. Compose only runs an image:
+it takes the name from `HUB_APP_IMAGE`, which is `<image_registry>/<stack>-<app>:<tag>`, and never
+builds or pulls. The tag is `local` for the laptop's build, the release for CI, and the release in
+`RELEASE` on the server.
 
 The build needs Docker's buildx plugin (`docker buildx version`; on Ubuntu,
 `sudo apt install docker-buildx`). Without it, `build.sh` stops at once and says so.
 
-`hub/registry/with-registry.sh` logs in for a build or a pull, and out again. Hub Core's host,
-`ghcr.io`, takes `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`. The company's host, the
+### Cut a release
+
+A release is a git tag on the company's repo, such as `v2026.11.1` (`vYYYY.MM.N`, then `v2026.11.2`
+for the next one that month). Cut it from `main`, after CI is green. Never move or reuse a tag.
+Pushing the tag runs the `images` job of `.github/workflows/deploy.yml`, which runs
+`just images-release 2026.11.1`:
+
+- It builds each company image, tags it `<image_registry>/<stack>-<app>:2026.11.1`, and pushes it.
+  An image whose tag is already in the registry is skipped, so a re-run of a tag builds only what is
+  missing and never overwrites a release.
+- Each image has the labels `org.opencontainers.image.version`, `org.opencontainers.image.revision`
+  (the commit), `org.opencontainers.image.source` (the repo, from the CI environment: on GHCR it
+  links the package to the repo) and `hub-core.version`.
+- The ERPNext base image is tagged `base-<first 12 of the inputs hash>`, not with the release. It is
+  pulled from the registry when it is there, and built and pushed when it is not (15-30 minutes), so
+  most releases do not rebuild it.
+- Then it deletes old versions in the registry: every release past the newest 5 (the one just built
+  stays), every ERPNext base that no kept image starts from, and every untagged version. This works
+  through GitHub's package API, so it runs only when `image_registry` is on `ghcr.io`; for another
+  registry, delete old versions yourself.
+
+The CI login keys come from the environment: `IMAGES_REGISTRY_USER` and `IMAGES_REGISTRY_TOKEN` (the
+token needs to write and delete the company's packages), and `HUB_CORE_PACKAGES_USER` and
+`HUB_CORE_PACKAGES_TOKEN` (read Hub Core's `hub-desk` and `hub-erp`). `deploy.yml` fills them from
+the repo secrets and falls back to `GITHUB_TOKEN`. If CI itself is down, run
+`just images-release 2026.11.1` from a laptop with the same four variables set: it is the same
+recipe and the same tags. Hub Core keeps the last 10 versions of its
+own `hub-*` images, so take a newer Hub Core release (`just hub-core-bump`) before the one you pin is
+10 releases old.
+
+### Deploy a release
+
+From the laptop, with the tag checked out or named:
+
+```sh
+just server deploy chatwoot v2026.11.1
+just server deploy erpnext v2026.11.1
+```
+
+`just server sync` ships the code at that tag and writes `RELEASE` (`2026.11.1`) next to `DEPLOYED`.
+On the server, `prod-up` and `prod-update` read `RELEASE`, log in to the company's registry, and
+`docker pull` the image. A ref that is not a release tag has no `RELEASE`, so they stop with
+"No image for this ref. Cut a release tag." The first start of a new server is
+`just server setup v2026.11.1`, then each app's `prod-up`.
+
+`erpnext prod-update` takes a backup (`bench backup --with-files`, the `backup` recipe) before the
+migrate. After the new release answers, each `prod-update` deletes the server's images of that app
+past the newest `image_keep` releases, except an image a container uses. Nothing else is removed.
+
+Roll back by deploying the older tag (`just server deploy chatwoot v2026.11.0`). The older image is
+usually still on the server, and otherwise in the registry. Frappe cannot migrate down: after an
+ERPNext schema change, also restore the backup that `prod-update` took before the migrate.
+
+### Registry logins
+
+`hub/registry/with-registry.sh` logs in for a build, a release or a pull, and out again. Hub Core's
+host, `ghcr.io`, takes `HUB_CORE_PACKAGES_USER` and `HUB_CORE_PACKAGES_TOKEN`. The company's host, the
 part of `image_registry` before the first `/`, takes `IMAGES_REGISTRY_USER` and
 `IMAGES_REGISTRY_TOKEN`. Docker keeps one login per host, so when both hosts are `ghcr.io`, the
-company's keys replace Hub Core's and that one token must read both.
+company's keys replace Hub Core's and that one token must read both. The server's pull logs in to the
+company's host only (`--company-only`), and a key missing from `secrets/<env>.env` is read from the
+environment, which is how CI passes them.
 
 ## Local Hub Core
 

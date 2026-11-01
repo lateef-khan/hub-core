@@ -9,6 +9,9 @@
 #      every Docker name carries STACK_NAME;
 #   4. the image builds (hub/<app>/build.sh) run the right `docker build`, and the registry logins
 #      (hub/registry/with-registry.sh) log in to and out of the right hosts, with a fake docker;
+#      `just images-release` builds, labels and pushes a release and cleans up the registry (a fake
+#      docker and curl), the server's prod-update only pulls, backs up and prunes, and `just server
+#      sync` writes RELEASE for a release tag only (a fake ssh);
 #   5. the ERPNext base hash changes with exactly its inputs;
 #   6. the drift check passes, and fails on an edited or added hub file;
 #   7. `just hub-core-bump` to a newer release rewrites hub/, moves the pin, and leaves every
@@ -276,7 +279,10 @@ rm -f -- */.secrets.env
 
 step "The image builds run the right docker build, and the registry logins the right logins"
 # A fake docker writes each call to a log, and the checks below read it. Its `image inspect` says the
-# image is missing, unless FAKE_DOCKER_HAVE_BASE is set.
+# image is missing, unless FAKE_DOCKER_HAVE_BASE is set. The registry holds the images named in
+# FAKE_DOCKER_IN_REGISTRY, and FAKE_DOCKER_LABELS ("<image> <base tag>" per line) says which base an
+# image starts from. FAKE_DOCKER_TAGS are the tags of the images on the machine, and
+# FAKE_DOCKER_IN_USE the images its containers use.
 mkdir "$work/bin"
 cat > "$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
@@ -285,6 +291,16 @@ if [ "$1" = login ]; then line="$line token=$(cat)"; fi
 echo "$line" >> "$FAKE_DOCKER_LOG"
 if [ "$1 $2" = "buildx version" ] && [ -n "${FAKE_DOCKER_NO_BUILDX:-}" ]; then exit 1; fi
 if [ "$1 $2" = "image inspect" ] && [ -z "${FAKE_DOCKER_HAVE_BASE:-}" ]; then exit 1; fi
+if [ "$1 $2 $3" = "buildx imagetools inspect" ]; then
+    if [ "$4" = --format ]; then
+        printf '{"config":{"Labels":{"hub-core.erpnext-base":"%s"}}}\n' "$(awk -v image="$6" '$1 == image { print $2 }' <<<"${FAKE_DOCKER_LABELS:-}")"
+        exit 0
+    fi
+    case " ${FAKE_DOCKER_IN_REGISTRY:-} " in *" $4 "*) exit 0 ;; esac
+    exit 1
+fi
+if [ "$1 $2" = "image ls" ]; then printf '%s\n' ${FAKE_DOCKER_TAGS:-}; exit 0; fi
+if [ "$1 $2" = "ps --all" ]; then printf '%s\n' ${FAKE_DOCKER_IN_USE:-}; exit 0; fi
 exit 0
 FAKE
 chmod +x "$work/bin/docker"
@@ -357,6 +373,195 @@ hub/secrets/set.sh dev HUB_CORE_PACKAGES_USER ""
 hub/secrets/set.sh dev HUB_CORE_PACKAGES_TOKEN ""
 if fake hub/registry/with-registry.sh dev true 2>/dev/null; then fail "a build without Hub Core's token must stop unless HUB_CORE_LOCAL=1"; fi
 rm -f -- */.secrets.env
+
+step "The registry login reads the environment when secrets/<env>.env has no key, and --company-only skips Hub Core's host"
+: > "$log"
+HUB_IMAGE_REGISTRY=ghcr.io/acme IMAGES_REGISTRY_USER=env-user IMAGES_REGISTRY_TOKEN=env-token \
+    HUB_CORE_PACKAGES_USER=env-hub-user HUB_CORE_PACKAGES_TOKEN=env-hub-token fake hub/registry/with-registry.sh ci true
+[ "$(logins)" = "login ghcr.io --username env-hub-user --password-stdin token=env-hub-token|login ghcr.io --username env-user --password-stdin token=env-token|logout ghcr.io|" ] \
+    || fail "the logins from the environment: $(cat "$log")"
+: > "$log"
+HUB_IMAGE_REGISTRY=registry.example.test:5000/acme IMAGES_REGISTRY_USER=env-user IMAGES_REGISTRY_TOKEN=env-token \
+    fake hub/registry/with-registry.sh ci --company-only true
+[ "$(logins)" = "login registry.example.test:5000 --username env-user --password-stdin token=env-token|logout registry.example.test:5000|" ] \
+    || fail "--company-only must log in to the company's host only: $(cat "$log")"
+
+step "The server pulls the release's image and never builds"
+# The image is the one RELEASE names, or CI's HUB_IMAGE_TAG, or local on a laptop.
+[ "$(cd erpnext && just --evaluate HUB_APP_IMAGE)" = ghcr.io/acme/acme-erpnext:local ] || fail "a laptop's image is not :local"
+[ "$(cd erpnext && HUB_IMAGE_TAG=2026.11.1 just --evaluate HUB_APP_IMAGE)" = ghcr.io/acme/acme-erpnext:2026.11.1 ] || fail "HUB_IMAGE_TAG does not name the image"
+hub/secrets/set.sh prod IMAGES_REGISTRY_USER server-user
+hub/secrets/set.sh prod IMAGES_REGISTRY_TOKEN server-token
+
+# A ref that is not a release tag has no RELEASE file: nothing is pulled, built or started.
+for recipe in "erpnext prod-update" "erpnext prod-up" "chatwoot prod-update" "chatwoot prod-up"; do
+    : > "$log"
+    if out="$(fake just $recipe 2>&1)"; then fail "just $recipe ran without a RELEASE file"; fi
+    [[ "$out" == *"No image for this ref. Cut a release tag."* ]] || fail "just $recipe did not say why: $out"
+    [ "$(count '^pull ')" = 0 ] && [ "$(count '^build ')" = 0 ] && [ "$(count ' up ')" = 0 ] || fail "just $recipe touched docker without a RELEASE file: $(cat "$log")"
+done
+
+echo 2026.11.1 > RELEASE
+[ "$(cd erpnext && just --evaluate HUB_APP_IMAGE)" = ghcr.io/acme/acme-erpnext:2026.11.1 ] || fail "the server's image is not the RELEASE file's"
+[ "$(cd chatwoot && just --evaluate HUB_APP_IMAGE)" = ghcr.io/acme/acme-chatwoot:2026.11.1 ] || fail "the server's Chatwoot image is not the RELEASE file's"
+line_of() { grep -n -- "$1" "$log" | head -1 | cut -d: -f1; }
+
+# ERPNext: pull, then back up the running site, then migrate and start, then remove old images.
+: > "$log"
+FAKE_DOCKER_TAGS="local 2026.9.9 2026.9.10 2026.10.1 2026.11.1 base-abc" FAKE_DOCKER_IN_USE="ghcr.io/acme/acme-erpnext:2026.10.1" fake just erpnext prod-update >/dev/null
+[ "$(logins)" = "login ghcr.io --username server-user --password-stdin token=server-token|logout ghcr.io|" ] || fail "the server's pull must log in to the company's host only: $(cat "$log")"
+[ "$(count '^build ')" = 0 ] || fail "prod-update built an image: $(cat "$log")"
+pull="$(line_of '^pull ghcr.io/acme/acme-erpnext:2026.11.1$')"
+backup="$(line_of 'bench --site erp backup --with-files')"
+migrate="$(line_of 'up --detach configurator migrate')"
+prune="$(line_of '^image ls ghcr.io/acme/acme-erpnext ')"
+[ -n "$pull" ] && [ -n "$backup" ] && [ -n "$migrate" ] && [ -n "$prune" ] && [ "$pull" -lt "$backup" ] && [ "$backup" -lt "$migrate" ] && [ "$migrate" -lt "$prune" ] \
+    || fail "prod-update must pull, back up, migrate, then prune (lines $pull $backup $migrate $prune): $(cat "$log")"
+# image_keep is 3: the newest three releases stay. 2026.9.9 is the one older release left, and 2026.9.10 sorts above it.
+[ "$(count '^rmi ')" = 1 ] && grep -qxF 'rmi ghcr.io/acme/acme-erpnext:2026.9.9' "$log" || fail "the server must remove only 2026.9.9: $(cat "$log")"
+
+# A container's image stays even when it is older than image_keep.
+: > "$log"
+FAKE_DOCKER_TAGS="2026.7.1 2026.8.1 2026.9.1 2026.10.1 2026.11.1" FAKE_DOCKER_IN_USE="ghcr.io/acme/acme-erpnext:2026.8.1" fake hub/registry/prune-images.sh ghcr.io/acme/acme-erpnext 3 >/dev/null
+[ "$(count '^rmi ')" = 1 ] && grep -qxF 'rmi ghcr.io/acme/acme-erpnext:2026.7.1' "$log" || fail "prune must keep an image a container uses: $(cat "$log")"
+
+# Chatwoot: pull, migrate and restart, then prune.
+: > "$log"
+fake just chatwoot prod-update >/dev/null
+pull="$(line_of '^pull ghcr.io/acme/acme-chatwoot:2026.11.1$')"
+migrate="$(line_of 'up --detach migrate web worker')"
+prune="$(line_of '^image ls ghcr.io/acme/acme-chatwoot ')"
+[ -n "$pull" ] && [ -n "$migrate" ] && [ -n "$prune" ] && [ "$pull" -lt "$migrate" ] && [ "$migrate" -lt "$prune" ] \
+    || fail "the Chatwoot prod-update must pull, migrate, then prune (lines $pull $migrate $prune): $(cat "$log")"
+[ "$(count '^build ')" = 0 ] || fail "the Chatwoot prod-update built an image: $(cat "$log")"
+rm -f RELEASE -- */.secrets.env
+hub/secrets/set.sh prod IMAGES_REGISTRY_USER ""
+hub/secrets/set.sh prod IMAGES_REGISTRY_TOKEN ""
+
+step "just server sync writes RELEASE for a release tag only"
+# A fake ssh runs the remote command in a folder that stands for the server's home.
+mkdir "$work/server-home"
+cat > "$work/bin/ssh" <<'FAKE'
+#!/usr/bin/env bash
+shift
+cd "$FAKE_SERVER_HOME" && bash -c "$*"
+FAKE
+chmod +x "$work/bin/ssh"
+# A clone of the company's last commit, because the working tree here has the test's own edits.
+git clone --quiet "$acme" "$work/acme-sync"
+sync_to_server() { (cd "$work/acme-sync" && PATH="$work/bin:$PATH" FAKE_SERVER_HOME="$work/server-home" just server sync "$@" >/dev/null); }
+git -C "$work/acme-sync" tag v2026.11.1
+sync_to_server
+[ "$(cat "$work/server-home/acme/RELEASE")" = 2026.11.1 ] || fail "sync of a release tag must write RELEASE 2026.11.1"
+git -C "$work/acme-sync" tag -d v2026.11.1 >/dev/null
+git -C "$work/acme-sync" tag some-label
+sync_to_server
+[ ! -e "$work/server-home/acme/RELEASE" ] || fail "sync of a commit with no release tag must remove RELEASE"
+
+step "just images-release builds, labels, pushes, and cleans up the registry"
+# The registry's package list for each image, as GitHub's API answers: two releases past the 5 kept,
+# an untagged version, and for the ERPNext base three versions of which one is no kept image's.
+ids_for() { printf '[%s]' "$1"; }
+version_json() { printf '{"id":%s,"metadata":{"container":{"tags":%s}}}' "$1" "$2"; }
+releases="$(version_json 11 '["2026.5.1"]'),$(version_json 12 '["2026.6.1"]'),$(version_json 13 '["2026.7.1"]'),$(version_json 14 '["2026.8.1"]'),$(version_json 15 '["2026.9.1"]'),$(version_json 16 '["2026.10.1"]'),$(version_json 17 '["2026.11.1"]'),$(version_json 18 '[]')"
+current_base="base-$(hub/erpnext/base-inputs-hash.sh erpnext/apps.json | cut -c1-12)"
+mkdir "$work/api"
+ids_for "$releases" > "$work/api/acme-chatwoot.json"
+ids_for "$releases" > "$work/api/acme-erpnext.json"
+ids_for "$(version_json 21 "[\"$current_base\"]"),$(version_json 22 '["base-111111111111"]'),$(version_json 23 '["base-222222222222"]')" > "$work/api/acme-erpnext-frappe.json"
+cat > "$work/bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+echo "curl $*" >> "$FAKE_CURL_LOG"
+url="${!#}"
+case "$url" in
+    */orgs/acme) [ -z "${FAKE_API_USER:-}" ] || exit 22; echo '{}' ;;
+    *versions\?*) name="${url%%/versions*}"; cat "$FAKE_API_DIR/${name##*/}.json" ;;
+esac
+FAKE
+chmod +x "$work/bin/curl"
+curl_log="$work/curl.log"
+release_env=(
+    IMAGES_REGISTRY_USER=ci-user IMAGES_REGISTRY_TOKEN=ci-token
+    HUB_CORE_PACKAGES_USER=hub-user HUB_CORE_PACKAGES_TOKEN=hub-token
+    GITHUB_SHA=0123abc GITHUB_SERVER_URL=https://github.example.test GITHUB_REPOSITORY=acme/acme-stack
+    FAKE_CURL_LOG="$curl_log" FAKE_API_DIR="$work/api"
+    FAKE_DOCKER_LABELS="ghcr.io/acme/acme-erpnext:2026.11.1 $current_base
+ghcr.io/acme/acme-erpnext:2026.10.1 base-111111111111
+ghcr.io/acme/acme-erpnext:2026.9.1 base-111111111111
+ghcr.io/acme/acme-erpnext:2026.8.1 base-111111111111
+ghcr.io/acme/acme-erpnext:2026.7.1 base-111111111111"
+)
+
+# A new release, with no image and no base in the registry.
+: > "$log"; : > "$curl_log"
+env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" just images-release v2026.11.1 >/dev/null
+[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|login ghcr.io --username ci-user --password-stdin token=ci-token|logout ghcr.io|" ] \
+    || fail "images-release logins: $(cat "$log")"
+[ "$(count '^build ')" = 3 ] || fail "images-release must build Chatwoot, the ERPNext base and ERPNext: $(cat "$log")"
+chatwoot_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-chatwoot:2026.11.1 ' "$log")"
+erpnext_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-erpnext:2026.11.1 ' "$log")"
+for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.opencontainers.image.revision=0123abc' \
+    '--label org.opencontainers.image.source=https://github.example.test/acme/acme-stack' '--label hub-core.version=0.0.1' '--build-arg HUB_CORE_VERSION=0.0.1'; do
+    [[ "$chatwoot_build" == *"$part"* ]] || fail "the Chatwoot build lacks $part: $chatwoot_build"
+    [[ "$erpnext_build" == *"$part"* ]] || fail "the ERPNext build lacks $part: $erpnext_build"
+done
+[[ "$erpnext_build" == *"--label hub-core.erpnext-base=$current_base"* ]] || fail "the ERPNext build does not label its base: $erpnext_build"
+grep -qE "^build --no-cache .*--tag $base " "$log" || fail "the missing base is not built: $(cat "$log")"
+base_push="$(line_of "^push $base\$")"
+erpnext_push="$(line_of '^push ghcr.io/acme/acme-erpnext:2026.11.1$')"
+[ -n "$base_push" ] && [ -n "$erpnext_push" ] && [ "$base_push" -lt "$erpnext_push" ] || fail "the new base is pushed before the image on it: $(cat "$log")"
+grep -qxF 'push ghcr.io/acme/acme-chatwoot:2026.11.1' "$log" || fail "the Chatwoot image is not pushed: $(cat "$log")"
+[ "$(count '^push ')" = 3 ] || fail "images-release pushes exactly Chatwoot, the base and ERPNext: $(cat "$log")"
+grep -q "^rmi --force .*ghcr.io/acme/acme-chatwoot:2026.11.1" "$log" || fail "the built Chatwoot image is not removed from the machine: $(cat "$log")"
+grep -q "^rmi --force .*ghcr.io/acme/acme-erpnext:2026.11.1" "$log" || fail "the built ERPNext image is not removed from the machine: $(cat "$log")"
+# Registry clean-up: the 5 newest releases and this one stay (ids 13-17), the older ones and the untagged version go; the base no kept image uses goes.
+for id in 11 12 18; do
+    for image in acme-chatwoot acme-erpnext; do
+        grep -qF -- "--request DELETE https://api.github.com/orgs/acme/packages/container/$image/versions/$id" "$curl_log" || fail "version $id of $image is not deleted: $(cat "$curl_log")"
+    done
+done
+grep -qF -- '--request DELETE https://api.github.com/orgs/acme/packages/container/acme-erpnext-frappe/versions/23' "$curl_log" || fail "the base no kept image uses is not deleted: $(cat "$curl_log")"
+[ "$(grep -c -- '--request DELETE' "$curl_log")" = 7 ] || fail "images-release deletes exactly 7 versions: $(cat "$curl_log")"
+grep -qF -- 'Authorization: Bearer ci-token' "$curl_log" || fail "the registry API is called without the token"
+
+# The same tag again: both images are in the registry, so nothing is built or pushed.
+: > "$log"; : > "$curl_log"
+env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKER_IN_REGISTRY="ghcr.io/acme/acme-chatwoot:2026.11.1 ghcr.io/acme/acme-erpnext:2026.11.1" just images-release 2026.11.1 >/dev/null
+[ "$(count '^build ')" = 0 ] && [ "$(count '^push ')" = 0 ] || fail "a re-run of a release must change nothing in the registry: $(cat "$log")"
+
+# A later release whose base is already in the registry: the base is pulled, not built or pushed. A user's packages use the users path.
+: > "$log"; : > "$curl_log"
+env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_API_USER=1 FAKE_DOCKER_HAVE_BASE=1 FAKE_DOCKER_IN_REGISTRY="$base" just images-release 2026.12.1 >/dev/null
+grep -qxF "pull $base" "$log" || fail "the base in the registry is not pulled: $(cat "$log")"
+[ "$(count '^build --no-cache ')" = 0 ] && ! grep -qxF "push $base" "$log" || fail "a base in the registry must not be built or pushed again: $(cat "$log")"
+[ "$(count '^build ')" = 2 ] && [ "$(count '^push ')" = 2 ] || fail "a release builds and pushes Chatwoot and ERPNext: $(cat "$log")"
+grep -qF -- 'https://api.github.com/users/acme/packages/container/acme-chatwoot/versions' "$curl_log" || fail "a user's packages are not cleaned through /users: $(cat "$curl_log")"
+
+# Not a release: nothing runs.
+: > "$log"
+if env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" just images-release latest 2>/dev/null; then fail "images-release accepted a version that is not dotted numbers"; fi
+[ "$(count '^build ')" = 0 ] || fail "images-release built for a bad version: $(cat "$log")"
+
+# A registry on another host: pushed, but no clean-up, because the clean-up uses GitHub's API.
+sed -i 's|^export HUB_IMAGE_REGISTRY := .*|export HUB_IMAGE_REGISTRY := "registry.example.test:5000/acme"|' hub/settings.just
+: > "$log"; : > "$curl_log"
+env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" just images-release 2026.11.1 >/dev/null
+grep -qxF 'push registry.example.test:5000/acme/acme-chatwoot:2026.11.1' "$log" || fail "the image is not pushed to the company's registry: $(cat "$log")"
+[ ! -s "$curl_log" ] || fail "a registry that is not ghcr.io must get no API calls: $(cat "$curl_log")"
+git checkout --quiet -- hub/settings.just
+rm -f -- */.secrets.env
+
+step "The registry clean-up plan keeps the newest releases by their numbers"
+plan="$(jq -c --argjson count 2 --arg managed '^[0-9]+(\.[0-9]+)+$' --argjson keep '["2026.1.1"]' -f hub/registry/stale-versions.jq <<'JSON'
+[{"id":1,"metadata":{"container":{"tags":["2026.1.1"]}}},
+ {"id":2,"metadata":{"container":{"tags":["2026.10.2","stable"]}}},
+ {"id":3,"metadata":{"container":{"tags":[]}}},
+ {"id":4,"metadata":{"container":{"tags":["2026.9.10"]}}},
+ {"id":5,"metadata":{"container":{"tags":["latest"]}}},
+ {"id":6,"metadata":{"container":{"tags":["2026.9.9"]}}}]
+JSON
+)"
+[ "$plan" = '{"delete":[3,6],"keep":["2026.1.1","2026.10.2","2026.9.10"]}' ] || fail "the clean-up plan: $plan"
 
 step "The ERPNext base hash changes with apps.json, FRAPPE_BRANCH and the frappe_docker pin only"
 hash_dir="$work/hash"

@@ -2,6 +2,7 @@
 # justfile imports this file and names each app with `mod <app>`.
 
 import '../settings.just'
+import 'images.just'
 
 # List the recipes.
 default:
