@@ -501,12 +501,13 @@ env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" just image
 chatwoot_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-chatwoot:2026.11.1 ' "$log")"
 erpnext_build="$(grep -E '^build .*--tag ghcr.io/acme/acme-erpnext:2026.11.1 ' "$log")"
 for part in '--label org.opencontainers.image.version=2026.11.1' '--label org.opencontainers.image.revision=0123abc' \
-    '--label org.opencontainers.image.source=https://github.example.test/acme/acme-stack' '--label hub-core.version=0.0.1' '--build-arg HUB_CORE_VERSION=0.0.1'; do
+    '--label org.opencontainers.image.source=https://github.example.test/acme/acme-stack' '--label hub-core.version=0.0.1' '--build-arg HUB_CORE_VERSION=0.0.1' \
+    '--provenance=false' '--sbom=false'; do
     [[ "$chatwoot_build" == *"$part"* ]] || fail "the Chatwoot build lacks $part: $chatwoot_build"
     [[ "$erpnext_build" == *"$part"* ]] || fail "the ERPNext build lacks $part: $erpnext_build"
 done
 [[ "$erpnext_build" == *"--label hub-core.erpnext-base=$current_base"* ]] || fail "the ERPNext build does not label its base: $erpnext_build"
-grep -qE "^build --no-cache .*--tag $base " "$log" || fail "the missing base is not built: $(cat "$log")"
+grep -qE "^build --no-cache --provenance=false --sbom=false .*--tag $base " "$log" || fail "the missing base is not built as one manifest: $(cat "$log")"
 base_push="$(line_of "^push $base\$")"
 erpnext_push="$(line_of '^push ghcr.io/acme/acme-erpnext:2026.11.1$')"
 [ -n "$base_push" ] && [ -n "$erpnext_push" ] && [ "$base_push" -lt "$erpnext_push" ] || fail "the new base is pushed before the image on it: $(cat "$log")"
@@ -514,14 +515,14 @@ grep -qxF 'push ghcr.io/acme/acme-chatwoot:2026.11.1' "$log" || fail "the Chatwo
 [ "$(count '^push ')" = 3 ] || fail "images-release pushes exactly Chatwoot, the base and ERPNext: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/acme/acme-chatwoot:2026.11.1" "$log" || fail "the built Chatwoot image is not removed from the machine: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/acme/acme-erpnext:2026.11.1" "$log" || fail "the built ERPNext image is not removed from the machine: $(cat "$log")"
-# Registry clean-up: the 5 newest releases and this one stay (ids 13-17), the older ones and the untagged version go; the base no kept image uses goes.
-for id in 11 12 18; do
+# Registry clean-up: the 5 newest releases and this one stay (ids 13-17), the older ones go, the untagged version stays; the base no kept image uses goes.
+for id in 11 12; do
     for image in acme-chatwoot acme-erpnext; do
         grep -qF -- "--request DELETE https://api.github.com/orgs/acme/packages/container/$image/versions/$id" "$curl_log" || fail "version $id of $image is not deleted: $(cat "$curl_log")"
     done
 done
 grep -qF -- '--request DELETE https://api.github.com/orgs/acme/packages/container/acme-erpnext-frappe/versions/23' "$curl_log" || fail "the base no kept image uses is not deleted: $(cat "$curl_log")"
-[ "$(grep -c -- '--request DELETE' "$curl_log")" = 7 ] || fail "images-release deletes exactly 7 versions: $(cat "$curl_log")"
+[ "$(grep -c -- '--request DELETE' "$curl_log")" = 5 ] || fail "images-release deletes exactly 5 versions: $(cat "$curl_log")"
 grep -qF -- 'Authorization: Bearer ci-token' "$curl_log" || fail "the registry API is called without the token"
 
 # The same tag again: both images are in the registry, so nothing is built or pushed.
@@ -561,7 +562,7 @@ plan="$(jq -c --argjson count 2 --arg managed '^[0-9]+(\.[0-9]+)+$' --argjson ke
  {"id":6,"metadata":{"container":{"tags":["2026.9.9"]}}}]
 JSON
 )"
-[ "$plan" = '{"delete":[3,6],"keep":["2026.1.1","2026.10.2","2026.9.10"]}' ] || fail "the clean-up plan: $plan"
+[ "$plan" = '{"delete":[6],"keep":["2026.1.1","2026.10.2","2026.9.10"]}' ] || fail "the clean-up plan: $plan"
 
 step "The ERPNext base hash changes with apps.json, FRAPPE_BRANCH and the frappe_docker pin only"
 hash_dir="$work/hash"

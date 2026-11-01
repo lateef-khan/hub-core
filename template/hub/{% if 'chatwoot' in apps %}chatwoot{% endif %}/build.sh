@@ -36,5 +36,7 @@ docker build \
     --build-context "hub-core=${HUB_CORE_DESK_DIR:-.}" \
     --build-arg "HUB_CORE_VERSION=${HUB_CORE_VERSION:-unset}" \
     --build-arg "HUB_DESK_SOURCE=${HUB_CORE_SOURCE:-registry}" \
+    --provenance=false \
+    --sbom=false \
     --tag "$HUB_APP_IMAGE" \
     .

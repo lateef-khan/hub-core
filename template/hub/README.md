@@ -130,8 +130,9 @@ Pushing the tag runs the `images` job of `.github/workflows/deploy.yml`, which r
   pulled from the registry when it is there, and built and pushed when it is not (15-30 minutes), so
   most releases do not rebuild it.
 - Then it deletes old versions in the registry: every release past the newest 5 (the one just built
-  stays), every ERPNext base that no kept image starts from, and every untagged version. This works
-  through GitHub's package API, so it runs only when `image_registry` is on `ghcr.io`; for another
+  stays) and every ERPNext base that no kept image starts from. It never deletes an untagged
+  version, because that can be a part of a kept image. Each build is one manifest (no provenance
+  or SBOM), so a release is one tagged version. This works through GitHub's package API, so it runs only when `image_registry` is on `ghcr.io`; for another
   registry, delete old versions yourself.
 
 The CI login keys come from the environment: `IMAGES_REGISTRY_USER` and `IMAGES_REGISTRY_TOKEN` (the

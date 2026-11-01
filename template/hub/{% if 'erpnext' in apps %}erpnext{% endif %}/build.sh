@@ -37,6 +37,8 @@ if ! docker image inspect "$base" >/dev/null 2>&1; then
     echo "There is no base image for these inputs yet (apps.json, FRAPPE_BRANCH or the frappe_docker pin changed). Building it without the cache: 15-30 minutes."
     docker build \
         --no-cache \
+        --provenance=false \
+        --sbom=false \
         --file images/custom/Containerfile \
         --build-arg "FRAPPE_BRANCH=$FRAPPE_BRANCH" \
         --secret id=apps_json,src=apps.json \
@@ -60,5 +62,7 @@ docker build \
     --build-context hub-erpnext=../hub/erpnext \
     --build-arg "HUB_CORE_VERSION=${HUB_CORE_VERSION:-unset}" \
     --build-arg "HUB_ERP_SOURCE=${HUB_CORE_SOURCE:-registry}" \
+    --provenance=false \
+    --sbom=false \
     --tag "$HUB_APP_IMAGE" \
     image

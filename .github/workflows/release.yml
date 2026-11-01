@@ -47,7 +47,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           image="ghcr.io/lateef-khan/hub-desk:$version"
-          docker build -f desk-image/Dockerfile --build-arg "VERSION=$version" -t "$image" desk-image
+          docker build --provenance=false --sbom=false -f desk-image/Dockerfile --build-arg "VERSION=$version" -t "$image" desk-image
           docker push "$image"
 
       # The runner is shared: log out, and remove the image this job built, and nothing else.
@@ -105,7 +105,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           image="ghcr.io/lateef-khan/hub-erp:$version"
-          docker build -f erp-app/Dockerfile --build-arg "VERSION=$version" -t "$image" erp-app
+          docker build --provenance=false --sbom=false -f erp-app/Dockerfile --build-arg "VERSION=$version" -t "$image" erp-app
           docker push "$image"
 
       # The runner is shared: log out, and remove the image this job built, and nothing else.
@@ -143,7 +143,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           image="ghcr.io/lateef-khan/hub-agents:$version"
-          docker build -f rust/Dockerfile -t "$image" .
+          docker build --provenance=false --sbom=false -f rust/Dockerfile -t "$image" .
           docker push "$image"
 
       # The runner is shared: log out, and remove the image this job built, and nothing else.
@@ -180,7 +180,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           image="ghcr.io/lateef-khan/hub-terminal:$version"
-          docker build -f terminal-image/Dockerfile --build-arg "VERSION=$version" -t "$image" terminal-image
+          docker build --provenance=false --sbom=false -f terminal-image/Dockerfile --build-arg "VERSION=$version" -t "$image" terminal-image
           terminal-image/test/test.sh "$image"
           docker push "$image"
 
