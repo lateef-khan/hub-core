@@ -44,7 +44,7 @@ mod tests {
         serde_json::from_value(value).unwrap()
     }
 
-    // Item and call ids are the ones the experiment's guest run recorded for `dab_find_model`.
+    // Item and call ids are the ones a recorded guest run gave for `dab_find_model`.
     fn function_call_added(message_id: &str) -> Value {
         json!({
             "chat_id": "chat-1",
@@ -126,8 +126,7 @@ mod tests {
     const RECORDED_ANSWER: &str =
         "Yes. The 2021 X100 console is part P000123 and costs $100; it\u{2019}s in stock.";
 
-    // One part Open WebUI sends in an odd shape must not hide `done: true`: the old reader still
-    // ended the wait then, and so must this one.
+    // One part Open WebUI sends in an odd shape must not hide `done: true`, which ends the wait.
     #[test]
     fn a_done_event_with_an_odd_part_still_ends_the_wait() {
         let odd_parts: [fn(&mut Value); 6] = [

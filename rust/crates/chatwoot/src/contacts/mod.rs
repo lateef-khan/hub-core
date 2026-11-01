@@ -10,7 +10,6 @@ use crate::models::{
 use crate::payload::Payload;
 use crate::{ChatwootClient, Error};
 
-/// Contacts.
 #[derive(Debug, Clone, Copy)]
 pub struct Contacts<'a> {
     client: &'a ChatwootClient,

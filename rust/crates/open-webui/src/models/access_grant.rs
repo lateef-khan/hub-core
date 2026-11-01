@@ -44,7 +44,7 @@ mod tests {
         ));
     }
 
-    // The case the review found: a saved list that names g1 twice does not grant g2.
+    // A saved list that names g1 twice does not grant g2.
     #[test]
     fn a_grant_named_twice_does_not_stand_for_another() {
         let one = AccessGrant::group_read("g1");

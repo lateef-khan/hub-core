@@ -36,7 +36,7 @@ mod tests {
         }
     }
 
-    // The experiment's `kb` answered a hit and a linked card in this layout.
+    // The `kb` answer for a hit and a linked card, in this layout.
     #[test]
     fn cards_are_numbered_with_their_citation() {
         let cards = [

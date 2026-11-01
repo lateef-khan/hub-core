@@ -2,7 +2,6 @@ use crate::client::Auth;
 use crate::models::Team;
 use crate::{ChatwootClient, Error};
 
-/// Teams.
 #[derive(Debug, Clone, Copy)]
 pub struct Teams<'a> {
     client: &'a ChatwootClient,

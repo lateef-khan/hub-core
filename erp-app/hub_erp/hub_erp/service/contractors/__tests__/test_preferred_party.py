@@ -9,7 +9,7 @@ from hub_erp.service.contractors import assignment_rule
 from hub_erp.service.contractors import rules as module
 from hub_erp.service.contractors.ranking import RankingSteps
 
-# The captain: "let every customer have preferred contractors". A visit uses its own customer's first when one of that
+# "Let every customer have preferred contractors." A visit uses its own customer's first when one of that
 # customer's rows holds for the visit's area; else it falls back to the dealer of its unit.
 ROWS = {
 	"Bay Gym": [{"contractor": "FixRight", "priority": 1}],

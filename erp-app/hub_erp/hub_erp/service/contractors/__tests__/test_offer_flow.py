@@ -38,8 +38,7 @@ def test_a_declined_or_expired_offer_sends_the_job_to_the_next_contractor(status
 	assert step == module.Step(module.OFFER, contractor="Second")
 
 
-# The captain's rule: "the job goes to the next contractor by itself, up to the max offers, then onto the list for a
-# person."
+# The rule: "the job goes to the next contractor by itself, up to the max offers, then onto the list for a person."
 def test_after_the_most_offers_the_job_needs_a_person():
 	offers = [
 		offer("First", module.DECLINED),
@@ -51,8 +50,7 @@ def test_after_the_most_offers_the_job_needs_a_person():
 	)
 
 
-# The captain's decision: a Withdrawn offer was not the contractor saying no, so it does not count toward the most
-# offers, and its contractor may be offered again.
+# A withdrawn offer is not the contractor saying no, so it does not count toward the most offers, and its contractor may be offered again.
 def test_a_withdrawn_offer_does_not_count_toward_the_most_offers():
 	offers = [
 		offer("First", module.WITHDRAWN),

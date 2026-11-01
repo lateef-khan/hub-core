@@ -18,7 +18,7 @@ pub fn brief_text(handoff_note: &str) -> Option<String> {
 mod tests {
     use super::{LABEL, brief_text};
 
-    // The wording of the brief this program replaces, and the summary of a recorded handoff note.
+    // The brief's wording, and the summary of a recorded handoff note.
     #[test]
     fn the_brief_is_the_label_then_the_summary() {
         let note = "Handoff — web chat\n\nAsked why the x80 belt slips after a week. Wants a technician visit.";

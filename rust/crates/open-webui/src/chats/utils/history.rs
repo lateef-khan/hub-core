@@ -117,7 +117,7 @@ mod tests {
         chat: Chat,
     }
 
-    // The saved chat recorded in the experiment: one finished turn, then a follow-up.
+    // A saved chat with one finished turn, then a follow-up.
     fn chat_after_one_turn() -> Chat {
         let record: Record = serde_json::from_str(include_str!(
             "../../../tests/fixtures/chat_after_one_turn.json"
@@ -179,8 +179,7 @@ mod tests {
         );
     }
 
-    // A null where a text or list belongs, or an odd id in a list, must not stop the chat from
-    // loading: the old reader took such a chat.
+    // A null where a text or list belongs, or an odd id in a list, must not stop the chat from loading.
     #[test]
     fn a_chat_with_null_fields_loads_and_takes_a_follow_up() {
         let mut record: Value = serde_json::from_str(include_str!(

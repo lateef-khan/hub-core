@@ -64,13 +64,8 @@ website_redirects = [
 	},
 ]
 
-# Every user gets a Person id (a UUID) that the Hub keys them by (front_door/person_id.py).
-# With `hub_erp_first_name_usernames`, a new user's username is the first name (first name + last initial
-# when taken), not Frappe's `alan_rice` (usernames/apply.py). It runs before Frappe's own `validate`,
-# which only fills an empty username.
-# With `hub_erp_module_access`, every user's blocked modules follow their roles (module_access/apply.py).
-# It runs in `validate`, after Frappe has copied a Role Profile's roles into the user, and after a
-# Module Profile's rows.
+# Every user gets a Person id (front_door/person_id.py). The username rule runs before Frappe's own `validate`;
+# the module-access rule runs after Frappe copies a Role Profile's roles into the user.
 doc_events = {
 	"User": {
 		"before_validate": [
@@ -280,15 +275,8 @@ doctype_list_js = {
 	"Task": "public/js/task_list.js",
 }
 
-# Site defaults every company wants (site_defaults/site_defaults.py): no update pop-up, and CRM's "About" hidden.
-# The same two hooks make the supplier fields of an Item (item_suppliers/apply.py). Its `validate` hook above
-# fills the Item's `supplier_part_numbers` from the Item Supplier rows.
-# `bench migrate` (every update) also applies the module map to the users that exist, so a change to the
-# company's `hub_erp_module_access` reaches them without anyone saving each user.
-# Purchasing (purchasing/) puts custom fields on ERPNext's Supplier Group, Buying Settings, Contact and
-# Purchase Order, made on every install and migrate, with defaults that never overwrite a value a user set.
-# Spec attributes (spec_attributes/) put a table of descriptive attributes on Item and a table of the expected
-# ones on Item Group; the Item `validate` hooks above fill the expected rows and check the values.
+# Each `after_install` and `after_migrate` entry below sets up its own area's fields and defaults.
+# `bench migrate` also applies the module map to existing users, so a change to `hub_erp_module_access` reaches them without a save.
 after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
 	"hub_erp.item_suppliers.apply.apply_item_suppliers",
@@ -321,114 +309,45 @@ after_migrate = [
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
 
-# The supplier's PI (supplier_pi/) lives on ERPNext's Supplier Quotation: a quotation with a `purchase_order` is a
-# supplier invoice, checked on every save against the price list and the PO. `before_validate` fills a line's
-# Item from the supplier part number; `validate` runs after ERPNext's own and checks the lines. The custom
-# fields are made by the `after_install` and `after_migrate` hooks above.
+# The supplier's PI (supplier_pi/) is a Supplier Quotation with a `purchase_order`. Its `validate` runs after ERPNext's own, so it checks the lines last.
 
-# Intake and order (service/claims.py): an Issue names the unit (`serial_no`) and has a "Warranty Claim" button; the
-# Warranty Claim has a table of parts, the Issue it serves and what the unit's coverage says (`parts_covered`,
-# `labor_covered`). The claim's `before_validate` hook fills the two checks when it is new or its unit changes;
-# the Issue's Connections list its claims. The warranty gate (service/warranty_gate.py): the claim's and the Sales Order's
-# `validate` hooks refuse a line free under the warranty that the coverage does not cover, unless the approver role of
-# Support Settings ticked the claim's Coverage Override; its `on_update` hook says the override on the claim and its Issue.
-# A Warranty Component lists the spare parts it covers (service/components.py). The forms show the coverage view (`doctype_js` above). The custom
-# fields and the Warranty Claim Part DocType are made by the `after_install` and `after_migrate` hooks above; they
-# also turn on ERPNext's SLA tracking the first time, and `patches.txt` turns it on once on a site that had the
-# service side before. The Issue's Connections come from `override_doctype_dashboards` below.
+# Intake and order (service/claims.py), and the warranty gate (service/warranty_gate.py).
+# The gate's `validate` hooks refuse a free line that the coverage does not cover, unless the approver role ticked the claim's Coverage Override.
+# SLA tracking is turned on by setup, and once more by `patches.txt` for a site that had the service side before.
 
-# RMA (service/rma/): a return authorization with a line per unit and an RMA Type per line (Refund, Replace, Repair or
-# Return). Its buttons make drafts of ERPNext's own documents (a sales return, a Stock Entry, a Sales Order, a Warranty
-# Claim, a Purchase Receipt return) and write their names on the line; the `doc_events` above tell the line when a person
-# submits or cancels them. "RMA" under Create on an Issue, a Delivery Note, a Sales Invoice and a Serial No opens one
-# (`doctype_js` above). The custom fields (Warranty Claim `rma`, Shipment `rma`, Purchase Receipt `supplier_rma_no`, a
-# Support Settings entry) and the three starting RMA Types are made by the `after_install` and `after_migrate` hooks.
+# RMA (service/rma/): a return with a line per unit. The `doc_events` tell each line when the drafts it made are submitted or cancelled.
 
-# The AI agent (service/agent_access/) is its own user with the role `Hub Agent`, which may open drafts and never
-# submit, cancel or delete. The `after_install` and `after_migrate` hooks above set up its role, rights, user and
-# review Workflows. The `"*"` `validate` hook keeps it out of a record a person has taken over: Frappe reads a
-# Workflow state's "Only Allow Edit For" only in the browser.
+# The AI agent (service/agent_access/) is a user with the role `Hub Agent`: it may open drafts and never submit, cancel or delete.
+# The `"*"` `validate` hook keeps it out of a record a person has taken over: Frappe reads a Workflow state's "Only Allow Edit For" only in the browser.
 
-# The visit (service/visits.py) is ERPNext's Task: the Warranty Claim form has a "Book visit" button, a submitted Maintenance
-# Schedule has one for each pending row, and a saved Task moves the claim (Work In Progress, Closed) or the schedule
-# row it serves (`doc_events` above). The claim cannot be Cancelled while a Task of it is open, and a new Timesheet row on its
-# Task is billable unless the claim's labor is covered. The Task custom fields and the Field Service Project setting are
-# made by the `after_install` and `after_migrate` hooks above.
+# The visit (service/visits.py) is ERPNext's Task. A claim cannot be Cancelled while a Task of it is open, and a Timesheet row on it is billable unless the claim's labor is covered.
 
-# Contractors (service/contractors/): a contractor is a Supplier in the contractor group of Support Settings, with the area it
-# serves, its skills (Service Skill; a model it is certified for is one) and its labor pricing (`public/js/supplier.js` shows
-# that section). A visit needs skills (its Required Skills); the Task `validate` hook above adds its model's skills. The
-# Contractor Explorer page lists the contractors ranked for a visit, and "Book visit" on a visit (`public/js/task.js`) opens
-# it in a dialog; the pick fills the visit's Contractor. The fields, the group and the two price Items are made by the
-# `after_install` and `after_migrate` hooks above.
-# A Contractor Assignment Rule ranks the contractors by fixed steps with settings (the Preferred Contractors of the
-# visit's customer, else of its dealer, a Customer table; the area; the skills; the price), and can offer a visit by
-# itself, one contractor at a time (service/contractors/offers.py): the Task `on_update` hook above starts it and
-# makes a Contractor Offer, which staff answer with its buttons, or the contractor with the signed links
-# (`/contractor-offer` in `website_redirects`) that the Notification "New contractor offer" emails once a company turns
-# it on (the `jinja` method above); the hourly job below
-# expires an offer past its reply time and moves the visit to the next contractor, or to the Needs a Person list. The
-# visit's Connections list its offers (`override_doctype_dashboards` below).
+# Contractors (service/contractors/): a Supplier in the contractor group, with its area, skills and labor pricing.
+# An assignment rule can offer a visit to one contractor at a time (service/contractors/offers.py). The hourly job below expires an offer past its reply time and moves on.
 
-# The Case path bar (service/case_path.py, `public/js/case_path.js`) shows on the Issue, Warranty Claim, Sales Order, Delivery Note and
-# visit Task forms where the record stands in its case, Case, Claim, Order, Shipped and Visit, with a link to each record. Each of
-# those forms has the button of the step that is next: "Book visit" and "Solved remotely" (service/solve_remotely.py, which closes the
-# Issue with a Resolution Type) on an Issue, "Book visit" and "Make Sales Order" on a claim, and "Ship items" on a claim's order.
+# The Case path bar (service/case_path.py, public/js/case_path.js) shows where a record stands in its case, and the next step.
 
-# Parts and billing (service/billing.py): the Warranty Claim form has the button "Make Sales Order" and Create > "Make Quotation",
-# "Make Sales Invoice", "Receive removed parts", and "Scrap removed parts" and "Return removed parts to supplier" for a removed part
-# in stock, and a totals line under its parts (`doctype_js` above). A saved Sales Order of a
-# claim tells the claim and its part rows (`doc_events` above), and so does the Delivery Note (or stock-moving Sales Invoice) that
-# ships the last of a part's line (and a claim of parts only closes when the last one goes out); a Delivery Note or Sales Invoice line that is free under the warranty
-# posts its cost to the Company's Warranty Expense Account (`validate` above); a cancelled or deleted Stock Entry, or Purchase Receipt
-# return, gives the part back. The custom fields are made by the `after_install` and `after_migrate` hooks above.
+# Parts and billing (service/billing.py). A Delivery Note or Sales Invoice line that is free under the warranty posts its cost to the Warranty Expense Account.
 
-# A retiring part is an Item with Allow Purchase off (retiring/). The Item `validate` hook above warns when
-# Purchase Orders for it are still open. The Sales Order `validate` hook refuses a line beyond the part's
-# free stock, and its `before_update_after_submit` hook refuses what ERPNext's Update Items adds beyond it.
-# The usage and ordering jobs below leave a retiring part, and one past its End of Life, alone.
+# A retiring part is an Item with Allow Purchase off (retiring/). The usage and ordering jobs below leave it, and one past its End of Life, alone.
 
-# The ship queue (shipping/): each submitted Sales Order has a stage, worked out from ERPNext's own records and never set
-# by hand: On hold, Back ordered, Ready (its stock is reserved), Picking (a draft Delivery Note), Shipped. The Sales Order,
-# Delivery Note and Stock Reservation Entry `on_change` hooks above (and the Delivery Note's `after_delete`) work it out
-# again, and the Stock Settings `on_update` hook does it for every open order when the rule for partly reserved orders
-# changes. The Sales Order list script adds "Print pick sheets" (draft Delivery Notes of the reserved stock, printed in
-# the Delivery Note's default print format) and "Reserve stock". The fields and the list layouts (the queue's tabs) are
-# made by the `after_install` and `after_migrate` hooks above. A draft Delivery Note that "Print pick sheets" made
-# has a scan check: the Delivery Note script (`public/js/delivery_note_scan.js`) scans each part's package, and the
-# Delivery Note `before_submit` hook above refuses a submit until every stock line is scanned (shipping/scan.py).
+# The ship queue (shipping/): each submitted Sales Order has a stage, worked out from ERPNext's own records and never set by hand.
+# The Delivery Note `before_submit` hook refuses a submit until every stock line of a pick sheet is scanned (shipping/scan.py).
 
-# The usage job (usage/) writes each stock item's daily usage from the Stock Ledger once a day, and, in the
-# reorder mode "From usage", its reorder level and quantity. Buying Settings has a "Recompute usage" button that runs the same function in the background.
-#
-# The ordering job (ordering/) makes the draft Purchase Orders of each Supplier Group whose next order date has
-# come, from the Item Reorder rows (typed by hand, or kept by the usage job). The "Make drafts now" button on Supplier Group runs
-# it for one group in the background.
-#
-# Global Search reads the DocTypes of Global Search Settings. These two join its default list, so a site that resets the
-# list keeps them (service/desk/search.py adds them on a site that has it already).
+# The usage job (usage/) and the ordering job (ordering/) run daily. The ordering job makes draft Purchase Orders from the Item Reorder rows.
+# Global Search reads these DocTypes. They are in the default list here, so a site that resets the list keeps them (service/desk/search.py).
 global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty Claim"}]}
 
-# The front door of the service side (service/desk/): the Workspace "Service Desk" with its Number Cards, quick lists and
-# shortcuts, which is the home page of the role Support Team; the Role Profile "Service Agent" (the four ERPNext roles a
-# case needs); a "Service" group in the Connections of Customer and Serial No; and the search flags and the `phone_digits`
-# field that let Ctrl+K find a unit by its owner, a return by its customer, a claim by its unit, and a customer by a
-# phone number typed without spaces. The `after_install` and `after_migrate` hooks above make them; the `doc_events`
-# above fill `phone_digits`.
+# The front door of the service side (service/desk/): the Service Desk Workspace, the Service Agent Role Profile, and the search flags that let Ctrl+K find a unit, a return, a claim or a customer by number.
 #
 # The case screen: a Warranty Claim that becomes Closed resolves its Issue when it was the Issue's last open claim (the
 # Warranty Claim `on_update` hook above, and `visits.update_claim` for a visit). The two list scripts in `doctype_list_js`
 # show the real status of a claim and a Task, and "Proposed" only while a draft waits.
 #
-# The Customer 360 page (service/customer_360.py, page/customer_360/, frontend/src/pages/customer_360/): one search box, the customer's header,
-# and the cards Right now, Machines (each with its next step, which opens a draft) and History. It reads `customer_summary.summary_of`
-# with every open record and adds what it needs. A row in the Selling sidebar (navigation/placements.py), a shortcut on the Service Desk and View > Customer 360 on the
-# Customer form (`doctype_js` above) open it; the patch `add_customer_360_shortcut` puts the shortcut on a Workspace made before it.
+# The Customer 360 page (service/customer_360.py, page/customer_360/) opens from the Selling sidebar, the Service Desk shortcut and View > Customer 360 on the Customer form.
+# The patch `add_customer_360_shortcut` adds the shortcut to a Workspace made before the page came.
 #
-# Coverage (service/) is a Warranty Coverage per unit and source, in the module "Hub ERP". A Delivery Note or a
-# Sales Invoice makes the standard coverage and the plan coverage; a sales return voids it; each stock movement
-# of a serial and a daily job put the Serial No's warranty dates, maintenance status and customer back from it.
-# The custom fields and the setting are made by `after_install` and `after_migrate` above (see docs/service/warranty-coverage.md).
+# Coverage (service/) is a Warranty Coverage per unit and source. A sale makes it, a return voids it, and the daily `restamp_all` job puts the Serial No's dates and customer back from it.
 scheduler_events = {
 	"hourly": ["hub_erp.service.contractors.offers.expire_offers"],
 	"daily": [
@@ -439,20 +358,11 @@ scheduler_events = {
 	],
 }
 
-# Guest checkout (shop/guest/): a guest who adds to the cart is signed in as a throwaway Website User, so Webshop's
-# cart, order page and payment run unchanged. `place_order` above also puts the guest's email on the order, makes a
-# User for it and mails the signed order link (`/guest-order` in `website_redirects`), which shows the order and its
-# Pay step and signs no one in. A guest who signs in later with that email gets the guest orders linked to their
-# account (`on_session_creation`); the daily job deletes shoppers that never ordered. The on/off box, the guest
-# Customer Group and the link's days are fields on Webshop Settings, made by `after_install` and `after_migrate`
-# above. The browser side is the last script of `web_include_js`.
+# Guest checkout (shop/guest/): a guest is signed in as a throwaway Website User, so Webshop's cart, order and payment run unchanged.
+# A guest who later signs in with the same email gets the guest orders linked to their account (`on_session_creation`). The daily job deletes shoppers that never ordered.
 on_session_creation = ["hub_erp.shop.guest.claim.claim_guest_orders"]
 
-# Installed base (service/): an Installation Note records, on each unit's Serial No, where and when the unit was
-# installed (`doc_events` above); a stock movement that takes the unit from that customer clears it again. The
-# Script Reports "Installed Base" (a customer's units) and "Service History" (one unit's events) read them. The
-# Service History asks every function under `hub_erp_service_history`: these are the events ERPNext and this app have today. A
-# company app adds its own function to the list.
+# Installed base (service/): an Installation Note records where a unit was installed. `hub_erp_service_history` lists the functions that build a unit's history; a company app adds its own.
 hub_erp_service_history = [
 	"hub_erp.service.history_sources.stock_moves",
 	"hub_erp.service.history_sources.coverage",
@@ -464,11 +374,8 @@ hub_erp_service_history = [
 	"hub_erp.service.history_sources.maintenance_visits",
 ]
 
-# The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the
-# Hub's icons (app_drawer/). `boot_session` brands the boot's `app_data`; the override brands `get_apps`
-# and adds the external apps the user may open.
-# The second override refuses a private file in S3 to a user who may not read it (s3/private_files.py).
-# hub_erp owns both methods: an app that loads later and overrides one replaces hub_erp's (see docs/app-drawer.md and docs/s3.md).
+# The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
+# hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/app-drawer.md and docs/s3.md).
 boot_session = "hub_erp.app_drawer.app_brands.extend_boot"
 override_whitelisted_methods = {
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
@@ -480,24 +387,9 @@ override_whitelisted_methods = {
 	"frappe.www.login.login_via_key": "hub_erp.front_door.sign_in_link.login_via_key",
 }
 
-# The shop (shop/) is Webshop made ready to sell parts. The `after_install` and `after_migrate` hooks above apply its
-# site defaults (shop/defaults.py) and its look, the Website Theme "Hub Shop" (shop/theme.py), and keep Webshop
-# before hub_erp in the installed apps (shop/app_order.py). Its overrides: a customer's Pay button and Webshop's
-# Payment Request class, which Frappe 16 refuses a customer (shop/payment.py), and exact-code-first search
-# (shop/search.py). The script opens the product list in grid view. A part's stock in a group warehouse is read in one
-# query (shop/group_stock.py, installed by `before_request` and `before_job` below). The product list counts its parts in
-# the database and reads the party, stock and wishlist once for a page, not once for each part (shop/listing.py,
-# installed the same way).
-# The catalog rule (shop/catalog_rule.py) makes and publishes the Website Items that the rows of Shop Catalog
-# Settings take (Item Groups and filters, `shop/catalog_filters.py`): the Item `on_update` and Item Price `on_update`
-# and `after_delete` hooks above bring one Item to the rule, and the settings' "Publish now" button runs every Item
-# in the background. The mark it keeps on a Website Item is a Custom Field made by `apply_shop`.
-# The finished good filter (shop/finished_good_filter.py) is the tree of finished goods on the left of the product list.
-# It is off until Shop Finished Good Filter Settings is enabled (see docs/shop.md, "Finished good filter"). Its script and
-# styles load on every shop page and change nothing (search, paging, listing) on a site where it is off.
-# The parts diagrams (exploded_view/shop.py) are an Exploded View with "Show in shop" of a finished good the filter lists: its
-# page is `/parts-diagram/<finished_good>` (www/parts_diagram.py, `website_route_rules` below), reached from the drawing cards
-# above the list (js/shop_drawing_cards.js) and the "See it on the drawing" links on a part's page.
+# The shop (shop/) is Webshop made ready to sell parts. Its overrides are the entries in `override_whitelisted_methods` and `override_doctype_class`.
+# The catalog rule (shop/catalog_rule.py) brings each Item to the rule of Shop Catalog Settings on save; "Publish now" runs it on every Item.
+# The finished good filter is off until Shop Finished Good Filter Settings is enabled (shop/finished_good_filter.py).
 override_doctype_class = {"Payment Request": "hub_erp.shop.payment.PaymentRequest"}
 web_include_js = [
 	"/shop_script_messages.js",
@@ -516,17 +408,10 @@ web_include_css = ["/assets/hub_erp/css/shop_finished_good_filter.css"]
 # the cached boot, so a change to the list reaches a signed-in user on the next load.
 extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot"]
 
-# The Item Explorer (item_explorer/) lists parts with their stock, as a Desk page and a few whitelisted calls.
-# The BOM form gets a "Compare with previous version" button that opens the Item Explorer page in compare mode
-# (`doctype_js` above).
+# The Item Explorer (item_explorer/) lists parts with their stock. The BOM form's "Compare with previous version" button opens it in compare mode (`doctype_js` above).
 
-# The Exploded View (exploded_view/) is a drawing of a machine with hotspots at its callouts. `get_view` joins the
-# hotspots to the lines of the machine's BOM by the BOM Item field named in Exploded View Settings. The Item form
-# lists its drawings under "Connections" (`override_doctype_dashboards`). The viewer is the Desk page
-# `exploded-view-viewer` (page/) and the bundle exploded_view.bundle.js; the Item form's "See it on the drawing" and the
-# BOM form's "Open the drawing" (`doctype_js` above) open it.
-# The Issue lists its Warranty Claims there too, and the Warranty Claim its visits (service/claims.py and
-# service/visits.py). All go in this one dict: a second assignment would replace the first.
+# The Exploded View (exploded_view/) draws a machine with hotspots at its callouts. `get_view` joins them to the BOM lines by the BOM Item field named in Exploded View Settings.
+# All of `override_doctype_dashboards` goes in this one dict: a second assignment would replace the first.
 override_doctype_dashboards = {
 	"Item": "hub_erp.exploded_view.dashboard.extend_item_dashboard",
 	"Issue": ["hub_erp.service.claims.issue_dashboard"],
@@ -550,10 +435,7 @@ extend_doctype_class = {
 	]
 }
 
-# One module, "Hub ERP", holds every DocType, page and report of this app (modules.txt). It has no menu of its own: its
-# screens sit in ERPNext's own sidebars, in the places ERPNext v16 keeps that kind of work (navigation/). Frappe's
-# `code_only_modules` says "this module ships no navigation" and names the modules that carry it, so a Hub ERP screen opens
-# inside Stock, Quality or Setup, and the module has no dock entry or sidebar. The names are Module Defs.
+# One module, "Hub ERP", holds every DocType, page and report. Frappe's `code_only_modules` puts its screens inside ERPNext's own sidebars (navigation/).
 code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
@@ -566,13 +448,9 @@ app_include_js = [
 	"/assets/hub_erp/js/typed_attachments.js",
 ]
 
-# Uploads to S3 go up with no ACL (s3/object_acl.py). It does nothing on a bench without the S3 app. Frappe
-# serves hooks from its Redis cache, so a process may never import this file; these hooks run in every request
-# and every background job. `bench execute` runs neither, so site setup calls `install()` itself.
-# The same hooks run supplier_pi/no_price_insert.py, which stops ERPNext adding an Item Price while a PI is validated,
-# and shop/group_stock.py, which reads a part's stock in a group warehouse in one query instead of one per warehouse,
-# and shop/listing.py, which counts the shop's product list in the database and reads a page's parts at once,
-# and shop/guest/visitor_party.py, which gives a visitor who is not signed in a Customer that is never saved.
+# Uploads to S3 go up with no ACL (s3/object_acl.py), and it does nothing without the S3 app.
+# Frappe serves hooks from its Redis cache, so these hooks run in every request and job. `bench execute` runs neither, so site setup calls `install()` itself.
+# The same hooks install supplier_pi/no_price_insert.py, shop/group_stock.py, shop/listing.py and shop/guest/visitor_party.py.
 before_request = [
 	"hub_erp.s3.object_acl.install",
 	"hub_erp.supplier_pi.no_price_insert.install",

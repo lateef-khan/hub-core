@@ -32,9 +32,8 @@ fn phone(departments: &str) -> PhoneFile {
     .unwrap()
 }
 
-// Cases of the check this program replaces: a department whose extension the phone system does
-// not have is reported, and a value that is no extension is reported without asking the phone
-// system.
+// A department whose extension the phone system does not have is reported, and a value
+// that is no extension is reported without asking the phone system.
 #[tokio::test]
 async fn missing_extension_stops_start() {
     let phone = phone("  sales: '1001'\n  service: '1101'\n");

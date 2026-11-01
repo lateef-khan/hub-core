@@ -34,7 +34,7 @@ def test_a_territory_serves_the_territories_under_it_and_the_nearest_is_named():
 	assert module.territory_match(["Texas"], []) == ""
 
 
-# The ranked list of the design's mock (the rep's journey report, section 14.4): a visit at 78704 for a T85, whose model
+# The ranked list of the design's mock (section 14.4): a visit at 78704 for a T85, whose model
 # skill FixRight and No Price Yet have.
 def test_those_who_serve_the_area_come_first_then_those_with_the_skills_then_the_cheaper():
 	rows = [

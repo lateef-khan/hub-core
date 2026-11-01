@@ -152,7 +152,7 @@ async fn sweep_deletes_only_idle_chats_with_the_prefix() {
 #[tokio::test]
 async fn tool_servers_set_posts_the_connection_as_the_admin_settings_hold_it() {
     let server = MockServer::start().await;
-    // The connection setup built for the public agent in the experiment.
+    // The connection setup built for the public agent.
     Mock::given(method("POST"))
         .and(path("/api/v1/configs/tool_servers"))
         .and(body_json(json!({"TOOL_SERVER_CONNECTIONS": [{

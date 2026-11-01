@@ -16,7 +16,6 @@ struct NewMembers<'a> {
     user_ids: &'a [u64],
 }
 
-/// Inboxes.
 #[derive(Debug, Clone, Copy)]
 pub struct Inboxes<'a> {
     client: &'a ChatwootClient,

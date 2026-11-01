@@ -20,7 +20,7 @@ use wiremock::{Mock, MockServer};
 
 pub use fake_open_webui::FakeOpenWebUi;
 
-/// The experiment's three agents, with the experiment's tool lists, plus the admin agent.
+/// Three agents with their tool lists, plus the admin agent.
 pub const AGENTS: &str = "
 base_model: gpt-6-luna
 servers:

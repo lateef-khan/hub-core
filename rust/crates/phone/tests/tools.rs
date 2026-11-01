@@ -204,8 +204,8 @@ async fn a_plan_with_no_text_says_so() {
     assert_eq!(answer, "The tool failed: the plan text is missing");
 }
 
-// The program this one replaces read a plan text that is not text, or arguments that are not
-// an object, as no text, and said so in its answer.
+// A plan text that is not text, or arguments that are not an object, reads as no text, and the
+// answer says so.
 #[tokio::test]
 async fn a_plan_whose_text_is_not_text_says_so_in_the_answer() {
     let world = World::start("2026-10-26T15:00:00Z").await;
@@ -217,7 +217,7 @@ async fn a_plan_whose_text_is_not_text_says_so_in_the_answer() {
     }
 }
 
-// 2026-10-24 is a Saturday: the hours inbox is closed. The text is the one the phone path this program replaces gave.
+// 2026-10-24 is a Saturday: the hours inbox is closed.
 #[tokio::test]
 async fn closed_office_refuses_transfer() {
     let mut world = World::start("2026-10-24T15:00:00Z").await;

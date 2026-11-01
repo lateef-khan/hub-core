@@ -23,8 +23,7 @@ mod tests {
         }
     }
 
-    // The sweep deleted a chat idle for 2 minutes in the experiment; one touched within the
-    // idle time stays, and so does one touched exactly `idle` ago.
+    // One touched within the idle time stays, and so does one touched exactly `idle` ago.
     #[test]
     fn only_chats_idle_longer_than_the_limit_are_picked() {
         let now = 10_000;

@@ -1,6 +1,6 @@
 use super::*;
 
-// The shape of the experiment's agents.yaml, with the schema's names.
+// The shape of agents.yaml, with the schema's names.
 const FILE: &str = "
 base_model: gpt-6-luna
 servers:

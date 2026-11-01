@@ -34,7 +34,7 @@ pub(crate) fn parse(python: &str) -> Frontmatter {
 mod tests {
     use super::*;
 
-    // The docstrings of the experiment's two Open WebUI files.
+    // The docstrings of two Open WebUI files.
     #[test]
     fn title_and_description_come_from_the_opening_docstring() {
         let python = "\"\"\"\ntitle: Model tools on API calls\ndescription: Gives an API call the tools saved on its model, the same as the chat screen does.\n\"\"\"\n\n\nclass Filter:\n    pass\n";

@@ -77,7 +77,7 @@ class TestRegistrationLive(IntegrationTestCase):
 		assert registered["line"].startswith("Parts covered until")
 
 	def make_receipt(self, name, is_private=1):
-		"""The receipt is the rep's own upload, as the dialog makes it."""
+		"""The receipt is an upload, as the dialog makes it."""
 		with as_user(REP):
 			return frappe.get_doc(
 				{"doctype": "File", "file_name": name, "content": b"receipt", "is_private": is_private}
