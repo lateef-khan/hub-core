@@ -49,17 +49,18 @@ one() {
 # company's own ERPNext image is built from. TEST_SITE_APPS_JSON and TEST_SITE_FRAPPE_BRANCH replace
 # the first two, for a company whose pins differ.
 load_pins() {
-    local kit_compose kit_dockerfile
+    local kit_compose kit_build kit_dockerfile
     kit_compose="$(one "$repo"/template/hub/*erpnext*/compose.yaml)"
+    kit_build="$(one "$repo"/template/hub/*erpnext*/build.sh)"
     kit_dockerfile="$(one "$repo"/template/*erpnext*/image/Dockerfile)"
     APPS_JSON="${TEST_SITE_APPS_JSON:-$(one "$repo"/template/*erpnext*/apps.json)}"
     [ -f "$APPS_JSON" ] || die "$APPS_JSON is not a file."
-    FRAPPE_BRANCH="${TEST_SITE_FRAPPE_BRANCH:-$(grep -oP '^\s+FRAPPE_BRANCH:\s*\K\S+' "$kit_compose" || true)}"
-    FRAPPE_DOCKER_CONTEXT="$(grep -oP '^\s+context:\s*\Khttps://\S+' "$kit_compose" || true)"
+    FRAPPE_BRANCH="${TEST_SITE_FRAPPE_BRANCH:-$(grep -oP '^FRAPPE_BRANCH="\K[^"]+' "$kit_build" || true)}"
+    FRAPPE_DOCKER_CONTEXT="$(grep -oP '^FRAPPE_DOCKER_CONTEXT="\Khttps://[^"]+' "$kit_build" || true)"
     DB_IMAGE="$(grep -oP '^\s+image:\s*\Kmariadb:\S+' "$kit_compose" || true)"
     ERPNEXT_S3_COMMIT="$(grep -oP '^ARG ERPNEXT_S3_COMMIT=\K\w+' "$kit_dockerfile" || true)"
     for pin in FRAPPE_BRANCH FRAPPE_DOCKER_CONTEXT DB_IMAGE ERPNEXT_S3_COMMIT; do
-        [ -n "${!pin}" ] || die "Cannot read $pin from the ops kit ($kit_compose, $kit_dockerfile)."
+        [ -n "${!pin}" ] || die "Cannot read $pin from the ops kit ($kit_build, $kit_compose, $kit_dockerfile)."
     done
     # The name says which versions: a new Frappe, ERPNext or CRM makes a new name, so the old
     # snapshot is never used for it. The hash covers the rest of what the image is built from.

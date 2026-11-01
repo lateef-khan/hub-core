@@ -7,15 +7,18 @@
 #   3. every compose file, dev and prod with the company's override, passes `docker compose config`
 #      with sample secrets from `just secrets init`, also before the AI programs' keys are set, and
 #      every Docker name carries STACK_NAME;
-#   4. the ERPNext base hash changes with exactly its inputs;
-#   5. the drift check passes, and fails on an edited or added hub file;
-#   6. `just hub-core-bump` to a newer release rewrites hub/, moves the pin, and leaves every
+#   4. the image builds (hub/<app>/build.sh) run the right `docker build`, and the registry logins
+#      (hub/registry/with-registry.sh) log in to and out of the right hosts, with a fake docker;
+#   5. the ERPNext base hash changes with exactly its inputs;
+#   6. the drift check passes, and fails on an edited or added hub file;
+#   7. `just hub-core-bump` to a newer release rewrites hub/, moves the pin, and leaves every
 #      company-owned file as the company left it; the version check fails on a part at another version;
-#   7. a stack with only some of the apps gets only those.
+#   8. a stack with only some of the apps gets only those, and copier insists on image_registry.
 #
 # The template is this checkout's, uncommitted edits included, published as two releases (v0.0.1,
 # then v0.0.2 with a changed hub file and a changed starter file) in a git repo of its own. Needs
-# copier, just, docker (compose config only: no daemon work), shellcheck, jq and openssl.
+# copier, just, docker (compose config only: no daemon work; the build steps use a fake docker),
+# jq, openssl and shellcheck.
 #
 #   tests/ops-kit/self-test.sh
 set -euo pipefail
@@ -80,6 +83,8 @@ for dir in secrets postgres chatwoot erpnext open-webui cloudflared api; do
 done
 (cd hub/server && just --justfile server.just --evaluate >/dev/null) || fail "just --evaluate hub/server/server.just"
 [ "$(just --evaluate STACK_NAME)" = acme ] || fail "STACK_NAME is not the answer"
+[ "$(just --evaluate HUB_IMAGE_REGISTRY)" = ghcr.io/acme ] || fail "HUB_IMAGE_REGISTRY is not the answer"
+[ "$(just --evaluate HUB_IMAGE_KEEP)" = 3 ] || fail "HUB_IMAGE_KEEP is not the default 3"
 
 step "Every script passes bash -n and shellcheck"
 while IFS= read -r script; do
@@ -206,8 +211,13 @@ printf '\n_names:\n    {{prod}} config --format json | jq -r %s\n' \
     "'[.name, .services.web.image, .services.web.environment.ACME, .networks.edge.name, .networks.db.name] | join(\" \")'" >> chatwoot/justfile
 [ "$(just postgres _names)" = "acme-postgres-prod acme-postgres acme-postgres:local acme-postgres-prod_data acme-db" ] \
     || fail "the production Postgres names: $(just postgres _names)"
-[ "$(just chatwoot _names)" = "acme-chatwoot-prod acme-chatwoot:local 1 acme-edge acme-db" ] \
+[ "$(just chatwoot _names)" = "acme-chatwoot-prod ghcr.io/acme/acme-chatwoot:local 1 acme-edge acme-db" ] \
     || fail "the production Chatwoot names, with the override: $(just chatwoot _names)"
+# Every ERPNext service runs the one image, which compose never pulls.
+printf '\n_image:\n    {{prod}} config --format json | jq -r %s\n' \
+    "'[.services.configurator.image, .services.backend.image, .services.scheduler.image, .services.backend.pull_policy] | join(\" \")'" >> erpnext/justfile
+[ "$(just erpnext _image)" = "ghcr.io/acme/acme-erpnext:local ghcr.io/acme/acme-erpnext:local ghcr.io/acme/acme-erpnext:local never" ] \
+    || fail "the ERPNext image: $(just erpnext _image)"
 printf '\n_names:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
     "'[.name, .services.\"open-webui\".environment.STORAGE_PROVIDER, .services.\"open-webui\".image, .services.\"hub-agents\".image] | join(\" \")'" >> open-webui/justfile
 # Open WebUI v0.12.3 stores uploads in S3 in prod; the programs are one image at the Hub Core release.
@@ -264,10 +274,94 @@ if just open-webui _compose-check 2>/dev/null; then fail "compose started Open W
 hub/secrets/set.sh prod OPENWEBUI_WEBUI_SECRET_KEY sample
 rm -f -- */.secrets.env
 
+step "The image builds run the right docker build, and the registry logins the right logins"
+# A fake docker writes each call to a log, and the checks below read it. Its `image inspect` says the
+# image is missing, unless FAKE_DOCKER_HAVE_BASE is set.
+mkdir "$work/bin"
+cat > "$work/bin/docker" <<'FAKE'
+#!/usr/bin/env bash
+line="$*"
+if [ "$1" = login ]; then line="$line token=$(cat)"; fi
+echo "$line" >> "$FAKE_DOCKER_LOG"
+if [ "$1 $2" = "buildx version" ] && [ -n "${FAKE_DOCKER_NO_BUILDX:-}" ]; then exit 1; fi
+if [ "$1 $2" = "image inspect" ] && [ -z "${FAKE_DOCKER_HAVE_BASE:-}" ]; then exit 1; fi
+exit 0
+FAKE
+chmod +x "$work/bin/docker"
+log="$work/docker.log"
+fake() { PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" "$@"; }
+count() { grep -c -- "$1" "$log" || true; }
+logins() { grep -E '^(login|logout)' "$log" | tr '\n' '|'; }
+base="ghcr.io/acme/acme-erpnext-frappe:base-$(hub/erpnext/base-inputs-hash.sh erpnext/apps.json | cut -c1-12)"
+frappe_branch="$(grep -oP '^FRAPPE_BRANCH="\K[^"]+' hub/erpnext/build.sh)"
+
+: > "$log"
+HUB_CORE_LOCAL=1 fake just erpnext _build dev
+[ "$(count '^build ')" = 2 ] || fail "a missing base image must give two docker builds: $(cat "$log")"
+grep -qF -- "image inspect $base" "$log" || fail "the base image is not <registry>/<stack>-erpnext-frappe:base-<hash>: $(cat "$log")"
+base_build="$(grep -E '^build --no-cache ' "$log")"
+for part in "--build-arg FRAPPE_BRANCH=$frappe_branch" '--secret id=apps_json,src=apps.json' "--tag $base"; do
+    [[ "$base_build" == *"$part"* ]] || fail "the base build lacks $part: $base_build"
+done
+app_build="$(grep -E '^build --build-context frappe=' "$log")"
+for part in "frappe=docker-image://$base" '--build-arg HUB_CORE_VERSION=0.0.1' '--build-arg HUB_ERP_SOURCE=local' '--tag ghcr.io/acme/acme-erpnext:local image'; do
+    [[ "$app_build" == *"$part"* ]] || fail "the app build lacks $part: $app_build"
+done
+
+: > "$log"
+HUB_CORE_LOCAL=1 FAKE_DOCKER_HAVE_BASE=1 fake just erpnext _build dev
+[ "$(count '^build ')" = 1 ] || fail "an existing base image must give one docker build: $(cat "$log")"
+
+: > "$log"
+HUB_CORE_LOCAL=1 fake just chatwoot _build dev
+[ "$(count '^build ')" = 1 ] || fail "the Chatwoot build is one docker build: $(cat "$log")"
+for part in '--build-context brand=../brand' '--build-arg HUB_CORE_VERSION=0.0.1' '--build-arg HUB_DESK_SOURCE=local' '--tag ghcr.io/acme/acme-chatwoot:local .'; do
+    [[ "$(cat "$log")" == *"$part"* ]] || fail "the Chatwoot build lacks $part: $(cat "$log")"
+done
+[ -z "$(logins)" ] || fail "HUB_CORE_LOCAL=1 must log in nowhere: $(cat "$log")"
+
+# Without the buildx plugin, each build stops before any docker build.
+for app in chatwoot erpnext; do
+    : > "$log"
+    if HUB_CORE_LOCAL=1 FAKE_DOCKER_NO_BUILDX=1 fake just "$app" _build dev 2>/dev/null; then fail "the $app build must stop without buildx"; fi
+    [ "$(count '^build ')" = 0 ] || fail "the $app build ran docker build without buildx: $(cat "$log")"
+done
+
+# Without HUB_CORE_LOCAL the build logs in to Hub Core's host with its token, and out again.
+hub/secrets/set.sh dev HUB_CORE_PACKAGES_USER hub-user
+hub/secrets/set.sh dev HUB_CORE_PACKAGES_TOKEN hub-token
+: > "$log"
+fake just chatwoot _build dev
+[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|logout ghcr.io|" ] || fail "the build's logins: $(cat "$log")"
+[[ "$(cat "$log")" == *"--build-arg HUB_DESK_SOURCE=registry"* ]] || fail "the registry build: $(cat "$log")"
+
+# The company's host gets the company's keys, and each host is logged out once.
+hub/secrets/set.sh dev IMAGES_REGISTRY_USER ci-user
+hub/secrets/set.sh dev IMAGES_REGISTRY_TOKEN ci-token
+: > "$log"
+HUB_IMAGE_REGISTRY=registry.example.test:5000/acme fake hub/registry/with-registry.sh dev true
+[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|login registry.example.test:5000 --username ci-user --password-stdin token=ci-token|logout ghcr.io|logout registry.example.test:5000|" ] \
+    || fail "the logins with a company registry on another host: $(cat "$log")"
+: > "$log"
+HUB_IMAGE_REGISTRY=ghcr.io/acme fake hub/registry/with-registry.sh dev true
+[ "$(logins)" = "login ghcr.io --username hub-user --password-stdin token=hub-token|login ghcr.io --username ci-user --password-stdin token=ci-token|logout ghcr.io|" ] \
+    || fail "the logins with a company registry on Hub Core's host: $(cat "$log")"
+: > "$log"
+HUB_CORE_LOCAL=1 HUB_IMAGE_REGISTRY=registry.example.test:5000/acme fake hub/registry/with-registry.sh dev true
+[ "$(logins)" = "login registry.example.test:5000 --username ci-user --password-stdin token=ci-token|logout registry.example.test:5000|" ] \
+    || fail "the logins with HUB_CORE_LOCAL=1 and a company registry: $(cat "$log")"
+hub/secrets/set.sh dev IMAGES_REGISTRY_TOKEN ""
+if HUB_IMAGE_REGISTRY=ghcr.io/acme fake hub/registry/with-registry.sh dev true 2>/dev/null; then fail "a company user without a token must stop the login"; fi
+hub/secrets/set.sh dev IMAGES_REGISTRY_USER ""
+hub/secrets/set.sh dev HUB_CORE_PACKAGES_USER ""
+hub/secrets/set.sh dev HUB_CORE_PACKAGES_TOKEN ""
+if fake hub/registry/with-registry.sh dev true 2>/dev/null; then fail "a build without Hub Core's token must stop unless HUB_CORE_LOCAL=1"; fi
+rm -f -- */.secrets.env
+
 step "The ERPNext base hash changes with apps.json, FRAPPE_BRANCH and the frappe_docker pin only"
 hash_dir="$work/hash"
-reset_hash() { rm -rf "$hash_dir"; mkdir "$hash_dir"; cp erpnext/apps.json hub/erpnext/compose.yaml "$hash_dir/"; }
-base_hash() { hub/erpnext/base-inputs-hash.sh "$hash_dir/apps.json" "$hash_dir/compose.yaml"; }
+reset_hash() { rm -rf "$hash_dir"; mkdir "$hash_dir"; cp erpnext/apps.json hub/erpnext/build.sh "$hash_dir/"; }
+base_hash() { hub/erpnext/base-inputs-hash.sh "$hash_dir/apps.json" "$hash_dir/build.sh"; }
 expect_hash() { # expect_hash <same|different> <what changed>
     local now; now="$(base_hash)"
     if [ "$1" = same ] && [ "$now" != "$base" ]; then fail "$2 changed the hash"; fi
@@ -282,12 +376,12 @@ sed -i 's/"v16\.[0-9.]*"/"v16.0.0"/' "$hash_dir/apps.json"
 expect_hash different "an ERPNext tag in apps.json"
 sed -i 's|crm"|crm2"|' "$hash_dir/apps.json"
 expect_hash different "an app url in apps.json"
-sed -i 's/^\(\s*FRAPPE_BRANCH:\s*\)\S*/\1v16.0.0/' "$hash_dir/compose.yaml"
+sed -i 's/^FRAPPE_BRANCH=.*/FRAPPE_BRANCH="v16.0.0"/' "$hash_dir/build.sh"
 expect_hash different "FRAPPE_BRANCH"
-sed -i 's|\(frappe_docker.git#\)[0-9a-f]*|\10000000000000000000000000000000000000000|' "$hash_dir/compose.yaml"
+sed -i 's|\(frappe_docker.git#\)[0-9a-f]*|\10000000000000000000000000000000000000000|' "$hash_dir/build.sh"
 expect_hash different "the frappe_docker pin"
-sed -i 's/^name: .*/name: other/; s/^# The image is built.*/# Another comment./' "$hash_dir/compose.yaml"
-expect_hash same "the project name and a comment in compose.yaml"
+sed -i 's/^# The one definition.*/# Another comment./; s/^base=.*/base=other/' "$hash_dir/build.sh"
+expect_hash same "a comment and the base image's name in build.sh"
 
 step "The checks pass on a fresh copy"
 hub/ci/check-version.sh
@@ -341,8 +435,18 @@ step "A stack with the tunnel only"
 small="$work/small"
 mkdir "$small"
 git -C "$small" init --quiet
-copier copy --quiet --defaults --vcs-ref v0.0.2 --data stack_name=small --data 'apps=["cloudflared"]' "$tpl" "$small"
+# image_registry has no default: copier refuses without it, and refuses a URL.
+if copier copy --quiet --defaults --vcs-ref v0.0.2 --data stack_name=small --data 'apps=["cloudflared"]' "$tpl" "$small" 2>/dev/null; then
+    fail "copier made a stack without an image_registry"
+fi
+if copier copy --quiet --defaults --vcs-ref v0.0.2 --data stack_name=small --data 'apps=["cloudflared"]' --data image_registry=https://ghcr.io/acme "$tpl" "$small" 2>/dev/null; then
+    fail "copier took an image_registry with https://"
+fi
+copier copy --quiet --defaults --vcs-ref v0.0.2 --data stack_name=small --data 'apps=["cloudflared"]' \
+    --data image_registry=registry.example.test:5000/small --data image_keep=5 "$tpl" "$small"
 cd "$small"
+[ "$(just --evaluate HUB_IMAGE_REGISTRY)" = registry.example.test:5000/small ] || fail "the small stack's HUB_IMAGE_REGISTRY"
+[ "$(just --evaluate HUB_IMAGE_KEEP)" = 5 ] || fail "the small stack's HUB_IMAGE_KEEP"
 for path in hub/postgres postgres hub/chatwoot chatwoot hub/erpnext erpnext; do
     [ ! -e "$path" ] || fail "the small stack got $path, of an app it did not pick"
 done

@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
-# Runs one command logged in to ghcr.io, then logs out again, so the token is not left in
-# ~/.docker/config.json. The image builds and pulls use it: the Chatwoot and ERPNext images copy Hub Core's
-# files from the files-only images ghcr.io/lateef-khan/hub-desk and hub-erp at HUB_CORE_VERSION,
-# `just open-webui prod-up` and `prod-update` pull the private hub-agents image, and a company app
-# can pull its own image the same way. The login is the shared read:packages
-# token, HUB_CORE_PACKAGES_USER and HUB_CORE_PACKAGES_TOKEN in secrets/<env>.env.
+# Runs one command logged in to each registry host it needs, then logs out again, so no token is
+# left in ~/.docker/config.json. There are two hosts:
 #
-# With HUB_CORE_LOCAL=1 the builds read the Hub Core checkout instead, so nothing logs in.
+#   - Hub Core's, ghcr.io, with HUB_CORE_PACKAGES_USER and HUB_CORE_PACKAGES_TOKEN. The Chatwoot and
+#     ERPNext image builds copy Hub Core's files from the files-only images
+#     ghcr.io/lateef-khan/hub-desk and hub-erp at HUB_CORE_VERSION, and `just open-webui prod-up`
+#     and `prod-update` pull the private hub-agents image. The login is the shared read:packages
+#     token.
+#   - The company's, the part of image_registry (HUB_IMAGE_REGISTRY) before the first /, with
+#     IMAGES_REGISTRY_USER and IMAGES_REGISTRY_TOKEN. It is where the company's images are pushed
+#     and pulled. Without both keys there is no login to that host.
+#
+# Docker keeps one login per host. When both hosts are the same, the company's keys replace Hub
+# Core's, so that token must read both. Keys are in secrets/<env>.env. A registry that needs a
+# credential helper (AWS ECR, whose password lasts 12 hours) is not supported.
+#
+# With HUB_CORE_LOCAL=1 the builds read the Hub Core checkout instead, so Hub Core's host gets no login.
 #
 #   hub/registry/with-registry.sh <dev|prod> <command> [argument ...]
 set -euo pipefail
@@ -14,17 +23,50 @@ set -euo pipefail
 env="${1:?usage: with-registry.sh <dev|prod> <command> [argument ...]}"
 shift
 
-if [ -n "${HUB_CORE_LOCAL:-}" ]; then
-    exec "$@"
+hub_core_host=ghcr.io
+file="$(dirname "$0")/../../secrets/$env.env"
+hosts=()
+
+value() {
+    [ -f "$file" ] || return 0
+    grep -m1 "^$1=" "$file" | cut -d= -f2- || true
+}
+
+login() { # login <host> <user> <token>
+    printf '%s' "$3" | docker login "$1" --username "$2" --password-stdin >/dev/null
+
+    case " ${hosts[*]-} " in
+        *" $1 "*) ;;
+        *) hosts+=("$1") ;;
+    esac
+}
+
+logout() {
+    for host in ${hosts[@]+"${hosts[@]}"}; do
+        docker logout "$host" >/dev/null
+    done
+}
+trap logout EXIT
+
+if [ -z "${HUB_CORE_LOCAL:-}" ]; then
+    user="$(value HUB_CORE_PACKAGES_USER)"
+    token="$(value HUB_CORE_PACKAGES_TOKEN)"
+    if [ -z "$user" ] || [ -z "$token" ]; then
+        echo "Set HUB_CORE_PACKAGES_USER and HUB_CORE_PACKAGES_TOKEN in secrets/$env.env, or set HUB_CORE_LOCAL=1 to build from the Hub Core checkout." >&2
+        exit 1
+    fi
+    login "$hub_core_host" "$user" "$token"
 fi
 
-file="$(dirname "$0")/../../secrets/$env.env"
-user="$(grep -m1 '^HUB_CORE_PACKAGES_USER=' "$file" | cut -d= -f2- || true)"
-token="$(grep -m1 '^HUB_CORE_PACKAGES_TOKEN=' "$file" | cut -d= -f2- || true)"
-if [ -z "$user" ] || [ -z "$token" ]; then
-    echo "Set HUB_CORE_PACKAGES_USER and HUB_CORE_PACKAGES_TOKEN in secrets/$env.env, or set HUB_CORE_LOCAL=1 to build from the Hub Core checkout." >&2
-    exit 1
+user="$(value IMAGES_REGISTRY_USER)"
+token="$(value IMAGES_REGISTRY_TOKEN)"
+if [ -n "$user" ] || [ -n "$token" ]; then
+    if [ -z "$user" ] || [ -z "$token" ]; then
+        echo "Set both IMAGES_REGISTRY_USER and IMAGES_REGISTRY_TOKEN in secrets/$env.env, or neither." >&2
+        exit 1
+    fi
+    : "${HUB_IMAGE_REGISTRY:?run it through the recipes}"
+    login "${HUB_IMAGE_REGISTRY%%/*}" "$user" "$token"
 fi
-printf '%s' "$token" | docker login ghcr.io --username "$user" --password-stdin >/dev/null
-trap 'docker logout ghcr.io >/dev/null' EXIT
+
 "$@"

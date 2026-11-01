@@ -1,6 +1,7 @@
 # A sample company for the ops kit's self-test (self-test.sh). `api` is the company's own app.
 stack_name: acme
 apps: [postgres, chatwoot, erpnext, open-webui, cloudflared]
+image_registry: ghcr.io/acme
 stack_apps: postgres chatwoot erpnext open-webui api cloudflared
 server_host: acme-srv
 server_dir: acme

@@ -71,8 +71,9 @@ release pushes, with the same `read:packages` token. See
 The server tooling every company runs next to its Hub is a copier template in this repo (`copier.yml`,
 `template/`, ADR 0012): the justfile recipes of each app, the compose files for PostgreSQL, Chatwoot,
 ERPNext and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
-branding, ERPNext's site setup, the ssh deploy to the company server, the ghcr.io login for the image
-builds, and two CI checks. Postgres, Chatwoot and ERPNext stay stock images plus these files.
+branding, ERPNext's site setup, the ssh deploy to the company server, the registry logins, the one
+build script of each of the Chatwoot and ERPNext images (`hub/<app>/build.sh`), and two CI checks.
+Postgres, Chatwoot and ERPNext stay stock images plus these files.
 
 A company starts it once, from the root of its own repo, at a release tag:
 
@@ -83,9 +84,11 @@ copier copy --vcs-ref v0.10.0 gh:lateef-khan/hub-core .
 
 Copier asks for `stack_name` (the prefix of every Docker name: `<stack>-edge`, `<stack>-postgres`,
 `<stack>-chatwoot-prod`), the Hub Core apps the stack runs, `stack_apps` (every app on the server in start
-order, the company's own included), `server_host` and `server_dir` (the ssh alias and the folder there),
-and `server_extra_paths`. The answers go in `.copier-answers.yml`. Copier reads this private repo, so it
-needs a GitHub login or token with read access to its contents.
+order, the company's own included), `image_registry` (where the company's images live, such as
+`ghcr.io/<owner>`; no default), `image_keep` (how many releases of each image the server keeps),
+`server_host` and `server_dir` (the ssh alias and the folder there), and `server_extra_paths`. The
+answers go in `.copier-answers.yml`. Copier reads this private repo, so it needs a GitHub login or
+token with read access to its contents.
 
 What it writes:
 

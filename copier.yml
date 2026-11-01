@@ -68,6 +68,23 @@ stack_apps:
     justfile. `just stack-down` stops them in the reverse order.
   default: "{{ apps | join(' ') }}"
 
+image_registry:
+  type: str
+  help: >-
+    Where the company's images live: the prefix every image name takes, such as ghcr.io/<owner>.
+    CI builds and pushes the images there, the server pulls them, and the laptop builds them there
+    for local dev. Any registry that takes `docker login <host>` works. Keep the packages private.
+  validator: >-
+    {% if not image_registry or image_registry != image_registry.strip() or image_registry != image_registry.lower()
+    or '://' in image_registry or image_registry.endswith('/') or ' ' in image_registry %}Use a host with an optional path, in lowercase: no https://, no trailing /, such as ghcr.io/acme.{% endif %}
+
+image_keep:
+  type: int
+  help: >-
+    How many releases of each image the server keeps, the running one and the older ones.
+  default: 3
+  validator: "{% if image_keep < 1 %}Keep at least 1 release.{% endif %}"
+
 server_host:
   type: str
   help: The ssh alias of the server, from ~/.ssh/config.
