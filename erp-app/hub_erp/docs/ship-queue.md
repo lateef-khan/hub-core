@@ -60,8 +60,8 @@ only those notes have the check; a Delivery Note made any other way is left as E
 - A part that is not on the note is refused ("X is not on this Delivery Note."), and so is one more of a part that is
   fully scanned ("All X are scanned already."), and a pack or a count that is more than what is left on the line. A
   scan never adds a line.
-- It checks the part and the quantity only. There is no bin check: a bin label is refused, and each line keeps the bin
-  its stock is reserved in.
+- It checks the part and the quantity only. There is no bin check: a bin label is refused ("Scan a part, not a bin."),
+  and each line keeps the bin its stock is reserved in.
 - ERPNext's own Scan Barcode box is hidden on a marked draft, because it adds a line for any part.
 - **Submit is refused** until every stock line has its whole quantity scanned. The message lists each line that is
   short. A line of a part that is not stock (a service) needs no scan.
