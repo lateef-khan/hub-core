@@ -84,9 +84,11 @@ copier copy --vcs-ref v0.10.0 gh:lateef-khan/hub-core .
 
 Copier asks for `stack_name` (the prefix of every Docker name: `<stack>-edge`, `<stack>-postgres`,
 `<stack>-chatwoot-prod`), the Hub Core apps the stack runs, `stack_apps` (every app on the server in start
-order, the company's own included), `server_host` and `server_dir` (the ssh alias and the folder there),
-and `server_extra_paths`. The answers go in `.copier-answers.yml`. Copier reads this private repo, so it
-needs a GitHub login or token with read access to its contents.
+order, the company's own included), `image_registry` (where the company's images live, such as
+`ghcr.io/<owner>`; no default), `image_keep` (how many releases of each image the server keeps),
+`server_host` and `server_dir` (the ssh alias and the folder there), and `server_extra_paths`. The
+answers go in `.copier-answers.yml`. Copier reads this private repo, so it needs a GitHub login or
+token with read access to its contents.
 
 What it writes:
 
