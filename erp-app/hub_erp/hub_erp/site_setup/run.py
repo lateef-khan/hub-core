@@ -35,8 +35,8 @@ from hub_erp.purchasing.apply import apply_purchasing
 from hub_erp.s3.bucket import S3_APP, apply_s3_settings, s3_app_installed
 from hub_erp.s3.object_acl import install as strip_object_acl
 from hub_erp.s3.s3_settings import load_s3_settings
-from hub_erp.shared.company_hooks import hook_functions
 from hub_erp.service.apply import seed_service
+from hub_erp.shared.company_hooks import hook_functions
 from hub_erp.shared.entry_point import entry_point
 from hub_erp.shop.apply import apply_shop
 from hub_erp.site_setup.company_settings import load_company_settings
