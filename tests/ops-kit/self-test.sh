@@ -399,7 +399,7 @@ for recipe in "erpnext prod-update" "erpnext prod-up" "chatwoot prod-update" "ch
     # shellcheck disable=SC2086 # the recipe is the app and the recipe name: two words
     if out="$(fake just $recipe 2>&1)"; then fail "just $recipe ran without a RELEASE file"; fi
     [[ "$out" == *"No image for this ref. Cut a release tag."* ]] || fail "just $recipe did not say why: $out"
-    [ "$(count '^pull ')" = 0 ] && [ "$(count '^build ')" = 0 ] && [ "$(count ' up ')" = 0 ] || fail "just $recipe touched docker without a RELEASE file: $(cat "$log")"
+    { [ "$(count '^pull ')" = 0 ] && [ "$(count '^build ')" = 0 ] && [ "$(count ' up ')" = 0 ]; } || fail "just $recipe touched docker without a RELEASE file: $(cat "$log")"
 done
 
 echo 2026.11.1 > RELEASE
@@ -416,7 +416,7 @@ pull="$(line_of '^pull ghcr.io/acme/acme-erpnext:2026.11.1$')"
 backup="$(line_of 'bench --site erp backup --with-files')"
 migrate="$(line_of 'up --detach configurator migrate')"
 prune="$(line_of '^image ls ghcr.io/acme/acme-erpnext ')"
-[ -n "$pull" ] && [ -n "$backup" ] && [ -n "$migrate" ] && [ -n "$prune" ] && [ "$pull" -lt "$backup" ] && [ "$backup" -lt "$migrate" ] && [ "$migrate" -lt "$prune" ] \
+{ [ -n "$pull" ] && [ -n "$backup" ] && [ -n "$migrate" ] && [ -n "$prune" ] && [ "$pull" -lt "$backup" ] && [ "$backup" -lt "$migrate" ] && [ "$migrate" -lt "$prune" ]; } \
     || fail "prod-update must pull, back up, migrate, then prune (lines $pull $backup $migrate $prune): $(cat "$log")"
 # image_keep is 3: the newest three releases stay. 2026.9.9 is the one older release left, and 2026.9.10 sorts above it.
 { [ "$(count '^rmi ')" = 1 ] && grep -qxF 'rmi ghcr.io/acme/acme-erpnext:2026.9.9' "$log"; } || fail "the server must remove only 2026.9.9: $(cat "$log")"
@@ -432,7 +432,7 @@ fake just chatwoot prod-update >/dev/null
 pull="$(line_of '^pull ghcr.io/acme/acme-chatwoot:2026.11.1$')"
 migrate="$(line_of 'up --detach migrate web worker')"
 prune="$(line_of '^image ls ghcr.io/acme/acme-chatwoot ')"
-[ -n "$pull" ] && [ -n "$migrate" ] && [ -n "$prune" ] && [ "$pull" -lt "$migrate" ] && [ "$migrate" -lt "$prune" ] \
+{ [ -n "$pull" ] && [ -n "$migrate" ] && [ -n "$prune" ] && [ "$pull" -lt "$migrate" ] && [ "$migrate" -lt "$prune" ]; } \
     || fail "the Chatwoot prod-update must pull, migrate, then prune (lines $pull $migrate $prune): $(cat "$log")"
 [ "$(count '^build ')" = 0 ] || fail "the Chatwoot prod-update built an image: $(cat "$log")"
 rm -f RELEASE -- */.secrets.env
@@ -511,7 +511,7 @@ done
 grep -qE "^build --no-cache --provenance=false --sbom=false .*--tag $base " "$log" || fail "the missing base is not built as one manifest: $(cat "$log")"
 base_push="$(line_of "^push $base\$")"
 erpnext_push="$(line_of '^push ghcr.io/acme/acme-erpnext:2026.11.1$')"
-[ -n "$base_push" ] && [ -n "$erpnext_push" ] && [ "$base_push" -lt "$erpnext_push" ] || fail "the new base is pushed before the image on it: $(cat "$log")"
+{ [ -n "$base_push" ] && [ -n "$erpnext_push" ] && [ "$base_push" -lt "$erpnext_push" ]; } || fail "the new base is pushed before the image on it: $(cat "$log")"
 grep -qxF 'push ghcr.io/acme/acme-chatwoot:2026.11.1' "$log" || fail "the Chatwoot image is not pushed: $(cat "$log")"
 [ "$(count '^push ')" = 3 ] || fail "images-release pushes exactly Chatwoot, the base and ERPNext: $(cat "$log")"
 grep -q "^rmi --force .*ghcr.io/acme/acme-chatwoot:2026.11.1" "$log" || fail "the built Chatwoot image is not removed from the machine: $(cat "$log")"
@@ -529,14 +529,14 @@ grep -qF -- 'Authorization: Bearer ci-token' "$curl_log" || fail "the registry A
 # The same tag again: both images are in the registry, so nothing is built or pushed.
 : > "$log"; : > "$curl_log"
 env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKER_IN_REGISTRY="ghcr.io/acme/acme-chatwoot:2026.11.1 ghcr.io/acme/acme-erpnext:2026.11.1" just images-release 2026.11.1 >/dev/null
-[ "$(count '^build ')" = 0 ] && [ "$(count '^push ')" = 0 ] || fail "a re-run of a release must change nothing in the registry: $(cat "$log")"
+{ [ "$(count '^build ')" = 0 ] && [ "$(count '^push ')" = 0 ]; } || fail "a re-run of a release must change nothing in the registry: $(cat "$log")"
 
 # A later release whose base is already in the registry: the base is pulled, not built or pushed. A user's packages use the users path.
 : > "$log"; : > "$curl_log"
 env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_API_USER=1 FAKE_DOCKER_HAVE_BASE=1 FAKE_DOCKER_IN_REGISTRY="$base" just images-release 2026.12.1 >/dev/null
 grep -qxF "pull $base" "$log" || fail "the base in the registry is not pulled: $(cat "$log")"
 { [ "$(count '^build --no-cache ')" = 0 ] && ! grep -qxF "push $base" "$log"; } || fail "a base in the registry must not be built or pushed again: $(cat "$log")"
-[ "$(count '^build ')" = 2 ] && [ "$(count '^push ')" = 2 ] || fail "a release builds and pushes Chatwoot and ERPNext: $(cat "$log")"
+{ [ "$(count '^build ')" = 2 ] && [ "$(count '^push ')" = 2 ]; } || fail "a release builds and pushes Chatwoot and ERPNext: $(cat "$log")"
 grep -qF -- 'https://api.github.com/users/acme/packages/container/acme-chatwoot/versions' "$curl_log" || fail "a user's packages are not cleaned through /users: $(cat "$curl_log")"
 
 # Not a release: nothing runs.
