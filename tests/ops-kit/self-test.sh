@@ -396,6 +396,7 @@ hub/secrets/set.sh prod IMAGES_REGISTRY_TOKEN server-token
 # A ref that is not a release tag has no RELEASE file: nothing is pulled, built or started.
 for recipe in "erpnext prod-update" "erpnext prod-up" "chatwoot prod-update" "chatwoot prod-up"; do
     : > "$log"
+    # shellcheck disable=SC2086 # the recipe is the app and the recipe name: two words
     if out="$(fake just $recipe 2>&1)"; then fail "just $recipe ran without a RELEASE file"; fi
     [[ "$out" == *"No image for this ref. Cut a release tag."* ]] || fail "just $recipe did not say why: $out"
     [ "$(count '^pull ')" = 0 ] && [ "$(count '^build ')" = 0 ] && [ "$(count ' up ')" = 0 ] || fail "just $recipe touched docker without a RELEASE file: $(cat "$log")"
@@ -418,12 +419,12 @@ prune="$(line_of '^image ls ghcr.io/acme/acme-erpnext ')"
 [ -n "$pull" ] && [ -n "$backup" ] && [ -n "$migrate" ] && [ -n "$prune" ] && [ "$pull" -lt "$backup" ] && [ "$backup" -lt "$migrate" ] && [ "$migrate" -lt "$prune" ] \
     || fail "prod-update must pull, back up, migrate, then prune (lines $pull $backup $migrate $prune): $(cat "$log")"
 # image_keep is 3: the newest three releases stay. 2026.9.9 is the one older release left, and 2026.9.10 sorts above it.
-[ "$(count '^rmi ')" = 1 ] && grep -qxF 'rmi ghcr.io/acme/acme-erpnext:2026.9.9' "$log" || fail "the server must remove only 2026.9.9: $(cat "$log")"
+{ [ "$(count '^rmi ')" = 1 ] && grep -qxF 'rmi ghcr.io/acme/acme-erpnext:2026.9.9' "$log"; } || fail "the server must remove only 2026.9.9: $(cat "$log")"
 
 # A container's image stays even when it is older than image_keep.
 : > "$log"
 FAKE_DOCKER_TAGS="2026.7.1 2026.8.1 2026.9.1 2026.10.1 2026.11.1" FAKE_DOCKER_IN_USE="ghcr.io/acme/acme-erpnext:2026.8.1" fake hub/registry/prune-images.sh ghcr.io/acme/acme-erpnext 3 >/dev/null
-[ "$(count '^rmi ')" = 1 ] && grep -qxF 'rmi ghcr.io/acme/acme-erpnext:2026.7.1' "$log" || fail "prune must keep an image a container uses: $(cat "$log")"
+{ [ "$(count '^rmi ')" = 1 ] && grep -qxF 'rmi ghcr.io/acme/acme-erpnext:2026.7.1' "$log"; } || fail "prune must keep an image a container uses: $(cat "$log")"
 
 # Chatwoot: pull, migrate and restart, then prune.
 : > "$log"
@@ -449,7 +450,7 @@ FAKE
 chmod +x "$work/bin/ssh"
 # A clone of the company's last commit, because the working tree here has the test's own edits.
 git clone --quiet "$acme" "$work/acme-sync"
-sync_to_server() { (cd "$work/acme-sync" && PATH="$work/bin:$PATH" FAKE_SERVER_HOME="$work/server-home" just server sync "$@" >/dev/null); }
+sync_to_server() { (cd "$work/acme-sync" && PATH="$work/bin:$PATH" FAKE_SERVER_HOME="$work/server-home" just server sync >/dev/null); }
 git -C "$work/acme-sync" tag v2026.11.1
 sync_to_server
 [ "$(cat "$work/server-home/acme/RELEASE")" = 2026.11.1 ] || fail "sync of a release tag must write RELEASE 2026.11.1"
@@ -534,7 +535,7 @@ env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_DOCKE
 : > "$log"; : > "$curl_log"
 env "${release_env[@]}" PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$log" FAKE_API_USER=1 FAKE_DOCKER_HAVE_BASE=1 FAKE_DOCKER_IN_REGISTRY="$base" just images-release 2026.12.1 >/dev/null
 grep -qxF "pull $base" "$log" || fail "the base in the registry is not pulled: $(cat "$log")"
-[ "$(count '^build --no-cache ')" = 0 ] && ! grep -qxF "push $base" "$log" || fail "a base in the registry must not be built or pushed again: $(cat "$log")"
+{ [ "$(count '^build --no-cache ')" = 0 ] && ! grep -qxF "push $base" "$log"; } || fail "a base in the registry must not be built or pushed again: $(cat "$log")"
 [ "$(count '^build ')" = 2 ] && [ "$(count '^push ')" = 2 ] || fail "a release builds and pushes Chatwoot and ERPNext: $(cat "$log")"
 grep -qF -- 'https://api.github.com/users/acme/packages/container/acme-chatwoot/versions' "$curl_log" || fail "a user's packages are not cleaned through /users: $(cat "$curl_log")"
 

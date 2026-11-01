@@ -12,7 +12,7 @@ touches them again.
 
 | Hub Core (`hub/`, rewritten on upgrade) | The company (written once, then edited freely) |
 | --- | --- |
-| `just/app.just`, `just/service.just`: the shared recipes of every app | `<app>/justfile`: imports Hub Core's recipes, adds its own, overrides any |
+| `just/app.just`, `just/service.just`, `just/app-image.just`: the shared recipes of every app | `<app>/justfile`: imports Hub Core's recipes, adds its own, overrides any |
 | `<app>/<app>.just`, `<app>/compose*.yaml`: Postgres, Chatwoot, ERPNext, Open WebUI, the tunnel | `<app>/compose.override.yaml`: any compose change, merged last |
 | `just/stack.just`: `stack-up`, `stack-down`, `stack-status`, `hub-core-bump`, `hub-check` | `justfile`: the root, with a `mod` per app |
 | `just/images.just`: `images-release`, CI's build and publish of a release | `.copier-answers.yml`: `_commit`, the one Hub Core pin |
@@ -91,7 +91,7 @@ just hub-core-bump 0.11.0
 It runs `copier update` to the tag `v0.11.0`, which rewrites `hub/` and leaves the company's files
 alone, and writes the new `_commit` into `.copier-answers.yml`. The Chatwoot
 and ERPNext image builds read that pin, so the whole stack moves together.
-Review the change, commit it, and deploy. Copier needs read access to the Hub Core repo.
+Review the change, commit it, cut a release tag, and deploy it ([Cut a release](#cut-a-release)). Copier needs read access to the Hub Core repo.
 
 Two checks keep it that way, in CI (`just hub-check` runs both):
 
