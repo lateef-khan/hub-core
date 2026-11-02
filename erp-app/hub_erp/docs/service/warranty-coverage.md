@@ -126,7 +126,7 @@ company's data.
 **The Serial No copy** (`coverage.restamp`). After every coverage change, after every Stock Ledger Entry of the serial (a
 `doc_events` hook on Stock Ledger Entry, which runs after ERPNext's own update of the Serial No), and in a daily job
 (`coverage.restamp_all`, which also ends the coverage whose last day has passed), the Serial No gets
-`warranty_expiry_date` (the latest end date of the default Parts and Labor of its submitted coverage; a default component covered for life counts as its coverage's start date plus 100 years, so the unit stays Under Warranty, while the coverage rows keep the real lifetime; empty when none is left), `maintenance_status` (by
+`warranty_expiry_date` (the latest end date of any component of its submitted coverage; a coverage with any component covered for life counts as its start date plus 365000 days, so the unit stays Under Warranty, while the coverage rows keep the real lifetime; empty when none is left), `maintenance_status` (by
 ERPNext's own rule, so it is never blank or stale) and `customer` (the customer of the coverage that started last). A unit that has
 never had a coverage is left as ERPNext has it, so units delivered before this app was installed keep their dates. `modified`
 of the Serial No does not change. So a unit that is received into stock and sent back (ERPNext erases its dates on any move that is not a

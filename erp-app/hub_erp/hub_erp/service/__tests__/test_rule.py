@@ -1,6 +1,6 @@
 # License: MIT
 
-from datetime import date
+from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -96,43 +96,38 @@ def test_a_unit_with_no_coverage_is_not_covered():
 
 def test_the_serial_no_copy_is_the_latest_end_date_and_the_newest_customer():
 	resold = row("WC-4", date(2026, 9, 1), date(2027, 9, 1), date(2027, 9, 1), "Beta")
-	stamp = rule.stamp([STANDARD, resold], DEFAULTS)
+	stamp = rule.stamp([STANDARD, resold])
 	assert stamp.warranty_expiry_date == date(2027, 9, 1)
 	assert stamp.customer == "Beta"
 
 
 def test_a_coverage_with_no_customer_leaves_the_customer_alone():
-	stamp = rule.stamp([row("WC-5", date(2026, 1, 1), date(2027, 1, 1))], DEFAULTS)
+	stamp = rule.stamp([row("WC-5", date(2026, 1, 1), date(2027, 1, 1))])
 	assert stamp.customer is None
 
 
-def test_parts_for_life_with_labor_for_a_year_is_copied_as_start_plus_100_years():
+def test_a_lifetime_default_component_is_copied_as_start_plus_365000_days():
 	lifetime_parts = row("WC-7", date(2026, 1, 1), labor_end=date(2027, 1, 1), parts_lifetime=True)
-	assert rule.stamp([lifetime_parts], DEFAULTS).warranty_expiry_date == date(2126, 1, 1)
-
-
-def test_labor_for_life_with_parts_dated_is_copied_as_start_plus_100_years():
+	assert rule.stamp([lifetime_parts]).warranty_expiry_date == date(2026, 1, 1) + timedelta(days=365000)
 	lifetime_labor = row("WC-8", date(2026, 3, 15), parts_end=date(2027, 3, 15), labor_lifetime=True)
-	assert rule.stamp([lifetime_labor], DEFAULTS).warranty_expiry_date == date(2126, 3, 15)
+	assert rule.stamp([lifetime_labor]).warranty_expiry_date == date(2026, 3, 15) + timedelta(days=365000)
 
 
-def test_a_lifetime_on_29_february_is_copied_as_28_february_when_the_year_has_none():
-	lifetime = row("WC-9", date(2000, 2, 29), parts_lifetime=True)
-	assert rule.stamp([lifetime], DEFAULTS).warranty_expiry_date == date(2100, 2, 28)
+@pytest.mark.parametrize("component", ["Frame", "Motor"])
+def test_a_lifetime_component_that_is_not_a_default_gives_the_far_date_too(component):
+	other = row("WC-9", date(2026, 1, 1), parts_end=date(2027, 1, 1))
+	other.components.append(ComponentEnd(component=component, end_date=None, lifetime=True))
+	assert rule.stamp([other]).warranty_expiry_date == date(2026, 1, 1) + timedelta(days=365000)
+
+
+def test_the_copy_is_the_latest_end_of_any_component_when_none_is_for_life():
+	other = row("WC-10", date(2026, 1, 1), parts_end=date(2027, 1, 1))
+	other.components.append(ComponentEnd(component="Motor", end_date=date(2031, 1, 1)))
+	assert rule.stamp([other]).warranty_expiry_date == date(2031, 1, 1)
 
 
 def test_the_copy_of_no_coverage_has_no_date():
-	assert rule.stamp([], DEFAULTS).warranty_expiry_date is None
-
-
-def test_the_copy_of_a_coverage_with_no_default_rows_has_no_date():
-	other = SimpleNamespace(
-		name="WC-10",
-		start_date=date(2026, 1, 1),
-		customer=None,
-		components=[ComponentEnd(component="Frame", end_date=None, lifetime=True)],
-	)
-	assert rule.stamp([other], DEFAULTS).warranty_expiry_date is None
+	assert rule.stamp([]).warranty_expiry_date is None
 
 
 def test_coverage_is_active_until_the_later_end_date_has_passed():

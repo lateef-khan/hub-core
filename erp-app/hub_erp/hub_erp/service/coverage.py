@@ -304,7 +304,7 @@ def restamp(serial_no: str) -> bool:
 		return False
 	serial = frappe.db.get_value(SERIAL_NO, serial_no, SERIAL_FIELDS, as_dict=True)
 	submitted = [row for row in rows if row.docstatus == 1]
-	return serial is not None and _write_stamp(serial, submitted, terms.default_components())
+	return serial is not None and _write_stamp(serial, submitted)
 
 
 def restamp_all() -> int:
@@ -321,7 +321,6 @@ def restamp_all() -> int:
 	):
 		by_serial.setdefault(row.serial_no, []).append(row)
 	with_components([row for rows in by_serial.values() for row in rows])
-	defaults = terms.default_components()
 	names = list(by_serial)
 	changed = 0
 	for start in range(0, len(names), CHUNK):
@@ -330,7 +329,7 @@ def restamp_all() -> int:
 		)
 		for serial in serials:
 			submitted = [row for row in by_serial[serial.name] if row.docstatus == 1]
-			changed += _write_stamp(serial, submitted, defaults)
+			changed += _write_stamp(serial, submitted)
 	return changed
 
 
@@ -380,10 +379,10 @@ def _expire_finished(today: date) -> None:
 			frappe.db.set_value(WARRANTY_COVERAGE, row.name, "status", rule.EXPIRED, update_modified=False)
 
 
-def _write_stamp(serial, submitted: list, defaults) -> bool:
+def _write_stamp(serial, submitted: list) -> bool:
 	"""Writes what differs. The Serial No's `modified` stays as it was: this is a copy, not an edit.
 	The customer is the newest coverage's; a unit in stock with no coverage has none."""
-	stamp = rule.stamp(submitted, defaults)
+	stamp = rule.stamp(submitted)
 	values = {
 		"warranty_expiry_date": stamp.warranty_expiry_date,
 		"maintenance_status": _maintenance_status(stamp.warranty_expiry_date, serial.amc_expiry_date),
