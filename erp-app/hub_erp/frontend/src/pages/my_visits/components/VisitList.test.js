@@ -10,7 +10,7 @@ const card = (values) => ({
 });
 
 const groups = [
-	{ key: "today", label: "Today", visits: [card({ name: "TASK-1" }), card({ name: "TASK-2", customer_name: "Marcus Lee", status: "Working", parts_covered: null, labor_covered: null })] },
+	{ key: "today", label: "Today", visits: [card({ name: "TASK-1" }), card({ name: "TASK-2", customer_name: "Marcus Lee", status: "Working", components: null })] },
 	{ key: "later", label: "Later", visits: [card({ name: "TASK-3", exp_start_date: "2026-10-24 08:00:00" })] },
 ];
 
@@ -23,8 +23,8 @@ describe("My visits", () => {
 		expect(today.text()).toContain("Jane Alvarez");
 		expect(today.text()).toContain("418 Barton Springs Rd, Austin, TX 78704");
 		expect(today.text()).toContain("SOLE F85 Treadmill · F85-JA-0001");
-		expect(today.text()).toContain("Parts covered");
-		expect(today.text()).toContain("Labor not covered");
+		expect(today.text()).toContain("Frame covered");
+		expect(today.text()).toContain("Motor not covered");
 		expect(wrapper.get('[data-group="later"]').text()).toContain("Later (1)");
 	});
 

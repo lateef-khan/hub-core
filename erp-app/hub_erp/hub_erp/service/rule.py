@@ -1,15 +1,15 @@
 # License: MIT
-"""The coverage rule: the end dates an Item gives, what a unit's coverage says on a day, and what its Serial
-No keeps as a copy.
+"""The coverage rule: the end dates an Item gives, what a unit's coverage says on a day, and what its Serial No
+keeps as a copy.
 
 Plain functions with no Frappe in them, so the coverage code (`coverage.py`) and the tests use the same rule.
 A coverage row is any object with `name`, `start_date`, `customer` and `components`: its Components rows, each with
 `component`, `end_date` and `lifetime`.
 
-A warranty has components (parts, labor, a frame, a motor...). An Item's terms (its Warranty Terms table, each row a
-component, a use or none, and days or lifetime) give each component its end. An Item with no terms gives the default
-Parts and Labor components its two old periods. What a coverage says of parts and of labor is what its rows of the
-default Parts and Labor components say.
+A warranty has components (a frame, a motor, a battery...), which are the company's data: this code names none of them.
+An Item's terms (its Warranty Terms table, each row a component, a use or none, and days or lifetime) give each component
+its end. An Item with no terms gives ERPNext's own `warranty_period` to the whole unit, a Components row with no
+component. Which component covers a spare part is `component_rule.py`.
 """
 
 from collections.abc import Iterable, Mapping
@@ -20,24 +20,15 @@ from hub_erp.service.types.component_answer import ComponentAnswer
 from hub_erp.service.types.component_end import ComponentEnd
 from hub_erp.service.types.coverage_answer import CoverageAnswer
 from hub_erp.service.types.coverage_view import CoverageView
-from hub_erp.service.types.default_components import DefaultComponents
-from hub_erp.service.types.periods import Periods
 from hub_erp.service.types.stamp import Stamp
 from hub_erp.service.types.term import Term
 
-# The Item fields `periods_of` reads.
-ITEM_FIELDS = [
-	"warranty_period",
-	"warranty_labor_period",
-	"is_warranty_plan",
-	"plan_parts_period",
-	"plan_labor_period",
-]
+# The Item fields `terms_of` reads.
+ITEM_FIELDS = ["warranty_period", "is_warranty_plan"]
 # The Item fields `is_registrable` reads, with `has_warranty_terms`: whether the Item has a term that gives something.
 REGISTRABLE_FIELDS = [*ITEM_FIELDS, "disabled", "has_variants", "has_serial_no"]
 # The Item Warranty Term fields `terms_of` reads.
 TERM_FIELDS = ["component", "use", "days", "lifetime"]
-NO_DEFAULTS = DefaultComponents(parts=None, labor=None)
 # How many days after its start a lifetime component ends in the Serial No copy (`stamp`).
 LIFETIME_DAYS = 365000
 ACTIVE = "Active"
@@ -49,29 +40,22 @@ PARTLY = "partly"
 NOT_COVERED = "none"
 
 
-def periods_of(item: Mapping[str, Any]) -> Periods:
-	"""The days of parts and labor coverage an Item gives.
-
-	A plan Item (`is_warranty_plan`) gives `plan_parts_period` and `plan_labor_period`. Any other Item gives
-	ERPNext's `warranty_period` and our `warranty_labor_period`. A blank labor period is the parts period;
-	a 0 is no labor coverage. Each period is a total from the start date.
-	"""
+def whole_unit_days(item: Mapping[str, Any]) -> int | None:
+	"""The days of coverage an Item with no Warranty Terms gives the whole unit: ERPNext's `warranty_period`, counted
+	from the start date. A plan Item (`is_warranty_plan`) has no period of its own: it gives coverage only through its
+	terms. None: no days."""
 	if item.get("is_warranty_plan"):
-		parts, labor = item.get("plan_parts_period"), item.get("plan_labor_period")
-	else:
-		parts, labor = item.get("warranty_period"), item.get("warranty_labor_period")
-	parts_days = _days(parts)
-	labor_days = parts_days if _is_blank(labor) else _days(labor)
-	return Periods(parts_days=parts_days or None, labor_days=labor_days or None)
+		return None
+	return _days(item.get("warranty_period")) or None
 
 
 def is_registrable(item: Mapping[str, Any]) -> bool:
 	"""Whether a customer can register a unit of this Item: it gives a warranty (it has warranty terms, read as
-	`has_warranty_terms`, or coverage periods) or tracks serials (Has Serial No), and it is enabled, not a template and
+	`has_warranty_terms`, or a Warranty Period) or tracks serials (Has Serial No), and it is enabled, not a template and
 	not a warranty plan."""
 	if item.get("disabled") or item.get("has_variants") or item.get("is_warranty_plan"):
 		return False
-	return bool(item.get("has_serial_no") or item.get("has_warranty_terms")) or periods_of(item).any
+	return bool(item.get("has_serial_no") or item.get("has_warranty_terms") or whole_unit_days(item))
 
 
 def uses_of(term_rows: Iterable[Mapping[str, Any]]) -> list[str]:
@@ -101,19 +85,17 @@ def terms_of(
 	item: Mapping[str, Any],
 	term_rows: Iterable[Mapping[str, Any]],
 	use: str | None,
-	defaults: DefaultComponents,
 ) -> list[Term]:
 	"""What an Item's warranty gives each component, for `use`.
 
 	An Item with term rows: the rows of `use` (with no use given, the first use the table names), and the rows with no
 	use for a component `use` has no row of its own. A row of `use` with no days and no lifetime takes that component out.
-	An Item with no term rows: its periods (`periods_of`), as the default Parts and Labor components.
+	An Item with no term rows: its `warranty_period` for the whole unit (`whole_unit_days`); a plan Item gives none.
 	"""
 	rows = list(term_rows)
 	if not rows:
-		periods = periods_of(item)
-		implied = ((defaults.parts, periods.parts_days), (defaults.labor, periods.labor_days))
-		return [Term(component=name, days=days) for name, days in implied if name and days]
+		days = whole_unit_days(item)
+		return [Term(component=None, days=days)] if days else []
 	use = use or next(iter(uses_of(rows)), None)
 	own = {row.get("component") for row in rows if use and row.get("use") == use}
 	terms, seen = [], set()
@@ -161,44 +143,39 @@ def status_of(today: date, components: Iterable) -> str:
 	return EXPIRED if end and end < today else ACTIVE
 
 
-def answer(rows: Iterable, on_date: date, defaults: DefaultComponents = NO_DEFAULTS) -> CoverageAnswer:
+def answer(rows: Iterable, on_date: date) -> CoverageAnswer:
 	"""What the submitted coverage of one unit says on `on_date`.
 
 	Only a coverage that has started counts. Each component is covered until its latest end date of them all, or for
-	life when one coverage covers it for life. `defaults` names the components the parts and labor answers are about.
-	"""
+	life when one coverage covers it for life."""
 	started = [row for row in rows if row.start_date <= on_date]
-	merged = _merge(started)
-	parts_until, parts_lifetime = merged.get(defaults.parts, (None, False))
-	labor_until, labor_lifetime = merged.get(defaults.labor, (None, False))
-	named = tuple(
-		ComponentAnswer(
-			component=name,
-			covered_until=None if lifetime else until,
-			covered=lifetime or (until is not None and on_date <= until),
-			lifetime=lifetime,
-		)
-		for name, (until, lifetime) in sorted(
-			merged.items(), key=lambda item: (item[0] != defaults.parts, item[0] != defaults.labor)
-		)
-	)
 	return CoverageAnswer(
-		parts_covered_until=parts_until,
-		labor_covered_until=labor_until,
-		parts_covered=parts_lifetime or (parts_until is not None and on_date <= parts_until),
-		labor_covered=labor_lifetime or (labor_until is not None and on_date <= labor_until),
 		coverages=tuple(row.name for row in started if _covers(row, on_date)),
-		parts_lifetime=parts_lifetime,
-		labor_lifetime=labor_lifetime,
-		components=tuple(row for row in named if row.component not in (defaults.parts, defaults.labor)),
-		named=named,
+		components=tuple(
+			ComponentAnswer(
+				component=name,
+				covered_until=None if lifetime else until,
+				covered=lifetime or (until is not None and on_date <= until),
+				lifetime=lifetime,
+			)
+			for name, (until, lifetime) in _merge(started).items()
+		),
+	)
+
+
+def covers(answer: CoverageAnswer, component: str | None) -> bool:
+	"""Whether the coverage covers `component` on the day it was asked for: it names that component and covers it, or it
+	covers the whole unit (a row with no component), which covers every component. None: no component, so only the
+	whole unit covers it."""
+	return any(
+		part.covered and (part.component is None or part.component == component) for part in answer.components
 	)
 
 
 def view_of(answer: CoverageAnswer) -> CoverageView:
 	"""What the coverage screens show of an answer: covered when every component it names is, partly when some are,
 	else not covered; and its components, the covered ones first."""
-	rows = answer.named
+	rows = answer.components
 	covered = sum(row.covered for row in rows)
 	if rows and covered == len(rows):
 		status = COVERED

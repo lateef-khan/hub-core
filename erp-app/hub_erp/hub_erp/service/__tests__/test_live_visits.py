@@ -32,15 +32,19 @@ from hub_erp.service.__tests__.test_live_claims import (
 	OTHER_UNIT,
 	PART,
 	UNIT,
+	WORK_COMPONENT,
 	as_user,
 	cover,
+	list_item,
 	make_claim,
 	make_issue,
+	make_item,
 	make_masters,
 )
 from hub_erp.service.agent_access.rights import USER as AGENT
 from hub_erp.service.apply import apply_service_fields, seed_service
 
+LABOR = "SC-VISIT-LABOR"  # the service Item of the visit time
 PLANNER = "SC Planner"
 PROJECT_NAME = "SC Field Service"
 PROJECT = None  # the Project's name, set with the masters
@@ -88,6 +92,9 @@ class TestVisitsLive(IntegrationTestCase):
 		make_masters()
 		cover(UNIT, parts_days=365, labor_days=-1)
 		cover(OTHER_UNIT, parts_days=365, labor_days=365)
+		make_item(LABOR)
+		list_item(WORK_COMPONENT, LABOR)
+		frappe.db.set_single_value("Support Settings", "labor_item", LABOR)
 		global PROJECT
 		PROJECT = frappe.db.get_value("Project", {"project_name": PROJECT_NAME})
 		if not PROJECT:
@@ -216,7 +223,7 @@ class TestVisitsLive(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			claim.save()
 
-	def test_a_new_time_row_is_billable_unless_the_claims_labor_is_covered(self):
+	def test_a_new_time_row_is_billable_unless_the_claims_visit_time_is_covered(self):
 		covered = make_claim(serial_no=OTHER_UNIT).insert()
 		bare = make_claim(serial_no=UNIT).insert()
 		covered_task = make_task(warranty_claim=covered.name).insert()
@@ -227,6 +234,13 @@ class TestVisitsLive(IntegrationTestCase):
 		sheet.time_logs[0].is_billable = 0
 		sheet.save()
 		assert sheet.reload().time_logs[0].is_billable == 0
+
+	def test_the_approvers_override_makes_the_visit_time_free_too(self):
+		claim = make_claim(
+			serial_no=UNIT, coverage_override=1, override_reason="Goodwill after the second visit"
+		).insert()
+		task = make_task(warranty_claim=claim.name).insert()
+		assert make_timesheet(task.name).insert().time_logs[0].is_billable == 0
 
 	def test_a_time_row_on_a_task_with_no_claim_keeps_erpnexts_default(self):
 		plain = make_task().insert()

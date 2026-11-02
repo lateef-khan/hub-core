@@ -34,8 +34,8 @@ describe("one visit", () => {
 		expect(text).toContain("418 Barton Springs Rd, Austin, TX 78704");
 		expect(text).toContain("SOLE F85 Treadmill");
 		expect(text).toContain("F85-JA-0001");
-		expect(text).toContain("Parts covered");
-		expect(text).toContain("Labor not covered");
+		expect(text).toContain("Frame covered");
+		expect(text).toContain("Motor not covered");
 		expect(text).toContain("The belt slips under load.");
 		const parts = wrapper.findAll("[data-part]");
 		expect(parts).toHaveLength(2);

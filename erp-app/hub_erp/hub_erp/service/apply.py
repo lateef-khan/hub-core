@@ -4,8 +4,8 @@
 `apply_service_fields` makes the custom fields. It needs no record of ERPNext's setup wizard, so `after_install` and
 `after_migrate` run it (`hooks.py`).
 
-`seed_service` makes the starting data: the defaults, the RMA Types, the Resolution Types, the Warranty Components, the
-dealer group, the contractor setup and the rights on a claim's Coverage Override. Some of it hangs under what the wizard
+`seed_service` makes the starting data: the defaults, the RMA Types, the Resolution Types, the dealer
+group, the contractor setup and the rights on a claim's Coverage Override. Some of it hangs under what the wizard
 makes (the root Customer Group, the root Supplier Group, the Item Group "Services"), and the rights need roles that
 are made with the site's setup. `after_install` runs before the wizard on a new site. So site setup runs it once, right after the wizard and before the company app's steps (`site_setup/run.py`). `after_migrate` runs it too, so
 a site gets the seeds a newer version of this app adds; it changes nothing when they are all there.
@@ -28,7 +28,6 @@ from hub_erp.service.resolution_types import seed_resolution_types
 from hub_erp.service.rma.custom_fields import apply_rma_custom_fields
 from hub_erp.service.rma.seeds import seed_types
 from hub_erp.service.settings import apply_defaults
-from hub_erp.service.terms import seed_components
 
 ERPNEXT_APP = "erpnext"
 
@@ -47,7 +46,7 @@ def apply_service_fields() -> None:
 
 def seed_service() -> list[str]:
 	"""Site setup runs this after the wizard, and the `after_migrate` hook runs it again. Returns the defaults, the RMA
-	Types, the Resolution Types, the Warranty Components, the dealer group, the contractor settings, the offer
+	Types, the Resolution Types, the dealer group, the contractor settings, the offer
 	Notification and the roles given rights on a claim's Coverage Override it wrote; a second run returns none."""
 	if ERPNEXT_APP not in frappe.get_installed_apps():
 		return []
@@ -56,7 +55,6 @@ def seed_service() -> list[str]:
 		apply_defaults()
 		+ seed_types()
 		+ seed_resolution_types()
-		+ seed_components()
 		+ seed_dealer_group()
 		+ seed_contractor_setup()
 		+ apply_offer_notification()

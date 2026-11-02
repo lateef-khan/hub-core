@@ -173,7 +173,6 @@ doc_events = {
 		"validate": "hub_erp.service.claims.check_conversation_url",
 	},
 	"Warranty Claim": {
-		"before_validate": "hub_erp.service.claims.fill_coverage",
 		"validate": [
 			"hub_erp.service.claims.check_parts",
 			"hub_erp.service.warranty_gate.check_claim",

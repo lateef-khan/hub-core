@@ -6,7 +6,7 @@ frappe.provide("hub_erp.service");
 
 const COVERAGE_STATUS = {
 	covered: { colour: "green", text: () => __("Covered") },
-	partly: { colour: "orange", text: (view) => __("Partly covered: {0} of {1} parts", [view.covered, view.total]) },
+	partly: { colour: "orange", text: (view) => __("Partly covered: {0} of {1} components", [view.covered, view.total]) },
 	none: { colour: "red", text: () => __("Not covered") },
 };
 
@@ -17,10 +17,10 @@ hub_erp.service.coverage_status_html = function (view) {
 };
 
 // The status line, then the place of the list of components, which `mount_coverage_list` fills; `collapsed` puts the list
-// under "See parts", for a banner that must stay short.
+// under "See components", for a banner that must stay short.
 hub_erp.service.coverage_view_html = function (view, { collapsed = false } = {}) {
 	const list = (view.rows || []).length ? '<div class="hub-coverage-list"></div>' : "";
-	const shown = collapsed && list ? `<details class="hub-coverage-parts"><summary>${__("See parts")}</summary>${list}</details>` : list;
+	const shown = collapsed && list ? `<details class="hub-coverage-parts"><summary>${__("See components")}</summary>${list}</details>` : list;
 	return `<div class="hub-coverage">${hub_erp.service.coverage_status_html(view)}${shown}</div>`;
 };
 

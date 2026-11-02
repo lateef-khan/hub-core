@@ -14,8 +14,13 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-const COVERED = { parts_covered: 1, labor_covered: 1, parts_covered_until: "2028-07-22", labor_covered_until: "2027-07-23" };
-const ENDED = { parts_covered: 0, labor_covered: 0, parts_covered_until: "2026-01-01", labor_covered_until: null };
+const COVERED = {
+	components: [
+		{ component: "Frame", covered: 1, covered_until: "2028-07-22", lifetime: 0 },
+		{ component: "Battery", covered: 1, covered_until: "2027-07-23", lifetime: 0 },
+	],
+};
+const ENDED = { components: [{ component: "Frame", covered: 0, covered_until: "2026-01-01", lifetime: 0 }] };
 
 const JANE = {
 	customer: {

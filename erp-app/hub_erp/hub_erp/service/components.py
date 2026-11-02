@@ -2,9 +2,12 @@
 """The spare parts of each Warranty Component: its **Items** and **Item Groups** tables, read for the rule in
 `component_rule.py`.
 
-- `component_of(item_code)`: the component a part is in, or None (the default Parts component then decides).
-- `check_component(doc)`: the Warranty Component's `validate`. Only a Parts component lists parts; a row is listed once;
-  and no part may end up in two components, so the save names the other one.
+- `component_of(item_code)`: the component an Item is in, or None.
+- `component_for(item_code)`: the component that decides whether a claim line or the labor is covered: the Item's own, or
+  else Support Settings' Component for unlisted parts (None when that is blank: not covered, the approver's override
+  applies).
+- `check_component(doc)`: the Warranty Component's `validate`. A row is listed once; and no Item may end up in two
+  components, so the save names the other one.
 """
 
 from types import SimpleNamespace
@@ -14,7 +17,7 @@ from frappe import _
 from frappe.utils.nestedset import get_ancestors_of
 
 from hub_erp.service import component_rule as rule
-from hub_erp.service.terms import LABOR
+from hub_erp.service import settings
 
 WARRANTY_COMPONENT = "Warranty Component"
 COMPONENT_ITEM = "Warranty Component Item"
@@ -33,13 +36,14 @@ def component_of(item_code: str) -> str | None:
 	return rule.component_of(item_code, chain, item_rows, group_rows)
 
 
+def component_for(item_code: str) -> str | None:
+	"""The Item's own component, else the one for unlisted parts (`settings.unlisted_parts_component`), else None."""
+	return component_of(item_code) or settings.unlisted_parts_component()
+
+
 def check_component(doc) -> None:
-	"""Refuses a Labor component with parts, a part or group listed twice, and a part that would be in two components."""
+	"""Refuses an Item or group listed twice, and an Item that would be in two components."""
 	items, groups = doc.get(ITEMS) or [], doc.get(ITEM_GROUPS) or []
-	if doc.kind == LABOR and (items or groups):
-		frappe.throw(
-			_("{0} is a Labor component: it covers the work, so it lists no parts.").format(doc.name)
-		)
 	_check_listed_once(items, "item_code", _("Items"))
 	_check_listed_once(groups, "item_group", _("Item Groups"))
 	name = doc.name

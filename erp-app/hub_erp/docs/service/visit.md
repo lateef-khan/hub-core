@@ -54,6 +54,6 @@ claim's latest Fully Completed Task, by Completed On), so an older visit never o
 submittable, so ERPNext's own rule for visits never runs on it; a `validate` hook says the same for Tasks.
 
 **Labor.** A technician logs time on the Task in a Timesheet. A **new** Timesheet row on a claim's Task is billable (`is_billable`)
-unless the claim's Labor Covered is set (`visits.default_billable`, a `before_validate` hook of Timesheet). It runs once, when the
+unless the visit time is covered (`visits.default_billable`, a `before_validate` hook of Timesheet): the **Labor Item** of Support Settings is covered by its Warranty Component on the claim's Issue Date, by the same rule as a part line (`warranty_gate.labor_covered`), or the claim has the approver's Coverage Override. It runs once, when the
 row is new: after that save the person's choice stays. A Task with no claim keeps ERPNext's default. "Make Sales Invoice" on the claim adds the
 billable rows to the invoice (see [Service: parts and billing](parts-and-billing.md#service-parts-and-billing)).

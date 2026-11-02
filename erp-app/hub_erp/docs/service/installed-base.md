@@ -20,8 +20,8 @@ type them.
 
 **Installed Base** (Script Report, module `Hub ERP`, on Serial No). Choose a **Customer** (and, if you like, an **Item**): one row
 per unit that names the customer, with Item, `Installed At`, `Installation Date`, `Warranty Status` (the Serial No's
-`maintenance_status`) and `Parts Covered Until` and `Labor Covered Until` (`coverage.resolve_many`, the same rule as
-`resolve`).
+`maintenance_status`) and, for each component the unit's coverage names, a row with its `Component`, `Covered Until` and
+`Lifetime` (`coverage.resolve_many`, the same rule as `resolve`). A unit with no coverage has one row with no component.
 
 **Service History** (Script Report, module `Hub ERP`, on Serial No). Choose a **Serial No**: a line about the unit and its
 coverage today, then its events, newest day first:
@@ -29,7 +29,7 @@ coverage today, then its events, newest day first:
 | Event | Is from |
 | --- | --- |
 | Stock In, Stock Out | Each stock movement of the unit (the voucher is the Document: a Purchase Receipt, a Delivery Note, a Stock Entry, a return) |
-| Coverage | Each submitted or voided Warranty Coverage, on its start date, with the end date of parts, labor and each other component it names, or lifetime |
+| Coverage | Each submitted or voided Warranty Coverage, on its start date, with the end date of each component it names, or lifetime |
 | Installed | The unit's installation record, linked to its Installation Note |
 | Issue | Each Issue that names the unit in its `serial_no` (see [Service: intake and order](intake-and-order.md#service-intake-and-order)) |
 | RMA | Each RMA that was not cancelled with a line for the unit, on its posting date: the line's RMA Type when the unit came back, "Replaces SN-1" when the unit went out to replace SN-1 (see [Service: RMA](rma.md#service-rma)) |

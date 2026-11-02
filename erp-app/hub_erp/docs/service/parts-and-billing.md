@@ -31,7 +31,7 @@ The Company's `warranty_expense_account` (see [Service: warranty coverage](warra
 A part row is on **at most one live document**: a part that is on a draft or submitted Sales Order, or on a Quotation that is not Lost
 or Expired, is left out of the next Quotation or Sales Order, and when every part is held the button says which documents hold
 them. Add another part and the button takes only that one. Time is billed once: a Timesheet row that an invoice billed is not billed
-again. A cover of **labor** is not a line: covered labor is not billable (`visits.default_billable`), so it is never invoiced.
+again. A cover of **labor** is not a line: covered labor is not billable (`visits.default_billable`, by the Labor Item's component), so it is never invoiced.
 
 **What a saved Sales Order tells the claim** (`billing.on_order_update`, a `doc_events` hook): the claim's `sales_order` (the newest live
 order, unless the one it names is live) and each part row's `sales_order_item`. Cancelling or deleting the order puts them back.

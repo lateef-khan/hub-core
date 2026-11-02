@@ -93,7 +93,7 @@ def test_the_item_list_has_the_registrable_items_a_page_at_a_time():
 		Row(name="T85", item_name="Treadmill", has_serial_no=1),
 		Row(name="F63", item_name="Treadmill F63", warranty_period="365"),
 		Row(name="PART", item_name="A belt", warranty_period="1 year"),
-		Row(name="E35", item_name="Elliptical", warranty_labor_period="90"),
+		Row(name="E35", item_name="Elliptical", has_warranty_terms=1),
 	]
 	with (
 		mock.patch.object(module, "frappe") as frappe,

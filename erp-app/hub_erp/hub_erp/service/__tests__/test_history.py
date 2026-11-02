@@ -1,9 +1,13 @@
 # License: MIT
 
 from datetime import date, datetime
+from types import SimpleNamespace
 from unittest import mock
 
+from hub_erp.hub_erp.report.service_history import service_history
 from hub_erp.service import history as module
+from hub_erp.service.types.component_answer import ComponentAnswer
+from hub_erp.service.types.coverage_answer import CoverageAnswer
 from hub_erp.service.types.history_event import HistoryEvent
 
 
@@ -46,3 +50,28 @@ def test_every_source_is_asked_for_the_unit():
 	):
 		assert module.events_for("SN-9") == []
 	assert asked == ["SN-9"]
+
+
+def test_the_service_history_summary_has_one_segment_for_each_component_in_the_order_listed():
+	unit = SimpleNamespace(item_code="F85", item_name="Treadmill", customer="Acme", installed_at=None)
+	answer = CoverageAnswer(
+		coverages=("WC-1",),
+		components=(
+			ComponentAnswer(component="Frame", covered_until=None, covered=True, lifetime=True),
+			ComponentAnswer(component="Motor", covered_until=date(2027, 1, 1), covered=True, lifetime=False),
+			ComponentAnswer(component="Deck", covered_until=None, covered=False, lifetime=False),
+		),
+	)
+	with (
+		mock.patch.object(service_history, "_", side_effect=lambda text: text),
+		mock.patch.object(service_history, "escape_html", side_effect=lambda text: text),
+		mock.patch.object(service_history, "frappe") as frappe,
+		mock.patch.object(service_history.coverage, "resolve", return_value=answer),
+	):
+		frappe.db.get_value.return_value = unit
+		frappe.format.side_effect = lambda value, _type: value.isoformat()
+		line = service_history.summary("SN-1")
+	assert line == (
+		"F85 Treadmill · Customer: Acme · Installed at: none · Frame: lifetime · "
+		"Motor covered until: 2027-01-01 · Deck covered until: none"
+	)

@@ -4,25 +4,23 @@
 
 const STEP_LABELS = { make_claim: "Make claim", start_rma: "Start RMA" };
 
-// "Parts until 07-22-2028", "Labor ended 07-23-2027" or "Labor not covered".
-function coverageLine(kind, covered, until, t, formatDate) {
-	if (covered) return t("{0} until {1}", [kind, formatDate(until)]);
-	if (until) return t("{0} ended {1}", [kind, formatDate(until)]);
-	return t("{0} not covered", [kind]);
+// "Frame until 07-22-2028", "Motor: lifetime", "Battery ended 07-23-2027" or "Screen not covered".
+function coverageLine(row, t, formatDate) {
+	if (row.lifetime) return t("{0}: lifetime", [row.component]);
+	if (row.covered) return t("{0} until {1}", [row.component, formatDate(row.covered_until)]);
+	if (row.covered_until) return t("{0} ended {1}", [row.component, formatDate(row.covered_until)]);
+	return t("{0} not covered", [row.component]);
 }
 
-// One chip for a unit: green when parts and labor are both covered, blue when one is, orange once both ended, gray when the
-// unit was never covered. `title` holds the two lines, with their dates.
+// One chip for a unit: green when every component it names is covered, blue when some are, orange once none is but one ended,
+// gray when the unit was never covered. `title` holds a line for each component, with its date.
 export function coverageChip(unit, t, formatDate) {
-	const parts = Boolean(unit.parts_covered);
-	const labor = Boolean(unit.labor_covered);
-	const title = [
-		coverageLine(t("Parts"), parts, unit.parts_covered_until, t, formatDate),
-		coverageLine(t("Labor"), labor, unit.labor_covered_until, t, formatDate),
-	].join(" · ");
-	if (parts && labor) return { theme: "green", text: t("Covered"), title };
-	if (parts || labor) return { theme: "blue", text: t("Partly covered"), title };
-	if (unit.parts_covered_until || unit.labor_covered_until) return { theme: "amber", text: t("Out of warranty"), title };
+	const rows = unit.components || [];
+	const covered = rows.filter((row) => row.covered).length;
+	const title = rows.map((row) => coverageLine(row, t, formatDate)).join(" · ");
+	if (rows.length && covered === rows.length) return { theme: "green", text: t("Covered"), title };
+	if (covered) return { theme: "blue", text: t("Partly covered"), title };
+	if (rows.some((row) => row.covered_until)) return { theme: "amber", text: t("Out of warranty"), title };
 	return { theme: "gray", text: t("Not covered"), title };
 }
 

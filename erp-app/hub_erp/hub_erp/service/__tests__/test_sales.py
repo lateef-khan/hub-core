@@ -8,7 +8,6 @@ import pytest
 from hub_erp.service import rule
 from hub_erp.service import sales as module
 from hub_erp.service.settings import DELIVERY_DATE, INVOICE_DATE
-from hub_erp.service.types.default_components import DefaultComponents
 
 POSTED = date(2026, 10, 20)
 
@@ -19,27 +18,11 @@ class Row(dict):
 	__getattr__ = dict.get
 
 
-TREADMILL = Row(
-	warranty_period="365",
-	warranty_labor_period=None,
-	is_warranty_plan=0,
-	plan_parts_period=None,
-	plan_labor_period=None,
-)
-PLAN = Row(
-	warranty_period=None,
-	warranty_labor_period=None,
-	is_warranty_plan=1,
-	plan_parts_period=730,
-	plan_labor_period=None,
-)
-NO_WARRANTY = Row(
-	warranty_period=None,
-	warranty_labor_period=None,
-	is_warranty_plan=0,
-	plan_parts_period=None,
-	plan_labor_period=None,
-)
+TREADMILL = Row(warranty_period="365", is_warranty_plan=0)
+PLAN = Row(warranty_period=None, is_warranty_plan=1)
+NO_WARRANTY = Row(warranty_period=None, is_warranty_plan=0)
+# A plan gives coverage only through its Warranty Terms rows: two years of parts.
+TERM_ROWS = {"PLAN-2Y": [{"component": "Parts", "use": None, "days": 730, "lifetime": 0}]}
 ITEMS = {"TREADMILL": TREADMILL, "PLAN-2Y": PLAN, "BELT": NO_WARRANTY}
 # The serials in each bundle.
 BUNDLES = {"B-1": ["SN-1", "SN-2"], "B-2": ["SN-3"], "B-DN": ["SN-4"]}
@@ -78,9 +61,9 @@ def site():
 		mock.patch.object(module, "get_serial_nos", side_effect=lambda bundle: BUNDLES.get(bundle, [])),
 	):
 		coverage.item_values.side_effect = ITEMS.__getitem__
-		# These Items have no Warranty Terms rows: their periods are the default Parts and Labor.
+		# The treadmill has no Warranty Terms rows: its warranty period covers the whole unit.
 		terms.terms_of.side_effect = lambda item_code, use=None: rule.terms_of(
-			ITEMS[item_code], [], use, DefaultComponents(parts="Parts", labor="Labor")
+			ITEMS[item_code], TERM_ROWS.get(item_code, []), use
 		)
 		coverage.standard_start.side_effect = lambda serial_no: site.standard.get(serial_no)
 		frappe.db.exists.side_effect = lambda *_a, **_k: site.existing

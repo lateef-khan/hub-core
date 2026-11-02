@@ -11,7 +11,9 @@ hub_erp.service.serial_rows = function (units, current) {
 	const service = hub_erp.service;
 	return units
 		.map((unit) => {
-			const pills = [service.coverage_pill(unit, "parts", __("Parts")), service.coverage_pill(unit, "labor", __("Labor"))].join(" ");
+			const pills = unit.components?.length
+				? unit.components.map((row) => service.coverage_pill(row)).join(" ")
+				: `<span class="indicator-pill gray">${__("Not covered")}</span>`;
 			const product = frappe.utils.escape_html(unit.item_name || unit.item_code || "");
 			const serial = frappe.utils.escape_html(unit.serial_no);
 			const action =

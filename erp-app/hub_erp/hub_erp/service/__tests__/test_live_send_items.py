@@ -30,6 +30,7 @@ from hub_erp.service.__tests__.test_live_claims import (
 	COMPANY,
 	CUSTOMER,
 	ITEM,
+	PARTS_COMPONENT,
 	UNIT,
 	as_user,
 	cover,
@@ -80,6 +81,8 @@ class TestSendItemsLive(IntegrationTestCase):
 		make_masters()
 		make_rep()
 		make_item(BOARD)
+		# The board is in no component, so this component covers it.
+		frappe.db.set_single_value("Support Settings", "unlisted_parts_component", PARTS_COMPONENT)
 		cover(UNIT, parts_days=365, labor_days=-1)
 		receive(BELT, 20, 40)
 		receive(BOARD, 20, 100)

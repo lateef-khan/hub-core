@@ -26,7 +26,7 @@ describe("the coverage status line", () => {
 
 	it("says how many parts are covered, with an orange dot, when some are", () => {
 		expect(status({ status: "partly", covered: 6, total: 8 })).toBe(
-			'<div class="hub-coverage-status"><span class="indicator orange">Partly covered: 6 of 8 parts</span></div>'
+			'<div class="hub-coverage-status"><span class="indicator orange">Partly covered: 6 of 8 components</span></div>'
 		);
 	});
 
@@ -42,15 +42,15 @@ describe("the coverage view", () => {
 
 	it("puts the place of the list under the status line", () => {
 		expect(load().coverage_view_html(VIEW)).toBe(
-			'<div class="hub-coverage"><div class="hub-coverage-status"><span class="indicator orange">Partly covered: 2 of 3 parts</span></div>' +
+			'<div class="hub-coverage"><div class="hub-coverage-status"><span class="indicator orange">Partly covered: 2 of 3 components</span></div>' +
 				`${LIST}</div>`
 		);
 	});
 
-	it("keeps the list under See parts when collapsed", () => {
+	it("keeps the list under See components when collapsed", () => {
 		expect(load().coverage_view_html(VIEW, { collapsed: true })).toBe(
-			'<div class="hub-coverage"><div class="hub-coverage-status"><span class="indicator orange">Partly covered: 2 of 3 parts</span></div>' +
-				`<details class="hub-coverage-parts"><summary>See parts</summary>${LIST}</details></div>`
+			'<div class="hub-coverage"><div class="hub-coverage-status"><span class="indicator orange">Partly covered: 2 of 3 components</span></div>' +
+				`<details class="hub-coverage-parts"><summary>See components</summary>${LIST}</details></div>`
 		);
 	});
 

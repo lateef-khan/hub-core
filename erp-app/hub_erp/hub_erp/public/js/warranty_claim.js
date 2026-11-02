@@ -1,21 +1,17 @@
 // License: MIT
-// The Warranty Claim form (hooks.py `doctype_js`): what the coverage of its unit says on the Issue Date. A new claim,
-// or one whose Serial No changes, also gets the two Covered checks from that answer, as the server does when it saves
-// (`hub_erp.service.claims.fill_coverage`). The checks stay read-only until that save, so the save does not undo a
-// person's change; a person can change them after that. When the Serial No goes back to the saved one, the checks go
-// back to their saved values. The Case path bar (case_path.js) shows where the claim is in its case. A saved claim that is not
+// The Warranty Claim form (hooks.py `doctype_js`): what the coverage of its unit says on the Issue Date.
+// The Case path bar (case_path.js) shows where the claim is in its case. A saved claim that is not
 // Closed or Cancelled has the button "Book visit", the visit (hub_erp.service.visits.make_task; task.js then books the
 // contractor); ERPNext's own "Maintenance Visit" button stays under Create. A part row whose Item is set starts Covered when the
-// unit's coverage covers that Item (its own Warranty Component, else the default Parts; hub_erp.service.warranty_gate.line_covered).
+// unit's coverage covers that Item (its own Warranty Component, else Support Settings' Component for unlisted parts; hub_erp.service.warranty_gate.line_covered).
 // The server refuses a Covered line the coverage does not cover, unless an approver ticked Coverage Override.
-// The coverage banner shows its status line, with the parts under "See parts".
+// The coverage banner shows its status line, with the components under "See components".
 // A saved claim that is not Cancelled shows what it costs the warranty and what the customer pays under the parts, and
 // has the button "Make Sales Order" and, under Create, "Make Quotation", "Make Sales Invoice" and "Receive removed parts" when
 // each has work to do (hub_erp.service.billing). A removed part in stock has "Scrap removed parts" and "Return removed parts to
 // supplier", which asks for the supplier.
 // The Items table has "Pick items": the Item Explorer in a dialog, on the model of the claim's serial, whose picks fill the table
 // (`hub_erp.item_explorer.add_to_table`), each Covered as its coverage says on the claim's Issue Date.
-const COVERAGE_CHECKS = ["parts_covered", "labor_covered"];
 
 function pick_items(frm) {
 	if (["Closed", "Cancelled"].includes(frm.doc.status)) {
@@ -35,12 +31,6 @@ function pick_items(frm) {
 			},
 		})
 	);
-}
-
-function lock_coverage_checks(frm) {
-	const locked = frm.is_new() || frm.doc.serial_no !== frm.saved_serial_no;
-	COVERAGE_CHECKS.forEach((field) => frm.set_df_property(field, "read_only", locked ? 1 : 0));
-	return locked;
 }
 
 function show_billing(frm) {
@@ -131,11 +121,6 @@ frappe.ui.form.on("Warranty Claim", {
 	},
 
 	refresh(frm) {
-		if (!frm.is_dirty()) {
-			frm.saved_serial_no = frm.doc.serial_no;
-			frm.saved_checks = COVERAGE_CHECKS.map((field) => frm.doc[field]);
-		}
-		lock_coverage_checks(frm);
 		hub_erp.service.show_coverage(frm, frm.doc.complaint_date, { collapsed: true });
 		show_billing(frm);
 		hub_erp.service.show_case_path(frm);
@@ -151,13 +136,6 @@ frappe.ui.form.on("Warranty Claim", {
 	},
 
 	serial_no(frm) {
-		const locked = lock_coverage_checks(frm);
-		const serial_no = frm.doc.serial_no;
-		if (!locked) COVERAGE_CHECKS.forEach((field, i) => frm.set_value(field, frm.saved_checks[i]));
-		hub_erp.service.show_coverage(frm, frm.doc.complaint_date, { collapsed: true }).then((answer) => {
-			if (!answer || !locked || frm.doc.serial_no !== serial_no) return;
-			frm.set_value("parts_covered", answer.parts_covered);
-			frm.set_value("labor_covered", answer.labor_covered);
-		});
+		hub_erp.service.show_coverage(frm, frm.doc.complaint_date, { collapsed: true });
 	},
 });

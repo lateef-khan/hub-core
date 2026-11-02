@@ -30,7 +30,9 @@ from hub_erp.service.__tests__.test_live_claims import (
 	CUSTOMER,
 	OTHER_UNIT,
 	OUTSIDER,
+	PARTS_COMPONENT,
 	UNIT,
+	WORK_COMPONENT,
 	as_user,
 	cover,
 	make_claim,
@@ -149,7 +151,11 @@ class TestPhoneVisitLive(IntegrationTestCase):
 
 		assert visit["customer_name"] == CUSTOMER
 		assert visit["address"] == "418 Barton Springs Rd, Austin, TX 78704"
-		assert (visit["serial_no"], visit["parts_covered"], visit["labor_covered"]) == (UNIT, 1, 0)
+		assert visit["serial_no"] == UNIT
+		assert [(row["component"], row["covered"]) for row in visit["components"]] == [
+			(PARTS_COMPONENT, 1),
+			(WORK_COMPONENT, 0),
+		]
 
 	def test_a_visit_has_what_the_technician_needs_on_site(self):
 		claim, address = self.make_claim_and_address(complaint="<p>Belt slips.</p>")
@@ -165,7 +171,11 @@ class TestPhoneVisitLive(IntegrationTestCase):
 		assert visit["maps_url"] == (
 			"https://www.google.com/maps/dir/?api=1&destination=418%20Barton%20Springs%20Rd%2C%20Austin%2C%20TX%2078704"
 		)
-		assert (visit["serial_no"], visit["parts_covered"], visit["labor_covered"]) == (UNIT, 1, 0)
+		assert visit["serial_no"] == UNIT
+		assert [(row["component"], row["covered"]) for row in visit["components"]] == [
+			(PARTS_COMPONENT, 1),
+			(WORK_COMPONENT, 0),
+		]
 		assert visit["problem"] == "Belt slips."
 		assert [(row["action"], row["item_code"], row["covered"]) for row in visit["parts"]] == [
 			("Add", "SC-BELT", 1)

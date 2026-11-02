@@ -1,6 +1,7 @@
 # License: MIT
-"""A Warranty Component's save: only a Parts component lists parts, a row is listed once, and a save that would put
-an Item in two components is refused, naming the other."""
+"""A Warranty Component's save: a row is listed once, and a save that would put an Item in two components is refused,
+naming the other. A component may list any Item, a service Item such as the labor too. `component_for` gives an Item its
+own component, else the one Support Settings names for unlisted parts."""
 
 from types import SimpleNamespace
 from unittest import mock
@@ -15,8 +16,8 @@ class Row(SimpleNamespace):
 		return getattr(self, fieldname, default)
 
 
-def component(name="Motor", kind="Parts", items=(), item_groups=()):
-	return Row(name=name, kind=kind, items=list(items), item_groups=list(item_groups))
+def component(name="Motor", items=(), item_groups=()):
+	return Row(name=name, items=list(items), item_groups=list(item_groups))
 
 
 def throw(message, exc=None):
@@ -53,9 +54,9 @@ def other_rows(site, items=(), groups=(), tree=()):
 	site.get_all.side_effect = get_all
 
 
-def test_a_labor_component_lists_no_parts(site):
-	doc = component("Labor", kind="Labor", items=[Row(idx=1, item_code="P-FAN", is_excluded=0)])
-	assert refused(doc) == "Labor is a Labor component: it covers the work, so it lists no parts."
+def test_a_component_may_list_a_service_item(site):
+	module.check_component(component("Labor", items=[Row(idx=1, item_code="LABOR-HOUR", is_excluded=0)]))
+	site.throw.assert_not_called()
 
 
 def test_an_item_is_listed_once(site):
@@ -92,3 +93,19 @@ def test_a_group_the_other_component_excludes_is_kept(site):
 		tree=[("All Item Groups", None), ("G - Motor parts", "All Item Groups")],
 	)
 	module.check_component(component(item_groups=[Row(idx=1, item_group="G - Motor parts", is_excluded=0)]))
+
+
+@pytest.mark.parametrize(
+	("own", "unlisted", "expected"),
+	[
+		("Motor", "Other", "Motor"),
+		(None, "Other", "Other"),
+		(None, None, None),
+	],
+)
+def test_an_item_takes_its_own_component_else_the_one_for_unlisted_parts(own, unlisted, expected):
+	with (
+		mock.patch.object(module, "component_of", return_value=own),
+		mock.patch.object(module.settings, "unlisted_parts_component", return_value=unlisted),
+	):
+		assert module.component_for("P-FAN") == expected

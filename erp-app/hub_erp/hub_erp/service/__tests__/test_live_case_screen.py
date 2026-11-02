@@ -30,7 +30,9 @@ from hub_erp.service.__tests__.test_live_claims import (
 	CUSTOMER,
 	OTHER_UNIT,
 	OUTSIDER,
+	PARTS_COMPONENT,
 	UNIT,
+	WORK_COMPONENT,
 	as_user,
 	cover,
 	make_claim,
@@ -114,11 +116,21 @@ class TestCaseScreenLive(IntegrationTestCase):
 		summary = customer_summary.get(CUSTOMER)
 		by_unit = {unit["serial_no"]: unit for unit in summary["units"]}
 		assert list(by_unit) == [UNIT, OTHER_UNIT]
-		parts_until = add_days(nowdate(), 365)
-		assert (by_unit[UNIT]["parts_covered"], by_unit[UNIT]["labor_covered"]) == (1, 0)
-		assert by_unit[UNIT]["parts_covered_until"] == str(parts_until)
-		assert by_unit[UNIT]["labor_covered_until"] == str(add_days(nowdate(), -1))
-		assert (by_unit[OTHER_UNIT]["parts_covered"], by_unit[OTHER_UNIT]["labor_covered"]) == (1, 1)
+		assert by_unit[UNIT]["components"] == [
+			{
+				"component": PARTS_COMPONENT,
+				"covered": 1,
+				"covered_until": str(add_days(nowdate(), 365)),
+				"lifetime": 0,
+			},
+			{
+				"component": WORK_COMPONENT,
+				"covered": 0,
+				"covered_until": str(add_days(nowdate(), -1)),
+				"lifetime": 0,
+			},
+		]
+		assert [row["covered"] for row in by_unit[OTHER_UNIT]["components"]] == [1, 1]
 		assert by_unit[UNIT]["item_code"] == "SC-TREADMILL"
 
 	def test_the_summary_reads_the_phone_email_and_address_of_the_primary_contact_and_address(self):

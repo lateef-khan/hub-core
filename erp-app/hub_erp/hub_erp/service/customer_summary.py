@@ -45,9 +45,8 @@ TASK_DONE = ("Completed", "Cancelled")
 def get(customer: str) -> dict:
 	"""The customer's contact, units with their coverage, cases, claims, returns and visits.
 
-	Returns `customer`, `units`, `issues`, `claims`, `rmas`, `visits` and `hidden`. Each unit has `parts_covered`,
-	`labor_covered` and their `*_until` dates (ISO) from `coverage.resolve_many`, and `line`, the sentence the
-	forms show. A list is empty, and named in `hidden`, when the caller may not read that DocType.
+	Returns `customer`, `units`, `issues`, `claims`, `rmas`, `visits` and `hidden`. Each unit has `components`,
+	a row for each component its coverage names (`coverage.component_rows`, from `coverage.resolve_many`). A list is empty, and named in `hidden`, when the caller may not read that DocType.
 	"""
 	return summary_of(customer)
 
@@ -160,10 +159,7 @@ def units_of(customer: str, hidden: list[str]) -> list[dict]:
 				"item_name": row.item_name,
 				"installed_at": row.installed_at,
 				"installation_date": row.installation_date,
-				"parts_covered": int(answer.parts_covered),
-				"labor_covered": int(answer.labor_covered),
-				"parts_covered_until": iso(answer.parts_covered_until),
-				"labor_covered_until": iso(answer.labor_covered_until),
+				"components": coverage.component_rows(answer.components),
 			}
 		)
 	return units

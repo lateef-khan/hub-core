@@ -73,7 +73,7 @@
   },
   {
    "default": "0",
-   "description": "Given under warranty, so it is sold at rate 0. Only when the unit's coverage covers the Item (its own Warranty Component, else Parts), or with the claim's Coverage Override.",
+   "description": "Given under warranty, so it is sold at rate 0. Only when the unit's coverage covers the Item (its own Warranty Component, else Support Settings' Component for Unlisted Parts), or with the claim's Coverage Override.",
    "fieldname": "covered",
    "fieldtype": "Check",
    "in_list_view": 1,

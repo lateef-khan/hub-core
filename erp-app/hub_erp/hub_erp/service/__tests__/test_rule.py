@@ -7,16 +7,13 @@ import pytest
 
 from hub_erp.service import rule
 from hub_erp.service.types.component_end import ComponentEnd
-from hub_erp.service.types.default_components import DefaultComponents
 from hub_erp.service.types.term import Term
-
-DEFAULTS = DefaultComponents(parts="Parts", labor="Labor")
 
 
 def row(
 	name, start, parts_end=None, labor_end=None, customer=None, parts_lifetime=False, labor_lifetime=False
 ):
-	"""A coverage whose Components rows are the default Parts and Labor ending on these days, or covered for life."""
+	"""A coverage whose Components rows are Parts and Labor ending on these days, or covered for life."""
 	ends = (("Parts", parts_end, parts_lifetime), ("Labor", labor_end, labor_lifetime))
 	return SimpleNamespace(
 		name=name,
@@ -38,25 +35,16 @@ PLAN = row("WC-2", date(2026, 1, 1), date(2028, 1, 1), None, "Acme")
 @pytest.mark.parametrize(
 	("item", "expected"),
 	[
-		({"warranty_period": "365"}, (365, 365)),
-		({"warranty_period": "365", "warranty_labor_period": "90"}, (365, 90)),
-		({"warranty_period": "365", "warranty_labor_period": "0"}, (365, None)),
-		({"warranty_period": "365", "warranty_labor_period": " "}, (365, 365)),
-		({"warranty_period": "1 year"}, (None, None)),
-		({"warranty_period": None}, (None, None)),
-		({"warranty_period": "30", "plan_parts_period": 730}, (30, 30)),
-		({"is_warranty_plan": 1, "warranty_period": "30", "plan_parts_period": 730}, (730, 730)),
-		({"is_warranty_plan": 1, "plan_parts_period": 730, "plan_labor_period": "365"}, (730, 365)),
+		({"warranty_period": "365"}, 365),
+		({"warranty_period": 90}, 90),
+		({"warranty_period": "1 year"}, None),
+		({"warranty_period": None}, None),
+		({"warranty_period": "0"}, None),
+		({"is_warranty_plan": 1, "warranty_period": "30"}, None),
 	],
 )
-def test_an_item_gives_parts_and_labor_days(item, expected):
-	periods = rule.periods_of(item)
-	assert (periods.parts_days, periods.labor_days) == expected
-
-
-def test_an_item_with_no_period_gives_no_coverage():
-	assert not rule.periods_of({"warranty_period": "0"}).any
-	assert rule.periods_of({"warranty_period": "1"}).any
+def test_an_item_gives_its_warranty_period_in_days_to_the_whole_unit_and_a_plan_gives_none(item, expected):
+	assert rule.whole_unit_days(item) == expected
 
 
 def test_days_are_counted_from_the_start_date():
@@ -64,34 +52,42 @@ def test_days_are_counted_from_the_start_date():
 	assert rule.end_date(date(2026, 1, 31), None) is None
 
 
+def named(answer, component):
+	return next(part for part in answer.components if part.component == component)
+
+
 def test_the_unit_is_covered_until_the_latest_end_date_not_the_sum():
-	on_day = date(2027, 6, 1)
-	answer = rule.answer([STANDARD, PLAN], on_day, DEFAULTS)
-	assert answer.parts_covered_until == date(2028, 1, 1)
-	assert answer.parts_covered
+	answer = rule.answer([STANDARD, PLAN], date(2027, 6, 1))
+	parts = named(answer, "Parts")
+	assert (parts.covered_until, parts.covered) == (date(2028, 1, 1), True)
 	assert answer.coverages == ("WC-2",)
 
 
-def test_labor_and_parts_end_on_their_own_dates():
-	answer = rule.answer([STANDARD], date(2026, 6, 1), DEFAULTS)
-	assert (answer.parts_covered, answer.labor_covered) == (True, False)
-	assert answer.labor_covered_until == date(2026, 4, 1)
+def test_each_component_ends_on_its_own_date():
+	answer = rule.answer([STANDARD], date(2026, 6, 1))
+	assert (named(answer, "Parts").covered, named(answer, "Labor").covered) == (True, False)
+	assert named(answer, "Labor").covered_until == date(2026, 4, 1)
+
+
+def test_the_components_of_an_answer_keep_the_order_the_coverage_lists_them():
+	answer = rule.answer([STANDARD], date(2026, 6, 1))
+	assert [part.component for part in answer.components] == ["Parts", "Labor"]
 
 
 def test_the_last_day_is_covered_and_the_next_is_not():
-	assert rule.answer([STANDARD], date(2027, 1, 1), DEFAULTS).parts_covered
-	assert not rule.answer([STANDARD], date(2027, 1, 2), DEFAULTS).parts_covered
+	assert named(rule.answer([STANDARD], date(2027, 1, 1)), "Parts").covered
+	assert not named(rule.answer([STANDARD], date(2027, 1, 2)), "Parts").covered
 
 
 def test_a_coverage_that_has_not_started_does_not_count():
 	later = row("WC-3", date(2026, 7, 1), date(2027, 7, 1), date(2027, 7, 1))
-	assert rule.answer([later], date(2026, 6, 1), DEFAULTS).coverages == ()
-	assert rule.answer([later], date(2026, 6, 1), DEFAULTS).parts_covered_until is None
+	answer = rule.answer([later], date(2026, 6, 1))
+	assert (answer.coverages, answer.components) == ((), ())
 
 
 def test_a_unit_with_no_coverage_is_not_covered():
-	answer = rule.answer([], date(2026, 6, 1), DEFAULTS)
-	assert (answer.parts_covered, answer.labor_covered, answer.coverages) == (False, False, ())
+	answer = rule.answer([], date(2026, 6, 1))
+	assert (answer.any_covered, answer.coverages, answer.components) == (False, (), ())
 
 
 def test_the_serial_no_copy_is_the_latest_end_date_and_the_newest_customer():
@@ -106,7 +102,7 @@ def test_a_coverage_with_no_customer_leaves_the_customer_alone():
 	assert stamp.customer is None
 
 
-def test_a_lifetime_default_component_is_copied_as_start_plus_365000_days():
+def test_a_lifetime_component_is_copied_as_start_plus_365000_days():
 	lifetime_parts = row("WC-7", date(2026, 1, 1), labor_end=date(2027, 1, 1), parts_lifetime=True)
 	assert rule.stamp([lifetime_parts]).warranty_expiry_date == date(2026, 1, 1) + timedelta(days=365000)
 	lifetime_labor = row("WC-8", date(2026, 3, 15), parts_end=date(2027, 3, 15), labor_lifetime=True)
@@ -114,7 +110,7 @@ def test_a_lifetime_default_component_is_copied_as_start_plus_365000_days():
 
 
 @pytest.mark.parametrize("component", ["Frame", "Motor"])
-def test_a_lifetime_component_that_is_not_a_default_gives_the_far_date_too(component):
+def test_a_lifetime_component_beyond_parts_and_labor_gives_the_far_date_too(component):
 	other = row("WC-9", date(2026, 1, 1), parts_end=date(2027, 1, 1))
 	other.components.append(ComponentEnd(component=component, end_date=None, lifetime=True))
 	assert rule.stamp([other]).warranty_expiry_date == date(2026, 1, 1) + timedelta(days=365000)
@@ -141,14 +137,13 @@ def test_coverage_is_active_until_the_later_end_date_has_passed():
 	[
 		({"has_serial_no": 1}, True),
 		({"warranty_period": "365"}, True),
-		({"warranty_labor_period": "90"}, True),
 		({"warranty_period": "1 year"}, False),
 		({"warranty_period": "0"}, False),
 		({}, False),
 		({"has_serial_no": 1, "disabled": 1}, False),
 		({"has_serial_no": 1, "has_variants": 1}, False),
 		({"has_serial_no": 1, "is_warranty_plan": 1}, False),
-		({"is_warranty_plan": 1, "plan_parts_period": 730}, False),
+		({"is_warranty_plan": 1, "warranty_period": "730"}, False),
 		({"warranty_period": "365", "disabled": 1}, False),
 		({"has_warranty_terms": 1}, True),
 		({"has_warranty_terms": 1, "disabled": 1}, False),
@@ -183,7 +178,7 @@ def test_the_uses_of_an_item_are_the_ones_its_terms_name_in_their_order():
 
 
 def test_the_terms_of_a_use_are_its_own_rows_and_the_rows_for_any_use():
-	assert rule.terms_of({}, TREADMILL_TERMS, "Commercial", DEFAULTS) == [
+	assert rule.terms_of({}, TREADMILL_TERMS, "Commercial") == [
 		Term(component="Labor", days=365),
 		Term(component="Parts", days=1095),
 		Term(component="Motor", days=1825),
@@ -192,7 +187,7 @@ def test_the_terms_of_a_use_are_its_own_rows_and_the_rows_for_any_use():
 
 
 def test_with_no_use_given_the_terms_are_the_first_use_the_table_names():
-	assert rule.terms_of({}, TREADMILL_TERMS, None, DEFAULTS) == [
+	assert rule.terms_of({}, TREADMILL_TERMS, None) == [
 		Term(component="Labor", days=730),
 		Term(component="Parts", days=1095),
 		Term(component="Motor", days=None, lifetime=True),
@@ -202,19 +197,22 @@ def test_with_no_use_given_the_terms_are_the_first_use_the_table_names():
 
 def test_a_use_row_with_no_days_takes_the_component_out_of_that_use():
 	rows = [term("Frame", 3650), term("Frame", 0, "Commercial")]
-	assert rule.terms_of({}, rows, "Commercial", DEFAULTS) == []
-	assert rule.terms_of({}, rows, "Residential", DEFAULTS) == [Term(component="Frame", days=3650)]
+	assert rule.terms_of({}, rows, "Commercial") == []
+	assert rule.terms_of({}, rows, "Residential") == [Term(component="Frame", days=3650)]
 
 
-def test_an_item_with_no_terms_gives_its_periods_as_the_default_parts_and_labor():
-	item = {"warranty_period": "365", "warranty_labor_period": "90"}
-	assert rule.terms_of(item, [], None, DEFAULTS) == [
-		Term(component="Parts", days=365),
-		Term(component="Labor", days=90),
-	]
-	assert rule.terms_of({"warranty_period": "365", "warranty_labor_period": "0"}, [], None, DEFAULTS) == [
-		Term(component="Parts", days=365)
-	]
+def test_an_item_with_no_terms_gives_its_warranty_period_to_the_whole_unit():
+	assert rule.terms_of({"warranty_period": "365"}, [], None) == [Term(component=None, days=365)]
+	assert rule.terms_of({"warranty_period": "0"}, [], None) == []
+
+
+def test_a_plan_item_with_no_terms_gives_no_coverage():
+	assert rule.terms_of({"is_warranty_plan": 1, "warranty_period": "365"}, [], None) == []
+
+
+def test_a_whole_unit_term_ends_its_days_after_the_start_with_no_component():
+	ends = rule.ends_of(date(2026, 1, 1), rule.terms_of({"warranty_period": "365"}, [], None))
+	assert ends == [ComponentEnd(component=None, end_date=date(2027, 1, 1))]
 
 
 def test_each_term_ends_its_days_after_the_start_and_a_lifetime_term_has_no_end():
@@ -245,12 +243,13 @@ BOUGHT = covered(
 )
 
 
-def test_the_answer_names_each_component_other_than_parts_and_labor():
-	answer = rule.answer([BOUGHT], date(2026, 6, 1), DEFAULTS)
-	assert (answer.parts_covered, answer.labor_covered) == (True, False)
+def test_the_answer_names_each_component_the_coverage_lists():
+	answer = rule.answer([BOUGHT], date(2026, 6, 1))
 	assert [
 		(part.component, part.covered_until, part.covered, part.lifetime) for part in answer.components
 	] == [
+		("Parts", date(2029, 5, 1), True, False),
+		("Labor", date(2026, 5, 1), False, False),
 		("Frame", None, True, True),
 		("Motor", None, True, True),
 		("Deck", date(2034, 5, 1), True, False),
@@ -258,8 +257,8 @@ def test_the_answer_names_each_component_other_than_parts_and_labor():
 
 
 def test_a_coverage_covers_while_one_component_does():
-	answer = rule.answer([BOUGHT], date(2031, 1, 1), DEFAULTS)
-	assert (answer.parts_covered, answer.labor_covered) == (False, False)
+	answer = rule.answer([BOUGHT], date(2031, 1, 1))
+	assert [part.component for part in answer.components if part.covered] == ["Frame", "Motor", "Deck"]
 	assert answer.coverages == ("WC-7",)
 	assert answer.any_covered
 
@@ -271,19 +270,35 @@ def test_two_coverages_take_the_latest_end_of_each_component_never_the_sum():
 		ComponentEnd(component="Deck", end_date=date(2036, 5, 1)),
 		ComponentEnd(component="Motor", end_date=date(2027, 5, 1)),
 	)
-	answer = rule.answer([BOUGHT, plan], date(2035, 1, 1), DEFAULTS)
-	deck, motor = (
-		next(part for part in answer.components if part.component == name) for name in ("Deck", "Motor")
-	)
+	answer = rule.answer([BOUGHT, plan], date(2035, 1, 1))
+	deck, motor = named(answer, "Deck"), named(answer, "Motor")
 	assert (deck.covered_until, deck.covered) == (date(2036, 5, 1), True)
 	assert (motor.lifetime, motor.covered) == (True, True)
 
 
-def test_a_lifetime_default_parts_covers_parts_with_no_end_date():
+def test_a_lifetime_component_covers_with_no_end_date():
 	forever = covered("WC-9", date(2026, 5, 1), ComponentEnd(component="Parts", end_date=None, lifetime=True))
-	answer = rule.answer([forever], date(2050, 1, 1), DEFAULTS)
-	assert (answer.parts_covered, answer.parts_lifetime, answer.parts_covered_until) == (True, True, None)
-	assert answer.components == ()
+	parts = named(rule.answer([forever], date(2050, 1, 1)), "Parts")
+	assert (parts.covered, parts.lifetime, parts.covered_until) == (True, True, None)
+
+
+# A coverage of the whole unit (a row with no component) covers every component; a named one covers only itself.
+def test_a_whole_unit_coverage_covers_any_component_while_it_lasts():
+	whole = covered("WC-10", date(2026, 1, 1), ComponentEnd(component=None, end_date=date(2027, 1, 1)))
+	assert rule.covers(rule.answer([whole], date(2026, 6, 1)), "Frame")
+	assert rule.covers(rule.answer([whole], date(2026, 6, 1)), None)
+	assert not rule.covers(rule.answer([whole], date(2027, 1, 2)), "Frame")
+
+
+def test_a_named_component_covers_only_itself():
+	answer = rule.answer([STANDARD], date(2026, 2, 1))
+	assert rule.covers(answer, "Parts")
+	assert not rule.covers(answer, "Frame")
+	assert not rule.covers(answer, None)
+
+
+def test_a_component_that_has_ended_does_not_cover_it():
+	assert not rule.covers(rule.answer([STANDARD], date(2026, 6, 1)), "Labor")
 
 
 # Uses as a company might set them up: one for its business buyers, one for its home buyers, one for neither.
@@ -327,7 +342,7 @@ def test_a_coverage_is_active_until_its_last_component_ends():
 
 # The design's coverage view: one short status, then a row per component with the covered ones first.
 def test_the_view_of_the_banner_is_partly_covered_with_the_covered_components_first():
-	view = rule.view_of(rule.answer([BOUGHT], date(2026, 6, 1), DEFAULTS))
+	view = rule.view_of(rule.answer([BOUGHT], date(2026, 6, 1)))
 	assert (view.status, view.covered, view.total) == (rule.PARTLY, 4, 5)
 	assert [(row.component, row.covered_until, row.covered, row.lifetime) for row in view.rows] == [
 		("Parts", date(2029, 5, 1), True, False),
@@ -339,7 +354,7 @@ def test_the_view_of_the_banner_is_partly_covered_with_the_covered_components_fi
 
 
 def test_the_view_is_covered_when_every_component_is_and_not_covered_when_none_is():
-	assert rule.view_of(rule.answer([STANDARD], date(2026, 2, 1), DEFAULTS)).status == rule.COVERED
-	assert rule.view_of(rule.answer([STANDARD], date(2027, 2, 1), DEFAULTS)).status == rule.NOT_COVERED
-	nothing = rule.view_of(rule.answer([], date(2026, 6, 1), DEFAULTS))
+	assert rule.view_of(rule.answer([STANDARD], date(2026, 2, 1))).status == rule.COVERED
+	assert rule.view_of(rule.answer([STANDARD], date(2027, 2, 1))).status == rule.NOT_COVERED
+	nothing = rule.view_of(rule.answer([], date(2026, 6, 1)))
 	assert (nothing.status, nothing.covered, nothing.total, nothing.rows) == (rule.NOT_COVERED, 0, 0, ())

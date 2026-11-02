@@ -4,12 +4,9 @@
 - An Issue names the unit (`serial_no`). Its form, and the claim's, show what the coverage of that unit says
   (`coverage_of`, the one rule `coverage.resolve`).
 - "Warranty Claim" on an Issue (`make_warranty_claim`) opens a claim with the Issue's customer, unit and text.
-- A new claim, or one whose unit changes, takes the answer of the coverage for its two checks `parts_covered`
-  and `labor_covered` (`fill_coverage`). The browser shows the same answer as soon as the unit is typed, and keeps the
-  checks read-only until that answer is saved (`warranty_claim.js`).
-- A new part line starts Covered as the coverage covers its Item: the Item's own Warranty Component, else the default
-  Parts. A person may untick a check or a line; ticking one the coverage does not cover needs the approver's
-  Coverage Override (`warranty_gate.py`).
+- A new part line starts Covered as the coverage covers its Item: the Item's own Warranty Component, else Support
+  Settings' Component for unlisted parts (`components.component_for`). A person may untick a line; ticking one the
+  coverage does not cover needs the approver's Coverage Override (`warranty_gate.py`).
 - The Issue is Resolved when its last open work is over: the last of its claims is Closed or Cancelled
   (`resolve_issue_of`), or the last of its RMAs is Completed or Cancelled (`resolve_issue_of_rma`), so the case does
   not stay open after the work is done. A Draft RMA is not open work.
@@ -44,13 +41,11 @@ RMA_NOT_OPEN = ("Draft", "Completed", "Cancelled")
 
 @frappe.whitelist()
 def coverage_of(serial_no: str, on_date: str | None = None) -> dict:
-	"""What the coverage of a unit says on a day: the two answers, `covered` (whether it covers any component), `line`
-	(the coverage in one sentence) and `view`, what the forms draw (`coverage.view`)."""
+	"""What the coverage of a unit says on a day: `covered` (whether it covers any component), `line` (the coverage in
+	one sentence) and `view`, what the forms draw (`coverage.view`)."""
 	_check_coverage_reader()
 	answer = coverage.resolve(serial_no, on_date)
 	return {
-		"parts_covered": int(answer.parts_covered),
-		"labor_covered": int(answer.labor_covered),
 		"covered": int(answer.any_covered),
 		"line": coverage_line(answer),
 		"view": coverage.view(answer),
@@ -65,37 +60,24 @@ def _check_coverage_reader() -> None:
 
 
 def coverage_line(answer: CoverageAnswer) -> str:
-	"""One sentence for parts, one for labor and one for each other component the coverage names: covered until a
-	date, for life, ended on a date, or not covered."""
+	"""One sentence for each component the coverage names: covered until a date, for life, ended on a date, or not
+	covered. A unit with no coverage says so."""
+	if not answer.components:
+		return _("No coverage.")
 	return " ".join(
-		(
-			_period_line(_("Parts"), answer.parts_covered, answer.parts_covered_until, answer.parts_lifetime),
-			_period_line(_("Labor"), answer.labor_covered, answer.labor_covered_until, answer.labor_lifetime),
-			*(
-				_period_line(part.component, part.covered, part.covered_until, part.lifetime)
-				for part in answer.components
-			),
-		)
+		_period_line(coverage.label(part.component), part.covered, part.covered_until, part.lifetime)
+		for part in answer.components
 	)
 
 
-def _period_line(kind: str, covered: bool, until, lifetime: bool = False) -> str:
+def _period_line(name: str, covered: bool, until, lifetime: bool = False) -> str:
 	if lifetime:
-		return _("{0}: lifetime.").format(kind)
+		return _("{0}: lifetime.").format(name)
 	if covered:
-		return _("{0} covered until {1}.").format(kind, formatdate(until))
+		return _("{0} covered until {1}.").format(name, formatdate(until))
 	if until:
-		return _("{0} coverage ended on {1}.").format(kind, formatdate(until))
-	return _("{0} not covered.").format(kind)
-
-
-def fill_coverage(doc, method=None) -> None:
-	"""The `before_validate` hook of Warranty Claim: takes the coverage's answer on the day of the complaint when
-	the claim is new or its unit has changed. Later saves keep what a person set."""
-	if doc.serial_no and (doc.is_new() or doc.has_value_changed("serial_no")):
-		answer = coverage.resolve(doc.serial_no, doc.complaint_date)
-		doc.parts_covered = int(answer.parts_covered)
-		doc.labor_covered = int(answer.labor_covered)
+		return _("{0} coverage ended on {1}.").format(name, formatdate(until))
+	return _("{0} not covered.").format(name)
 
 
 def check_parts(doc, method=None) -> None:
@@ -144,7 +126,6 @@ def make_warranty_claim(source_name: str, target_doc=None):
 			"complaint_raised_by": issue.raised_by,
 		}
 	)
-	fill_coverage(claim)
 	return claim
 
 

@@ -7,17 +7,17 @@ from unittest import mock
 import pytest
 
 from hub_erp.service import customer_summary as module
+from hub_erp.service.coverage import component_rows
+from hub_erp.service.types.component_answer import ComponentAnswer
 from hub_erp.service.types.coverage_answer import CoverageAnswer
 
 
-def answer(parts_until=None, labor_until=None, today=date(2026, 10, 21)):
-	return CoverageAnswer(
-		parts_covered_until=parts_until,
-		labor_covered_until=labor_until,
-		parts_covered=parts_until is not None and today <= parts_until,
-		labor_covered=labor_until is not None and today <= labor_until,
-		coverages=(),
-	)
+def part(component, until=None, covered=False, lifetime=False):
+	return ComponentAnswer(component=component, covered_until=until, covered=covered, lifetime=lifetime)
+
+
+def answer(*components):
+	return CoverageAnswer(coverages=(), components=tuple(components))
 
 
 UNITS = [
@@ -93,9 +93,14 @@ def site():
 		frappe.has_permission.side_effect = lambda doctype, ptype="read", doc=None: doctype not in denied
 		frappe.get_list.side_effect = get_list
 		frappe.throw.side_effect = RuntimeError
+		coverage.component_rows.side_effect = component_rows
 		coverage.resolve_many.return_value = {
-			"F85-JA-0001": answer(parts_until=date(2028, 7, 22), labor_until=date(2027, 7, 23)),
-			"E35-JA-0007": answer(parts_until=date(2026, 1, 1)),
+			"F85-JA-0001": answer(
+				part("Frame", covered=True, lifetime=True),
+				part("Motor", date(2028, 7, 22), covered=True),
+				part("Deck", date(2027, 7, 23), covered=True),
+			),
+			"E35-JA-0007": answer(part("Motor", date(2026, 1, 1))),
 		}
 		yield SimpleNamespace(frappe=frappe, coverage=coverage, denied=denied)
 
@@ -159,13 +164,15 @@ def test_each_unit_has_its_coverage_from_the_one_rule_asked_once_for_all_units(s
 		"item_name": "F85 Treadmill",
 		"installed_at": "Jane-Home",
 		"installation_date": date(2026, 7, 26),
-		"parts_covered": 1,
-		"labor_covered": 1,
-		"parts_covered_until": "2028-07-22",
-		"labor_covered_until": "2027-07-23",
+		"components": [
+			{"component": "Frame", "covered_until": None, "covered": 1, "lifetime": 1},
+			{"component": "Motor", "covered_until": "2028-07-22", "covered": 1, "lifetime": 0},
+			{"component": "Deck", "covered_until": "2027-07-23", "covered": 1, "lifetime": 0},
+		],
 	}
-	assert (units[1]["parts_covered"], units[1]["labor_covered"]) == (0, 0)
-	assert (units[1]["parts_covered_until"], units[1]["labor_covered_until"]) == ("2026-01-01", None)
+	assert units[1]["components"] == [
+		{"component": "Motor", "covered_until": "2026-01-01", "covered": 0, "lifetime": 0}
+	]
 
 
 def test_the_units_are_the_ones_that_belong_to_the_customer(site):

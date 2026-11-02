@@ -25,7 +25,7 @@ from erpnext.stock.serial_batch_bundle import get_serial_nos
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
 
-from hub_erp.service import claims, sales, warranty_gate
+from hub_erp.service import sales, warranty_gate
 from hub_erp.service.agent_access.rights import ROLE as AGENT_ROLE
 from hub_erp.service.rma import lines, rule
 from hub_erp.service.settings import SUPPORT_SETTINGS
@@ -190,7 +190,6 @@ def make_warranty_claim(name: str, row: str) -> list[dict]:
 			or _("Sent in under {0}.").format(rma.name),
 		}
 	)
-	claims.fill_coverage(claim)
 	claim.insert()
 	_record(
 		rma, line, {"warranty_claim": claim.name}, _("Warranty Claim {0} mends the unit.").format(claim.name)

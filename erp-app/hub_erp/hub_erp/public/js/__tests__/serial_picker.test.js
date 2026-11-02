@@ -2,12 +2,20 @@ import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
 // coverage_pill.js draws the pills; the picker only places them.
-const coverage_pill = (unit, kind, label) => `[${label}:${unit[`${kind}_covered`]}]`;
+const coverage_pill = (row) => `[${row.component}:${row.covered}]`;
 const load = () => runDeskScript("serial_picker.js", { globals: { hub_erp: { service: { coverage_pill } } } }).hub_erp.service;
 
 const UNITS = [
-	{ serial_no: "T85-JA-0001", item_code: "T85", item_name: "T85 Treadmill", parts_covered: 1, labor_covered: 0 },
-	{ serial_no: "E35-JA-0007", item_code: "E35", item_name: null, parts_covered: 0, labor_covered: 0 },
+	{
+		serial_no: "T85-JA-0001",
+		item_code: "T85",
+		item_name: "T85 Treadmill",
+		components: [
+			{ component: "Frame", covered: 1, covered_until: "2028-07-22", lifetime: 0 },
+			{ component: "Motor", covered: 0, covered_until: "2026-01-01", lifetime: 0 },
+		],
+	},
+	{ serial_no: "E35-JA-0007", item_code: "E35", item_name: null, components: [] },
 ];
 
 describe("the rows of registered serials", () => {
@@ -15,11 +23,12 @@ describe("the rows of registered serials", () => {
 		expect(load().serial_rows([], "")).toBe('<div class="text-muted">No registered serials.</div>');
 	});
 
-	it("lists each serial with its model and the pills of parts and labor", () => {
+	it("lists each serial with its model and a pill for each component, or Not covered when it has none", () => {
 		const html = load().serial_rows(UNITS, "");
 		expect(html).toContain("<b>T85-JA-0001</b> <span class=\"text-muted\">T85 Treadmill</span>");
-		expect(html).toContain("[Parts:1] [Labor:0]");
+		expect(html).toContain("[Frame:1] [Motor:0]");
 		expect(html).toContain("<b>E35-JA-0007</b> <span class=\"text-muted\">E35</span>");
+		expect(html).toContain('<span class="indicator-pill gray">Not covered</span>');
 	});
 
 	it("gives each serial a Pick button, except the one on the case, which says so", () => {

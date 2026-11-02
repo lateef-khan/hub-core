@@ -17,7 +17,7 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 | `coverage_item` | What gives the coverage: the product itself for its standard warranty, or the plan Item that was sold. The Item Group of a plan Item is its type, so there is no list of types |
 | `use` | The Warranty Use the `coverage_item`'s terms are read for (see "Warranty components" below). Empty: the use for the customer's Customer Type, else the first use its terms name; for a dealer (a Customer in the dealer group), always the first use |
 | `start_date` | The day the coverage starts |
-| `components` | Table of **Warranty Coverage Component**: `component`, `end_date`, `lifetime`. Until when the coverage covers each component of the unit, the default Parts and Labor among them. Filled when empty from the `coverage_item`'s terms for the `use`, counted from `start_date`. A coverage with no component is refused |
+| `components` | Table of **Warranty Coverage Component**: `component`, `end_date`, `lifetime`. Until when the coverage covers each component of the unit; a row with no `component` covers the whole unit. Filled when empty from the `coverage_item`'s terms for the `use`, counted from `start_date`. A coverage with no component row is refused |
 | `source_doctype`, `source_name` | The Delivery Note, Sales Invoice or other document that made it. Empty: made by hand |
 | `source_detail` | Read-only: the line of that document that made it (a Delivery Note Item or Sales Invoice Item name, like ERPNext's `so_detail`). A credit note row's `sales_invoice_item` is matched against it |
 | `status` | Read-only: Active until the latest end date of all its components has passed, then Expired (the daily job); a lifetime component keeps it Active. Void after a cancel |
@@ -27,15 +27,15 @@ coverage is never deleted (see "Drafts" below), and Amend works.
 
 | Where | Field | Is |
 | --- | --- | --- |
-| Item, after `warranty_period` | `warranty_labor_period` (Data) | Days of labor covered. Blank: the same as `warranty_period`; 0: labor is not covered |
-| Item, Sales tab, after `max_discount` | `is_warranty_plan` (Check), `plan_parts_period` (Int), `plan_labor_period` (Data) | An extended warranty plan, sold on a Sales Invoice. Its periods are **totals from the start of the unit's warranty**, not extra days. Blank labor: the same as parts |
+| Item, Sales tab, after `max_discount` | `is_warranty_plan` (Check) | An extended warranty plan, sold on a Sales Invoice. Its coverage is its own Warranty Terms: component by component, days or lifetime, per use, as **totals from the start of the unit's warranty**, not extra days. A plan with no terms gives no coverage |
 | Sales Invoice Item, after `item_name` | `covers_serial_no` (Link Serial No), and a hidden `is_warranty_plan` | The unit a plan line covers |
 | Support Settings, section "Warranty and Service" | `warranty_starts_on` (Delivery date, the default, or Invoice date) | Which document starts a standard warranty. The default goes in only where nobody saved the setting |
 | Company, after `default_expense_account` | `warranty_expense_account` (Link Account, Expense) | Where the cost of parts given under warranty is posted. Nothing reads it yet |
 | Serial No, after `customer` | `installed_at` (Link Address), `installation_date` (Date), `installation_note` (Link Installation Note, read-only) | Where and when the unit was installed (see [Service: installed base](installed-base.md#service-installed-base)) |
 | | `dealer` (Link Customer, label "Sold Through"), `shipped_on` (Date) | The dealer the unit was sold through, and the day it left the company (see [Service: dealers](dealers.md#service-dealers)) |
+| Support Settings, section "Warranty and Service" | `unlisted_parts_component`, `free_replacement_component` (Link Warranty Component) | **Component for Unlisted Parts**: covers a claim part whose Item is in no component (empty: not covered, the approver's override applies). **Component for Free Replacement**: an RMA replacement is free while this component covers the old unit (empty: while any component covers it) |
 | Support Settings, section "Dealers" | `dealer_group` (Link Customer Group) | Who the dealers are (see [Service: dealers](dealers.md#service-dealers)) |
-| Item, Sales tab, after `plan_labor_period` | `warranty_terms` (Table of **Item Warranty Term**), in a section "Warranty Terms" | The Item's warranty, component by component (see "Warranty components") |
+| Item, Sales tab, after `is_warranty_plan` | `warranty_terms` (Table of **Item Warranty Term**), in a section "Warranty Terms" | The Item's warranty, component by component (see "Warranty components") |
 
 **Warranty components** (`service/terms.py`, `rule.py`). A warranty covers the parts of a unit on different terms: three years of
 parts, two of labor, the frame for life. Hub Core keeps that as a generic structure; which components and uses there are is a
@@ -43,7 +43,7 @@ company's data.
 
 | DocType | Is |
 | --- | --- |
-| **Warranty Component** (`component_name`, `kind`, `is_default`, `items`, `item_groups`) | One part of a unit a warranty covers on its own terms, or the labor to repair it. `kind` is Parts or Labor. One component of each kind is the default: ticking it on one unticks it on the other; the default cannot be unticked, moved to the other kind or deleted. Hub Core makes "Parts" and "Labor" once, each the default of its kind (`terms.seed_components`, in `service.apply.seed_service`: site setup runs it after the wizard, and every migrate runs it; a component of that name is not made again). A Parts component lists the spare parts it covers in **Items** and **Item Groups** (see "The parts of a component") |
+| **Warranty Component** (`component_name`, `items`, `item_groups`) | One part of a unit a warranty covers on its own terms (a frame, a motor, a battery...). Hub Core names none: a component is the company's data, and a component lists the Items it covers, spare parts or a service Item such as the labor, in **Items** and **Item Groups** (see "The parts of a component") |
 | **Warranty Component Item** (rows of `items`) | `item_code`, `item_name` (fetched), `is_excluded` |
 | **Warranty Component Item Group** (rows of `item_groups`) | `item_group`, `is_excluded` |
 | **Warranty Use** (`use_name`, `customer_type`) | How a unit is used when the terms differ by use, such as home or business use. `customer_type` (Company, Individual or Partnership, as ERPNext's Customer Type) is the buyer this use is for. Hub Core makes none |
@@ -57,46 +57,48 @@ company's data.
   user. A delivery or an invoice to a dealer makes no coverage; the owner's coverage starts when they register the unit, with the
   use they pick. A coverage made for a dealer (a plan sold to a dealer, or one made by hand) keeps the first use and stays the
   dealer's when the owner registers. The Register dialog asks for the use.
-- **An Item with no terms** gives its two old periods to the default components: `warranty_period` (or a plan's `plan_parts_period`)
-  to the default Parts and `warranty_labor_period` (or `plan_labor_period`) to the default Labor. An Item set up before terms keeps its
-  warranty, and an Item a company sells with only those two fields needs no terms.
-- **Parts and labor are rows.** A coverage keeps no end date of its own: what it says of parts and of labor is what its Components rows
-  of the default Parts and Labor say. Every reader (claims, Send items, billing, RMA, the history, the reports)
-  reads those rows. The Serial No copy reads all of a coverage's components, not only these two (see below). A lifetime component has no end date and covers while the coverage is not void.
-- **The answer** (`coverage.resolve`) still says parts and labor (a lifetime default covers with no date), and lists every other
-  component the coverage names with its own date, or lifetime. Two coverages never add up: per component the latest end wins, and
-  lifetime wins over any date.
+- **An Item with no terms** gives ERPNext's own `warranty_period` to the **whole unit**, as plain ERPNext does: the coverage has one
+  Components row with no component. Such a row covers every component, so a claim line or the labor is covered while it lasts. A
+  warranty plan (`is_warranty_plan`) with no terms gives no coverage: a plan's coverage is its terms.
+- **Components are rows.** A coverage keeps no end date of its own: what it says is what its Components rows say. Every reader
+  (claims, Send items, billing, RMA, the history, the reports) reads those rows, and no code names a component. The Serial No copy
+  reads all of a coverage's components (see below). A lifetime component has no end date and covers while the coverage is not void.
+- **The answer** (`coverage.resolve`) lists each component the coverage names with its own date, or lifetime, in the order the
+  coverages list them (no component comes first). Two coverages never add up: per component the latest end wins, and lifetime wins
+  over any date. `rule.covers(answer, component)` asks whether a component is covered: it is named and covered, or the whole unit is.
 - **The coverage view** (`coverage.view`, drawn by `public/js/service_coverage.js`) is the same on the Issue, the Warranty Claim, the
   Warranty Coverage form and the Register dialog. First one short status line with a coloured dot: "Covered" (every component),
-  "Partly covered: 6 of 8 parts" or "Not covered". Under it a frappe-ui list (`frontend/src/pages/coverage_list/`, see [The
-  frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)), one row per component: Component, Covered until ("Lifetime" for life) and Status, a badge (Covered green,
+  "Partly covered: 6 of 8 components" or "Not covered". Under it a frappe-ui list (`frontend/src/pages/coverage_list/`, see [The
+  frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)), one row per component ("Whole unit" for a row with no component): Component, Covered until ("Lifetime" for life) and Status, a badge (Covered green,
   Lifetime blue, Ended grey); an ended row is grey, and the covered rows come first. On the claim the list is folded under
-  "See parts". On a phone a long component name is cut short; the date and the badge keep their width. Facts about a unit are label and value lines, and each
+  "See components". On a phone a long component name is cut short; the date and the badge keep their width. Facts about a unit are label and value lines, and each
   warning is its own yellow alert (`unit_facts_html`). The Warranty Coverage form shows what that one coverage says
   (`coverage.coverage_view`); one that starts on a day to come shows what it will say on its first day, and a voided one shows
   "Not covered".
-- **The sentence** (`claims.coverage_line`) says the same in words, for an RMA line and a company app: "Parts covered until
-  01-05-2029. Labor coverage ended on 01-05-2026. Frame: lifetime. Motor: lifetime. Deck covered until 01-05-2034."
-- **A claim line** is covered by its Item's own component when the unit's coverage names it (see "The parts of a component"),
-  else by the default Parts. It starts
-  Covered as that coverage says, and a Covered line the coverage does not cover needs the approver's override (see [Service: the
-  warranty gate](warranty-gate.md#service-the-warranty-gate)). Send items prices its lines by the same rule.
-- **The parts of a component** (`service/components.py`, the rule in `component_rule.py`). A Parts component lists its spare parts as
-  ERPNext's Pricing Rule does, in two tables, **Items** and **Item Groups**, each row with **Is Excluded**. A part listed in a
-  component's Items is in that component, whatever its group. Else it is in the component that lists its Item Group or a group above it,
-  unless that component excludes the part, its group or a group above it. A part in no component is covered as the default Parts
-  component says, so the list can be filled bit by bit. So is a part whose component the unit's coverage does not name (a model whose
-  Warranty Terms have no row for it, or a coverage made before the component was): mapping a part takes no free part away. A part is in **one** component at most: the save of a component is refused
-  when it would list an Item another component lists, or an Item Group another component reaches (the same group, or one above or
-  below it that is not excluded), and the message names the other component. A Labor component lists no parts. No field is added to
-  Item.
+- **The sentence** (`claims.coverage_line`) says the same in words, for an RMA line and a company app: "Frame: lifetime. Motor covered until
+  01-05-2029. Battery coverage ended on 01-05-2026."
+- **A claim line** is covered by its Item's component (see "The parts of a component"): the component that lists the Item, else
+  Support Settings' **Component for Unlisted Parts**, else none. It is covered when the unit's coverage names that component and
+  covers it, or covers the whole unit. It starts Covered as that says, and a Covered line the coverage does not cover needs the
+  approver's override (see [Service: the warranty gate](warranty-gate.md#service-the-warranty-gate)). Send items prices its lines
+  by the same rule. The **labor** is the Labor Item of Support Settings, covered by the same rule (a component that lists it):
+  visit time is not billable while it is covered.
+- **The parts of a component** (`service/components.py`, the rule in `component_rule.py`). A component lists the Items it covers
+  (spare parts, or a service Item such as the labor) as ERPNext's Pricing Rule does, in two tables, **Items** and **Item Groups**,
+  each row with **Is Excluded**. An Item listed in a component's Items is in that component, whatever its group. Else it is in the
+  component that lists its Item Group or a group above it, unless that component excludes the Item, its group or a group above
+  it. An Item in no component is covered by Support Settings' Component for Unlisted Parts, or not covered when that is blank, so
+  the list can be filled bit by bit. An Item is in **one** component at most: the save of a component is refused when it would
+  list an Item another component lists, or an Item Group another component reaches (the same group, or one above or below it
+  that is not excluded), and the message names the other component. No field is added to Item.
 - **Known limit: the Serial No copy.** ERPNext keeps one `warranty_expiry_date` on a Serial No. It is one date for all
-  components (see **The Serial No copy** below); ERPNext's one date cannot say "the frame for life". The coverage view says it.
+  components (see **The Serial No copy** below): the latest end of any component, and a coverage with a component for life is
+  copied as its start date plus 365000 days, so the unit stays Under Warranty; ERPNext's one date cannot say which component. The
+  coverage view says it.
 
 **What makes and voids coverage** (`service/sales.py`):
 
-- A **Delivery Note** makes one standard coverage for each serial it delivers whose Item gives a warranty (terms, a warranty period
-  or a labor period), when `warranty_starts_on` is Delivery date. A **Sales Invoice** that updates stock does the same. A Sales Invoice
+- A **Delivery Note** makes one standard coverage for each serial it delivers whose Item gives a warranty (terms, or a warranty period), when `warranty_starts_on` is Delivery date. A **Sales Invoice** that updates stock does the same. A Sales Invoice
   that does not update stock does it for the serials on the Delivery Notes it bills, when the setting is Invoice date (a line
   billed for part of a Delivery Note line takes that many units, the ones without coverage first). With Invoice date, a Delivery
   Note made from an invoice billed before it makes the coverage of those lines, from that invoice's posting date. Otherwise the
@@ -136,7 +138,7 @@ delivery) gets its dates back.
 
 | Function | Does |
 | --- | --- |
-| `resolve(serial_no, on_date=None)` | A `CoverageAnswer`: `parts_covered_until`, `labor_covered_until`, `parts_covered`, `labor_covered` on that day, `parts_lifetime`, `labor_lifetime`, `components` (a `ComponentAnswer` for every other component: `component`, `covered_until`, `covered`, `lifetime`), and the names of the coverages that cover it. Only submitted coverage that has started counts. Every screen uses this one rule |
+| `resolve(serial_no, on_date=None)` | A `CoverageAnswer`: `components` (a `ComponentAnswer` for each component the coverage names: `component`, `covered_until`, `covered`, `lifetime`; `component` is None for the whole unit), `any_covered`, and the names of the coverages that cover it (`coverages`). Only submitted coverage that has started counts. Every screen uses this one rule |
 | `register(*, coverage_item, start_date, serial_no=None, customer=None, source_doctype=None, source_name=None, source_detail=None, submit=True, use=None, components=None)` | Makes a coverage and returns its name, for example from the sync of another system's invoices. `components` are its Components rows (`component`, `end_date`, `lifetime`); with none, the Item's terms for `use`. With `submit=False` it stays a draft |
 | `view(answer)` | What the coverage screens draw of an answer: `status` (covered, partly or none), `covered`, `total` and `rows` (`component`, `covered_until` as an ISO date, `covered`, `lifetime`), the covered rows first |
 | `void(name, reason)`, `void_serial(serial_no, reason)`, `void_by_source(source_doctype, source_name, reason, coverage_item=None, source_detail=None)` | Cancels coverage with a reason. `void_by_source` also deletes the matching drafts |

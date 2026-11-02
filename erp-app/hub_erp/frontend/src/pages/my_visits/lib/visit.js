@@ -25,14 +25,13 @@ export function timeWindow(start, end, { withDay = false, locale } = {}) {
 	return withDay ? `${from.toLocaleDateString(locale, DAY)}, ${text}` : text;
 }
 
-// The chips of a visit's claim: parts and labor, covered or not. A visit with no claim has no coverage to show.
+// The chips of a visit's claim: each component of its unit's coverage, covered or not. A visit with no claim has no coverage
+// to show, and neither has a unit with no coverage.
 export function coverageChips(visit) {
-	return [
-		["Parts", visit.parts_covered],
-		["Labor", visit.labor_covered],
-	]
-		.filter(([, covered]) => covered !== null && covered !== undefined)
-		.map(([kind, covered]) => ({ label: `${kind} ${covered ? "covered" : "not covered"}`, theme: covered ? "green" : "gray" }));
+	return (visit.components || []).map((row) => ({
+		label: `${row.component} ${row.covered ? "covered" : "not covered"}`,
+		theme: row.covered ? "green" : "gray",
+	}));
 }
 
 // "1:05:09" for the timer.

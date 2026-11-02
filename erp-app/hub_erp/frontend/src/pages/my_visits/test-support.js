@@ -17,8 +17,10 @@ export function visitOf(values = {}) {
 		item_code: "F85",
 		item_name: "SOLE F85 Treadmill",
 		warranty_claim: "SER-WRN-1",
-		parts_covered: 1,
-		labor_covered: 0,
+		components: [
+			{ component: "Frame", covered: 1, covered_until: "2028-07-22", lifetime: 0 },
+			{ component: "Motor", covered: 0, covered_until: "2026-01-01", lifetime: 0 },
+		],
 		problem: "The belt slips under load.",
 		parts: [
 			{ action: "Add", item_code: "BELT-F85", item_name: "Running belt F85", qty: 1, covered: 1, this_visit: false },

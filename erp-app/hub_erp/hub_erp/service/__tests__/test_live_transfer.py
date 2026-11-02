@@ -36,7 +36,7 @@ class TestTransferLive(IntegrationTestCase):
 		super().setUpClass()
 		make_masters()
 		make_rep()
-		make_model(MODEL, warranty_period=365, warranty_labor_period=90)
+		make_model(MODEL, warranty_period=365)
 		if not frappe.db.exists("Customer", OTHER):
 			frappe.get_doc({"doctype": "Customer", "customer_name": OTHER}).insert()
 		cls.bought = add_days(nowdate(), -10)
@@ -52,10 +52,8 @@ class TestTransferLive(IntegrationTestCase):
 			moved = transfer.transfer_unit("SR-MOVE-1", OTHER, "Sold on")
 		assert frappe.db.get_value("Serial No", "SR-MOVE-1", "customer") == OTHER
 		after = coverage.resolve("SR-MOVE-1")
-		assert (after.parts_covered_until, after.labor_covered_until) == (
-			before.parts_covered_until,
-			before.labor_covered_until,
-		)
+		assert after.components == before.components
+		assert before.components[0].covered_until is not None
 		assert frappe.db.get_value("Warranty Coverage", moved["coverages"][0], "customer") == OTHER
 		old = frappe.db.get_value("Warranty Coverage", before.coverages[0], ["docstatus", "void_reason"])
 		assert old == (2, f"Transferred to {OTHER}: Sold on")
@@ -72,7 +70,7 @@ class TestTransferLive(IntegrationTestCase):
 		self.registered("SR-VOID-1")
 		with as_user(REP):
 			transfer.void_warranty("SR-VOID-1", "Bought used")
-		assert not coverage.resolve("SR-VOID-1").parts_covered
+		assert not coverage.resolve("SR-VOID-1").any_covered
 		assert frappe.db.get_value("Serial No", "SR-VOID-1", "customer") == CUSTOMER
 
 	def test_a_unit_with_a_voided_warranty_moves_without_one(self):
@@ -82,4 +80,4 @@ class TestTransferLive(IntegrationTestCase):
 			moved = transfer.transfer_unit("SR-VOID-2", OTHER, "Sold on")
 		assert moved["coverages"] == []
 		assert frappe.db.get_value("Serial No", "SR-VOID-2", "customer") == OTHER
-		assert not coverage.resolve("SR-VOID-2").parts_covered
+		assert not coverage.resolve("SR-VOID-2").any_covered

@@ -29,7 +29,7 @@ from hub_erp.service.__tests__.test_live_claims import COMPANY, CUSTOMER, as_use
 from hub_erp.service.__tests__.test_live_send_items import REP, make_rep
 from hub_erp.service.dealers.__tests__.test_live_dealers import DEALER, make_dealer
 
-MODEL = "SR-TREADMILL"  # 365 days of parts coverage and 90 of labor
+MODEL = "SR-TREADMILL"  # a Warranty Period of 365 days for the whole unit
 PLAIN = "SR-PLAIN"  # gives no coverage
 OTHER = "Other Customer"
 
@@ -55,7 +55,7 @@ class TestRegistrationLive(IntegrationTestCase):
 		super().setUpClass()
 		make_masters()
 		make_rep()
-		make_model(MODEL, warranty_period=365, warranty_labor_period=90)
+		make_model(MODEL, warranty_period=365)
 		make_model(PLAIN)
 		if not frappe.db.exists("Customer", OTHER):
 			frappe.get_doc({"doctype": "Customer", "customer_name": OTHER}).insert()
@@ -71,10 +71,11 @@ class TestRegistrationLive(IntegrationTestCase):
 		unit = frappe.get_doc("Serial No", "SR-NEW-1")
 		assert (unit.item_code, unit.customer, unit.company) == (MODEL, CUSTOMER, COMPANY)
 		answer = coverage.resolve("SR-NEW-1")
-		assert str(answer.parts_covered_until) == add_days(self.bought, 365)
-		assert str(answer.labor_covered_until) == add_days(self.bought, 90)
+		(whole_unit,) = answer.components
+		assert whole_unit.component is None
+		assert str(whole_unit.covered_until) == add_days(self.bought, 365)
 		assert frappe.db.get_value("Warranty Coverage", registered["coverage"], "source_name") == "SR-NEW-1"
-		assert registered["line"].startswith("Parts covered until")
+		assert registered["line"].startswith("Whole unit covered until")
 
 	def make_receipt(self, name, is_private=1):
 		"""The receipt is an upload, as the dialog makes it."""
@@ -117,7 +118,7 @@ class TestRegistrationLive(IntegrationTestCase):
 			previewed = registration.preview(MODEL, self.bought, "SR-NEW-2")
 		registered = self.register("SR-NEW-2")
 		assert previewed["line"] == registered["line"]
-		assert previewed["parts_covered_until"] == add_days(self.bought, 365)
+		assert [row["covered_until"] for row in previewed["view"]["rows"]] == [add_days(self.bought, 365)]
 
 	def test_a_serial_that_exists_gives_its_item_and_a_new_one_gives_none(self):
 		frappe.get_doc(
@@ -143,7 +144,7 @@ class TestRegistrationLive(IntegrationTestCase):
 		).insert()
 		self.register("SR-LOOSE-1")
 		assert frappe.db.get_value("Serial No", "SR-LOOSE-1", "customer") == CUSTOMER
-		assert coverage.resolve("SR-LOOSE-1").parts_covered
+		assert coverage.resolve("SR-LOOSE-1").any_covered
 
 	def test_a_serial_a_dealer_owns_is_taken_over_and_the_dealer_stays_as_sold_through(self):
 		frappe.get_doc(
@@ -158,7 +159,7 @@ class TestRegistrationLive(IntegrationTestCase):
 		self.register("SR-DEALER-1")
 		unit = frappe.get_doc("Serial No", "SR-DEALER-1")
 		assert (unit.customer, unit.dealer) == (CUSTOMER, DEALER)
-		assert coverage.resolve("SR-DEALER-1").parts_covered
+		assert coverage.resolve("SR-DEALER-1").any_covered
 
 	def test_the_unit_notes_of_a_serial_that_exists_say_who_sold_it_and_warn_of_a_day_before_it_shipped(self):
 		shipped = add_days(self.bought, 5)

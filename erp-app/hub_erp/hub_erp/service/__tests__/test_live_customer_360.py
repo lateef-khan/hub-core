@@ -32,7 +32,7 @@ from hub_erp.service.__tests__.test_live_claims import (
 	ITEM,
 	OUTSIDER,
 	as_user,
-	default_ends,
+	component_ends,
 	make_issue,
 	make_masters,
 	make_serial,
@@ -45,7 +45,7 @@ CHAT = "https://chat.example.com/c/42"
 
 def make_world(tag, covered_days=365, ended_days=-30):
 	"""A customer of its own, so the tests do not see each other's cases (the class is rolled back once, at the end), with
-	two units: `covered` (parts and labor to come) and `ended` (both ended)."""
+	two units: `covered` (its components to come) and `ended` (both ended)."""
 	customer = f"C360 {tag}"
 	if not frappe.db.exists("Customer", customer):
 		frappe.get_doc({"doctype": "Customer", "customer_name": customer}).insert()
@@ -60,7 +60,7 @@ def make_world(tag, covered_days=365, ended_days=-30):
 			start_date=add_days(nowdate(), -100),
 			serial_no=name,
 			customer=customer,
-			components=default_ends(parts_days, labor_days),
+			components=component_ends(parts_days, labor_days),
 		)
 		frappe.db.set_value("Serial No", name, "customer", customer)
 		units.append(name)

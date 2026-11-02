@@ -22,15 +22,15 @@ serve every kind of field work.
 - A Completed visit of a claim or of a schedule row needs its Completion Status (`require_completion_status`).
 - A Warranty Claim cannot be made Cancelled while one of its Tasks is open (`refuse_cancel_with_open_task`). Warranty
   Claim is not submittable, so ERPNext's own rule for visits, in `on_cancel`, never runs on it.
-- A new Timesheet row on a claim's Task is billable unless the claim's labor is covered (`default_billable`), a
-  default a person can change after the first save.
+- A new Timesheet row on a claim's Task is billable unless the claim's visit time is covered (`default_billable`:
+  `warranty_gate.labor_covered`), a default a person can change after the first save.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import getdate, now_datetime, today
 
-from hub_erp.service import claims
+from hub_erp.service import claims, warranty_gate
 from hub_erp.service.settings import field_service_project
 
 ISSUE = "Issue"
@@ -279,17 +279,16 @@ def refuse_cancel_with_open_task(doc, method=None) -> None:
 
 
 def default_billable(doc, method=None) -> None:
-	"""The `before_validate` hook of Timesheet: a new time row on a claim's Task is billable unless the claim's
-	labor is covered. It runs once, when the row is new, so the person's choice after that stays."""
+	"""The `before_validate` hook of Timesheet: a new time row on a claim's Task is billable unless the claim's visit
+	time is covered (`warranty_gate.labor_covered`). It runs once, when the row is new, so the person's choice after
+	that stays."""
 	covered = {}
 	for row in doc.get("time_logs"):
 		if not row.task or not row.is_new():
 			continue
 		if row.task not in covered:
 			claim = frappe.db.get_value(TASK, row.task, "warranty_claim")
-			covered[row.task] = (
-				bool(frappe.db.get_value(WARRANTY_CLAIM, claim, "labor_covered")) if claim else None
-			)
+			covered[row.task] = warranty_gate.labor_covered(claim) if claim else None
 		if covered[row.task] is not None:
 			row.is_billable = int(not covered[row.task])
 

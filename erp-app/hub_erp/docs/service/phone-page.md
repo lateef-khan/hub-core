@@ -9,7 +9,7 @@ claim and its Issue close by the hooks of [The visit](visit.md).
   setup is shared with the other frappe-ui pages (see [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)).
 - **List** (`phone_visit.my_visits`): the open Tasks that serve a Warranty Claim or a Maintenance Schedule row and are assigned to the
   caller (ERPNext's ToDo), in groups: Today, Earlier, Later, No day planned. Each card has the time window (only the day when the start
-  is midnight with no end, as a Maintenance Schedule's visit is), the customer, the address on one line, the unit, and two chips for the claim's Parts and Labor coverage (what the claim says; a visit with no claim has no
+  is midnight with no end, as a Maintenance Schedule's visit is), the customer, the address on one line, the unit, and a chip for each component of the unit's coverage on the claim's Issue Date (what the claim says; a visit with no claim has no
   chip). A tap opens the visit; the link is a real address, so a long press opens it in a tab.
 - **Visit** (`phone_visit.get_visit`): the customer's name and phone (**Call**, a `tel:` link), the address and **Navigate**, a plain
   Google Maps directions link built from the address (no key, no embedded map), the unit and its coverage, the problem (the claim's

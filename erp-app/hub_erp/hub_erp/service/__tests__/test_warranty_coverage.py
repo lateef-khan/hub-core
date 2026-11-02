@@ -9,10 +9,7 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.service.types.default_components import DefaultComponents
 from hub_erp.service.types.term import Term
-
-DEFAULTS = DefaultComponents(parts="Parts", labor="Labor")
 
 
 class Document:
@@ -37,7 +34,6 @@ def module():
 			mock.patch.object(module, "getdate", side_effect=lambda value: date.fromisoformat(str(value))),
 			mock.patch.object(module, "_", side_effect=lambda text: text),
 			mock.patch.object(module, "frappe") as frappe,
-			mock.patch.object(module.terms, "default_components", return_value=DEFAULTS),
 		):
 			frappe.throw.side_effect = RuntimeError
 			yield module
@@ -146,6 +142,11 @@ def test_with_no_use_a_dealer_gets_the_first_use_whatever_its_customer_type_is(m
 def test_a_use_the_item_terms_do_not_name_is_refused(module):
 	with pytest.raises(RuntimeError):
 		made(module, HOME_TERMS, uses=["Home", "Business"], use="Rental")
+
+
+def test_an_item_with_no_terms_makes_one_row_for_the_whole_unit(module):
+	doc = made(module, [Term(component=None, days=365)])
+	assert ends(doc) == [(None, date(2027, 5, 1), 0)]
 
 
 def test_a_lifetime_component_has_no_end_date(module):

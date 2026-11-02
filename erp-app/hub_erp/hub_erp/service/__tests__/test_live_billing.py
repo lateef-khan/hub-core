@@ -27,16 +27,19 @@ from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, flt, now_datetime
 
-from hub_erp.service import billing
+from hub_erp.service import billing, warranty_gate
 from hub_erp.service.__tests__.test_live_claims import (
 	COMPANY,
 	CUSTOMER,
 	OTHER_UNIT,
 	OUTSIDER,
+	PARTS_COMPONENT,
 	PART,
 	UNIT,
+	WORK_COMPONENT,
 	as_user,
 	cover,
+	list_item,
 	make_claim,
 	make_item,
 	make_masters,
@@ -165,7 +168,10 @@ class TestBillingLive(IntegrationTestCase):
 				}
 			).insert()
 		frappe.db.set_value("Company", COMPANY, "warranty_expense_account", WARRANTY_EXPENSE)
+		list_item(WORK_COMPONENT, LABOR)
 		frappe.db.set_single_value("Support Settings", "labor_item", LABOR)
+		# The board is in no component, so this component covers it.
+		frappe.db.set_single_value("Support Settings", "unlisted_parts_component", PARTS_COMPONENT)
 		frappe.db.set_single_value("Support Settings", "defective_parts_warehouse", DEFECTIVE)
 		receive(BELT, 20, 40)
 		receive(BOARD, 20, 100)
@@ -273,8 +279,7 @@ class TestBillingLive(IntegrationTestCase):
 
 	def test_the_totals_line_adds_the_parts_and_the_time(self):
 		claim = new_claim(
-			[part(item_code=BOARD, qty=2, covered=1), part(item_code=BELT, qty=1), part("Remove", BOARD)],
-			labor_covered=0,
+			[part(item_code=BOARD, qty=2, covered=1), part(item_code=BELT, qty=1), part("Remove", BOARD)]
 		)
 		log_time(make_task(claim), hours=2)
 		summary = billing.billing_summary(claim.name)
@@ -286,14 +291,14 @@ class TestBillingLive(IntegrationTestCase):
 
 	def test_covered_labor_is_not_billed(self):
 		claim = new_claim([part(item_code=BELT, qty=1)], serial_no=OTHER_UNIT)  # its labor is covered
-		assert claim.labor_covered == 1
+		assert warranty_gate.labor_covered(claim.name)
 		log_time(make_task(claim), hours=2)
 		summary = billing.billing_summary(claim.name)
 		assert (summary["labor_hours"], summary["labor_amount"]) == (0, 0)
 		assert summary["can_invoice"] is False
 
 	def test_the_invoice_bills_the_order_and_the_visits_time_and_marks_the_timesheet_billed(self):
-		claim = new_claim([part(item_code=BELT, qty=1)], labor_covered=0)
+		claim = new_claim([part(item_code=BELT, qty=1)])
 		order = insert(billing.make_sales_order(claim.name))
 		order.submit()
 		timesheet = log_time(make_task(claim), hours=2)
@@ -313,7 +318,7 @@ class TestBillingLive(IntegrationTestCase):
 			billing.make_sales_invoice(claim.name)
 
 	def test_an_invoice_of_time_alone_needs_the_labor_item(self):
-		claim = new_claim([], labor_covered=0)
+		claim = new_claim([])
 		log_time(make_task(claim), hours=1)
 		frappe.db.set_single_value("Support Settings", "labor_item", None)
 		try:

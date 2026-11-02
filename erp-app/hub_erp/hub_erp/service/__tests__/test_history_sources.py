@@ -7,7 +7,6 @@ from unittest import mock
 import pytest
 
 from hub_erp.service import history_sources as module
-from hub_erp.service.types.default_components import DefaultComponents
 
 
 class Row(dict):
@@ -31,9 +30,6 @@ def site():
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "strip_html", side_effect=lambda text: text),
 		mock.patch.object(module, "cstr", side_effect=lambda value: value or ""),
-		mock.patch.object(
-			module, "default_components", return_value=DefaultComponents(parts="Parts", labor="Labor")
-		),
 		mock.patch.object(module, "with_components", side_effect=with_rows(site)),
 	):
 		frappe.has_permission.side_effect = lambda *_a, **_k: site.readable
@@ -107,34 +103,49 @@ def test_a_unit_that_was_never_installed_has_no_installation_event(site):
 	assert module.installation("SN-1") == []
 
 
-def test_a_coverage_event_says_when_parts_and_labor_end(site):
+def test_a_coverage_event_says_when_each_component_ends(site):
 	site.rows["Warranty Coverage"] = [
 		Row(name="WC-1", coverage_item="TREADMILL", start_date=date(2026, 2, 1), status="Active"),
 	]  # fmt: skip
 	site.rows["Warranty Coverage Component"] = {
-		"WC-1": [Row(component="Parts", end_date=date(2027, 2, 1), lifetime=0)]
+		"WC-1": [
+			Row(component="Motor", end_date=date(2027, 2, 1), lifetime=0),
+			Row(component="Deck", end_date=None, lifetime=0),
+		]
 	}
 	[event] = module.coverage("SN-1")
 	assert (event.when, event.name, event.status) == (date(2026, 2, 1), "WC-1", "Active")
-	assert event.detail == "TREADMILL: parts until 2027-02-01, labor until none"
+	assert event.detail == "TREADMILL: Motor until 2027-02-01, Deck until none"
 
 
-def test_a_coverage_event_says_which_components_it_covers_for_life(site):
+def test_a_coverage_event_says_which_components_it_covers_for_life_in_the_order_listed(site):
 	site.rows["Warranty Coverage"] = [
 		Row(name="WC-2", coverage_item="TREADMILL", start_date=date(2026, 5, 1), status="Active"),
 	]  # fmt: skip
 	site.rows["Warranty Coverage Component"] = {
 		"WC-2": [
-			Row(component="Parts", end_date=None, lifetime=1),
-			Row(component="Labor", end_date=date(2027, 5, 1), lifetime=0),
+			Row(component="Motor", end_date=None, lifetime=1),
+			Row(component="Battery", end_date=date(2027, 5, 1), lifetime=0),
 			Row(component="Frame", end_date=None, lifetime=1),
 			Row(component="Deck", end_date=date(2034, 5, 1), lifetime=0),
 		]
 	}
 	[event] = module.coverage("SN-1")
 	assert event.detail == (
-		"TREADMILL: parts: lifetime, labor until 2027-05-01, Frame: lifetime, Deck until 2034-05-01"
+		"TREADMILL: Motor: lifetime, Battery until 2027-05-01, Frame: lifetime, Deck until 2034-05-01"
 	)
+
+
+def test_a_coverage_event_names_the_whole_unit_when_the_coverage_has_no_component(site):
+	site.rows["Warranty Coverage"] = [
+		Row(name="WC-3", coverage_item="TREADMILL", start_date=date(2026, 2, 1), status="Active"),
+	]  # fmt: skip
+	site.rows["Warranty Coverage Component"] = {
+		"WC-3": [Row(component=None, end_date=date(2027, 2, 1), lifetime=0)]
+	}
+	with mock.patch("hub_erp.service.coverage._", side_effect=lambda text: text):
+		[event] = module.coverage("SN-1")
+	assert event.detail == "TREADMILL: Whole unit until 2027-02-01"
 
 
 def test_a_source_the_user_may_not_read_gives_nothing(site):
