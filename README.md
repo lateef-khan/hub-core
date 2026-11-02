@@ -13,11 +13,12 @@ Terms are in [GLOSSARY.md](GLOSSARY.md); the decisions behind them are in [docs/
 | Package | What it holds |
 |---|---|
 | `hub-agents` (image) | One image on GHCR with the one Rust program, `hub-agents` (commands `serve`, `setup`, `health`): web chat, phone, knowledge search, the call log and staff sign-in side by side; built from [rust/](rust/README.md) |
+| `hub-postgres` (image) | The Hub's PostgreSQL on GHCR: stock pgvector plus pgBackRest for the S3 backups; built from [postgres-image/](postgres-image/README.md) |
 | `rust/crates/*` | The Rust workspace: the `hub-settings` helper, the Chatwoot, Open WebUI and GoTo SDK crates, and the programs (not published; see [rust/README.md](rust/README.md)) |
 
 Every image shares one version, taken from the release tag (`v0.1.0` gives `0.1.0`): `hub-agents`, the
 files-only images `hub-desk` (the Hub files for the company's Chatwoot image) and `hub-erp` (the
-`hub_erp` Frappe app for its ERPNext image), and `hub-terminal`. So does the ops kit, the server tooling
+`hub_erp` Frappe app for its ERPNext image), `hub-terminal` and `hub-postgres`. So does the ops kit, the server tooling
 a company copies from `template/` with copier (see [The ops kit](#the-ops-kit)).
 Pushing a tag runs `.github/workflows/release.yml`, which also keeps only the last 10 versions of each
 `hub-*` image on GHCR.
@@ -74,7 +75,8 @@ The server tooling every company runs next to its Hub is a copier template in th
 ERPNext and the Cloudflare tunnel, the secrets scripts, the brand reader, Chatwoot's Desk setup and
 branding, ERPNext's site setup, the ssh deploy to the company server, the registry logins, the one
 build script of each of the Chatwoot and ERPNext images (`hub/<app>/build.sh`), and two CI checks.
-Postgres, Chatwoot and ERPNext stay stock images plus these files.
+Chatwoot and ERPNext stay stock images plus these files, built by the company's CI; Postgres runs
+Hub Core's own `hub-postgres` image (`postgres-image/`).
 
 A company starts it once, from the root of its own repo, at a release tag:
 

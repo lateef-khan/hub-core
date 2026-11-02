@@ -176,7 +176,7 @@ unlock-passwords:
 
 # Build the images for local dev, logged in to ghcr.io for Hub Core's hub_erp files (hub/registry/with-registry.sh).
 _build env:
-    ../hub/registry/with-registry.sh {{env}} just _build-script
+    ../hub/registry/with-registry.sh {{env}} --hub-core-only just _build-script
 
 # The build itself, with no login: `just images-release` is already logged in.
 _build-script:

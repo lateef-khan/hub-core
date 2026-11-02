@@ -1,17 +1,20 @@
-# What an app needs when CI builds its image and the server only pulls it: Chatwoot and ERPNext.
+# What an app needs when CI builds its image and the server only pulls it: Chatwoot and ERPNext, and
+# any app of the company with an image of its own (hub/README.md, "Add an image to a company app").
 # The app's justfile imports this file after app.just and sets nothing: the app is the name of its folder.
+# `just images-release` builds the image of every app that imports it, by running the app's
+# `_build-script` recipe.
 #
 # Which image the app's containers run:
 #   - <image_registry>/<stack>-<app>:<release> on the server, where RELEASE (written by
-#     `just server sync` when the shipped ref is a release tag) names the release.
+#     `just server sync`, which ships only a release tag) names the release.
 #   - <image_registry>/<stack>-<app>:<HUB_IMAGE_TAG> when HUB_IMAGE_TAG is set: CI sets it to the
 #     release it builds.
 #   - <image_registry>/<stack>-<app>:local on a laptop, which builds it (`just <app> up`).
 
 app_name := file_name(module_directory())
 
-# The repo's RELEASE file is on the server only. It is empty or missing when the shipped ref was
-# not a release tag.
+# The repo's RELEASE file is on the server only, written by `just server sync`. It is missing on a
+# laptop, and on a server that no release was shipped to.
 release := trim(shell('cat "$1" 2>/dev/null || true', module_directory() / "../RELEASE"))
 image_tag := env("HUB_IMAGE_TAG", if release == "" { "local" } else { release })
 

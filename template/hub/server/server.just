@@ -17,29 +17,34 @@ default:
 # Ubuntu's apt has a just too old for `mod`, so this installs the release that matches this
 # laptop's just into /usr/local/bin. ssh -t lets sudo ask for the password. Skips the install when
 # the server already has that version.
+# The ref must be a release tag, and is checked first, before anything is installed (see sync).
 # One time: install just on the server, make the folder, and ship the code.
 setup ref="HEAD":
     #!/usr/bin/env bash
     set -euo pipefail
+    {{source_directory()}}/release-tag.sh "{{ref}}" >/dev/null
     version="$(just --version | cut -d' ' -f2)"
     if [ "$(ssh {{server_host}} 'just --version 2>/dev/null' | cut -d' ' -f2)" = "$version" ]; then
         echo "just $version is already on {{server_host}}."
     else
         ssh -t {{server_host}} "curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | sudo bash -s -- --tag $version --to /usr/local/bin"
     fi
-    just sync {{ref}}
+    just --justfile "{{source_file()}}" sync {{ref}}
     echo "Next: the secrets recipe, then each app's prod-up (the run recipe), in the order of stack_apps."
 
-# The ref can be a branch, tag, or commit. Refuses when HEAD is shipped and its paths have
-# uncommitted changes. Writes DEPLOYED on the server with the commit. When the commit is a release
-# tag (v2026.11.1), it also writes RELEASE (2026.11.1): the release whose images the server pulls.
-# For any other ref it deletes RELEASE, and an app's prod-up and prod-update refuse to run.
-# Ship the committed code to the server.
+# The ref must be a release tag (v2026.11.1), or a commit that has one: the server only runs the
+# images CI built for a release, and every app of the stack, stock image or not, ships at one. Any
+# other ref is refused first, before the server is touched: its files, DEPLOYED and RELEASE stay as
+# they were. Also refuses when HEAD is shipped and its paths have uncommitted changes. Ships the
+# code, then writes DEPLOYED with the commit and RELEASE (2026.11.1) with the release: the release
+# whose images an app's prod-up and prod-update pull.
+# Ship the committed code of a release to the server.
 sync ref="HEAD":
     #!/usr/bin/env bash
     set -euo pipefail
     cd "$(git rev-parse --show-toplevel)"
     paths=({{server_paths}})
+    tag="$({{source_directory()}}/release-tag.sh "{{ref}}")"
     commit="$(git rev-parse --verify "{{ref}}^{commit}")"
     if [ "$commit" = "$(git rev-parse HEAD)" ] && [ -n "$(git status --porcelain --untracked-files=no -- "${paths[@]}")" ]; then
         echo "Uncommitted changes in the shipped paths. Only committed code ships. Commit first:" >&2
@@ -52,14 +57,8 @@ sync ref="HEAD":
         git log -1 --format='%H%n%s%n%cI' "$commit"
         echo "shipped $(date -u +%FT%TZ)"
     } | ssh {{server_host}} 'cat > {{server_dir}}/DEPLOYED'
-    tag="$(git tag --points-at "$commit" | grep -E '^v[0-9]+(\.[0-9]+)+$' | sort -V | tail -1 || true)"
-    if [ -n "$tag" ]; then
-        echo "${tag#v}" | ssh {{server_host}} 'cat > {{server_dir}}/RELEASE'
-        echo "Shipped $(git log -1 --format='%h %s' "$commit") as release ${tag#v} to {{server_host}}:~/{{server_dir}}."
-    else
-        ssh {{server_host}} 'rm -f {{server_dir}}/RELEASE'
-        echo "Shipped $(git log -1 --format='%h %s' "$commit") to {{server_host}}:~/{{server_dir}}. It is not a release tag, so the server has no image for it."
-    fi
+    echo "${tag#v}" | ssh {{server_host}} 'cat > {{server_dir}}/RELEASE'
+    echo "Shipped $(git log -1 --format='%h %s' "$commit") as release ${tag#v} to {{server_host}}:~/{{server_dir}}."
 
 # A setup recipe run on the server (such as `chatwoot setup prod` or `erpnext setup prod`) writes its
 # tokens and keys into the server's copy, so pull it back before the next `secrets`, or that run

@@ -74,6 +74,8 @@ image_registry:
     Where the company's images live: the prefix every image name takes, such as ghcr.io/<owner>.
     CI builds and pushes the images there, the server pulls them, and the laptop builds them there
     for local dev. Any registry that takes `docker login <host>` works. Keep the packages private.
+    On ghcr.io, CI logs in with the workflow's GITHUB_TOKEN and needs no secret. On another host,
+    set the repo secrets IMAGES_REGISTRY_USER and IMAGES_REGISTRY_TOKEN to a key for that host.
   validator: >-
     {% if not image_registry or image_registry != image_registry.strip() or image_registry != image_registry.lower()
     or '://' in image_registry or image_registry.endswith('/') or ' ' in image_registry %}Use a host with an optional path, in lowercase: no https://, no trailing /, such as ghcr.io/acme.{% endif %}

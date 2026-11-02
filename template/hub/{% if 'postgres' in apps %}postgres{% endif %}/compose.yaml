@@ -7,9 +7,12 @@ name: ${STACK_NAME:?run compose through the app's justfile}-postgres
 
 services:
   postgres:
-    # Stock pgvector (Chatwoot's migrations create the vector extension) plus pgBackRest.
-    build: ../hub/postgres
-    image: ${STACK_NAME}-postgres:local
+    # Stock pgvector (Chatwoot's migrations create the vector extension) plus pgBackRest: Hub Core's
+    # hub-postgres image (postgres-image/ in Hub Core) at the release in .copier-answers.yml, or the
+    # company's layer on it (postgres/Dockerfile) when there is one. The recipes download it, or
+    # build it on a laptop (`just postgres _image`), so compose never pulls.
+    image: ${POSTGRES_IMAGE:?run compose through the app's justfile}
+    pull_policy: never
     # Fixed, so the recipes and the apps' readiness checks find it by name. It also means one
     # machine runs either the dev server or the production one, never both.
     container_name: ${STACK_NAME}-postgres
