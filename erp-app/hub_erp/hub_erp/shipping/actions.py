@@ -10,6 +10,8 @@
   shipments" (`settings.py`) a partly reserved order in Ready gets its missing lines topped up too. With "Fill whole
   orders first" an order whose missing lines the free stock cannot fully cover is skipped.
 
+"Reserve stock" also runs by itself when stock comes in (`auto_reserve.py`), through `reserve_order`.
+
 ERPNext 16 refuses a Pick List for an order that has reserved stock, so the pick sheet is the draft Delivery Note.
 Both check the user's right on each order first, then lock the order and work out its stage again, so two people
 running an action at once cannot pick or reserve one order twice. Each order runs on its own savepoint: one that
@@ -53,6 +55,7 @@ NOT_ENOUGH_STOCK = "not enough free stock"
 NO_FREE_STOCK = "no free stock"
 CANNOT_RESERVE = "a line cannot be reserved"
 ALL_RESERVED = "every line is reserved"
+NOTHING_WAITING = "no line waits for this stock"
 
 
 def skipped(name: str, stage: str, reason: str = "") -> dict:
@@ -63,13 +66,14 @@ def failed(name: str, error: Exception) -> dict:
 	return {"order": name, "error": str(error)}
 
 
-def locked_stage(name: str, ptype: str, part_shipments: bool) -> str | None:
+def locked_stage(name: str, ptype: str | None, part_shipments: bool) -> str | None:
 	"""The order's stage worked out again under a lock on the order, or None when the user may not `ptype` it.
+	With no `ptype` nobody is asked: the automatic reserve (`auto_reserve.py`) runs as the system.
 
 	The commit ends the request's read snapshot, so after the lock the stage reads what another request that held
 	the lock committed (a draft Delivery Note, a reservation), and the second of two requests skips the order.
 	"""
-	if not frappe.has_permission(SALES_ORDER, ptype, name):
+	if ptype and not frappe.has_permission(SALES_ORDER, ptype, name):
 		return None
 	frappe.db.commit()
 	frappe.db.get_value(SALES_ORDER, name, "name", for_update=True)
@@ -129,35 +133,57 @@ def reserve_stock(orders) -> dict:
 	part_shipments = part_shipments_allowed()
 	result = {"reserved": [], "skipped": [], "failed": []}
 	for name in in_queue_order(order_names(orders)):
-		stage = locked_stage(name, "write", part_shipments)
-		if stage is None:
-			result["skipped"].append(skipped(name, NOT_IN_QUEUE, NO_PERMISSION))
-			continue
-		if stage != BACK_ORDERED and not (stage == READY and part_shipments):
-			result["skipped"].append(skipped(name, stage))
-			continue
-		order = frappe.get_doc(SALES_ORDER, name)
-		lines = reserve_lines(order)
-		if stage == READY and all(line.unreserved_qty <= TOLERANCE for line in lines):
-			result["skipped"].append(skipped(name, stage, ALL_RESERVED))
-			continue
-		reason = why_not_filled(lines) if whole_orders else ""
-		if reason:
-			result["skipped"].append(skipped(name, stage, reason))
-			continue
-		frappe.db.savepoint(SAVEPOINT)
-		try:
-			order.create_stock_reservation_entries(notify=False)
-		except frappe.ValidationError as error:
-			frappe.db.rollback(save_point=SAVEPOINT)
-			result["failed"].append(failed(name, error))
-			continue
-		if missing_qty(reserve_lines(order)) >= missing_qty(lines) - TOLERANCE:
-			reason = CANNOT_RESERVE if stock_needed(lines) is None else NO_FREE_STOCK
-			result["skipped"].append(skipped(name, stage, reason))
-			continue
-		result["reserved"].append({"order": name, "stage": refresh_order(name, part_shipments)})
+		outcome, entry = reserve_order(name, "write", whole_orders, part_shipments)
+		result[outcome].append(entry)
 	return result
+
+
+def reserve_order(
+	name: str,
+	ptype: str | None,
+	whole_orders: bool,
+	part_shipments: bool,
+	wanted: set[tuple[str, str]] | None = None,
+) -> tuple[str, dict]:
+	"""Reserves stock for one order, as "Reserve stock" does. Returns "reserved", "skipped" or "failed", and what to
+	tell about the order.
+
+	`ptype` is the right the user needs on the order, or None to ask nobody. With `wanted`, a set of (item,
+	warehouse), an order that needs none of them is skipped.
+	"""
+	stage = locked_stage(name, ptype, part_shipments)
+	if stage is None:
+		return "skipped", skipped(name, NOT_IN_QUEUE, NO_PERMISSION)
+
+	if stage != BACK_ORDERED and not (stage == READY and part_shipments):
+		return "skipped", skipped(name, stage)
+
+	order = frappe.get_doc(SALES_ORDER, name)
+	lines = reserve_lines(order)
+	if wanted is not None and not any(
+		line.unreserved_qty > TOLERANCE and (line.item_code, line.warehouse) in wanted for line in lines
+	):
+		return "skipped", skipped(name, stage, NOTHING_WAITING)
+
+	if stage == READY and all(line.unreserved_qty <= TOLERANCE for line in lines):
+		return "skipped", skipped(name, stage, ALL_RESERVED)
+
+	reason = why_not_filled(lines) if whole_orders else ""
+	if reason:
+		return "skipped", skipped(name, stage, reason)
+
+	frappe.db.savepoint(SAVEPOINT)
+	try:
+		order.create_stock_reservation_entries(notify=False)
+	except frappe.ValidationError as error:
+		frappe.db.rollback(save_point=SAVEPOINT)
+		return "failed", failed(name, error)
+
+	if missing_qty(reserve_lines(order)) >= missing_qty(lines) - TOLERANCE:
+		reason = CANNOT_RESERVE if stock_needed(lines) is None else NO_FREE_STOCK
+		return "skipped", skipped(name, stage, reason)
+
+	return "reserved", {"order": name, "stage": refresh_order(name, part_shipments)}
 
 
 def reserve_lines(order) -> list[ReserveLine]:

@@ -167,7 +167,12 @@ doc_events = {
 		"on_cancel": ["hub_erp.service.rma.events.forget", "hub_erp.service.billing.on_sent_out_gone"],
 		"on_trash": ["hub_erp.service.rma.events.forget", "hub_erp.service.billing.on_sent_out_gone"],
 	},
-	"Stock Ledger Entry": {"on_submit": "hub_erp.service.stock.restamp_moved_serials"},
+	"Stock Ledger Entry": {
+		"on_submit": [
+			"hub_erp.service.stock.restamp_moved_serials",
+			"hub_erp.shipping.auto_reserve.on_stock_added",
+		]
+	},
 	"Issue": {
 		"before_validate": "hub_erp.service.claims.fill_customer_from_unit",
 		"validate": "hub_erp.service.claims.check_conversation_url",
@@ -335,6 +340,8 @@ after_migrate = [
 
 # The ship queue (shipping/): each submitted Sales Order has a stage, worked out from ERPNext's own records and never set by hand.
 # The Delivery Note `before_submit` hook refuses a submit until every stock line of a pick sheet is scanned (shipping/scan.py).
+# Stock that comes in reserves itself for the waiting orders, in the background, while Stock Settings > Auto Reserve Stock is on (shipping/auto_reserve.py).
+# Every document that adds stock writes Stock Ledger Entries, so one `on_submit` hook on them covers all of them.
 
 # The usage job (usage/) and the ordering job (ordering/) run daily. The ordering job makes draft Purchase Orders from the Item Reorder rows.
 # Global Search reads these DocTypes. They are in the default list here, so a site that resets the list keeps them (service/desk/search.py).
