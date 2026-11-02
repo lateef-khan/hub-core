@@ -39,7 +39,7 @@ from hub_erp.service.__tests__.test_live_claims import (
 	make_masters,
 )
 from hub_erp.service.agent_access.rights import USER as AGENT
-from hub_erp.service.apply import apply_service
+from hub_erp.service.apply import apply_service_fields, seed_service
 
 PLANNER = "SC Planner"
 PROJECT_NAME = "SC Field Service"
@@ -113,7 +113,8 @@ class TestVisitsLive(IntegrationTestCase):
 		):
 			assert frappe.get_meta("Task").has_field(fieldname), fieldname
 		assert frappe.get_meta("Support Settings").has_field("field_service_project")
-		assert apply_service() == []
+		apply_service_fields()
+		assert seed_service() == []
 
 	def test_the_task_made_from_a_claim_takes_its_customer_unit_and_the_service_project(self):
 		frappe.db.set_single_value("Support Settings", "field_service_project", PROJECT)

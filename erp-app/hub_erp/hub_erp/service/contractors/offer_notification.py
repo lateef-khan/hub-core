@@ -1,5 +1,5 @@
 # License: MIT
-"""The "New contractor offer" Notification, made once by `apply.apply_contractors`, turned off.
+"""The "New contractor offer" Notification, made once by `service/apply.py` (`seed_service`), turned off.
 
 An offer (a Contractor Offer) is the channel by itself: staff answer it with its buttons. A company that wants the
 contractor emailed turns this Notification on. It is the ordinary Frappe Notification, so the company changes it in

@@ -275,7 +275,9 @@ doctype_list_js = {
 	"Task": "public/js/task_list.js",
 }
 
-# Each `after_install` and `after_migrate` entry below sets up its own area's fields and defaults.
+# Each `after_install` and `after_migrate` entry below sets up its own area's fields and defaults. The service's seeds
+# (`service.apply.seed_service`) need ERPNext's setup wizard to have run, so only `after_migrate` runs them here; on a
+# new site, site setup runs them right after the wizard (site_setup/run.py).
 # `bench migrate` also applies the module map to existing users, so a change to `hub_erp_module_access` reaches them without a save.
 after_install = [
 	"hub_erp.site_defaults.site_defaults.apply_site_defaults",
@@ -285,7 +287,7 @@ after_install = [
 	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
-	"hub_erp.service.apply.apply_service",
+	"hub_erp.service.apply.apply_service_fields",
 	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
@@ -300,7 +302,8 @@ after_migrate = [
 	"hub_erp.spec_attributes.apply.apply_spec_attributes",
 	"hub_erp.supplier_pi.apply.apply_supplier_pi",
 	"hub_erp.service.agent_access.apply.apply_agent_access",
-	"hub_erp.service.apply.apply_service",
+	"hub_erp.service.apply.apply_service_fields",
+	"hub_erp.service.apply.seed_service",
 	"hub_erp.service.desk.apply.apply_service_desk",
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",

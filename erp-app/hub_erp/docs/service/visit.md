@@ -4,7 +4,7 @@ The third part of the service side. A technician's trip to a unit is ERPNext's *
 a calendar, an Assign To, a Timesheet and a status, so a repair and a planned service use one calendar and one time path.
 ERPNext's own "Maintenance Visit" buttons stay. No ERPNext field is hidden or changed.
 
-**Custom fields** (made by `service.apply.apply_service` on every install and migrate; a second run changes nothing):
+**Custom fields** (made by `service.apply.apply_service_fields` on every install and migrate; a second run changes nothing):
 
 | Where | Field | Is |
 | --- | --- | --- |

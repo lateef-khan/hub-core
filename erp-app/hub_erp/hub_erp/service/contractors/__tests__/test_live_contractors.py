@@ -24,7 +24,7 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 
 from frappe.tests import IntegrationTestCase
 
-from hub_erp.service.apply import apply_service
+from hub_erp.service.apply import apply_service_fields, seed_service
 from hub_erp.service.contractors import api, settings
 
 PRICE_LIST = "CT Contractor Prices"
@@ -110,7 +110,8 @@ class TestContractorsLive(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		frappe.set_user("Administrator")
-		apply_service()
+		apply_service_fields()
+		seed_service()
 		group = settings.contractor_group()
 		ensure("Price List", PRICE_LIST, {"price_list_name": PRICE_LIST, "buying": 1, "currency": "USD"})
 		ensure(
@@ -193,7 +194,8 @@ class TestContractorsLive(IntegrationTestCase):
 		self.assertEqual(settings.visit_fee_item(), "Visit fee")
 		self.assertEqual(settings.labor_hour_item(), "Labor hour")
 		self.assertEqual(frappe.db.get_value("Item", "Labor hour", "is_stock_item"), 0)
-		self.assertEqual(apply_service(), [])
+		apply_service_fields()
+		self.assertEqual(seed_service(), [])
 
 	def test_the_list_is_ranked_by_area_then_skills_then_estimate(self):
 		page = api.find_contractors(
