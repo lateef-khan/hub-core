@@ -162,7 +162,7 @@ def reserve_after_stock_added(voucher_type: str, voucher_no: str) -> dict:
 				note_receipt(name, voucher_type, voucher_no)
 
 			frappe.db.commit()
-		except Exception:
+		except Exception:  # noqa: BLE001 - one failing order must not stop the others; the error goes to the Error Log
 			frappe.db.rollback()
 			log_failure(name, voucher_type, voucher_no, frappe.get_traceback())
 			result["failed"].append(name)
