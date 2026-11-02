@@ -33,6 +33,13 @@ export function mountPage(Root, host, options) {
 	};
 }
 
+// A whole website page (Field Service): drawn once, with the plugins it needs (its router). Returns `destroy`. The page's
+// element is not `hub-page`: that class pads a Desk page's body, and a website page fills the screen itself.
+export function mountApp(Root, host, options, plugins = []) {
+	const app = start(() => h(Root), host, options, plugins);
+	return { destroy: () => app.unmount() };
+}
+
 // A part of a Desk form or dialog, drawn once with `props`: the Desk script mounts it again when what it shows changes.
 // Returns `destroy`.
 export function mountPart(Root, host, props, options) {
@@ -40,9 +47,10 @@ export function mountPart(Root, host, props, options) {
 	return { destroy: () => app.unmount() };
 }
 
-function start(render, host, options) {
+function start(render, host, options, plugins = []) {
 	host.classList.add(SCOPE);
 	const app = createApp({ render });
+	plugins.forEach((plugin) => app.use(plugin));
 	app.provide(HOST, {
 		go: (url) => {
 			window.location.href = url;

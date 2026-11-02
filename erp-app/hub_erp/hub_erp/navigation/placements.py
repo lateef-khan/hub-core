@@ -75,7 +75,6 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 				Row("DocType", "Warranty Claim", "Warranty Claim"),
 				Row("DocType", "Warranty Coverage", "Warranty Coverage"),
 				Row("DocType", "RMA", "RMA"),
-				Row("Page", "my-visits", "My visits"),
 				Row("Page", "contractor-explorer", "Contractor Explorer"),
 				Row("DocType", "Contractor Offer", "Contractor Offer"),
 			),

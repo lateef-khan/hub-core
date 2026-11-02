@@ -1,0 +1,170 @@
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { fakeHost, mountWith } from "../../../shared/test-support.js";
+import { routerAt, visitOf } from "../test-support.js";
+import JobList from "./JobList.vue";
+
+const card = (values) => ({
+	...visitOf(values),
+	service_address: "Jane Alvarez-Shipping",
+});
+
+const groups = [
+	{ key: "today", label: "Today", visits: [card({ name: "TASK-1" }), card({ name: "TASK-2", customer_name: "Marcus Lee", status: "Working", components: null })] },
+	{ key: "later", label: "Later", visits: [card({ name: "TASK-3", exp_start_date: "2026-10-24 08:00:00" })] },
+];
+
+const finished = (count, from = 0) =>
+	Array.from({ length: count }, (_, index) => card({ name: `DONE-${from + index}`, customer_name: `Customer ${from + index}`, status: "Completed", completion_status: "Fully Completed", is_done: true }));
+
+async function listed(props, answers, extra) {
+	const host = fakeHost(answers, extra);
+	const router = await routerAt("/");
+	const wrapper = await mountWith(JobList, host, props, [router]);
+	return { host, router, wrapper };
+}
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+describe("the open jobs", () => {
+	it("lists the jobs of the tab, each with the customer, address, unit and coverage", async () => {
+		const { wrapper } = await listed({ tab: "today" }, { my_visits: { groups } });
+
+		const today = wrapper.get('[data-tab="today"]');
+		expect(today.findAll("li")).toHaveLength(2);
+		expect(today.text()).toContain("Jane Alvarez");
+		expect(today.text()).toContain("418 Barton Springs Rd, Austin, TX 78704");
+		expect(today.text()).toContain("SOLE F85 Treadmill · F85-JA-0001");
+		expect(today.text()).toContain("Frame covered");
+		expect(today.text()).toContain("Motor not covered");
+		expect(wrapper.text()).not.toContain("8:00 AM");
+	});
+
+	it("shows another tab's group, with the day in front of the time", async () => {
+		const { wrapper } = await listed({ tab: "later" }, { my_visits: { groups } });
+
+		expect(wrapper.get('[data-tab="later"]').findAll("li")).toHaveLength(1);
+		expect(wrapper.text()).toContain("Sat, Oct 24, 8:00 AM");
+	});
+
+	it("shows a job that has no claim with no coverage chips", async () => {
+		const { wrapper } = await listed({ tab: "today" }, { my_visits: { groups } });
+
+		const marcus = wrapper.findAll("a").find((link) => link.text().includes("Marcus Lee"));
+		expect(marcus.text()).not.toMatch(/covered/);
+		expect(marcus.text()).toContain("Working");
+	});
+
+	it("links each job to its own address, so a long press opens it in a tab", async () => {
+		const { wrapper } = await listed({ tab: "today" }, { my_visits: { groups } });
+
+		expect(wrapper.findAll("a")[1].attributes("href")).toBe("/field-service/TASK-2");
+	});
+
+	it("says there are no jobs in a tab with none", async () => {
+		const { wrapper } = await listed({ tab: "earlier" }, { my_visits: { groups } });
+
+		expect(wrapper.get("[data-empty]").text()).toBe("No jobs.");
+		expect(wrapper.findAll("a")).toHaveLength(0);
+	});
+
+	it("asks for the search the page has typed, and reads again when it changes", async () => {
+		const { host, wrapper } = await listed({ tab: "today", search: "alvarez" }, { my_visits: { groups } });
+		expect(host.call).toHaveBeenLastCalledWith("my_visits", { search: "alvarez" });
+
+		await wrapper.setProps({ search: "F85" });
+		await flushPromises();
+
+		expect(host.call).toHaveBeenLastCalledWith("my_visits", { search: "F85" });
+	});
+
+	it("says the jobs did not load, and loads them again on Try again", async () => {
+		let attempts = 0;
+		const { wrapper } = await listed(
+			{ tab: "today" },
+			{
+				my_visits: () => {
+					attempts += 1;
+					if (attempts === 1) throw new Error("offline");
+					return { groups };
+				},
+			},
+		);
+		expect(wrapper.text()).toContain("The jobs did not load.");
+
+		await wrapper.findAll("button").find((button) => button.text() === "Try again").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.findAll("li")).toHaveLength(2);
+	});
+});
+
+describe("the finished jobs", () => {
+	it("reads them only when the Done tab is shown, newest first as the server gives them, with how each ended", async () => {
+		const done = vi.fn(() => ({ visits: finished(2), has_more: false }));
+		const { host, wrapper } = await listed({ tab: "today" }, { my_visits: { groups }, done_visits: done });
+		expect(done).not.toHaveBeenCalled();
+
+		await wrapper.setProps({ tab: "done" });
+		await flushPromises();
+
+		expect(host.call).toHaveBeenLastCalledWith("done_visits", { search: undefined, start: 0 });
+		const rows = wrapper.get('[data-tab="done"]').findAll("li");
+		expect(rows.map((row) => row.text().match(/Customer \d/)[0])).toEqual(["Customer 0", "Customer 1"]);
+		expect(rows[0].text()).toContain("Fully Completed");
+	});
+
+	it("says there are no finished jobs", async () => {
+		const { wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: { visits: [], has_more: false } });
+
+		expect(wrapper.get("[data-empty]").text()).toBe("No finished jobs.");
+	});
+
+	it("loads the next page when the end of the list comes into view, and stops at the last page", async () => {
+		let watchEnd;
+		vi.stubGlobal(
+			"IntersectionObserver",
+			class {
+				constructor(callback) {
+					watchEnd = callback;
+				}
+				observe() {}
+				disconnect() {}
+			},
+		);
+		const pages = [{ visits: finished(2), has_more: true }, { visits: finished(1, 2), has_more: false }];
+		const { host, wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: () => pages.shift() });
+		await flushPromises();
+		expect(wrapper.findAll("li")).toHaveLength(2);
+		expect(wrapper.find("[data-more]").exists()).toBe(true);
+
+		watchEnd([{ isIntersecting: true }]);
+		await flushPromises();
+
+		expect(host.call).toHaveBeenLastCalledWith("done_visits", { search: undefined, start: 2 });
+		expect(wrapper.findAll("li")).toHaveLength(3);
+		expect(wrapper.find("[data-more]").exists()).toBe(false);
+	});
+
+	it("has a Load more button where the browser cannot watch the end of the list", async () => {
+		const pages = [{ visits: finished(2), has_more: true }, { visits: finished(1, 2), has_more: false }];
+		const { wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: () => pages.shift() });
+
+		await wrapper.findAll("button").find((button) => button.text() === "Load more").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.findAll("li")).toHaveLength(3);
+	});
+
+	it("starts again from the first page for a new search", async () => {
+		const { host, wrapper } = await listed({ tab: "done", search: "" }, { my_visits: { groups: [] }, done_visits: { visits: finished(1), has_more: false } });
+
+		await wrapper.setProps({ search: "F85" });
+		await flushPromises();
+
+		expect(host.call).toHaveBeenLastCalledWith("done_visits", { search: "F85", start: 0 });
+	});
+});

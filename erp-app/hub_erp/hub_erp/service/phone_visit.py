@@ -1,10 +1,13 @@
 # License: MIT
-"""The calls behind the technician's phone page, the Desk page `my-visits` (`hub_erp/page/my_visits/`).
+"""The calls behind Field Service, the website page `/field-service` (`www/field-service.html`, `frontend/`). The page
+says "job"; ERPNext keeps "visit".
 
 It has no data of its own. A visit is the Task of `visits.py`, and the page reads and writes the fields the Task form
 does, with the caller's own rights, so the hooks of `visits.py` still move the claim and its Issue.
 
-- `my_visits`: the open visits assigned to the caller, in groups: today, earlier days, later days, and no day.
+- `my_visits`: the open visits assigned to the caller, in groups: today, earlier days, later days, and no day. The one
+  search box (customer, serial, claim) narrows it.
+- `done_visits`: the finished visits assigned to the caller, newest first, a page at a time.
 - `get_visit`: one visit with what the technician needs on site: the customer's phone, the address and a maps link, the
   unit and its coverage, the problem, the claim's parts, and the hours logged.
 - `start_visit`: the visit is Working, which puts its claim in Work In Progress.
@@ -41,6 +44,16 @@ SIGNATURE_PREFIX = "data:image/png;base64,"
 MAX_SIGNATURE_LENGTH = 400_000
 MAX_SESSION_HOURS = 24
 
+# The finished jobs come this many at a time, as the list is scrolled.
+PAGE_SIZE = 20
+# The ToDo of a finished job is still Open, or Closed when a person closed it; a Cancelled one is not the caller's job.
+ASSIGNED = ("Open", "Closed")
+SEARCH_RESULT_LIMIT = 50
+IS_A_VISIT = [
+	[TASK, "warranty_claim", "is", "set"],
+	[TASK, "maintenance_schedule_detail", "is", "set"],
+]
+
 GROUPS = (
 	("today", "Today"),
 	("earlier", "Earlier"),
@@ -58,26 +71,22 @@ LIST_FIELDS = [
 	"serial_no",
 	"item_code",
 	"warranty_claim",
+	"completion_status",
 ]
 
 
 @frappe.whitelist()
-def my_visits() -> dict:
-	"""The caller's open visits, grouped by the day they are planned for. `groups` holds only the groups that have a visit."""
+def my_visits(search: str | None = None) -> dict:
+	"""The caller's open visits, grouped by the day they are planned for. `groups` holds only the groups that have a visit.
+	`search` keeps the visits of a customer, serial or claim that contains it."""
 	frappe.has_permission(TASK, "read", throw=True)
-	names = frappe.get_all(
-		"ToDo",
-		filters={"reference_type": TASK, "allocated_to": frappe.session.user, "status": "Open"},
-		pluck="reference_name",
-	)
+
+	names = matching(assigned_names(("Open",)), search)
 	rows = (
 		frappe.get_list(
 			TASK,
 			filters={"name": ("in", names), "status": ("not in", DONE)},
-			or_filters=[
-				[TASK, "warranty_claim", "is", "set"],
-				[TASK, "maintenance_schedule_detail", "is", "set"],
-			],
+			or_filters=IS_A_VISIT,
 			fields=LIST_FIELDS,
 			order_by="exp_start_date asc, creation asc",
 			limit=100,
@@ -89,11 +98,74 @@ def my_visits() -> dict:
 	by_group = {key: [] for key, _label in GROUPS}
 	for card in cards:
 		by_group[group_of(card["exp_start_date"])].append(card)
+
 	return {
 		"groups": [
 			{"key": key, "label": _(label), "visits": by_group[key]} for key, label in GROUPS if by_group[key]
 		]
 	}
+
+
+@frappe.whitelist()
+def done_visits(start: int = 0, search: str | None = None) -> dict:
+	"""The caller's finished visits, the last one changed first, `PAGE_SIZE` from the `start`th. `has_more` says there are
+	more after this page."""
+	frappe.has_permission(TASK, "read", throw=True)
+
+	names = matching(assigned_names(ASSIGNED), search)
+	rows = (
+		frappe.get_list(
+			TASK,
+			filters={"name": ("in", names), "status": ("in", DONE)},
+			or_filters=IS_A_VISIT,
+			fields=LIST_FIELDS,
+			order_by="modified desc",
+			limit_start=max(cint(start), 0),
+			limit_page_length=PAGE_SIZE + 1,
+		)
+		if names
+		else []
+	)
+
+	return {"visits": describe_visits(rows[:PAGE_SIZE]), "has_more": len(rows) > PAGE_SIZE}
+
+
+def assigned_names(todo_statuses: tuple[str, ...]) -> list[str]:
+	"""The Tasks ERPNext's Assign To (a ToDo) gave the caller."""
+	return frappe.get_all(
+		"ToDo",
+		filters={
+			"reference_type": TASK,
+			"allocated_to": frappe.session.user,
+			"status": ("in", todo_statuses),
+		},
+		pluck="reference_name",
+	)
+
+
+def matching(names: list[str], search: str | None) -> list[str]:
+	"""The Tasks of `names` whose customer (its name too), serial no or warranty claim contains `search`, as the caller may
+	read them. All of `names` when there is no search."""
+	text = (search or "").strip()
+	if not text or not names:
+		return names
+	like = f"%{text}%"
+	or_filters = [
+		[TASK, "customer", "like", like],
+		[TASK, "serial_no", "like", like],
+		[TASK, "warranty_claim", "like", like],
+	]
+	if frappe.has_permission("Customer", "read"):
+		customers = frappe.get_list(
+			"Customer",
+			filters={"customer_name": ("like", like)},
+			pluck="name",
+			limit=SEARCH_RESULT_LIMIT,
+		)
+		if customers:
+			or_filters.append([TASK, "customer", "in", customers])
+
+	return frappe.get_list(TASK, filters={"name": ("in", names)}, or_filters=or_filters, pluck="name")
 
 
 def group_of(start, on_day=None) -> str:

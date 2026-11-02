@@ -12,7 +12,7 @@ Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the 
 | Stock | Reports | Same Spec Items |
 | Selling | main screens, after Customer | Customer 360 |
 | Quality | top, after Quality's own row | Service Desk (the Workspace) |
-| Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, My visits, Contractor Explorer, Contractor Offer |
+| Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, Contractor Explorer, Contractor Offer |
 | Quality | Reports | Installed Base, Service History |
 | Quality | Setup | Issue Type, Issue Priority, RMA Type, Resolution Type, Warranty Component, Warranty Use, Service Skill, Contractor Assignment Rule |
 | Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Finished Good Filter, File Document Type |

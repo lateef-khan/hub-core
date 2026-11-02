@@ -63,7 +63,7 @@ RUN ls -1 apps > sites/apps.txt \
 
 The `npm ci` line and `ESBUILD_TARGET=es2020` are for the Item Explorer page's grid (see [Item Explorer](item-explorer.md#item-explorer)): without
 them the bundle does not build. The ops kit's image Dockerfile has both. The same `bench build --app hub_erp` also builds the
-phone page (see [Service: the phone page](service/phone-page.md#service-the-phone-page)): `yarn` and network must be there, as they are in frappe_docker's image.
+Field Service page (see [Service: Field Service](service/field-service.md#service-field-service)): `yarn` and network must be there, as they are in frappe_docker's image.
 
 Build it with the version:
 

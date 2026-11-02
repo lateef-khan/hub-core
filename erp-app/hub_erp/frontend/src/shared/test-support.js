@@ -29,7 +29,11 @@ export function fakeHost(answers = {}, extra = {}) {
 			return typeof answer === "function" ? answer(args) : answer;
 		}),
 		open: vi.fn(),
+		request: vi.fn(async () => {
+			throw new Error("no answer for request");
+		}),
 		go: vi.fn(),
+		boot: { user: "dan@example.com", full_name: "Dan Reyes", brand_name: "Acme Fitness", brand_logo: "/files/logo.png", is_desk_user: true, desk_theme: "Light", desk: { title: "ERP", logo: "/erp.svg", route: "/desk" } },
 		user: "dan@example.com",
 		storage: memoryStorage(),
 		now: () => 0,
@@ -38,8 +42,8 @@ export function fakeHost(answers = {}, extra = {}) {
 	return host;
 }
 
-export async function mountWith(component, host, props = {}) {
-	const wrapper = mount(component, { props, global: { provide: { [HOST]: host } }, attachTo: document.body });
+export async function mountWith(component, host, props = {}, plugins = []) {
+	const wrapper = mount(component, { props, global: { provide: { [HOST]: host }, plugins }, attachTo: document.body });
 	await flushPromises();
 	return wrapper;
 }

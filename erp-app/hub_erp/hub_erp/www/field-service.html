@@ -1,0 +1,31 @@
+{% extends "templates/base.html" %}
+{# License: MIT #}
+{# Field Service (field-service.py): a full page with no website header or footer. The app is frontend/src/pages/field_service/, built into public/frontend/field_service/. #}
+
+{% block title %}{{ _("Field Service") }}{% endblock %}
+
+{# "Add to Home Screen" gives a Field Service icon: a web manifest and an icon, and no service worker, so nothing is kept for offline. #}
+{% block head_include %}
+{{ super() }}
+<link rel="manifest" href="/assets/hub_erp/field_service/manifest.json">
+<link rel="apple-touch-icon" href="/assets/hub_erp/field_service/icon-192.png">
+{% endblock %}
+
+{% block style %}
+{{ super() }}
+<link rel="stylesheet" href="/assets/hub_erp/frontend/field_service/field_service.css?v={{ build_version }}">
+{% endblock %}
+
+{% block banner %}{% endblock %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+<div id="field-service"></div>
+<script type="application/json" id="field-service-boot">{{ field_service_boot | tojson }}</script>
+{% endblock %}
+
+{% block script %}
+{{ super() }}
+<script src="/assets/hub_erp/frontend/field_service/field_service.js?v={{ build_version }}"></script>
+{% endblock %}

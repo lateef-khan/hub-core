@@ -64,21 +64,12 @@ CARDS = (
 
 # A quick list's filter is a JavaScript expression that the browser evaluates, so it can name the signed-in user.
 ASSIGNED_TO_ME = '["Issue", "_assign", "like", "%" + frappe.session.user + "%"]'
-VISITS_OF_ME = '["Task", "_assign", "like", "%" + frappe.session.user + "%"]'
 
 QUICK_LISTS = (
 	{
 		"label": "My open cases",
 		"document_type": "Issue",
 		"quick_list_filter": f'[["Issue", "status", "in", {json.dumps(OPEN_CASE)}], {ASSIGNED_TO_ME}]',
-	},
-	{
-		"label": "My visits",
-		"document_type": "Task",
-		"quick_list_filter": (
-			f'[["Task", "warranty_claim", "is", "set"], ["Task", "status", "not in", {json.dumps(NOT_FINISHED)}], '
-			f"{VISITS_OF_ME}]"
-		),
 	},
 )
 
@@ -194,7 +185,11 @@ def content() -> list[dict]:
 	]
 	blocks += [{"id": "gap2", "type": "spacer", "data": {"col": 12}}, header("My work", "h5")]
 	blocks += [
-		{"id": f"list{n}", "type": "quick_list", "data": {"quick_list_name": row["label"], "col": 6}}
+		{
+			"id": f"list{n}",
+			"type": "quick_list",
+			"data": {"quick_list_name": row["label"], "col": 12 // len(QUICK_LISTS)},
+		}
 		for n, row in enumerate(QUICK_LISTS, 1)
 	]
 	return blocks

@@ -1,14 +1,14 @@
 # The frappe-ui pages (`frontend/`)
 
-Desk pages that are built with frappe-ui share one project, `frontend/`: its own npm package (Vue, frappe-ui, Tailwind 3, Vite;
-`package-lock.json`), with one folder for each page in `src/pages/` and what they share in `src/shared/`. The technician's phone
-page (`src/pages/my_visits/`, see [Service: the phone page](service/phone-page.md#service-the-phone-page)) is the first, and the Customer 360 page (`src/pages/customer_360/`) the second.
+Pages that are built with frappe-ui (Desk pages, and the website page Field Service) share one project, `frontend/`: its own npm package (Vue, frappe-ui, Tailwind 3, Vite;
+`package-lock.json`), with one folder for each page in `src/pages/` and what they share in `src/shared/`. Field Service
+(`src/pages/field_service/`, a website page, see [Service: Field Service](service/field-service.md#service-field-service)) is the first, and the Customer 360 page (`src/pages/customer_360/`) the second.
 `src/pages/coverage_list/` is not a page: it is the list of a coverage's components, a part of the forms and the dialog that show a
 coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `public/js/service_coverage.js` with `mountPart`.
 
 | Where | Is |
 | --- | --- |
-| `src/pages/<page>/main.js` | The page's entry: it puts `window.hub_erp.<page>.mount(host, options)` on the window, with `mountPage(App, host, options)` |
+| `src/pages/<page>/main.js` | The page's entry: it puts `window.hub_erp.<page>.mount(host, options)` on the window, with `mountPage(App, host, options)` (Desk) or `mountApp(App, host, options, [router])` (a website page, as Field Service does) |
 | `src/pages/<page>/` | The page's own components, helpers and tests (`*.test.js`) |
 | `src/shared/mount.js` | `mountPage`: gives the element the classes `hub-ui` and `hub-page` (see "Padding" below), provides what Desk gives the app (`host.js`), points frappe-ui's overlays at the element, and returns `show(route)` and `destroy`. `mountPart` does the same for a part of a form or a dialog, with `hub-ui` only, and returns `destroy` |
 | `src/shared/host.js`, `i18n.js` | What the app asks Desk for (`call`, `open`, `user`, `storage`, `go`, `now`), and Desk's `__` |
@@ -23,7 +23,7 @@ coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `
 - **Padding.** Every custom Desk page of this app puts the class `hub-page` (`public/css/hub_page.css`, loaded on every Desk page) on the element
   that holds its content, because a Desk page body has no side padding. Add it to a new page; do not pad the sides page by page.
   `mountPage` adds it to a frappe-ui page's element. The Exploded View viewer in a form is not a page and has no `hub-page`.
-- **Add a page.** Make `src/pages/<page>/main.js` (copy `my_visits/main.js`) and its components. Make the Desk page
+- **Add a page.** Make `src/pages/<page>/main.js` (copy `field_service/main.js`, or `customer_360/main.js` for a Desk page) and its components. Make the Desk page
   (`hub_erp/hub_erp/page/<page>/`), whose script loads `/assets/hub_erp/frontend/<page>/<page>.css` and `.js` with `frappe.require`
   (Frappe adds the version for the cache) and calls `hub_erp.<page>.mount(element, {call, open, user, ...})`, then
   `show(frappe.get_route().slice(1))` on each `on_page_show`. Its calls are whitelisted functions in Python. `build.mjs` finds the page

@@ -49,8 +49,8 @@ python -m venv .venv && .venv/bin/pip install -e ".[test]"
 
 They prove the logic. They do not prove Frappe accepts the values; for that, install the app on a
 site. Format with tabs: `ruff format` and `ruff check` read `pyproject.toml`. CI runs the tests and
-ruff, the JavaScript tests (`npm test` here, and `npm ci && npm test` in `frontend/` for the phone page), the finished good filter's browser
-check (see [Finished good filter](docs/shop.md#finished-good-filter-shopfinished_good_filterpy)), builds the files image, and builds the phone page (`npm run build`).
+ruff, the JavaScript tests (`npm test` here, and `npm ci && npm test` in `frontend/` for Field Service), the finished good filter's browser
+check (see [Finished good filter](docs/shop.md#finished-good-filter-shopfinished_good_filterpy)), builds the files image, and builds the frappe-ui pages (`npm run build`).
 
 ## Layout
 
@@ -135,6 +135,6 @@ One file for each topic, in `docs/`.
 - [The front door](docs/service/front-door.md): The Service Desk Workspace, roles and search
 - [The case screen](docs/service/case-screen.md): The agent's screen for one customer's report
 - [The case path](docs/service/case-path.md): How the records of one case link to each other
-- [The phone page](docs/service/phone-page.md): The technician's "My visits" page
+- [Field Service](docs/service/field-service.md): The technician's page, `/field-service`
 - [The Customer 360 page](docs/service/customer-360.md): One page for one customer
 - [The frappe-ui pages](docs/frappe-ui-pages.md): The `frontend/` project that builds the Vue pages

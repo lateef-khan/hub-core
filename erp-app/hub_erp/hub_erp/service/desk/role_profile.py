@@ -15,7 +15,7 @@ from hub_erp.service.settings import DEFAULT_APPROVER_ROLE
 ROLE_PROFILE = "Service Agent"
 ROLES = ("Support Team", "Maintenance User", "Projects User", "Stock User")
 
-# The Role Profile "Technician": what a person needs for the phone page `my-visits`. `Projects User` works Tasks and
+# The Role Profile "Technician": what a person needs for Field Service (`/field-service`). `Projects User` works Tasks and
 # Timesheets, `Maintenance User` reads the Warranty Claim and the customer's Address and Contact, and `Stock User` reads
 # the Customer and the Serial No. It is the Service Agent without the roles that work Issues.
 TECHNICIAN_PROFILE = "Technician"
