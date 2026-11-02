@@ -90,8 +90,8 @@ company's data.
   when it would list an Item another component lists, or an Item Group another component reaches (the same group, or one above or
   below it that is not excluded), and the message names the other component. A Labor component lists no parts. No field is added to
   Item.
-- **Known limit: the Serial No copy.** ERPNext keeps one `warranty_expiry_date` on a Serial No. It is the latest end of the default
-  Parts and Labor; ERPNext's one date cannot say "the frame for life". The coverage view says it.
+- **Known limit: the Serial No copy.** ERPNext keeps one `warranty_expiry_date` on a Serial No. It is one date for all
+  components (see **The Serial No copy** below); ERPNext's one date cannot say "the frame for life". The coverage view says it.
 
 **What makes and voids coverage** (`service/sales.py`):
 
