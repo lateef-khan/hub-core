@@ -313,3 +313,42 @@ def test_a_visit_saved_with_a_new_contractor_records_the_booking_and_one_saved_a
 		module.on_task_update(visit_doc(before={"contractor": "Coast Fitness Repair"}))
 
 	record.assert_called_once_with("TASK-1", "Coast Fitness Repair")
+
+
+def test_a_recorded_booking_does_not_stop_the_rule_from_offering_the_visit_once_its_contractor_is_cleared():
+	"""The office gave the visit to Bay Gym Techs on its form, then cleared the Contractor: the rule offers it again."""
+	offers = [
+		Row(
+			reference_doctype="Task",
+			reference_name="TASK-1",
+			contractor="Bay Gym Techs",
+			status=offer_flow.ACCEPTED,
+			reply_by=None,
+			rule=None,
+		)
+	]
+
+	def kept(value, wanted):
+		return bool(value) if wanted == ("is", "set") else value == wanted
+
+	def get_all(doctype, filters, fields, order_by):
+		assert doctype == module.OFFER
+		return [row for row in offers if all(kept(row.get(f), wanted) for f, wanted in filters.items())]
+
+	rule = SimpleNamespace(name="Austin rule", auto_assign=1, steps=[], max_offers=3, reply_days=2)
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "rules") as rules,
+		mock.patch.object(
+			module.explorer, "contractor_rows", return_value=[{"supplier": "Valley Repair", "left_out": ""}]
+		),
+		mock.patch.object(offer_flow, "may_offer", return_value=True),
+		mock.patch.object(module, "make_offer") as make_offer,
+	):
+		frappe.get_doc.return_value = visit_doc()
+		frappe.get_all.side_effect = get_all
+		rules.rule_for.return_value = rule
+
+		assert module.advance("TASK-1") == offer_flow.OFFER
+
+	make_offer.assert_called_once_with(frappe.get_doc.return_value, rule, "Valley Repair", 1)

@@ -127,7 +127,11 @@ Then:
 - A visit saved with a new contractor (Book visit, or the Contractor field of its form) records an **Accepted** offer to that
   contractor (`offers.record_booking`, once per contractor and visit), so every contractor that was given the visit has
   an Accepted offer however it got it. Field Service reads them to show a visit taken away as Cancelled. The Notification
-  **New contractor offer** is made with the condition `doc.status == "Offered"`, so a booking sends no Accept link.
+  **New contractor offer** is made with the condition `doc.status == "Offered"`, so a booking sends no Accept link. A booking
+  has no rule, so the rule's offers leave it out: it does not count toward the most offers, and a visit whose contractor is
+  cleared is offered again. A site with bookings, or the Notification, from before this change needs a one-time update by
+  hand (an Accepted offer for each visit booked to a contractor, the condition on the Notification): no migration code is
+  shipped.
 - A visit saved with a contractor, or as Completed or Cancelled, another way (on its form) withdraws its open offers, with
   why in the offer's note (Task `on_update`). An Offered or Needs a Person visit leaves those lists: with a contractor its
   Contractor Assignment is Booked by a Person, and finished with none it is blank, with why in its Assignment Note. An answer to an offer whose visit already has a contractor or is finished

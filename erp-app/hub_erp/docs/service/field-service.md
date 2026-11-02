@@ -84,7 +84,8 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
   covered is not shown). Customer name, phone and address are left out once the job is finished or cancelled; the job stays in Done with its number and date. Until a review step exists, a
   finished job counts as approved. A job the office took away, however the company got it, is in Done as **Cancelled** with only its number and model: the company has
   an Accepted Contractor Offer for it (an Accept; Book visit and a Contractor set on the visit's form record one, `offers.record_booking`), and the Task's Contractor
-  is now another or none. One query reads it, by the offers' contractor. Contractor pay is not on the page: it comes from the Purchase Order (a later release), not from a Timesheet.
+  is now another or none. One query reads it, by the offers' contractor. A site with bookings, or the "New contractor offer" Notification, from before this change needs a one-time
+  update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay is not on the page: it comes from the Purchase Order (a later release), not from a Timesheet.
 - **Finish** (`portal.finish_visit`). *Result* Done (Fully Completed) or Needs another visit (Partially Completed); *Work done*; *Hours on site* (Task `contractor_hours`: more than 0, at most 24, in
   steps of 0.25); on the Parts tab a tick *Installed* for each of the claim's rows that is this job's (the claim's Warranty Claim Part `installed`, written straight to the row; the office alone adds rows);
   *Other parts used* (Task `other_parts_used`); the customer's *name and signature*, or *Customer not present* (Task `customer_not_present`) with a reason (`not_present_reason`); and *Photos*. The rules

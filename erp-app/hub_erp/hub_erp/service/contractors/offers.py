@@ -107,11 +107,12 @@ def advance(task: str) -> str:
 
 
 def offers_of(task: str) -> list[offer_flow.Offer]:
+	"""The offers a rule made for the visit. A booking (`record_booking`) has no rule: it is not the rule's to count."""
 	return [
 		offer_flow.Offer(row.contractor, row.status, get_datetime(row.reply_by) if row.reply_by else None)
 		for row in frappe.get_all(
 			OFFER,
-			filters={"reference_doctype": TASK, "reference_name": task},
+			filters={"reference_doctype": TASK, "reference_name": task, "rule": ("is", "set")},
 			fields=["contractor", "status", "reply_by"],
 			order_by="creation asc",
 		)
