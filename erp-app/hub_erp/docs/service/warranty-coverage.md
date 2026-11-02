@@ -61,8 +61,8 @@ company's data.
   to the default Parts and `warranty_labor_period` (or `plan_labor_period`) to the default Labor. An Item set up before terms keeps its
   warranty, and an Item a company sells with only those two fields needs no terms.
 - **Parts and labor are rows.** A coverage keeps no end date of its own: what it says of parts and of labor is what its Components rows
-  of the default Parts and Labor say. Every reader (claims, Send items, billing, RMA, the Serial No copy, the history, the reports)
-  reads those rows. A lifetime component has no end date and covers while the coverage is not void.
+  of the default Parts and Labor say. Every reader (claims, Send items, billing, RMA, the history, the reports)
+  reads those rows. The Serial No copy reads all of a coverage's components, not only these two (see below). A lifetime component has no end date and covers while the coverage is not void.
 - **The answer** (`coverage.resolve`) still says parts and labor (a lifetime default covers with no date), and lists every other
   component the coverage names with its own date, or lifetime. Two coverages never add up: per component the latest end wins, and
   lifetime wins over any date.
