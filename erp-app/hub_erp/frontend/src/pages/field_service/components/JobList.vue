@@ -105,6 +105,7 @@ async function loadMore() {
 		hasMore.value = page.has_more;
 	} catch {
 		moreFailed.value = true;
+		return;
 	} finally {
 		loadingMore.value = false;
 	}

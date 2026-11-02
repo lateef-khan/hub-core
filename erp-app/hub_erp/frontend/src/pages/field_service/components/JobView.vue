@@ -188,10 +188,13 @@ async function load() {
 	loading.value = true;
 	failed.value = false;
 	try {
+		const firstLoad = !visit.value;
 		visit.value = await host.call("get_visit", { task: props.task });
-		completionStatus.value = visit.value.completion_status || "";
-		workDone.value = visit.value.work_done || "";
-		signedBy.value = visit.value.signed_by || "";
+		if (firstLoad) {
+			completionStatus.value = visit.value.completion_status || "";
+			workDone.value = visit.value.work_done || "";
+			signedBy.value = visit.value.signed_by || "";
+		}
 	} catch {
 		failed.value = true;
 	} finally {

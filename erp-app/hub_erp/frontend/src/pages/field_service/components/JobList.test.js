@@ -149,6 +149,40 @@ describe("the finished jobs", () => {
 		expect(wrapper.find("[data-more]").exists()).toBe(false);
 	});
 
+	it("waits for Try again after a page did not load, while the end of the list stays in view", async () => {
+		vi.stubGlobal(
+			"IntersectionObserver",
+			class {
+				constructor(callback) {
+					this.callback = callback;
+				}
+				observe() {
+					queueMicrotask(() => this.callback([{ isIntersecting: true }]));
+				}
+				disconnect() {}
+			},
+		);
+		let pageCalls = 0;
+		const done = () => {
+			pageCalls += 1;
+			if (pageCalls === 1) return { visits: finished(2), has_more: true };
+			if (pageCalls === 2) throw new Error("offline");
+			return { visits: finished(1, 2), has_more: false };
+		};
+		const { wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: done });
+		await flushPromises();
+		await flushPromises();
+
+		expect(pageCalls).toBe(2);
+		expect(wrapper.text()).toContain("More jobs did not load.");
+
+		await wrapper.findAll("button").find((button) => button.text() === "Try again").trigger("click");
+		await flushPromises();
+
+		expect(pageCalls).toBe(3);
+		expect(wrapper.findAll("li")).toHaveLength(3);
+	});
+
 	it("has a Load more button where the browser cannot watch the end of the list", async () => {
 		const pages = [{ visits: finished(2), has_more: true }, { visits: finished(1, 2), has_more: false }];
 		const { wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: () => pages.shift() });

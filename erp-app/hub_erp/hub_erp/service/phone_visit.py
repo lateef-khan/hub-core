@@ -108,7 +108,7 @@ def my_visits(search: str | None = None) -> dict:
 
 @frappe.whitelist()
 def done_visits(start: int = 0, search: str | None = None) -> dict:
-	"""The caller's finished visits, the last one changed first, `PAGE_SIZE` from the `start`th. `has_more` says there are
+	"""The caller's finished visits, the last one completed first, `PAGE_SIZE` from the `start`th. `has_more` says there are
 	more after this page."""
 	frappe.has_permission(TASK, "read", throw=True)
 
@@ -119,7 +119,7 @@ def done_visits(start: int = 0, search: str | None = None) -> dict:
 			filters={"name": ("in", names), "status": ("in", DONE)},
 			or_filters=IS_A_VISIT,
 			fields=LIST_FIELDS,
-			order_by="modified desc",
+			order_by="completed_on desc, name desc",
 			limit_start=max(cint(start), 0),
 			limit_page_length=PAGE_SIZE + 1,
 		)

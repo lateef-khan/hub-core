@@ -1,7 +1,9 @@
 import { flushPromises } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
+import { nextTick, ref } from "vue";
 
 import { fakeHost, mountWith } from "../../../shared/test-support.js";
+import { RELOADS } from "../lib/context.js";
 import { routerAt, visitOf } from "../test-support.js";
 import SignaturePad from "./SignaturePad.vue";
 import JobView from "./JobView.vue";
@@ -361,5 +363,25 @@ describe("the timer", () => {
 		expect(wrapper.get("[data-timer]").text()).toBe("0:00:00");
 		expect(button(wrapper, "Discard timer")).toBeUndefined();
 		expect(button(wrapper, "Start timer")).toBeUndefined();
+	});
+});
+
+describe("Retry on the no-connection bar", () => {
+	it("reads the job again and keeps what the technician typed but did not save", async () => {
+		const reloads = ref(0);
+		const host = fakeHost({ get_visit: visitOf() });
+		const router = await routerAt("/TASK-1");
+		const wrapper = await mountWith(JobView, host, { task: "TASK-1" }, [router, { install: (app) => app.provide(RELOADS, reloads) }]);
+		await tabButton(wrapper, "Finish").trigger("click");
+		await fillFinish(wrapper, { sign: false });
+
+		reloads.value += 1;
+		await nextTick();
+		await flushPromises();
+
+		expect(host.call.mock.calls.filter(([method]) => method === "get_visit")).toHaveLength(2);
+		expect(choice(wrapper, "Done").attributes("aria-checked")).toBe("true");
+		expect(wrapper.get("textarea").element.value).toBe("Replaced the belt");
+		expect(wrapper.get("input").element.value).toBe("Jane Alvarez");
 	});
 });

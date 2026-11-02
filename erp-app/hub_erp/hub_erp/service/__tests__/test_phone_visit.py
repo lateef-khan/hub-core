@@ -240,7 +240,7 @@ def test_finished_jobs_come_a_page_at_a_time_and_say_when_there_are_more(site):
 	assert page["has_more"] is True
 	asked = site.frappe.get_list.call_args.kwargs
 	assert (asked["limit_start"], asked["limit_page_length"]) == (40, module.PAGE_SIZE + 1)
-	assert asked["order_by"] == "modified desc"
+	assert asked["order_by"] == "completed_on desc, name desc"
 	assert asked["filters"]["status"] == ("in", module.DONE)
 
 
