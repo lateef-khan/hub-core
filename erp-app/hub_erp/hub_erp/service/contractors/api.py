@@ -117,7 +117,7 @@ def book_visit(task: str, contractor: str | None = None, no_contractor_reason: s
 	"""Writes the contractor that takes the visit, or why none does, on the visit, and sends the contractor the job.
 
 	A booking by a person ends the offers of an assignment rule: an open offer is Withdrawn, and the visit's Contractor
-	Assignment is "Booked by a Person". The email goes to the contractor's email (Supplier `email_id`, of its primary contact), made from the Email
+	Assignment is "Booked by a Person". The save records an Accepted offer to the contractor booked (`offers.record_booking`). The email goes to the contractor's email (Supplier `email_id`, of its primary contact), made from the Email
 	Template of Support Settings with the visit's fields, and is kept on the visit's timeline. With no template or no address, no email is sent. A site with no
 	outgoing Email Account keeps the booking and says so in `email_problem`, so the person can tell the contractor another way.
 	Returns `{task, contractor, emailed, email_problem}`.

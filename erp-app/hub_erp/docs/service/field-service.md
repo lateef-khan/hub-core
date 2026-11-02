@@ -82,9 +82,9 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
   goes. A person in two companies has one list, each card naming its company, and a Company filter above the tabs (`company` of the calls; in the address).
 - **What the contractor sees.** The job, the time, the customer's name, phone (**Call**) and address (**Navigate**), the unit, the problem and the claim's parts (no billing: whether a part is
   covered is not shown). Customer name, phone and address are left out once the job is finished or cancelled; the job stays in Done with its number and date. Until a review step exists, a
-  finished job counts as approved. A job the office took away, however the company got it (an accepted offer or Book visit), is in Done as **Cancelled** with only its number and model: the
-  Task's Version history (Track Changes, which `service/agent_access/track_changes.py` turns on for Task) shows the Contractor changed from the company, and the
-  Task's Contractor is now another or none. Contractor pay is not on the page: it comes from the Purchase Order (a later release), not from a Timesheet.
+  finished job counts as approved. A job the office took away, however the company got it, is in Done as **Cancelled** with only its number and model: the company has
+  an Accepted Contractor Offer for it (an Accept; Book visit and a Contractor set on the visit's form record one, `offers.record_booking`), and the Task's Contractor
+  is now another or none. One query reads it, by the offers' contractor. Contractor pay is not on the page: it comes from the Purchase Order (a later release), not from a Timesheet.
 - **Finish** (`portal.finish_visit`). *Result* Done (Fully Completed) or Needs another visit (Partially Completed); *Work done*; *Hours on site* (Task `contractor_hours`: more than 0, at most 24, in
   steps of 0.25); on the Parts tab a tick *Installed* for each of the claim's rows that is this job's (the claim's Warranty Claim Part `installed`, written straight to the row; the office alone adds rows);
   *Other parts used* (Task `other_parts_used`); the customer's *name and signature*, or *Customer not present* (Task `customer_not_present`) with a reason (`not_present_reason`); and *Photos*. The rules

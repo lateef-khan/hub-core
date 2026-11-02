@@ -2,7 +2,8 @@
 """The calls of a contractor user. The rights are the point: each call is tried as a person with no contractor, as a
 contractor with another company's job, and as a contractor with their own, on a small fake database."""
 
-import json
+import re
+import sqlite3
 from types import SimpleNamespace
 from unittest import mock
 
@@ -64,11 +65,44 @@ def task(name, contractor="Acme Repair", status="Open", **values):
 	return Row({**defaults, **values})
 
 
-def changed(name, *changes):
-	"""A Version row of the Task `name`, as Frappe writes it (`frappe.as_json`) when a save changes fields."""
+def accepted(name, contractor, **values):
+	"""An Accepted Contractor Offer of the Task `name`: an Accept, or the office's Book visit (`offers.record_booking`)."""
 	return Row(
-		ref_doctype="Task", docname=name, data=json.dumps({"changed": [list(c) for c in changes]}, indent=1)
+		reference_doctype="Task", reference_name=name, contractor=contractor, status="Accepted", **values
 	)
+
+
+def run_sql(tables, query, values):
+	"""Runs `query` as `frappe.db.sql` would, on an SQLite copy of the Tasks and Contractor Offers. A tuple value expands
+	to a list, as the MariaDB driver does."""
+	params = []
+
+	def place(found):
+		value = values[found.group(1)]
+		if isinstance(value, tuple):
+			params.extend(value)
+			return "(" + ",".join("?" * len(value)) + ")"
+		params.append(value)
+		return "?"
+
+	db = sqlite3.connect(":memory:")
+	db.execute("create table `tabTask` (name, contractor, warranty_claim, maintenance_schedule_detail)")
+	db.execute("create table `tabContractor Offer` (reference_doctype, reference_name, contractor, status)")
+	db.executemany(
+		"insert into `tabTask` values (?, ?, ?, ?)",
+		[
+			(r["name"], r["contractor"], r["warranty_claim"], r["maintenance_schedule_detail"])
+			for r in tables["Task"]
+		],
+	)
+	db.executemany(
+		"insert into `tabContractor Offer` values (?, ?, ?, ?)",
+		[
+			(r["reference_doctype"], r["reference_name"], r["contractor"], r["status"])
+			for r in tables["Contractor Offer"]
+		],
+	)
+	return db.execute(re.sub(r"%\((\w+)\)s", place, query), params).fetchall()
 
 
 def matches(row, filters):
@@ -89,8 +123,8 @@ def matches(row, filters):
 @pytest.fixture
 def site():
 	"""Acme Repair is the person's contractor. T1 is Acme's open job, T2 its finished one, T3 is Bolt Service's, T4 is Acme's
-		cancelled one, and T5 the office booked for Acme with Book visit and then booked for Bolt Service. `site.tables` is the fake
-	database; its Versions are the Tasks' history."""
+		cancelled one, and T5 the office booked for Acme with Book visit and then booked for Bolt Service. Each booking left an
+	Accepted offer. `site.tables` is the fake database."""
 	tables = {
 		"Task": [
 			task("T1"),
@@ -99,12 +133,11 @@ def site():
 			task("T4", status="Cancelled"),
 			task("T5", contractor="Bolt Service"),
 		],
-		"Version": [
-			changed("T3", ("contractor", None, "Bolt Service")),
-			changed("T5", ("contractor", None, "Acme Repair")),
-			changed(
-				"T5", ("contractor", "Acme Repair", "Bolt Service"), ("exp_start_date", None, "2026-10-23")
-			),
+		"Contractor Offer": [
+			accepted("T1", "Acme Repair"),
+			accepted("T3", "Bolt Service"),
+			accepted("T5", "Acme Repair"),
+			accepted("T5", "Bolt Service"),
 		],
 		"Customer": [Row(name="CUST-1", customer_name="Jane Alvarez", mobile_no="+1 512 555 0142")],
 		"Item": [Row(name="F85", item_name="SOLE F85 Treadmill")],
@@ -177,27 +210,6 @@ def site():
 			Row({field: found.get(field) for field in fields}) if as_dict else tuple(found[f] for f in fields)
 		)
 
-	def contractor_changes(companies, task=None):
-		"""The query of `portal.contractor_changes`, on the fake database."""
-		lost = {
-			row["name"]
-			for row in tables["Task"]
-			if row["contractor"] not in companies
-			and (row["warranty_claim"] or row["maintenance_schedule_detail"])
-		}
-		return [
-			(row["docname"], row["data"])
-			for row in tables["Version"]
-			if row["ref_doctype"] == "Task"
-			and row["docname"] in lost
-			and task in (None, row["docname"])
-			and any(
-				change[0] == "contractor" and name in change
-				for change in json.loads(row["data"])["changed"]
-				for name in companies
-			)
-		]
-
 	made = mock.MagicMock()
 
 	def get_doc(doctype, name=None):
@@ -222,7 +234,6 @@ def site():
 		mock.patch.object(module, "hook_flag", return_value=False) as hook,
 		mock.patch.object(module.phone_visit, "group_of", return_value="today"),
 		mock.patch.object(contractor_user, "contractors_of", return_value=["Acme Repair"]) as companies,
-		mock.patch.object(module, "contractor_changes", side_effect=contractor_changes),
 	):
 		frappe.PermissionError = Denied
 		frappe.ValidationError = Invalid
@@ -232,6 +243,7 @@ def site():
 		frappe.get_all.side_effect = get_all
 		frappe.db.get_value.side_effect = get_value
 		frappe.get_doc.side_effect = get_doc
+		frappe.db.sql.side_effect = lambda query, values: run_sql(tables, query, values)
 		frappe.parse_json.side_effect = lambda value: value
 		yield SimpleNamespace(
 			frappe=frappe, tables=tables, claim=claim, companies=companies, hide_hours=hook, made=made
@@ -376,38 +388,17 @@ def test_a_person_in_both_companies_does_not_see_a_job_as_taken_away_when_their_
 
 def test_a_job_the_office_gave_back_to_the_company_is_its_own_again(site):
 	site.tables["Task"][4]["contractor"] = "Acme Repair"
-	site.tables["Version"].append(changed("T5", ("contractor", "Bolt Service", "Acme Repair")))
 
 	assert module.taken_away(["Acme Repair"]) == {}
 	assert module.get_visit("T5")["status"] == "Open"
 
 
-def test_a_job_taken_from_a_company_whose_name_has_an_accent_and_a_quote_is_cancelled_in_done(site):
-	name = 'Señor "Ñu" Repair'
-	site.companies.return_value = [name]
-	site.tables["Task"].append(task("T7", contractor="Bolt Service"))
-	site.tables["Version"] += [
-		changed("T7", ("contractor", None, name)),
-		changed("T7", ("contractor", name, "Bolt Service")),
+def test_a_job_the_company_accepted_as_an_offer_and_lost_is_cancelled_in_done_as_a_booked_one_is(site):
+	site.tables["Task"].append(task("T6", contractor="Bolt Service"))
+	site.tables["Contractor Offer"] += [
+		accepted("T6", "Acme Repair", rule="Austin rule", offer_number=1),
+		accepted("T6", "Bolt Service"),
 	]
-
-	(lost,) = module.done_visits()["visits"]
-
-	assert (lost["name"], lost["status"], lost["company"], lost["customer_name"]) == (
-		"T7",
-		"Cancelled",
-		name,
-		None,
-	)
-	assert module.get_visit("T7")["status"] == "Cancelled"
-	with pytest.raises(Denied):
-		module.finish_visit("T7", "Fully Completed", "Replaced the belt")
-
-
-def test_an_accepted_job_the_office_left_with_no_contractor_is_cancelled_in_done(site):
-	# Accept writes the contractor with no history; the office's save that clears it is the record.
-	site.tables["Task"].append(task("T6", contractor=None))
-	site.tables["Version"].append(changed("T6", ("contractor", "Acme Repair", None)))
 
 	*_others, lost = module.done_visits()["visits"]
 
@@ -417,6 +408,26 @@ def test_an_accepted_job_the_office_left_with_no_contractor_is_cancelled_in_done
 		"Acme Repair",
 		None,
 	)
+	with pytest.raises(Denied):
+		module.finish_visit("T6", "Fully Completed", "Replaced the belt")
+
+
+def test_an_accepted_job_the_office_left_with_no_contractor_is_cancelled_in_done(site):
+	site.tables["Task"].append(task("T6", contractor=None))
+	site.tables["Contractor Offer"].append(accepted("T6", "Acme Repair"))
+
+	*_others, lost = module.done_visits()["visits"]
+
+	assert (lost["name"], lost["status"], lost["company"]) == ("T6", "Cancelled", "Acme Repair")
+
+
+def test_a_staff_technicians_visit_never_shows_for_a_contractor_user(site):
+	site.tables["Task"].append(task("T8", contractor=None))
+
+	open_jobs = [card for group in module.my_visits()["groups"] for card in group["visits"]]
+	assert "T8" not in names(open_jobs) + names(module.done_visits()["visits"])
+	with pytest.raises(Denied):
+		module.get_visit("T8")
 
 
 def test_the_done_list_comes_a_page_at_a_time(site):

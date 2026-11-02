@@ -17,20 +17,17 @@ Task's history names them.
 
 Customer name, phone and address are shown while the job is the contractor's to do. They are left out once the job is
 finished or cancelled, and a job the office took away from the contractor shows only as Cancelled, with its number. A
-job is taken away when the Task's history (its Version rows, Track Changes) shows its Contractor changed from the
-contractor, and its Contractor is now another or none, however the contractor got it (an accepted offer or Book visit).
+job is taken away when the contractor has an Accepted offer for it (a Contractor Offer: an Accept, or the office's Book
+visit, `offers.record_booking`) and the Task's Contractor is now another or none.
 Until a review step exists, a finished job counts as approved.
 """
 
-import json
-
 import frappe
 from frappe import _
-from frappe.query_builder import Criterion, CustomFunction
 from frappe.utils import cint, flt, strip_html_tags
 
 from hub_erp.service import phone_visit, visits
-from hub_erp.service.contractors import finish_rules
+from hub_erp.service.contractors import finish_rules, offer_flow
 from hub_erp.service.contractors.contractor_user import check_contractor
 from hub_erp.service.customer_summary import address_line
 from hub_erp.shared.company_hooks import hook_flag
@@ -43,11 +40,6 @@ CONTACT = "Contact"
 ITEM = "Item"
 FILE = "File"
 FILE_DOCUMENT_TYPE = "File Document Type"
-VERSION = "Version"
-CONTRACTOR = "contractor"
-JsonContains = CustomFunction("JSON_CONTAINS", ["target", "candidate", "path"])
-JsonPair = CustomFunction("JSON_ARRAY", ["first", "second"])
-JsonList = CustomFunction("JSON_ARRAY", ["only"])
 
 PHOTO_KIND = "Photo"
 # The company app sets this to True when it pays a flat rate: Finish then has no hours field.
@@ -74,45 +66,27 @@ def chosen(companies: list[str], company: str | None) -> list[str]:
 	return [company]
 
 
+TAKEN_AWAY = """
+	select offer.reference_name, offer.contractor
+	from `tabContractor Offer` offer
+	join `tabTask` job on job.name = offer.reference_name
+	where offer.reference_doctype = %(task_doctype)s
+		and offer.status = %(accepted)s
+		and offer.contractor in %(companies)s
+		and (job.contractor is null or job.contractor not in %(companies)s)
+		and (%(task)s is null or offer.reference_name = %(task)s)
+"""
+
+
 def taken_away(companies: list[str], task: str | None = None) -> dict[str, str]:
 	"""The jobs the office took from a contractor of the caller, each with the contractor that had it. `task` narrows it
-	to one job."""
-	had = {}
-	for name, data in contractor_changes(companies, task):
-		for field, old, _new in json.loads(data or "{}").get("changed") or []:
-			if field == CONTRACTOR and old in companies:
-				had[name] = old
-
-	return had
-
-
-def contractor_changes(companies: list[str], task: str | None = None) -> list[tuple[str, str]]:
-	"""`(task, data)` of the Version rows, oldest first, whose changes have a Contractor row naming one of `companies`,
-	of the visits whose Contractor is now another or none: the history of the jobs those companies were given and lost.
-	One query; the names are query parameters."""
-	version, job = frappe.qb.DocType(VERSION), frappe.qb.DocType(TASK)
-	query = (
-		frappe.qb.from_(version)
-		.join(job)
-		.on(job.name == version.docname)
-		.select(version.docname, version.data)
-		.where(version.ref_doctype == TASK)
-		.where(job.contractor.isnull() | job.contractor.notin(companies))
-		.where((job.warranty_claim != "") | (job.maintenance_schedule_detail != ""))
-		.where(
-			Criterion.any(
-				[
-					JsonContains(version.data, JsonList(JsonPair(CONTRACTOR, name)), "$.changed") == 1
-					for name in companies
-				]
-			)
-		)
-		.orderby(version.creation)
+	to one job. One query, by the offers' supplier."""
+	rows = frappe.db.sql(
+		TAKEN_AWAY,
+		{"task_doctype": TASK, "accepted": offer_flow.ACCEPTED, "companies": tuple(companies), "task": task},
 	)
-	if task:
-		query = query.where(version.docname == task)
 
-	return query.run()
+	return {name: contractor for name, contractor in rows}
 
 
 def job_owner(task: str, companies: list[str]) -> tuple[str, bool]:

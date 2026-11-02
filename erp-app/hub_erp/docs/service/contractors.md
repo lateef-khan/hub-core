@@ -124,6 +124,10 @@ Then:
   "Visits that need a person" counts and opens them. A person books it with Book visit.
 - Book visit by a person (a contractor, or "No contractor can take it") withdraws an open offer, and the visit's Contractor
   Assignment is Booked by a Person, so no rule offers it again.
+- A visit saved with a new contractor (Book visit, or the Contractor field of its form) records an **Accepted** offer to that
+  contractor (`offers.record_booking`, once per contractor and visit), so every contractor that was given the visit has
+  an Accepted offer however it got it. Field Service reads them to show a visit taken away as Cancelled. The Notification
+  **New contractor offer** is made with the condition `doc.status == "Offered"`, so a booking sends no Accept link.
 - A visit saved with a contractor, or as Completed or Cancelled, another way (on its form) withdraws its open offers, with
   why in the offer's note (Task `on_update`). An Offered or Needs a Person visit leaves those lists: with a contractor its
   Contractor Assignment is Booked by a Person, and finished with none it is blank, with why in its Assignment Note. An answer to an offer whose visit already has a contractor or is finished
