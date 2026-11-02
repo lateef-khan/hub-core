@@ -71,20 +71,23 @@ def test_nothing_is_queued_while_auto_reserve_stock_is_off(frappe):
 	frappe.db.get_single_value.assert_called_once_with("Stock Settings", "auto_reserve_stock")
 
 
-def reco_entry(balance, voucher_no="SR-1", is_cancelled=0):
-	"""A Stock Reconciliation entry of an item with no batch or serial number: ERPNext writes `actual_qty` 0."""
+def reco_entry(actual_qty, balance, is_cancelled=0, bundle=None):
+	"""A Stock Reconciliation entry of BOLT in Bin A, line SRI-1 of SR-1, with what ERPNext 16 writes on it.
+
+	With no batch or serial number: on submit `actual_qty` 0 and the new balance. On cancel the old balance, and
+	`actual_qty` +old balance, or -the line's quantity when the old balance was 0.
+	"""
 	return Row(
-		name=f"SLE-{voucher_no}",
-		actual_qty=0,
+		actual_qty=actual_qty,
 		qty_after_transaction=balance,
 		voucher_type="Stock Reconciliation",
-		voucher_no=voucher_no,
+		voucher_no="SR-1",
 		voucher_detail_no="SRI-1",
+		serial_and_batch_bundle=bundle,
 		item_code="BOLT",
 		warehouse="Bin A",
 		is_cancelled=is_cancelled,
 		posting_datetime="2026-11-02 09:00:00",
-		creation="2026-11-02 09:00:01",
 	)
 
 
@@ -95,10 +98,10 @@ def reco_entry(balance, voucher_no="SR-1", is_cancelled=0):
 		(10, 0.0, 10),
 		# Submitted: Bin A held 12 BOLT and the reconciliation sets 10.
 		(10, 12.0, -2),
-		# Cancelled: the reconciliation had set 3 and the reverse entry goes back to 10.
+		# Cancelled: the reconciliation had set 3 and the cancel puts back the old 10.
 		(10, 3.0, 7),
-		# The submitted entry of a cancelled reconciliation: the cancel has reversed it.
-		(10, None, 0),
+		# Cancelled: the reconciliation had set 10 and the cancel puts back the old 3.
+		(3, 10.0, -7),
 	],
 )
 def test_a_reconciliation_adds_the_rise_over_the_balance_before_it(balance, balance_before, added):
@@ -107,7 +110,7 @@ def test_a_reconciliation_adds_the_rise_over_the_balance_before_it(balance, bala
 
 def test_a_reconciliation_that_raises_the_balance_queues_the_job(frappe):
 	frappe.get_all.return_value = [Row(qty_after_transaction=0)]
-	module.on_stock_added(reco_entry(10))
+	module.on_stock_added(reco_entry(0, 10))
 	assert frappe.enqueue.call_args.kwargs["voucher_no"] == "SR-1"
 	# The balance before is the latest earlier entry of another document, as ERPNext's get_previous_sle reads it.
 	kwargs = frappe.get_all.call_args.kwargs
@@ -118,32 +121,57 @@ def test_a_reconciliation_that_raises_the_balance_queues_the_job(frappe):
 
 def test_a_first_reconciliation_counts_its_whole_balance(frappe):
 	frappe.get_all.return_value = []
-	module.on_stock_added(reco_entry(10))
+	module.on_stock_added(reco_entry(0, 10))
 	frappe.enqueue.assert_called_once()
 
 
 def test_a_reconciliation_that_lowers_the_balance_queues_nothing(frappe):
 	frappe.get_all.return_value = [Row(qty_after_transaction=12)]
-	module.on_stock_added(reco_entry(10))
+	module.on_stock_added(reco_entry(0, 10))
 	frappe.enqueue.assert_not_called()
 
 
 def test_cancelling_a_reconciliation_that_lowered_the_balance_queues_the_job(frappe):
-	# The reconciliation had set 3; the reverse entry of the cancel goes back to 10.
-	frappe.get_all.return_value = [Row(qty_after_transaction=3)]
-	module.on_stock_added(reco_entry(10, is_cancelled=1))
+	# Bin A held 10 and SR-1 set 3: the cancel puts back 10.
+	frappe.db.get_value.return_value = 3
+	module.on_stock_added(reco_entry(10, 10, is_cancelled=1))
 	frappe.enqueue.assert_called_once()
-	assert ["voucher_detail_no", "=", "SRI-1"] in frappe.get_all.call_args.kwargs["filters"]
+	frappe.db.get_value.assert_called_once_with("Stock Reconciliation Item", "SRI-1", "qty")
+
+
+def test_cancelling_a_reconciliation_that_raised_the_balance_queues_nothing(frappe):
+	# Bin A held 3 and SR-1 set 10: the cancel takes it back to 3, though its actual_qty is +3.
+	frappe.db.get_value.return_value = 10
+	module.on_stock_added(reco_entry(3, 3, is_cancelled=1))
+	frappe.enqueue.assert_not_called()
+
+
+def test_cancelling_a_reconciliation_from_an_empty_bin_queues_nothing(frappe):
+	# Bin A held 0 and SR-1 set 10: the cancel takes it back to 0.
+	frappe.db.get_value.return_value = 10
+	module.on_stock_added(reco_entry(-10, 0, is_cancelled=1))
+	frappe.enqueue.assert_not_called()
+
+
+@pytest.mark.parametrize(("actual_qty", "queued"), [(4, True), (-4, False)])
+def test_a_reconciliation_with_a_batch_or_serial_bundle_counts_its_actual_qty(frappe, actual_qty, queued):
+	module.on_stock_added(reco_entry(actual_qty, 10, bundle="SABB-1"))
+	assert frappe.enqueue.called is queued
+	frappe.get_all.assert_not_called()
 
 
 def test_the_job_finds_the_stock_a_reconciliation_added(frappe):
-	rows = {
-		"SR-1": [reco_entry(10)],
-		"before": [Row(qty_after_transaction=0)],
-	}
 	frappe.get_all.side_effect = lambda doctype, **kwargs: (
-		rows["SR-1"] if "fields" in kwargs and "item_code" in kwargs["fields"] else rows["before"]
+		[reco_entry(0, 10)] if "voucher_type" in kwargs["filters"] else [Row(qty_after_transaction=0)]
 	)
+	assert module.stock_added("Stock Reconciliation", "SR-1") == {("BOLT", "Bin A")}
+
+
+def test_the_job_finds_the_stock_the_cancel_of_a_reconciliation_put_back(frappe):
+	# Bin A held 10 and SR-1 set 3. After the cancel both entries are cancelled: the submit one keeps 3 with
+	# actual_qty 0, and the cancel one puts back 10.
+	frappe.get_all.return_value = [reco_entry(0, 3, is_cancelled=1), reco_entry(10, 10, is_cancelled=1)]
+	frappe.db.get_value.return_value = 3
 	assert module.stock_added("Stock Reconciliation", "SR-1") == {("BOLT", "Bin A")}
 
 

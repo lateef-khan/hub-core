@@ -6,9 +6,10 @@ from a Purchase Order made for the order (Stock Settings > "Auto Reserve Stock f
 from any other document reserves nothing. So any Stock Ledger Entry that adds stock to a warehouse starts a
 background job, one per document: a Purchase Receipt, a Stock Entry receipt or transfer, a Stock Reconciliation, a
 customer return, and the entry a cancelled Delivery Note makes. Every one of them writes Stock Ledger Entries, so one
-hook on that DocType covers them all. A Stock Reconciliation of an item with no batch or serial number writes an
-`actual_qty` of 0 and only the new balance, so for it the rise over the balance before counts as the stock added, as
-ERPNext's own `get_stock_reco_qty_shift` works it out.
+hook on that DocType covers them all. For a Stock Reconciliation of an item with no batch or serial number the
+`actual_qty` of the entry does not tell what came in (0 on submit, the old balance on cancel), so for it the rise of
+the balance counts, as ERPNext's own `get_stock_reco_qty_shift` works it out: on submit over the balance before, on
+cancel over the quantity the reconciliation had set.
 
 The job runs "Reserve stock" (`actions.reserve_order`, the code the button uses) as Administrator, for the orders in
 Back ordered, and with "Allow part shipments" the partly reserved ones in Ready, that have a line waiting for an item
@@ -31,6 +32,7 @@ from hub_erp.shipping.stage import BACK_ORDERED, READY
 AUTO_RESERVE_FIELD = "auto_reserve_stock"
 STOCK_LEDGER_ENTRY = "Stock Ledger Entry"
 STOCK_RECONCILIATION = "Stock Reconciliation"
+STOCK_RECONCILIATION_ITEM = "Stock Reconciliation Item"
 SYSTEM_USER = "Administrator"
 # The documents this request has already queued a job for: a document writes one entry per line.
 QUEUED_FLAG = "hub_erp_auto_reserve_queued"
@@ -69,17 +71,16 @@ def stock_added(voucher_type: str, voucher_no: str) -> set[tuple[str, str]]:
 		STOCK_LEDGER_ENTRY,
 		filters={"voucher_type": voucher_type, "voucher_no": voucher_no},
 		fields=[
-			"name",
 			"item_code",
 			"warehouse",
 			"voucher_type",
 			"voucher_no",
 			"voucher_detail_no",
+			"serial_and_batch_bundle",
 			"actual_qty",
 			"qty_after_transaction",
 			"is_cancelled",
 			"posting_datetime",
-			"creation",
 		],
 	)
 	return {(row.item_code, row.warehouse) for row in rows if stock_in(row) > 0}
@@ -87,60 +88,42 @@ def stock_added(voucher_type: str, voucher_no: str) -> set[tuple[str, str]]:
 
 def stock_in(entry) -> float:
 	"""How much stock one Stock Ledger Entry added (less than 0 when it took stock out)."""
-	actual_qty = flt(entry.actual_qty)
-	if entry.voucher_type != STOCK_RECONCILIATION or actual_qty:
-		return actual_qty
+	if entry.voucher_type != STOCK_RECONCILIATION or entry.serial_and_batch_bundle:
+		return flt(entry.actual_qty)
 
 	return reco_rise(flt(entry.qty_after_transaction), balance_before(entry))
 
 
-def reco_rise(balance: float, balance_before: float | None) -> float:
-	"""How much a Stock Reconciliation entry with an `actual_qty` of 0 added: its balance less the balance before it.
-
-	`None` before it means the entry is one a cancel has since reversed, so it adds nothing now.
-	"""
-	if balance_before is None:
-		return 0.0
-
+def reco_rise(balance: float, balance_before: float) -> float:
+	"""How much a Stock Reconciliation entry of an item with no batch or serial number added: the balance it leaves
+	less the balance before it. Its `actual_qty` does not tell: 0 on submit, and on cancel the old balance."""
 	return balance - balance_before
 
 
-def balance_before(entry) -> float | None:
-	"""The balance of the item in the warehouse just before a Stock Reconciliation entry, read from the ledger.
+def balance_before(entry) -> float:
+	"""The balance of the item in the warehouse just before a Stock Reconciliation entry.
 
 	For a submitted reconciliation it is the latest earlier entry of another document, as ERPNext's
-	`get_previous_sle` reads it. The reverse entry a cancel writes goes back from the balance the reconciliation set,
-	which is its own earlier entry for the same line. That earlier entry has none, so it gets `None`.
+	`get_previous_sle` reads it. A cancel goes back from the balance the reconciliation set, which is the quantity on
+	its line; its entry's own balance is the old one put back.
 	"""
 	if entry.is_cancelled:
-		filters = [
-			["voucher_type", "=", entry.voucher_type],
-			["voucher_no", "=", entry.voucher_no],
-			["voucher_detail_no", "=", entry.voucher_detail_no],
-			["item_code", "=", entry.item_code],
-			["warehouse", "=", entry.warehouse],
-			["creation", "<", entry.creation],
-		]
-	else:
-		filters = [
+		return flt(frappe.db.get_value(STOCK_RECONCILIATION_ITEM, entry.voucher_detail_no, "qty"))
+
+	rows = frappe.get_all(
+		STOCK_LEDGER_ENTRY,
+		filters=[
 			["item_code", "=", entry.item_code],
 			["warehouse", "=", entry.warehouse],
 			["is_cancelled", "=", 0],
 			["voucher_no", "!=", entry.voucher_no],
 			["posting_datetime", "<=", entry.posting_datetime],
-		]
-
-	rows = frappe.get_all(
-		STOCK_LEDGER_ENTRY,
-		filters=filters,
+		],
 		fields=["qty_after_transaction"],
 		order_by="posting_datetime desc, creation desc",
 		limit=1,
 	)
-	if rows:
-		return flt(rows[0].qty_after_transaction)
-
-	return None if entry.is_cancelled else 0.0
+	return flt(rows[0].qty_after_transaction) if rows else 0.0
 
 
 def waiting_orders(wanted: set[tuple[str, str]], part_shipments: bool) -> list[str]:
