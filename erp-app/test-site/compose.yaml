@@ -60,7 +60,8 @@ services:
         condition: service_started
       websocket:
         condition: service_started
-    command: ["nginx-entrypoint.sh"]
+    # The company frontend's start (template/hub/*erpnext*/nginx/hub-nginx-entrypoint.sh), then frappe_docker's.
+    command: ["hub-nginx-entrypoint.sh"]
     environment:
       BACKEND: backend:8000
       SOCKETIO: websocket:9000

@@ -16,11 +16,12 @@ USER root
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends tesseract-ocr tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
-# The same realtime Origin fix the company image has (test-site.sh copies the ops kit's script into the build folder),
-# so a comment shows live on a test site too.
-COPY hub-socketio-origin.sh /tmp/
-RUN sh /tmp/hub-socketio-origin.sh && rm /tmp/hub-socketio-origin.sh
 USER frappe
+
+# The company image's frontend start (test-site.sh copies the ops kit's nginx folder into the build folder): the
+# security headers, and the realtime Host and Origin that agree, so a comment shows live on a test site too.
+COPY nginx/security_headers.conf /templates/nginx/
+COPY --chmod=755 nginx/hub-nginx-entrypoint.sh /usr/local/bin/
 
 ARG APPS=""
 COPY --chown=frappe:root apps/ apps/

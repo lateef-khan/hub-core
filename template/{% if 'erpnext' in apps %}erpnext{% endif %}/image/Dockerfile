@@ -67,9 +67,3 @@ RUN ls -1 apps > sites/apps.txt \
 # writes Hub Core's security headers on start instead of the stock X-Frame-Options SAMEORIGIN.
 COPY --from=hub-erpnext nginx/security_headers.conf /templates/nginx/
 COPY --from=hub-erpnext --chmod=755 nginx/hub-nginx-entrypoint.sh /usr/local/bin/
-
-# The stock frontend sends the realtime server an Origin that never matches its Host, which refuses the browser
-# ("Invalid origin"), so new comments and other live updates show only after a refresh. Needs root to edit /templates.
-USER root
-RUN --mount=type=bind,from=hub-erpnext,target=/hub sh /hub/nginx/hub-socketio-origin.sh
-USER frappe

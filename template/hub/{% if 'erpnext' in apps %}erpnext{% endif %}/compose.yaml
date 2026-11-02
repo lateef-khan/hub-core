@@ -76,8 +76,8 @@ services:
   # host name, so the tunnel's hostname needs no site of its own.
   frontend:
     <<: [*erpnext, *after-migrate]
-    # Writes the frame header (only ERPNext itself may frame ERPNext), then starts frappe_docker's
-    # nginx-entrypoint.sh.
+    # Writes the frame header (only ERPNext itself may frame ERPNext) and makes the realtime Host and
+    # Origin agree, then starts frappe_docker's nginx-entrypoint.sh.
     command: ["hub-nginx-entrypoint.sh"]
     environment:
       BACKEND: backend:8000
