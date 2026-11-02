@@ -289,3 +289,24 @@ def test_each_order_is_locked_before_its_stage_is_read_again(site, back_orders, 
 	for name in ("SO-1", "SO-3"):
 		lock = steps.index(("lock", name))
 		assert steps[lock - 1 : lock + 2] == ["commit", ("lock", name), ("stage", name)]
+
+
+def test_an_order_with_no_line_for_the_stock_that_came_in_is_skipped(site, back_orders):
+	frappe, _state = site
+	orders, _stock = back_orders
+	outcome, entry = module.reserve_order("SO-1", None, True, False, {("NUT", "Bin A")})
+	assert (outcome, entry) == (
+		"skipped",
+		{"order": "SO-1", "stage": "Back ordered", "reason": "no line waits for this stock"},
+	)
+	orders["SO-1"].create_stock_reservation_entries.assert_not_called()
+
+
+def test_an_order_with_a_line_for_the_stock_that_came_in_is_reserved_with_no_permission_asked(
+	site, back_orders
+):
+	frappe, _state = site
+	orders, _stock = back_orders
+	outcome, entry = module.reserve_order("SO-1", None, True, False, {("BOLT", "Bin A")})
+	assert (outcome, entry) == ("reserved", {"order": "SO-1", "stage": "Ready"})
+	frappe.has_permission.assert_not_called()

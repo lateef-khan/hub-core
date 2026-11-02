@@ -66,8 +66,11 @@ only those notes have the check; a Delivery Note made any other way is left as E
 - **Submit is refused** until every stock line has its whole quantity scanned. The message lists each line that is
   short. A line of a part that is not stock (a service) needs no scan.
 
-**Reserve stock** (after a restock). Stock that arrives on a Purchase Receipt not made for a Sales Order reserves
-nothing by itself. In "Ship queue: Back ordered", tick the orders, then Actions > Reserve stock. It runs ERPNext's own
+**Reserve stock** (after a restock). ERPNext reserves by itself only when a Sales Order is submitted with stock on
+hand, or when a Purchase Receipt comes from a Purchase Order made for that order. Stock from any other document
+reserves nothing by itself, so Hub Core does it (see **Automatic reserve** below). When Stock Settings > "Auto Reserve
+Stock" is off, or after a priority change, use the button: in "Ship queue: Back ordered", tick the orders, then
+Actions > Reserve stock. It runs ERPNext's own
 Sales Order reserve on each order still in Back ordered, one at a time in queue order, so the first orders get the
 stock first. The orders that are now fully reserved move to Ready. With "Allow part shipments", a partly reserved
 order is already in Ready: tick it there too, and Reserve stock tops up its missing lines in the same queue order.
@@ -76,6 +79,21 @@ Entry); an order you may not change is skipped with "no permission for this orde
 will not reserve (its Reserve Stock box off, or a group warehouse) stays Back ordered, and with "Fill whole orders
 first" Reserve stock skips it with "a line cannot be reserved". Both actions lock each order while they work on it,
 so two people running them at once cannot pick or reserve one order twice.
+
+**Automatic reserve** (`shipping/auto_reserve.py`). While ERPNext's Stock Settings > **Auto Reserve Stock** is on
+(there is no setting of Hub Core's own), stock that comes in runs Reserve stock by itself, in the background right after
+the document is submitted. It starts from any document that adds stock to a warehouse: a Purchase Receipt, a Stock
+Entry receipt or transfer, a Stock Reconciliation, a customer return, or a cancelled Delivery Note. It runs as
+Administrator, once per document, and looks only at the orders in Back ordered (and with "Allow part shipments" the
+partly reserved ones in Ready) that have a line waiting for a part in a warehouse the document added. It takes them in
+queue order, the same code as the button, so both ship queue choices below apply. Each order it reserves gets a
+comment that names the document. An order that fails goes to the Error Log (with the order as its reference) and the
+others go on. There is no nightly job.
+
+ERPNext built-ins checked first: Auto Reserve Stock (only at Sales Order submit), Auto Reserve Stock for Sales Order on
+Purchase (only a Purchase Receipt from a Purchase Order made for that order) and Stock Reservation from a Pick List.
+None reserves for another document, a transfer or a return, or for an order that is already waiting, so the job
+adds that and nothing else.
 
 **Two choices in Stock Settings**, right after "Auto Reserve Stock" (`shipping/settings.py`):
 
