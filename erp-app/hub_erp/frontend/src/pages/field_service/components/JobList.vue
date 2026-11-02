@@ -1,7 +1,9 @@
 <!-- License: MIT -->
 <!-- The jobs of one tab. Today, Earlier, Later and No day planned are the caller's open jobs, read once in their groups
 (`phone_visit.my_visits`). Done is every finished job, newest first, read a page at a time as the list is scrolled
-(`phone_visit.done_visits`). -->
+(`phone_visit.done_visits`). A contractor user has the same lists from `contractors/portal.py`: each card names its company when the
+person works for more than one, and `company` narrows the list to one. A job with no customer (finished, cancelled or taken away)
+shows its title. -->
 <template>
 	<div class="space-y-2">
 		<div v-if="loading" class="space-y-2" aria-busy="true">
@@ -23,9 +25,13 @@
 						</span>
 						<Badge :theme="badgeTheme(job)" :label="__(isDone ? job.completion_status || job.status : job.status)" />
 					</div>
-					<p class="mt-1 text-sm font-medium text-ink-gray-8">{{ job.customer_name }}</p>
+					<p class="mt-1 text-sm font-medium text-ink-gray-8">{{ job.customer_name || job.subject }}</p>
+					<p v-if="showCompany && job.company" class="text-sm text-ink-gray-6" data-company>{{ job.company }}</p>
 					<p v-if="job.address" class="text-sm text-ink-gray-6">{{ job.address }}</p>
 					<p v-if="job.serial_no" class="mt-1 text-sm text-ink-gray-6">{{ job.item_name || job.item_code }} · {{ job.serial_no }}</p>
+					<p v-if="isDone && job.company" class="mt-1 text-xs text-ink-gray-5" data-finished>
+						{{ job.name }}<template v-if="job.completed_on"> · {{ dayLabel(job.completed_on) }}</template>
+					</p>
 					<CoverageChips class="mt-2" :visit="job" />
 				</RouterLink>
 			</li>
@@ -47,10 +53,14 @@ import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
 import { useReloads } from "../lib/context.js";
 import { DONE } from "../lib/tabs.js";
-import { timeWindow } from "../lib/visit.js";
+import { dayLabel, timeWindow } from "../lib/visit.js";
 import CoverageChips from "./CoverageChips.vue";
 
-const props = defineProps({ tab: { type: String, required: true }, search: { type: String, default: "" } });
+const props = defineProps({
+	tab: { type: String, required: true },
+	search: { type: String, default: "" },
+	company: { type: String, default: "" },
+});
 const host = useHost();
 const reloads = useReloads();
 
@@ -69,15 +79,21 @@ let observer = null;
 const isDone = computed(() => props.tab === DONE);
 const jobs = computed(() => (isDone.value ? finished.value : groups.value.find((group) => group.key === props.tab)?.visits ?? []));
 
-const badgeTheme = (job) => (isDone.value ? (job.completion_status === "Fully Completed" ? "green" : "amber") : job.status === "Working" ? "blue" : "gray");
+const showCompany = computed(() => (host.boot?.companies?.length ?? 0) > 1);
+const doneTheme = (job) => (job.status === "Cancelled" ? "red" : job.completion_status === "Fully Completed" ? "green" : "amber");
+const badgeTheme = (job) => (isDone.value ? doneTheme(job) : job.status === "Working" ? "blue" : "gray");
 const search = () => props.search || undefined;
+const company = () => props.company || undefined;
+
+// What the finished list was read for: a new search or company reads it again.
+const listKey = () => `${props.search}|${props.company}`;
 
 async function reload() {
 	loading.value = true;
 	failed.value = false;
 	finishedFor = null;
 	try {
-		groups.value = (await host.call("my_visits", { search: search() })).groups;
+		groups.value = (await host.call("my_visits", { search: search(), company: company() })).groups;
 		await showTab();
 	} catch {
 		failed.value = true;
@@ -88,11 +104,11 @@ async function reload() {
 
 // Finished jobs are read when their tab is first shown, and again after a new search.
 async function showTab() {
-	if (!isDone.value || finishedFor === props.search) return;
-	const page = await host.call("done_visits", { search: search(), start: 0 });
+	if (!isDone.value || finishedFor === listKey()) return;
+	const page = await host.call("done_visits", { search: search(), company: company(), start: 0 });
 	finished.value = page.visits;
 	hasMore.value = page.has_more;
-	finishedFor = props.search;
+	finishedFor = listKey();
 }
 
 async function loadMore() {
@@ -100,7 +116,7 @@ async function loadMore() {
 	loadingMore.value = true;
 	moreFailed.value = false;
 	try {
-		const page = await host.call("done_visits", { search: search(), start: finished.value.length });
+		const page = await host.call("done_visits", { search: search(), company: company(), start: finished.value.length });
 		finished.value = [...finished.value, ...page.visits];
 		hasMore.value = page.has_more;
 	} catch {
@@ -133,7 +149,7 @@ function watchEnd() {
 	observer.observe(sentinel.value);
 }
 
-watch(() => props.search, reload);
+watch(() => [props.search, props.company], reload);
 watch(reloads, reload);
 watch(() => props.tab, changeTab);
 watch(sentinel, () => nextTick(watchEnd));

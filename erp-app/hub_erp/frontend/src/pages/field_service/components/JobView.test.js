@@ -385,3 +385,19 @@ describe("Retry on the no-connection bar", () => {
 		expect(wrapper.get("input").element.value).toBe("Jane Alvarez");
 	});
 });
+
+describe("a job taken away from the technician", () => {
+	it("shows its title and Cancelled, says it was taken away, and has no Call, Navigate or timer", async () => {
+		const taken = visitOf({ status: "Cancelled", customer_name: null, phone: null, tel: null, address: null, maps_url: null, serial_no: null, parts: [], components: null, is_done: true, can_write: false, details_hidden: true });
+		const { wrapper } = await opened(taken);
+
+		expect(wrapper.get("h1").text()).toBe("Service visit SER-WRN-1");
+		expect(wrapper.text()).toContain("Cancelled");
+		expect(wrapper.get("[data-taken-away]").text()).toBe("This job was taken away from you.");
+		expect(button(wrapper, "Call")).toBeUndefined();
+		expect(button(wrapper, "Navigate")).toBeUndefined();
+		await tabButton(wrapper, "Finish", "Result").trigger("click");
+		expect(button(wrapper, "Start timer")).toBeUndefined();
+	});
+});
+

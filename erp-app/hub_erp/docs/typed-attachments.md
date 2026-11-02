@@ -26,3 +26,5 @@ a document. `apply_typed_attachments` runs on every install and migrate; a secon
 
 The kinds are internal. Nothing lists them on the website and nothing is shown to a web visitor. A company's
 own kinds go in the list as data, not in this app.
+
+Field Service (see [Service: Field Service](service/field-service.md#a-contractors-field-service)) attaches the photos a contractor adds to a job as private Files of the kind Photo.

@@ -1,7 +1,7 @@
 # Service: contractors
 
 A **contractor** is an outside company sent to repair a unit: a Supplier in the **contractor group** of Support Settings
-(or in a group under it). It needs no Desk login. ERPNext's own Supplier keeps everything else: its address, contacts, Price
+(or in a group under it). It needs no Desk login. Its people sign in to [Field Service](field-service.md#a-contractors-field-service) as website users that the office adds to the Supplier's Portal Users. ERPNext's own Supplier keeps everything else: its address, contacts, Price
 List and purchase invoices.
 
 **Custom fields** (made by `service.apply.apply_service_fields` on every install and migrate; a second run changes nothing):
@@ -17,6 +17,7 @@ List and purchase invoices.
 | | `dealer` (Link Customer, from the unit's `Serial No.dealer` when empty) | The dealer of the unit. Its preferred contractors rank first when none of the visit's own customer's hold for the visit's area |
 | | `assignment_status` (Offered, Accepted, Needs a Person, Booked by a Person; read only) | Where the offers of an assignment rule stand. Blank: no rule offered it, or the visit closed before a contractor took it |
 | | `assignment_note` (Small Text, read only) | Why the visit needs a person |
+| | `contractor_hours` (Float), `other_parts_used` (Small Text), `customer_not_present` (Check), `not_present_reason` (Small Text) | What the contractor writes in Field Service's Finish form besides Work Done and the signature (see [Field Service](field-service.md#a-contractors-field-service)) |
 | | `required_skills` (Table of `Required Skill`: a Service Skill and Must have or Nice to have) | The skills a contractor needs for the visit. Its model's skills are added (see "Skills") |
 | Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
 | | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |

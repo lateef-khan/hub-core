@@ -47,3 +47,44 @@ export function visitOf(values = {}) {
 		...values,
 	};
 }
+
+// The shape `contractors/portal.get_visit` returns: a contractor user's job.
+export function contractorJobOf(values = {}) {
+	return {
+		name: "TASK-1",
+		subject: "Service visit SER-WRN-1",
+		status: "Open",
+		exp_start_date: "2026-10-22 09:00:00",
+		exp_end_date: "2026-10-22 11:00:00",
+		company: "Acme Repair",
+		customer_name: "Jane Alvarez",
+		phone: "+1 512 555 0142",
+		tel: "+15125550142",
+		address: "418 Barton Springs Rd, Austin, TX 78704",
+		maps_url: "https://www.google.com/maps/dir/?api=1&destination=418%20Barton%20Springs%20Rd",
+		serial_no: "F85-JA-0001",
+		item_code: "F85",
+		item_name: "SOLE F85 Treadmill",
+		problem: "The belt slips under load.",
+		parts: [
+			{ name: "row-1", action: "Add", item_code: "BELT-F85", item_name: "Running belt F85", qty: 1, installed: 0 },
+			{ name: "row-2", action: "Remove", item_code: "BELT-F85", item_name: "Running belt F85", qty: 1, installed: 0 },
+		],
+		completion_status: null,
+		completion_statuses: ["Partially Completed", "Fully Completed"],
+		work_done: null,
+		hours: null,
+		other_parts_used: null,
+		signed_by: null,
+		signed: false,
+		customer_not_present: 0,
+		not_present_reason: null,
+		photos: [],
+		max_photos: 10,
+		show_hours: true,
+		details_hidden: false,
+		is_done: false,
+		can_finish: true,
+		...values,
+	};
+}

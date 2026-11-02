@@ -84,7 +84,7 @@ def test_the_redirect_is_not_kept_by_browsers():
 SETUP_HOME = "https://erp.example.com/desk/home"
 
 
-def _sign_in(user_type="System User", role_home_pages=("desk/service-desk",), key_ok=True):
+def _sign_in(user_type="System User", role_home_pages=("desk/service-desk",), key_ok=True, contractor=False):
 	"""Runs `login_via_key` on a stand-in Frappe and returns where it sends the person."""
 	response = {}
 
@@ -97,6 +97,7 @@ def _sign_in(user_type="System User", role_home_pages=("desk/service-desk",), ke
 		mock.patch.object(sign_in_link, "frappe_login_via_key", side_effect=frappes_own),
 		mock.patch.object(sign_in_link, "get_url", side_effect=lambda path: f"https://erp.example.com{path}"),
 		mock.patch.object(sign_in_link, "get_home_page", return_value="desk/service-desk"),
+		mock.patch.object(sign_in_link, "is_contractor_user", return_value=contractor),
 	):
 		frappe.local.response = response
 		frappe.session = SimpleNamespace(user="rep@example.com" if key_ok else "Guest")
@@ -116,6 +117,14 @@ def test_a_desk_user_whose_roles_have_no_home_page_goes_where_frappe_sends_them(
 
 def test_a_customer_goes_where_frappe_sends_them():
 	assert _sign_in(user_type="Website User") == SETUP_HOME
+
+
+def test_the_email_link_takes_a_contractor_user_to_field_service():
+	assert _sign_in(user_type="Website User", contractor=True) == "https://erp.example.com/field-service"
+
+
+def test_a_supplier_who_is_not_a_contractor_goes_where_frappe_sends_them():
+	assert _sign_in(user_type="Website User", contractor=False) == SETUP_HOME
 
 
 def test_a_bad_key_signs_no_one_in_and_sends_no_one_anywhere():

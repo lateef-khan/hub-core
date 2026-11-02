@@ -77,7 +77,7 @@ _Avoid_: break-glass login, admin login
 ### Field service
 
 **Field Service**:
-The one page where a Technician, and later a Contractor, works their Jobs. It lives in the ERP, at `/field-service`, and a Person opens it from the ERP's app drawer.
+The one page where a Technician or a Contractor works their Jobs. It lives in the ERP, at `/field-service`, and a Person opens it from the ERP's app drawer.
 _Avoid_: portal, contractor portal, technician app, My visits
 
 **Technician**:
@@ -87,6 +87,10 @@ _Avoid_: engineer, field agent
 **Contractor**:
 An outside company that does Jobs for the company, and signs in to Field Service with its own sign-in.
 _Avoid_: vendor, subcontractor, supplier (in product language)
+
+**Contractor user**:
+A person at a Contractor whom the office added to the Contractor's sign-in list. They sign in to Field Service with their own sign-in and see all of their Contractor's Jobs.
+_Avoid_: vendor user, supplier user, portal user (in product language)
 
 **Job**:
 One piece of work at a customer's site that is given to a Technician or a Contractor. The ERP keeps it as a visit, a Task.
