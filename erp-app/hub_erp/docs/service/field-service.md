@@ -25,7 +25,7 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   is midnight with no end, as a Maintenance Schedule's visit is), the customer, the address on one line, the unit, and a chip for each component of the unit's coverage on the claim's Issue Date (what the claim says; a visit with no claim has no
   chip). A tap opens the job; the link is a real address, so a long press opens it in a tab. The one search box (customer, serial or claim) is
   `search` of the call; the tab and the search are in the address.
-- **Done** (`phone_visit.done_visits`): every finished job assigned to the caller, the last one changed first, 20 at a time: the next page
+- **Done** (`phone_visit.done_visits`): every finished job assigned to the caller, the last one completed first (the Task's Completed On), 20 at a time: the next page
   loads when the end of the list comes into view (a "Load more" button where the browser cannot watch that). Read-only.
 - **Job** (`phone_visit.get_visit`), in three tabs. *Details*: the customer's name and phone (**Call**, a `tel:` link), the address and
   **Navigate**, a plain Google Maps directions link built from the address (no key, no embedded map), the unit and its coverage, and the
