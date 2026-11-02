@@ -268,6 +268,7 @@ $clash"
     ctx="$(mktemp -d)"
     trap 'rm -rf '"$ctx" EXIT
     prepare_apps "$ctx" "$@"
+    cp "$(one "$repo"/template/hub/*erpnext*/nginx/hub-socketio-origin.sh)" "$ctx/"
 
     say "Build the site's image: the snapshot's code plus ${APP_NAMES[*]:-no apps}"
     docker build --quiet --label "$LABEL=$name" --build-arg "STARTER=$STARTER" \

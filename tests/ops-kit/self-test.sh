@@ -132,6 +132,9 @@ git ls-files -z '*.sh' | xargs -0 shellcheck
 step "oklch-hex.sh turns OKLCH into hex"
 "$here/oklch-hex-test.sh"
 
+step "hub-socketio-origin.sh makes the realtime Host and Origin agree"
+"$here/socketio-origin-test.sh"
+
 step "just secrets init dev and prod, then tidy"
 just secrets init dev >/dev/null
 just secrets init prod >/dev/null
