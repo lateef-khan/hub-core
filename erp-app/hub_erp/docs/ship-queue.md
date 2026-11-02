@@ -83,11 +83,12 @@ so two people running them at once cannot pick or reserve one order twice.
 **Automatic reserve** (`shipping/auto_reserve.py`). While ERPNext's Stock Settings > **Auto Reserve Stock** is on
 (there is no setting of Hub Core's own), stock that comes in runs Reserve stock by itself, in the background right after
 the document is submitted. It starts from any document that adds stock to a warehouse: a Purchase Receipt, a Stock
-Entry receipt or transfer, a Stock Reconciliation, a customer return, or a cancelled Delivery Note. It runs as
+Entry receipt or transfer, a Stock Reconciliation that raises a balance (or the cancel of one that lowered it), a
+customer return, or a cancelled Delivery Note. It runs as
 Administrator, once per document, and looks only at the orders in Back ordered (and with "Allow part shipments" the
 partly reserved ones in Ready) that have a line waiting for a part in a warehouse the document added. It takes them in
 queue order, the same code as the button, so both ship queue choices below apply. Each order it reserves gets a
-comment that names the document. An order that fails goes to the Error Log (with the order as its reference) and the
+comment that names the document, and each order is committed on its own. An order that fails goes to the Error Log (with the order as its reference) and the
 others go on. There is no nightly job.
 
 ERPNext built-ins checked first: Auto Reserve Stock (only at Sales Order submit), Auto Reserve Stock for Sales Order on
