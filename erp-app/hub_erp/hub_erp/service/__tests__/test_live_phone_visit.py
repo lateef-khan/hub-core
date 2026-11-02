@@ -1,6 +1,6 @@
 # License: MIT
-"""Checks of the technician's phone page on a real ERPNext site: the calls behind the Desk page `my-visits`, with the
-rights of a person who has only the roles of the Role Profile "Technician".
+"""Checks of Field Service on a real ERPNext site: the calls behind the website page `/field-service`, with the rights of
+a person who has only the roles of the Role Profile "Technician".
 
 They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
 Frappe mocked). On a bench or a test site (`erp-app/test-site/test-site.sh`):
@@ -25,7 +25,7 @@ from frappe.desk.form.assign_to import add as assign
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, add_to_date, now_datetime, nowdate
 
-from hub_erp.service import claims, phone_visit
+from hub_erp.service import claims, field_service, phone_visit
 from hub_erp.service.__tests__.test_live_claims import (
 	CUSTOMER,
 	OTHER_UNIT,
@@ -107,11 +107,10 @@ class TestPhoneVisitLive(IntegrationTestCase):
 	def test_the_technician_profile_is_the_roles_the_page_needs_and_the_page_opens_for_them_only(self):
 		roles = frappe.get_all("Has Role", filters={"parent": TECHNICIAN_PROFILE}, pluck="role")
 		assert sorted(roles) == sorted(TECHNICIAN_ROLES)
-		page = frappe.get_doc("Page", "my-visits")
 		with as_user(TECHNICIAN):
-			assert page.is_permitted()
+			assert field_service.may_open()
 		with as_user(OUTSIDER):
-			assert not page.is_permitted()
+			assert not field_service.may_open()
 
 	def test_my_visits_has_the_callers_open_visits_in_groups_with_today_first(self):
 		claim, _address = self.make_claim_and_address()

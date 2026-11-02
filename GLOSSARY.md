@@ -73,3 +73,29 @@ _Avoid_: matched user, mapped account
 **Local sign-in**:
 An outside app's own password login page, kept as a back door for when the front door (the Hub, or the ERP) is down. An Implementation that signs in by email link alone may turn it off.
 _Avoid_: break-glass login, admin login
+
+### Field service
+
+**Field Service**:
+The one page where a Technician, and later a Contractor, works their Jobs. It lives in the ERP, at `/field-service`, and a Person opens it from the ERP's app drawer.
+_Avoid_: portal, contractor portal, technician app, My visits
+
+**Technician**:
+A Person on the company's own staff who does Jobs at customers' sites.
+_Avoid_: engineer, field agent
+
+**Contractor**:
+An outside company that does Jobs for the company, and signs in to Field Service with its own sign-in.
+_Avoid_: vendor, subcontractor, supplier (in product language)
+
+**Job**:
+One piece of work at a customer's site that is given to a Technician or a Contractor. The ERP keeps it as a visit, a Task.
+_Avoid_: visit (in Field Service), ticket, work order, appointment
+
+**Offer**:
+A Job that is offered to a Contractor, who may accept or decline it.
+_Avoid_: request, assignment
+
+**Result review**:
+The office's check of a Contractor's finished Job before it is closed and paid.
+_Avoid_: approval, sign-off

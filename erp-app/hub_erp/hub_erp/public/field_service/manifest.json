@@ -1,0 +1,12 @@
+{
+	"name": "Field Service",
+	"short_name": "Field Service",
+	"description": "The jobs assigned to you.",
+	"start_url": "/field-service",
+	"scope": "/field-service",
+	"display": "standalone",
+	"icons": [
+		{ "src": "/assets/hub_erp/field_service/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+		{ "src": "/assets/hub_erp/field_service/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+	]
+}

@@ -1,4 +1,14 @@
-// The fixture of the visit screens: the shape `phone_visit.get_visit` returns.
+// The fixture of the job screens: the shape `phone_visit.get_visit` returns, and a router like the page's, on memory.
+import { createMemoryHistory, createRouter } from "vue-router";
+
+import { routes } from "./routes.js";
+
+export async function routerAt(path = "/") {
+	const router = createRouter({ history: createMemoryHistory("/field-service"), routes });
+	router.push(path);
+	await router.isReady();
+	return router;
+}
 
 export function visitOf(values = {}) {
 	return {

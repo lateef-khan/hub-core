@@ -1,0 +1,66 @@
+# License: MIT
+"""Who may open Field Service, and what its page tells the app: the website page `/field-service`
+(`www/field-service.py`), for technicians (and, in a later release, contractors).
+
+Anyone who may read a Task may open the page; what they see is `phone_visit`'s, with their own rights. A guest goes to
+the login page and back. A signed-in person without that right gets Frappe's own "Not Permitted" page.
+"""
+
+from urllib.parse import urlencode
+
+import frappe
+from frappe import _
+from frappe.utils import get_fullname
+
+from hub_erp.app_drawer.app_brands import APP_BRANDS
+
+PAGE = "/field-service"
+DESK = "/desk"
+DESK_USER = "System User"
+DEFAULT_THEME = "Light"
+
+
+def may_open(user: str | None = None) -> bool:
+	"""Whether the person may read a Task. A guest may not."""
+	user = user or frappe.session.user
+	if user == "Guest":
+		return False
+
+	return bool(frappe.has_permission("Task", "read", user=user))
+
+
+def has_app_permission() -> bool:
+	"""The app drawer's tile `has_permission` (`add_to_apps_screen` in hooks.py): the tile is for those who may open the page."""
+	return may_open()
+
+
+def login_url(path: str | None) -> str:
+	"""The login page, which brings the person back to `path` (the page or one of its jobs) once they sign in."""
+	back = path if path and (path == PAGE or path.startswith(f"{PAGE}/")) else PAGE
+	return "/login?" + urlencode({"redirect-to": back})
+
+
+def page_boot(user: str | None = None) -> dict:
+	"""What the page's app reads at its start: who is signed in, the company's name and logo (from ERPNext's own
+	branding), the user's Desk theme, and the first row of the Apps menu."""
+	user = user or frappe.session.user
+	erp = APP_BRANDS["erpnext"]
+
+	return {
+		"user": user,
+		"full_name": get_fullname(user),
+		"brand_name": brand_name(),
+		"brand_logo": frappe.get_website_settings("app_logo") or None,
+		"is_desk_user": frappe.get_cached_value("User", user, "user_type") == DESK_USER,
+		"desk_theme": frappe.db.get_value("User", user, "desk_theme") or DEFAULT_THEME,
+		"desk": {"title": erp.title, "logo": erp.logo, "route": DESK},
+	}
+
+
+def brand_name() -> str:
+	"""The company's name as Website Settings, then System Settings, hold it (`branding/apply_brand.py` sets both)."""
+	return (
+		frappe.get_website_settings("app_name")
+		or frappe.get_system_settings("app_name")
+		or _("Field Service")
+	)

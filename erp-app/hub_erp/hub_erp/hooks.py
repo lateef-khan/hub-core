@@ -376,6 +376,18 @@ hub_erp_service_history = [
 	"hub_erp.service.history_sources.maintenance_visits",
 ]
 
+# Field Service (service/field_service.py, www/field-service.py): the website page of the technician's jobs. Its tile is in the app drawer for
+# anyone who may read a Task. The desk's own app list reads only an app's first entry here, so this stays the only one.
+add_to_apps_screen = [
+	{
+		"name": "field_service",
+		"logo": "/assets/hub_erp/images/app_drawer/field-service.svg",
+		"title": "Field Service",
+		"route": "/field-service",
+		"has_permission": "hub_erp.service.field_service.has_app_permission",
+	}
+]
+
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
 # hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/app-drawer.md and docs/s3.md).
 boot_session = "hub_erp.app_drawer.app_brands.extend_boot"
@@ -400,7 +412,11 @@ web_include_js = [
 	"/assets/hub_erp/js/shop_drawing_cards.js",
 	"/assets/hub_erp/js/shop_finished_good_filter.js",
 ]
-website_route_rules = [{"from_route": "/parts-diagram/<path:finished_good>", "to_route": "parts_diagram"}]
+website_route_rules = [
+	{"from_route": "/parts-diagram/<path:finished_good>", "to_route": "parts_diagram"},
+	# Field Service (www/field-service.py): `/field-service` is the job list, `/field-service/<job>` one job.
+	{"from_route": "/field-service/<path:job>", "to_route": "field-service"},
+]
 web_include_css = ["/assets/hub_erp/css/shop_finished_good_filter.css"]
 # Frappe fills `__()`'s dictionary only on Desk. The first script is a page (www/shop_script_messages.js) that hands `__()` the
 # translated strings, the Translation list included, of the scripts below it, in the visitor's language (shop/script_messages.py).

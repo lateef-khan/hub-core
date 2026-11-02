@@ -27,7 +27,9 @@ def site():
 		mock.patch.object(module, "getdate", side_effect=day_of),
 		mock.patch.object(module, "cint", side_effect=int),
 	):
-		frappe.has_permission.side_effect = lambda doctype, ptype="read", doc=None: doctype not in denied
+		frappe.has_permission.side_effect = lambda doctype, ptype="read", doc=None, throw=False: (
+			doctype not in denied
+		)
 		frappe.throw.side_effect = RuntimeError
 		yield SimpleNamespace(frappe=frappe, denied=denied)
 
@@ -182,3 +184,83 @@ def test_a_claim_with_no_unit_has_no_components(site):
 	with mock.patch.object(module.coverage, "resolve") as resolve:
 		assert module.components_of(claim) == []
 	resolve.assert_not_called()
+
+
+def rows_of(count, first=0):
+	return [row(name=f"TASK-{first + n}") for n in range(count)]
+
+
+def test_no_search_leaves_the_assigned_jobs_as_they_are_and_asks_the_database_nothing(site):
+	assert module.matching(["TASK-1", "TASK-2"], None) == ["TASK-1", "TASK-2"]
+	assert module.matching(["TASK-1", "TASK-2"], "   ") == ["TASK-1", "TASK-2"]
+	site.frappe.get_list.assert_not_called()
+
+
+def test_a_search_keeps_the_jobs_the_database_says_match(site):
+	site.frappe.get_list.side_effect = [["CUST-1"], ["TASK-2"]]
+
+	assert module.matching(["TASK-1", "TASK-2"], "alvarez") == ["TASK-2"]
+
+	customers, tasks = site.frappe.get_list.call_args_list
+	assert customers.args[0] == "Customer"
+	assert customers.kwargs["filters"] == {"customer_name": ("like", "%alvarez%")}
+	assert tasks.kwargs["filters"] == {"name": ("in", ["TASK-1", "TASK-2"])}
+	assert ["Task", "customer", "in", ["CUST-1"]] in tasks.kwargs["or_filters"]
+	assert ["Task", "serial_no", "like", "%alvarez%"] in tasks.kwargs["or_filters"]
+	assert ["Task", "warranty_claim", "like", "%alvarez%"] in tasks.kwargs["or_filters"]
+
+
+def test_a_search_does_not_read_customers_the_caller_may_not_read(site):
+	site.denied.add("Customer")
+	site.frappe.get_list.side_effect = [["TASK-1"]]
+
+	assert module.matching(["TASK-1"], "F85") == ["TASK-1"]
+
+	(tasks,) = site.frappe.get_list.call_args_list
+	assert tasks.args[0] == "Task"
+	assert ["Task", "serial_no", "like", "%F85%"] in tasks.kwargs["or_filters"]
+
+
+def test_a_caller_with_no_assigned_jobs_has_no_open_jobs_and_no_finished_ones(site):
+	site.frappe.get_all.return_value = []
+
+	assert module.my_visits() == {"groups": []}
+	assert module.done_visits() == {"visits": [], "has_more": False}
+	site.frappe.get_list.assert_not_called()
+
+
+def test_finished_jobs_come_a_page_at_a_time_and_say_when_there_are_more(site):
+	site.frappe.get_all.return_value = ["TASK-1"]
+	site.frappe.get_list.return_value = rows_of(module.PAGE_SIZE + 1)
+
+	with mock.patch.object(module, "describe_visits", side_effect=lambda rows: rows):
+		page = module.done_visits(start="40")
+
+	assert len(page["visits"]) == module.PAGE_SIZE
+	assert page["has_more"] is True
+	asked = site.frappe.get_list.call_args.kwargs
+	assert (asked["limit_start"], asked["limit_page_length"]) == (40, module.PAGE_SIZE + 1)
+	assert asked["order_by"] == "completed_on desc, name desc"
+	assert asked["filters"]["status"] == ("in", module.DONE)
+
+
+def test_the_last_page_of_finished_jobs_says_there_are_no_more(site):
+	site.frappe.get_all.return_value = ["TASK-1"]
+	site.frappe.get_list.return_value = rows_of(3)
+
+	with mock.patch.object(module, "describe_visits", side_effect=lambda rows: rows):
+		page = module.done_visits(start=-5)
+
+	assert (len(page["visits"]), page["has_more"]) == (3, False)
+	assert site.frappe.get_list.call_args.kwargs["limit_start"] == 0
+
+
+def test_finished_jobs_are_the_callers_own_by_assign_to(site):
+	site.frappe.session.user = "dan@example.com"
+	site.frappe.get_all.return_value = []
+
+	module.done_visits()
+
+	filters = site.frappe.get_all.call_args.kwargs["filters"]
+	assert filters["allocated_to"] == "dan@example.com"
+	assert filters["status"] == ("in", ("Open", "Closed"))
