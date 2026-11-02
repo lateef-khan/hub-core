@@ -8,6 +8,7 @@
 	const erpnext_onload = settings.onload;
 	const COLORS = {
 		"On hold": "red",
+		"Awaiting payment": "yellow",
 		"Back ordered": "orange",
 		Ready: "blue",
 		Picking: "purple",

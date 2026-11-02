@@ -6,3 +6,4 @@ hub_erp.service.patches.let_people_accept_their_own_review
 hub_erp.service.patches.add_customer_360_shortcut
 hub_erp.service.patches.add_plans_to_finish_shortcut
 hub_erp.service.patches.remove_my_visits
+hub_erp.shipping.patches.add_awaiting_payment_stage

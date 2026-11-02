@@ -14,6 +14,7 @@ changes (`shipping/orders.py`). First match wins:
 | On hold | ERPNext's own status On Hold: a person uses Status > Hold, and Status > Resume |
 | Shipped | Every line delivered (`per_delivered` 100) |
 | Picking | A draft Delivery Note has a line of the order |
+| Awaiting payment | The customer must pay first and has not paid yet (see **Awaiting payment** below) |
 | Ready | Every stock line still to ship is reserved (`stock_reserved_qty`). With "Allow part shipments", one reserved line is enough |
 | Back ordered | The rest |
 
@@ -24,12 +25,32 @@ The stage is a stored, read-only field (`ship_stage`), because a list cannot fil
 matches when *any* line matches, never when *every* line is reserved, and a draft Delivery Note is another DocType.
 The sort key is the hidden `ship_queue_order`, since a list sorts by one field.
 
-**The tabs.** Five list layouts of Sales Order for everyone, in the list's layout menu: "Ship queue: Ready",
+**Awaiting payment.** An order the customer must pay first does not reach Ready or Back ordered until it is paid, so it
+cannot be picked or shipped by mistake. An order needs **no** payment first when its Grand Total is 0 (all warranty) or it
+has a **Payment Terms Template** (a credit-terms customer ships first and pays the invoice). Any other order is paid when
+ERPNext's **Advance Payment Status** is Fully Paid, **or** its **Advance Paid** covers the Grand Total. It stays in
+Awaiting payment while it is unpaid or part paid. There are two ways to pay, and both release it:
+
+- The pay link: **Create > Payment Request** on the Sales Order. When the customer pays, ERPNext records the payment and
+  the order's Advance Payment Status becomes Fully Paid.
+- A card taken by phone: enter it as a **Payment Entry** against the order (Create > Payment). ERPNext adds it to Advance
+  Paid and leaves Advance Payment Status as it was, which is why Advance Paid counts too.
+
+The stage is worked out again when a Payment Request or a Payment Entry is saved, submitted or cancelled
+(`shipping/orders.py`), so the order then moves on by itself, to Ready or Back ordered, with no button. A cancelled
+payment puts it back. An order that is already in Picking, On hold or Shipped keeps that stage. There is no setting for
+this and no new button: the rule is `awaiting_payment` in `shipping/stage.py`. "Print pick sheets" never makes a pick
+sheet for an order in Awaiting payment, and "Reserve stock" and the automatic reserve skip it, as they skip any order
+that is not Back ordered. Once it is paid and in Back ordered, use Reserve stock as before.
+
+**The tabs.** Six list layouts of Sales Order for everyone, in the list's layout menu: "Ship queue: Awaiting payment",
+"Ship queue: Ready",
 "Ship queue: Back ordered", "Ship queue: Picking", "Ship queue: On hold" (each in queue order), and
 "Ship queue: Shipped (7 days)". Shipped counts its 7 days from the order's last ship date (`last_shipped_on`, read
 only): the posting date of its latest submitted Delivery Note, kept up to date with the stage. It does not count from
 `modified`, so an edit or an invoice on an old order does not bring it back. The tabs are made once (site default
-`hub_erp_ship_queue_layouts_made`), so a layout staff change or delete stays as they left it. The Ship Stage filter in the list's filter bar does the same for any stage.
+`hub_erp_ship_queue_layouts_made`), so a layout staff change or delete stays as they left it. A site that had the other
+tabs gets the Awaiting payment tab, and every open order is staged again, in one migrate patch. The Ship Stage filter in the list's filter bar does the same for any stage.
 
 **Print pick sheets** (packer). In "Ship queue: Ready", tick the orders, then Actions > Print pick sheets. For each
 order still in Ready it makes one draft Delivery Note of its reserved stock, with ERPNext's own

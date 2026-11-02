@@ -22,6 +22,10 @@ def site():
 			status="To Deliver and Bill",
 			per_delivered=0,
 			delivery_date="2026-10-27",
+			grand_total=0,
+			payment_terms_template=None,
+			advance_payment_status="Not Requested",
+			advance_paid=0,
 			ship_priority=0,
 			ship_stage="",
 			ship_queue_order="",
@@ -155,4 +159,49 @@ def test_a_reservation_restages_its_sales_order(site):
 	with mock.patch.object(module, "refresh_order") as refresh_order:
 		module.on_reservation_change(mock.Mock(voucher_type="Sales Order", voucher_no="SO-1"))
 		module.on_reservation_change(mock.Mock(voucher_type="Work Order", voucher_no="WO-1"))
+	assert [call.args[0] for call in refresh_order.call_args_list] == ["SO-1"]
+
+
+def test_an_unpaid_order_that_must_pay_first_is_stored_as_awaiting_payment(site):
+	frappe, state = site
+	state["order"].update(grand_total=120)
+	assert module.refresh_order("SO-1") == "Awaiting payment"
+	assert stored(frappe)["ship_stage"] == "Awaiting payment"
+
+
+def test_a_payment_entry_that_covers_the_total_moves_the_order_on(site):
+	frappe, state = site
+	state["order"].update(
+		grand_total=120, advance_paid=120, ship_stage="Awaiting payment", ship_queue_order="1 2026-10-27 SO-1"
+	)
+	assert module.refresh_order("SO-1") == "Ready"
+	assert stored(frappe)["ship_stage"] == "Ready"
+
+
+def test_a_payment_terms_template_lets_the_order_ship_first(site):
+	_frappe, state = site
+	state["order"].update(grand_total=120, payment_terms_template="Net 30")
+	assert module.refresh_order("SO-1") == "Ready"
+
+
+def test_a_payment_entry_restages_the_orders_it_is_against(site):
+	entry = mock.Mock(doctype="Payment Entry")
+	entry.get.side_effect = lambda field: [
+		Row(reference_doctype="Sales Order", reference_name="SO-1"),
+		Row(reference_doctype="Sales Invoice", reference_name="SINV-1"),
+		Row(reference_doctype="Sales Order", reference_name="SO-2"),
+	]
+	with mock.patch.object(module, "refresh_order") as refresh_order:
+		module.on_payment_change(entry, "on_change")
+	assert [call.args[0] for call in refresh_order.call_args_list] == ["SO-1", "SO-2"]
+
+
+def test_a_payment_request_restages_its_sales_order_only(site):
+	with mock.patch.object(module, "refresh_order") as refresh_order:
+		module.on_payment_change(
+			mock.Mock(doctype="Payment Request", reference_doctype="Sales Order", reference_name="SO-1")
+		)
+		module.on_payment_change(
+			mock.Mock(doctype="Payment Request", reference_doctype="Sales Invoice", reference_name="SINV-1")
+		)
 	assert [call.args[0] for call in refresh_order.call_args_list] == ["SO-1"]

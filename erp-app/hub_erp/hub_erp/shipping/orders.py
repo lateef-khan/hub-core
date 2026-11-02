@@ -8,7 +8,10 @@ work it out again whenever what it reads changes:
 
 - Sales Order `on_change`: submit, cancel, Hold and Resume, a delivery that changes its status, a new priority;
 - Delivery Note `on_change` and `after_delete`: a draft made or deleted (Picking), a delivery submitted or cancelled;
-- Stock Reservation Entry `on_change`: stock reserved, delivered or unreserved.
+- Stock Reservation Entry `on_change`: stock reserved, delivered or unreserved;
+- Payment Request and Payment Entry `on_change`: a pay link paid, or a payment entered by hand, or either one cancelled
+  (the order's paid state is what Awaiting payment reads). ERPNext updates the order's Advance Payment Status and
+  advance paid without saving it, so the Sales Order's own `on_change` never runs for them.
 
 The last ship date is the posting date of the order's latest submitted Delivery Note. The "Shipped (7 days)" tab
 counts from it, not from `modified`, so an edit or an invoice on an old order does not bring it back.
@@ -25,6 +28,7 @@ from hub_erp.shipping.types.order_line import OrderLine
 from hub_erp.shipping.types.order_state import OrderState
 
 SALES_ORDER = "Sales Order"
+PAYMENT_ENTRY = "Payment Entry"
 STAGE_FIELD = "ship_stage"
 ORDER_FIELD = "ship_queue_order"
 PRIORITY_FIELD = "ship_priority"
@@ -64,6 +68,10 @@ def order_state(name: str, order: dict) -> OrderState:
 		per_delivered=flt(order.per_delivered),
 		has_draft_delivery=has_draft,
 		lines=lines,
+		grand_total=flt(order.grand_total),
+		has_payment_terms=bool(order.payment_terms_template),
+		advance_payment_status=order.advance_payment_status or "",
+		advance_paid=flt(order.advance_paid),
 	)
 
 
@@ -89,6 +97,10 @@ def refresh_order(name: str, part_shipments: bool | None = None) -> str:
 			"status",
 			"per_delivered",
 			"delivery_date",
+			"grand_total",
+			"payment_terms_template",
+			"advance_payment_status",
+			"advance_paid",
 			PRIORITY_FIELD,
 			STAGE_FIELD,
 			ORDER_FIELD,
@@ -148,6 +160,18 @@ def on_delivery_note_change(doc, method=None) -> None:
 	before = doc.get_doc_before_save() if method == "on_change" else None
 	if before is not None:
 		names += [row.against_sales_order for row in before.get("items") or []]
+	refresh_orders(names)
+
+
+def on_payment_change(doc, method=None) -> None:
+	"""Payment Request and Payment Entry `on_change`: the Sales Orders it is against."""
+	if doc.doctype == PAYMENT_ENTRY:
+		names = [
+			row.reference_name for row in doc.get("references") or [] if row.reference_doctype == SALES_ORDER
+		]
+	else:
+		names = [doc.reference_name] if doc.reference_doctype == SALES_ORDER else []
+
 	refresh_orders(names)
 
 

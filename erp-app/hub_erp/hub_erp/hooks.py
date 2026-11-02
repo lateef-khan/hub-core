@@ -112,6 +112,9 @@ doc_events = {
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
 	},
 	"Stock Reservation Entry": {"on_change": "hub_erp.shipping.orders.on_reservation_change"},
+	# A payment moves the order's paid state without saving the order, so these restage it (Awaiting payment).
+	"Payment Request": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
+	"Payment Entry": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
 	"Stock Settings": {"on_update": "hub_erp.shipping.settings.on_stock_settings_update"},
 	"Supplier Group": {"validate": "hub_erp.purchasing.order_cycle.validate_supplier_group"},
 	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
@@ -339,6 +342,7 @@ after_migrate = [
 # A retiring part is an Item with Allow Purchase off (retiring/). The usage and ordering jobs below leave it, and one past its End of Life, alone.
 
 # The ship queue (shipping/): each submitted Sales Order has a stage, worked out from ERPNext's own records and never set by hand.
+# An order the customer must pay first waits in Awaiting payment until a Payment Request or Payment Entry pays it (shipping/stage.py).
 # The Delivery Note `before_submit` hook refuses a submit until every stock line of a pick sheet is scanned (shipping/scan.py).
 # Stock that comes in reserves itself for the waiting orders, in the background, while Stock Settings > Auto Reserve Stock is on (shipping/auto_reserve.py).
 # Every document that adds stock writes Stock Ledger Entries, so one `on_submit` hook on them covers all of them.

@@ -69,7 +69,12 @@ Item's valuation rate or last purchase rate); *Customer pays*: the uncovered `Ad
 billable time of the claim's submitted Timesheets (parts and labor are shown apart). It counts all the claim's parts and time, billed or not.
 
 **Taking payment before shipping.** A claim's order has free lines and paid lines, and its Grand Total counts only the paid
-ones. When the customer must pay first, staff use ERPNext's own Payment Request; Hub Core adds no button for it:
+ones. An order the customer must pay first waits in the ship queue's **Awaiting payment** stage and cannot be picked or shipped
+until it is paid (see [Ship queue](../ship-queue.md#ship-queue)). An order with no payment due (every line free, Grand Total 0) or
+with a Payment Terms Template (a customer with credit terms ships first and pays the invoice) skips that stage. There are two
+ways to take the payment, and Hub Core adds no button for either:
+
+*The pay link* (ERPNext's own Payment Request):
 
 1. On the submitted Sales Order, **Create > Payment Request**. ERPNext opens the request for what is still due (the Rounded
    Total, else the Grand Total, less the advance paid), to the order's contact email, through the Company's default Payment
@@ -78,10 +83,15 @@ ones. When the customer must pay first, staff use ERPNext's own Payment Request;
 3. The customer pays on the gateway's page, signed in or not (see [Paying on Frappe 16](../shop.md#paying-on-frappe-16-shoppaymentpy)). The request becomes
    Paid, ERPNext makes a Payment Entry against the order (an advance), and the order's **Advance Payment Status** becomes
    **Fully Paid**.
-4. Ship it ("Ship items"). A customer with Payment Terms ships first and pays the invoice.
 
-Advance Payment Status counts Payment Requests only: a Payment Entry made by hand against the order (a card taken by phone)
-counts as an advance, and leaves the status as it was. To send the email again, use **Resend Payment Email** on the request.
+*A card taken by phone* (ERPNext's own Payment Entry): on the Sales Order, **Create > Payment**, for the amount taken. Submit it.
+ERPNext adds it to the order's **Advance Paid** and leaves Advance Payment Status as it was, because that status counts Payment
+Requests only. The ship queue reads Advance Paid too, so a Payment Entry that covers the Grand Total releases the order. A part
+payment does not: the order stays in Awaiting payment until what was paid covers the Grand Total.
+
+Either way the order then moves on by itself, to Ready or Back ordered, as soon as the payment is submitted. Nobody moves it.
+Cancelling the payment puts it back in Awaiting payment. Then ship it as usual (Print pick sheets in the ship queue). To send the
+pay link email again, use **Resend Payment Email** on the request.
 
 **Set up the gateway** (once, in ERPNext; Hub Core holds no gateway keys). For PayPal:
 
