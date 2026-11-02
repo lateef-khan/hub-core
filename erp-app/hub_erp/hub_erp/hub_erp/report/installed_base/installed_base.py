@@ -1,6 +1,7 @@
 # License: MIT
 """The Installed Base Script Report: a customer's units (the Serial Nos that name the customer), with where and
-when each was installed (`installation.py`) and until when parts and labor are covered (`coverage.resolve_many`)."""
+when each was installed (`installation.py`) and until when each warranty component covers the unit
+(`coverage.resolve_many`)."""
 
 import frappe
 from frappe import _
