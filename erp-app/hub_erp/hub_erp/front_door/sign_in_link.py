@@ -10,8 +10,8 @@ address keeps working, so a link sent before this app was installed stays valid.
 After the link signs a person in, Frappe sends them to the first app's home (ERPNext's Setup Home), not to the
 home page of their role, which only its password sign-in reads. `login_via_key` (hook
 `override_whitelisted_methods`) lets Frappe do the sign-in, then sends a person whose role has a home page there,
-as the password sign-in does. A contractor user (`service/contractors/contractor_user.py`) is sent to Field Service;
-another Supplier keeps Frappe's landing.
+as the password sign-in does. A contractor user goes to their home page (`service/contractors/contractor_user.home_page`,
+which the password sign-in reads through the hook `get_website_user_home_page`); another Supplier keeps Frappe's landing.
 """
 
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
@@ -21,10 +21,9 @@ from frappe.utils import get_url
 from frappe.website.utils import get_home_page
 from frappe.www.login import login_via_key as frappe_login_via_key
 
-from hub_erp.service.contractors.contractor_user import is_contractor_user
+from hub_erp.service.contractors.contractor_user import home_page as contractor_home_page
 
 SIGN_IN_PATH = "/signin"
-FIELD_SERVICE_PATH = "/field-service"
 
 
 def short_sign_in_link(link: str | None) -> str | None:
@@ -48,8 +47,8 @@ def login_via_key(key: str) -> None:
 	frappe_login_via_key(key)
 	if frappe.local.response.get("type") != "redirect" or frappe.session.user == "Guest":
 		return
-	if is_contractor_user():
-		frappe.local.response["location"] = get_url(FIELD_SERVICE_PATH)
+	if page := contractor_home_page():
+		frappe.local.response["location"] = get_url("/" + page)
 		return
 	if frappe.db.get_value("User", frappe.session.user, "user_type") != "System User":
 		return

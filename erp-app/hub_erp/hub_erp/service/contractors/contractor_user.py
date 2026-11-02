@@ -19,6 +19,7 @@ SUPPLIER = "Supplier"
 USER = "User"
 DESK_USER = "System User"
 GUEST = "Guest"
+FIELD_SERVICE = "field-service"
 
 
 def contractors_of(user: str | None = None) -> list[str]:
@@ -47,6 +48,12 @@ def contractors_of(user: str | None = None) -> list[str]:
 
 def is_contractor_user(user: str | None = None) -> bool:
 	return bool(contractors_of(user))
+
+
+def home_page(user: str | None = None) -> str | None:
+	"""Hook `get_website_user_home_page`: a contractor user lands on Field Service after any sign-in. Anyone else gets
+	None, so Frappe's own landing stays."""
+	return FIELD_SERVICE if is_contractor_user(user) else None
 
 
 def check_contractor() -> list[str]:

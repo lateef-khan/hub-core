@@ -11,6 +11,7 @@ import pytest
 from hub_erp import hooks
 from hub_erp.front_door import sign_in_link
 from hub_erp.front_door.sign_in_link import short_sign_in_link
+from hub_erp.service.contractors import contractor_user
 
 # What Frappe 16 mails: get_url(f"/api/method/frappe.www.login.login_via_key?key={key}").
 KEY = "d41d8cd98f00b204e9800998ecf8427e"
@@ -97,7 +98,7 @@ def _sign_in(user_type="System User", role_home_pages=("desk/service-desk",), ke
 		mock.patch.object(sign_in_link, "frappe_login_via_key", side_effect=frappes_own),
 		mock.patch.object(sign_in_link, "get_url", side_effect=lambda path: f"https://erp.example.com{path}"),
 		mock.patch.object(sign_in_link, "get_home_page", return_value="desk/service-desk"),
-		mock.patch.object(sign_in_link, "is_contractor_user", return_value=contractor),
+		mock.patch.object(contractor_user, "is_contractor_user", return_value=contractor),
 	):
 		frappe.local.response = response
 		frappe.session = SimpleNamespace(user="rep@example.com" if key_ok else "Guest")

@@ -404,6 +404,9 @@ standard_portal_menu_items = [
 	{"title": "Field Service", "route": "/field-service", "reference_doctype": "Task", "role": "Supplier"},
 ]
 
+# A contractor user lands on Field Service after a password sign-in; the email link does the same in front_door/sign_in_link.py.
+get_website_user_home_page = "hub_erp.service.contractors.contractor_user.home_page"
+
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
 # hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/app-drawer.md and docs/s3.md).
 boot_session = "hub_erp.app_drawer.app_brands.extend_boot"

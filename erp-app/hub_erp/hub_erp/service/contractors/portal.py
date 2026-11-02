@@ -17,16 +17,20 @@ Task's history names them.
 
 Customer name, phone and address are shown while the job is the contractor's to do. They are left out once the job is
 finished or cancelled, and a job the office took away from the contractor shows only as Cancelled, with its number. A
-job is taken away when the Task's contractor is no longer the one that accepted its offer (a Contractor Offer, Accepted).
+job is taken away when the Task's history (its Version rows, Track Changes) shows its Contractor changed from the
+contractor, and its Contractor is now another or none, however the contractor got it (an accepted offer or Book visit).
 Until a review step exists, a finished job counts as approved.
 """
 
+import json
+
 import frappe
 from frappe import _
+from frappe.query_builder import Criterion
 from frappe.utils import cint, flt, strip_html_tags
 
 from hub_erp.service import phone_visit, visits
-from hub_erp.service.contractors import finish_rules, offer_flow
+from hub_erp.service.contractors import finish_rules
 from hub_erp.service.contractors.contractor_user import check_contractor
 from hub_erp.service.customer_summary import address_line
 from hub_erp.shared.company_hooks import hook_flag
@@ -39,7 +43,8 @@ CONTACT = "Contact"
 ITEM = "Item"
 FILE = "File"
 FILE_DOCUMENT_TYPE = "File Document Type"
-OFFER = "Contractor Offer"
+VERSION = "Version"
+CONTRACTOR = "contractor"
 
 PHOTO_KIND = "Photo"
 # The company app sets this to True when it pays a flat rate: Finish then has no hours field.
@@ -66,22 +71,38 @@ def chosen(companies: list[str], company: str | None) -> list[str]:
 	return [company]
 
 
-def taken_away(companies: list[str]) -> dict[str, str]:
-	"""The jobs a contractor of the caller accepted and no longer has, each with the contractor that had it."""
-	accepted = frappe.get_all(
-		OFFER,
-		filters={"reference_doctype": TASK, "status": offer_flow.ACCEPTED, "contractor": ("in", companies)},
-		fields=["reference_name", "contractor"],
-	)
-	if not accepted:
-		return {}
+def taken_away(companies: list[str], task: str | None = None) -> dict[str, str]:
+	"""The jobs the office took from a contractor of the caller, each with the contractor that had it. `task` narrows it
+	to one job."""
+	had = {}
+	for name, data in contractor_changes(companies, task):
+		for field, old, _new in json.loads(data or "{}").get("changed") or []:
+			if field == CONTRACTOR and old in companies:
+				had[name] = old
 
-	had = {row.reference_name: row.contractor for row in accepted}
-	gone = frappe.get_all(
-		TASK, filters={"name": ("in", list(had)), "contractor": ("not in", companies)}, pluck="name"
-	)
+	return had
 
-	return {name: had[name] for name in gone}
+
+def contractor_changes(companies: list[str], task: str | None = None) -> list[tuple[str, str]]:
+	"""`(task, data)` of the Version rows, oldest first, that may hold a change of the Contractor from one of `companies`,
+	of the visits whose Contractor is now another or none. One query: a row must name one of the companies, so it reads
+	only the history of the jobs they lost."""
+	version, job = frappe.qb.DocType(VERSION), frappe.qb.DocType(TASK)
+	query = (
+		frappe.qb.from_(version)
+		.join(job)
+		.on(job.name == version.docname)
+		.select(version.docname, version.data)
+		.where(version.ref_doctype == TASK)
+		.where(job.contractor.isnull() | job.contractor.notin(companies))
+		.where((job.warranty_claim != "") | (job.maintenance_schedule_detail != ""))
+		.where(Criterion.any([version.data.like(f"%{json.dumps(name)[1:-1]}%") for name in companies]))
+		.orderby(version.creation)
+	)
+	if task:
+		query = query.where(version.docname == task)
+
+	return query.run()
 
 
 def job_owner(task: str, companies: list[str]) -> tuple[str, bool]:
@@ -94,7 +115,7 @@ def job_owner(task: str, companies: list[str]) -> tuple[str, bool]:
 		if row.contractor in companies:
 			return row.contractor, False
 
-		gone = taken_away(companies)
+		gone = taken_away(companies, task)
 		if task in gone:
 			return gone[task], True
 

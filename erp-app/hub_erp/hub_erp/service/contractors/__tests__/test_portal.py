@@ -2,6 +2,7 @@
 """The calls of a contractor user. The rights are the point: each call is tried as a person with no contractor, as a
 contractor with another company's job, and as a contractor with their own, on a small fake database."""
 
+import json
 from types import SimpleNamespace
 from unittest import mock
 
@@ -63,6 +64,13 @@ def task(name, contractor="Acme Repair", status="Open", **values):
 	return Row({**defaults, **values})
 
 
+def changed(name, *changes):
+	"""A Version row of the Task `name`, as Frappe writes it (`frappe.as_json`) when a save changes fields."""
+	return Row(
+		ref_doctype="Task", docname=name, data=json.dumps({"changed": [list(c) for c in changes]}, indent=1)
+	)
+
+
 def matches(row, filters):
 	for field, wanted in filters.items():
 		have = row.get(field)
@@ -81,7 +89,8 @@ def matches(row, filters):
 @pytest.fixture
 def site():
 	"""Acme Repair is the person's contractor. T1 is Acme's open job, T2 its finished one, T3 is Bolt Service's, T4 is Acme's
-	cancelled one, and T5 was accepted by Acme and then given to Bolt Service. `site.tables` is the fake database."""
+		cancelled one, and T5 the office booked for Acme with Book visit and then booked for Bolt Service. `site.tables` is the fake
+	database; its Versions are the Tasks' history."""
 	tables = {
 		"Task": [
 			task("T1"),
@@ -90,9 +99,12 @@ def site():
 			task("T4", status="Cancelled"),
 			task("T5", contractor="Bolt Service"),
 		],
-		"Contractor Offer": [
-			Row(reference_doctype="Task", reference_name="T5", contractor="Acme Repair", status="Accepted"),
-			Row(reference_doctype="Task", reference_name="T3", contractor="Bolt Service", status="Accepted"),
+		"Version": [
+			changed("T3", ("contractor", None, "Bolt Service")),
+			changed("T5", ("contractor", None, "Acme Repair")),
+			changed(
+				"T5", ("contractor", "Acme Repair", "Bolt Service"), ("exp_start_date", None, "2026-10-23")
+			),
 		],
 		"Customer": [Row(name="CUST-1", customer_name="Jane Alvarez", mobile_no="+1 512 555 0142")],
 		"Item": [Row(name="F85", item_name="SOLE F85 Treadmill")],
@@ -165,6 +177,23 @@ def site():
 			Row({field: found.get(field) for field in fields}) if as_dict else tuple(found[f] for f in fields)
 		)
 
+	def contractor_changes(companies, task=None):
+		"""The query of `portal.contractor_changes`, on the fake database."""
+		lost = {
+			row["name"]
+			for row in tables["Task"]
+			if row["contractor"] not in companies
+			and (row["warranty_claim"] or row["maintenance_schedule_detail"])
+		}
+		return [
+			(row["docname"], row["data"])
+			for row in tables["Version"]
+			if row["ref_doctype"] == "Task"
+			and row["docname"] in lost
+			and task in (None, row["docname"])
+			and any(json.dumps(name)[1:-1] in row["data"] for name in companies)
+		]
+
 	made = mock.MagicMock()
 
 	def get_doc(doctype, name=None):
@@ -189,6 +218,7 @@ def site():
 		mock.patch.object(module, "hook_flag", return_value=False) as hook,
 		mock.patch.object(module.phone_visit, "group_of", return_value="today"),
 		mock.patch.object(contractor_user, "contractors_of", return_value=["Acme Repair"]) as companies,
+		mock.patch.object(module, "contractor_changes", side_effect=contractor_changes),
 	):
 		frappe.PermissionError = Denied
 		frappe.ValidationError = Invalid
@@ -330,14 +360,37 @@ def test_a_job_taken_away_shows_as_cancelled_in_done_with_nothing_of_the_custome
 	assert (lost["completion_status"], lost["completed_on"]) == (None, None)
 
 
-def test_a_job_the_company_still_has_is_not_taken_away_even_when_another_company_accepted_it_once(site):
-	# Bolt Service has T3 and accepted it: for a person of Acme Repair only, T3 is nobody's business.
+def test_a_job_the_company_still_has_is_not_taken_away_even_when_another_company_had_it_once(site):
+	# Bolt Service has T3 and T5: for a person of Acme Repair only, T3 is nobody's business.
 	assert "T3" not in names(module.done_visits()["visits"])
 	assert module.taken_away(["Acme Repair"]) == {"T5": "Acme Repair"}
 
 
 def test_a_person_in_both_companies_does_not_see_a_job_as_taken_away_when_their_other_company_has_it(site):
 	assert module.taken_away(["Acme Repair", "Bolt Service"]) == {}
+
+
+def test_a_job_the_office_gave_back_to_the_company_is_its_own_again(site):
+	site.tables["Task"][4]["contractor"] = "Acme Repair"
+	site.tables["Version"].append(changed("T5", ("contractor", "Bolt Service", "Acme Repair")))
+
+	assert module.taken_away(["Acme Repair"]) == {}
+	assert module.get_visit("T5")["status"] == "Open"
+
+
+def test_an_accepted_job_the_office_left_with_no_contractor_is_cancelled_in_done(site):
+	# Accept writes the contractor with no history; the office's save that clears it is the record.
+	site.tables["Task"].append(task("T6", contractor=None))
+	site.tables["Version"].append(changed("T6", ("contractor", "Acme Repair", None)))
+
+	*_others, lost = module.done_visits()["visits"]
+
+	assert (lost["name"], lost["status"], lost["company"], lost["customer_name"]) == (
+		"T6",
+		"Cancelled",
+		"Acme Repair",
+		None,
+	)
 
 
 def test_the_done_list_comes_a_page_at_a_time(site):
@@ -442,7 +495,9 @@ def test_a_cancelled_job_has_no_customer_details_either(site):
 	)
 
 
-def test_a_job_taken_away_is_cancelled_with_no_customer_unit_problem_or_parts_and_cannot_be_finished(site):
+def test_a_job_booked_for_the_company_then_booked_for_another_is_cancelled_and_cannot_be_finished_or_changed(
+	site,
+):
 	visit = module.get_visit("T5")
 
 	assert (visit["status"], visit["company"], visit["is_done"], visit["can_finish"]) == (
