@@ -10,7 +10,7 @@ says so with a reason.
   that changes none of them (a delivery that closes the claim) is not stopped by coverage that ended later.
 - **The override.** The role in Support Settings' Warranty Approver Role (default Maintenance Manager) ticks Coverage
   Override and gives the reason. It covers the lines that are Covered when the approver saves the claim (each gets
-  Override Covered, which only the server sets), and the visit time of the claim's Tasks (`labor_covered`). A line
+  Override Covered, which only the server sets). It does not make the visit time free (`labor_covered`). A line
   that another person ticks or adds later, or whose Qty another person raises, is checked as above, and so is every one
   when another person changes the claim's unit or Issue Date; the approver covers them by saving again. The fields are at
   permlevel 1 (`override_rights.py`), and the gate asks for the role too. The server writes who and when, and a Comment on the claim and on its Issue
@@ -23,7 +23,8 @@ says so with a reason.
 - `line_covered` is what the claim form asks when a line's Item is set, and `covered_items` what Send items asks: whether
   the coverage covers the Item. A new line starts Covered as they say.
 - `labor_covered(claim)` says whether the visit time of a claim is free: the Labor Item of Support Settings is covered by
-  its component on the claim's Issue Date (the same rule as for a line), or the claim has the approver's override.
+  its component on the claim's Issue Date (the same rule as for a line). The override does not change it; a person
+  unticks Billable on the Timesheet's time rows to give more time free.
 """
 
 import frappe
@@ -62,12 +63,8 @@ def covered_items(serial_no: str | None, item_codes: list[str], on_date=None) ->
 
 def labor_covered(claim: str) -> bool:
 	"""Whether the visit time of a Warranty Claim is free: its Labor Item is covered on the claim's Issue Date, by the
-	same rule as a part line, or the claim has the approver's override. No Labor Item in Support Settings: not free."""
-	serial_no, day, overriding = frappe.db.get_value(
-		WARRANTY_CLAIM, claim, ["serial_no", "complaint_date", "coverage_override"]
-	)
-	if overriding:
-		return True
+	same rule as a part line. The approver's override does not change it. No Labor Item in Support Settings: not free."""
+	serial_no, day = frappe.db.get_value(WARRANTY_CLAIM, claim, ["serial_no", "complaint_date"])
 	labor_item = frappe.db.get_single_value(settings.SUPPORT_SETTINGS, "labor_item")
 	if not (serial_no and labor_item):
 		return False

@@ -1,7 +1,7 @@
 # Service: the warranty gate
 
-A part or the visit time is free under the warranty only when the unit's coverage covers it, or when an approver says so with a reason
-(`service/warranty_gate.py`). It is the common pattern of service systems: the coverage decides, a "not covered" line is charged,
+A part is free under the warranty only when the unit's coverage covers it, or when an approver says so with a reason; the visit time
+is free by default only when the coverage covers it (`service/warranty_gate.py`). It is the common pattern of service systems: the coverage decides, a "not covered" line is charged,
 and a manager's goodwill is a separate, recorded decision. The case itself is never blocked: a line that is not covered is a paid line.
 
 - **The claim** (`check_claim`, a `validate` hook of Warranty Claim). An `Add` line ticked **Covered** must be covered by the unit's
@@ -15,7 +15,7 @@ and a manager's goodwill is a separate, recorded decision. The case itself is ne
   Link Role; empty: Maintenance Manager, ERPNext's own role for Warranty Claims and visits, which has no right on manufacturing). That
   role ticks **Coverage Override** on the claim, gives the **Override Reason**, ticks the lines to give free and saves. The override
   covers the lines that are Covered when the approver saves: the server ticks their **Override Covered** (Warranty Claim Part,
-  read-only, set only by the server), and it makes the visit time of the claim free (see "The visit time" below). A line another person
+  read-only, set only by the server). It does not make the visit time free (see "The visit time" below). A line another person
   adds or ticks Covered later, or whose Item changes or Qty goes up, is checked against the coverage as above (a lower Qty keeps
   the override). When another person changes the claim's unit or Issue
   Date, no Override Covered holds: every Covered line is checked against the new coverage. The
@@ -34,10 +34,12 @@ and a manager's goodwill is a separate, recorded decision. The case itself is ne
   neither is refused.
 - **The visit time** (`labor_covered`). The labor is the **Labor Item** of Support Settings. Visit time on a claim's Task is not
   billable (`visits.default_billable`) when the Labor Item is covered by its Warranty Component on the claim's Issue Date, by the
-  same rule as a part line (its component lists it, or the unlisted-parts component covers it, or a whole-unit coverage does), or
-  when the claim has the approver's Coverage Override. With no Labor Item in Support Settings the time is billable.
+  same rule as a part line (its component lists it, or the unlisted-parts component covers it, or a whole-unit coverage does). The
+  Coverage Override does not change it. To give more time free, a person unticks **Billable** on the Timesheet's time rows (ERPNext's
+  own field); the default is set once per new row, so that choice stays. With no Labor Item in Support Settings the time is billable.
 - **Who approves.** The Role Profile **Service Manager** is the Service Agent's four roles and Maintenance Manager (see [Service: the
   front door](front-door.md#service-the-front-door)). Service Agent and Technician do not change. A company that wants another approver role names it in Support Settings.
-- What the override does not do: it does not tick the lines, and it does not cover lines added after the approver's save. The
+- What the override does not do: it does not tick the lines, it does not cover lines added after the approver's save, and it does
+  not make the visit time free. The
   approver ticks each line to give free. Payment for the lines that
   are charged is not part of this.

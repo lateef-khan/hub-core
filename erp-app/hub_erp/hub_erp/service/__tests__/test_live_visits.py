@@ -235,12 +235,12 @@ class TestVisitsLive(IntegrationTestCase):
 		sheet.save()
 		assert sheet.reload().time_logs[0].is_billable == 0
 
-	def test_the_approvers_override_makes_the_visit_time_free_too(self):
+	def test_the_approvers_override_does_not_make_the_visit_time_free(self):
 		claim = make_claim(
 			serial_no=UNIT, coverage_override=1, override_reason="Goodwill after the second visit"
 		).insert()
 		task = make_task(warranty_claim=claim.name).insert()
-		assert make_timesheet(task.name).insert().time_logs[0].is_billable == 0
+		assert make_timesheet(task.name).insert().time_logs[0].is_billable == 1
 
 	def test_a_time_row_on_a_task_with_no_claim_keeps_erpnexts_default(self):
 		plain = make_task().insert()

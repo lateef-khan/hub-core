@@ -456,8 +456,8 @@ def test_replacement_covered_follows_the_free_replacement_component(site):
 	assert not module.replacement_covered(None)
 
 
-def labor_site(site, serial_no="SN-123", overriding=0, labor_item="LABOR-HR"):
-	site.frappe.db.get_value.return_value = (serial_no, date(2026, 10, 30), overriding)
+def labor_site(site, serial_no="SN-123", labor_item="LABOR-HR"):
+	site.frappe.db.get_value.return_value = (serial_no, date(2026, 10, 30))
 	site.frappe.db.get_single_value.return_value = labor_item
 
 
@@ -482,10 +482,10 @@ def test_a_labor_item_in_no_component_is_covered_by_the_component_for_unlisted_p
 	assert module.labor_covered("SER-WRN-1")
 
 
-def test_the_visit_time_is_free_on_a_claim_with_the_override(site):
-	labor_site(site, overriding=1, labor_item=None)
+def test_the_override_does_not_make_the_visit_time_free(site):
+	labor_site(site)
 	site.coverage.resolve.return_value = ALL_ENDED
-	assert module.labor_covered("SER-WRN-1")
+	assert not module.labor_covered("SER-WRN-1")
 
 
 def test_the_visit_time_is_not_free_with_no_labor_item_or_no_unit(site):
