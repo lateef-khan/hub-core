@@ -18,7 +18,7 @@ class WarrantyCoverage(Document):
 	Submit makes it active; cancel voids it, with a reason. A submitted coverage is never deleted. A draft is
 	deleted when its source is cancelled or its plan line refunded (`coverage.void_by_source`); Frappe keeps it
 	in Deleted Document. The unit's Serial No keeps a copy of the latest end date of the default Parts and Labor
-	components (`coverage.restamp`)."""
+	components, a lifetime one counting as 100 years from the start (`coverage.restamp`)."""
 
 	def validate(self):
 		self.fill_components()

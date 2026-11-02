@@ -13,14 +13,20 @@ from hub_erp.service.types.term import Term
 DEFAULTS = DefaultComponents(parts="Parts", labor="Labor")
 
 
-def row(name, start, parts_end=None, labor_end=None, customer=None):
-	"""A coverage whose Components rows are the default Parts and Labor ending on these days."""
-	ends = (("Parts", parts_end), ("Labor", labor_end))
+def row(
+	name, start, parts_end=None, labor_end=None, customer=None, parts_lifetime=False, labor_lifetime=False
+):
+	"""A coverage whose Components rows are the default Parts and Labor ending on these days, or covered for life."""
+	ends = (("Parts", parts_end, parts_lifetime), ("Labor", labor_end, labor_lifetime))
 	return SimpleNamespace(
 		name=name,
 		start_date=start,
 		customer=customer,
-		components=[ComponentEnd(component=component, end_date=end) for component, end in ends if end],
+		components=[
+			ComponentEnd(component=component, end_date=end, lifetime=lifetime)
+			for component, end, lifetime in ends
+			if end or lifetime
+		],
 	)
 
 
@@ -100,8 +106,33 @@ def test_a_coverage_with_no_customer_leaves_the_customer_alone():
 	assert stamp.customer is None
 
 
+def test_parts_for_life_with_labor_for_a_year_is_copied_as_start_plus_100_years():
+	lifetime_parts = row("WC-7", date(2026, 1, 1), labor_end=date(2027, 1, 1), parts_lifetime=True)
+	assert rule.stamp([lifetime_parts], DEFAULTS).warranty_expiry_date == date(2126, 1, 1)
+
+
+def test_labor_for_life_with_parts_dated_is_copied_as_start_plus_100_years():
+	lifetime_labor = row("WC-8", date(2026, 3, 15), parts_end=date(2027, 3, 15), labor_lifetime=True)
+	assert rule.stamp([lifetime_labor], DEFAULTS).warranty_expiry_date == date(2126, 3, 15)
+
+
+def test_a_lifetime_on_29_february_is_copied_as_28_february_when_the_year_has_none():
+	lifetime = row("WC-9", date(2000, 2, 29), parts_lifetime=True)
+	assert rule.stamp([lifetime], DEFAULTS).warranty_expiry_date == date(2100, 2, 28)
+
+
 def test_the_copy_of_no_coverage_has_no_date():
 	assert rule.stamp([], DEFAULTS).warranty_expiry_date is None
+
+
+def test_the_copy_of_a_coverage_with_no_default_rows_has_no_date():
+	other = SimpleNamespace(
+		name="WC-10",
+		start_date=date(2026, 1, 1),
+		customer=None,
+		components=[ComponentEnd(component="Frame", end_date=None, lifetime=True)],
+	)
+	assert rule.stamp([other], DEFAULTS).warranty_expiry_date is None
 
 
 def test_coverage_is_active_until_the_later_end_date_has_passed():

@@ -38,6 +38,8 @@ REGISTRABLE_FIELDS = [*ITEM_FIELDS, "disabled", "has_variants", "has_serial_no"]
 # The Item Warranty Term fields `terms_of` reads.
 TERM_FIELDS = ["component", "use", "days", "lifetime"]
 NO_DEFAULTS = DefaultComponents(parts=None, labor=None)
+# How far after its start a lifetime component ends in the Serial No copy (`stamp`).
+LIFETIME_YEARS = 100
 ACTIVE = "Active"
 EXPIRED = "Expired"
 VOID = "Void"
@@ -215,7 +217,10 @@ def view_of(answer: CoverageAnswer) -> CoverageView:
 def stamp(rows: Iterable, defaults: DefaultComponents) -> Stamp:
 	"""The Serial No's copy of its submitted coverage: the latest end date of their default Parts and Labor components,
 	and the customer of the one that started last. `rows` are in the order they were made, so a tie goes to the
-	newest."""
+	newest.
+
+	ERPNext reads an empty date as no warranty, so a default component covered for life is copied as its row's start
+	date plus `LIFETIME_YEARS` years. The coverage rows keep the real lifetime."""
 	rows = list(rows)
 	newest = sorted(
 		(row for row in rows if row.customer),
@@ -223,13 +228,23 @@ def stamp(rows: Iterable, defaults: DefaultComponents) -> Stamp:
 	)
 	return Stamp(
 		warranty_expiry_date=latest(
-			part.end_date
+			_far_future(row.start_date) if part.lifetime else part.end_date
 			for row in rows
 			for part in _components(row)
 			if part.component in (defaults.parts, defaults.labor)
 		),
 		customer=newest[-1].customer if newest else None,
 	)
+
+
+def _far_future(start: date) -> date:
+	"""`start` plus `LIFETIME_YEARS` years. 29 February in a year with no 29 February becomes the 28th."""
+	year = start.year + LIFETIME_YEARS
+
+	try:
+		return start.replace(year=year)
+	except ValueError:
+		return start.replace(year=year, day=28)
 
 
 def _components(row) -> list:
