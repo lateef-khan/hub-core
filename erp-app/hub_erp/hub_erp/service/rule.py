@@ -192,9 +192,9 @@ def view_of(answer: CoverageAnswer) -> CoverageView:
 
 
 def stamp(rows: Iterable) -> Stamp:
-	"""The Serial No's copy of its submitted coverage, from every component of their rows (not only the default
-	Parts and Labor): the latest end date, and the customer of the one that started last. `rows` are in the order they
-	were made, so a tie goes to the newest.
+	"""The Serial No's copy of its submitted coverage, from every component of their rows: the latest end
+	date, and the customer of the one that started last. `rows` are in the order they were made, so a tie goes to the
+	newest.
 
 	ERPNext reads an empty date as no warranty, so a row with any component covered for life is copied as its start
 	date plus `LIFETIME_DAYS` days, so the unit stays Under Warranty. The coverage rows keep the real lifetime."""
