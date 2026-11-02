@@ -191,7 +191,11 @@ def site():
 			if row["ref_doctype"] == "Task"
 			and row["docname"] in lost
 			and task in (None, row["docname"])
-			and any(json.dumps(name)[1:-1] in row["data"] for name in companies)
+			and any(
+				change[0] == "contractor" and name in change
+				for change in json.loads(row["data"])["changed"]
+				for name in companies
+			)
 		]
 
 	made = mock.MagicMock()
@@ -376,6 +380,28 @@ def test_a_job_the_office_gave_back_to_the_company_is_its_own_again(site):
 
 	assert module.taken_away(["Acme Repair"]) == {}
 	assert module.get_visit("T5")["status"] == "Open"
+
+
+def test_a_job_taken_from_a_company_whose_name_has_an_accent_and_a_quote_is_cancelled_in_done(site):
+	name = 'Señor "Ñu" Repair'
+	site.companies.return_value = [name]
+	site.tables["Task"].append(task("T7", contractor="Bolt Service"))
+	site.tables["Version"] += [
+		changed("T7", ("contractor", None, name)),
+		changed("T7", ("contractor", name, "Bolt Service")),
+	]
+
+	(lost,) = module.done_visits()["visits"]
+
+	assert (lost["name"], lost["status"], lost["company"], lost["customer_name"]) == (
+		"T7",
+		"Cancelled",
+		name,
+		None,
+	)
+	assert module.get_visit("T7")["status"] == "Cancelled"
+	with pytest.raises(Denied):
+		module.finish_visit("T7", "Fully Completed", "Replaced the belt")
 
 
 def test_an_accepted_job_the_office_left_with_no_contractor_is_cancelled_in_done(site):

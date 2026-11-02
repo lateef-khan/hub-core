@@ -26,7 +26,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.query_builder import Criterion
+from frappe.query_builder import Criterion, CustomFunction
 from frappe.utils import cint, flt, strip_html_tags
 
 from hub_erp.service import phone_visit, visits
@@ -45,6 +45,9 @@ FILE = "File"
 FILE_DOCUMENT_TYPE = "File Document Type"
 VERSION = "Version"
 CONTRACTOR = "contractor"
+JsonContains = CustomFunction("JSON_CONTAINS", ["target", "candidate", "path"])
+JsonPair = CustomFunction("JSON_ARRAY", ["first", "second"])
+JsonList = CustomFunction("JSON_ARRAY", ["only"])
 
 PHOTO_KIND = "Photo"
 # The company app sets this to True when it pays a flat rate: Finish then has no hours field.
@@ -84,9 +87,9 @@ def taken_away(companies: list[str], task: str | None = None) -> dict[str, str]:
 
 
 def contractor_changes(companies: list[str], task: str | None = None) -> list[tuple[str, str]]:
-	"""`(task, data)` of the Version rows, oldest first, that may hold a change of the Contractor from one of `companies`,
-	of the visits whose Contractor is now another or none. One query: a row must name one of the companies, so it reads
-	only the history of the jobs they lost."""
+	"""`(task, data)` of the Version rows, oldest first, whose changes have a Contractor row naming one of `companies`,
+	of the visits whose Contractor is now another or none: the history of the jobs those companies were given and lost.
+	One query; the names are query parameters."""
 	version, job = frappe.qb.DocType(VERSION), frappe.qb.DocType(TASK)
 	query = (
 		frappe.qb.from_(version)
@@ -96,7 +99,14 @@ def contractor_changes(companies: list[str], task: str | None = None) -> list[tu
 		.where(version.ref_doctype == TASK)
 		.where(job.contractor.isnull() | job.contractor.notin(companies))
 		.where((job.warranty_claim != "") | (job.maintenance_schedule_detail != ""))
-		.where(Criterion.any([version.data.like(f"%{json.dumps(name)[1:-1]}%") for name in companies]))
+		.where(
+			Criterion.any(
+				[
+					JsonContains(version.data, JsonList(JsonPair(CONTRACTOR, name)), "$.changed") == 1
+					for name in companies
+				]
+			)
+		)
 		.orderby(version.creation)
 	)
 	if task:
