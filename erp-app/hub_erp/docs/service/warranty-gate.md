@@ -1,12 +1,12 @@
 # Service: the warranty gate
 
-A part or labor is free under the warranty only when the unit's coverage covers it, or when an approver says so with a reason
-(`service/warranty_gate.py`). It is the common pattern of service systems: the coverage decides, a "not covered" line is charged,
+A part is free under the warranty only when the unit's coverage covers it, or when an approver says so with a reason; the visit time
+is free by default only when the coverage covers it (`service/warranty_gate.py`). It is the common pattern of service systems: the coverage decides, a "not covered" line is charged,
 and a manager's goodwill is a separate, recorded decision. The case itself is never blocked: a line that is not covered is a paid line.
 
 - **The claim** (`check_claim`, a `validate` hook of Warranty Claim). An `Add` line ticked **Covered** must be covered by the unit's
-  coverage on the claim's Issue Date: by its Item's own Warranty Component when the coverage names it (see [The parts of a
-  component](warranty-coverage.md)), else by the default Parts component. **Parts Covered** needs the default Parts component, and **Labor Covered** the default Labor component. Else the
+  coverage on the claim's Issue Date: by its Item's Warranty Component (see [The parts of a
+  component](warranty-coverage.md): the component that lists the Item, else Support Settings' **Component for Unlisted Parts**; with neither the line is not covered), or by a whole-unit coverage. Else the
   save is refused with the reason, for example "Row 1: P-MOTOR is Covered. Motor coverage of SN-123 ended on 01-03-2026. Ask a
   Maintenance Manager to override." A claim with no Serial No covers nothing. A line is checked when it is new or its Item, Action or
   Covered changes, and every line when the claim's unit, Issue Date or override changes; a save that changes none of them (a delivery that
@@ -15,10 +15,10 @@ and a manager's goodwill is a separate, recorded decision. The case itself is ne
   Link Role; empty: Maintenance Manager, ERPNext's own role for Warranty Claims and visits, which has no right on manufacturing). That
   role ticks **Coverage Override** on the claim, gives the **Override Reason**, ticks the lines to give free and saves. The override
   covers the lines that are Covered when the approver saves: the server ticks their **Override Covered** (Warranty Claim Part,
-  read-only, set only by the server), and it covers Parts Covered and Labor Covered when they are ticked then. A line another person
-  adds or ticks Covered later, or whose Item changes or Qty goes up, and a Parts Covered or Labor Covered another person ticks later,
-  are checked against the coverage as above (a lower Qty keeps the override). When another person changes the claim's unit or Issue
-  Date, no Override Covered holds: every Covered line, Parts Covered and Labor Covered are checked against the new coverage. The
+  read-only, set only by the server). It does not make the visit time free (see "The visit time" below). A line another person
+  adds or ticks Covered later, or whose Item changes or Qty goes up, is checked against the coverage as above (a lower Qty keeps
+  the override). When another person changes the claim's unit or Issue
+  Date, no Override Covered holds: every Covered line is checked against the new coverage. The
   approver covers them by saving the claim again. The server writes **Override By** and **Override
   On**, and a Comment on the claim and on its Issue: "Covered by override: <reason> - <user>". Unticking the override clears the four
   fields and every Override Covered, and every Covered line is checked again. The fields are at permlevel 1:
@@ -28,12 +28,18 @@ and a manager's goodwill is a separate, recorded decision. The case itself is ne
   in the setting, so a role that was approver before can no longer change the override. Track Changes keeps every change.
 - **The order** (`check_order`, a `validate` hook of Sales Order). A line **Given Under Warranty** must come from a claim line that is
   Covered and allowed (by the coverage on the claim's Issue Date, or Override Covered on a claim with the override), or be an RMA
-  replacement whose old unit's parts are covered on the order's date. The RMA's **Make Replacement Order** writes the RMA line on each
+  replacement whose old unit is covered on the order's date: Support Settings' **Component for Free Replacement** covers it, or, when that is blank, any component does. The RMA's **Make Replacement Order** writes the RMA line on each
   order line (Sales Order Item `rma_item`, hidden) and makes a line free by the same rule (`replacement_covered`). An order made
   before `rma_item` was is found from the RMA side (the RMA Item whose `sales_order_item` is the order line), so it needs no change. An RMA has no override. A free line from
   neither is refused.
+- **The visit time** (`labor_covered`). The labor is the **Labor Item** of Support Settings. Visit time on a claim's Task is not
+  billable (`visits.default_billable`) when the Labor Item is covered by its Warranty Component on the claim's Issue Date, by the
+  same rule as a part line (its component lists it, or the unlisted-parts component covers it, or a whole-unit coverage does). The
+  Coverage Override does not change it. To give more time free, a person unticks **Billable** on the Timesheet's time rows (ERPNext's
+  own field); the default is set once per new row, so that choice stays. With no Labor Item in Support Settings the time is billable.
 - **Who approves.** The Role Profile **Service Manager** is the Service Agent's four roles and Maintenance Manager (see [Service: the
   front door](front-door.md#service-the-front-door)). Service Agent and Technician do not change. A company that wants another approver role names it in Support Settings.
-- What the override does not do: it does not tick the lines, and it does not cover lines added after the approver's save. The
+- What the override does not do: it does not tick the lines, it does not cover lines added after the approver's save, and it does
+  not make the visit time free. The
   approver ticks each line to give free. Payment for the lines that
   are charged is not part of this.

@@ -8,7 +8,8 @@ from datetime import date
 class ComponentAnswer:
 	"""What the coverage of one unit says about one component on one day (`CoverageAnswer.components`)."""
 
-	component: str
+	# None: the whole unit.
+	component: str | None
 	# The latest end date of the coverage that has started. None: it covers for life, or has ended with none.
 	covered_until: date | None
 	covered: bool

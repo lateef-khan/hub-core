@@ -1,7 +1,8 @@
 # License: MIT
-"""The warranty gate of the design (Part 4, "The core change", with A1 and B2): a Covered line must be covered by its
-own component's coverage, else the save is refused with the reason in words; the approver's override, with a reason,
-lets it through and is said on the claim and its Issue; a free order line must come from an allowed line."""
+"""The warranty gate of the design (Part 4, "The core change", with A1): a Covered line must be covered by its Item's
+component (the component that lists it, else Support Settings' Component for unlisted parts), or by a whole-unit
+coverage, else the save is refused with the reason in words; the approver's override, with a reason, lets it through and
+is said on the claim and its Issue; a free order line must come from an allowed line."""
 
 from datetime import date, datetime
 from types import SimpleNamespace
@@ -12,7 +13,6 @@ import pytest
 from hub_erp.service import warranty_gate as module
 from hub_erp.service.types.component_answer import ComponentAnswer
 from hub_erp.service.types.coverage_answer import CoverageAnswer
-from hub_erp.service.types.default_components import DefaultComponents
 
 APPROVER = "Maintenance Manager"
 NOW = datetime(2026, 10, 30, 9, 0)
@@ -24,32 +24,25 @@ def part(component, until=None, covered=False, lifetime=False):
 	return ComponentAnswer(component=component, covered_until=until, covered=covered, lifetime=lifetime)
 
 
-def answer(*named):
-	by_name = {row.component: row for row in named}
-	parts, labor = by_name.get("Parts"), by_name.get("Labor")
-	return CoverageAnswer(
-		parts_covered_until=parts and parts.covered_until,
-		labor_covered_until=labor and labor.covered_until,
-		parts_covered=bool(parts and parts.covered),
-		labor_covered=bool(labor and labor.covered),
-		coverages=("WC-1",),
-		named=tuple(named),
-	)
+def answer(*components):
+	return CoverageAnswer(coverages=("WC-1",), components=tuple(components))
 
 
-# Bought on 1 March 2025: a year of parts and labor, the motor for a year too, and the frame for life.
-PARTS_ENDED = answer(
-	part("Parts", date(2026, 3, 1)),
-	part("Labor", date(2026, 3, 1)),
+# Bought on 1 March 2025: the motor for a year (ended), the frame for life, the screen for two years.
+SOME_ENDED = answer(
 	part("Motor", date(2026, 3, 1)),
 	part("Frame", covered=True, lifetime=True),
+	part("Screen", date(2027, 3, 1), covered=True),
 )
 ALL_COVERED = answer(
-	part("Parts", date(2027, 3, 1), covered=True),
-	part("Labor", date(2027, 3, 1), covered=True),
 	part("Motor", date(2027, 3, 1), covered=True),
+	part("Screen", date(2027, 3, 1), covered=True),
 )
-COMPONENT_OF = {"P-MOTOR": "Motor", "P-FRAME": "Frame"}
+ALL_ENDED = answer(part("Motor", date(2026, 3, 1)), part("Screen", date(2026, 3, 1)))
+# A coverage with no named component covers the whole unit.
+WHOLE_UNIT = answer(part(None, date(2027, 3, 1), covered=True))
+WHOLE_UNIT_ENDED = answer(part(None, date(2026, 3, 1)))
+COMPONENT_OF = {"P-MOTOR": "Motor", "P-FRAME": "Frame", "P-SCREEN": "Screen", "LABOR-HR": "Service"}
 
 
 class Flags(dict):
@@ -89,8 +82,6 @@ def claim(parts=(), before=None, **values):
 			"serial_no": "SN-123",
 			"complaint_date": date(2026, 10, 30),
 			"issue": "ISS-1",
-			"parts_covered": 0,
-			"labor_covered": 0,
 			"coverage_override": 0,
 			"override_reason": None,
 			"override_by": None,
@@ -112,9 +103,9 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "coverage") as coverage,
-		mock.patch.object(module, "components") as components,
-		mock.patch.object(module, "terms") as terms,
+		mock.patch("hub_erp.service.components.component_of") as component_of,
 		mock.patch.object(module, "settings") as settings,
+		mock.patch("hub_erp.service.components.settings", settings),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "formatdate", side_effect=str),
 		mock.patch.object(module, "now_datetime", return_value=NOW),
@@ -123,11 +114,12 @@ def site():
 		frappe.throw.side_effect = throw
 		frappe.get_roles.return_value = ["Maintenance User"]
 		frappe.session.user = "agent@example.com"
-		coverage.resolve.return_value = PARTS_ENDED
-		components.component_of.side_effect = COMPONENT_OF.get
-		terms.default_components.return_value = DefaultComponents(parts="Parts", labor="Labor")
+		coverage.resolve.return_value = SOME_ENDED
+		component_of.side_effect = COMPONENT_OF.get
 		settings.approver_role.return_value = APPROVER
-		yield SimpleNamespace(frappe=frappe, coverage=coverage)
+		settings.unlisted_parts_component.return_value = None
+		settings.free_replacement_component.return_value = None
+		yield SimpleNamespace(frappe=frappe, coverage=coverage, settings=settings)
 
 
 def refused(doc, check=module.check_claim):
@@ -145,34 +137,39 @@ def test_a_part_of_a_lifetime_component_is_covered_after_parts_has_ended(site):
 	module.check_claim(claim([line("p1", "P-FRAME")]))
 
 
-def test_a_part_in_no_component_is_covered_as_the_default_parts_says(site):
-	assert refused(claim([line("p1", "P-SCREW")])) == (
-		"Row 1: P-SCREW is Covered. Parts coverage of SN-123 ended on 2026-03-01. "
-		"Ask a Maintenance Manager to override."
-	)
-	site.coverage.resolve.return_value = ALL_COVERED
+def test_a_part_in_no_component_is_covered_by_the_component_for_unlisted_parts(site):
+	site.settings.unlisted_parts_component.return_value = "Screen"
 	module.check_claim(claim([line("p1", "P-SCREW")]))
+	site.settings.unlisted_parts_component.return_value = "Motor"
+	assert refused(claim([line("p1", "P-SCREW")])) == f"Row 1: P-SCREW is Covered. {MOTOR_ENDED}"
 
 
-def test_a_part_whose_component_the_units_coverage_does_not_name_is_covered_as_the_default_parts_says(site):
-	# B2: the mapping can be filled gradually, so mapping a part takes no free part away from a unit whose terms lack it.
-	site.coverage.resolve.return_value = answer(part("Parts", date(2027, 3, 1), covered=True))
-	module.check_claim(claim([line("p1", "P-MOTOR")]))
-	site.coverage.resolve.return_value = answer(part("Parts", date(2026, 3, 1)))
+def test_a_part_in_no_component_is_not_covered_when_no_component_is_set_for_unlisted_parts(site):
+	site.coverage.resolve.return_value = ALL_COVERED
+	assert refused(claim([line("p1", "P-SCREW")])) == (
+		"Row 1: P-SCREW is Covered. No Warranty Component covers this Item. "
+		"Set the Component for Unlisted Parts in Support Settings. Ask a Maintenance Manager to override."
+	)
+
+
+def test_a_part_whose_component_the_units_coverage_does_not_name_is_not_covered(site):
+	site.coverage.resolve.return_value = answer(part("Screen", date(2027, 3, 1), covered=True))
 	assert refused(claim([line("p1", "P-MOTOR")])) == (
-		"Row 1: P-MOTOR is Covered. Parts coverage of SN-123 ended on 2026-03-01. "
-		"Ask a Maintenance Manager to override."
+		"Row 1: P-MOTOR is Covered. SN-123 has no Motor coverage. Ask a Maintenance Manager to override."
+	)
+
+
+def test_a_whole_unit_coverage_covers_every_part_until_it_ends(site):
+	site.coverage.resolve.return_value = WHOLE_UNIT
+	module.check_claim(claim([line("p1", "P-MOTOR"), line("p2", "P-SCREW", idx=2)]))
+	site.coverage.resolve.return_value = WHOLE_UNIT_ENDED
+	assert refused(claim([line("p1", "P-MOTOR")])) == (
+		"Row 1: P-MOTOR is Covered. SN-123 has no Motor coverage. Ask a Maintenance Manager to override."
 	)
 
 
 def test_a_charged_line_and_a_removed_part_are_not_asked_about(site):
 	module.check_claim(claim([line("p1", "P-MOTOR", covered=0), line("p2", "P-MOTOR", action="Remove")]))
-
-
-def test_labor_covered_needs_the_labor_coverage(site):
-	assert refused(claim(labor_covered=1)) == (
-		"Labor Covered is ticked. Labor coverage of SN-123 ended on 2026-03-01. Ask a Maintenance Manager to override."
-	)
 
 
 def test_a_claim_with_no_unit_covers_nothing(site):
@@ -214,7 +211,6 @@ def test_the_approvers_override_with_a_reason_covers_the_lines_ticked_then_and_s
 	site.frappe.session.user = "manager@example.com"
 	doc = claim(
 		[line("p1", "P-MOTOR"), line("p2", "P-SCREW", covered=0, idx=2)],
-		labor_covered=1,
 		coverage_override=1,
 		override_reason="Goodwill: second fault",
 	)
@@ -249,8 +245,8 @@ def overridden(parts=(), **values):
 
 
 def test_another_persons_save_keeps_an_override_given_before(site):
-	saved = overridden([line("p1", "P-MOTOR", override_covered=1)], labor_covered=1)
-	doc = overridden([line("p1", "P-MOTOR", override_covered=1)], before=saved, labor_covered=1)
+	saved = overridden([line("p1", "P-MOTOR", override_covered=1)])
+	doc = overridden([line("p1", "P-MOTOR", override_covered=1)], before=saved)
 
 	module.check_claim(doc)
 
@@ -279,13 +275,6 @@ def test_a_line_another_person_ticks_or_changes_on_an_overridden_claim_is_asked(
 	assert refused(changed) == f"Row 1: P-MOTOR is Covered. {MOTOR_ENDED}"
 
 
-def test_labor_another_person_ticks_on_an_overridden_claim_is_asked(site):
-	doc = overridden(before=overridden(), labor_covered=1)
-	assert refused(doc) == (
-		"Labor Covered is ticked. Labor coverage of SN-123 ended on 2026-03-01. Ask a Maintenance Manager to override."
-	)
-
-
 def test_a_qty_another_person_raises_on_an_overridden_line_is_asked_and_a_lower_one_is_kept(site):
 	# Decision (b): more free parts need the approver; fewer do not.
 	saved = overridden([line("p1", "P-MOTOR", override_covered=1, qty=2)])
@@ -298,12 +287,11 @@ def test_a_qty_another_person_raises_on_an_overridden_line_is_asked_and_a_lower_
 
 def test_another_person_changing_the_unit_or_issue_date_asks_every_overridden_line_again(site):
 	# The override was given for one unit on one day: on another, the new coverage decides.
-	saved = overridden([line("p1", "P-MOTOR", override_covered=1)], labor_covered=1)
-	unit = overridden(
-		[line("p1", "P-MOTOR", override_covered=1)], before=saved, serial_no="SN-999", labor_covered=1
-	)
+	saved = overridden([line("p1", "P-MOTOR", override_covered=1)])
+	unit = overridden([line("p1", "P-MOTOR", override_covered=1)], before=saved, serial_no="SN-999")
 	assert refused(unit) == (
-		"Labor Covered is ticked. Labor coverage of SN-999 ended on 2026-03-01. Ask a Maintenance Manager to override."
+		"Row 1: P-MOTOR is Covered. Motor coverage of SN-999 ended on 2026-03-01. "
+		"Ask a Maintenance Manager to override."
 	)
 	day = overridden(
 		[line("p1", "P-MOTOR", override_covered=1)],
@@ -421,18 +409,31 @@ def test_a_charged_order_line_is_not_asked_about(site):
 	module.check_order(order(order_line(given_under_warranty=0)))
 
 
-def test_a_free_rma_replacement_needs_the_old_units_parts_covered_on_the_orders_day(site):
+def test_a_free_rma_replacement_needs_the_free_replacement_component_to_cover_the_old_unit_on_the_orders_day(
+	site,
+):
+	site.settings.free_replacement_component.return_value = "Motor"
 	site.frappe.db.get_value.return_value = "SN-123"
 	assert refused(order(order_line("T-85", rma_item="r1")), module.check_order) == (
-		"Row 1: T-85 is Given Under Warranty, but Parts coverage of SN-123 ended on 2026-03-01."
+		"Row 1: T-85 is Given Under Warranty, but Motor coverage of SN-123 ended on 2026-03-01."
 	)
 	site.coverage.resolve.assert_called_with("SN-123", date(2026, 10, 30))
 	site.coverage.resolve.return_value = ALL_COVERED
 	module.check_order(order(order_line("T-85", rma_item="r1")))
 
 
+def test_a_free_rma_replacement_with_no_component_set_needs_any_component_to_cover_the_old_unit(site):
+	site.frappe.db.get_value.return_value = "SN-123"
+	module.check_order(order(order_line("T-85", rma_item="r1")))
+	site.coverage.resolve.return_value = ALL_ENDED
+	with pytest.raises(RuntimeError) as error:
+		module.check_order(order(order_line("T-85", rma_item="r1")))
+	assert str(error.value).startswith("Row 1: T-85 is Given Under Warranty, but ")
+
+
 def test_a_free_replacement_made_before_the_order_line_kept_its_rma_line_is_found_from_the_rma(site):
 	# An RMA line names the order line it made (RMA Item.sales_order_item): the order needs no change to pass.
+	site.settings.free_replacement_component.return_value = "Motor"
 	site.coverage.resolve.return_value = ALL_COVERED
 	site.frappe.db.get_value.side_effect = ["r1", "SN-123"]
 	module.check_order(order(order_line("T-85", name="so-1")))
@@ -440,8 +441,62 @@ def test_a_free_replacement_made_before_the_order_line_kept_its_rma_line_is_foun
 		mock.call("RMA Item", {"sales_order_item": "so-1"}, "name"),
 		mock.call("RMA Item", "r1", "serial_no"),
 	]
-	site.coverage.resolve.return_value = PARTS_ENDED
+	site.coverage.resolve.return_value = SOME_ENDED
 	site.frappe.db.get_value.side_effect = ["r1", "SN-123"]
 	assert refused(order(order_line("T-85", name="so-1")), module.check_order) == (
-		"Row 1: T-85 is Given Under Warranty, but Parts coverage of SN-123 ended on 2026-03-01."
+		"Row 1: T-85 is Given Under Warranty, but Motor coverage of SN-123 ended on 2026-03-01."
 	)
+
+
+def test_replacement_covered_follows_the_free_replacement_component(site):
+	site.settings.free_replacement_component.return_value = "Screen"
+	assert module.replacement_covered("SN-123", date(2026, 10, 30))
+	site.settings.free_replacement_component.return_value = "Motor"
+	assert not module.replacement_covered("SN-123", date(2026, 10, 30))
+	assert not module.replacement_covered(None)
+
+
+def labor_site(site, serial_no="SN-123", labor_item="LABOR-HR"):
+	site.frappe.db.get_value.return_value = (serial_no, date(2026, 10, 30))
+	site.frappe.db.get_single_value.return_value = labor_item
+
+
+def test_the_visit_time_is_free_when_the_labor_items_component_covers_the_claim_date(site):
+	labor_site(site)
+	site.coverage.resolve.return_value = answer(part("Service", date(2027, 3, 1), covered=True))
+	assert module.labor_covered("SER-WRN-1")
+	site.coverage.resolve.assert_called_once_with("SN-123", date(2026, 10, 30))
+	site.coverage.resolve.return_value = answer(part("Service", date(2026, 3, 1)))
+	assert not module.labor_covered("SER-WRN-1")
+
+
+def test_the_visit_time_is_not_free_when_the_labor_items_component_is_not_named_by_the_coverage(site):
+	labor_site(site)
+	assert not module.labor_covered("SER-WRN-1")
+
+
+def test_a_labor_item_in_no_component_is_covered_by_the_component_for_unlisted_parts(site):
+	labor_site(site, labor_item="LABOR-OTHER")
+	assert not module.labor_covered("SER-WRN-1")
+	site.settings.unlisted_parts_component.return_value = "Screen"
+	assert module.labor_covered("SER-WRN-1")
+
+
+def test_the_override_does_not_make_the_visit_time_free(site):
+	labor_site(site)
+	site.coverage.resolve.return_value = ALL_ENDED
+	assert not module.labor_covered("SER-WRN-1")
+
+
+def test_the_visit_time_is_not_free_with_no_labor_item_or_no_unit(site):
+	site.coverage.resolve.return_value = WHOLE_UNIT
+	labor_site(site, labor_item=None)
+	assert not module.labor_covered("SER-WRN-1")
+	labor_site(site, serial_no=None)
+	assert not module.labor_covered("SER-WRN-1")
+
+
+def test_a_whole_unit_coverage_makes_the_visit_time_free(site):
+	labor_site(site)
+	site.coverage.resolve.return_value = WHOLE_UNIT
+	assert module.labor_covered("SER-WRN-1")

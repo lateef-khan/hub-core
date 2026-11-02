@@ -12,13 +12,13 @@ from hub_erp.service.types.component_end import ComponentEnd
 
 
 class WarrantyCoverage(Document):
-	"""One unit's coverage: each component of it (parts, labor, a frame...) until its own date or for life, from one
-	source.
+	"""One unit's coverage: each component of it (a frame, a motor...) until its own date or for life, from one source.
+	A row with no component covers the whole unit.
 
 	Submit makes it active; cancel voids it, with a reason. A submitted coverage is never deleted. A draft is
 	deleted when its source is cancelled or its plan line refunded (`coverage.void_by_source`); Frappe keeps it
-	in Deleted Document. The unit's Serial No keeps a copy of the latest end date of the default Parts and Labor
-	components (`coverage.restamp`)."""
+	in Deleted Document. The unit's Serial No keeps a copy of the latest end date of its components, a lifetime
+	one counting as 365000 days from the start (`coverage.restamp`)."""
 
 	def validate(self):
 		self.fill_components()
@@ -32,8 +32,6 @@ class WarrantyCoverage(Document):
 		"""With no Components, they are the Item's terms for the Use, counted from the start date."""
 		if self.components or not (self.coverage_item and self.start_date):
 			return
-		# An Item with no terms gives its periods to the default Parts and Labor, so both must be named.
-		terms.default_components(required=True)
 		for end in rule.ends_of(
 			getdate(self.start_date), terms.terms_of(self.coverage_item, self.pick_use())
 		):

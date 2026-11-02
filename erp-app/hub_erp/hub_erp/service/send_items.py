@@ -11,8 +11,8 @@ the service side knows:
   is made when it has none), and the order is made from the claim's lines that no live order holds
   (`billing.make_sales_order`). Nothing is submitted: a person reviews the order and submits it.
 
-A line is covered when the serial's coverage covers its Item: by the Item's own Warranty Component, else by the default
-Parts component (`warranty_gate.covered_items`), on the claim's Issue Date.
+A line is covered when the serial's coverage covers its Item: by the Item's own Warranty Component, else by Support Settings'
+Component for unlisted parts (`warranty_gate.covered_items`), on the claim's Issue Date.
 """
 
 import frappe

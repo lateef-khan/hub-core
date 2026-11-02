@@ -25,7 +25,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, get_datetime, getdate, strip_html_tags, today
 
-from hub_erp.service import visits
+from hub_erp.service import coverage, visits
 from hub_erp.service.customer_summary import address_line, contact_of
 
 TASK = "Task"
@@ -116,7 +116,7 @@ def describe_visits(rows: list) -> list[dict]:
 			"customer_name": customers.get(row.customer) or row.customer,
 			"address": place_of(row.service_address),
 			"item_name": items.get(row.item_code) or row.item_code,
-			**claims.get(row.warranty_claim, {"parts_covered": None, "labor_covered": None}),
+			"components": claims.get(row.warranty_claim),
 		}
 		for row in rows
 	]
@@ -136,12 +136,17 @@ def claim_flags(names: set) -> dict:
 	if not names or not frappe.has_permission(CLAIM, "read"):
 		return {}
 	rows = frappe.get_list(
-		CLAIM, filters={"name": ("in", list(names))}, fields=["name", "parts_covered", "labor_covered"]
+		CLAIM, filters={"name": ("in", list(names))}, fields=["name", "serial_no", "complaint_date"]
 	)
-	return {
-		row.name: {"parts_covered": cint(row.parts_covered), "labor_covered": cint(row.labor_covered)}
-		for row in rows
-	}
+	return {row.name: components_of(row) for row in rows}
+
+
+def components_of(claim) -> list[dict]:
+	"""What the unit's coverage says, a row for each component, on the claim's Issue Date (`coverage.component_rows`).
+	Empty: the claim names no unit, or the unit has no coverage."""
+	if not claim.serial_no:
+		return []
+	return coverage.component_rows(coverage.resolve(claim.serial_no, claim.complaint_date).components)
 
 
 def place_of(address: str | None) -> str | None:
@@ -175,8 +180,7 @@ def get_visit(task: str) -> dict:
 		"item_code": doc.item_code,
 		"item_name": frappe.db.get_value("Item", doc.item_code, "item_name") if doc.item_code else None,
 		"warranty_claim": doc.warranty_claim,
-		"parts_covered": claim and cint(claim.parts_covered),
-		"labor_covered": claim and cint(claim.labor_covered),
+		"components": components_of(claim) if claim else None,
 		"problem": strip_html_tags((claim.complaint if claim else None) or doc.description or "").strip(),
 		"parts": parts_of(doc, claim),
 		"hours_logged": hours_logged(doc.name),

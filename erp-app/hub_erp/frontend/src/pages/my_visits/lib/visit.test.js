@@ -49,15 +49,20 @@ describe("timeWindow", () => {
 });
 
 describe("coverageChips", () => {
-	it("says covered in green and not covered in gray, for parts and for labor", () => {
-		expect(coverageChips({ parts_covered: 1, labor_covered: 0 })).toEqual([
-			{ label: "Parts covered", theme: "green" },
-			{ label: "Labor not covered", theme: "gray" },
+	it("says covered in green and not covered in gray, for each component", () => {
+		const components = [
+			{ component: "Frame", covered: 1, covered_until: "2028-07-22", lifetime: 0 },
+			{ component: "Motor", covered: 0, covered_until: "2026-01-01", lifetime: 0 },
+		];
+		expect(coverageChips({ components })).toEqual([
+			{ label: "Frame covered", theme: "green" },
+			{ label: "Motor not covered", theme: "gray" },
 		]);
 	});
 
-	it("has no chip for a visit with no claim, whose coverage is null", () => {
-		expect(coverageChips({ parts_covered: null, labor_covered: null })).toEqual([]);
+	it("has no chip for a visit with no claim, whose coverage is null, or a unit with none", () => {
+		expect(coverageChips({ components: null })).toEqual([]);
+		expect(coverageChips({ components: [] })).toEqual([]);
 		expect(coverageChips({})).toEqual([]);
 	});
 });

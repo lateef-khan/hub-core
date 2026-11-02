@@ -203,8 +203,10 @@ class TestInstalledBaseLive(IntegrationTestCase):
 		row = by_serial["IB-C1"]
 		self.assertEqual(row["installed_at"], address.name)
 		self.assertEqual(row["maintenance_status"], "Under Warranty")
-		self.assertEqual(row["parts_covered_until"], getdate(add_days(nowdate(), 365)))
-		self.assertEqual(coverage.resolve("IB-C1").parts_covered_until, row["parts_covered_until"])
+		# The Item has no Warranty Terms, so its Warranty Period covers the whole unit: one row, no component.
+		self.assertEqual(row["component"], "Whole unit")
+		self.assertEqual(row["covered_until"], getdate(add_days(nowdate(), 365)))
+		self.assertEqual(coverage.resolve("IB-C1").components[0].covered_until, row["covered_until"])
 		_columns, others, _message = installed_base.execute({"customer": OTHER})
 		self.assertEqual([row["serial_no"] for row in others if row["serial_no"] == "IB-C3"], ["IB-C3"])
 		self.assertNotIn("IB-C1", [row["serial_no"] for row in others])
@@ -259,6 +261,7 @@ class TestInstalledBaseLive(IntegrationTestCase):
 		self.assertEqual(by_kind["Warranty Claim"]["name"], claim.name)
 		self.assertEqual(by_kind["Warranty Claim"]["detail"], "Belt slips")
 		self.assertIn("IB Customer", message)
+		self.assertIn("Whole unit covered until", message)
 
 	def test_a_user_sees_only_the_events_of_documents_they_may_read(self):
 		receive(["IB-E1"])

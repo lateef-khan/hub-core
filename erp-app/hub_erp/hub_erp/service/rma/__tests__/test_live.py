@@ -266,7 +266,8 @@ class TestRMALive(IntegrationTestCase):
 		assert status(rma) == "Authorized"
 		row = line(rma)
 		assert (row.against_doctype, row.against_name) == ("Delivery Note", delivery.name)
-		assert "Parts covered until" in row.coverage
+		# The Item has no Warranty Terms, so its Warranty Period covers the whole unit.
+		assert "Whole unit covered until" in row.coverage
 
 		made = actions.receive(rma.name)
 		note = draft(made)
@@ -465,12 +466,7 @@ class TestRMALive(IntegrationTestCase):
 		assert (str(line(rma).received_on), status(rma)) == (nowdate(), "Received")
 		made = actions.make_warranty_claim(rma.name, line(rma).name)
 		claim = frappe.get_doc("Warranty Claim", made[0]["name"])
-		assert (claim.rma, claim.issue, claim.serial_no, claim.parts_covered) == (
-			rma.name,
-			issue.name,
-			units[0],
-			1,
-		)
+		assert (claim.rma, claim.issue, claim.serial_no) == (rma.name, issue.name, units[0])
 		assert line(rma).warranty_claim == claim.name
 		assert _fails(actions.mark_returned, rma.name)
 

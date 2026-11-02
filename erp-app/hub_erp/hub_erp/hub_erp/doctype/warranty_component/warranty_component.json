@@ -7,8 +7,6 @@
  "engine": "InnoDB",
  "field_order": [
   "component_name",
-  "kind",
-  "is_default",
   "section_items",
   "items",
   "item_groups"
@@ -23,30 +21,10 @@
    "unique": 1
   },
   {
-   "default": "Parts",
-   "description": "Parts: a part of the unit, such as its frame or motor. Labor: the work to repair it.",
-   "fieldname": "kind",
-   "fieldtype": "Select",
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "label": "Kind",
-   "options": "Parts\nLabor",
-   "reqd": 1
-  },
-  {
-   "default": "0",
-   "description": "The component an Item's Warranty Period (Parts) or Warranty Labor Period (Labor) gives. One of each kind is the default: ticking it here unticks the other.",
-   "fieldname": "is_default",
-   "fieldtype": "Check",
-   "in_list_view": 1,
-   "label": "Is Default"
-  },
-  {
-   "depends_on": "eval:doc.kind == 'Parts'",
-   "description": "The spare parts this component covers. A part in no component is covered as the default Parts component says.",
+   "description": "The Items this component covers: spare parts, or a service Item such as the labor. An Item in no component is covered as Support Settings' Component for Unlisted Parts says.",
    "fieldname": "section_items",
    "fieldtype": "Section Break",
-   "label": "Parts it covers"
+   "label": "Items it covers"
   },
   {
    "description": "An Item listed here is in this component, whatever its Item Group is. Is Excluded takes it out.",

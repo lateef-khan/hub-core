@@ -21,6 +21,10 @@ STARTS_ON = "warranty_starts_on"
 # Who may give a line under the warranty that the coverage does not cover (`warranty_gate.py`). Blank: the default.
 APPROVER_ROLE = "warranty_approver_role"
 DEFAULT_APPROVER_ROLE = "Maintenance Manager"
+# The Warranty Component that covers a claim part whose Item is in no component (blank: not covered), and the one whose
+# coverage makes an RMA replacement free (blank: any component covering the old unit does).
+UNLISTED_PARTS_COMPONENT = "unlisted_parts_component"
+FREE_REPLACEMENT_COMPONENT = "free_replacement_component"
 DEFAULTS = {STARTS_ON: DEFAULT_STARTS_ON, TRACK_SLA: 1}
 
 
@@ -34,6 +38,16 @@ def approver_role() -> str:
 	return (
 		frappe.db.get_single_value(SUPPORT_SETTINGS, APPROVER_ROLE) or ""
 	).strip() or DEFAULT_APPROVER_ROLE
+
+
+def unlisted_parts_component() -> str | None:
+	"""The component that covers a part that is in no component, or None: such a part is not covered."""
+	return frappe.db.get_single_value(SUPPORT_SETTINGS, UNLISTED_PARTS_COMPONENT) or None
+
+
+def free_replacement_component() -> str | None:
+	"""The component whose coverage makes an RMA replacement free, or None: any component covering the old unit."""
+	return frappe.db.get_single_value(SUPPORT_SETTINGS, FREE_REPLACEMENT_COMPONENT) or None
 
 
 def field_service_project() -> str | None:

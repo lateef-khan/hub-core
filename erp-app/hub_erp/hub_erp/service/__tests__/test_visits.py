@@ -284,26 +284,28 @@ def sheet(*rows):
 	return Record(time_logs=list(rows))
 
 
-def claim_labor(site, covered):
-	site.db.get_value.side_effect = lambda doctype, name, field: "SER-WRN-1" if doctype == "Task" else covered
+def claim_labor(site, monkeypatch, covered):
+	"""The Task names a claim, and the gate says whether the claim's visit time is covered."""
+	site.db.get_value.side_effect = lambda doctype, name, field: "SER-WRN-1"
+	monkeypatch.setattr(module.warranty_gate, "labor_covered", lambda claim: bool(covered))
 
 
-def test_a_new_row_on_a_claim_whose_labor_is_covered_is_not_billable(site):
-	claim_labor(site, 1)
+def test_a_new_row_on_a_claim_whose_labor_is_covered_is_not_billable(site, monkeypatch):
+	claim_labor(site, monkeypatch, 1)
 	row = time_log("TASK-1", is_billable=1)
 	module.default_billable(sheet(row))
 	assert row.is_billable == 0
 
 
-def test_a_new_row_on_a_claim_whose_labor_is_not_covered_is_billable(site):
-	claim_labor(site, 0)
+def test_a_new_row_on_a_claim_whose_labor_is_not_covered_is_billable(site, monkeypatch):
+	claim_labor(site, monkeypatch, 0)
 	row = time_log("TASK-1")
 	module.default_billable(sheet(row))
 	assert row.is_billable == 1
 
 
-def test_a_saved_row_keeps_what_the_person_set(site):
-	claim_labor(site, 0)
+def test_a_saved_row_keeps_what_the_person_set(site, monkeypatch):
+	claim_labor(site, monkeypatch, 0)
 	row = time_log("TASK-1", is_new=False)
 	module.default_billable(sheet(row))
 	assert row.is_billable == 0

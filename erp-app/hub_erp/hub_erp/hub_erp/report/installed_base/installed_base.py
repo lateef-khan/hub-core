@@ -1,6 +1,7 @@
 # License: MIT
 """The Installed Base Script Report: a customer's units (the Serial Nos that name the customer), with where and
-when each was installed (`installation.py`) and until when parts and labor are covered (`coverage.resolve_many`)."""
+when each was installed (`installation.py`) and until when each warranty component covers the unit
+(`coverage.resolve_many`)."""
 
 import frappe
 from frappe import _
@@ -30,20 +31,26 @@ def execute(filters=None):
 		SERIAL_NO, filters=where, fields=UNIT_FIELDS, order_by="item_code asc, name asc", limit_page_length=0
 	)
 	answers = coverage.resolve_many([unit.name for unit in units])
-	return columns(), [row_of(unit, answers[unit.name]) for unit in units], None
+	return columns(), [row for unit in units for row in rows_of(unit, answers[unit.name])], None
 
 
-def row_of(unit, answer: CoverageAnswer) -> dict:
-	return {
-		"serial_no": unit.name,
-		"item_code": unit.item_code,
-		"item_name": unit.item_name,
-		"installed_at": unit.installed_at,
-		"installation_date": unit.installation_date,
-		"maintenance_status": unit.maintenance_status,
-		"parts_covered_until": answer.parts_covered_until,
-		"labor_covered_until": answer.labor_covered_until,
-	}
+def rows_of(unit, answer: CoverageAnswer) -> list[dict]:
+	"""A row for each component the unit's coverage names, in the order the coverage lists them. A unit with none has one
+	row with no component."""
+	return [
+		{
+			"serial_no": unit.name,
+			"item_code": unit.item_code,
+			"item_name": unit.item_name,
+			"installed_at": unit.installed_at,
+			"installation_date": unit.installation_date,
+			"maintenance_status": unit.maintenance_status,
+			"component": coverage.label(part.component) if part else None,
+			"covered_until": part.covered_until if part else None,
+			"lifetime": int(part.lifetime) if part else 0,
+		}
+		for part in answer.components or (None,)
+	]
 
 
 def columns() -> list[dict]:
@@ -77,16 +84,7 @@ def columns() -> list[dict]:
 			"width": 120,
 		},
 		{"fieldname": "maintenance_status", "label": _("Warranty Status"), "fieldtype": "Data", "width": 130},
-		{
-			"fieldname": "parts_covered_until",
-			"label": _("Parts Covered Until"),
-			"fieldtype": "Date",
-			"width": 130,
-		},
-		{
-			"fieldname": "labor_covered_until",
-			"label": _("Labor Covered Until"),
-			"fieldtype": "Date",
-			"width": 130,
-		},
+		{"fieldname": "component", "label": _("Component"), "fieldtype": "Data", "width": 150},
+		{"fieldname": "covered_until", "label": _("Covered Until"), "fieldtype": "Date", "width": 130},
+		{"fieldname": "lifetime", "label": _("Lifetime"), "fieldtype": "Check", "width": 80},
 	]

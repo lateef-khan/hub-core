@@ -1,5 +1,5 @@
 <!-- License: MIT -->
-<!-- Parts and labor of a visit's claim: covered (green) or not (gray). Nothing for a visit that has no claim. -->
+<!-- Each component of a visit's claim: covered (green) or not (gray). Nothing for a visit that has no claim. -->
 <template>
 	<div v-if="chips.length" class="flex flex-wrap gap-1">
 		<Badge v-for="chip in chips" :key="chip.label" :theme="chip.theme" :label="chip.label" />

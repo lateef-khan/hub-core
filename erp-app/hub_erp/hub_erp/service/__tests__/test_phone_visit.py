@@ -7,6 +7,8 @@ from unittest import mock
 import pytest
 
 from hub_erp.service import phone_visit as module
+from hub_erp.service.types.component_answer import ComponentAnswer
+from hub_erp.service.types.coverage_answer import CoverageAnswer
 
 
 def day_of(value):
@@ -128,19 +130,33 @@ def row(**values):
 	)
 
 
-def test_a_listed_visit_has_the_names_the_technician_reads(site):
+MOTOR_ONLY = CoverageAnswer(
+	coverages=("WC-7",),
+	components=(
+		ComponentAnswer(component="Motor", covered_until=date(2027, 1, 1), covered=True, lifetime=False),
+		ComponentAnswer(component="Deck", covered_until=date(2026, 1, 1), covered=False, lifetime=False),
+	),
+)
+
+
+def test_a_listed_visit_has_the_names_the_technician_reads_and_what_the_claims_coverage_says(site):
 	site.frappe.get_list.side_effect = [
 		[("Jane Alvarez", "Jane A.")],
 		[("F85", "SOLE F85 Treadmill")],
-		[Row(name="WC-1", parts_covered=1, labor_covered=0)],
+		[Row(name="WC-1", serial_no="SN-1", complaint_date=date(2026, 10, 21))],
 	]
 
-	(visit,) = module.describe_visits([row()])
+	with mock.patch.object(module.coverage, "resolve", return_value=MOTOR_ONLY) as resolve:
+		(visit,) = module.describe_visits([row()])
 
 	assert visit["customer_name"] == "Jane A."
 	assert visit["item_name"] == "SOLE F85 Treadmill"
 	assert visit["address"] == "418 Barton Springs Rd, Austin, TX 78704"
-	assert (visit["parts_covered"], visit["labor_covered"]) == (1, 0)
+	resolve.assert_called_once_with("SN-1", date(2026, 10, 21))
+	assert visit["components"] == [
+		{"component": "Motor", "covered_until": "2027-01-01", "covered": 1, "lifetime": 0},
+		{"component": "Deck", "covered_until": "2026-01-01", "covered": 0, "lifetime": 0},
+	]
 
 
 def test_a_listed_visit_falls_back_to_the_ids_and_has_no_coverage_for_what_the_caller_may_not_read(site):
@@ -149,7 +165,7 @@ def test_a_listed_visit_falls_back_to_the_ids_and_has_no_coverage_for_what_the_c
 	(visit,) = module.describe_visits([row()])
 
 	assert (visit["customer_name"], visit["item_name"], visit["address"]) == ("Jane Alvarez", "F85", None)
-	assert (visit["parts_covered"], visit["labor_covered"]) == (None, None)
+	assert visit["components"] is None
 	site.frappe.get_list.assert_not_called()
 
 
@@ -158,4 +174,11 @@ def test_a_visit_with_no_claim_has_no_coverage(site):
 
 	(visit,) = module.describe_visits([row(warranty_claim=None)])
 
-	assert (visit["parts_covered"], visit["labor_covered"]) == (None, None)
+	assert visit["components"] is None
+
+
+def test_a_claim_with_no_unit_has_no_components(site):
+	claim = SimpleNamespace(serial_no=None, complaint_date=date(2026, 10, 21))
+	with mock.patch.object(module.coverage, "resolve") as resolve:
+		assert module.components_of(claim) == []
+	resolve.assert_not_called()

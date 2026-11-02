@@ -1,12 +1,10 @@
 # License: MIT
-"""The custom fields of the service side: coverage periods on Item, the unit a plan covers on a Sales Invoice
+"""The custom fields of the service side: warranty plans and terms on Item, the unit a plan covers on a Sales Invoice
 line, the "Warranty and Service" section of Support Settings, and the warranty expense account on Company.
 
-- Item `warranty_labor_period`: the days of labor coverage. Blank: the same as ERPNext's `warranty_period`;
-  0: no labor coverage.
-- Item `is_warranty_plan`, `plan_parts_period`, `plan_labor_period`: an Item that is an extended warranty
-  plan, sold on a Sales Invoice. Its periods are totals from the start of the unit's warranty, not extra
-  days; the unit is covered until the latest end date (`rule.py`).
+- Item `is_warranty_plan`: an Item that is an extended warranty plan, sold on a Sales Invoice. Its terms are totals from
+  the start of the unit's warranty, not extra days; per component the unit is covered until the latest end date
+  (`rule.py`). A plan with no terms gives no coverage.
 - Item `warranty_terms`: its Warranty Terms, a component, a use and days or lifetime per row (`terms.py`).
 - Sales Invoice Item `covers_serial_no`: the unit a plan line covers.
 - Support Settings `warranty_starts_on`: Delivery date or Invoice date (`settings.py`).
@@ -14,13 +12,14 @@ line, the "Warranty and Service" section of Support Settings, and the warranty e
 - Issue `serial_no`, `item_code`: the unit a customer reports on (`claims.py`). `conversation_url`: the link to the
   chat or call the case came from; the form has an "Open chat" button for it. `resolution_type`: how a case solved remotely
   was solved (`solve_remotely.py`).
-- Warranty Claim `issue`, `sales_order`: the Issue it serves and the Sales Order that bills it. `parts_covered`,
-  `labor_covered`: what the unit's coverage says. `coverage_override`, `override_reason`, `override_by`, `override_on`
+- Warranty Claim `issue`, `sales_order`: the Issue it serves and the Sales Order that bills it. `coverage_override`, `override_reason`, `override_by`, `override_on`
   (permlevel 1): the approver's override of the coverage (`warranty_gate.py`). `parts`: the Warranty Claim Part rows.
 - Serial No `installed_at`, `installation_date`, `installation_note`: where and when the unit was installed,
   filled from the Installation Note (`installation.py`); the installed base is a list of these units.
 - Support Settings `field_service_project`: the Project a new visit Task goes under (`visits.py`).
   `warranty_approver_role`: the role that may override the coverage on a claim (`warranty_gate.py`).
+  `unlisted_parts_component`, `free_replacement_component`: the Warranty Components that cover a claim part in no
+  component, and that make an RMA replacement free (`settings.py`).
 - Task: the visit (`visits.py`). Where it is (`customer`, `service_address`, `territory`), the unit (`serial_no`,
   `item_code`), what it serves (`warranty_claim`, `maintenance_schedule_detail`; `make_claim` marks a visit
   of an Issue with no claim yet), and how it ended
@@ -38,7 +37,9 @@ from hub_erp.service.settings import (
 	DEFAULT_APPROVER_ROLE,
 	DEFAULT_STARTS_ON,
 	DELIVERY_DATE,
+	FREE_REPLACEMENT_COMPONENT,
 	INVOICE_DATE,
+	UNLISTED_PARTS_COMPONENT,
 )
 
 ITEM = "Item"
@@ -64,9 +65,7 @@ def apply_custom_fields() -> None:
 	"""Makes the fields of every doctype. Each follows an ERPNext field."""
 	create_custom_fields(
 		{
-			ITEM: after(item_fields(), "warranty_period")
-			+ after(item_plan_fields(), "max_discount")
-			+ after(item_term_fields(), "plan_labor_period"),
+			ITEM: after(item_plan_fields(), "max_discount") + after(item_term_fields(), "is_warranty_plan"),
 			SALES_INVOICE_ITEM: after(sales_invoice_item_fields(), "item_name"),
 			SUPPORT_SETTINGS: after(support_settings_fields(), last_native_field(SUPPORT_SETTINGS)),
 			COMPANY: after(company_fields(), "default_expense_account"),
@@ -80,19 +79,6 @@ def apply_custom_fields() -> None:
 	)
 
 
-def item_fields() -> list[dict]:
-	return [
-		{
-			"fieldname": "warranty_labor_period",
-			"fieldtype": "Data",
-			"label": "Warranty Labor Period (in days)",
-			"depends_on": "eval:doc.is_stock_item",
-			"description": "Days of labor covered, from the start date. Blank: the same as the Warranty Period. "
-			"0: labor is not covered.",
-		},
-	]
-
-
 def item_plan_fields() -> list[dict]:
 	"""On the Sales tab: a plan is a sales Item and usually not a stock Item, so the Inventory tab is hidden."""
 	return [
@@ -100,28 +86,14 @@ def item_plan_fields() -> list[dict]:
 			"fieldname": "is_warranty_plan",
 			"fieldtype": "Check",
 			"label": "Is Warranty Plan",
-			"description": "An extended warranty plan, sold on a Sales Invoice line that names the unit it covers.",
-		},
-		{
-			"fieldname": "plan_parts_period",
-			"fieldtype": "Int",
-			"label": "Plan Parts Period (in days)",
-			"depends_on": "eval:doc.is_warranty_plan",
-			"description": "Total days parts are covered, from the start of the unit's warranty. "
-			"Not added to the Warranty Period: the unit is covered until the later end date.",
-		},
-		{
-			"fieldname": "plan_labor_period",
-			"fieldtype": "Data",
-			"label": "Plan Labor Period (in days)",
-			"depends_on": "eval:doc.is_warranty_plan",
-			"description": "Total days labor is covered. Blank: the same as the Plan Parts Period. 0: labor is not covered.",
+			"description": "An extended warranty plan, sold on a Sales Invoice line that names the unit it covers. Its "
+			"coverage is its Warranty Terms: total days from the start of the unit's warranty, not extra days.",
 		},
 	]
 
 
 def item_term_fields() -> list[dict]:
-	"""On the Sales tab, after the plan fields, so a non-stock Item (whose Warranty Period ERPNext hides) shows them."""
+	"""On the Sales tab, after the plan field, so a non-stock Item (whose Warranty Period ERPNext hides) shows them."""
 	return [
 		{
 			"fieldname": "warranty_terms_section",
@@ -135,7 +107,7 @@ def item_term_fields() -> list[dict]:
 			"options": "Item Warranty Term",
 			"label": "Warranty Terms",
 			"description": "How long a unit of this Item is covered, component by component, for each use. A row with no "
-			"use is for any use. Empty: the Warranty Period and the Warranty Labor Period are the default Parts and Labor.",
+			"use is for any use. Empty: the Warranty Period covers the whole unit (a warranty plan with no terms gives no coverage).",
 		},
 	]
 
@@ -195,6 +167,22 @@ def support_settings_fields() -> list[dict]:
 			"default": DEFAULT_APPROVER_ROLE,
 			"description": "The role that may tick Coverage Override on a Warranty Claim, to give a line under the "
 			f"warranty that the coverage does not cover. Empty: {DEFAULT_APPROVER_ROLE}.",
+		},
+		{
+			"fieldname": UNLISTED_PARTS_COMPONENT,
+			"fieldtype": "Link",
+			"options": "Warranty Component",
+			"label": "Component for Unlisted Parts",
+			"description": "The Warranty Component that covers a claim part whose Item is in no component. Empty: such a "
+			"part is not covered, and the approver's Coverage Override applies.",
+		},
+		{
+			"fieldname": FREE_REPLACEMENT_COMPONENT,
+			"fieldtype": "Link",
+			"options": "Warranty Component",
+			"label": "Component for Free Replacement",
+			"description": "An RMA replacement is free while this component covers the old unit. Empty: while any "
+			"component covers it.",
 		},
 	]
 
@@ -276,23 +264,8 @@ def claim_link_fields() -> list[dict]:
 
 
 def claim_coverage_fields() -> list[dict]:
-	"""The coverage section and the parts table, in the issue details of ERPNext's Warranty Claim."""
+	"""The coverage override, in the issue details of ERPNext's Warranty Claim."""
 	return [
-		{"fieldname": "section_service_coverage", "fieldtype": "Section Break", "label": "Coverage"},
-		{
-			"fieldname": "parts_covered",
-			"fieldtype": "Check",
-			"label": "Parts Covered",
-			"description": "From the unit's coverage on the Issue Date when the claim is new or its Serial No "
-			"changes. It can be ticked only while the coverage covers parts, or with Coverage Override.",
-		},
-		{"fieldname": "column_break_service_coverage", "fieldtype": "Column Break"},
-		{
-			"fieldname": "labor_covered",
-			"fieldtype": "Check",
-			"label": "Labor Covered",
-			"description": "The same, for the technician's time.",
-		},
 		{
 			"fieldname": "section_coverage_override",
 			"fieldtype": "Section Break",

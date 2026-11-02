@@ -41,10 +41,16 @@ def summary(serial_no: str) -> str:
 		f"{escape_html(unit.item_code)} {escape_html(unit.item_name or '')}".strip(),
 		_("Customer: {0}").format(escape_html(unit.customer or none)),
 		_("Installed at: {0}").format(escape_html(unit.installed_at or none)),
-		_("Parts covered until: {0}").format(_format_date(answer.parts_covered_until) or none),
-		_("Labor covered until: {0}").format(_format_date(answer.labor_covered_until) or none),
+		*(_component_line(part, none) for part in answer.components),
 	]
 	return " · ".join(parts)
+
+
+def _component_line(part, none: str) -> str:
+	name = escape_html(coverage.label(part.component))
+	if part.lifetime:
+		return _("{0}: lifetime").format(name)
+	return _("{0} covered until: {1}").format(name, _format_date(part.covered_until) or none)
 
 
 def _format_date(day) -> str | None:

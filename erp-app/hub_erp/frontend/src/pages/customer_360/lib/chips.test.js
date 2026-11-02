@@ -5,37 +5,46 @@ const t = (text, values = []) => text.replace(/\{(\d+)\}/g, (_match, index) => v
 // Desk writes a user's date as MM-DD-YYYY by default.
 const formatDate = (iso) => iso.split("-").slice(1).concat(iso.split("-")[0]).join("-");
 
-const COVERED = { parts_covered: 1, labor_covered: 1, parts_covered_until: "2028-07-22", labor_covered_until: "2027-07-23" };
+const FRAME = { component: "Frame", covered: 1, covered_until: "2028-07-22", lifetime: 0 };
+const BATTERY = { component: "Battery", covered: 1, covered_until: "2027-07-23", lifetime: 0 };
+const ENDED_SCREEN = { component: "Screen", covered: 0, covered_until: "2026-01-01", lifetime: 0 };
 
 describe("coverageChip", () => {
-	it("is green, with both dates, for a unit whose parts and labor are covered", () => {
-		expect(coverageChip(COVERED, t, formatDate)).toEqual({
+	it("is green, with every date, for a unit whose components are all covered", () => {
+		expect(coverageChip({ components: [FRAME, BATTERY] }, t, formatDate)).toEqual({
 			theme: "green",
 			text: "Covered",
-			title: "Parts until 07-22-2028 · Labor until 07-23-2027",
+			title: "Frame until 07-22-2028 · Battery until 07-23-2027",
 		});
 	});
 
-	it("is blue for a unit with only one of them covered, and says which ended", () => {
-		const chip = coverageChip({ ...COVERED, labor_covered: 0 }, t, formatDate);
+	it("says lifetime for a component covered for life", () => {
+		const chip = coverageChip({ components: [{ component: "Motor", covered: 1, covered_until: null, lifetime: 1 }] }, t, formatDate);
+		expect(chip).toEqual({ theme: "green", text: "Covered", title: "Motor: lifetime" });
+	});
+
+	it("is blue for a unit with only some components covered, and says which ended", () => {
+		const chip = coverageChip({ components: [FRAME, ENDED_SCREEN] }, t, formatDate);
 		expect(chip.theme).toBe("blue");
 		expect(chip.text).toBe("Partly covered");
-		expect(chip.title).toBe("Parts until 07-22-2028 · Labor ended 07-23-2027");
+		expect(chip.title).toBe("Frame until 07-22-2028 · Screen ended 01-01-2026");
 	});
 
 	it("is orange for a unit whose coverage has ended", () => {
-		const chip = coverageChip({ parts_covered: 0, labor_covered: 0, parts_covered_until: "2026-01-01", labor_covered_until: null }, t, formatDate);
+		const chip = coverageChip({ components: [ENDED_SCREEN, { component: "Frame", covered: 0, covered_until: null, lifetime: 0 }] }, t, formatDate);
 		expect(chip).toEqual({
 			theme: "amber",
 			text: "Out of warranty",
-			title: "Parts ended 01-01-2026 · Labor not covered",
+			title: "Screen ended 01-01-2026 · Frame not covered",
 		});
 	});
 
 	it("is gray for a unit that was never covered", () => {
-		const chip = coverageChip({ parts_covered: 0, labor_covered: 0, parts_covered_until: null, labor_covered_until: null }, t, formatDate);
-		expect(chip.theme).toBe("gray");
-		expect(chip.text).toBe("Not covered");
+		for (const unit of [{ components: [] }, {}]) {
+			const chip = coverageChip(unit, t, formatDate);
+			expect(chip.theme).toBe("gray");
+			expect(chip.text).toBe("Not covered");
+		}
 	});
 });
 

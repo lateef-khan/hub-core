@@ -53,7 +53,7 @@ HAS_TERMS = """EXISTS (
 		AND (term.lifetime = 1 OR term.days > 0)
 )"""
 # The Items that can be registrable, by the cheap part of the rule: the exact rule (`rule.is_registrable`) decides
-# after, because the periods are text.
+# after, because the warranty period is text.
 REGISTRABLE_QUERY = """
 SELECT `tabItem`.name, `tabItem`.item_name, {fields}, {has_terms} AS has_warranty_terms
 FROM `tabItem`
@@ -61,7 +61,6 @@ WHERE `tabItem`.disabled = 0 AND `tabItem`.has_variants = 0 AND `tabItem`.is_war
 	AND (
 		`tabItem`.has_serial_no = 1
 		OR IFNULL(TRIM(`tabItem`.warranty_period), '') != ''
-		OR IFNULL(TRIM(`tabItem`.warranty_labor_period), '') != ''
 		OR {has_terms}
 	)
 	{conditions}
@@ -171,18 +170,14 @@ def uses_of(item_code: str) -> list[str]:
 @frappe.whitelist()
 def preview(item_code: str, bought_on: str, serial_no: str | None = None, use: str | None = None) -> dict:
 	"""What the coverage of a unit of `item_code` bought on `bought_on`, for `use`, will say today:
-	`parts_covered_until`, `labor_covered_until` (ISO dates, or None), `covered` (whether it covers any component today),
-	`line`, the coverage in one sentence, and `view`, what the dialog draws (`coverage.view`). A model that gives no
-	coverage says "not covered"."""
+	`covered` (whether it covers any component today), `line`, the coverage in one sentence, and `view`, what the dialog
+	draws: a row for each component (`coverage.view`). A model that gives no coverage says "not covered"."""
 	frappe.has_permission(SERIAL_NO, "create", throw=True)
 	start = getdate(bought_on)
-	defaults = terms.default_components()
 	ends = rule.ends_of(start, terms.terms_of(item_code, use or None))
 	row = SimpleNamespace(name="", start_date=start, customer=None, components=ends)
-	answer = rule.answer([row], getdate(nowdate()), defaults)
+	answer = rule.answer([row], getdate(nowdate()))
 	return {
-		"parts_covered_until": _iso(answer.parts_covered_until),
-		"labor_covered_until": _iso(answer.labor_covered_until),
 		"covered": answer.any_covered,
 		"line": claims.coverage_line(answer),
 		"view": coverage.view(answer),

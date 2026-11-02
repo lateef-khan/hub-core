@@ -7,10 +7,8 @@ from unittest import mock
 import pytest
 
 from hub_erp.service import coverage as module
-from hub_erp.service.types.default_components import DefaultComponents
 
 TODAY = date(2026, 10, 20)
-DEFAULTS = DefaultComponents(parts="Parts", labor="Labor")
 
 
 def coverage_row(
@@ -35,7 +33,7 @@ def coverage_row(
 		source_detail=source_detail,
 		customer=customer,
 		start_date=start,
-		# Its Components rows of the default Parts and Labor (`ends`).
+		# Its Components rows named Parts and Labor (`ends`).
 		parts=parts,
 		labor=labor,
 	)
@@ -50,7 +48,7 @@ def component(parent, name, end=None, lifetime=0):
 
 
 def ends(rows):
-	"""The Components rows of the default Parts and Labor of each coverage row."""
+	"""The Components rows named Parts and Labor of each coverage row."""
 	return [
 		component(row.name, name, end)
 		for row in rows
@@ -98,7 +96,6 @@ def site():
 		mock.patch.object(
 			module, "_maintenance_status", side_effect=lambda warranty, amc: f"status:{warranty}"
 		),
-		mock.patch.object(module.terms, "default_components", return_value=DEFAULTS),
 	):
 		frappe.get_all.side_effect = get_all
 		frappe.db.get_value.side_effect = lambda *_a, **_k: site.serial
@@ -152,7 +149,9 @@ def test_a_unit_in_stock_with_no_coverage_left_has_no_customer(site):
 def test_resolve_counts_only_submitted_coverage(site):
 	site.rows = [coverage_row("WC-1"), coverage_row("WC-2", docstatus=2, parts=date(2030, 1, 1))]
 	answer = module.resolve("SN-1", "2026-06-01")
-	assert answer.parts_covered_until == date(2027, 1, 1)
+	assert [(part.component, part.covered_until) for part in answer.components] == [
+		("Parts", date(2027, 1, 1))
+	]
 	assert answer.coverages == ("WC-1",)
 
 
@@ -279,9 +278,10 @@ def test_resolve_answers_each_component_of_the_coverage(site):
 	site.rows = [coverage_row("WC-1", labor=date(2026, 4, 1))]
 	site.components = [component("WC-1", "Motor", lifetime=1)]
 	answer = module.resolve("SN-1", "2026-06-01")
-	assert (answer.parts_covered, answer.labor_covered) == (True, False)
 	assert [(part.component, part.covered, part.lifetime) for part in answer.components] == [
-		("Motor", True, True)
+		("Parts", True, False),
+		("Labor", False, False),
+		("Motor", True, True),
 	]
 
 
@@ -293,12 +293,15 @@ def test_resolve_many_answers_each_unit_in_two_queries_and_a_unit_with_no_covera
 		rows if doctype == module.WARRANTY_COVERAGE else ends(rows)
 	)
 	answers = module.resolve_many(["SN-1", "SN-2", "SN-3"])
-	assert {sn: answer.parts_covered_until for sn, answer in answers.items()} == {
-		"SN-1": date(2027, 1, 1),
-		"SN-2": date(2027, 6, 1),
-		"SN-3": None,
+	assert {
+		sn: [(part.component, part.covered_until) for part in answer.components]
+		for sn, answer in answers.items()
+	} == {
+		"SN-1": [("Parts", date(2027, 1, 1))],
+		"SN-2": [("Parts", date(2027, 6, 1))],
+		"SN-3": [],
 	}
-	assert answers["SN-3"].parts_covered is False
+	assert answers["SN-3"].any_covered is False
 	assert site.frappe.get_all.call_count == 2
 
 
@@ -404,3 +407,23 @@ def test_a_voided_coverage_shows_as_not_covered(site):
 	)
 	assert module.coverage_view("WC-1") == {"status": "none", "covered": 0, "total": 0, "rows": []}
 	site.frappe.get_doc.return_value.check_permission.assert_called_once_with("read")
+
+
+def test_a_component_with_no_name_is_the_whole_unit_on_a_screen(site):
+	with mock.patch.object(module, "_", side_effect=lambda text: text):
+		assert module.label(None) == "Whole unit"
+		assert module.label("Motor") == "Motor"
+
+
+def test_the_component_rows_of_an_answer_are_the_browsers_rows_in_the_order_given(site):
+	site.rows = [coverage_row("WC-1", parts=None)]
+	site.components = [
+		component("WC-1", None, date(2027, 1, 1)),
+		component("WC-1", "Motor", lifetime=1),
+	]
+	with mock.patch.object(module, "_", side_effect=lambda text: text):
+		rows = module.component_rows(module.resolve("SN-1", "2026-06-01").components)
+	assert rows == [
+		{"component": "Whole unit", "covered_until": "2027-01-01", "covered": 1, "lifetime": 0},
+		{"component": "Motor", "covered_until": None, "covered": 1, "lifetime": 1},
+	]

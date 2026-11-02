@@ -12,7 +12,6 @@ Desk (Chatwoot) stays where the conversation is.
 | Issue, after `issue_type` | `serial_no` (Link Serial No), `item_code` (Link Item, read-only: the unit's product), `conversation_url` (Data, URL) | The unit the customer reports on, and the link to the chat or call the case came from (see [Service: the case screen](case-screen.md#service-the-case-screen)) |
 | Issue, after `resolution_details` | `resolution_type` (Link Resolution Type) | How a case solved with "Solved remotely" was solved (see [Service: the case path](case-path.md#service-the-case-path)) |
 | Warranty Claim, after `customer` | `issue` (Link Issue), `sales_order` (Link Sales Order) | The report this claim serves, and the order that bills it (a saved Sales Order made from the claim fills it; see [Service: parts and billing](parts-and-billing.md#service-parts-and-billing)). Neither is needed: a claim can start without an Issue |
-| Warranty Claim, after `amc_expiry_date` | `parts_covered`, `labor_covered` (Check) | What the unit's coverage says. A person may untick them; ticking one the coverage does not cover needs the override (see [Service: the warranty gate](warranty-gate.md#service-the-warranty-gate)) |
 | Warranty Claim, after those, section "Coverage Override" (permlevel 1) | `coverage_override` (Check), `override_reason` (Small Text, needed when ticked), `override_by` (Link User, read-only), `override_on` (Datetime, read-only) | The approver's override of the coverage (see [Service: the warranty gate](warranty-gate.md#service-the-warranty-gate)) |
 | Warranty Claim, after those | `parts` (Table of **Warranty Claim Part**, labelled "Items") | The items to add to the unit or take out of it. A company that calls them "parts" changes the label with a Translation (Customize Form, Change Label) |
 
@@ -37,12 +36,10 @@ Desk (Chatwoot) stays where the conversation is.
   the Issue, for today. It is a whitelisted call, `hub_erp.service.claims.coverage_of(serial_no, on_date)` (`view`, and the sentence
   as `line`), open to a user who may read Issues or Warranty Claims (Support Team and Maintenance User have no right on Serial No in
   ERPNext).
-- **Parts Covered and Labor Covered.** A claim that is **new**, or whose `serial_no` **changes**, takes the answer of the
-  coverage on its Issue Date (`claims.fill_coverage`, a `before_validate` hook of Warranty Claim). The form shows the same answer as
-  soon as the unit is typed, and keeps the two checks read-only until the claim is first saved and while its `serial_no` has an
-  unsaved change. After that a person can untick them, and every later save keeps what the person set. To mark a covered unit as
-  not covered, save the claim and then untick the check. Ticking a check the coverage does not cover needs the override (see
-  [The warranty gate](warranty-gate.md)).
+- **Covered lines.** A claim keeps no check for parts or labor: each part line starts Covered as the unit's coverage on the
+  Issue Date covers its Item (`warranty_gate.covered_items`: the component that lists the Item, else Support Settings'
+  **Component for Unlisted Parts**), and a person may untick it. Ticking a line the coverage does not cover needs the override
+  (see [The warranty gate](warranty-gate.md)).
 - **Warranty Claim button.** Create > **Warranty Claim** on a saved Issue that is not Closed (`claims.make_warranty_claim`, like
   ERPNext's "Task" button). It opens a claim with the Issue's customer, unit, company, text (`description`, else `subject`) and sender,
   and keeps the `issue` link. The claim is not saved until the person

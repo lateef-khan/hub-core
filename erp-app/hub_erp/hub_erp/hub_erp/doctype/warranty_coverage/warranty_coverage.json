@@ -135,7 +135,7 @@
    "label": "Components"
   },
   {
-   "description": "Until when each component of the unit is covered, the default Parts and Labor among them. Filled from the Item's terms for the Use when empty.",
+   "description": "Until when each component of the unit is covered; a row with no component covers the whole unit. Filled from the Item's terms for the Use when empty.",
    "fieldname": "components",
    "fieldtype": "Table",
    "label": "Components",

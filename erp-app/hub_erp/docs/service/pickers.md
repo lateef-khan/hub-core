@@ -26,8 +26,7 @@ no value for any other field.
 
 - The Item list is `registration.registrable_items`, and a new serial's Item is checked again on the server with the same rule
   (`rule.is_registrable`). An Item is registrable when it is enabled, is not a template (`has_variants`) and is not a warranty plan,
-  and it either gives a warranty (a Warranty Terms row gives days or lifetime, or the Item's `warranty_period` or
-  `warranty_labor_period` gives days) or has Has Serial No on. A
+  and it either gives a warranty (a Warranty Terms row gives days or lifetime, or the Item's `warranty_period` gives days) or has Has Serial No on. A
   serial that exists keeps its own Item, whatever that Item is. There is no shop filter, flag or setting in the rule.
 - Bought on cannot be a day to come; the server refuses it. A Bought on before the day the unit shipped (`Serial No.shipped_on`) only
   warns: the unit area says so, and the registration goes through, since a caller's dates are rough.
@@ -61,7 +60,7 @@ More than one drawing adds a **Drawing** box. The dialog opens on the default BO
 - Under each picked item the tray says **covered · $0.00** or **charged · $12.00**, and under the grid the dialog says "Warranty cost
   ... · Customer pays ...". The server prices the lines as the Sales Order will (`send_items.quote`: ERPNext prices the lines, a covered line
   is free, the warranty's cost is the stock cost). An item is covered when the unit's coverage covers it, by the item's own Warranty
-  Component, else the default Parts (`warranty_gate.covered_items`), on the Issue Date of the Issue's open claim, or today when it has none.
+  Component, else Support Settings' Component for Unlisted Parts (`warranty_gate.covered_items`), on the Issue Date of the Issue's open claim, or today when it has none.
   A quote needs the right to read a Warranty Claim.
 - **Create claim and order** (`send_items.send(issue, items)`) makes the Issue's Warranty Claim with the picked items (the Issue's open
   claim takes them when there is one) and a draft Sales Order for the claim's items that no live order holds

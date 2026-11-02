@@ -10,7 +10,7 @@ tells the truth. No ERPNext field is hidden or changed.
   | Key | Is |
   | --- | --- |
   | `customer` | `name`, `customer_name`, `phone`, `email`, `address`, `territory`. From the Customer's own copies, else its primary Contact and Address |
-  | `units` | Each Serial No of the customer: `serial_no`, `item_code`, `item_name`, `installed_at`, `installation_date`, `parts_covered`, `labor_covered` (0 or 1), `parts_covered_until`, `labor_covered_until` (ISO date or none). The coverage is `coverage.resolve_many`, the rule every screen asks, for all units at once |
+  | `units` | Each Serial No of the customer: `serial_no`, `item_code`, `item_name`, `installed_at`, `installation_date`, `components` (a row for each component the unit's coverage names: `component`, `covered` 0 or 1, `covered_until` ISO date or none, `lifetime` 0 or 1; "Whole unit" for a coverage with no component). The coverage is `coverage.resolve_many`, the rule every screen asks, for all units at once |
   | `issues` | The open Issues (up to 20), then the latest 5 finished ones. `open` says which. `name`, `subject`, `status`, `serial_no`, `opening_date`, `modified` |
   | `claims`, `rmas`, `visits` | The customer's open Warranty Claims, RMAs and visit Tasks (up to 20 each; a visit is a Task that serves a claim) |
   | `hidden` | The DocTypes the caller may not read. Each is read with the caller's own rights (`frappe.get_list`, `has_permission`), so a part they may not read is empty and named here, and a screen can say so rather than show a false zero. Support Team alone cannot read Customer in ERPNext (this app gives it Serial No, see [What Support Team lacks in ERPNext](front-door.md)), so it sees less; give the people at the case screen Stock User too |

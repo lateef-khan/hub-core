@@ -3,32 +3,35 @@
 says so with a reason.
 
 - **The claim** (`check_claim`, a `validate` hook of Warranty Claim). An Add line ticked Covered must be covered by the
-  coverage on the claim's Issue Date: by its Item's own Warranty Component (`components.component_of`) when the coverage
-  names that component, else by the default Parts component. Parts Covered must be covered by the default Parts component, and Labor Covered by the default
-  Labor component. Else the save is refused with the reason in words. A line is checked when it is new or its Item,
-  Action or Covered changes, and every line when the claim's unit, Issue Date or override changes; so a save that changes none of
-  them (a delivery that closes the claim) is not stopped by coverage that ended later.
+  coverage on the claim's Issue Date: by its Item's Warranty Component (`components.component_for`: the component that
+  lists the Item, else Support Settings' Component for unlisted parts), or by a whole-unit coverage. With no such
+  component the line is not covered. Else the save is refused with the reason in words. A line is checked when it is new
+  or its Item, Action or Covered changes, and every line when the claim's unit, Issue Date or override changes; so a save
+  that changes none of them (a delivery that closes the claim) is not stopped by coverage that ended later.
 - **The override.** The role in Support Settings' Warranty Approver Role (default Maintenance Manager) ticks Coverage
   Override and gives the reason. It covers the lines that are Covered when the approver saves the claim (each gets
-  Override Covered, which only the server sets), and Parts Covered and Labor Covered when ticked then. A line or check
+  Override Covered, which only the server sets). It does not make the visit time free (`labor_covered`). A line
   that another person ticks or adds later, or whose Qty another person raises, is checked as above, and so is every one
   when another person changes the claim's unit or Issue Date; the approver covers them by saving again. The fields are at
   permlevel 1 (`override_rights.py`), and the gate asks for the role too. The server writes who and when, and a Comment on the claim and on its Issue
   (`comment_override`, its `on_update` hook): "Covered by override: <reason> - <user>".
 - **The order** (`check_order`, a `validate` hook of Sales Order). A line Given Under Warranty must come from a claim
   line that is Covered and allowed (by the coverage, or Override Covered on a claim with the override), or be an RMA
-  replacement whose old unit's parts are covered on the order's date (`replacement_covered`, which the RMA's button uses
-  too). The RMA line is the order line's `rma_item`, else the RMA Item whose `sales_order_item` is the order line (an
+  replacement whose old unit is covered on the order's date (`replacement_covered`: Support Settings' Component for free
+  replacement covers it, or with that blank any component does; the RMA's button uses it too). The RMA line is the order line's `rma_item`, else the RMA Item whose `sales_order_item` is the order line (an
   order made before `rma_item` was).
 - `line_covered` is what the claim form asks when a line's Item is set, and `covered_items` what Send items asks: whether
   the coverage covers the Item. A new line starts Covered as they say.
+- `labor_covered(claim)` says whether the visit time of a claim is free: the Labor Item of Support Settings is covered by
+  its component on the claim's Issue Date (the same rule as for a line). The override does not change it; a person
+  unticks Billable on the Timesheet's time rows to give more time free.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import formatdate, getdate, now_datetime, nowdate
 
-from hub_erp.service import components, coverage, settings, terms
+from hub_erp.service import components, coverage, rule, settings
 from hub_erp.service.billing_rule import ADD
 from hub_erp.service.types.coverage_answer import CoverageAnswer
 
@@ -52,17 +55,20 @@ def covered_items(serial_no: str | None, item_codes: list[str], on_date=None) ->
 	"""Each Item, 1 when the unit's coverage on `on_date` covers it and 0 when not, as a new Covered line starts."""
 	answer = coverage.resolve(serial_no, on_date) if serial_no else None
 	return {
-		code: int(_covers(answer, part_component(code, answer))) for code in dict.fromkeys(item_codes) if code
+		code: int(_covers(answer, components.component_for(code)))
+		for code in dict.fromkeys(item_codes)
+		if code
 	}
 
 
-def part_component(item_code: str, answer: CoverageAnswer | None) -> str | None:
-	"""The component that decides a part line: its Item's own when the coverage names it, else the default Parts
-	component, so a component the unit's terms do not name takes no free part away."""
-	own = components.component_of(item_code)
-	if own and _part(answer, own):
-		return own
-	return terms.default_components().parts
+def labor_covered(claim: str) -> bool:
+	"""Whether the visit time of a Warranty Claim is free: its Labor Item is covered on the claim's Issue Date, by the
+	same rule as a part line. The approver's override does not change it. No Labor Item in Support Settings: not free."""
+	serial_no, day = frappe.db.get_value(WARRANTY_CLAIM, claim, ["serial_no", "complaint_date"])
+	labor_item = frappe.db.get_single_value(settings.SUPPORT_SETTINGS, "labor_item")
+	if not (serial_no and labor_item):
+		return False
+	return _covers(coverage.resolve(serial_no, day), components.component_for(labor_item))
 
 
 def check_claim(doc, method=None) -> None:
@@ -94,22 +100,6 @@ def check_claim(doc, method=None) -> None:
 			)
 		)
 	answer = coverage.resolve(doc.serial_no, doc.complaint_date) if doc.serial_no else None
-	defaults = terms.default_components()
-	checks = [
-		(field, label, component)
-		for field, label, component in (
-			("parts_covered", _("Parts Covered"), defaults.parts),
-			("labor_covered", _("Labor Covered"), defaults.labor),
-		)
-		if doc.get(field)
-		and not (held and before.get(field))
-		and (everything or _changed(doc, before, field))
-	]
-	for field, label, component in checks:
-		if not _covers(answer, component):
-			frappe.throw(
-				_("{0} is ticked. {1}").format(label, refusal(doc.serial_no, component, answer, approver))
-			)
 	for row in rows:
 		if row.action != ADD or not row.covered or row.override_covered:
 			continue
@@ -123,7 +113,7 @@ def check_claim(doc, method=None) -> None:
 			or old.get("override_covered")
 		):
 			continue
-		component = part_component(row.item_code, answer)
+		component = components.component_for(row.item_code)
 		if not _covers(answer, component):
 			frappe.throw(
 				_("Row {0}: {1} is Covered. {2}").format(
@@ -138,12 +128,16 @@ def refusal(
 	"""Why a component is not covered, in words, and who can override it (no one, with no `approver`)."""
 	if not serial_no:
 		why = _("The claim names no Serial No, so no coverage covers it.")
+	elif component is None:
+		why = _(
+			"No Warranty Component covers this Item. Set the Component for Unlisted Parts in Support Settings."
+		)
 	elif (part := _part(answer, component)) and part.covered_until:
 		why = _("{0} coverage of {1} ended on {2}.").format(
 			component, serial_no, formatdate(part.covered_until)
 		)
 	else:
-		why = _("{0} has no {1} coverage.").format(serial_no, component or _("Parts"))
+		why = _("{0} has no {1} coverage.").format(serial_no, component)
 	if not approver:
 		return why
 	return _("{0} Ask a {1} to override.").format(why, _(approver))
@@ -180,8 +174,13 @@ def check_order(doc, method=None) -> None:
 
 
 def replacement_covered(serial_no: str | None, on_date=None) -> bool:
-	"""Whether an RMA replacement of `serial_no` is free: the old unit's parts are covered on `on_date`."""
-	return bool(serial_no and coverage.resolve(serial_no, on_date).parts_covered)
+	"""Whether an RMA replacement of `serial_no` is free on `on_date`: Support Settings' Component for free replacement
+	covers the old unit, or, with that blank, any component does."""
+	if not serial_no:
+		return False
+	answer = coverage.resolve(serial_no, on_date)
+	component = settings.free_replacement_component()
+	return _covers(answer, component) if component else answer.any_covered
 
 
 def _check_override(doc, approver: str) -> None:
@@ -224,7 +223,7 @@ def _claim_line_refusal(row, approver: str) -> str | None:
 	if claim.coverage_override and part.override_covered:
 		return None
 	answer = coverage.resolve(claim.serial_no, claim.complaint_date) if claim.serial_no else None
-	component = part_component(row.item_code, answer)
+	component = components.component_for(row.item_code)
 	if _covers(answer, component):
 		return None
 	return refusal(claim.serial_no, component, answer, approver)
@@ -242,21 +241,22 @@ def _replacement_refusal(rma_item: str, on_date) -> str | None:
 	serial_no = frappe.db.get_value(RMA_ITEM, rma_item, "serial_no")
 	if not serial_no:
 		return _("its RMA line names no Serial No.")
-	answer = coverage.resolve(serial_no, on_date)
-	if answer.parts_covered:
+	if replacement_covered(serial_no, on_date):
 		return None
-	return refusal(serial_no, terms.default_components().parts, answer, None)
+	component = settings.free_replacement_component()
+	if component is None:
+		return _("{0} has no coverage.").format(serial_no)
+	return refusal(serial_no, component, coverage.resolve(serial_no, on_date), None)
 
 
 def _part(answer: CoverageAnswer | None, component: str | None):
 	if answer is None:
 		return None
-	return next((part for part in answer.named if part.component == component), None)
+	return next((part for part in answer.components if part.component == component), None)
 
 
 def _covers(answer: CoverageAnswer | None, component: str | None) -> bool:
-	part = _part(answer, component)
-	return bool(part and part.covered)
+	return bool(answer and rule.covers(answer, component))
 
 
 def _changed(doc, before, field: str) -> bool:

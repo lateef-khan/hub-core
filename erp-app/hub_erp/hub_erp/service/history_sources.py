@@ -5,8 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, strip_html
 
-from hub_erp.service.coverage import with_components
-from hub_erp.service.terms import default_components
+from hub_erp.service.coverage import label, with_components
 from hub_erp.service.types.history_event import HistoryEvent
 
 SERIAL_NO = "Serial No"
@@ -62,8 +61,8 @@ def installation(serial_no: str) -> list[HistoryEvent]:
 
 
 def coverage(serial_no: str) -> list[HistoryEvent]:
-	"""Each submitted or voided Warranty Coverage of the unit, from its start date: until when it covers parts, labor
-	and each other component it names, or for life."""
+	"""Each submitted or voided Warranty Coverage of the unit, from its start date: until when it covers each component
+	it names, or for life."""
 	if not frappe.has_permission("Warranty Coverage", "read"):
 		return []
 	rows = frappe.get_list(
@@ -72,7 +71,6 @@ def coverage(serial_no: str) -> list[HistoryEvent]:
 		fields=["name", "coverage_item", "start_date", "status"],
 		order_by="start_date asc, creation asc",
 	)
-	defaults = default_components()
 	return [
 		HistoryEvent(
 			when=row.start_date,
@@ -80,28 +78,14 @@ def coverage(serial_no: str) -> list[HistoryEvent]:
 			doctype="Warranty Coverage",
 			name=row.name,
 			status=row.status,
-			detail=_coverage_detail(row, defaults),
+			detail=_coverage_detail(row),
 		)
 		for row in with_components(rows)
 	]
 
 
-def _coverage_detail(row, defaults) -> str:
-	by_name = {part.component: part for part in row.components}
-
-	def default(label: str, name: str | None) -> str:
-		part = by_name.get(name)
-		return _period(label, part.end_date if part else None, bool(part and part.lifetime))
-
-	periods = [
-		default(_("parts"), defaults.parts),
-		default(_("labor"), defaults.labor),
-		*(
-			_period(part.component, part.end_date, part.lifetime)
-			for part in row.components
-			if part.component not in (defaults.parts, defaults.labor)
-		),
-	]
+def _coverage_detail(row) -> str:
+	periods = [_period(label(part.component), part.end_date, part.lifetime) for part in row.components]
 	return "{}: {}".format(row.coverage_item, ", ".join(periods))
 
 

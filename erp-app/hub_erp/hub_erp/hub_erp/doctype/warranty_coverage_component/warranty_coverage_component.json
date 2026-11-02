@@ -17,7 +17,7 @@
    "in_list_view": 1,
    "label": "Component",
    "options": "Warranty Component",
-   "reqd": 1
+   "description": "Blank: the whole unit, as an Item with no Warranty Terms gives it."
   },
   {
    "depends_on": "eval:!doc.lifetime",
