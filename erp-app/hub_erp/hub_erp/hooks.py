@@ -395,7 +395,7 @@ hub_erp_service_history = [
 	"hub_erp.service.history_sources.maintenance_visits",
 ]
 
-# Field Service (service/field_service.py, www/field-service.py): the website page of the technician's jobs. Its tile is in the app drawer for
+# Field Service (service/field_service.py, www/field_service.py): the website page of the technician's jobs. Its tile is in the app drawer for
 # anyone who may read a Task. The desk's own app list reads only an app's first entry here, so this stays the only one.
 add_to_apps_screen = [
 	{
@@ -443,7 +443,7 @@ web_include_js = [
 ]
 website_route_rules = [
 	{"from_route": "/parts-diagram/<path:finished_good>", "to_route": "parts_diagram"},
-	# Field Service (www/field-service.py): `/field-service` is the job list, `/field-service/<job>` one job.
+	# Field Service (www/field_service.py): `/field-service` is the job list, `/field-service/<job>` one job.
 	{"from_route": "/field-service/<path:job>", "to_route": "field-service"},
 ]
 web_include_css = ["/assets/hub_erp/css/shop_finished_good_filter.css"]
