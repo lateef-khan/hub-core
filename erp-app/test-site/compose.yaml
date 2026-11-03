@@ -23,10 +23,13 @@ x-after-configurator: &after-configurator
   restart: "no"
 
 services:
-  # Writes the database and redis addresses and the app list into the sites volume, then exits.
+  # Writes the database and redis addresses and the app list into the sites volume, then exits. It also
+  # points Frappe's PDF maker (chromium_path) at the image's Chromium, as the ops kit's configurator does.
   configurator:
     <<: *frappe
     entrypoint: ["bash", "-c"]
+    environment:
+      HUB_CHROMIUM_PATH: /usr/bin/chromium-headless-shell
     command:
       - >
         ls -1 apps > sites/apps.txt;
@@ -36,6 +39,8 @@ services:
         bench set-config -g redis_queue redis://redis-queue:6379;
         bench set-config -g redis_socketio redis://redis-queue:6379;
         bench set-config -gp socketio_port 9000;
+        if [ -x "$$HUB_CHROMIUM_PATH" ] && [ -z "$$(jq -r '.chromium_path // empty' sites/common_site_config.json)" ]; then
+        bench set-config -g chromium_path "$$HUB_CHROMIUM_PATH"; fi;
     depends_on:
       db:
         condition: service_healthy

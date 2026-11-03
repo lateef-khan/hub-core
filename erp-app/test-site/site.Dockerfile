@@ -18,6 +18,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 USER frappe
 
+# Frappe makes Chrome PDFs with the image's Chromium, which the configurator in compose.yaml sets as chromium_path, as the
+# company image does. Stop the build if it cannot start. Here and not in starter.Dockerfile, for the same reason as tesseract.
+RUN chromium-headless-shell --version
+
 # The company image's frontend start (test-site.sh copies the ops kit's nginx folder into the build folder): the
 # security headers, and the realtime Host and Origin that agree, so a comment shows live on a test site too.
 COPY nginx/security_headers.conf /templates/nginx/

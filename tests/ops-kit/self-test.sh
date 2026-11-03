@@ -261,6 +261,47 @@ printf '\n_image:\n    {{prod}} config --format json | jq -r %s\n' \
     "'[.services.configurator.image, .services.backend.image, .services.scheduler.image, .services.backend.pull_policy] | join(\" \")'" >> erpnext/justfile
 [ "$(just erpnext _image)" = "ghcr.io/acme/acme-erpnext:local ghcr.io/acme/acme-erpnext:local ghcr.io/acme/acme-erpnext:local never" ] \
     || fail "the ERPNext image: $(just erpnext _image)"
+# The configurator points Frappe's PDF maker at the image's Chromium (chromium_path in
+# sites/common_site_config.json) when the program is there and the key is empty, and leaves a value the
+# company set. Frappe 16 reads the key as `frappe.get_common_site_config().get("chromium_path")`
+# (frappe/utils/print_utils.py). The command runs here with a fake bench that records its arguments.
+printf '\n_configurator:\n    {{prod}} config --format json | jq -r %s\n' \
+    "'.services.configurator | [.environment.HUB_CHROMIUM_PATH, (.command | join(\" \"))] | join(\"|\")'" >> erpnext/justfile
+configurator_line="$(just erpnext _configurator)"
+[ "${configurator_line%%|*}" = "/usr/bin/chromium-headless-shell" ] \
+    || fail "the configurator's Chromium path: ${configurator_line%%|*}"
+# compose config prints $ as $$ so that compose does not read it; the container's shell sees one $.
+configurator_command="${configurator_line#*|}"
+configurator_command="${configurator_command//\$\$/\$}"
+fake_bin="$work/configurator-bin"
+mkdir -p "$fake_bin"
+# shellcheck disable=SC2016 # the fake bench's $* and $FAKE_BENCH_LOG expand when it runs, not here
+printf '#!/usr/bin/env bash\necho "$*" >> "$FAKE_BENCH_LOG"\n' > "$fake_bin/bench"
+chmod +x "$fake_bin/bench"
+# Prints what the configurator told bench about chromium_path. $1 is "yes" when the image has the
+# Chromium program, $2 is the common_site_config.json it starts with.
+run_configurator() {
+    local dir chromium
+    dir="$(mktemp -d)"
+    mkdir "$dir/apps" "$dir/sites"
+    printf '%s' "$2" > "$dir/sites/common_site_config.json"
+    chromium="$dir/no-such-program"
+    if [ "$1" = yes ]; then
+        chromium="$dir/chromium-headless-shell"
+        printf '#!/bin/sh\n' > "$chromium"
+        chmod +x "$chromium"
+    fi
+    (cd "$dir" && PATH="$fake_bin:$PATH" FAKE_BENCH_LOG="$dir/bench.log" HUB_CHROMIUM_PATH="$chromium" \
+        bash -c "$configurator_command") || fail "the configurator command failed"
+    grep -h 'chromium_path' "$dir/bench.log" | sed "s|$dir|<dir>|" || true
+    rm -rf "$dir"
+}
+[ "$(run_configurator yes '{"db_host":"db"}')" = "set-config -g chromium_path <dir>/chromium-headless-shell" ] \
+    || fail "the configurator should set chromium_path when the program is there and the key is empty"
+[ -z "$(run_configurator yes '{"chromium_path":"/opt/company/chrome"}')" ] \
+    || fail "the configurator changed a chromium_path the company set"
+[ -z "$(run_configurator no '{"db_host":"db"}')" ] \
+    || fail "the configurator set chromium_path with no Chromium in the image"
 printf '\n_names:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
     "'[.name, .services.\"open-webui\".environment.STORAGE_PROVIDER, .services.\"open-webui\".image, .services.\"hub-agents\".image] | join(\" \")'" >> open-webui/justfile
 # Open WebUI v0.12.3 stores uploads in S3 in prod; the programs are one image at the Hub Core release.
