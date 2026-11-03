@@ -11,7 +11,8 @@ time: the text, the channel, who gets them, on or off. Both go to the offer's `c
   to Field Service, where the offer is also listed. It is sent for every new offer, a rule's or a person's (Book visit).
 - **Contractor job accepted**, turned on. It sends the contractor the job when the contractor accepts (`offers.answer` saves
   the offer, which a Value Change Notification sees). Its text is the Email Template of Support Settings (Contractor Job Email
-  Template), made with the job's fields; with no template it sends nothing. A company turns it off, or writes its own text in it.
+  Template), made with the job's fields; with no template it goes to no one, so it sends nothing. A company turns it off,
+  or writes its own text in it.
 
 Each is made on the first run only, and only when a Notification of that name is not there. A site default then records
 it, so a Notification the company edited, renamed or deleted is never made or changed again. A site that made "New
@@ -45,14 +46,20 @@ OFFER_MESSAGE = (
 
 ACCEPTED_NAME = "Contractor job accepted"
 ACCEPTED_MADE = "hub_erp_contractor_job_notification_made"
-# The Email Template of Support Settings: with none, there is no job email.
+ACCEPTED_CONDITION = f'doc.status == "{offer_flow.ACCEPTED}"'
+# The Email Template of Support Settings. Frappe evaluates the condition with only `frappe.utils`, so the check for a
+# template is on the recipient, whose condition gets the whole safe `frappe`: with no template, no one gets the email.
 TEMPLATE = f'frappe.db.get_single_value("Support Settings", "{settings.JOB_EMAIL_TEMPLATE}")'
-ACCEPTED_CONDITION = f'doc.status == "{offer_flow.ACCEPTED}" and {TEMPLATE}'
-# The job's fields are the Task's, as the template reads them.
+ACCEPTED_RECIPIENTS = [{"receiver_by_document_field": "contractor_email", "condition": TEMPLATE}]
+# The job's fields are the Task's, as the template reads them. Frappe renders the subject before it finds the recipients,
+# so the text is empty with no template.
 RENDERED = (
+	"{{% set template_name = {template} %}}"
+	"{{% if template_name %}}"
 	'{{% set task = frappe.get_doc("Task", doc.reference_name) %}}'
-	'{{% set template = frappe.get_doc("Email Template", {template}) %}}'
+	'{{% set template = frappe.get_doc("Email Template", template_name) %}}'
 	'{{{{ template.get_formatted_email(task.as_dict())["{part}"] }}}}'
+	"{{% endif %}}"
 )
 ACCEPTED_SUBJECT = RENDERED.format(template=TEMPLATE, part="subject")
 ACCEPTED_MESSAGE = RENDERED.format(template=TEMPLATE, part="message")
@@ -78,6 +85,7 @@ def apply_offer_notifications() -> list[str]:
 			"event": "Value Change",
 			"value_changed": "status",
 			"condition": ACCEPTED_CONDITION,
+			"recipients": ACCEPTED_RECIPIENTS,
 			"subject": ACCEPTED_SUBJECT,
 			"message": ACCEPTED_MESSAGE,
 		},

@@ -44,7 +44,10 @@ def test_both_notifications_are_made_the_first_time_and_the_job_email_is_on_and_
 	)
 	for values in site.notifications:
 		assert values["document_type"] == "Contractor Offer"
-		assert values["recipients"] == [{"receiver_by_document_field": "contractor_email"}]
+	assert offer["recipients"] == [{"receiver_by_document_field": "contractor_email"}]
+	assert [recipient["receiver_by_document_field"] for recipient in job["recipients"]] == [
+		"contractor_email"
+	]
 
 
 def test_a_second_run_makes_nothing_and_a_notification_a_company_deleted_is_not_made_again(site):
@@ -108,18 +111,30 @@ def test_the_job_email_is_the_email_template_of_support_settings_made_with_the_v
 	assert message == "Please take visit TASK-1."
 
 
-@pytest.mark.parametrize(
-	("status", "template", "sent"),
-	[
-		("Accepted", "CT Contractor Job", True),
-		("Accepted", "", False),
-		("Offered", "CT Contractor Job", False),
-	],
-)
-def test_the_job_email_is_sent_for_an_accept_when_support_settings_names_a_template(status, template, sent):
-	frappe = fake_frappe(template)
+def test_with_no_template_in_support_settings_the_job_email_has_no_text():
+	frappe = fake_frappe("")
+	environment = jinja2.Environment()
+
+	subject = environment.from_string(module.ACCEPTED_SUBJECT).render(frappe=frappe, doc=offer("Accepted"))
+	message = environment.from_string(module.ACCEPTED_MESSAGE).render(frappe=frappe, doc=offer("Accepted"))
+
+	assert (subject, message) == ("", "")
+
+
+@pytest.mark.parametrize(("status", "sent"), [("Accepted", True), ("Offered", False), ("Declined", False)])
+def test_the_job_email_is_sent_for_an_accept_with_the_frappe_a_notification_condition_gets(status, sent):
+	# Frappe evaluates a Notification's condition with a `frappe` that has only `utils`.
+	frappe = SimpleNamespace(utils=fake_frappe().utils)
 
 	assert bool(eval(module.ACCEPTED_CONDITION, {"doc": offer(status), "frappe": frappe})) is sent  # noqa: S307
+
+
+@pytest.mark.parametrize(("template", "sent"), [("CT Contractor Job", True), ("", False)])
+def test_the_job_email_goes_to_the_contractor_only_when_support_settings_names_a_template(template, sent):
+	(recipient,) = module.ACCEPTED_RECIPIENTS
+	context = {"doc": offer("Accepted"), "frappe": fake_frappe(template)}
+
+	assert bool(eval(recipient["condition"], context)) is sent  # noqa: S307
 
 
 def test_the_offer_email_has_the_signed_links_and_a_link_to_the_offers_in_field_service():

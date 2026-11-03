@@ -75,13 +75,13 @@ Skills the ranking reads (`api.picker_filters`). Each row has
 a round button; the pick shows in the Picked tray's sheet with its pricing and estimate. **Book visit** does not book the visit yet: it **offers** it
 to the contractor (`api.book_visit`, `offers.offer_to`). The contractor gets an Offered Contractor Offer, which it accepts or declines in
 [Field Service](field-service.md#a-contractors-field-service), and the visit's Contractor Assignment is Offered. An open offer is Withdrawn first. The offer takes the
-reply time (`reply_days`) of the assignment rule the visit matches (`rules.rule_for`, the rule the automatic offers use), and what follows a Decline or an
-offer that ran out is that rule's: the rule's next contractor, or, when the rule says "A person", the Needs a Person list. With no matching rule the reply
-time is 2 days and the visit then goes to a person. A visit that already has a contractor is refused: clear its Contractor first. The visit's timeline names the
+reply time (`reply_days`) of the assignment rule the visit matches (`rules.rule_for`, the rule the automatic offers use); with no matching rule the reply
+time is 2 days. After a Decline or an offer that ran out: with a rule whose `auto_assign` is off, or with no rule, the visit goes back to a person (the Needs a
+Person list); with a rule whose `auto_assign` is on, the rule's `after_limit` decides (the next contractor, or "A person"). A visit that already has a contractor is refused: clear its Contractor first. The visit's timeline names the
 person who booked it. **No contractor can take it** asks why and writes the reason instead, clearing the contractor, and the visit's Contractor Assignment is Booked by a Person.
 
 **The job email.** Book visit sends no email. The Notification **Contractor job accepted** (document Contractor Offer, event Value Change on `status`, condition
-Accepted and a template named in Support Settings, to `contractor_email`) sends the contractor the job when it accepts. Its text is the Email Template of Support
+Accepted, to `contractor_email` when Support Settings names a template; with none it goes to no one) sends the contractor the job when it accepts. Its text is the Email Template of Support
 Settings, made with the visit's fields. It is made once, turned on (`offer_notification.py`); a company turns it off, or writes its own text in it, in the
 Notification list. A site with no outgoing Email Account still accepts the offer: Frappe logs the email that could not be sent in the Error Log.
 

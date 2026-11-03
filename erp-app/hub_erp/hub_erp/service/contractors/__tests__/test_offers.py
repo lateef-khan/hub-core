@@ -557,11 +557,14 @@ def test_an_office_offer_with_no_rule_that_ended_sends_the_visit_to_a_person(aft
 
 @pytest.mark.parametrize("status", [offer_flow.DECLINED, offer_flow.EXPIRED])
 def test_an_office_offer_whose_rule_does_not_offer_by_itself_sends_the_visit_to_a_person(after, status):
-	after.rules.rule_for.return_value = Rule(name="Austin rule", auto_assign=False)
+	after.rules.rule_for.return_value = Rule(
+		name="Austin rule", auto_assign=False, after_limit="Next contractor"
+	)
 	after.offers_of.return_value = ended(status)
 
 	assert module.advance("TASK-1") == offer_flow.NEEDS_PERSON
 
+	after.needs_person.assert_called_once()
 	after.make_offer.assert_not_called()
 
 

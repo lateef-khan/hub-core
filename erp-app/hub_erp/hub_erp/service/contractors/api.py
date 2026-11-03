@@ -118,8 +118,8 @@ def book_visit(task: str, contractor: str | None = None, no_contractor_reason: s
 
 	With a contractor, the visit is not booked yet: the contractor gets a Contractor Offer, to accept or decline in Field
 	Service (`offers.offer_to`). The offer has the reply time of the assignment rule the visit matches, and, with no rule,
-	2 days; when it is declined or runs out the rule's `after_limit` says what follows, and with no rule a person books
-	again. An open offer is Withdrawn, and the visit's Contractor Assignment is "Offered". A visit that already has a
+	2 days. When it is declined or runs out: with a rule whose `auto_assign` is off, or with no rule, the visit goes back
+	to a person (Needs a Person); with a rule whose `auto_assign` is on, the rule's `after_limit` decides. An open offer is Withdrawn, and the visit's Contractor Assignment is "Offered". A visit that already has a
 	contractor is refused: clear its Contractor first. When the contractor accepts, the Notification "Contractor job
 	accepted" emails the job (`offer_notification.py`); this call sends no email.
 

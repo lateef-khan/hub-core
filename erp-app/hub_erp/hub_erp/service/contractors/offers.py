@@ -14,8 +14,9 @@
   person when the rule says so.
 - After the rule's most offers, or with no contractor left, the visit goes on the Needs a Person list: its Contractor
   Assignment is "Needs a Person", with why in its Assignment Note. A person offers it to a contractor with Book visit
-  (`api.book_visit`, `offer_to`), which withdraws an open offer. The offer has the reply time and the `after_limit` of the
-  rule the visit matches, and with no rule 2 days and then a person. A person may also withdraw an open offer by hand
+  (`api.book_visit`, `offer_to`), which withdraws an open offer. The offer has the reply time of the rule the visit
+  matches, and with no rule 2 days. After it: `auto_assign` off or no rule, back to a person; `auto_assign` on, the
+  rule's `after_limit` decides. A person may also withdraw an open offer by hand
   (`withdraw_by_staff`); the visit then needs a person.
 - A visit saved with a new contractor (its form) records an Accepted offer to it (`record_booking`), so every contractor
   that was given the job has an Accepted offer, however it got the job.
@@ -165,8 +166,9 @@ def make_offer(visit, rule, contractor: str, number: int, booked_by: str | None 
 
 def offer_to(visit, contractor: str):
 	"""Book visit: a person offers the visit to `contractor`. An open offer is withdrawn first. The offer has the reply time
-	of the rule the visit matches, and, with no rule, the default one; what follows a Decline or an expired offer is the
-	rule's too, and with no rule the visit goes to a person (`advance`). Returns the offer."""
+	of the rule the visit matches, and, with no rule, the default one. After a Decline or an expired offer (`advance`): with
+	a rule whose `auto_assign` is off, or with no rule, the visit goes back to a person (Needs a Person); with a rule whose
+	`auto_assign` is on, the rule's `after_limit` decides. Returns the offer."""
 	rule = rules.rule_for(visit) or assignment_rule.Rule(name="")
 	withdraw_open(visit.name, _("{0} booked the visit.").format(frappe.session.user))
 	return make_offer(visit, rule, contractor, len(offers_of(visit.name)) + 1, booked_by=frappe.session.user)
