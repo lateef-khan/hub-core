@@ -80,7 +80,8 @@ frappe.pages["external-app"].on_page_show = function (wrapper) {
 function set_head(page, title, logo) {
 	page.set_title(title);
 
-	// Frappe writes the title as text into .title-text; the button replaces that text.
+	// Frappe v16 draws the title as the last breadcrumb, again on each set_title; the button
+	// replaces that crumb's text.
 	const $home = $("<button class='external-app-home btn btn-link p-0'></button>")
 		.attr("aria-label", title)
 		.on("click", () => frappe.set_route("/desk"));
@@ -95,5 +96,5 @@ function set_head(page, title, logo) {
 		$home.text(title);
 	}
 
-	page.$title_area.find(".title-text").empty().append($home);
+	page.$title_area.find(".es-breadcrumbs__item").last().empty().append($home);
 }
