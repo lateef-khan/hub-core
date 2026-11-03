@@ -10,6 +10,7 @@ from typing import Any
 import frappe
 
 from hub_erp.item_explorer.columns import filterable_fields
+from hub_erp.shop import catalog_filters
 from hub_erp.item_explorer.types.filters import Filters
 
 
@@ -21,7 +22,7 @@ def parse_filters(raw: Any, filterable: list[str] | None = None) -> Filters:
 		bom=_text(values.get("bom")),
 		item_group=_text(values.get("item_group")),
 		warehouse=_text(values.get("warehouse")),
-		show_disabled=bool(int(values.get("show_disabled") or 0)),
+		item_filters=catalog_filters.parse(values.get("item_filters")),
 		compare_with=_text(values.get("compare_with")),
 		columns=_column_texts(values.get("columns"), filterable),
 	)

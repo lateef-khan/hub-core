@@ -268,7 +268,7 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 		drawingHost = $('<div class="item-explorer-drawing" hidden></div>').appendTo(split).get(0);
 		grid = mount(host, {
 			columns,
-			filters: { item_group: "", warehouse: "", bom: found.bom, compare_with: "", show_disabled: 0 },
+			filters: { item_group: "", warehouse: "", bom: found.bom, compare_with: "", item_filters: [["Item", "disabled", "=", 0]] },
 		});
 		stops.push(grid.watch((store) => JSON.stringify([...store.picks.values()].map((one) => [one.item_code, one.qty])), refreshQuote));
 		dialog.set_value("bom", found.bom).then(() => syncViews(found.bom));

@@ -31,9 +31,8 @@ def test_alternatives_of_each_part_are_listed_once_and_sorted():
 			{"item_code": "BOLT", "alternative": "BOLT-SS"},
 			{"item_code": "BOLT-SS", "alternative": "BOLT"},
 		]
-		found = module.read_alternatives(["BOLT", "BOLT-SS"], show_disabled=False)
+		found = module.read_alternatives(["BOLT", "BOLT-SS"])
 	assert found == {"BOLT": ["BOLT-SS", "BOLT-ZN"], "BOLT-SS": ["BOLT"]}
-	assert frappe.db.sql.call_args.args[1]["show_disabled"] == 0
 
 
 def attached(**values):
@@ -126,12 +125,22 @@ def test_a_page_of_items_is_read_with_the_users_permissions_sorted_and_cut():
 			{**dict.fromkeys(module.ITEM_FIELDS), "name": "BOLT", "item_name": "Bolt M8"}
 		]
 		found = module.list_items(
-			frozenset({"B", "A"}), {"item_name": "bolt"}, False, "item_name", True, 40, 20
+			frozenset({"B", "A"}),
+			{"item_name": "bolt"},
+			[["Item", "disabled", "=", 0]],
+			"item_name",
+			True,
+			40,
+			20,
 		)
 	assert [part.name for part in found] == ["BOLT"]
 	assert frappe.get_list.call_args.args == (module.ITEM,)
 	assert frappe.get_list.call_args.kwargs == {
-		"filters": {"disabled": 0, "item_group": ["in", ["A", "B"]], "item_name": ["like", "%bolt%"]},
+		"filters": [
+			["Item", "item_group", "in", ["A", "B"]],
+			["Item", "item_name", "like", "%bolt%"],
+			["Item", "disabled", "=", 0],
+		],
 		"fields": module.ITEM_FIELDS,
 		"order_by": "`tabItem`.`item_name` desc, `tabItem`.`name` desc",
 		"offset": 40,
@@ -142,17 +151,49 @@ def test_a_page_of_items_is_read_with_the_users_permissions_sorted_and_cut():
 def test_the_text_under_item_filters_the_code_and_the_text_under_item_name_filters_the_name():
 	with mock.patch.object(module, "frappe") as frappe:
 		frappe.get_list.return_value = []
-		module.list_items(None, {"item_code": "BO", "item_name": "hex"}, True, "item_code", False, 0, 20)
+		module.list_items(None, {"item_code": "BO", "item_name": "hex"}, [], "item_code", False, 0, 20)
 	kwargs = frappe.get_list.call_args.kwargs
-	assert kwargs["filters"] == {"name": ["like", "%BO%"], "item_name": ["like", "%hex%"]}
+	assert kwargs["filters"] == [["Item", "name", "like", "%BO%"], ["Item", "item_name", "like", "%hex%"]]
 	assert kwargs["order_by"] == "`tabItem`.`name` asc"
 
 
-def test_every_item_is_listed_when_no_group_and_no_text_are_given_and_disabled_ones_when_asked():
+def test_every_item_is_listed_when_no_group_no_text_and_no_item_filter_are_given():
 	with mock.patch.object(module, "frappe") as frappe:
 		frappe.get_list.return_value = []
-		module.list_items(None, {}, True, "item_code", False, 0, 20)
-	assert frappe.get_list.call_args.kwargs["filters"] == {}
+		module.list_items(None, {}, [], "item_code", False, 0, 20)
+	assert frappe.get_list.call_args.kwargs["filters"] == []
+
+
+def test_a_filter_on_a_table_of_item_lists_each_item_it_matches_once():
+	in_table = [["Item Barcode", "barcode", "like", "%12%"]]
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module.catalog_filters, "matching_items", return_value={"B", "A"}) as matching,
+	):
+		frappe.get_list.return_value = []
+		module.list_items(None, {}, [["Item", "brand", "=", "X"], *in_table], "item_code", False, 0, 20)
+	matching.assert_called_once_with(in_table)
+	assert frappe.get_list.call_args.kwargs["filters"] == [
+		["Item", "brand", "=", "X"],
+		["Item", "name", "in", ["A", "B"]],
+	]
+
+
+def test_the_items_that_pass_the_item_filters_are_the_ones_the_database_returns():
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.get_all.return_value = ["B"]
+		found = module.read_matching(["A", "B"], [["Item", "disabled", "=", 0]])
+	assert found == {"B"}
+	assert frappe.get_all.call_args.kwargs["filters"] == [
+		["Item", "disabled", "=", 0],
+		["Item", "name", "in", ["A", "B"]],
+	]
+
+
+def test_every_item_passes_when_there_is_no_item_filter():
+	with mock.patch.object(module, "frappe") as frappe:
+		assert module.read_matching(["A", "B"], []) == {"A", "B"}
+	frappe.get_all.assert_not_called()
 
 
 @pytest.mark.parametrize("column", ["item_code", "item_name", "item_group", "brand", "stock_uom"])
@@ -163,7 +204,7 @@ def test_every_sort_column_is_a_field_of_the_item(column):
 def test_the_total_counts_the_items_the_user_may_read_with_the_same_filters_as_the_page():
 	with mock.patch.object(module, "frappe") as frappe:
 		frappe.get_list.return_value = [{"total": 12345}]
-		assert module.count_items(None, {"item_name": "bolt"}, False) == 12345
+		assert module.count_items(None, {"item_name": "bolt"}, [["Item", "disabled", "=", 0]]) == 12345
 	kwargs = frappe.get_list.call_args.kwargs
-	assert kwargs["filters"] == {"disabled": 0, "item_name": ["like", "%bolt%"]}
+	assert kwargs["filters"] == [["Item", "item_name", "like", "%bolt%"], ["Item", "disabled", "=", 0]]
 	assert kwargs["order_by"] is None

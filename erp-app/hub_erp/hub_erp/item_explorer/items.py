@@ -9,6 +9,7 @@ import os
 import frappe
 
 from hub_erp.item_explorer.types.item_info import ItemInfo
+from hub_erp.shop import catalog_filters
 
 ITEM = "Item"
 ITEM_FIELDS = [
@@ -43,14 +44,11 @@ PICTURE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", 
 ALTERNATIVES_QUERY = """
 SELECT pair.item_code AS item_code, pair.alternative_item_code AS alternative
 FROM `tabItem Alternative` pair
-INNER JOIN `tabItem` alternative_item ON alternative_item.name = pair.alternative_item_code
-WHERE pair.item_code IN %(item_codes)s AND (%(show_disabled)s = 1 OR alternative_item.disabled = 0)
+WHERE pair.item_code IN %(item_codes)s
 UNION
 SELECT pair.alternative_item_code AS item_code, pair.item_code AS alternative
 FROM `tabItem Alternative` pair
-INNER JOIN `tabItem` alternative_item ON alternative_item.name = pair.item_code
 WHERE pair.two_way = 1 AND pair.alternative_item_code IN %(item_codes)s
-	AND (%(show_disabled)s = 1 OR alternative_item.disabled = 0)
 """
 
 DEFAULT_BOM_QUERY = """
@@ -80,23 +78,36 @@ def read_items(item_codes: list[str]) -> dict[str, ItemInfo]:
 	return {row["name"]: _info(row) for row in rows}
 
 
-def _item_filters(item_groups, texts: dict[str, str], show_disabled: bool) -> dict:
+def _item_filters(item_groups, texts: dict[str, str], item_filters: list[list]) -> dict:
 	"""The `frappe.get_list` arguments for the Items in one of the groups (every group when `item_groups` is None)
-	whose code and name have the text typed under the Item and Item Name headings (`texts`, by column). Disabled ones
-	only when `show_disabled`."""
-	filters = {} if show_disabled else {"disabled": 0}
+	whose code and name have the text typed under the Item and Item Name headings (`texts`, by column), and that pass
+	the page's Filter button (`item_filters`, Frappe's `[doctype, fieldname, operator, value]`). A filter on a table of
+	Item is worked out first, as the Items it matches, so an Item with several rows in the table is listed once."""
+	filters = []
 	if item_groups is not None:
-		filters["item_group"] = ["in", sorted(item_groups)]
+		filters.append([ITEM, "item_group", "in", sorted(item_groups)])
 	for column, field in TEXT_COLUMNS.items():
 		if texts.get(column):
-			filters[field] = ["like", f"%{texts[column]}%"]
+			filters.append([ITEM, field, "like", f"%{texts[column]}%"])
+	filters += [one for one in item_filters if one[0] == ITEM]
+	in_tables = [one for one in item_filters if one[0] != ITEM]
+	if in_tables:
+		filters.append([ITEM, "name", "in", sorted(catalog_filters.matching_items(in_tables))])
 	return {"filters": filters}
+
+
+def read_matching(item_codes: list[str], item_filters: list[list]) -> set[str]:
+	"""Which of the Items pass the page's Filter button. Every one when there is no filter."""
+	if not item_codes or not item_filters:
+		return set(item_codes)
+	found = frappe.get_all(ITEM, filters=[*item_filters, [ITEM, "name", "in", item_codes]], pluck="name")
+	return set(found)
 
 
 def list_items(
 	item_groups,
 	texts: dict[str, str],
-	show_disabled: bool,
+	item_filters: list[list],
 	sort_by: str,
 	descending: bool,
 	start: int,
@@ -110,7 +121,7 @@ def list_items(
 		order_by += f", `tab{ITEM}`.`name` {direction}"
 	rows = frappe.get_list(
 		ITEM,
-		**_item_filters(item_groups, texts, show_disabled),
+		**_item_filters(item_groups, texts, item_filters),
 		fields=ITEM_FIELDS,
 		order_by=order_by,
 		offset=start,
@@ -119,24 +130,24 @@ def list_items(
 	return [_info(row) for row in rows]
 
 
-def count_items(item_groups, texts: dict[str, str], show_disabled: bool) -> int:
+def count_items(item_groups, texts: dict[str, str], item_filters: list[list]) -> int:
 	"""How many Items the user may read match: the total of the pages of `list_items`."""
 	found = frappe.get_list(
 		ITEM,
-		**_item_filters(item_groups, texts, show_disabled),
+		**_item_filters(item_groups, texts, item_filters),
 		fields=[{"COUNT": "name", "as": "total"}],
 		order_by=None,
 	)
 	return int(found[0]["total"]) if found else 0
 
 
-def read_alternatives(item_codes: list[str], show_disabled: bool) -> dict[str, list[str]]:
+def read_alternatives(item_codes: list[str]) -> dict[str, list[str]]:
 	"""The alternative parts of each part, from ERPNext's Item Alternative, each list sorted."""
 	if not item_codes:
 		return {}
 	rows = frappe.db.sql(
 		ALTERNATIVES_QUERY,
-		{"item_codes": tuple(item_codes), "show_disabled": int(show_disabled)},
+		{"item_codes": tuple(item_codes)},
 		as_dict=True,
 	)
 	found: dict[str, set[str]] = {}

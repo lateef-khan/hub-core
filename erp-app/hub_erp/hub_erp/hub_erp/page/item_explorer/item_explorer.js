@@ -8,6 +8,8 @@
 // (public/js/item_explorer/drawing_pane.js) and closes it again; a machine row with a drawing has an icon that chooses
 // its BOM and opens the drawing. A click on a callout highlights its rows, and a tick on a row flies the drawing to its callout.
 
+const DEFAULT_ITEM_FILTERS = [["Item", "disabled", "=", 0]];
+
 const API = "hub_erp.item_explorer.api";
 const DRAWING_API = "hub_erp.exploded_view.api";
 // The page's user settings (Desk keeps them per user, by this name).
@@ -43,13 +45,14 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		drawingControl: [],
 		drawingSeen: false,
 	});
-	const names = ["item_group", "warehouse", "bom", "compare_with", "show_disabled"];
+	const names = ["item_group", "warehouse", "bom", "compare_with"];
 	const read = () => {
 		const filters = {};
 		for (const name of names) {
 			const value = page.fields_dict[name].get_value();
 			filters[name] = typeof value === "boolean" ? Number(value) : value || "";
 		}
+		filters.item_filters = state.itemFilters;
 		return filters;
 	};
 	// The grid starts after its columns arrive; the controls can change before that.
@@ -81,7 +84,22 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		get_query: () => ({ query: `${API}.search_boms`, filters: state.bomItem ? { item: state.bomItem } : {} }),
 		change: changed,
 	});
-	page.add_field({ fieldname: "show_disabled", label: __("Show disabled"), fieldtype: "Check", change: changed });
+
+	// Desk's own Filter button, on Item: a user filters by any Item field, a custom field too. It starts as Disabled = No,
+	// so removing that filter lists the disabled items. A filter is `[doctype, fieldname, operator, value]`; the first
+	// four parts are what the server reads (`shop/catalog_filters.parse`).
+	state.itemFilters = DEFAULT_ITEM_FILTERS;
+	const filter_button = page.add_button(__("Filter"), () => {}, { icon: "filter" });
+	state.filterGroup = new frappe.ui.FilterGroup({
+		doctype: "Item",
+		filter_button,
+		on_change: () => {
+			state.itemFilters = state.filterGroup.get_filters().map((filter) => filter.slice(0, 4));
+			changed();
+		},
+	});
+	state.filterGroup.add_filters_to_filter_group(DEFAULT_ITEM_FILTERS);
+	state.filterGroup.update_filter_button();
 
 	page.set_secondary_action(__("Refresh"), () => state.grid && state.grid.refresh(), "refresh");
 	page.add_inner_button(__("Compare with previous version"), () => compare_with_previous(wrapper));
@@ -89,6 +107,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 
 	// The labels of the BOM Item fields that a changed line names, such as Amount and Rate.
 	frappe.model.with_doctype("BOM Item");
+	frappe.model.with_doctype("Item");
 
 	// Vue empties the element it mounts on, so it gets its own, below Desk's filter row. The Drawing pane is beside it.
 	const split = $('<div class="item-explorer-split hub-page"></div>').appendTo(page.main);

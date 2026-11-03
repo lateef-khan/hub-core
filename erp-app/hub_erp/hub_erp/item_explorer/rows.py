@@ -36,6 +36,7 @@ from hub_erp.item_explorer.items import (
 	count_items,
 	list_items,
 	read_alternatives,
+	read_matching,
 	read_attachments,
 	read_default_boms,
 	read_items,
@@ -101,7 +102,7 @@ def page(
 	"""One page of the top rows, for the grid that scrolls.
 
 	- **No BOM:** every Item the user may read (the Item Group and the text under the Item and Item Name headings
-	  narrow it; Show disabled applies), sorted by `sort_by`, one page of them, and how many there are in all. Text
+	  narrow it; so do the Item filters of the Filter button), sorted by `sort_by`, one page of them, and how many there are in all. Text
 	  under the heading of a BOM Item field needs a BOM, so with one and no BOM the page is empty.
 	- **A BOM chosen with Compare with:** one page of the lines that differ between the two BOMs, in the compare's
 	  order (see `build_compare`), and how many of each kind there are in all pages (`Page.changes`).
@@ -123,7 +124,7 @@ def page(
 		return _bom_page(scope, start, length, field, descending)
 	if set(filters.columns) - set(TEXT_COLUMNS):
 		return Page(rows=[], total=0, next_start=None)
-	args = (scope.groups, filters.columns, filters.show_disabled)
+	args = (scope.groups, filters.columns, filters.item_filters)
 	items = list_items(*args, field or "item_code", descending, start, length)
 	total = count_items(*args)
 	return Page(
@@ -245,7 +246,7 @@ def children(node: dict, filters: Filters, today=None, alternatives_only: bool =
 
 	A machine's default BOM lines, or the sub-BOM lines of a line, then the part's alternatives. They are not
 	cut by Item Group or the text under a column heading: those choose the top rows, and a node the user
-	opens shows everything under it. Show disabled still applies. A node with something to open has a
+	opens shows everything under it. The Item filters of the Filter button still apply. A node with something to open has a
 	"Loading..." row under it. With `alternatives_only` the part's sub-BOM is open in the rows already (a row
 	with matching rows below it, in a BOM chosen with an Item Group or text under a column heading, see
 	`Page.expanded`), so only the alternatives come back.
@@ -267,7 +268,7 @@ def children(node: dict, filters: Filters, today=None, alternatives_only: bool =
 	if kind != ALTERNATIVE:
 		rows += [
 			Row(key=f"alt:{key}/{code}", kind=ALTERNATIVE, indent=indent, item_code=code, parent_key=key)
-			for code in read_alternatives([item_code], filters.show_disabled).get(item_code, [])
+			for code in _alternatives_of(scope, [item_code]).get(item_code, [])
 		]
 	return _with_placeholders(_fill(scope, rows))
 
@@ -284,14 +285,25 @@ def _group_names(group: str) -> frozenset[str]:
 
 
 def _load_items(scope: Scope, item_codes: list[str]) -> None:
-	scope.items.update(read_items([code for code in dict.fromkeys(item_codes) if code not in scope.items]))
+	new = [code for code in dict.fromkeys(item_codes) if code not in scope.items]
+	found = read_items(new)
+	scope.items.update(found)
+	scope.passing |= read_matching(list(found), scope.filters.item_filters)
+
+
+def _alternatives_of(scope: Scope, codes: list[str]) -> dict[str, list[str]]:
+	"""The alternatives of each part that pass the page's Filter button. Their Items are loaded."""
+	found = read_alternatives(codes)
+	_load_items(scope, [code for alternatives in found.values() for code in alternatives])
+	kept = {code: [a for a in alternatives if a in scope.passing] for code, alternatives in found.items()}
+	return {code: alternatives for code, alternatives in kept.items() if alternatives}
 
 
 def _passes(scope: Scope, item: ItemInfo, line: dict, values: dict) -> bool:
-	"""Whether a BOM line is kept by the filters: Show disabled, Item Group, and the text under each column heading,
-	which the column's value has in it, whatever the case."""
+	"""Whether a BOM line is kept by the filters: the Filter button, Item Group, and the text under each column
+	heading, which the column's value has in it, whatever the case."""
 	filters = scope.filters
-	if item.disabled and not filters.show_disabled:
+	if item.name not in scope.passing:
 		return False
 	if scope.groups is not None and item.item_group not in scope.groups:
 		return False
@@ -353,6 +365,8 @@ def _bom_rows(
 
 def _top_rows(scope: Scope, items: list[ItemInfo]) -> list[Row]:
 	scope.items.update({item.name: item for item in items})
+	# The list query has applied the filters already.
+	scope.passing |= {item.name for item in items}
 	return [
 		Row(
 			key=f"item:{item.name}",
@@ -371,11 +385,12 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 	codes = sorted({row.item_code for row in rows})
 	_load_items(scope, codes)
 	items = {code: scope.items[code] for code in codes}
-	alternatives = read_alternatives(codes, scope.filters.show_disabled)
-	# A disabled part is never offered in place of another, also when Show disabled lists it.
-	offered = read_alternatives(codes, False) if scope.filters.show_disabled else alternatives
+	alternatives = _alternatives_of(scope, codes)
+	# A disabled part is never offered in place of another, also when the Filter button lists it.
+	offered = {
+		code: [a for a in found if not scope.items[a].disabled] for code, found in alternatives.items()
+	}
 	offered_codes = sorted({code for found in offered.values() for code in found} - set(codes))
-	_load_items(scope, offered_codes)
 	levels = read_stock_levels(sorted({*codes, *offered_codes}), scope.warehouse)
 	attachments = read_attachments(items)
 	money = prices.read_prices(scope.price_columns, items, scope.today, scope.warehouse)

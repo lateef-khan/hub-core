@@ -10,7 +10,7 @@ the user scrolls (see "Paged rows"). The page shows in the Stock sidebar (see [W
 same name.
 
 **The page.** `hub_erp/page/item_explorer/` has Desk's own page head and filter controls (Item Group,
-Warehouse, BOM, Compare with, Show disabled). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
+Warehouse, BOM, Compare with, and the **Filter** button). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
 `public/js/item_explorer/`) built on TanStack Table, Virtual and Query. Its paging, filter boxes, sort, picks and Picked tray
 are in `public/js/explorer_grid/`, which the Contractor Explorer uses too. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
@@ -81,7 +81,7 @@ does not use Frappe UI.
 **Alternative in stock.** When a part is short, the grid and the Picked tray point to an alternative that has stock, so
 the order need not go on backorder. Hub Core decides nothing for the user: it never swaps a part by itself. A part's
 alternatives are ERPNext's Item Alternative, as the grid's Alt rows show them (from the part to its alternative, and back
-only when Two-way is ticked); a disabled Item is never offered, also with Show disabled. Stock is Available (Stock -
+only when Two-way is ticked); a disabled Item is never offered, also when the Filter button lists it. Stock is Available (Stock -
 Reserved), in the warehouse of the stock columns. Each row (`Row.alternatives_in_stock`) carries the part's alternatives
 with Available above 0, the most first, as `{item_code, item_name, stock_uom, available}`; they are read with the page's
 other stock, in the same query. The rules are in `public/js/item_explorer/stock_hint.js`. There is no setting: a site
@@ -116,7 +116,14 @@ with no Item Alternative never sees a hint.
 - **Text under a column heading** (Item, Item Name, and the text fields of BOM Item such as Dyaco No.): see "Filters under
   the column headings" below.
 - **Compare with**: see "Compare two BOMs" below.
-- **Show disabled** (off, as in the Item list).
+- **Filter** (the page head's own Desk Filter button, on Item): the user adds a filter on any Item field, a custom field
+  too, or a field of a table of Item, as in the Item list. It starts as `Disabled = No`; removing that filter lists the
+  disabled items. The page sends the filters as `item_filters`, Frappe's `[doctype, fieldname, operator, value]` list.
+  The server reads them with `shop/catalog_filters.parse`, which refuses a doctype that is not Item or a table of Item and a
+  field that doctype does not have, and Frappe turns every value into a bound parameter, so no filter text is SQL. They apply
+  to the Item of every row: the Item list (also its total), the lines of a BOM and of a compare, the rows under an opened
+  row, and the alternatives (`items.read_matching`, `items._item_filters`). The boxes under the column headings stay; both
+  apply.
 
 With a **BOM chosen** the grid lists its lines, and under a line with a sub-BOM, that BOM's lines, at every level, with
 the quantity multiplied down (as ERPNext's BOM Explorer does). Item Group and the text under the column headings keep a line
@@ -245,7 +252,7 @@ the page sends every level, so a part deep in a sub-BOM is found with the lines 
 rows as the user scrolls, and keeps what it has loaded. It answers `{rows, total, next_start, expanded, header, changes, max_page_length}`
 (`header` and `changes` are for a compare, see "Compare two BOMs"):
 
-- **No BOM, nothing else chosen:** every Item the user may read (Show disabled applies), a generic item search. The Item
+- **No BOM, nothing else chosen:** every Item the user may read (the Filter button applies), a generic item search. The Item
   Group and the text under Item and Item Name narrow it. Text under the heading of a BOM Item field needs a BOM, so with
   one and no BOM the page is empty. The Items
   are read with `frappe.get_list`, so User Permissions and the Item's role permissions cut both the rows and `total`.

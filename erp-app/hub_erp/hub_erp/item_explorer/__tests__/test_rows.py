@@ -61,7 +61,7 @@ class Site:
 		self.limit = 500
 		# The parts whose stock was read, one list for each read.
 		self.stock_reads = []
-		# What was asked of the Item list: `(groups, texts, show_disabled, sort_by, descending, start, limit)`.
+		# What was asked of the Item list: `(groups, texts, item_filters, sort_by, descending, start, limit)`.
 		self.item_asks = []
 
 
@@ -74,9 +74,9 @@ SORT_ATTRIBUTES = {
 }
 
 
-def list_items(site, groups, texts, show_disabled, sort_by, descending, start, limit):
+def list_items(site, groups, texts, item_filters, sort_by, descending, start, limit):
 	"""The Item list of the site: the parts in `site.listed`, sorted and cut as the database would."""
-	site.item_asks.append((groups, texts, show_disabled, sort_by, descending, start, limit))
+	site.item_asks.append((groups, texts, item_filters, sort_by, descending, start, limit))
 	attribute = SORT_ATTRIBUTES[sort_by]
 	ordered = sorted(site.listed, key=lambda item: (getattr(item, attribute), item.name), reverse=descending)
 	return ordered[start : start + limit]
@@ -87,18 +87,18 @@ def read_stock(site, codes):
 	return {c: site.levels[c] for c in codes if c in site.levels}
 
 
-def read_alternatives(site, codes, show_disabled):
-	"""Item Alternative of the site: a disabled alternative only with `show_disabled`, as `items.ALTERNATIVES_QUERY`."""
-	found = {}
-	for code in codes:
-		usable = [
-			a
-			for a in site.alternatives.get(code, [])
-			if show_disabled or not site.items.get(a, part(a)).disabled
-		]
-		if usable:
-			found[code] = usable
-	return found
+def read_alternatives(site, codes):
+	"""Item Alternative of the site, disabled ones too, as `items.ALTERNATIVES_QUERY`."""
+	return {code: list(site.alternatives[code]) for code in codes if site.alternatives.get(code)}
+
+
+def read_matching(site, codes, item_filters):
+	"""The Items that pass the Filter button. The site knows one kind of filter, `["Item", field, "=", value]`."""
+	return {
+		code
+		for code in codes
+		if all(getattr(site.items[code], one[1]) == bool(one[3]) for one in item_filters)
+	}
 
 
 @pytest.fixture
@@ -121,7 +121,7 @@ def site():
 		mock.patch.object(
 			module,
 			"read_items",
-			side_effect=lambda codes: {c: site.items[c] for c in codes if c in site.items},
+			side_effect=lambda codes: {c: site.items.get(c) or part(c) for c in codes},
 		),
 		mock.patch.object(module, "list_items", side_effect=lambda *ask: list_items(site, *ask)),
 		mock.patch.object(module, "count_items", side_effect=lambda *_ask: len(site.listed)),
@@ -130,7 +130,12 @@ def site():
 		mock.patch.object(
 			module,
 			"read_alternatives",
-			side_effect=lambda codes, show_disabled: read_alternatives(site, codes, show_disabled),
+			side_effect=lambda codes: read_alternatives(site, codes),
+		),
+		mock.patch.object(
+			module,
+			"read_matching",
+			side_effect=lambda codes, item_filters: read_matching(site, codes, item_filters),
 		),
 		mock.patch.object(
 			module,
@@ -233,11 +238,14 @@ def test_a_sub_bom_the_user_may_not_read_stays_closed(site):
 	assert shown(opened(site, "BOM-M-001")) == [("MOTOR", 0, 2)]
 
 
-def test_a_line_with_a_disabled_item_shows_only_when_asked(site):
+DISABLED_NO = [["Item", "disabled", "=", 0]]
+
+
+def test_a_line_whose_item_fails_the_item_filters_is_left_out(site):
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 1), line("2", "OLD", 1)]
-	assert [row.item_code for row in top_rows(site, bom="BOM-M-001")] == ["BOLT"]
-	rows = top_rows(site, bom="BOM-M-001", show_disabled=True)
-	assert [row.item_code for row in rows] == ["BOLT", "OLD"]
+	assert [row.item_code for row in top_rows(site, bom="BOM-M-001")] == ["BOLT", "OLD"]
+	rows = top_rows(site, bom="BOM-M-001", item_filters=DISABLED_NO)
+	assert [row.item_code for row in rows] == ["BOLT"]
 
 
 def lines_with(site, **columns):
@@ -351,12 +359,19 @@ def test_a_row_lists_its_alternatives_that_have_free_stock_the_most_first(site):
 	assert site.stock_reads == [["BOLT", "BOLT-CU", "BOLT-SS", "BOLT-ZN", "NUT"]]
 
 
+def test_an_alternative_that_fails_the_item_filters_is_not_listed(site):
+	site.boms["BOM-M-001"] = [line("1", "BOLT", 4)]
+	site.items["BOLT-SS"] = part("BOLT-SS", disabled=True)
+	site.alternatives = {"BOLT": ["BOLT-SS"]}
+	assert top_rows(site, bom="BOM-M-001", item_filters=DISABLED_NO)[0].alternatives == 0
+
+
 def test_a_disabled_alternative_is_never_offered_even_when_disabled_items_are_shown(site):
 	site.boms["BOM-M-001"] = [line("1", "BOLT", 4)]
 	site.items["BOLT-SS"] = part("BOLT-SS", disabled=True)
 	site.alternatives = {"BOLT": ["BOLT-SS"]}
 	site.levels = {"BOLT-SS": StockLevels(actual=15)}
-	bolt = top_rows(site, bom="BOM-M-001", show_disabled=1)[0]
+	bolt = top_rows(site, bom="BOM-M-001")[0]
 	assert (bolt.alternatives, bolt.alternatives_in_stock) == (1, [])
 
 
@@ -382,8 +397,10 @@ def test_children_of_a_machine_are_the_lines_of_its_default_bom(site):
 	site.machines = {"M1": "BOM-M1-002"}
 	site.boms["BOM-M1-002"] = [line("1", "BOLT", 4), line("2", "OLD", 1)]
 	node = {"key": "item:M1", "kind": "machine", "item_code": "M1", "indent": 0}
-	rows = module.children(node, Filters(item_group="Machines", columns={"item_name": "zzz"}))
-	# Item Group and the text under a heading chose the machine; they do not cut what is under it. Disabled stays off.
+	rows = module.children(
+		node, Filters(item_group="Machines", columns={"item_name": "zzz"}, item_filters=DISABLED_NO)
+	)
+	# Item Group and the text under a heading chose the machine; they do not cut what is under it. The Item filters do.
 	assert [(row.item_code, row.indent, row.qty, row.parent_key) for row in rows] == [
 		("BOLT", 1, 4, "item:M1")
 	]
@@ -436,8 +453,8 @@ def test_with_nothing_chosen_a_page_lists_every_item_and_counts_them_all(site):
 	found = page(site, page_length=2)
 	assert [row.item_code for row in found.rows] == ["P1", "P2"]
 	assert (found.total, found.next_start, found.expanded) == (5, 2, False)
-	# Nothing chosen is no filter: every group, no text, disabled Items off.
-	assert site.item_asks == [(None, {}, False, "item_code", False, 0, 2)]
+	# Nothing chosen is no filter: every group, no text, no Item filter.
+	assert site.item_asks == [(None, {}, [], "item_code", False, 0, 2)]
 
 
 def test_the_next_pages_go_on_where_the_last_stopped_and_the_last_has_no_next_start(site):
@@ -478,11 +495,11 @@ def test_a_page_refuses_an_order_that_is_not_asc_or_desc(site):
 		page(site, sort_order="sideways")
 
 
-def test_a_page_passes_the_group_the_text_and_show_disabled_to_the_item_list(site):
+def test_a_page_passes_the_group_the_text_and_the_item_filters_to_the_item_list(site):
 	many_parts(site)
-	page(site, item_group="Fasteners", columns={"item_name": "bolt"}, show_disabled=True)
+	page(site, item_group="Fasteners", columns={"item_name": "bolt"}, item_filters=DISABLED_NO)
 	assert site.item_asks == [
-		(frozenset({"Machines", "Fasteners"}), {"item_name": "bolt"}, True, "item_code", False, 0, 500)
+		(frozenset({"Machines", "Fasteners"}), {"item_name": "bolt"}, DISABLED_NO, "item_code", False, 0, 500)
 	]
 
 
