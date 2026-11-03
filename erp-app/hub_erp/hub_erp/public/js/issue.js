@@ -1,7 +1,7 @@
 // License: MIT
-// The Issue form (hooks.py `doctype_js`): what the coverage of its unit says, the Case path bar (case_path.js), a Serial No picker that offers only the customer's units, the unit's
-// owner as the customer of a case made from the unit, "Pick a serial" (serial_picker.js: the customer's registered serials, and
-// Register a serial), "Send items" (the item picker, which makes the claim and its order in one step), "Open chat" for the
+// The Issue form (hooks.py `doctype_js`): what the coverage of its unit says, the Case path bar (case_path.js), the unit's
+// owner as the customer of a case made from the unit, "Pick a serial" (serial_picker.js: a search of every serial, the customer's registered serials, and
+// Register a serial for a serial that is not in ERPNext yet), "Send items" (the item picker, which makes the claim and its order in one step), "Open chat" for the
 // conversation the case came from, and "Warranty Claim" under Create, like ERPNext's own "Task" button. An open case has the
 // next-step buttons "Book visit", which opens the visit of the case's claim (with no claim, the claim is made when the visit is saved), and "Solved remotely"
 // (solve_remotely.js) while the case has no claim.
@@ -60,11 +60,6 @@ hub_erp.service.book_visit_of_case = function (frm) {
 };
 
 frappe.ui.form.on("Issue", {
-	setup(frm) {
-		// A unit belongs to a customer once it is delivered (`Serial No.customer`). With no customer yet, every unit is offered.
-		frm.set_query("serial_no", () => ({ filters: frm.doc.customer ? { customer: frm.doc.customer } : {} }));
-	},
-
 	onload(frm) {
 		if (frm.is_new()) return hub_erp.service.fill_customer_from_unit(frm);
 	},

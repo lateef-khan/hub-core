@@ -49,9 +49,9 @@ hub_erp.service.item_for_serial = function (current, filled, found) {
 	return { next: current && current === filled ? "" : current || "", filled: null };
 };
 
-// Opens the dialog for `customer` (it can be changed). `onDone(registered, customer)` runs after it saved, with the answer of the
+// Opens the dialog for `customer` (it can be changed), with `serial_no` typed when the caller has it. `onDone(registered, customer)` runs after it saved, with the answer of the
 // call (`serial_no`, `coverage`, `line`) and the customer the serial was registered to.
-hub_erp.service.register_serial = function ({ customer, onDone }) {
+hub_erp.service.register_serial = function ({ customer, serial_no, onDone }) {
 	frappe.xcall(`${REGISTRATION}.extra_fields`).then((extra) => {
 		let token = 0;
 		const preview = () => {
@@ -131,7 +131,7 @@ hub_erp.service.register_serial = function ({ customer, onDone }) {
 			title: __("Register a serial"),
 			fields: [
 				{ fieldname: "customer", label: __("Customer"), fieldtype: "Link", options: "Customer", reqd: 1, default: customer },
-				{ fieldname: "serial_no", label: __("Serial No"), fieldtype: "Data", reqd: 1, change: fill_item },
+				{ fieldname: "serial_no", label: __("Serial No"), fieldtype: "Data", reqd: 1, default: serial_no, change: fill_item },
 				{
 					fieldname: "item_code",
 					label: __("Item"),
