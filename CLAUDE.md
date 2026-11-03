@@ -10,6 +10,12 @@
   why each does not fit.
 - This repo ships the Frappe/ERPNext skills in `.claude/skills/`. Use them for ERPNext work.
 
+## Rules for UI work (pages, components, CSS, motion)
+
+- For UI work only, read the matching `.claude/skills/<name>/SKILL.md` (`break-ui`, `mobile-native`,
+  `pick-ui-library`, `review-animations`). The user can also start `pick-ui-library` and `review-animations`
+  with their slash command.
+
 ## Rules for the Rust workspace (`rust/`)
 
 - Use the `rust-skills` skill (`.claude/skills/rust-skills/`) for Rust work.
