@@ -72,8 +72,11 @@ impl HubSettings {
             .ok_or_else(|| SettingsError::Missing {
                 name: "OPENWEBUI_HUB_PASSWORD".into(),
             })?;
+        // Each completion carries the current span, so Open WebUI's trace of an answer joins the
+        // hub's trace of the call or the chat turn.
         Ok(OpenWebUiClient::new(url, token)
-            .with_socket_login(Users::service_account_email(HUB_ACCOUNT), password))
+            .with_socket_login(Users::service_account_email(HUB_ACCOUNT), password)
+            .with_trace_context(hub_settings::telemetry::traceparent))
     }
 }
 

@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use open_webui::models::BuiltinTool;
 use serde::Deserialize;
 
 use super::Effort;
@@ -35,6 +36,14 @@ pub struct Agent {
     /// groups. An agent that lists none has Open WebUI's skills tool off.
     #[serde(default)]
     pub skills: Vec<String>,
+    /// The Open WebUI built-in tools the agent keeps on. Setup switches every other one off, so
+    /// a turn the program asks cannot wait for a person to click (`user_input`) and the model is
+    /// not offered tools its prompt never mentions: `time`, `web_search`, `memory`, `notes`,
+    /// `chats`, `knowledge`, `code_interpreter`, `image_generation`, `channels`, `calendar`,
+    /// `automations`, `notifications`, `subagents`, `tasks`, `user_input`. The skills tool follows
+    /// `skills`, and the tools that read uploaded files stay as they are.
+    #[serde(default)]
+    pub builtin_tools: Vec<BuiltinTool>,
     /// Names of parts (`skills/<name>/SKILL.md`) whose text is added to the agent's instructions,
     /// in this order, so it is there from the first turn. A part is not also a skill of the same
     /// agent.

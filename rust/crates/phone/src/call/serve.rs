@@ -3,12 +3,16 @@ use std::time::Duration;
 
 use tokio::sync::mpsc::Receiver;
 use tokio::time::{MissedTickBehavior, interval};
+use tracing::{Instrument, field};
 
 use super::utils::ended_note::ended_note;
 use super::{Call, EndReason};
 use crate::assistant::Assistant;
 use crate::live::{AppendKind, LiveEvent};
 use crate::watchdog;
+
+/// Told to the voice as soon as it hands a question over.
+const WORKING: &str = "The backend is working on it. No answer yet.";
 
 /// How often the call looks at its own clocks.
 const TICK: Duration = Duration::from_millis(500);
@@ -17,6 +21,16 @@ impl Call {
     /// Serves the session until it closes, then writes the end into Chatwoot and deletes the
     /// call's chat.
     pub async fn serve<A: Assistant>(
+        self: &Arc<Self>,
+        assistant: &Arc<A>,
+        events: Receiver<LiveEvent>,
+    ) {
+        self.serve_events(assistant, events)
+            .instrument(self.span.clone())
+            .await;
+    }
+
+    async fn serve_events<A: Assistant>(
         self: &Arc<Self>,
         assistant: &Arc<A>,
         mut events: Receiver<LiveEvent>,
@@ -80,6 +94,8 @@ impl Call {
             );
             return;
         }
+        // The voice is told at once, so it does not fill the wait with words of its own.
+        self.out.append(AppendKind::Thinking, Some(&id), WORKING);
         let (call, assistant) = (self.clone(), assistant.clone());
         tokio::spawn(async move {
             call.delegate(&assistant, Some(id), words).await;
@@ -92,13 +108,16 @@ impl Call {
         let reason = {
             let state = self.state();
             match state.ending {
-                // The transfer was asked for, but the caller left before it was sent.
-                Some(EndReason::Transferred) if state.transfer_to.is_some() => {
-                    EndReason::CallerHungUp
-                }
+                // The transfer was asked for, but the caller left before the phone side took it.
+                Some(EndReason::Transferred) if !state.refer_accepted => EndReason::CallerHungUp,
                 ending => ending.unwrap_or(EndReason::Other),
             }
         };
+        self.span.record("end_reason", field::debug(reason));
+        self.span.record(
+            "duration_ms",
+            u64::try_from(self.elapsed().as_millis()).unwrap_or(u64::MAX),
+        );
         self.end_desk(ended_note(self.elapsed(), reason)).await;
 
         // A question still waiting for its answer has been dropped by now, so the chat is free.

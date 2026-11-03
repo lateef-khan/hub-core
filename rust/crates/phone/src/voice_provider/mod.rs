@@ -18,6 +18,6 @@ pub trait VoiceProvider: Send + Sync + 'static {
 
     async fn hang_up(&self, call_id: &str) -> Result<(), SipError>;
 
-    /// Hands the call to `target_uri` (`tel:1101`), which the phone bridge passes on.
+    /// Hands the call to `target_uri` (`sip:1101@bridge.example`), which the phone bridge passes on.
     async fn refer(&self, call_id: &str, target_uri: &str) -> Result<(), SipError>;
 }

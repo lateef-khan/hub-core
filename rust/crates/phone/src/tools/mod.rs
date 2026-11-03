@@ -20,9 +20,10 @@ use crate::call::{Call, TITLE_PREFIX};
 pub use tool::Tool;
 pub use tool_answer::ToolAnswer;
 pub use tool_error::ToolError;
+pub(crate) use utils::plan_text::PLAN_LIMIT;
 use utils::plan_text::plan_text;
 
-const CALL_AGAIN: &str = "A person cannot be put on this call. Tell the caller you cannot connect them now, and ask them to call again in office hours.";
+const CALL_AGAIN: &str = "A person cannot be put on this call. Tell the caller you cannot connect them now, and ask them to try again later.";
 pub use tool_request::ToolRequest;
 
 /// `POST /tool`.

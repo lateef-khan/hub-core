@@ -27,6 +27,14 @@ fn thinking(delegation: Option<&str>, content: &str) -> (String, Option<String>,
     )
 }
 
+/// What the voice is told the moment it hands a question over.
+fn working(delegation: &str) -> (String, Option<String>, String) {
+    thinking(
+        Some(delegation),
+        "The backend is working on it. No answer yet.",
+    )
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_greeting_belongs_to_no_delegation() {
     let mut call = Harness::start(FakeAssistant::default());
@@ -57,7 +65,7 @@ async fn a_delegation_asks_with_the_callers_words_and_reads_the_answer() {
     assert_eq!(call.assistant.questions(), ["Is the x80-console in stock?"]);
     assert_eq!(
         appends(&call.sent()),
-        [commentary("item_1", "It is in stock.")]
+        [working("item_1"), commentary("item_1", "It is in stock.")]
     );
     assert_eq!(call.assistant.opened(), ["call:k1"]);
 }
@@ -79,7 +87,23 @@ async fn the_next_question_holds_only_the_words_since_the_last_one() {
     );
     // Both questions went to the one chat the call made.
     assert_eq!(call.assistant.opened(), ["call:k1"]);
-    assert_eq!(call.sent().len(), 2);
+    assert_eq!(appends(&call.sent()).len(), 4);
+}
+
+// The live-delegation guide: send the thinking note as soon as the delegation is created.
+#[tokio::test(start_paused = true)]
+async fn the_voice_is_told_the_backend_works_before_any_tool_starts_or_the_answer_comes() {
+    let assistant = FakeAssistant::default().script(vec![Reply::slow(
+        "It is in stock.",
+        Duration::from_secs(30),
+    )]);
+    let mut call = Harness::start(assistant);
+
+    call.caller_says("Is it in stock?");
+    call.delegates("item_1");
+    call.settle().await;
+
+    assert_eq!(appends(&call.sent()), [working("item_1")]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -113,6 +137,7 @@ async fn each_tool_the_backend_runs_is_told_to_the_voice() {
     assert_eq!(
         appends(&call.sent()),
         [
+            working("item_1"),
             thinking(
                 Some("item_1"),
                 "The backend is running the tool find_model. No answer yet."
@@ -137,7 +162,7 @@ async fn a_failed_ask_tells_the_voice_to_say_sorry() {
 
     assert_eq!(
         appends(&call.sent()),
-        [commentary("item_1", COULD_NOT_ANSWER)]
+        [working("item_1"), commentary("item_1", COULD_NOT_ANSWER)]
     );
 }
 
@@ -152,7 +177,10 @@ async fn a_long_answer_goes_in_pieces_of_at_most_1500_characters() {
     call.delegates("item_1");
     call.settle().await;
 
-    let pieces = appends(&call.sent());
+    let pieces: Vec<_> = appends(&call.sent())
+        .into_iter()
+        .filter(|(kind, _, _)| kind == "session.commentary.append")
+        .collect();
     assert_eq!(pieces.len(), 3);
     for (_, delegation, content) in &pieces {
         assert_eq!(delegation.as_deref(), Some("item_1"));
@@ -179,6 +207,8 @@ async fn two_questions_are_asked_one_at_a_time_in_order() {
     assert_eq!(
         appends(&call.sent()),
         [
+            working("item_1"),
+            working("item_2"),
             commentary("item_1", "first answer"),
             commentary("item_2", "second answer"),
         ]

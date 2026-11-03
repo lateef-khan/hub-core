@@ -86,9 +86,15 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # OpenTelemetry. Open WebUI's HTTP exporters take the whole URL of each signal, so the path
       # is added here. ${VAR:+...} is empty when OTEL_ENDPOINT is empty, which leaves them off.
+      # Only agent data is sent: the traces of the answers (model calls, tool calls). Open WebUI's
+      # HTTP and system metrics are about 4,700 series sent every 10 seconds, none about an agent,
+      # and Grafana Cloud refuses them (429); so metrics stay off. The health check, the socket,
+      # the static files and the profile pictures are polled all day and say nothing about an
+      # agent; FastAPI's instrumentation leaves out the paths listed.
       ENABLE_OTEL: ${OTEL_ENDPOINT:+true}
       ENABLE_OTEL_TRACES: ${OTEL_ENDPOINT:+true}
-      ENABLE_OTEL_METRICS: ${OTEL_ENDPOINT:+true}
+      ENABLE_OTEL_METRICS: "false"
+      OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "/health,/ws/socket.io,/static,/api/v1/models/model/profile/image"
       OTEL_SERVICE_NAME: open-webui
       OTEL_OTLP_SPAN_EXPORTER: http
       OTEL_METRICS_OTLP_SPAN_EXPORTER: http

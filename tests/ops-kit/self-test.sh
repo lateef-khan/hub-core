@@ -331,9 +331,10 @@ hub/secrets/set.sh prod CHATWOOT_FRONTEND_URL https://desk.example.test
 hub/secrets/set.sh prod CHATWOOT_FRONTEND_URL sample
 # Open WebUI's OTLP/HTTP exporters take the whole URL of each signal, so the app adds the path.
 printf '\n_otel:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
-    "'[.services.\"open-webui\".environment.ENABLE_OTEL, .services.\"open-webui\".environment.OTEL_EXPORTER_OTLP_ENDPOINT, .services.\"open-webui\".environment.OTEL_METRICS_EXPORTER_OTLP_ENDPOINT, .services.\"hub-agents\".environment.OTEL_EXPORTER_OTLP_ENDPOINT] | join(\" \")'" >> open-webui/justfile
+    "'[.services.\"open-webui\".environment.ENABLE_OTEL, .services.\"open-webui\".environment.OTEL_EXPORTER_OTLP_ENDPOINT, .services.\"open-webui\".environment.OTEL_METRICS_EXPORTER_OTLP_ENDPOINT, .services.\"hub-agents\".environment.OTEL_EXPORTER_OTLP_ENDPOINT, .services.\"open-webui\".environment.ENABLE_OTEL_METRICS, .services.\"open-webui\".environment.OTEL_PYTHON_FASTAPI_EXCLUDED_URLS] | join(\" \")'" >> open-webui/justfile
 hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT https://otel.example.test/otlp
-[ "$(just open-webui _otel)" = "true https://otel.example.test/otlp/v1/traces https://otel.example.test/otlp/v1/metrics https://otel.example.test/otlp" ] \
+# Only agent data is sent: no Open WebUI metrics, and no spans for the polled paths.
+[ "$(just open-webui _otel)" = "true https://otel.example.test/otlp/v1/traces https://otel.example.test/otlp/v1/metrics https://otel.example.test/otlp false /health,/ws/socket.io,/static,/api/v1/models/model/profile/image" ] \
     || fail "the Open WebUI telemetry settings: $(just open-webui _otel)"
 hub/secrets/set.sh prod OPENWEBUI_OTEL_ENDPOINT ""
 # The sign-in button and app name follow the brand; without a brand name Open WebUI keeps its own.

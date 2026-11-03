@@ -176,6 +176,7 @@ chatwoot:
 transfer:
   mode: goto       # goto: the program transfers the bridge's GoTo web call; sip-refer: OpenAI refers it
   test_target: ""  # optional; while set, every transfer goes to this extension
+  refer_host: ""   # optional, mode sip-refer: the phone bridge's host in the refer's SIP URI
 departments:       # the model picks one by name; operator is where the others go
   sales: "1101"
   operator: "1107"
@@ -187,6 +188,34 @@ and does not start, naming the department, when one does not: GoTo answers a tra
 extension with success, and the caller is lost. It is tried again, as any start that fails, while
 the other features run. Nobody is put through while the office is closed. The phone also needs
 `OPENWEBUI_HUB_URL`, `OPENWEBUI_HUB_TOKEN` and `OPENWEBUI_HUB_PASSWORD`.
+
+In mode `sip-refer` OpenAI refers the call to `sip:<extension>@<host>`: Asterisk answers 400 to a
+`Refer-To` that is not a `sip:` or `sips:` URI, and its dialplan reads only the user part. The host is
+`transfer.refer_host` when set, else the host of the incoming call's `From` address, which is the phone
+bridge. The log names the target URI and whether the refer was taken (`asking the voice to refer the
+call`, `the voice took the refer`, `the voice refused the refer`).
+
+How a call ends when nobody speaks, and how the voice is helped when it does not hand a question over:
+
+- A transfer the phone side does not take, or that leaves the call up for 20 seconds, is told to the
+  caller as "I couldn't reach the team just now", and only while the office is closed also "please call
+  back during office hours". The call's end note says "transferred to staff" only after the phone side took
+  the transfer.
+- When the caller spoke last and neither side has said anything for 4 seconds, or the voice's last line was
+  a bare "okay", a promised look-up or a promised transfer and nothing has been said for 3 seconds, and
+  the caller's words were never handed over, the program sends those words to the model itself.
+- A line nobody speaks on is asked "Are you still there?" after 30 seconds. After 30 more it hears a short
+  goodbye and is hung up.
+- The model may end its reply with one line `PLAN: ...`. The program cuts it off before the voice reads the
+  reply and gives it to the voice as the plan (a thinking note, spoken after the answer). The `plan` tool of
+  the Python tool `phone_call` is gone; a plan from an older copy of it still works.
+- The voice gets a thinking note the moment it hands a question over, and one for each tool the model
+  starts.
+- Each call is one `phone.call` span (call key, `end_reason`, `duration_ms`) and each question to the
+  model a `phone.turn` span under it (`wait_ms`, `tools`, `rounds`, `outcome` of `answered`, `timed_out`,
+  `failed` or `caller_left`). The request to Open WebUI carries the turn's `traceparent`, so Open WebUI's
+  trace of the answer (model calls, tool calls) is a child of the turn in Tempo. Debug logs name the type
+  of every event of the voice session, never what it holds.
 
 `test-caller` is a dev tool, not part of the image: a scripted caller that opens a direct
 GPT-Live session and plays recorded lines (`tests/audio/*.pcm`, PCM16 at 24 kHz) into the same
@@ -387,6 +416,29 @@ Setup owns these two places (`reasoning_effort` and `custom_params.reasoning.eff
 param a person set by hand in Open WebUI stays, and so does the rest of `custom_params`. Both keys are
 kept in `agents.yaml`, so a new Open WebUI server gets them at its first `just open-webui setup`.
 
+### Open WebUI's built-in tools
+
+Open WebUI v0.12.3 gives every model its own tools unless the model's `meta.builtinTools` switches
+them off (a switch it does not find is on). One of them, `ask_user`, asks the person in the browser a
+multiple-choice question and waits up to 120 seconds for a click. A phone call and a chat the program
+asks have no browser, so a turn that reached it stalled until the wait ran out.
+
+Setup switches off every built-in tool an agent does not list. An agent keeps tools on with
+`builtin_tools` in `agents.yaml`:
+
+```yaml
+agents:
+  staff:
+    builtin_tools: [time, web_search]   # the others are off, `user_input` included
+```
+
+The names are `automations`, `calendar`, `channels`, `chats`, `code_interpreter`, `image_generation`,
+`knowledge`, `memory`, `notes`, `notifications`, `subagents`, `tasks`, `time`, `user_input` and
+`web_search`; any other name makes `agents.yaml` refuse. The skills tool follows `skills` (above). The
+tools that read uploaded files are left as they are, because setup turns uploads on for every agent. A
+switch set by hand in Open WebUI is put back at the next run, and an agent that lists nothing has all of
+them off.
+
 ### Skills and pinned parts
 
 Skills are kept in Open WebUI, in one scheme. A company keeps them as `open-webui/skills/<name>/SKILL.md`
@@ -458,6 +510,7 @@ company that changed one by hand has it set back at the next run.
 |---|---|---|
 | Tool calling of every agent model | native | the model's `params.function_calling` |
 | Skills tool of every agent model | on for an agent that lists `skills`, off for one that lists none | the model's `meta.builtinTools.skills` |
+| Other built-in tools of every agent model | on only for the ones the agent lists under `builtin_tools`, off for the rest; `user_input` (Open WebUI's `ask_user`, which waits up to 120 s for a click in a browser) is off unless listed | the model's `meta.builtinTools.<tool>` |
 | Files in the prompt, citations, uploads | off, off, on | the agent models' `capabilities`: files are read whole by Open WebUI's grep tools, which it offers while uploads are on and files in the prompt are off |
 | Memories in the system prompt | off | admin settings, `ENABLE_MEMORY_SYSTEM_CONTEXT` |
 | Splitter, chunk size, overlap, top K | `token`, 2000, 200, 15 | retrieval settings |
@@ -483,6 +536,11 @@ are the OpenTelemetry names, shared with Open WebUI:
 | `OTEL_BASIC_AUTH_USERNAME`, `OTEL_BASIC_AUTH_PASSWORD` | The sign-in, sent as an `Authorization: Basic` header; for Grafana Cloud the instance id and an access token. Open WebUI reads the same two names. The password is a secret; never logged |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Instead of the pair, a ready header such as `Authorization=Basic%20<base64>`; it wins over the pair |
 | `OTEL_SERVICE_NAME` | The service name in the traces; `hub-agents` by default (`setup` uses `setup`). A feature's routes and start run in a `feature` span (its `name`) and each job in a `job` span (its `feature` and `name`), so a log line, a trace and a panic say which part wrote them |
+
+Every value is read as the text it was written as: Grafana Cloud's instance id is all digits and is a user
+name, not a number. Open WebUI sends only agent data: the compose template turns its metrics off
+(`ENABLE_OTEL_METRICS`) and leaves the health check, the socket, the static files and the profile
+pictures out of its traces (`OTEL_PYTHON_FASTAPI_EXCLUDED_URLS`).
 
 Each port's HTTP server also records every request as a span and as the metrics
 `http_server_requests` and `http_server_request_duration_ms`.

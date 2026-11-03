@@ -1,3 +1,5 @@
+use serde_json::Value;
+
 use super::effort;
 use crate::model_records::ModelRecord;
 use crate::models::{AccessGrant, ModelSpec, ModelTerminal};
@@ -30,6 +32,14 @@ pub(crate) fn model_body(existing: Option<ModelRecord>, spec: &ModelSpec) -> Mod
             .builtin_tools
             .get_or_insert_with(Default::default)
             .skills = Some(on);
+    }
+    for (tool, on) in &spec.builtin_tools {
+        record
+            .meta
+            .builtin_tools
+            .get_or_insert_with(Default::default)
+            .extra
+            .insert(tool.key().to_owned(), Value::Bool(*on));
     }
     effort::write(&mut record.params, &spec.reasoning_effort);
     match &spec.terminal {
@@ -66,8 +76,12 @@ pub(crate) fn grants(spec: &ModelSpec) -> Vec<AccessGrant> {
 mod tests {
     use serde_json::json;
 
+    use std::collections::BTreeMap;
+
     use super::*;
-    use crate::models::{ApiType, ModelCapabilities, ModelReasoningEffort, ModelTerminal};
+    use crate::models::{
+        ApiType, BuiltinTool, ModelCapabilities, ModelReasoningEffort, ModelTerminal,
+    };
 
     // Setup rewrote `meta.toolIds` of a saved model and posted the record back; the rest stayed.
     #[test]
@@ -244,6 +258,51 @@ mod tests {
             body["meta"]["builtinTools"],
             json!({"skills": false, "knowledge": false})
         );
+    }
+
+    // Open WebUI v0.12.3 reads `meta.builtinTools.<category>` in `get_builtin_tools`
+    // (utils/tools.py), and adds `ask_user` unless `user_input` is false.
+    #[test]
+    fn a_built_in_tool_is_switched_in_meta_and_the_other_switches_stay() {
+        let existing = serde_json::from_value(json!({
+            "id": "phone", "name": "Phone",
+            "meta": {"builtinTools": {"skills": true, "knowledge": false}},
+        }))
+        .unwrap();
+        let spec = ModelSpec {
+            id: "phone".into(),
+            name: "Phone".into(),
+            builtin_tools: BTreeMap::from([
+                (BuiltinTool::UserInput, false),
+                (BuiltinTool::Time, true),
+            ]),
+            ..ModelSpec::default()
+        };
+
+        let body = serde_json::to_value(model_body(Some(existing), &spec)).unwrap();
+
+        assert_eq!(
+            body["meta"]["builtinTools"],
+            json!({"skills": true, "knowledge": false, "user_input": false, "time": true})
+        );
+    }
+
+    #[test]
+    fn a_spec_that_names_no_built_in_tool_leaves_them_alone() {
+        let existing = serde_json::from_value(json!({
+            "id": "phone", "name": "Phone",
+            "meta": {"builtinTools": {"user_input": true}},
+        }))
+        .unwrap();
+        let spec = ModelSpec {
+            id: "phone".into(),
+            name: "Phone".into(),
+            ..ModelSpec::default()
+        };
+
+        let body = serde_json::to_value(model_body(Some(existing), &spec)).unwrap();
+
+        assert_eq!(body["meta"]["builtinTools"], json!({"user_input": true}));
     }
 
     #[test]

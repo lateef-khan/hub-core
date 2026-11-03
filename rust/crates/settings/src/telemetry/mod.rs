@@ -16,9 +16,7 @@ mod utils;
 
 use std::collections::HashMap;
 
-use figment::Figment;
-use figment::providers::Env;
-use opentelemetry::trace::TracerProvider as _;
+use opentelemetry::trace::{TraceContextExt, TracerProvider as _};
 use opentelemetry_otlp::{MetricExporter, SpanExporter, WithHttpConfig};
 use opentelemetry_sdk::Resource;
 use opentelemetry_sdk::metrics::SdkMeterProvider;
@@ -27,11 +25,14 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use tower_http::classify::{ServerErrorsAsFailures, SharedClassifier};
 use tower_http::trace::{DefaultOnRequest, TraceLayer};
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
+
+use crate::SettingsError;
 
 pub use method_only_span::MethodOnlySpan;
 pub use record_on_response::RecordOnResponse;
@@ -44,13 +45,14 @@ pub struct Telemetry {
     meter: Option<SdkMeterProvider>,
 }
 
-/// The OpenTelemetry names the program itself must read. The exporter reads the rest.
+/// The OpenTelemetry names the program itself must read, without their `OTEL_` prefix. The
+/// exporter reads the rest.
 #[derive(Default, Deserialize)]
 struct Settings {
-    otel_exporter_otlp_endpoint: Option<String>,
-    otel_service_name: Option<String>,
-    otel_basic_auth_username: Option<String>,
-    otel_basic_auth_password: Option<SecretString>,
+    exporter_otlp_endpoint: Option<String>,
+    service_name: Option<String>,
+    basic_auth_username: Option<String>,
+    basic_auth_password: Option<SecretString>,
 }
 
 impl Telemetry {
@@ -70,11 +72,18 @@ impl Telemetry {
             .with_target(false)
             .with_ansi(false);
 
-        let settings = Settings::read();
+        // The logger is not up yet, so a setting that cannot be read is told once it is.
+        let (settings, unreadable) = match Settings::read() {
+            Ok(settings) => (settings, None),
+            Err(error) => (Settings::default(), Some(error)),
+        };
         let Some(endpoint) = settings.endpoint() else {
             tracing_subscriber::registry()
                 .with(fmt.with_filter(env_filter))
                 .try_init()?;
+            if let Some(error) = unreadable {
+                tracing::warn!(%error, "the OpenTelemetry settings could not be read; traces and metrics are off");
+            }
             return Ok(Self {
                 tracer: None,
                 meter: None,
@@ -126,30 +135,24 @@ impl Telemetry {
 }
 
 impl Settings {
-    fn read() -> Self {
-        Figment::new()
-            .merge(Env::raw().only(&[
-                "OTEL_EXPORTER_OTLP_ENDPOINT",
-                "OTEL_SERVICE_NAME",
-                "OTEL_BASIC_AUTH_USERNAME",
-                "OTEL_BASIC_AUTH_PASSWORD",
-            ]))
-            .extract()
-            .unwrap_or_default()
+    /// Every value is read as the text it was written as: a Grafana Cloud instance id is all
+    /// digits, and is a user name here, not a number.
+    fn read() -> Result<Self, SettingsError> {
+        crate::load("OTEL_")
     }
 
     /// A blank value means not set: an env file may leave `KEY=` empty.
     fn endpoint(&self) -> Option<&str> {
-        not_blank(self.otel_exporter_otlp_endpoint.as_deref())
+        not_blank(self.exporter_otlp_endpoint.as_deref())
     }
 
     /// The `Authorization` header from the basic sign-in pair, when both are set. The pair is
     /// the one Open WebUI reads, so one pair of settings serves both. A header given as
     /// `OTEL_EXPORTER_OTLP_HEADERS` wins over it.
     fn auth_headers(&self) -> HashMap<String, String> {
-        let user = not_blank(self.otel_basic_auth_username.as_deref());
+        let user = not_blank(self.basic_auth_username.as_deref());
         let password = self
-            .otel_basic_auth_password
+            .basic_auth_password
             .as_ref()
             .filter(|password| !password.expose_secret().trim().is_empty());
         match (user, password) {
@@ -164,8 +167,17 @@ impl Settings {
     }
 
     fn service_name(&self) -> Option<&str> {
-        not_blank(self.otel_service_name.as_deref())
+        not_blank(self.service_name.as_deref())
     }
+}
+
+/// The W3C `traceparent` of the current span, for a request that should continue its trace; none
+/// when traces are off or no span is current.
+pub fn traceparent() -> Option<String> {
+    let context = tracing::Span::current().context();
+    let span = context.span();
+
+    utils::traceparent::header_value(span.span_context())
 }
 
 fn not_blank(value: Option<&str>) -> Option<&str> {

@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use open_webui::Error;
 use open_webui::models::{Answer, ChatRef, ToolStarted};
 use phone::assistant::Assistant;
-use phone::call::{Call, Leg, LegError};
+use phone::call::{Call, Leg, LegError, Office};
 use phone::desk::DeskMessage;
 use phone::live::{Connection, LiveEvent, Outbox};
 use phone::phone_system::PhoneSystem;
@@ -190,6 +190,8 @@ pub struct FakeLeg {
     transfers: Arc<Mutex<Vec<String>>>,
     /// Makes the next transfer fail with this.
     pub transfer_refused: Arc<Mutex<Option<String>>>,
+    /// How long a transfer takes to be answered.
+    pub transfer_takes: Arc<Mutex<Duration>>,
     /// When set, a transfer ends the session, as a real one does.
     closes_session: Arc<Mutex<Option<Sender<LiveEvent>>>>,
     pub refused: Arc<Mutex<Option<String>>>,
@@ -222,6 +224,8 @@ impl Leg for FakeLeg {
 
     async fn transfer(&self, extension: &str) -> Result<(), LegError> {
         self.transfers.lock().unwrap().push(extension.to_owned());
+        let takes = *self.transfer_takes.lock().unwrap();
+        tokio::time::sleep(takes).await;
         if let Some(why) = self.transfer_refused.lock().unwrap().clone() {
             return Err(LegError(why));
         }
@@ -229,6 +233,29 @@ impl Leg for FakeLeg {
             let _ = events.try_send(LiveEvent::Closed { reason: None });
         }
         Ok(())
+    }
+}
+
+/// The office hours, as a test sets them: open unless a test says otherwise.
+#[derive(Clone)]
+pub struct FakeOffice(pub Arc<Mutex<Option<bool>>>);
+
+impl Default for FakeOffice {
+    fn default() -> Self {
+        Self(Arc::new(Mutex::new(Some(true))))
+    }
+}
+
+impl FakeOffice {
+    pub fn set(&self, open: Option<bool>) {
+        *self.0.lock().unwrap() = open;
+    }
+}
+
+#[async_trait]
+impl Office for FakeOffice {
+    async fn is_open(&self) -> Option<bool> {
+        *self.0.lock().unwrap()
     }
 }
 
@@ -333,6 +360,7 @@ pub struct Harness {
     pub call: Arc<Call>,
     pub assistant: FakeAssistant,
     pub leg: FakeLeg,
+    pub office: FakeOffice,
     pub events: Sender<LiveEvent>,
     pub frames: Receiver<String>,
     pub desk: Receiver<DeskMessage>,
@@ -348,11 +376,13 @@ impl Harness {
         } = line();
         let (desk_queue, desk) = mpsc::channel(QUEUE);
         let leg = FakeLeg::default();
+        let office = FakeOffice::default();
         let call = Call::new(
             "k1".into(),
             connection.outbox,
             desk_queue,
             Arc::new(leg.clone()),
+            Arc::new(office.clone()),
         );
         let served = {
             let (call, assistant, events) =
@@ -363,6 +393,7 @@ impl Harness {
             call,
             assistant,
             leg,
+            office,
             events,
             frames,
             desk,

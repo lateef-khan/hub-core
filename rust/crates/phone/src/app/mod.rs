@@ -1,6 +1,7 @@
 //! The program's shared state.
 
 mod app_error;
+mod app_office;
 mod app_options;
 mod clock;
 mod run_call;

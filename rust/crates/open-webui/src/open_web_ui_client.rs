@@ -28,6 +28,9 @@ pub struct OpenWebUiClient {
     token: SecretString,
     /// The account's address and password, when the socket must sign in as it.
     socket_login: Option<(String, SecretString)>,
+    /// Gives the W3C `traceparent` of the caller's current span, or none. Sent with a completion
+    /// request, so Open WebUI's own trace joins the caller's.
+    trace_context: Option<fn() -> Option<String>>,
     reads: ClientWithMiddleware,
     writes: ClientWithMiddleware,
     socket: Arc<Mutex<Option<Arc<Socket>>>>,
@@ -53,6 +56,7 @@ impl OpenWebUiClient {
             base,
             token,
             socket_login: None,
+            trace_context: None,
             reads: ClientBuilder::new(http.clone())
                 .with(RetryTransientMiddleware::new_with_policy(backoff))
                 .build(),
@@ -76,6 +80,20 @@ impl OpenWebUiClient {
     pub fn with_socket_login(mut self, email: impl Into<String>, password: SecretString) -> Self {
         self.socket_login = Some((email.into(), password));
         self
+    }
+
+    /// Sends the `traceparent` that `current` gives with each completion request, so the trace
+    /// Open WebUI makes for the request is a child of the caller's span. `current` is asked in
+    /// the task that asks, and gives none when no span is current.
+    #[must_use]
+    pub fn with_trace_context(mut self, current: fn() -> Option<String>) -> Self {
+        self.trace_context = Some(current);
+        self
+    }
+
+    /// The `traceparent` to send with a request now.
+    pub(crate) fn traceparent(&self) -> Option<String> {
+        self.trace_context.and_then(|current| current())
     }
 
     /// Opens the socket if it is not open, and fails when Open WebUI does not take it as a
@@ -178,7 +196,7 @@ impl OpenWebUiClient {
         url: Url,
         body: &impl Serialize,
     ) -> Result<T, Error> {
-        let text = self.execute(token, method, url, body).await?;
+        let text = self.execute(token, method, url, body, None).await?;
         Ok(serde_json::from_str(&text)?)
     }
 
@@ -189,7 +207,22 @@ impl OpenWebUiClient {
         url: Url,
         body: &impl Serialize,
     ) -> Result<(), Error> {
-        self.execute(&self.token, method, url, body).await.map(drop)
+        self.execute(&self.token, method, url, body, None)
+            .await
+            .map(drop)
+    }
+
+    /// Like [`Self::send_unit`], carrying `traceparent` (W3C Trace Context) when there is one.
+    pub(crate) async fn send_unit_traced(
+        &self,
+        method: Method,
+        url: Url,
+        body: &impl Serialize,
+        traceparent: Option<String>,
+    ) -> Result<(), Error> {
+        self.execute(&self.token, method, url, body, traceparent)
+            .await
+            .map(drop)
     }
 
     async fn execute(
@@ -198,6 +231,7 @@ impl OpenWebUiClient {
         method: Method,
         url: Url,
         body: &impl Serialize,
+        traceparent: Option<String>,
     ) -> Result<String, Error> {
         let mut value = HeaderValue::from_str(&format!("Bearer {}", token.expose_secret()))
             .map_err(|_| Error::InvalidToken)?;
@@ -209,6 +243,9 @@ impl OpenWebUiClient {
             &self.writes
         };
         let mut request = client.request(method, url).header(AUTHORIZATION, value);
+        if let Some(traceparent) = traceparent {
+            request = request.header("traceparent", traceparent);
+        }
         let body = serde_json::to_string(body)?;
         if body != "null" {
             request = request.header(CONTENT_TYPE, "application/json").body(body);

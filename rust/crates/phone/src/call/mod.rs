@@ -6,8 +6,10 @@ mod end_reason;
 mod endings;
 mod leg;
 mod leg_error;
+mod office;
 mod plan;
 mod serve;
+mod silence;
 mod state;
 mod utils;
 
@@ -19,6 +21,7 @@ use tokio::sync::mpsc::Sender;
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::{Notify, watch};
 use tokio::time::Instant;
+use tracing::Span;
 
 use crate::desk::DeskMessage;
 use crate::ledger::{Line, Speaker};
@@ -28,6 +31,7 @@ pub use end_reason::EndReason;
 pub use endings::{ALREADY_ENDING, CALL_ENDS, CONNECTING};
 pub use leg::Leg;
 pub use leg_error::LegError;
+pub use office::Office;
 pub(crate) use state::State;
 pub(crate) use utils::caller_number::caller_number;
 
@@ -50,11 +54,15 @@ const ACK_LIMIT: Duration = Duration::from_secs(30);
 
 pub struct Call {
     pub key: String,
+    /// The span of the whole call; each turn's span is a child of it.
+    pub(crate) span: Span,
     pub(crate) title: String,
     started: Instant,
     pub(crate) out: Outbox,
     desk: Sender<DeskMessage>,
     pub(crate) leg: Arc<dyn Leg>,
+    /// Asked when a transfer fails, to tell the caller the truth about the hours.
+    office: Arc<dyn Office>,
     state: Mutex<State>,
     /// Woken when the voice acknowledges an append, and when the call closes.
     acks: Notify,
@@ -80,15 +88,24 @@ impl Call {
         out: Outbox,
         desk: Sender<DeskMessage>,
         leg: Arc<dyn Leg>,
+        office: Arc<dyn Office>,
     ) -> Arc<Self> {
         let now = Instant::now();
+        let span = tracing::info_span!(
+            "phone.call",
+            call = key,
+            end_reason = tracing::field::Empty,
+            duration_ms = tracing::field::Empty,
+        );
         Arc::new(Self {
             title: format!("{TITLE_PREFIX}{key}"),
             key,
+            span,
             started: now,
             out,
             desk,
             leg,
+            office,
             state: Mutex::new(State::new(now)),
             acks: Notify::new(),
             closed: watch::Sender::new(false),
@@ -185,6 +202,7 @@ impl Call {
         let mut state = self.state();
         state.caller_words.push_str(delta);
         state.last_caller = Instant::now();
+        state.nudged_at = None;
         let lines = state.ledger.hear(Speaker::Caller, delta);
         self.post(&mut state, lines);
         drop(state);

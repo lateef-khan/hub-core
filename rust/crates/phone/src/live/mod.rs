@@ -9,6 +9,7 @@ mod live_event;
 mod outbox;
 mod session_config;
 mod session_fault;
+mod utils;
 
 pub use append_kind::AppendKind;
 pub use client_event::ClientEvent;

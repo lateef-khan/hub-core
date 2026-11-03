@@ -134,6 +134,34 @@ async fn ask_returns_final_text_on_done() {
     );
 }
 
+// W3C Trace Context, section 3.2: the example `traceparent` header.
+const SPEC_TRACEPARENT: &str = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+
+#[tokio::test]
+async fn ask_sends_the_callers_trace_context_so_open_webuis_trace_joins_it() {
+    let world = open_webui("socket_x100_console", After::StayOpen, None).await;
+    let client = world
+        .client
+        .clone()
+        .with_trace_context(|| Some(SPEC_TRACEPARENT.to_owned()));
+
+    client
+        .completions()
+        .ask(&chat(), "guest", "It's a 2021.", None, WAIT)
+        .await
+        .unwrap();
+
+    let requests = world.server.received_requests().await.unwrap();
+    let completion = requests
+        .iter()
+        .find(|request| request.url.path() == "/api/chat/completions")
+        .unwrap();
+    assert_eq!(
+        completion.headers.get("traceparent").unwrap(),
+        SPEC_TRACEPARENT
+    );
+}
+
 #[tokio::test]
 async fn ask_reports_each_tool_once() {
     let world = open_webui("socket_find_model_twice", After::StayOpen, None).await;

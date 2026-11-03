@@ -30,6 +30,11 @@ pub struct State {
     pub last_agent_line: String,
     /// The model was asked since the voice's last line.
     pub asked: bool,
+    /// When the voice asked "Are you still there?" of a silent line. Cleared when the caller
+    /// speaks.
+    pub nudged_at: Option<Instant>,
+    /// The phone side took the request to put the call through to staff.
+    pub refer_accepted: bool,
 }
 
 impl State {
@@ -48,6 +53,8 @@ impl State {
             acked: HashSet::new(),
             last_agent_line: String::new(),
             asked: true,
+            nudged_at: None,
+            refer_accepted: false,
         }
     }
 }
