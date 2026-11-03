@@ -6,10 +6,27 @@ a Serial No, an "item" is an Item. A company that says "machine" or "part" renam
 Change Label), which is data and not code.
 
 **Pick a serial** (`public/js/serial_picker.js`, a button of the Issue form that is not Closed, also while the Issue is new). The
-dialog lists the customer's registered serials, each with the model and its coverage pills, and
-a **Pick** button; the serial of the case says **This case**. The list is `hub_erp.service.customer_summary.get`, so there is no new
-call. The customer can be changed in the dialog; a pick puts the serial, and the customer when the case had none, on the form (the
-form's own handler then shows the coverage). The dialog's button **Register a serial** opens the Register dialog.
+dialog has two ways to a serial, and neither is limited to the customer on the case.
+
+- **Find a serial** searches every serial in ERPNext by its number, as you type (Frappe's own link search of Serial No,
+  `frappe.desk.search.search_link`, so a person sees what their rights allow and there is no new call). Each hit shows its model and
+  its customer, and a **Pick** button. A serial's customer is who bought it from the company, often a dealer, while the caller on a
+  case is often a gym or an end customer, so the search never filters by the case's customer.
+- Under it, the customer's registered serials, each with the model and its coverage pills, and a **Pick** button. The list is
+  `hub_erp.service.customer_summary.get`, so there is no new call. The customer can be changed in the dialog.
+
+The serial of the case says **This case**. A pick puts the serial on the form, and the form's own handler fills the Customer from the
+serial when the case has none and shows the coverage. A pick from the customer's list also sets the dialog's customer on the case.
+The button **Register a serial** shows only when the serial typed in the search is not in ERPNext yet (no hit has that number; case
+and spaces do not count), for a brand-new unit. It opens the Register dialog with that serial typed.
+
+The **Serial No** box of the Issue form is not filtered either: it lists every serial that matches what is typed, and each one shows
+its model and customer under the number. ERPNext's list does not name the customer, so `service/desk/serial_search.py` adds
+`item_code`, `item_name` and `customer` to the Serial No search fields (a Property Setter, once on each migrate; a field a company
+took out in Customize Form stays out). A typed customer name finds that customer's units too. The Warranty Claim form's Serial No
+box has no filter.
+
+**Register a serial** opens the Register dialog.
 
 **Register a serial** (`public/js/register_serial.js`, `service/registration.py`). The customer's unit is made in one step: the Serial No
 and a Warranty Coverage from the day it was bought. Customer, Serial No, Item (a registrable Item, see below) and Bought on are asked,

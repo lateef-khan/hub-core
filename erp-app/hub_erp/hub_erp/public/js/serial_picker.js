@@ -1,8 +1,9 @@
 // License: MIT
-// The serial picker of a case (the Issue form, hooks.py `doctype_js`): "Pick a serial" opens the customer's registered serials with
-// what each one's coverage says (the pills of coverage_pill.js), "Pick" puts one on the case, and "Register a serial" opens the
-// Register dialog (register_serial.js) for a unit that is not there yet. The list is the customer's units from
-// `hub_erp.service.customer_summary.get`.
+// The serial picker of a case (the Issue form, hooks.py `doctype_js`): "Pick a serial" opens a search box that finds any serial
+// in ERPNext by its number (Frappe's own link search of Serial No, so a person sees what their rights allow, each with its model and
+// customer), and, next to it, the customer's registered serials with what each one's coverage says (the pills of coverage_pill.js).
+// "Pick" puts one on the case. "Register a serial" opens the Register dialog (register_serial.js) and shows only when the serial
+// typed in the search box is not in ERPNext yet, a brand-new unit. The customer's list is `hub_erp.service.customer_summary.get`.
 frappe.provide("hub_erp.service");
 
 // The rows of the list as HTML. `current` is the serial on the case: it says so and has no Pick button.
@@ -28,7 +29,34 @@ hub_erp.service.serial_rows = function (units, current) {
 		.join("");
 };
 
-// Opens the picker for the case on `frm`. The customer can be changed in it; a serial picked puts both on the form.
+// What the search found for the serial typed, as HTML. `found` are Frappe's link search rows (`value`, and `description` with the
+// Serial No's search fields: model and customer). `current` is the serial on the case: it says so and has no Pick button.
+hub_erp.service.found_serial_rows = function (found, current) {
+	return found
+		.map((row) => {
+			const serial = frappe.utils.escape_html(row.value);
+			const detail = frappe.utils.escape_html(row.description || "");
+			const action =
+				row.value === current
+					? `<span class="indicator-pill blue">${__("This case")}</span>`
+					: `<button class="btn btn-xs btn-default" data-serial="${serial}">${__("Pick")}</button>`;
+			return (
+				`<div style="display:flex;align-items:center;gap:var(--margin-md);padding:var(--padding-sm) 0;border-bottom:1px solid var(--border-color)">` +
+				`<div style="flex:1"><b>${serial}</b> <span class="text-muted">${detail}</span></div>${action}</div>`
+			);
+		})
+		.join("");
+};
+
+// True when the serial typed is in none of the rows found: only then is it a brand-new unit to register. ERPNext names a serial
+// without regard to case, so "t85-1" is the serial "T85-1".
+hub_erp.service.is_new_serial = function (typed, found) {
+	const wanted = (typed || "").trim().toLowerCase();
+	return !!wanted && !found.some((row) => row.value.toLowerCase() === wanted);
+};
+
+// Opens the picker for the case on `frm`. The customer can be changed in it; a serial picked puts both on the form. A serial found
+// by the search belongs to its own customer, which the case takes when it has none (the form's own handler).
 hub_erp.service.pick_serial = function (frm) {
 	let token = 0;
 	const load = () => {
@@ -40,14 +68,52 @@ hub_erp.service.pick_serial = function (frm) {
 			if (mine === token) list.html(hub_erp.service.serial_rows(summary.units, frm.doc.serial_no));
 		});
 	};
+
+	let searching = 0;
+	const search = () => {
+		const typed = (dialog.get_value("search") || "").trim();
+		const results = dialog.fields_dict.results.$wrapper;
+		const mine = ++searching;
+		const offer_register = (offered) => dialog.get_primary_btn().toggle(offered);
+
+		if (!typed) {
+			results.empty();
+			return offer_register(false);
+		}
+
+		frappe
+			.xcall("frappe.desk.search.search_link", { doctype: "Serial No", txt: typed, page_length: 10 })
+			.then((found) => {
+				if (mine !== searching) return;
+				const fresh = hub_erp.service.is_new_serial(typed, found);
+				results.html(
+					hub_erp.service.found_serial_rows(found, frm.doc.serial_no) +
+						(fresh ? `<div class="text-muted">${__("{0} is not in ERPNext yet.", [frappe.utils.escape_html(typed)])}</div>` : "")
+				);
+				offer_register(fresh);
+			});
+	};
+	const pick = (serial_no) => {
+		dialog.hide();
+
+		return frm.set_value("serial_no", serial_no);
+	};
 	const choose = (serial_no, customer = dialog.get_value("customer")) => {
 		dialog.hide();
 		const set_customer = frm.doc.customer === customer ? Promise.resolve() : frm.set_value("customer", customer);
 		return set_customer.then(() => frm.set_value("serial_no", serial_no));
 	};
 	const dialog = new frappe.ui.Dialog({
-		title: __("Registered serials"),
+		title: __("Pick a serial"),
 		fields: [
+			{
+				fieldname: "search",
+				label: __("Find a serial"),
+				fieldtype: "Data",
+				description: __("Searches every serial in ERPNext, whoever owns it."),
+			},
+			{ fieldtype: "HTML", fieldname: "results" },
+			{ fieldtype: "Section Break" },
 			{ fieldname: "customer", label: __("Customer"), fieldtype: "Link", options: "Customer", reqd: 1, default: frm.doc.customer, change: load },
 			{ fieldtype: "HTML", fieldname: "list" },
 		],
@@ -55,11 +121,16 @@ hub_erp.service.pick_serial = function (frm) {
 		primary_action() {
 			hub_erp.service.register_serial({
 				customer: dialog.get_value("customer"),
+				serial_no: (dialog.get_value("search") || "").trim(),
 				onDone: (registered, customer) => choose(registered.serial_no, customer),
 			});
 		},
 	});
 	dialog.fields_dict.list.$wrapper.on("click", "[data-serial]", (event) => choose(event.currentTarget.dataset.serial));
+	dialog.fields_dict.results.$wrapper.on("click", "[data-serial]", (event) => pick(event.currentTarget.dataset.serial));
+
 	dialog.show();
+	dialog.fields_dict.search.$input.on("input", frappe.utils.debounce(search, 300));
+	dialog.get_primary_btn().hide();
 	load();
 };

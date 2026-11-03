@@ -15,9 +15,10 @@ tells the truth. No ERPNext field is hidden or changed.
   | `claims`, `rmas`, `visits` | The customer's open Warranty Claims, RMAs and visit Tasks (up to 20 each; a visit is a Task that serves a claim) |
   | `hidden` | The DocTypes the caller may not read. Each is read with the caller's own rights (`frappe.get_list`, `has_permission`), so a part they may not read is empty and named here, and a screen can say so rather than show a false zero. Support Team alone cannot read Customer in ERPNext (this app gives it Serial No, see [What Support Team lacks in ERPNext](front-door.md)), so it sees less; give the people at the case screen Stock User too |
 
-- **Serial No picker.** The Issue's Serial No offers only the units whose `customer` is the Issue's customer (`Serial No.customer`, which the
-  delivery and `coverage.restamp` keep). With no customer yet, it offers every unit. The **Pick a serial** button (**Change serial** once
-  there is one) opens the customer's registered serials with their coverage pills (`public/js/coverage_pill.js`), and Register a serial (see [Service: the pickers of the case](pickers.md#service-the-pickers-of-the-case)).
+- **Serial No picker.** The Issue's Serial No offers every serial that matches what is typed, with its model and customer under the number: a
+  Serial No's customer is who bought it from the company (often a dealer), while the caller is often a gym or an end customer, so the case's
+  customer is not a filter. The **Pick a serial** button (**Change serial** once there is one) opens a search of every serial and the customer's
+  registered serials with their coverage pills (`public/js/coverage_pill.js`); Register a serial shows only for a serial that is not in ERPNext yet (see [Service: the pickers of the case](pickers.md#service-the-pickers-of-the-case)).
 - **A case on a unit is its owner's.** An Issue that names a unit and no customer takes the unit's owner: the form fills it as soon as the
   unit is there (`issue.js`, also for "Issue +" on a Serial No), and the server on save (`claims.fill_customer_from_unit`, `before_validate`).
   A unit with no owner leaves the customer empty.

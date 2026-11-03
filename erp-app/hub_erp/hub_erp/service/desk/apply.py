@@ -1,7 +1,7 @@
 # License: MIT
 """Makes the front door of the service side on every install and migrate of hub_erp (`hooks.py`): the Service Desk
 Workspace, the Role Profiles "Service Agent", "Technician" and "Service Manager", the Document Links on Customer and Serial No, the search flags,
-the rights `Support Team` lacks, and the Issue's full form for a new case.
+the Serial No search fields, the rights `Support Team` lacks, and the Issue's full form for a new case.
 
 It does nothing on a site without ERPNext: Issue, Warranty Claim, Task, Customer and Serial No are ERPNext's.
 The Workspace, its cards and the Role Profile are setup data, made once; the links and the flags are brought back
@@ -19,6 +19,7 @@ from hub_erp.service.desk.role_profile import (
 	make_technician_profile,
 )
 from hub_erp.service.desk.search import apply_search
+from hub_erp.service.desk.serial_search import apply_serial_search
 from hub_erp.service.desk.workspace import make_workspace_and_cards
 
 ERPNEXT_APP = "erpnext"
@@ -51,6 +52,8 @@ def apply_service_desk() -> list[str]:
 		frappe.db.set_default(SERVICE_MANAGER_MADE, "1")
 	changed += [f"Document Link {link}" for link in apply_document_links()]
 	changed += [f"search index of {doctype}" for doctype in apply_search()]
+	if apply_serial_search():
+		changed.append("Serial No search fields")
 	changed += [f"Support Team rights on {doctype}" for doctype in apply_support_team_rights()]
 	if apply_full_issue_form():
 		changed.append("Issue full form")

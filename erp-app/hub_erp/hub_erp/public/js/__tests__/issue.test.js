@@ -29,36 +29,6 @@ const fill = (text, args = []) => text.replace(/\{(\d+)\}/g, (_, index) => args[
 
 const buttons = (frm) => frm.add_custom_button.mock.calls.map(([label, , group]) => [label, group]);
 
-describe("the Serial No picker", () => {
-	const filtersOf = (frm) => {
-		const [fieldname, query] = frm.set_query.mock.calls[0];
-		expect(fieldname).toBe("serial_no");
-		return query().filters;
-	};
-
-	it("offers only the units of the customer on the Issue", () => {
-		const { handlers } = load();
-		const frm = form({ customer: "Jane Alvarez" });
-		handlers.setup(frm);
-		expect(filtersOf(frm)).toEqual({ customer: "Jane Alvarez" });
-	});
-
-	it("follows the customer when it is changed after the picker was set up", () => {
-		const { handlers } = load();
-		const frm = form({ customer: "Jane Alvarez" });
-		handlers.setup(frm);
-		frm.doc.customer = "Marcus Lee";
-		expect(filtersOf(frm)).toEqual({ customer: "Marcus Lee" });
-	});
-
-	it("offers every unit while the Issue has no customer", () => {
-		const { handlers } = load();
-		const frm = form({ customer: null });
-		handlers.setup(frm);
-		expect(filtersOf(frm)).toEqual({});
-	});
-});
-
 describe("a case made from a unit", () => {
 	it("takes the unit's owner as its customer", async () => {
 		const get_value = vi.fn().mockResolvedValue({ message: { customer: "Jane Alvarez" } });
