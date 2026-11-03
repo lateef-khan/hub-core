@@ -9,6 +9,13 @@ on:
 permissions:
   contents: read
 
+# Only the newest run on a branch matters, so a newer run (on main, or on the same pull request) cancels
+# an older one still queued or running. Runs here only test and build images locally and publish nothing,
+# so cancelling a superseded main run is safe. release.yml is separate and is not in this group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # Works out which areas a pull request changed, so each job below runs only when the code it covers
   # changed. A push to main runs every job. A change to this file runs every job too.
