@@ -27,6 +27,7 @@ def order(
 	per_delivered=0,
 	draft=False,
 	grand_total=0,
+	rounded_total=0,
 	terms=False,
 	payment_status="Not Requested",
 	advance_paid=0,
@@ -38,6 +39,7 @@ def order(
 		has_draft_delivery=draft,
 		lines=tuple(OrderLine(pending, reserved) for pending, reserved in lines),
 		grand_total=grand_total,
+		rounded_total=rounded_total,
 		has_payment_terms=terms,
 		advance_payment_status=payment_status,
 		advance_paid=advance_paid,
@@ -141,6 +143,26 @@ def test_a_paid_order_with_stock_short_is_back_ordered():
 	assert ship_stage(state, part_shipments=False) == BACK_ORDERED
 
 
-def test_a_draft_delivery_note_or_a_hold_comes_before_awaiting_payment():
-	assert ship_stage(order((5, 5), grand_total=120, draft=True), part_shipments=False) == PICKING
+def test_a_hold_comes_before_awaiting_payment():
 	assert ship_stage(order((5, 5), grand_total=120, status="On Hold"), part_shipments=False) == ON_HOLD
+
+
+def test_a_draft_delivery_note_does_not_move_an_unpaid_order_out_of_awaiting_payment():
+	# "Ship items" or Create > Delivery Note saved a draft before the order was paid.
+	assert ship_stage(order((5, 5), grand_total=120, draft=True), part_shipments=False) == AWAITING_PAYMENT
+
+
+def test_a_paid_order_with_a_draft_delivery_note_is_picking():
+	state = order((5, 5), grand_total=120, advance_paid=120, draft=True)
+	assert ship_stage(state, part_shipments=False) == PICKING
+
+
+def test_a_payment_entry_for_the_rounded_total_releases_the_order():
+	# Grand Total 100.40 rounds down to 100.00; a Payment Entry made from the order defaults to the 100.00 due.
+	state = order((5, 5), grand_total=100.40, rounded_total=100, advance_paid=100)
+	assert ship_stage(state, part_shipments=False) == READY
+
+
+def test_paying_the_grand_total_short_of_the_rounded_total_still_awaits_payment():
+	state = order((5, 5), grand_total=99.60, rounded_total=100, advance_paid=99.60)
+	assert ship_stage(state, part_shipments=False) == AWAITING_PAYMENT

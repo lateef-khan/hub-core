@@ -13,8 +13,8 @@ changes (`shipping/orders.py`). First match wins:
 | (none) | Not submitted, Closed or Cancelled, or nothing left to ship (only non-stock lines) |
 | On hold | ERPNext's own status On Hold: a person uses Status > Hold, and Status > Resume |
 | Shipped | Every line delivered (`per_delivered` 100) |
-| Picking | A draft Delivery Note has a line of the order |
 | Awaiting payment | The customer must pay first and has not paid yet (see **Awaiting payment** below) |
+| Picking | A draft Delivery Note has a line of the order |
 | Ready | Every stock line still to ship is reserved (`stock_reserved_qty`). With "Allow part shipments", one reserved line is enough |
 | Back ordered | The rest |
 
@@ -26,9 +26,10 @@ matches when *any* line matches, never when *every* line is reserved, and a draf
 The sort key is the hidden `ship_queue_order`, since a list sorts by one field.
 
 **Awaiting payment.** An order the customer must pay first does not reach Ready or Back ordered until it is paid, so it
-cannot be picked or shipped by mistake. An order needs **no** payment first when its Grand Total is 0 (all warranty) or it
-has a **Payment Terms Template** (a credit-terms customer ships first and pays the invoice). Any other order is paid when
-ERPNext's **Advance Payment Status** is Fully Paid, **or** its **Advance Paid** covers the Grand Total. It stays in
+cannot be picked or shipped by mistake. The amount due is the order's Rounded Total, or its Grand Total when rounding is
+off. An order needs **no** payment first when that amount is 0 (all warranty) or it has a **Payment Terms Template** (a
+credit-terms customer ships first and pays the invoice). Any other order is paid when ERPNext's **Advance Payment
+Status** is Fully Paid, **or** its **Advance Paid** covers the amount due. It stays in
 Awaiting payment while it is unpaid or part paid. There are two ways to pay, and both release it:
 
 - The pay link: **Create > Payment Request** on the Sales Order. When the customer pays, ERPNext records the payment and
@@ -38,9 +39,12 @@ Awaiting payment while it is unpaid or part paid. There are two ways to pay, and
 
 The stage is worked out again when a Payment Request or a Payment Entry is saved, submitted or cancelled
 (`shipping/orders.py`), so the order then moves on by itself, to Ready or Back ordered, with no button. A cancelled
-payment puts it back. An order that is already in Picking, On hold or Shipped keeps that stage. There is no setting for
-this and no new button: the rule is `awaiting_payment` in `shipping/stage.py`. "Print pick sheets" never makes a pick
-sheet for an order in Awaiting payment, and "Reserve stock" and the automatic reserve skip it, as they skip any order
+payment puts it back. An order that is already On hold or Shipped keeps that stage. There is no setting for this and no
+new button: the rule is `awaiting_payment` in `shipping/stage.py`. While the order is unpaid, a Delivery Note for it
+cannot be saved or submitted, however it was made (Print pick sheets, Ship items, or ERPNext's Create > Delivery Note):
+the Delivery Note `validate` hook (`shipping/payment_hold.py`) refuses it with "The customer must pay before ... ships".
+A return is not held. The Warranty Claim order's **Ship items** button is hidden while the order is Awaiting payment.
+"Print pick sheets" never makes a pick sheet for an order in Awaiting payment, and "Reserve stock" and the automatic reserve skip it, as they skip any order
 that is not Back ordered. Once it is paid and in Back ordered, use Reserve stock as before.
 
 **The tabs.** Six list layouts of Sales Order for everyone, in the list's layout menu: "Ship queue: Awaiting payment",

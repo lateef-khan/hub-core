@@ -33,6 +33,17 @@ STAGE_FIELD = "ship_stage"
 ORDER_FIELD = "ship_queue_order"
 PRIORITY_FIELD = "ship_priority"
 SHIPPED_ON_FIELD = "last_shipped_on"
+# The Sales Order header values `order_state` reads.
+STATE_FIELDS = (
+	"docstatus",
+	"status",
+	"per_delivered",
+	"grand_total",
+	"rounded_total",
+	"payment_terms_template",
+	"advance_payment_status",
+	"advance_paid",
+)
 
 
 def is_stock_item(item_code: str) -> bool:
@@ -69,6 +80,7 @@ def order_state(name: str, order: dict) -> OrderState:
 		has_draft_delivery=has_draft,
 		lines=lines,
 		grand_total=flt(order.grand_total),
+		rounded_total=flt(order.rounded_total),
 		has_payment_terms=bool(order.payment_terms_template),
 		advance_payment_status=order.advance_payment_status or "",
 		advance_paid=flt(order.advance_paid),
@@ -93,14 +105,8 @@ def refresh_order(name: str, part_shipments: bool | None = None) -> str:
 		SALES_ORDER,
 		name,
 		[
-			"docstatus",
-			"status",
-			"per_delivered",
+			*STATE_FIELDS,
 			"delivery_date",
-			"grand_total",
-			"payment_terms_template",
-			"advance_payment_status",
-			"advance_paid",
 			PRIORITY_FIELD,
 			STAGE_FIELD,
 			ORDER_FIELD,

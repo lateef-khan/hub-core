@@ -6,11 +6,13 @@ The rules, first match wins:
 - not in the queue: not submitted, Closed or Cancelled, or nothing left to ship;
 - On hold: ERPNext's own status On Hold (Status > Hold), which a person sets;
 - Shipped: every line delivered;
+- Awaiting payment: the customer must pay first and has not paid yet. An order needs no payment first when the
+  amount due (its Rounded Total, or its Grand Total when rounding is off) is 0 (all warranty) or it has a Payment
+  Terms Template (a credit-terms customer ships first and pays the invoice). It is paid when ERPNext's Advance Payment
+  Status is Fully Paid, or the advance paid (`advance_paid`) covers the amount due, so a card taken by phone and
+  entered as a Payment Entry releases it too. It comes before Picking: a Delivery Note for it is refused
+  (`payment_hold.py`), so a draft one made before the rule cannot move it on;
 - Picking: a draft Delivery Note has a line of the order, which "Print pick sheets" makes;
-- Awaiting payment: the customer must pay first and has not paid yet. An order needs no payment first when its Grand
-  Total is 0 (all warranty) or it has a Payment Terms Template (a credit-terms customer ships first and pays the
-  invoice). It is paid when ERPNext's Advance Payment Status is Fully Paid, or the advance paid (`advance_paid`)
-  covers the Grand Total, so a card taken by phone and entered as a Payment Entry releases it too;
 - Ready: every stock line still to ship is reserved (Stock Reservation Entries). With part shipments allowed, one
   reserved line is enough;
 - Back ordered: the rest.
@@ -50,11 +52,11 @@ def ship_stage(order: OrderState, part_shipments: bool) -> str:
 	pending = [line for line in order.lines if line.pending_qty > TOLERANCE]
 	if not pending:
 		return NOT_IN_QUEUE
-	if order.has_draft_delivery:
-		return PICKING
-
 	if awaiting_payment(order):
 		return AWAITING_PAYMENT
+
+	if order.has_draft_delivery:
+		return PICKING
 
 	if all(line.reserved_qty >= line.pending_qty - TOLERANCE for line in pending):
 		return READY
@@ -65,13 +67,14 @@ def ship_stage(order: OrderState, part_shipments: bool) -> str:
 
 def awaiting_payment(order: OrderState) -> bool:
 	"""True when the customer must pay before the order ships and has not paid enough yet."""
-	if order.grand_total <= TOLERANCE or order.has_payment_terms:
+	due = order.rounded_total or order.grand_total
+	if due <= TOLERANCE or order.has_payment_terms:
 		return False
 
 	if order.advance_payment_status == FULLY_PAID:
 		return False
 
-	return order.advance_paid < order.grand_total - TOLERANCE
+	return order.advance_paid < due - TOLERANCE
 
 
 def queue_order(priority: bool, delivery_date, name: str) -> str:

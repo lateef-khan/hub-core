@@ -123,7 +123,10 @@ doc_events = {
 		"validate": "hub_erp.supplier_pi.quotation.validate",
 	},
 	"Delivery Note": {
-		"validate": "hub_erp.service.billing.set_warranty_expense_account",
+		"validate": [
+			"hub_erp.shipping.payment_hold.check_paid",
+			"hub_erp.service.billing.set_warranty_expense_account",
+		],
 		"before_submit": "hub_erp.shipping.scan.check_scanned",
 		# The RMA's hook is first: a replacement unit takes the old unit's coverage before the sale looks for one to make.
 		"on_submit": [
@@ -343,6 +346,7 @@ after_migrate = [
 
 # The ship queue (shipping/): each submitted Sales Order has a stage, worked out from ERPNext's own records and never set by hand.
 # An order the customer must pay first waits in Awaiting payment until a Payment Request or Payment Entry pays it (shipping/stage.py).
+# The Delivery Note `validate` hook refuses a note for such an order until it is paid (shipping/payment_hold.py).
 # The Delivery Note `before_submit` hook refuses a submit until every stock line of a pick sheet is scanned (shipping/scan.py).
 # Stock that comes in reserves itself for the waiting orders, in the background, while Stock Settings > Auto Reserve Stock is on (shipping/auto_reserve.py).
 # Every document that adds stock writes Stock Ledger Entries, so one `on_submit` hook on them covers all of them.

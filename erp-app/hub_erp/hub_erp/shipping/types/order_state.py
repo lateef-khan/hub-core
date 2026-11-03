@@ -16,6 +16,8 @@ class OrderState:
 	has_draft_delivery: bool
 	lines: tuple[OrderLine, ...]
 	grand_total: float
+	# What the customer pays: the Grand Total rounded, or 0 when rounding is off.
+	rounded_total: float
 	# The order has a Payment Terms Template: a credit-terms customer ships first and pays the invoice.
 	has_payment_terms: bool
 	# ERPNext's Advance Payment Status; "Fully Paid" once its Payment Requests are all paid.

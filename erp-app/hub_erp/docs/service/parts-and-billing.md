@@ -70,7 +70,8 @@ billable time of the claim's submitted Timesheets (parts and labor are shown apa
 
 **Taking payment before shipping.** A claim's order has free lines and paid lines, and its Grand Total counts only the paid
 ones. An order the customer must pay first waits in the ship queue's **Awaiting payment** stage and cannot be picked or shipped
-until it is paid (see [Ship queue](../ship-queue.md#ship-queue)). An order with no payment due (every line free, Grand Total 0) or
+until it is paid (see [Ship queue](../ship-queue.md#ship-queue)): the **Ship items** button is hidden, and a Delivery Note for it
+is refused until it is paid. An order with no payment due (every line free, Grand Total 0) or
 with a Payment Terms Template (a customer with credit terms ships first and pays the invoice) skips that stage. There are two
 ways to take the payment, and Hub Core adds no button for either:
 
@@ -86,8 +87,8 @@ ways to take the payment, and Hub Core adds no button for either:
 
 *A card taken by phone* (ERPNext's own Payment Entry): on the Sales Order, **Create > Payment**, for the amount taken. Submit it.
 ERPNext adds it to the order's **Advance Paid** and leaves Advance Payment Status as it was, because that status counts Payment
-Requests only. The ship queue reads Advance Paid too, so a Payment Entry that covers the Grand Total releases the order. A part
-payment does not: the order stays in Awaiting payment until what was paid covers the Grand Total.
+Requests only. The ship queue reads Advance Paid too, so a Payment Entry that covers the amount due (the Rounded Total, else the
+Grand Total) releases the order. A part payment does not: the order stays in Awaiting payment until what was paid covers it.
 
 Either way the order then moves on by itself, to Ready or Back ordered, as soon as the payment is submitted. Nobody moves it.
 Cancelling the payment puts it back in Awaiting payment. Then ship it as usual (Print pick sheets in the ship queue). To send the

@@ -23,6 +23,7 @@ def site():
 			per_delivered=0,
 			delivery_date="2026-10-27",
 			grand_total=0,
+			rounded_total=0,
 			payment_terms_template=None,
 			advance_payment_status="Not Requested",
 			advance_paid=0,
