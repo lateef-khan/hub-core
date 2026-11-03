@@ -17,7 +17,7 @@ set -euo pipefail
 
 # The Frappe release Hub Core's hub_erp is tested on. Keep the ERPNext tag in the company's
 # apps.json on the same minor release.
-FRAPPE_BRANCH="v16.52.0"
+FRAPPE_BRANCH="v16.54.0"
 # Pinned frappe_docker commit. Its Containerfile installs Frappe, then every app in apps.json.
 FRAPPE_DOCKER_CONTEXT="https://github.com/frappe/frappe_docker.git#71a9a3d6dd0ffdba47bb08a2e0817fa217cf643c"
 

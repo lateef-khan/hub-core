@@ -132,7 +132,7 @@ git ls-files -z '*.sh' | xargs -0 shellcheck
 step "oklch-hex.sh turns OKLCH into hex"
 "$here/oklch-hex-test.sh"
 
-step "hub-nginx-entrypoint.sh makes the realtime Host and Origin agree"
+step "hub-nginx-entrypoint.sh makes the realtime Origin match the visitor's Host"
 "$here/socketio-origin-test.sh"
 
 step "just secrets init dev and prod, then tidy"
@@ -278,8 +278,8 @@ mkdir -p "$fake_bin"
 # shellcheck disable=SC2016 # the fake bench's $* and $FAKE_BENCH_LOG expand when it runs, not here
 printf '#!/usr/bin/env bash\necho "$*" >> "$FAKE_BENCH_LOG"\n' > "$fake_bin/bench"
 chmod +x "$fake_bin/bench"
-# Prints what the configurator told bench about chromium_path. $1 is "yes" when the image has the
-# Chromium program, $2 is the common_site_config.json it starts with.
+# Prints what the configurator told bench about $3 (chromium_path unless given). $1 is "yes" when the image
+# has the Chromium program, $2 is the common_site_config.json it starts with.
 run_configurator() {
     local dir chromium
     dir="$(mktemp -d)"
@@ -293,7 +293,7 @@ run_configurator() {
     fi
     (cd "$dir" && PATH="$fake_bin:$PATH" FAKE_BENCH_LOG="$dir/bench.log" HUB_CHROMIUM_PATH="$chromium" \
         bash -c "$configurator_command") || fail "the configurator command failed"
-    grep -h 'chromium_path' "$dir/bench.log" | sed "s|$dir|<dir>|" || true
+    grep -h "${3:-chromium_path}" "$dir/bench.log" | sed "s|$dir|<dir>|" || true
     rm -rf "$dir"
 }
 [ "$(run_configurator yes '{"db_host":"db"}')" = "set-config -g chromium_path <dir>/chromium-headless-shell" ] \
@@ -302,6 +302,13 @@ run_configurator() {
     || fail "the configurator changed a chromium_path the company set"
 [ -z "$(run_configurator no '{"db_host":"db"}')" ] \
     || fail "the configurator set chromium_path with no Chromium in the image"
+# The same command points the realtime server's sign-in call at the backend, for every site on the bench, unless the
+# company already set the keys. Frappe 16.54 (frappe/frappe#40312) reads webserver_host and webserver_port in
+# realtime/utils.js and sends the socket's X-Frappe-Site-Name, which gunicorn uses to pick the site.
+[ "$(run_configurator no '{"db_host":"db"}' webserver)" = "$(printf 'set-config -g webserver_host backend\nset-config -gp webserver_port 8000')" ] \
+    || fail "the configurator should point webserver_host and webserver_port at the backend"
+[ -z "$(run_configurator no '{"webserver_host":"web","webserver_port":9001}' webserver)" ] \
+    || fail "the configurator changed a webserver_host and webserver_port the company set"
 printf '\n_names:\n    {{prod}} --profile setup config --format json | jq -r %s\n' \
     "'[.name, .services.\"open-webui\".environment.STORAGE_PROVIDER, .services.\"open-webui\".image, .services.\"hub-agents\".image] | join(\" \")'" >> open-webui/justfile
 # Open WebUI v0.12.3 stores uploads in S3 in prod; the programs are one image at the Hub Core release.
