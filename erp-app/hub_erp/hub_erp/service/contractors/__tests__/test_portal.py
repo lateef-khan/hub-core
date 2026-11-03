@@ -4,6 +4,7 @@ contractor with another company's job, and as a contractor with their own, on a 
 
 import re
 import sqlite3
+from datetime import date
 from types import SimpleNamespace
 from unittest import mock
 
@@ -233,6 +234,8 @@ def site():
 		),
 		mock.patch.object(module, "address_line", return_value="418 Barton Springs Rd, Austin, TX 78704"),
 		mock.patch.object(module, "hook_flag", return_value=False) as hook,
+		mock.patch.object(module, "getdate", side_effect=lambda value: date.fromisoformat(str(value)[:10])),
+		mock.patch.object(module, "today", return_value="2026-11-03"),
 		mock.patch.object(module.phone_visit, "group_of", return_value="today"),
 		mock.patch.object(contractor_user, "contractors_of", return_value=["Acme Repair"]) as companies,
 	):
@@ -262,6 +265,7 @@ CALLS = {
 	"my_visits": lambda: module.my_visits(),
 	"done_visits": lambda: module.done_visits(),
 	"get_visit": lambda: module.get_visit("T1"),
+	"plan_visit": lambda: module.plan_visit("T1", "2026-11-10"),
 	"finish_visit": lambda: module.finish_visit("T1", "Fully Completed", "Replaced the belt"),
 	"upload_photo": lambda: module.upload_photo("T1"),
 	"delete_photo": lambda: module.delete_photo("T1", "FILE-1"),
@@ -282,11 +286,12 @@ def test_a_person_who_is_no_contractor_user_is_refused_by_every_call_before_any_
 	site.frappe.db.get_value.assert_not_called()
 
 
-@pytest.mark.parametrize("call", ["get_visit", "finish_visit", "upload_photo", "delete_photo"])
+@pytest.mark.parametrize("call", ["get_visit", "plan_visit", "finish_visit", "upload_photo", "delete_photo"])
 @pytest.mark.parametrize("job", ["T3", "T-NOT-THERE"])
 def test_a_job_of_another_company_and_a_job_that_is_not_there_get_the_same_refusal(site, call, job):
 	calls = {
 		"get_visit": lambda: module.get_visit(job),
+		"plan_visit": lambda: module.plan_visit(job, "2026-11-10"),
 		"finish_visit": lambda: module.finish_visit(job, "Fully Completed", "Replaced the belt"),
 		"upload_photo": lambda: module.upload_photo(job),
 		"delete_photo": lambda: module.delete_photo(job, "FILE-1"),
@@ -581,6 +586,49 @@ def open_doc():
 	doc = mock.MagicMock(status="Open", warranty_claim="WC-1", maintenance_schedule_detail=None)
 	doc.name = "T1"
 	return doc
+
+
+def planned(day, **fields):
+	"""Plans T1 for `day`: `fields` are what the Task already holds. Returns the Task the call saved."""
+	doc = open_doc()
+	doc.exp_start_date = fields.get("exp_start_date")
+	doc.exp_end_date = fields.get("exp_end_date")
+	with (
+		mock.patch.object(module, "open_job", return_value=doc),
+		mock.patch.object(module, "get_visit", return_value={"name": "T1"}) as shown,
+	):
+		result = module.plan_visit("T1", day)
+
+	shown.assert_called_once_with("T1")
+	assert result == {"name": "T1"}
+	return doc
+
+
+def test_the_contractor_plans_the_day_and_the_call_saves_as_the_person_with_the_check_skipped(site):
+	doc = planned("2026-11-10", exp_start_date="2026-11-04 09:00:00", exp_end_date="2026-11-12 11:00:00")
+
+	assert doc.exp_start_date == date(2026, 11, 10)
+	assert doc.exp_end_date == "2026-11-12 11:00:00"
+	doc.save.assert_called_once_with(ignore_permissions=True)
+
+
+def test_a_planned_end_before_the_new_day_is_cleared_since_the_task_refuses_an_end_before_its_start(site):
+	doc = planned("2026-11-10", exp_end_date="2026-11-06 11:00:00")
+
+	assert doc.exp_end_date is None
+
+
+def test_today_may_be_planned_and_a_day_that_has_passed_may_not(site):
+	assert planned("2026-11-03").exp_start_date == date(2026, 11, 3)
+
+	doc = open_doc()
+	with (
+		mock.patch.object(module, "open_job", return_value=doc),
+		pytest.raises(Invalid, match="Pick today or a later day."),
+	):
+		module.plan_visit("T1", "2026-11-02")
+
+	doc.save.assert_not_called()
 
 
 def finish(site, **values):

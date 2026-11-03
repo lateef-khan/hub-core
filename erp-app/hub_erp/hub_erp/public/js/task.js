@@ -1,8 +1,8 @@
 // License: MIT
 // The visit (a Task of a Warranty Claim or a Maintenance Schedule row, hooks.py `doctype_js`): a visit of a Warranty Claim shows the
 // Case path bar (case_path.js). "Book visit" opens the Contractor Explorer in a dialog with the visit's area and model as filters
-// (public/js/contractor_explorer.bundle.js). The pick writes the contractor on the visit and sends it the job
-// (`contractors.api.book_visit`); "No contractor can take it" writes why instead. The Contractor field offers only Suppliers of
+// (public/js/contractor_explorer.bundle.js). The pick offers the visit to that contractor, who accepts or declines it in Field
+// Service (`contractors.api.book_visit`); "No contractor can take it" writes why instead. The Contractor field offers only Suppliers of
 // the contractor group.
 frappe.provide("hub_erp.service");
 
@@ -58,13 +58,9 @@ function book(frm, dialog, args) {
 	return frappe.xcall(`${CONTRACTORS_API}.book_visit`, { task: frm.doc.name, ...args }).then((booked) => {
 		dialog.hide();
 		frm.reload_doc();
-		let message = __("No contractor takes this visit.");
-		if (booked.contractor) {
-			message = booked.emailed
-				? __("{0} takes this visit. The job was emailed to them.", [booked.contractor])
-				: __("{0} takes this visit.", [booked.contractor]);
-		}
+		const message = booked.contractor
+			? __("The visit is offered to {0}. They answer by {1}.", [booked.contractor, booked.reply_by])
+			: __("No contractor takes this visit.");
 		frappe.show_alert({ message, indicator: "green" });
-		if (booked.email_problem) frappe.show_alert({ message: booked.email_problem, indicator: "orange" }, 10);
 	});
 }

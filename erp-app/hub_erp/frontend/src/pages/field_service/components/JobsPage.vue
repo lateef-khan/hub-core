@@ -1,10 +1,11 @@
 <!-- License: MIT -->
 <!-- The job list screen: one search box (customer, serial, claim), a company filter for a contractor user who works for more than one
-company, the day tabs on a computer (a phone has them in its bottom bar, App.vue), and the list. The tab, the search and the company
-are in the address, so the browser's back button keeps them. -->
+company, the day tabs on a computer (a phone has them in its bottom bar, App.vue), and the list. A contractor user has the Offers tab
+too, with the offers in place of jobs and no search. The tab, the search and the company are in the address, so the browser's back
+button keeps them. -->
 <template>
 	<div class="mx-auto w-full max-w-3xl space-y-3 px-3 py-3">
-		<TextInput v-model="typed" type="search" :placeholder="__('Search customer, serial or claim')" :aria-label="__('Search jobs')">
+		<TextInput v-if="!offering" v-model="typed" type="search" :placeholder="__('Search customer, serial or claim')" :aria-label="__('Search jobs')">
 			<template #prefix><span class="lucide-search size-4 text-ink-gray-5" /></template>
 		</TextInput>
 		<select
@@ -19,7 +20,8 @@ are in the address, so the browser's back button keeps them. -->
 			<option v-for="name in companies" :key="name" :value="name">{{ name }}</option>
 		</select>
 		<TabButtons v-if="desktop" fluid :model-value="tab" :options="tabs" @update:model-value="chooseTab" />
-		<JobList :tab="tab" :search="search" :company="company" />
+		<OfferList v-if="offering" :company="company" />
+		<JobList v-else :tab="tab" :search="search" :company="company" />
 	</div>
 </template>
 
@@ -32,8 +34,9 @@ import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
 import { debounce } from "../lib/debounce.js";
 import { useDesktopLayout } from "../lib/context.js";
-import { jobTabs, tabOf } from "../lib/tabs.js";
+import { OFFERS, jobTabs, tabOf } from "../lib/tabs.js";
 import JobList from "./JobList.vue";
+import OfferList from "./OfferList.vue";
 
 const SEARCH_DELAY = 300;
 
@@ -41,10 +44,12 @@ const host = useHost();
 const route = useRoute();
 const router = useRouter();
 const desktop = useDesktopLayout();
-const tabs = jobTabs().map(({ value, label }) => ({ value, label }));
+const contractor = Boolean(host.boot?.is_contractor);
+const tabs = jobTabs(contractor).map(({ value, label }) => ({ value, label }));
 
 const companies = host.boot?.companies ?? [];
-const tab = computed(() => tabOf(route.query.tab));
+const tab = computed(() => tabOf(route.query.tab, contractor));
+const offering = computed(() => tab.value === OFFERS);
 // A company that is not one of the person's is left out of the address, so the list is of all of them.
 const company = computed(() => (companies.includes(route.query.company) ? route.query.company : ""));
 const search = computed(() => String(route.query.q || "").trim());

@@ -119,3 +119,18 @@ def test_a_link_works_once_while_its_offer_is_open_and_before_its_reply_time(
 	signature_ok, status, now, expected
 ):
 	assert module.link_state(signature_ok, status, EXPIRES, now) == expected
+
+
+@pytest.mark.parametrize(
+	("reason", "note", "kept"),
+	[
+		("Too far", "An hour away", "Too far: An hour away"),
+		("Price", None, "Price"),
+		(None, "Not this week", "Not this week"),
+		("  Other ", "  ", "Other"),
+		(None, None, None),
+		("", "", None),
+	],
+)
+def test_a_decline_keeps_the_reason_then_the_note(reason, note, kept):
+	assert module.decline_note(reason, note) == kept

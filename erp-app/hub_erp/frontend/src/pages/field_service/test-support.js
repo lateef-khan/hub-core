@@ -88,3 +88,32 @@ export function contractorJobOf(values = {}) {
 		...values,
 	};
 }
+
+// The shape `contractors/offer_portal.my_offers` returns: one open offer, as the offer email shows the job (no customer).
+export function offerOf(values = {}) {
+	return {
+		name: "OFFER-1",
+		company: "Acme Repair",
+		task: "TASK-1",
+		subject: "Service visit SER-WRN-1",
+		item_name: "SOLE F85 Treadmill",
+		postal_code: "78704",
+		problem: "The belt slips under load.",
+		exp_start_date: "2026-11-10",
+		exp_end_date: null,
+		visit_by: "2026-11-10",
+		reply_by: "2026-11-05 09:00:00",
+		estimate: "$142.50",
+		estimate_basis: "1.5 h × $95.00",
+		...values,
+	};
+}
+
+// Frappe's `__` puts its arguments in the {0}, {1} of the text; the tests read the sentence the person reads.
+export function installTranslation() {
+	globalThis.__ = (text, args = []) => text.replace(/\{(\d+)\}/g, (_match, index) => args[index]);
+}
+
+export function removeTranslation() {
+	delete globalThis.__;
+}
