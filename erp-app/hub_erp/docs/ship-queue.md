@@ -58,8 +58,7 @@ that is not Back ordered. Once it is paid and in Back ordered, use Reserve stock
 "Ship queue: Shipped (7 days)". Shipped counts its 7 days from the order's last ship date (`last_shipped_on`, read
 only): the posting date of its latest submitted Delivery Note, kept up to date with the stage. It does not count from
 `modified`, so an edit or an invoice on an old order does not bring it back. The tabs are made once (site default
-`hub_erp_ship_queue_layouts_made`), so a layout staff change or delete stays as they left it. A site that had the other
-tabs gets the Awaiting payment tab, and every open order is staged again, in one migrate patch. The Ship Stage filter in the list's filter bar does the same for any stage.
+`hub_erp_ship_queue_layouts_made`), so a layout staff change or delete stays as they left it. The Ship Stage filter in the list's filter bar does the same for any stage.
 
 **Print pick sheets** (packer). In "Ship queue: Ready", tick the orders, then Actions > Print pick sheets. For each
 order still in Ready it makes one draft Delivery Note of its reserved stock, with ERPNext's own

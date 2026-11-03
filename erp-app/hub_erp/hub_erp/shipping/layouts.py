@@ -42,29 +42,23 @@ def apply_layouts() -> list[str]:
 	"""Runs from `apply.apply_shipping`, after the fields the layouts filter on. Returns the names it made."""
 	if frappe.db.get_default(MADE):
 		return []
-	made = [
-		name
-		for name, filters, sort_field, sort_order in LAYOUTS
-		if make_layout(name, filters, sort_field, sort_order)
-	]
+	made = []
+	for name, filters, sort_field, sort_order in LAYOUTS:
+		everyone = {"reference_doctype": SALES_ORDER, "filter_name": name, "for_user": ("is", "not set")}
+		if frappe.db.exists(LIST_FILTER, everyone):
+			continue
+
+		frappe.get_doc(
+			{
+				"doctype": LIST_FILTER,
+				"reference_doctype": SALES_ORDER,
+				"filter_name": name,
+				"filters": json.dumps(filters),
+				"sort_field": sort_field,
+				"sort_order": sort_order,
+			}
+		).insert()
+		made.append(name)
+
 	frappe.db.set_default(MADE, "1")
 	return made
-
-
-def make_layout(name: str, filters: list, sort_field: str, sort_order: str) -> bool:
-	"""Makes one layout for everyone unless it exists. Returns True when it made it."""
-	everyone = {"reference_doctype": SALES_ORDER, "filter_name": name, "for_user": ("is", "not set")}
-	if frappe.db.exists(LIST_FILTER, everyone):
-		return False
-
-	frappe.get_doc(
-		{
-			"doctype": LIST_FILTER,
-			"reference_doctype": SALES_ORDER,
-			"filter_name": name,
-			"filters": json.dumps(filters),
-			"sort_field": sort_field,
-			"sort_order": sort_order,
-		}
-	).insert()
-	return True
