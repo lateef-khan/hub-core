@@ -31,6 +31,11 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 USER frappe
 
+# Frappe makes Chrome PDFs with the image's Chromium (frappe_docker's INSTALL_CHROMIUM, on by default). The
+# compose configurator points chromium_path at it (hub_erp's docs/install.md, "PDFs and Chromium"). If a build
+# argument took it out, or it cannot start, a PDF would come out with no pages, so stop the build here.
+RUN chromium-headless-shell --version
+
 # The Solufy S3 app, at one commit. It has no release tags, and `bench get-app` (what apps.json drives)
 # takes a branch or a tag but not a commit, so it is fetched here instead. Hub Core's hub_erp patches
 # this app (its README, "S3"), so move to a new commit only after reading what changed against those fixes.

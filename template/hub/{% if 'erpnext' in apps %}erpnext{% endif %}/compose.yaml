@@ -26,10 +26,16 @@ x-after-migrate: &after-migrate
   restart: unless-stopped
 
 services:
-  # Writes the database and redis addresses into sites/common_site_config.json, then exits.
+  # Writes the database and redis addresses into sites/common_site_config.json, then exits. It also
+  # points Frappe's PDF maker (chromium_path) at the image's own Chromium, unless the file already has
+  # a chromium_path. Without it Frappe downloads a Chromium that cannot start in this image, and a
+  # Chrome PDF comes out with no pages (hub_erp's docs/install.md, "PDFs and Chromium"). It runs on
+  # every `up`, so every company gets it on its next update.
   configurator:
     <<: *erpnext
     entrypoint: ["bash", "-c"]
+    environment:
+      HUB_CHROMIUM_PATH: /usr/bin/chromium-headless-shell
     command:
       - >
         ls -1 apps > sites/apps.txt;
@@ -39,6 +45,8 @@ services:
         bench set-config -g redis_queue redis://redis-queue:6379;
         bench set-config -g redis_socketio redis://redis-queue:6379;
         bench set-config -gp socketio_port 9000;
+        if [ -x "$$HUB_CHROMIUM_PATH" ] && [ -z "$$(jq -r '.chromium_path // empty' sites/common_site_config.json)" ]; then
+        bench set-config -g chromium_path "$$HUB_CHROMIUM_PATH"; fi;
     restart: "no"
 
   # Upgrades the site's schema after an image update, then exits. Before `just erpnext setup` has
