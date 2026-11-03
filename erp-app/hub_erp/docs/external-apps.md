@@ -1,8 +1,9 @@
 # External apps
 
 An external app is an app the drawer opens in a frame inside ERPNext, such as Desk (Chatwoot) or the
-Hub's chat. Its tile shows in the apps screen and the app switcher, with the ERPNext page head (the
-title, Home, Open in new tab) above the frame. The company lists them in `hub_erp_external_apps`:
+Hub's chat. Its tile shows in the apps screen and the app switcher, with the ERPNext page head above
+the frame: the app's icon at the left (a click goes Home) and a menu with Open in new tab.
+The company lists them in `hub_erp_external_apps`:
 
 | Field | What it is |
 | --- | --- |

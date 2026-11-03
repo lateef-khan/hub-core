@@ -76,13 +76,13 @@ def extend_boot(bootinfo) -> None:
 
 @frappe.whitelist()
 def get_external_app(app_id: str) -> dict:
-	"""The title and frame address of one app, for the page that frames it. 403 without one of its roles."""
+	"""The title, tile icon and frame address of one app, for the page that frames it. 403 without one of its roles."""
 	site_urls = _site_urls()
 	for app in read_apps():
 		if app.app_id != app_id:
 			continue
 		url = resolve_url(app.url, site_urls)
 		if url is not None and is_allowed(app, frappe.session.user, frappe.get_roles()):
-			return {"title": app.title, "url": url}
+			return {"title": app.title, "logo": app.logo, "url": url}
 		break
 	frappe.throw(NO_ACCESS, frappe.PermissionError)
