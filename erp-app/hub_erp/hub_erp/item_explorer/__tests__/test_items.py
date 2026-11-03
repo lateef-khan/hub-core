@@ -145,6 +145,7 @@ def test_a_page_of_items_is_read_with_the_users_permissions_sorted_and_cut():
 		"order_by": "`tabItem`.`item_name` desc, `tabItem`.`name` desc",
 		"offset": 40,
 		"limit": 20,
+		"distinct": True,
 	}
 
 
@@ -164,19 +165,14 @@ def test_every_item_is_listed_when_no_group_no_text_and_no_item_filter_are_given
 	assert frappe.get_list.call_args.kwargs["filters"] == []
 
 
-def test_a_filter_on_a_table_of_item_lists_each_item_it_matches_once():
+def test_a_filter_on_a_table_of_item_goes_to_the_list_query_which_lists_each_item_once():
 	in_table = [["Item Barcode", "barcode", "like", "%12%"]]
-	with (
-		mock.patch.object(module, "frappe") as frappe,
-		mock.patch.object(module.catalog_filters, "matching_items", return_value={"B", "A"}) as matching,
-	):
+	with mock.patch.object(module, "frappe") as frappe:
 		frappe.get_list.return_value = []
 		module.list_items(None, {}, [["Item", "brand", "=", "X"], *in_table], "item_code", False, 0, 20)
-	matching.assert_called_once_with(in_table)
-	assert frappe.get_list.call_args.kwargs["filters"] == [
-		["Item", "brand", "=", "X"],
-		["Item", "name", "in", ["A", "B"]],
-	]
+	kwargs = frappe.get_list.call_args.kwargs
+	assert kwargs["filters"] == [["Item", "brand", "=", "X"], *in_table]
+	assert kwargs["distinct"] is True
 
 
 def test_the_items_that_pass_the_item_filters_are_the_ones_the_database_returns():
@@ -203,8 +199,9 @@ def test_every_sort_column_is_a_field_of_the_item(column):
 
 def test_the_total_counts_the_items_the_user_may_read_with_the_same_filters_as_the_page():
 	with mock.patch.object(module, "frappe") as frappe:
-		frappe.get_list.return_value = [{"total": 12345}]
+		frappe.qb.from_.return_value.select.return_value.run.return_value = [(12345,)]
 		assert module.count_items(None, {"item_name": "bolt"}, [["Item", "disabled", "=", 0]]) == 12345
 	kwargs = frappe.get_list.call_args.kwargs
 	assert kwargs["filters"] == [["Item", "item_name", "like", "%bolt%"], ["Item", "disabled", "=", 0]]
-	assert kwargs["order_by"] is None
+	assert (kwargs["distinct"], kwargs["order_by"], kwargs["run"]) == (True, None, 0)
+	frappe.qb.from_.assert_called_once_with(frappe.get_list.return_value)

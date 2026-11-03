@@ -268,7 +268,7 @@ def children(node: dict, filters: Filters, today=None, alternatives_only: bool =
 	if kind != ALTERNATIVE:
 		rows += [
 			Row(key=f"alt:{key}/{code}", kind=ALTERNATIVE, indent=indent, item_code=code, parent_key=key)
-			for code in _alternatives_of(scope, [item_code]).get(item_code, [])
+			for code in _passing(scope, _all_alternatives_of(scope, [item_code])).get(item_code, [])
 		]
 	return _with_placeholders(_fill(scope, rows))
 
@@ -291,12 +291,17 @@ def _load_items(scope: Scope, item_codes: list[str]) -> None:
 	scope.passing |= read_matching(list(found), scope.filters.item_filters)
 
 
-def _alternatives_of(scope: Scope, codes: list[str]) -> dict[str, list[str]]:
-	"""The alternatives of each part that pass the page's Filter button. Their Items are loaded."""
+def _all_alternatives_of(scope: Scope, codes: list[str]) -> dict[str, list[str]]:
+	"""Every alternative of each part, whatever the page's Filter button says. Their Items are loaded."""
 	found = read_alternatives(codes)
 	_load_items(scope, [code for alternatives in found.values() for code in alternatives])
-	kept = {code: [a for a in alternatives if a in scope.passing] for code, alternatives in found.items()}
-	return {code: alternatives for code, alternatives in kept.items() if alternatives}
+	return found
+
+
+def _passing(scope: Scope, alternatives: dict[str, list[str]]) -> dict[str, list[str]]:
+	"""The alternatives that pass the page's Filter button."""
+	kept = {code: [a for a in found if a in scope.passing] for code, found in alternatives.items()}
+	return {code: found for code, found in kept.items() if found}
 
 
 def _passes(scope: Scope, item: ItemInfo, line: dict, values: dict) -> bool:
@@ -385,10 +390,12 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 	codes = sorted({row.item_code for row in rows})
 	_load_items(scope, codes)
 	items = {code: scope.items[code] for code in codes}
-	alternatives = _alternatives_of(scope, codes)
-	# A disabled part is never offered in place of another, also when the Filter button lists it.
+	every_alternative = _all_alternatives_of(scope, codes)
+	alternatives = _passing(scope, every_alternative)
+	# Any enabled part with stock is offered in place of a short one, whatever the Filter button lists: a filter on
+	# Brand or Item Group must not push an order to backorder. A disabled part is never offered.
 	offered = {
-		code: [a for a in found if not scope.items[a].disabled] for code, found in alternatives.items()
+		code: [a for a in found if not scope.items[a].disabled] for code, found in every_alternative.items()
 	}
 	offered_codes = sorted({code for found in offered.values() for code in found} - set(codes))
 	levels = read_stock_levels(sorted({*codes, *offered_codes}), scope.warehouse)

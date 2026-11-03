@@ -87,19 +87,22 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 
 	// Desk's own Filter button, on Item: a user filters by any Item field, a custom field too. It starts as Disabled = No,
 	// so removing that filter lists the disabled items. A filter is `[doctype, fieldname, operator, value]`; the first
-	// four parts are what the server reads (`shop/catalog_filters.parse`).
+	// four parts are what the server reads (`shop/catalog_filters.parse`). FilterGroup checks each filter against the Item
+	// meta and drops one it cannot find, so it is built once the meta is here; the grid waits for it too.
 	state.itemFilters = DEFAULT_ITEM_FILTERS;
 	const filter_button = page.add_button(__("Filter"), () => {}, { icon: "filter" });
-	state.filterGroup = new frappe.ui.FilterGroup({
-		doctype: "Item",
-		filter_button,
-		on_change: () => {
-			state.itemFilters = state.filterGroup.get_filters().map((filter) => filter.slice(0, 4));
-			changed();
-		},
+	const item_meta = frappe.model.with_doctype("Item", () => {
+		state.filterGroup = new frappe.ui.FilterGroup({
+			doctype: "Item",
+			filter_button,
+			on_change: () => {
+				state.itemFilters = state.filterGroup.get_filters().map((filter) => filter.slice(0, 4));
+				changed();
+			},
+		});
+		state.filterGroup.add_filters_to_filter_group(DEFAULT_ITEM_FILTERS);
+		state.filterGroup.update_filter_button();
 	});
-	state.filterGroup.add_filters_to_filter_group(DEFAULT_ITEM_FILTERS);
-	state.filterGroup.update_filter_button();
 
 	page.set_secondary_action(__("Refresh"), () => state.grid && state.grid.refresh(), "refresh");
 	page.add_inner_button(__("Compare with previous version"), () => compare_with_previous(wrapper));
@@ -107,7 +110,6 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 
 	// The labels of the BOM Item fields that a changed line names, such as Amount and Rate.
 	frappe.model.with_doctype("BOM Item");
-	frappe.model.with_doctype("Item");
 
 	// Vue empties the element it mounts on, so it gets its own, below Desk's filter row. The Drawing pane is beside it.
 	const split = $('<div class="item-explorer-split hub-page"></div>').appendTo(page.main);
@@ -115,7 +117,12 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	state.drawingHost = $('<div class="item-explorer-drawing" hidden></div>').appendTo(split).get(0);
 	// Desk loads a DocType's user settings with the DocType; a page's are read here.
 	const settings = frappe.model.user_settings.get(SETTINGS);
-	state.ready = Promise.all([frappe.xcall(`${API}.get_columns`), settings, frappe.require("item_explorer.bundle.js")]).then(([columns, saved]) => {
+	state.ready = Promise.all([
+		frappe.xcall(`${API}.get_columns`),
+		settings,
+		frappe.require("item_explorer.bundle.js"),
+		item_meta,
+	]).then(([columns, saved]) => {
 		frappe.model.user_settings[SETTINGS] = saved;
 		state.drawingSeen = !!saved.drawing_seen;
 		state.grid = hub_erp.item_explorer.mount(host, {

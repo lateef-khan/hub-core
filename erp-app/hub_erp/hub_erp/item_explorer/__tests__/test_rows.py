@@ -95,9 +95,7 @@ def read_alternatives(site, codes):
 def read_matching(site, codes, item_filters):
 	"""The Items that pass the Filter button. The site knows one kind of filter, `["Item", field, "=", value]`."""
 	return {
-		code
-		for code in codes
-		if all(getattr(site.items[code], one[1]) == bool(one[3]) for one in item_filters)
+		code for code in codes if all(getattr(site.items[code], one[1]) == one[3] for one in item_filters)
 	}
 
 
@@ -373,6 +371,30 @@ def test_a_disabled_alternative_is_never_offered_even_when_disabled_items_are_sh
 	site.levels = {"BOLT-SS": StockLevels(actual=15)}
 	bolt = top_rows(site, bom="BOM-M-001")[0]
 	assert (bolt.alternatives, bolt.alternatives_in_stock) == (1, [])
+
+
+@pytest.mark.parametrize(
+	"item_filter, other",
+	[
+		(["Item", "brand", "=", "Acme"], {"brand": "Other"}),
+		(["Item", "item_group", "=", "Fasteners"], {"group": "Spare Parts"}),
+	],
+)
+def test_a_brand_or_group_filter_does_not_hide_an_in_stock_alternative_of_another_brand_or_group(
+	site, item_filter, other
+):
+	site.boms["BOM-M-001"] = [line("1", "BOLT", 4)]
+	site.items["BOLT"] = part("BOLT", brand="Acme")
+	site.items["BOLT-SS"] = part("BOLT-SS", **other)
+	site.alternatives = {"BOLT": ["BOLT-SS"]}
+	site.levels = {"BOLT-SS": StockLevels(actual=15)}
+
+	bolt = top_rows(site, bom="BOM-M-001", item_filters=[item_filter])[0]
+
+	assert bolt.alternatives == 0
+	assert bolt.alternatives_in_stock == [
+		{"item_code": "BOLT-SS", "item_name": "BOLT-SS name", "stock_uom": "Nos", "available": 15},
+	]
 
 
 def test_a_money_column_is_a_field_of_every_row_that_has_a_price_and_blank_on_the_others(site):

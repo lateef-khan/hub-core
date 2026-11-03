@@ -7,9 +7,9 @@ One query for each of them, for all the parts on the grid at once. No query runs
 import os
 
 import frappe
+from frappe.query_builder.functions import Count
 
 from hub_erp.item_explorer.types.item_info import ItemInfo
-from hub_erp.shop import catalog_filters
 
 ITEM = "Item"
 ITEM_FIELDS = [
@@ -82,18 +82,15 @@ def _item_filters(item_groups, texts: dict[str, str], item_filters: list[list]) 
 	"""The `frappe.get_list` arguments for the Items in one of the groups (every group when `item_groups` is None)
 	whose code and name have the text typed under the Item and Item Name headings (`texts`, by column), and that pass
 	the page's Filter button (`item_filters`, Frappe's `[doctype, fieldname, operator, value]`). A filter on a table of
-	Item is worked out first, as the Items it matches, so an Item with several rows in the table is listed once."""
+	Item joins the table, so the query is distinct: an Item with several matching rows in the table is listed once."""
 	filters = []
 	if item_groups is not None:
 		filters.append([ITEM, "item_group", "in", sorted(item_groups)])
 	for column, field in TEXT_COLUMNS.items():
 		if texts.get(column):
 			filters.append([ITEM, field, "like", f"%{texts[column]}%"])
-	filters += [one for one in item_filters if one[0] == ITEM]
-	in_tables = [one for one in item_filters if one[0] != ITEM]
-	if in_tables:
-		filters.append([ITEM, "name", "in", sorted(catalog_filters.matching_items(in_tables))])
-	return {"filters": filters}
+	filters += item_filters
+	return {"filters": filters, "distinct": True}
 
 
 def read_matching(item_codes: list[str], item_filters: list[list]) -> set[str]:
@@ -131,14 +128,17 @@ def list_items(
 
 
 def count_items(item_groups, texts: dict[str, str], item_filters: list[list]) -> int:
-	"""How many Items the user may read match: the total of the pages of `list_items`."""
-	found = frappe.get_list(
+	"""How many Items the user may read match: the total of the pages of `list_items`. Counted around the distinct
+	list, as Desk's own list count does (`frappe.desk.reportview.get_count`)."""
+	names = frappe.get_list(
 		ITEM,
 		**_item_filters(item_groups, texts, item_filters),
-		fields=[{"COUNT": "name", "as": "total"}],
+		fields=["name"],
 		order_by=None,
+		run=0,
 	)
-	return int(found[0]["total"]) if found else 0
+
+	return int(frappe.qb.from_(names).select(Count("*")).run()[0][0])
 
 
 def read_alternatives(item_codes: list[str]) -> dict[str, list[str]]:

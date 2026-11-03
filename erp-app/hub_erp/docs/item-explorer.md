@@ -81,7 +81,7 @@ does not use Frappe UI.
 **Alternative in stock.** When a part is short, the grid and the Picked tray point to an alternative that has stock, so
 the order need not go on backorder. Hub Core decides nothing for the user: it never swaps a part by itself. A part's
 alternatives are ERPNext's Item Alternative, as the grid's Alt rows show them (from the part to its alternative, and back
-only when Two-way is ticked); a disabled Item is never offered, also when the Filter button lists it. Stock is Available (Stock -
+only when Two-way is ticked); every enabled alternative is offered, whatever the Filter button lists, and a disabled Item never is, also when the Filter button lists it. Stock is Available (Stock -
 Reserved), in the warehouse of the stock columns. Each row (`Row.alternatives_in_stock`) carries the part's alternatives
 with Available above 0, the most first, as `{item_code, item_name, stock_uom, available}`; they are read with the page's
 other stock, in the same query. The rules are in `public/js/item_explorer/stock_hint.js`. There is no setting: a site
