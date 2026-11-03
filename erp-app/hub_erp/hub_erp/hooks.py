@@ -112,6 +112,9 @@ doc_events = {
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
 	},
 	"Stock Reservation Entry": {"on_change": "hub_erp.shipping.orders.on_reservation_change"},
+	# A payment moves the order's or its invoice's paid state without saving either, so these restage it (Awaiting payment).
+	"Payment Request": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
+	"Payment Entry": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
 	"Stock Settings": {"on_update": "hub_erp.shipping.settings.on_stock_settings_update"},
 	"Supplier Group": {"validate": "hub_erp.purchasing.order_cycle.validate_supplier_group"},
 	"Buying Settings": {"validate": "hub_erp.purchasing.settings.validate_buying_settings"},
@@ -120,7 +123,10 @@ doc_events = {
 		"validate": "hub_erp.supplier_pi.quotation.validate",
 	},
 	"Delivery Note": {
-		"validate": "hub_erp.service.billing.set_warranty_expense_account",
+		"validate": [
+			"hub_erp.shipping.payment_hold.check_paid",
+			"hub_erp.service.billing.set_warranty_expense_account",
+		],
 		"before_submit": "hub_erp.shipping.scan.check_scanned",
 		# The RMA's hook is first: a replacement unit takes the old unit's coverage before the sale looks for one to make.
 		"on_submit": [
@@ -141,6 +147,7 @@ doc_events = {
 	},
 	"Sales Invoice": {
 		"validate": [
+			"hub_erp.shipping.payment_hold.check_paid",
 			"hub_erp.service.rma.events.check_sales_invoice",
 			"hub_erp.service.billing.set_warranty_expense_account",
 		],
@@ -157,6 +164,7 @@ doc_events = {
 			"hub_erp.service.billing.on_shipment_gone",
 		],
 		"on_trash": "hub_erp.service.rma.events.forget",
+		"on_change": "hub_erp.shipping.orders.on_sales_invoice_change",
 	},
 	"Stock Entry": {
 		"on_submit": "hub_erp.service.rma.events.on_stock_entry_submit",
@@ -339,6 +347,8 @@ after_migrate = [
 # A retiring part is an Item with Allow Purchase off (retiring/). The usage and ordering jobs below leave it, and one past its End of Life, alone.
 
 # The ship queue (shipping/): each submitted Sales Order has a stage, worked out from ERPNext's own records and never set by hand.
+# An order the customer must pay first waits in Awaiting payment until a Payment Request or Payment Entry pays it (shipping/stage.py).
+# The Delivery Note and Sales Invoice (Update Stock) `validate` hook refuses a shipment of such an order until it is paid (shipping/payment_hold.py).
 # The Delivery Note `before_submit` hook refuses a submit until every stock line of a pick sheet is scanned (shipping/scan.py).
 # Stock that comes in reserves itself for the waiting orders, in the background, while Stock Settings > Auto Reserve Stock is on (shipping/auto_reserve.py).
 # Every document that adds stock writes Stock Ledger Entries, so one `on_submit` hook on them covers all of them.

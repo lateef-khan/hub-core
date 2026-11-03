@@ -85,6 +85,16 @@ def test_pick_sheets_are_made_for_ready_orders_in_queue_order(site, erpnext):
 	assert selling.make_delivery_note.call_args.kwargs == {"kwargs": {"for_reserved_stock": 1}}
 
 
+def test_an_order_awaiting_payment_gets_no_pick_sheet(site, erpnext):
+	_frappe, state = site
+	selling, _reservation = erpnext
+	state["stages"]["SO-1"] = "Awaiting payment"
+	result = module.make_pick_sheets(["SO-1"])
+	assert result["delivery_notes"] == []
+	assert result["skipped"] == [{"order": "SO-1", "stage": "Awaiting payment", "reason": ""}]
+	selling.make_delivery_note.assert_not_called()
+
+
 def test_a_pick_sheet_carries_only_reserved_stock_and_the_non_stock_lines(site, erpnext):
 	_frappe, _state = site
 	selling, _reservation = erpnext

@@ -44,6 +44,7 @@ describe("the Sales Order of a Warranty Claim", () => {
 		["a draft", { docstatus: 0 }],
 		["a closed order", { status: "Closed" }],
 		["an order on hold", { status: "On Hold" }],
+		["an order awaiting payment", { ship_stage: "Awaiting payment" }],
 		["an order with every item delivered", { items: [{ qty: 2, delivered_qty: 2 }] }],
 		["an order whose items the supplier sends", { items: [{ qty: 1, delivered_qty: 0, delivered_by_supplier: 1 }] }],
 	])("has no Ship items for %s", (_, change) => {

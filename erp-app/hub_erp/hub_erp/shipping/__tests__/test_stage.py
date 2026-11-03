@@ -6,6 +6,7 @@ Note line's `against_sales_order`."""
 import pytest
 
 from hub_erp.shipping.stage import (
+	AWAITING_PAYMENT,
 	BACK_ORDERED,
 	NOT_IN_QUEUE,
 	ON_HOLD,
@@ -19,13 +20,33 @@ from hub_erp.shipping.types.order_line import OrderLine
 from hub_erp.shipping.types.order_state import OrderState
 
 
-def order(*lines, docstatus=1, status="To Deliver and Bill", per_delivered=0, draft=False):
+def order(
+	*lines,
+	docstatus=1,
+	status="To Deliver and Bill",
+	per_delivered=0,
+	draft=False,
+	grand_total=0,
+	rounded_total=0,
+	terms=False,
+	payment_status="Not Requested",
+	advance_paid=0,
+	invoiced=0,
+	owed=0,
+):
 	return OrderState(
 		docstatus=docstatus,
 		status=status,
 		per_delivered=per_delivered,
 		has_draft_delivery=draft,
 		lines=tuple(OrderLine(pending, reserved) for pending, reserved in lines),
+		grand_total=grand_total,
+		rounded_total=rounded_total,
+		has_payment_terms=terms,
+		advance_payment_status=payment_status,
+		advance_paid=advance_paid,
+		invoiced_total=invoiced,
+		invoiced_outstanding=owed,
 	)
 
 
@@ -84,3 +105,84 @@ def test_the_queue_lists_priority_orders_first_then_the_oldest_delivery_date():
 		"no date": queue_order(False, None, "SO-4"),
 	}
 	assert sorted(keys, key=keys.get) == ["late priority", "early", "later", "no date"]
+
+
+def test_an_unpaid_order_that_must_pay_first_awaits_payment_even_with_its_stock_reserved():
+	state = order((5, 5), grand_total=120, payment_status="Requested")
+	assert ship_stage(state, part_shipments=False) == AWAITING_PAYMENT
+
+
+def test_an_unpaid_order_with_nothing_reserved_awaits_payment_not_back_ordered():
+	assert ship_stage(order((5, 0), grand_total=120), part_shipments=True) == AWAITING_PAYMENT
+
+
+def test_a_free_order_needs_no_payment():
+	# A warranty claim's order: every line free, so the Grand Total is 0.
+	assert ship_stage(order((5, 5), grand_total=0), part_shipments=False) == READY
+
+
+def test_a_credit_terms_customer_ships_first():
+	state = order((5, 5), grand_total=120, terms=True)
+	assert ship_stage(state, part_shipments=False) == READY
+
+
+def test_a_fully_paid_order_is_ready():
+	state = order((5, 5), grand_total=120, payment_status="Fully Paid", advance_paid=120)
+	assert ship_stage(state, part_shipments=False) == READY
+
+
+def test_a_payment_entry_that_covers_the_total_releases_an_order_whose_status_did_not_change():
+	# A card taken by phone: ERPNext adds it to advance_paid but leaves Advance Payment Status alone.
+	state = order((5, 5), grand_total=120, payment_status="Not Requested", advance_paid=120)
+	assert ship_stage(state, part_shipments=False) == READY
+
+
+def test_a_part_paid_order_still_awaits_payment():
+	state = order((5, 5), grand_total=120, payment_status="Partially Paid", advance_paid=60)
+	assert ship_stage(state, part_shipments=False) == AWAITING_PAYMENT
+
+
+def test_a_paid_order_with_stock_short_is_back_ordered():
+	state = order((5, 2), grand_total=120, payment_status="Fully Paid", advance_paid=120)
+	assert ship_stage(state, part_shipments=False) == BACK_ORDERED
+
+
+def test_a_hold_comes_before_awaiting_payment():
+	assert ship_stage(order((5, 5), grand_total=120, status="On Hold"), part_shipments=False) == ON_HOLD
+
+
+def test_a_draft_delivery_note_does_not_move_an_unpaid_order_out_of_awaiting_payment():
+	# "Ship items" or Create > Delivery Note saved a draft before the order was paid.
+	assert ship_stage(order((5, 5), grand_total=120, draft=True), part_shipments=False) == AWAITING_PAYMENT
+
+
+def test_a_paid_order_with_a_draft_delivery_note_is_picking():
+	state = order((5, 5), grand_total=120, advance_paid=120, draft=True)
+	assert ship_stage(state, part_shipments=False) == PICKING
+
+
+def test_a_payment_entry_for_the_rounded_total_releases_the_order():
+	# Grand Total 100.40 rounds down to 100.00; a Payment Entry made from the order defaults to the 100.00 due.
+	state = order((5, 5), grand_total=100.40, rounded_total=100, advance_paid=100)
+	assert ship_stage(state, part_shipments=False) == READY
+
+
+def test_paying_the_grand_total_short_of_the_rounded_total_still_awaits_payment():
+	state = order((5, 5), grand_total=99.60, rounded_total=100, advance_paid=99.60)
+	assert ship_stage(state, part_shipments=False) == AWAITING_PAYMENT
+
+
+def test_an_order_whose_invoice_is_paid_in_full_is_released():
+	# Make Sales Invoice first, then the payment taken on the invoice: the order's own advance stays 0.
+	state = order((5, 5), grand_total=120, rounded_total=120, invoiced=120, owed=0)
+	assert ship_stage(state, part_shipments=False) == READY
+
+
+def test_an_order_whose_invoice_still_owes_awaits_payment():
+	state = order((5, 5), grand_total=120, rounded_total=120, invoiced=120, owed=20)
+	assert ship_stage(state, part_shipments=False) == AWAITING_PAYMENT
+
+
+def test_a_paid_invoice_for_part_of_the_order_does_not_release_it():
+	state = order((5, 5), grand_total=120, rounded_total=120, invoiced=50, owed=0)
+	assert ship_stage(state, part_shipments=False) == AWAITING_PAYMENT

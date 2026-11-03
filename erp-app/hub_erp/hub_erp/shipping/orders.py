@@ -8,7 +8,12 @@ work it out again whenever what it reads changes:
 
 - Sales Order `on_change`: submit, cancel, Hold and Resume, a delivery that changes its status, a new priority;
 - Delivery Note `on_change` and `after_delete`: a draft made or deleted (Picking), a delivery submitted or cancelled;
-- Stock Reservation Entry `on_change`: stock reserved, delivered or unreserved.
+- Stock Reservation Entry `on_change`: stock reserved, delivered or unreserved;
+- Payment Request and Payment Entry `on_change`: a pay link paid, or a payment entered by hand, or either one cancelled,
+  against the order or against its Sales Invoice (the order's paid state is what Awaiting payment reads). ERPNext
+  updates the order's Advance Payment Status and advance paid, and the invoice's outstanding, without saving them, so
+  the Sales Order's and the Sales Invoice's own `on_change` never run for them;
+- Sales Invoice `on_change`: an invoice of the order submitted or cancelled.
 
 The last ship date is the posting date of the order's latest submitted Delivery Note. The "Shipped (7 days)" tab
 counts from it, not from `modified`, so an edit or an invoice on an old order does not bring it back.
@@ -25,10 +30,23 @@ from hub_erp.shipping.types.order_line import OrderLine
 from hub_erp.shipping.types.order_state import OrderState
 
 SALES_ORDER = "Sales Order"
+PAYMENT_ENTRY = "Payment Entry"
+SALES_INVOICE = "Sales Invoice"
 STAGE_FIELD = "ship_stage"
 ORDER_FIELD = "ship_queue_order"
 PRIORITY_FIELD = "ship_priority"
 SHIPPED_ON_FIELD = "last_shipped_on"
+# The Sales Order header values `order_state` reads.
+STATE_FIELDS = (
+	"docstatus",
+	"status",
+	"per_delivered",
+	"grand_total",
+	"rounded_total",
+	"payment_terms_template",
+	"advance_payment_status",
+	"advance_paid",
+)
 
 
 def is_stock_item(item_code: str) -> bool:
@@ -58,12 +76,29 @@ def order_state(name: str, order: dict) -> OrderState:
 		if not row.delivered_by_supplier and is_stock_item(row.item_code)
 	)
 	has_draft = bool(frappe.db.exists("Delivery Note Item", {"against_sales_order": name, "docstatus": 0}))
+	invoices = frappe.get_all(
+		SALES_INVOICE,
+		filters=[
+			["Sales Invoice Item", "sales_order", "=", name],
+			["docstatus", "=", 1],
+			["is_return", "=", 0],
+		],
+		fields=["name", "grand_total", "rounded_total", "outstanding_amount"],
+		distinct=True,
+	)
 	return OrderState(
 		docstatus=int(order.docstatus or 0),
 		status=order.status or "",
 		per_delivered=flt(order.per_delivered),
 		has_draft_delivery=has_draft,
 		lines=lines,
+		grand_total=flt(order.grand_total),
+		rounded_total=flt(order.rounded_total),
+		has_payment_terms=bool(order.payment_terms_template),
+		advance_payment_status=order.advance_payment_status or "",
+		advance_paid=flt(order.advance_paid),
+		invoiced_total=sum(flt(row.rounded_total) or flt(row.grand_total) for row in invoices),
+		invoiced_outstanding=sum(flt(row.outstanding_amount) for row in invoices),
 	)
 
 
@@ -85,9 +120,7 @@ def refresh_order(name: str, part_shipments: bool | None = None) -> str:
 		SALES_ORDER,
 		name,
 		[
-			"docstatus",
-			"status",
-			"per_delivered",
+			*STATE_FIELDS,
 			"delivery_date",
 			PRIORITY_FIELD,
 			STAGE_FIELD,
@@ -149,6 +182,31 @@ def on_delivery_note_change(doc, method=None) -> None:
 	if before is not None:
 		names += [row.against_sales_order for row in before.get("items") or []]
 	refresh_orders(names)
+
+
+def on_payment_change(doc, method=None) -> None:
+	"""Payment Request and Payment Entry `on_change`: the Sales Orders it is against, and the orders of the Sales
+	Invoices it is against."""
+	if doc.doctype == PAYMENT_ENTRY:
+		references = [(row.reference_doctype, row.reference_name) for row in doc.get("references") or []]
+	else:
+		references = [(doc.reference_doctype, doc.reference_name)]
+
+	names = [name for doctype, name in references if doctype == SALES_ORDER]
+	invoices = [name for doctype, name in references if doctype == SALES_INVOICE and name]
+	if invoices:
+		names += frappe.get_all(
+			"Sales Invoice Item",
+			filters={"parent": ("in", invoices), "parenttype": SALES_INVOICE},
+			pluck="sales_order",
+		)
+
+	refresh_orders(names)
+
+
+def on_sales_invoice_change(doc, method=None) -> None:
+	"""Sales Invoice `on_change`: the orders of its lines."""
+	refresh_orders(row.sales_order for row in doc.get("items") or [])
 
 
 def on_reservation_change(doc, method=None) -> None:
