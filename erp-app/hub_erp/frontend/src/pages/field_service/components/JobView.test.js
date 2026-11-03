@@ -400,4 +400,3 @@ describe("a job taken away from the technician", () => {
 		expect(button(wrapper, "Start timer")).toBeUndefined();
 	});
 });
-

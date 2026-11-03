@@ -99,4 +99,3 @@ describe("the company filter of a contractor user", () => {
 		expect(other.host.call).toHaveBeenCalledWith("my_visits", { search: undefined, company: undefined });
 	});
 });
-
