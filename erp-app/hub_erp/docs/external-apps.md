@@ -28,7 +28,7 @@ What a user sees:
   to the record or the site config reaches a signed-in user on the next page load. `get_apps` adds the
   same entries.
 - **The page** `external-app` (`hub_erp/page/external_app/`) asks
-  `hub_erp.external_apps.apps.get_external_app` for the app's title and address on every visit, and
+  `hub_erp.external_apps.apps.get_external_app` for the app's title, icon and address on every visit, and
   shows "You do not have access to this app." when the user lacks the role. Each app's frame is built
   once and kept, hidden, while the user is elsewhere in the desk, so going back to an app does not
   sign the user in to it again (Desk starts a new session on every sign-in).

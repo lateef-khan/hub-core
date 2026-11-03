@@ -1,7 +1,8 @@
 // License: MIT
 // Opens one of the apps in External Apps Settings (such as Desk) in a frame under ERPNext's own
-// page head: the app's icon (a click goes Home) and a menu with Open in new tab. The page has no sidebar and no dock. Which app
-// is in the last part of the route; the server checks the user's roles (get_external_app).
+// page head: the app's icon (a click goes Home) and a menu with Open in new tab. The page has no
+// sidebar and no dock. Which app is in the last part of the route; the server checks the user's roles
+// (get_external_app).
 //
 // Each app's frame is built once and kept, hidden, while the user is elsewhere. Building it again on
 // every visit signs the user in to the app again each time (Desk mints a new login session). The
