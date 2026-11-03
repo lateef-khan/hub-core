@@ -1,7 +1,8 @@
 // License: MIT
 // Opens one of the apps in External Apps Settings (such as Desk) in a frame under ERPNext's own
-// page head: the title, Home, and Open in new tab. The page has no sidebar and no dock. Which app
-// is in the last part of the route; the server checks the user's roles (get_external_app).
+// page head: the app's icon (a click goes Home) and a menu with Open in new tab. The page has no
+// sidebar and no dock. Which app is in the last part of the route; the server checks the user's roles
+// (get_external_app).
 //
 // Each app's frame is built once and kept, hidden, while the user is elsewhere. Building it again on
 // every visit signs the user in to the app again each time (Desk mints a new login session). The
@@ -16,7 +17,6 @@ frappe.pages["external-app"].on_page_load = function (wrapper) {
 		hide_dock: true,
 	});
 	$(wrapper).addClass("external-app-page");
-	page.set_secondary_action(__("Home"), () => frappe.set_route("/desk"));
 	wrapper.page_obj = page;
 };
 
@@ -32,8 +32,8 @@ frappe.pages["external-app"].on_page_show = function (wrapper) {
 
 	$body.children(".external-app-message").remove();
 	$body.children(".external-app-frame").hide();
-	page.clear_primary_action();
-	page.set_title(__("App"));
+	page.clear_menu();
+	set_head(page, __("App"));
 
 	frappe.call({
 		method: "hub_erp.external_apps.apps.get_external_app",
@@ -43,8 +43,8 @@ frappe.pages["external-app"].on_page_show = function (wrapper) {
 		callback(r) {
 			if (!is_current()) return;
 			const app = r.message;
-			page.set_title(app.title);
-			page.set_primary_action(__("Open in new tab"), () => window.open(app.url, "_blank"));
+			set_head(page, app.title, app.logo);
+			page.add_menu_item(__("Open in new tab"), () => window.open(app.url, "_blank"), true);
 
 			const $frame = frame_of(app_id);
 			if (!$frame.length) {
@@ -61,7 +61,7 @@ frappe.pages["external-app"].on_page_show = function (wrapper) {
 		error() {
 			if (!is_current()) return;
 			frame_of(app_id).remove();
-			page.set_title(__("No access"));
+			set_head(page, __("No access"));
 			$(`<div class="external-app-message">
 				<h4>${__("You do not have access to this app.")}</h4>
 				<p class="text-muted">${__("Ask an administrator to give you a role for it.")}</p>
@@ -75,3 +75,27 @@ frappe.pages["external-app"].on_page_show = function (wrapper) {
 		},
 	});
 };
+
+// The title area is a button that goes Home. It shows the app's icon, or the app's title as text
+// when the app has no icon or the icon does not load. The tab title and aria-label name the app.
+function set_head(page, title, logo) {
+	page.set_title(title);
+
+	// Frappe v16 draws the title as the last breadcrumb, again on each set_title; the button
+	// replaces that crumb's text.
+	const $home = $("<button class='external-app-home btn btn-link p-0'></button>")
+		.attr("aria-label", title)
+		.on("click", () => frappe.set_route("/desk"));
+	if (logo) {
+		$("<img class='external-app-icon'>")
+			.attr({ src: logo, alt: title })
+			.on("error", function () {
+				$(this).replaceWith(document.createTextNode(title));
+			})
+			.appendTo($home);
+	} else {
+		$home.text(title);
+	}
+
+	page.$title_area.find(".es-breadcrumbs__item").last().empty().append($home);
+}

@@ -99,10 +99,11 @@ def site():
 		yield sign_in
 
 
-def test_get_external_app_gives_the_title_and_the_resolved_frame_address(site):
+def test_get_external_app_gives_the_title_logo_and_the_resolved_frame_address(site):
 	site("a@example.com", AI_STAFF)
 	assert apps.get_external_app("acme-ai") == {
 		"title": "Acme AI",
+		"logo": "/assets/acme_custom/images/app_drawer/acme_ai.svg",
 		"url": "https://hub.example.com/signin?returnUrl=/chat/",
 	}
 
