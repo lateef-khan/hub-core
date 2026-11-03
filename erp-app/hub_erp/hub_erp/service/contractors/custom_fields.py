@@ -9,6 +9,8 @@
   them (`api.book_visit`). `required_skills` (Required Skill rows), the skills it needs; its model's skills are added
   (`visit_skills.py`). `dealer`, the dealer Customer whose preferred contractors rank first, from the unit's Serial No.
   `assignment_status` and `assignment_note`: where the offers of an assignment rule stand (`offers.py`).
+  `contractor_hours`, `other_parts_used`, `customer_not_present` and `not_present_reason`: what the contractor writes in
+  Field Service's Finish form besides ERPNext's Work Done and the customer's signature (`portal.finish_visit`).
 - Customer, section "Preferred Contractors": `preferred_contractors` (Preferred Contractor rows). Every Customer can have them.
 - Support Settings, section "Contractors" (`settings.py`).
 """
@@ -131,6 +133,35 @@ def task_fields() -> list[dict]:
 			"read_only": 1,
 			"no_copy": 1,
 			"depends_on": "eval:doc.assignment_note",
+		},
+		{
+			"fieldname": "contractor_hours",
+			"fieldtype": "Float",
+			"precision": "2",
+			"label": "Contractor Hours",
+			"depends_on": "eval:doc.contractor",
+			"description": "The hours the contractor was on site. Written by Finish in Field Service, which a company app may "
+			"turn off (`hub_erp_hide_contractor_hours`).",
+		},
+		{
+			"fieldname": "other_parts_used",
+			"fieldtype": "Small Text",
+			"label": "Other Parts Used",
+			"depends_on": "eval:doc.contractor",
+			"description": "The parts the contractor used that are not on the Warranty Claim, in its own words.",
+		},
+		{
+			"fieldname": "customer_not_present",
+			"fieldtype": "Check",
+			"label": "Customer Not Present",
+			"depends_on": "eval:doc.contractor",
+			"description": "The customer was not there to sign, so the visit has no signature.",
+		},
+		{
+			"fieldname": "not_present_reason",
+			"fieldtype": "Small Text",
+			"label": "Not Present Reason",
+			"depends_on": "eval:doc.customer_not_present",
 		},
 		{
 			"fieldname": "required_skills",

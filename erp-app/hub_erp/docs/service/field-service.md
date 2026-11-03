@@ -1,15 +1,16 @@
 # Service: Field Service
 
-Field Service is the technician's page: the jobs assigned to them ("Jobs", with Today, Earlier, Later, No day planned and Done), and "One job"
-(Call, Navigate, the unit, the problem, the parts, a timer, the signature and one Complete job button). It is a website page,
+Field Service is the page of the technician and of the contractor: the jobs assigned to them ("Jobs", with Today, Earlier, Later, No day planned and Done), and "One job"
+(Call, Navigate, the unit, the problem, the parts, a timer, the signature and one Complete job button; a contractor has hours in place of the timer, and a Finish job button, see
+[A contractor's Field Service](#a-contractors-field-service)). It is a website page,
 `/field-service` and `/field-service/<job>` (`www/field-service.html` and `.py`, and a `website_route_rules` row), with no Desk frame, and it
 has no data of its own. It reads and writes the Task's fields with the signed-in person's rights, so the claim and its Issue close by the
 hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and the Task (see the glossary's Field service group, and
 [ADR 0018](../../../../docs/adr/0018-field-service-is-one-website-page-for-staff-and-contractors.md)). It replaces the Desk page "My visits".
 
-- **Who.** Anyone who may read a Task opens the page, and the app drawer shows its tile ("Field Service", `add_to_apps_screen` with
+- **Who.** Anyone who may read a Task, and every contractor user (below), opens the page, and the app drawer shows its tile ("Field Service", `add_to_apps_screen` with
   `service/field_service.has_app_permission`) to the same people. A guest goes to the login page and back to the job they asked for. A
-  signed-in person who may not read a Task gets Frappe's own "Not Permitted" page. There is one list for everyone, the jobs assigned to the
+  signed-in person who may not read a Task and is no contractor user, a Customer for one, gets Frappe's own "Not Permitted" page. There is one list for everyone, the jobs assigned to the
   person: office staff who want every job use ERPNext's Task list, and assigning stays there too.
 - **The look.** Built with **frappe-ui** (DesktopShell and Sidebar on a computer; MobileShell and MobileNav on a phone, with the day tabs in
   the bottom bar; Button, Badge, Alert, TextInput, Textarea, TabButtons, Skeleton, Dropdown), with the frappe-ui setup shared with the other pages (see
@@ -27,6 +28,10 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   `search` of the call; the tab and the search are in the address.
 - **Done** (`phone_visit.done_visits`): every finished job assigned to the caller, the last one completed first (the Task's Completed On), 20 at a time: the next page
   loads when the end of the list comes into view (a "Load more" button where the browser cannot watch that). Read-only.
+- **A job taken away.** When the office assigns a job to someone else, or cancels it, ERPNext cancels the caller's assignment (their ToDo becomes Cancelled) and the Task goes on
+  for whoever has it. A job whose assignment to the caller is Cancelled, with no other live one, is in the caller's Done as **Cancelled**: its title, its time and its model, and no
+  customer, address, serial no, problem or parts (`phone_visit.taken_away`). The caller may not start or complete it, and the job screen is read-only. It is never in the open tabs. A job
+  given back (a new live assignment) is theirs again.
 - **Job** (`phone_visit.get_visit`), in three tabs. *Details*: the customer's name and phone (**Call**, a `tel:` link), the address and
   **Navigate**, a plain Google Maps directions link built from the address (no key, no embedded map), the unit and its coverage, and the
   problem (the claim's complaint, else the Task's description, as text). *Parts*: the claim's Parts rows with their Add or Remove and Covered or
@@ -48,7 +53,7 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   **Retry**, which reads the screen again; the timer keeps counting in the browser's storage.
 - **Home screen.** `public/field_service/manifest.json` and its icons make "Add to Home Screen" give a Field Service icon (an installable web
   app). There is no service worker, so nothing is kept for offline.
-- **Rights.** The calls use the caller's rights: they need read on the Task to list or open a job, write to start or complete it, and
+- **Rights.** A technician's calls use the caller's rights: they need read on the Task to list or open a job, write to start or complete it, and
   create on Timesheet to log time. The customer's phone and the address come from `customer_summary.contact_of` and the Address, and
   are left out when the caller may not read them (the page then says so).
 - **Role Profile "Technician"** (made once, with the Service Agent; the company edits or deletes it): Maintenance User, Projects User
@@ -56,9 +61,49 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   reads the Customer and the Serial No. A site that already made the Service Desk gets the profile on its next migrate.
 - **Entry.** The app drawer's tile. There is no sidebar row or workspace list for it in ERPNext: the patch `service/patches/remove_my_visits.py` deletes the old Page `my-visits`, its Quality sidebar row and the Service Desk's "My visits" quick list, and an old `/desk/my-visits` link goes nowhere.
 
+## A contractor's Field Service
+
+A **contractor user** is a person the office added to the **Portal Users** of a Supplier that is a contractor (in the contractor group of Support Settings, or under it) and that is not
+disabled. They are a website user, so they have no Desk and no right on a Task, a Warranty Claim, an Address or a Contact. `service/contractors/contractor_user.py` says who they are:
+`contractors_of(user)` is their contractors, read from the database on every call and kept nowhere. Disabling the Supplier, moving it out of the group or removing the Portal User ends the
+access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-contractors-are-erpnext-website-users-on-supplier-portal-users.md).
+
+- **Logins.** One login for each person, added by the office to the Portal Users table of the Supplier form. Whoever may edit the Supplier (ERPNext's own rule) adds and removes logins. There is no
+  sign-up: a person who makes an account on the site is a Customer, and opening Field Service gives them Frappe's "Not Permitted" page.
+- **Landing.** After any sign-in, a contractor user lands on `/field-service`: the hook `get_website_user_home_page` (`contractor_user.home_page`) covers the password sign-in, and
+  `front_door/sign_in_link.login_via_key` the "Login with email link". Another Supplier keeps Frappe's landing.
+- **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate). ERPNext's own Supplier rows
+  (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on.
+- **The calls** are `service/contractors/portal.py`, under the same names as `phone_visit`'s (`my_visits`, `done_visits`, `get_visit`), and the page makes them in place of `phone_visit`'s when
+  the page's boot data says `is_contractor` (`lib/page_options.js`). Each call first checks that the caller has a contractor, and that the job is one of their contractors'; another company's job,
+  a job that is not there and a Task that is no visit all give the same "This job is not yours." Then it reads and writes with the permission check skipped (a contractor user has no right to
+  give), and still saves as the person's own user, so the Task's history names them.
+- **The jobs** are the visits whose Contractor is any of the person's contractors: everyone at a company sees all its jobs, since the office gives a job to the company and the company decides who
+  goes. A person in two companies has one list, each card naming its company, and a Company filter above the tabs (`company` of the calls; in the address).
+- **What the contractor sees.** The job, the time, the customer's name, phone (**Call**) and address (**Navigate**), the unit, the problem and the claim's parts (no billing: whether a part is
+  covered is not shown). Customer name, phone and address are left out once the job is finished or cancelled; the job stays in Done with its number and date. Until a review step exists, a
+  finished job counts as approved. A job the office took away, however the company got it, is in Done as **Cancelled** with only its number and model: the company has
+  an Accepted Contractor Offer for it (an Accept; Book visit and a Contractor set on the visit's form record one, `offers.record_booking`), and the Task's Contractor
+  is now another or none. One query reads it, by the offers' contractor. A site with bookings, or the "New contractor offer" Notification, from before this change needs a one-time
+  update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay is not on the page: it comes from the Purchase Order (a later release), not from a Timesheet.
+- **Finish** (`portal.finish_visit`). *Result* Done (Fully Completed) or Needs another visit (Partially Completed); *Work done*; *Hours on site* (Task `contractor_hours`: more than 0, at most 24, in
+  steps of 0.25); on the Parts tab a tick *Installed* for each of the claim's rows that is this job's (the claim's Warranty Claim Part `installed`, written straight to the row; the office alone adds rows);
+  *Other parts used* (Task `other_parts_used`); the customer's *name and signature*, or *Customer not present* (Task `customer_not_present`) with a reason (`not_present_reason`); and *Photos*. The rules
+  are `service/contractors/finish_rules.py`, and `lib/finish.js` says what is missing before the call. The call Completes the Task as Complete job does, so `visits.on_task_update` closes the claim and
+  `claims.resolve_issue_of` the Issue. A finished job is locked: Finish, a photo and a delete of a photo are refused.
+- **Hours.** The hours field is on by default. A company that pays a flat rate hides it with one line in its app's `hooks.py`, `hub_erp_hide_contractor_hours = True` (see
+  [Company hooks](../company-hooks.md)): the form then has no hours field, and the call neither asks for hours nor writes them.
+- **Photos** (`portal.upload_photo`, `delete_photo`). A picture is a JPEG, a PNG or a HEIC (read from the file's first bytes, with a matching extension), at most 10 MB, at most 10 on a job. It is a
+  private File of the [kind](../typed-attachments.md) "Photo" attached to the Task. The person who added a photo may delete it until the job is finished. A contractor user may not open a private file,
+  so the screen lists the photos by name, with no picture.
+- **Limits.** Frappe's default rate limits only. There is no print button.
+
 **Build.** See [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend).
 
 **Checking it.** `service/__tests__/test_phone_visit.py`, `test_field_service.py`, `test_field_service_page.py` and `test_remove_my_visits.py` check the logic with Frappe mocked, and `frontend/src/**/*.test.js` the screens.
+For a contractor user, `service/contractors/__tests__/test_contractor_user.py` (who is one), `test_portal.py` (each call as a person with no contractor, as a contractor with another company's job, and with their own; the
+lists, the hidden customer, the job taken away, Finish and the photos on a small fake database) and `test_finish_rules.py` (hours, signature, photo kinds) check the logic with Frappe mocked, and
+`components/ContractorJob.test.js`, `lib/finish.test.js` and the other tests of the screens check the page. They do not run on a site: the sign-in, Portal Settings and the upload of a photo are checked by hand on a real site.
 `service/__tests__/test_live_phone_visit.py` checks the calls on a test site as a person with only the Technician roles: who may open the page, the list and
 its groups, the visit, the refusals, the timer's Timesheet row and its billable default, and a completed visit that closes the claim and
 resolves the Issue: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_phone_visit`.

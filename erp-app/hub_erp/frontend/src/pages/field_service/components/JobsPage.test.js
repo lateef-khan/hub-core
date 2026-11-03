@@ -11,8 +11,11 @@ import JobsPage from "./JobsPage.vue";
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-async function page(path = "/", { desktop = true } = {}) {
-	const host = fakeHost({ my_visits: { groups: [] }, done_visits: { visits: [], has_more: false } });
+async function page(path = "/", { desktop = true, companies } = {}) {
+	const host = fakeHost(
+		{ my_visits: { groups: [] }, done_visits: { visits: [], has_more: false } },
+		companies ? { boot: { companies, is_contractor: true } } : {},
+	);
 	const router = await routerAt(path);
 	const wrapper = mount(JobsPage, { global: { plugins: [router], provide: { [HOST]: host, [DESKTOP]: ref(desktop) } } });
 	await vi.runOnlyPendingTimersAsync();
@@ -63,5 +66,36 @@ describe("the job list screen", () => {
 		const { wrapper } = await page("/", { desktop: false });
 
 		expect(wrapper.findAll("button[role=radio]")).toHaveLength(0);
+	});
+});
+
+describe("the company filter of a contractor user", () => {
+	const companies = ["Acme Repair", "Bolt Service"];
+
+	it("is not there for a person who works for one company, or for a technician", async () => {
+		expect((await page("/")).wrapper.find("[data-company-filter]").exists()).toBe(false);
+		expect((await page("/", { companies: ["Acme Repair"] })).wrapper.find("[data-company-filter]").exists()).toBe(false);
+	});
+
+	it("lists every company, starts on all of them, and puts the choice in the address", async () => {
+		const { host, router, wrapper } = await page("/", { companies });
+		const filter = wrapper.get("[data-company-filter]");
+		expect(filter.findAll("option").map((option) => option.text())).toEqual(["All companies", "Acme Repair", "Bolt Service"]);
+		expect(host.call).toHaveBeenCalledWith("my_visits", { search: undefined, company: undefined });
+
+		await filter.setValue("Bolt Service");
+		await flushPromises();
+
+		expect(router.currentRoute.value.query.company).toBe("Bolt Service");
+		expect(host.call).toHaveBeenLastCalledWith("my_visits", { search: undefined, company: "Bolt Service" });
+	});
+
+	it("opens on the company in the address, and ignores a company that is not the person's", async () => {
+		const chosen = await page("/?company=Bolt+Service", { companies });
+		const other = await page("/?company=Rival+Repair", { companies });
+
+		expect(chosen.wrapper.get("[data-company-filter]").element.value).toBe("Bolt Service");
+		expect(chosen.host.call).toHaveBeenCalledWith("my_visits", { search: undefined, company: "Bolt Service" });
+		expect(other.host.call).toHaveBeenCalledWith("my_visits", { search: undefined, company: undefined });
 	});
 });

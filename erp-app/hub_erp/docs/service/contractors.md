@@ -1,7 +1,7 @@
 # Service: contractors
 
 A **contractor** is an outside company sent to repair a unit: a Supplier in the **contractor group** of Support Settings
-(or in a group under it). It needs no Desk login. ERPNext's own Supplier keeps everything else: its address, contacts, Price
+(or in a group under it). It needs no Desk login. Its people sign in to [Field Service](field-service.md#a-contractors-field-service) as website users that the office adds to the Supplier's Portal Users. ERPNext's own Supplier keeps everything else: its address, contacts, Price
 List and purchase invoices.
 
 **Custom fields** (made by `service.apply.apply_service_fields` on every install and migrate; a second run changes nothing):
@@ -17,6 +17,7 @@ List and purchase invoices.
 | | `dealer` (Link Customer, from the unit's `Serial No.dealer` when empty) | The dealer of the unit. Its preferred contractors rank first when none of the visit's own customer's hold for the visit's area |
 | | `assignment_status` (Offered, Accepted, Needs a Person, Booked by a Person; read only) | Where the offers of an assignment rule stand. Blank: no rule offered it, or the visit closed before a contractor took it |
 | | `assignment_note` (Small Text, read only) | Why the visit needs a person |
+| | `contractor_hours` (Float), `other_parts_used` (Small Text), `customer_not_present` (Check), `not_present_reason` (Small Text) | What the contractor writes in Field Service's Finish form besides Work Done and the signature (see [Field Service](field-service.md#a-contractors-field-service)) |
 | | `required_skills` (Table of `Required Skill`: a Service Skill and Must have or Nice to have) | The skills a contractor needs for the visit. Its model's skills are added (see "Skills") |
 | Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
 | | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |
@@ -123,6 +124,14 @@ Then:
   "Visits that need a person" counts and opens them. A person books it with Book visit.
 - Book visit by a person (a contractor, or "No contractor can take it") withdraws an open offer, and the visit's Contractor
   Assignment is Booked by a Person, so no rule offers it again.
+- A visit saved with a new contractor (Book visit, or the Contractor field of its form) records an **Accepted** offer to that
+  contractor (`offers.record_booking`, once per contractor and visit), so every contractor that was given the visit has
+  an Accepted offer however it got it. Field Service reads them to show a visit taken away as Cancelled. The Notification
+  **New contractor offer** is made with the condition `doc.status == "Offered"`, so a booking sends no Accept link. A booking
+  has no rule, so the rule's offers leave it out: it does not count toward the most offers, and a visit whose contractor is
+  cleared is offered again. A site with bookings, or the Notification, from before this change needs a one-time update by
+  hand (an Accepted offer for each visit booked to a contractor, the condition on the Notification): no migration code is
+  shipped.
 - A visit saved with a contractor, or as Completed or Cancelled, another way (on its form) withdraws its open offers, with
   why in the offer's note (Task `on_update`). An Offered or Needs a Person visit leaves those lists: with a contractor its
   Contractor Assignment is Booked by a Person, and finished with none it is blank, with why in its Assignment Note. An answer to an offer whose visit already has a contractor or is finished

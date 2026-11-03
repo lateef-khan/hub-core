@@ -15,19 +15,22 @@ its Issue close by the Task's own hooks. -->
 				<section class="space-y-3 rounded-lg border border-outline-gray-2 bg-surface-base p-3">
 					<div class="flex items-start justify-between gap-2">
 						<div>
-							<h1 class="text-lg font-semibold text-ink-gray-9">{{ visit.customer_name }}</h1>
+							<h1 class="text-lg font-semibold text-ink-gray-9">{{ visit.customer_name || visit.subject }}</h1>
 							<p class="text-sm text-ink-gray-6">{{ timeWindow(visit.exp_start_date, visit.exp_end_date, { withDay: true }) }}</p>
 						</div>
 						<Badge :theme="statusTheme" :label="__(visit.status)" />
 					</div>
-					<div class="grid grid-cols-2 gap-2">
-						<Button size="lg" variant="solid" icon-left="lucide-phone" :label="__('Call')" :disabled="!visit.tel" @click="host.go(`tel:${visit.tel}`)" />
-						<Button size="lg" icon-left="lucide-navigation" :label="__('Navigate')" :disabled="!visit.maps_url" @click="host.go(visit.maps_url)" />
-					</div>
-					<p v-if="visit.address" class="text-sm text-ink-gray-7">{{ visit.address }}</p>
-					<p v-if="!visit.tel || !visit.address" class="text-xs text-ink-gray-5">
-						{{ __("The phone or the address is missing on the customer.") }}
-					</p>
+					<template v-if="!visit.details_hidden">
+						<div class="grid grid-cols-2 gap-2">
+							<Button size="lg" variant="solid" icon-left="lucide-phone" :label="__('Call')" :disabled="!visit.tel" @click="host.go(`tel:${visit.tel}`)" />
+							<Button size="lg" icon-left="lucide-navigation" :label="__('Navigate')" :disabled="!visit.maps_url" @click="host.go(visit.maps_url)" />
+						</div>
+						<p v-if="visit.address" class="text-sm text-ink-gray-7">{{ visit.address }}</p>
+						<p v-if="!visit.tel || !visit.address" class="text-xs text-ink-gray-5">
+							{{ __("The phone or the address is missing on the customer.") }}
+						</p>
+					</template>
+					<p v-else class="text-xs text-ink-gray-5" data-taken-away>{{ __("This job was taken away from you.") }}</p>
 				</section>
 
 				<section v-if="visit.serial_no" class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-base p-3">

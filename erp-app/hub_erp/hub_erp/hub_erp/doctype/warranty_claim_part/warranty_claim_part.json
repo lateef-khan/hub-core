@@ -15,6 +15,7 @@
   "covered",
   "override_covered",
   "task",
+  "installed",
   "sales_order_item",
   "stock_entry",
   "delivery_doctype",
@@ -96,6 +97,14 @@
    "options": "Task"
   },
   {
+   "default": "0",
+   "description": "The contractor ticked this part as put in on its visit, in Field Service.",
+   "fieldname": "installed",
+   "fieldtype": "Check",
+   "label": "Installed",
+   "no_copy": 1
+  },
+  {
    "fieldname": "sales_order_item",
    "fieldtype": "Data",
    "label": "Sales Order Item",
@@ -151,7 +160,7 @@
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-10-30 12:00:00.000000",
+ "modified": "2026-11-02 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Warranty Claim Part",

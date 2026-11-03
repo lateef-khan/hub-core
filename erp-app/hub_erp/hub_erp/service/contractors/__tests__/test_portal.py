@@ -1,0 +1,861 @@
+# License: MIT
+"""The calls of a contractor user. The rights are the point: each call is tried as a person with no contractor, as a
+contractor with another company's job, and as a contractor with their own, on a small fake database."""
+
+import re
+import sqlite3
+from types import SimpleNamespace
+from unittest import mock
+
+import pytest
+
+from hub_erp.service.contractors import contractor_user, finish_rules
+from hub_erp.service.contractors import portal as module
+
+PNG_SIGNATURE = "data:image/png;base64,iVBORw0KGgo="
+JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00"
+
+
+class Denied(Exception):
+	pass
+
+
+class Invalid(Exception):
+	pass
+
+
+class Missing(Exception):
+	pass
+
+
+def throw(message, exc=Exception):
+	raise exc(message)
+
+
+class Row(dict):
+	"""A row of `frappe.get_all`: a dict that reads as attributes too."""
+
+	__getattr__ = dict.__getitem__
+
+
+def task(name, contractor="Acme Repair", status="Open", **values):
+	defaults = {
+		"name": name,
+		"subject": f"Service visit {name}",
+		"status": status,
+		"contractor": contractor,
+		"customer": "CUST-1",
+		"service_address": "ADDR-1",
+		"serial_no": "SN-1",
+		"item_code": "F85",
+		"warranty_claim": "WC-1",
+		"maintenance_schedule_detail": None,
+		"description": "Belt slips",
+		"exp_start_date": "2026-10-22 09:00:00",
+		"exp_end_date": "2026-10-22 11:00:00",
+		"completion_status": None,
+		"completed_on": None,
+		"work_done": None,
+		"signed_by": None,
+		"customer_signature": None,
+		"contractor_hours": None,
+		"other_parts_used": None,
+		"customer_not_present": 0,
+		"not_present_reason": None,
+	}
+	return Row({**defaults, **values})
+
+
+def accepted(name, contractor, **values):
+	"""An Accepted Contractor Offer of the Task `name`: an Accept, or the office's Book visit (`offers.record_booking`)."""
+	return Row(
+		reference_doctype="Task", reference_name=name, contractor=contractor, status="Accepted", **values
+	)
+
+
+def run_sql(tables, query, values):
+	"""Runs `query` as `frappe.db.sql` would, on an SQLite copy of the Tasks and Contractor Offers. A tuple value expands
+	to a list, as the MariaDB driver does."""
+	params = []
+
+	def place(found):
+		value = values[found.group(1)]
+		if isinstance(value, tuple):
+			params.extend(value)
+			return "(" + ",".join("?" * len(value)) + ")"
+		params.append(value)
+		return "?"
+
+	db = sqlite3.connect(":memory:")
+	db.execute("create table `tabTask` (name, contractor, warranty_claim, maintenance_schedule_detail)")
+	db.execute("create table `tabContractor Offer` (reference_doctype, reference_name, contractor, status)")
+	db.executemany(
+		"insert into `tabTask` values (?, ?, ?, ?)",
+		[
+			(r["name"], r["contractor"], r["warranty_claim"], r["maintenance_schedule_detail"])
+			for r in tables["Task"]
+		],
+	)
+	db.executemany(
+		"insert into `tabContractor Offer` values (?, ?, ?, ?)",
+		[
+			(r["reference_doctype"], r["reference_name"], r["contractor"], r["status"])
+			for r in tables["Contractor Offer"]
+		],
+	)
+	return db.execute(re.sub(r"%\((\w+)\)s", place, query), params).fetchall()
+
+
+def matches(row, filters):
+	for field, wanted in filters.items():
+		have = row.get(field)
+		if isinstance(wanted, tuple):
+			operator, operand = wanted
+			if operator == "like":
+				if operand.strip("%").lower() not in str(have or "").lower():
+					return False
+			elif (operator == "in") != (have in operand):
+				return False
+		elif have != wanted:
+			return False
+	return True
+
+
+@pytest.fixture
+def site():
+	"""Acme Repair is the person's contractor. T1 is Acme's open job, T2 its finished one, T3 is Bolt Service's, T4 is Acme's
+		cancelled one, and T5 the office booked for Acme with Book visit and then booked for Bolt Service. Each booking left an
+	Accepted offer. `site.tables` is the fake database."""
+	tables = {
+		"Task": [
+			task("T1"),
+			task("T2", status="Completed", completion_status="Fully Completed", completed_on="2026-10-21"),
+			task("T3", contractor="Bolt Service"),
+			task("T4", status="Cancelled"),
+			task("T5", contractor="Bolt Service"),
+		],
+		"Contractor Offer": [
+			accepted("T1", "Acme Repair"),
+			accepted("T3", "Bolt Service"),
+			accepted("T5", "Acme Repair"),
+			accepted("T5", "Bolt Service"),
+		],
+		"Customer": [Row(name="CUST-1", customer_name="Jane Alvarez", mobile_no="+1 512 555 0142")],
+		"Item": [Row(name="F85", item_name="SOLE F85 Treadmill")],
+		"File": [],
+	}
+	claim = Row(
+		name="WC-1",
+		complaint="<p>The belt slips under load.</p>",
+		parts=[
+			Row(
+				name="row-1",
+				action="Add",
+				item_code="BELT",
+				item_name="Belt",
+				qty=1,
+				installed=0,
+				task=None,
+				covered=1,
+			),
+			Row(
+				name="row-2",
+				action="Add",
+				item_code="MOTOR",
+				item_name="Motor",
+				qty=1,
+				installed=0,
+				task="T1",
+				covered=0,
+			),
+			Row(
+				name="row-3",
+				action="Add",
+				item_code="FAN",
+				item_name="Fan",
+				qty=1,
+				installed=0,
+				task="T9",
+				covered=0,
+			),
+		],
+	)
+
+	def get_all(doctype, filters=None, fields=None, pluck=None, as_list=False, limit_start=0, **kwargs):
+		rows = [row for row in tables[doctype] if matches(row, filters or {})]
+		rows = (
+			rows[limit_start : limit_start + kwargs["limit_page_length"]]
+			if "limit_page_length" in kwargs
+			else rows
+		)
+		if pluck:
+			return [row[pluck] for row in rows]
+		if as_list:
+			return [tuple(row[field] for field in fields) for row in rows]
+		return rows
+
+	def get_value(doctype, name, fields, as_dict=False, **kwargs):
+		found = next(
+			(
+				row
+				for row in tables.get(doctype, [])
+				if (matches(row, name) if isinstance(name, dict) else row["name"] == name)
+			),
+			None,
+		)
+		if not found:
+			return None
+		if isinstance(fields, str):
+			return found[fields]
+		return (
+			Row({field: found.get(field) for field in fields}) if as_dict else tuple(found[f] for f in fields)
+		)
+
+	made = mock.MagicMock()
+
+	def get_doc(doctype, name=None):
+		if isinstance(doctype, dict):
+			return made
+		if doctype == "Warranty Claim":
+			return claim
+		doc = next(row for row in tables[doctype] if row["name"] == name)
+		return SimpleNamespace(**doc, get=doc.get)
+
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(contractor_user, "frappe", frappe),
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+		mock.patch.object(finish_rules, "_", side_effect=lambda text: text),
+		mock.patch.object(module, "cint", side_effect=lambda value: int(value or 0)),
+		mock.patch.object(module, "flt", side_effect=lambda value: float(value or 0)),
+		mock.patch.object(
+			module, "strip_html_tags", side_effect=lambda text: text.replace("<p>", "").replace("</p>", "")
+		),
+		mock.patch.object(module, "address_line", return_value="418 Barton Springs Rd, Austin, TX 78704"),
+		mock.patch.object(module, "hook_flag", return_value=False) as hook,
+		mock.patch.object(module.phone_visit, "group_of", return_value="today"),
+		mock.patch.object(contractor_user, "contractors_of", return_value=["Acme Repair"]) as companies,
+	):
+		frappe.PermissionError = Denied
+		frappe.ValidationError = Invalid
+		frappe.MandatoryError = Missing
+		frappe.throw.side_effect = throw
+		frappe.session.user = "sam@acme.example"
+		frappe.get_all.side_effect = get_all
+		frappe.db.get_value.side_effect = get_value
+		frappe.get_doc.side_effect = get_doc
+		frappe.db.sql.side_effect = lambda query, values: run_sql(tables, query, values)
+		frappe.parse_json.side_effect = lambda value: value
+		yield SimpleNamespace(
+			frappe=frappe, tables=tables, claim=claim, companies=companies, hide_hours=hook, made=made
+		)
+
+
+def names(cards):
+	return [card["name"] for card in cards]
+
+
+# Who may call
+
+
+CALLS = {
+	"my_visits": lambda: module.my_visits(),
+	"done_visits": lambda: module.done_visits(),
+	"get_visit": lambda: module.get_visit("T1"),
+	"finish_visit": lambda: module.finish_visit("T1", "Fully Completed", "Replaced the belt"),
+	"upload_photo": lambda: module.upload_photo("T1"),
+	"delete_photo": lambda: module.delete_photo("T1", "FILE-1"),
+}
+
+
+@pytest.mark.parametrize("call", CALLS)
+def test_a_person_who_is_no_contractor_user_is_refused_by_every_call_before_any_job_is_read(site, call):
+	"""A Customer, a Supplier that is no contractor, a contractor whose Supplier was disabled or moved out of the group,
+	and one who was taken out of the Portal Users all have no contractors."""
+	site.companies.return_value = []
+
+	with pytest.raises(Denied):
+		CALLS[call]()
+
+	site.frappe.get_all.assert_not_called()
+	site.frappe.get_doc.assert_not_called()
+	site.frappe.db.get_value.assert_not_called()
+
+
+@pytest.mark.parametrize("call", ["get_visit", "finish_visit", "upload_photo", "delete_photo"])
+@pytest.mark.parametrize("job", ["T3", "T-NOT-THERE"])
+def test_a_job_of_another_company_and_a_job_that_is_not_there_get_the_same_refusal(site, call, job):
+	calls = {
+		"get_visit": lambda: module.get_visit(job),
+		"finish_visit": lambda: module.finish_visit(job, "Fully Completed", "Replaced the belt"),
+		"upload_photo": lambda: module.upload_photo(job),
+		"delete_photo": lambda: module.delete_photo(job, "FILE-1"),
+	}
+
+	with pytest.raises(Denied, match="This job is not yours."):
+		calls[call]()
+
+	site.frappe.get_doc.assert_not_called()
+
+
+def test_a_task_that_is_not_a_visit_is_not_a_job(site):
+	site.tables["Task"].append(task("T6", warranty_claim=None))
+
+	with pytest.raises(Denied):
+		module.get_visit("T6")
+
+
+def test_a_contractor_user_may_ask_for_the_list_of_one_of_their_own_companies_only(site):
+	with pytest.raises(Denied):
+		module.my_visits(company="Bolt Service")
+	with pytest.raises(Denied):
+		module.done_visits(company="Bolt Service")
+
+
+# The lists
+
+
+def test_the_open_jobs_are_those_of_the_callers_contractor_with_the_customer_the_address_and_the_company(
+	site,
+):
+	listed = module.my_visits()
+
+	(group,) = listed["groups"]
+	assert group["key"] == "today"
+	(card,) = group["visits"]
+	assert (card["name"], card["company"], card["status"]) == ("T1", "Acme Repair", "Open")
+	assert (card["customer_name"], card["address"]) == (
+		"Jane Alvarez",
+		"418 Barton Springs Rd, Austin, TX 78704",
+	)
+	assert (card["item_name"], card["serial_no"]) == ("SOLE F85 Treadmill", "SN-1")
+
+
+def test_a_person_in_two_contractors_has_one_list_with_a_company_on_each_card_and_may_filter_by_company(site):
+	site.companies.return_value = ["Acme Repair", "Bolt Service"]
+
+	both = [card for group in module.my_visits()["groups"] for card in group["visits"]]
+	one = [card for group in module.my_visits(company="Bolt Service")["groups"] for card in group["visits"]]
+
+	assert [(card["name"], card["company"]) for card in both] == [
+		("T1", "Acme Repair"),
+		("T3", "Bolt Service"),
+		("T5", "Bolt Service"),
+	]
+	assert [(card["name"], card["company"]) for card in one] == [
+		("T3", "Bolt Service"),
+		("T5", "Bolt Service"),
+	]
+
+
+def test_the_done_list_has_the_finished_and_the_cancelled_jobs_and_the_job_taken_away(site):
+	listed = module.done_visits()
+
+	assert names(listed["visits"]) == ["T2", "T4", "T5"]
+	assert listed["has_more"] is False
+
+
+def test_a_finished_or_cancelled_job_stays_in_done_with_its_number_and_date_and_no_customer_details(site):
+	finished, cancelled, _lost = module.done_visits()["visits"]
+
+	assert (finished["name"], finished["completed_on"], finished["completion_status"]) == (
+		"T2",
+		"2026-10-21",
+		"Fully Completed",
+	)
+	for card in (finished, cancelled):
+		assert (card["customer_name"], card["address"]) == (None, None)
+		assert card["company"] == "Acme Repair"
+	assert cancelled["status"] == "Cancelled"
+
+
+def test_a_job_taken_away_shows_as_cancelled_in_done_with_nothing_of_the_customer_or_the_unit(site):
+	*_others, lost = module.done_visits()["visits"]
+
+	assert (lost["name"], lost["status"], lost["company"]) == ("T5", "Cancelled", "Acme Repair")
+	assert (lost["customer_name"], lost["address"], lost["serial_no"]) == (None, None, None)
+	assert (lost["completion_status"], lost["completed_on"]) == (None, None)
+
+
+def test_a_job_the_company_still_has_is_not_taken_away_even_when_another_company_had_it_once(site):
+	# Bolt Service has T3 and T5: for a person of Acme Repair only, T3 is nobody's business.
+	assert "T3" not in names(module.done_visits()["visits"])
+	assert module.taken_away(["Acme Repair"]) == {"T5": "Acme Repair"}
+
+
+def test_a_person_in_both_companies_does_not_see_a_job_as_taken_away_when_their_other_company_has_it(site):
+	assert module.taken_away(["Acme Repair", "Bolt Service"]) == {}
+
+
+def test_a_job_the_office_gave_back_to_the_company_is_its_own_again(site):
+	site.tables["Task"][4]["contractor"] = "Acme Repair"
+
+	assert module.taken_away(["Acme Repair"]) == {}
+	assert module.get_visit("T5")["status"] == "Open"
+
+
+def test_a_job_the_company_accepted_as_an_offer_and_lost_is_cancelled_in_done_as_a_booked_one_is(site):
+	site.tables["Task"].append(task("T6", contractor="Bolt Service"))
+	site.tables["Contractor Offer"] += [
+		accepted("T6", "Acme Repair", rule="Austin rule", offer_number=1),
+		accepted("T6", "Bolt Service"),
+	]
+
+	*_others, lost = module.done_visits()["visits"]
+
+	assert (lost["name"], lost["status"], lost["company"], lost["customer_name"]) == (
+		"T6",
+		"Cancelled",
+		"Acme Repair",
+		None,
+	)
+	with pytest.raises(Denied):
+		module.finish_visit("T6", "Fully Completed", "Replaced the belt")
+
+
+def test_an_accepted_job_the_office_left_with_no_contractor_is_cancelled_in_done(site):
+	site.tables["Task"].append(task("T6", contractor=None))
+	site.tables["Contractor Offer"].append(accepted("T6", "Acme Repair"))
+
+	*_others, lost = module.done_visits()["visits"]
+
+	assert (lost["name"], lost["status"], lost["company"]) == ("T6", "Cancelled", "Acme Repair")
+
+
+def test_a_staff_technicians_visit_never_shows_for_a_contractor_user(site):
+	site.tables["Task"].append(task("T8", contractor=None))
+
+	open_jobs = [card for group in module.my_visits()["groups"] for card in group["visits"]]
+	assert "T8" not in names(open_jobs) + names(module.done_visits()["visits"])
+	with pytest.raises(Denied):
+		module.get_visit("T8")
+
+
+def test_the_done_list_comes_a_page_at_a_time(site):
+	site.tables["Task"] += [
+		task(f"D{n}", status="Completed", completion_status="Fully Completed") for n in range(25)
+	]
+
+	first = module.done_visits()
+	second = module.done_visits(start=20)
+
+	assert (len(first["visits"]), first["has_more"]) == (20, True)
+	assert second["has_more"] is False
+	assert len(second["visits"]) == 28 - 20
+
+
+def searched(site, doctype):
+	return [call for call in site.frappe.get_all.call_args_list if call.args[0] == doctype]
+
+
+def test_a_search_finds_an_open_job_by_its_customer_serial_or_claim(site):
+	module.my_visits(search="alvarez")
+
+	customers = [
+		call for call in searched(site, "Customer") if "customer_name" in call.kwargs.get("filters", {})
+	]
+	assert customers[0].kwargs["filters"] == {"customer_name": ("like", "%alvarez%")}
+	or_filters = next(
+		call.kwargs["or_filters"]
+		for call in searched(site, "Task")
+		if "or_filters" in call.kwargs and len(call.kwargs["or_filters"]) > 2
+	)
+	assert ["Task", "serial_no", "like", "%alvarez%"] in or_filters
+	assert ["Task", "warranty_claim", "like", "%alvarez%"] in or_filters
+	assert ["Task", "customer", "like", "%alvarez%"] in or_filters
+
+
+def test_a_search_of_the_done_list_cannot_find_a_job_by_its_hidden_customer(site):
+	module.done_visits(search="alvarez")
+
+	assert not [
+		call for call in searched(site, "Customer") if "customer_name" in call.kwargs.get("filters", {})
+	]
+	for call in searched(site, "Task"):
+		assert not [clause for clause in call.kwargs.get("or_filters", []) if clause[1] == "customer"]
+
+
+def test_a_search_of_the_done_list_does_not_show_the_job_taken_away(site):
+	assert names(module.done_visits(search="F85")["visits"]) == ["T2", "T4"]
+	assert names(module.done_visits()["visits"]) == ["T2", "T4", "T5"]
+
+
+# One job
+
+
+def test_an_open_job_shows_the_customer_the_phone_the_address_the_problem_and_the_parts_it_may_show(site):
+	visit = module.get_visit("T1")
+
+	assert (visit["company"], visit["status"], visit["is_done"], visit["can_finish"]) == (
+		"Acme Repair",
+		"Open",
+		False,
+		True,
+	)
+	assert (visit["customer_name"], visit["phone"], visit["tel"]) == (
+		"Jane Alvarez",
+		"+1 512 555 0142",
+		"+15125550142",
+	)
+	assert visit["address"] == "418 Barton Springs Rd, Austin, TX 78704"
+	assert visit["maps_url"].startswith("https://www.google.com/maps/dir/")
+	assert visit["problem"] == "The belt slips under load."
+	# The part of another visit is not shown, and nothing says whether a part is covered.
+	assert [part["name"] for part in visit["parts"]] == ["row-1", "row-2"]
+	assert all("covered" not in part for part in visit["parts"])
+	assert (visit["show_hours"], visit["max_photos"]) == (True, 10)
+
+
+def test_a_finished_job_has_no_customer_name_phone_or_address_but_keeps_what_the_contractor_wrote(site):
+	site.tables["Task"][1].update(work_done="Replaced the belt", contractor_hours=1.5)
+
+	visit = module.get_visit("T2")
+
+	assert (visit["customer_name"], visit["phone"], visit["tel"], visit["address"], visit["maps_url"]) == (
+		None,
+		None,
+		None,
+		None,
+		None,
+	)
+	assert (visit["details_hidden"], visit["is_done"], visit["can_finish"]) == (True, True, False)
+	assert (visit["work_done"], visit["hours"]) == ("Replaced the belt", 1.5)
+
+
+def test_a_cancelled_job_has_no_customer_details_either(site):
+	visit = module.get_visit("T4")
+
+	assert (visit["status"], visit["customer_name"], visit["address"], visit["is_done"]) == (
+		"Cancelled",
+		None,
+		None,
+		True,
+	)
+
+
+def test_a_job_booked_for_the_company_then_booked_for_another_is_cancelled_and_cannot_be_finished_or_changed(
+	site,
+):
+	visit = module.get_visit("T5")
+
+	assert (visit["status"], visit["company"], visit["is_done"], visit["can_finish"]) == (
+		"Cancelled",
+		"Acme Repair",
+		True,
+		False,
+	)
+	assert (visit["customer_name"], visit["phone"], visit["address"], visit["serial_no"]) == (
+		None,
+		None,
+		None,
+		None,
+	)
+	assert (visit["problem"], visit["parts"], visit["photos"]) == ("", [], [])
+	for call in (
+		lambda: module.finish_visit("T5", "Fully Completed", "Replaced the belt"),
+		lambda: module.upload_photo("T5"),
+		lambda: module.delete_photo("T5", "FILE-1"),
+	):
+		with pytest.raises(Denied):
+			call()
+
+
+def test_the_phone_comes_from_the_primary_contact_when_the_customer_has_none(site):
+	site.tables["Customer"][0].update(mobile_no=None, customer_primary_contact="Jane-Contact")
+	site.tables["Contact"] = [Row(name="Jane-Contact", mobile_no=None, phone="512 555 0199")]
+
+	assert module.get_visit("T1")["phone"] == "512 555 0199"
+
+
+def test_the_hours_field_is_off_when_the_company_app_hides_it(site):
+	site.hide_hours.return_value = True
+
+	assert module.get_visit("T1")["show_hours"] is False
+	site.hide_hours.assert_called_with("hub_erp_hide_contractor_hours")
+
+
+# Finish
+
+
+def open_doc():
+	doc = mock.MagicMock(status="Open", warranty_claim="WC-1", maintenance_schedule_detail=None)
+	doc.name = "T1"
+	return doc
+
+
+def finish(site, **values):
+	"""Finishes T1 with a complete form, `values` changing it. Returns the Task the call saved."""
+	doc = open_doc()
+	asked = {
+		"task": "T1",
+		"completion_status": "Fully Completed",
+		"work_done": "Replaced the belt",
+		"hours": 1.5,
+		"parts_installed": ["row-1"],
+		"other_parts_used": "Two screws",
+		"signed_by": "Jane Alvarez",
+		"signature": PNG_SIGNATURE,
+		**values,
+	}
+	with (
+		mock.patch.object(module, "open_job", return_value=doc) as opened,
+		mock.patch.object(module, "get_visit", return_value={"name": "T1"}) as shown,
+	):
+		result = module.finish_visit(**asked)
+
+	opened.assert_called_once_with("T1")
+	shown.assert_called_once_with("T1")
+	assert result == {"name": "T1"}
+	return doc
+
+
+def test_finishing_a_job_completes_it_with_what_the_form_says_and_saves_as_the_person_with_the_check_skipped(
+	site,
+):
+	doc = finish(site)
+
+	doc.update.assert_called_once_with(
+		{
+			"status": "Completed",
+			"completion_status": "Fully Completed",
+			"work_done": "Replaced the belt",
+			"other_parts_used": "Two screws",
+			"customer_not_present": 0,
+			"not_present_reason": None,
+			"signed_by": "Jane Alvarez",
+			"customer_signature": PNG_SIGNATURE,
+			"contractor_hours": 1.5,
+		}
+	)
+	doc.save.assert_called_once_with(ignore_permissions=True)
+
+
+def test_finishing_ticks_the_installed_parts_on_the_claim_and_unticks_the_others(site):
+	finish(site, parts_installed=["row-1"])
+
+	written = {call.args[1]: call.args[3] for call in site.frappe.db.set_value.call_args_list}
+	assert written == {"row-1": 1, "row-2": 0}
+	assert all(call.args[:3][0] == "Warranty Claim Part" for call in site.frappe.db.set_value.call_args_list)
+
+
+def test_a_part_that_is_not_on_the_job_is_refused_and_nothing_is_saved(site):
+	doc = open_doc()
+
+	with (
+		mock.patch.object(module, "open_job", return_value=doc),
+		pytest.raises(Invalid, match="not on this job"),
+	):
+		module.finish_visit(
+			"T1",
+			"Fully Completed",
+			"Done",
+			hours=1,
+			parts_installed=["row-3"],
+			signed_by="J",
+			signature=PNG_SIGNATURE,
+		)
+
+	doc.save.assert_not_called()
+	site.frappe.db.set_value.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	("values", "error", "problem"),
+	[
+		({"completion_status": ""}, Missing, "Say how the job ended"),
+		({"completion_status": "Cancelled"}, Missing, "Say how the job ended"),
+		({"work_done": "   "}, Missing, "Write what was done."),
+		({"work_done": None}, Missing, "Write what was done."),
+		({"hours": None}, Invalid, "Hours on site"),
+		({"hours": 0}, Invalid, "Hours on site"),
+		({"hours": 25}, Invalid, "Hours on site"),
+		({"hours": 1.3}, Invalid, "Hours on site"),
+		({"signed_by": ""}, Invalid, "Write the customer's name."),
+		({"signature": ""}, Invalid, "The customer must sign."),
+		(
+			{"customer_not_present": 1, "not_present_reason": " "},
+			Invalid,
+			"Say why the customer was not there.",
+		),
+	],
+)
+def test_the_form_is_refused_until_how_it_ended_what_was_done_the_hours_and_the_signature_are_right(
+	site, values, error, problem
+):
+	doc = open_doc()
+	asked = {
+		"task": "T1",
+		"completion_status": "Fully Completed",
+		"work_done": "Replaced the belt",
+		"hours": 1,
+		"signed_by": "Jane Alvarez",
+		"signature": PNG_SIGNATURE,
+		**values,
+	}
+
+	with mock.patch.object(module, "open_job", return_value=doc), pytest.raises(error, match=problem):
+		module.finish_visit(**asked)
+
+	doc.save.assert_not_called()
+
+
+def test_a_customer_who_was_not_there_needs_no_name_and_no_signature_and_none_is_kept(site):
+	doc = finish(
+		site,
+		customer_not_present=1,
+		not_present_reason="Left the key with a neighbour",
+		signed_by="Someone",
+		signature=PNG_SIGNATURE,
+	)
+
+	saved = doc.update.call_args.args[0]
+	assert (saved["customer_not_present"], saved["not_present_reason"]) == (
+		1,
+		"Left the key with a neighbour",
+	)
+	assert (saved["signed_by"], saved["customer_signature"]) == (None, None)
+
+
+def test_hours_are_neither_asked_for_nor_written_when_the_company_app_hides_them(site):
+	site.hide_hours.return_value = True
+
+	doc = finish(site, hours=None)
+
+	assert "contractor_hours" not in doc.update.call_args.args[0]
+
+
+def test_a_finished_job_is_locked(site):
+	with pytest.raises(Invalid, match="already finished"):
+		module.finish_visit("T2", "Fully Completed", "Replaced the belt", hours=1)
+
+
+# Photos
+
+
+def upload(site, content=JPEG, file_name="belt.jpg", photos_on_job=0):
+	site.frappe.request.files.get.return_value = SimpleNamespace(
+		filename=file_name, stream=mock.Mock(read=mock.Mock(return_value=content))
+	)
+	site.frappe.db.count.return_value = photos_on_job
+	site.frappe.db.exists.return_value = True
+	return module.upload_photo("T1")
+
+
+def test_a_photo_is_added_to_the_job_as_a_private_file_of_the_kind_photo_by_the_person(site):
+	upload(site)
+
+	made = [call.args[0] for call in site.frappe.get_doc.call_args_list if isinstance(call.args[0], dict)]
+	assert made == [
+		{
+			"doctype": "File",
+			"file_name": "belt.jpg",
+			"attached_to_doctype": "Task",
+			"attached_to_name": "T1",
+			"content": JPEG,
+			"is_private": 1,
+			"document_type": "Photo",
+		}
+	]
+	site.made.save.assert_called_once_with(ignore_permissions=True)
+
+
+def test_a_photo_that_is_not_a_picture_or_is_the_eleventh_is_refused(site):
+	with pytest.raises(Invalid, match="JPEG, PNG or HEIC"):
+		upload(site, content=b"%PDF-1.7", file_name="belt.jpg")
+	with pytest.raises(Invalid, match="at most 10 photos"):
+		upload(site, photos_on_job=10)
+
+
+def test_a_photo_needs_the_posted_file(site):
+	site.frappe.request.files.get.return_value = None
+
+	with pytest.raises(Invalid, match="Choose a photo"):
+		module.upload_photo("T1")
+
+
+def test_a_photo_of_a_finished_job_is_refused(site):
+	with pytest.raises(Invalid, match="already finished"):
+		module.upload_photo("T2")
+
+
+def test_the_photos_of_a_job_are_listed_by_name_and_the_callers_own_may_be_deleted(site):
+	site.tables["File"] = [
+		Row(
+			name="FILE-1",
+			file_name="a.jpg",
+			owner="sam@acme.example",
+			attached_to_doctype="Task",
+			attached_to_name="T1",
+			document_type="Photo",
+		),
+		Row(
+			name="FILE-2",
+			file_name="b.jpg",
+			owner="dee@acme.example",
+			attached_to_doctype="Task",
+			attached_to_name="T1",
+			document_type="Photo",
+		),
+		Row(
+			name="FILE-3",
+			file_name="c.pdf",
+			owner="sam@acme.example",
+			attached_to_doctype="Task",
+			attached_to_name="T1",
+			document_type="Manual",
+		),
+	]
+
+	assert module.photos_of("T1") == [
+		{"name": "FILE-1", "file_name": "a.jpg", "own": True},
+		{"name": "FILE-2", "file_name": "b.jpg", "own": False},
+	]
+
+
+def test_a_person_deletes_a_photo_they_added_to_a_job_that_is_not_finished(site):
+	site.tables["File"] = [
+		Row(
+			name="FILE-1",
+			file_name="a.jpg",
+			owner="sam@acme.example",
+			attached_to_doctype="Task",
+			attached_to_name="T1",
+			document_type="Photo",
+		),
+	]
+
+	module.delete_photo("T1", "FILE-1")
+
+	site.frappe.delete_doc.assert_called_once_with("File", "FILE-1", ignore_permissions=True)
+
+
+def test_a_person_may_not_delete_a_colleagues_photo_or_a_file_that_is_no_photo_of_the_job(site):
+	site.tables["File"] = [
+		Row(
+			name="FILE-2",
+			file_name="b.jpg",
+			owner="dee@acme.example",
+			attached_to_doctype="Task",
+			attached_to_name="T1",
+			document_type="Photo",
+		),
+		Row(
+			name="FILE-4",
+			file_name="d.jpg",
+			owner="sam@acme.example",
+			attached_to_doctype="Task",
+			attached_to_name="T9",
+			document_type="Photo",
+		),
+	]
+
+	for file in ("FILE-2", "FILE-4", "FILE-NOT-THERE"):
+		with pytest.raises(Denied):
+			module.delete_photo("T1", file)
+
+	site.frappe.delete_doc.assert_not_called()
+
+
+def test_a_photo_of_a_finished_job_cannot_be_deleted(site):
+	with pytest.raises(Invalid, match="already finished"):
+		module.delete_photo("T2", "FILE-1")

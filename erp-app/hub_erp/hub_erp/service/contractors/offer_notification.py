@@ -13,9 +13,13 @@ records it, so a Notification the company edited, renamed or deleted is never ma
 
 import frappe
 
+from hub_erp.service.contractors import offer_flow
+
 NOTIFICATION = "Notification"
 NOTIFICATION_NAME = "New contractor offer"
 NOTIFICATION_MADE = "hub_erp_contractor_offer_notification_made"
+# A booking (`offers.record_booking`) is made Accepted: there is nothing to answer.
+CONDITION = f'doc.status == "{offer_flow.OFFERED}"'
 # Jinja over the Contractor Offer, as `doc`.
 SUBJECT = 'Job offer: {{ frappe.db.get_value("Task", doc.reference_name, "subject") or doc.reference_name }}'
 MESSAGE = (
@@ -41,6 +45,7 @@ def apply_offer_notification() -> list[str]:
 				"enabled": 0,
 				"document_type": "Contractor Offer",
 				"event": "New",
+				"condition": CONDITION,
 				"channel": "Email",
 				"subject": SUBJECT,
 				"message": MESSAGE,

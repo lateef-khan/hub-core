@@ -24,6 +24,8 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_setup_steps    the company app's own setup steps, run after hub_erp's (site_setup/run.py)
 #   hub_erp_module_access  the modules each role shows (module_access/); none: users' modules are left alone
 #   hub_erp_first_name_usernames  True: a new user's username is their first name (usernames/)
+#   hub_erp_hide_contractor_hours  True: Field Service's Finish form has no "Hours on site" for a contractor, as when the
+#                         company pays a flat rate (service/contractors/portal.py)
 #   hub_erp_external_apps  the apps the drawer opens in a frame inside ERPNext (external_apps/)
 #   hub_erp_order_exclusions  the functions that leave parts out of the ordering job's drafts, called once per run (ordering/exclusions.py)
 #   hub_erp_service_history  the functions that add events to a unit's Service History (service/history.py); hub_erp's own
@@ -404,6 +406,16 @@ add_to_apps_screen = [
 		"has_permission": "hub_erp.service.field_service.has_app_permission",
 	}
 ]
+
+# A contractor user (service/contractors/contractor_user.py) is a website user with the role Supplier, so ERPNext's portal menu
+# gets a "Field Service" row for that role. Portal Settings adds the row on migrate (its `sync_menu`); it drops a row whose
+# DocType does not exist, so the row names Task, the DocType the page serves. ERPNext's own Supplier rows stay.
+standard_portal_menu_items = [
+	{"title": "Field Service", "route": "/field-service", "reference_doctype": "Task", "role": "Supplier"},
+]
+
+# A contractor user lands on Field Service after a password sign-in; the email link does the same in front_door/sign_in_link.py.
+get_website_user_home_page = "hub_erp.service.contractors.contractor_user.home_page"
 
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
 # hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/app-drawer.md and docs/s3.md).

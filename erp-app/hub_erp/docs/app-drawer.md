@@ -23,7 +23,7 @@ after Frappe's own entries. It opens Webshop's `/all-products` page, and its ico
 (`app_drawer/web_shop.py`, `public/images/app_drawer/web-shop.svg`). Website users do not see it.
 
 A **Field Service** tile (Lucide's `wrench`, `public/images/app_drawer/field-service.svg`) is this app's own `add_to_apps_screen` entry
-in `hooks.py`, for anyone who may read a Task (`service/field_service.has_app_permission`). It opens `/field-service` (see [Service: Field
+in `hooks.py`, for anyone who may read a Task, and for a contractor user (`service/field_service.has_app_permission`). It opens `/field-service` (see [Service: Field
 Service](service/field-service.md#service-field-service)). Frappe's desk app list reads only the first entry an app lists, so this stays the only one.
 
 The drawer also shows the external apps the user may open, after Frappe's own entries (see [External

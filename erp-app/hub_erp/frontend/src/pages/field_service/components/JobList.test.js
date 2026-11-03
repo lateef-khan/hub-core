@@ -202,3 +202,65 @@ describe("the finished jobs", () => {
 		expect(host.call).toHaveBeenLastCalledWith("done_visits", { search: "F85", start: 0 });
 	});
 });
+
+describe("a contractor user's list", () => {
+	const contractorCard = (values) => ({ ...card(values), company: "Acme Repair", ...values });
+	const contractor = (companies) => ({ boot: { companies, is_contractor: true } });
+	const open = [{ key: "today", label: "Today", visits: [contractorCard({ name: "TASK-1" }), contractorCard({ name: "TASK-2", company: "Bolt Service" })] }];
+
+	it("names the company on each card when the person works for more than one", async () => {
+		const { wrapper } = await listed({ tab: "today" }, { my_visits: { groups: open } }, contractor(["Acme Repair", "Bolt Service"]));
+
+		const names = wrapper.findAll("[data-company]").map((company) => company.text());
+		expect(names).toEqual(["Acme Repair", "Bolt Service"]);
+	});
+
+	it("names no company for a person who works for one", async () => {
+		const { wrapper } = await listed({ tab: "today" }, { my_visits: { groups: open } }, contractor(["Acme Repair"]));
+
+		expect(wrapper.find("[data-company]").exists()).toBe(false);
+	});
+
+	it("reads the lists for the company chosen", async () => {
+		const { host } = await listed({ tab: "done", company: "Bolt Service" }, { my_visits: { groups: [] }, done_visits: { visits: [], has_more: false } }, contractor(["Acme Repair", "Bolt Service"]));
+
+		expect(host.call).toHaveBeenCalledWith("my_visits", { search: undefined, company: "Bolt Service" });
+		expect(host.call).toHaveBeenCalledWith("done_visits", { search: undefined, company: "Bolt Service", start: 0 });
+	});
+
+	it("shows a finished job by its title, with its number and the day, and a cancelled one in red", async () => {
+		const done = [
+			contractorCard({ name: "TASK-7", subject: "Service visit WC-7", customer_name: null, address: null, status: "Completed", completion_status: "Fully Completed", completed_on: "2026-10-21" }),
+			contractorCard({ name: "TASK-8", subject: "Service visit WC-8", customer_name: null, address: null, status: "Cancelled", completion_status: null, completed_on: null }),
+		];
+		const { wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: { visits: done, has_more: false } }, contractor(["Acme Repair"]));
+
+		const [finishedCard, cancelledCard] = wrapper.findAll("li");
+		expect(finishedCard.text()).toContain("Service visit WC-7");
+		expect(finishedCard.get("[data-finished]").text()).toMatch(/^TASK-7 · Oct 21, 2026$/);
+		expect(finishedCard.text()).toContain("Fully Completed");
+		expect(cancelledCard.text()).toContain("Cancelled");
+		expect(cancelledCard.get("[data-finished]").text()).toBe("TASK-8");
+	});
+
+	it("reads the finished list again for a new company", async () => {
+		const { host, wrapper } = await listed({ tab: "done", company: "" }, { my_visits: { groups: [] }, done_visits: { visits: [], has_more: false } }, contractor(["Acme Repair", "Bolt Service"]));
+
+		await wrapper.setProps({ company: "Acme Repair" });
+		await flushPromises();
+
+		expect(host.call).toHaveBeenLastCalledWith("done_visits", { search: undefined, company: "Acme Repair", start: 0 });
+	});
+});
+
+describe("a job taken away from a technician", () => {
+	it("is in Done as Cancelled, with its title and no customer", async () => {
+		const taken = [card({ name: "TASK-9", subject: "Service visit WC-9", customer_name: null, address: null, serial_no: null, status: "Cancelled", completion_status: null, components: null })];
+		const { wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: { visits: taken, has_more: false } });
+
+		const text = wrapper.get("li").text();
+		expect(text).toContain("Service visit WC-9");
+		expect(text).toContain("Cancelled");
+		expect(text).not.toContain("Jane Alvarez");
+	});
+});

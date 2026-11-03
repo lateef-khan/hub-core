@@ -135,6 +135,6 @@ One file for each topic, in `docs/`.
 - [The front door](docs/service/front-door.md): The Service Desk Workspace, roles and search
 - [The case screen](docs/service/case-screen.md): The agent's screen for one customer's report
 - [The case path](docs/service/case-path.md): How the records of one case link to each other
-- [Field Service](docs/service/field-service.md): The technician's page, `/field-service`
+- [Field Service](docs/service/field-service.md): The page of the technician and of the contractor, `/field-service`
 - [The Customer 360 page](docs/service/customer-360.md): One page for one customer
 - [The frappe-ui pages](docs/frappe-ui-pages.md): The `frontend/` project that builds the Vue pages

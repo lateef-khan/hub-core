@@ -1,13 +1,25 @@
 <!-- License: MIT -->
-<!-- The job list screen: one search box (customer, serial, claim), the day tabs on a computer (a phone has them in its bottom bar,
-App.vue), and the list. The tab and the search are in the address, so the browser's back button keeps them. -->
+<!-- The job list screen: one search box (customer, serial, claim), a company filter for a contractor user who works for more than one
+company, the day tabs on a computer (a phone has them in its bottom bar, App.vue), and the list. The tab, the search and the company
+are in the address, so the browser's back button keeps them. -->
 <template>
 	<div class="mx-auto w-full max-w-3xl space-y-3 px-3 py-3">
 		<TextInput v-model="typed" type="search" :placeholder="__('Search customer, serial or claim')" :aria-label="__('Search jobs')">
 			<template #prefix><span class="lucide-search size-4 text-ink-gray-5" /></template>
 		</TextInput>
+		<select
+			v-if="companies.length > 1"
+			class="w-full rounded border border-outline-gray-2 bg-surface-base px-2 py-1.5 text-sm text-ink-gray-8"
+			:value="company"
+			:aria-label="__('Company')"
+			data-company-filter
+			@change="chooseCompany($event.target.value)"
+		>
+			<option value="">{{ __("All companies") }}</option>
+			<option v-for="name in companies" :key="name" :value="name">{{ name }}</option>
+		</select>
 		<TabButtons v-if="desktop" fluid :model-value="tab" :options="tabs" @update:model-value="chooseTab" />
-		<JobList :tab="tab" :search="search" />
+		<JobList :tab="tab" :search="search" :company="company" />
 	</div>
 </template>
 
@@ -16,6 +28,7 @@ import { TabButtons, TextInput } from "frappe-ui";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
 import { debounce } from "../lib/debounce.js";
 import { useDesktopLayout } from "../lib/context.js";
@@ -24,17 +37,22 @@ import JobList from "./JobList.vue";
 
 const SEARCH_DELAY = 300;
 
+const host = useHost();
 const route = useRoute();
 const router = useRouter();
 const desktop = useDesktopLayout();
 const tabs = jobTabs().map(({ value, label }) => ({ value, label }));
 
+const companies = host.boot?.companies ?? [];
 const tab = computed(() => tabOf(route.query.tab));
+// A company that is not one of the person's is left out of the address, so the list is of all of them.
+const company = computed(() => (companies.includes(route.query.company) ? route.query.company : ""));
 const search = computed(() => String(route.query.q || "").trim());
 const typed = ref(String(route.query.q || ""));
 
 const setQuery = (changes) => router.replace({ query: { ...route.query, ...changes } });
 const chooseTab = (value) => setQuery({ tab: value });
+const chooseCompany = (value) => setQuery({ company: value || undefined });
 const searchLater = debounce((value) => setQuery({ q: value.trim() || undefined }), SEARCH_DELAY);
 
 watch(typed, searchLater);

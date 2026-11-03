@@ -299,6 +299,21 @@ class TestContractorsLive(IntegrationTestCase):
 			(None, "Nobody serves the area this week"),
 		)
 
+	def test_each_contractor_booked_gets_one_accepted_offer_however_often_it_is_booked(self):
+		task = self.visit()
+		with mock.patch.object(api.frappe, "sendmail"):
+			for contractor in (CERTIFIED, NEARBY, CERTIFIED):
+				api.book_visit(task.name, contractor=contractor)
+		offers = frappe.get_all(
+			"Contractor Offer",
+			filters={"reference_doctype": "Task", "reference_name": task.name},
+			fields=["contractor", "status"],
+			order_by="creation asc",
+		)
+		self.assertEqual(
+			[(row.contractor, row.status) for row in offers], [(CERTIFIED, "Accepted"), (NEARBY, "Accepted")]
+		)
+
 	def test_book_visit_refuses_a_supplier_that_is_not_a_contractor_and_an_empty_answer(self):
 		task = self.visit()
 		with self.assertRaises(frappe.ValidationError):

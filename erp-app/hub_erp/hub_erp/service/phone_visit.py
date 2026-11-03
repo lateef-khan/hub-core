@@ -7,7 +7,8 @@ does, with the caller's own rights, so the hooks of `visits.py` still move the c
 
 - `my_visits`: the open visits assigned to the caller, in groups: today, earlier days, later days, and no day. The one
   search box (customer, serial, claim) narrows it.
-- `done_visits`: the finished visits assigned to the caller, newest first, a page at a time.
+- `done_visits`: the finished visits assigned to the caller, newest first, a page at a time, and the visits the office
+  took away from the caller (see below).
 - `get_visit`: one visit with what the technician needs on site: the customer's phone, the address and a maps link, the
   unit and its coverage, the problem, the claim's parts, and the hours logged.
 - `start_visit`: the visit is Working, which puts its claim in Work In Progress.
@@ -18,6 +19,11 @@ does, with the caller's own rights, so the hooks of `visits.py` still move the c
 A visit is a Task that serves a Warranty Claim or a Maintenance Schedule row. The customer's phone and address are read
 with the caller's rights and left out when the caller may not read them (the Role Profile "Technician" has the roles
 that may).
+
+A visit taken away from the caller is one whose ERPNext assignment (the ToDo) to the caller was Cancelled, as it is when
+the office assigns it to someone else or cancels the Task, and which the caller has no other live assignment to. The Task
+goes on for whoever has it. The caller sees it only in Done, as Cancelled, with no customer, address, unit, problem or
+parts, and may not start or complete it.
 """
 
 import re
@@ -48,6 +54,7 @@ MAX_SESSION_HOURS = 24
 PAGE_SIZE = 20
 # The ToDo of a finished job is still Open, or Closed when a person closed it; a Cancelled one is not the caller's job.
 ASSIGNED = ("Open", "Closed")
+TAKEN_AWAY = "Cancelled"
 SEARCH_RESULT_LIMIT = 50
 IS_A_VISIT = [
 	[TASK, "warranty_claim", "is", "set"],
@@ -108,15 +115,28 @@ def my_visits(search: str | None = None) -> dict:
 
 @frappe.whitelist()
 def done_visits(start: int = 0, search: str | None = None) -> dict:
-	"""The caller's finished visits, the last one completed first, `PAGE_SIZE` from the `start`th. `has_more` says there are
-	more after this page."""
+	"""The caller's finished visits and the visits taken away from them, the last one completed first, `PAGE_SIZE` from the
+	`start`th. `has_more` says there are more after this page."""
 	frappe.has_permission(TASK, "read", throw=True)
 
-	names = matching(assigned_names(ASSIGNED), search)
-	rows = (
+	live = assigned_names(ASSIGNED)
+	gone = [name for name in assigned_names((TAKEN_AWAY,)) if name not in live]
+	names = matching(live, search)
+	finished = (
 		frappe.get_list(
 			TASK,
 			filters={"name": ("in", names), "status": ("in", DONE)},
+			or_filters=IS_A_VISIT,
+			pluck="name",
+		)
+		if names
+		else []
+	)
+	names = finished + matching(gone, search)
+	rows = (
+		frappe.get_list(
+			TASK,
+			filters={"name": ("in", names)},
 			or_filters=IS_A_VISIT,
 			fields=LIST_FIELDS,
 			order_by="completed_on desc, name desc",
@@ -126,8 +146,39 @@ def done_visits(start: int = 0, search: str | None = None) -> dict:
 		if names
 		else []
 	)
+	cards = [
+		taken_away_card(card) if card["name"] in gone else card for card in describe_visits(rows[:PAGE_SIZE])
+	]
 
-	return {"visits": describe_visits(rows[:PAGE_SIZE]), "has_more": len(rows) > PAGE_SIZE}
+	return {"visits": cards, "has_more": len(rows) > PAGE_SIZE}
+
+
+def taken_away_card(card: dict) -> dict:
+	"""A list card of a visit taken away: its number and model, Cancelled, and nothing of the customer or the unit."""
+	return {
+		**card,
+		"status": visits.CANCELLED,
+		"completion_status": None,
+		"customer": None,
+		"customer_name": None,
+		"address": None,
+		"serial_no": None,
+		"warranty_claim": None,
+		"components": None,
+	}
+
+
+def taken_away(task: str) -> bool:
+	"""Whether the visit was taken away from the caller: a Cancelled assignment to them, and no live one."""
+	statuses = set(
+		frappe.get_all(
+			"ToDo",
+			filters={"reference_type": TASK, "reference_name": task, "allocated_to": frappe.session.user},
+			pluck="status",
+		)
+	)
+
+	return TAKEN_AWAY in statuses and not statuses & set(ASSIGNED)
 
 
 def assigned_names(todo_statuses: tuple[str, ...]) -> list[str]:
@@ -231,6 +282,9 @@ def place_of(address: str | None) -> str | None:
 def get_visit(task: str) -> dict:
 	"""One visit, for the visit screen. The caller needs read rights on the Task."""
 	doc = visit_of(task, "read")
+	if taken_away(task):
+		return taken_away_visit(doc)
+
 	claim = claim_of(doc)
 	hidden: list[str] = []
 	customer = contact_of(doc.customer, hidden) if doc.customer else {}
@@ -266,12 +320,47 @@ def get_visit(task: str) -> dict:
 	}
 
 
+def taken_away_visit(doc) -> dict:
+	"""What the visit screen shows of a visit taken away from the caller: Cancelled, its number and model."""
+	return {
+		"name": doc.name,
+		"subject": doc.subject,
+		"status": visits.CANCELLED,
+		"exp_start_date": doc.exp_start_date,
+		"exp_end_date": doc.exp_end_date,
+		"customer": None,
+		"customer_name": None,
+		"phone": None,
+		"tel": None,
+		"address": None,
+		"maps_url": None,
+		"serial_no": None,
+		"item_code": doc.item_code,
+		"item_name": frappe.db.get_value("Item", doc.item_code, "item_name") if doc.item_code else None,
+		"warranty_claim": None,
+		"components": None,
+		"problem": "",
+		"parts": [],
+		"hours_logged": 0,
+		"completion_status": None,
+		"completion_statuses": list(COMPLETION_STATUSES),
+		"work_done": None,
+		"signed_by": None,
+		"signed": False,
+		"is_done": True,
+		"can_write": False,
+		"details_hidden": True,
+	}
+
+
 def visit_of(task: str, ptype: str):
-	"""The Task when it is a visit and the caller has the right."""
+	"""The Task when it is a visit and the caller has the right. A visit taken away from the caller may not be written."""
 	doc = frappe.get_doc(TASK, task)
 	doc.check_permission(ptype)
 	if not (doc.warranty_claim or doc.maintenance_schedule_detail):
 		frappe.throw(_("{0} is not a service visit.").format(task), frappe.ValidationError)
+	if ptype == "write" and taken_away(task):
+		frappe.throw(_("{0} was taken away from you.").format(task), frappe.PermissionError)
 	return doc
 
 

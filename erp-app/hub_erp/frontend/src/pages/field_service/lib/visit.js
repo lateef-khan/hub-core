@@ -12,6 +12,12 @@ export function parseServerDateTime(text) {
 
 const TIME = { hour: "numeric", minute: "2-digit" };
 const DAY = { weekday: "short", month: "short", day: "numeric" };
+const FULL_DAY = { year: "numeric", month: "short", day: "numeric" };
+
+// "Oct 21, 2026": the day a job was finished, from the server's date or date and time. Empty when there is none.
+export function dayLabel(text, locale) {
+	return parseServerDateTime(text)?.toLocaleDateString(locale, FULL_DAY) ?? "";
+}
 
 // "9:00 AM - 11:00 AM", with the day in front when `withDay` (the groups that are not today). A visit with no end shows its start.
 export function timeWindow(start, end, { withDay = false, locale } = {}) {

@@ -231,22 +231,22 @@ def test_a_caller_with_no_assigned_jobs_has_no_open_jobs_and_no_finished_ones(si
 
 def test_finished_jobs_come_a_page_at_a_time_and_say_when_there_are_more(site):
 	site.frappe.get_all.return_value = ["TASK-1"]
-	site.frappe.get_list.return_value = rows_of(module.PAGE_SIZE + 1)
+	site.frappe.get_list.side_effect = [["TASK-1"], rows_of(module.PAGE_SIZE + 1)]
 
 	with mock.patch.object(module, "describe_visits", side_effect=lambda rows: rows):
 		page = module.done_visits(start="40")
 
 	assert len(page["visits"]) == module.PAGE_SIZE
 	assert page["has_more"] is True
-	asked = site.frappe.get_list.call_args.kwargs
-	assert (asked["limit_start"], asked["limit_page_length"]) == (40, module.PAGE_SIZE + 1)
-	assert asked["order_by"] == "completed_on desc, name desc"
-	assert asked["filters"]["status"] == ("in", module.DONE)
+	finished, listed = site.frappe.get_list.call_args_list
+	assert finished.kwargs["filters"] == {"name": ("in", ["TASK-1"]), "status": ("in", module.DONE)}
+	assert (listed.kwargs["limit_start"], listed.kwargs["limit_page_length"]) == (40, module.PAGE_SIZE + 1)
+	assert listed.kwargs["order_by"] == "completed_on desc, name desc"
 
 
 def test_the_last_page_of_finished_jobs_says_there_are_no_more(site):
 	site.frappe.get_all.return_value = ["TASK-1"]
-	site.frappe.get_list.return_value = rows_of(3)
+	site.frappe.get_list.side_effect = [["TASK-1"], rows_of(3)]
 
 	with mock.patch.object(module, "describe_visits", side_effect=lambda rows: rows):
 		page = module.done_visits(start=-5)
@@ -261,6 +261,82 @@ def test_finished_jobs_are_the_callers_own_by_assign_to(site):
 
 	module.done_visits()
 
-	filters = site.frappe.get_all.call_args.kwargs["filters"]
+	filters = site.frappe.get_all.call_args_list[0].kwargs["filters"]
 	assert filters["allocated_to"] == "dan@example.com"
 	assert filters["status"] == ("in", ("Open", "Closed"))
+
+
+def test_a_job_the_office_took_away_is_in_done_as_cancelled_with_no_customer_or_unit(site):
+	# The caller's ToDos: TASK-1 is still theirs (finished), TASK-2 and TASK-3 are Cancelled, and TASK-3 was given back.
+	site.frappe.get_all.side_effect = [["TASK-1", "TASK-3"], ["TASK-2", "TASK-3"]]
+	site.frappe.get_list.side_effect = [
+		["TASK-1"],
+		[row(name="TASK-1"), row(name="TASK-2", status="Open", customer="Jane Alvarez")],
+	]
+	cards = {
+		"TASK-1": {"name": "TASK-1", "status": "Completed", "customer_name": "Jane A.", "serial_no": "SN-1"},
+		"TASK-2": {"name": "TASK-2", "status": "Open", "customer_name": "Jane A.", "serial_no": "SN-1"},
+	}
+
+	with mock.patch.object(
+		module, "describe_visits", side_effect=lambda rows: [cards[r["name"]] for r in rows]
+	):
+		page = module.done_visits()
+
+	_finished, listed = site.frappe.get_list.call_args_list
+	assert listed.kwargs["filters"] == {"name": ("in", ["TASK-1", "TASK-2"])}
+	done, taken = page["visits"]
+	assert done == cards["TASK-1"]
+	assert (taken["name"], taken["status"]) == ("TASK-2", "Cancelled")
+	assert (taken["customer_name"], taken["address"], taken["serial_no"]) == (None, None, None)
+
+
+@pytest.mark.parametrize(
+	("statuses", "taken"),
+	[
+		(["Cancelled"], True),
+		(["Cancelled", "Open"], False),
+		(["Cancelled", "Closed"], False),
+		(["Open"], False),
+		([], False),
+	],
+)
+def test_a_job_is_taken_away_only_when_the_callers_assignment_is_cancelled_and_none_is_live(
+	site, statuses, taken
+):
+	site.frappe.get_all.return_value = statuses
+
+	assert module.taken_away("TASK-1") is taken
+
+
+def test_the_visit_screen_of_a_job_taken_away_shows_cancelled_and_nothing_of_the_customer(site):
+	doc = SimpleNamespace(
+		name="TASK-1", subject="Service visit", exp_start_date=None, exp_end_date=None, item_code="F85"
+	)
+	site.frappe.db.get_value.return_value = "SOLE F85 Treadmill"
+
+	with (
+		mock.patch.object(module, "visit_of", return_value=doc),
+		mock.patch.object(module, "taken_away", return_value=True),
+	):
+		visit = module.get_visit("TASK-1")
+
+	assert (visit["status"], visit["is_done"], visit["can_write"], visit["details_hidden"]) == (
+		"Cancelled",
+		True,
+		False,
+		True,
+	)
+	assert visit["item_name"] == "SOLE F85 Treadmill"
+	for hidden in ("customer_name", "phone", "tel", "address", "maps_url", "serial_no", "warranty_claim"):
+		assert visit[hidden] is None
+	assert (visit["problem"], visit["parts"]) == ("", [])
+
+
+def test_a_job_taken_away_may_not_be_started_or_completed(site):
+	site.frappe.get_doc.return_value = mock.MagicMock(warranty_claim="WC-1", maintenance_schedule_detail=None)
+
+	with mock.patch.object(module, "taken_away", return_value=True), pytest.raises(RuntimeError):
+		module.visit_of("TASK-1", "write")
+	with mock.patch.object(module, "taken_away", return_value=True):
+		assert module.visit_of("TASK-1", "read").warranty_claim == "WC-1"

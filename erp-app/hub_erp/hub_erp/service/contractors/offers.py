@@ -14,6 +14,8 @@
 - After the rule's most offers, or with no contractor left, the visit goes on the Needs a Person list: its Contractor
   Assignment is "Needs a Person", with why in its Assignment Note. A person books it with Book visit, which withdraws an
   open offer (`api.book_visit`).
+- A visit saved with a new contractor (Book visit, or its form) records an Accepted offer to it (`record_booking`), so
+  every contractor that was given the job has an Accepted offer, however it got the job.
 """
 
 import time
@@ -34,7 +36,11 @@ VISIT_LINKS = ("warranty_claim", "maintenance_schedule_detail")
 
 def on_task_update(doc, method=None) -> None:
 	"""Task `on_update`: a visit that got a contractor or is finished another way withdraws its open offers and leaves
-	the offers and the Needs a Person list; a visit that may be offered is offered after the save commits."""
+	the offers and the Needs a Person list; a visit that may be offered is offered after the save commits. A visit saved
+	with a new contractor records the booking."""
+	if doc.get("contractor") and doc.has_value_changed("contractor"):
+		record_booking(doc.name, doc.get("contractor"))
+
 	note = closed_note(doc)
 	if note:
 		withdraw_open(doc.name, note)
@@ -101,11 +107,12 @@ def advance(task: str) -> str:
 
 
 def offers_of(task: str) -> list[offer_flow.Offer]:
+	"""The offers a rule made for the visit. A booking (`record_booking`) has no rule: it is not the rule's to count."""
 	return [
 		offer_flow.Offer(row.contractor, row.status, get_datetime(row.reply_by) if row.reply_by else None)
 		for row in frappe.get_all(
 			OFFER,
-			filters={"reference_doctype": TASK, "reference_name": task},
+			filters={"reference_doctype": TASK, "reference_name": task, "rule": ("is", "set")},
 			fields=["contractor", "status", "reply_by"],
 			order_by="creation asc",
 		)
@@ -241,6 +248,35 @@ def withdraw_open(task: str, note: str) -> None:
 		pluck="name",
 	):
 		frappe.db.set_value(OFFER, name, {"status": offer_flow.WITHDRAWN, "note": note})
+
+
+def record_booking(task: str, contractor: str) -> None:
+	"""A person gives the job to `contractor` as an Accept does: an Accepted offer, one per contractor and visit. The
+	contractor's Field Service reads it to show the job as Cancelled once the office gives it to someone else."""
+	if frappe.db.exists(
+		OFFER,
+		{
+			"reference_doctype": TASK,
+			"reference_name": task,
+			"contractor": contractor,
+			"status": offer_flow.ACCEPTED,
+		},
+	):
+		return
+
+	booked = now_datetime()
+	frappe.get_doc(
+		{
+			"doctype": OFFER,
+			"reference_doctype": TASK,
+			"reference_name": task,
+			"contractor": contractor,
+			"status": offer_flow.ACCEPTED,
+			"sent_on": booked,
+			"replied_on": booked,
+			"note": _("{0} booked the visit.").format(frappe.session.user),
+		}
+	).insert(ignore_permissions=True)
 
 
 def needs_person(visit, note: str) -> None:

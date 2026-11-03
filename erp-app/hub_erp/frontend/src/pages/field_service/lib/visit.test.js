@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clock, completionArguments, coverageChips, hoursLabel, parseServerDateTime, timeWindow } from "./visit.js";
+import { clock, completionArguments, coverageChips, dayLabel, hoursLabel, parseServerDateTime, timeWindow } from "./visit.js";
 
 const plain = (text) => text.replace(/\s/g, " ");
 
@@ -96,5 +96,17 @@ describe("completionArguments", () => {
 	it("sends no signature when the pad is empty", () => {
 		const args = completionArguments({ name: "TASK-1" }, { completionStatus: "Partially Completed", workDone: "", signedBy: "", signature: "" });
 		expect(args.signature).toBeUndefined();
+	});
+});
+
+describe("dayLabel", () => {
+	it("is the day a job was finished, from the server's date or date and time", () => {
+		expect(dayLabel("2026-10-21", "en-US")).toBe("Oct 21, 2026");
+		expect(dayLabel("2026-10-21 16:30:00", "en-US")).toBe("Oct 21, 2026");
+	});
+
+	it("is empty when there is no date", () => {
+		expect(dayLabel(null)).toBe("");
+		expect(dayLabel("")).toBe("");
 	});
 });
