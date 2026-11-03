@@ -1,7 +1,8 @@
 # License: MIT
 """Checks of the sign-in of a website user on a real ERPNext site: a person with no Desk (a customer, a supplier, a
 contractor) signs in through `/api/method/login`, with no mock, and the hook `get_website_user_home_page` reads their
-Suppliers from the real Portal User table.
+Suppliers from the real Portal User table. Then each opens the website page `/field-service` the way a browser does, through
+Frappe's own page renderer (which finds the page's controller by its file name).
 
 They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe mocked). On
 a bench or a test site (`erp-app/test-site/test-site.sh`):
@@ -22,7 +23,8 @@ except ImportError:
 if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
-from frappe.tests.test_api import FrappeAPITestCase
+from frappe.tests.test_api import FrappeAPITestCase, make_request
+from frappe.utils import get_test_client
 from frappe.utils.password import update_password
 
 from hub_erp.service.apply import apply_service_fields, seed_service
@@ -35,6 +37,7 @@ CUSTOMER_USER = "si-customer@example.com"
 CONTRACTOR_USER = "si-contractor@example.com"
 SUPPLIER_USER = "si-supplier@example.com"
 USERS = (CUSTOMER_USER, CONTRACTOR_USER, SUPPLIER_USER)
+NOT_FOR_YOU = "Field Service is for field staff and contractors. Ask the office if you need access."
 
 
 def make_website_user(email):
@@ -109,3 +112,38 @@ class TestContractorSignInLive(FrappeAPITestCase):
 
 		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
 		self.assertEqual(response.json["home_page"], "/portal")
+
+	def open_field_service(self, email=None):
+		"""GET `/field-service` with a browser of its own: signed in as `email`, or signed out."""
+		browser = get_test_client()
+		if email:
+			frappe.cache.delete_keys("rl:")
+			make_request(
+				browser.post, args=(self.method("login"),), kwargs={"json": {"usr": email, "pwd": PASSWORD}}
+			)
+
+		return make_request(browser.get, args=("/field-service",))
+
+	def test_a_contractor_user_opens_the_field_service_page(self):
+		response = self.open_field_service(CONTRACTOR_USER)
+
+		self.assertEqual(response.status_code, 200, response.get_data(as_text=True)[:500])
+		self.assertIn('id="field-service-boot"', response.get_data(as_text=True))
+
+	def test_a_supplier_user_of_no_contractor_is_told_field_service_is_not_for_them(self):
+		response = self.open_field_service(SUPPLIER_USER)
+
+		self.assertEqual(response.status_code, 403)
+		self.assertIn(NOT_FOR_YOU, response.get_data(as_text=True))
+
+	def test_a_customer_is_told_field_service_is_not_for_them(self):
+		response = self.open_field_service(CUSTOMER_USER)
+
+		self.assertEqual(response.status_code, 403)
+		self.assertIn(NOT_FOR_YOU, response.get_data(as_text=True))
+
+	def test_a_signed_out_visitor_goes_to_the_login_page(self):
+		response = self.open_field_service()
+
+		self.assertIn(response.status_code, (301, 302))
+		self.assertEqual(response.headers["Location"], "/login?redirect-to=%2Ffield-service")

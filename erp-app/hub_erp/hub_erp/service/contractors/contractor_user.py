@@ -57,13 +57,15 @@ def home_page(user: str | None = None) -> str | None:
 	return FIELD_SERVICE if is_contractor_user(user) else None
 
 
+def not_field_staff_message() -> str:
+	"""What a person who may not use Field Service is told, by its page and by its job calls."""
+	return _("Field Service is for field staff and contractors. Ask the office if you need access.")
+
+
 def check_contractor() -> list[str]:
-	"""The caller's contractors. A person who has none gets Frappe's "Not Permitted"."""
+	"""The caller's contractors. A person who has none is told Field Service is not for them (a permission error)."""
 	companies = contractors_of()
 	if not companies:
-		frappe.throw(
-			_("Field Service is for field staff and contractors. Ask the office if you need access."),
-			frappe.PermissionError,
-		)
+		frappe.throw(not_field_staff_message(), frappe.PermissionError)
 
 	return companies

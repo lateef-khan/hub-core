@@ -3,14 +3,14 @@
 Field Service is the page of the technician and of the contractor: the jobs assigned to them ("Jobs", with Today, Earlier, Later, No day planned and Done), and "One job"
 (Call, Navigate, the unit, the problem, the parts, a timer, the signature and one Complete job button; a contractor has hours in place of the timer, and a Finish job button, see
 [A contractor's Field Service](#a-contractors-field-service)). It is a website page,
-`/field-service` and `/field-service/<job>` (`www/field-service.html` and `.py`, and a `website_route_rules` row), with no Desk frame, and it
+`/field-service` and `/field-service/<job>` (`www/field-service.html` and `www/field_service.py`, and a `website_route_rules` row), with no Desk frame, and it
 has no data of its own. It reads and writes the Task's fields with the signed-in person's rights, so the claim and its Issue close by the
 hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and the Task (see the glossary's Field service group, and
 [ADR 0018](../../../../docs/adr/0018-field-service-is-one-website-page-for-staff-and-contractors.md)). It replaces the Desk page "My visits".
 
 - **Who.** Anyone who may read a Task, and every contractor user (below), opens the page, and the app drawer shows its tile ("Field Service", `add_to_apps_screen` with
   `service/field_service.has_app_permission`) to the same people. A guest goes to the login page and back to the job they asked for. A
-  signed-in person who may not read a Task and is no contractor user, a Customer for one, gets Frappe's own "Not Permitted" page. There is one list for everyone, the jobs assigned to the
+  signed-in person who may not read a Task and is no contractor user, a Customer for one, gets a permission error (403) that says "Field Service is for field staff and contractors. Ask the office if you need access." There is one list for everyone, the jobs assigned to the
   person: office staff who want every job use ERPNext's Task list, and assigning stays there too.
 - **The look.** Built with **frappe-ui** (DesktopShell and Sidebar on a computer; MobileShell and MobileNav on a phone, with the day tabs in
   the bottom bar; Button, Badge, Alert, TextInput, Textarea, TabButtons, Skeleton, Dropdown), with the frappe-ui setup shared with the other pages (see
@@ -69,7 +69,7 @@ disabled. They are a website user, so they have no Desk and no right on a Task, 
 access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-contractors-are-erpnext-website-users-on-supplier-portal-users.md).
 
 - **Logins.** One login for each person, added by the office to the Portal Users table of the Supplier form. Whoever may edit the Supplier (ERPNext's own rule) adds and removes logins. There is no
-  sign-up: a person who makes an account on the site is a Customer, and opening Field Service gives them Frappe's "Not Permitted" page.
+  sign-up: a person who makes an account on the site is a Customer, and opening Field Service gives them that same permission error.
 - **Landing.** After any sign-in, a contractor user lands on `/field-service`: the hook `get_website_user_home_page` (`contractor_user.home_page`) covers the password sign-in, and
   `front_door/sign_in_link.login_via_key` the "Login with email link". Another Supplier keeps Frappe's landing.
 - **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate). ERPNext's own Supplier rows
@@ -103,7 +103,7 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
 **Checking it.** `service/__tests__/test_phone_visit.py`, `test_field_service.py`, `test_field_service_page.py` and `test_remove_my_visits.py` check the logic with Frappe mocked, and `frontend/src/**/*.test.js` the screens.
 For a contractor user, `service/contractors/__tests__/test_contractor_user.py` (who is one), `test_portal.py` (each call as a person with no contractor, as a contractor with another company's job, and with their own; the
 lists, the hidden customer, the job taken away, Finish and the photos on a small fake database) and `test_finish_rules.py` (hours, signature, photo kinds) check the logic with Frappe mocked, and
-`components/ContractorJob.test.js`, `lib/finish.test.js` and the other tests of the screens check the page. They do not run on a site. `service/contractors/__tests__/test_live_contractor_sign_in.py` does: a website user with no Supplier, a contractor user and a supplier user of no contractor sign in through `/api/method/login` and land on Frappe's page, `/field-service` and `/portal`: `bench --site erp run-tests --module hub_erp.service.contractors.__tests__.test_live_contractor_sign_in`. Portal Settings and the upload of a photo are checked by hand on a real site.
+`components/ContractorJob.test.js`, `lib/finish.test.js` and the other tests of the screens check the page. They do not run on a site. `service/contractors/__tests__/test_live_contractor_sign_in.py` does: a website user with no Supplier, a contractor user and a supplier user of no contractor sign in through `/api/method/login` and land on Frappe's page, `/field-service` and `/portal`; then each opens `/field-service`: the contractor gets the page, the other two a 403 with the office's sentence, and a signed-out visitor goes to the login page: `bench --site erp run-tests --module hub_erp.service.contractors.__tests__.test_live_contractor_sign_in`. Portal Settings and the upload of a photo are checked by hand on a real site.
 `service/__tests__/test_live_phone_visit.py` checks the calls on a test site as a person with only the Technician roles: who may open the page, the list and
 its groups, the visit, the refusals, the timer's Timesheet row and its billable default, and a completed visit that closes the claim and
 resolves the Issue: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_phone_visit`.

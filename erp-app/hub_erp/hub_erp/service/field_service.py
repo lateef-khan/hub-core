@@ -1,10 +1,10 @@
 # License: MIT
 """Who may open Field Service, and what its page tells the app: the website page `/field-service`
-(`www/field-service.py`), for technicians and contractors.
+(`www/field_service.py`), for technicians and contractors.
 
 Anyone who may read a Task opens the page and sees what `phone_visit` gives them, with their own rights. A contractor
 user (`contractors/contractor_user.py`) opens it too and sees what `contractors/portal.py` gives them. A guest goes to
-the login page and back. Anyone else, a Customer for one, gets Frappe's own "Not Permitted" page.
+the login page and back. Anyone else, a Customer for one, is told Field Service is not for them (a permission error, with the office's sentence).
 """
 
 from urllib.parse import urlencode
