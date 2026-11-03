@@ -68,7 +68,7 @@ The images, containers and volumes live there, and the snapshot files stay here.
 ## When to rebuild the snapshot
 
 The snapshot's name holds the versions it was built from, for example
-`frappe-v16.52.0_erpnext-v16.50.0_crm-v1.87.0_f7285f01`. The pins come from Hub Core's ops kit
+`frappe-v16.54.0_erpnext-v16.50.0_crm-v1.87.0_f7285f01`. The pins come from Hub Core's ops kit
 (`template/`: `apps.json`, `FRAPPE_BRANCH` and the frappe_docker commit in `hub/erpnext/build.sh`,
 the S3 app commit in `erpnext/image/Dockerfile`, and the MariaDB image), plus this folder's
 `starter.Dockerfile`, `compose.build.yaml` and `neutral_setup.py`. When any of them changes,

@@ -27,10 +27,14 @@ x-after-migrate: &after-migrate
 
 services:
   # Writes the database and redis addresses into sites/common_site_config.json, then exits. It also
-  # points Frappe's PDF maker (chromium_path) at the image's own Chromium, unless the file already has
-  # a chromium_path. Without it Frappe downloads a Chromium that cannot start in this image, and a
-  # Chrome PDF comes out with no pages (hub_erp's docs/install.md, "PDFs and Chromium"). It runs on
-  # every `up`, so every company gets it on its next update.
+  # points the realtime server's sign-in call at the backend (webserver_host and webserver_port, which
+  # Frappe 16.54 reads), unless the file already has them. The call then goes straight to gunicorn with
+  # the site name the socket joined, for any site on the bench, and not through the visitor's public
+  # address (hub-nginx-entrypoint.sh has the why). Last, it points Frappe's PDF maker (chromium_path) at
+  # the image's own Chromium, unless the file already has a chromium_path. Without it Frappe downloads a
+  # Chromium that cannot start in this image, and a Chrome PDF comes out with no pages (hub_erp's
+  # docs/install.md, "PDFs and Chromium"). It runs on every `up`, so every company gets all of it on its
+  # next update.
   configurator:
     <<: *erpnext
     entrypoint: ["bash", "-c"]
@@ -45,6 +49,10 @@ services:
         bench set-config -g redis_queue redis://redis-queue:6379;
         bench set-config -g redis_socketio redis://redis-queue:6379;
         bench set-config -gp socketio_port 9000;
+        if [ -z "$$(jq -r '.webserver_host // empty' sites/common_site_config.json)" ]; then
+        bench set-config -g webserver_host backend; fi;
+        if [ -z "$$(jq -r '.webserver_port // empty' sites/common_site_config.json)" ]; then
+        bench set-config -gp webserver_port 8000; fi;
         if [ -x "$$HUB_CHROMIUM_PATH" ] && [ -z "$$(jq -r '.chromium_path // empty' sites/common_site_config.json)" ]; then
         bench set-config -g chromium_path "$$HUB_CHROMIUM_PATH"; fi;
     restart: "no"
@@ -84,8 +92,8 @@ services:
   # host name, so the tunnel's hostname needs no site of its own.
   frontend:
     <<: [*erpnext, *after-migrate]
-    # Writes the frame header (only ERPNext itself may frame ERPNext) and makes the realtime Host and
-    # Origin agree, then starts frappe_docker's nginx-entrypoint.sh.
+    # Writes the frame header (only ERPNext itself may frame ERPNext) and makes the realtime Origin match
+    # the visitor's Host, then starts frappe_docker's nginx-entrypoint.sh.
     command: ["hub-nginx-entrypoint.sh"]
     environment:
       BACKEND: backend:8000

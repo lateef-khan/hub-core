@@ -23,7 +23,7 @@ USER frappe
 RUN chromium-headless-shell --version
 
 # The company image's frontend start (test-site.sh copies the ops kit's nginx folder into the build folder): the
-# security headers, and the realtime Host and Origin that agree, so a comment shows live on a test site too.
+# security headers, and the realtime Origin that matches the visitor's Host, so a comment shows live on a test site too.
 COPY nginx/security_headers.conf /templates/nginx/
 COPY --chmod=755 nginx/hub-nginx-entrypoint.sh /usr/local/bin/
 
