@@ -41,8 +41,7 @@ def get_page(
 	Returns `rows` (each with `has_children`: it can open to `get_children`), `total` (the
 	top rows in all pages), `next_start` (the `start` of the next page, None on the last), `expanded` (the rows
 	already hold the matching rows under each top row, see `types/page.py`), `header` (a compare's BOM fields that
-	differ: `fieldname`, `label`, `older`, `newer`), `changes` (a compare's `added`, `removed`, `changed` and
-	`unchanged` counts), `max_page_length`, and
+	differ: `fieldname`, `label`, `older`, `newer`), `changes` (a compare's `added`, `removed`, `changed` counts), `max_page_length`, and
 	`stock_warehouse` (the warehouse the stock columns count, blank for every warehouse).
 	"""
 	chosen = parse_filters(filters)

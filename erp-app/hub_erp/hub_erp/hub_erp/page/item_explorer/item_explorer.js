@@ -43,7 +43,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		drawingControl: [],
 		drawingSeen: false,
 	});
-	const names = ["item_group", "warehouse", "bom", "compare_with", "show_unchanged", "show_disabled"];
+	const names = ["item_group", "warehouse", "bom", "compare_with", "show_disabled"];
 	const read = () => {
 		const filters = {};
 		for (const name of names) {
@@ -81,7 +81,6 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		get_query: () => ({ query: `${API}.search_boms`, filters: state.bomItem ? { item: state.bomItem } : {} }),
 		change: changed,
 	});
-	page.add_field({ fieldname: "show_unchanged", label: __("Show unchanged"), fieldtype: "Check", change: changed });
 	page.add_field({ fieldname: "show_disabled", label: __("Show disabled"), fieldtype: "Check", change: changed });
 
 	page.set_secondary_action(__("Refresh"), () => state.grid && state.grid.refresh(), "refresh");
@@ -105,6 +104,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 			filters: read(),
 			pageSize: saved.page_size,
 			make: true,
+			refreshButton: page.btn_secondary.get(0),
 		});
 		state.grid.store.onOpenDrawing = (row) => open_drawing_of_row(state, row);
 	});

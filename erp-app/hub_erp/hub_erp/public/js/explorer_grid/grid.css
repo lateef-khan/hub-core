@@ -19,8 +19,21 @@
 	gap: var(--margin-sm);
 	font-size: var(--text-sm);
 }
-.pe-status > :first-child {
-	flex: 1;
+/* Desk's Refresh button turns its icon while the grid loads. */
+.pe-refreshing .icon,
+.pe-refreshing svg {
+	animation: pe-spin 0.8s linear infinite;
+}
+@keyframes pe-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.pe-refreshing .icon,
+	.pe-refreshing svg {
+		animation-duration: 2.4s;
+	}
 }
 .pe-check {
 	margin: 0;

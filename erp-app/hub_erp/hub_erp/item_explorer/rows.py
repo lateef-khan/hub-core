@@ -9,9 +9,8 @@ What the top rows are depends on the filters:
 - **No BOM:** every Item, or with an Item Group or text under the Item or Item Name heading the Items that match. An
   Item with a default BOM is a *machine*; it opens to that BOM.
 - **A compare** (`compare_with` as well as a BOM): the lines of the two BOMs' own, not their sub-BOMs, each marked
-  `added`, `removed`, `changed` or, for a line that is the same, nothing; see `compare.py`. They come added first,
-  then removed, then changed, then the lines that did not change (only with `show_unchanged`), each in its BOM's
-  order. Item Group and the text under the column headings cut them like any other lines. `page` sends a compare
+  `added`, `removed` or `changed` (a line that is the same in both is not listed); see `compare.py`. They come
+  added first, then removed, then changed, each in its BOM's order. Item Group and the text under the column headings cut them like any other lines. `page` sends a compare
   a page at a time in that order, with how many lines of each kind there are in all pages.
 
 `page` is the grid's call: one page of the top rows, sorted and counted on the server, with stock worked out for
@@ -55,7 +54,6 @@ from hub_erp.item_explorer.types.row import (
 	MACHINE,
 	PLACEHOLDER,
 	REMOVED,
-	UNCHANGED,
 	Row,
 )
 from hub_erp.item_explorer.types.scope import Scope
@@ -85,8 +83,7 @@ def make_scope(filters: Filters, today=None) -> Scope:
 @dataclass(frozen=True)
 class Compared:
 	"""The rows of a compare (stock and counts not worked out yet), the fields of the BOM itself that differ, and how
-	many lines of each kind pass the filters: `added`, `removed`, `changed` and `unchanged` (also without
-	`show_unchanged`)."""
+	many lines of each kind pass the filters: `added`, `removed` and `changed`."""
 
 	rows: list[Row]
 	header: list[tuple[str, object, object]]
@@ -150,7 +147,7 @@ def _compared(scope: Scope) -> Compared:
 	older_lines, newer_lines = read_lines(filters.compare_with), read_lines(filters.bom)
 	found = compare.compare(compare.read_diff(filters.compare_with, filters.bom), older_lines, newer_lines)
 	_load_items(scope, [line["item_code"] for line in (*older_lines, *newer_lines)])
-	marked: dict[str, list[Row]] = {ADDED: [], REMOVED: [], CHANGED: [], "": []}
+	marked: dict[str, list[Row]] = {ADDED: [], REMOVED: [], CHANGED: []}
 	for bom, lines in ((filters.bom, newer_lines), (filters.compare_with, older_lines)):
 		for line in lines:
 			change = _change_of(bom == filters.bom, line["name"], found)
@@ -161,14 +158,9 @@ def _compared(scope: Scope) -> Compared:
 				marked[change].append(
 					replace(row, change=change, previous=found.changed.get(line["name"], {}))
 				)
-	rows = [
-		*marked[ADDED],
-		*marked[REMOVED],
-		*marked[CHANGED],
-		*(marked[""] if filters.show_unchanged else []),
-	]
+	rows = [*marked[ADDED], *marked[REMOVED], *marked[CHANGED]]
 	changes = {ADDED: len(marked[ADDED]), REMOVED: len(marked[REMOVED]), CHANGED: len(marked[CHANGED])}
-	return Compared(rows=rows, header=found.header, changes={**changes, UNCHANGED: len(marked[""])})
+	return Compared(rows=rows, header=found.header, changes=changes)
 
 
 def _compare_page(scope: Scope, start: int, length: int) -> Page:
@@ -186,10 +178,10 @@ def _compare_page(scope: Scope, start: int, length: int) -> Page:
 
 
 def _change_of(in_chosen_bom: bool, name: str, found: Comparison) -> str | None:
-	"""What the compare says about one BOM Item row: ADDED, CHANGED, blank for a line that is the same, or REMOVED.
-	None for a row of the older BOM that was not removed: the chosen BOM has its line."""
+	"""What the compare says about one BOM Item row: ADDED, CHANGED or REMOVED. None for a line that is the same in
+	both BOMs, and for a row of the older BOM that was not removed (the chosen BOM has its line)."""
 	if in_chosen_bom:
-		return ADDED if name in found.added else CHANGED if name in found.changed else ""
+		return ADDED if name in found.added else CHANGED if name in found.changed else None
 	return REMOVED if name in found.removed else None
 
 

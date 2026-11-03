@@ -23,7 +23,6 @@ def parse_filters(raw: Any, filterable: list[str] | None = None) -> Filters:
 		warehouse=_text(values.get("warehouse")),
 		show_disabled=bool(int(values.get("show_disabled") or 0)),
 		compare_with=_text(values.get("compare_with")),
-		show_unchanged=bool(int(values.get("show_unchanged") or 0)),
 		columns=_column_texts(values.get("columns"), filterable),
 	)
 

@@ -2,9 +2,10 @@
 // The Contractor Explorer's grid: a Vue app (TanStack Table, Virtual and Query) that the Desk page `contractor-explorer`
 // mounts, and that Book visit on a visit (Task) mounts in a dialog to pick the contractor (`pick`). Both use the same
 // filter controls (`filterFields`). The grid's parts are the Item Explorer's (explorer_grid/).
-import { createApp, reactive } from "vue";
+import { createApp, reactive, watch } from "vue";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import "./explorer_grid/grid.css";
+import { showBusy } from "./explorer_grid/busy_button.js";
 import ContractorExplorer from "./contractor_explorer/ContractorExplorer.vue";
 import { toColumns } from "./contractor_explorer/grid_keys.js";
 import { pageSizeFor } from "./explorer_grid/paging.js";
@@ -72,13 +73,15 @@ function readFilters(get) {
 }
 
 // `host` is an element of its own: Vue empties what it mounts on. `options`: `columns` (the server's), `filters`,
-// `pageSize`, and `pickable` (the dialog: a round button on each row and the Picked tray).
+// `pageSize`, `refreshButton` (the page's Refresh button, which spins while the grid loads), and `pickable` (the dialog: a round button on each row and the Picked tray).
 function mount(host, options) {
 	const store = reactive({
 		filters: options.filters || {},
 		pageSize: pageSizeFor(options.pageSize),
 		columnFilters: {},
 		maxPageLength: 0,
+		// True while the grid loads rows; the page's Refresh button spins by it.
+		busy: false,
 		// The contractor picked, by supplier (explorer_grid/picks.js), and whether the Picked tray's sheet is open, and how tall.
 		picks: new Map(),
 		sheetOpen: false,
@@ -90,12 +93,16 @@ function mount(host, options) {
 	const app = createApp(ContractorExplorer, { store, columns: toColumns(options.columns), pickable: !!options.pickable });
 	app.use(VueQueryPlugin, { queryClient });
 	app.mount(host);
+	const stopSpinning = watch(() => store.busy, (busy) => showBusy(options.refreshButton, busy), { immediate: true });
 	return {
 		store,
 		// The picked contractor's row, or undefined.
 		picked: () => [...store.picks.values()][0],
 		refresh: () => queryClient.resetQueries({ queryKey: ["contractor-explorer"] }),
-		destroy: () => app.unmount(),
+		destroy: () => {
+			stopSpinning();
+			app.unmount();
+		},
 	};
 }
 

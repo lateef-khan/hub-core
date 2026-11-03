@@ -13,8 +13,6 @@ class Filters:
 	show_disabled: bool = False
 	# A second BOM to compare the chosen one with: the grid then shows what changed from it to `bom`. Needs `bom`.
 	compare_with: str = ""
-	# In a compare, also list the lines that did not change.
-	show_unchanged: bool = False
 	# What the user typed under a column's heading, by column: Item, Item Name, and the text fields of BOM Item that
 	# have a column. A line shows when its value has the text in it, whatever the case. Blank ones are left out.
 	columns: dict[str, str] = field(default_factory=dict)

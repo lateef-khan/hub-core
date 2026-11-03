@@ -683,20 +683,13 @@ def test_a_removed_line_still_shows_its_stock(site):
 	assert washer.stock == 200
 
 
-def test_the_lines_that_did_not_change_come_last_and_only_when_asked_for(site):
+def test_a_line_that_is_the_same_in_both_boms_is_not_listed(site):
 	assert "NUT" not in [row.item_code for row in compared(site).rows]
-	rows = compared(site, show_unchanged=True).rows
-	assert [(row.item_code, row.change) for row in rows] == [
-		("MOTOR", "added"),
-		("WASHER", "removed"),
-		("BOLT", "changed"),
-		("NUT", ""),
-	]
 
 
 def test_text_under_a_heading_cuts_the_lines_of_a_compare_like_any_other_lines(site):
-	rows = compared(site, show_unchanged=True, columns={"item_name": "nut"}).rows
-	assert [row.item_code for row in rows] == ["NUT"]
+	rows = compared(site, columns={"item_name": "bolt"}).rows
+	assert [row.item_code for row in rows] == ["BOLT"]
 
 
 def test_the_fields_of_the_bom_itself_that_differ_come_with_the_rows(site):
@@ -730,19 +723,17 @@ def test_a_compare_larger_than_a_page_comes_a_page_at_a_time_in_its_order_with_t
 	start = 0
 	with compare_site(site):
 		while start is not None:
-			found = module.page(
-				Filters(bom="BOM-M-002", compare_with="BOM-M-001", show_unchanged=True), start, 3
-			)
+			found = module.page(Filters(bom="BOM-M-002", compare_with="BOM-M-001"), start, 2)
 			pages.append(found)
 			start = found.next_start
 	assert [[(row.item_code, row.change) for row in found.rows] for found in pages] == [
-		[("MOTOR", "added"), ("WASHER", "removed"), ("BOLT", "changed")],
-		[("NUT", "")],
+		[("MOTOR", "added"), ("WASHER", "removed")],
+		[("BOLT", "changed")],
 	]
-	assert [(found.total, found.next_start) for found in pages] == [(4, 3), (4, None)]
-	counts = {"added": 1, "removed": 1, "changed": 1, "unchanged": 1}
+	assert [(found.total, found.next_start) for found in pages] == [(3, 2), (3, None)]
+	counts = {"added": 1, "removed": 1, "changed": 1}
 	assert [found.changes for found in pages] == [counts, counts]
-	assert site.stock_reads == [["BOLT", "MOTOR", "WASHER"], ["NUT"]]
+	assert site.stock_reads == [["MOTOR", "WASHER"], ["BOLT"]]
 
 
 def test_a_compare_page_is_cut_to_the_sites_limit(site):
@@ -753,8 +744,8 @@ def test_a_compare_page_is_cut_to_the_sites_limit(site):
 	assert (found.total, found.next_start) == (3, 2)
 
 
-def test_a_compare_counts_the_lines_that_did_not_change_also_when_they_are_not_shown(site):
-	assert compared(site).changes == {"added": 1, "removed": 1, "changed": 1, "unchanged": 1}
+def test_a_compare_counts_the_lines_of_each_kind(site):
+	assert compared(site).changes == {"added": 1, "removed": 1, "changed": 1}
 
 
 def test_a_bom_can_not_be_compared_with_itself(site):

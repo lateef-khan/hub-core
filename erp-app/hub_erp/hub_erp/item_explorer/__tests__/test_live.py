@@ -558,10 +558,6 @@ class TestBomCompareLive(IntegrationTestCase):
 		]
 		assert found[2].previous["qty"] == 4
 
-	def test_the_lines_that_did_not_change_follow_when_asked_for(self):
-		found = self.compared(show_unchanged=True).rows
-		assert [(row.item_code, row.change) for row in found][-1] == ("PX-C-NUT", "")
-
 	def test_two_boms_with_the_same_lines_differ_in_nothing(self):
 		found = rows.build_compare(Filters(bom=self.third, compare_with=self.second))
 		assert found.rows == []
@@ -571,9 +567,8 @@ class TestBomCompareLive(IntegrationTestCase):
 		# the older 2 bolts is a change, B (2 bolts) against them is the same.
 		older = make_bom("PX-C2", [("PX-C-BOLT", 2)], created="2026-06-01 09:00:00").name
 		newer = make_bom("PX-C2", [("PX-C-BOLT", 1), ("PX-C-BOLT", 2)], created="2026-06-02 09:00:00").name
-		found = rows.build_compare(Filters(bom=newer, compare_with=older, show_unchanged=True)).rows
-		by_qty = {row.qty: row.change for row in found if row.change != "removed"}
-		assert by_qty == {1: "changed", 2: ""}
+		found = rows.build_compare(Filters(bom=newer, compare_with=older)).rows
+		assert [(row.qty, row.change) for row in found if row.change != "removed"] == [(1, "changed")]
 
 	def test_the_page_sends_a_compare_a_page_at_a_time_with_the_counts_and_the_fields_of_the_bom_itself(self):
 		chosen = json.dumps({"bom": self.second, "compare_with": self.first, "warehouse": SHELF})
@@ -584,7 +579,7 @@ class TestBomCompareLive(IntegrationTestCase):
 			(3, 2, True),
 			(3, None, True),
 		]
-		assert pages[1]["changes"] == {"added": 1, "removed": 1, "changed": 1, "unchanged": 1}
+		assert pages[1]["changes"] == {"added": 1, "removed": 1, "changed": 1}
 		assert not any(row["has_children"] for row in found)
 		assert found[2]["previous"]["qty"] == 4
 		# The nut is the same in both, so it is left out. A removed line still shows its stock.

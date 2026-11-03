@@ -5,6 +5,7 @@
 import { createApp, reactive, watch } from "vue";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import "./explorer_grid/grid.css";
+import { showBusy } from "./explorer_grid/busy_button.js";
 import ItemExplorer from "./item_explorer/ItemExplorer.vue";
 import { toColumns } from "./item_explorer/columns.js";
 import { add_to_table, make_order } from "./item_explorer/add_to_table.js";
@@ -31,7 +32,7 @@ const QUOTE_DELAY_MS = 300;
 const MAKE_DOCTYPES = ["Sales Order", "Material Request", "Purchase Order"];
 
 // `host` is an element the page made for the grid: Vue empties what it mounts on, and Desk's filter row is in the
-// page's own main element. `options`: `columns` (the server's), `filters`, `pageSize`, and `make` (the page: the tray's bar
+// page's own main element. `options`: `columns` (the server's), `filters`, `pageSize`, `refreshButton` (the page's Refresh button, which spins while the grid loads), and `make` (the page: the tray's bar
 // has the Make menu).
 function mount(host, options) {
 	// The picked parts, in the order they were picked: `{item_code, item_name, qty, stock_uom, source, available,
@@ -45,6 +46,8 @@ function mount(host, options) {
 		columnFilters: {},
 		maxPageLength: 0,
 		refreshes: 0,
+		// True while the grid loads rows; the page's Refresh button spins by it.
+		busy: false,
 		// The parts the user ticked, by item code (see picks.js), and whether the Picked tray's sheet is open, and how tall.
 		picks: new Map(),
 		sheetOpen: false,
@@ -69,6 +72,7 @@ function mount(host, options) {
 	const app = createApp(ItemExplorer, { store, columns: toColumns(options.columns) });
 	app.use(VueQueryPlugin, { queryClient });
 	app.mount(host);
+	const stopSpinning = watch(() => store.busy, (busy) => showBusy(options.refreshButton, busy), { immediate: true });
 	return {
 		store,
 		picked,
@@ -79,7 +83,10 @@ function mount(host, options) {
 			store.refreshes++;
 			return queryClient.resetQueries({ queryKey: ["item-explorer"] });
 		},
-		destroy: () => app.unmount(),
+		destroy: () => {
+			stopSpinning();
+			app.unmount();
+		},
 	};
 }
 
@@ -261,7 +268,7 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 		drawingHost = $('<div class="item-explorer-drawing" hidden></div>').appendTo(split).get(0);
 		grid = mount(host, {
 			columns,
-			filters: { item_group: "", warehouse: "", bom: found.bom, compare_with: "", show_unchanged: 0, show_disabled: 0 },
+			filters: { item_group: "", warehouse: "", bom: found.bom, compare_with: "", show_disabled: 0 },
 		});
 		stops.push(grid.watch((store) => JSON.stringify([...store.picks.values()].map((one) => [one.item_code, one.qty])), refreshQuote));
 		dialog.set_value("bom", found.bom).then(() => syncViews(found.bom));

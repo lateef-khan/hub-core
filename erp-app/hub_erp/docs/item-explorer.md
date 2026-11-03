@@ -10,7 +10,7 @@ the user scrolls (see "Paged rows"). The page shows in the Stock sidebar (see [W
 same name.
 
 **The page.** `hub_erp/page/item_explorer/` has Desk's own page head and filter controls (Item Group,
-Warehouse, BOM, Compare with, Show unchanged, Show disabled). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
+Warehouse, BOM, Compare with, Show disabled). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
 `public/js/item_explorer/`) built on TanStack Table, Virtual and Query. Its paging, filter boxes, sort, picks and Picked tray
 are in `public/js/explorer_grid/`, which the Contractor Explorer uses too. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
@@ -19,6 +19,9 @@ row seen before asks the server nothing (Refresh forgets them). A column header 
 columns (see "Paged rows"). The user drags the right edge of a heading to make its column wider or narrower. The grid is styled with Desk's own CSS variables, so it follows light and dark mode. It
 does not use Frappe UI.
 
+- **Loading.** The grid has no "Loading..." line, so the rows never move when it loads. While it loads (first rows, a sort, a
+  filter change, Refresh, the next page), the icon of the page's Refresh button turns and the button says `aria-busy`
+  (`explorer_grid/busy_button.js`). The Contractor Explorer does the same.
 - **Picking parts.** The first column of the grid is a tick box. A part is picked once, whichever row of it was ticked,
   and every row of that part shows the tick; the picks are kept by item code, outside the rows, so they stay across
   scrolling, paging, a sort, a filter change and Refresh. The **Picked** tray (`explorer_grid/PickedTray.vue`) sits under
@@ -112,7 +115,7 @@ with no Item Alternative never sees a hint.
   none set, every warehouse. The note above the grid says which.
 - **Text under a column heading** (Item, Item Name, and the text fields of BOM Item such as Dyaco No.): see "Filters under
   the column headings" below.
-- **Compare with** and **Show unchanged**: see "Compare two BOMs" below.
+- **Compare with**: see "Compare two BOMs" below.
 - **Show disabled** (off, as in the Item list).
 
 With a **BOM chosen** the grid lists its lines, and under a line with a sub-BOM, that BOM's lines, at every level, with
@@ -124,7 +127,7 @@ a page at a time, at most the site's **Max rows per call** (see "Paged rows") in
 **Compare two BOMs.** Choose a BOM, then a second one in **Compare with** (or press **Compare with previous version**
 above the grid). The grid then shows what changed *from* the second BOM *to* the first, in the same columns, with a
 **Change** column first. ERPNext's own `get_bom_diff` (the BOM Comparison Tool's call) says what differs; the grid
-reads each line's values from the two BOMs themselves. A compare is paged like any list (the user's page size, cut to
+reads each line's values from the two BOMs themselves. A line that is the same in both BOMs is not listed. A compare is paged like any list (the user's page size, cut to
 the site's **Max rows per call**; the next page comes as the user scrolls, with stock worked out for that page only). It
 keeps the order below across pages, and is not sorted by a column header.
 
@@ -133,10 +136,9 @@ keeps the order below across pages, and is not sorted by a column header.
 | `added` | A part only the chosen BOM has | Green row |
 | `removed` | A part only the other BOM has. The row is that BOM's line, and still shows the part's stock | Red row, struck through, stock plain |
 | `changed` | A part both have, with a field that differs | The cells that changed are amber and read `old → new`. Hover the Change cell for every field that changed, also the ones with no column (Amount, Rate) |
-| blank | The same in both | Plain; listed after the others, and only with **Show unchanged** |
 
 Above the grid, a chip for each kind (`+3 added`, `−1 removed`, `~2 changed`) shows only that kind; a second click shows all
-again. The server counts the chips over all pages (`changes` in `get_page`, with `unchanged` too), so they are right
+again. The server counts the chips over all pages (`changes` in `get_page`), so they are right
 before every page is loaded; a picked chip loads the pages that hold its kind. A note lists the fields of the BOM itself that differ (quantity, costs and so on), closed until opened. Item Group
 and the text under the column headings cut the lines of a compare as they cut any lines; when they cut all of them, the grid
 says that no line that passes the filters differs.

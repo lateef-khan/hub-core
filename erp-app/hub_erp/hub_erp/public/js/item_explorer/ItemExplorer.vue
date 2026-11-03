@@ -1,10 +1,7 @@
 <template>
 	<div class="pe" :style="{ '--pe-tray-space': traySpace(store) + 'px' }">
 		<div class="pe-main">
-			<div v-if="statusText || busy" class="pe-status text-muted">
-				<span v-if="statusText">{{ statusText }}</span>
-				<span v-if="busy" class="pe-busy">{{ __("Loading...") }}</span>
-			</div>
+			<div v-if="statusText" class="pe-status text-muted">{{ statusText }}</div>
 			<div v-if="comparing && chips.some((chip) => chip.count)" class="pe-compare">
 				<div class="pe-chips">
 					<button
@@ -321,7 +318,7 @@ import { applySelection, selectionOf, setQty, swapPick, undoSwap } from "./picks
 import { hintCounts, pickHint, pickHintText, rowHint, rowHintText } from "./stock_hint.js";
 import { traySpace } from "../explorer_grid/picks.js";
 import { lineText } from "./picker.js";
-import { needsNextPage, nextPageParam, showsBusyLine } from "../explorer_grid/paging.js";
+import { needsNextPage, nextPageParam } from "../explorer_grid/paging.js";
 import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
 import { openState, stepIndex, withFiles } from "./viewer.js";
@@ -683,8 +680,14 @@ const statusText = computed(() => {
 	return compare_with && !bom ? __("Choose a BOM to compare {0} with.", [compare_with]) : "";
 });
 
-// The "Loading..." line above the grid. Not for the next page: the grid's own last row says that.
-const busy = computed(() => showsBusyLine(query.isFetching.value, query.isFetchingNextPage.value));
+// The page's Refresh button spins while this is true (explorer_grid/busy_button.js); the grid has no line for it.
+watch(
+	() => query.isFetching.value,
+	(fetching) => {
+		props.store.busy = fetching;
+	},
+	{ immediate: true }
+);
 
 const moreText = computed(() =>
 	query.isFetchNextPageError.value ? __("The next rows could not be loaded. Scroll or use Refresh to try again.") : __("Loading more...")

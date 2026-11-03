@@ -23,10 +23,9 @@ export function cleanFilters(filters) {
 		}
 		clean[name] = typeof value === "string" ? value.trim() : value;
 	}
-	// Compare with and Show unchanged mean something only with a BOM and a BOM to compare it with.
+	// Compare with means something only with a BOM.
 	if (!(clean.bom && clean.compare_with)) {
 		delete clean.compare_with;
-		delete clean.show_unchanged;
 	}
 	return clean;
 }

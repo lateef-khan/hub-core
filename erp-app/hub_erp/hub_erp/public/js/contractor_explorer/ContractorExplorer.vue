@@ -1,10 +1,7 @@
 <template>
 	<div class="pe ce" :style="{ '--pe-tray-space': (pickable ? traySpace(store) : 0) + 'px' }">
 		<div class="pe-main">
-			<div v-if="statusText || busy" class="pe-status text-muted">
-				<span>{{ statusText }}</span>
-				<span v-if="busy" class="pe-busy">{{ __("Loading...") }}</span>
-			</div>
+			<div v-if="statusText" class="pe-status text-muted">{{ statusText }}</div>
 			<div ref="scroller" class="pe-scroll">
 				<div class="pe-table" role="grid" :style="{ width: totalWidth + 'px' }">
 					<div class="pe-head">
@@ -140,7 +137,7 @@ import {
 } from "@tanstack/vue-table";
 import PickedTray from "../explorer_grid/PickedTray.vue";
 import { FILTER_DELAY_MS, cleanTexts, debounce } from "../explorer_grid/column_filters.js";
-import { needsNextPage, nextPageParam, showsBusyLine } from "../explorer_grid/paging.js";
+import { needsNextPage, nextPageParam } from "../explorer_grid/paging.js";
 import { applySelection, selectionOf, traySpace } from "../explorer_grid/picks.js";
 import { MIN_COLUMN_WIDTH } from "../explorer_grid/columns.js";
 import { pageKey } from "./grid_keys.js";
@@ -319,7 +316,14 @@ const statusText = computed(() => {
 	return __("{0} contractors · ranked by {1}", [first.total, parts.join(" · ")]);
 });
 
-const busy = computed(() => showsBusyLine(query.isFetching.value, query.isFetchingNextPage.value));
+// The page's Refresh button spins while this is true (explorer_grid/busy_button.js); the grid has no line for it.
+watch(
+	() => query.isFetching.value,
+	(fetching) => {
+		props.store.busy = fetching;
+	},
+	{ immediate: true }
+);
 
 const moreText = computed(() =>
 	query.isFetchNextPageError.value ? __("The next rows could not be loaded. Scroll or use Refresh to try again.") : __("Loading more...")
