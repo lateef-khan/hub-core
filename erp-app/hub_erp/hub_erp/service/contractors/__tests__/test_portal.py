@@ -9,7 +9,8 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.service.contractors import contractor_user, finish_rules, portal as module
+from hub_erp.service.contractors import contractor_user, finish_rules
+from hub_erp.service.contractors import portal as module
 
 PNG_SIGNATURE = "data:image/png;base64,iVBORw0KGgo="
 JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00"
@@ -38,30 +39,30 @@ class Row(dict):
 
 
 def task(name, contractor="Acme Repair", status="Open", **values):
-	defaults = dict(
-		name=name,
-		subject=f"Service visit {name}",
-		status=status,
-		contractor=contractor,
-		customer="CUST-1",
-		service_address="ADDR-1",
-		serial_no="SN-1",
-		item_code="F85",
-		warranty_claim="WC-1",
-		maintenance_schedule_detail=None,
-		description="Belt slips",
-		exp_start_date="2026-10-22 09:00:00",
-		exp_end_date="2026-10-22 11:00:00",
-		completion_status=None,
-		completed_on=None,
-		work_done=None,
-		signed_by=None,
-		customer_signature=None,
-		contractor_hours=None,
-		other_parts_used=None,
-		customer_not_present=0,
-		not_present_reason=None,
-	)
+	defaults = {
+		"name": name,
+		"subject": f"Service visit {name}",
+		"status": status,
+		"contractor": contractor,
+		"customer": "CUST-1",
+		"service_address": "ADDR-1",
+		"serial_no": "SN-1",
+		"item_code": "F85",
+		"warranty_claim": "WC-1",
+		"maintenance_schedule_detail": None,
+		"description": "Belt slips",
+		"exp_start_date": "2026-10-22 09:00:00",
+		"exp_end_date": "2026-10-22 11:00:00",
+		"completion_status": None,
+		"completed_on": None,
+		"work_done": None,
+		"signed_by": None,
+		"customer_signature": None,
+		"contractor_hours": None,
+		"other_parts_used": None,
+		"customer_not_present": 0,
+		"not_present_reason": None,
+	}
 	return Row({**defaults, **values})
 
 

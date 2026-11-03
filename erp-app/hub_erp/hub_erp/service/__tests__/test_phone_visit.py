@@ -283,7 +283,7 @@ def test_a_job_the_office_took_away_is_in_done_as_cancelled_with_no_customer_or_
 	):
 		page = module.done_visits()
 
-	finished, listed = site.frappe.get_list.call_args_list
+	_finished, listed = site.frappe.get_list.call_args_list
 	assert listed.kwargs["filters"] == {"name": ("in", ["TASK-1", "TASK-2"])}
 	done, taken = page["visits"]
 	assert done == cards["TASK-1"]
