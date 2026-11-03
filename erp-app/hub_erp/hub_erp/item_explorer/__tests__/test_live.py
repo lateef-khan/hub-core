@@ -65,7 +65,8 @@ def receive(code, qty):
 
 
 def sell(code, qty, deliver):
-	"""A submitted Sales Order of `qty`, of which `deliver` is delivered by a submitted Delivery Note."""
+	"""A submitted and paid Sales Order of `qty`, of which `deliver` is delivered by a submitted Delivery Note."""
+	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 
 	order = frappe.get_doc(
@@ -78,6 +79,9 @@ def sell(code, qty, deliver):
 		}
 	).insert()
 	order.submit()
+
+	get_payment_entry("Sales Order", order.name).insert().submit()
+
 	if deliver:
 		note = make_delivery_note(order.name)
 		note.items[0].qty = deliver

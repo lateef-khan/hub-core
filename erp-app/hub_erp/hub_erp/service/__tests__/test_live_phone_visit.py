@@ -35,8 +35,10 @@ from hub_erp.service.__tests__.test_live_claims import (
 	WORK_COMPONENT,
 	as_user,
 	cover,
+	list_item,
 	make_claim,
 	make_issue,
+	make_item,
 	make_masters,
 )
 from hub_erp.service.desk.role_profile import TECHNICIAN_PROFILE, TECHNICIAN_ROLES, make_technician_profile
@@ -44,6 +46,7 @@ from hub_erp.service.desk.role_profile import TECHNICIAN_PROFILE, TECHNICIAN_ROL
 TECHNICIAN = "sc-technician@example.com"
 COLLEAGUE = "sc-colleague@example.com"
 PROJECT_NAME = "SC Phone Visits"
+LABOR = "SC-PHONE-LABOR"  # the service Item of the visit time
 PHONE = "+1 512 555 0142"
 PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcpgAAAABJRU5ErkJggg=="
 
@@ -82,6 +85,9 @@ class TestPhoneVisitLive(IntegrationTestCase):
 		make_masters()
 		cover(UNIT, parts_days=365, labor_days=-1)
 		cover(OTHER_UNIT, parts_days=365, labor_days=365)
+		make_item(LABOR)
+		list_item(WORK_COMPONENT, LABOR)
+		frappe.db.set_single_value("Support Settings", "labor_item", LABOR)
 		make_technician_profile()
 		make_user(TECHNICIAN, TECHNICIAN_ROLES)
 		make_user(COLLEAGUE, TECHNICIAN_ROLES)

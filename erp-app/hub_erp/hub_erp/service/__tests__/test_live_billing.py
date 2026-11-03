@@ -22,6 +22,7 @@ except ImportError:
 if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from erpnext.selling.doctype.quotation.quotation import make_sales_order as order_from_quotation
 from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 from frappe.tests import IntegrationTestCase
@@ -267,6 +268,7 @@ class TestBillingLive(IntegrationTestCase):
 		claim = new_claim([part(item_code=BOARD, qty=2, covered=1), part(item_code=BELT, qty=1)])
 		order = insert(billing.make_sales_order(claim.name))
 		order.submit()
+		get_payment_entry("Sales Order", order.name).insert().submit()
 		note = insert(make_delivery_note(order.name))
 		assert [line.given_under_warranty for line in note.items] == [1, 0]
 		free, paid = note.items

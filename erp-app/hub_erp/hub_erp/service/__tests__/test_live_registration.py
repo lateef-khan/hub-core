@@ -135,7 +135,7 @@ class TestRegistrationLive(IntegrationTestCase):
 	def test_a_model_that_gives_no_coverage_is_registered_with_no_coverage(self):
 		registered = self.register("SR-PLAIN-1", item_code=PLAIN)
 		assert registered["coverage"] is None
-		assert registered["line"] == "Parts not covered. Labor not covered."
+		assert registered["line"] == "No coverage."
 		assert frappe.db.get_value("Serial No", "SR-PLAIN-1", "customer") == CUSTOMER
 
 	def test_a_serial_that_exists_with_no_owner_is_taken_over(self):
