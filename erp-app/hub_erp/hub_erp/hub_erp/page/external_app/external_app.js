@@ -75,22 +75,25 @@ frappe.pages["external-app"].on_page_show = function (wrapper) {
 	});
 };
 
-// The title area shows the app's icon, a button that goes Home. The tab title and the button's
-// aria-label still name the app. An app with no icon shows its title as text.
+// The title area is a button that goes Home. It shows the app's icon, or the app's title as text
+// when the app has no icon or the icon does not load. The tab title and aria-label name the app.
 function set_head(page, title, logo) {
 	page.set_title(title);
-	const $title = page.$title_area.find(".title-text");
-	$title.find(".external-app-home").remove();
-	if (!logo) {
-		$title.css("font-size", "");
-		return;
+
+	// Frappe writes the title as text into .title-text; the button replaces that text.
+	const $home = $("<button class='external-app-home btn btn-link p-0'></button>")
+		.attr("aria-label", title)
+		.on("click", () => frappe.set_route("/desk"));
+	if (logo) {
+		$("<img class='external-app-icon'>")
+			.attr({ src: logo, alt: title })
+			.on("error", function () {
+				$(this).replaceWith(document.createTextNode(title));
+			})
+			.appendTo($home);
+	} else {
+		$home.text(title);
 	}
 
-	// Frappe writes the title as text into .title-text; the icon replaces that text.
-	$title.text("").css("font-size", "0");
-	$("<button class='external-app-home btn btn-link p-0'></button>")
-		.attr("aria-label", title)
-		.append($("<img class='external-app-icon'>").attr({ src: logo, alt: title }))
-		.on("click", () => frappe.set_route("/desk"))
-		.appendTo($title);
+	page.$title_area.find(".title-text").empty().append($home);
 }

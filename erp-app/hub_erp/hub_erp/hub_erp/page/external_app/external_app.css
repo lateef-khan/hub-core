@@ -35,7 +35,9 @@
 }
 .external-app-page .external-app-home {
 	display: inline-flex;
+	font: inherit;
 	line-height: 1;
+	color: inherit;
 }
 .external-app-page .external-app-icon {
 	height: 1.75rem;
