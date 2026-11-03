@@ -96,7 +96,7 @@ right browser, `chromium-headless-shell` (`ARG INSTALL_CHROMIUM=true`), but it d
 
 So Hub Core sets it. The `configurator` service of the ops kit's `compose.yaml` runs on every `up` and every
 `prod-update`, and writes `chromium_path` = `/usr/bin/chromium-headless-shell` into `sites/common_site_config.json`,
-for every site on the bench. It writes it only when that file exists in the image and the key is empty: a
+for every site on the bench. It writes it only when that program exists in the image and the key is empty: a
 `chromium_path` a company set itself stays. The company image's Dockerfile runs `chromium-headless-shell --version`,
 so a build that left the browser out, or one that cannot start, stops at once and not at the first PDF. The test
 site's image (`erp-app/test-site`) does the same.
