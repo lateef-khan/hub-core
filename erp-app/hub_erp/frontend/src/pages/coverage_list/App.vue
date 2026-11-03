@@ -1,7 +1,7 @@
 <!-- License: MIT -->
 <!-- The coverage of a unit, one row per component in the server's order (the covered ones first). An ended row is grey. -->
 <template>
-	<List v-if="shown.length" class="max-w-2xl" :columns="COLUMNS">
+	<List v-if="shown.length" :columns="COLUMNS">
 		<ListHeader>
 			<ListHeaderCell>{{ __("Component") }}</ListHeaderCell>
 			<ListHeaderCell>{{ __("Covered until") }}</ListHeaderCell>
