@@ -7,8 +7,7 @@ changes nothing.
 **The Service Desk.** A public Workspace, `Service Desk`, with five Number Cards (Open cases, Past SLA, Open claims, Visits
 to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), nine shortcuts
 (Find a customer, Customer 360, New case, Warranty claims, Visit calendar, Installed base, Plans to finish, Visits that need a
-person, RMAs) and two quick lists (My open cases, My
-visits: the ones assigned to the signed-in user). The roles `Support Team` and `Maintenance User` see it, and it is the
+person, RMAs) and one quick list (My open cases: the ones assigned to the signed-in user). The roles `Support Team` and `Maintenance User` see it, and it is the
 Home Page of the role `Support Team`, so a person with that role lands on it after sign-in, with a password or with
 the email link (Frappe sends the link's sign-in to the first app's home; `front_door/sign_in_link.py` sends a desk user
 whose role has a home page there instead). Opening `/login` when already signed in still goes to the first app's home.
