@@ -5,8 +5,6 @@ chatwoot:
 transfer:
   mode: goto        # goto: the program transfers the bridge's GoTo web call; sip-refer: OpenAI refers it
   test_target: ""   # while set, every transfer goes to this extension
-  # refer_host: pbx.example   # mode sip-refer: the phone bridge's host in the refer's sip: URI. Blank takes
-  #                           # the host of the incoming call's From address, which is the bridge
 departments:        # the model picks one by name; operator is where the others go
   operator: "1000"
 call_chat_idle_minutes: 60

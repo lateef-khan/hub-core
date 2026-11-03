@@ -1,24 +1,20 @@
-use std::sync::LazyLock;
-
-use regex::Regex;
-
 use crate::tools::PLAN_LIMIT;
 
-/// A line that opens with `PLAN:`, in any letter case and with the markdown a model puts around
-/// a label (`**Plan:**`, `> plan:`, `- PLAN:`).
-static PLAN_LINE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?im)^[\s>*_#-]*plan[\s*_]*:[\s*_]*").expect("the plan line pattern is valid")
-});
+/// The plain label that opens the plan line.
+const LABEL: &str = "PLAN:";
 
 /// Splits the model's reply into what the voice reads and the plan. The model ends its reply with
-/// a plan line, `PLAN: ...`, or leaves it out. The last such line and everything after it are the
-/// plan; the rest is the answer. A plan longer than the voice takes is cut to fit.
+/// one plan line, `PLAN: ...`, or leaves it out. Only the reply's last non-empty line counts, and
+/// only with that exact label; a plan longer than the voice takes is cut to fit.
 pub fn split_plan(reply: &str) -> (String, Option<String>) {
-    let Some(label) = PLAN_LINE.find_iter(reply).last() else {
+    let reply = reply.trim_end();
+    let start = reply.rfind('\n').map_or(0, |at| at + 1);
+    let Some(plan) = reply[start..].trim_start().strip_prefix(LABEL) else {
         return (reply.trim().to_owned(), None);
     };
-    let answer = reply[..label.start()].trim().to_owned();
-    let plan = reply[label.end()..].trim();
+
+    let answer = reply[..start].trim().to_owned();
+    let plan = plan.trim();
     if plan.is_empty() {
         return (answer, None);
     }
@@ -55,40 +51,26 @@ mod tests {
     }
 
     #[test]
-    fn the_label_may_come_in_any_case_or_with_markdown() {
-        for label in [
-            "Plan:",
-            "plan:",
-            "**PLAN:**",
-            "- PLAN:",
-            "> Plan :",
-            "__Plan:__",
+    fn a_plan_label_on_any_line_but_the_last_is_speech() {
+        let reply = "We sell two plans.\nPlan: Extended, 3 years\nPlan: Basic, 1 year\nWhich one suits you?";
+        assert_eq!(split(reply), (reply.to_owned(), None));
+        assert_eq!(
+            split("PLAN: old\nDone."),
+            ("PLAN: old\nDone.".to_owned(), None)
+        );
+    }
+
+    #[test]
+    fn only_the_plain_capital_label_is_a_plan() {
+        for line in [
+            "Plan: Ask which year.",
+            "plan: Ask which year.",
+            "**PLAN:** Ask which year.",
+            "- PLAN: Ask which year.",
         ] {
-            assert_eq!(
-                split(&format!("Done.\n{label} Ask which year.")),
-                ("Done.".to_owned(), Some("Ask which year.".to_owned())),
-                "{label}"
-            );
+            let reply = format!("Done.\n{line}");
+            assert_eq!(split(&reply), (reply.clone(), None), "{line}");
         }
-    }
-
-    #[test]
-    fn a_plan_over_several_lines_is_all_cut_off_the_answer() {
-        assert_eq!(
-            split("Done.\nPLAN: Ask which year.\nThen look up the part."),
-            (
-                "Done.".to_owned(),
-                Some("Ask which year.\nThen look up the part.".to_owned())
-            )
-        );
-    }
-
-    #[test]
-    fn only_the_last_plan_line_counts() {
-        assert_eq!(
-            split("Plan: old\nDone.\nPLAN: new"),
-            ("Plan: old\nDone.".to_owned(), Some("new".to_owned()))
-        );
     }
 
     #[test]
@@ -100,6 +82,14 @@ mod tests {
         assert_eq!(
             split("We plan to ship it today."),
             ("We plan to ship it today.".to_owned(), None)
+        );
+    }
+
+    #[test]
+    fn blank_lines_after_the_plan_line_do_not_hide_it() {
+        assert_eq!(
+            split("Done.\nPLAN: Ask which year.\n\n  "),
+            ("Done.".to_owned(), Some("Ask which year.".to_owned()))
         );
     }
 

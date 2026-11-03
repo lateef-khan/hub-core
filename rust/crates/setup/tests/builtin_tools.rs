@@ -45,13 +45,15 @@ async fn an_agent_keeps_on_only_the_built_in_tools_it_lists() {
 
 // The tools that read uploaded files are not Hub switches: setup turns uploads on for every agent.
 #[tokio::test]
-async fn the_file_tools_and_the_skills_switch_are_not_set_by_the_list() {
+async fn the_file_tools_switch_is_left_as_it_is_and_skills_are_off() {
     let world = World::new().await;
+    world.run().await;
+    world.fake.set_builtin_tool("phone", "files", json!(true));
 
     world.run().await;
 
     let tools = world.fake.model("phone").unwrap()["meta"]["builtinTools"].clone();
-    assert_eq!(tools.get("files"), None);
+    assert_eq!(tools["files"], true);
     assert_eq!(tools["skills"], false);
 }
 

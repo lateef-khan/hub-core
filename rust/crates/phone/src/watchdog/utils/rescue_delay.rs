@@ -14,16 +14,16 @@ const AFTER_CALLER: Duration = Duration::from_secs(4);
 /// words were never handed over. None when the voice's last line is no reason to ask: it said
 /// goodbye, or it asked the caller something and waits for the answer.
 ///
-/// `caller_words` are the words not handed over yet, and `caller_spoke_last` is that they came
-/// after the voice's last line. A caller who only said thanks after a statement asked for nothing.
-pub fn rescue_delay(line: &str, caller_words: &str, caller_spoke_last: bool) -> Option<Duration> {
+/// `caller_turn` is the caller's last turn, and `caller_spoke_last` is that it came after the
+/// voice's last line. A caller who only said thanks after a statement asked for nothing.
+pub fn rescue_delay(line: &str, caller_turn: &str, caller_spoke_last: bool) -> Option<Duration> {
     if said_goodbye(line) {
         return None;
     }
     if promises_transfer(line) || promises_lookup(line) {
         return Some(AFTER_PROMISE);
     }
-    if is_courtesy(caller_words) && !asks_question(line) {
+    if is_courtesy(caller_turn) && !asks_question(line) {
         return None;
     }
     if only_acknowledges(line) {

@@ -303,3 +303,17 @@ async fn a_caller_who_only_says_thanks_is_not_asked_of_the_backend_after_the_voi
 
     assert!(call.assistant.questions().is_empty());
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_caller_who_thanks_the_voice_for_its_own_answer_is_not_asked_of_the_backend() {
+    let call = Harness::start(FakeAssistant::default());
+    call.caller_says("What are your hours?");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    call.voice_says("We're open 9 to 5.");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    call.caller_says("Okay, thanks.");
+
+    tokio::time::sleep(Duration::from_secs(10)).await;
+
+    assert!(call.assistant.questions().is_empty());
+}

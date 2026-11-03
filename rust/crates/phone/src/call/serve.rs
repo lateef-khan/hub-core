@@ -5,6 +5,8 @@ use tokio::sync::mpsc::Receiver;
 use tokio::time::{MissedTickBehavior, interval};
 use tracing::{Instrument, field};
 
+use super::endings::TRANSFER_WAIT;
+use super::refer::Refer;
 use super::utils::ended_note::ended_note;
 use super::{Call, EndReason};
 use crate::assistant::Assistant;
@@ -105,13 +107,20 @@ impl Call {
     async fn finish<A: Assistant>(&self, assistant: &Arc<A>) {
         self.close();
         self.flush_lines();
-        let reason = {
-            let state = self.state();
-            match state.ending {
-                // The transfer was asked for, but the caller left before the phone side took it.
-                Some(EndReason::Transferred) if !state.refer_accepted => EndReason::CallerHungUp,
-                ending => ending.unwrap_or(EndReason::Other),
-            }
+        // The phone side ends the session as it takes a transfer, so the session can close
+        // before the refer's answer is back.
+        let mut refer = self.refer.subscribe();
+        let _ = tokio::time::timeout(
+            TRANSFER_WAIT,
+            refer.wait_for(|refer| *refer != Refer::InFlight),
+        )
+        .await;
+
+        let taken = *self.refer.borrow() == Refer::Taken;
+        let reason = match self.state().ending {
+            // The transfer was asked for, but the caller left before the phone side took it.
+            Some(EndReason::Transferred) if !taken => EndReason::CallerHungUp,
+            ending => ending.unwrap_or(EndReason::Other),
         };
         self.span.record("end_reason", field::debug(reason));
         self.span.record(

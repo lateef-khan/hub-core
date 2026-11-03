@@ -122,10 +122,7 @@ impl<A: Assistant> App<A> {
                 goto_call_id: incoming.header("x-goto-call-id").map(str::to_owned),
             },
             _ => TransferVia::SipRefer {
-                host: bridge_host(
-                    self.options.phone.transfer.refer_host.as_deref(),
-                    incoming.from_host(),
-                ),
+                host: bridge_host(incoming.from_host()),
             },
         }
     }

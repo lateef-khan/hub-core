@@ -31,12 +31,12 @@ pub(crate) fn tick<A: Assistant>(call: &Arc<Call>, assistant: &Arc<A>) {
         return;
     }
 
-    let (quiet, line, words, asked, caller_spoke_last, nudged_at) = {
+    let (quiet, line, caller_turn, asked, caller_spoke_last, nudged_at) = {
         let state = call.state();
         (
             state.last_voice.elapsed().min(state.last_caller.elapsed()),
             state.last_agent_line.clone(),
-            state.caller_words.clone(),
+            state.caller_turn.clone(),
             state.asked,
             state.last_caller > state.last_voice,
             state.nudged_at,
@@ -44,7 +44,7 @@ pub(crate) fn tick<A: Assistant>(call: &Arc<Call>, assistant: &Arc<A>) {
     };
 
     if !asked
-        && rescue_delay(&line, &words, caller_spoke_last).is_some_and(|delay| quiet >= delay)
+        && rescue_delay(&line, &caller_turn, caller_spoke_last).is_some_and(|delay| quiet >= delay)
         && ask_backend_for_the_voice(call, assistant, &line)
     {
         return;

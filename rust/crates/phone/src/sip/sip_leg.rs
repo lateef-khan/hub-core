@@ -37,12 +37,9 @@ impl Leg for SipLeg {
                 phone.blind_transfer(id, &dial).await.map_err(LegError)
             }
             TransferVia::SipRefer { host } => {
-                let host = host.as_deref().ok_or_else(|| {
-                    LegError(
-                        "the call names no bridge host; set transfer.refer_host in the phone file"
-                            .into(),
-                    )
-                })?;
+                let host = host
+                    .as_deref()
+                    .ok_or_else(|| LegError("the call names no bridge host".into()))?;
                 let target_uri = refer_uri(extension, host);
                 tracing::info!(
                     call_id = self.call_id,

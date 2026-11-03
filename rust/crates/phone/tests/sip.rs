@@ -405,10 +405,7 @@ async fn sip_refer_mode_with_no_bridge_host_fails_before_it_asks_the_voice() {
         .await
         .unwrap_err();
 
-    assert_eq!(
-        error.to_string(),
-        "the call names no bridge host; set transfer.refer_host in the phone file"
-    );
+    assert_eq!(error.to_string(), "the call names no bridge host");
     assert!(sessions.referred().is_empty());
 }
 

@@ -57,21 +57,6 @@ fn both_transfer_modes_are_read() {
 }
 
 #[test]
-fn the_bridge_host_of_a_refer_is_optional() {
-    assert_eq!(
-        file("transfer: { mode: sip-refer }").transfer.refer_host,
-        None
-    );
-    assert_eq!(
-        file("transfer: { mode: sip-refer, refer_host: pbx.example }")
-            .transfer
-            .refer_host
-            .as_deref(),
-        Some("pbx.example")
-    );
-}
-
-#[test]
 fn an_unknown_transfer_mode_is_an_error() {
     let error =
         PhoneFile::parse(&format!("{INBOXES}transfer: {{ mode: carrier-pigeon }}\n")).unwrap_err();

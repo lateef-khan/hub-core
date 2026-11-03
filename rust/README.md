@@ -176,7 +176,6 @@ chatwoot:
 transfer:
   mode: goto       # goto: the program transfers the bridge's GoTo web call; sip-refer: OpenAI refers it
   test_target: ""  # optional; while set, every transfer goes to this extension
-  refer_host: ""   # optional, mode sip-refer: the phone bridge's host in the refer's SIP URI
 departments:       # the model picks one by name; operator is where the others go
   sales: "1101"
   operator: "1107"
@@ -191,8 +190,7 @@ the other features run. Nobody is put through while the office is closed. The ph
 
 In mode `sip-refer` OpenAI refers the call to `sip:<extension>@<host>`: Asterisk answers 400 to a
 `Refer-To` that is not a `sip:` or `sips:` URI, and its dialplan reads only the user part. The host is
-`transfer.refer_host` when set, else the host of the incoming call's `From` address, which is the phone
-bridge. The log names the target URI and whether the refer was taken (`asking the voice to refer the
+the host of the incoming call's `From` address, which is the phone bridge. The log names the target URI and whether the refer was taken (`asking the voice to refer the
 call`, `the voice took the refer`, `the voice refused the refer`).
 
 How a call ends when nobody speaks, and how the voice is helped when it does not hand a question over:
@@ -206,8 +204,9 @@ How a call ends when nobody speaks, and how the voice is helped when it does not
   the caller's words were never handed over, the program sends those words to the model itself.
 - A line nobody speaks on is asked "Are you still there?" after 30 seconds. After 30 more it hears a short
   goodbye and is hung up.
-- The model may end its reply with one line `PLAN: ...`. The program cuts it off before the voice reads the
-  reply and gives it to the voice as the plan (a thinking note, spoken after the answer). The `plan` tool of
+- The model may end its reply with one line `PLAN: ...`. Only the reply's last non-empty line counts, and only
+  when it starts with the plain capital label `PLAN:` (not `Plan:`, not inside markdown); a `Plan:` line
+  anywhere else is spoken. The program cuts that one line off before the voice reads the reply and gives it to the voice as the plan (a thinking note, spoken after the answer). The `plan` tool of
   the Python tool `phone_call` is gone; a plan from an older copy of it still works.
 - The voice gets a thinking note the moment it hands a question over, and one for each tool the model
   starts.

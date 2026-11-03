@@ -285,18 +285,38 @@ async fn a_failed_transfer_with_unreadable_hours_says_nothing_about_office_hours
     assert_eq!(failed_transfer_line_when(None).await, [TRANSFER_FAILED]);
 }
 
-#[tokio::test(start_paused = true)]
-async fn a_caller_who_hangs_up_while_the_refer_is_still_in_flight_is_not_noted_as_transferred() {
+/// A call whose refer is sent and not answered for 10 seconds. `refused` makes the phone side
+/// refuse it in the end.
+async fn refer_in_flight(refused: Option<&str>) -> Harness {
     let mut call = asking("Connecting you now.", "Put me through.").await;
     *call.leg.transfer_takes.lock().unwrap() = Duration::from_secs(10);
+    *call.leg.transfer_refused.lock().unwrap() = refused.map(str::to_owned);
     call.call.request_transfer(&sales(), "x").await;
     let id = answer_id(&mut call, "Connecting you now.").await;
     voice_takes(&call, &id);
     call.voice_says("Connecting you now.");
     tokio::time::sleep(Duration::from_secs(5)).await;
     assert_eq!(call.leg.transfers(), ["1101"]);
+    call
+}
 
-    // The phone side has not answered the refer yet when the caller hangs up.
+#[tokio::test(start_paused = true)]
+async fn a_session_that_closes_before_the_refer_is_answered_is_noted_as_transferred() {
+    let mut call = refer_in_flight(None).await;
+
+    // The phone side ends the session as it takes the transfer, before its answer is back.
+    call.closes();
+    tokio::time::sleep(Duration::from_secs(30)).await;
+
+    let notes = ended_notes(&call.desk_messages());
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].ends_with("transferred to staff."), "{}", notes[0]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_caller_who_hangs_up_while_a_refused_refer_is_in_flight_is_noted_as_hung_up() {
+    let mut call = refer_in_flight(Some("486 Busy Here")).await;
+
     call.closes();
     tokio::time::sleep(Duration::from_secs(30)).await;
 
