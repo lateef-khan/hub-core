@@ -10,12 +10,12 @@ group or removing the Portal User ends the access at the person's next request.
 """
 
 import frappe
-from erpnext.controllers.website_list_for_contact import get_parents_for_user
 from frappe import _
 
 from hub_erp.service.contractors import explorer, settings
 
 SUPPLIER = "Supplier"
+PORTAL_USER = "Portal User"
 USER = "User"
 DESK_USER = "System User"
 GUEST = "Guest"
@@ -30,7 +30,8 @@ def contractors_of(user: str | None = None) -> list[str]:
 	if user == GUEST or not group or frappe.db.get_value(USER, user, "user_type") == DESK_USER:
 		return []
 
-	suppliers = get_parents_for_user(SUPPLIER, user)
+	# The Portal User rows behind the Supplier form's Portal Users: ERPNext's own documents read them this way.
+	suppliers = frappe.get_all(PORTAL_USER, filters={"user": user, "parenttype": SUPPLIER}, pluck="parent")
 	if not suppliers:
 		return []
 
