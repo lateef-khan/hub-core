@@ -585,7 +585,7 @@ watch(
 	}
 );
 
-// Another warehouse or Show disabled changes the rows under a row, and a new list starts at its top, so every row is
+// Another warehouse or Filter-button filter changes the rows under a row, and a new list starts at its top, so every row is
 // closed. The rows come back from the cache when the user opens them again under filters seen before. Refresh
 // (`store.refreshes`) forgets the cache, so it closes them too.
 watch(
