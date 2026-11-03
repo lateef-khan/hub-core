@@ -85,7 +85,7 @@ describe("a serial that is not in ERPNext yet", () => {
 });
 
 describe("picking a serial", () => {
-	function open({ frm, units = UNITS, found = FOUND }) {
+	function open({ frm, units = UNITS, found = FOUND, exact }) {
 		const handlers = {};
 		const list = { html: vi.fn(), on: vi.fn((_event, _selector, handler) => (handlers.click = handler)) };
 		const results = { html: vi.fn(), empty: vi.fn(), on: vi.fn((_event, _selector, handler) => (handlers.pick = handler)) };
@@ -103,7 +103,10 @@ describe("picking a serial", () => {
 			dialog.config = config;
 			return dialog;
 		});
-		const xcall = vi.fn((method) => Promise.resolve(method === "frappe.desk.search.search_link" ? found : { units }));
+		const exactly = (args) => exact ?? found.filter((row) => row.value.toLowerCase() === args.filters.name.toLowerCase());
+		const xcall = vi.fn((method, args) =>
+			Promise.resolve(method !== "frappe.desk.search.search_link" ? { units } : args.filters ? exactly(args) : found)
+		);
 		const debounce = (fn) => fn;
 		const { hub_erp } = runDeskScript("serial_picker.js", {
 			// Desk's `__` fills {0}, {1}...
@@ -165,6 +168,32 @@ describe("picking a serial", () => {
 			page_length: 10,
 		});
 		await vi.waitFor(() => expect(results.html.mock.calls.at(-1)[0]).toContain("PARAMOUNT SPORTS"));
+	});
+
+	it("does not offer Register a serial for a serial left out of the top hits, and lists it to pick", async () => {
+		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
+		const longer = Array.from({ length: 10 }, (_, index) => ({ value: `T85-JA-0001${index}`, description: "" }));
+		const hit = { value: "T85-JA-0001", description: "Treadmill, PARAMOUNT SPORTS" };
+		const { handlers, typed, primary, xcall, results } = open({ frm, found: longer, exact: [hit] });
+		typed.search = "t85-ja-0001";
+		await handlers.input();
+		expect(xcall).toHaveBeenCalledWith("frappe.desk.search.search_link", {
+			doctype: "Serial No",
+			txt: "t85-ja-0001",
+			filters: { name: "t85-ja-0001" },
+			page_length: 1,
+		});
+		await vi.waitFor(() => expect(primary.toggle).toHaveBeenLastCalledWith(false));
+		expect(results.html.mock.calls.at(-1)[0]).toContain('data-serial="T85-JA-0001"');
+	});
+
+	it("hides Register a serial as soon as the typed serial changes", async () => {
+		const frm = { doc: { customer: "", serial_no: "" }, set_value: vi.fn() };
+		const { handlers, typed, primary } = open({ frm, found: [] });
+		typed.search = "T85-KW-0777";
+		primary.hide.mockClear();
+		await handlers.input();
+		expect(primary.hide).toHaveBeenCalled();
 	});
 
 	it("puts a serial found by the search on the case without changing its customer", async () => {

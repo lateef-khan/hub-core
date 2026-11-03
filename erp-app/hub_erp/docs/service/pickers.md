@@ -17,7 +17,7 @@ dialog has two ways to a serial, and neither is limited to the customer on the c
 
 The serial of the case says **This case**. A pick puts the serial on the form, and the form's own handler fills the Customer from the
 serial when the case has none and shows the coverage. A pick from the customer's list also sets the dialog's customer on the case.
-The button **Register a serial** shows only when the serial typed in the search is not in ERPNext yet (no hit has that number; case
+The button **Register a serial** shows only when the serial typed in the search is not in ERPNext yet (an exact lookup finds no serial with that number; case
 and spaces do not count), for a brand-new unit. It opens the Register dialog with that serial typed.
 
 The **Serial No** box of the Issue form is not filtered either: it lists every serial that matches what is typed, and each one shows

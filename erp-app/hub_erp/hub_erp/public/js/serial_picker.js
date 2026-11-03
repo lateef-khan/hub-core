@@ -48,8 +48,8 @@ hub_erp.service.found_serial_rows = function (found, current) {
 		.join("");
 };
 
-// True when the serial typed is in none of the rows found: only then is it a brand-new unit to register. ERPNext names a serial
-// without regard to case, so "t85-1" is the serial "T85-1".
+// True when the serial typed is in none of the rows found: only then is it a brand-new unit to register. The rows hold the exact
+// match by name, as the top hits can leave it out. ERPNext names a serial without regard to case, so "t85-1" is the serial "T85-1".
 hub_erp.service.is_new_serial = function (typed, found) {
 	const wanted = (typed || "").trim().toLowerCase();
 	return !!wanted && !found.some((row) => row.value.toLowerCase() === wanted);
@@ -81,17 +81,18 @@ hub_erp.service.pick_serial = function (frm) {
 			return offer_register(false);
 		}
 
-		frappe
-			.xcall("frappe.desk.search.search_link", { doctype: "Serial No", txt: typed, page_length: 10 })
-			.then((found) => {
-				if (mine !== searching) return;
-				const fresh = hub_erp.service.is_new_serial(typed, found);
-				results.html(
-					hub_erp.service.found_serial_rows(found, frm.doc.serial_no) +
-						(fresh ? `<div class="text-muted">${__("{0} is not in ERPNext yet.", [frappe.utils.escape_html(typed)])}</div>` : "")
-				);
-				offer_register(fresh);
-			});
+		const find = (args) => frappe.xcall("frappe.desk.search.search_link", { doctype: "Serial No", txt: typed, ...args });
+
+		Promise.all([find({ filters: { name: typed }, page_length: 1 }), find({ page_length: 10 })]).then(([exact, top]) => {
+			if (mine !== searching) return;
+			const found = exact.concat(top.filter((row) => !exact.some((hit) => hit.value === row.value)));
+			const fresh = hub_erp.service.is_new_serial(typed, found);
+			results.html(
+				hub_erp.service.found_serial_rows(found, frm.doc.serial_no) +
+					(fresh ? `<div class="text-muted">${__("{0} is not in ERPNext yet.", [frappe.utils.escape_html(typed)])}</div>` : "")
+			);
+			offer_register(fresh);
+		});
 	};
 	const pick = (serial_no) => {
 		dialog.hide();
@@ -130,7 +131,11 @@ hub_erp.service.pick_serial = function (frm) {
 	dialog.fields_dict.results.$wrapper.on("click", "[data-serial]", (event) => pick(event.currentTarget.dataset.serial));
 
 	dialog.show();
-	dialog.fields_dict.search.$input.on("input", frappe.utils.debounce(search, 300));
+	const search_soon = frappe.utils.debounce(search, 300);
+	dialog.fields_dict.search.$input.on("input", () => {
+		dialog.get_primary_btn().hide();
+		return search_soon();
+	});
 	dialog.get_primary_btn().hide();
 	load();
 };
