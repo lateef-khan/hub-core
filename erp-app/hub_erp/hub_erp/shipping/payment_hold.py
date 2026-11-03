@@ -1,24 +1,30 @@
 # License: MIT
-"""Holds shipping until the customer pays: the Delivery Note `validate` hook refuses a note with a line of a Sales
-Order that is Awaiting payment (`stage.awaiting_payment`).
+"""Holds shipping until the customer pays: the Delivery Note and Sales Invoice `validate` hook refuses a document
+that ships (`billing.ships`: a Delivery Note, or a Sales Invoice with Update Stock, not a return) with a line of a
+Sales Order that is Awaiting payment (`stage.awaiting_payment`).
 
 `validate` runs on every save and on submit, so it covers every way a note is made: "Print pick sheets", the Sales
-Order's "Ship items" button and ERPNext's own Create > Delivery Note. A return brings stock back, so it is not held.
+Order's "Ship items" button and ERPNext's own Create > Delivery Note, and an invoice made from the order with Update
+Stock ticked. A return brings stock back, so it is not held. A Delivery Note line links its order through
+`against_sales_order`, a Sales Invoice line through `sales_order`.
 """
 
 import frappe
 from frappe import _
 
+from hub_erp.service.billing import ships
 from hub_erp.shipping.orders import SALES_ORDER, STATE_FIELDS, order_state
 from hub_erp.shipping.stage import awaiting_payment
 
 
 def check_paid(doc, method=None) -> None:
-	"""Delivery Note `validate`: refuses a note for an order the customer must pay first and has not paid."""
-	if doc.get("is_return"):
+	"""Delivery Note and Sales Invoice `validate`: refuses a shipment for an order the customer must pay first and has
+	not paid."""
+	if not ships(doc):
 		return
 
-	names = dict.fromkeys(row.against_sales_order for row in doc.items if row.get("against_sales_order"))
+	field = "against_sales_order" if doc.doctype == "Delivery Note" else "sales_order"
+	names = dict.fromkeys(row.get(field) for row in doc.items if row.get(field))
 	unpaid = [name for name in names if is_unpaid(name)]
 	if not unpaid:
 		return

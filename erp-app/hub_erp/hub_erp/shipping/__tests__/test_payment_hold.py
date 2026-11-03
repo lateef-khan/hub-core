@@ -17,8 +17,8 @@ class Row(dict):
 
 
 class Note:
-	def __init__(self, is_return, items):
-		self.is_return, self.items = is_return, items
+	def __init__(self, items, is_return=0, doctype="Delivery Note", update_stock=0):
+		self.items, self.is_return, self.doctype, self.update_stock = items, is_return, doctype, update_stock
 
 	def get(self, fieldname):
 		return getattr(self, fieldname)
@@ -53,8 +53,15 @@ def site():
 
 
 def note(*orders, is_return=0):
+	return Note([Row(item_code="BOLT", against_sales_order=name) for name in orders], is_return=is_return)
+
+
+def invoice(*orders, update_stock=1, is_return=0):
 	return Note(
-		is_return=is_return, items=[Row(item_code="BOLT", against_sales_order=name) for name in orders]
+		[Row(item_code="BOLT", sales_order=name) for name in orders],
+		is_return=is_return,
+		doctype="Sales Invoice",
+		update_stock=update_stock,
 	)
 
 
@@ -87,4 +94,18 @@ def test_a_return_and_a_note_with_no_order_are_not_held(site):
 	frappe, _orders = site
 	module.check_paid(note("SO-1", is_return=1))
 	module.check_paid(note(None))
+	frappe.throw.assert_not_called()
+
+
+def test_a_sales_invoice_that_updates_stock_for_an_unpaid_order_is_refused(site):
+	frappe, _orders = site
+	with pytest.raises(Refused):
+		module.check_paid(invoice("SO-1"))
+	assert "SO-1" in frappe.throw.call_args.args[0]
+
+
+def test_a_sales_invoice_that_ships_nothing_or_is_a_return_is_not_held(site):
+	frappe, _orders = site
+	module.check_paid(invoice("SO-1", update_stock=0))
+	module.check_paid(invoice("SO-1", is_return=1))
 	frappe.throw.assert_not_called()

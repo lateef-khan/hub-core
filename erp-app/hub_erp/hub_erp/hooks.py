@@ -147,6 +147,7 @@ doc_events = {
 	},
 	"Sales Invoice": {
 		"validate": [
+			"hub_erp.shipping.payment_hold.check_paid",
 			"hub_erp.service.rma.events.check_sales_invoice",
 			"hub_erp.service.billing.set_warranty_expense_account",
 		],
@@ -346,7 +347,7 @@ after_migrate = [
 
 # The ship queue (shipping/): each submitted Sales Order has a stage, worked out from ERPNext's own records and never set by hand.
 # An order the customer must pay first waits in Awaiting payment until a Payment Request or Payment Entry pays it (shipping/stage.py).
-# The Delivery Note `validate` hook refuses a note for such an order until it is paid (shipping/payment_hold.py).
+# The Delivery Note and Sales Invoice (Update Stock) `validate` hook refuses a shipment of such an order until it is paid (shipping/payment_hold.py).
 # The Delivery Note `before_submit` hook refuses a submit until every stock line of a pick sheet is scanned (shipping/scan.py).
 # Stock that comes in reserves itself for the waiting orders, in the background, while Stock Settings > Auto Reserve Stock is on (shipping/auto_reserve.py).
 # Every document that adds stock writes Stock Ledger Entries, so one `on_submit` hook on them covers all of them.

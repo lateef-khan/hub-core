@@ -41,9 +41,10 @@ The stage is worked out again when a Payment Request or a Payment Entry is saved
 (`shipping/orders.py`), so the order then moves on by itself, to Ready or Back ordered, with no button. A cancelled
 payment puts it back. An order that is already On hold or Shipped keeps that stage. There is no setting for this and no
 new button: the rule is `awaiting_payment` in `shipping/stage.py`. While the order is unpaid, a Delivery Note for it
-cannot be saved or submitted, however it was made (Print pick sheets, Ship items, or ERPNext's Create > Delivery Note):
-the Delivery Note `validate` hook (`shipping/payment_hold.py`) refuses it with "The customer must pay before ... ships".
-A return is not held. The Warranty Claim order's **Ship items** button is hidden while the order is Awaiting payment.
+cannot be saved or submitted, however it was made (Print pick sheets, Ship items, or ERPNext's Create > Delivery Note),
+and neither can a Sales Invoice for it with **Update Stock** ticked, which ships the stock too: the `validate` hook
+(`shipping/payment_hold.py`) refuses it with "The customer must pay before ... ships". A return is not held, and an
+invoice without Update Stock ships nothing, so it is not held either. The Warranty Claim order's **Ship items** button is hidden while the order is Awaiting payment.
 "Print pick sheets" never makes a pick sheet for an order in Awaiting payment, and "Reserve stock" and the automatic reserve skip it, as they skip any order
 that is not Back ordered. Once it is paid and in Back ordered, use Reserve stock as before.
 

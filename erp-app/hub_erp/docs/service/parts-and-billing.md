@@ -70,8 +70,8 @@ billable time of the claim's submitted Timesheets (parts and labor are shown apa
 
 **Taking payment before shipping.** A claim's order has free lines and paid lines, and its Grand Total counts only the paid
 ones. An order the customer must pay first waits in the ship queue's **Awaiting payment** stage and cannot be picked or shipped
-until it is paid (see [Ship queue](../ship-queue.md#ship-queue)): the **Ship items** button is hidden, and a Delivery Note for it
-is refused until it is paid. An order with no payment due (every line free, Grand Total 0) or
+until it is paid (see [Ship queue](../ship-queue.md#ship-queue)): the **Ship items** button is hidden, and a Delivery Note or a
+Sales Invoice with Update Stock for it is refused until it is paid. An order with no payment due (every line free, Grand Total 0) or
 with a Payment Terms Template (a customer with credit terms ships first and pays the invoice) skips that stage. There are two
 ways to take the payment, and Hub Core adds no button for either:
 
