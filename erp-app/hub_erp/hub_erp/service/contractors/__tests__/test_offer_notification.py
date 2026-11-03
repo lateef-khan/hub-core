@@ -126,7 +126,7 @@ def test_the_job_email_is_sent_for_an_accept_with_the_frappe_a_notification_cond
 	# Frappe evaluates a Notification's condition with a `frappe` that has only `utils`.
 	frappe = SimpleNamespace(utils=fake_frappe().utils)
 
-	assert bool(eval(module.ACCEPTED_CONDITION, {"doc": offer(status), "frappe": frappe})) is sent  # noqa: S307
+	assert bool(eval(module.ACCEPTED_CONDITION, {"doc": offer(status), "frappe": frappe})) is sent
 
 
 @pytest.mark.parametrize(("template", "sent"), [("CT Contractor Job", True), ("", False)])
@@ -134,7 +134,7 @@ def test_the_job_email_goes_to_the_contractor_only_when_support_settings_names_a
 	(recipient,) = module.ACCEPTED_RECIPIENTS
 	context = {"doc": offer("Accepted"), "frappe": fake_frappe(template)}
 
-	assert bool(eval(recipient["condition"], context)) is sent  # noqa: S307
+	assert bool(eval(recipient["condition"], context)) is sent
 
 
 def test_the_offer_email_has_the_signed_links_and_a_link_to_the_offers_in_field_service():

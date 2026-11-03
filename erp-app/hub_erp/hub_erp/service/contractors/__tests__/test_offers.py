@@ -502,7 +502,7 @@ def test_an_offer_of_the_office_counts_as_an_offer_but_a_recorded_booking_does_n
 	]
 
 	def get_all(doctype, filters, fields, order_by):
-		return [row for row in rows if not filters["reply_by"] == ("is", "set") or row.reply_by]
+		return [row for row in rows if filters["reply_by"] != ("is", "set") or row.reply_by]
 
 	with mock.patch.object(module, "frappe") as frappe:
 		frappe.get_all.side_effect = get_all
