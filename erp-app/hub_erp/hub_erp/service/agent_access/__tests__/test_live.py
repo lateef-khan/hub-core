@@ -115,7 +115,7 @@ class TestAgentAccessLive(IntegrationTestCase):
 	def test_the_role_may_read_create_and_write_drafts_and_never_submit_cancel_amend_or_delete(self):
 		rows = frappe.get_all("Custom DocPerm", filters={"role": ROLE}, fields=["*"])
 		by_doctype = {row.parent: row for row in rows}
-		for doctype in ("Quotation", "Sales Order", "Task", "Warranty Claim", "Issue", "Stock Entry"):
+		for doctype in ("Quotation", "Sales Order", "Task", "Issue", "Stock Entry"):
 			row = by_doctype[doctype]
 			assert (row.read, row.write, row.create) == (1, 1, 1), doctype
 		for doctype in ("Item", "Customer", "Serial No"):

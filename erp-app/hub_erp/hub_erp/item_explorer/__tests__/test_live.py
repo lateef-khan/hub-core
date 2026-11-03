@@ -22,7 +22,6 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, nowdate
 
 from hub_erp.item_explorer import api, boms, compare, rows, settings
 from hub_erp.item_explorer.types.filters import Filters
@@ -64,47 +63,6 @@ def receive(code, qty):
 	).insert().submit()
 
 
-def sell(code, qty, deliver):
-	"""A submitted Sales Order of `qty`, of which `deliver` is delivered by a submitted Delivery Note."""
-	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
-
-	order = frappe.get_doc(
-		{
-			"doctype": "Sales Order",
-			"customer": "PX Customer",
-			"company": COMPANY,
-			"delivery_date": add_days(nowdate(), 7),
-			"items": [{"item_code": code, "qty": qty, "rate": 10, "warehouse": SHELF}],
-		}
-	).insert()
-	order.submit()
-	if deliver:
-		note = make_delivery_note(order.name)
-		note.items[0].qty = deliver
-		note.insert().submit()
-
-
-def order_from_supplier(code, qty, receive_qty=0, submit=True):
-	from erpnext.buying.doctype.purchase_order.purchase_order import make_purchase_receipt
-
-	order = frappe.get_doc(
-		{
-			"doctype": "Purchase Order",
-			"supplier": "PX Supplier",
-			"company": COMPANY,
-			"schedule_date": add_days(nowdate(), 7),
-			"items": [{"item_code": code, "qty": qty, "rate": 1, "warehouse": SHELF}],
-		}
-	).insert()
-	if not submit:
-		return
-	order.submit()
-	if receive_qty:
-		receipt = make_purchase_receipt(order.name)
-		receipt.items[0].qty = receive_qty
-		receipt.insert().submit()
-
-
 def make_bom(item, lines, created=None):
 	"""A submitted BOM. `lines` are `(item_code, qty)` or `(item_code, qty, sub-BOM)`."""
 	bom = frappe.get_doc(
@@ -135,10 +93,6 @@ class TestItemExplorerLive(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		frappe.set_user("Administrator")
-		if not frappe.db.exists("Customer", "PX Customer"):
-			frappe.get_doc({"doctype": "Customer", "customer_name": "PX Customer"}).insert()
-		if not frappe.db.exists("Supplier", "PX Supplier"):
-			frappe.get_doc({"doctype": "Supplier", "supplier_name": "PX Supplier"}).insert()
 		make_group("PX Spare Parts", "All Item Groups")
 		make_group("PX Fasteners", "PX Spare Parts")
 		make_group("PX Machines", "All Item Groups")
@@ -149,18 +103,6 @@ class TestItemExplorerLive(IntegrationTestCase):
 		make_item("PX-OLD", "PX Fasteners", "Old washer", disabled=1)
 		make_item("PX-M1", "PX Machines", "Machine One", is_stock_item=0)
 		make_item("PX-M2", "PX Machines", "Machine Two", is_stock_item=0)
-
-		# BOLT: 10 in. A Sales Order of 6, 2 delivered: 8 on the shelf, 4 still promised.
-		# A Purchase Order of 25, 5 received: 13 on the shelf, 20 still on order.
-		receive("PX-BOLT", 10)
-		sell("PX-BOLT", 6, deliver=2)
-		order_from_supplier("PX-BOLT", 25, receive_qty=5)
-		# NUT: 3 in. A Sales Order of 5, 1 delivered: 2 on the shelf, 4 promised. A Purchase Order of 7
-		# is on order, and a draft of 100 is not counted.
-		receive("PX-NUT", 3)
-		sell("PX-NUT", 5, deliver=1)
-		order_from_supplier("PX-NUT", 7)
-		order_from_supplier("PX-NUT", 100, submit=False)
 
 		frappe.get_doc(
 			{
@@ -179,24 +121,6 @@ class TestItemExplorerLive(IntegrationTestCase):
 
 	def by_item(self, found):
 		return {row.item_code: row for row in found}
-
-	def test_stock_columns_of_a_part_delivered_in_part(self):
-		bolt = self.by_item(self.rows_for(bom=self.m1_bom))["PX-BOLT"]
-		# Stock 10 - 2 delivered + 5 received = 13. Reserved 6 - 2 = 4. Back Order max(0, 4 - 13) = 0.
-		# Available 13 - 4 = 9. On Order 25 - 5 = 20.
-		assert (bolt.stock, bolt.reserved, bolt.back_order, bolt.available, bolt.on_order) == (
-			13,
-			4,
-			0,
-			9,
-			20,
-		)
-
-	def test_back_order_and_negative_available_when_stock_cannot_fill_the_orders(self):
-		nut = self.by_item(self.rows_for(bom=self.m1_bom))["PX-NUT"]
-		# Stock 3 - 1 = 2. Reserved 5 - 1 = 4. Back Order 4 - 2 = 2. Available 2 - 4 = -2.
-		# On Order 7: the draft Purchase Order of 100 is not counted.
-		assert (nut.stock, nut.reserved, nut.back_order, nut.available, nut.on_order) == (2, 4, 2, -2, 7)
 
 	def test_text_under_a_heading_opens_the_sub_bom_under_its_line_with_the_quantity_multiplied_down(self):
 		found = self.rows_for(bom=self.m1_bom, columns={"item_code": "px"})

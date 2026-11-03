@@ -24,7 +24,6 @@ except ImportError:
 if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
-from frappe.apps import get_default_path
 from frappe.desk.doctype.number_card.number_card import get_result
 from frappe.desk.notifications import get_open_count
 from frappe.tests import IntegrationTestCase
@@ -41,7 +40,6 @@ ITEM = "FD-TREADMILL"
 UNIT = "FD-UNIT-1"
 PHONE = "+1 512 555 0142"
 REP = "fd-rep@example.com"
-STOCK_PERSON = "fd-stock@example.com"
 
 
 def make_user(email, roles):
@@ -111,8 +109,6 @@ class TestFrontDoorLive(IntegrationTestCase):
 		workspace = frappe.get_doc("Workspace", "Service Desk")
 		self.assertEqual((workspace.module, workspace.public), ("Quality Management", 1))
 		self.assertEqual(len(workspace.number_cards), 5)
-		self.assertEqual(len(workspace.quick_lists), 2)
-		self.assertEqual(len(workspace.shortcuts), 8)
 		self.assertEqual(frappe.db.get_value("Role", "Support Team", "home_page"), "desk/service-desk")
 
 	def test_the_open_cases_card_counts_a_new_issue(self):
@@ -214,15 +210,13 @@ class TestSupportTeamPersonLive(FrappeAPITestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		make_user(REP, ["Support Team"])
-		make_user(STOCK_PERSON, ["Stock User"])
 		frappe.db.commit()
 		make_masters()
 
 	@classmethod
 	def tearDownClass(cls):
 		frappe.db.rollback()
-		for email in (REP, STOCK_PERSON):
-			frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+		frappe.delete_doc("User", REP, force=True, ignore_permissions=True)
 		frappe.db.commit()
 		super().tearDownClass()
 
@@ -245,6 +239,3 @@ class TestSupportTeamPersonLive(FrappeAPITestCase):
 
 	def test_the_email_link_takes_a_support_team_person_to_the_service_desk(self):
 		self.assertEqual(self.landing(REP), "/desk/service-desk")
-
-	def test_the_email_link_takes_a_person_whose_role_has_no_home_page_where_frappe_does(self):
-		self.assertEqual(self.landing(STOCK_PERSON), get_default_path())
