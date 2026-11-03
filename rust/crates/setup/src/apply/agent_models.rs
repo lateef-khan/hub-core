@@ -115,11 +115,17 @@ pub(super) async fn apply(
             base_model_id: Some(apply.file.base_model_of(agent).to_owned()),
             system_prompt: Some(prompt),
             skills_tool: Some(!agent.skills.is_empty()),
-            // A built-in tool is on only when the agent lists it.
-            builtin_tools: BuiltinTool::ALL
-                .into_iter()
-                .map(|tool| (tool, agent.builtin_tools.contains(&tool)))
-                .collect(),
+            // An agent that sets `builtin_tools` keeps on only the tools it lists; one that does
+            // not keeps Open WebUI's defaults.
+            builtin_tools: agent
+                .builtin_tools
+                .as_ref()
+                .map_or_else(Default::default, |kept| {
+                    BuiltinTool::ALL
+                        .into_iter()
+                        .map(|tool| (tool, kept.contains(&tool)))
+                        .collect()
+                }),
             tool_ids,
             profile_image_url: apply.logo.map(|logo| logo.data_uri().to_owned()),
             read_group_ids,

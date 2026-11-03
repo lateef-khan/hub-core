@@ -21,11 +21,12 @@
 #                 part and pin it on every agent that needs it. A part is not also a skill of the
 #                 same agent.
 
-# Open WebUI's own tools (`builtin_tools`). Setup switches off every one an agent does not list: time,
-# web_search, memory, notes, chats, knowledge, code_interpreter, image_generation, channels, calendar,
-# automations, notifications, subagents, tasks and user_input. `user_input` is Open WebUI's `ask_user`,
-# which waits up to 120 s for a click in a browser; a phone call and a chat the program asks have no
-# browser, so it stays off unless an agent lists it. Uploaded files are read by tools setup leaves alone.
+# Open WebUI's own tools (`builtin_tools`). An agent that sets the key keeps on only the tools it lists
+# and has every other one switched off: time, web_search, memory, notes, chats, knowledge,
+# code_interpreter, image_generation, channels, calendar, automations, notifications, subagents, tasks
+# and user_input. An agent without the key keeps Open WebUI's defaults. `user_input` is Open WebUI's
+# `ask_user`, which waits up to 120 s for a click in a browser; the guest and phone agents have no
+# screen, so they set `builtin_tools: []`. Uploaded files are read by tools setup leaves alone.
 
 # Optional: the model Open WebUI runs its small jobs on (titles, tags, follow-ups). Blank leaves
 # Open WebUI's choice, which is the model of the chat. Name a small, cheap model of the provider.
@@ -59,7 +60,7 @@ agents:
     tools:
       kb: [search]                # one connection kb-guest, filtered to these tools
     python_tools: [chatwoot_handoff]
-    # builtin_tools: [time]            # Open WebUI's own tools the agent keeps on; the rest are off
+    builtin_tools: []             # no screen to click on: none of Open WebUI's own tools (`ask_user` waits for a click)
     # skills: [returns-policy]         # skills/returns-policy/SKILL.md, loaded on demand
     # pinned: [voice-and-tone]         # skills/voice-and-tone/SKILL.md, always in the prompt
     # compact_token_threshold: 60000   # optional: summarize a chat longer than this many tokens;
@@ -72,6 +73,7 @@ agents:
     tools:
       kb: [search]
     python_tools: [phone_call]
+    builtin_tools: []             # no screen to click on: none of Open WebUI's own tools (`ask_user` waits for a click)
     # effort: low                      # optional: low, medium or high. How much the model reasons
     #                                   # before it answers; low is faster. Setup sends it in the form the
     #                                   # base model's AI connection takes: reasoning_effort for chat

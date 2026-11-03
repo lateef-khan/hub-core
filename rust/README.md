@@ -423,21 +423,24 @@ them off (a switch it does not find is on). One of them, `ask_user`, asks the pe
 multiple-choice question and waits up to 120 seconds for a click. A phone call and a chat the program
 asks have no browser, so a turn that reached it stalled until the wait ran out.
 
-Setup switches off every built-in tool an agent does not list. An agent keeps tools on with
-`builtin_tools` in `agents.yaml`:
+An agent that sets `builtin_tools` in `agents.yaml` keeps on only the tools it lists, and setup
+switches every other one off. An agent without the key keeps Open WebUI's defaults, untouched. Set the
+key on an agent nobody sits at a screen for (the phone and guest agents):
 
 ```yaml
 agents:
+  phone:
+    builtin_tools: []                   # none: `user_input` and the rest are off
   staff:
-    builtin_tools: [time, web_search]   # the others are off, `user_input` included
+    builtin_tools: [time, web_search]   # only these two are on
 ```
 
 The names are `automations`, `calendar`, `channels`, `chats`, `code_interpreter`, `image_generation`,
 `knowledge`, `memory`, `notes`, `notifications`, `subagents`, `tasks`, `time`, `user_input` and
 `web_search`; any other name makes `agents.yaml` refuse. The skills tool follows `skills` (above). The
 tools that read uploaded files are left as they are, because setup turns uploads on for every agent. A
-switch set by hand in Open WebUI is put back at the next run, and an agent that lists nothing has all of
-them off.
+switch of an agent that sets the key and was changed by hand in Open WebUI is put back at the next run;
+an agent without the key is never changed.
 
 ### Skills and pinned parts
 
@@ -510,7 +513,7 @@ company that changed one by hand has it set back at the next run.
 |---|---|---|
 | Tool calling of every agent model | native | the model's `params.function_calling` |
 | Skills tool of every agent model | on for an agent that lists `skills`, off for one that lists none | the model's `meta.builtinTools.skills` |
-| Other built-in tools of every agent model | on only for the ones the agent lists under `builtin_tools`, off for the rest; `user_input` (Open WebUI's `ask_user`, which waits up to 120 s for a click in a browser) is off unless listed | the model's `meta.builtinTools.<tool>` |
+| Other built-in tools of an agent model that sets `builtin_tools` | on only for the ones it lists, off for the rest; `user_input` (Open WebUI's `ask_user`, which waits up to 120 s for a click in a browser) is off unless listed. An agent without the key is left as it is | the model's `meta.builtinTools.<tool>` |
 | Files in the prompt, citations, uploads | off, off, on | the agent models' `capabilities`: files are read whole by Open WebUI's grep tools, which it offers while uploads are on and files in the prompt are off |
 | Memories in the system prompt | off | admin settings, `ENABLE_MEMORY_SYSTEM_CONTEXT` |
 | Splitter, chunk size, overlap, top K | `token`, 2000, 200, 15 | retrieval settings |

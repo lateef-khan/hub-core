@@ -11,11 +11,24 @@ fn agents_with_builtin_tools() -> String {
     )
 }
 
+/// `AGENTS` where the phone and guest agents, which have no screen, set `builtin_tools: []`.
+fn agents_without_screens() -> String {
+    AGENTS
+        .replace(
+            "    prompt: prompts/guest.md\n    groups: [AI-Guest, Service accounts]\n",
+            "    prompt: prompts/guest.md\n    groups: [AI-Guest, Service accounts]\n    builtin_tools: []\n",
+        )
+        .replace(
+            "    prompt: prompts/phone.md\n    groups: [AI-Guest, Service accounts]\n",
+            "    prompt: prompts/phone.md\n    groups: [AI-Guest, Service accounts]\n    builtin_tools: []\n",
+        )
+}
+
 // Open WebUI v0.12.3 adds `ask_user` to a model unless `meta.builtinTools.user_input` is false,
 // and the tool waits for a click in a browser (utils/tools.py, tools/builtin.py).
 #[tokio::test]
-async fn an_agent_that_lists_no_built_in_tool_has_user_input_off() {
-    let world = World::new().await;
+async fn an_agent_that_sets_an_empty_list_has_user_input_and_the_rest_off() {
+    let world = World::with_agents(&agents_without_screens()).await;
 
     world.run().await;
 
@@ -29,6 +42,22 @@ async fn an_agent_that_lists_no_built_in_tool_has_user_input_off() {
 }
 
 #[tokio::test]
+async fn an_agent_that_does_not_set_the_key_keeps_open_webuis_defaults() {
+    let world = World::with_agents(&agents_without_screens()).await;
+    world.run().await;
+    world
+        .fake
+        .set_builtin_tool("staff", "user_input", json!(true));
+    world.fake.set_builtin_tool("staff", "time", json!(false));
+
+    world.run().await;
+
+    let staff = world.fake.model("staff").unwrap()["meta"]["builtinTools"].clone();
+    assert_eq!(staff["user_input"], true);
+    assert_eq!(staff["time"], false);
+}
+
+#[tokio::test]
 async fn an_agent_keeps_on_only_the_built_in_tools_it_lists() {
     let world = World::with_agents(&agents_with_builtin_tools()).await;
 
@@ -39,14 +68,12 @@ async fn an_agent_keeps_on_only_the_built_in_tools_it_lists() {
     assert_eq!(staff["web_search"], true);
     assert_eq!(staff["user_input"], false);
     assert_eq!(staff["notes"], false);
-    let phone = world.fake.model("phone").unwrap()["meta"]["builtinTools"].clone();
-    assert_eq!(phone["time"], false);
 }
 
 // The tools that read uploaded files are not Hub switches: setup turns uploads on for every agent.
 #[tokio::test]
 async fn the_file_tools_switch_is_left_as_it_is_and_skills_are_off() {
-    let world = World::new().await;
+    let world = World::with_agents(&agents_without_screens()).await;
     world.run().await;
     world.fake.set_builtin_tool("phone", "files", json!(true));
 
@@ -58,8 +85,8 @@ async fn the_file_tools_switch_is_left_as_it_is_and_skills_are_off() {
 }
 
 #[tokio::test]
-async fn a_switch_someone_flipped_by_hand_is_put_back_at_the_next_run() {
-    let world = World::new().await;
+async fn a_switch_of_an_agent_that_sets_the_list_is_put_back_at_the_next_run() {
+    let world = World::with_agents(&agents_without_screens()).await;
     world.run().await;
     world
         .fake
