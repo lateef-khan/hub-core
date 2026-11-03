@@ -22,7 +22,9 @@ except ImportError:
 if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from erpnext.selling.doctype.quotation.quotation import make_sales_order as order_from_quotation
+from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, flt, now_datetime
 
@@ -52,6 +54,7 @@ LABOR = "SB-LABOR"  # the service Item of the labor line
 ACTIVITY = "SB Repair"  # billed at 95.00 an hour
 STORES = "Stores - TC"
 DEFECTIVE = "SB Defective - TC"
+WARRANTY_EXPENSE = "SB Warranty Expense - TC"
 TASK_SUBJECT = "SB visit"
 
 
@@ -148,6 +151,24 @@ class TestBillingLive(IntegrationTestCase):
 			frappe.get_doc(
 				{"doctype": "Warehouse", "warehouse_name": "SB Defective", "company": COMPANY}
 			).insert()
+		if not frappe.db.exists("Account", WARRANTY_EXPENSE):
+			frappe.get_doc(
+				{
+					"doctype": "Account",
+					"account_name": "SB Warranty Expense",
+					"company": COMPANY,
+					"parent_account": frappe.db.get_value(
+						"Account",
+						{
+							"company": COMPANY,
+							"root_type": "Expense",
+							"is_group": 1,
+							"parent_account": ["is", "set"],
+						},
+					),
+				}
+			).insert()
+		frappe.db.set_value("Company", COMPANY, "warranty_expense_account", WARRANTY_EXPENSE)
 		list_item(WORK_COMPONENT, LABOR)
 		frappe.db.set_single_value("Support Settings", "labor_item", LABOR)
 		# The board is in no component, so this component covers it.
@@ -242,6 +263,21 @@ class TestBillingLive(IntegrationTestCase):
 		quotation.submit()
 		frappe.db.set_value("Quotation", quotation.name, "status", "Lost")
 		assert [line.item_code for line in billing.make_sales_order(claim.name).items] == [BELT]
+
+	def test_the_cost_of_a_free_line_goes_to_the_warranty_expense_account(self):
+		claim = new_claim([part(item_code=BOARD, qty=2, covered=1), part(item_code=BELT, qty=1)])
+		order = insert(billing.make_sales_order(claim.name))
+		order.submit()
+		get_payment_entry("Sales Order", order.name).insert().submit()
+		note = insert(make_delivery_note(order.name))
+		assert [line.given_under_warranty for line in note.items] == [1, 0]
+		free, paid = note.items
+		assert free.expense_account == WARRANTY_EXPENSE and paid.expense_account != WARRANTY_EXPENSE
+		note.submit()
+		cost = frappe.get_all(
+			"GL Entry", filters={"voucher_no": note.name, "account": WARRANTY_EXPENSE}, pluck="debit"
+		)
+		assert sum(cost) == 200  # 2 boards at 100.00 in stock
 
 	def test_the_totals_line_adds_the_parts_and_the_time(self):
 		claim = new_claim(

@@ -28,14 +28,17 @@ from frappe.utils import add_days, add_to_date, now_datetime, nowdate
 from hub_erp.service import claims, field_service, phone_visit
 from hub_erp.service.__tests__.test_live_claims import (
 	CUSTOMER,
+	OTHER_UNIT,
 	OUTSIDER,
 	PARTS_COMPONENT,
 	UNIT,
 	WORK_COMPONENT,
 	as_user,
 	cover,
+	list_item,
 	make_claim,
 	make_issue,
+	make_item,
 	make_masters,
 )
 from hub_erp.service.desk.role_profile import TECHNICIAN_PROFILE, TECHNICIAN_ROLES, make_technician_profile
@@ -43,6 +46,7 @@ from hub_erp.service.desk.role_profile import TECHNICIAN_PROFILE, TECHNICIAN_ROL
 TECHNICIAN = "sc-technician@example.com"
 COLLEAGUE = "sc-colleague@example.com"
 PROJECT_NAME = "SC Phone Visits"
+LABOR = "SC-PHONE-LABOR"  # the service Item of the visit time
 PHONE = "+1 512 555 0142"
 PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcpgAAAABJRU5ErkJggg=="
 
@@ -80,6 +84,10 @@ class TestPhoneVisitLive(IntegrationTestCase):
 		super().setUpClass()
 		make_masters()
 		cover(UNIT, parts_days=365, labor_days=-1)
+		cover(OTHER_UNIT, parts_days=365, labor_days=365)
+		make_item(LABOR)
+		list_item(WORK_COMPONENT, LABOR)
+		frappe.db.set_single_value("Support Settings", "labor_item", LABOR)
 		make_technician_profile()
 		make_user(TECHNICIAN, TECHNICIAN_ROLES)
 		make_user(COLLEAGUE, TECHNICIAN_ROLES)
@@ -228,6 +236,22 @@ class TestPhoneVisitLive(IntegrationTestCase):
 		assert (rows[0].hours, rows[0].description, rows[0].owner) == (1.5, "belt", TECHNICIAN)
 		assert rows[0].parent == logged["timesheet"]
 		assert logged["hours_logged"] == 1.5
+
+	def test_a_row_is_billable_when_the_claims_labor_is_not_covered_and_free_when_it_is(self):
+		billed, _address = self.make_claim_and_address(serial_no=UNIT)
+		free, _address = self.make_claim_and_address(serial_no=OTHER_UNIT)
+		start = now_datetime()
+		hours = {}
+
+		with as_user(TECHNICIAN):
+			for claim in (billed, free):
+				task = make_visit(claim)
+				phone_visit.log_time(task.name, start.isoformat(), add_to_date(start, hours=1).isoformat())
+				hours[claim.name] = frappe.db.get_value(
+					"Timesheet Detail", {"task": task.name}, "is_billable"
+				)
+
+		assert hours == {billed.name: 1, free.name: 0}
 
 	def test_later_stops_of_the_same_visit_add_rows_to_the_same_draft_timesheet(self):
 		claim, _address = self.make_claim_and_address()
