@@ -81,6 +81,7 @@ impl Call {
         let words = {
             let mut state = self.state();
             state.asked = true;
+            state.caller_turn.clear();
             let words = std::mem::take(&mut state.caller_words).trim().to_owned();
             if !words.is_empty() {
                 state.open_asks += 1;

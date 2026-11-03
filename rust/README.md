@@ -201,7 +201,8 @@ How a call ends when nobody speaks, and how the voice is helped when it does not
   the transfer.
 - When the caller spoke last and neither side has said anything for 4 seconds, or the voice's last line was
   a bare "okay", a promised look-up or a promised transfer and nothing has been said for 3 seconds, and
-  the caller's words were never handed over, the program sends those words to the model itself.
+  the caller's words were never handed over, the program sends the caller's last turn to the model
+  itself (not words the voice already answered).
 - A line nobody speaks on is asked "Are you still there?" after 30 seconds. After 30 more it hears a short
   goodbye and is hung up.
 - The model may end its reply with one line `PLAN: ...`. Only the reply's last non-empty line counts, and only

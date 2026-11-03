@@ -317,3 +317,24 @@ async fn a_caller_who_thanks_the_voice_for_its_own_answer_is_not_asked_of_the_ba
 
     assert!(call.assistant.questions().is_empty());
 }
+
+#[tokio::test(start_paused = true)]
+async fn the_backend_is_asked_only_the_callers_last_turn_not_what_the_voice_already_answered() {
+    let call = Harness::start(FakeAssistant::default());
+    call.caller_says("What are your hours?");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    call.voice_says("We're open 9 to 5.");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    call.caller_says("Can I order a part?");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    call.voice_says("Let me check that.");
+
+    tokio::time::sleep(Duration::from_secs(6)).await;
+
+    assert_eq!(
+        call.assistant.questions(),
+        [
+            "Can I order a part?\n\n(The voice told the caller \"Let me check that.\" but did not hand this to you. Do what the caller asked.)"
+        ]
+    );
+}

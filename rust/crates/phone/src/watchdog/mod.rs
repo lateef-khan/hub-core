@@ -66,7 +66,7 @@ pub(crate) fn tick<A: Assistant>(call: &Arc<Call>, assistant: &Arc<A>) {
     }
 }
 
-/// Sends the caller's words that were never handed over to the backend, the way a delegation
+/// Sends the caller's last turn, never handed over, to the backend, the way a delegation
 /// would. False when the caller said nothing new.
 fn ask_backend_for_the_voice<A: Assistant>(
     call: &Arc<Call>,
@@ -75,8 +75,9 @@ fn ask_backend_for_the_voice<A: Assistant>(
 ) -> bool {
     let words = {
         let mut state = call.state();
-        let words = std::mem::take(&mut state.caller_words).trim().to_owned();
+        let words = std::mem::take(&mut state.caller_turn).trim().to_owned();
         if !words.is_empty() {
+            state.caller_words.clear();
             state.asked = true;
             state.open_asks += 1;
         }
