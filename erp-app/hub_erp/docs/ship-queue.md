@@ -29,15 +29,19 @@ The sort key is the hidden `ship_queue_order`, since a list sorts by one field.
 cannot be picked or shipped by mistake. The amount due is the order's Rounded Total, or its Grand Total when rounding is
 off. An order needs **no** payment first when that amount is 0 (all warranty) or it has a **Payment Terms Template** (a
 credit-terms customer ships first and pays the invoice). Any other order is paid when ERPNext's **Advance Payment
-Status** is Fully Paid, **or** its **Advance Paid** covers the amount due. It stays in
-Awaiting payment while it is unpaid or part paid. There are two ways to pay, and both release it:
+Status** is Fully Paid, **or** its **Advance Paid** covers the amount due, **or** its submitted Sales Invoices (returns
+left out) cover the amount due and have nothing outstanding. It stays in Awaiting payment while it is unpaid or part
+paid. These ways to pay release it:
 
 - The pay link: **Create > Payment Request** on the Sales Order. When the customer pays, ERPNext records the payment and
   the order's Advance Payment Status becomes Fully Paid.
 - A card taken by phone: enter it as a **Payment Entry** against the order (Create > Payment). ERPNext adds it to Advance
   Paid and leaves Advance Payment Status as it was, which is why Advance Paid counts too.
+- A payment taken on the order's **Sales Invoice** (a Payment Entry or a Payment Request against the invoice), once the
+  invoices are paid in full.
 
-The stage is worked out again when a Payment Request or a Payment Entry is saved, submitted or cancelled
+The stage is worked out again when a Payment Request or a Payment Entry (against the order or its invoice) or a Sales
+Invoice of the order is saved, submitted or cancelled
 (`shipping/orders.py`), so the order then moves on by itself, to Ready or Back ordered, with no button. A cancelled
 payment puts it back. An order that is already On hold or Shipped keeps that stage. There is no setting for this and no
 new button: the rule is `awaiting_payment` in `shipping/stage.py`. While the order is unpaid, a Delivery Note for it

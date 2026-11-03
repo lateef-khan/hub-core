@@ -40,6 +40,7 @@ UNPAID = Row(
 def site():
 	"""Orders by name; a missing name is an order that does not exist."""
 	orders = {"SO-1": Row(UNPAID)}
+	invoices = []
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "_", side_effect=lambda text: text),
@@ -48,8 +49,10 @@ def site():
 	):
 		frappe.throw.side_effect = Refused
 		frappe.db.get_value.side_effect = lambda _doctype, name, *_args, **_kwargs: orders.get(name)
-		orders_frappe.get_all.return_value = []
-		yield frappe, orders
+		orders_frappe.get_all.side_effect = lambda doctype, **_kwargs: (
+			invoices if doctype == "Sales Invoice" else []
+		)
+		yield frappe, orders, invoices
 
 
 def note(*orders, is_return=0):
@@ -66,7 +69,7 @@ def invoice(*orders, update_stock=1, is_return=0):
 
 
 def test_a_delivery_note_for_an_unpaid_order_that_must_pay_first_is_refused(site):
-	frappe, _orders = site
+	frappe, _orders, _invoices = site
 	with pytest.raises(Refused):
 		module.check_paid(note("SO-1", "SO-1"))
 	message = frappe.throw.call_args.args[0]
@@ -84,28 +87,35 @@ def test_a_delivery_note_for_an_unpaid_order_that_must_pay_first_is_refused(site
 	],
 )
 def test_a_delivery_note_for_an_order_that_may_ship_is_let_through(site, paid):
-	frappe, orders = site
+	frappe, orders, _invoices = site
 	orders["SO-1"].update(paid)
 	module.check_paid(note("SO-1"))
 	frappe.throw.assert_not_called()
 
 
 def test_a_return_and_a_note_with_no_order_are_not_held(site):
-	frappe, _orders = site
+	frappe, _orders, _invoices = site
 	module.check_paid(note("SO-1", is_return=1))
 	module.check_paid(note(None))
 	frappe.throw.assert_not_called()
 
 
 def test_a_sales_invoice_that_updates_stock_for_an_unpaid_order_is_refused(site):
-	frappe, _orders = site
+	frappe, _orders, _invoices = site
 	with pytest.raises(Refused):
 		module.check_paid(invoice("SO-1"))
 	assert "SO-1" in frappe.throw.call_args.args[0]
 
 
 def test_a_sales_invoice_that_ships_nothing_or_is_a_return_is_not_held(site):
-	frappe, _orders = site
+	frappe, _orders, _invoices = site
 	module.check_paid(invoice("SO-1", update_stock=0))
 	module.check_paid(invoice("SO-1", is_return=1))
+	frappe.throw.assert_not_called()
+
+
+def test_a_delivery_note_for_an_order_paid_on_its_invoice_is_let_through(site):
+	frappe, _orders, invoices = site
+	invoices.append(Row(name="SINV-1", grand_total=120, rounded_total=120, outstanding_amount=0))
+	module.check_paid(note("SO-1"))
 	frappe.throw.assert_not_called()

@@ -45,6 +45,10 @@ def site():
 		"draft": False,
 		# Posting dates of submitted Delivery Notes of the order, latest first.
 		"shipped_on": [],
+		# Submitted Sales Invoices of the order.
+		"invoices": [],
+		# Sales Invoice Item rows, by invoice: the orders they bill.
+		"invoice_orders": {},
 		"part_shipments": False,
 	}
 	with (
@@ -53,9 +57,15 @@ def site():
 		mock.patch.object(module, "part_shipments_allowed", side_effect=lambda: state["part_shipments"]),
 	):
 		frappe.db.get_value.side_effect = lambda *_args, **_kwargs: state["order"]
-		frappe.get_all.side_effect = lambda doctype, **_kwargs: (
-			state["lines"] if doctype == "Sales Order Item" else state["shipped_on"]
-		)
+		frappe.get_all.side_effect = lambda doctype, **kwargs: {
+			"Sales Order Item": lambda: state["lines"],
+			"Sales Invoice": lambda: state["invoices"],
+			"Sales Invoice Item": lambda: [
+				order
+				for invoice in kwargs["filters"]["parent"][1]
+				for order in state["invoice_orders"].get(invoice, [])
+			],
+		}.get(doctype, lambda: state["shipped_on"])()
 		frappe.db.exists.side_effect = lambda *_args, **_kwargs: state["draft"]
 		frappe.get_cached_value.side_effect = lambda _doctype, code, _field: code == "BOLT"
 		yield frappe, state
@@ -205,4 +215,39 @@ def test_a_payment_request_restages_its_sales_order_only(site):
 		module.on_payment_change(
 			mock.Mock(doctype="Payment Request", reference_doctype="Sales Invoice", reference_name="SINV-1")
 		)
+	assert [call.args[0] for call in refresh_order.call_args_list] == ["SO-1"]
+
+
+def test_an_order_whose_invoice_is_paid_in_full_is_stored_as_ready(site):
+	frappe, state = site
+	state["order"].update(grand_total=120, rounded_total=120)
+	state["invoices"] = [Row(name="SINV-1", grand_total=120, rounded_total=120, outstanding_amount=0)]
+	assert module.refresh_order("SO-1") == "Ready"
+	assert stored(frappe)["ship_stage"] == "Ready"
+
+
+def test_an_order_whose_invoice_still_owes_stays_awaiting_payment(site):
+	_frappe, state = site
+	state["order"].update(grand_total=120, rounded_total=120)
+	state["invoices"] = [Row(name="SINV-1", grand_total=120, rounded_total=120, outstanding_amount=120)]
+	assert module.refresh_order("SO-1") == "Awaiting payment"
+
+
+def test_a_payment_against_an_invoice_restages_the_orders_it_bills(site):
+	_frappe, state = site
+	state["invoice_orders"] = {"SINV-1": ["SO-1", None]}
+	entry = mock.Mock(doctype="Payment Entry")
+	entry.get.side_effect = lambda field: [Row(reference_doctype="Sales Invoice", reference_name="SINV-1")]
+	request = mock.Mock(doctype="Payment Request", reference_doctype="Sales Invoice", reference_name="SINV-1")
+	with mock.patch.object(module, "refresh_order") as refresh_order:
+		module.on_payment_change(entry, "on_change")
+		module.on_payment_change(request, "on_change")
+	assert [call.args[0] for call in refresh_order.call_args_list] == ["SO-1", "SO-1"]
+
+
+def test_a_sales_invoice_restages_the_orders_of_its_lines(site):
+	invoice = mock.Mock(doctype="Sales Invoice")
+	invoice.get.side_effect = lambda field: [Row(sales_order="SO-1"), Row(sales_order=None)]
+	with mock.patch.object(module, "refresh_order") as refresh_order:
+		module.on_sales_invoice_change(invoice, "on_change")
 	assert [call.args[0] for call in refresh_order.call_args_list] == ["SO-1"]

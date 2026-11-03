@@ -112,7 +112,7 @@ doc_events = {
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
 	},
 	"Stock Reservation Entry": {"on_change": "hub_erp.shipping.orders.on_reservation_change"},
-	# A payment moves the order's paid state without saving the order, so these restage it (Awaiting payment).
+	# A payment moves the order's or its invoice's paid state without saving either, so these restage it (Awaiting payment).
 	"Payment Request": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
 	"Payment Entry": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
 	"Stock Settings": {"on_update": "hub_erp.shipping.settings.on_stock_settings_update"},
@@ -164,6 +164,7 @@ doc_events = {
 			"hub_erp.service.billing.on_shipment_gone",
 		],
 		"on_trash": "hub_erp.service.rma.events.forget",
+		"on_change": "hub_erp.shipping.orders.on_sales_invoice_change",
 	},
 	"Stock Entry": {
 		"on_submit": "hub_erp.service.rma.events.on_stock_entry_submit",

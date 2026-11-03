@@ -24,3 +24,7 @@ class OrderState:
 	advance_payment_status: str
 	# What the customer has paid in advance (Payment Entries against the order), Payment Request or not.
 	advance_paid: float
+	# The order's submitted Sales Invoices, returns left out: what they bill (Rounded Total, else Grand Total) and what
+	# is still owed on them.
+	invoiced_total: float
+	invoiced_outstanding: float

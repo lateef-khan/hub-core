@@ -10,7 +10,8 @@ The rules, first match wins:
   amount due (its Rounded Total, or its Grand Total when rounding is off) is 0 (all warranty) or it has a Payment
   Terms Template (a credit-terms customer ships first and pays the invoice). It is paid when ERPNext's Advance Payment
   Status is Fully Paid, or the advance paid (`advance_paid`) covers the amount due, so a card taken by phone and
-  entered as a Payment Entry releases it too. It comes before Picking: a Delivery Note for it is refused
+  entered as a Payment Entry releases it too, or its submitted Sales Invoices cover the amount due and owe nothing
+  (the payment was taken on the invoice). It comes before Picking: a Delivery Note for it is refused
   (`payment_hold.py`), so a draft one made before the rule cannot move it on;
 - Picking: a draft Delivery Note has a line of the order, which "Print pick sheets" makes;
 - Ready: every stock line still to ship is reserved (Stock Reservation Entries). With part shipments allowed, one
@@ -72,6 +73,9 @@ def awaiting_payment(order: OrderState) -> bool:
 		return False
 
 	if order.advance_payment_status == FULLY_PAID:
+		return False
+
+	if order.invoiced_total >= due - TOLERANCE and order.invoiced_outstanding <= TOLERANCE:
 		return False
 
 	return order.advance_paid < due - TOLERANCE
