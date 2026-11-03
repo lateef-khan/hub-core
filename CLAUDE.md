@@ -12,7 +12,9 @@
 
 ## Rules for UI work (pages, components, CSS, motion)
 
-- Use the `break-ui`, `mobile-native`, `pick-ui-library` and `review-animations` skills (`.claude/skills/<name>/`) for UI work only.
+- For UI work only, read the matching `.claude/skills/<name>/SKILL.md` (`break-ui`, `mobile-native`,
+  `pick-ui-library`, `review-animations`). The user can also start `pick-ui-library` and `review-animations`
+  with their slash command.
 
 ## Rules for the Rust workspace (`rust/`)
 

@@ -24,8 +24,11 @@ The other 12 upstream skills are left out. They are not used in this repo.
 
 ## Version lock
 
-`skills-lock.json` (repo root) records the upstream source and a hash of each `SKILL.md`.
-The install command writes it.
+The committed `.claude/skills/<name>/` folders are the pinned version. They match the upstream commit recorded above.
+
+`skills-lock.json` (repo root) records the upstream source and a content hash of each skill.
+Use it to see that a skill changed. It does not hold a commit, so it cannot bring old files back.
+The update command writes it.
 
 ## How to update
 
@@ -39,5 +42,8 @@ Then check `git diff`, update the commit and date in this file, and commit.
 
 ## Restore
 
-`npx skills@latest experimental_install` restores from `skills-lock.json`, but it writes to `.agents/skills/`.
-Claude Code reads `.claude/skills/`, so that command does not restore this layout. Use the update command above instead.
+To restore the pinned version, restore the committed files from git:
+
+```
+git checkout -- .claude/skills/break-ui .claude/skills/mobile-native .claude/skills/pick-ui-library .claude/skills/review-animations skills-lock.json
+```
