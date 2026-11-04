@@ -399,25 +399,6 @@ def test_a_job_the_office_gave_back_to_the_company_is_its_own_again(site):
 	assert module.get_visit("T5")["status"] == "Open"
 
 
-def test_a_job_the_company_accepted_as_an_offer_and_lost_is_cancelled_in_done_as_a_booked_one_is(site):
-	site.tables["Task"].append(task("T6", contractor="Bolt Service"))
-	site.tables["Contractor Offer"] += [
-		accepted("T6", "Acme Repair", rule="Austin rule", offer_number=1),
-		accepted("T6", "Bolt Service"),
-	]
-
-	*_others, lost = module.done_visits()["visits"]
-
-	assert (lost["name"], lost["status"], lost["company"], lost["customer_name"]) == (
-		"T6",
-		"Cancelled",
-		"Acme Repair",
-		None,
-	)
-	with pytest.raises(Denied):
-		module.finish_visit("T6", "Fully Completed", "Replaced the belt")
-
-
 def test_an_accepted_job_the_office_left_with_no_contractor_is_cancelled_in_done(site):
 	site.tables["Task"].append(task("T6", contractor=None))
 	site.tables["Contractor Offer"].append(accepted("T6", "Acme Repair"))

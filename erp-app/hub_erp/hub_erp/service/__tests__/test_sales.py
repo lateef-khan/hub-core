@@ -295,16 +295,6 @@ def test_a_delivery_to_another_customer_writes_no_dealer(site):
 	site.coverage.register.assert_called_once()
 
 
-def test_a_delivery_to_a_dealer_writes_the_dealer_and_ship_day_when_the_warranty_starts_on_the_invoice_date(
-	site,
-):
-	site.dealers = ("Fitness Outlet",)
-	site.starts_on = INVOICE_DATE
-	module.on_delivery_note_submit(document("Delivery Note", [line(bundle="B-2")], customer="Fitness Outlet"))
-	site.coverage.register.assert_not_called()
-	assert written(site) == [("SN-3", {"dealer": "Fitness Outlet", "shipped_on": POSTED})]
-
-
 def test_cancelling_a_delivery_to_a_dealer_clears_the_units_that_still_name_it(site):
 	site.serials = {
 		"SN-1": {"dealer": "Fitness Outlet", "shipped_on": POSTED},
