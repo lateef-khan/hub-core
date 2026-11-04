@@ -2,6 +2,12 @@
 
 - Inside a function, put one blank line between logical steps (Ruff never adds them). Applies to new
   and touched code in every language.
+- Before you write or change any test, read `.claude/skills/tdd/SKILL.md` and follow it. The seams named in
+  the task are the agreed seams. When the task names none, pick the seams yourself and list them, with why,
+  in the PR; do not wait to confirm them. When the skill points to `codebase-design` or `code-review`, read
+  the skill's own text for the idea and carry on.
+- When a change adds or changes any test, run the `test-cleanup-audit` skill
+  (`.claude/skills/test-cleanup-audit/`) on that change's diff at the end, before the PR.
 
 ## Rules for the ERPNext app (`erp-app/`)
 
