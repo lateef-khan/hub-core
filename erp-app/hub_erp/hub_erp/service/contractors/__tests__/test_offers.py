@@ -460,8 +460,6 @@ def test_a_booking_records_one_accepted_offer_to_each_contractor_booked():
 	]
 	assert {row["reference_name"] for row in saved} == {"TASK-1"}
 	assert saved[0]["note"] == "rep@example.com booked the visit."
-	# The result review tells the person who gave the job (`portal.booker_of`).
-	assert saved[0]["booked_by"] == "rep@example.com"
 
 
 def test_a_visit_saved_with_a_new_contractor_records_the_booking_and_one_saved_again_does_not():

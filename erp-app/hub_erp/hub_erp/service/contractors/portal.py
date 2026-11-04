@@ -475,7 +475,6 @@ def finish_visit(
 		"completed_on": finished_on,
 		"review_date": finish_rules.review_due(finished_on),
 		"review_note": None,
-		"booked_by": booker_of(task, doc.contractor),
 		"completion_status": completion_status,
 		"work_done": work,
 		"other_parts_used": clean(other_parts_used),
@@ -493,25 +492,6 @@ def finish_visit(
 	mark_installed(doc, ticked)
 
 	return get_visit(task)
-
-
-def booker_of(task: str, contractor: str) -> str | None:
-	"""The person who booked the job for the contractor (Book visit, or the Contractor on the Task's form): the one the
-	office's "result waiting" notice goes to. None when a rule offered the job by itself."""
-	offers = frappe.get_all(
-		"Contractor Offer",
-		filters={
-			"reference_doctype": TASK,
-			"reference_name": task,
-			"contractor": contractor,
-			"status": offer_flow.ACCEPTED,
-		},
-		fields=["booked_by"],
-		order_by="creation desc",
-		limit=1,
-	)
-
-	return offers[0].get("booked_by") if offers else None
 
 
 def clean(text: str | None) -> str | None:

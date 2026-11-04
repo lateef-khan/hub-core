@@ -11,8 +11,7 @@
   preferred contractors rank first, from the unit's Serial No. `assignment_status` and `assignment_note`: where the offers
   of an assignment rule stand (`offers.py`). `contractor_hours`, `other_parts_used`, `customer_not_present` and
   `not_present_reason`: what the contractor writes in Field Service's Finish form besides ERPNext's Work Done and the
-  customer's signature (`portal.finish_visit`). `booked_by`, `contractor_email` and `review_note`: who to tell that a result waits,
-  where to send the contractor's Notifications, and why the office sent a result back (`review.py`, `review_notification.py`).
+  customer's signature (`portal.finish_visit`). `contractor_email` and `review_note`: where to send the contractor's Notifications, and why the office sent a result back (`review.py`, `review_notification.py`).
 - Customer, section "Preferred Contractors": `preferred_contractors` (Preferred Contractor rows). Every Customer can have them.
 - Support Settings, section "Contractors" (`settings.py`).
 """
@@ -164,17 +163,6 @@ def task_fields() -> list[dict]:
 			"fieldtype": "Small Text",
 			"label": "Not Present Reason",
 			"depends_on": "eval:doc.customer_not_present",
-		},
-		{
-			"fieldname": "booked_by",
-			"fieldtype": "Link",
-			"options": "User",
-			"label": "Booked By",
-			"read_only": 1,
-			"no_copy": 1,
-			"depends_on": "eval:doc.booked_by",
-			"description": 'The person who booked the visit for the contractor. The Notification "Contractor result to review" '
-			"tells them. Written by Finish in Field Service.",
 		},
 		{
 			"fieldname": "contractor_email",

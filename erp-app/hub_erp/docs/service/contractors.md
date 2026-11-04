@@ -18,7 +18,7 @@ List and purchase invoices.
 | | `assignment_status` (Offered, Accepted, Needs a Person, Booked by a Person; read only) | Where the offers of an assignment rule stand. Blank: no rule offered it, or the visit closed before a contractor took it |
 | | `assignment_note` (Small Text, read only) | Why the visit needs a person |
 | | `contractor_hours` (Float), `other_parts_used` (Small Text), `customer_not_present` (Check), `not_present_reason` (Small Text) | What the contractor writes in Field Service's Finish form besides Work Done and the signature (see [Field Service](field-service.md#a-contractors-field-service)) |
-| | `booked_by` (Link User, read only), `contractor_email` (Data, from the contractor's `email_id`, read only), `review_note` (Small Text, read only) | Who to tell that a result waits (the person who booked the visit, written by Finish), where the contractor's Notifications go, and why the office sent a result back (see "Result review") |
+| | `contractor_email` (Data, from the contractor's `email_id`, read only), `review_note` (Small Text, read only) | Where the contractor's Notifications go, and why the office sent a result back (see "Result review") |
 | | `required_skills` (Table of `Required Skill`: a Service Skill and Must have or Nice to have) | The skills a contractor needs for the visit. Its model's skills are added (see "Skills") |
 | Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
 | | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |
@@ -200,11 +200,11 @@ The office reviews on the Task. Each button needs the right to write the Task (E
 
 | Notification | Channel, to | State | When |
 | --- | --- | --- | --- |
-| Contractor result to review | System Notification, to `booked_by` | on | The Task becomes Pending Review. A job a rule offered by itself has no booker, so nobody is told |
+| Contractor result to review | Email, to the CC a company sets (a shared inbox) | off | The Task becomes Pending Review. Hub Core names no company, so it is made with an empty CC and turned off: **type your shared inbox address in the CC of its Recipients, then turn it on** |
 | Result sent back | Email, to `contractor_email`, with the office's note | on | The Task goes to Working with a Review Note |
 | Result approved | Email, to `contractor_email` | off | The Task becomes Completed. A company turns it on |
 
-`booked_by` is the person on the job's Accepted Contractor Offer (Book visit's person, or the person who set the Contractor on the Task form); Finish writes it on the Task. Subjects stay under 140 characters.
+A site that already made a Notification keeps it as it is. Until the shared inbox is set, the Service Desk's "Results to review" list is the way to find results. Subjects stay under 140 characters.
 
 **Results to review** is a shortcut on the Service Desk workspace (`service/desk/workspace.py`): ERPNext's own Task list, filtered to contractor Tasks (Contractor is set) that are Pending Review (or Overdue) and have a Review Date, with a count. The list shows
 how long each has waited (its last change and its Review Date). A site that already has the Service Desk workspace does not get the new shortcut: no migration code is shipped. Add it once by hand, in the

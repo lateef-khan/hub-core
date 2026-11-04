@@ -442,7 +442,6 @@ def record_booking(task: str, contractor: str) -> None:
 			"sent_on": booked,
 			"replied_on": booked,
 			"note": _("{0} booked the visit.").format(frappe.session.user),
-			"booked_by": frappe.session.user,
 		}
 	).insert(ignore_permissions=True)
 

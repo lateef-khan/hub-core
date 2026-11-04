@@ -33,23 +33,21 @@ def site():
 		yield SimpleNamespace(notifications=notifications, existing=existing, defaults=defaults)
 
 
-def test_the_three_notifications_are_made_the_first_time_with_the_result_waiting_and_sent_back_on_and_approved_off(
+def test_the_three_notifications_are_made_the_first_time_with_the_result_waiting_off_until_a_company_sets_its_inbox(
 	site,
 ):
 	assert module.apply_review_notifications() == NAMES
 
 	waiting, sent_back, approved = (site.notifications[name] for name in NAMES)
-	assert (waiting["enabled"], sent_back["enabled"], approved["enabled"]) == (1, 1, 0)
+	assert (waiting["enabled"], sent_back["enabled"], approved["enabled"]) == (0, 1, 0)
 	for values in site.notifications.values():
 		assert (values["document_type"], values["event"], values["value_changed"]) == (
 			"Task",
 			"Value Change",
 			"status",
 		)
-	assert (waiting["channel"], waiting["recipients"]) == (
-		"System Notification",
-		[{"receiver_by_document_field": "booked_by"}],
-	)
+	# Hub Core names no company: the shared inbox is the Notification's own CC, which the company fills in.
+	assert (waiting["channel"], waiting["recipients"]) == ("Email", [{"cc": ""}])
 	for values in (sent_back, approved):
 		assert (values["channel"], values["recipients"]) == (
 			"Email",
@@ -83,7 +81,6 @@ def task(status, **values):
 		"name": "TASK-1",
 		"subject": "Fix belt",
 		"contractor": "Acme Repair",
-		"booked_by": "mia@hub.example",
 		"review_note": None,
 	}
 	return SimpleNamespace(status=status, **{**defaults, **values})
@@ -103,17 +100,10 @@ def render(name, field, doc):
 
 
 @pytest.mark.parametrize(
-	("status", "booker", "is_sent"),
-	[
-		("Pending Review", "mia@hub.example", True),
-		# A job a rule offered by itself has no booker to tell.
-		("Pending Review", None, False),
-		("Working", "mia@hub.example", False),
-		("Completed", "mia@hub.example", False),
-	],
+	("status", "is_sent"), [("Pending Review", True), ("Working", False), ("Completed", False)]
 )
-def test_the_office_is_told_when_a_job_waits_for_review_and_there_is_someone_to_tell(status, booker, is_sent):
-	assert sent("Contractor result to review", task(status, booked_by=booker)) is is_sent
+def test_the_office_inbox_is_told_when_a_job_waits_for_review(status, is_sent):
+	assert sent("Contractor result to review", task(status)) is is_sent
 
 
 @pytest.mark.parametrize(

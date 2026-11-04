@@ -4,9 +4,10 @@
 They are ordinary Frappe Notifications on the Task, so a company changes them in the Notification list at any time: the text,
 the channel, who gets them, on or off. Each fires when the Task's status changes (the contractor's Finish, the office's review).
 
-- **Contractor result to review**, turned on. A System Notification to the person who booked the job (the Task's `booked_by`,
-  written by `portal.finish_visit`) when a result waits for review. A job a rule offered by itself has no booker, so nobody is told;
-  the Service Desk's "Results to review" list is there for it.
+- **Contractor result to review**, turned off. An email to the office's shared inbox when a result waits for review. Hub Core
+  names no company, so the Notification is made with an empty CC: a company types its shared inbox address in the CC of the
+  Notification's Recipients, then turns it on. A comment at the top of its message says so. Until then the Service Desk's
+  "Results to review" list is the way to find results.
 - **Result sent back**, turned on. An email to the contractor (the Task's `contractor_email`, the Supplier's own `email_id`) with
   the office's note (`review.send_back_result`).
 - **Result approved**, turned off. A company that wants the contractor emailed when the office approves turns it on.
@@ -19,9 +20,9 @@ Notification's `subject` is a Data field of 140 characters, and Frappe checks th
 from hub_erp.service.contractors.offer_notification import make_once
 
 TASK = "Task"
-SYSTEM = "System Notification"
 EMAIL = "Email"
-BOOKER = [{"receiver_by_document_field": "booked_by"}]
+# The company fills the CC in: Hub Core names no company.
+OFFICE_INBOX = [{"cc": ""}]
 CONTRACTOR = [{"receiver_by_document_field": "contractor_email"}]
 
 WAITING_NAME = "Contractor result to review"
@@ -32,12 +33,15 @@ APPROVED_NAME = "Result approved"
 NOTIFICATIONS = {
 	WAITING_NAME: {
 		"marker": "hub_erp_result_waiting_notification_made",
-		"enabled": 1,
-		"channel": SYSTEM,
-		"recipients": BOOKER,
-		"condition": 'doc.status == "Pending Review" and doc.booked_by',
+		"enabled": 0,
+		"channel": EMAIL,
+		"recipients": OFFICE_INBOX,
+		"condition": 'doc.status == "Pending Review"',
 		"subject": "Result to review: {{ doc.name }}",
-		"message": "<p>{{ doc.contractor }} finished {{ doc.subject }}. Please review the result.</p>",
+		"message": (
+			"<!-- Type your shared inbox address in CC (Recipients), then turn this Notification on. -->"
+			"<p>{{ doc.contractor }} finished {{ doc.subject }}. Please review the result.</p>"
+		),
 	},
 	SENT_BACK_NAME: {
 		"marker": "hub_erp_result_sent_back_notification_made",

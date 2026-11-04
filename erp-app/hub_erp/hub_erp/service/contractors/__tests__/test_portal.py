@@ -141,7 +141,7 @@ def site():
 			task("T5", contractor="Bolt Service"),
 		],
 		"Contractor Offer": [
-			accepted("T1", "Acme Repair", booked_by="mia@hub.example"),
+			accepted("T1", "Acme Repair"),
 			accepted("T3", "Bolt Service"),
 			accepted("T5", "Acme Repair"),
 			accepted("T5", "Bolt Service"),
@@ -669,7 +669,6 @@ def test_finishing_a_job_sends_it_to_review_with_what_the_form_says_and_saves_as
 			"completed_on": date(2026, 11, 3),
 			"review_date": date(2026, 11, 6),
 			"review_note": None,
-			"booked_by": "mia@hub.example",
 		}
 	)
 	doc.save.assert_called_once_with(ignore_permissions=True)
