@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { showBomChoices, shapeChoices } from "../bom_choice.js";
+import { bomField, showBomChoices, shapeChoices } from "../bom_choice.js";
 
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
@@ -35,5 +35,17 @@ describe("showBomChoices", () => {
 		const field = { merge_duplicates: (results) => results };
 		showBomChoices(field, escape);
 		expect(field.merge_duplicates(plain)[0].html).toBe('<strong>F1 Bolt</strong><br><span class="small">BOM-1</span>');
+	});
+});
+
+describe("bomField", () => {
+	it("is a Link on BOM whose list is the BOM search, labelled by the translation row with the context Item Explorer", () => {
+		const translate = (text, _replace, context) => (text === "BOM" && context === "Item Explorer" ? "Part List" : text);
+		const change = () => {};
+
+		const field = bomField(translate, change);
+
+		expect(field).toMatchObject({ fieldname: "bom", label: "Part List", fieldtype: "Link", options: "BOM", change });
+		expect(field.get_query()).toEqual({ query: "hub_erp.item_explorer.api.search_boms" });
 	});
 });

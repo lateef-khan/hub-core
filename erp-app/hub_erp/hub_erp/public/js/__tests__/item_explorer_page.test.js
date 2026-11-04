@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import jQuery from "jquery";
 import { describe, expect, it, vi } from "vitest";
+import { bomField } from "../item_explorer/bom_choice.js";
 
 const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../hub_erp/page/item_explorer/item_explorer.js");
 
@@ -22,7 +23,7 @@ function make_page() {
 		btn_secondary: jQuery("<button></button>"),
 		add_field: vi.fn(function (df, parent) {
 			const box = jQuery(`<div class="box" data-fieldname="${df.fieldname}"></div>`).appendTo(parent || page_form);
-			const field = { df, get_value: () => "", wrapper: box[0] };
+			const field = { df, get_value: () => "", set_value: vi.fn(() => Promise.resolve()), wrapper: box[0] };
 			fields.push(field);
 			this.fields_dict[df.fieldname] = field;
 			return field;
@@ -57,38 +58,44 @@ function translator(rows) {
 	return (text, _replace, context = null) => (context && messages[`${text}:${context}`]) || messages[text] || text;
 }
 
-function load({ rows = [] } = {}) {
+function load({ rows = [], route_options = null } = {}) {
 	const page = make_page();
 	const mount = vi.fn(() => ({ store: { filters: {} }, refresh: vi.fn() }));
 	const sandbox = {
 		__: translator(rows),
 		$: jQuery,
-		hub_erp: { item_explorer: { mount, showBomChoices: vi.fn() } },
+		hub_erp: { item_explorer: { mount, showBomChoices: vi.fn(), bomField } },
 	};
 	sandbox.frappe = {
 		pages: { "item-explorer": {} },
 		ui: { make_app_page: vi.fn(() => page), FilterGroup },
 		utils: { icon: (name) => `<svg data-icon="${name}"></svg>` },
 		model: { with_doctype: vi.fn((doctype, done) => Promise.resolve(done && done())), user_settings: { get: vi.fn(() => Promise.resolve({})) } },
+		db: { get_value: vi.fn(() => Promise.resolve({ message: {} })) },
 		xcall: vi.fn(() => Promise.resolve([])),
 		require: vi.fn(() => Promise.resolve()),
+		route_options,
 	};
 	vm.createContext(sandbox);
 	vm.runInContext(readFileSync(PAGE, "utf8"), sandbox, { filename: PAGE });
-	sandbox.frappe.pages["item-explorer"].on_page_load({});
+	const wrapper = {};
+	sandbox.frappe.pages["item-explorer"].on_page_load(wrapper);
+	sandbox.frappe.pages["item-explorer"].on_page_show(wrapper);
 	return { page, mount, hub_erp: sandbox.hub_erp, frappe: sandbox.frappe };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 describe("the BOM box of the Item Explorer page", () => {
-	it("is labelled BOM when no app sets a label", () => {
+	it("is labelled BOM when no app sets a label", async () => {
 		const { page } = load();
+		await settle();
 		expect(page.fields_dict.bom.df.label).toBe("BOM");
 	});
 
-	it("takes the label from a translation row with the context Item Explorer, and leaves the other boxes alone", () => {
+	it("takes the label from a translation row with the context Item Explorer, and leaves the other boxes alone", async () => {
 		const { page } = load({ rows: [["BOM", "Part List", "Item Explorer"]] });
+		await settle();
 		expect(page.fields_dict.bom.df.label).toBe("Part List");
 		expect(page.fields_dict.compare_with.df.label).toBe("Compare with");
 	});
@@ -103,9 +110,18 @@ describe("the BOM box of the Item Explorer page", () => {
 	});
 });
 
+describe("a link to the Item Explorer page", () => {
+	it("fills the BOM box from the link's bom", async () => {
+		const { page } = load({ route_options: { bom: "BOM-TM-100-001" } });
+		await settle();
+		expect(page.fields_dict.bom.set_value).toHaveBeenCalledWith("BOM-TM-100-001");
+	});
+});
+
 describe("the filter row of the Item Explorer page", () => {
-	it("holds the four boxes, and beside them Desk's Filter button with its x, as a list view does", () => {
+	it("holds the four boxes, and beside them Desk's Filter button with its x, as a list view does", async () => {
 		const { page } = load();
+		await settle();
 		const form = page.page_form;
 		const boxes = form.children(".standard-filter-section").find(".box");
 		expect(boxes.toArray().map((box) => box.dataset.fieldname)).toEqual(["item_group", "warehouse", "bom", "compare_with"]);
