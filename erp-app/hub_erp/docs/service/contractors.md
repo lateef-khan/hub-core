@@ -107,7 +107,7 @@ priority, Enabled), but its conditions are fields, not code, and it assigns Supp
 Contractor Assignment is saved and its rule offers by itself, a background job after the save offers it to the best-ranked
 contractor the rule may offer it to. The offer is a **Contractor Offer** (the job as a reference, the contractor, its
 `contractor_email` from the Supplier's own Email Id (of its primary contact), the rule, Offered, Accepted, Declined, Expired or Withdrawn,
-sent on, reply by), and the visit's Contractor Assignment is Offered. The offer record is the channel; this code sends no
+sent on, reply by, the person who booked it, its estimated hours and, once accepted, its Purchase Order), and the visit's Contractor Assignment is Offered. The offer record is the channel; this code sends no
 email. The visit's Connections list its offers, and so does the Contractor Offer list (in the Quality sidebar).
 
 The contractor answers in one of three ways, all through the same answer (`offers.answer`), with the same checks: the offer
@@ -128,7 +128,7 @@ none for that.
 
 Then:
 
-- **Accept** writes the contractor on the visit; its Contractor Assignment is Accepted, and the Notification "Contractor job accepted", once a company turns it on, emails the job. The
+- **Accept** makes the contractor's Purchase Order first (see "The Purchase Order"), then writes the contractor on the visit; its Contractor Assignment is Accepted, and the Notification "Contractor job accepted", once a company turns it on, emails the job. The
   answer saves the offer (not a direct write), so a Notification on a Contractor Offer sees it. The contractor then picks the day of the visit in Field Service.
 - **Decline** sends the visit to the next contractor at once. The contractor may give a reason (Too far, Too busy, No skill, Price, Other) and a note, kept in
   the offer's Note and on the visit's timeline.
