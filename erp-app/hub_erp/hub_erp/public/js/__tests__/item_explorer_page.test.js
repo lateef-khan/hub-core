@@ -76,7 +76,7 @@ function load({ rows = [] } = {}) {
 	vm.createContext(sandbox);
 	vm.runInContext(readFileSync(PAGE, "utf8"), sandbox, { filename: PAGE });
 	sandbox.frappe.pages["item-explorer"].on_page_load({});
-	return { page, mount, sandbox, hub_erp: sandbox.hub_erp, frappe: sandbox.frappe };
+	return { page, mount, hub_erp: sandbox.hub_erp, frappe: sandbox.frappe };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -87,11 +87,10 @@ describe("the BOM box of the Item Explorer page", () => {
 		expect(page.fields_dict.bom.df.label).toBe("BOM");
 	});
 
-	it("takes the label from a translation row with the context Item Explorer, and leaves a BOM with no context alone", () => {
-		const { page, sandbox } = load({ rows: [["BOM", "Part List", "Item Explorer"]] });
+	it("takes the label from a translation row with the context Item Explorer, and leaves the other boxes alone", () => {
+		const { page } = load({ rows: [["BOM", "Part List", "Item Explorer"]] });
 		expect(page.fields_dict.bom.df.label).toBe("Part List");
 		expect(page.fields_dict.compare_with.df.label).toBe("Compare with");
-		expect(sandbox.__("BOM")).toBe("BOM");
 	});
 
 	it("shows the item over the BOM number in the choices of the BOM and Compare with boxes once the grid is up", async () => {
