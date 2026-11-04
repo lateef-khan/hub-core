@@ -210,14 +210,6 @@ def support_settings_fields() -> list[dict]:
 			"can change it.",
 		},
 		{
-			"fieldname": settings.JOB_EMAIL_TEMPLATE,
-			"fieldtype": "Link",
-			"options": "Email Template",
-			"label": "Contractor Job Email Template",
-			"description": 'What the Notification "Contractor job accepted" sends to the contractor\'s email (of its primary '
-			"contact) when the contractor accepts a job, with the visit's fields. Empty: no email is sent.",
-		},
-		{
 			"fieldname": settings.MODEL_SKILL_IMPORTANCE,
 			"fieldtype": "Select",
 			"options": "\n".join(IMPORTANCES),

@@ -22,7 +22,6 @@ List and purchase invoices.
 | Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
 | | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |
 | | `contractor_estimate_hours` (Float, default 1) | The hours of a visit an estimate counts. The person who books can change it |
-| | `contractor_job_email_template` (Link Email Template) | What the Notification "Contractor job accepted" sends to the contractor's email (ERPNext's Supplier `email_id`, the email of its primary contact) when the contractor accepts a job, with the visit's fields. Empty: no email |
 | | `contractor_model_skill_importance` (Must have, Nice to have; default Nice to have) | How much a visit needs its model's skills |
 | Customer, section "Preferred Contractors", at the end of the form | `preferred_contractors` (Table of `Preferred Contractor`: a contractor, a priority, 1 first, and an optional area of postal code prefixes or a territory) | The contractors this customer wants its visits to go to first. A row with an area holds only for a visit in it |
 
@@ -81,10 +80,9 @@ Person list); with a rule whose `auto_assign` is on, the rule's `after_limit` de
 person who booked it. **No contractor can take it** asks why and writes the reason instead, clearing the contractor, and the visit's Contractor Assignment is Booked by a Person.
 
 **The job email.** Book visit sends no email. The Notification **Contractor job accepted** (document Contractor Offer, event Value Change on `status`, condition
-Accepted, to `contractor_email` when Support Settings names a template; with none it goes to no one) sends the contractor the job when it accepts. Its text is the Email Template of Support
-Settings, made with the visit's fields, from the Jinja method `contractor_job_email(doc, part)` (`hooks.py` `jinja`): a Notification's
-subject holds 140 characters, and a migrate checks that. It is made once, turned on (`offer_notification.py`); a company turns it off, or writes its own text in it, in the
-Notification list. A site with no outgoing Email Account still accepts the offer: Frappe logs the email that could not be sent in the Error Log.
+Accepted, to `contractor_email`) sends the contractor the job when it accepts. Its subject is `Job: {{ doc.reference_name }}` and its message names the job
+from the visit's subject. The text lives in the Notification, so a company changes it there, in the Notification list (a Notification's subject holds 140 characters, and a
+migrate checks that). It is made once, turned off (`offer_notification.py`); a company turns it on in the Notification list. A site with no outgoing Email Account still accepts the offer: Frappe logs the email that could not be sent in the Error Log.
 
 **The calls** (`service/contractors/api.py`). `find_contractors(filters, start, page_length, sort_by, sort_order)` and
 `get_columns()` let in a user who may read Suppliers or may edit Tasks: the person who books a visit has Projects User, not a
@@ -130,7 +128,7 @@ none for that.
 
 Then:
 
-- **Accept** writes the contractor on the visit; its Contractor Assignment is Accepted, and the Notification "Contractor job accepted" emails the job. The
+- **Accept** writes the contractor on the visit; its Contractor Assignment is Accepted, and the Notification "Contractor job accepted", once a company turns it on, emails the job. The
   answer saves the offer (not a direct write), so a Notification on a Contractor Offer sees it. The contractor then picks the day of the visit in Field Service.
 - **Decline** sends the visit to the next contractor at once. The contractor may give a reason (Too far, Too busy, No skill, Price, Other) and a note, kept in
   the offer's Note and on the visit's timeline.

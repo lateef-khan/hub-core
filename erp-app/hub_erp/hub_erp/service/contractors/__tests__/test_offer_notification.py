@@ -31,23 +31,21 @@ def site():
 		yield SimpleNamespace(notifications=notifications, existing=existing, defaults=defaults)
 
 
-def test_both_notifications_are_made_the_first_time_and_the_job_email_is_on_and_the_offer_email_is_off(site):
+def test_both_notifications_are_made_the_first_time_and_both_start_turned_off(site):
 	assert module.apply_offer_notifications() == ["New contractor offer", "Contractor job accepted"]
 
 	offer, job = site.notifications
 	assert (offer["name"], offer["enabled"], offer["event"]) == ("New contractor offer", 0, "New")
 	assert (job["name"], job["enabled"], job["event"], job["value_changed"]) == (
 		"Contractor job accepted",
-		1,
+		0,
 		"Value Change",
 		"status",
 	)
 	for values in site.notifications:
 		assert values["document_type"] == "Contractor Offer"
 	assert offer["recipients"] == [{"receiver_by_document_field": "contractor_email"}]
-	assert [recipient["receiver_by_document_field"] for recipient in job["recipients"]] == [
-		"contractor_email"
-	]
+	assert job["recipients"] == [{"receiver_by_document_field": "contractor_email"}]
 
 
 def test_a_second_run_makes_nothing_and_a_notification_a_company_deleted_is_not_made_again(site):
@@ -67,29 +65,10 @@ def test_a_notification_a_company_already_made_by_that_name_is_left_alone_and_th
 # What they say
 
 
-def fake_frappe(template_name="CT Contractor Job"):
-	"""The `frappe` the Jinja and the condition see. The Email Template is the one of the live test: its subject is
-	"Visit {{ name }}" and its text "Please take visit {{ name }}.", rendered with the Task's fields."""
-	task = {"name": "TASK-1", "subject": "Fix belt"}
-	environment = jinja2.Environment()
-
-	class EmailTemplate:
-		def get_formatted_email(self, values):
-			return {
-				"subject": environment.from_string("Visit {{ name }}").render(values),
-				"message": environment.from_string("Please take visit {{ name }}.").render(values),
-			}
-
-	def get_doc(doctype, name):
-		assert (doctype, name) in (("Task", "TASK-1"), ("Email Template", template_name))
-		return SimpleNamespace(as_dict=lambda: task) if doctype == "Task" else EmailTemplate()
-
+def fake_frappe():
+	"""The `frappe` the Jinja and the condition see. The visit (a Task) is TASK-1, "Fix belt"."""
 	return SimpleNamespace(
-		get_doc=get_doc,
-		db=SimpleNamespace(
-			get_single_value=lambda doctype, field: template_name,
-			get_value=lambda doctype, name, field: "Fix belt",
-		),
+		db=SimpleNamespace(get_value=lambda doctype, name, field: "Fix belt"),
 		utils=SimpleNamespace(
 			get_url=lambda path: SITE_URL + path, format_datetime=lambda value: "Nov 5, 9:00 AM"
 		),
@@ -100,29 +79,13 @@ def offer(status):
 	return SimpleNamespace(status=status, reference_name="TASK-1", reply_by="2026-11-05 09:00:00")
 
 
-def job_email(part, template_name="CT Contractor Job"):
-	"""What Frappe renders for the subject or the message: the Jinja text, with `contractor_job_email` as the hook gives it."""
-	frappe = fake_frappe(template_name)
-
-	def call(doc, part):
-		with (
-			mock.patch.object(module, "frappe", frappe),
-			mock.patch.object(module.settings, "frappe", frappe),
-		):
-			return module.contractor_job_email(doc, part)
-
-	text = module.ACCEPTED_SUBJECT if part == "subject" else module.ACCEPTED_MESSAGE
-
-	return jinja2.Environment().from_string(text).render(doc=offer("Accepted"), contractor_job_email=call)
+def render(text):
+	return jinja2.Environment().from_string(text).render(frappe=fake_frappe(), doc=offer("Accepted"))
 
 
-def test_the_job_email_is_the_email_template_of_support_settings_made_with_the_visits_fields():
-	assert job_email("subject") == "Visit TASK-1"
-	assert job_email("message") == "Please take visit TASK-1."
-
-
-def test_with_no_template_in_support_settings_the_job_email_has_no_text():
-	assert (job_email("subject", ""), job_email("message", "")) == ("", "")
+def test_the_job_email_names_the_job_from_the_visits_fields():
+	assert render(module.ACCEPTED_SUBJECT) == "Job: TASK-1"
+	assert render(module.ACCEPTED_MESSAGE) == "<p>You have a new job: Fix belt.</p>"
 
 
 @pytest.mark.parametrize(("status", "sent"), [("Accepted", True), ("Offered", False), ("Declined", False)])
@@ -131,14 +94,6 @@ def test_the_job_email_is_sent_for_an_accept_with_the_frappe_a_notification_cond
 	frappe = SimpleNamespace(utils=fake_frappe().utils)
 
 	assert bool(eval(module.ACCEPTED_CONDITION, {"doc": offer(status), "frappe": frappe})) is sent
-
-
-@pytest.mark.parametrize(("template", "sent"), [("CT Contractor Job", True), ("", False)])
-def test_the_job_email_goes_to_the_contractor_only_when_support_settings_names_a_template(template, sent):
-	(recipient,) = module.ACCEPTED_RECIPIENTS
-	context = {"doc": offer("Accepted"), "frappe": fake_frappe(template)}
-
-	assert bool(eval(recipient["condition"], context)) is sent
 
 
 def test_the_offer_email_has_the_signed_links_and_a_link_to_the_offers_in_field_service():
@@ -161,6 +116,8 @@ def test_the_offer_email_has_the_signed_links_and_a_link_to_the_offers_in_field_
 DATA_FIELD_LENGTH = 140
 
 
-@pytest.mark.parametrize("subject", [module.OFFER_SUBJECT, module.ACCEPTED_SUBJECT])
-def test_each_notification_subject_fits_a_data_field(subject):
-	assert len(subject) <= DATA_FIELD_LENGTH
+def test_each_notification_is_made_with_a_subject_that_fits_a_data_field(site):
+	module.apply_offer_notifications()
+
+	for values in site.notifications:
+		assert len(values["subject"]) <= DATA_FIELD_LENGTH

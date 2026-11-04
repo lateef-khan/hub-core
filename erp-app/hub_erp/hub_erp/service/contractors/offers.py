@@ -8,7 +8,7 @@
   staff who reach the contractor answer with its Accept and Decline buttons (`answer_by_staff`), and the Notification "New
   contractor offer" (`offer_notification.py`), once a company turns it on, emails the contractor signed Accept and Decline
   links (`offer_link.py`). This code sends no email.
-- Accept writes the contractor on the visit, and the Notification "Contractor job accepted" emails the contractor the job.
+- Accept writes the contractor on the visit, and the Notification "Contractor job accepted", once a company turns it on, emails the contractor the job.
   Decline sends the visit to the next contractor. Every way of answering goes through `answer`.
 - Each hour, an offer past its reply time expires (`expire_offers`), and the visit goes to the next contractor, or to a
   person when the rule says so.

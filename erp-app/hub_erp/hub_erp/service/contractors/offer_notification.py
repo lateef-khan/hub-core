@@ -9,10 +9,9 @@ time: the text, the channel, who gets them, on or off. Both go to the offer's `c
 - **New contractor offer**, turned off. A company that wants the contractor emailed turns it on. It shows the job, the reply
   time, the signed Accept and Decline links (`offer_link.contractor_offer_links`, a Jinja method of `hooks.py`) and a link
   to Field Service, where the offer is also listed. It is sent for every new offer, a rule's or a person's (Book visit).
-- **Contractor job accepted**, turned on. It sends the contractor the job when the contractor accepts (`offers.answer` saves
-  the offer, which a Value Change Notification sees). Its text is the Email Template of Support Settings (Contractor Job Email
-  Template), made with the job's fields; with no template it goes to no one, so it sends nothing. A company turns it off,
-  or writes its own text in it.
+- **Contractor job accepted**, turned off. A company that wants the contractor emailed the job when the contractor accepts
+  turns it on (`offers.answer` saves the offer, which a Value Change Notification sees). It has a short subject and a message
+  that names the job; the text lives in the Notification, so the company writes its own there.
 
 Each is made on the first run only, and only when a Notification of that name is not there. A site default then records
 it, so a Notification the company edited, renamed or deleted is never made or changed again. A site that made "New
@@ -21,7 +20,7 @@ contractor offer" before this change keeps its old text, with no link to Field S
 
 import frappe
 
-from hub_erp.service.contractors import offer_flow, settings
+from hub_erp.service.contractors import offer_flow
 
 NOTIFICATION = "Notification"
 OFFER = "Contractor Offer"
@@ -47,27 +46,12 @@ OFFER_MESSAGE = (
 ACCEPTED_NAME = "Contractor job accepted"
 ACCEPTED_MADE = "hub_erp_contractor_job_notification_made"
 ACCEPTED_CONDITION = f'doc.status == "{offer_flow.ACCEPTED}"'
-# The Email Template of Support Settings. Frappe evaluates the condition with only `frappe.utils`, so the check for a
-# template is on the recipient, whose condition gets the whole safe `frappe`: with no template, no one gets the email.
-TEMPLATE = f'frappe.db.get_single_value("Support Settings", "{settings.JOB_EMAIL_TEMPLATE}")'
-ACCEPTED_RECIPIENTS = [{"receiver_by_document_field": "contractor_email", "condition": TEMPLATE}]
-# Notification's `subject` is a Data field of 140 characters, and Frappe checks that on a migrate, so the text stays a short call
-# of the Jinja method `contractor_job_email` (`hooks.py` `jinja`). With no template it returns an empty text.
-ACCEPTED_SUBJECT = '{{ contractor_job_email(doc, "subject") }}'
-ACCEPTED_MESSAGE = '{{ contractor_job_email(doc, "message") }}'
-
-
-def contractor_job_email(doc, part: str) -> str:
-	"""The `subject` or the `message` of the Email Template of Support Settings, made with the fields of the offer's Task.
-	Empty with no template: Frappe renders the subject before it finds the recipients."""
-	template_name = settings.job_email_template()
-	if not template_name:
-		return ""
-
-	task = frappe.get_doc("Task", doc.reference_name)
-	template = frappe.get_doc("Email Template", template_name)
-
-	return template.get_formatted_email(task.as_dict())[part]
+# Notification's `subject` is a Data field of 140 characters, and Frappe checks that on a migrate, so the subject stays short.
+ACCEPTED_SUBJECT = "Job: {{ doc.reference_name }}"
+ACCEPTED_MESSAGE = (
+	"<p>You have a new job: "
+	'{{ frappe.db.get_value("Task", doc.reference_name, "subject") or doc.reference_name }}.</p>'
+)
 
 
 def apply_offer_notifications() -> list[str]:
@@ -86,11 +70,10 @@ def apply_offer_notifications() -> list[str]:
 		ACCEPTED_MADE,
 		ACCEPTED_NAME,
 		{
-			"enabled": 1,
+			"enabled": 0,
 			"event": "Value Change",
 			"value_changed": "status",
 			"condition": ACCEPTED_CONDITION,
-			"recipients": ACCEPTED_RECIPIENTS,
 			"subject": ACCEPTED_SUBJECT,
 			"message": ACCEPTED_MESSAGE,
 		},

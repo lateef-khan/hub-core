@@ -1,6 +1,6 @@
 # License: MIT
 """The "Contractors" section of Support Settings: who the contractors are, the two Items their prices are kept on, the
-hours a cost estimate counts, the Email Template a booked contractor gets, and how much a visit needs its model's skills.
+hours a cost estimate counts, and how much a visit needs its model's skills.
 
 Each is the company's to change. The group and the two Items are made once, the first time (`seeds.py`).
 """
@@ -16,7 +16,6 @@ GROUP = "contractor_group"
 VISIT_FEE_ITEM = "contractor_visit_fee_item"
 LABOR_HOUR_ITEM = "contractor_labor_hour_item"
 ESTIMATE_HOURS = "contractor_estimate_hours"
-JOB_EMAIL_TEMPLATE = "contractor_job_email_template"
 MODEL_SKILL_IMPORTANCE = "contractor_model_skill_importance"
 
 # The hours of a visit that a cost estimate counts until the company sets its own.
@@ -45,10 +44,6 @@ def labor_hour_item() -> str:
 def estimate_hours() -> float:
 	hours = flt(frappe.db.get_single_value(SUPPORT_SETTINGS, ESTIMATE_HOURS))
 	return hours if hours > 0 else DEFAULT_ESTIMATE_HOURS
-
-
-def job_email_template() -> str:
-	return _value(JOB_EMAIL_TEMPLATE)
 
 
 def model_skill_importance() -> str:
