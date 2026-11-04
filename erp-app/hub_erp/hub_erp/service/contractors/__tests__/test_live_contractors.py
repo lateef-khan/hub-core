@@ -271,8 +271,10 @@ class TestContractorsLive(IntegrationTestCase):
 		)
 
 	def test_an_accept_sends_the_job_by_the_notification_once_it_is_turned_on(self):
-		notification = "Contractor job accepted"
-		frappe.db.set_value("Notification", notification, "enabled", 1)
+		notification = frappe.get_doc("Notification", "Contractor job accepted")
+		notification.enabled = 1
+		notification.save()
+
 		task = self.visit()
 		api.book_visit(task.name, contractor=CERTIFIED)
 		offer = frappe.db.get_value("Contractor Offer", {"reference_name": task.name}, "name")
@@ -282,7 +284,9 @@ class TestContractorsLive(IntegrationTestCase):
 		self.assertEqual(sent["recipients"], ["jobs@ct-certified-repair.example.com"])
 		self.assertEqual(sent["subject"], f"Job: {task.name}")
 
-		frappe.db.set_value("Notification", notification, "enabled", 0)
+		notification.enabled = 0
+		notification.save()
+
 		other = self.visit()
 		api.book_visit(other.name, contractor=CERTIFIED)
 		with mock.patch.object(frappe, "sendmail") as sendmail:
