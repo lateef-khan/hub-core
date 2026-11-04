@@ -63,7 +63,6 @@ def site():
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 	):
 		explorer_frappe.db.get_value.side_effect = get_value
-		frappe.db.get_single_value.return_value = "Default Co"
 		explorer_frappe.get_all.side_effect = lambda doctype, **kwargs: [dict(row) for row in prices]
 		yield SimpleNamespace(frappe=frappe, supplier=supplier, prices=prices, visit=visit)
 
@@ -114,12 +113,6 @@ def test_the_order_is_for_the_contractor_on_its_price_list_with_the_visits_compa
 	)
 	assert {item["project"] for item in values["items"]} == {"PROJ-1"}
 	assert all(item["price_list_rate"] == item["rate"] for item in values["items"])
-
-
-def test_a_visit_with_no_company_takes_the_default_company(site):
-	site.visit["company"] = None
-
-	assert module.order_values("Acme Repair", site.visit, 1)["company"] == "Default Co"
 
 
 def test_the_order_is_wanted_by_the_visits_planned_end_and_never_before_today(site):
@@ -205,12 +198,19 @@ def released():
 		Row(name="OFFER-3", contractor="Old Co", purchase_order="PUR-ORD-3"),
 	]
 	billed = {"PUR-ORD-2"}
+	refused = {}
 	cancelled, comments = [], []
+
+	def cancel(name):
+		if name in refused:
+			frappe.local.message_log.append(refused[name])
+			raise Exception(refused[name])
+		cancelled.append(name)
 
 	def get_doc(doctype, name):
 		doc = mock.Mock()
 		doc.name = name
-		doc.cancel.side_effect = lambda: cancelled.append(name)
+		doc.cancel.side_effect = lambda: cancel(name)
 		doc.add_comment.side_effect = lambda kind, text: comments.append(text)
 		return doc
 
@@ -219,11 +219,12 @@ def released():
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 	):
 		frappe.session.user = "rep@example.com"
+		frappe.local.message_log = ["The visit was saved."]
 		frappe.get_all.return_value = offers
 		frappe.db.get_value.side_effect = lambda doctype, name, field: orders[name]
 		frappe.db.exists.side_effect = lambda doctype, filters: filters["purchase_order"] in billed
 		frappe.get_doc.side_effect = get_doc
-		yield SimpleNamespace(frappe=frappe, cancelled=cancelled, comments=comments)
+		yield SimpleNamespace(frappe=frappe, refused=refused, cancelled=cancelled, comments=comments)
 
 
 def test_a_visit_given_to_another_contractor_cancels_the_unbilled_order_of_the_one_who_lost_it(released):
@@ -252,3 +253,18 @@ def test_a_cancelled_visit_cancels_every_unbilled_order_and_keeps_the_billed_one
 		"Purchase Order PUR-ORD-1 was cancelled. The visit is Cancelled. Nothing was billed on it.",
 		"Purchase Order PUR-ORD-2 was kept because it is billed. The visit is Cancelled.",
 	]
+
+
+def test_an_order_erpnext_will_not_cancel_is_kept_and_the_visit_is_still_saved(released):
+	"""ERPNext refuses to cancel a Closed order (`check_on_hold_or_closed_status`)."""
+	released.refused["PUR-ORD-1"] = "Purchase Order PUR-ORD-1 is Closed"
+
+	module.release("VISIT-1", "Bolt Service", "The visit was given to Bolt Service.")
+
+	assert released.cancelled == []
+	assert released.comments == [
+		"Purchase Order PUR-ORD-1 was kept because ERPNext could not cancel it: Purchase Order PUR-ORD-1 is Closed "
+		"The visit was given to Bolt Service."
+	]
+	released.frappe.db.rollback.assert_called_once_with(save_point=module.SAVEPOINT)
+	assert released.frappe.local.message_log == ["The visit was saved."]

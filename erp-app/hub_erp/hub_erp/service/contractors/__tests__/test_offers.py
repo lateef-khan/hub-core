@@ -820,6 +820,24 @@ def test_the_hours_of_an_offer_the_contractor_answered_or_lost_are_not_changed(s
 	site.frappe.db.set_value.assert_not_called()
 
 
+def test_hours_are_not_changed_on_an_offer_the_contractor_accepted_while_the_office_waited(site):
+	"""The office read OFFER-1 as Offered; the contractor's Accept held the offer's lock and committed first."""
+	read = site.frappe.db.get_value.side_effect
+
+	def get_value(doctype, name, fields, as_dict=False, for_update=False):
+		if for_update and fields == "status":
+			return offer_flow.ACCEPTED
+		return read(doctype, name, fields, as_dict=as_dict, for_update=for_update)
+
+	site.frappe.db.get_value.side_effect = get_value
+
+	with pytest.raises(Refused, match="Only an open offer"):
+		module.set_estimate_hours("OFFER-1", 1)
+
+	site.frappe.db.set_value.assert_not_called()
+	site.comment.assert_not_called()
+
+
 def test_staff_who_may_not_edit_the_visit_cannot_change_the_hours(site):
 	site.frappe.has_permission.side_effect = Denied
 

@@ -275,7 +275,7 @@ def set_estimate_hours(offer: str, hours: float | str) -> float:
 	may not go above the rule's `max_estimate`; one a person booked may. Needs write on the visit."""
 	values = open_values(offer)
 	frappe.has_permission(values.reference_doctype, "write", values.reference_name, throw=True)
-	if values.status != offer_flow.OFFERED:
+	if frappe.db.get_value(OFFER, offer, "status", for_update=True) != offer_flow.OFFERED:
 		frappe.throw(_("Only an open offer can be changed."))
 
 	hours = flt(hours)

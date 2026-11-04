@@ -14,7 +14,8 @@ offer Offered and the visit as it was. No order can be made when the pricing is 
 (`order_values` gives None): the Accept is then refused (`CannotAcceptOnline`).
 
 When the visit is cancelled, or goes to another contractor, the order of the contractor that lost it is cancelled if
-nothing is billed on it. Otherwise it stays, and the visit's timeline says so (`release`).
+nothing is billed on it. Otherwise, or when ERPNext refuses the cancel, it stays, and the visit's timeline says so
+(`release`); the visit's save never fails because of the order.
 """
 
 from contextlib import contextmanager
@@ -30,6 +31,7 @@ PURCHASE_INVOICE_ITEM = "Purchase Invoice Item"
 OFFER = "Contractor Offer"
 TASK = "Task"
 ADMINISTRATOR = "Administrator"
+SAVEPOINT = "release_purchase_order"
 
 CANCEL = "cancel"
 KEEP = "keep"
@@ -60,7 +62,7 @@ def order_values(contractor: str, visit, hours: float) -> dict | None:
 	return {
 		"doctype": PURCHASE_ORDER,
 		"supplier": contractor,
-		"company": visit.get("company") or frappe.db.get_single_value("Global Defaults", "default_company"),
+		"company": visit.get("company"),
 		"transaction_date": today(),
 		"schedule_date": wanted_by,
 		"buying_price_list": supplier.default_price_list,
@@ -144,8 +146,13 @@ def release(task: str, holder: str | None, why: str) -> None:
 		)
 		action = release_action(frappe.db.get_value(PURCHASE_ORDER, order, "docstatus"), billed)
 		if action == CANCEL:
-			cancel(order)
-			text = _("Purchase Order {0} was cancelled. {1} Nothing was billed on it.").format(order, why)
+			refusal = cancel(order)
+			if refusal is None:
+				text = _("Purchase Order {0} was cancelled. {1} Nothing was billed on it.").format(order, why)
+			else:
+				text = _("Purchase Order {0} was kept because ERPNext could not cancel it: {1} {2}").format(
+					order, refusal, why
+				)
 		elif action == KEEP:
 			text = _("Purchase Order {0} was kept because it is billed. {1}").format(order, why)
 		else:
@@ -154,8 +161,20 @@ def release(task: str, holder: str | None, why: str) -> None:
 		frappe.get_doc(TASK, task).add_comment("Info", text)
 
 
-def cancel(order: str) -> None:
-	with administrator():
-		doc = frappe.get_doc(PURCHASE_ORDER, order)
-		doc.flags.ignore_permissions = True
-		doc.cancel()
+def cancel(order: str) -> str | None:
+	"""Cancels the order as Administrator. Returns None, or why ERPNext refused (the order is Closed or On Hold, a payment
+	is linked to it, ...). A refusal must not stop the visit's save: what the cancel wrote is rolled back, and its error
+	message is dropped, so the person sees no error dialog."""
+	frappe.db.savepoint(SAVEPOINT)
+	messages_before = len(frappe.local.message_log)
+	try:
+		with administrator():
+			doc = frappe.get_doc(PURCHASE_ORDER, order)
+			doc.flags.ignore_permissions = True
+			doc.cancel()
+	except Exception as refusal:  # noqa: BLE001 - see the docstring
+		frappe.db.rollback(save_point=SAVEPOINT)
+		del frappe.local.message_log[messages_before:]
+		return str(refusal)
+
+	return None
