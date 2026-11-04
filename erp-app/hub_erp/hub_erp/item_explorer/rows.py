@@ -36,10 +36,10 @@ from hub_erp.item_explorer.items import (
 	count_items,
 	list_items,
 	read_alternatives,
-	read_matching,
 	read_attachments,
 	read_default_boms,
 	read_items,
+	read_matching,
 )
 from hub_erp.item_explorer.stock import back_order, read_stock_levels, resolve_warehouse
 from hub_erp.item_explorer.types.comparison import Comparison

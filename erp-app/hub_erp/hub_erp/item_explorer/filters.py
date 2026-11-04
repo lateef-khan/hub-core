@@ -10,8 +10,8 @@ from typing import Any
 import frappe
 
 from hub_erp.item_explorer.columns import filterable_fields
-from hub_erp.shop import catalog_filters
 from hub_erp.item_explorer.types.filters import Filters
+from hub_erp.shop import catalog_filters
 
 
 def parse_filters(raw: Any, filterable: list[str] | None = None) -> Filters:
