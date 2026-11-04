@@ -84,6 +84,7 @@ One file for each topic, in `docs/`.
 - [Run the front door](docs/run-the-front-door.md): The `bench execute` calls that make the roles, the OAuth Client and the API user
 - [Environment keys](docs/environment-keys.md): The `ERPNEXT_<NAME>` keys the company's site setup script passes
 - [The company app's hooks](docs/company-hooks.md): The hook keys the company app sets in its `hooks.py`
+- [Merged jobs](docs/merged-jobs.md): One background job that many requests share, so a burst never fills Frappe's queue
 
 ### Site setup
 
