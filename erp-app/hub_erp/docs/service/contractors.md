@@ -205,7 +205,22 @@ The office reviews on the Task. Each button needs the right to write the Task (E
 `booked_by` is the person on the job's Accepted Contractor Offer (Book visit's person, or the person who set the Contractor on the Task form); Finish writes it on the Task. Subjects stay under 140 characters.
 
 **Results to review** is a shortcut on the Service Desk workspace (`service/desk/workspace.py`): ERPNext's own Task list, filtered to Pending Review (or Overdue) Tasks that have a Review Date, with a count. The list shows
-how long each has waited (its last change and its Review Date). A site that already has the Service Desk workspace does not get the new shortcut (no migration code is shipped): add a Task shortcut with that filter by hand.
+how long each has waited (its last change and its Review Date). A site that already has the Service Desk workspace does not get the new shortcut: no migration code is shipped. Add it once by hand, in the
+workspace editor (a Shortcut to the DocType Task, view List, filter Status = Pending Review, count label "{} to review"), or in `bench --site <site> console`:
+
+```python
+import json, frappe
+from hub_erp.service.desk.workspace import RESULTS_TO_REVIEW as row, WORKSPACE
+ws = frappe.get_doc("Workspace", WORKSPACE)
+ws.append("shortcuts", row)
+blocks = json.loads(ws.content or "[]")
+at = next((i + 1 for i, b in enumerate(blocks) if b["data"].get("shortcut_name") == "Visits that need a person"), len(blocks))
+blocks.insert(at, {"id": "shortcut-results-to-review", "type": "shortcut", "data": {"shortcut_name": row["label"], "col": 4}})
+ws.content = json.dumps(blocks)
+ws.save(ignore_permissions=True)
+frappe.db.commit()
+```
+
 Purchase Invoices (Make Purchase Invoice) and the Purchase Order and Invoice tabs in Field Service come in later releases.
 
 **The links** (`offer_link.py`, `offer_pages.py`). A link is `/contractor-offer?offer=...&action=accept|decline&exp=...&_signature=...`
