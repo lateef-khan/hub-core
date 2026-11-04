@@ -17,6 +17,10 @@ class Row(dict):
 	__getattr__ = dict.get
 
 
+class Refused(Exception):
+	pass
+
+
 def price(item_code, rate, supplier="", price_list="Acme prices"):
 	return {
 		"price_list": price_list,
@@ -204,7 +208,7 @@ def released():
 	def cancel(name):
 		if name in refused:
 			frappe.local.message_log.append(refused[name])
-			raise Exception(refused[name])
+			raise Refused(refused[name])
 		cancelled.append(name)
 
 	def get_doc(doctype, name):
@@ -263,8 +267,10 @@ def test_an_order_erpnext_will_not_cancel_is_kept_and_the_visit_is_still_saved(r
 
 	assert released.cancelled == []
 	assert released.comments == [
-		"Purchase Order PUR-ORD-1 was kept because ERPNext could not cancel it: Purchase Order PUR-ORD-1 is Closed "
-		"The visit was given to Bolt Service."
+		(
+			"Purchase Order PUR-ORD-1 was kept because ERPNext could not cancel it: Purchase Order PUR-ORD-1 is Closed "
+			"The visit was given to Bolt Service."
+		)
 	]
 	released.frappe.db.rollback.assert_called_once_with(save_point=module.SAVEPOINT)
 	assert released.frappe.local.message_log == ["The visit was saved."]
