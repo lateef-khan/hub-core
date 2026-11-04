@@ -40,7 +40,6 @@ FARAWAY = "CT Faraway Service"
 NOT_A_CONTRACTOR = "CT Parts Supplier"
 REP = "ct-rep@example.com"
 OUTSIDER = "ct-outsider@example.com"
-TEMPLATE = "CT Contractor Job"
 
 
 @contextmanager
@@ -147,11 +146,6 @@ class TestContractorsLive(IntegrationTestCase):
 		)
 		make_user(REP, ("Projects User",))
 		make_user(OUTSIDER, ())
-		ensure(
-			"Email Template",
-			TEMPLATE,
-			{"name": TEMPLATE, "subject": "Visit {{ name }}", "response": "Please take visit {{ name }}."},
-		)
 
 	def visit(self, **values):
 		address = frappe.get_doc(
@@ -276,8 +270,9 @@ class TestContractorsLive(IntegrationTestCase):
 			(CERTIFIED, "Accepted"),
 		)
 
-	def test_an_accept_sends_the_job_by_the_notification_and_a_site_with_no_template_sends_none(self):
-		frappe.db.set_single_value("Support Settings", settings.JOB_EMAIL_TEMPLATE, TEMPLATE)
+	def test_an_accept_sends_the_job_by_the_notification_once_it_is_turned_on(self):
+		notification = "Contractor job accepted"
+		frappe.db.set_value("Notification", notification, "enabled", 1)
 		task = self.visit()
 		api.book_visit(task.name, contractor=CERTIFIED)
 		offer = frappe.db.get_value("Contractor Offer", {"reference_name": task.name}, "name")
@@ -285,9 +280,9 @@ class TestContractorsLive(IntegrationTestCase):
 			offers.answer(offer, True)
 		sent = sendmail.call_args.kwargs
 		self.assertEqual(sent["recipients"], ["jobs@ct-certified-repair.example.com"])
-		self.assertEqual(sent["subject"], f"Visit {task.name}")
+		self.assertEqual(sent["subject"], f"Job: {task.name}")
 
-		frappe.db.set_single_value("Support Settings", settings.JOB_EMAIL_TEMPLATE, None)
+		frappe.db.set_value("Notification", notification, "enabled", 0)
 		other = self.visit()
 		api.book_visit(other.name, contractor=CERTIFIED)
 		with mock.patch.object(frappe, "sendmail") as sendmail:
