@@ -61,7 +61,8 @@ WATCHED = (
 def waiting(status: str | None, review_date) -> bool:
 	"""Whether a contractor's finished visit waits for the office's review. ERPNext's daily job turns a Pending Review
 	Task into Overdue once its Review Date has passed and its planned end is behind it, so an Overdue Task that still has a
-	Review Date waits too. A Task is given a Review Date only by a contractor's Finish, and loses it when approved or sent back."""
+	Review Date waits too. A Task is given a Review Date only by a contractor's Finish, and loses it when it leaves review
+	(`review.drop_review_date`)."""
 	return status == PENDING_REVIEW or (status == OVERDUE and bool(review_date))
 
 
@@ -245,10 +246,8 @@ def update_claim(task) -> None:
 	if status == CANCELLED:
 		return
 	# A contractor's finished visit waits for review and moves nothing, unless the office undid the approval that closed the
-	# claim: then the claim is open again. A claim another Fully Completed visit still closes stays Closed.
-	if task.status == PENDING_REVIEW and (
-		status != CLOSED or not was_fully_completed(task) or closing_task(task.warranty_claim)
-	):
+	# claim: then the claim is open again. A claim a later Fully Completed visit closed stays Closed.
+	if task.status == PENDING_REVIEW and (status != CLOSED or not closed_the_claim(task)):
 		return
 	if status == CLOSED and values["status"] == WORK_IN_PROGRESS:
 		values.update(resolution_date=None, resolved_by=None, resolution_details=None)
@@ -257,9 +256,19 @@ def update_claim(task) -> None:
 		claims.resolve_issue_of(task.warranty_claim)
 
 
-def was_fully_completed(task) -> bool:
+def closed_the_claim(task) -> bool:
+	"""Whether the visit, before this save, was its claim's closing one (`closing_task`): Fully Completed, and no other Fully
+	Completed visit of the claim finished after it."""
 	before = task.get_doc_before_save()
-	return bool(before) and before.status == COMPLETED and before.completion_status == FULL
+	if not before or before.status != COMPLETED or before.completion_status != FULL:
+		return False
+
+	other = closing_task(task.warranty_claim)
+	if not other:
+		return True
+
+	completed_on, creation = frappe.db.get_value(TASK, other, ["completed_on", "creation"])
+	return (getdate(before.completed_on), task.creation) > (getdate(completed_on), creation)
 
 
 def update_schedule_row(task) -> None:

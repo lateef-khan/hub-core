@@ -11,7 +11,8 @@ Task, which ERPNext gives the role Projects User; a company narrows that in Role
   shows and the Notification "Result sent back" sends), and the contractor finishes it again. There is no limit on rounds.
 - `undo_approval`: a Completed contractor job goes back to Pending Review, until a Purchase Invoice exists for its order.
 
-A Pending Review Task that ERPNext's daily job turned Overdue (`visits.waiting`) is reviewed the same way. A staff technician's
+A Pending Review Task that ERPNext's daily job turned Overdue (`visits.waiting`) is reviewed the same way. A job that leaves
+review some other way, such as a status the office sets by hand on the Task form, loses its Review Date (`drop_review_date`). A staff technician's
 visit has no review: `phone_visit.complete_visit` completes it.
 """
 
@@ -36,6 +37,14 @@ def waiting_job(task: str):
 		frappe.throw(_("{0} is not waiting for review.").format(task), frappe.ValidationError)
 
 	return doc
+
+
+def drop_review_date(doc, method=None) -> None:
+	"""The `validate` hook of Task: a contractor's job that is not Pending Review or Overdue loses its Review Date. ERPNext
+	turns an open Task Overdue without a save, so a date left on a job the office moved to Working by hand would later make
+	it look like a result that waits for review (`visits.waiting`)."""
+	if doc.get("contractor") and doc.status not in (visits.PENDING_REVIEW, visits.OVERDUE):
+		doc.review_date = None
 
 
 def order_of(task: str, contractor: str) -> str | None:

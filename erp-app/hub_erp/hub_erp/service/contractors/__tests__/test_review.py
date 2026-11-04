@@ -252,3 +252,41 @@ def test_only_an_approved_contractor_job_can_be_undone(site):
 			module.undo_approval("T1")
 
 	site.doc.save.assert_not_called()
+
+
+# A job that leaves review by hand
+
+
+class Saved(SimpleNamespace):
+	"""A Task as its `validate` hook sees it."""
+
+	def get(self, fieldname, default=None):
+		return getattr(self, fieldname, default)
+
+
+def test_a_waiting_job_moved_to_working_by_hand_is_not_waiting_once_erpnext_turns_it_overdue():
+	doc = Saved(status="Working", contractor="Acme Repair", review_date=date(2026, 11, 5))
+
+	module.drop_review_date(doc)
+	# ERPNext's daily job writes Overdue straight to the database: no hook runs.
+	doc.status = "Overdue"
+
+	assert doc.review_date is None
+	assert module.visits.waiting(doc.status, doc.review_date) is False
+
+
+@pytest.mark.parametrize("status", ["Pending Review", "Overdue"])
+def test_a_result_that_waits_for_review_keeps_its_review_date(status):
+	doc = Saved(status=status, contractor="Acme Repair", review_date=date(2026, 11, 5))
+
+	module.drop_review_date(doc)
+
+	assert module.visits.waiting(doc.status, doc.review_date) is True
+
+
+def test_a_task_with_no_contractor_keeps_erpnexts_own_review_date():
+	doc = Saved(status="Working", contractor=None, review_date=date(2026, 11, 5))
+
+	module.drop_review_date(doc)
+
+	assert doc.review_date == date(2026, 11, 5)

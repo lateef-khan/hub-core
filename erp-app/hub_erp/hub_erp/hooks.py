@@ -216,6 +216,7 @@ doc_events = {
 		"validate": [
 			"hub_erp.service.visits.require_completion_status",
 			"hub_erp.service.contractors.visit_skills.add_model_skills",
+			"hub_erp.service.contractors.review.drop_review_date",
 		],
 		"on_update": [
 			"hub_erp.service.visits.on_task_update",

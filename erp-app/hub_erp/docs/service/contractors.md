@@ -192,7 +192,8 @@ The office reviews on the Task. Each button needs the right to write the Task (E
 - **Send back** needs a note. The Task goes back to Working with the note in **Review Note**, and the claim to Work In Progress. The note is a field, not only a comment, because Field Service and the Notification read it;
   the timeline also keeps every note. The contractor sees the note above the job, finds the earlier result in the Finish form (the customer's signature is kept, so the customer does not sign again), and finishes it
   again. There is no limit on rounds.
-- **Undo approval** (on a Completed contractor job) puts it back to Pending Review, on its finish day, until a Purchase Invoice that is not cancelled exists for its Purchase Order. A claim the approval closed is open again.
+- **Undo approval** (on a Completed contractor job) puts it back to Pending Review, on its finish day, until a Purchase Invoice that is not cancelled exists for its Purchase Order. A claim the approval closed is open again, unless a later Fully Completed visit closed it.
+- A contractor job the office moves out of review by hand on the Task form (for example to Working) loses its Review Date, so it is an open job again and stays one when ERPNext later turns it Overdue.
 
 **Who is told.** Three ordinary Notifications on the Task are made once (`review_notification.py`, like the offer ones; a company edits, turns off or deletes them and they are not made again):
 
