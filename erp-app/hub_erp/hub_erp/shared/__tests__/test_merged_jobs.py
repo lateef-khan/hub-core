@@ -1,9 +1,9 @@
 # License: MIT
 """The seams of a merged job: `run_soon` (a request) and `run_pieces` (the job Frappe's worker runs).
 
-Redis is a small in-memory stand-in with the commands the module uses, and a clock that a test moves on to let a lease
-run out. Frappe's queue is a list of the jobs it was asked to
-run: a test starts one by calling `run_pieces` with the arguments it was queued with.
+Redis is a small in-memory stand-in with the commands the module uses. Frappe's queue is a list of the jobs it was asked to
+run: a test starts one by calling `run_pieces` with the arguments it was queued with, and fails one by calling the
+`on_failure` it was queued with, as RQ does.
 """
 
 from unittest import mock
@@ -21,9 +21,14 @@ class FakeRedis:
 		self.values = {}
 		self.lists = {}
 		self.hashes = {}
-		self.ends = {}
-		self.now = 0
+		self.dead = False
 		self.longest_read = 0
+
+	def __getattribute__(self, name):
+		# A worker that was killed sends nothing more to Redis.
+		if not name.startswith("_") and object.__getattribute__(self, "dead"):
+			return lambda *args, **kwargs: None
+		return object.__getattribute__(self, name)
 
 	def rpush(self, name, *items):
 		self.lists.setdefault(name, []).extend(item.encode() for item in items)
@@ -52,27 +57,16 @@ class FakeRedis:
 		self.lists[name] = items[start : None if stop == -1 else stop + 1]
 
 	def set(self, name, value, nx=False, ex=None):
-		if nx and self.get(name) is not None:
+		if nx and name in self.values:
 			return None
 		self.values[name] = value.encode()
-		self.ends[name] = self.now + ex if ex else None
 		return True
 
 	def get(self, name):
-		end = self.ends.get(name)
-		if end is not None and self.now >= end:
-			self.delete(name)
 		return self.values.get(name)
-
-	def expire(self, name, seconds):
-		if self.get(name) is None:
-			return False
-		self.ends[name] = self.now + seconds
-		return True
 
 	def delete(self, name):
 		self.values.pop(name, None)
-		self.ends.pop(name, None)
 
 	def hincrby(self, name, field, amount):
 		table = self.hashes.setdefault(name, {})
@@ -95,9 +89,9 @@ class World:
 		self.failures = {}
 		self.on_work = None
 
-	def enqueue(self, method, queue, timeout, job_id, **kwargs):
+	def enqueue(self, method, queue, timeout, job_id, on_failure, **kwargs):
 		assert method == module.RUNNER
-		self.asked.append({"queue": queue, "job_id": job_id, **kwargs})
+		self.asked.append({"queue": queue, "job_id": job_id, "on_failure": on_failure, "kwargs": kwargs})
 		self.state[job_id] = "queued"
 
 	def get_job(self, job_id):
@@ -113,13 +107,25 @@ class World:
 			self.failures[key] -= 1
 			raise RuntimeError(f"{key} failed")
 
-	def run(self, index=-1):
-		"""A worker takes the job asked for at `index`, runs it to its end, and marks it finished."""
+	def start(self, index=-1):
+		"""A worker takes the job asked for at `index` and runs it."""
 		asked = self.asked[index]
 		self.state[asked["job_id"]] = "started"
-		kwargs = {name: value for name, value in asked.items() if name not in ("queue", "job_id")}
-		module.run_pieces(**kwargs)
-		self.state[asked["job_id"]] = "finished"
+		module.run_pieces(**asked["kwargs"])
+
+	def run(self, index=-1):
+		"""A worker runs the job asked for at `index` to its end, and marks it finished."""
+		job_id = self.asked[index]["job_id"]
+		self.start(index)
+		self.state[job_id] = "finished"
+
+	def fail(self, index, error):
+		"""RQ fails the job asked for at `index`: it calls the job's `on_failure`, then marks it failed. It does this for a
+		job that raised, and in its cleanup for a job whose worker was killed."""
+		asked = self.asked[index]
+		job = mock.Mock(kwargs={"site": "site1", "kwargs": asked["kwargs"]})
+		asked["on_failure"](job, self.redis, error, error(), None)
+		self.state[asked["job_id"]] = "failed"
 
 	def keys_left(self):
 		name = module._name(WORK, module.KEYS)
@@ -133,7 +139,10 @@ def world():
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "get_redis_conn", return_value=world.redis),
 		mock.patch.object(module, "get_job", side_effect=world.get_job),
+		mock.patch.object(module, "get_queue_args", side_effect=lambda job: job.kwargs),
+		mock.patch.object(module, "truncate_failed_registry") as truncate,
 	):
+		world.truncate = truncate
 		frappe.local.site = "site1"
 		frappe.db.after_commit.add.side_effect = lambda callback: callback()
 		frappe.enqueue.side_effect = world.enqueue
@@ -329,33 +338,57 @@ def test_two_jobs_that_run_at_once_do_not_work_the_same_key_twice(world):
 	module.run_soon(WORK, ["K2"], QUEUE)
 	world.state[world.asked[1]["job_id"]] = "started"
 	# The first job holds the turn; the second begins at the same time and leaves.
-	first = {name: value for name, value in world.asked[0].items() if name not in ("queue", "job_id")}
-	second = {name: value for name, value in world.asked[1].items() if name not in ("queue", "job_id")}
-
-	def start_second(key):
-		module.run_pieces(**second)
-
-	world.on_work = start_second
-	module.run_pieces(**first)
+	world.on_work = lambda key: module.run_pieces(**world.asked[1]["kwargs"])
+	module.run_pieces(**world.asked[0]["kwargs"])
 
 	assert [key for key, _ in world.done] == ["K1", "K2"]
 
 
-def test_a_job_that_was_killed_holds_the_turn_only_until_its_lease_runs_out(world):
-	module.run_soon(WORK, ["K1"], QUEUE)
-	killed = {name: value for name, value in world.asked[0].items() if name not in ("queue", "job_id")}
-	world.state[world.asked[0]["job_id"]] = "started"
+class AbandonedJobError(Exception):
+	"""Stands in for RQ's error for a job whose worker died."""
 
-	def killed_while_working(key):
-		# The worker is killed with the job: Frappe still shows it started, and it never ends its turn.
+
+class Killed(BaseException):
+	"""The worker is killed while it works a key."""
+
+
+def test_the_keys_of_a_job_whose_worker_was_killed_are_done_with_no_new_request(world):
+	module.run_soon(WORK, ["K1", "K2"], QUEUE)
+
+	def killed(key):
 		world.on_work = None
-		module.run_soon(WORK, ["K2"], QUEUE)
-		world.redis.now += module.LEASE_SECONDS
-		world.run()
-		raise SystemExit
+		world.redis.dead = True
+		raise Killed
 
-	world.on_work = killed_while_working
-	with pytest.raises(SystemExit):
-		module.run_pieces(**killed)
+	world.on_work = killed
+	with pytest.raises(Killed):
+		world.start(0)
+
+	world.redis.dead = False
+	world.fail(0, AbandonedJobError)
+	world.run()
 
 	assert [key for key, _ in world.done] == ["K1", "K1", "K2"]
+	assert world.keys_left() == []
+	world.frappe.init.assert_called_once_with(site="site1")
+
+
+def test_the_keys_of_a_job_that_failed_are_done_with_no_new_request(world):
+	module.run_soon(WORK, ["K1"], QUEUE)
+	world.frappe.get_attr.side_effect = [RuntimeError("the database went away"), world.work]
+	with pytest.raises(RuntimeError):
+		world.start(0)
+
+	world.fail(0, RuntimeError)
+	world.run()
+
+	assert world.done == [("K1", [])]
+	assert world.keys_left() == []
+
+
+def test_frappe_still_trims_its_failed_jobs_when_a_merged_job_fails(world):
+	module.run_soon(WORK, ["K1"], QUEUE)
+
+	world.fail(0, RuntimeError)
+
+	world.truncate.assert_called_once()

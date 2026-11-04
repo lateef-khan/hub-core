@@ -20,10 +20,14 @@ How it works, on top of `frappe.enqueue` (no new queue and no new worker):
   worked stays, and the key is worked again for it.
 - **Crash safe.** A key leaves the list only after its work is done. A job that dies leaves its keys for the next job.
 - **Retry.** A key that fails goes to the end of the list. After 3 tries in all it goes to the Error Log and leaves the list.
-- **One at a time.** Two jobs of a kind never work at once: a job that finds another running leaves, and that one looks at
-  the list again before it ends. The turn is a 10-minute lease that the running job renews after each piece, so a job that
-  was killed (a restart, out of memory) holds the turn only until its lease runs out; then the next job takes it. A job
-  stops after 50 minutes and hands the rest to a new job.
+- **One at a time.** Two jobs of a kind never work at once: a job that finds another running (as RQ shows it) leaves, and
+  that one looks at the list again before it ends. A job stops after 50 minutes and hands the rest to a new job.
+- **A failed or killed job.** The job is queued with an `on_failure` callback. When the job fails, or its worker is killed
+  (a restart), RQ calls it, and it hands the turn back and starts the job again for the keys left, with no new request.
+  For a killed worker this waits for RQ's cleanup of abandoned jobs: the job's heartbeat runs out after about 90 seconds,
+  and a worker of that queue cleans up every 10 minutes. RQ calls no callback when only the work horse (the process a
+  worker forks for each job) is killed, for example by the out-of-memory killer: then the next request of that kind
+  starts the job again.
 - The job runs as Administrator.
 
 Users: automatic reserve ([Ship queue](ship-queue.md)), item picture thumbnails ([Item Explorer](item-explorer.md)), and

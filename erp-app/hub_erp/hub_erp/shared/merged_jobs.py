@@ -15,9 +15,10 @@ a kind exist: 1 running and 1 waiting.
   a key is saved, and the key and the notes it was given leave their lists, only after the work is done, so a job that
   dies leaves its keys for the next job.
 - A key that fails goes to the end of the list. After 3 tries in all it goes to the Error Log and leaves the list.
-- Two jobs of a kind never work at once: a job that finds another running leaves, and that one looks at the list again
-  before it ends. The turn is a lease that the running job renews after each piece, so a job that was killed holds the
-  turn only until its lease runs out.
+- Two jobs of a kind never work at once: a job that finds another running (in RQ's own job state) leaves, and that one
+  looks at the list again before it ends.
+- A job that fails, or whose worker was killed, hands the turn back and starts the job again for the keys left
+  (`on_job_failed`, the job's `on_failure`). For a killed worker RQ calls it from its cleanup of abandoned jobs.
 
 There is no catch-up if Redis is wiped. The caller's own button or screen does the work again.
 
@@ -30,15 +31,13 @@ from collections import Counter
 from collections.abc import Iterable
 
 import frappe
-from frappe.utils.background_jobs import get_job, get_redis_conn
+from frappe.utils.background_jobs import get_job, get_queue_args, get_redis_conn, truncate_failed_registry
 
 PIECE = 200
 TRIES = 3
 # One job runs this long at most. It stops starting new pieces at RUN_SECONDS and hands the rest to a new job.
 TIMEOUT_SECONDS = 3600
 RUN_SECONDS = 3000
-# One piece must end inside the lease, or a second job may take the turn.
-LEASE_SECONDS = 600
 RUNNER = "hub_erp.shared.merged_jobs.run_pieces"
 SYSTEM_USER = "Administrator"
 
@@ -50,6 +49,7 @@ WAITING = "waiting"
 RUNNING = "running"
 
 QUEUED = "queued"
+STARTED = "started"
 
 
 def run_soon(job: str, keys: Iterable[str], queue: str, note: str = "") -> None:
@@ -89,6 +89,7 @@ def start_unless_one_waits(redis, job: str, queue: str) -> None:
 		queue=queue,
 		timeout=TIMEOUT_SECONDS,
 		job_id=runner_id,
+		on_failure=on_job_failed,
 		merged_job=job,
 		queue_name=queue,
 		runner_id=runner_id,
@@ -115,30 +116,52 @@ def run_pieces(merged_job: str, queue_name: str, runner_id: str) -> None:
 				break
 
 			work_piece(redis, merged_job, work, entries)
-			if not renew_lease(redis, merged_job, runner_id):
-				break
 	finally:
-		if _text(redis.get(_name(merged_job, RUNNING))) == runner_id:
-			redis.delete(_name(merged_job, RUNNING))
+		release_turn(redis, merged_job, runner_id)
 
-	# A request may have come after the last look and found this job still running.
-	if redis.llen(_name(merged_job, KEYS)):
-		start_unless_one_waits(redis, merged_job, queue_name)
+	start_again_if_keys_left(redis, merged_job, queue_name)
+
+
+def on_job_failed(job, connection, *exc_info) -> None:
+	"""The job's `on_failure`: RQ calls it when the job raised, and from its cleanup when the job's worker was killed
+	(`AbandonedJobError`). It runs outside any site, so it opens the job's own site.
+
+	It hands the turn back, since a killed job never did, and starts the job again for the keys left. Frappe's own
+	`on_failure` then runs, as it does for any job."""
+	queue_args = get_queue_args(job)
+	kwargs = queue_args["kwargs"]
+	frappe.init(site=queue_args["site"])
+	try:
+		redis = get_redis_conn()
+		release_turn(redis, kwargs["merged_job"], kwargs["runner_id"])
+		start_again_if_keys_left(redis, kwargs["merged_job"], kwargs["queue_name"])
+	finally:
+		truncate_failed_registry(job, connection, *exc_info)
+		frappe.destroy()
+
+
+def start_again_if_keys_left(redis, job: str, queue: str) -> None:
+	# Keys a failed job left, or of a request that came after the last look and found the job still running.
+	if redis.llen(_name(job, KEYS)):
+		start_unless_one_waits(redis, job, queue)
 
 
 def take_turn(redis, job: str, runner_id: str) -> bool:
-	"""True when no other job of this kind holds the turn. The turn is a lease, so a job that was killed holds it only
-	until the lease runs out."""
-	return bool(redis.set(_name(job, RUNNING), runner_id, nx=True, ex=LEASE_SECONDS))
+	"""True when no other job of this kind is running. A job that RQ no longer shows as started does not hold the turn."""
+	if redis.set(_name(job, RUNNING), runner_id, nx=True):
+		return True
 
-
-def renew_lease(redis, job: str, runner_id: str) -> bool:
-	"""False when the lease ran out during the piece: then this job stops, and the job that took the turn goes on."""
-	if _text(redis.get(_name(job, RUNNING))) != runner_id:
+	holder = _text(redis.get(_name(job, RUNNING)))
+	if holder and _status(holder) == STARTED:
 		return False
 
-	redis.expire(_name(job, RUNNING), LEASE_SECONDS)
+	redis.set(_name(job, RUNNING), runner_id)
 	return True
+
+
+def release_turn(redis, job: str, runner_id: str) -> None:
+	if _text(redis.get(_name(job, RUNNING))) == runner_id:
+		redis.delete(_name(job, RUNNING))
 
 
 def work_piece(redis, job: str, work, entries: list[bytes]) -> None:
