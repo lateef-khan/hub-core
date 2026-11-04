@@ -201,8 +201,8 @@ alternative an **Alt** mark in the Item column, and an arrow opens a row that ha
 
 ## Item picture thumbnails
 
-`item_explorer/thumbnails.py`. The File hook `after_insert` queues a background job (short queue, after the commit, so an
-upload never waits) for a raster picture (not SVG) attached to an Item, including the Item's own image. The job reads the
+`item_explorer/thumbnails.py`. The File hook `after_insert` asks for the **merged job** (see [Merged jobs](merged-jobs.md);
+short queue, after the commit, so an upload never waits) for a raster picture (not SVG) attached to an Item, including the Item's own image. The job reads the
 bytes, shrinks them to fit 128 px (JPEG, or PNG when the picture has see-through parts), writes `<hash>_small.jpg` (or
 `.png`; the hash is of the File's id) and sets `File.thumbnail_url`. The small file has the same scope as the original.
 
@@ -220,6 +220,9 @@ bytes, shrinks them to fit 128 px (JPEG, or PNG when the picture has see-through
   `thumbnail_url` and queues the job again, so the small file is made in the new scope. It does the same for the
   Item pictures with the same `content_hash`: Frappe moves them with the File, with no hook of their own.
 - The site's volume must be shared by the web and worker containers (it is in frappe_docker).
+- A burst of uploads shares one running job and one waiting job. A picture whose small version fails 3 times goes to the
+  Error Log. If the job queue Redis loses its list, a picture that has no small version shows full size until the picture
+  is added again.
 - `make_thumbnail(file_name, force=False)` is plain, so a script can call it for pictures that were attached before.
   Nothing in the app does that on its own.
 

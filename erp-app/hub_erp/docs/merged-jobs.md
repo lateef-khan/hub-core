@@ -1,0 +1,30 @@
+# Merged jobs
+
+`shared/merged_jobs.py`. A **merged job** is a background job that many requests share. A request that comes while the job
+waits or runs joins it. A caller says `run_soon(job, keys, queue, note="")` and does not handle bursts itself.
+
+Why: Frappe refuses new jobs once 500 wait (`QueueOverloaded`, `MAX_QUEUED_JOBS`), so one job per request fails in a burst,
+such as the import of many stock documents.
+
+How it works, on top of `frappe.enqueue` (no new queue and no new worker):
+
+- **The list.** The keys go on a list in the job queue Redis (`redis-queue`), not the cache Redis. A request adds its keys
+  after its save commits (`frappe.db.after_commit`, as ERPNext does), so a save that rolls back adds nothing.
+- **At most 2 jobs of a kind**, 1 running and 1 waiting. A request queues a job only when no copy of it waits. A copy that
+  only runs does not count, so a request that comes while it runs is not missed: one more job takes it. The job starts at
+  once; it does not wait.
+- **In pieces.** The job reads the list 200 keys at a time and calls `work(key, notes)` for each key. `notes` are the notes
+  the requests gave for that key (auto reserve gives the stock document, so the order comment names every receipt of the run).
+  The work of a key is committed, and then the key leaves the list.
+- **Crash safe.** A key leaves the list only after its work is done. A job that dies leaves its keys for the next job.
+- **Retry.** A key that fails goes to the end of the list. After 3 tries in all it goes to the Error Log and leaves the list.
+- **One at a time.** Two jobs of a kind never work at once: a job that finds another running leaves, and that one looks at
+  the list again before it ends. A job stops after 50 minutes and hands the rest to a new job.
+- The job runs as Administrator.
+
+Users: automatic reserve ([Ship queue](ship-queue.md)), item picture thumbnails ([Item Explorer](item-explorer.md)), and
+contractor offers ([Service: contractors](service/contractors.md)).
+
+If the job queue Redis loses its list there is no catch-up and no sweep. Staff press **Reserve stock**, add the picture
+again, or book the visit from Needs a Person. That is why the job queue Redis must save to disk (see
+[Install](install.md#the-job-queue-redis-must-save-to-disk)).

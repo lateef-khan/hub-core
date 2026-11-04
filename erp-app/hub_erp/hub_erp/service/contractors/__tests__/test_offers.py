@@ -326,6 +326,17 @@ def test_saving_a_visit_closed_another_way_withdraws_its_open_offers(fields, not
 	frappe.enqueue.assert_not_called()
 
 
+def test_saving_a_visit_that_a_rule_offers_by_itself_asks_for_the_merged_job():
+	with (
+		mock.patch.object(module, "run_soon") as run_soon,
+		mock.patch.object(module, "rules") as rules,
+		mock.patch.object(module, "frappe"),
+	):
+		rules.rule_for.return_value = SimpleNamespace(auto_assign=1)
+		module.on_task_update(visit_doc(warranty_claim="WC-1"))
+	run_soon.assert_called_once_with(module.JOB, ["TASK-1"], "short")
+
+
 def test_saving_an_open_visit_with_no_contractor_leaves_its_offers_alone():
 	with (
 		mock.patch.object(module, "withdraw_open") as withdraw,

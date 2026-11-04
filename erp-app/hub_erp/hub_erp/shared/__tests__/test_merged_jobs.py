@@ -1,0 +1,300 @@
+# License: MIT
+"""The seams of a merged job: `run_soon` (a request) and `run_pieces` (the job Frappe's worker runs).
+
+Redis is a small in-memory stand-in with the commands the module uses. Frappe's queue is a list of the jobs it was asked to
+run: a test starts one by calling `run_pieces` with the arguments it was queued with.
+"""
+
+import json
+from unittest import mock
+
+import pytest
+
+from hub_erp.shared import merged_jobs as module
+
+WORK = "app.work"
+QUEUE = "long"
+
+
+class FakeRedis:
+	def __init__(self):
+		self.values = {}
+		self.lists = {}
+		self.hashes = {}
+		self.longest_read = 0
+
+	def rpush(self, name, *items):
+		self.lists.setdefault(name, []).extend(item.encode() for item in items)
+
+	def lrange(self, name, start, stop):
+		items = self.lists.get(name, [])[start : stop + 1]
+		self.longest_read = max(self.longest_read, len(items))
+		return list(items)
+
+	def llen(self, name):
+		return len(self.lists.get(name, []))
+
+	def lrem(self, name, count, item):
+		items = self.lists.get(name, [])
+		removed = 0
+		for index in range(len(items) - 1, -1, -1) if count < 0 else range(len(items)):
+			if removed == count:
+				break
+			if items[index] == item.encode():
+				items[index] = None
+				removed += 1
+		self.lists[name] = [entry for entry in items if entry is not None]
+
+	def set(self, name, value, nx=False, ex=None):
+		if nx and name in self.values:
+			return None
+		self.values[name] = value.encode()
+		return True
+
+	def get(self, name):
+		return self.values.get(name)
+
+	def delete(self, name):
+		self.values.pop(name, None)
+
+	def hincrby(self, name, field, amount):
+		table = self.hashes.setdefault(name, {})
+		table[field] = table.get(field, 0) + amount
+		return table[field]
+
+	def hdel(self, name, field):
+		self.hashes.get(name, {}).pop(field, None)
+
+
+class World:
+	"""Frappe's job queue as the module sees it: the jobs asked for, and the state each is in."""
+
+	def __init__(self):
+		self.redis = FakeRedis()
+		self.asked = []
+		self.state = {}
+		self.done = []
+		self.logged = []
+		self.failures = {}
+		self.on_work = None
+
+	def enqueue(self, method, queue, timeout, job_id, **kwargs):
+		assert method == module.RUNNER
+		self.asked.append({"queue": queue, "job_id": job_id, **kwargs})
+		self.state[job_id] = "queued"
+
+	def get_job(self, job_id):
+		if job_id not in self.state:
+			return None
+		return mock.Mock(get_status=lambda: self.state[job_id])
+
+	def work(self, key, notes):
+		self.done.append((key, notes))
+		if self.on_work:
+			self.on_work(key)
+		if self.failures.get(key, 0) > 0:
+			self.failures[key] -= 1
+			raise RuntimeError(f"{key} failed")
+
+	def run(self, index=-1):
+		"""A worker takes the job asked for at `index`, runs it to its end, and marks it finished."""
+		asked = self.asked[index]
+		self.state[asked["job_id"]] = "started"
+		kwargs = {name: value for name, value in asked.items() if name not in ("queue", "job_id")}
+		module.run_pieces(**kwargs)
+		self.state[asked["job_id"]] = "finished"
+
+	def keys_left(self):
+		name = module._name(WORK, module.KEYS)
+		return [json.loads(entry)[0] for entry in self.redis.lists.get(name, [])]
+
+
+@pytest.fixture
+def world():
+	world = World()
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "get_redis_conn", return_value=world.redis),
+		mock.patch.object(module, "get_job", side_effect=world.get_job),
+	):
+		frappe.local.site = "site1"
+		frappe.db.after_commit.add.side_effect = lambda callback: callback()
+		frappe.enqueue.side_effect = world.enqueue
+		frappe.get_attr.return_value = world.work
+		frappe.get_traceback.return_value = "the traceback"
+		frappe.log_error.side_effect = lambda **fields: world.logged.append(fields)
+		world.frappe = frappe
+		yield world
+
+
+def test_a_burst_of_requests_queues_one_job(world):
+	for number in range(600):
+		module.run_soon(WORK, [f"K{number}"], QUEUE)
+
+	assert len(world.asked) == 1
+	assert world.asked[0]["queue"] == QUEUE
+	assert len(world.keys_left()) == 600
+
+
+def test_the_job_runs_as_the_system_since_many_users_share_it(world):
+	module.run_soon(WORK, ["K1"], QUEUE)
+
+	world.run()
+
+	world.frappe.set_user.assert_called_once_with("Administrator")
+
+
+def test_a_request_while_a_job_runs_queues_one_more_job_and_not_two(world):
+	module.run_soon(WORK, ["K1"], QUEUE)
+	world.on_work = lambda key: (
+		[module.run_soon(WORK, [f"late{n}"], QUEUE) for n in range(50)] if key == "K1" else None
+	)
+
+	world.run()
+
+	assert len(world.asked) == 2
+	assert world.state[world.asked[0]["job_id"]] == "finished"
+
+
+def test_a_request_that_comes_while_a_job_runs_is_worked_in_the_end(world):
+	module.run_soon(WORK, ["K1"], QUEUE)
+	world.on_work = lambda key: module.run_soon(WORK, ["late"], QUEUE) if key == "K1" else None
+
+	world.run()
+
+	assert [key for key, _ in world.done] == ["K1", "late"]
+	assert world.keys_left() == []
+
+
+def test_a_job_that_is_lost_does_not_stop_new_jobs(world):
+	module.run_soon(WORK, ["K1"], QUEUE)
+	world.state[world.asked[0]["job_id"]] = "failed"
+
+	module.run_soon(WORK, ["K2"], QUEUE)
+
+	assert len(world.asked) == 2
+
+
+def test_the_same_key_asked_twice_is_worked_once_and_both_notes_are_given(world):
+	module.run_soon(WORK, ["K1"], QUEUE, note="PR-1")
+	module.run_soon(WORK, ["K1"], QUEUE, note="PR-2")
+	module.run_soon(WORK, ["K1"], QUEUE, note="PR-1")
+
+	world.run()
+
+	assert world.done == [("K1", ["PR-1", "PR-2"])]
+	assert world.keys_left() == []
+
+
+def test_the_list_is_read_in_pieces_of_200(world):
+	module.run_soon(WORK, [f"K{number}" for number in range(450)], QUEUE)
+
+	world.run()
+
+	assert len(world.done) == 450
+	assert world.redis.longest_read == 200
+
+
+def test_a_key_stays_on_the_list_until_its_work_is_done(world):
+	module.run_soon(WORK, ["K1", "K2"], QUEUE)
+	seen = []
+	world.on_work = lambda key: seen.append((key, world.keys_left()))
+
+	world.run()
+
+	assert seen == [("K1", ["K1", "K2"]), ("K2", ["K2"])]
+
+
+def test_a_job_that_died_leaves_its_keys_for_the_next_job(world):
+	module.run_soon(WORK, ["K1", "K2"], QUEUE)
+
+	def die(key):
+		raise KeyboardInterrupt
+
+	world.on_work = die
+	with pytest.raises(KeyboardInterrupt):
+		world.run()
+
+	assert world.keys_left() == ["K1", "K2"]
+
+
+def test_the_work_of_a_key_is_saved_before_the_next_key(world):
+	module.run_soon(WORK, ["K1", "K2"], QUEUE)
+	saved = []
+	world.on_work = lambda key: saved.append((key, world.frappe.db.commit.call_count))
+
+	world.run()
+
+	assert saved == [("K1", 0), ("K2", 1)]
+
+
+def test_a_failed_key_goes_to_the_end_and_is_tried_again(world):
+	module.run_soon(WORK, ["K1", "K2"], QUEUE)
+	world.failures = {"K1": 1}
+
+	world.run()
+
+	assert [key for key, _ in world.done] == ["K1", "K2", "K1"]
+	assert world.logged == []
+	assert world.frappe.db.rollback.call_count == 1
+
+
+def test_a_key_that_fails_three_times_goes_to_the_error_log_once(world):
+	module.run_soon(WORK, ["K1", "K2"], QUEUE)
+	world.failures = {"K1": 99}
+
+	world.run()
+
+	assert [key for key, _ in world.done] == ["K1", "K2", "K1", "K1"]
+	assert len(world.logged) == 1
+	assert "K1" in world.logged[0]["title"]
+	assert world.logged[0]["message"] == "the traceback"
+	assert world.keys_left() == []
+
+
+def test_a_key_that_failed_twice_and_then_worked_is_not_logged(world):
+	module.run_soon(WORK, ["K1"], QUEUE)
+	world.failures = {"K1": 2}
+
+	world.run()
+
+	assert len(world.done) == 3
+	assert world.logged == []
+	assert world.keys_left() == []
+
+
+def test_nothing_is_added_when_the_save_rolls_back(world):
+	world.frappe.db.after_commit.add.side_effect = None
+
+	module.run_soon(WORK, ["K1"], QUEUE)
+
+	assert world.asked == []
+	assert world.keys_left() == []
+
+
+def test_the_keys_are_added_when_the_save_commits(world):
+	world.frappe.db.after_commit.add.side_effect = None
+	module.run_soon(WORK, ["K1"], QUEUE)
+
+	world.frappe.db.after_commit.add.call_args.args[0]()
+
+	assert world.keys_left() == ["K1"]
+	assert len(world.asked) == 1
+
+
+def test_two_jobs_that_run_at_once_do_not_work_the_same_key_twice(world):
+	module.run_soon(WORK, ["K1"], QUEUE)
+	world.state[world.asked[0]["job_id"]] = "started"
+	module.run_soon(WORK, ["K2"], QUEUE)
+	world.state[world.asked[1]["job_id"]] = "started"
+	# The first job holds the turn; the second begins at the same time and leaves.
+	first = {name: value for name, value in world.asked[0].items() if name not in ("queue", "job_id")}
+	second = {name: value for name, value in world.asked[1].items() if name not in ("queue", "job_id")}
+
+	def start_second(key):
+		module.run_pieces(**second)
+
+	world.on_work = start_second
+	module.run_pieces(**first)
+
+	assert [key for key, _ in world.done] == ["K1", "K2"]

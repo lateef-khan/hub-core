@@ -51,6 +51,7 @@ FRAPPE_MODULES = (
 	"frappe.query_builder",
 	"frappe.query_builder.functions",
 	"frappe.utils",
+	"frappe.utils.background_jobs",
 	"frappe.utils.file_manager",
 	"frappe.utils.modules",
 	"frappe.utils.nestedset",

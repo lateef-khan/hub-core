@@ -2,7 +2,7 @@
 """The offers of an assignment rule: a visit offered to one contractor at a time (`offer_flow.py`).
 
 - A saved visit with no contractor, not started and not finished, whose rule offers by itself (Task `on_update`), is
-  offered in a background job after the save (`advance`).
+  offered in a merged job (`shared/merged_jobs.py`) after the save (`advance`).
 - The offer is a Contractor Offer to the best-ranked contractor the rule may offer it to (the Contractor Explorer's
   ranking, the steps of the rule). The record is the channel: the contractor answers in Field Service (`offer_portal.py`),
   staff who reach the contractor answer with its Accept and Decline buttons (`answer_by_staff`), and the Notification "New
@@ -37,9 +37,11 @@ from hub_erp.service.contractors import (
 	settings,
 )
 from hub_erp.service.contractors.custom_fields import ACCEPTED, BOOKED, NEEDS_PERSON, OFFERED
+from hub_erp.shared.merged_jobs import run_soon
 
 OFFER = "Contractor Offer"
 TASK = "Task"
+JOB = "hub_erp.service.contractors.offers.advance_visit"
 # What an Accept reads of the visit: its state, and what its Purchase Order takes (`purchase_order.order_values`).
 VISIT_FIELDS = ["name", "contractor", "status", "company", "project", "exp_start_date", "exp_end_date"]
 FINISHED = ("Completed", "Cancelled")
@@ -72,12 +74,7 @@ def on_task_update(doc, method=None) -> None:
 		return
 	rule = rules.rule_for(doc)
 	if rule and rule.auto_assign:
-		frappe.enqueue(
-			"hub_erp.service.contractors.offers.advance",
-			task=doc.name,
-			queue="short",
-			enqueue_after_commit=True,
-		)
+		run_soon(JOB, [doc.name], "short")
 
 
 def may_start(doc) -> bool:
@@ -108,6 +105,11 @@ def closed_note(visit) -> str | None:
 	if visit.get("status") in FINISHED:
 		return _("The visit is {0}.").format(visit.get("status"))
 	return None
+
+
+def advance_visit(task: str, notes: list[str]) -> None:
+	"""The merged job's work for one visit."""
+	advance(task)
 
 
 def advance(task: str) -> str:

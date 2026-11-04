@@ -104,8 +104,9 @@ priority, Enabled), but its conditions are fields, not code, and it assigns Supp
 | Offer the job by itself | `auto_assign`; `offer_preferred` (to a preferred contractor), `offer_others` (to the others), `offer_skill` (the others only with this skill); `reply_days` (default 2); `after_limit` (Next contractor, the default, or A person); `max_offers` (default 3) |
 
 **Offers** (`offers.py`, `offer_flow.py`). When a visit (a Task of a claim or a schedule row) with no contractor and no
-Contractor Assignment is saved and its rule offers by itself, a background job after the save offers it to the best-ranked
-contractor the rule may offer it to. The offer is a **Contractor Offer** (the job as a reference, the contractor, its
+Contractor Assignment is saved and its rule offers by itself, the **merged job** (see [Merged jobs](../merged-jobs.md);
+short queue) after the save offers it to the best-ranked contractor the rule may offer it to. Many saves at once share one
+running job and one waiting job. If the job queue Redis loses its list, staff book the visit from the Needs a Person list. The offer is a **Contractor Offer** (the job as a reference, the contractor, its
 `contractor_email` from the Supplier's own Email Id (of its primary contact), the rule, Offered, Accepted, Declined, Expired or Withdrawn,
 sent on, reply by, the person who booked it, its estimated hours and, once accepted, its Purchase Order), and the visit's Contractor Assignment is Offered. The offer record is the channel; this code sends no
 email. The visit's Connections list its offers, and so does the Contractor Offer list (in the Quality sidebar).

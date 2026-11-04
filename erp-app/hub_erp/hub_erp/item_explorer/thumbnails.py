@@ -27,6 +27,7 @@ import frappe
 from PIL import Image, ImageOps
 
 from hub_erp.item_explorer.items import ITEM, PICTURE_EXTENSIONS
+from hub_erp.shared.merged_jobs import run_soon
 
 # The box the small version fits in, in pixels: a fixed size, as Odoo makes its 128 px images.
 THUMBNAIL_SIZE = 128
@@ -36,7 +37,7 @@ RASTER_EXTENSIONS = PICTURE_EXTENSIONS - {".svg"}
 S3_PREFIX = "/s3/"
 LOCAL_PREFIXES = ("/files/", "/private/files/")
 SMALL_EXTENSIONS = (".jpg", ".png")
-JOB = "hub_erp.item_explorer.thumbnails.make_thumbnail"
+JOB = "hub_erp.item_explorer.thumbnails.make_queued_thumbnail"
 PRIVATE_URL = "/api/method/hub_erp.item_explorer.api.get_thumbnail?file="
 
 
@@ -48,10 +49,16 @@ def is_item_picture(file) -> bool:
 
 
 def queue_thumbnail(file, method=None) -> None:
-	"""The File `after_insert` hook: queues the small version of a picture attached to an Item. A background job,
-	after the upload's commit, so the upload never waits for it."""
+	"""The File `after_insert` hook: queues the small version of a picture attached to an Item. A merged job
+	(`shared/merged_jobs.py`), after the upload's commit, so the upload never waits for it and a burst of uploads
+	shares one running job and one waiting job."""
 	if is_item_picture(file):
-		frappe.enqueue(JOB, queue="short", enqueue_after_commit=True, file_name=file.name)
+		run_soon(JOB, [file.name], "short")
+
+
+def make_queued_thumbnail(file_name: str, notes: list[str]) -> None:
+	"""The merged job's work for one File."""
+	make_thumbnail(file_name)
 
 
 def make_thumbnail(file_name: str, force: bool = False) -> str:
