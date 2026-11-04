@@ -1,11 +1,11 @@
 # License: MIT
 """The seams of a merged job: `run_soon` (a request) and `run_pieces` (the job Frappe's worker runs).
 
-Redis is a small in-memory stand-in with the commands the module uses. Frappe's queue is a list of the jobs it was asked to
+Redis is a small in-memory stand-in with the commands the module uses, and a clock that a test moves on to let a lease
+run out. Frappe's queue is a list of the jobs it was asked to
 run: a test starts one by calling `run_pieces` with the arguments it was queued with.
 """
 
-import json
 from unittest import mock
 
 import pytest
@@ -21,13 +21,15 @@ class FakeRedis:
 		self.values = {}
 		self.lists = {}
 		self.hashes = {}
+		self.ends = {}
+		self.now = 0
 		self.longest_read = 0
 
 	def rpush(self, name, *items):
 		self.lists.setdefault(name, []).extend(item.encode() for item in items)
 
 	def lrange(self, name, start, stop):
-		items = self.lists.get(name, [])[start : stop + 1]
+		items = self.lists.get(name, [])[start : None if stop == -1 else stop + 1]
 		self.longest_read = max(self.longest_read, len(items))
 		return list(items)
 
@@ -45,17 +47,32 @@ class FakeRedis:
 				removed += 1
 		self.lists[name] = [entry for entry in items if entry is not None]
 
+	def ltrim(self, name, start, stop):
+		items = self.lists.get(name, [])
+		self.lists[name] = items[start : None if stop == -1 else stop + 1]
+
 	def set(self, name, value, nx=False, ex=None):
-		if nx and name in self.values:
+		if nx and self.get(name) is not None:
 			return None
 		self.values[name] = value.encode()
+		self.ends[name] = self.now + ex if ex else None
 		return True
 
 	def get(self, name):
+		end = self.ends.get(name)
+		if end is not None and self.now >= end:
+			self.delete(name)
 		return self.values.get(name)
+
+	def expire(self, name, seconds):
+		if self.get(name) is None:
+			return False
+		self.ends[name] = self.now + seconds
+		return True
 
 	def delete(self, name):
 		self.values.pop(name, None)
+		self.ends.pop(name, None)
 
 	def hincrby(self, name, field, amount):
 		table = self.hashes.setdefault(name, {})
@@ -106,7 +123,7 @@ class World:
 
 	def keys_left(self):
 		name = module._name(WORK, module.KEYS)
-		return [json.loads(entry)[0] for entry in self.redis.lists.get(name, [])]
+		return [entry.decode() for entry in self.redis.lists.get(name, [])]
 
 
 @pytest.fixture
@@ -183,6 +200,30 @@ def test_the_same_key_asked_twice_is_worked_once_and_both_notes_are_given(world)
 	world.run()
 
 	assert world.done == [("K1", ["PR-1", "PR-2"])]
+	assert world.keys_left() == []
+
+
+def test_a_key_asked_for_in_more_requests_than_a_piece_is_worked_once_with_every_note(world):
+	# 600 receipts bring the same part in: more requests for the key than one piece of 200 holds.
+	receipts = [f"PR-{number}" for number in range(600)]
+	for receipt in receipts:
+		module.run_soon(WORK, ["BOLT"], QUEUE, note=receipt)
+
+	world.run()
+
+	assert world.done == [("BOLT", receipts)]
+	assert world.keys_left() == []
+
+
+def test_a_note_that_comes_while_its_key_is_worked_stays_for_the_next_pass(world):
+	module.run_soon(WORK, ["K1"], QUEUE, note="PR-1")
+	world.on_work = lambda key: (
+		module.run_soon(WORK, ["K1"], QUEUE, note="PR-2") if len(world.done) == 1 else None
+	)
+
+	world.run()
+
+	assert world.done == [("K1", ["PR-1"]), ("K1", ["PR-2"])]
 	assert world.keys_left() == []
 
 
@@ -298,3 +339,23 @@ def test_two_jobs_that_run_at_once_do_not_work_the_same_key_twice(world):
 	module.run_pieces(**first)
 
 	assert [key for key, _ in world.done] == ["K1", "K2"]
+
+
+def test_a_job_that_was_killed_holds_the_turn_only_until_its_lease_runs_out(world):
+	module.run_soon(WORK, ["K1"], QUEUE)
+	killed = {name: value for name, value in world.asked[0].items() if name not in ("queue", "job_id")}
+	world.state[world.asked[0]["job_id"]] = "started"
+
+	def killed_while_working(key):
+		# The worker is killed with the job: Frappe still shows it started, and it never ends its turn.
+		world.on_work = None
+		module.run_soon(WORK, ["K2"], QUEUE)
+		world.redis.now += module.LEASE_SECONDS
+		world.run()
+		raise SystemExit
+
+	world.on_work = killed_while_working
+	with pytest.raises(SystemExit):
+		module.run_pieces(**killed)
+
+	assert [key for key, _ in world.done] == ["K1", "K1", "K2"]

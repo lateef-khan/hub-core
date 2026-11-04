@@ -10,18 +10,20 @@ a kind exist: 1 running and 1 waiting.
   adds nothing. Then it queues a job, unless a copy of the job is waiting. A copy that only runs does not count: it may
   have looked at the list already, so one more job is queued to take the new keys.
 - The job takes the list 200 keys at a time and works each key with the function the caller named, `work(key, notes)`.
-  `notes` are the notes the requests gave for that key. The work of a key is saved, and the key leaves the list, only
-  after the work is done, so a job that dies leaves its keys for the next job.
+  `notes` are all the notes the requests gave for that key, kept on a list of the key's own, so a key asked for in many
+  requests is worked once with every note. A note that comes while its key is worked stays for the next pass. The work of
+  a key is saved, and the key and the notes it was given leave their lists, only after the work is done, so a job that
+  dies leaves its keys for the next job.
 - A key that fails goes to the end of the list. After 3 tries in all it goes to the Error Log and leaves the list.
 - Two jobs of a kind never work at once: a job that finds another running leaves, and that one looks at the list again
-  before it ends.
+  before it ends. The turn is a lease that the running job renews after each piece, so a job that was killed holds the
+  turn only until its lease runs out.
 
 There is no catch-up if Redis is wiped. The caller's own button or screen does the work again.
 
 Built on `frappe.enqueue`: no new queue and no new worker.
 """
 
-import json
 import time
 import uuid
 from collections import Counter
@@ -35,17 +37,19 @@ TRIES = 3
 # One job runs this long at most. It stops starting new pieces at RUN_SECONDS and hands the rest to a new job.
 TIMEOUT_SECONDS = 3600
 RUN_SECONDS = 3000
+# One piece must end inside the lease, or a second job may take the turn.
+LEASE_SECONDS = 600
 RUNNER = "hub_erp.shared.merged_jobs.run_pieces"
 SYSTEM_USER = "Administrator"
 
 # The Redis names, next to each other under one prefix per site and job.
 KEYS = "keys"
+NOTES_OF = "notes"
 TRIES_OF = "tries"
 WAITING = "waiting"
 RUNNING = "running"
 
 QUEUED = "queued"
-STARTED = "started"
 
 
 def run_soon(job: str, keys: Iterable[str], queue: str, note: str = "") -> None:
@@ -53,16 +57,20 @@ def run_soon(job: str, keys: Iterable[str], queue: str, note: str = "") -> None:
 
 	`note` goes to `work` with each key. The work is queued after the current save commits.
 	"""
-	entries = [json.dumps([key, note]) for key in dict.fromkeys(keys)]
-	if not entries:
+	keys = list(dict.fromkeys(keys))
+	if not keys:
 		return
 
-	frappe.db.after_commit.add(lambda: add_and_start(job, entries, queue))
+	frappe.db.after_commit.add(lambda: add_and_start(job, keys, note, queue))
 
 
-def add_and_start(job: str, entries: list[str], queue: str) -> None:
+def add_and_start(job: str, keys: list[str], note: str, queue: str) -> None:
 	redis = get_redis_conn()
-	redis.rpush(_name(job, KEYS), *entries)
+	# The note goes first, so a job that reads the key finds its note.
+	for key in keys:
+		redis.rpush(_notes(job, key), note)
+
+	redis.rpush(_name(job, KEYS), *keys)
 	start_unless_one_waits(redis, job, queue)
 
 
@@ -107,6 +115,8 @@ def run_pieces(merged_job: str, queue_name: str, runner_id: str) -> None:
 				break
 
 			work_piece(redis, merged_job, work, entries)
+			if not renew_lease(redis, merged_job, runner_id):
+				break
 	finally:
 		if _text(redis.get(_name(merged_job, RUNNING))) == runner_id:
 			redis.delete(_name(merged_job, RUNNING))
@@ -117,58 +127,61 @@ def run_pieces(merged_job: str, queue_name: str, runner_id: str) -> None:
 
 
 def take_turn(redis, job: str, runner_id: str) -> bool:
-	"""True when no other job of this kind is running. A job that died without leaving does not hold the turn."""
-	if redis.set(_name(job, RUNNING), runner_id, nx=True):
-		return True
+	"""True when no other job of this kind holds the turn. The turn is a lease, so a job that was killed holds it only
+	until the lease runs out."""
+	return bool(redis.set(_name(job, RUNNING), runner_id, nx=True, ex=LEASE_SECONDS))
 
-	holder = _text(redis.get(_name(job, RUNNING)))
-	if holder and _status(holder) == STARTED:
+
+def renew_lease(redis, job: str, runner_id: str) -> bool:
+	"""False when the lease ran out during the piece: then this job stops, and the job that took the turn goes on."""
+	if _text(redis.get(_name(job, RUNNING))) != runner_id:
 		return False
 
-	redis.set(_name(job, RUNNING), runner_id)
+	redis.expire(_name(job, RUNNING), LEASE_SECONDS)
 	return True
 
 
 def work_piece(redis, job: str, work, entries: list[bytes]) -> None:
-	by_key: dict[str, list[bytes]] = {}
-	notes: dict[str, list[str]] = {}
-	for entry in entries:
-		key, note = json.loads(entry)
-		by_key.setdefault(key, []).append(entry)
-		given = notes.setdefault(key, [])
-		if note and note not in given:
-			given.append(note)
+	for key, copies in Counter(_text(entry) for entry in entries).items():
+		read = [_text(note) for note in redis.lrange(_notes(job, key), 0, -1)]
+		if not read:
+			# An earlier copy of the key took its notes, and its work is done.
+			leave_list(redis, job, key, copies)
+			continue
 
-	for key, own in by_key.items():
 		try:
-			work(key, notes[key])
+			work(key, [note for note in dict.fromkeys(read) if note])
 			frappe.db.commit()
 		except Exception:  # noqa: BLE001 - one failing key must not stop the others; the Error Log gets it
 			frappe.db.rollback()
-			failed(redis, job, key, own, frappe.get_traceback())
+			failed(redis, job, key, len(read), copies, frappe.get_traceback())
 			continue
 
-		leave_list(redis, job, own)
-		redis.hdel(_name(job, TRIES_OF), key)
+		done(redis, job, key, len(read), copies)
 
 
-def failed(redis, job: str, key: str, own: list[bytes], traceback: str) -> None:
+def failed(redis, job: str, key: str, read: int, copies: int, traceback: str) -> None:
 	if redis.hincrby(_name(job, TRIES_OF), key, 1) < TRIES:
-		# Pushed before the old entries go, so a crash in between loses nothing.
-		redis.rpush(_name(job, KEYS), *dict.fromkeys(entry.decode() for entry in own))
-	else:
-		frappe.log_error(title=f"Merged job {job} failed for {key} after {TRIES} tries", message=traceback)
-		frappe.db.commit()
-		redis.hdel(_name(job, TRIES_OF), key)
+		# Pushed before the old copies go, so a crash in between loses nothing. Its notes stay for the next try.
+		redis.rpush(_name(job, KEYS), key)
+		leave_list(redis, job, key, copies)
+		return
 
-	leave_list(redis, job, own)
+	frappe.log_error(title=f"Merged job {job} failed for {key} after {TRIES} tries", message=traceback)
+	frappe.db.commit()
+	done(redis, job, key, read, copies)
 
 
-def leave_list(redis, job: str, own: list[bytes]) -> None:
-	"""Takes the entries a piece read off the list. They are the first copies of themselves, so what was added to the
-	list since (even the same entry) stays."""
-	for entry, count in Counter(own).items():
-		redis.lrem(_name(job, KEYS), count, entry.decode())
+def done(redis, job: str, key: str, read: int, copies: int) -> None:
+	"""Takes the notes the work was given, and the copies of the key the piece read. A note that came since stays."""
+	redis.ltrim(_notes(job, key), read, -1)
+	redis.hdel(_name(job, TRIES_OF), key)
+	leave_list(redis, job, key, copies)
+
+
+def leave_list(redis, job: str, key: str, copies: int) -> None:
+	"""Takes the copies of the key a piece read. They are its first copies, so a copy added since stays."""
+	redis.lrem(_name(job, KEYS), copies, key)
 
 
 def _status(job_id: str) -> str | None:
@@ -178,6 +191,10 @@ def _status(job_id: str) -> str | None:
 
 def _name(job: str, part: str) -> str:
 	return f"hub_erp:merged_job:{frappe.local.site}:{job}:{part}"
+
+
+def _notes(job: str, key: str) -> str:
+	return _name(job, f"{NOTES_OF}:{key}")
 
 
 def _text(value: bytes | str | None) -> str:

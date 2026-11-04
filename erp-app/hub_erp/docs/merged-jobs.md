@@ -13,13 +13,17 @@ How it works, on top of `frappe.enqueue` (no new queue and no new worker):
 - **At most 2 jobs of a kind**, 1 running and 1 waiting. A request queues a job only when no copy of it waits. A copy that
   only runs does not count, so a request that comes while it runs is not missed: one more job takes it. The job starts at
   once; it does not wait.
-- **In pieces.** The job reads the list 200 keys at a time and calls `work(key, notes)` for each key. `notes` are the notes
-  the requests gave for that key (auto reserve gives the stock document, so the order comment names every receipt of the run).
-  The work of a key is committed, and then the key leaves the list.
+- **In pieces.** The job reads the list 200 keys at a time and calls `work(key, notes)` for each key. `notes` are all the
+  notes the requests gave for that key, kept on a list of the key's own, so a key asked for in many requests is worked once
+  with every note (auto reserve gives the stock document, so the order comment names every receipt of the run). The work of
+  a key is committed, and then the key and the notes it was given leave their lists. A note that comes while its key is
+  worked stays, and the key is worked again for it.
 - **Crash safe.** A key leaves the list only after its work is done. A job that dies leaves its keys for the next job.
 - **Retry.** A key that fails goes to the end of the list. After 3 tries in all it goes to the Error Log and leaves the list.
 - **One at a time.** Two jobs of a kind never work at once: a job that finds another running leaves, and that one looks at
-  the list again before it ends. A job stops after 50 minutes and hands the rest to a new job.
+  the list again before it ends. The turn is a 10-minute lease that the running job renews after each piece, so a job that
+  was killed (a restart, out of memory) holds the turn only until its lease runs out; then the next job takes it. A job
+  stops after 50 minutes and hands the rest to a new job.
 - The job runs as Administrator.
 
 Users: automatic reserve ([Ship queue](ship-queue.md)), item picture thumbnails ([Item Explorer](item-explorer.md)), and
