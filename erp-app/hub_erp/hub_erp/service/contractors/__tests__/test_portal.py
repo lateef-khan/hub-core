@@ -56,6 +56,8 @@ def task(name, contractor="Acme Repair", status="Open", **values):
 		"exp_end_date": "2026-10-22 11:00:00",
 		"completion_status": None,
 		"completed_on": None,
+		"review_date": None,
+		"review_note": None,
 		"work_done": None,
 		"signed_by": None,
 		"customer_signature": None,
@@ -112,7 +114,10 @@ def matches(row, filters):
 		have = row.get(field)
 		if isinstance(wanted, tuple):
 			operator, operand = wanted
-			if operator == "like":
+			if operator == "is":
+				if (operand == "set") != bool(have):
+					return False
+			elif operator == "like":
 				if operand.strip("%").lower() not in str(have or "").lower():
 					return False
 			elif (operator == "in") != (have in operand):
@@ -136,7 +141,7 @@ def site():
 			task("T5", contractor="Bolt Service"),
 		],
 		"Contractor Offer": [
-			accepted("T1", "Acme Repair"),
+			accepted("T1", "Acme Repair", booked_by="mia@hub.example"),
 			accepted("T3", "Bolt Service"),
 			accepted("T5", "Acme Repair"),
 			accepted("T5", "Bolt Service"),
@@ -564,7 +569,14 @@ def test_the_hours_field_is_off_when_the_company_app_hides_it(site):
 
 
 def open_doc():
-	doc = mock.MagicMock(status="Open", warranty_claim="WC-1", maintenance_schedule_detail=None)
+	doc = mock.MagicMock(
+		status="Open",
+		warranty_claim="WC-1",
+		maintenance_schedule_detail=None,
+		contractor="Acme Repair",
+		review_date=None,
+		customer_signature=None,
+	)
 	doc.name = "T1"
 	return doc
 
@@ -638,14 +650,14 @@ def finish(site, **values):
 	return doc
 
 
-def test_finishing_a_job_completes_it_with_what_the_form_says_and_saves_as_the_person_with_the_check_skipped(
+def test_finishing_a_job_sends_it_to_review_with_what_the_form_says_and_saves_as_the_person_with_the_check_skipped(
 	site,
 ):
 	doc = finish(site)
 
 	doc.update.assert_called_once_with(
 		{
-			"status": "Completed",
+			"status": "Pending Review",
 			"completion_status": "Fully Completed",
 			"work_done": "Replaced the belt",
 			"other_parts_used": "Two screws",
@@ -654,6 +666,10 @@ def test_finishing_a_job_completes_it_with_what_the_form_says_and_saves_as_the_p
 			"signed_by": "Jane Alvarez",
 			"customer_signature": PNG_SIGNATURE,
 			"contractor_hours": 1.5,
+			"completed_on": date(2026, 11, 3),
+			"review_date": date(2026, 11, 6),
+			"review_note": None,
+			"booked_by": "mia@hub.example",
 		}
 	)
 	doc.save.assert_called_once_with(ignore_permissions=True)
@@ -756,6 +772,98 @@ def test_hours_are_neither_asked_for_nor_written_when_the_company_app_hides_them
 def test_a_finished_job_is_locked(site):
 	with pytest.raises(Invalid, match="already finished"):
 		module.finish_visit("T2", "Fully Completed", "Replaced the belt", hours=1)
+
+
+# A finished job waits for the office's review
+
+
+def add_waiting_jobs(site):
+	"""T7 is Pending Review. T9 was too, and ERPNext's daily job has turned it Overdue since: it still has its Review Date."""
+	site.tables["Task"] += [
+		task(
+			"T7",
+			status="Pending Review",
+			completion_status="Fully Completed",
+			work_done="Replaced the belt",
+			completed_on="2026-11-02",
+			review_date="2026-11-05",
+		),
+		task("T9", status="Overdue", completed_on="2026-10-27", review_date="2026-10-30"),
+	]
+	site.tables["Task"].append(task("T10", status="Overdue"))
+
+
+def test_a_job_waiting_for_review_leaves_the_open_list_and_joins_the_done_list_as_pending_review(site):
+	add_waiting_jobs(site)
+
+	open_jobs = [card for group in module.my_visits()["groups"] for card in group["visits"]]
+	done = {card["name"]: card for card in module.done_visits()["visits"]}
+
+	# T10 is Overdue with no Review Date: an ordinary late job, still to do.
+	assert names(open_jobs) == ["T1", "T10"]
+	assert (done["T7"]["status"], done["T9"]["status"]) == ("Pending Review", "Pending Review")
+	assert (done["T7"]["customer_name"], done["T7"]["address"]) == (None, None)
+
+
+@pytest.mark.parametrize("job", ["T7", "T9"])
+def test_a_job_waiting_for_review_is_locked_and_shows_what_was_sent_without_the_customer(site, job):
+	add_waiting_jobs(site)
+
+	visit = module.get_visit(job)
+
+	assert (visit["status"], visit["is_done"], visit["can_finish"], visit["awaiting_review"]) == (
+		"Pending Review",
+		True,
+		False,
+		True,
+	)
+	assert (visit["details_hidden"], visit["customer_name"]) == (True, None)
+	for call in (
+		lambda: module.finish_visit(job, "Fully Completed", "Replaced the belt", hours=1),
+		lambda: module.plan_visit(job, "2026-11-10"),
+		lambda: module.upload_photo(job),
+		lambda: module.delete_photo(job, "FILE-1"),
+	):
+		with pytest.raises(Invalid, match="waiting for the office to review"):
+			call()
+
+
+def test_a_job_sent_back_is_open_again_with_the_note_and_the_result_it_had(site):
+	site.tables["Task"][0].update(
+		status="Working",
+		review_note="The belt photo is blurry.",
+		work_done="Replaced the belt",
+		completion_status="Fully Completed",
+		signed_by="Jane Alvarez",
+		customer_signature=PNG_SIGNATURE,
+		contractor_hours=1.5,
+	)
+
+	visit = module.get_visit("T1")
+
+	assert (visit["can_finish"], visit["is_done"], visit["awaiting_review"]) == (True, False, False)
+	assert visit["review_note"] == "The belt photo is blurry."
+	assert (visit["work_done"], visit["hours"], visit["signed_by"], visit["signed"]) == (
+		"Replaced the belt",
+		1.5,
+		"Jane Alvarez",
+		True,
+	)
+
+
+def test_a_job_sent_back_may_be_finished_again_without_the_customer_signing_again(site):
+	doc = open_doc()
+	doc.customer_signature = PNG_SIGNATURE
+
+	with (
+		mock.patch.object(module, "open_job", return_value=doc),
+		mock.patch.object(module, "get_visit", return_value={"name": "T1"}),
+	):
+		module.finish_visit("T1", "Fully Completed", "Replaced the belt", hours=1, signed_by="Jane Alvarez")
+
+	saved = doc.update.call_args.args[0]
+	assert saved["status"] == "Pending Review"
+	assert "customer_signature" not in saved
 
 
 # Photos

@@ -3,10 +3,13 @@
 // Case path bar (case_path.js). "Book visit" opens the Contractor Explorer in a dialog with the visit's area and model as filters
 // (public/js/contractor_explorer.bundle.js). The pick offers the visit to that contractor, who accepts or declines it in Field
 // Service (`contractors.api.book_visit`); "No contractor can take it" writes why instead. The Contractor field offers only Suppliers of
-// the contractor group.
+// the contractor group. A job the contractor finished waits for review: Approve result (with the hours corrected, if need be) completes
+// it, Send back (with a note) returns it to the contractor, and Undo approval takes an approval back
+// (`contractors.review`, the rights are the Task's write right).
 frappe.provide("hub_erp.service");
 
 const CONTRACTORS_API = "hub_erp.service.contractors.api";
+const REVIEW_API = "hub_erp.service.contractors.review";
 
 hub_erp.service.is_visit = (doc) => !!(doc.warranty_claim || doc.make_claim || doc.maintenance_schedule_detail);
 
@@ -23,10 +26,61 @@ frappe.ui.form.on("Task", {
 
 	refresh(frm) {
 		if (frm.doc.warranty_claim) hub_erp.service.show_case_path(frm);
-		if (!hub_erp.service.is_visit(frm.doc) || ["Completed", "Cancelled"].includes(frm.doc.status)) return;
+		if (!hub_erp.service.is_visit(frm.doc)) return;
+		if (hub_erp.service.waits_for_review(frm.doc)) {
+			frm.add_custom_button(__("Approve result"), () => hub_erp.service.approve_result(frm));
+			frm.add_custom_button(__("Send back"), () => hub_erp.service.send_back_result(frm));
+			return;
+		}
+		if (frm.doc.status === "Completed" && frm.doc.contractor) {
+			frm.add_custom_button(__("Undo approval"), () => hub_erp.service.undo_approval(frm));
+			return;
+		}
+		if (["Completed", "Cancelled"].includes(frm.doc.status)) return;
 		frm.add_custom_button(__("Book visit"), () => hub_erp.service.book_visit(frm));
 	},
 });
+
+// A contractor's finished job: Pending Review, or Overdue with a Review Date (ERPNext's daily job turns a late review Overdue).
+hub_erp.service.waits_for_review = (doc) =>
+	!!doc.contractor && (doc.status === "Pending Review" || (doc.status === "Overdue" && !!doc.review_date));
+
+// The three review calls save a changed form first, then run on the saved job and reload it.
+function review(frm, method, args, message) {
+	const saved = frm.is_dirty() || frm.is_new() ? frm.save() : Promise.resolve();
+	return saved
+		.then(() => frappe.xcall(`${REVIEW_API}.${method}`, { task: frm.doc.name, ...args }))
+		.then(() => {
+			frm.reload_doc();
+			if (message) frappe.show_alert({ message, indicator: "green" });
+		});
+}
+
+// The hours start as the contractor wrote them. For an hourly contractor they become the hours of its Purchase Order.
+hub_erp.service.approve_result = (frm) =>
+	frappe.prompt(
+		{
+			fieldname: "hours",
+			fieldtype: "Float",
+			label: __("Hours on site"),
+			default: frm.doc.contractor_hours || undefined,
+			description: __("An hourly contractor is paid for these hours: they replace the hours on its Purchase Order."),
+		},
+		({ hours }) => review(frm, "approve_result", { hours }, __("The result is approved.")),
+		__("Approve result"),
+		__("Approve")
+	);
+
+hub_erp.service.send_back_result = (frm) =>
+	frappe.prompt(
+		{ fieldname: "note", fieldtype: "Small Text", label: __("Note for the contractor"), reqd: 1 },
+		({ note }) => review(frm, "send_back_result", { note }, __("The result is sent back.")),
+		__("Send back"),
+		__("Send back")
+	);
+
+hub_erp.service.undo_approval = (frm) =>
+	frappe.confirm(__("Undo the approval? The job waits for review again."), () => review(frm, "undo_approval", {}, __("The approval is undone.")));
 
 // A new or changed visit is saved first: the booking is written on the saved visit.
 hub_erp.service.book_visit = function (frm) {

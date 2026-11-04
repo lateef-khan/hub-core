@@ -135,6 +135,17 @@ def test_a_cancelled_claim_is_not_reopened_by_a_visit(site):
 	site.db.set_value.assert_not_called()
 
 
+def test_a_closed_claim_whose_approval_is_undone_is_reopened_and_loses_its_resolution(site):
+	claim_is(site, "Closed")
+	module.update_claim(task(status="Pending Review", completion_status="Fully Completed"))
+	assert written(site) == {
+		"status": "Work In Progress",
+		"resolution_date": None,
+		"resolved_by": None,
+		"resolution_details": None,
+	}
+
+
 def test_a_closed_claim_whose_visit_goes_back_to_working_loses_its_resolution(site):
 	claim_is(site, "Closed")
 	module.update_claim(task(status="Working"))

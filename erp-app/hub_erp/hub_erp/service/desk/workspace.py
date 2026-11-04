@@ -102,6 +102,21 @@ NEEDS_A_PERSON = {
 	"color": "Red",
 }
 
+# A job a contractor finished waits for the office's review (`contractors/review.py`): its Task is Pending Review, or Overdue
+# once ERPNext's daily job has passed its Review Date (`visits.waiting`). The shortcut counts them and opens ERPNext's own Task
+# list, which shows how long each one has waited (its last change, and its Review Date).
+RESULTS_TO_REVIEW = {
+	"label": "Results to review",
+	"type": "DocType",
+	"link_to": "Task",
+	"doc_view": "List",
+	"stats_filter": json.dumps(
+		[["Task", "status", "in", ["Pending Review", "Overdue"]], ["Task", "review_date", "is", "set"]]
+	),
+	"format": "{} to review",
+	"color": "Orange",
+}
+
 SHORTCUTS = (
 	{"label": "Find a customer", "type": "DocType", "link_to": "Customer", "doc_view": "List"},
 	{"label": "Customer 360", "type": "Page", "link_to": CUSTOMER_360},
@@ -116,6 +131,7 @@ SHORTCUTS = (
 	},
 	PLANS_TO_FINISH,
 	NEEDS_A_PERSON,
+	RESULTS_TO_REVIEW,
 	{"label": "RMAs", "type": "DocType", "link_to": "RMA", "doc_view": "List"},
 )
 

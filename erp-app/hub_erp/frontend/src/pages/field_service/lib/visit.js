@@ -62,3 +62,14 @@ export function completionArguments(visit, { completionStatus, workDone, signedB
 		signature: signature || undefined,
 	};
 }
+
+// What the badge of a finished job says: a job the office has not reviewed yet says so, the others how they ended.
+export function doneLabel(job) {
+	return job.status === "Pending Review" ? "Waiting for review" : job.completion_status || job.status;
+}
+
+export function doneTheme(job) {
+	if (job.status === "Cancelled") return "red";
+	if (job.status === "Pending Review") return "blue";
+	return job.completion_status === "Fully Completed" ? "green" : "amber";
+}

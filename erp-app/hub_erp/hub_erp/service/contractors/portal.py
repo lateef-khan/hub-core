@@ -12,16 +12,18 @@ Task's history names them.
 - `get_visit`: one job.
 - `plan_visit`: the contractor picks the day of the visit (the Task's Expected Start Date), once the job is theirs; the
   office sees it on the Task.
-- `finish_visit`: the job is Completed with how it ended, what was done, the hours on site, the parts put in, and the
-  customer's signature; the Task's hooks (`visits.on_task_update`) then close the claim and its Issue. Once finished, a
-  job is locked.
+- `finish_visit`: the job goes to ERPNext's status Pending Review with how it ended, what was done, the hours on site,
+  the parts put in, and the customer's signature. The office reviews it on the Task (`review.py`): Approve result
+  completes it, and the Task's hooks (`visits.on_task_update`) then close the claim and its Issue; Send back returns it
+  to Working with a note, and the contractor finishes it again (the customer's signature is kept). While it waits, a job
+  is locked.
 - `upload_photo`, `delete_photo`: photos of the job, private Files of the kind "Photo".
 
 Customer name, phone and address are shown while the job is the contractor's to do. They are left out once the job is
-finished or cancelled, and a job the office took away from the contractor shows only as Cancelled, with its number. A
+finished (Pending Review or Completed) or cancelled, and a job the office took away from the contractor shows only as Cancelled, with its number. A
 job is taken away when the contractor has an Accepted offer for it (a Contractor Offer: an Accept, or a Contractor the office
 sets on the visit's form, `offers.record_booking`) and the Task's Contractor is now another or none.
-Until a review step exists, a finished job counts as approved.
+A Completed job is an approved one.
 """
 
 import frappe
@@ -47,7 +49,10 @@ PHOTO_KIND = "Photo"
 # The company app sets this to True when it pays a flat rate: Finish then has no hours field.
 HIDE_HOURS = "hub_erp_hide_contractor_hours"
 
-LIST_FIELDS = [*phone_visit.LIST_FIELDS, "contractor", "completed_on"]
+# A job waiting for the office's review is finished as far as the contractor is concerned: locked, with no customer details.
+FINISHED = (*phone_visit.DONE, visits.PENDING_REVIEW)
+
+LIST_FIELDS = [*phone_visit.LIST_FIELDS, "contractor", "completed_on", "review_date"]
 
 
 def show_hours() -> bool:
@@ -117,6 +122,8 @@ def open_job(task: str):
 	doc = frappe.get_doc(TASK, task)
 	if doc.status in phone_visit.DONE:
 		frappe.throw(_("{0} is already finished.").format(task), frappe.ValidationError)
+	if visits.waiting(doc.status, doc.review_date):
+		frappe.throw(_("{0} is waiting for the office to review it.").format(task), frappe.ValidationError)
 
 	return doc
 
@@ -127,7 +134,12 @@ def my_visits(search: str | None = None, company: str | None = None) -> dict:
 	companies = chosen(check_contractor(), company)
 	names = frappe.get_all(
 		TASK,
-		filters={"contractor": ("in", companies), "status": ("not in", phone_visit.DONE)},
+		filters={
+			"contractor": ("in", companies),
+			"status": ("not in", FINISHED),
+			# An Overdue job that still has a Review Date is a finished one (`visits.waiting`).
+			"review_date": ("is", "not set"),
+		},
 		or_filters=phone_visit.IS_A_VISIT,
 		pluck="name",
 	)
@@ -150,12 +162,19 @@ def my_visits(search: str | None = None, company: str | None = None) -> dict:
 def done_visits(start: int = 0, search: str | None = None, company: str | None = None) -> dict:
 	"""The finished and cancelled jobs, and those taken away, the last one completed first, a page at a time."""
 	companies = chosen(check_contractor(), company)
-	finished = frappe.get_all(
-		TASK,
-		filters={"contractor": ("in", companies), "status": ("in", phone_visit.DONE)},
-		or_filters=phone_visit.IS_A_VISIT,
-		pluck="name",
-	)
+	finished = [
+		name
+		for filters in (
+			{"status": ("in", FINISHED)},
+			{"status": visits.OVERDUE, "review_date": ("is", "set")},
+		)
+		for name in frappe.get_all(
+			TASK,
+			filters={"contractor": ("in", companies), **filters},
+			or_filters=phone_visit.IS_A_VISIT,
+			pluck="name",
+		)
+	]
 
 	# A finished job's customer is hidden, so a search may not find it by the customer. A job taken away shows nothing
 	# to search, so a search finds none.
@@ -221,19 +240,19 @@ def names_of(doctype: str, field: str, names: set) -> dict:
 def cards_of(rows: list, gone: dict[str, str]) -> list[dict]:
 	"""The list rows with the names the contractor reads. A finished or cancelled job has no customer name or address;
 	a job taken away has no unit either, and says Cancelled."""
-	shown = [row for row in rows if row.name not in gone and row.status not in phone_visit.DONE]
+	shown = [row for row in rows if row.name not in gone and not is_finished(row.status, row.review_date)]
 	customers = names_of(CUSTOMER, "customer_name", {row.customer for row in shown})
 	items = names_of(ITEM, "item_name", {row.item_code for row in rows})
 
 	cards = []
 	for row in rows:
 		lost = row.name in gone
-		hidden = lost or row.status in phone_visit.DONE
+		hidden = lost or is_finished(row.status, row.review_date)
 		cards.append(
 			{
 				"name": row.name,
 				"subject": row.subject,
-				"status": visits.CANCELLED if lost else row.status,
+				"status": visits.CANCELLED if lost else status_of(row.status, row.review_date),
 				"exp_start_date": row.exp_start_date,
 				"exp_end_date": row.exp_end_date,
 				"company": gone.get(row.name) or row.contractor,
@@ -250,6 +269,15 @@ def cards_of(rows: list, gone: dict[str, str]) -> list[dict]:
 	return cards
 
 
+def is_finished(status: str, review_date) -> bool:
+	return status in FINISHED or visits.waiting(status, review_date)
+
+
+def status_of(status: str, review_date) -> str:
+	"""The status the contractor reads: a job ERPNext turned Overdue while it waited for review still says Pending Review."""
+	return visits.PENDING_REVIEW if visits.waiting(status, review_date) else status
+
+
 @frappe.whitelist()
 def get_visit(task: str) -> dict:
 	"""One job, for the job screen."""
@@ -259,7 +287,8 @@ def get_visit(task: str) -> dict:
 
 
 def visit_of(doc, company: str, lost: bool) -> dict:
-	done = lost or doc.status in phone_visit.DONE
+	waiting = visits.waiting(doc.status, doc.get("review_date"))
+	done = lost or doc.status in phone_visit.DONE or waiting
 	hidden = done
 	claim = None if lost else claim_of(doc)
 	customer = {} if hidden or not doc.customer else customer_of(doc.customer)
@@ -269,7 +298,7 @@ def visit_of(doc, company: str, lost: bool) -> dict:
 	return {
 		"name": doc.name,
 		"subject": doc.subject,
-		"status": visits.CANCELLED if lost else doc.status,
+		"status": visits.CANCELLED if lost else status_of(doc.status, doc.get("review_date")),
 		"exp_start_date": doc.exp_start_date,
 		"exp_end_date": doc.exp_end_date,
 		"company": company,
@@ -295,6 +324,8 @@ def visit_of(doc, company: str, lost: bool) -> dict:
 		"photos": [] if lost else photos_of(doc.name),
 		"max_photos": finish_rules.MAX_PHOTOS,
 		"show_hours": show_hours(),
+		"awaiting_review": waiting,
+		"review_note": None if done else doc.get("review_note"),
 		"details_hidden": hidden,
 		"is_done": done,
 		"can_finish": not done,
@@ -401,7 +432,9 @@ def finish_visit(
 	customer_not_present: int | str = 0,
 	not_present_reason: str | None = None,
 ) -> dict:
-	"""Completes the job as `phone_visit.complete_visit` does, from the Finish form: how it ended, what was done, the hours on
+	"""Finishes the job from the Finish form, as `phone_visit.complete_visit` does for staff, but for review: it goes to
+	Pending Review, not Completed, with the Review Date `finish_rules.review_due` and the finish day as Completed On. The
+	form holds how it ended, what was done, the hours on
 	site (when the company asks for them), the parts of the claim that were put in, the other parts used, and the
 	customer's signature, or why the customer was not there. Returns the job as `get_visit` does."""
 	doc = open_job(task)
@@ -422,23 +455,33 @@ def finish_visit(
 		refuse_with(finish_rules.hours_error(flt(hours) if hours not in (None, "") else None))
 
 	absent = bool(cint(customer_not_present))
+	# A job sent back keeps the customer's signature: the customer is not there to sign again.
 	refuse_with(
 		finish_rules.signature_error(
-			absent, clean(not_present_reason) or "", clean(signed_by) or "", signature or ""
+			absent,
+			clean(not_present_reason) or "",
+			clean(signed_by) or "",
+			signature or doc.customer_signature or "",
 		)
 	)
 	ticked = ticked_parts(doc, parts_installed)
 
+	finished_on = getdate(today())
 	values = {
-		"status": visits.COMPLETED,
+		"status": visits.PENDING_REVIEW,
+		"completed_on": finished_on,
+		"review_date": finish_rules.review_due(finished_on),
+		"review_note": None,
+		"booked_by": booker_of(task, doc.contractor),
 		"completion_status": completion_status,
 		"work_done": work,
 		"other_parts_used": clean(other_parts_used),
 		"customer_not_present": int(absent),
 		"not_present_reason": clean(not_present_reason) if absent else None,
 		"signed_by": None if absent else clean(signed_by),
-		"customer_signature": None if absent else phone_visit.checked_signature(signature),
 	}
+	if absent or signature:
+		values["customer_signature"] = None if absent else phone_visit.checked_signature(signature)
 	if show_hours():
 		values["contractor_hours"] = flt(hours)
 
@@ -447,6 +490,25 @@ def finish_visit(
 	mark_installed(doc, ticked)
 
 	return get_visit(task)
+
+
+def booker_of(task: str, contractor: str) -> str | None:
+	"""The person who booked the job for the contractor (Book visit, or the Contractor on the Task's form): the one the
+	office's "result waiting" notice goes to. None when a rule offered the job by itself."""
+	offers = frappe.get_all(
+		"Contractor Offer",
+		filters={
+			"reference_doctype": TASK,
+			"reference_name": task,
+			"contractor": contractor,
+			"status": offer_flow.ACCEPTED,
+		},
+		fields=["booked_by"],
+		order_by="creation desc",
+		limit=1,
+	)
+
+	return offers[0].get("booked_by") if offers else None
 
 
 def clean(text: str | None) -> str | None:

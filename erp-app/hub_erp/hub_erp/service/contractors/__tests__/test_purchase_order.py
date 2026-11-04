@@ -2,6 +2,7 @@
 """The Purchase Order of an accepted visit: what it holds for each pay type, who makes it, and what happens to it when the
 visit leaves the contractor."""
 
+import json
 from datetime import date, datetime
 from types import SimpleNamespace
 from unittest import mock
@@ -274,3 +275,95 @@ def test_an_order_erpnext_will_not_cancel_is_kept_and_the_visit_is_still_saved(r
 	]
 	released.frappe.db.rollback.assert_called_once_with(save_point=module.SAVEPOINT)
 	assert released.frappe.local.message_log == ["The visit was saved."]
+
+
+# The real hours
+
+POI_FEE = Row(
+	name="POI-1",
+	item_code="Visit fee",
+	qty=1,
+	rate=49,
+	uom="Nos",
+	conversion_factor=1,
+	schedule_date=date(2026, 11, 10),
+	description="Visit fee",
+)
+POI_HOURS = Row(
+	name="POI-2",
+	item_code="Labor hour",
+	qty=1.5,
+	rate=95,
+	uom="Hour",
+	conversion_factor=1,
+	schedule_date=date(2026, 11, 10),
+	description="Labor hour",
+)
+
+
+def changed(site, order, hours=2.25):
+	"""Changes the hours of PO-1, which is `order`. Returns whether it did, who ERPNext's Update Items ran as, and the rows it was
+	given."""
+	site.frappe.get_doc.return_value = order
+	site.frappe.session.user = "mia@hub.example"
+	ran_as = []
+	with mock.patch.object(
+		module, "update_child_qty_rate", side_effect=lambda *args: ran_as.append(site.frappe.session.user)
+	) as update:
+		result = module.change_labor_hours("PO-1", hours)
+
+	return result, ran_as, update
+
+
+def test_the_real_hours_change_the_labor_hour_quantity_through_update_items_and_send_every_other_row_unchanged(
+	site,
+):
+	result, ran_as, update = changed(site, SimpleNamespace(docstatus=1, items=[POI_FEE, POI_HOURS]))
+
+	assert result is True
+	parent, rows, order = update.call_args.args
+	assert (parent, order) == ("Purchase Order", "PO-1")
+	assert json.loads(rows) == [
+		{
+			"docname": "POI-1",
+			"item_code": "Visit fee",
+			"qty": 1,
+			"rate": 49,
+			"uom": "Nos",
+			"conversion_factor": 1,
+			"schedule_date": "2026-11-10",
+			"description": "Visit fee",
+		},
+		{
+			"docname": "POI-2",
+			"item_code": "Labor hour",
+			"qty": 2.25,
+			"rate": 95,
+			"uom": "Hour",
+			"conversion_factor": 1,
+			"schedule_date": "2026-11-10",
+			"description": "Labor hour",
+		},
+	]
+
+
+def test_the_hours_are_changed_as_administrator_and_the_person_is_back_afterwards(site):
+	_result, ran_as, _update = changed(site, SimpleNamespace(docstatus=1, items=[POI_HOURS]))
+
+	assert ran_as == ["Administrator"]
+	assert site.frappe.session.user == "mia@hub.example"
+
+
+@pytest.mark.parametrize(
+	"order",
+	[
+		SimpleNamespace(docstatus=2, items=[POI_FEE, POI_HOURS]),
+		SimpleNamespace(docstatus=1, items=[POI_FEE]),
+	],
+	ids=["cancelled", "no labor hour line"],
+)
+def test_an_order_that_is_not_submitted_or_has_no_labor_hour_line_is_left_alone(site, order):
+	result, _ran_as, update = changed(site, order)
+
+	assert result is False
+	update.assert_not_called()

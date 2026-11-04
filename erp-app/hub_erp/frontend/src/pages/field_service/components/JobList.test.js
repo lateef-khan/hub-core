@@ -117,6 +117,15 @@ describe("the finished jobs", () => {
 		expect(rows[0].text()).toContain("Fully Completed");
 	});
 
+	it("says a job the office has not reviewed yet is waiting for review, not how it ended", async () => {
+		const waiting = { ...finished(1)[0], status: "Pending Review" };
+		const { wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: { visits: [waiting], has_more: false } });
+
+		const row = wrapper.get('[data-tab="done"] li').text();
+		expect(row).toContain("Waiting for review");
+		expect(row).not.toContain("Fully Completed");
+	});
+
 	it("says there are no finished jobs", async () => {
 		const { wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: { visits: [], has_more: false } });
 
