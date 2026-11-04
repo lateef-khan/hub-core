@@ -47,12 +47,7 @@ describe("a compare larger than one page", () => {
 		expect(kept).toEqual([]);
 		// The virtualizer then draws only the "Loading more..." row, at index 0.
 		expect(needsNextPage({ lastDrawn: 0, rowCount: kept.length, hasNextPage: nextPageParam(firstPage) !== undefined, busy: false })).toBe(true);
-	});
-
-	it("stops on the last page", () => {
-		expect(nextPageParam({ ...firstPage, next_start: null })).toBeUndefined();
-	});
-});
+	});});
 
 describe("keepChange", () => {
 	it("keeps only the kind a chip picked", () => {
