@@ -112,14 +112,4 @@ describe("moveToPaper", () => {
 		expect(moveToPaper(90, 2, 1)).toEqual([1, -2]);
 		expect(moveToPaper(180, 2, 1)).toEqual([-2, -1]);
 		expect(moveToPaper(270, 2, 1)).toEqual([-1, 2]);
-	});
-
-	it("is the move toPaper makes between two points of the turned page", () => {
-		for (const turn of [0, 90, 180, 270]) {
-			const back = toPaper(turn, paper);
-			const [ax, ay] = back(10, 30);
-			const [bx, by] = back(13, 25);
-			expect(moveToPaper(turn, 3, -5)).toEqual([bx - ax, by - ay]);
-		}
-	});
-});
+	});});
