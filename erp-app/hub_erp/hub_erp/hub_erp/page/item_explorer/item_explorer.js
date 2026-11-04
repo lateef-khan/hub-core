@@ -72,30 +72,28 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	const boxes = $('<div class="standard-filter-section flex"></div>').appendTo(page.page_form);
 	const filter_section = $('<div class="filter-section flex"></div>').appendTo(page.page_form);
 
-	// The BOM box is the item picker's too (item_explorer/bom_choice.js `bomField`), so the boxes wait for the bundle that has it.
-	state.boxes = frappe.require("item_explorer.bundle.js").then(() => {
-		page.add_field({ fieldname: "item_group", label: __("Item Group"), fieldtype: "Link", options: "Item Group", change: changed }, boxes);
-		page.add_field({ fieldname: "warehouse", label: __("Warehouse"), fieldtype: "Link", options: "Warehouse", change: changed }, boxes);
-		page.add_field(hub_erp.item_explorer.bomField(__, () => bom_changed(wrapper)), boxes);
-		page.add_field(
-			{
-				fieldname: "compare_with",
-				label: __("Compare with"),
-				fieldtype: "Link",
-				options: "BOM",
-				// The other BOMs of the item of the chosen BOM, newest first.
-				get_query: () => ({ query: `${API}.search_boms`, filters: state.bomItem ? { item: state.bomItem } : {} }),
-				change: changed,
-			},
-			boxes
-		);
-	});
+	page.add_field({ fieldname: "item_group", label: __("Item Group"), fieldtype: "Link", options: "Item Group", change: changed }, boxes);
+	page.add_field({ fieldname: "warehouse", label: __("Warehouse"), fieldtype: "Link", options: "Warehouse", change: changed }, boxes);
+	// The item picker's BOM box too (item_explorer/bom_choice.js, on every Desk page by item_explorer_bom_box.bundle.js).
+	page.add_field(hub_erp.item_explorer.bomField(() => bom_changed(wrapper)), boxes);
+	page.add_field(
+		{
+			fieldname: "compare_with",
+			label: __("Compare with"),
+			fieldtype: "Link",
+			options: "BOM",
+			// The other BOMs of the item of the chosen BOM, newest first.
+			get_query: () => ({ query: `${API}.search_boms`, filters: state.bomItem ? { item: state.bomItem } : {} }),
+			change: changed,
+		},
+		boxes
+	);
 
 	// Desk's own Filter button, as a list view has it (a Filter button and an "x" that clears), on Item: a user filters by any
 	// Item field, a custom field too. It starts as Disabled = No, so removing that filter lists the disabled items. A filter
 	// is `[doctype, fieldname, operator, value]`; the first four parts are what the server reads
 	// (`shop/catalog_filters.parse`). FilterGroup checks each filter against the Item meta and drops one it cannot find, so
-	// it is built once the meta is here. Its changes read the boxes, so it waits for them too; the grid waits for it.
+	// it is built once the meta is here; the grid waits for it too.
 	state.itemFilters = DEFAULT_ITEM_FILTERS;
 	const filter_selector = $(`
 		<div class="filter-selector">
@@ -113,7 +111,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		state.itemFilters = state.filterGroup.get_filters().map((filter) => filter.slice(0, 4));
 		changed();
 	};
-	const item_meta = Promise.all([frappe.model.with_doctype("Item"), state.boxes]).then(() => {
+	const item_meta = frappe.model.with_doctype("Item", () => {
 		state.filterGroup = new frappe.ui.FilterGroup({
 			doctype: "Item",
 			filter_button: filter_selector.find(".filter-button"),
@@ -127,7 +125,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	});
 
 	page.set_secondary_action(__("Refresh"), () => state.grid && state.grid.refresh(), "refresh");
-	page.add_inner_button(__("Compare with previous version"), () => state.boxes.then(() => compare_with_previous(wrapper)));
+	page.add_inner_button(__("Compare with previous version"), () => compare_with_previous(wrapper));
 	page.add_menu_item(__("Rows per call"), () => ask_page_size(wrapper));
 
 	// The labels of the BOM Item fields that a changed line names, such as Amount and Rate.
@@ -142,7 +140,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	state.ready = Promise.all([
 		frappe.xcall(`${API}.get_columns`),
 		settings,
-		state.boxes,
+		frappe.require("item_explorer.bundle.js"),
 		item_meta,
 	]).then(([columns, saved]) => {
 		const start = () => {
@@ -168,26 +166,22 @@ frappe.pages["item-explorer"].on_page_show = function (wrapper) {
 	// from until the BOM is set, so it waits for the list (see `show_drawings`).
 	const state = wrapper.item_explorer;
 	const given = frappe.route_options || {};
-	frappe.route_options = null;
-	state.filled = state.boxes.then(() => fill_from_link(state, given));
-};
-
-function fill_from_link(state, given) {
 	const options = Object.entries(given).filter(([name]) => name !== "drawing" && state.page.fields_dict[name]);
 	state.wantedDrawing = given.drawing || "";
+	frappe.route_options = null;
 	if (!options.length) {
 		if (state.wantedDrawing) sync_drawings(state, true);
 		return;
 	}
 	state.quiet = true;
-	return Promise.all(options.map(([name, value]) => state.page.fields_dict[name].set_value(value)))
+	state.filled = Promise.all(options.map(([name, value]) => state.page.fields_dict[name].set_value(value)))
 		.then(() => remember_bom_item(state))
 		.finally(() => {
 			state.quiet = false;
 			state.changed();
 			if (state.wantedDrawing) sync_drawings(state, true);
 		});
-}
+};
 
 // The views of the chosen BOM, for the Drawing button; and the pane of the one opened. A new BOM has other drawings, so
 // the pane closes. `again`: list them though the BOM is the same (a link asked for a view).

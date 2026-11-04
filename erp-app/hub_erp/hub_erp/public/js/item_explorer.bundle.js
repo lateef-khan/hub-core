@@ -213,7 +213,7 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 		title,
 		size: "extra-large",
 		fields: [
-			bomField(__, bomChanged),
+			bomField(bomChanged),
 			{ fieldtype: "Column Break" },
 			{
 				fieldname: "view",
@@ -275,8 +275,6 @@ frappe.provide("hub_erp.item_explorer");
 hub_erp.item_explorer.mount = mount;
 hub_erp.item_explorer.pageSizeFor = pageSizeFor;
 hub_erp.item_explorer.mountDrawing = mountDrawingPane;
-hub_erp.item_explorer.showBomChoices = (field) => showBomChoices(field, frappe.utils.escape_html);
-hub_erp.item_explorer.bomField = bomField;
 hub_erp.item_explorer.drawingControl = drawingControl;
 hub_erp.item_explorer.showDrawingHint = showDrawingHint;
 hub_erp.item_explorer.viewToOpen = viewToOpen;

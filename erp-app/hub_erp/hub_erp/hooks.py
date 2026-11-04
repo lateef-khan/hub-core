@@ -487,12 +487,14 @@ code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
 # signs the user out (see docs/external-apps.md). The other hides Frappe's own links (About, Frappe
-# Support, documentation); site setup hides the Help menu rows (help_menu/). See docs/frappe-links.md.
+# Support, documentation); site setup hides the Help menu rows (help_menu/). See docs/frappe-links.md. The BOM box
+# bundle is the BOM box of the Item Explorer page and of the item picker (docs/item-explorer.md).
 app_include_css = ["/assets/hub_erp/css/hub_page.css"]
 app_include_js = [
 	"/assets/hub_erp/js/sign_out_fan_out.js",
 	"/assets/hub_erp/js/hide_frappe_links.js",
 	"/assets/hub_erp/js/typed_attachments.js",
+	"item_explorer_bom_box.bundle.js",
 ]
 
 # Uploads to S3 go up with no ACL (s3/object_acl.py), and it does nothing without the S3 app.

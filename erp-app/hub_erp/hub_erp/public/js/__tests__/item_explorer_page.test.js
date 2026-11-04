@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import jQuery from "jquery";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { bomField } from "../item_explorer/bom_choice.js";
 
 const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../hub_erp/page/item_explorer/item_explorer.js");
@@ -68,7 +68,7 @@ function load({ rows = [], route_options = null, bundle = Promise.resolve() } = 
 	const sandbox = {
 		__: translator(rows),
 		$: jQuery,
-		hub_erp: { item_explorer: { mount, showBomChoices: vi.fn(), bomField } },
+		hub_erp: { item_explorer: { mount, showBomChoices: vi.fn(), bomField, drawingControl: () => null } },
 	};
 	sandbox.frappe = {
 		pages: { "item-explorer": {} },
@@ -80,6 +80,8 @@ function load({ rows = [], route_options = null, bundle = Promise.resolve() } = 
 		require: vi.fn(() => bundle),
 		route_options,
 	};
+	// The BOM box comes from item_explorer_bom_box.bundle.js, a module that reads Desk's `__` from the window.
+	globalThis.__ = sandbox.__;
 	vm.createContext(sandbox);
 	vm.runInContext(readFileSync(PAGE, "utf8"), sandbox, { filename: PAGE });
 	const wrapper = {};
@@ -89,6 +91,8 @@ function load({ rows = [], route_options = null, bundle = Promise.resolve() } = 
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+afterEach(() => delete globalThis.__);
 
 describe("the BOM box of the Item Explorer page", () => {
 	it("is labelled BOM when no app sets a label", async () => {
@@ -133,9 +137,8 @@ describe("a link to the Item Explorer page", () => {
 });
 
 describe("the filter row of the Item Explorer page", () => {
-	it("holds the four boxes, and beside them Desk's Filter button with its x, as a list view does", async () => {
-		const { page } = load();
-		await settle();
+	it("holds the four boxes, and beside them Desk's Filter button with its x, as a list view does, before the grid's bundle is in", () => {
+		const { page } = load({ bundle: new Promise(() => {}) });
 		const form = page.page_form;
 		const boxes = form.children(".standard-filter-section").find(".box");
 		expect(boxes.toArray().map((box) => box.dataset.fieldname)).toEqual(["item_group", "warehouse", "bom", "compare_with"]);
@@ -160,7 +163,7 @@ describe("the filter row of the Item Explorer page", () => {
 		expect(grid.store.filters.item_filters).toEqual([]);
 	});
 
-	it("takes a click on the x while the bundle is still loading, and starts the grid with Disabled = No once it is in", async () => {
+	it("takes a click on the x while the grid's bundle is still loading, and starts the grid with the disabled Items too", async () => {
 		let bundle_loaded;
 		const { page, mount } = load({ bundle: new Promise((resolve) => (bundle_loaded = resolve)) });
 		await settle();
@@ -169,6 +172,6 @@ describe("the filter row of the Item Explorer page", () => {
 
 		bundle_loaded();
 		await settle();
-		expect(mount.mock.calls[0][1].filters.item_filters).toEqual([["Item", "disabled", "=", 0]]);
+		expect(mount.mock.calls[0][1].filters.item_filters).toEqual([]);
 	});
 });
