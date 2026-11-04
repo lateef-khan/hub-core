@@ -59,7 +59,8 @@ ran out in the meantime) says so and reads the list again. -->
 				</div>
 			</li>
 		</ul>
-		<Alert v-if="refused" theme="red" :title="refused" data-refused />
+		<!-- A description, not a title: the title stays on one line and cuts the sentence on a phone; a description wraps. -->
+		<Alert v-if="refused" theme="red" :description="refused" data-refused />
 	</div>
 </template>
 
