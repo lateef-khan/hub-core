@@ -12,6 +12,7 @@ import { bomField } from "../item_explorer/bom_choice.js";
 const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../hub_erp/page/item_explorer/item_explorer.js");
 
 // What Desk's page gives a script: a form for the boxes (`add_field` puts a box into the parent it is given, else into the form).
+// A Link box's `set_value` checks the value on the server first, so it holds the value only a moment later.
 function make_page() {
 	const page_form = jQuery("<div class='page-form row hide'></div>");
 	const fields = [];
@@ -23,7 +24,9 @@ function make_page() {
 		btn_secondary: jQuery("<button></button>"),
 		add_field: vi.fn(function (df, parent) {
 			const box = jQuery(`<div class="box" data-fieldname="${df.fieldname}"></div>`).appendTo(parent || page_form);
-			const field = { df, get_value: () => "", set_value: vi.fn(() => Promise.resolve()), wrapper: box[0] };
+			let value = "";
+			const set_value = vi.fn((given) => new Promise((resolve) => setTimeout(() => resolve((value = given)))));
+			const field = { df, get_value: () => value, set_value, wrapper: box[0] };
 			fields.push(field);
 			this.fields_dict[df.fieldname] = field;
 			return field;
@@ -116,6 +119,16 @@ describe("a link to the Item Explorer page", () => {
 		const { page } = load({ route_options: { bom: "BOM-TM-100-001" } });
 		await settle();
 		expect(page.fields_dict.bom.set_value).toHaveBeenCalledWith("BOM-TM-100-001");
+	});
+
+	it("starts the grid on the link's bom and compare_with", async () => {
+		const { mount } = load({ route_options: { bom: "BOM-TM-100-002", compare_with: "BOM-TM-100-001" } });
+		await settle();
+		await settle();
+
+		expect(mount).toHaveBeenCalledTimes(1);
+		const { bom, compare_with } = mount.mock.calls[0][1].filters;
+		expect({ bom, compare_with }).toEqual({ bom: "BOM-TM-100-002", compare_with: "BOM-TM-100-001" });
 	});
 });
 
