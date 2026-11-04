@@ -39,13 +39,6 @@ class Tools:
         """
         return await self._post("business_hours", __chat_id__, {})
 
-    async def plan(self, text: str, __chat_id__: str = "") -> str:
-        """
-        Send the voice a plan: the next step, what to ask the caller, and when to delegate to you again, in a few sentences. The voice gets the plan right after your answer and may speak it, so write a short direction for the voice, never words for the caller.
-        :param text: The plan.
-        """
-        return await self._post("plan", __chat_id__, {"text": text})
-
     async def transfer_to_staff(self, department: str, summary: str, __chat_id__: str = "") -> str:
         """
         Put the caller through to a person on the team, on this phone call. Call it when the caller asks for a person, or when two tries have not helped. The department is the name of one of the departments in your instructions. The call is put through right after your answer. It answers one sentence: say it.

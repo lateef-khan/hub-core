@@ -7,6 +7,7 @@ mod seen_calls;
 mod sip_error;
 mod sip_leg;
 mod transfer_via;
+mod utils;
 
 use std::sync::Arc;
 
@@ -18,6 +19,8 @@ use axum::routing::post;
 
 use crate::app::App;
 use crate::assistant::Assistant;
+
+pub(crate) use utils::bridge_host::bridge_host;
 
 pub use incoming::Incoming;
 pub use open_ai_voice::OpenAiVoice;

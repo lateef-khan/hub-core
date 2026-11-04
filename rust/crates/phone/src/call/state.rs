@@ -12,6 +12,10 @@ pub struct State {
     pub ledger: Ledger,
     /// The caller's words since the last delegation.
     pub caller_words: String,
+    /// The caller's last turn: the words since the voice's line before them.
+    pub caller_turn: String,
+    /// A line of the voice was posted after the caller's last turn.
+    pub voice_spoke_since_caller: bool,
     pub last_voice: Instant,
     pub last_caller: Instant,
     /// The voice has spoken since the last time this was cleared.
@@ -30,6 +34,9 @@ pub struct State {
     pub last_agent_line: String,
     /// The model was asked since the voice's last line.
     pub asked: bool,
+    /// When the voice asked "Are you still there?" of a silent line. Cleared when the caller
+    /// speaks.
+    pub nudged_at: Option<Instant>,
 }
 
 impl State {
@@ -37,6 +44,8 @@ impl State {
         Self {
             ledger: Ledger::new(),
             caller_words: String::new(),
+            caller_turn: String::new(),
+            voice_spoke_since_caller: false,
             last_voice: now,
             last_caller: now,
             voice_spoke: false,
@@ -48,6 +57,7 @@ impl State {
             acked: HashSet::new(),
             last_agent_line: String::new(),
             asked: true,
+            nudged_at: None,
         }
     }
 }

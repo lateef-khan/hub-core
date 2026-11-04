@@ -124,7 +124,9 @@ impl<'a> Completions<'a> {
             },
         };
         let url = self.client.url(&["api", "chat", "completions"]);
-        self.client.send_unit(Method::POST, url, &body).await?;
+        self.client
+            .send_unit_traced(Method::POST, url, &body, self.client.traceparent())
+            .await?;
 
         let mut started = HashSet::new();
         loop {

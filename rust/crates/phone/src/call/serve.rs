@@ -3,12 +3,18 @@ use std::time::Duration;
 
 use tokio::sync::mpsc::Receiver;
 use tokio::time::{MissedTickBehavior, interval};
+use tracing::{Instrument, field};
 
+use super::endings::TRANSFER_WAIT;
+use super::refer::Refer;
 use super::utils::ended_note::ended_note;
 use super::{Call, EndReason};
 use crate::assistant::Assistant;
 use crate::live::{AppendKind, LiveEvent};
 use crate::watchdog;
+
+/// Told to the voice as soon as it hands a question over.
+const WORKING: &str = "The backend is working on it. No answer yet.";
 
 /// How often the call looks at its own clocks.
 const TICK: Duration = Duration::from_millis(500);
@@ -17,6 +23,16 @@ impl Call {
     /// Serves the session until it closes, then writes the end into Chatwoot and deletes the
     /// call's chat.
     pub async fn serve<A: Assistant>(
+        self: &Arc<Self>,
+        assistant: &Arc<A>,
+        events: Receiver<LiveEvent>,
+    ) {
+        self.serve_events(assistant, events)
+            .instrument(self.span.clone())
+            .await;
+    }
+
+    async fn serve_events<A: Assistant>(
         self: &Arc<Self>,
         assistant: &Arc<A>,
         mut events: Receiver<LiveEvent>,
@@ -65,6 +81,7 @@ impl Call {
         let words = {
             let mut state = self.state();
             state.asked = true;
+            state.caller_turn.clear();
             let words = std::mem::take(&mut state.caller_words).trim().to_owned();
             if !words.is_empty() {
                 state.open_asks += 1;
@@ -80,6 +97,8 @@ impl Call {
             );
             return;
         }
+        // The voice is told at once, so it does not fill the wait with words of its own.
+        self.out.append(AppendKind::Thinking, Some(&id), WORKING);
         let (call, assistant) = (self.clone(), assistant.clone());
         tokio::spawn(async move {
             call.delegate(&assistant, Some(id), words).await;
@@ -89,16 +108,26 @@ impl Call {
     async fn finish<A: Assistant>(&self, assistant: &Arc<A>) {
         self.close();
         self.flush_lines();
-        let reason = {
-            let state = self.state();
-            match state.ending {
-                // The transfer was asked for, but the caller left before it was sent.
-                Some(EndReason::Transferred) if state.transfer_to.is_some() => {
-                    EndReason::CallerHungUp
-                }
-                ending => ending.unwrap_or(EndReason::Other),
-            }
+        // The phone side ends the session as it takes a transfer, so the session can close
+        // before the refer's answer is back.
+        let mut refer = self.refer.subscribe();
+        let _ = tokio::time::timeout(
+            TRANSFER_WAIT,
+            refer.wait_for(|refer| *refer != Refer::InFlight),
+        )
+        .await;
+
+        let taken = *self.refer.borrow() == Refer::Taken;
+        let reason = match self.state().ending {
+            // The transfer was asked for, but the caller left before the phone side took it.
+            Some(EndReason::Transferred) if !taken => EndReason::CallerHungUp,
+            ending => ending.unwrap_or(EndReason::Other),
         };
+        self.span.record("end_reason", field::debug(reason));
+        self.span.record(
+            "duration_ms",
+            u64::try_from(self.elapsed().as_millis()).unwrap_or(u64::MAX),
+        );
         self.end_desk(ended_note(self.elapsed(), reason)).await;
 
         // A question still waiting for its answer has been dropped by now, so the chat is free.

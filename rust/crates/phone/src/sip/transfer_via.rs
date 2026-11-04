@@ -11,8 +11,10 @@ pub enum TransferVia {
         phone: Arc<dyn PhoneSystem>,
         goto_call_id: Option<String>,
     },
-    /// OpenAI refers the call to the extension, and the bridge passes it on.
-    SipRefer,
+    /// OpenAI refers the call to the extension at the bridge, and the bridge passes it on.
+    /// `host` is the bridge in the SIP URI of the refer; the bridge's dialplan reads only the
+    /// user part, so any name that parses as a host reaches it.
+    SipRefer { host: Option<String> },
 }
 
 impl std::fmt::Debug for TransferVia {
@@ -22,7 +24,10 @@ impl std::fmt::Debug for TransferVia {
                 .debug_struct("Goto")
                 .field("goto_call_id", goto_call_id)
                 .finish_non_exhaustive(),
-            Self::SipRefer => formatter.write_str("SipRefer"),
+            Self::SipRefer { host } => formatter
+                .debug_struct("SipRefer")
+                .field("host", host)
+                .finish(),
         }
     }
 }

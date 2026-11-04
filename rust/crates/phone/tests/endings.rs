@@ -9,8 +9,11 @@ use phone::phone_file::TransferLine;
 use serde_json::Value;
 use support::{FakeAssistant, Harness, Reply, appends};
 
-const TRANSFER_FAILED: &str =
-    "Sorry, I could not put you through right now. Please call again in office hours. Goodbye.";
+// Said while the office is open, or when its hours cannot be read.
+const TRANSFER_FAILED: &str = "Sorry, I couldn't reach the team just now. Goodbye.";
+// Said only while the office is closed.
+const TRANSFER_FAILED_CLOSED: &str =
+    "Sorry, I couldn't reach the team just now. Please call back during office hours. Goodbye.";
 
 fn sales() -> TransferLine {
     TransferLine {
@@ -235,5 +238,89 @@ async fn hang_up_mid_delegation_deletes_chat_and_writes_one_end_note() {
         ["📞 AI phone call ended after 5 s: the caller hung up."]
     );
     // The answer is for nobody now.
-    assert!(appends(&call.sent()).is_empty());
+    assert!(
+        appends(&call.sent())
+            .iter()
+            .all(|(kind, _, _)| kind != "session.commentary.append")
+    );
+}
+
+async fn failed_transfer_line_when(office: Option<bool>) -> Vec<String> {
+    let mut call = asking("Connecting you now.", "Put me through.").await;
+    call.office.set(office);
+    *call.leg.transfer_refused.lock().unwrap() = Some("the phone side said no".into());
+    call.call.request_transfer(&sales(), "x").await;
+    let id = answer_id(&mut call, "Connecting you now.").await;
+    voice_takes(&call, &id);
+
+    tokio::time::sleep(Duration::from_secs(5)).await;
+
+    appends(&call.sent())
+        .into_iter()
+        .map(|(_, _, content)| content)
+        .collect()
+}
+
+// The office was open when the model asked for the transfer, so a failure then is not a reason to
+// call back in office hours.
+#[tokio::test(start_paused = true)]
+async fn a_failed_transfer_during_office_hours_does_not_tell_the_caller_to_call_in_office_hours() {
+    assert_eq!(
+        failed_transfer_line_when(Some(true)).await,
+        [TRANSFER_FAILED]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_transfer_while_the_office_is_closed_asks_the_caller_to_call_back_in_office_hours()
+{
+    assert_eq!(
+        failed_transfer_line_when(Some(false)).await,
+        [TRANSFER_FAILED_CLOSED]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_transfer_with_unreadable_hours_says_nothing_about_office_hours() {
+    assert_eq!(failed_transfer_line_when(None).await, [TRANSFER_FAILED]);
+}
+
+/// A call whose refer is sent and not answered for 10 seconds. `refused` makes the phone side
+/// refuse it in the end.
+async fn refer_in_flight(refused: Option<&str>) -> Harness {
+    let mut call = asking("Connecting you now.", "Put me through.").await;
+    *call.leg.transfer_takes.lock().unwrap() = Duration::from_secs(10);
+    *call.leg.transfer_refused.lock().unwrap() = refused.map(str::to_owned);
+    call.call.request_transfer(&sales(), "x").await;
+    let id = answer_id(&mut call, "Connecting you now.").await;
+    voice_takes(&call, &id);
+    call.voice_says("Connecting you now.");
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    assert_eq!(call.leg.transfers(), ["1101"]);
+    call
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_session_that_closes_before_the_refer_is_answered_is_noted_as_transferred() {
+    let mut call = refer_in_flight(None).await;
+
+    // The phone side ends the session as it takes the transfer, before its answer is back.
+    call.closes();
+    tokio::time::sleep(Duration::from_secs(30)).await;
+
+    let notes = ended_notes(&call.desk_messages());
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].ends_with("transferred to staff."), "{}", notes[0]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_caller_who_hangs_up_while_a_refused_refer_is_in_flight_is_noted_as_hung_up() {
+    let mut call = refer_in_flight(Some("486 Busy Here")).await;
+
+    call.closes();
+    tokio::time::sleep(Duration::from_secs(30)).await;
+
+    let notes = ended_notes(&call.desk_messages());
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].ends_with("the caller hung up."), "{}", notes[0]);
 }

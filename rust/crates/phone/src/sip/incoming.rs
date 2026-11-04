@@ -85,6 +85,24 @@ impl Incoming {
         (!user.is_empty()).then_some(user)
     }
 
+    /// The host part of the `From` address, with its port if it has one: `"Name"
+    /// <sip:+12015550142@bridge.example:5060;x=1>` gives `bridge.example:5060`. The phone bridge
+    /// sends the call, so this is the bridge's own address.
+    pub fn from_host(&self) -> Option<String> {
+        let from = self.headers.get("from")?;
+        let start = from
+            .find("sips:")
+            .map(|at| at + 5)
+            .or_else(|| from.find("sip:").map(|at| at + 4))?;
+        let uri: String = from[start..]
+            .chars()
+            .take_while(|c| !";>? \t,".contains(*c))
+            .collect();
+        let host = uri.rsplit_once('@').map_or(uri.as_str(), |(_, host)| host);
+
+        (!host.is_empty()).then(|| host.to_owned())
+    }
+
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .get(&name.to_ascii_lowercase())
@@ -180,10 +198,37 @@ mod tests {
         assert_eq!(incoming.headers.len(), 1);
     }
 
+    // RFC 3261 section 8.1.1.3 and 19.1.1: the host of the From address, and its port.
+    #[test]
+    fn the_bridge_is_the_host_of_the_from_header() {
+        let host_of = |from: &str| {
+            let headers = json!([{ "name": "From", "value": from }]);
+
+            Incoming::read(&event("realtime.call.incoming", &headers))
+                .unwrap()
+                .from_host()
+        };
+
+        assert_eq!(
+            host_of("\"Alice\" <sip:+12015550142@atlanta.example.com>;tag=1928301774").as_deref(),
+            Some("atlanta.example.com")
+        );
+        assert_eq!(
+            host_of("<sip:alice@pc33.atlanta.com:5060;transport=tcp>").as_deref(),
+            Some("pc33.atlanta.com:5060")
+        );
+        assert_eq!(
+            host_of("<sips:bridge.example>").as_deref(),
+            Some("bridge.example")
+        );
+        assert_eq!(host_of("<tel:+12015550143>"), None);
+    }
+
     #[test]
     fn no_from_header_means_no_caller() {
         let incoming = Incoming::read(&event("realtime.call.incoming", &json!([]))).unwrap();
 
         assert_eq!(incoming.from_user(), None);
+        assert_eq!(incoming.from_host(), None);
     }
 }

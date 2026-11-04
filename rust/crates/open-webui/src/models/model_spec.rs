@@ -1,4 +1,6 @@
-use super::{ModelCapabilities, ModelReasoningEffort, ModelTerminal};
+use std::collections::BTreeMap;
+
+use super::{BuiltinTool, ModelCapabilities, ModelReasoningEffort, ModelTerminal};
 
 /// A model record as setup wants it. Fields not named here are left as they are on an update.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -26,6 +28,8 @@ pub struct ModelSpec {
     /// Whether the model gets Open WebUI's skills tool, which lists the skills the person may read
     /// and loads one on demand. `None` leaves it as it is.
     pub skills_tool: Option<bool>,
+    /// The other built-in tools to switch on or off. A tool not named is left as it is.
+    pub builtin_tools: BTreeMap<BuiltinTool, bool>,
     /// The terminal Open WebUI picks for a chat with the model.
     pub terminal: ModelTerminal,
     /// How much the model reasons before it answers.

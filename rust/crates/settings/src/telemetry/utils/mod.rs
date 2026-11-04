@@ -1,1 +1,2 @@
-pub(super) mod basic_auth;
+pub mod basic_auth;
+pub mod traceparent;

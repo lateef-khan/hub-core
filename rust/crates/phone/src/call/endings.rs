@@ -1,18 +1,16 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::refer::Refer;
+use super::utils::failed_transfer::failed_transfer_line;
 use super::{Call, EndReason};
 use crate::desk::DeskMessage;
 use crate::live::AppendKind;
 use crate::phone_file::TransferLine;
 
-/// Spoken as is when the phone side did not take the transfer.
-const TRANSFER_FAILED: &str =
-    "Sorry, I could not put you through right now. Please call again in office hours. Goodbye.";
-
 /// The phone side ends the bridge's leg at once on a transfer; a session still up after this
 /// is a failed one.
-const TRANSFER_WAIT: Duration = Duration::from_secs(20);
+pub(super) const TRANSFER_WAIT: Duration = Duration::from_secs(20);
 
 pub const CONNECTING: &str = "The caller is put through to a person right after your answer. Tell them in one short sentence that you are connecting them now.";
 pub const CALL_ENDS: &str = "The call ends after this answer.";
@@ -92,20 +90,38 @@ impl Call {
     }
 
     async fn put_through(self: &Arc<Self>, extension: &str) {
+        tracing::info!(call = self.key, extension, "the call is put through");
+        self.refer.send_replace(Refer::InFlight);
         let failure = match self.leg.transfer(extension).await {
-            Ok(()) => tokio::time::timeout(TRANSFER_WAIT, self.closed())
-                .await
-                .err()
-                .map(|_| "the call was still up after the transfer".to_owned()),
+            Ok(()) => {
+                tracing::info!(
+                    call = self.key,
+                    extension,
+                    "the phone side took the transfer"
+                );
+                // Only now is the call known to be on its way to staff; its end note says so.
+                self.refer.send_replace(Refer::Taken);
+                tokio::time::timeout(TRANSFER_WAIT, self.closed())
+                    .await
+                    .err()
+                    .map(|_| "the call was still up after the transfer".to_owned())
+            }
             Err(error) => Some(error.to_string()),
         };
         let Some(why) = failure else { return };
 
         tracing::warn!(call = self.key, why, "the transfer failed");
+        self.refer.send_replace(Refer::Failed);
+        // A caller who hung up while the refer was in flight has nobody left to tell.
+        if self.is_closed() {
+            return;
+        }
+
         self.state().ending = Some(EndReason::TransferFailed);
-        let last = self
-            .out
-            .append(AppendKind::Commentary, None, TRANSFER_FAILED);
+        // The caller is told the truth about the hours: a call that failed during office hours is
+        // not sent away to call in office hours.
+        let line = failed_transfer_line(self.office.is_open().await);
+        let last = self.out.append(AppendKind::Commentary, None, line);
         self.quiet_after(&last).await;
         self.hang_up(EndReason::TransferFailed);
     }

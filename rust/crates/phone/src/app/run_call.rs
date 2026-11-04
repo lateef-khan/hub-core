@@ -5,13 +5,14 @@ use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use super::App;
+use super::app_office::AppOffice;
 use crate::assistant::Assistant;
 use crate::brief;
 use crate::call::{Call, Leg, caller_number};
 use crate::desk;
 use crate::live::Connection;
 use crate::phone_file::TransferMode;
-use crate::sip::{Incoming, SipError, SipLeg, TransferVia};
+use crate::sip::{Incoming, SipError, SipLeg, TransferVia, bridge_host};
 
 /// The caller hears the phone ring until the call is accepted, so the brief gets this long.
 const BRIEF_WAIT: Duration = Duration::from_secs(3);
@@ -71,7 +72,13 @@ impl<A: Assistant> App<A> {
             key.clone(),
             to_write,
         ));
-        let call = Call::new(key.clone(), connection.outbox, desk_queue, leg);
+        let call = Call::new(
+            key.clone(),
+            connection.outbox,
+            desk_queue,
+            leg,
+            Arc::new(AppOffice(self.clone())),
+        );
         self.calls.lock().await.insert(key.clone(), call.clone());
 
         call.greet(&self.options.greeting);
@@ -114,7 +121,9 @@ impl<A: Assistant> App<A> {
                 phone: phone.clone(),
                 goto_call_id: incoming.header("x-goto-call-id").map(str::to_owned),
             },
-            _ => TransferVia::SipRefer,
+            _ => TransferVia::SipRefer {
+                host: bridge_host(incoming.from_host()),
+            },
         }
     }
 }

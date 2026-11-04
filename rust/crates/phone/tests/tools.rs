@@ -76,6 +76,7 @@ impl World {
             outbox,
             desk_queue,
             Arc::new(support::FakeLeg::default()),
+            Arc::new(support::FakeOffice::default()),
         );
         app.add_call(call.clone()).await;
         Self {

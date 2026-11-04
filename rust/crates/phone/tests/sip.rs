@@ -335,14 +335,19 @@ async fn hang_up_and_refer_post_to_their_own_routes() {
         .await;
     Mock::given(method("POST"))
         .and(path("/v1/live/sessions/call_1/refer"))
-        .and(body_json(json!({ "target_uri": "tel:1101" })))
+        .and(body_json(
+            json!({ "target_uri": "sip:1101@bridge.example" }),
+        ))
         .respond_with(ResponseTemplate::new(200))
         .expect(1)
         .mount(&server)
         .await;
 
     sessions.hang_up("call_1").await.unwrap();
-    sessions.refer("call_1", "tel:1101").await.unwrap();
+    sessions
+        .refer("call_1", "sip:1101@bridge.example")
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -372,20 +377,36 @@ fn leg(sessions: Arc<FakeVoice>, via: sip::TransferVia) -> sip::SipLeg {
     }
 }
 
+// Asterisk refuses a Refer-To that is not a SIP URI (res_pjsip_refer.c), so the target is one.
 #[tokio::test]
-async fn sip_refer_mode_refers_the_call_to_a_tel_uri() {
+async fn sip_refer_mode_refers_the_call_to_a_sip_uri_at_the_bridge() {
     use phone::call::Leg;
     let sessions = Arc::new(FakeVoice::default());
+    let via = sip::TransferVia::SipRefer {
+        host: Some("bridge.example".into()),
+    };
 
-    leg(sessions.clone(), sip::TransferVia::SipRefer)
-        .transfer("1101")
-        .await
-        .unwrap();
+    leg(sessions.clone(), via).transfer("1101").await.unwrap();
 
     assert_eq!(
         sessions.referred(),
-        [("call_1".to_owned(), "tel:1101".to_owned())]
+        [("call_1".to_owned(), "sip:1101@bridge.example".to_owned())]
     );
+}
+
+#[tokio::test]
+async fn sip_refer_mode_with_no_bridge_host_fails_before_it_asks_the_voice() {
+    use phone::call::Leg;
+    let sessions = Arc::new(FakeVoice::default());
+    let via = sip::TransferVia::SipRefer { host: None };
+
+    let error = leg(sessions.clone(), via)
+        .transfer("1101")
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.to_string(), "the call names no bridge host");
+    assert!(sessions.referred().is_empty());
 }
 
 #[tokio::test]

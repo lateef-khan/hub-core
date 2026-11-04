@@ -159,6 +159,12 @@ impl FakeOpenWebUi {
         self.state.lock().unwrap().models.get_mut(id).unwrap()["params"][key] = value;
     }
 
+    /// Sets a switch of a saved model's `meta.builtinTools` the way a person does in the model
+    /// editor.
+    pub fn set_builtin_tool(&self, id: &str, key: &str, value: Value) {
+        self.state.lock().unwrap().models.get_mut(id).unwrap()["meta"]["builtinTools"][key] = value;
+    }
+
     /// Removes a param of a saved model the way a person does in the model editor.
     pub fn remove_model_param(&self, id: &str, key: &str) {
         self.state.lock().unwrap().models.get_mut(id).unwrap()["params"]

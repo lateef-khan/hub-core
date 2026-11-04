@@ -1,3 +1,5 @@
+use serde_json::Value;
+
 use super::body::grants;
 use super::effort;
 use crate::model_records::ModelRecord;
@@ -48,6 +50,17 @@ pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
                 .unwrap_or(true)
                 == on
         })
+        && spec.builtin_tools.iter().all(|(tool, on)| {
+            // Open WebUI reads a switch it does not find as on.
+            saved
+                .meta
+                .builtin_tools
+                .as_ref()
+                .and_then(|tools| tools.extra.get(tool.key()))
+                .and_then(Value::as_bool)
+                .unwrap_or(true)
+                == *on
+        })
         && effort::is_current(&saved.params, &spec.reasoning_effort)
         && match &spec.terminal {
             ModelTerminal::Keep => true,
@@ -59,10 +72,14 @@ pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::models::{ApiType, ModelCapabilities, ModelReasoningEffort, ModelTerminal};
+    use crate::models::{
+        ApiType, BuiltinTool, ModelCapabilities, ModelReasoningEffort, ModelTerminal,
+    };
 
     fn spec() -> ModelSpec {
         ModelSpec {
@@ -197,6 +214,22 @@ mod tests {
         assert!(!is_current(&record(saved()), &with(Some(false))));
         assert!(is_current(&record(saved()), &with(Some(true))));
         assert!(is_current(&record(off), &with(None)));
+    }
+
+    #[test]
+    fn a_built_in_tool_counts_by_what_the_spec_asks_and_a_missing_switch_is_on() {
+        let with = |on| ModelSpec {
+            builtin_tools: BTreeMap::from([(BuiltinTool::UserInput, on)]),
+            ..spec()
+        };
+        let mut off = saved();
+        off["meta"]["builtinTools"] = json!({"user_input": false});
+
+        assert!(is_current(&record(off.clone()), &with(false)));
+        assert!(!is_current(&record(off), &with(true)));
+        assert!(!is_current(&record(saved()), &with(false)));
+        assert!(is_current(&record(saved()), &with(true)));
+        assert!(is_current(&record(saved()), &spec()));
     }
 
     #[test]

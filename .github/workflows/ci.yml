@@ -55,7 +55,7 @@ jobs:
           declare -A patterns=(
             [desk-image]='^desk-image/'
             [erp-app]='^erp-app/'
-            [rust]='^rust/'
+            [rust]='^(rust/|template/[^/]*open-webui[^/]*/agents\.yaml$)'
             [agents-image]='^(rust/|template/hub/|\.dockerignore$)'
             [terminal-image]='^(terminal-image/|template/hub/[^/]*open-webui[^/]*/skills/)'
             [postgres-image]='^postgres-image/'
@@ -251,13 +251,16 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      # Built from the repository root because a setup test reads the template's agents.yaml; the
+      # template sits next to the workspace, as it does in the repository.
       - name: Format, lint and test
         run: |
-          docker build -t hub-rust-ci -f - rust <<'EOF'
+          docker build -t hub-rust-ci -f - . <<'EOF'
           FROM rust:1
           RUN rustup component add rustfmt clippy
           WORKDIR /src
-          COPY . .
+          COPY rust .
+          COPY template /template
           RUN cargo fmt --check
           RUN cargo clippy --all-targets -j 2 -- -D warnings
           RUN cargo test -j 2

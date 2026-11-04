@@ -6,8 +6,11 @@ mod end_reason;
 mod endings;
 mod leg;
 mod leg_error;
+mod office;
 mod plan;
+mod refer;
 mod serve;
+mod silence;
 mod state;
 mod utils;
 
@@ -19,15 +22,18 @@ use tokio::sync::mpsc::Sender;
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::{Notify, watch};
 use tokio::time::Instant;
+use tracing::Span;
 
 use crate::desk::DeskMessage;
 use crate::ledger::{Line, Speaker};
 use crate::live::{AppendKind, Outbox};
+use refer::Refer;
 
 pub use end_reason::EndReason;
 pub use endings::{ALREADY_ENDING, CALL_ENDS, CONNECTING};
 pub use leg::Leg;
 pub use leg_error::LegError;
+pub use office::Office;
 pub(crate) use state::State;
 pub(crate) use utils::caller_number::caller_number;
 
@@ -50,15 +56,20 @@ const ACK_LIMIT: Duration = Duration::from_secs(30);
 
 pub struct Call {
     pub key: String,
+    /// The span of the whole call; each turn's span is a child of it.
+    pub(crate) span: Span,
     pub(crate) title: String,
     started: Instant,
     pub(crate) out: Outbox,
     desk: Sender<DeskMessage>,
     pub(crate) leg: Arc<dyn Leg>,
+    /// Asked when a transfer fails, to tell the caller the truth about the hours.
+    office: Arc<dyn Office>,
     state: Mutex<State>,
     /// Woken when the voice acknowledges an append, and when the call closes.
     acks: Notify,
     closed: watch::Sender<bool>,
+    refer: watch::Sender<Refer>,
     /// The call's chat in Open WebUI, made at the first question.
     pub(crate) chat: tokio::sync::Mutex<Option<ChatRef>>,
     /// One question at a time: Open WebUI answers one ask per chat.
@@ -80,18 +91,28 @@ impl Call {
         out: Outbox,
         desk: Sender<DeskMessage>,
         leg: Arc<dyn Leg>,
+        office: Arc<dyn Office>,
     ) -> Arc<Self> {
         let now = Instant::now();
+        let span = tracing::info_span!(
+            "phone.call",
+            call = key,
+            end_reason = tracing::field::Empty,
+            duration_ms = tracing::field::Empty,
+        );
         Arc::new(Self {
             title: format!("{TITLE_PREFIX}{key}"),
             key,
+            span,
             started: now,
             out,
             desk,
             leg,
+            office,
             state: Mutex::new(State::new(now)),
             acks: Notify::new(),
             closed: watch::Sender::new(false),
+            refer: watch::Sender::new(Refer::NotSent),
             chat: tokio::sync::Mutex::new(None),
             ask_turn: tokio::sync::Mutex::new(()),
         })
@@ -183,10 +204,17 @@ impl Call {
     /// Words of the caller's transcript.
     pub(crate) fn hear_caller(&self, delta: &str) {
         let mut state = self.state();
-        state.caller_words.push_str(delta);
-        state.last_caller = Instant::now();
+        // The voice's line the caller cuts off is posted first, so these words start a new turn.
         let lines = state.ledger.hear(Speaker::Caller, delta);
         self.post(&mut state, lines);
+
+        if std::mem::take(&mut state.voice_spoke_since_caller) {
+            state.caller_turn.clear();
+        }
+        state.caller_words.push_str(delta);
+        state.caller_turn.push_str(delta);
+        state.last_caller = Instant::now();
+        state.nudged_at = None;
         drop(state);
     }
 
@@ -244,6 +272,7 @@ impl Call {
         for line in lines {
             if line.speaker == Speaker::Agent {
                 state.last_agent_line.clone_from(&line.text);
+                state.voice_spoke_since_caller = true;
                 state.asked = false;
             }
             self.tell_desk(DeskMessage::Line(line.speaker, line.text));

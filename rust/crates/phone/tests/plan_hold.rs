@@ -89,7 +89,15 @@ async fn a_plan_sent_while_the_backend_works_reaches_the_voice_after_the_answer(
     tokio::time::sleep(Duration::from_secs(6)).await;
 
     assert_eq!(answer, "The plan is sent to the voice.");
-    assert_eq!(before_answer, []);
+    // Only the note that the backend works: the plan waits for the answer.
+    assert_eq!(
+        before_answer,
+        [(
+            "session.thinking.append".to_owned(),
+            Some("item_1".to_owned()),
+            "The backend is working on it. No answer yet.".to_owned()
+        )]
+    );
     assert_eq!(
         appends(&call.sent()),
         [
@@ -124,7 +132,8 @@ async fn only_the_newest_plan_from_a_long_answer_is_sent() {
             "Plan 2. This replaces every earlier plan.\nAsk for the serial number."
         ))
     );
-    assert_eq!(sent.len(), 2, "{sent:?}");
+    // The note that the backend works, the answer, and the one plan.
+    assert_eq!(sent.len(), 3, "{sent:?}");
 }
 
 #[tokio::test(start_paused = true)]
@@ -177,6 +186,87 @@ async fn a_plan_held_for_a_failed_answer_is_still_sent() {
     plan(&router, "Ask which year.").await;
     tokio::time::sleep(Duration::from_secs(6)).await;
 
+    assert_eq!(
+        appends(&call.sent()).last(),
+        Some(&thinking(
+            "Plan 1. This replaces every earlier plan.\nAsk which year."
+        ))
+    );
+}
+
+fn commentary(delegation: &str, content: &str) -> (String, Option<String>, String) {
+    (
+        "session.commentary.append".into(),
+        Some(delegation.into()),
+        content.into(),
+    )
+}
+
+// The model ends its reply with a plan line; the voice reads the answer and gets the plan as a
+// note, as it does a plan from the plan tool.
+#[tokio::test(start_paused = true)]
+async fn a_plan_line_at_the_end_of_the_answer_is_cut_off_and_sent_as_the_plan() {
+    let assistant = FakeAssistant::default().script(vec![Reply::text(
+        "It is in stock.\nPLAN: Ask which color they want.",
+    )]);
+    let (mut call, _router) = start(assistant).await;
+    call.settle().await;
+
+    call.caller_says("Is the console in stock?");
+    call.delegates("item_1");
+    call.settle().await;
+
+    assert_eq!(
+        appends(&call.sent()),
+        [
+            (
+                "session.thinking.append".to_owned(),
+                Some("item_1".to_owned()),
+                "The backend is working on it. No answer yet.".to_owned()
+            ),
+            commentary("item_1", "It is in stock."),
+            thinking("Plan 1. This replaces every earlier plan.\nAsk which color they want."),
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_with_no_plan_line_sends_no_plan() {
+    let assistant = FakeAssistant::default().script(vec![Reply::text("It is in stock.")]);
+    let (mut call, _router) = start(assistant).await;
+    call.settle().await;
+
+    call.caller_says("Is the console in stock?");
+    call.delegates("item_1");
+    call.settle().await;
+
+    let sent = appends(&call.sent());
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    assert_eq!(sent[1], commentary("item_1", "It is in stock."));
+}
+
+// A plan in an answer is held while another question waits, like any plan.
+#[tokio::test(start_paused = true)]
+async fn a_plan_in_an_answer_waits_for_the_next_question_in_line() {
+    let assistant = FakeAssistant::default().script(vec![
+        Reply::text("First.\nPLAN: Ask which year."),
+        Reply::slow("Second.", Duration::from_secs(5)),
+    ]);
+    let (mut call, _router) = start(assistant).await;
+    call.settle().await;
+
+    call.caller_says("one");
+    call.delegates("item_1");
+    call.caller_says("two");
+    call.delegates("item_2");
+    call.settle().await;
+    let early: Vec<_> = appends(&call.sent())
+        .into_iter()
+        .filter(|(_, _, content)| content.starts_with("Plan"))
+        .collect();
+    tokio::time::sleep(Duration::from_secs(6)).await;
+
+    assert_eq!(early, []);
     assert_eq!(
         appends(&call.sent()).last(),
         Some(&thinking(

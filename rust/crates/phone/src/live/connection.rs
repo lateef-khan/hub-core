@@ -3,6 +3,7 @@ use tokio::sync::mpsc::{self, Receiver};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
+use super::utils::event_type::event_type;
 use super::{LiveError, LiveEvent, Outbox};
 
 /// An open live session: what the program sends, and what the session says.
@@ -49,6 +50,7 @@ pub async fn connect(url: &str, key: &str) -> Result<Connection, LiveError> {
     tokio::spawn(async move {
         while let Some(Ok(frame)) = read.next().await {
             let Message::Text(text) = frame else { continue };
+            log_event_type(text.as_str());
             if let Some(event) = LiveEvent::parse(text.as_str())
                 && incoming.send(event).await.is_err()
             {
@@ -61,4 +63,18 @@ pub async fn connect(url: &str, key: &str) -> Result<Connection, LiveError> {
         outbox: Outbox::new(frames),
         events,
     })
+}
+
+/// Logs what kind of event the session sent, never what it holds, so a missing delegation can be
+/// told from one that came in a shape the program does not read. The audio frames are left out:
+/// there are dozens a second.
+fn log_event_type(frame: &str) {
+    if !tracing::enabled!(tracing::Level::DEBUG) {
+        return;
+    }
+    if let Some(kind) = event_type(frame)
+        && !kind.ends_with("audio.delta")
+    {
+        tracing::debug!(kind, "live event");
+    }
 }

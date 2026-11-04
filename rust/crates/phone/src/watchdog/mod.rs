@@ -1,5 +1,6 @@
-//! Hangs up a call nobody is talking on, and asks the backend itself when the voice promised a
-//! transfer and never handed the call over.
+//! Watches a call nobody is talking on. It asks the backend itself when the voice never handed
+//! over what the caller said, asks a silent line whether anyone is there, and says goodbye before
+//! it hangs up.
 
 mod utils;
 
@@ -9,14 +10,15 @@ use std::time::Duration;
 use crate::assistant::Assistant;
 use crate::call::{Call, EndReason};
 use utils::goodbye::said_goodbye;
-use utils::promise::promises_transfer;
+use utils::rescue_delay::rescue_delay;
 
-/// Silence that ends a call: right after the voice said goodbye, and in general.
+/// Silence that ends a call right after the voice said goodbye.
 const QUIET_AFTER_GOODBYE: Duration = Duration::from_secs(6);
-const QUIET_ENDS_CALL: Duration = Duration::from_secs(60);
 
-/// Quiet after a promise with no delegation before the program asks the backend itself.
-const QUIET_AFTER_PROMISE: Duration = Duration::from_secs(3);
+/// A silent line is asked once whether anyone is there, and it is said goodbye to after the same
+/// time again, so a call nobody speaks on ends after about a minute.
+const QUIET_BEFORE_ASKING: Duration = Duration::from_secs(30);
+const QUIET_AFTER_ASKING: Duration = Duration::from_secs(30);
 
 /// What the watchdog looks at, every half second.
 pub(crate) fn tick<A: Assistant>(call: &Arc<Call>, assistant: &Arc<A>) {
@@ -29,44 +31,78 @@ pub(crate) fn tick<A: Assistant>(call: &Arc<Call>, assistant: &Arc<A>) {
         return;
     }
 
-    let (quiet, line, asked) = {
+    let (quiet, line, caller_turn, asked, caller_spoke_last, nudged_at) = {
         let state = call.state();
         (
             state.last_voice.elapsed().min(state.last_caller.elapsed()),
             state.last_agent_line.clone(),
+            state.caller_turn.clone(),
             state.asked,
+            state.last_caller > state.last_voice,
+            state.nudged_at,
         )
     };
 
-    if !asked && quiet >= QUIET_AFTER_PROMISE && promises_transfer(&line) {
-        let words = {
-            let mut state = call.state();
-            let words = std::mem::take(&mut state.caller_words).trim().to_owned();
-            if !words.is_empty() {
-                state.asked = true;
-                state.open_asks += 1;
-            }
-            words
-        };
-        if !words.is_empty() {
-            tracing::info!(
-                call = call.key,
-                line,
-                "the voice promised a transfer and asked nothing"
-            );
-            let question = format!(
-                "{words}\n\n(The voice told the caller \"{line}\" but did not hand this to you. Do what the caller asked.)"
-            );
-            let (call, assistant) = (call.clone(), assistant.clone());
-            tokio::spawn(async move {
-                call.delegate(&assistant, None, question).await;
-            });
-            return;
-        }
+    if !asked
+        && rescue_delay(&line, &caller_turn, caller_spoke_last).is_some_and(|delay| quiet >= delay)
+        && ask_backend_for_the_voice(call, assistant, &line)
+    {
+        return;
     }
 
-    let goodbye = said_goodbye(&line);
-    if (goodbye && quiet >= QUIET_AFTER_GOODBYE) || quiet >= QUIET_ENDS_CALL {
+    if said_goodbye(&line) && quiet >= QUIET_AFTER_GOODBYE {
         call.hang_up(EndReason::WentQuiet);
+        return;
     }
+
+    match nudged_at {
+        None if quiet >= QUIET_BEFORE_ASKING => call.ask_if_still_there(),
+        Some(asked_at)
+            if asked_at.elapsed() >= QUIET_AFTER_ASKING && quiet >= QUIET_AFTER_ASKING =>
+        {
+            call.say_goodbye_and_hang_up();
+        }
+        _ => {}
+    }
+}
+
+/// Sends the caller's last turn, never handed over, to the backend, the way a delegation
+/// would. False when the caller said nothing new.
+fn ask_backend_for_the_voice<A: Assistant>(
+    call: &Arc<Call>,
+    assistant: &Arc<A>,
+    line: &str,
+) -> bool {
+    let words = {
+        let mut state = call.state();
+        let words = std::mem::take(&mut state.caller_turn).trim().to_owned();
+        if !words.is_empty() {
+            state.caller_words.clear();
+            state.asked = true;
+            state.open_asks += 1;
+        }
+        words
+    };
+    if words.is_empty() {
+        return false;
+    }
+
+    tracing::info!(
+        call = call.key,
+        line,
+        "the voice did not hand the caller's words over; the backend is asked"
+    );
+    let question = if line.is_empty() {
+        words
+    } else {
+        format!(
+            "{words}\n\n(The voice told the caller \"{line}\" but did not hand this to you. Do what the caller asked.)"
+        )
+    };
+    let (call, assistant) = (call.clone(), assistant.clone());
+    tokio::spawn(async move {
+        call.delegate(&assistant, None, question).await;
+    });
+
+    true
 }
