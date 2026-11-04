@@ -41,7 +41,7 @@ pub struct Agent {
     /// person to click (`user_input`) and the model is not offered tools its prompt never
     /// mentions: `time`, `web_search`, `memory`, `notes`, `chats`, `knowledge`,
     /// `code_interpreter`, `image_generation`, `channels`, `calendar`, `automations`,
-    /// `notifications`, `subagents`, `tasks`, `user_input`. `[]` switches all of them off. An agent
+    /// `notifications`, `subagents`, `tasks`, `tools` (Tool Creation), `user_input`. `[]` switches all of them off. An agent
     /// without the key keeps Open WebUI's defaults, untouched. The skills tool follows `skills`,
     /// and the tools that read uploaded files stay as they are.
     #[serde(default)]

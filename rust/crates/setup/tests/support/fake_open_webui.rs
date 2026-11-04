@@ -475,6 +475,7 @@ impl Respond for FakeOpenWebUi {
             }
             ("POST", ["api", "v1", "models", "create"])
             | ("POST", ["api", "v1", "models", "model", "update"]) => {
+                let is_update = path.ends_with("/update");
                 // routers/models.py: a model's terminal must be one the user may use.
                 if let Some(terminal) = body["meta"]["terminalId"].as_str()
                     && !state.terminals.iter().flatten().any(|connection| {
@@ -487,8 +488,26 @@ impl Respond for FakeOpenWebUi {
                     );
                 }
                 let id = body["id"].as_str().unwrap_or_default().to_owned();
-                state.models.insert(id, body.clone());
-                reply(200, &body)
+                let mut saved = body;
+                // Open WebUI v0.13.0 sets the grants on a create only; an update keeps them.
+                if is_update {
+                    saved["access_grants"] = state
+                        .models
+                        .get(&id)
+                        .map_or(json!([]), |old| old["access_grants"].clone());
+                }
+                state.models.insert(id, saved.clone());
+                reply(200, &saved)
+            }
+            ("POST", ["api", "v1", "models", "model", "access", "update"]) => {
+                let id = body["id"].as_str().unwrap_or_default();
+                match state.models.get_mut(id) {
+                    Some(model) => {
+                        model["access_grants"] = body["access_grants"].clone();
+                        reply(200, &model.clone())
+                    }
+                    None => not_found(),
+                }
             }
             ("GET", ["openai", "config"]) => reply(200, &state.openai_config.clone().unwrap()),
             ("GET", ["api", "models"]) => {
@@ -512,7 +531,7 @@ impl Respond for FakeOpenWebUi {
             }
             // Like Open WebUI: the body must hold every field, so a missing one is a 422.
             ("POST", ["api", "v1", "auths", "admin", "config"]) => {
-                // Open WebUI v0.12.3 changes the MFA settings only for a person's session.
+                // Open WebUI v0.13.0 changes the MFA settings only for a person's session.
                 if [
                     "ENABLE_MFA",
                     "MFA_ALLOW_OAUTH_BYPASS",
@@ -632,8 +651,25 @@ impl Respond for FakeOpenWebUi {
             ("POST", ["api", "v1", "tools", "create"])
             | ("POST", ["api", "v1", "tools", "id", _, "update"]) => {
                 let id = body["id"].as_str().unwrap_or_default().to_owned();
-                state.tools.insert(id, body.clone());
-                reply(200, &body)
+                let mut saved = body;
+                // Open WebUI v0.13.0 sets the grants on a create only; an update keeps them.
+                if path.ends_with("/update") {
+                    saved["access_grants"] = state
+                        .tools
+                        .get(&id)
+                        .map_or(json!([]), |old| old["access_grants"].clone());
+                }
+                state.tools.insert(id, saved.clone());
+                reply(200, &saved)
+            }
+            ("POST", ["api", "v1", "tools", "id", id, "access", "update"]) => {
+                match state.tools.get_mut(*id) {
+                    Some(tool) => {
+                        tool["access_grants"] = body["access_grants"].clone();
+                        reply(200, &tool.clone())
+                    }
+                    None => not_found(),
+                }
             }
 
             ("GET", ["api", "v1", "functions", "id", id]) => match state.functions.get(*id) {
@@ -740,9 +776,31 @@ impl Respond for FakeOpenWebUi {
                         .unwrap()
                         + 1
                 );
-                let skill = saved_skill(id, &body, &next);
+                // Open WebUI v0.13.0 sets the grants on a create only; an update keeps them.
+                let mut kept = body;
+                kept["access_grants"] = old["access_grants"].clone();
+                let skill = saved_skill(id, &kept, &next);
                 state.skills.insert((*id).to_owned(), skill.clone());
                 reply(200, &skill_summary(&skill))
+            }
+            ("POST", ["api", "v1", "skills", "id", id, "access", "update"]) => {
+                let Some(old) = state.skills.get(*id) else {
+                    return not_found();
+                };
+                let mut next =
+                    saved_skill(id, &json!({"access_grants": body["access_grants"]}), "");
+                for key in [
+                    "name",
+                    "description",
+                    "files",
+                    "meta",
+                    "is_active",
+                    "version_id",
+                ] {
+                    next[key] = old[key].clone();
+                }
+                state.skills.insert((*id).to_owned(), next.clone());
+                reply(200, &skill_summary(&next))
             }
             ("DELETE", ["api", "v1", "skills", "id", id, "delete"]) => {
                 state.skills.remove(*id);

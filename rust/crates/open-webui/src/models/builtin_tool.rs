@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
 /// One of Open WebUI's own tools that a model gets unless its `meta.builtinTools` switches it off.
-/// These are the categories of Open WebUI v0.12.3 (`utils/tools.py`, `get_builtin_tools`). The
+/// These are the categories of Open WebUI v0.13.0 (`utils/tools.py`, `get_builtin_tools`). The
 /// skills tool is set with a model's skills, and the tools that read uploaded files are left
 /// alone, because the Hub turns file uploads on for every agent model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -20,6 +20,9 @@ pub enum BuiltinTool {
     Subagents,
     Tasks,
     Time,
+    /// `create_tool` ("Tool Creation"): lets the model write a private Python tool. Open WebUI
+    /// v0.13.0 adds it to a model whose user may create tools, unless this is false.
+    Tools,
     /// `ask_user`: asks the person in the browser a question and waits for a click. A phone call
     /// or a chat the program asks has nobody to click, so the turn waits until it times out.
     UserInput,
@@ -28,7 +31,7 @@ pub enum BuiltinTool {
 
 impl BuiltinTool {
     /// Every tool setup switches.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Automations,
         Self::Calendar,
         Self::Channels,
@@ -42,6 +45,7 @@ impl BuiltinTool {
         Self::Subagents,
         Self::Tasks,
         Self::Time,
+        Self::Tools,
         Self::UserInput,
         Self::WebSearch,
     ];
@@ -62,6 +66,7 @@ impl BuiltinTool {
             Self::Subagents => "subagents",
             Self::Tasks => "tasks",
             Self::Time => "time",
+            Self::Tools => "tools",
             Self::UserInput => "user_input",
             Self::WebSearch => "web_search",
         }
@@ -72,7 +77,7 @@ impl BuiltinTool {
 mod tests {
     use super::BuiltinTool;
 
-    // The categories Open WebUI v0.12.3 reads with `is_builtin_tool_enabled(...)` in
+    // The categories Open WebUI v0.13.0 reads with `is_builtin_tool_enabled(...)` in
     // `utils/tools.py`, less `skills` and `files`.
     #[test]
     fn the_switches_are_the_categories_open_webui_reads() {
@@ -94,6 +99,7 @@ mod tests {
                 "subagents",
                 "tasks",
                 "time",
+                "tools",
                 "user_input",
                 "web_search"
             ]

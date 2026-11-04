@@ -51,6 +51,12 @@ struct Form<'a> {
     access_grants: Option<Vec<AccessGrant>>,
 }
 
+/// The body that sets who may use a tool.
+#[derive(Serialize)]
+struct AccessForm<'a> {
+    access_grants: &'a [AccessGrant],
+}
+
 #[derive(Serialize)]
 struct FormMeta {
     description: String,
@@ -140,7 +146,12 @@ impl<'a> Functions<'a> {
         {
             return Ok(());
         }
-        let body = form(id, python, grants);
+        let readers_differ = existing.as_ref().is_some_and(|saved| {
+            grants
+                .as_deref()
+                .is_some_and(|wanted| !AccessGrant::same_set(&saved.access_grants, wanted))
+        });
+        let body = form(id, python, grants.clone());
         let route: &[&str] = if existing.is_some() {
             &["api", "v1", "tools", "id", id, "update"]
         } else {
@@ -148,7 +159,24 @@ impl<'a> Functions<'a> {
         };
         self.client
             .send_unit(Method::POST, self.client.url(route), &body)
-            .await
+            .await?;
+
+        // An update leaves the grants alone (a create sets them), so readers that differ get
+        // their own call.
+        if readers_differ && let Some(wanted) = &grants {
+            let access = AccessForm {
+                access_grants: wanted,
+            };
+            self.client
+                .send_unit(
+                    Method::POST,
+                    self.client
+                        .url(&["api", "v1", "tools", "id", id, "access", "update"]),
+                    &access,
+                )
+                .await?;
+        }
+        Ok(())
     }
 
     /// `toggle` flips on/off; `global` flips whether the filter applies to every model.

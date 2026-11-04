@@ -1,10 +1,10 @@
 use reqwest::Method;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::ModelRecord;
-use super::utils::body::model_body;
+use super::utils::body::{grants, model_body};
 use super::utils::current::is_current;
-use crate::models::{ModelInfo, ModelSpec};
+use crate::models::{AccessGrant, ModelInfo, ModelSpec};
 use crate::{Error, OpenWebUiClient};
 
 /// Model records.
@@ -16,6 +16,13 @@ pub struct Models<'a> {
 #[derive(Deserialize)]
 struct ModelList {
     data: Vec<ModelInfo>,
+}
+
+/// The body that sets who may read a model.
+#[derive(Serialize)]
+struct AccessForm<'a> {
+    id: &'a str,
+    access_grants: Vec<AccessGrant>,
 }
 
 impl<'a> Models<'a> {
@@ -52,7 +59,27 @@ impl<'a> Models<'a> {
         if existing.is_some() {
             url.query_pairs_mut().append_pair("id", &spec.id);
         }
+        let saved_grants = existing.as_ref().map(|saved| saved.access_grants.clone());
         let body = model_body(existing, spec);
-        self.client.send_unit(Method::POST, url, &body).await
+        self.client.send_unit(Method::POST, url, &body).await?;
+
+        // An update leaves the grants alone (a create sets them), so a saved model whose readers
+        // differ gets its own call.
+        let wanted = grants(spec);
+        if saved_grants.is_some_and(|saved| !AccessGrant::same_set(&saved, &wanted)) {
+            let form = AccessForm {
+                id: &spec.id,
+                access_grants: wanted,
+            };
+            self.client
+                .send_unit(
+                    Method::POST,
+                    self.client
+                        .url(&["api", "v1", "models", "model", "access", "update"]),
+                    &form,
+                )
+                .await?;
+        }
+        Ok(())
     }
 }

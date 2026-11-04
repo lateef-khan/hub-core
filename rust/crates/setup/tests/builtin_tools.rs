@@ -24,7 +24,7 @@ fn agents_without_screens() -> String {
         )
 }
 
-// Open WebUI v0.12.3 adds `ask_user` to a model unless `meta.builtinTools.user_input` is false,
+// Open WebUI v0.13.0 adds `ask_user` to a model unless `meta.builtinTools.user_input` is false,
 // and the tool waits for a click in a browser (utils/tools.py, tools/builtin.py).
 #[tokio::test]
 async fn an_agent_that_sets_an_empty_list_has_user_input_and_the_rest_off() {

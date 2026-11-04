@@ -3,7 +3,7 @@
 //! summarized, and the extras that cost model calls or put text in a prompt nobody asked for are
 //! off.
 //!
-//! Open WebUI v0.12.3 reads each of these from its database after its first start, so an
+//! Open WebUI v0.13.0 reads each of these from its database after its first start, so an
 //! environment variable cannot change them on a database that exists. Each is read first and
 //! written only when it differs, so a run that has nothing to change writes nothing.
 //!
