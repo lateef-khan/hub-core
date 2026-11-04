@@ -7,7 +7,7 @@ const different = (a, b) => expect(hashKey(a)).not.toBe(hashKey(b));
 
 describe("pageKey", () => {
 	it("is the same key for the same question, however it is written", () => {
-		same(pageKey({ item_group: "", show_disabled: 0, columns: {} }, [], 100), pageKey({}, [], 100));
+		same(pageKey({ item_group: "", item_filters: [], columns: {} }, [], 100), pageKey({}, [], 100));
 		same(pageKey({ columns: { item_name: "bolt" }, bom: "B" }, [], 100), pageKey({ bom: "B", columns: { item_name: " bolt " } }, [], 100));
 		same(pageKey({ columns: { item_name: "  ", item_code: "" } }, [], 100), pageKey({}, [], 100));
 	});
@@ -15,7 +15,7 @@ describe("pageKey", () => {
 	it("is another key for another filter, sort or page size", () => {
 		different(pageKey({ columns: { item_name: "bolt" } }, [], 100), pageKey({ columns: { item_name: "nut" } }, [], 100));
 		different(pageKey({ columns: { item_name: "bolt" } }, [], 100), pageKey({ columns: { item_code: "bolt" } }, [], 100));
-		different(pageKey({}, [], 100), pageKey({ show_disabled: 1 }, [], 100));
+		different(pageKey({}, [], 100), pageKey({ item_filters: [["Item", "disabled", "=", 0]] }, [], 100));
 		different(pageKey({}, [], 100), pageKey({}, [{ id: "item_name", desc: false }], 100));
 		different(pageKey({}, [{ id: "item_name", desc: false }], 100), pageKey({}, [{ id: "item_name", desc: true }], 100));
 		different(pageKey({}, [], 100), pageKey({}, [], 250));
@@ -24,7 +24,7 @@ describe("pageKey", () => {
 
 describe("cleanFilters", () => {
 	it("drops blank values and keeps the rest", () => {
-		expect(cleanFilters({ bom: "B", item_group: "", warehouse: null, show_disabled: 0, columns: { dyaco_no: "7", item_name: "" } })).toEqual({
+		expect(cleanFilters({ bom: "B", item_group: "", warehouse: null, item_filters: [], columns: { dyaco_no: "7", item_name: "" } })).toEqual({
 			bom: "B",
 			columns: { dyaco_no: "7" },
 		});
@@ -38,9 +38,9 @@ describe("childrenKey", () => {
 		same(childrenKey(node, { columns: { item_name: "bolt" }, item_group: "Machines" }), childrenKey(node, {}));
 	});
 
-	it("changes with the warehouse and Show disabled, which reach inside a row", () => {
+	it("changes with the warehouse and the Item filters, which reach inside a row", () => {
 		different(childrenKey(node, { warehouse: "Stores - TC" }), childrenKey(node, {}));
-		different(childrenKey(node, { show_disabled: 1 }), childrenKey(node, {}));
+		different(childrenKey(node, { item_filters: [["Item", "disabled", "=", 0]] }), childrenKey(node, {}));
 	});
 
 	it("changes with the row and its BOM", () => {
@@ -53,17 +53,17 @@ describe("childrenKey", () => {
 	});
 
 	it("sends the two filters get_children reads", () => {
-		expect(childFilters({ warehouse: "Stores - TC", show_disabled: 1, item_group: "x", columns: { item_name: "x" } })).toEqual({ warehouse: "Stores - TC", show_disabled: 1 });
-		expect(childFilters({})).toEqual({ warehouse: "", show_disabled: 0 });
+		const item_filters = [["Item", "disabled", "=", 0]];
+		expect(childFilters({ warehouse: "Stores - TC", item_filters, item_group: "x", columns: { item_name: "x" } })).toEqual({ warehouse: "Stores - TC", item_filters });
+		expect(childFilters({})).toEqual({ warehouse: "", item_filters: [] });
 	});
 });
 
 describe("a compare", () => {
 	const bom = { bom: "BOM-M-002", compare_with: "BOM-M-001" };
 
-	it("is another question than the BOM alone, and Show unchanged is another again", () => {
+	it("is another question than the BOM alone", () => {
 		different(pageKey({ bom: "BOM-M-002" }, [], 100), pageKey(bom, [], 100));
-		different(pageKey(bom, [], 100), pageKey({ ...bom, show_unchanged: 1 }, [], 100));
 		different(pageKey(bom, [], 100), pageKey({ ...bom, compare_with: "BOM-M-000" }, [], 100));
 	});
 
@@ -71,9 +71,9 @@ describe("a compare", () => {
 		same(pageKey(bom, [], 100), pageKey(bom, [{ id: "item_name", desc: true }], 100));
 	});
 
-	it("means nothing without a BOM: Compare with and Show unchanged are left out", () => {
-		same(pageKey({ compare_with: "BOM-M-001", show_unchanged: 1 }, [], 100), pageKey({}, [], 100));
-		expect(cleanFilters({ bom: "B", show_unchanged: 1 })).toEqual({ bom: "B" });
+	it("means nothing without a BOM: Compare with is left out", () => {
+		same(pageKey({ compare_with: "BOM-M-001" }, [], 100), pageKey({}, [], 100));
+		expect(cleanFilters({ compare_with: "BOM-M-001" })).toEqual({});
 	});
 
 	it("still sorts the plain list of a BOM", () => {

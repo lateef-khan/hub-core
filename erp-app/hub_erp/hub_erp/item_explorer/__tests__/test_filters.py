@@ -13,19 +13,26 @@ def parse(raw):
 		frappe.parse_json.side_effect = lambda value: (
 			__import__("json").loads(value) if isinstance(value, str) else value
 		)
-		return module.parse_filters(raw, FILTERABLE)
+		with mock.patch.object(module.catalog_filters, "parse", side_effect=lambda value: value or []):
+			return module.parse_filters(raw, FILTERABLE)
 
 
 def test_the_filters_come_from_json_text_or_a_dict_and_blanks_are_off():
-	expected = Filters(bom="BOM-F63-002", item_group="Spare Parts", show_disabled=True)
-	text = '{"bom": "BOM-F63-002", "item_group": " Spare Parts ", "show_disabled": 1, "warehouse": ""}'
+	expected = Filters(bom="BOM-F63-002", item_group="Spare Parts")
+	text = '{"bom": "BOM-F63-002", "item_group": " Spare Parts ", "warehouse": ""}'
 	assert parse(text) == expected
-	assert parse({"bom": "BOM-F63-002", "item_group": "Spare Parts", "show_disabled": "1"}) == expected
+	assert parse({"bom": "BOM-F63-002", "item_group": "Spare Parts"}) == expected
 
 
-def test_the_bom_to_compare_with_and_show_unchanged_come_with_the_filters():
-	found = parse({"bom": "BOM-F63-002", "compare_with": " BOM-F63-001 ", "show_unchanged": 1})
-	assert found == Filters(bom="BOM-F63-002", compare_with="BOM-F63-001", show_unchanged=True)
+def test_the_filter_buttons_filters_come_with_the_filters():
+	disabled = [["Item", "disabled", "=", 0]]
+	assert parse({"item_filters": disabled}) == Filters(item_filters=disabled)
+	assert parse({"bom": "BOM-F63-002"}) == Filters(bom="BOM-F63-002", item_filters=[])
+
+
+def test_the_bom_to_compare_with_comes_with_the_filters():
+	found = parse({"bom": "BOM-F63-002", "compare_with": " BOM-F63-001 "})
+	assert found == Filters(bom="BOM-F63-002", compare_with="BOM-F63-001")
 	assert parse({"bom": "BOM-F63-002"}) == Filters(bom="BOM-F63-002")
 
 

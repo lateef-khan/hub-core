@@ -25,3 +25,5 @@ class Scope:
 	line_fields: list[str]
 	# The Items read so far, by code.
 	items: dict[str, ItemInfo] = field(default_factory=dict)
+	# The Items read so far that pass the page's Filter button (`Filters.item_filters`).
+	passing: set[str] = field(default_factory=set)

@@ -29,8 +29,8 @@ def get_page(
 	"""One page of the top rows, for the grid that loads more as the user scrolls.
 
 	With no BOM chosen it lists every Item the user may read (Item Group, the text under the Item and Item Name
-	headings, and Show disabled narrow it). With a BOM it lists the BOM's lines, which the text under any column
-	heading with a box narrows too (`filters.columns`, by column). `page_length` is cut to the site's "Max rows per call" (`max_page_length` in the
+	headings, and the Filter button's Item filters, `filters.item_filters`, narrow it). With a BOM it lists the BOM's lines, which the text under any column
+	heading with a box and the Item filters narrow too (`filters.columns`, by column). `page_length` is cut to the site's "Max rows per call" (`max_page_length` in the
 	answer); no `page_length` asks for that many. `sort_by` is a column in `items.SORT_FIELDS`, else the call is
 	refused; with a BOM and no `sort_by`, the lines come in the BOM's order.
 
@@ -41,8 +41,7 @@ def get_page(
 	Returns `rows` (each with `has_children`: it can open to `get_children`), `total` (the
 	top rows in all pages), `next_start` (the `start` of the next page, None on the last), `expanded` (the rows
 	already hold the matching rows under each top row, see `types/page.py`), `header` (a compare's BOM fields that
-	differ: `fieldname`, `label`, `older`, `newer`), `changes` (a compare's `added`, `removed`, `changed` and
-	`unchanged` counts), `max_page_length`, and
+	differ: `fieldname`, `label`, `older`, `newer`), `changes` (a compare's `added`, `removed`, `changed` counts), `max_page_length`, and
 	`stock_warehouse` (the warehouse the stock columns count, blank for every warehouse).
 	"""
 	chosen = parse_filters(filters)

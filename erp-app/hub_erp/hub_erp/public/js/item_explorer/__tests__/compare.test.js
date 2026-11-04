@@ -20,7 +20,7 @@ describe("isComparing", () => {
 
 describe("changeChips", () => {
 	it("takes the counts of all pages from the server, in the order added, removed, changed", () => {
-		const chips = changeChips({ added: 150, removed: 2, changed: 0, unchanged: 40 });
+		const chips = changeChips({ added: 150, removed: 2, changed: 0 });
 		expect(chips.map((chip) => [chip.kind, chip.sign, chip.count])).toEqual([
 			["added", "+", 150],
 			["removed", "−", 2],
@@ -89,7 +89,7 @@ describe("changedFields", () => {
 });
 
 describe("allOfKindLoaded", () => {
-	const changes = { added: 1, removed: 1, changed: 1, unchanged: 1 };
+	const changes = { added: 1, removed: 1, changed: 1 };
 
 	it("is true once the loaded rows hold every row of the picked kind, so later pages are not asked for", () => {
 		expect(allOfKindLoaded([motor], "added", changes)).toBe(true);

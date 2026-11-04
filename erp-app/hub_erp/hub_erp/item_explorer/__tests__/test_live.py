@@ -233,9 +233,11 @@ class TestItemExplorerLive(IntegrationTestCase):
 		assert found["PX-M1"].kind == "machine" and found["PX-M1"].bom == self.m1_bom
 		assert found["PX-M2"].kind == "item"
 
-	def test_disabled_items_show_only_when_asked(self):
-		assert "PX-OLD" not in self.by_item(self.rows_for(item_group="PX Fasteners"))
-		assert "PX-OLD" in self.by_item(self.rows_for(item_group="PX Fasteners", show_disabled=True))
+	def test_disabled_items_are_left_out_by_the_disabled_filter(self):
+		assert "PX-OLD" not in self.by_item(
+			self.rows_for(item_group="PX Fasteners", item_filters=DISABLED_NO)
+		)
+		assert "PX-OLD" in self.by_item(self.rows_for(item_group="PX Fasteners"))
 
 	def test_children_gives_the_rows_under_a_machine_with_a_placeholder_under_each_that_can_open(self):
 		top = self.rows_for(item_group="PX Machines")
@@ -320,6 +322,8 @@ class TestItemExplorerLive(IntegrationTestCase):
 
 PAGE_GROUP = "PG Pages"
 PAGE_LIMIT = 10
+# The Filter button as it starts: Disabled = No.
+DISABLED_NO = [["Item", "disabled", "=", 0]]
 PAGE_PARTS = 45
 
 
@@ -361,7 +365,7 @@ class TestItemExplorerPagesLive(IntegrationTestCase):
 		assert len(api.get_page({"item_group": PAGE_GROUP})["rows"]) == PAGE_LIMIT
 
 	def test_with_nothing_chosen_the_pages_together_list_every_enabled_item_once(self):
-		pages = all_pages(filters={})
+		pages = all_pages(filters={"item_filters": DISABLED_NO})
 		codes = [row["item_code"] for page in pages for row in page["rows"]]
 		everything = frappe.get_all("Item", filters={"disabled": 0}, pluck="name")
 		assert len(codes) == len(set(codes)) and sorted(codes) == sorted(everything)
@@ -369,11 +373,12 @@ class TestItemExplorerPagesLive(IntegrationTestCase):
 		assert len(pages) == -(-len(everything) // PAGE_LIMIT) and len(pages) > 3
 		assert pages[-1]["next_start"] is None and all(page["next_start"] for page in pages[:-1])
 
-	def test_show_disabled_adds_the_disabled_items_to_the_list(self):
+	def test_the_item_filters_cut_the_list_by_any_field_of_the_item(self):
 		off = frappe.db.count("Item", {"disabled": 1})
 		on = frappe.db.count("Item", {"disabled": 0})
-		assert api.get_page({"show_disabled": 0})["total"] == on
-		assert api.get_page({"show_disabled": 1})["total"] == on + off
+		assert api.get_page({"item_filters": DISABLED_NO})["total"] == on
+		assert api.get_page({})["total"] == on + off
+		assert api.get_page({"item_filters": [["Item", "disabled", "=", 1]]})["total"] == off
 
 	def test_the_server_sorts_before_it_cuts_the_page(self):
 		for sort_by, order in (("item_name", "desc"), ("item_name", "asc"), ("item_code", "desc")):
@@ -386,7 +391,7 @@ class TestItemExplorerPagesLive(IntegrationTestCase):
 				limit=PAGE_LIMIT,
 				offset=PAGE_LIMIT,
 			)
-			page = api.get_page({}, PAGE_LIMIT, PAGE_LIMIT, sort_by, order)
+			page = api.get_page({"item_filters": DISABLED_NO}, PAGE_LIMIT, PAGE_LIMIT, sort_by, order)
 			assert [row["item_code"] for row in page["rows"]] == expected
 
 	def test_the_server_refuses_to_sort_by_a_column_it_does_not_have_in_the_page(self):
@@ -397,7 +402,9 @@ class TestItemExplorerPagesLive(IntegrationTestCase):
 			api.get_page({}, 0, 10, "item_name", "up")
 
 	def test_text_under_a_heading_and_item_group_narrow_the_list_and_the_total_on_the_server(self):
-		page = api.get_page({"item_group": PAGE_GROUP, "columns": {"item_name": "Widget 4"}})
+		page = api.get_page(
+			{"item_group": PAGE_GROUP, "columns": {"item_name": "Widget 4"}, "item_filters": DISABLED_NO}
+		)
 		# Widget 4, and Widget 40 to 45; "Widget off" is disabled.
 		assert page["total"] == 7 and len(page["rows"]) == 7
 		by_code = api.get_page({"columns": {"item_code": "PG-04"}}, page_length=100)
@@ -450,7 +457,7 @@ class TestItemExplorerPagesLive(IntegrationTestCase):
 		assert inside < everywhere
 		frappe.set_user(email)
 		try:
-			pages = all_pages(filters={})
+			pages = all_pages(filters={"item_filters": DISABLED_NO})
 		finally:
 			frappe.set_user("Administrator")
 		codes = [row["item_code"] for page in pages for row in page["rows"]]
@@ -558,10 +565,6 @@ class TestBomCompareLive(IntegrationTestCase):
 		]
 		assert found[2].previous["qty"] == 4
 
-	def test_the_lines_that_did_not_change_follow_when_asked_for(self):
-		found = self.compared(show_unchanged=True).rows
-		assert [(row.item_code, row.change) for row in found][-1] == ("PX-C-NUT", "")
-
 	def test_two_boms_with_the_same_lines_differ_in_nothing(self):
 		found = rows.build_compare(Filters(bom=self.third, compare_with=self.second))
 		assert found.rows == []
@@ -571,9 +574,8 @@ class TestBomCompareLive(IntegrationTestCase):
 		# the older 2 bolts is a change, B (2 bolts) against them is the same.
 		older = make_bom("PX-C2", [("PX-C-BOLT", 2)], created="2026-06-01 09:00:00").name
 		newer = make_bom("PX-C2", [("PX-C-BOLT", 1), ("PX-C-BOLT", 2)], created="2026-06-02 09:00:00").name
-		found = rows.build_compare(Filters(bom=newer, compare_with=older, show_unchanged=True)).rows
-		by_qty = {row.qty: row.change for row in found if row.change != "removed"}
-		assert by_qty == {1: "changed", 2: ""}
+		found = rows.build_compare(Filters(bom=newer, compare_with=older)).rows
+		assert [(row.qty, row.change) for row in found if row.change != "removed"] == [(1, "changed")]
 
 	def test_the_page_sends_a_compare_a_page_at_a_time_with_the_counts_and_the_fields_of_the_bom_itself(self):
 		chosen = json.dumps({"bom": self.second, "compare_with": self.first, "warehouse": SHELF})
@@ -584,7 +586,7 @@ class TestBomCompareLive(IntegrationTestCase):
 			(3, 2, True),
 			(3, None, True),
 		]
-		assert pages[1]["changes"] == {"added": 1, "removed": 1, "changed": 1, "unchanged": 1}
+		assert pages[1]["changes"] == {"added": 1, "removed": 1, "changed": 1}
 		assert not any(row["has_children"] for row in found)
 		assert found[2]["previous"]["qty"] == 4
 		# The nut is the same in both, so it is left out. A removed line still shows its stock.

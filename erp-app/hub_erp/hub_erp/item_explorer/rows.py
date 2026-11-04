@@ -9,9 +9,8 @@ What the top rows are depends on the filters:
 - **No BOM:** every Item, or with an Item Group or text under the Item or Item Name heading the Items that match. An
   Item with a default BOM is a *machine*; it opens to that BOM.
 - **A compare** (`compare_with` as well as a BOM): the lines of the two BOMs' own, not their sub-BOMs, each marked
-  `added`, `removed`, `changed` or, for a line that is the same, nothing; see `compare.py`. They come added first,
-  then removed, then changed, then the lines that did not change (only with `show_unchanged`), each in its BOM's
-  order. Item Group and the text under the column headings cut them like any other lines. `page` sends a compare
+  `added`, `removed` or `changed` (a line that is the same in both is not listed); see `compare.py`. They come
+  added first, then removed, then changed, each in its BOM's order. Item Group and the text under the column headings cut them like any other lines. `page` sends a compare
   a page at a time in that order, with how many lines of each kind there are in all pages.
 
 `page` is the grid's call: one page of the top rows, sorted and counted on the server, with stock worked out for
@@ -40,6 +39,7 @@ from hub_erp.item_explorer.items import (
 	read_attachments,
 	read_default_boms,
 	read_items,
+	read_matching,
 )
 from hub_erp.item_explorer.stock import back_order, read_stock_levels, resolve_warehouse
 from hub_erp.item_explorer.types.comparison import Comparison
@@ -55,7 +55,6 @@ from hub_erp.item_explorer.types.row import (
 	MACHINE,
 	PLACEHOLDER,
 	REMOVED,
-	UNCHANGED,
 	Row,
 )
 from hub_erp.item_explorer.types.scope import Scope
@@ -85,8 +84,7 @@ def make_scope(filters: Filters, today=None) -> Scope:
 @dataclass(frozen=True)
 class Compared:
 	"""The rows of a compare (stock and counts not worked out yet), the fields of the BOM itself that differ, and how
-	many lines of each kind pass the filters: `added`, `removed`, `changed` and `unchanged` (also without
-	`show_unchanged`)."""
+	many lines of each kind pass the filters: `added`, `removed` and `changed`."""
 
 	rows: list[Row]
 	header: list[tuple[str, object, object]]
@@ -104,7 +102,7 @@ def page(
 	"""One page of the top rows, for the grid that scrolls.
 
 	- **No BOM:** every Item the user may read (the Item Group and the text under the Item and Item Name headings
-	  narrow it; Show disabled applies), sorted by `sort_by`, one page of them, and how many there are in all. Text
+	  narrow it; so do the Item filters of the Filter button), sorted by `sort_by`, one page of them, and how many there are in all. Text
 	  under the heading of a BOM Item field needs a BOM, so with one and no BOM the page is empty.
 	- **A BOM chosen with Compare with:** one page of the lines that differ between the two BOMs, in the compare's
 	  order (see `build_compare`), and how many of each kind there are in all pages (`Page.changes`).
@@ -126,7 +124,7 @@ def page(
 		return _bom_page(scope, start, length, field, descending)
 	if set(filters.columns) - set(TEXT_COLUMNS):
 		return Page(rows=[], total=0, next_start=None)
-	args = (scope.groups, filters.columns, filters.show_disabled)
+	args = (scope.groups, filters.columns, filters.item_filters)
 	items = list_items(*args, field or "item_code", descending, start, length)
 	total = count_items(*args)
 	return Page(
@@ -150,7 +148,7 @@ def _compared(scope: Scope) -> Compared:
 	older_lines, newer_lines = read_lines(filters.compare_with), read_lines(filters.bom)
 	found = compare.compare(compare.read_diff(filters.compare_with, filters.bom), older_lines, newer_lines)
 	_load_items(scope, [line["item_code"] for line in (*older_lines, *newer_lines)])
-	marked: dict[str, list[Row]] = {ADDED: [], REMOVED: [], CHANGED: [], "": []}
+	marked: dict[str, list[Row]] = {ADDED: [], REMOVED: [], CHANGED: []}
 	for bom, lines in ((filters.bom, newer_lines), (filters.compare_with, older_lines)):
 		for line in lines:
 			change = _change_of(bom == filters.bom, line["name"], found)
@@ -161,14 +159,9 @@ def _compared(scope: Scope) -> Compared:
 				marked[change].append(
 					replace(row, change=change, previous=found.changed.get(line["name"], {}))
 				)
-	rows = [
-		*marked[ADDED],
-		*marked[REMOVED],
-		*marked[CHANGED],
-		*(marked[""] if filters.show_unchanged else []),
-	]
+	rows = [*marked[ADDED], *marked[REMOVED], *marked[CHANGED]]
 	changes = {ADDED: len(marked[ADDED]), REMOVED: len(marked[REMOVED]), CHANGED: len(marked[CHANGED])}
-	return Compared(rows=rows, header=found.header, changes={**changes, UNCHANGED: len(marked[""])})
+	return Compared(rows=rows, header=found.header, changes=changes)
 
 
 def _compare_page(scope: Scope, start: int, length: int) -> Page:
@@ -186,10 +179,10 @@ def _compare_page(scope: Scope, start: int, length: int) -> Page:
 
 
 def _change_of(in_chosen_bom: bool, name: str, found: Comparison) -> str | None:
-	"""What the compare says about one BOM Item row: ADDED, CHANGED, blank for a line that is the same, or REMOVED.
-	None for a row of the older BOM that was not removed: the chosen BOM has its line."""
+	"""What the compare says about one BOM Item row: ADDED, CHANGED or REMOVED. None for a line that is the same in
+	both BOMs, and for a row of the older BOM that was not removed (the chosen BOM has its line)."""
 	if in_chosen_bom:
-		return ADDED if name in found.added else CHANGED if name in found.changed else ""
+		return ADDED if name in found.added else CHANGED if name in found.changed else None
 	return REMOVED if name in found.removed else None
 
 
@@ -253,7 +246,7 @@ def children(node: dict, filters: Filters, today=None, alternatives_only: bool =
 
 	A machine's default BOM lines, or the sub-BOM lines of a line, then the part's alternatives. They are not
 	cut by Item Group or the text under a column heading: those choose the top rows, and a node the user
-	opens shows everything under it. Show disabled still applies. A node with something to open has a
+	opens shows everything under it. The Item filters of the Filter button still apply. A node with something to open has a
 	"Loading..." row under it. With `alternatives_only` the part's sub-BOM is open in the rows already (a row
 	with matching rows below it, in a BOM chosen with an Item Group or text under a column heading, see
 	`Page.expanded`), so only the alternatives come back.
@@ -275,7 +268,7 @@ def children(node: dict, filters: Filters, today=None, alternatives_only: bool =
 	if kind != ALTERNATIVE:
 		rows += [
 			Row(key=f"alt:{key}/{code}", kind=ALTERNATIVE, indent=indent, item_code=code, parent_key=key)
-			for code in read_alternatives([item_code], filters.show_disabled).get(item_code, [])
+			for code in _passing(scope, _all_alternatives_of(scope, [item_code])).get(item_code, [])
 		]
 	return _with_placeholders(_fill(scope, rows))
 
@@ -292,14 +285,30 @@ def _group_names(group: str) -> frozenset[str]:
 
 
 def _load_items(scope: Scope, item_codes: list[str]) -> None:
-	scope.items.update(read_items([code for code in dict.fromkeys(item_codes) if code not in scope.items]))
+	new = [code for code in dict.fromkeys(item_codes) if code not in scope.items]
+	found = read_items(new)
+	scope.items.update(found)
+	scope.passing |= read_matching(list(found), scope.filters.item_filters)
+
+
+def _all_alternatives_of(scope: Scope, codes: list[str]) -> dict[str, list[str]]:
+	"""Every alternative of each part, whatever the page's Filter button says. Their Items are loaded."""
+	found = read_alternatives(codes)
+	_load_items(scope, [code for alternatives in found.values() for code in alternatives])
+	return found
+
+
+def _passing(scope: Scope, alternatives: dict[str, list[str]]) -> dict[str, list[str]]:
+	"""The alternatives that pass the page's Filter button."""
+	kept = {code: [a for a in found if a in scope.passing] for code, found in alternatives.items()}
+	return {code: found for code, found in kept.items() if found}
 
 
 def _passes(scope: Scope, item: ItemInfo, line: dict, values: dict) -> bool:
-	"""Whether a BOM line is kept by the filters: Show disabled, Item Group, and the text under each column heading,
-	which the column's value has in it, whatever the case."""
+	"""Whether a BOM line is kept by the filters: the Filter button, Item Group, and the text under each column
+	heading, which the column's value has in it, whatever the case."""
 	filters = scope.filters
-	if item.disabled and not filters.show_disabled:
+	if item.name not in scope.passing:
 		return False
 	if scope.groups is not None and item.item_group not in scope.groups:
 		return False
@@ -361,6 +370,8 @@ def _bom_rows(
 
 def _top_rows(scope: Scope, items: list[ItemInfo]) -> list[Row]:
 	scope.items.update({item.name: item for item in items})
+	# The list query has applied the filters already.
+	scope.passing |= {item.name for item in items}
 	return [
 		Row(
 			key=f"item:{item.name}",
@@ -379,11 +390,14 @@ def _fill(scope: Scope, rows: list[Row]) -> list[Row]:
 	codes = sorted({row.item_code for row in rows})
 	_load_items(scope, codes)
 	items = {code: scope.items[code] for code in codes}
-	alternatives = read_alternatives(codes, scope.filters.show_disabled)
-	# A disabled part is never offered in place of another, also when Show disabled lists it.
-	offered = read_alternatives(codes, False) if scope.filters.show_disabled else alternatives
+	every_alternative = _all_alternatives_of(scope, codes)
+	alternatives = _passing(scope, every_alternative)
+	# Any enabled part with stock is offered in place of a short one, whatever the Filter button lists: a filter on
+	# Brand or Item Group must not push an order to backorder. A disabled part is never offered.
+	offered = {
+		code: [a for a in found if not scope.items[a].disabled] for code, found in every_alternative.items()
+	}
 	offered_codes = sorted({code for found in offered.values() for code in found} - set(codes))
-	_load_items(scope, offered_codes)
 	levels = read_stock_levels(sorted({*codes, *offered_codes}), scope.warehouse)
 	attachments = read_attachments(items)
 	money = prices.read_prices(scope.price_columns, items, scope.today, scope.warehouse)
