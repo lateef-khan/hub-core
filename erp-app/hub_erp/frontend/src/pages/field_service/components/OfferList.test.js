@@ -117,9 +117,7 @@ describe("Accept", () => {
 	it("shows the server's sentence when the Accept was refused for no price, and reads the offers again", async () => {
 		const noPrice = "This job cannot be accepted online. Please call the office.";
 		const refused = vi.fn(async () => {
-			throw Object.assign(new Error("refused"), {
-				responseJSON: { exc_type: "CannotAcceptOnline", _server_messages: JSON.stringify([JSON.stringify({ message: noPrice })]) },
-			});
+			throw { exc_type: "CannotAcceptOnline", _server_messages: JSON.stringify([JSON.stringify({ message: noPrice })]) };
 		});
 		const { host, wrapper } = await opened({ answer: refused, lists: [[offerOf()], []] });
 		await button(wrapper, "Accept").trigger("click");

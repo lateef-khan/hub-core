@@ -30,7 +30,7 @@ describe("the pay estimate", () => {
 describe("the sentence of a refused Accept", () => {
 	const NO_PRICE = "This job cannot be accepted online. Please call the office.";
 
-	const refusedWith = (values) => ({ responseJSON: { _server_messages: JSON.stringify([JSON.stringify({ message: NO_PRICE })]), ...values } });
+	const refusedWith = (values) => ({ _server_messages: JSON.stringify([JSON.stringify({ message: NO_PRICE })]), ...values });
 
 	it("is the server's sentence when the Accept was refused for no price", () => {
 		expect(cannotAcceptText(refusedWith({ exc_type: "CannotAcceptOnline" }))).toBe(NO_PRICE);

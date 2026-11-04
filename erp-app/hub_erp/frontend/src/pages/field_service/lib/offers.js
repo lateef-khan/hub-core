@@ -29,12 +29,10 @@ export function payLine(offer) {
 
 export const acceptArguments = (offer) => ({ offer: offer.name, accepted: 1 });
 
-// The server's own sentence for an Accept it refused for no price, or "" for any other refusal. A failed call is rejected with the
-// response, or with the request that holds it as `responseJSON`.
+// The server's own sentence for an Accept it refused for no price, or "" for any other refusal. A refused call is rejected with
+// Frappe's answer (`page_options.js`).
 export function cannotAcceptText(failure) {
-	const response = failure?.responseJSON ?? failure;
-
-	return response?.exc_type === CANNOT_ACCEPT_ONLINE ? serverReason(response) : "";
+	return failure?.exc_type === CANNOT_ACCEPT_ONLINE ? serverReason(failure) : "";
 }
 
 // A decline may have a reason, a note, both, or neither.
