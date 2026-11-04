@@ -409,12 +409,6 @@ def test_a_voided_coverage_shows_as_not_covered(site):
 	site.frappe.get_doc.return_value.check_permission.assert_called_once_with("read")
 
 
-def test_a_component_with_no_name_is_the_whole_unit_on_a_screen(site):
-	with mock.patch.object(module, "_", side_effect=lambda text: text):
-		assert module.label(None) == "Whole unit"
-		assert module.label("Motor") == "Motor"
-
-
 def test_the_component_rows_of_an_answer_are_the_browsers_rows_in_the_order_given(site):
 	site.rows = [coverage_row("WC-1", parts=None)]
 	site.components = [

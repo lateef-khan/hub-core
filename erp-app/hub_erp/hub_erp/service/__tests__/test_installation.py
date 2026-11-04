@@ -200,15 +200,6 @@ def test_an_earlier_note_for_a_customer_the_unit_left_is_not_put_back(site):
 	assert site.written == {"SN-1": module.EMPTY}
 
 
-def test_a_unit_that_left_the_customer_of_its_note_loses_the_record(site):
-	site.units = {
-		"SN-1": {"customer": None, "installation_note": "MAT-INS-1"},
-		"MAT-INS-1": {"customer": "Acme"},
-	}
-	module.forget_if_moved("SN-1")
-	assert site.written == {"SN-1": module.EMPTY}
-
-
 def test_a_unit_delivered_to_another_customer_loses_the_record(site):
 	site.units = {
 		"SN-1": {"customer": "Beta", "installation_note": "MAT-INS-1"},

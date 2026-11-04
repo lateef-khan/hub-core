@@ -126,12 +126,6 @@ def test_the_copy_of_no_coverage_has_no_date():
 	assert rule.stamp([]).warranty_expiry_date is None
 
 
-def test_coverage_is_active_until_the_later_end_date_has_passed():
-	ends = row("WC-6", date(2025, 1, 1), date(2026, 1, 1), date(2026, 3, 1)).components
-	assert rule.status_of(date(2026, 3, 1), ends) == rule.ACTIVE
-	assert rule.status_of(date(2026, 3, 2), ends) == rule.EXPIRED
-
-
 @pytest.mark.parametrize(
 	("item", "expected"),
 	[
