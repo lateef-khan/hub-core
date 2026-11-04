@@ -245,7 +245,8 @@ def answer_checked(offer: str, values, accepted: bool, note: str | None = None) 
 		try:
 			answered = answer(offer, accepted, note)
 		except purchase_order.CannotAcceptOnline as refusal:
-			frappe.throw(str(refusal))
+			# The class is the name the Field Service page reads (`exc_type`) to show this sentence.
+			frappe.throw(str(refusal), purchase_order.CannotAcceptOnline)
 		if not answered:
 			status = frappe.db.get_value(OFFER, offer, "status")
 			state = offer_flow.link_state(True, status, cint(values.link_expires), time.time())

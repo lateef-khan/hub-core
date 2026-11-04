@@ -3,8 +3,12 @@
 // Decline send. The server holds the rules and has the last word. No Vue, so a test reads them as they are.
 import { __ } from "../../../shared/i18n.js";
 import { dayLabel } from "./visit.js";
+import { serverReason } from "./page_options.js";
 
 export const OFFER_API = "hub_erp.service.contractors.offer_portal";
+
+// The name of the server's refusal of an Accept with no price (`purchase_order.CannotAcceptOnline`). Frappe sends it as `exc_type`.
+export const CANNOT_ACCEPT_ONLINE = "CannotAcceptOnline";
 
 // Why a contractor says no: the server keeps these words in the offer's note (`offer_flow.DECLINE_REASONS`).
 export function declineReasons() {
@@ -24,6 +28,14 @@ export function payLine(offer) {
 }
 
 export const acceptArguments = (offer) => ({ offer: offer.name, accepted: 1 });
+
+// The server's own sentence for an Accept it refused for no price, or "" for any other refusal. A failed call is rejected with the
+// response, or with the request that holds it as `responseJSON`.
+export function cannotAcceptText(failure) {
+	const response = failure?.responseJSON ?? failure;
+
+	return response?.exc_type === CANNOT_ACCEPT_ONLINE ? serverReason(response) : "";
+}
 
 // A decline may have a reason, a note, both, or neither.
 export const declineArguments = (offer, reason, note) => ({ offer: offer.name, accepted: 0, reason: reason || undefined, note: note.trim() || undefined });
