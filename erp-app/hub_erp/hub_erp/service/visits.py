@@ -226,7 +226,7 @@ def closing_task(claim: str) -> str | None:
 
 def update_claim(task) -> None:
 	"""Working, or Partially Completed: the claim is Work In Progress. Pending Review (a contractor's job waiting for the office)
-	moves nothing, except that it reopens a claim the approval closed (Undo approval). Fully Completed: it is Closed. Written
+	moves nothing, except that it reopens a claim this visit's approval closed (Undo approval). Fully Completed: it is Closed. Written
 	straight to the claim, as ERPNext's visit does, since the person who completes a visit may not edit claims."""
 	if task.status == COMPLETED and task.completion_status == FULL:
 		values = {
@@ -245,14 +245,21 @@ def update_claim(task) -> None:
 	if status == CANCELLED:
 		return
 	# A contractor's finished visit waits for review and moves nothing, unless the office undid the approval that closed the
-	# claim: then the claim is open again.
-	if task.status == PENDING_REVIEW and status != CLOSED:
+	# claim: then the claim is open again. A claim another Fully Completed visit still closes stays Closed.
+	if task.status == PENDING_REVIEW and (
+		status != CLOSED or not was_fully_completed(task) or closing_task(task.warranty_claim)
+	):
 		return
 	if status == CLOSED and values["status"] == WORK_IN_PROGRESS:
 		values.update(resolution_date=None, resolved_by=None, resolution_details=None)
 	frappe.db.set_value(WARRANTY_CLAIM, task.warranty_claim, values)
 	if values["status"] == CLOSED and status != CLOSED:
 		claims.resolve_issue_of(task.warranty_claim)
+
+
+def was_fully_completed(task) -> bool:
+	before = task.get_doc_before_save()
+	return bool(before) and before.status == COMPLETED and before.completion_status == FULL
 
 
 def update_schedule_row(task) -> None:

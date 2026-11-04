@@ -805,6 +805,15 @@ def test_a_job_waiting_for_review_leaves_the_open_list_and_joins_the_done_list_a
 	assert (done["T7"]["customer_name"], done["T7"]["address"]) == (None, None)
 
 
+def test_a_waiting_job_the_office_moved_to_working_by_hand_is_an_open_job_again(site):
+	site.tables["Task"][0].update(status="Working", review_date="2026-11-05")
+
+	open_jobs = [card for group in module.my_visits()["groups"] for card in group["visits"]]
+
+	assert names(open_jobs) == ["T1"]
+	assert "T1" not in names(module.done_visits()["visits"])
+
+
 @pytest.mark.parametrize("job", ["T7", "T9"])
 def test_a_job_waiting_for_review_is_locked_and_shows_what_was_sent_without_the_customer(site, job):
 	add_waiting_jobs(site)

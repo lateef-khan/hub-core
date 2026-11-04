@@ -204,9 +204,9 @@ The office reviews on the Task. Each button needs the right to write the Task (E
 
 `booked_by` is the person on the job's Accepted Contractor Offer (Book visit's person, or the person who set the Contractor on the Task form); Finish writes it on the Task. Subjects stay under 140 characters.
 
-**Results to review** is a shortcut on the Service Desk workspace (`service/desk/workspace.py`): ERPNext's own Task list, filtered to Pending Review (or Overdue) Tasks that have a Review Date, with a count. The list shows
+**Results to review** is a shortcut on the Service Desk workspace (`service/desk/workspace.py`): ERPNext's own Task list, filtered to contractor Tasks (Contractor is set) that are Pending Review (or Overdue) and have a Review Date, with a count. The list shows
 how long each has waited (its last change and its Review Date). A site that already has the Service Desk workspace does not get the new shortcut: no migration code is shipped. Add it once by hand, in the
-workspace editor (a Shortcut to the DocType Task, view List, filter Status = Pending Review, count label "{} to review"), or in `bench --site <site> console`:
+workspace editor (a Shortcut to the DocType Task, view List, filters Status in Pending Review, Overdue; Review Date is set; Contractor is set; count label "{} to review"), or in `bench --site <site> console`:
 
 ```python
 import json, frappe

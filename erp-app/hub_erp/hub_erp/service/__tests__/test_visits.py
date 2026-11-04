@@ -135,15 +135,43 @@ def test_a_cancelled_claim_is_not_reopened_by_a_visit(site):
 	site.db.set_value.assert_not_called()
 
 
+def undone(was="Fully Completed"):
+	"""A contractor's visit whose approval the office undid: Completed before the save, Pending Review now."""
+	visit = task(status="Pending Review", completion_status=was)
+	visit.get_doc_before_save = lambda: task(status="Completed", completion_status=was)
+	return visit
+
+
 def test_a_closed_claim_whose_approval_is_undone_is_reopened_and_loses_its_resolution(site):
 	claim_is(site, "Closed")
-	module.update_claim(task(status="Pending Review", completion_status="Fully Completed"))
+	site.get_all.return_value = []
+
+	module.update_claim(undone())
+
 	assert written(site) == {
 		"status": "Work In Progress",
 		"resolution_date": None,
 		"resolved_by": None,
 		"resolution_details": None,
 	}
+
+
+def test_undoing_an_approval_leaves_a_claim_another_fully_completed_visit_closed(site):
+	claim_is(site, "Closed")
+	site.get_all.return_value = ["TASK-2"]
+
+	module.update_claim(undone())
+
+	site.db.set_value.assert_not_called()
+
+
+def test_undoing_a_partly_completed_approval_leaves_the_claim_another_visit_closed(site):
+	claim_is(site, "Closed")
+	site.get_all.return_value = ["TASK-2"]
+
+	module.update_claim(undone(was="Partially Completed"))
+
+	site.db.set_value.assert_not_called()
 
 
 def test_a_closed_claim_whose_visit_goes_back_to_working_loses_its_resolution(site):

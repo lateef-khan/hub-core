@@ -111,7 +111,11 @@ RESULTS_TO_REVIEW = {
 	"link_to": "Task",
 	"doc_view": "List",
 	"stats_filter": json.dumps(
-		[["Task", "status", "in", ["Pending Review", "Overdue"]], ["Task", "review_date", "is", "set"]]
+		[
+			["Task", "status", "in", ["Pending Review", "Overdue"]],
+			["Task", "review_date", "is", "set"],
+			["Task", "contractor", "is", "set"],
+		]
 	),
 	"format": "{} to review",
 	"color": "Orange",

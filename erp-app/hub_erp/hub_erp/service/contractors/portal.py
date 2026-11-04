@@ -132,17 +132,20 @@ def open_job(task: str):
 def my_visits(search: str | None = None, company: str | None = None) -> dict:
 	"""The open jobs of the caller's contractors, grouped by the day they are planned for (`phone_visit.my_visits`)."""
 	companies = chosen(check_contractor(), company)
-	names = frappe.get_all(
-		TASK,
-		filters={
-			"contractor": ("in", companies),
-			"status": ("not in", FINISHED),
-			# An Overdue job that still has a Review Date is a finished one (`visits.waiting`).
-			"review_date": ("is", "not set"),
-		},
-		or_filters=phone_visit.IS_A_VISIT,
-		pluck="name",
-	)
+	# An Overdue job that still has a Review Date is a finished one (`visits.waiting`).
+	names = [
+		name
+		for filters in (
+			{"status": ("not in", (*FINISHED, visits.OVERDUE))},
+			{"status": visits.OVERDUE, "review_date": ("is", "not set")},
+		)
+		for name in frappe.get_all(
+			TASK,
+			filters={"contractor": ("in", companies), **filters},
+			or_filters=phone_visit.IS_A_VISIT,
+			pluck="name",
+		)
+	]
 	rows = rows_of(matching(names, search), "exp_start_date asc, creation asc", limit=100)
 
 	by_group = {key: [] for key, _label in phone_visit.GROUPS}
