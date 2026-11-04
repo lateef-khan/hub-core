@@ -225,10 +225,22 @@ def closing_task(claim: str) -> str | None:
 	return latest[0] if latest else None
 
 
+def finished_last(claim: str) -> str | None:
+	"""The claim's Completed visit that finished last (the latest Completed On, then the latest made), whatever way it ended."""
+	latest = frappe.get_all(
+		TASK,
+		filters={"warranty_claim": claim, "status": COMPLETED},
+		order_by="completed_on desc, creation desc",
+		limit=1,
+		pluck="name",
+	)
+	return latest[0] if latest else None
+
+
 def update_claim(task) -> None:
 	"""Working, or Partially Completed: the claim is Work In Progress. Pending Review (a contractor's job waiting for the office)
 	moves nothing, except that it reopens a claim this visit's approval closed (Undo approval). Fully Completed: it is Closed, with
-	the resolution of its closing visit (`closing_task`). Written
+	the resolution of its visit. A Completed visit that did not finish last leaves the claim as the last one set it. Written
 	straight to the claim, as ERPNext's visit does, since the person who completes a visit may not edit claims."""
 	if task.status == COMPLETED and task.completion_status == FULL:
 		values = {
@@ -250,10 +262,12 @@ def update_claim(task) -> None:
 	# claim: then the claim is open again. A claim a later Fully Completed visit closed stays Closed.
 	if task.status == PENDING_REVIEW and (status != CLOSED or not closed_the_claim(task)):
 		return
-	# A Closed claim keeps the resolution of its closing visit, so a visit that finished earlier but was approved later
-	# does not write over it.
-	if status == CLOSED and values["status"] == CLOSED and closing_task(task.warranty_claim) != task.name:
-		return
+	# The claim follows the visit that finished last, not the one approved last: a visit that finished earlier but was
+	# approved later (a contractor's, after the office's review) does not write over it.
+	if task.status == COMPLETED:
+		last = finished_last(task.warranty_claim)
+		if last and last != task.name:
+			return
 	if status == CLOSED and values["status"] == WORK_IN_PROGRESS:
 		values.update(resolution_date=None, resolved_by=None, resolution_details=None)
 	frappe.db.set_value(WARRANTY_CLAIM, task.warranty_claim, values)

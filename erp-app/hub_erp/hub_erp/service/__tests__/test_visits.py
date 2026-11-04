@@ -26,6 +26,7 @@ def site():
 	):
 		frappe.session.user = "tech@example.com"
 		frappe.throw.side_effect = RuntimeError
+		frappe.get_all.return_value = []
 		frappe.claims = claims
 		yield frappe
 
@@ -118,6 +119,25 @@ def test_a_visit_that_finished_last_writes_its_resolution_on_a_claim_already_clo
 	)
 
 	assert written(site)["resolution_details"] == "Belt replaced"
+
+
+@pytest.mark.parametrize(
+	("completion_status", "claim_status"),
+	[("Partially Completed", "Closed"), ("Fully Completed", "Work In Progress")],
+	ids=["partial after a later full", "full after a later partial"],
+)
+def test_a_visit_approved_after_a_later_finished_one_leaves_the_claim_as_the_later_one_set_it(
+	site, completion_status, claim_status
+):
+	"""TASK-2 finished Nov 3, after TASK-1 finished Nov 1. TASK-2 was approved first and set the claim; TASK-1 is approved on
+	Nov 4 and must not change it."""
+	claim_is(site, claim_status)
+	site.get_all.return_value = ["TASK-2"]
+
+	module.update_claim(task(name="TASK-1", status="Completed", completion_status=completion_status))
+
+	site.db.set_value.assert_not_called()
+	site.claims.resolve_issue_of.assert_not_called()
 
 
 def test_a_visit_that_finished_before_the_closing_one_but_was_approved_after_it_leaves_the_resolution(site):

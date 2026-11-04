@@ -146,7 +146,7 @@ def send_back_result(task: str, note: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def undo_approval(task: str) -> dict:
 	"""Takes back an approval: the Completed contractor job waits for review again, until a Purchase Invoice exists for its
-	order. The finish day stays, and the Review Date is that day plus the review time. Returns the Task's new `status`."""
+	order. A claim another visit closed stays Closed, and the Task's timeline says so. The finish day stays, and the Review Date is that day plus the review time. Returns the Task's new `status`."""
 	doc = frappe.get_doc(TASK, task)
 	doc.check_permission("write")
 
@@ -169,5 +169,15 @@ def undo_approval(task: str) -> dict:
 	doc.db_set({"completed_on": finished_on, "review_date": finish_rules.review_due(finished_on)})
 
 	doc.add_comment("Info", _("{0} undid the approval.").format(frappe.session.user))
+
+	# The save's hooks reopen the claim only when this visit closed it (`visits.update_claim`).
+	if (
+		doc.warranty_claim
+		and frappe.db.get_value("Warranty Claim", doc.warranty_claim, "status") == visits.CLOSED
+	):
+		doc.add_comment(
+			"Info",
+			_("Warranty Claim {0} was left Closed: another visit closed it.").format(doc.warranty_claim),
+		)
 
 	return {"status": doc.status}

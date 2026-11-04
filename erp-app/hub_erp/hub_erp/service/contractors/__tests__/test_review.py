@@ -48,12 +48,17 @@ def waiting_task(**values):
 @pytest.fixture
 def site():
 	"""Acme Repair is paid per hour, accepted T1 and has the Purchase Order PO-1 for it. The person is mia@hub.example, who may write
-	a Task. `site.billed` is whether a Purchase Invoice exists for PO-1."""
+	a Task. `site.billed` is whether a Purchase Invoice exists for PO-1, and `site.claim` is the Warranty Claim of T1 once the save's
+	hooks have run."""
 	doc = waiting_task()
 	pay = {"labor_pricing": "Per hour"}
 	billed = {"yes": False}
 
+	claim = {"status": "Work In Progress"}
+
 	def get_value(doctype, name, field):
+		if doctype == "Warranty Claim":
+			return claim["status"]
 		assert (doctype, name, field) == ("Supplier", "Acme Repair", "labor_pricing")
 		return pay["labor_pricing"]
 
@@ -75,7 +80,9 @@ def site():
 		frappe.get_doc.return_value = doc
 		frappe.db.get_value.side_effect = get_value
 		frappe.get_all.return_value = [{"purchase_order": "PO-1"}]
-		yield SimpleNamespace(frappe=frappe, doc=doc, pay=pay, billed=billed, change_hours=change_hours)
+		yield SimpleNamespace(
+			frappe=frappe, doc=doc, pay=pay, billed=billed, claim=claim, change_hours=change_hours
+		)
 
 
 def comment_of(doc):
@@ -233,6 +240,30 @@ def test_undoing_an_approval_sends_the_job_back_to_pending_review_on_the_day_it_
 	site.doc.db_set.assert_called_once_with(
 		{"completed_on": date(2026, 11, 2), "review_date": date(2026, 11, 5)}
 	)
+
+
+def test_undoing_an_approval_says_so_on_the_task_when_the_claim_stays_closed_because_another_visit_closed_it(
+	site,
+):
+	approved_task(site)
+	site.doc.warranty_claim = "WC-1"
+	site.claim["status"] = "Closed"
+
+	module.undo_approval("T1")
+
+	texts = [call.args[1] for call in site.doc.add_comment.call_args_list]
+	assert "Warranty Claim WC-1 was left Closed: another visit closed it." in texts
+
+
+def test_undoing_an_approval_that_reopened_the_claim_says_nothing_about_it(site):
+	approved_task(site)
+	site.doc.warranty_claim = "WC-1"
+	site.claim["status"] = "Work In Progress"
+
+	module.undo_approval("T1")
+
+	texts = [call.args[1] for call in site.doc.add_comment.call_args_list]
+	assert not any("left Closed" in text for text in texts)
 
 
 def test_undoing_an_approval_is_refused_once_a_purchase_invoice_exists_for_the_order(site):
