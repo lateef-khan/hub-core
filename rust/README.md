@@ -484,7 +484,8 @@ How setup applies them, every run (safe to run again; it writes only what differ
 
 What this relies on, read in Open WebUI v0.13.0 and run against it: the skills API (`/api/v1/skills`:
 create with `files`, `meta.tags` and `access_grants`; an update needs `expected_version_id`, which
-setup takes from the skill it just read; the export gives the files, which is how an unchanged skill is
+setup takes from the skill it just read, and leaves the readers alone, so setup sets changed readers
+with `/api/v1/skills/id/<id>/access/update`; the export gives the files, which is how an unchanged skill is
 told from a changed one; names are unique, ids are `[a-z0-9_-]+`), `meta.builtinTools.skills` of a model
 (a switch Open WebUI does not find is on), and the middleware that adds an `<available_skills>` list of
 the skills the person may read when the model's skills tool is on, and none when it is off.
