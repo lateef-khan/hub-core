@@ -49,7 +49,7 @@ python -m venv .venv && .venv/bin/pip install -e ".[test]"
 
 They prove the logic. They do not prove Frappe accepts the values; for that, install the app on a
 site. Format with tabs: `ruff format` and `ruff check` read `pyproject.toml`. CI runs the tests and
-ruff, the JavaScript tests (`npm test` here, and `npm ci && npm test` in `frontend/` for Field Service), the finished good filter's browser
+ruff, the JavaScript tests (`npm test` here, and `npm ci && npm test` in `frontend/` for Field Service and the Item Explorer grid), the finished good filter's browser
 check (see [Finished good filter](docs/shop.md#finished-good-filter-shopfinished_good_filterpy)), builds the files image, and builds the frappe-ui pages (`npm run build`).
 
 ## Layout

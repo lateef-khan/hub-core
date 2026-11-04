@@ -64,42 +64,71 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	state.changed = changed;
 	state.read = read;
 
-	page.add_field({ fieldname: "item_group", label: __("Item Group"), fieldtype: "Link", options: "Item Group", change: changed });
-	page.add_field({ fieldname: "warehouse", label: __("Warehouse"), fieldtype: "Link", options: "Warehouse", change: changed });
-	page.add_field({
-		fieldname: "bom",
-		label: __("BOM"),
-		fieldtype: "Link",
-		options: "BOM",
-		// Item code, item name, BOM number or the day it was made; shows Version, Created and State.
-		get_query: () => ({ query: `${API}.search_boms` }),
-		change: () => bom_changed(wrapper),
-	});
-	page.add_field({
-		fieldname: "compare_with",
-		label: __("Compare with"),
-		fieldtype: "Link",
-		options: "BOM",
-		// The other BOMs of the item of the chosen BOM, newest first.
-		get_query: () => ({ query: `${API}.search_boms`, filters: state.bomItem ? { item: state.bomItem } : {} }),
-		change: changed,
-	});
+	// The boxes and the Filter button sit in one row, laid out as a list view lays out its own: the boxes in a
+	// `.standard-filter-section`, and Desk's Filter button with its clear "x" in a `.filter-section` beside them.
+	page.page_form.removeClass("row").addClass("flex");
+	const boxes = $('<div class="standard-filter-section flex"></div>').appendTo(page.page_form);
+	const filter_section = $('<div class="filter-section flex"></div>').appendTo(page.page_form);
 
-	// Desk's own Filter button, on Item: a user filters by any Item field, a custom field too. It starts as Disabled = No,
-	// so removing that filter lists the disabled items. A filter is `[doctype, fieldname, operator, value]`; the first
-	// four parts are what the server reads (`shop/catalog_filters.parse`). FilterGroup checks each filter against the Item
-	// meta and drops one it cannot find, so it is built once the meta is here; the grid waits for it too.
+	page.add_field({ fieldname: "item_group", label: __("Item Group"), fieldtype: "Link", options: "Item Group", change: changed }, boxes);
+	page.add_field({ fieldname: "warehouse", label: __("Warehouse"), fieldtype: "Link", options: "Warehouse", change: changed }, boxes);
+	page.add_field(
+		{
+			fieldname: "bom",
+			// A company app renames the box with one row in its translations file: `BOM,Part List,Item Explorer`.
+			label: __("BOM", null, "Item Explorer"),
+			fieldtype: "Link",
+			options: "BOM",
+			// Item code, item name, BOM number or the day it was made; shows the item over the BOM number, Created and State.
+			get_query: () => ({ query: `${API}.search_boms` }),
+			change: () => bom_changed(wrapper),
+		},
+		boxes
+	);
+	page.add_field(
+		{
+			fieldname: "compare_with",
+			label: __("Compare with"),
+			fieldtype: "Link",
+			options: "BOM",
+			// The other BOMs of the item of the chosen BOM, newest first.
+			get_query: () => ({ query: `${API}.search_boms`, filters: state.bomItem ? { item: state.bomItem } : {} }),
+			change: changed,
+		},
+		boxes
+	);
+
+	// Desk's own Filter button, as a list view has it (a Filter button and an "x" that clears), on Item: a user filters by any
+	// Item field, a custom field too. It starts as Disabled = No, so removing that filter lists the disabled items. A filter
+	// is `[doctype, fieldname, operator, value]`; the first four parts are what the server reads
+	// (`shop/catalog_filters.parse`). FilterGroup checks each filter against the Item meta and drops one it cannot find, so
+	// it is built once the meta is here; the grid waits for it too.
 	state.itemFilters = DEFAULT_ITEM_FILTERS;
-	const filter_button = page.add_button(__("Filter"), () => {}, { icon: "filter" });
+	const filter_selector = $(`
+		<div class="filter-selector">
+			<div class="btn-group">
+				<button class="btn btn-default btn-sm filter-button">
+					<span class="filter-icon button-icon">${frappe.utils.icon("funnel")}</span>
+					<span class="button-label hidden-xs">${__("Filter")}</span>
+				</button>
+				<button class="btn btn-default btn-sm filter-x-button" title="${__("Clear all filters")}">
+					<span class="filter-icon button-icon">${frappe.utils.icon("x")}</span>
+				</button>
+			</div>
+		</div>`).appendTo(filter_section);
+	const filters_changed = () => {
+		state.itemFilters = state.filterGroup.get_filters().map((filter) => filter.slice(0, 4));
+		changed();
+	};
 	const item_meta = frappe.model.with_doctype("Item", () => {
 		state.filterGroup = new frappe.ui.FilterGroup({
 			doctype: "Item",
-			filter_button,
-			on_change: () => {
-				state.itemFilters = state.filterGroup.get_filters().map((filter) => filter.slice(0, 4));
-				changed();
-			},
+			filter_button: filter_selector.find(".filter-button"),
+			filter_x_button: filter_selector.find(".filter-x-button"),
+			on_change: filters_changed,
 		});
+		// Outside a list view, FilterGroup's "x" clears its filters and does not tell the page.
+		filter_selector.find(".filter-x-button").on("click", filters_changed);
 		state.filterGroup.add_filters_to_filter_group(DEFAULT_ITEM_FILTERS);
 		state.filterGroup.update_filter_button();
 	});
@@ -133,6 +162,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 			refreshButton: page.btn_secondary.get(0),
 		});
 		state.grid.store.onOpenDrawing = (row) => open_drawing_of_row(state, row);
+		for (const name of ["bom", "compare_with"]) hub_erp.item_explorer.showBomChoices(page.fields_dict[name]);
 	});
 };
 
