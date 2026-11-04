@@ -82,7 +82,8 @@ person who booked it. **No contractor can take it** asks why and writes the reas
 
 **The job email.** Book visit sends no email. The Notification **Contractor job accepted** (document Contractor Offer, event Value Change on `status`, condition
 Accepted, to `contractor_email` when Support Settings names a template; with none it goes to no one) sends the contractor the job when it accepts. Its text is the Email Template of Support
-Settings, made with the visit's fields. It is made once, turned on (`offer_notification.py`); a company turns it off, or writes its own text in it, in the
+Settings, made with the visit's fields, from the Jinja method `contractor_job_email(doc, part)` (`hooks.py` `jinja`): a Notification's
+subject holds 140 characters, and a migrate checks that. It is made once, turned on (`offer_notification.py`); a company turns it off, or writes its own text in it, in the
 Notification list. A site with no outgoing Email Account still accepts the offer: Frappe logs the email that could not be sent in the Error Log.
 
 **The calls** (`service/contractors/api.py`). `find_contractors(filters, start, page_length, sort_by, sort_order)` and
