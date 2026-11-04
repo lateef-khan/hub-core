@@ -100,10 +100,17 @@ def render(name, field, doc):
 
 
 @pytest.mark.parametrize(
-	("status", "is_sent"), [("Pending Review", True), ("Working", False), ("Completed", False)]
+	("status", "contractor", "is_sent"),
+	[
+		("Pending Review", "Acme Repair", True),
+		# A project Task can wait for review too; it is not a contractor's job.
+		("Pending Review", None, False),
+		("Working", "Acme Repair", False),
+		("Completed", "Acme Repair", False),
+	],
 )
-def test_the_office_inbox_is_told_when_a_job_waits_for_review(status, is_sent):
-	assert sent("Contractor result to review", task(status)) is is_sent
+def test_the_office_inbox_is_told_when_a_contractor_job_waits_for_review(status, contractor, is_sent):
+	assert sent("Contractor result to review", task(status, contractor=contractor)) is is_sent
 
 
 @pytest.mark.parametrize(

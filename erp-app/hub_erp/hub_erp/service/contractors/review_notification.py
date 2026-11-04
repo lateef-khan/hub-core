@@ -36,7 +36,7 @@ NOTIFICATIONS = {
 		"enabled": 0,
 		"channel": EMAIL,
 		"recipients": OFFICE_INBOX,
-		"condition": 'doc.status == "Pending Review"',
+		"condition": 'doc.status == "Pending Review" and doc.contractor',
 		"subject": "Result to review: {{ doc.name }}",
 		"message": (
 			"<!-- Type your shared inbox address in CC (Recipients), then turn this Notification on. -->"
