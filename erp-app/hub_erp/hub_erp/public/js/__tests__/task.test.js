@@ -39,7 +39,7 @@ describe("the visit of a Warranty Claim", () => {
 describe("Book visit", () => {
 	function booking(booked) {
 		const alerts = [];
-		const pick = vi.fn(async ({ onPick }) => onPick({ supplier: "Acme Repair" }, { hide: vi.fn() }));
+		const pick = vi.fn(async ({ onPick }) => onPick({ supplier: "Acme Repair" }, { hide: vi.fn(), get_value: (name) => (name === "hours" ? 2.5 : undefined) }));
 		const xcall = vi.fn(async (method) => (method.endsWith("book_visit") ? booked : {}));
 		const { frappe, hub_erp } = runDeskScript("task.js", {
 			globals: { __: (text, args = []) => text.replace(/\{(\d+)\}/g, (_match, index) => args[index]), hub_erp: { service: {}, contractor_explorer: { pick } } },
@@ -49,13 +49,13 @@ describe("Book visit", () => {
 		return { frappe, hub_erp, frm, alerts, xcall };
 	}
 
-	it("tells who was offered the visit and until when, not that the visit is booked", async () => {
+	it("offers the visit with the hours of the picker, and tells who was offered it and until when, not that the visit is booked", async () => {
 		const { hub_erp, frm, alerts, xcall } = booking({ task: "TASK-1", contractor: "Acme Repair", reply_by: "11-05-2026 9:00 AM" });
 
 		await hub_erp.service.book_visit(frm);
 		await new Promise((resolve) => setTimeout(resolve));
 
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.api.book_visit", { task: "TASK-1", contractor: "Acme Repair" });
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.api.book_visit", { task: "TASK-1", contractor: "Acme Repair", estimate_hours: 2.5 });
 		expect(alerts).toEqual([{ message: "The visit is offered to Acme Repair. They answer by 11-05-2026 9:00 AM.", indicator: "green" }]);
 		expect(frm.reload_doc).toHaveBeenCalledOnce();
 	});

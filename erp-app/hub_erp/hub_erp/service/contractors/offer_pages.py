@@ -13,7 +13,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import format_datetime
 
-from hub_erp.service.contractors import offer_flow, offer_link, offers
+from hub_erp.service.contractors import offer_flow, offer_link, offers, purchase_order
 
 OPENS_PER_HOUR = 60
 ANSWER_METHOD = "/api/method/hub_erp.service.contractors.offer_pages.answer_offer"
@@ -106,7 +106,14 @@ def answer_offer(offer: str, action: str, exp: str):
 	"""Accepts or declines the offer of a valid link, once."""
 	state = offer_link.state(offer, action, exp)
 	accepting = action == offer_link.ACCEPT
-	if state != offer_flow.LINK_OK or not offers.answer(offer, accepting):
+	try:
+		answered = state == offer_flow.LINK_OK and offers.answer(offer, accepting)
+	except purchase_order.CannotAcceptOnline as refusal:
+		frappe.respond_as_web_page(
+			_("Cannot Accept Online"), escape(str(refusal)), http_status_code=403, indicator_color="red"
+		)
+		return
+	if not answered:
 		refuse(state if state != offer_flow.LINK_OK else offer_link.state(offer, action, exp))
 		return
 	if accepting:

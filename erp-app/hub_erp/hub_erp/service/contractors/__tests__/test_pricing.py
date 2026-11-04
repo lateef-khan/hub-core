@@ -107,3 +107,25 @@ def test_only_a_price_valid_on_the_day_counts_and_the_latest_start_wins():
 def test_no_price_on_the_list_or_for_the_item_is_none():
 	prices = [price(49, price_list="Other list"), price(95, item_code="Labor hour")]
 	assert module.choose_price(prices, "Contractors 1", "Visit fee", "FixRight", TODAY) is None
+
+
+# The lines each pay type puts on the Purchase Order are tested through the order (test_purchase_order.py).
+@pytest.mark.parametrize(
+	("method", "fee", "rate", "hours"),
+	[
+		(module.FEE_AND_HOURS, None, 95, 1),
+		(module.PER_HOUR, 49, None, 1),
+		("", 49, 95, 1),
+		(module.PER_HOUR, None, 95, 0),
+	],
+)
+def test_there_is_no_order_without_a_pricing_a_price_it_needs_or_hours_to_pay(method, fee, rate, hours):
+	assert module.order_lines(method, fee, rate, hours) is None
+
+
+@pytest.mark.parametrize(
+	("estimate", "cap", "above"),
+	[(191.5, 150, True), (150, 150, False), (191.5, 0, False), (None, 150, False)],
+)
+def test_an_estimate_is_above_a_cap_only_when_the_cap_is_set_and_the_estimate_passes_it(estimate, cap, above):
+	assert module.above_cap(estimate, cap) is above

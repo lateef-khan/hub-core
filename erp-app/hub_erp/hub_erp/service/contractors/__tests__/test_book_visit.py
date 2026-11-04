@@ -34,6 +34,7 @@ def site():
 		mock.patch.object(module, "offers") as offers,
 		mock.patch.object(module, "check_contractor") as check_contractor,
 		mock.patch.object(module, "format_datetime", side_effect=lambda value: f"on {value}"),
+		mock.patch.object(module, "flt", lambda value: float(value or 0)),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 	):
 		frappe.throw.side_effect = lambda message, exc=Refused: (_ for _ in ()).throw(exc(message))
@@ -50,11 +51,26 @@ def test_a_pick_offers_the_visit_to_the_contractor_and_books_nothing(site):
 
 	site.visit.check_permission.assert_called_once_with("write")
 	site.check_contractor.assert_called_once_with("Bay Gym Techs")
-	site.offers.offer_to.assert_called_once_with(site.visit, "Bay Gym Techs")
+	site.offers.offer_to.assert_called_once_with(site.visit, "Bay Gym Techs", None)
 	assert (site.visit.contractor, site.visit.no_contractor_reason) == (None, None)
 	assert (site.visit.assignment_status, site.visit.assignment_note) == ("Offered", None)
 	site.visit.save.assert_called_once_with()
 	assert booked == {"task": "TASK-1", "contractor": "Bay Gym Techs", "reply_by": "on 2026-11-05 09:00"}
+
+
+def test_the_hours_the_office_picked_are_the_hours_the_offer_estimates(site):
+	module.book_visit("TASK-1", contractor="Bay Gym Techs", estimate_hours="2.5")
+
+	site.offers.offer_to.assert_called_once_with(site.visit, "Bay Gym Techs", 2.5)
+
+
+@pytest.mark.parametrize("hours", [0, "-1"])
+def test_hours_that_are_not_more_than_nothing_are_refused(site, hours):
+	with pytest.raises(Refused, match="must be more than 0"):
+		module.book_visit("TASK-1", contractor="Bay Gym Techs", estimate_hours=hours)
+
+	site.offers.offer_to.assert_not_called()
+	site.visit.save.assert_not_called()
 
 
 def test_a_visit_that_has_a_contractor_is_not_offered_to_another(site):

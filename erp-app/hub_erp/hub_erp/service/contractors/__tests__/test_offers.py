@@ -9,6 +9,7 @@ import pytest
 from hub_erp.service.contractors import offer_flow
 from hub_erp.service.contractors import offers as module
 from hub_erp.service.contractors.assignment_rule import Rule
+from hub_erp.service.contractors.ranking import RankingSteps
 
 NOW = 1_000_000
 
@@ -31,7 +32,15 @@ class Denied(Exception):
 def site():
 	"""OFFER-1 of visit TASK-1 to Bay Gym Techs, Offered until NOW + 10, and a staff user who may edit the visit. TASK-1
 	is Open with no contractor."""
-	visit = {"name": "TASK-1", "contractor": None, "status": "Open"}
+	visit = {
+		"name": "TASK-1",
+		"contractor": None,
+		"status": "Open",
+		"company": "Sole Co",
+		"project": "PROJ-1",
+		"exp_start_date": None,
+		"exp_end_date": None,
+	}
 	offer = {
 		"status": offer_flow.OFFERED,
 		"link_expires": NOW + 10,
@@ -39,6 +48,10 @@ def site():
 		"reference_name": "TASK-1",
 		"contractor": "Bay Gym Techs",
 		"name": "OFFER-1",
+		"estimate_hours": 1.5,
+		"purchase_order": None,
+		"rule": "RULE-1",
+		"booked_by": None,
 	}
 
 	def get_value(doctype, name, fields, as_dict=False, for_update=False):
@@ -63,7 +76,25 @@ def site():
 		mock.patch.object(module, "withdraw_open", side_effect=withdraw_open) as withdraw,
 		mock.patch.object(module, "now_datetime", return_value="2026-10-28 09:00:00"),
 		mock.patch.object(module, "cint", lambda value: int(value or 0)),
+		mock.patch.object(module, "flt", lambda value: float(value or 0)),
+		mock.patch.object(module.settings, "estimate_hours", return_value=1.0),
+		mock.patch.object(
+			module.purchase_order, "order_values", return_value={"doctype": "Purchase Order"}
+		) as order_values,
+		mock.patch.object(module.purchase_order, "place", return_value="PUR-ORD-1") as place,
+		# A visit fee of $49 and $95 an hour on the contractor's Price List; RULE-1 offers nothing above $150.
+		mock.patch.object(
+			module.explorer,
+			"priced_contractor",
+			side_effect=lambda contractor, hours: (None, {"estimate": round(49 + 95 * hours, 2)}),
+		),
+		mock.patch.object(
+			module.rules,
+			"named_rule",
+			return_value=Rule(name="RULE-1", steps=RankingSteps(use_price=True, max_estimate=150)),
+		),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
+		mock.patch.object(module.purchase_order, "_", side_effect=lambda text: text),
 	):
 		clock.time.return_value = NOW
 		frappe.throw.side_effect = lambda message, exc=Refused: (_ for _ in ()).throw(exc(message))
@@ -73,7 +104,12 @@ def site():
 
 		def save(ignore_permissions=False):
 			saved.append(ignore_permissions)
-			offer.update(status=doc.status, replied_on=doc.replied_on, note=getattr(doc, "note", None))
+			offer.update(
+				status=doc.status,
+				replied_on=doc.replied_on,
+				note=getattr(doc, "note", None),
+				purchase_order=doc.purchase_order,
+			)
 
 		doc.save = save
 		frappe.get_doc.return_value = doc
@@ -86,6 +122,9 @@ def site():
 			comment=comment,
 			withdraw=withdraw,
 			saved=saved,
+			doc=doc,
+			order_values=order_values,
+			place=place,
 		)
 
 
@@ -103,6 +142,75 @@ def test_staff_accepting_an_open_offer_gives_the_visit_to_the_contractor(site):
 		},
 	)
 	site.advance.assert_not_called()
+
+
+def test_an_accept_orders_the_estimated_hours_and_keeps_the_order_on_the_offer(site):
+	site.doc.estimate_hours = 2.5
+
+	assert module.answer("OFFER-1", True) is True
+
+	assert site.order_values.call_args.args[0] == "Bay Gym Techs"
+	assert site.order_values.call_args.args[1].company == "Sole Co"
+	assert site.order_values.call_args.args[2] == 2.5
+	site.place.assert_called_once_with({"doctype": "Purchase Order"})
+	assert (site.offer["status"], site.offer["purchase_order"]) == (offer_flow.ACCEPTED, "PUR-ORD-1")
+	site.comment.assert_any_call(
+		"TASK-1", "Purchase Order PUR-ORD-1 was made for Bay Gym Techs, who accepted the visit (OFFER-1)."
+	)
+
+
+def test_an_offer_made_before_estimated_hours_orders_the_hours_of_support_settings(site):
+	site.doc.estimate_hours = None
+
+	module.answer("OFFER-1", True)
+
+	assert site.order_values.call_args.args[2] == 1.0
+
+
+def test_an_order_that_cannot_be_made_leaves_the_offer_open_and_the_visit_as_it_was(site):
+	site.place.side_effect = Refused("Item Visit fee is disabled")
+
+	with pytest.raises(Refused, match="Item Visit fee is disabled"):
+		module.answer("OFFER-1", True)
+
+	assert site.offer["status"] == offer_flow.OFFERED
+	assert site.saved == []
+	site.frappe.db.set_value.assert_not_called()
+	site.comment.assert_not_called()
+
+
+def test_an_accept_with_no_price_to_order_is_refused_and_the_visit_goes_to_a_person(site):
+	site.order_values.return_value = None
+
+	with pytest.raises(module.purchase_order.CannotAcceptOnline, match="cannot be accepted online"):
+		module.answer("OFFER-1", True)
+
+	offer_values = site.frappe.db.set_value.call_args_list[0].args
+	assert offer_values[:2] == ("Contractor Offer", "OFFER-1")
+	assert offer_values[2]["status"] == offer_flow.WITHDRAWN
+	assert "no price to order" in offer_values[2]["note"]
+	site.place.assert_not_called()
+	assert site.frappe.db.set_value.call_args_list[1].args == (
+		"Task",
+		"TASK-1",
+		{"assignment_status": "Needs a Person", "assignment_note": offer_values[2]["note"]},
+	)
+	# The refusal is raised as an error, which rolls the request back: the move to a person is committed first.
+	site.frappe.db.commit.assert_called_once_with()
+
+
+def test_staff_who_press_accept_on_an_offer_with_no_price_are_told_to_call_the_contractor_another_way(site):
+	site.order_values.return_value = None
+
+	with pytest.raises(Refused, match="This job cannot be accepted online. Please call the office."):
+		module.answer_by_staff("OFFER-1", 1)
+
+
+def test_a_decline_orders_nothing(site):
+	module.answer("OFFER-1", False)
+
+	site.order_values.assert_not_called()
+	site.place.assert_not_called()
 
 
 def test_staff_declining_an_open_offer_sends_the_visit_to_the_next_contractor(site):
@@ -224,6 +332,53 @@ def test_saving_an_open_visit_with_no_contractor_leaves_its_offers_alone():
 		rules.rule_for.return_value = None
 		module.on_task_update(visit_doc(assignment_status="Offered"))
 	withdraw.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	("before", "fields", "holder", "why"),
+	[
+		(
+			{"status": "Open", "contractor": "Acme"},
+			{"status": "Cancelled", "contractor": "Acme"},
+			None,
+			"The visit is Cancelled.",
+		),
+		({"contractor": "Acme"}, {"contractor": "Bolt"}, "Bolt", "The visit was given to Bolt."),
+		({"contractor": "Acme"}, {"contractor": None}, None, "The visit has no contractor any more."),
+	],
+)
+def test_a_visit_that_leaves_its_contractor_has_that_contractors_order_released(before, fields, holder, why):
+	with (
+		mock.patch.object(module.purchase_order, "release") as release,
+		mock.patch.object(module, "record_booking"),
+		mock.patch.object(module, "withdraw_open"),
+		mock.patch.object(module, "frappe"),
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		module.on_task_update(visit_doc(before=before, **fields))
+
+	release.assert_called_once_with("TASK-1", holder, why)
+
+
+@pytest.mark.parametrize(
+	("before", "fields"),
+	[
+		({"contractor": "Acme"}, {"contractor": "Acme"}),
+		({"status": "Cancelled"}, {"status": "Cancelled"}),
+		({"contractor": "Acme"}, {"contractor": "Acme", "status": "Completed"}),
+	],
+)
+def test_a_visit_saved_again_or_finished_with_its_contractor_releases_no_order(before, fields):
+	with (
+		mock.patch.object(module.purchase_order, "release") as release,
+		mock.patch.object(module, "record_booking"),
+		mock.patch.object(module, "withdraw_open"),
+		mock.patch.object(module, "frappe"),
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		module.on_task_update(visit_doc(before=before, **fields))
+
+	release.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -436,6 +591,7 @@ def booking():
 		mock.patch.object(module, "offers_of", return_value=[]) as offers_of,
 		mock.patch.object(module, "withdraw_open") as withdraw,
 		mock.patch.object(module, "set_assignment"),
+		mock.patch.object(module.settings, "estimate_hours", return_value=1.0),
 		mock.patch.object(module, "now_datetime", return_value=SENT),
 		mock.patch.object(module, "format_datetime", side_effect=str),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
@@ -472,6 +628,24 @@ def test_an_offer_of_the_office_has_the_reply_time_of_the_rule_the_visit_matches
 		"Info",
 		"rep@example.com booked the visit: Offered to Bay Gym Techs until 2026-11-06 09:00:00 (OFFER-7).",
 	)
+
+
+def test_an_offer_of_the_office_starts_with_the_hours_of_support_settings_unless_it_gives_hours(booking):
+	booking.rules.rule_for.return_value = None
+
+	module.offer_to(booking.visit, "Bay Gym Techs")
+	module.offer_to(booking.visit, "Bay Gym Techs", 2.5)
+
+	assert [values["estimate_hours"] for values in booking.made] == [1.0, 2.5]
+
+
+def test_an_offer_of_the_office_names_the_person_who_booked_it_and_a_rules_own_offer_names_none(booking):
+	booking.rules.rule_for.return_value = None
+
+	module.offer_to(booking.visit, "Bay Gym Techs")
+	module.make_offer(booking.visit, Rule(name="Austin rule"), "Valley Repair", 2)
+
+	assert [values["booked_by"] for values in booking.made] == ["rep@example.com", None]
 
 
 def test_with_no_matching_rule_the_offer_of_the_office_has_two_days(booking):
@@ -589,3 +763,67 @@ def test_an_office_offer_that_ran_out_follows_the_rules_after_limit(after):
 		after.rules.rule_for.return_value = Rule(name="Austin rule", auto_assign=True)
 		assert module.advance("TASK-1") == offer_flow.OFFER
 		after.make_offer.assert_called_once()
+
+
+# The hours an open offer estimates
+
+
+def test_the_office_changes_the_hours_of_an_open_offer_within_the_rules_cap(site):
+	site.frappe.session.user = "rep@example.com"
+
+	assert module.set_estimate_hours("OFFER-1", "1") == 1
+	site.frappe.has_permission.assert_called_once_with("Task", "write", "TASK-1", throw=True)
+	site.frappe.db.set_value.assert_called_once_with("Contractor Offer", "OFFER-1", "estimate_hours", 1)
+	site.comment.assert_called_once_with(
+		"TASK-1", "rep@example.com changed the estimated hours of OFFER-1 to 1."
+	)
+
+
+def test_a_rules_own_offer_cannot_be_given_hours_that_pass_the_rules_cap(site):
+	"""$49 + 2 h x $95 is $239, above the $150 of RULE-1."""
+	with pytest.raises(Refused, match="2 hours would make the estimate 239, above the 150"):
+		module.set_estimate_hours("OFFER-1", 2)
+
+	site.frappe.db.set_value.assert_not_called()
+
+
+def test_an_offer_a_person_booked_may_go_above_the_rules_cap(site):
+	site.offer["booked_by"] = "rep@example.com"
+
+	assert module.set_estimate_hours("OFFER-1", 2) == 2
+	site.frappe.db.set_value.assert_called_once_with("Contractor Offer", "OFFER-1", "estimate_hours", 2)
+
+
+def test_an_offer_with_no_rule_has_no_cap(site):
+	site.offer["rule"] = None
+
+	assert module.set_estimate_hours("OFFER-1", 8) == 8
+
+
+@pytest.mark.parametrize("hours", [0, -1, "0"])
+def test_the_estimated_hours_must_be_more_than_nothing(site, hours):
+	with pytest.raises(Refused, match="more than 0"):
+		module.set_estimate_hours("OFFER-1", hours)
+
+	site.frappe.db.set_value.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	"status", [offer_flow.ACCEPTED, offer_flow.DECLINED, offer_flow.WITHDRAWN, offer_flow.EXPIRED]
+)
+def test_the_hours_of_an_offer_the_contractor_answered_or_lost_are_not_changed(site, status):
+	site.offer["status"] = status
+
+	with pytest.raises(Refused, match="Only an open offer"):
+		module.set_estimate_hours("OFFER-1", 1)
+
+	site.frappe.db.set_value.assert_not_called()
+
+
+def test_staff_who_may_not_edit_the_visit_cannot_change_the_hours(site):
+	site.frappe.has_permission.side_effect = Denied
+
+	with pytest.raises(Denied):
+		module.set_estimate_hours("OFFER-1", 1)
+
+	site.frappe.db.set_value.assert_not_called()

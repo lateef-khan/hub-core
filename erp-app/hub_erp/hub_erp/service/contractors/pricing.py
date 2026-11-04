@@ -8,6 +8,7 @@ Price List (Supplier `default_price_list`). The purchase invoice of the visit th
 No Frappe here but the translation, so the rules can be tested without a site.
 """
 
+from dataclasses import dataclass
 from datetime import date
 
 from frappe import _
@@ -16,6 +17,17 @@ PER_HOUR = "Per hour"
 FLAT_PER_VISIT = "Flat per visit"
 FEE_AND_HOURS = "Visit fee + per hour"
 LABOR_PRICINGS = (PER_HOUR, FLAT_PER_VISIT, FEE_AND_HOURS)
+
+# The two kinds of line a visit's Purchase Order has: the visit fee Item, and the labor hour Item.
+FEE_LINE = "fee"
+HOUR_LINE = "hour"
+
+
+@dataclass(frozen=True)
+class Line:
+	kind: str
+	qty: float
+	rate: float
 
 
 def needs_fee(pricing: str) -> bool:
@@ -34,6 +46,26 @@ def estimate(pricing: str, visit_fee: float | None, hourly_rate: float | None, h
 		return None
 	total = (visit_fee if needs_fee(pricing) else 0) + (hourly_rate * hours if needs_rate(pricing) else 0)
 	return round(total, 2)
+
+
+def order_lines(
+	pricing: str, visit_fee: float | None, hourly_rate: float | None, hours: float
+) -> list[Line] | None:
+	"""The lines of the Purchase Order of one visit: the visit fee once, and the hourly rate for `hours`, as the pricing says.
+	None when `estimate` has none, or when an hourly pricing has no hours to pay."""
+	if estimate(pricing, visit_fee, hourly_rate, hours) is None or (needs_rate(pricing) and hours <= 0):
+		return None
+	lines = []
+	if needs_fee(pricing):
+		lines.append(Line(FEE_LINE, 1, visit_fee))
+	if needs_rate(pricing):
+		lines.append(Line(HOUR_LINE, hours, hourly_rate))
+	return lines
+
+
+def above_cap(estimate: float | None, cap: float) -> bool:
+	"""Whether `estimate` is over a rule's `max_estimate`; a cap of 0 is no limit, and no estimate is never over."""
+	return cap > 0 and estimate is not None and estimate > cap
 
 
 def pricing_text(pricing: str, fee: str, rate: str) -> str:
