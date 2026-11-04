@@ -51,18 +51,23 @@ ACCEPTED_CONDITION = f'doc.status == "{offer_flow.ACCEPTED}"'
 # template is on the recipient, whose condition gets the whole safe `frappe`: with no template, no one gets the email.
 TEMPLATE = f'frappe.db.get_single_value("Support Settings", "{settings.JOB_EMAIL_TEMPLATE}")'
 ACCEPTED_RECIPIENTS = [{"receiver_by_document_field": "contractor_email", "condition": TEMPLATE}]
-# The job's fields are the Task's, as the template reads them. Frappe renders the subject before it finds the recipients,
-# so the text is empty with no template.
-RENDERED = (
-	"{{% set template_name = {template} %}}"
-	"{{% if template_name %}}"
-	'{{% set task = frappe.get_doc("Task", doc.reference_name) %}}'
-	'{{% set template = frappe.get_doc("Email Template", template_name) %}}'
-	'{{{{ template.get_formatted_email(task.as_dict())["{part}"] }}}}'
-	"{{% endif %}}"
-)
-ACCEPTED_SUBJECT = RENDERED.format(template=TEMPLATE, part="subject")
-ACCEPTED_MESSAGE = RENDERED.format(template=TEMPLATE, part="message")
+# Notification's `subject` is a Data field of 140 characters, and Frappe checks that on a migrate, so the text stays a short call
+# of the Jinja method `contractor_job_email` (`hooks.py` `jinja`). With no template it returns an empty text.
+ACCEPTED_SUBJECT = '{{ contractor_job_email(doc, "subject") }}'
+ACCEPTED_MESSAGE = '{{ contractor_job_email(doc, "message") }}'
+
+
+def contractor_job_email(doc, part: str) -> str:
+	"""The `subject` or the `message` of the Email Template of Support Settings, made with the fields of the offer's Task.
+	Empty with no template: Frappe renders the subject before it finds the recipients."""
+	template_name = settings.job_email_template()
+	if not template_name:
+		return ""
+
+	task = frappe.get_doc("Task", doc.reference_name)
+	template = frappe.get_doc("Email Template", template_name)
+
+	return template.get_formatted_email(task.as_dict())[part]
 
 
 def apply_offer_notifications() -> list[str]:

@@ -100,25 +100,29 @@ def offer(status):
 	return SimpleNamespace(status=status, reference_name="TASK-1", reply_by="2026-11-05 09:00:00")
 
 
+def job_email(part, template_name="CT Contractor Job"):
+	"""What Frappe renders for the subject or the message: the Jinja text, with `contractor_job_email` as the hook gives it."""
+	frappe = fake_frappe(template_name)
+
+	def call(doc, part):
+		with (
+			mock.patch.object(module, "frappe", frappe),
+			mock.patch.object(module.settings, "frappe", frappe),
+		):
+			return module.contractor_job_email(doc, part)
+
+	text = module.ACCEPTED_SUBJECT if part == "subject" else module.ACCEPTED_MESSAGE
+
+	return jinja2.Environment().from_string(text).render(doc=offer("Accepted"), contractor_job_email=call)
+
+
 def test_the_job_email_is_the_email_template_of_support_settings_made_with_the_visits_fields():
-	frappe = fake_frappe()
-	environment = jinja2.Environment()
-
-	subject = environment.from_string(module.ACCEPTED_SUBJECT).render(frappe=frappe, doc=offer("Accepted"))
-	message = environment.from_string(module.ACCEPTED_MESSAGE).render(frappe=frappe, doc=offer("Accepted"))
-
-	assert subject == "Visit TASK-1"
-	assert message == "Please take visit TASK-1."
+	assert job_email("subject") == "Visit TASK-1"
+	assert job_email("message") == "Please take visit TASK-1."
 
 
 def test_with_no_template_in_support_settings_the_job_email_has_no_text():
-	frappe = fake_frappe("")
-	environment = jinja2.Environment()
-
-	subject = environment.from_string(module.ACCEPTED_SUBJECT).render(frappe=frappe, doc=offer("Accepted"))
-	message = environment.from_string(module.ACCEPTED_MESSAGE).render(frappe=frappe, doc=offer("Accepted"))
-
-	assert (subject, message) == ("", "")
+	assert (job_email("subject", ""), job_email("message", "")) == ("", "")
 
 
 @pytest.mark.parametrize(("status", "sent"), [("Accepted", True), ("Offered", False), ("Declined", False)])
@@ -150,3 +154,13 @@ def test_the_offer_email_has_the_signed_links_and_a_link_to_the_offers_in_field_
 	assert f'<a href="{SITE_URL}/accept">Accept the job</a>' in message
 	assert f'<a href="{SITE_URL}/decline">Decline the job</a>' in message
 	assert f'<a href="{SITE_URL}/field-service?tab=offers">Open in Field Service</a>' in message
+
+
+# Frappe's Data field holds 140 characters unless a DocType says more (the Notification `subject`
+# field says nothing more), and a migrate refuses a longer value. An install does not check it, so only a test can.
+DATA_FIELD_LENGTH = 140
+
+
+@pytest.mark.parametrize("subject", [module.OFFER_SUBJECT, module.ACCEPTED_SUBJECT])
+def test_each_notification_subject_fits_a_data_field(subject):
+	assert len(subject) <= DATA_FIELD_LENGTH

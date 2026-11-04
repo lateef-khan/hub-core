@@ -37,11 +37,13 @@ required_apps = ["erpnext", "payments", "webshop"]
 # The old address works as before. A 302, so no browser keeps it. Frappe's `login_via_key` is overridden below,
 # so a person whose role has a home page lands there after the link, as after a password.
 # `contractor_offer_links(doc)` gives a Notification on a Contractor Offer the signed Accept and Decline links
-# (service/contractors/offer_link.py).
+# (service/contractors/offer_link.py), and `contractor_job_email(doc, part)` the text of the job email
+# (service/contractors/offer_notification.py).
 jinja = {
 	"methods": [
 		"hub_erp.front_door.sign_in_link.short_sign_in_link",
 		"hub_erp.service.contractors.offer_link.contractor_offer_links",
+		"hub_erp.service.contractors.offer_notification.contractor_job_email",
 	]
 }
 website_redirects = [
