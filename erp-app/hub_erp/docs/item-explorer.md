@@ -70,7 +70,9 @@ does not use Frappe UI.
   or a link to `/app/item-explorer?bom=...&compare_with=...`). All of them are set before the grid asks the server, so it
   asks once.
 - The pure logic (the order of the rows, the cache keys, when to ask for the next page, the columns) is in plain
-  JavaScript with tests: `npm test` in `erp-app/hub_erp` (Vitest).
+  JavaScript with tests: `npm test` in `erp-app/hub_erp` (Vitest). The test that mounts the grid itself is
+  `frontend/src/desk/item_explorer_grid.test.js`, because the `frontend` package has Vue: `npm ci` here, then `npm test`
+  in `frontend`.
 - **Build.** The bundle imports `@tanstack/vue-table`, `@tanstack/vue-virtual` and `@tanstack/vue-query`, pinned in
   `package.json` and `package-lock.json`. Vue is Frappe's own copy (`frappe/node_modules`, 3.3.x), so `package.json`
   does not list it, and `.npmrc` stops npm from installing a second one as a peer. TanStack Query's build uses
