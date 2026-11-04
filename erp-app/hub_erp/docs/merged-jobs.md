@@ -9,7 +9,9 @@ such as the import of many stock documents.
 How it works, on top of `frappe.enqueue` (no new queue and no new worker):
 
 - **The list.** The keys go on a list in the job queue Redis (`redis-queue`), not the cache Redis. A request adds its keys
-  after its save commits (`frappe.db.after_commit`, as ERPNext does), so a save that rolls back adds nothing.
+  after its save commits (`frappe.db.after_commit`, as ERPNext does), so a save that rolls back adds nothing. The
+  asks of one save are gathered and added at once: a document of many lines makes one callback, one push of its keys and
+  one job.
 - **At most 2 jobs of a kind**, 1 running and 1 waiting. A request queues a job only when no copy of it waits. A copy that
   only runs does not count, so a request that comes while it runs is not missed: one more job takes it. The job starts at
   once; it does not wait.

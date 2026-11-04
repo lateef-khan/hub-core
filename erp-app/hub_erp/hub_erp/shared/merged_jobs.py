@@ -7,7 +7,8 @@ Redis (`redis-queue`, which saves to disk on a production site; the cache Redis 
 a kind exist: 1 running and 1 waiting.
 
 - A request adds its keys after the save commits (`frappe.db.after_commit`, as ERPNext does), so a save that rolls back
-  adds nothing. Then it queues a job, unless a copy of the job is waiting. A copy that only runs does not count: it may
+  adds nothing. The asks of one save are gathered and added at once, so a document of many lines makes one push. Then it
+  queues a job, unless a copy of the job is waiting. A copy that only runs does not count: it may
   have looked at the list already, so one more job is queued to take the new keys.
 - The job takes the list 200 keys at a time and works each key with the function the caller named, `work(key, notes)`.
   `notes` are all the notes the requests gave for that key, kept on a list of the key's own, so a key asked for in many
@@ -42,6 +43,8 @@ TIMEOUT_SECONDS = 3600
 RUN_SECONDS = 3000
 RUNNER = "hub_erp.shared.merged_jobs.run_pieces"
 SYSTEM_USER = "Administrator"
+# Where `run_soon` gathers the asks of the current save, on `frappe.local`.
+ASKED = "hub_erp_merged_jobs_asked"
 
 # The Redis names, next to each other under one prefix per site and job.
 KEYS = "keys"
@@ -63,17 +66,37 @@ def run_soon(job: str, keys: Iterable[str], queue: str, note: str = "") -> None:
 	if not keys:
 		return
 
-	frappe.db.after_commit.add(lambda: add_and_start(job, keys, note, queue))
+	asked = getattr(frappe.local, ASKED, None)
+	first = asked is None
+	if first:
+		asked = {}
+		setattr(frappe.local, ASKED, asked)
 
-
-def add_and_start(job: str, keys: list[str], note: str, queue: str) -> None:
-	redis = get_redis_conn()
-	# The note goes first, so a job that reads the key finds its note.
+	notes = asked.setdefault((job, queue), {})
 	for key in keys:
-		redis.rpush(_notes(job, key), note)
+		notes.setdefault(key, {})[note] = None
 
-	redis.rpush(_name(job, KEYS), *keys)
-	start_unless_one_waits(redis, job, queue)
+	if first:
+		frappe.db.after_commit.add(add_and_start)
+		frappe.db.after_rollback.add(forget_asked)
+
+
+def forget_asked() -> None:
+	setattr(frappe.local, ASKED, None)
+
+
+def add_and_start() -> None:
+	"""After the commit: adds every key the save asked for, each once with all its notes, and starts each job once."""
+	asked = getattr(frappe.local, ASKED)
+	forget_asked()
+	redis = get_redis_conn()
+	for (job, queue), notes in asked.items():
+		# The notes go first, so a job that reads a key finds its notes.
+		for key, given in notes.items():
+			redis.rpush(_notes(job, key), *given)
+
+		redis.rpush(_name(job, KEYS), *notes)
+		start_unless_one_waits(redis, job, queue)
 
 
 def start_unless_one_waits(redis, job: str, queue: str) -> None:

@@ -6,6 +6,7 @@ run: a test starts one by calling `run_pieces` with the arguments it was queued 
 `on_failure` it was queued with, as RQ does.
 """
 
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -23,6 +24,7 @@ class FakeRedis:
 		self.hashes = {}
 		self.dead = False
 		self.longest_read = 0
+		self.pushes = {}
 
 	def __getattribute__(self, name):
 		# A worker that was killed sends nothing more to Redis.
@@ -31,6 +33,7 @@ class FakeRedis:
 		return object.__getattribute__(self, name)
 
 	def rpush(self, name, *items):
+		self.pushes[name] = self.pushes.get(name, 0) + 1
 		self.lists.setdefault(name, []).extend(item.encode() for item in items)
 
 	def lrange(self, name, start, stop):
@@ -144,7 +147,7 @@ def world():
 		mock.patch.object(module, "AbandonedJobError", AbandonedJobError),
 	):
 		world.truncate = truncate
-		frappe.local.site = "site1"
+		frappe.local = SimpleNamespace(site="site1")
 		frappe.db.after_commit.add.side_effect = lambda callback: callback()
 		frappe.enqueue.side_effect = world.enqueue
 		frappe.get_attr.return_value = world.work
@@ -316,11 +319,32 @@ def test_a_key_that_failed_twice_and_then_worked_is_not_logged(world):
 
 def test_nothing_is_added_when_the_save_rolls_back(world):
 	world.frappe.db.after_commit.add.side_effect = None
-
 	module.run_soon(WORK, ["K1"], QUEUE)
 
-	assert world.asked == []
-	assert world.keys_left() == []
+	world.frappe.db.after_rollback.add.call_args.args[0]()
+	module.run_soon(WORK, ["K2"], QUEUE)
+	world.frappe.db.after_commit.add.call_args.args[0]()
+
+	assert world.keys_left() == ["K2"]
+	assert len(world.asked) == 1
+
+
+def test_the_asks_of_one_save_make_one_callback_one_push_and_one_job(world):
+	world.frappe.db.after_commit.add.side_effect = None
+	# A Stock Entry of 300 lines: one ask a line, for 3 parts.
+	for line in range(300):
+		module.run_soon(WORK, [f"K{line % 3}"], QUEUE, note="STE-1")
+
+	world.frappe.db.after_commit.add.assert_called_once()
+	world.frappe.db.after_commit.add.call_args.args[0]()
+
+	assert world.redis.pushes[module._name(WORK, module.KEYS)] == 1
+	assert world.keys_left() == ["K0", "K1", "K2"]
+	assert len(world.asked) == 1
+
+	world.run()
+
+	assert world.done == [("K0", ["STE-1"]), ("K1", ["STE-1"]), ("K2", ["STE-1"])]
 
 
 def test_the_keys_are_added_when_the_save_commits(world):
