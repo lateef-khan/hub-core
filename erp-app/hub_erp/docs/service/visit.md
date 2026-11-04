@@ -36,7 +36,8 @@ status or one of the two links changed):
 | --- | --- |
 | Working | Work In Progress |
 | Completed, Partially Completed | Work In Progress |
-| Completed, Fully Completed | Closed, with `resolution_date` (now), `resolved_by` (the Task's Completed By, else the user who saved) and `resolution_details` (the Task's Work Done). The claim's Issue then becomes Resolved when this was its last open claim (see [Service: the case screen](case-screen.md#service-the-case-screen)) |
+| Pending Review (a contractor's finished job, see [Result review](contractors.md)) | No change, except that Undo approval reopens (Work In Progress) a claim that this visit's approval closed |
+| Completed, Fully Completed | Closed, with `resolution_date` (now), `resolved_by` (the Task's Completed By, else the user who saved) and `resolution_details` (the Task's Work Done). The claim's Issue then becomes Resolved when this was its last open claim (see [Service: the case screen](case-screen.md#service-the-case-screen)). A claim that a later-finished visit already closed keeps that visit's resolution |
 | Any other status, Cancelled included | No change |
 
 A claim that was Closed and goes back to Work In Progress loses its three resolution fields. A Cancelled claim is not touched. The
