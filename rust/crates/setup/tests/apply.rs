@@ -759,7 +759,7 @@ async fn the_admin_agents_terminal_is_a_connection_only_its_groups_may_use() {
     assert_eq!(terminal["key"], "terminal-key");
     assert_eq!(terminal["auth_type"], "bearer");
     assert_eq!(terminal["enabled"], true);
-    // Open WebUI v0.12.3 (has_connection_access) reads `config.access_grants`.
+    // Open WebUI v0.13.0 (has_connection_access) reads `config.access_grants`.
     let grants = terminal["config"]["access_grants"].as_array().unwrap();
     assert_eq!(
         grants,

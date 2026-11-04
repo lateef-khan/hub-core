@@ -98,6 +98,33 @@ Two checks keep it that way, in CI (`just hub-check` runs both):
 - `hub/ci/check-version.sh` fails when any part takes another Hub Core version than the pin.
 - `hub/ci/check-drift.sh` fails when a file under `hub/` differs from the template at the pin.
 
+### Open WebUI 0.13.0
+
+This Hub Core version runs Open WebUI v0.13.0 (it was v0.12.3). The release has security fixes, so
+upgrade soon. It also changes the database schema, and Open WebUI changes the schema on its first
+start. A schema that moved forward does not move back, and two versions must not run on one
+database. So, on a server that runs Open WebUI:
+
+1. Back up the database first. Open WebUI keeps its data in the shared Postgres server:
+   `just postgres backup full`, then `just postgres backups` to see it is there. Write down the UTC
+   time now (`date -u '+%F %T+00'`), before step 2.
+2. Update every Open WebUI of that database at once: `just open-webui prod-update`. A rolling update
+   (old and new side by side, one after the other) is not safe. Hub Core runs one container per
+   site, so there is nothing more to do.
+3. Run `just open-webui setup` again. Setup now switches the new Tool Creation tool (`tools` in
+   `builtin_tools`) off for an agent that sets `builtin_tools`, such as the phone and guest agents. An
+   agent without that key gets Tool Creation when its user may create tools (administrators may). To
+   stop that, give the agent `builtin_tools`.
+4. To go back, put the server back to the time of step 1, then deploy the older tag. A restore with
+   no target replays all the WAL (the log of every change), so it brings back the upgraded schema
+   too. The restore puts back the whole Postgres server: every app's database (such as Chatwoot) goes back
+   to that time, and you lose what changed after it. Stop every app that uses the server first, with
+   its `prod-down`. Then run `just postgres prod-restore target="<time of step 1>"`.
+
+Open WebUI makes at most 256 tool-call rounds for one answer, as before: v0.13.0 raised its own limit
+to 1024, and `open-webui/compose.yaml` keeps 256 (`CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS`). Hub Core
+does not turn sub-agents on (`ENABLE_SUBAGENTS` stays off), so their new "no limit" defaults do not apply.
+
 ## The images
 
 Every image the server runs is built by CI. The server only downloads them, and never builds. Your

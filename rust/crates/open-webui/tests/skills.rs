@@ -158,6 +158,19 @@ async fn a_skill_with_other_readers_is_updated() {
         .expect(1)
         .mount(&server)
         .await;
+    // Open WebUI v0.13.0's update ignores `access_grants`; the readers have their own route.
+    Mock::given(method("POST"))
+        .and(path("/api/v1/skills/id/vat-rules/access/update"))
+        .and(body_json(json!({
+            "access_grants": [
+                {"principal_type": "group", "principal_id": GROUP, "permission": "read"},
+                {"principal_type": "group", "principal_id": "g2", "permission": "read"},
+            ],
+        })))
+        .respond_with(json_reply(200, "{}"))
+        .expect(1)
+        .mount(&server)
+        .await;
 
     client(&server).skills().upsert(&other).await.unwrap();
 }

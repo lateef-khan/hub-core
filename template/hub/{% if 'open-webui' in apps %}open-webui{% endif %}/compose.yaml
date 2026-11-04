@@ -11,8 +11,8 @@
 # `just open-webui up` starts), and its uploaded files on a local volume. Production keeps the files
 # in an S3 bucket instead (compose.prod.yaml).
 #
-# Names of the settings: Open WebUI v0.12.3's own (backend/open_webui/env.py and config.py, tag
-# v0.12.3). The Hub's are in rust/README.md.
+# Names of the settings: Open WebUI v0.13.0's own (backend/open_webui/env.py and config.py, tag
+# v0.13.0). The Hub's are in rust/README.md.
 
 name: ${STACK_NAME:?run compose through the app's justfile}-open-webui
 
@@ -32,7 +32,7 @@ x-program: &program
 
 services:
   open-webui:
-    image: ghcr.io/open-webui/open-webui:v0.12.3-slim
+    image: ghcr.io/open-webui/open-webui:v0.13.0-slim
     # The sign-in button and the app name, when the brand has a name (env.sh). Without one the file is
     # empty and Open WebUI keeps its own.
     env_file:
@@ -74,7 +74,7 @@ services:
       # refuses every key. A plain user still needs the API-key permission, and setup gives it only
       # to its "Service accounts" group, so staff cannot make keys.
       ENABLE_API_KEYS: "true"
-      # How the Hub uses files. Open WebUI v0.12.3 reads these two only when it starts on an empty
+      # How the Hub uses files. Open WebUI v0.13.0 reads these two only when it starts on an empty
       # database; `just open-webui setup` writes the same values into a database that exists.
       # Memories are not put into the system prompt of an agent, and an uploaded file is stored and
       # read whole by the agent's grep tools: no embedding and no vector database. The embedding engine
@@ -82,6 +82,11 @@ services:
       # only if it wants a vector database for something else); nothing here sets them.
       ENABLE_MEMORY_SYSTEM_CONTEXT: "false"
       BYPASS_EMBEDDING_AND_RETRIEVAL: "true"
+      # The most tool-call rounds Open WebUI makes for one answer. v0.13.0 raised it from 256 to 1024;
+      # a phone turn or a web chat that loops on a tool could run up to four times as long, and spend up
+      # to four times as much, before it stopped. 256 is far more than any agent needs. This is one setting
+      # for every model: Open WebUI has none for one agent.
+      CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS: "256"
       # The model provider.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # OpenTelemetry. Open WebUI's HTTP exporters take the whole URL of each signal, so the path

@@ -16,7 +16,7 @@ const REPLAY_AFTER: Duration = Duration::from_millis(200);
 
 type Ws = WebSocketStream<tokio::net::TcpStream>;
 
-/// Open WebUI's socket as v0.12.3 treats it: any token is taken, but only a sign-in token
+/// Open WebUI's socket as v0.13.0 treats it: any token is taken, but only a sign-in token
 /// (`JWT`) puts the connection in the user's room, and only a connection there is sent events.
 /// `user-join` is answered with the user for a sign-in token and with nothing for any other.
 pub struct FakeSocket {

@@ -23,10 +23,11 @@
 
 # Open WebUI's own tools (`builtin_tools`). An agent that sets the key keeps on only the tools it lists
 # and has every other one switched off: time, web_search, memory, notes, chats, knowledge,
-# code_interpreter, image_generation, channels, calendar, automations, notifications, subagents, tasks
-# and user_input. An agent without the key keeps Open WebUI's defaults. `user_input` is Open WebUI's
-# `ask_user`, which waits up to 120 s for a click in a browser; the guest and phone agents have no
-# screen, so they set `builtin_tools: []`. Uploaded files are read by tools setup leaves alone.
+# code_interpreter, image_generation, channels, calendar, automations, notifications, subagents, tasks,
+# tools (Tool Creation) and user_input. An agent without the key keeps Open WebUI's defaults.
+# `user_input` is Open WebUI's `ask_user`, which waits up to 120 s for a click in a browser; the guest
+# and phone agents have no screen, so they set `builtin_tools: []`. Uploaded files are read by tools
+# setup leaves alone.
 
 # Optional: the model Open WebUI runs its small jobs on (titles, tags, follow-ups). Blank leaves
 # Open WebUI's choice, which is the model of the chat. Name a small, cheap model of the provider.

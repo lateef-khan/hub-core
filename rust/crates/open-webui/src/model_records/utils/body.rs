@@ -175,7 +175,7 @@ mod tests {
         assert_eq!(body["meta"]["description"], "Public agent");
     }
 
-    // Open WebUI v0.12.3's model editor saves the terminal a chat with the model opens as
+    // Open WebUI v0.13.0's model editor saves the terminal a chat with the model opens as
     // `meta.terminalId`.
     #[test]
     fn a_terminal_is_written_to_meta_next_to_the_rest() {
@@ -236,7 +236,7 @@ mod tests {
         assert_eq!(body["meta"]["terminalId"], "their-terminal");
     }
 
-    // Open WebUI v0.12.3 reads `meta.builtinTools.skills` (middleware.py, tools.py); a switch it
+    // Open WebUI v0.13.0 reads `meta.builtinTools.skills` (middleware.py, tools.py); a switch it
     // does not find is on.
     #[test]
     fn the_skills_tool_is_written_to_meta_and_the_other_built_in_tools_stay() {
@@ -260,7 +260,7 @@ mod tests {
         );
     }
 
-    // Open WebUI v0.12.3 reads `meta.builtinTools.<category>` in `get_builtin_tools`
+    // Open WebUI v0.13.0 reads `meta.builtinTools.<category>` in `get_builtin_tools`
     // (utils/tools.py), and adds `ask_user` unless `user_input` is false.
     #[test]
     fn a_built_in_tool_is_switched_in_meta_and_the_other_switches_stay() {
@@ -318,7 +318,7 @@ mod tests {
         assert_eq!(body["meta"].get("builtinTools"), None);
     }
 
-    // Open WebUI v0.12.3 sends `params.reasoning_effort` (a string) on to a chat completions
+    // Open WebUI v0.13.0 sends `params.reasoning_effort` (a string) on to a chat completions
     // connection (utils/payload.py, apply_model_params_to_body_openai), and the fields of
     // `params.custom_params` to a responses connection, where the provider wants
     // `reasoning.effort`.

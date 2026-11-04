@@ -88,7 +88,7 @@ mod tests {
 
     use super::*;
 
-    /// The shape Open WebUI v0.12.3 keeps: `routers/configs.py` TerminalServerConnection, saved
+    /// The shape Open WebUI v0.13.0 keeps: `routers/configs.py` TerminalServerConnection, saved
     /// with `model_dump`, and `has_connection_access` reading `config.access_grants`.
     fn saved() -> Value {
         json!({

@@ -716,3 +716,117 @@ async fn tool_upsert_writes_nothing_when_code_and_grants_are_the_same() {
         .collect();
     assert_eq!(methods, ["GET"]);
 }
+
+// Open WebUI v0.13.0's `models/model/update` ignores `access_grants` (a create sets them), so a
+// saved model whose readers differ gets a second call to the route made for them.
+#[tokio::test]
+async fn model_upsert_sets_other_readers_with_the_access_route() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/models/model"))
+        .and(query_param("id", "guest"))
+        .respond_with(json_reply(
+            200,
+            r#"{"id": "guest", "name": "Guest", "base_model_id": "base", "is_active": true,
+                "meta": {}, "params": {},
+                "access_grants": [{"principal_type": "group", "principal_id": "g1", "permission": "read"}]}"#,
+        ))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/models/model/update"))
+        .respond_with(json_reply(200, "{}"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/models/model/access/update"))
+        .and(body_json(json!({
+            "id": "guest",
+            "access_grants": [{"principal_type": "group", "principal_id": "g2", "permission": "read"}],
+        })))
+        .respond_with(json_reply(200, "{}"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let spec = ModelSpec {
+        id: "guest".into(),
+        name: "Guest".into(),
+        base_model_id: Some("base".into()),
+        read_group_ids: vec!["g2".into()],
+        ..ModelSpec::default()
+    };
+
+    client(&server).models().upsert(&spec).await.unwrap();
+}
+
+#[tokio::test]
+async fn model_upsert_leaves_the_access_route_alone_when_readers_are_the_same() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/models/model"))
+        .and(query_param("id", "guest"))
+        .respond_with(json_reply(
+            200,
+            r#"{"id": "guest", "name": "Old name", "is_active": true, "meta": {}, "params": {},
+                "access_grants": [{"principal_type": "group", "principal_id": "g1", "permission": "read"}]}"#,
+        ))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/models/model/update"))
+        .respond_with(json_reply(200, "{}"))
+        .mount(&server)
+        .await;
+    let spec = ModelSpec {
+        id: "guest".into(),
+        name: "Guest".into(),
+        read_group_ids: vec!["g1".into()],
+        ..ModelSpec::default()
+    };
+
+    client(&server).models().upsert(&spec).await.unwrap();
+
+    let posts: Vec<_> = requests(&server)
+        .await
+        .into_iter()
+        .filter(|(method, _)| method == "POST")
+        .map(|(_, path)| path)
+        .collect();
+    assert_eq!(posts, ["/api/v1/models/model/update"]);
+}
+
+#[tokio::test]
+async fn tool_upsert_sets_other_readers_with_the_access_route() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/tools/id/phone_call"))
+        .respond_with(json_reply(
+            200,
+            r#"{"id": "phone_call", "content": "class Tools: pass\n",
+                "access_grants": [{"principal_type": "group", "principal_id": "g1", "permission": "read"}]}"#,
+        ))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/tools/id/phone_call/update"))
+        .respond_with(json_reply(200, "{}"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/tools/id/phone_call/access/update"))
+        .and(body_json(json!({
+            "access_grants": [{"principal_type": "group", "principal_id": "g2", "permission": "read"}],
+        })))
+        .respond_with(json_reply(200, "{}"))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    client(&server)
+        .functions()
+        .upsert_tool_for_groups("phone_call", "class Tools: pass\n", &["g2".to_owned()])
+        .await
+        .unwrap();
+}

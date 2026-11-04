@@ -403,7 +403,7 @@ the agent's base model is served by (admin settings, AI connections, the connect
 
 The form follows the connection, not the model's name, so two agents on two connections each get
 their own. A Responses connection refuses `reasoning_effort` (OpenAI: "In the Responses API, this
-parameter has moved to 'reasoning.effort'"), and Open WebUI v0.12.3 puts a model's `custom_params`
+parameter has moved to 'reasoning.effort'"), and Open WebUI v0.13.0 puts a model's `custom_params`
 into the request as they are (`utils/payload.py`, `apply_model_params_to_body_openai`). Setup reads the
 connections and the model list from Open WebUI. If it cannot tell which connection a base model uses,
 the agent's effort is left as saved and the item is reported as failed.
@@ -418,7 +418,7 @@ kept in `agents.yaml`, so a new Open WebUI server gets them at its first `just o
 
 ### Open WebUI's built-in tools
 
-Open WebUI v0.12.3 gives every model its own tools unless the model's `meta.builtinTools` switches
+Open WebUI v0.13.0 gives every model its own tools unless the model's `meta.builtinTools` switches
 them off (a switch it does not find is on). One of them, `ask_user`, asks the person in the browser a
 multiple-choice question and waits up to 120 seconds for a click. A phone call and a chat the program
 asks have no browser, so a turn that reached it stalled until the wait ran out.
@@ -436,8 +436,8 @@ agents:
 ```
 
 The names are `automations`, `calendar`, `channels`, `chats`, `code_interpreter`, `image_generation`,
-`knowledge`, `memory`, `notes`, `notifications`, `subagents`, `tasks`, `time`, `user_input` and
-`web_search`; any other name makes `agents.yaml` refuse. The skills tool follows `skills` (above). The
+`knowledge`, `memory`, `notes`, `notifications`, `subagents`, `tasks`, `time`, `tools` (Tool
+Creation), `user_input` and `web_search`; any other name makes `agents.yaml` refuse. The skills tool follows `skills` (above). The
 tools that read uploaded files are left as they are, because setup turns uploads on for every agent. A
 switch of an agent that sets the key and was changed by hand in Open WebUI is put back at the next run;
 an agent without the key is never changed.
@@ -482,9 +482,10 @@ How setup applies them, every run (safe to run again; it writes only what differ
 - Open WebUI also offers the skills tool's `create_skill` and `update_skill_files` to the people who
   may write skills (administrators); a skill setup made is put back as the files say at the next run.
 
-What this relies on, read in Open WebUI v0.12.3 and run against it: the skills API (`/api/v1/skills`:
+What this relies on, read in Open WebUI v0.13.0 and run against it: the skills API (`/api/v1/skills`:
 create with `files`, `meta.tags` and `access_grants`; an update needs `expected_version_id`, which
-setup takes from the skill it just read; the export gives the files, which is how an unchanged skill is
+setup takes from the skill it just read, and leaves the readers alone, so setup sets changed readers
+with `/api/v1/skills/id/<id>/access/update`; the export gives the files, which is how an unchanged skill is
 told from a changed one; names are unique, ids are `[a-z0-9_-]+`), `meta.builtinTools.skills` of a model
 (a switch Open WebUI does not find is on), and the middleware that adds an `<available_skills>` list of
 the skills the person may read when the model's skills tool is on, and none when it is off.
@@ -505,7 +506,7 @@ terminal's API description when it saves the connection.
 
 ### What setup sets in Open WebUI for every company
 
-Open WebUI v0.12.3 reads each of these from its database after its first start, so an environment
+Open WebUI v0.13.0 reads each of these from its database after its first start, so an environment
 variable only seeds an empty database. Setup reads each one, and writes it only when it differs, so a
 company that changed one by hand has it set back at the next run.
 

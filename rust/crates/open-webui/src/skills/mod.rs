@@ -40,6 +40,12 @@ struct Form<'a> {
     expected_version_id: Option<&'a str>,
 }
 
+/// The body that sets who may read a skill.
+#[derive(Serialize)]
+struct AccessForm<'a> {
+    access_grants: &'a [AccessGrant],
+}
+
 #[derive(Serialize)]
 struct FormMeta<'a> {
     tags: &'a [String],
@@ -87,7 +93,11 @@ impl<'a> Skills<'a> {
         if self.is_current(&saved, spec, &files, &grants).await? {
             return Ok(());
         }
-        let body = form(spec, &files, grants, Some(&saved.version_id));
+        let readers_differ = !AccessGrant::same_set(&saved.summary.access_grants, &grants);
+        let access = AccessForm {
+            access_grants: &grants,
+        };
+        let body = form(spec, &files, grants.clone(), Some(&saved.version_id));
         self.client
             .send_unit(
                 Method::POST,
@@ -95,7 +105,21 @@ impl<'a> Skills<'a> {
                     .url(&["api", "v1", "skills", "id", &spec.id, "update"]),
                 &body,
             )
-            .await
+            .await?;
+
+        // An update leaves the grants alone (a create sets them), so readers that differ get
+        // their own call.
+        if readers_differ {
+            self.client
+                .send_unit(
+                    Method::POST,
+                    self.client
+                        .url(&["api", "v1", "skills", "id", &spec.id, "access", "update"]),
+                    &access,
+                )
+                .await?;
+        }
+        Ok(())
     }
 
     /// Deletes the skill and its grants.
