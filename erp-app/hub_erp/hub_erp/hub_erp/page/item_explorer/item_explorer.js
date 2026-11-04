@@ -93,7 +93,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	// Item field, a custom field too. It starts as Disabled = No, so removing that filter lists the disabled items. A filter
 	// is `[doctype, fieldname, operator, value]`; the first four parts are what the server reads
 	// (`shop/catalog_filters.parse`). FilterGroup checks each filter against the Item meta and drops one it cannot find, so
-	// it is built once the meta is here; the grid waits for it too.
+	// it is built once the meta is here. Its changes read the boxes, so it waits for them too; the grid waits for it.
 	state.itemFilters = DEFAULT_ITEM_FILTERS;
 	const filter_selector = $(`
 		<div class="filter-selector">
@@ -111,7 +111,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		state.itemFilters = state.filterGroup.get_filters().map((filter) => filter.slice(0, 4));
 		changed();
 	};
-	const item_meta = frappe.model.with_doctype("Item", () => {
+	const item_meta = Promise.all([frappe.model.with_doctype("Item"), state.boxes]).then(() => {
 		state.filterGroup = new frappe.ui.FilterGroup({
 			doctype: "Item",
 			filter_button: filter_selector.find(".filter-button"),

@@ -58,7 +58,8 @@ function translator(rows) {
 	return (text, _replace, context = null) => (context && messages[`${text}:${context}`]) || messages[text] || text;
 }
 
-function load({ rows = [], route_options = null } = {}) {
+// `bundle`: what `frappe.require` of the Item Explorer bundle gives back; a test holds it to keep the bundle loading.
+function load({ rows = [], route_options = null, bundle = Promise.resolve() } = {}) {
 	const page = make_page();
 	const mount = vi.fn(() => ({ store: { filters: {} }, refresh: vi.fn() }));
 	const sandbox = {
@@ -73,7 +74,7 @@ function load({ rows = [], route_options = null } = {}) {
 		model: { with_doctype: vi.fn((doctype, done) => Promise.resolve(done && done())), user_settings: { get: vi.fn(() => Promise.resolve({})) } },
 		db: { get_value: vi.fn(() => Promise.resolve({ message: {} })) },
 		xcall: vi.fn(() => Promise.resolve([])),
-		require: vi.fn(() => Promise.resolve()),
+		require: vi.fn(() => bundle),
 		route_options,
 	};
 	vm.createContext(sandbox);
@@ -144,5 +145,17 @@ describe("the filter row of the Item Explorer page", () => {
 		grid.store.filters = mount.mock.calls[0][1].filters;
 		page.page_form.find(".filter-x-button").trigger("click");
 		expect(grid.store.filters.item_filters).toEqual([]);
+	});
+
+	it("takes a click on the x while the bundle is still loading, and starts the grid with Disabled = No once it is in", async () => {
+		let bundle_loaded;
+		const { page, mount } = load({ bundle: new Promise((resolve) => (bundle_loaded = resolve)) });
+		await settle();
+
+		expect(() => page.page_form.find(".filter-x-button").trigger("click")).not.toThrow();
+
+		bundle_loaded();
+		await settle();
+		expect(mount.mock.calls[0][1].filters.item_filters).toEqual([["Item", "disabled", "=", 0]]);
 	});
 });
