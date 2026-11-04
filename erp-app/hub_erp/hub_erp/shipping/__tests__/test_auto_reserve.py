@@ -268,11 +268,22 @@ def test_an_order_erpnext_refuses_goes_to_the_error_log_and_the_others_go_on(job
 	reserve()
 	assert reserve_order.call_count == 3
 	frappe.log_error.assert_called_once_with(
-		title="Auto reserve stock failed for SO-1 after Purchase Receipt PR-1",
-		message="SO-1 is out of date",
+		title="Auto reserve stock failed for SO-1",
+		message="After Purchase Receipt PR-1.\n\nSO-1 is out of date",
 		reference_doctype="Sales Order",
 		reference_name="SO-1",
 	)
+
+
+def test_a_failure_after_many_receipts_keeps_a_short_error_log_title(job):
+	frappe, _reserve_order, state = job
+	state["outcomes"] = {"SO-1": ("failed", {"order": "SO-1", "error": "SO-1 is out of date"})}
+	receipts = [receipt("Purchase Receipt", f"MAT-PRE-2026-{number:05}") for number in range(600)]
+	reserve(*receipts)
+	fields = frappe.log_error.call_args.kwargs
+	# Error Log's title is a Data field: 140 characters at most.
+	assert len(fields["title"]) <= 140
+	assert "MAT-PRE-2026-00599" in fields["message"]
 
 
 def test_an_order_that_crashes_is_rolled_back_and_logged_and_the_others_go_on(job):
@@ -289,7 +300,7 @@ def test_an_order_that_crashes_is_rolled_back_and_logged_and_the_others_go_on(jo
 	reserve()
 	assert reserve_order.call_count == 3
 	frappe.db.rollback.assert_called_once_with()
-	assert frappe.log_error.call_args.kwargs["message"] == "Traceback: boom"
+	assert frappe.log_error.call_args.kwargs["message"] == "After Purchase Receipt PR-1.\n\nTraceback: boom"
 	assert frappe.log_error.call_args.kwargs["reference_name"] == "SO-2"
 
 

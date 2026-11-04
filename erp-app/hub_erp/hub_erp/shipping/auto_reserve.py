@@ -153,8 +153,8 @@ def note_receipts(order: str, documents: list[tuple[str, str]]) -> None:
 def log_failure(order: str, documents: list[tuple[str, str]], message: str) -> None:
 	names = ", ".join(f"{voucher_type} {voucher_no}" for voucher_type, voucher_no in documents)
 	frappe.log_error(
-		title=f"Auto reserve stock failed for {order} after {names}",
-		message=message,
+		title=f"Auto reserve stock failed for {order}",
+		message=f"After {names}.\n\n{message}",
 		reference_doctype=SALES_ORDER,
 		reference_name=order,
 	)

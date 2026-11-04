@@ -17,8 +17,9 @@ a kind exist: 1 running and 1 waiting.
 - A key that fails goes to the end of the list. After 3 tries in all it goes to the Error Log and leaves the list.
 - Two jobs of a kind never work at once: a job that finds another running (in RQ's own job state) leaves, and that one
   looks at the list again before it ends.
-- A job that fails, or whose worker was killed, hands the turn back and starts the job again for the keys left
-  (`on_job_failed`, the job's `on_failure`). For a killed worker RQ calls it from its cleanup of abandoned jobs.
+- A job whose worker was killed hands the turn back and starts the job again for the keys left (`on_job_failed`, the
+  job's `on_failure`, which RQ calls from its cleanup of abandoned jobs). A job that fails in an ordinary way fails once
+  and stops: its keys stay on the list for the next request, so a failure that does not go away does not loop.
 
 There is no catch-up if Redis is wiped. The caller's own button or screen does the work again.
 
@@ -32,6 +33,7 @@ from collections.abc import Iterable
 
 import frappe
 from frappe.utils.background_jobs import get_job, get_queue_args, get_redis_conn, truncate_failed_registry
+from rq.exceptions import AbandonedJobError
 
 PIECE = 200
 TRIES = 3
@@ -124,10 +126,14 @@ def run_pieces(merged_job: str, queue_name: str, runner_id: str) -> None:
 
 def on_job_failed(job, connection, *exc_info) -> None:
 	"""The job's `on_failure`: RQ calls it when the job raised, and from its cleanup when the job's worker was killed
-	(`AbandonedJobError`). It runs outside any site, so it opens the job's own site.
+	(`AbandonedJobError`). Frappe's own `on_failure` runs too, as it does for any job.
 
-	It hands the turn back, since a killed job never did, and starts the job again for the keys left. Frappe's own
-	`on_failure` then runs, as it does for any job."""
+	Only for a killed worker does it hand the turn back, since a killed job never did, and start the job again for the
+	keys left. It runs outside any site, so it opens the job's own site."""
+	if not issubclass(exc_info[0], AbandonedJobError):
+		truncate_failed_registry(job, connection, *exc_info)
+		return
+
 	queue_args = get_queue_args(job)
 	kwargs = queue_args["kwargs"]
 	frappe.init(site=queue_args["site"])
@@ -190,7 +196,7 @@ def failed(redis, job: str, key: str, read: int, copies: int, traceback: str) ->
 		leave_list(redis, job, key, copies)
 		return
 
-	frappe.log_error(title=f"Merged job {job} failed for {key} after {TRIES} tries", message=traceback)
+	frappe.log_error(title=f"Merged job {job} failed for {key[:60]}", message=f"{key}\n\n{traceback}")
 	frappe.db.commit()
 	done(redis, job, key, read, copies)
 

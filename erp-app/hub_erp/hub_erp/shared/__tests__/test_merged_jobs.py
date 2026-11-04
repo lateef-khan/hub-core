@@ -141,6 +141,7 @@ def world():
 		mock.patch.object(module, "get_job", side_effect=world.get_job),
 		mock.patch.object(module, "get_queue_args", side_effect=lambda job: job.kwargs),
 		mock.patch.object(module, "truncate_failed_registry") as truncate,
+		mock.patch.object(module, "AbandonedJobError", AbandonedJobError),
 	):
 		world.truncate = truncate
 		frappe.local.site = "site1"
@@ -298,7 +299,7 @@ def test_a_key_that_fails_three_times_goes_to_the_error_log_once(world):
 	assert [key for key, _ in world.done] == ["K1", "K2", "K1", "K1"]
 	assert len(world.logged) == 1
 	assert "K1" in world.logged[0]["title"]
-	assert world.logged[0]["message"] == "the traceback"
+	assert world.logged[0]["message"] == "K1\n\nthe traceback"
 	assert world.keys_left() == []
 
 
@@ -373,17 +374,21 @@ def test_the_keys_of_a_job_whose_worker_was_killed_are_done_with_no_new_request(
 	world.frappe.init.assert_called_once_with(site="site1")
 
 
-def test_the_keys_of_a_job_that_failed_are_done_with_no_new_request(world):
+def test_a_job_that_failed_is_not_started_again_and_its_keys_wait_for_the_next_request(world):
 	module.run_soon(WORK, ["K1"], QUEUE)
-	world.frappe.get_attr.side_effect = [RuntimeError("the database went away"), world.work]
+	world.frappe.get_attr.side_effect = [RuntimeError("the job was renamed"), world.work]
 	with pytest.raises(RuntimeError):
 		world.start(0)
 
 	world.fail(0, RuntimeError)
+
+	assert len(world.asked) == 1
+	assert world.keys_left() == ["K1"]
+
+	module.run_soon(WORK, ["K2"], QUEUE)
 	world.run()
 
-	assert world.done == [("K1", [])]
-	assert world.keys_left() == []
+	assert [key for key, _ in world.done] == ["K1", "K2"]
 
 
 def test_frappe_still_trims_its_failed_jobs_when_a_merged_job_fails(world):

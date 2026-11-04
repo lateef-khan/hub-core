@@ -22,12 +22,14 @@ How it works, on top of `frappe.enqueue` (no new queue and no new worker):
 - **Retry.** A key that fails goes to the end of the list. After 3 tries in all it goes to the Error Log and leaves the list.
 - **One at a time.** Two jobs of a kind never work at once: a job that finds another running (as RQ shows it) leaves, and
   that one looks at the list again before it ends. A job stops after 50 minutes and hands the rest to a new job.
-- **A failed or killed job.** The job is queued with an `on_failure` callback. When the job fails, or its worker is killed
-  (a restart), RQ calls it, and it hands the turn back and starts the job again for the keys left, with no new request.
-  For a killed worker this waits for RQ's cleanup of abandoned jobs: the job's heartbeat runs out after about 90 seconds,
-  and a worker of that queue cleans up every 10 minutes. RQ calls no callback when only the work horse (the process a
-  worker forks for each job) is killed, for example by the out-of-memory killer: then the next request of that kind
-  starts the job again.
+- **A killed job.** The job is queued with an `on_failure` callback. When its worker is killed (a restart), RQ's cleanup of
+  abandoned jobs calls it, and it hands the turn back and starts the job again for the keys left, with no new request.
+  This waits for that cleanup: the job's heartbeat runs out after about 90 seconds, and a worker of that queue cleans up
+  every 10 minutes. RQ calls no callback when only the work horse (the process a worker forks for each job) is killed,
+  for example by the out-of-memory killer: then the next request of that kind starts the job again.
+- **A failed job.** A job that fails in an ordinary way (it raised, for example because the database is down) fails once
+  and stops. Its keys stay on the list, and the next request of that kind starts the job again. So a failure that does not
+  go away does not loop. A key whose own work fails gets 3 tries and then goes to the Error Log (see Retry).
 - The job runs as Administrator.
 
 Users: automatic reserve ([Ship queue](ship-queue.md)), item picture thumbnails ([Item Explorer](item-explorer.md)), and

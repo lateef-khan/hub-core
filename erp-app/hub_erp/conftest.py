@@ -68,6 +68,8 @@ FRAPPE_MODULES = (
 	"frappe.desk.page.setup_wizard",
 	"frappe.desk.page.setup_wizard.setup_wizard",
 	"pypika",
+	"rq",
+	"rq.exceptions",
 	"webshop",
 	"webshop.templates",
 	"webshop.templates.pages",
