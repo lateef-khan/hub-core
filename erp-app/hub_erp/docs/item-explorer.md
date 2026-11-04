@@ -107,17 +107,15 @@ with no Item Alternative never sees a hint.
 **Filters** (the filter bar):
 
 - **BOM** finds a BOM by its item code, item name, BOM number or the day it was made (`2026`, `2026-10`,
-  `2026-10-15`; several words must all match). Each choice reads `F63 Sole F63 · v002 · 2026-10-15 · Default`: ERPNext's
-  BOM has no date field, so the grid shows the **Version** (the number in ERPNext's name `BOM-<item>-<NNN>`; an amended
-  BOM is `001 (amended 1)`), **Created** (the BOM's `creation` day) and **State** (Default, Active, Inactive, Draft or
-  Cancelled). Each item's BOMs are listed newest Created first: Created is always right, even for a BOM that was renamed.
-  Only submitted BOMs are listed.
-- **Item Group** takes the group and every group under it, so "Machines" finds every kind of machine.
-- **Warehouse**: stock is counted in it and the warehouses under it. Blank: the Buying Settings stock warehouse; with
-  none set, every warehouse. The note above the grid says which.
-- **Text under a column heading** (Item, Item Name, and the text fields of BOM Item such as Dyaco No.): see "Filters under
-  the column headings" below.
-- **BOM**: the label is **BOM**. It is `__("BOM", null, "Item Explorer")`, a text with the context `Item Explorer`, so a company
+  `2026-10-15`; several words must all match). In the BOM, Compare with and the picker's BOM boxes, each choice has the
+  item code and name as its title and, under it, the BOM number, Version, Created and State: `F63 Sole F63` over
+  `BOM-F63-002 · v002 · 2026-10-15 · Default` (`boms.label` sends the two lines; `public/js/item_explorer/bom_choice.js`
+  draws them). ERPNext's BOM has no date field, so the grid shows the **Version** (the number in ERPNext's name
+  `BOM-<item>-<NNN>`; an amended BOM is `001 (amended 1)`), **Created** (the BOM's `creation` day) and **State** (Default,
+  Active, Inactive, Draft or Cancelled). Each item's BOMs are listed newest Created first: Created is always right, even
+  for a BOM that was renamed. Only submitted BOMs are listed.
+
+  The label is **BOM**. It is `__("BOM", null, "Item Explorer")`, a text with the context `Item Explorer`, so a company
   app renames this box and the BOM box of the item picker's dialog with one row in its own translations file,
   `<app>/translations/en.csv` (the file of the user's language; `en` for English):
 
@@ -126,9 +124,12 @@ with no Item Alternative never sees a hint.
   ```
 
   A text with no context (`BOM` everywhere else in Desk, and the BOM pill in the grid) is not changed by that row. Run
-  `bench clear-cache` after adding the row. Hub Core ships no such row. In the BOM, Compare with and the picker's BOM boxes,
-  each choice has the item code and name as its title and, under it, the BOM number, Version, Created and State
-  (`boms.label` sends the two lines; `public/js/item_explorer/bom_choice.js` draws them).
+  `bench clear-cache` after adding the row. Hub Core ships no such row.
+- **Item Group** takes the group and every group under it, so "Machines" finds every kind of machine.
+- **Warehouse**: stock is counted in it and the warehouses under it. Blank: the Buying Settings stock warehouse; with
+  none set, every warehouse. The note above the grid says which.
+- **Text under a column heading** (Item, Item Name, and the text fields of BOM Item such as Dyaco No.): see "Filters under
+  the column headings" below.
 - **Compare with**: see "Compare two BOMs" below.
 - **Filter** (Desk's own Filter button and its **x**, in the row of the boxes, as in a list view; on Item): the user adds a filter on any Item field, a custom field
   too, or a field of a table of Item, as in the Item list. It starts as `Disabled = No`; removing that filter lists the
