@@ -61,13 +61,15 @@ def bom_row(**values):
 	}
 
 
-def test_the_picker_choice_reads_item_version_created_and_state():
-	assert module.label(module.describe(bom_row())) == "F63 Sole F63 · v002 · 2026-10-15 · Default"
+def test_the_picker_choice_is_the_item_over_the_bom_number_version_created_and_state():
+	assert (
+		module.label(module.describe(bom_row())) == "F63 Sole F63\nBOM-F63-002 · v002 · 2026-10-15 · Default"
+	)
 
 
 def test_the_choice_leaves_out_a_version_a_renamed_bom_does_not_have():
 	bom = BomVersion("My BOM", "F63", "F63", "", "2026-10-15", "Active")
-	assert module.label(bom) == "F63 · 2026-10-15 · Active"
+	assert module.label(bom) == "F63\nMy BOM · 2026-10-15 · Active"
 
 
 USER_PERMISSIONS = " and (`tabBOM`.`company` in ('Test Company'))"
@@ -86,7 +88,7 @@ def search(txt, filters=None):
 
 def test_the_search_returns_the_name_and_the_label():
 	found, _call = search("")
-	assert found == [("BOM-F63-002", "F63 Sole F63 · v002 · 2026-10-15 · Default")]
+	assert found == [("BOM-F63-002", "F63 Sole F63\nBOM-F63-002 · v002 · 2026-10-15 · Default")]
 
 
 def test_every_word_must_match_the_name_the_item_or_the_start_of_the_date():
@@ -140,4 +142,4 @@ def test_the_permission_conditions_run_against_the_bom_table_and_keep_its_rows()
 	):
 		frappe.db.sql.side_effect = sql
 		found = module.search_boms("sole", 0, 10, {"is_active": 1})
-	assert found == [("BOM-F63-001", "F63 Sole F63 · v001 · 2026-10-15 · Default")]
+	assert found == [("BOM-F63-001", "F63 Sole F63\nBOM-F63-001 · v001 · 2026-10-15 · Default")]

@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+// The Desk page script of the Item Explorer (hub_erp/page/item_explorer/item_explorer.js), run as the browser does against a
+// small fake of Desk with real jQuery, so a test reads the file that ships.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+import jQuery from "jquery";
+import { describe, expect, it, vi } from "vitest";
+
+const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../hub_erp/page/item_explorer/item_explorer.js");
+
+// What Desk's page gives a script: a form for the boxes (`add_field` puts a box into the parent it is given, else into the form).
+function make_page() {
+	const page_form = jQuery("<div class='page-form row hide'></div>");
+	const fields = [];
+	return {
+		page_form,
+		fields,
+		fields_dict: {},
+		main: jQuery("<div></div>"),
+		btn_secondary: jQuery("<button></button>"),
+		add_field: vi.fn(function (df, parent) {
+			const box = jQuery(`<div class="box" data-fieldname="${df.fieldname}"></div>`).appendTo(parent || page_form);
+			const field = { df, get_value: () => "", wrapper: box[0] };
+			fields.push(field);
+			this.fields_dict[df.fieldname] = field;
+			return field;
+		}),
+		set_secondary_action: vi.fn(),
+		add_inner_button: vi.fn(),
+		add_menu_item: vi.fn(),
+	};
+}
+
+// Desk's FilterGroup in the part this page uses, as frappe/public/js/frappe/ui/filters/filter_list.js has it: its "x" clears the
+// filters it holds, and does not call `on_change`.
+class FilterGroup {
+	constructor(options) {
+		Object.assign(this, options);
+		this.filters = [];
+		this.filter_x_button.on("click", () => (this.filters = []));
+	}
+	add_filters_to_filter_group(filters) {
+		this.filters = filters.map((filter) => [...filter]);
+	}
+	get_filters() {
+		return this.filters;
+	}
+	update_filter_button() {}
+}
+
+// Desk's `__` (frappe/public/js/frappe/translate.js): a row with a context is found as `text:context`, and a text with no
+// translation stays as it is. `rows` are the rows of the apps' translations files for the user's language.
+function translator(rows) {
+	const messages = Object.fromEntries(rows.map(([text, translated, context]) => [context ? `${text}:${context}` : text, translated]));
+	return (text, _replace, context = null) => (context && messages[`${text}:${context}`]) || messages[text] || text;
+}
+
+function load({ rows = [] } = {}) {
+	const page = make_page();
+	const mount = vi.fn(() => ({ store: { filters: {} }, refresh: vi.fn() }));
+	const sandbox = {
+		__: translator(rows),
+		$: jQuery,
+		hub_erp: { item_explorer: { mount, showBomChoices: vi.fn() } },
+	};
+	sandbox.frappe = {
+		pages: { "item-explorer": {} },
+		ui: { make_app_page: vi.fn(() => page), FilterGroup },
+		utils: { icon: (name) => `<svg data-icon="${name}"></svg>` },
+		model: { with_doctype: vi.fn((doctype, done) => Promise.resolve(done && done())), user_settings: { get: vi.fn(() => Promise.resolve({})) } },
+		xcall: vi.fn(() => Promise.resolve([])),
+		require: vi.fn(() => Promise.resolve()),
+	};
+	vm.createContext(sandbox);
+	vm.runInContext(readFileSync(PAGE, "utf8"), sandbox, { filename: PAGE });
+	sandbox.frappe.pages["item-explorer"].on_page_load({});
+	return { page, mount, sandbox, hub_erp: sandbox.hub_erp, frappe: sandbox.frappe };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+describe("the BOM box of the Item Explorer page", () => {
+	it("is labelled BOM when no app sets a label", () => {
+		const { page } = load();
+		expect(page.fields_dict.bom.df.label).toBe("BOM");
+	});
+
+	it("takes the label from a translation row with the context Item Explorer, and leaves a BOM with no context alone", () => {
+		const { page, sandbox } = load({ rows: [["BOM", "Part List", "Item Explorer"]] });
+		expect(page.fields_dict.bom.df.label).toBe("Part List");
+		expect(page.fields_dict.compare_with.df.label).toBe("Compare with");
+		expect(sandbox.__("BOM")).toBe("BOM");
+	});
+
+	it("shows the item over the BOM number in the choices of the BOM and Compare with boxes once the grid is up", async () => {
+		const { page, hub_erp } = load();
+		await settle();
+		expect(hub_erp.item_explorer.showBomChoices.mock.calls.map(([field]) => field)).toEqual([
+			page.fields_dict.bom,
+			page.fields_dict.compare_with,
+		]);
+	});
+});
+
+describe("the filter row of the Item Explorer page", () => {
+	it("holds the four boxes, and beside them Desk's Filter button with its x, as a list view does", () => {
+		const { page } = load();
+		const form = page.page_form;
+		const boxes = form.children(".standard-filter-section").find(".box");
+		expect(boxes.toArray().map((box) => box.dataset.fieldname)).toEqual(["item_group", "warehouse", "bom", "compare_with"]);
+		const selector = form.children(".filter-section").children(".filter-selector");
+		expect(selector.find("button.filter-button .button-label").text()).toBe("Filter");
+		expect(selector.find("button.filter-x-button").attr("title")).toBe("Clear all filters");
+		expect(form.hasClass("row")).toBe(false);
+	});
+
+	it("starts the grid with Disabled = No", async () => {
+		const { mount } = load();
+		await settle();
+		expect(mount.mock.calls[0][1].filters.item_filters).toEqual([["Item", "disabled", "=", 0]]);
+	});
+
+	it("lists the disabled Items too once the x clears the filters", async () => {
+		const { page, mount } = load();
+		await settle();
+		const grid = mount.mock.results[0].value;
+		grid.store.filters = mount.mock.calls[0][1].filters;
+		page.page_form.find(".filter-x-button").trigger("click");
+		expect(grid.store.filters.item_filters).toEqual([]);
+	});
+});

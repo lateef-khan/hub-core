@@ -77,10 +77,11 @@ def describe(row) -> BomVersion:
 
 
 def label(bom: BomVersion) -> str:
-	"""`F63 Sole F63 · v001 · 2026-10-15 · Default`: what the picker's list shows under the BOM name."""
+	"""`F63 Sole F63`, a new line, then `BOM-F63-001 · v001 · 2026-10-15 · Default`: what the picker's list shows
+	for a BOM. The first line is the title and the second the subtitle (public/js/item_explorer/bom_choice.js)."""
 	item = f"{bom.item} {bom.item_name}".strip() if bom.item_name != bom.item else bom.item
 	version = f"v{bom.version}" if bom.version else ""
-	return SEPARATOR.join(part for part in (item, version, bom.created, bom.state) if part)
+	return item + "\n" + SEPARATOR.join(part for part in (bom.name, version, bom.created, bom.state) if part)
 
 
 def search_boms(txt: str, start: int, page_len: int, filters) -> list[tuple[str, str]]:

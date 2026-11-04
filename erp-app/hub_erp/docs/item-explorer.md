@@ -10,7 +10,7 @@ the user scrolls (see "Paged rows"). The page shows in the Stock sidebar (see [W
 same name.
 
 **The page.** `hub_erp/page/item_explorer/` has Desk's own page head and filter controls (Item Group,
-Warehouse, BOM, Compare with, and the **Filter** button). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
+Warehouse, BOM, Compare with, and the **Filter** button with its clear **x**, in one row, as a list view has them). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
 `public/js/item_explorer/`) built on TanStack Table, Virtual and Query. Its paging, filter boxes, sort, picks and Picked tray
 are in `public/js/explorer_grid/`, which the Contractor Explorer uses too. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
@@ -115,10 +115,22 @@ with no Item Alternative never sees a hint.
   none set, every warehouse. The note above the grid says which.
 - **Text under a column heading** (Item, Item Name, and the text fields of BOM Item such as Dyaco No.): see "Filters under
   the column headings" below.
+- **BOM**: the label is **BOM**. It is `__("BOM", null, "Item Explorer")`, a text with the context `Item Explorer`, so a company
+  app renames this box and the BOM box of the item picker's dialog with one row in its own translations file,
+  `<app>/translations/en.csv` (the file of the user's language; `en` for English):
+
+  ```
+  BOM,Part List,Item Explorer
+  ```
+
+  A text with no context (`BOM` everywhere else in Desk, and the BOM pill in the grid) is not changed by that row. Run
+  `bench clear-cache` after adding the row. Hub Core ships no such row. In the BOM, Compare with and the picker's BOM boxes,
+  each choice has the item code and name as its title and, under it, the BOM number, Version, Created and State
+  (`boms.label` sends the two lines; `public/js/item_explorer/bom_choice.js` draws them).
 - **Compare with**: see "Compare two BOMs" below.
-- **Filter** (the page head's own Desk Filter button, on Item): the user adds a filter on any Item field, a custom field
+- **Filter** (Desk's own Filter button and its **x**, in the row of the boxes, as in a list view; on Item): the user adds a filter on any Item field, a custom field
   too, or a field of a table of Item, as in the Item list. It starts as `Disabled = No`; removing that filter lists the
-  disabled items. The page sends the filters as `item_filters`, Frappe's `[doctype, fieldname, operator, value]` list.
+  disabled items; the **x** clears every filter. The page sends the filters as `item_filters`, Frappe's `[doctype, fieldname, operator, value]` list.
   The server reads them with `shop/catalog_filters.parse`, which refuses a doctype that is not Item or a table of Item and a
   field that doctype does not have, and Frappe turns every value into a bound parameter, so no filter text is SQL. They apply
   to the Item of every row: the Item list (also its total), the lines of a BOM and of a compare, the rows under an opened
