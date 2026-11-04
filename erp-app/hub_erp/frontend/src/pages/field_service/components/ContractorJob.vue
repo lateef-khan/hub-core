@@ -13,7 +13,7 @@ sends it back with a note, which shows above the tabs, and the Finish form then 
 		<Alert v-else-if="failed" theme="red" :title="__('This job did not load.')" :primary-action="{ label: __('Try again'), onClick: load }" />
 		<template v-else>
 			<section v-if="job.review_note" class="space-y-1 rounded-lg border border-outline-amber-2 bg-surface-amber-1 p-3" data-review-note>
-				<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-amber-3">{{ __("The office sent this back") }}</h2>
+				<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-amber-8">{{ __("The office sent this back") }}</h2>
 				<p class="whitespace-pre-line text-sm text-ink-gray-9">{{ job.review_note }}</p>
 			</section>
 
