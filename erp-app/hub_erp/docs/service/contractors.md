@@ -212,11 +212,22 @@ workspace editor (a Shortcut to the DocType Task, view List, filters Status in P
 ```python
 import json, frappe
 from hub_erp.service.desk.workspace import RESULTS_TO_REVIEW as row, WORKSPACE
+
 ws = frappe.get_doc("Workspace", WORKSPACE)
 ws.append("shortcuts", row)
 blocks = json.loads(ws.content or "[]")
-at = next((i + 1 for i, b in enumerate(blocks) if b["data"].get("shortcut_name") == "Visits that need a person"), len(blocks))
-blocks.insert(at, {"id": "shortcut-results-to-review", "type": "shortcut", "data": {"shortcut_name": row["label"], "col": 4}})
+at = next(
+	(i + 1 for i, b in enumerate(blocks) if b["data"].get("shortcut_name") == "Visits that need a person"),
+	len(blocks),
+)
+blocks.insert(
+	at,
+	{
+		"id": "shortcut-results-to-review",
+		"type": "shortcut",
+		"data": {"shortcut_name": row["label"], "col": 4},
+	},
+)
 ws.content = json.dumps(blocks)
 ws.save(ignore_permissions=True)
 frappe.db.commit()

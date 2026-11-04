@@ -318,7 +318,7 @@ def changed(site, order, hours=2.25):
 def test_the_real_hours_change_the_labor_hour_quantity_through_update_items_and_send_every_other_row_unchanged(
 	site,
 ):
-	result, ran_as, update = changed(site, SimpleNamespace(docstatus=1, items=[POI_FEE, POI_HOURS]))
+	result, _ran_as, update = changed(site, SimpleNamespace(docstatus=1, items=[POI_FEE, POI_HOURS]))
 
 	assert result is True
 	parent, rows, order = update.call_args.args
