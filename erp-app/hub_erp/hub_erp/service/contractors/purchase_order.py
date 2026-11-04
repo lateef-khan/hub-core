@@ -41,6 +41,9 @@ NOTHING = "nothing"
 class CannotAcceptOnline(Exception):
 	"""The visit cannot be accepted in Field Service, a link or a button: the contractor has no price to order."""
 
+	# Frappe's status for a refused call (ValidationError's). Without it Frappe would log the refusal as a server error.
+	http_status_code = 417
+
 
 def cannot_accept_text() -> str:
 	return _("This job cannot be accepted online. Please call the office.")

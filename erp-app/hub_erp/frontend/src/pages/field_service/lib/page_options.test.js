@@ -4,40 +4,52 @@ import { pageOptions, serverReason } from "./page_options.js";
 
 const boot = { user: "dan@example.com", brand_name: "Acme Fitness" };
 const page = (data) => ({ getElementById: () => ({ textContent: JSON.stringify(data) }) });
+// Frappe's `frappe.call` answers `{ message }` through `callback`, or a refusal's response through `error`.
+const answering = (message) => vi.fn(({ callback }) => callback({ message }));
+const sent = (call) => call.mock.calls.map(([{ method, args }]) => [method, args]);
 
 describe("what the page gives the app", () => {
 	it("is the person and branding the page's Python wrote", () => {
-		const options = pageOptions(page(boot), { xcall: vi.fn() });
+		const options = pageOptions(page(boot), { call: vi.fn() });
 
 		expect(options.user).toBe("dan@example.com");
 		expect(options.boot).toEqual(boot);
 	});
 
 	it("calls the visit API by its short name, and any other call by its own", async () => {
-		const xcall = vi.fn(async () => "answer");
-		const options = pageOptions(page(boot), { xcall });
+		const call = answering("answer");
+		const options = pageOptions(page(boot), { call });
 
 		await options.call("get_visit", { task: "TASK-1" });
-		await options.request("frappe.apps.get_apps");
+		const answer = await options.request("frappe.apps.get_apps");
 
-		expect(xcall.mock.calls).toEqual([
+		expect(answer).toBe("answer");
+		expect(sent(call)).toEqual([
 			["hub_erp.service.phone_visit.get_visit", { task: "TASK-1" }],
 			["frappe.apps.get_apps", undefined],
 		]);
+		expect(call.mock.calls[0][0].type).toBe("POST");
+	});
+
+	it("rejects a refused call with Frappe's answer, so the page can read why", async () => {
+		const refusal = { exc_type: "CannotAcceptOnline", _server_messages: JSON.stringify([JSON.stringify({ message: "Please call the office." })]) };
+		const options = pageOptions(page(boot), { call: vi.fn(({ error }) => error(refusal)) });
+
+		await expect(options.request("hub_erp.service.contractors.offer_portal.answer_offer")).rejects.toBe(refusal);
 	});
 
 	it("calls the contractor API, under the same short names, for a contractor user", async () => {
-		const xcall = vi.fn(async () => "answer");
-		const options = pageOptions(page({ ...boot, is_contractor: true }), { xcall });
+		const call = answering("answer");
+		const options = pageOptions(page({ ...boot, is_contractor: true }), { call });
 
 		await options.call("get_visit", { task: "TASK-1" });
 
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.portal.get_visit", { task: "TASK-1" });
+		expect(sent(call)).toEqual([["hub_erp.service.contractors.portal.get_visit", { task: "TASK-1" }]]);
 	});
 });
 
 describe("posting a file", () => {
-	const frappe = { xcall: vi.fn(), csrf_token: "token-1" };
+	const frappe = { call: vi.fn(), csrf_token: "token-1" };
 	const file = new File(["bytes"], "belt.jpg", { type: "image/jpeg" });
 	const answered = (ok, answer, statusText = "") => vi.fn(async () => ({ ok, statusText, json: async () => answer }));
 

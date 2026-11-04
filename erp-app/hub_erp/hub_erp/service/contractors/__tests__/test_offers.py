@@ -202,7 +202,10 @@ def test_an_accept_with_no_price_to_order_is_refused_and_the_visit_goes_to_a_per
 def test_staff_who_press_accept_on_an_offer_with_no_price_are_told_to_call_the_contractor_another_way(site):
 	site.order_values.return_value = None
 
-	with pytest.raises(Refused, match="This job cannot be accepted online. Please call the office."):
+	with pytest.raises(
+		module.purchase_order.CannotAcceptOnline,
+		match="This job cannot be accepted online. Please call the office.",
+	):
 		module.answer_by_staff("OFFER-1", 1)
 
 

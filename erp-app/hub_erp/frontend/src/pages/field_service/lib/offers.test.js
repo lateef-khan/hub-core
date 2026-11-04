@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { installTranslation, removeTranslation } from "../test-support.js";
-import { acceptArguments, acceptQuestion, declineArguments, declineReasons, payLine } from "./offers.js";
+import { acceptArguments, acceptQuestion, cannotAcceptText, declineArguments, declineReasons, payLine } from "./offers.js";
 
 beforeEach(installTranslation);
 afterEach(removeTranslation);
@@ -24,6 +24,21 @@ describe("the pay estimate", () => {
 	it("says only the amount when there is no basis, and nothing when the pricing gives none", () => {
 		expect(payLine({ estimate: "$150.00", estimate_basis: "" })).toBe("Pay estimate: $150.00");
 		expect(payLine({ estimate: null, estimate_basis: "" })).toBe("");
+	});
+});
+
+describe("the sentence of a refused Accept", () => {
+	const NO_PRICE = "This job cannot be accepted online. Please call the office.";
+
+	const refusedWith = (values) => ({ _server_messages: JSON.stringify([JSON.stringify({ message: NO_PRICE })]), ...values });
+
+	it("is the server's sentence when the Accept was refused for no price", () => {
+		expect(cannotAcceptText(refusedWith({ exc_type: "CannotAcceptOnline" }))).toBe(NO_PRICE);
+	});
+
+	it("is empty for any other refusal, so the general text shows", () => {
+		expect(cannotAcceptText(refusedWith({ exc_type: "ValidationError" }))).toBe("");
+		expect(cannotAcceptText(new Error("offline"))).toBe("");
 	});
 });
 

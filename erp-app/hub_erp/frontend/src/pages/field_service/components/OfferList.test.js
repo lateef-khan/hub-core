@@ -114,6 +114,22 @@ describe("Accept", () => {
 		expect(router.currentRoute.value.params.job).toBe("TASK-1");
 	});
 
+	it("shows the server's sentence when the Accept was refused for no price, and reads the offers again", async () => {
+		const noPrice = "This job cannot be accepted online. Please call the office.";
+		const refused = vi.fn(async () => {
+			throw { exc_type: "CannotAcceptOnline", _server_messages: JSON.stringify([JSON.stringify({ message: noPrice })]) };
+		});
+		const { host, wrapper } = await opened({ answer: refused, lists: [[offerOf()], []] });
+		await button(wrapper, "Accept").trigger("click");
+
+		await button(wrapper, "Yes, accept the job").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.get("[data-refused]").text()).toContain(noPrice);
+		expect(wrapper.find("[data-offer]").exists()).toBe(false);
+		expect(host.request.mock.calls.filter(([method]) => method === MY_OFFERS)).toHaveLength(2);
+	});
+
 	it("says the offer was not accepted when the server refuses it, and reads the offers again", async () => {
 		const refused = vi.fn(async () => {
 			throw new Error("closed");

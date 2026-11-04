@@ -1,6 +1,7 @@
 // License: MIT
 // What the website page gives the app (shared/host.js): the signed-in person and the branding the page's Python wrote into the
-// page (`field-service-boot`), and calls through Frappe's own `frappe.xcall`, which sends the page's CSRF token.
+// page (`field-service-boot`), and calls through Frappe's own `frappe.call`, which sends the page's CSRF token. A refused call is
+// rejected with Frappe's answer (`exc_type`, `_server_messages`); `frappe.xcall` keeps only its `message`, which a refusal has not.
 
 // A technician's calls are `phone_visit`'s; a contractor user's are `contractors/portal.py`'s, under the same names where the
 // screen is the same (`my_visits`, `done_visits`, `get_visit`).
@@ -10,7 +11,11 @@ const CONTRACTOR_API = "hub_erp.service.contractors.portal";
 export function pageOptions(root = document, frappe = window.frappe, fetcher = (...args) => window.fetch(...args)) {
 	const boot = JSON.parse(root.getElementById("field-service-boot").textContent);
 	const api = boot.is_contractor ? CONTRACTOR_API : VISIT_API;
-	const request = (method, args) => frappe.xcall(method, args);
+	const request = (method, args) =>
+		new Promise((resolve, reject) => {
+			frappe.call({ method, args, type: "POST", callback: (answer) => resolve(answer.message), error: reject });
+		});
+
 	return {
 		boot,
 		user: boot.user,
