@@ -85,11 +85,11 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
   finished job counts as approved. A job the office took away, however the company got it, is in Done as **Cancelled** with only its number and model: the company has
   an Accepted Contractor Offer for it (an Accept, or a Contractor set on the visit's form, which records one, `offers.record_booking`), and the Task's Contractor
   is now another or none. One query reads it, by the offers' contractor. A site with bookings, or the "New contractor offer" Notification, from before this change needs a one-time
-  update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay is not on the page: it comes from the Purchase Order (a later release), not from a Timesheet.
+  update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay is not on the page yet: it comes from the Purchase Order that its Accept makes ([contractors](contractors.md#the-purchase-order)), not from a Timesheet; until the page shows it, the contractor sees the order on ERPNext's `/purchase-orders` page.
 - **Offers** (`service/contractors/offer_portal.py`). The first tab, for a contractor user only (`?tab=offers`; anyone else's address opens Today). It lists the open offers
   of the person's companies, the soonest reply first (`my_offers`; Offered and before the reply time, so an answered, expired or withdrawn offer leaves the tab). Each shows the job
   as the offer email does before an Accept, with no customer name, phone or address: its title, the model and postal code, the problem, the planned day, the **pay estimate** (the contractor's
-  labor pricing on its Price List for the hours of Support Settings, [contractors](contractors.md#service-contractors)) and when to answer. **Accept** asks once more, since it is a promise: "Accept this job?
+  labor pricing on its Price List for the hours the offer estimates, [contractors](contractors.md#service-contractors)) and when to answer. **Accept** asks once more, since it is a promise: "Accept this job?
   Please visit by <day>." (the day the office wants the visit by, the job's planned end, else its planned start; left out when the job has none) with the pay estimate; **Yes, accept the job** sends it, and
   the job opens. **Decline** may give a reason (Too far, Too busy, No skill, Price, Other) and a note, both optional, kept in the offer's Note (`answer_offer`). Both go through `offers.answer`,
   the path of the signed links and the office's buttons, after the same checks on the person's contractors as every call here: another company's offer, an offer that is not there, a disabled

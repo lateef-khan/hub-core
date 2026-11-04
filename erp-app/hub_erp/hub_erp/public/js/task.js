@@ -42,7 +42,8 @@ hub_erp.service.book_visit = function (frm) {
 			hub_erp.contractor_explorer.pick({
 				title: __("Book visit · {0}", [frm.doc.subject || frm.doc.name]),
 				filters,
-				onPick: (row, dialog) => book(frm, dialog, { contractor: row.supplier }),
+				// The Hours of the picker are the hours the offer estimates.
+				onPick: (row, dialog) => book(frm, dialog, { contractor: row.supplier, estimate_hours: dialog.get_value("hours") }),
 				onNone: (dialog) =>
 					frappe.prompt(
 						{ fieldname: "reason", fieldtype: "Small Text", label: __("No Contractor Reason"), reqd: 1 },

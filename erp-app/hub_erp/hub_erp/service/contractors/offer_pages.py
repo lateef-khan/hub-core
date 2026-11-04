@@ -13,7 +13,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import format_datetime
 
-from hub_erp.service.contractors import offer_flow, offer_link, offers
+from hub_erp.service.contractors import offer_flow, offer_link, offer_portal, offers, purchase_order
 
 OPENS_PER_HOUR = 60
 ANSWER_METHOD = "/api/method/hub_erp.service.contractors.offer_pages.answer_offer"
@@ -56,10 +56,16 @@ def open_offer(offer: str, action: str, exp: str):
 
 
 def job_html(offer: str) -> str:
-	"""What the job is, without the customer's name or address: the visit, its model, its postal code, the reply time."""
-	reference, reply_by = frappe.db.get_value("Contractor Offer", offer, ["reference_name", "reply_by"])
+	"""What the job is, without the customer's name or address: the visit, its model, its postal code, the reply time, and
+	the pay the contractor would accept, as Field Service shows it (`offer_portal.estimates`)."""
+	values = frappe.db.get_value(
+		"Contractor Offer",
+		offer,
+		["name", "contractor", "reference_name", "reply_by", "estimate_hours"],
+		as_dict=True,
+	)
 	subject, item_code, address = frappe.db.get_value(
-		"Task", reference, ["subject", "item_code", "service_address"]
+		"Task", values.reference_name, ["subject", "item_code", "service_address"]
 	)
 	model = frappe.db.get_value("Item", item_code, "item_name") if item_code else ""
 	postal_code = frappe.db.get_value("Address", address, "pincode") if address else ""
@@ -67,7 +73,8 @@ def job_html(offer: str) -> str:
 		(_("Job"), subject),
 		(_("Item"), model),
 		(_("Postal Code"), postal_code),
-		(_("Answer By"), format_datetime(reply_by)),
+		(_("Answer By"), format_datetime(values.reply_by)),
+		(_("Pay Estimate"), pay_text(offer_portal.estimates([values.contractor], [values]).get(offer, {}))),
 	)
 	return (
 		"<table class='table'>"
@@ -76,6 +83,16 @@ def job_html(offer: str) -> str:
 		)
 		+ "</table>"
 	)
+
+
+def pay_text(pay: dict) -> str:
+	"""The estimate and how it adds up: "$191.50 (Visit fee $49.00 + 1.5 h × $95.00)". Blank with no estimate."""
+	if not pay.get("estimate"):
+		return ""
+	if not pay.get("estimate_basis"):
+		return pay["estimate"]
+
+	return f"{pay['estimate']} ({pay['estimate_basis']})"
 
 
 def answer_form(offer: str, action: str, exp: str, accepting: bool) -> str:
@@ -106,7 +123,14 @@ def answer_offer(offer: str, action: str, exp: str):
 	"""Accepts or declines the offer of a valid link, once."""
 	state = offer_link.state(offer, action, exp)
 	accepting = action == offer_link.ACCEPT
-	if state != offer_flow.LINK_OK or not offers.answer(offer, accepting):
+	try:
+		answered = state == offer_flow.LINK_OK and offers.answer(offer, accepting)
+	except purchase_order.CannotAcceptOnline as refusal:
+		frappe.respond_as_web_page(
+			_("Cannot Accept Online"), escape(str(refusal)), http_status_code=403, indicator_color="red"
+		)
+		return
+	if not answered:
 		refuse(state if state != offer_flow.LINK_OK else offer_link.state(offer, action, exp))
 		return
 	if accepting:

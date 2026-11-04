@@ -21,7 +21,7 @@ List and purchase invoices.
 | | `required_skills` (Table of `Required Skill`: a Service Skill and Must have or Nice to have) | The skills a contractor needs for the visit. Its model's skills are added (see "Skills") |
 | Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
 | | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |
-| | `contractor_estimate_hours` (Float, default 1) | The hours of a visit an estimate counts. The person who books can change it |
+| | `contractor_estimate_hours` (Float, default 1) | The hours of a visit an estimate counts, and the hours a new offer starts with. The person who books can change them, and so can the office on the offer until the contractor answers |
 | | `contractor_model_skill_importance` (Must have, Nice to have; default Nice to have) | How much a visit needs its model's skills |
 | Customer, section "Preferred Contractors", at the end of the form | `preferred_contractors` (Table of `Preferred Contractor`: a contractor, a priority, 1 first, and an optional area of postal code prefixes or a territory) | The contractors this customer wants its visits to go to first. A row with an area holds only for a visit in it |
 
@@ -107,7 +107,7 @@ priority, Enabled), but its conditions are fields, not code, and it assigns Supp
 Contractor Assignment is saved and its rule offers by itself, a background job after the save offers it to the best-ranked
 contractor the rule may offer it to. The offer is a **Contractor Offer** (the job as a reference, the contractor, its
 `contractor_email` from the Supplier's own Email Id (of its primary contact), the rule, Offered, Accepted, Declined, Expired or Withdrawn,
-sent on, reply by), and the visit's Contractor Assignment is Offered. The offer record is the channel; this code sends no
+sent on, reply by, the person who booked it, its estimated hours and, once accepted, its Purchase Order), and the visit's Contractor Assignment is Offered. The offer record is the channel; this code sends no
 email. The visit's Connections list its offers, and so does the Contractor Offer list (in the Quality sidebar).
 
 The contractor answers in one of three ways, all through the same answer (`offers.answer`), with the same checks: the offer
@@ -128,7 +128,7 @@ none for that.
 
 Then:
 
-- **Accept** writes the contractor on the visit; its Contractor Assignment is Accepted, and the Notification "Contractor job accepted", once a company turns it on, emails the job. The
+- **Accept** makes the contractor's Purchase Order first (see "The Purchase Order"), then writes the contractor on the visit; its Contractor Assignment is Accepted, and the Notification "Contractor job accepted", once a company turns it on, emails the job. The
   answer saves the offer (not a direct write), so a Notification on a Contractor Offer sees it. The contractor then picks the day of the visit in Field Service.
 - **Decline** sends the visit to the next contractor at once. The contractor may give a reason (Too far, Too busy, No skill, Price, Other) and a note, kept in
   the offer's Note and on the visit's timeline.
@@ -160,11 +160,29 @@ Then:
 
 Each step writes a comment on the visit's timeline.
 
+**The Purchase Order** (`purchase_order.py`; [ADR 0020](../../../../docs/adr/0020-contractor-money-follows-erpnexts-buying-flow-po-on-accept-invoice-from-the-po.md)). When a contractor accepts, ERPNext makes a native **Purchase Order** and submits it at once, as
+Administrator, and the visit's timeline says "Purchase Order PUR-ORD-... was made for <contractor>, who accepted the visit". The order is a record of what was agreed, not a payment: the contractor is paid on
+the Purchase Invoice that Accounts makes from it (a later release). It is not emailed; the contractor sees it on ERPNext's `/purchase-orders` page until Field Service shows it. The Contractor Offer keeps its
+name in `purchase_order`.
+
+- **Lines.** By the contractor's labor pricing (`pricing.order_lines`): *Flat per visit*, the Visit fee Item once; *Per hour*, the Labor hour Item for the offer's estimated hours; *Visit fee + per hour*, both. Each is at the
+  price on the contractor's Price List, and a price made for that contractor wins over a general one (the same prices as the estimate the contractor saw). Extras such as distance or parking are lines the office adds to the invoice.
+- **Estimated hours.** Each offer has its own (`estimate_hours`). They start from Support Settings (`contractor_estimate_hours`), or from the Hours of the Book visit picker. Until the contractor answers, the office can
+  change them with **Change Hours** on the Contractor Offer (`offers.set_estimate_hours`; needs write on the visit). They count only for the hourly pay types, and the pay estimate the contractor sees before an Accept uses them.
+  A rule's own offer may not be given hours whose estimate passes the rule's `max_estimate`; an offer a person booked (`booked_by`) may. The real hours replace them when the result is reviewed (a later release).
+  An offer made before this field existed counts the hours of Support Settings.
+- **Company, project, cost center.** The visit's company (blank: ERPNext fills its default) and project, and ERPNext's default cost center. The order is wanted by the visit's planned end, else its planned start, never before today.
+- **No price.** A contractor with no pay type, or with no price on its Price List for what the pay type needs, cannot accept online: the Accept is refused with "This job cannot be accepted online. Please call the
+  office.", the offer is Withdrawn, and the visit goes on the Needs a Person list. This holds for Field Service, the signed links and the office's Accept button.
+- **All or nothing.** The order is made before the offer or the visit is written, in the same request. An order ERPNext refuses (for instance a disabled Item) shows its error and leaves the offer Offered and the visit as it was.
+- **A visit that leaves the contractor.** When the visit is saved as Cancelled, or its Contractor is changed or cleared, the order of each contractor that lost it is cancelled if no Purchase Invoice is on it; otherwise it stays
+  and the visit's timeline says so. An order ERPNext will not cancel (Closed, On Hold, a payment linked to it) also stays, and the timeline gives ERPNext's reason; the visit's save never fails because of the order. A visit given to a contractor on its form (`record_booking`) has no order, since nothing was agreed through an offer. A second visit is a new visit, a new offer and a new order, which the office books after reviewing the first.
+
 **The links** (`offer_link.py`, `offer_pages.py`). A link is `/contractor-offer?offer=...&action=accept|decline&exp=...&_signature=...`
 (a `website_redirects` rule sends it to `offer_pages.open_offer`). The signature is Frappe's `get_signed_params`, an HMAC with
 the site's secret over the offer, the action and the expiry, which is the reply time (the offer's `link_expires`); nothing
 else is stored. Opening a link
-signs no one in and changes nothing: it shows the job (its subject, model, postal code and reply time, not the customer)
+signs no one in and changes nothing: it shows the job (its subject, model, postal code and reply time, not the customer), the pay estimate and how it adds up (the same as Field Service shows: the offer's estimated hours on the contractor's Price List)
 and a button that posts the answer (`answer_offer`), so a mail scanner that opens links cannot answer. A link works once,
 while its offer is Offered and before its reply time; a used, expired or closed link, or one changed in any part, says so and
 changes nothing. The links stay for a contractor who answers from the email without signing in; a contractor who is signed in to Field Service sees the same offer on its Offers tab.

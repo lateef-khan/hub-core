@@ -10,13 +10,14 @@ buttons take.
 - `my_offers`: the open offers of the person's contractors (Offered, before their reply time), the soonest reply first. An
   answered, expired or withdrawn offer is not in the list. Each has the job as the signed-link page shows it before an Accept,
   with no customer name, phone or address: the title, the model, the postal code, the problem and the day, and the pay
-  estimate of the contractor (`explorer.priced`: its labor pricing on its Price List, for the hours of Support Settings).
+  estimate of the contractor (`explorer.priced`: its labor pricing on its Price List, for the hours the offer estimates).
+  It is the amount of the Purchase Order that the Accept makes (`purchase_order.py`).
 - `answer_offer`: Accept, or Decline with an optional reason (`offer_flow.DECLINE_REASONS`) and note, kept in the offer's note.
 """
 
 import frappe
 from frappe import _
-from frappe.utils import cint, fmt_money, getdate, now_datetime
+from frappe.utils import cint, flt, fmt_money, getdate, now_datetime
 
 from hub_erp.service.contractors import explorer, offer_flow, offers, portal, settings
 from hub_erp.service.contractors.contractor_user import check_contractor
@@ -56,17 +57,17 @@ def my_offers(company: str | None = None) -> list[dict]:
 			"reference_doctype": TASK,
 			"reply_by": (">", now_datetime()),
 		},
-		fields=["name", "contractor", "reference_name", "reply_by"],
+		fields=["name", "contractor", "reference_name", "reply_by", "estimate_hours"],
 		order_by="reply_by asc, creation asc",
 	)
 	if not rows:
 		return []
 
 	jobs = jobs_of({row.reference_name for row in rows})
-	pay = estimates(companies)
+	pay = estimates(companies, rows)
 
 	return [
-		offer_of(row, jobs[row.reference_name], pay.get(row.contractor, {}))
+		offer_of(row, jobs[row.reference_name], pay.get(row.name, {}))
 		for row in rows
 		if row.reference_name in jobs
 	]
@@ -97,19 +98,30 @@ def jobs_of(names: set[str]) -> dict:
 	}
 
 
-def estimates(companies: list[str]) -> dict[str, dict]:
-	"""What each contractor is paid for one job by its labor pricing: the amount as money, and how it adds up. Blank when
-	its pricing is not set or a price it needs is missing."""
-	suppliers = frappe.get_all(
-		SUPPLIER, filters={"name": ("in", companies)}, fields=["name", "labor_pricing", "default_price_list"]
-	)
-	prices = explorer.read_prices(suppliers)
-	hours = settings.estimate_hours()
+def estimates(companies: list[str], rows: list) -> dict[str, dict]:
+	"""What each offer pays its contractor for the job by the contractor's labor pricing: the amount as money, and how it
+	adds up, for the hours the offer estimates (those of Support Settings for an offer from before it kept them). Blank when
+	the pricing is not set or a price it needs is missing."""
+	suppliers = {
+		supplier.name: supplier
+		for supplier in frappe.get_all(
+			SUPPLIER,
+			filters={"name": ("in", companies)},
+			fields=["name", "labor_pricing", "default_price_list"],
+		)
+	}
+	prices = explorer.read_prices(list(suppliers.values()))
 	found = {}
-	for supplier in suppliers:
-		priced = explorer.priced(supplier, prices.get(supplier.name, {}), hours)
+	for row in rows:
+		supplier = suppliers.get(row.contractor)
+		if not supplier:
+			continue
+
+		priced = explorer.priced(
+			supplier, prices.get(supplier.name, {}), flt(row.estimate_hours) or settings.estimate_hours()
+		)
 		amount = priced["estimate"]
-		found[supplier.name] = {
+		found[row.name] = {
 			"estimate": fmt_money(amount, currency=priced["currency"]) if amount is not None else None,
 			"estimate_basis": priced["estimate_basis"] if amount is not None else "",
 		}

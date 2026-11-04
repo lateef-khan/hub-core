@@ -79,7 +79,7 @@ def site():
 			Row(name="Old Co", disabled=1, supplier_group="Contractors", labor_pricing="Per hour"),
 		],
 		"Contractor Offer": [
-			offer("OFFER-1", "Acme Repair", "T1"),
+			offer("OFFER-1", "Acme Repair", "T1", estimate_hours=2.5),
 			offer("OFFER-2", "Acme Repair", "T2", reply_by=datetime(2026, 11, 4, 9, 0)),
 			offer("OFFER-3", "Acme Repair", "T3", status="Accepted"),
 			offer("OFFER-4", "Acme Repair", "T4", reply_by=datetime(2026, 11, 3, 8, 0)),
@@ -142,6 +142,7 @@ def site():
 		mock.patch.object(contractor_user.explorer, "groups_under", return_value=["Contractors"]),
 		mock.patch.object(module, "now_datetime", return_value=NOW),
 		mock.patch.object(module, "cint", side_effect=lambda value: int(value or 0)),
+		mock.patch.object(module, "flt", side_effect=lambda value: float(value or 0)),
 		mock.patch.object(
 			module, "fmt_money", side_effect=lambda amount, currency: f"{currency} {amount:.2f}"
 		),
@@ -248,12 +249,18 @@ def test_the_job_is_wanted_by_its_planned_end_else_its_planned_start_else_by_no_
 	assert {row["name"]: row for row in module.my_offers()}["OFFER-1"]["visit_by"] is None
 
 
-def test_the_estimate_counts_the_hours_of_support_settings_and_is_blank_when_the_pricing_gives_none(site):
+def test_the_estimate_counts_the_hours_of_the_offer_and_the_default_for_an_offer_with_none(site):
+	module.my_offers()
+
+	hours = {call.args[2] for call in site.priced.call_args_list}
+	assert hours == {2.5, 1.5}
+
+
+def test_the_estimate_is_blank_when_the_pricing_gives_none(site):
 	site.priced.return_value = {"estimate": None, "currency": "", "estimate_basis": ""}
 
 	listed = module.my_offers()
 
-	assert site.priced.call_args.args[2] == 1.5
 	assert [(row["estimate"], row["estimate_basis"]) for row in listed] == [(None, ""), (None, "")]
 
 

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from hub_erp.service.contractors.assignment_rule import A_PERSON, Rule, may_offer
+from hub_erp.service.contractors.pricing import above_cap
 
 OFFERED = "Offered"
 ACCEPTED = "Accepted"
@@ -37,6 +38,10 @@ NO_ONE_LEFT = "no one left"
 
 # Why a contractor says no. The contractor may pick one, and add a note.
 DECLINE_REASONS = ("Too far", "Too busy", "No skill", "Price", "Other")
+
+# Why the estimated hours of an open offer may not be changed to some number.
+NO_HOURS = "no hours"
+ABOVE_CAP = "above the cap"
 
 # What an Accept or Decline link may do.
 LINK_OK = "ok"
@@ -89,6 +94,17 @@ def next_step(rule: Rule, rows: list[dict], offers: list[Offer]) -> Step:
 	if not contractor:
 		return Step(NEEDS_PERSON, reason=NO_ONE_LEFT)
 	return Step(OFFER, contractor=contractor)
+
+
+def hours_problem(hours: float, estimate: float | None, cap: float, by_person: bool) -> str:
+	"""Why an open offer may not estimate `hours`, or blank. `estimate` is the cost of those hours and `cap` the rule's most
+	(0: none). A rule's own offer may not pass its rule's cap; one a person booked may, since a person chose that
+	contractor."""
+	if hours <= 0:
+		return NO_HOURS
+	if not by_person and above_cap(estimate, cap):
+		return ABOVE_CAP
+	return ""
 
 
 def decline_note(reason: str | None, note: str | None) -> str | None:

@@ -14,6 +14,9 @@
   "column_break_offer",
   "status",
   "offer_number",
+  "booked_by",
+  "estimate_hours",
+  "purchase_order",
   "times_section",
   "sent_on",
   "reply_by",
@@ -94,6 +97,31 @@
    "description": "1 for the job's first offer, 2 for the next, and so on."
   },
   {
+   "fieldname": "booked_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Booked By",
+   "read_only": 1,
+   "description": "The person who chose this contractor with Book visit. Blank for an offer an assignment rule made by itself."
+  },
+  {
+   "fieldname": "estimate_hours",
+   "fieldtype": "Float",
+   "precision": "2",
+   "label": "Estimated Hours",
+   "read_only": 1,
+   "description": "The hours this offer estimates for the job: they start from Support Settings, and the office can change them with Change Hours until the contractor answers. They count for the hourly pay types only. The pay the contractor sees and the Purchase Order use them."
+  },
+  {
+   "fieldname": "purchase_order",
+   "fieldtype": "Link",
+   "options": "Purchase Order",
+   "label": "Purchase Order",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "The order ERPNext made when the contractor accepted. It is a record of what was agreed; the contractor is paid on the Purchase Invoice."
+  },
+  {
    "fieldname": "times_section",
    "fieldtype": "Section Break",
    "label": "Times"
@@ -141,7 +169,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-28 09:00:00.000000",
+ "modified": "2026-11-04 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hub ERP",
  "name": "Contractor Offer",

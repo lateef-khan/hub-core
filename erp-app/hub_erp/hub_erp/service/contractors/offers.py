@@ -8,7 +8,7 @@
   staff who reach the contractor answer with its Accept and Decline buttons (`answer_by_staff`), and the Notification "New
   contractor offer" (`offer_notification.py`), once a company turns it on, emails the contractor signed Accept and Decline
   links (`offer_link.py`). This code sends no email.
-- Accept writes the contractor on the visit, and the Notification "Contractor job accepted", once a company turns it on, emails the contractor the job.
+- Accept makes the contractor's Purchase Order first (`purchase_order.py`), then writes the contractor on the visit, and the Notification "Contractor job accepted", once a company turns it on, emails the contractor the job.
   Decline sends the visit to the next contractor. Every way of answering goes through `answer`.
 - Each hour, an offer past its reply time expires (`expire_offers`), and the visit goes to the next contractor, or to a
   person when the rule says so.
@@ -26,13 +26,22 @@ import time
 
 import frappe
 from frappe import _
-from frappe.utils import cint, format_datetime, get_datetime, now_datetime
+from frappe.utils import cint, flt, format_datetime, get_datetime, now_datetime
 
-from hub_erp.service.contractors import assignment_rule, explorer, offer_flow, rules
+from hub_erp.service.contractors import (
+	assignment_rule,
+	explorer,
+	offer_flow,
+	purchase_order,
+	rules,
+	settings,
+)
 from hub_erp.service.contractors.custom_fields import ACCEPTED, BOOKED, NEEDS_PERSON, OFFERED
 
 OFFER = "Contractor Offer"
 TASK = "Task"
+# What an Accept reads of the visit: its state, and what its Purchase Order takes (`purchase_order.order_values`).
+VISIT_FIELDS = ["name", "contractor", "status", "company", "project", "exp_start_date", "exp_end_date"]
 FINISHED = ("Completed", "Cancelled")
 # A visit is a Task that serves a claim or a schedule row; other Tasks are not jobs for a contractor.
 VISIT_LINKS = ("warranty_claim", "maintenance_schedule_detail")
@@ -44,6 +53,12 @@ def on_task_update(doc, method=None) -> None:
 	with a new contractor records the booking."""
 	if doc.get("contractor") and doc.has_value_changed("contractor"):
 		record_booking(doc.name, doc.get("contractor"))
+
+	left = leaving_note(doc)
+	if left:
+		# A cancelled visit has no contractor to keep an order.
+		holder = None if doc.get("status") == "Cancelled" else doc.get("contractor")
+		purchase_order.release(doc.name, holder, left)
 
 	note = closed_note(doc)
 	if note:
@@ -72,6 +87,18 @@ def may_start(doc) -> bool:
 		and doc.get("status") not in FINISHED
 		and any(doc.get(field) for field in VISIT_LINKS)
 	)
+
+
+def leaving_note(visit) -> str | None:
+	"""Why a contractor that accepted the visit may no longer have it, when the save just did that: it was cancelled, or its
+	contractor was changed or cleared. None otherwise, so a visit saved again is not released again."""
+	if visit.get("status") == "Cancelled" and visit.has_value_changed("status"):
+		return _("The visit is Cancelled.")
+	if visit.has_value_changed("contractor"):
+		if visit.get("contractor"):
+			return _("The visit was given to {0}.").format(visit.get("contractor"))
+		return _("The visit has no contractor any more.")
+	return None
 
 
 def closed_note(visit) -> str | None:
@@ -134,9 +161,11 @@ def reason_text(reason: str, rule) -> str:
 	return _("No other contractor may be offered the visit by rule {0}.").format(rule.name)
 
 
-def make_offer(visit, rule, contractor: str, number: int, booked_by: str | None = None):
+def make_offer(
+	visit, rule, contractor: str, number: int, booked_by: str | None = None, hours: float | None = None
+):
 	"""Offers the visit to `contractor` with the reply time of `rule`. `booked_by`: the person who chose the contractor
-	(Book visit); a rule's own offer has none."""
+	(Book visit); a rule's own offer has none. `hours`: the hours the offer estimates, else those of Support Settings."""
 	sent = now_datetime()
 	# The signed links expire with the offer: the same reply time, as a unix time.
 	expires = int(time.time() + rule.reply_days * 24 * 60 * 60)
@@ -152,6 +181,8 @@ def make_offer(visit, rule, contractor: str, number: int, booked_by: str | None 
 			"sent_on": sent,
 			"reply_by": offer_flow.reply_by(sent, rule),
 			"link_expires": expires,
+			"estimate_hours": hours or settings.estimate_hours(),
+			"booked_by": booked_by,
 		}
 	).insert(ignore_permissions=True)
 	set_assignment(visit.name, OFFERED, None)
@@ -164,14 +195,17 @@ def make_offer(visit, rule, contractor: str, number: int, booked_by: str | None 
 	return offer
 
 
-def offer_to(visit, contractor: str):
+def offer_to(visit, contractor: str, hours: float | None = None):
 	"""Book visit: a person offers the visit to `contractor`. An open offer is withdrawn first. The offer has the reply time
 	of the rule the visit matches, and, with no rule, the default one. After a Decline or an expired offer (`advance`): with
 	a rule whose `auto_assign` is off, or with no rule, the visit goes back to a person (Needs a Person); with a rule whose
-	`auto_assign` is on, the rule's `after_limit` decides. Returns the offer."""
+	`auto_assign` is on, the rule's `after_limit` decides. `hours`: the hours it estimates (the default of Support Settings
+	when none). The rule's cap on the estimate does not bind it: a person chose the contractor. Returns the offer."""
 	rule = rules.rule_for(visit) or assignment_rule.Rule(name="")
 	withdraw_open(visit.name, _("{0} booked the visit.").format(frappe.session.user))
-	return make_offer(visit, rule, contractor, len(offers_of(visit.name)) + 1, booked_by=frappe.session.user)
+	return make_offer(
+		visit, rule, contractor, len(offers_of(visit.name)) + 1, booked_by=frappe.session.user, hours=hours
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -185,7 +219,18 @@ def answer_by_staff(offer: str, accepted: int | str) -> str:
 
 def open_values(offer: str):
 	values = frappe.db.get_value(
-		OFFER, offer, ["status", "link_expires", "reference_doctype", "reference_name"], as_dict=True
+		OFFER,
+		offer,
+		[
+			"status",
+			"link_expires",
+			"reference_doctype",
+			"reference_name",
+			"contractor",
+			"rule",
+			"booked_by",
+		],
+		as_dict=True,
 	)
 	if not values:
 		frappe.throw(_("Contractor Offer {0} is not there.").format(offer), frappe.DoesNotExistError)
@@ -196,9 +241,14 @@ def answer_checked(offer: str, values, accepted: bool, note: str | None = None) 
 	"""Answers the offer when a link could: it is Offered and before its reply time, and its visit is still open.
 	Otherwise says why not and changes nothing. Returns the offer's new status."""
 	state = offer_flow.link_state(True, values.status, cint(values.link_expires), time.time())
-	if state == offer_flow.LINK_OK and not answer(offer, accepted, note):
-		status = frappe.db.get_value(OFFER, offer, "status")
-		state = offer_flow.link_state(True, status, cint(values.link_expires), time.time())
+	if state == offer_flow.LINK_OK:
+		try:
+			answered = answer(offer, accepted, note)
+		except purchase_order.CannotAcceptOnline as refusal:
+			frappe.throw(str(refusal))
+		if not answered:
+			status = frappe.db.get_value(OFFER, offer, "status")
+			state = offer_flow.link_state(True, status, cint(values.link_expires), time.time())
 	if state != offer_flow.LINK_OK:
 		frappe.throw(staff_refusal(state))
 	return frappe.db.get_value(OFFER, offer, "status")
@@ -218,6 +268,39 @@ def withdraw_by_staff(offer: str) -> str:
 	return offer_flow.WITHDRAWN
 
 
+@frappe.whitelist(methods=["POST"])
+def set_estimate_hours(offer: str, hours: float | str) -> float:
+	"""The office changes the hours an open offer estimates for the visit, before the contractor answers. They are the hours
+	of the pay the contractor sees and of the Purchase Order, and count for the hourly pay types only. A rule's own offer
+	may not go above the rule's `max_estimate`; one a person booked may. Needs write on the visit."""
+	values = open_values(offer)
+	frappe.has_permission(values.reference_doctype, "write", values.reference_name, throw=True)
+	if frappe.db.get_value(OFFER, offer, "status", for_update=True) != offer_flow.OFFERED:
+		frappe.throw(_("Only an open offer can be changed."))
+
+	hours = flt(hours)
+	rule = rules.named_rule(values.rule) if values.rule else None
+	cap = rule.steps.max_estimate if rule and rule.steps.use_price else 0.0
+	estimate = explorer.priced_contractor(values.contractor, hours)[1]["estimate"] if hours > 0 else None
+	problem = offer_flow.hours_problem(hours, estimate, cap, bool(values.booked_by))
+	if problem == offer_flow.NO_HOURS:
+		frappe.throw(_("The estimated hours must be more than 0."))
+	if problem == offer_flow.ABOVE_CAP:
+		frappe.throw(
+			_(
+				"{0} hours would make the estimate {1}, above the {2} that rule {3} offers by itself. Book the visit yourself to go above it."
+			).format(f"{hours:g}", f"{estimate:g}", f"{cap:g}", values.rule)
+		)
+
+	frappe.db.set_value(OFFER, offer, "estimate_hours", hours)
+	comment(
+		values.reference_name,
+		_("{0} changed the estimated hours of {1} to {2}.").format(frappe.session.user, offer, f"{hours:g}"),
+	)
+
+	return hours
+
+
 def staff_refusal(state: str) -> str:
 	if state == offer_flow.LINK_EXPIRED:
 		return _("The time to answer this offer has passed.")
@@ -234,13 +317,14 @@ def answer(offer_name: str, accepted: bool, note: str | None = None) -> bool:
 	if status != offer_flow.OFFERED:
 		return False
 	offer = frappe.get_doc(OFFER, offer_name)
-	visit = frappe.db.get_value(
-		TASK, offer.reference_name, ["name", "contractor", "status"], as_dict=True, for_update=True
-	)
+	visit = frappe.db.get_value(TASK, offer.reference_name, VISIT_FIELDS, as_dict=True, for_update=True)
 	closed = closed_note(visit)
 	if closed:
 		withdraw_open(visit.name, closed)
 		return False
+	if accepted:
+		# The order comes first, so an Accept that cannot be ordered writes nothing of the Accept (see `purchase_order.py`).
+		offer.purchase_order = order_for(offer, visit)
 	offer.status = offer_flow.ACCEPTED if accepted else offer_flow.DECLINED
 	offer.replied_on = now_datetime()
 	if note:
@@ -259,11 +343,43 @@ def answer(offer_name: str, accepted: bool, note: str | None = None) -> bool:
 			},
 		)
 		comment(task, _("{0} accepted the visit ({1}).").format(offer.contractor, offer.name))
+		comment(
+			task,
+			_("Purchase Order {0} was made for {1}, who accepted the visit ({2}).").format(
+				offer.purchase_order, offer.contractor, offer.name
+			),
+		)
 	else:
 		text = _("{0} declined the visit ({1}).").format(offer.contractor, offer.name)
 		comment(task, f"{text} {note}" if note else text)
 		advance(task)
 	return True
+
+
+def order_for(offer, visit) -> str:
+	"""The Purchase Order of an Accept, made and submitted (`purchase_order.place`). With no price to order the Accept is
+	refused: the offer is Withdrawn, the visit goes on the Needs a Person list, and `CannotAcceptOnline` is raised."""
+	values = purchase_order.order_values(offer.contractor, visit, hours_of(offer))
+	if values is None:
+		refuse_online(offer, visit)
+
+	return purchase_order.place(values)
+
+
+def refuse_online(offer, visit) -> None:
+	note = _("{0} could not accept the visit: it has no price to order for its pay type.").format(
+		offer.contractor
+	)
+	frappe.db.set_value(OFFER, offer.name, {"status": offer_flow.WITHDRAWN, "note": note})
+	needs_person(visit, note)
+	# The refusal is an error, and an error rolls the request back; the move to a person must stay.
+	frappe.db.commit()
+	raise purchase_order.CannotAcceptOnline(purchase_order.cannot_accept_text())
+
+
+def hours_of(offer) -> float:
+	"""The hours the offer estimates for the visit; an offer made before they were kept counts the default."""
+	return flt(offer.estimate_hours) or settings.estimate_hours()
 
 
 def expire_offers() -> None:

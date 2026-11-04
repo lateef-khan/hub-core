@@ -7,7 +7,7 @@ Suppliers, so the explorer lets in a user who may read Suppliers, or may edit vi
 
 import frappe
 from frappe import _
-from frappe.utils import format_datetime
+from frappe.utils import flt, format_datetime
 
 from hub_erp.service.contractors import explorer, offers, rules, settings
 
@@ -113,7 +113,12 @@ def is_contractor_group(group: str) -> bool:
 
 
 @frappe.whitelist(methods=["POST"])
-def book_visit(task: str, contractor: str | None = None, no_contractor_reason: str | None = None) -> dict:
+def book_visit(
+	task: str,
+	contractor: str | None = None,
+	no_contractor_reason: str | None = None,
+	estimate_hours: float | str | None = None,
+) -> dict:
 	"""Offers the visit to a contractor, or writes why no contractor can take it.
 
 	With a contractor, the visit is not booked yet: the contractor gets a Contractor Offer, to accept or decline in Field
@@ -121,7 +126,12 @@ def book_visit(task: str, contractor: str | None = None, no_contractor_reason: s
 	2 days. When it is declined or runs out: with a rule whose `auto_assign` is off, or with no rule, the visit goes back
 	to a person (Needs a Person); with a rule whose `auto_assign` is on, the rule's `after_limit` decides. An open offer is Withdrawn, and the visit's Contractor Assignment is "Offered". A visit that already has a
 	contractor is refused: clear its Contractor first. When the contractor accepts, the Notification "Contractor job
-	accepted" emails the job (`offer_notification.py`); this call sends no email.
+	accepted" emails the job (`offer_notification.py`); this call sends no email. When it accepts, ERPNext makes a Purchase
+	Order for the visit (`purchase_order.py`).
+
+	`estimate_hours`: the hours the offer estimates (the Hours of the picker); with none, those of Support Settings. They
+	are the hours of the pay the contractor sees and of the Purchase Order of its Accept. A rule's cap on the estimate does
+	not bind a person's offer.
 
 	With a reason, the Contractor is cleared, the reason is written, and the visit's Contractor Assignment is "Booked by a
 	Person". Returns `{task, contractor, reply_by}`: the contractor offered, and until when it may answer, as the user reads it.
@@ -129,6 +139,9 @@ def book_visit(task: str, contractor: str | None = None, no_contractor_reason: s
 	reason = (no_contractor_reason or "").strip()
 	if bool(contractor) == bool(reason):
 		frappe.throw(_("Pick a contractor, or say why no contractor can take the visit."))
+	hours = flt(estimate_hours)
+	if estimate_hours not in (None, "") and hours <= 0:
+		frappe.throw(_("The estimated hours must be more than 0."))
 	visit = frappe.get_doc(TASK, task)
 	visit.check_permission("write")
 	if contractor:
@@ -146,7 +159,7 @@ def book_visit(task: str, contractor: str | None = None, no_contractor_reason: s
 	if not contractor:
 		offers.withdraw_open(visit.name, _("{0} booked the visit.").format(frappe.session.user))
 	visit.save()
-	offer = offers.offer_to(visit, contractor) if contractor else None
+	offer = offers.offer_to(visit, contractor, hours or None) if contractor else None
 	return {
 		"task": visit.name,
 		"contractor": contractor or "",

@@ -14,6 +14,8 @@ No Frappe here, so the rules can be tested without a site.
 import re
 from dataclasses import dataclass
 
+from hub_erp.service.contractors import pricing
+
 SEPARATORS = re.compile(r"[\s,;]+")
 
 # Why a step left a contractor out. The explorer shows them translated.
@@ -105,7 +107,7 @@ def left_out_reason(row: dict, steps: RankingSteps = DEFAULT_STEPS) -> str:
 	if steps.use_skills and steps.must_have_required and row.get("missing_skills"):
 		return LACKS_SKILLS
 	estimate = row.get("estimate")
-	if steps.use_price and steps.max_estimate > 0 and estimate is not None and estimate > steps.max_estimate:
+	if steps.use_price and pricing.above_cap(estimate, steps.max_estimate):
 		return ABOVE_PRICE
 	return ""
 

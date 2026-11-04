@@ -2,7 +2,8 @@
 // The Contractor Offer form: Accept and Decline for staff who heard the contractor's answer by phone or another way. They
 // run the same answer as the contractor's links (service/contractors/offers.py `answer_by_staff`), so an offer that is
 // answered, closed or past its reply time refuses them. Withdraw takes an open offer back (`withdraw_by_staff`); the visit then
-// needs a person.
+// needs a person. Change Hours sets the hours the offer estimates (`set_estimate_hours`), which the contractor's pay and the
+// Purchase Order of its Accept use.
 frappe.ui.form.on("Contractor Offer", {
 	refresh(frm) {
 		if (frm.doc.status !== "Offered") return;
@@ -19,6 +20,17 @@ frappe.ui.form.on("Contractor Offer", {
 				frappe
 					.xcall("hub_erp.service.contractors.offers.withdraw_by_staff", { offer: frm.doc.name })
 					.then(() => frm.reload_doc())
+			)
+		);
+		frm.add_custom_button(__("Change Hours"), () =>
+			frappe.prompt(
+				{ fieldname: "hours", fieldtype: "Float", label: __("Estimated Hours"), reqd: 1, default: frm.doc.estimate_hours },
+				({ hours }) =>
+					frappe
+						.xcall("hub_erp.service.contractors.offers.set_estimate_hours", { offer: frm.doc.name, hours })
+						.then(() => frm.reload_doc()),
+				__("Change Estimated Hours"),
+				__("Change")
 			)
 		);
 	},

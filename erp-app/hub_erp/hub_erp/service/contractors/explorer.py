@@ -209,6 +209,15 @@ def priced(supplier, found: dict, hours: float) -> dict:
 	}
 
 
+def priced_contractor(contractor: str, hours: float):
+	"""The contractor's Supplier row, and its pricing columns (`priced`) for a visit of `hours`."""
+	supplier = frappe.db.get_value(
+		SUPPLIER, contractor, ["name", "labor_pricing", "default_price_list"], as_dict=True
+	)
+
+	return supplier, priced(supplier, read_prices([supplier]).get(supplier.name, {}), hours)
+
+
 def read_prices(suppliers: list) -> dict:
 	"""`{supplier: {"fee": Item Price, "rate": Item Price}}` from each contractor's Price List, valid today."""
 	items = {"fee": settings.visit_fee_item(), "rate": settings.labor_hour_item()}
