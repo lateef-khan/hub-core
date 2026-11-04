@@ -23,7 +23,8 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 	});
 	// `quiet`: the page is setting several controls at once and reads the grid's filters once, after.
 	// `bomItem`: the item of the chosen BOM, for the Compare with list.
-	// `ready`: resolves when the grid is up. `drawingBom`: the BOM the Drawing button lists views of, and `drawings` the
+	// `ready`: resolves when the grid is up. `filled`: the fill of the controls from the page's link (see `on_page_show`), which
+	// the grid waits for. `drawingBom`: the BOM the Drawing button lists views of, and `drawings` the
 	// views (`[{view, title}]`); `drawingToken` drops the answer of a list the user has moved on from; `wantedDrawing`: a view
 	// a link asked for, opened when the list arrives, and `wantFirst`: the same for the first view, when a row's icon asked;
 	// `pane`: the open Drawing pane, `openView` its view, and `paneToken` drops the answer of a pane the user has closed;
@@ -34,6 +35,7 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		quiet: false,
 		bomItem: "",
 		ready: null,
+		filled: null,
 		drawingBom: "",
 		drawings: [],
 		drawingToken: 0,
@@ -72,19 +74,8 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 
 	page.add_field({ fieldname: "item_group", label: __("Item Group"), fieldtype: "Link", options: "Item Group", change: changed }, boxes);
 	page.add_field({ fieldname: "warehouse", label: __("Warehouse"), fieldtype: "Link", options: "Warehouse", change: changed }, boxes);
-	page.add_field(
-		{
-			fieldname: "bom",
-			// A company app renames the box with one row in its translations file: `BOM,Part List,Item Explorer`.
-			label: __("BOM", null, "Item Explorer"),
-			fieldtype: "Link",
-			options: "BOM",
-			// Item code, item name, BOM number or the day it was made; shows the item over the BOM number, Created and State.
-			get_query: () => ({ query: `${API}.search_boms` }),
-			change: () => bom_changed(wrapper),
-		},
-		boxes
-	);
+	// The item picker's BOM box too (item_explorer/bom_choice.js, on every Desk page by item_explorer_bom_box.bundle.js).
+	page.add_field(hub_erp.item_explorer.bomField(() => bom_changed(wrapper)), boxes);
 	page.add_field(
 		{
 			fieldname: "compare_with",
@@ -152,17 +143,20 @@ frappe.pages["item-explorer"].on_page_load = function (wrapper) {
 		frappe.require("item_explorer.bundle.js"),
 		item_meta,
 	]).then(([columns, saved]) => {
-		frappe.model.user_settings[SETTINGS] = saved;
-		state.drawingSeen = !!saved.drawing_seen;
-		state.grid = hub_erp.item_explorer.mount(host, {
-			columns,
-			filters: read(),
-			pageSize: saved.page_size,
-			make: true,
-			refreshButton: page.btn_secondary.get(0),
-		});
-		state.grid.store.onOpenDrawing = (row) => open_drawing_of_row(state, row);
-		for (const name of ["bom", "compare_with"]) hub_erp.item_explorer.showBomChoices(page.fields_dict[name]);
+		const start = () => {
+			frappe.model.user_settings[SETTINGS] = saved;
+			state.drawingSeen = !!saved.drawing_seen;
+			state.grid = hub_erp.item_explorer.mount(host, {
+				columns,
+				filters: read(),
+				pageSize: saved.page_size,
+				make: true,
+				refreshButton: page.btn_secondary.get(0),
+			});
+			state.grid.store.onOpenDrawing = (row) => open_drawing_of_row(state, row);
+			for (const name of ["bom", "compare_with"]) hub_erp.item_explorer.showBomChoices(page.fields_dict[name]);
+		};
+		return Promise.resolve(state.filled).then(start, start);
 	});
 };
 
@@ -180,7 +174,7 @@ frappe.pages["item-explorer"].on_page_show = function (wrapper) {
 		return;
 	}
 	state.quiet = true;
-	Promise.all(options.map(([name, value]) => state.page.fields_dict[name].set_value(value)))
+	state.filled = Promise.all(options.map(([name, value]) => state.page.fields_dict[name].set_value(value)))
 		.then(() => remember_bom_item(state))
 		.finally(() => {
 			state.quiet = false;

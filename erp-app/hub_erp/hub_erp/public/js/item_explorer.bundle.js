@@ -14,7 +14,7 @@ import { SHEET_START_PX } from "./explorer_grid/picks.js";
 import { debounce } from "./explorer_grid/column_filters.js";
 import { invalidPicks } from "./item_explorer/picks.js";
 import { VIEW_DRAWING, VIEW_LIST, linesOf, quotable, quoteOf, startView, totalsText } from "./item_explorer/picker.js";
-import { showBomChoices } from "./item_explorer/bom_choice.js";
+import { bomField, showBomChoices } from "./item_explorer/bom_choice.js";
 import { mountDrawingPane } from "./item_explorer/drawing_pane.js";
 import { drawingControl, showDrawingHint, viewToOpen } from "./item_explorer/drawing_button.js";
 
@@ -213,14 +213,7 @@ function pick({ title, serial_no, customer, quote_args, primary_label, onDone })
 		title,
 		size: "extra-large",
 		fields: [
-			{
-				fieldname: "bom",
-				label: __("BOM", null, "Item Explorer"),
-				fieldtype: "Link",
-				options: "BOM",
-				get_query: () => ({ query: `${API}.search_boms` }),
-				change: bomChanged,
-			},
+			bomField(bomChanged),
 			{ fieldtype: "Column Break" },
 			{
 				fieldname: "view",
@@ -282,7 +275,6 @@ frappe.provide("hub_erp.item_explorer");
 hub_erp.item_explorer.mount = mount;
 hub_erp.item_explorer.pageSizeFor = pageSizeFor;
 hub_erp.item_explorer.mountDrawing = mountDrawingPane;
-hub_erp.item_explorer.showBomChoices = (field) => showBomChoices(field, frappe.utils.escape_html);
 hub_erp.item_explorer.drawingControl = drawingControl;
 hub_erp.item_explorer.showDrawingHint = showDrawingHint;
 hub_erp.item_explorer.viewToOpen = viewToOpen;

@@ -125,6 +125,9 @@ with no Item Alternative never sees a hint.
 
   A text with no context (`BOM` everywhere else in Desk, and the BOM pill in the grid) is not changed by that row. Run
   `bench clear-cache` after adding the row. Hub Core ships no such row.
+
+  The page and the item picker's dialog build this box from one definition, `bomField` in
+  `public/js/item_explorer/bom_choice.js`, which `item_explorer_bom_box.bundle.js` loads on every Desk page.
 - **Item Group** takes the group and every group under it, so "Machines" finds every kind of machine.
 - **Warehouse**: stock is counted in it and the warehouses under it. Blank: the Buying Settings stock warehouse; with
   none set, every warehouse. The note above the grid says which.

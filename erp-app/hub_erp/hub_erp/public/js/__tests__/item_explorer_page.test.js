@@ -6,11 +6,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import jQuery from "jquery";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { bomField } from "../item_explorer/bom_choice.js";
 
 const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../hub_erp/page/item_explorer/item_explorer.js");
 
 // What Desk's page gives a script: a form for the boxes (`add_field` puts a box into the parent it is given, else into the form).
+// A Link box's `set_value` checks the value on the server first, so it holds the value only a moment later.
 function make_page() {
 	const page_form = jQuery("<div class='page-form row hide'></div>");
 	const fields = [];
@@ -22,7 +24,9 @@ function make_page() {
 		btn_secondary: jQuery("<button></button>"),
 		add_field: vi.fn(function (df, parent) {
 			const box = jQuery(`<div class="box" data-fieldname="${df.fieldname}"></div>`).appendTo(parent || page_form);
-			const field = { df, get_value: () => "", wrapper: box[0] };
+			let value = "";
+			const set_value = vi.fn((given) => new Promise((resolve) => setTimeout(() => resolve((value = given)))));
+			const field = { df, get_value: () => value, set_value, wrapper: box[0] };
 			fields.push(field);
 			this.fields_dict[df.fieldname] = field;
 			return field;
@@ -57,38 +61,49 @@ function translator(rows) {
 	return (text, _replace, context = null) => (context && messages[`${text}:${context}`]) || messages[text] || text;
 }
 
-function load({ rows = [] } = {}) {
+// `bundle`: what `frappe.require` of the Item Explorer bundle gives back; a test holds it to keep the bundle loading.
+function load({ rows = [], route_options = null, bundle = Promise.resolve() } = {}) {
 	const page = make_page();
 	const mount = vi.fn(() => ({ store: { filters: {} }, refresh: vi.fn() }));
 	const sandbox = {
 		__: translator(rows),
 		$: jQuery,
-		hub_erp: { item_explorer: { mount, showBomChoices: vi.fn() } },
+		hub_erp: { item_explorer: { mount, showBomChoices: vi.fn(), bomField, drawingControl: () => null } },
 	};
 	sandbox.frappe = {
 		pages: { "item-explorer": {} },
 		ui: { make_app_page: vi.fn(() => page), FilterGroup },
 		utils: { icon: (name) => `<svg data-icon="${name}"></svg>` },
 		model: { with_doctype: vi.fn((doctype, done) => Promise.resolve(done && done())), user_settings: { get: vi.fn(() => Promise.resolve({})) } },
+		db: { get_value: vi.fn(() => Promise.resolve({ message: {} })) },
 		xcall: vi.fn(() => Promise.resolve([])),
-		require: vi.fn(() => Promise.resolve()),
+		require: vi.fn(() => bundle),
+		route_options,
 	};
+	// The BOM box comes from item_explorer_bom_box.bundle.js, a module that reads Desk's `__` from the window.
+	globalThis.__ = sandbox.__;
 	vm.createContext(sandbox);
 	vm.runInContext(readFileSync(PAGE, "utf8"), sandbox, { filename: PAGE });
-	sandbox.frappe.pages["item-explorer"].on_page_load({});
+	const wrapper = {};
+	sandbox.frappe.pages["item-explorer"].on_page_load(wrapper);
+	sandbox.frappe.pages["item-explorer"].on_page_show(wrapper);
 	return { page, mount, hub_erp: sandbox.hub_erp, frappe: sandbox.frappe };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
+afterEach(() => delete globalThis.__);
+
 describe("the BOM box of the Item Explorer page", () => {
-	it("is labelled BOM when no app sets a label", () => {
+	it("is labelled BOM when no app sets a label", async () => {
 		const { page } = load();
+		await settle();
 		expect(page.fields_dict.bom.df.label).toBe("BOM");
 	});
 
-	it("takes the label from a translation row with the context Item Explorer, and leaves the other boxes alone", () => {
+	it("takes the label from a translation row with the context Item Explorer, and leaves the other boxes alone", async () => {
 		const { page } = load({ rows: [["BOM", "Part List", "Item Explorer"]] });
+		await settle();
 		expect(page.fields_dict.bom.df.label).toBe("Part List");
 		expect(page.fields_dict.compare_with.df.label).toBe("Compare with");
 	});
@@ -103,9 +118,27 @@ describe("the BOM box of the Item Explorer page", () => {
 	});
 });
 
+describe("a link to the Item Explorer page", () => {
+	it("fills the BOM box from the link's bom", async () => {
+		const { page } = load({ route_options: { bom: "BOM-TM-100-001" } });
+		await settle();
+		expect(page.fields_dict.bom.set_value).toHaveBeenCalledWith("BOM-TM-100-001");
+	});
+
+	it("starts the grid on the link's bom and compare_with", async () => {
+		const { mount } = load({ route_options: { bom: "BOM-TM-100-002", compare_with: "BOM-TM-100-001" } });
+		await settle();
+		await settle();
+
+		expect(mount).toHaveBeenCalledTimes(1);
+		const { bom, compare_with } = mount.mock.calls[0][1].filters;
+		expect({ bom, compare_with }).toEqual({ bom: "BOM-TM-100-002", compare_with: "BOM-TM-100-001" });
+	});
+});
+
 describe("the filter row of the Item Explorer page", () => {
-	it("holds the four boxes, and beside them Desk's Filter button with its x, as a list view does", () => {
-		const { page } = load();
+	it("holds the four boxes, and beside them Desk's Filter button with its x, as a list view does, before the grid's bundle is in", () => {
+		const { page } = load({ bundle: new Promise(() => {}) });
 		const form = page.page_form;
 		const boxes = form.children(".standard-filter-section").find(".box");
 		expect(boxes.toArray().map((box) => box.dataset.fieldname)).toEqual(["item_group", "warehouse", "bom", "compare_with"]);
@@ -128,5 +161,17 @@ describe("the filter row of the Item Explorer page", () => {
 		grid.store.filters = mount.mock.calls[0][1].filters;
 		page.page_form.find(".filter-x-button").trigger("click");
 		expect(grid.store.filters.item_filters).toEqual([]);
+	});
+
+	it("takes a click on the x while the grid's bundle is still loading, and starts the grid with the disabled Items too", async () => {
+		let bundle_loaded;
+		const { page, mount } = load({ bundle: new Promise((resolve) => (bundle_loaded = resolve)) });
+		await settle();
+
+		expect(() => page.page_form.find(".filter-x-button").trigger("click")).not.toThrow();
+
+		bundle_loaded();
+		await settle();
+		expect(mount.mock.calls[0][1].filters.item_filters).toEqual([]);
 	});
 });
