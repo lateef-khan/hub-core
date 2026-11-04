@@ -3,7 +3,8 @@
 (left out once the job is finished or cancelled), the unit and the problem. Parts: the claim's parts, each with an Installed tick until
 the job is finished. Finish: how the job ended, what was done, the hours on site (when the company asks for them), the other parts
 used, the customer's signature or why the customer was not there, and photos. One Finish job button sends the form; the job is then
-locked. A contractor has no timer: the hours are one number. -->
+locked. A contractor has no timer: the hours are one number. Details also has the day of the visit, which the contractor picks and the
+office sees (`plan_visit`). -->
 <template>
 	<div class="space-y-3">
 		<Button variant="ghost" size="sm" icon-left="lucide-chevron-left" :label="__('Jobs')" @click="back" />
@@ -33,6 +34,14 @@ locked. A contractor has no timer: the hours are one number. -->
 					<p v-else class="text-xs text-ink-gray-5" data-hidden>
 						{{ __("The customer's name, phone and address are not shown once a job is finished or cancelled.") }}
 					</p>
+				</section>
+
+				<section v-if="job.can_finish" class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-base p-3" data-plan>
+					<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5">{{ __("Visit day") }}</h2>
+					<TextInput v-model="day" type="date" :label="__('Day of the visit')" data-day />
+					<Button :label="__('Save day')" :loading="busy === 'plan'" :disabled="!day || Boolean(busy)" @click="plan" />
+					<Alert v-if="planError" theme="red" :title="planError" />
+					<p v-else-if="dayShown" class="text-xs text-ink-gray-5" data-day-saved>{{ __("The office sees this day.") }}</p>
 				</section>
 
 				<section v-if="job.serial_no || job.item_code" class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-base p-3">
@@ -169,6 +178,9 @@ const failed = ref(false);
 const busy = ref("");
 const error = ref("");
 const photoError = ref("");
+const planError = ref("");
+const day = ref("");
+const dayShown = ref(false);
 const photos = ref([]);
 const installed = ref(new Set());
 const picker = ref(null);
@@ -216,6 +228,7 @@ async function load() {
 			installed.value = new Set(job.value.parts.filter((part) => part.installed).map((part) => part.name));
 			form.otherPartsUsed = job.value.other_parts_used || "";
 			form.hours = job.value.hours ? String(job.value.hours) : "";
+			day.value = String(job.value.exp_start_date || "").slice(0, 10);
 		}
 	} catch {
 		failed.value = true;
@@ -253,6 +266,21 @@ async function removePhoto(photo) {
 		photos.value = (await host.call("delete_photo", { task: props.task, file: photo.name })).photos;
 	} catch {
 		photoError.value = __("The photo was not deleted. Try again.");
+	} finally {
+		busy.value = "";
+	}
+}
+
+// The contractor picks the day of the visit; the office reads it on the Task. The server refuses a day that has passed.
+async function plan() {
+	busy.value = "plan";
+	planError.value = "";
+	dayShown.value = false;
+	try {
+		job.value = await host.call("plan_visit", { task: props.task, day: day.value });
+		dayShown.value = true;
+	} catch {
+		planError.value = __("The day was not saved. Pick today or a later day, and check the connection.");
 	} finally {
 		busy.value = "";
 	}

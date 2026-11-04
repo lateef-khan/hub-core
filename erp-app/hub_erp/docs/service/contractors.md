@@ -22,7 +22,7 @@ List and purchase invoices.
 | Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
 | | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |
 | | `contractor_estimate_hours` (Float, default 1) | The hours of a visit an estimate counts. The person who books can change it |
-| | `contractor_job_email_template` (Link Email Template) | What Book visit sends to the contractor's email (ERPNext's Supplier `email_id`, the email of its primary contact), with the visit's fields. Empty: no email |
+| | `contractor_job_email_template` (Link Email Template) | What the Notification "Contractor job accepted" sends to the contractor's email (ERPNext's Supplier `email_id`, the email of its primary contact) when the contractor accepts a job, with the visit's fields. Empty: no email |
 | | `contractor_model_skill_importance` (Must have, Nice to have; default Nice to have) | How much a visit needs its model's skills |
 | Customer, section "Preferred Contractors", at the end of the form | `preferred_contractors` (Table of `Preferred Contractor`: a contractor, a priority, 1 first, and an optional area of postal code prefixes or a territory) | The contractors this customer wants its visits to go to first. A row with an area holds only for a visit in it |
 
@@ -72,10 +72,18 @@ fills the filters: `/app/contractor-explorer?postal_code=78704&item_code=<model>
 **Book visit** button (`public/js/task.js`). It saves the visit if needed, then opens the Contractor Explorer in a dialog, with
 the postal code of the visit's Service Address, its territory and its model as the filters, and the visit itself, whose Required
 Skills the ranking reads (`api.picker_filters`). Each row has
-a round button; the pick shows in the Picked tray's sheet with its pricing and estimate. **Book visit** writes the contractor on the
-visit and, when the contractor has an email (ERPNext's Supplier Email Id, from its primary contact) and Support Settings names a template, emails it the visit; the
-email is kept on the visit's timeline. A site with no outgoing Email Account still books the visit, and an orange note says the job was not emailed. **No contractor can take it** asks why and writes the reason instead, clearing the
-contractor (`api.book_visit`).
+a round button; the pick shows in the Picked tray's sheet with its pricing and estimate. **Book visit** does not book the visit yet: it **offers** it
+to the contractor (`api.book_visit`, `offers.offer_to`). The contractor gets an Offered Contractor Offer, which it accepts or declines in
+[Field Service](field-service.md#a-contractors-field-service), and the visit's Contractor Assignment is Offered. An open offer is Withdrawn first. The offer takes the
+reply time (`reply_days`) of the assignment rule the visit matches (`rules.rule_for`, the rule the automatic offers use); with no matching rule the reply
+time is 2 days. After a Decline or an offer that ran out: with a rule whose `auto_assign` is off, or with no rule, the visit goes back to a person (the Needs a
+Person list); with a rule whose `auto_assign` is on, the rule's `after_limit` decides (the next contractor, or "A person"). A visit that already has a contractor is refused: clear its Contractor first. The visit's timeline names the
+person who booked it. **No contractor can take it** asks why and writes the reason instead, clearing the contractor, and the visit's Contractor Assignment is Booked by a Person.
+
+**The job email.** Book visit sends no email. The Notification **Contractor job accepted** (document Contractor Offer, event Value Change on `status`, condition
+Accepted, to `contractor_email` when Support Settings names a template; with none it goes to no one) sends the contractor the job when it accepts. Its text is the Email Template of Support
+Settings, made with the visit's fields. It is made once, turned on (`offer_notification.py`); a company turns it off, or writes its own text in it, in the
+Notification list. A site with no outgoing Email Account still accepts the offer: Frappe logs the email that could not be sent in the Error Log.
 
 **The calls** (`service/contractors/api.py`). `find_contractors(filters, start, page_length, sort_by, sort_order)` and
 `get_columns()` let in a user who may read Suppliers or may edit Tasks: the person who books a visit has Projects User, not a
@@ -103,35 +111,45 @@ contractor the rule may offer it to. The offer is a **Contractor Offer** (the jo
 sent on, reply by), and the visit's Contractor Assignment is Offered. The offer record is the channel; this code sends no
 email. The visit's Connections list its offers, and so does the Contractor Offer list (in the Quality sidebar).
 
-The contractor answers in one of two ways, both through the same answer (`offers.answer`), with the same checks: the offer
+The contractor answers in one of three ways, all through the same answer (`offers.answer`), with the same checks: the offer
 must still be Offered and before its reply time.
 
+- In [Field Service](field-service.md#a-contractors-field-service), on the **Offers** tab (`offer_portal.my_offers`, `answer_offer`).
 - Staff who hear the answer by phone press **Accept** or **Decline** on the Contractor Offer form (`answer_by_staff`; needs
   write on the visit).
 - The contractor opens a signed link (see "The links"). The Notification **New contractor offer** (document Contractor
-  Offer, event New, channel Email, to `contractor_email`) emails the visit's subject, the reply time and both links, from
-  the Jinja method `contractor_offer_links(doc)` (`hooks.py` `jinja`). It is made once, turned off
-  (`offer_notification.py`); a company turns it on, and changes its text, in the Notification list.
+  Offer, event New, channel Email, to `contractor_email`) emails the visit's subject, the reply time, both links, from
+  the Jinja method `contractor_offer_links(doc)` (`hooks.py` `jinja`), and an "Open in Field Service" link to the Offers tab. It is made once, turned off
+  (`offer_notification.py`); a company turns it on, and changes its text, in the Notification list. It is sent for every new offer, a rule's or the office's.
+
+The office takes an open offer back with **Withdraw** on the Contractor Offer form (`withdraw_by_staff`; needs write on the visit): the offer is Withdrawn, and the
+visit goes on the Needs a Person list. The office hears of an Accept or a Decline in the visit's timeline (a comment, with the contractor's reason for a Decline). A
+company that wants a bell or an email as well adds an ERPNext **Notification** on Contractor Offer (for instance event Value Change on `status`); this app ships
+none for that.
 
 Then:
 
-- **Accept** writes the contractor on the visit; its Contractor Assignment is Accepted.
-- **Decline** sends the visit to the next contractor at once.
+- **Accept** writes the contractor on the visit; its Contractor Assignment is Accepted, and the Notification "Contractor job accepted" emails the job. The
+  answer saves the offer (not a direct write), so a Notification on a Contractor Offer sees it. The contractor then picks the day of the visit in Field Service.
+- **Decline** sends the visit to the next contractor at once. The contractor may give a reason (Too far, Too busy, No skill, Price, Other) and a note, kept in
+  the offer's Note and on the visit's timeline.
 - No reply by the reply time: the hourly job (`expire_offers`) makes the offer Expired, and the visit goes to the next
   contractor, or, when the rule says "A person", onto the Needs a Person list.
 - After the rule's most offers, or when no contractor is left that the rule may offer it to, the visit goes onto the **Needs a
   Person** list: its Contractor Assignment is Needs a Person, with why in its Assignment Note. The Service Desk shortcut
-  "Visits that need a person" counts and opens them. A person books it with Book visit.
-- Book visit by a person (a contractor, or "No contractor can take it") withdraws an open offer, and the visit's Contractor
-  Assignment is Booked by a Person, so no rule offers it again.
-- A visit saved with a new contractor (Book visit, or the Contractor field of its form) records an **Accepted** offer to that
+  "Visits that need a person" counts and opens them. A person offers it to a contractor with Book visit.
+- Book visit with "No contractor can take it" withdraws an open offer, and the visit's Contractor Assignment is Booked by a Person, so no rule offers it
+  again. Book visit with a contractor withdraws an open offer and makes the office's own offer (see "Book visit"). The offers of the office count toward the
+  rule's most offers, and their contractors are not offered the visit again, like a rule's.
+- A visit saved with a new contractor (the Contractor field of its form) records an **Accepted** offer to that
   contractor (`offers.record_booking`, once per contractor and visit), so every contractor that was given the visit has
   an Accepted offer however it got it. Field Service reads them to show a visit taken away as Cancelled. The Notification
   **New contractor offer** is made with the condition `doc.status == "Offered"`, so a booking sends no Accept link. A booking
-  has no rule, so the rule's offers leave it out: it does not count toward the most offers, and a visit whose contractor is
-  cleared is offered again. A site with bookings, or the Notification, from before this change needs a one-time update by
+  has no reply time, so it is no offer: it does not count toward the most offers, and a visit whose contractor is
+  cleared is offered again. A site with bookings, or the Notification, from before PR 2 needs a one-time update by
   hand (an Accepted offer for each visit booked to a contractor, the condition on the Notification): no migration code is
-  shipped.
+  shipped. Likewise a site that made "New contractor offer" before it got its Field Service link keeps its old text: add
+  the link by hand in the Notification list.
 - A visit saved with a contractor, or as Completed or Cancelled, another way (on its form) withdraws its open offers, with
   why in the offer's note (Task `on_update`). An Offered or Needs a Person visit leaves those lists: with a contractor its
   Contractor Assignment is Booked by a Person, and finished with none it is blank, with why in its Assignment Note. An answer to an offer whose visit already has a contractor or is finished
@@ -150,6 +168,6 @@ else is stored. Opening a link
 signs no one in and changes nothing: it shows the job (its subject, model, postal code and reply time, not the customer)
 and a button that posts the answer (`answer_offer`), so a mail scanner that opens links cannot answer. A link works once,
 while its offer is Offered and before its reply time; a used, expired or closed link, or one changed in any part, says so and
-changes nothing. These links serve until there is a contractor portal.
+changes nothing. The links stay for a contractor who answers from the email without signing in; a contractor who is signed in to Field Service sees the same offer on its Offers tab.
 
 A map of the contractors is not part of this; it would need map points for the addresses.

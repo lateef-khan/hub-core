@@ -25,7 +25,7 @@ if frappe is None or isinstance(frappe, mock.MagicMock):
 from frappe.tests import IntegrationTestCase
 
 from hub_erp.service.apply import apply_service_fields, seed_service
-from hub_erp.service.contractors import api, settings
+from hub_erp.service.contractors import api, offers, settings
 
 PRICE_LIST = "CT Contractor Prices"
 STATE = "CT State"
@@ -258,38 +258,48 @@ class TestContractorsLive(IntegrationTestCase):
 			},
 		)
 
-	def test_a_pick_fills_the_visit_and_sends_the_job(self):
+	def test_a_pick_offers_the_visit_and_an_accept_gives_it_to_the_contractor(self):
+		task = self.visit()
+		booked = api.book_visit(task.name, contractor=CERTIFIED)
+		self.assertEqual((booked["task"], booked["contractor"]), (task.name, CERTIFIED))
+		self.assertEqual(
+			frappe.db.get_value("Task", task.name, ["contractor", "assignment_status"]), (None, "Offered")
+		)
+		offer = frappe.get_all(
+			"Contractor Offer", filters={"reference_name": task.name}, fields=["name", "status", "reply_by"]
+		)[0]
+		self.assertEqual(offer.status, "Offered")
+		self.assertGreater(offer.reply_by, frappe.utils.now_datetime())
+		self.assertTrue(offers.answer(offer.name, True))
+		self.assertEqual(
+			frappe.db.get_value("Task", task.name, ["contractor", "assignment_status"]),
+			(CERTIFIED, "Accepted"),
+		)
+
+	def test_an_accept_sends_the_job_by_the_notification_and_a_site_with_no_template_sends_none(self):
 		frappe.db.set_single_value("Support Settings", settings.JOB_EMAIL_TEMPLATE, TEMPLATE)
 		task = self.visit()
-		with mock.patch.object(api.frappe, "sendmail") as sendmail:
-			booked = api.book_visit(task.name, contractor=CERTIFIED)
-		self.assertEqual(
-			booked, {"task": task.name, "contractor": CERTIFIED, "emailed": True, "email_problem": ""}
-		)
-		self.assertEqual(frappe.db.get_value("Task", task.name, "contractor"), CERTIFIED)
+		api.book_visit(task.name, contractor=CERTIFIED)
+		offer = frappe.db.get_value("Contractor Offer", {"reference_name": task.name}, "name")
+		with mock.patch.object(frappe, "sendmail") as sendmail:
+			offers.answer(offer, True)
 		sent = sendmail.call_args.kwargs
 		self.assertEqual(sent["recipients"], ["jobs@ct-certified-repair.example.com"])
 		self.assertEqual(sent["subject"], f"Visit {task.name}")
-		self.assertEqual((sent["reference_doctype"], sent["reference_name"]), ("Task", task.name))
 
-	def test_a_site_that_cannot_send_email_still_books_the_visit_and_says_so(self):
-		frappe.db.set_single_value("Support Settings", settings.JOB_EMAIL_TEMPLATE, TEMPLATE)
-		task = self.visit()
-		frappe.db.set_value("Email Account", {"enable_outgoing": 1}, "enable_outgoing", 0)
-		frappe.clear_messages()
-		booked = api.book_visit(task.name, contractor=CERTIFIED)
-		self.assertEqual(frappe.db.get_value("Task", task.name, "contractor"), CERTIFIED)
-		self.assertFalse(booked["emailed"])
-		self.assertIn("no outgoing Email Account", booked["email_problem"])
-		self.assertEqual(frappe.local.message_log, [])
-
-	def test_with_no_template_no_email_is_meant_and_none_is_sent(self):
 		frappe.db.set_single_value("Support Settings", settings.JOB_EMAIL_TEMPLATE, None)
-		task = self.visit()
-		with mock.patch.object(api.frappe, "sendmail") as sendmail:
-			booked = api.book_visit(task.name, contractor=CERTIFIED)
+		other = self.visit()
+		api.book_visit(other.name, contractor=CERTIFIED)
+		with mock.patch.object(frappe, "sendmail") as sendmail:
+			offers.answer(
+				frappe.db.get_value("Contractor Offer", {"reference_name": other.name}, "name"), True
+			)
 		sendmail.assert_not_called()
-		self.assertEqual((booked["emailed"], booked["email_problem"]), (False, ""))
+
+	def test_a_visit_with_a_contractor_is_refused_a_new_offer(self):
+		task = self.visit(contractor=CERTIFIED)
+		with self.assertRaises(frappe.ValidationError):
+			api.book_visit(task.name, contractor=NEARBY)
 
 	def test_no_contractor_writes_the_reason_and_clears_the_contractor(self):
 		task = self.visit(contractor=CERTIFIED)
@@ -299,19 +309,19 @@ class TestContractorsLive(IntegrationTestCase):
 			(None, "Nobody serves the area this week"),
 		)
 
-	def test_each_contractor_booked_gets_one_accepted_offer_however_often_it_is_booked(self):
+	def test_booking_another_contractor_withdraws_the_open_offer(self):
 		task = self.visit()
-		with mock.patch.object(api.frappe, "sendmail"):
-			for contractor in (CERTIFIED, NEARBY, CERTIFIED):
-				api.book_visit(task.name, contractor=contractor)
-		offers = frappe.get_all(
+		for contractor in (CERTIFIED, NEARBY, CERTIFIED):
+			api.book_visit(task.name, contractor=contractor)
+		rows = frappe.get_all(
 			"Contractor Offer",
 			filters={"reference_doctype": "Task", "reference_name": task.name},
 			fields=["contractor", "status"],
 			order_by="creation asc",
 		)
 		self.assertEqual(
-			[(row.contractor, row.status) for row in offers], [(CERTIFIED, "Accepted"), (NEARBY, "Accepted")]
+			[(row.contractor, row.status) for row in rows],
+			[(CERTIFIED, "Withdrawn"), (NEARBY, "Withdrawn"), (CERTIFIED, "Offered")],
 		)
 
 	def test_book_visit_refuses_a_supplier_that_is_not_a_contractor_and_an_empty_answer(self):

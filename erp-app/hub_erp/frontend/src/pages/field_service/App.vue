@@ -44,6 +44,7 @@ import { Alert, DesktopShell, MobileNav, MobileNavItem, MobileShell, Sidebar, Si
 import { computed, provide } from "vue";
 import { RouterView, useRoute } from "vue-router";
 
+import { useHost } from "../../shared/host.js";
 import { __ } from "../../shared/i18n.js";
 import BrandMenu from "./components/BrandMenu.vue";
 import { DESKTOP, RELOADS } from "./lib/context.js";
@@ -54,10 +55,11 @@ import { useDesktop } from "./lib/use_desktop.js";
 const route = useRoute();
 const desktop = useDesktop();
 const { offline, reloads, retry } = useConnection();
-const tabs = jobTabs();
+const contractor = Boolean(useHost().boot?.is_contractor);
+const tabs = jobTabs(contractor);
 
 const onList = computed(() => route.name === "jobs");
-const tab = computed(() => tabOf(route.query.tab));
+const tab = computed(() => tabOf(route.query.tab, contractor));
 
 provide(DESKTOP, desktop);
 provide(RELOADS, reloads);

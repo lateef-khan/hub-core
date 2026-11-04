@@ -7,7 +7,7 @@ Suppliers, so the explorer lets in a user who may read Suppliers, or may edit vi
 
 import frappe
 from frappe import _
-from frappe.email.doctype.email_template.email_template import get_email_template
+from frappe.utils import format_datetime
 
 from hub_erp.service.contractors import explorer, offers, rules, settings
 
@@ -114,13 +114,17 @@ def is_contractor_group(group: str) -> bool:
 
 @frappe.whitelist(methods=["POST"])
 def book_visit(task: str, contractor: str | None = None, no_contractor_reason: str | None = None) -> dict:
-	"""Writes the contractor that takes the visit, or why none does, on the visit, and sends the contractor the job.
+	"""Offers the visit to a contractor, or writes why no contractor can take it.
 
-	A booking by a person ends the offers of an assignment rule: an open offer is Withdrawn, and the visit's Contractor
-	Assignment is "Booked by a Person". The save records an Accepted offer to the contractor booked (`offers.record_booking`). The email goes to the contractor's email (Supplier `email_id`, of its primary contact), made from the Email
-	Template of Support Settings with the visit's fields, and is kept on the visit's timeline. With no template or no address, no email is sent. A site with no
-	outgoing Email Account keeps the booking and says so in `email_problem`, so the person can tell the contractor another way.
-	Returns `{task, contractor, emailed, email_problem}`.
+	With a contractor, the visit is not booked yet: the contractor gets a Contractor Offer, to accept or decline in Field
+	Service (`offers.offer_to`). The offer has the reply time of the assignment rule the visit matches, and, with no rule,
+	2 days. When it is declined or runs out: with a rule whose `auto_assign` is off, or with no rule, the visit goes back
+	to a person (Needs a Person); with a rule whose `auto_assign` is on, the rule's `after_limit` decides. An open offer is Withdrawn, and the visit's Contractor Assignment is "Offered". A visit that already has a
+	contractor is refused: clear its Contractor first. When the contractor accepts, the Notification "Contractor job
+	accepted" emails the job (`offer_notification.py`); this call sends no email.
+
+	With a reason, the Contractor is cleared, the reason is written, and the visit's Contractor Assignment is "Booked by a
+	Person". Returns `{task, contractor, reply_by}`: the contractor offered, and until when it may answer, as the user reads it.
 	"""
 	reason = (no_contractor_reason or "").strip()
 	if bool(contractor) == bool(reason):
@@ -129,18 +133,24 @@ def book_visit(task: str, contractor: str | None = None, no_contractor_reason: s
 	visit.check_permission("write")
 	if contractor:
 		check_contractor(contractor)
-	visit.contractor = contractor or None
+		if visit.contractor:
+			frappe.throw(
+				_("{0} has this visit. Clear its Contractor first, then book it again.").format(
+					visit.contractor
+				)
+			)
+	visit.contractor = None
 	visit.no_contractor_reason = None if contractor else reason
-	visit.assignment_status = offers.BOOKED
+	visit.assignment_status = offers.OFFERED if contractor else offers.BOOKED
 	visit.assignment_note = None
-	offers.withdraw_open(visit.name, _("{0} booked the visit.").format(frappe.session.user))
+	if not contractor:
+		offers.withdraw_open(visit.name, _("{0} booked the visit.").format(frappe.session.user))
 	visit.save()
-	problem = send_job(visit, contractor) if contractor else None
+	offer = offers.offer_to(visit, contractor) if contractor else None
 	return {
 		"task": visit.name,
-		"contractor": visit.contractor or "",
-		"emailed": problem == "",
-		"email_problem": problem or "",
+		"contractor": contractor or "",
+		"reply_by": format_datetime(offer.reply_by) if offer else "",
 	}
 
 
@@ -153,26 +163,3 @@ def check_contractor(contractor: str) -> None:
 		frappe.throw(_("{0} is not a contractor.").format(contractor))
 	if disabled:
 		frappe.throw(_("{0} is disabled.").format(contractor))
-
-
-def send_job(visit, contractor: str) -> str | None:
-	"""Sends the visit to the contractor. Returns "" when an email was queued, None when none is meant to be sent (no
-	template or no address), and what went wrong when the site cannot send one."""
-	template = settings.job_email_template()
-	address = frappe.db.get_value(SUPPLIER, contractor, "email_id")
-	if not template or not address:
-		return None
-	email = get_email_template(template, visit.as_dict())
-	messages_before = len(frappe.local.message_log)
-	try:
-		frappe.sendmail(
-			recipients=[address],
-			subject=email["subject"],
-			message=email["message"],
-			reference_doctype=TASK,
-			reference_name=visit.name,
-		)
-	except frappe.OutgoingEmailError:
-		del frappe.local.message_log[messages_before:]
-		return _("The job was not emailed: this site has no outgoing Email Account.")
-	return ""

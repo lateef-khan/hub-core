@@ -18,7 +18,7 @@ import frappe
 
 from hub_erp.service.billing_custom_fields import apply_billing_custom_fields
 from hub_erp.service.contractors.custom_fields import apply_contractor_fields
-from hub_erp.service.contractors.offer_notification import apply_offer_notification
+from hub_erp.service.contractors.offer_notification import apply_offer_notifications
 from hub_erp.service.contractors.seeds import seed_contractor_setup
 from hub_erp.service.custom_fields import apply_custom_fields
 from hub_erp.service.dealers.custom_fields import apply_dealer_fields
@@ -47,7 +47,7 @@ def apply_service_fields() -> None:
 def seed_service() -> list[str]:
 	"""Site setup runs this after the wizard, and the `after_migrate` hook runs it again. Returns the defaults, the RMA
 	Types, the Resolution Types, the dealer group, the contractor settings, the offer
-	Notification and the roles given rights on a claim's Coverage Override it wrote; a second run returns none."""
+	Notifications and the roles given rights on a claim's Coverage Override it wrote; a second run returns none."""
 	if ERPNEXT_APP not in frappe.get_installed_apps():
 		return []
 
@@ -57,6 +57,6 @@ def seed_service() -> list[str]:
 		+ seed_resolution_types()
 		+ seed_dealer_group()
 		+ seed_contractor_setup()
-		+ apply_offer_notification()
+		+ apply_offer_notifications()
 		+ [f"Coverage Override rights of {role}" for role in apply_override_rights()]
 	)

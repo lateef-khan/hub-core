@@ -92,6 +92,49 @@ describe("a contractor's job", () => {
 	});
 });
 
+describe("the day of the visit", () => {
+	it("starts on the day the job is planned for, and saves the day the contractor picks, then says the office sees it", async () => {
+		const planned = contractorJobOf({ exp_start_date: "2026-11-12" });
+		const { host, wrapper } = await opened(contractorJobOf({ exp_start_date: "2026-11-10" }), { plan_visit: planned });
+		expect(wrapper.get("[data-day] input, input[data-day]").element.value).toBe("2026-11-10");
+
+		await wrapper.get("[data-day] input, input[data-day]").setValue("2026-11-12");
+		await button(wrapper, "Save day").trigger("click");
+		await flushPromises();
+
+		expect(host.call).toHaveBeenCalledWith("plan_visit", { task: "TASK-1", day: "2026-11-12" });
+		expect(wrapper.get("[data-day-saved]").text()).toBe("The office sees this day.");
+	});
+
+	it("is empty for a job with no day, and Save day waits for one", async () => {
+		const { wrapper } = await opened(contractorJobOf({ exp_start_date: null }));
+
+		expect(wrapper.get("[data-day] input, input[data-day]").element.value).toBe("");
+		expect(button(wrapper, "Save day").attributes("disabled")).toBeDefined();
+	});
+
+	it("says the day was not saved when the server refuses it", async () => {
+		const { wrapper } = await opened(undefined, {
+			plan_visit: () => {
+				throw new Error("past");
+			},
+		});
+
+		await button(wrapper, "Save day").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.text()).toContain("The day was not saved.");
+		expect(wrapper.find("[data-day-saved]").exists()).toBe(false);
+	});
+
+	it("is not there for a job that is finished", async () => {
+		const job = contractorJobOf({ status: "Completed", is_done: true, can_finish: false, details_hidden: true });
+		const { wrapper } = await opened(job);
+
+		expect(wrapper.find("[data-plan]").exists()).toBe(false);
+	});
+});
+
 describe("the parts of a job", () => {
 	it("lists the claim's parts with an Installed tick each, and nothing about what is covered", async () => {
 		const { wrapper } = await opened(undefined, {}, {}, { tab: ["Parts"] });

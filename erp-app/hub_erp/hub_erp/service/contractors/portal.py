@@ -10,6 +10,8 @@ Task's history names them.
 - `my_visits`, `done_visits`: the jobs of the person's contractors, one list for all of them (each card names its
   contractor, `company`), as `phone_visit`'s are. `company` narrows it to one.
 - `get_visit`: one job.
+- `plan_visit`: the contractor picks the day of the visit (the Task's Expected Start Date), once the job is theirs; the
+  office sees it on the Task.
 - `finish_visit`: the job is Completed with how it ended, what was done, the hours on site, the parts put in, and the
   customer's signature; the Task's hooks (`visits.on_task_update`) then close the claim and its Issue. Once finished, a
   job is locked.
@@ -17,14 +19,14 @@ Task's history names them.
 
 Customer name, phone and address are shown while the job is the contractor's to do. They are left out once the job is
 finished or cancelled, and a job the office took away from the contractor shows only as Cancelled, with its number. A
-job is taken away when the contractor has an Accepted offer for it (a Contractor Offer: an Accept, or the office's Book
-visit, `offers.record_booking`) and the Task's Contractor is now another or none.
+job is taken away when the contractor has an Accepted offer for it (a Contractor Offer: an Accept, or a Contractor the office
+sets on the visit's form, `offers.record_booking`) and the Task's Contractor is now another or none.
 Until a review step exists, a finished job counts as approved.
 """
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, strip_html_tags
+from frappe.utils import cint, flt, getdate, strip_html_tags, today
 
 from hub_erp.service import phone_visit, visits
 from hub_erp.service.contractors import finish_rules, offer_flow
@@ -367,6 +369,23 @@ def photos_of(task: str) -> list[dict]:
 			FILE, filters=photo_filters(task), fields=["name", "file_name", "owner"], order_by="creation asc"
 		)
 	]
+
+
+@frappe.whitelist(methods=["POST"])
+def plan_visit(task: str, day: str) -> dict:
+	"""The contractor picks the day of the visit: today or a later day, written as the Task's Expected Start Date. A planned
+	end before that day is cleared, since the Task refuses an end before its start. Returns the job as `get_visit` does."""
+	doc = open_job(task)
+	planned = getdate(day)
+	if planned < getdate(today()):
+		frappe.throw(_("Pick today or a later day."), frappe.ValidationError)
+
+	doc.exp_start_date = planned
+	if doc.exp_end_date and getdate(doc.exp_end_date) < planned:
+		doc.exp_end_date = None
+	doc.save(ignore_permissions=True)
+
+	return get_visit(task)
 
 
 @frappe.whitelist(methods=["POST"])

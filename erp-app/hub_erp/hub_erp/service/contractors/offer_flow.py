@@ -35,6 +35,9 @@ NO_REPLY = "no reply"
 MOST_OFFERS = "most offers"
 NO_ONE_LEFT = "no one left"
 
+# Why a contractor says no. The contractor may pick one, and add a note.
+DECLINE_REASONS = ("Too far", "Too busy", "No skill", "Price", "Other")
+
 # What an Accept or Decline link may do.
 LINK_OK = "ok"
 LINK_INVALID = "invalid"
@@ -86,6 +89,12 @@ def next_step(rule: Rule, rows: list[dict], offers: list[Offer]) -> Step:
 	if not contractor:
 		return Step(NEEDS_PERSON, reason=NO_ONE_LEFT)
 	return Step(OFFER, contractor=contractor)
+
+
+def decline_note(reason: str | None, note: str | None) -> str | None:
+	"""What a Decline keeps in the offer's note: the reason, then the contractor's own words. None when both are blank."""
+	parts = ((reason or "").strip(), (note or "").strip())
+	return ": ".join(part for part in parts if part) or None
 
 
 def link_state(signature_ok: bool, status: str | None, expires: int, now: float) -> str:

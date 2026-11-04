@@ -3,14 +3,15 @@
 
 - Supplier, section "Contractor" (the form shows it only for a Supplier of the contractor group, `public/js/supplier.js`):
   `postal_code_prefixes` and `contractor_territories` (the area it serves), `contractor_skills` (Contractor Skill rows),
-  and `labor_pricing` (`pricing.py`). A booked visit and an offer go to ERPNext's own Supplier `email_id`, the email of
-  its primary contact.
-- Task (the visit): `contractor`, the Supplier that takes it, and `no_contractor_reason`, why none does. Book visit fills
-  them (`api.book_visit`). `required_skills` (Required Skill rows), the skills it needs; its model's skills are added
-  (`visit_skills.py`). `dealer`, the dealer Customer whose preferred contractors rank first, from the unit's Serial No.
-  `assignment_status` and `assignment_note`: where the offers of an assignment rule stand (`offers.py`).
-  `contractor_hours`, `other_parts_used`, `customer_not_present` and `not_present_reason`: what the contractor writes in
-  Field Service's Finish form besides ERPNext's Work Done and the customer's signature (`portal.finish_visit`).
+  and `labor_pricing` (`pricing.py`). An offer, and the job of an accepted offer, go to ERPNext's own Supplier `email_id`,
+  the email of its primary contact.
+- Task (the visit): `contractor`, the Supplier that takes it, and `no_contractor_reason`, why none does. A contractor's
+  Accept fills the first (`offers.answer`), and Book visit the second (`api.book_visit`). `required_skills` (Required
+  Skill rows), the skills it needs; its model's skills are added (`visit_skills.py`). `dealer`, the dealer Customer whose
+  preferred contractors rank first, from the unit's Serial No. `assignment_status` and `assignment_note`: where the offers
+  of an assignment rule stand (`offers.py`). `contractor_hours`, `other_parts_used`, `customer_not_present` and
+  `not_present_reason`: what the contractor writes in Field Service's Finish form besides ERPNext's Work Done and the
+  customer's signature (`portal.finish_visit`).
 - Customer, section "Preferred Contractors": `preferred_contractors` (Preferred Contractor rows). Every Customer can have them.
 - Support Settings, section "Contractors" (`settings.py`).
 """
@@ -213,8 +214,8 @@ def support_settings_fields() -> list[dict]:
 			"fieldtype": "Link",
 			"options": "Email Template",
 			"label": "Contractor Job Email Template",
-			"description": "What Book visit sends to the contractor's email (of its primary contact), with the visit's fields. "
-			"Empty: no email is sent.",
+			"description": 'What the Notification "Contractor job accepted" sends to the contractor\'s email (of its primary '
+			"contact) when the contractor accepts a job, with the visit's fields. Empty: no email is sent.",
 		},
 		{
 			"fieldname": settings.MODEL_SKILL_IMPORTANCE,

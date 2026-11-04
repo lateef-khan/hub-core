@@ -97,8 +97,8 @@ One piece of work at a customer's site that is given to a Technician or a Contra
 _Avoid_: visit (in Field Service), ticket, work order, appointment
 
 **Offer**:
-A Job that is offered to a Contractor, who may accept or decline it.
-_Avoid_: request, assignment
+A Job that is offered to a Contractor, who may accept or decline it. The office makes an Offer when it books a Contractor, and a rule can make one by itself. The Job is the Contractor's only after an accept.
+_Avoid_: request, assignment, booking
 
 **Result review**:
 The office's check of a Contractor's finished Job before it is closed and paid.

@@ -1,5 +1,6 @@
 # License: MIT
-"""The signed Accept and Decline links of an offer, for a contractor with no login, until there is a contractor portal.
+"""The signed Accept and Decline links of an offer, for a contractor who answers from the email without signing in
+to Field Service.
 
 The Notification "New contractor offer" puts them in its email with the Jinja method `contractor_offer_links(doc)`
 (`hooks.py` `jinja`).

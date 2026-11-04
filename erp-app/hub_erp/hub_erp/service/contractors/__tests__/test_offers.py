@@ -1,5 +1,6 @@
 # License: MIT
 
+from datetime import datetime
 from types import SimpleNamespace
 from unittest import mock
 
@@ -7,6 +8,7 @@ import pytest
 
 from hub_erp.service.contractors import offer_flow
 from hub_erp.service.contractors import offers as module
+from hub_erp.service.contractors.assignment_rule import Rule
 
 NOW = 1_000_000
 
@@ -48,13 +50,11 @@ def site():
 			return SimpleNamespace(**{field: offer[field] for field in fields})
 		return offer[fields]
 
-	def db_set(values):
-		offer.update(values)
-
 	def withdraw_open(task, note):
 		if task == "TASK-1" and offer["status"] == offer_flow.OFFERED:
 			offer.update(status=offer_flow.WITHDRAWN, note=note)
 
+	saved = []
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "time") as clock,
@@ -69,7 +69,14 @@ def site():
 		frappe.throw.side_effect = lambda message, exc=Refused: (_ for _ in ()).throw(exc(message))
 		frappe.DoesNotExistError = Refused
 		frappe.db.get_value.side_effect = get_value
-		frappe.get_doc.return_value = SimpleNamespace(**offer, db_set=db_set)
+		doc = SimpleNamespace(**offer)
+
+		def save(ignore_permissions=False):
+			saved.append(ignore_permissions)
+			offer.update(status=doc.status, replied_on=doc.replied_on, note=getattr(doc, "note", None))
+
+		doc.save = save
+		frappe.get_doc.return_value = doc
 		yield SimpleNamespace(
 			frappe=frappe,
 			offer=offer,
@@ -78,7 +85,7 @@ def site():
 			advance=advance,
 			comment=comment,
 			withdraw=withdraw,
-			db_set=db_set,
+			saved=saved,
 		)
 
 
@@ -352,3 +359,233 @@ def test_a_recorded_booking_does_not_stop_the_rule_from_offering_the_visit_once_
 		assert module.advance("TASK-1") == offer_flow.OFFER
 
 	make_offer.assert_called_once_with(frappe.get_doc.return_value, rule, "Valley Repair", 1)
+
+
+def test_an_accept_saves_the_offer_so_a_notification_on_it_sees_the_answer(site):
+	assert module.answer("OFFER-1", True) is True
+	assert site.offer["status"] == offer_flow.ACCEPTED
+	assert site.offer["replied_on"] == "2026-10-28 09:00:00"
+	assert site.saved == [True]
+
+
+def test_a_decline_keeps_the_reason_in_the_offer_and_on_the_visits_timeline(site):
+	assert module.answer("OFFER-1", False, "Too far: Over an hour away") is True
+	assert site.offer["status"] == offer_flow.DECLINED
+	assert site.offer["note"] == "Too far: Over an hour away"
+	site.comment.assert_called_once_with(
+		"TASK-1", "Bay Gym Techs declined the visit (OFFER-1). Too far: Over an hour away"
+	)
+	site.advance.assert_called_once_with("TASK-1")
+
+
+def test_a_decline_with_no_reason_leaves_the_note_alone(site):
+	module.answer("OFFER-1", False)
+	assert site.offer["note"] is None
+	site.comment.assert_called_once_with("TASK-1", "Bay Gym Techs declined the visit (OFFER-1).")
+
+
+def test_the_office_withdrawing_an_open_offer_takes_it_back_and_the_visit_needs_a_person(site):
+	site.frappe.session.user = "rep@example.com"
+	with mock.patch.object(module, "needs_person") as needs_person:
+		assert module.withdraw_by_staff("OFFER-1") == offer_flow.WITHDRAWN
+	site.frappe.has_permission.assert_called_once_with("Task", "write", "TASK-1", throw=True)
+	site.frappe.db.set_value.assert_called_once_with(
+		"Contractor Offer",
+		"OFFER-1",
+		{"status": "Withdrawn", "note": "rep@example.com withdrew the offer."},
+	)
+	needs_person.assert_called_once_with(
+		site.frappe.get_doc.return_value, "rep@example.com withdrew the offer."
+	)
+
+
+@pytest.mark.parametrize("status", [offer_flow.ACCEPTED, offer_flow.DECLINED, offer_flow.EXPIRED])
+def test_only_an_open_offer_can_be_withdrawn(site, status):
+	site.offer["status"] = status
+	with pytest.raises(Refused, match="Only an open offer can be withdrawn."):
+		module.withdraw_by_staff("OFFER-1")
+	site.frappe.db.set_value.assert_not_called()
+
+
+def test_staff_who_may_not_edit_the_visit_cannot_withdraw_its_offer(site):
+	site.frappe.has_permission.side_effect = Denied
+	with pytest.raises(Denied):
+		module.withdraw_by_staff("OFFER-1")
+	site.frappe.db.set_value.assert_not_called()
+
+
+def test_a_withdraw_of_an_offer_that_is_not_there_is_refused(site):
+	with pytest.raises(Refused):
+		module.withdraw_by_staff("OFFER-9")
+
+
+# Book visit makes an offer
+
+
+SENT = datetime(2026, 11, 3, 9, 0)
+
+
+@pytest.fixture
+def booking():
+	"""Book visit's offer for TASK-1 on a site with `clock` at NOW. `made` collects what `make_offer` writes."""
+	made = []
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "time") as clock,
+		mock.patch.object(module, "rules") as rules,
+		mock.patch.object(module, "offers_of", return_value=[]) as offers_of,
+		mock.patch.object(module, "withdraw_open") as withdraw,
+		mock.patch.object(module, "set_assignment"),
+		mock.patch.object(module, "now_datetime", return_value=SENT),
+		mock.patch.object(module, "format_datetime", side_effect=str),
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		clock.time.return_value = NOW
+		frappe.session.user = "rep@example.com"
+		frappe.get_doc.side_effect = lambda values: SimpleNamespace(
+			insert=lambda ignore_permissions: (
+				made.append(values) or SimpleNamespace(name="OFFER-7", reply_by=values["reply_by"])
+			)
+		)
+		visit = SimpleNamespace(name="TASK-1", add_comment=mock.Mock())
+		yield SimpleNamespace(
+			frappe=frappe, rules=rules, offers_of=offers_of, withdraw=withdraw, made=made, visit=visit
+		)
+
+
+def test_an_offer_of_the_office_has_the_reply_time_of_the_rule_the_visit_matches(booking):
+	booking.rules.rule_for.return_value = Rule(name="Austin rule", reply_days=3)
+
+	offer = module.offer_to(booking.visit, "Bay Gym Techs")
+
+	(values,) = booking.made
+	assert values["rule"] == "Austin rule"
+	assert values["reply_by"] == datetime(2026, 11, 6, 9, 0)
+	assert values["link_expires"] == NOW + 3 * 86400
+	assert (values["contractor"], values["status"], values["offer_number"]) == (
+		"Bay Gym Techs",
+		"Offered",
+		1,
+	)
+	assert offer.name == "OFFER-7"
+	booking.visit.add_comment.assert_called_once_with(
+		"Info",
+		"rep@example.com booked the visit: Offered to Bay Gym Techs until 2026-11-06 09:00:00 (OFFER-7).",
+	)
+
+
+def test_with_no_matching_rule_the_offer_of_the_office_has_two_days(booking):
+	booking.rules.rule_for.return_value = None
+
+	module.offer_to(booking.visit, "Bay Gym Techs")
+
+	(values,) = booking.made
+	assert values["rule"] is None
+	assert values["reply_by"] == datetime(2026, 11, 5, 9, 0)
+	assert values["link_expires"] == NOW + 2 * 86400
+
+
+def test_an_offer_of_the_office_withdraws_an_open_offer_first_and_counts_the_ones_before(booking):
+	booking.rules.rule_for.return_value = None
+	booking.offers_of.return_value = [offer_flow.Offer("Valley Repair", offer_flow.WITHDRAWN)]
+
+	module.offer_to(booking.visit, "Bay Gym Techs")
+
+	booking.withdraw.assert_called_once_with("TASK-1", "rep@example.com booked the visit.")
+	assert booking.made[0]["offer_number"] == 2
+
+
+def test_an_offer_of_the_office_counts_as_an_offer_but_a_recorded_booking_does_not():
+	rows = [
+		Row(contractor="Valley Repair", status=offer_flow.ACCEPTED, reply_by=None),
+		Row(contractor="Bay Gym Techs", status=offer_flow.DECLINED, reply_by="2026-11-05 09:00:00"),
+	]
+
+	def get_all(doctype, filters, fields, order_by):
+		return [row for row in rows if filters["reply_by"] != ("is", "set") or row.reply_by]
+
+	with mock.patch.object(module, "frappe") as frappe:
+		frappe.get_all.side_effect = get_all
+		found = module.offers_of("TASK-1")
+
+	assert [(offer.contractor, offer.status) for offer in found] == [("Bay Gym Techs", offer_flow.DECLINED)]
+
+
+# What follows an office offer that was declined or ran out
+
+
+@pytest.fixture
+def after():
+	"""`advance` of TASK-1, an open visit whose only offer ended. `after.ended` is that offer's status."""
+	visit = SimpleNamespace(
+		name="TASK-1",
+		get=lambda field: {"status": "Open", "contractor": None, "assignment_status": "Offered"}.get(field),
+	)
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "rules") as rules,
+		mock.patch.object(module, "offers_of") as offers_of,
+		mock.patch.object(module.explorer, "contractor_rows") as rows,
+		mock.patch.object(module, "make_offer") as make_offer,
+		mock.patch.object(module, "needs_person") as needs_person,
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		frappe.get_doc.return_value = visit
+		rows.return_value = [
+			{"supplier": "Bay Gym Techs", "left_out": ""},
+			{"supplier": "Valley Repair", "left_out": ""},
+		]
+		yield SimpleNamespace(
+			visit=visit, rules=rules, offers_of=offers_of, make_offer=make_offer, needs_person=needs_person
+		)
+
+
+def ended(status):
+	return [offer_flow.Offer("Bay Gym Techs", status, datetime(2026, 11, 5, 9, 0))]
+
+
+@pytest.mark.parametrize("status", [offer_flow.DECLINED, offer_flow.EXPIRED])
+def test_an_office_offer_with_no_rule_that_ended_sends_the_visit_to_a_person(after, status):
+	after.rules.rule_for.return_value = None
+	after.offers_of.return_value = ended(status)
+
+	assert module.advance("TASK-1") == offer_flow.NEEDS_PERSON
+
+	after.needs_person.assert_called_once()
+	after.make_offer.assert_not_called()
+
+
+@pytest.mark.parametrize("status", [offer_flow.DECLINED, offer_flow.EXPIRED])
+def test_an_office_offer_whose_rule_does_not_offer_by_itself_sends_the_visit_to_a_person(after, status):
+	after.rules.rule_for.return_value = Rule(
+		name="Austin rule", auto_assign=False, after_limit="Next contractor"
+	)
+	after.offers_of.return_value = ended(status)
+
+	assert module.advance("TASK-1") == offer_flow.NEEDS_PERSON
+
+	after.needs_person.assert_called_once()
+	after.make_offer.assert_not_called()
+
+
+def test_a_declined_office_offer_goes_to_the_rules_next_contractor(after):
+	rule = Rule(name="Austin rule", auto_assign=True, after_limit="A person")
+	after.rules.rule_for.return_value = rule
+	after.offers_of.return_value = ended(offer_flow.DECLINED)
+
+	with mock.patch.object(offer_flow, "may_offer", return_value=True):
+		assert module.advance("TASK-1") == offer_flow.OFFER
+
+	after.make_offer.assert_called_once_with(after.visit, rule, "Valley Repair", 2)
+
+
+def test_an_office_offer_that_ran_out_follows_the_rules_after_limit(after):
+	after.offers_of.return_value = ended(offer_flow.EXPIRED)
+	with mock.patch.object(offer_flow, "may_offer", return_value=True):
+		after.rules.rule_for.return_value = Rule(name="Austin rule", auto_assign=True, after_limit="A person")
+		assert module.advance("TASK-1") == offer_flow.NEEDS_PERSON
+		after.make_offer.assert_not_called()
+
+		after.rules.rule_for.return_value = Rule(name="Austin rule", auto_assign=True)
+		assert module.advance("TASK-1") == offer_flow.OFFER
+		after.make_offer.assert_called_once()

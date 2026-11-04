@@ -69,6 +69,37 @@ describe("the job list screen", () => {
 	});
 });
 
+describe("the Offers tab", () => {
+	it("is the first tab of a contractor user and no one else's", async () => {
+		const technician = await page("/");
+		const contractor = await page("/", { companies: ["Acme Repair"] });
+
+		const labels = (wrapper) => wrapper.findAll("button[role=radio]").map((tab) => tab.text());
+		expect(labels(technician.wrapper)).not.toContain("Offers");
+		expect(labels(contractor.wrapper)).toEqual(["Offers", "Today", "Earlier", "Later", "No day planned", "Done"]);
+	});
+
+	it("shows the offers in place of the jobs and the search, and keeps the tab in the address", async () => {
+		const { host, router, wrapper } = await page("/", { companies: ["Acme Repair"] });
+		host.request.mockResolvedValue([]);
+
+		await wrapper.findAll("button[role=radio]")[0].trigger("click");
+		await flushPromises();
+
+		expect(router.currentRoute.value.query.tab).toBe("offers");
+		expect(host.request).toHaveBeenCalledWith("hub_erp.service.contractors.offer_portal.my_offers", { company: undefined });
+		expect(wrapper.text()).toContain("No offers.");
+		expect(wrapper.find("input[type=search]").exists()).toBe(false);
+	});
+
+	it("opens Today for a technician whose address says offers", async () => {
+		const { wrapper } = await page("/?tab=offers");
+
+		const checked = wrapper.findAll("button[role=radio]").filter((tab) => tab.attributes("aria-checked") === "true");
+		expect(checked.map((tab) => tab.text())).toEqual(["Today"]);
+	});
+});
+
 describe("the company filter of a contractor user", () => {
 	const companies = ["Acme Repair", "Bolt Service"];
 

@@ -4,18 +4,22 @@
 - A saved visit with no contractor, not started and not finished, whose rule offers by itself (Task `on_update`), is
   offered in a background job after the save (`advance`).
 - The offer is a Contractor Offer to the best-ranked contractor the rule may offer it to (the Contractor Explorer's
-  ranking, the steps of the rule). The record is the channel: staff who reach the contractor answer with its Accept and
-  Decline buttons (`answer_by_staff`), and the Notification "New contractor offer" (`offer_notification.py`), once a
-  company turns it on, emails the contractor signed Accept and Decline links (`offer_link.py`). This code sends no email.
-- Accept writes the contractor on the visit. Decline sends the visit to the next contractor. Both ways of answering go
-  through `answer`.
+  ranking, the steps of the rule). The record is the channel: the contractor answers in Field Service (`offer_portal.py`),
+  staff who reach the contractor answer with its Accept and Decline buttons (`answer_by_staff`), and the Notification "New
+  contractor offer" (`offer_notification.py`), once a company turns it on, emails the contractor signed Accept and Decline
+  links (`offer_link.py`). This code sends no email.
+- Accept writes the contractor on the visit, and the Notification "Contractor job accepted" emails the contractor the job.
+  Decline sends the visit to the next contractor. Every way of answering goes through `answer`.
 - Each hour, an offer past its reply time expires (`expire_offers`), and the visit goes to the next contractor, or to a
   person when the rule says so.
 - After the rule's most offers, or with no contractor left, the visit goes on the Needs a Person list: its Contractor
-  Assignment is "Needs a Person", with why in its Assignment Note. A person books it with Book visit, which withdraws an
-  open offer (`api.book_visit`).
-- A visit saved with a new contractor (Book visit, or its form) records an Accepted offer to it (`record_booking`), so
-  every contractor that was given the job has an Accepted offer, however it got the job.
+  Assignment is "Needs a Person", with why in its Assignment Note. A person offers it to a contractor with Book visit
+  (`api.book_visit`, `offer_to`), which withdraws an open offer. The offer has the reply time of the rule the visit
+  matches, and with no rule 2 days. After it: `auto_assign` off or no rule, back to a person; `auto_assign` on, the
+  rule's `after_limit` decides. A person may also withdraw an open offer by hand
+  (`withdraw_by_staff`); the visit then needs a person.
+- A visit saved with a new contractor (its form) records an Accepted offer to it (`record_booking`), so every contractor
+  that was given the job has an Accepted offer, however it got the job.
 """
 
 import time
@@ -24,7 +28,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, format_datetime, get_datetime, now_datetime
 
-from hub_erp.service.contractors import explorer, offer_flow, rules
+from hub_erp.service.contractors import assignment_rule, explorer, offer_flow, rules
 from hub_erp.service.contractors.custom_fields import ACCEPTED, BOOKED, NEEDS_PERSON, OFFERED
 
 OFFER = "Contractor Offer"
@@ -107,12 +111,13 @@ def advance(task: str) -> str:
 
 
 def offers_of(task: str) -> list[offer_flow.Offer]:
-	"""The offers a rule made for the visit. A booking (`record_booking`) has no rule: it is not the rule's to count."""
+	"""The offers made for the visit, by a rule or by a person (`offer_to`): each has a reply time. A booking
+	(`record_booking`) has none: it is not an offer to count."""
 	return [
 		offer_flow.Offer(row.contractor, row.status, get_datetime(row.reply_by) if row.reply_by else None)
 		for row in frappe.get_all(
 			OFFER,
-			filters={"reference_doctype": TASK, "reference_name": task, "rule": ("is", "set")},
+			filters={"reference_doctype": TASK, "reference_name": task, "reply_by": ("is", "set")},
 			fields=["contractor", "status", "reply_by"],
 			order_by="creation asc",
 		)
@@ -129,7 +134,9 @@ def reason_text(reason: str, rule) -> str:
 	return _("No other contractor may be offered the visit by rule {0}.").format(rule.name)
 
 
-def make_offer(visit, rule, contractor: str, number: int) -> None:
+def make_offer(visit, rule, contractor: str, number: int, booked_by: str | None = None):
+	"""Offers the visit to `contractor` with the reply time of `rule`. `booked_by`: the person who chose the contractor
+	(Book visit); a rule's own offer has none."""
 	sent = now_datetime()
 	# The signed links expire with the offer: the same reply time, as a unix time.
 	expires = int(time.time() + rule.reply_days * 24 * 60 * 60)
@@ -139,7 +146,7 @@ def make_offer(visit, rule, contractor: str, number: int) -> None:
 			"reference_doctype": TASK,
 			"reference_name": visit.name,
 			"contractor": contractor,
-			"rule": rule.name,
+			"rule": rule.name or None,
 			"status": offer_flow.OFFERED,
 			"offer_number": number,
 			"sent_on": sent,
@@ -148,29 +155,67 @@ def make_offer(visit, rule, contractor: str, number: int) -> None:
 		}
 	).insert(ignore_permissions=True)
 	set_assignment(visit.name, OFFERED, None)
-	visit.add_comment(
-		"Info",
-		_("Offered to {0} until {1} ({2}).").format(contractor, format_datetime(offer.reply_by), offer.name),
+	text = _("Offered to {0} until {1} ({2}).").format(
+		contractor, format_datetime(offer.reply_by), offer.name
 	)
+	if booked_by:
+		text = _("{0} booked the visit: {1}").format(booked_by, text)
+	visit.add_comment("Info", text)
+	return offer
+
+
+def offer_to(visit, contractor: str):
+	"""Book visit: a person offers the visit to `contractor`. An open offer is withdrawn first. The offer has the reply time
+	of the rule the visit matches, and, with no rule, the default one. After a Decline or an expired offer (`advance`): with
+	a rule whose `auto_assign` is off, or with no rule, the visit goes back to a person (Needs a Person); with a rule whose
+	`auto_assign` is on, the rule's `after_limit` decides. Returns the offer."""
+	rule = rules.rule_for(visit) or assignment_rule.Rule(name="")
+	withdraw_open(visit.name, _("{0} booked the visit.").format(frappe.session.user))
+	return make_offer(visit, rule, contractor, len(offers_of(visit.name)) + 1, booked_by=frappe.session.user)
 
 
 @frappe.whitelist(methods=["POST"])
 def answer_by_staff(offer: str, accepted: int | str) -> str:
 	"""The Accept and Decline buttons of a Contractor Offer, for staff who heard the contractor's answer another way. The
 	same checks as a link: the offer must still be Offered and before its reply time. Needs write on the visit."""
+	values = open_values(offer)
+	frappe.has_permission(values.reference_doctype, "write", values.reference_name, throw=True)
+	return answer_checked(offer, values, bool(cint(accepted)))
+
+
+def open_values(offer: str):
 	values = frappe.db.get_value(
 		OFFER, offer, ["status", "link_expires", "reference_doctype", "reference_name"], as_dict=True
 	)
 	if not values:
 		frappe.throw(_("Contractor Offer {0} is not there.").format(offer), frappe.DoesNotExistError)
-	frappe.has_permission(values.reference_doctype, "write", values.reference_name, throw=True)
+	return values
+
+
+def answer_checked(offer: str, values, accepted: bool, note: str | None = None) -> str:
+	"""Answers the offer when a link could: it is Offered and before its reply time, and its visit is still open.
+	Otherwise says why not and changes nothing. Returns the offer's new status."""
 	state = offer_flow.link_state(True, values.status, cint(values.link_expires), time.time())
-	if state == offer_flow.LINK_OK and not answer(offer, bool(cint(accepted))):
+	if state == offer_flow.LINK_OK and not answer(offer, accepted, note):
 		status = frappe.db.get_value(OFFER, offer, "status")
 		state = offer_flow.link_state(True, status, cint(values.link_expires), time.time())
 	if state != offer_flow.LINK_OK:
 		frappe.throw(staff_refusal(state))
 	return frappe.db.get_value(OFFER, offer, "status")
+
+
+@frappe.whitelist(methods=["POST"])
+def withdraw_by_staff(offer: str) -> str:
+	"""The Withdraw button of an open Contractor Offer: the office takes the offer back. The visit goes on the Needs a
+	Person list. Needs write on the visit."""
+	values = open_values(offer)
+	frappe.has_permission(values.reference_doctype, "write", values.reference_name, throw=True)
+	if values.status != offer_flow.OFFERED:
+		frappe.throw(_("Only an open offer can be withdrawn."))
+	note = _("{0} withdrew the offer.").format(frappe.session.user)
+	frappe.db.set_value(OFFER, offer, {"status": offer_flow.WITHDRAWN, "note": note})
+	needs_person(frappe.get_doc(TASK, values.reference_name), note)
+	return offer_flow.WITHDRAWN
 
 
 def staff_refusal(state: str) -> str:
@@ -181,9 +226,10 @@ def staff_refusal(state: str) -> str:
 	return _("This offer was already answered.")
 
 
-def answer(offer_name: str, accepted: bool) -> bool:
-	"""Accepts or declines an offer still open. Returns False, and changes nothing on the visit, when it is not open any
-	more, or when its visit already has a contractor or is finished; such an offer is withdrawn."""
+def answer(offer_name: str, accepted: bool, note: str | None = None) -> bool:
+	"""Accepts or declines an offer still open; `note` is kept in the offer. Returns False, and changes nothing on the
+	visit, when it is not open any more, or when its visit already has a contractor or is finished; such an offer is
+	withdrawn. The offer is saved, not written under the hood, so a Notification on a Contractor Offer sees the answer."""
 	status = frappe.db.get_value(OFFER, offer_name, "status", for_update=True)
 	if status != offer_flow.OFFERED:
 		return False
@@ -191,13 +237,15 @@ def answer(offer_name: str, accepted: bool) -> bool:
 	visit = frappe.db.get_value(
 		TASK, offer.reference_name, ["name", "contractor", "status"], as_dict=True, for_update=True
 	)
-	note = closed_note(visit)
-	if note:
-		withdraw_open(visit.name, note)
+	closed = closed_note(visit)
+	if closed:
+		withdraw_open(visit.name, closed)
 		return False
-	offer.db_set(
-		{"status": offer_flow.ACCEPTED if accepted else offer_flow.DECLINED, "replied_on": now_datetime()}
-	)
+	offer.status = offer_flow.ACCEPTED if accepted else offer_flow.DECLINED
+	offer.replied_on = now_datetime()
+	if note:
+		offer.note = note
+	offer.save(ignore_permissions=True)
 	task = offer.reference_name
 	if accepted:
 		frappe.db.set_value(
@@ -212,7 +260,8 @@ def answer(offer_name: str, accepted: bool) -> bool:
 		)
 		comment(task, _("{0} accepted the visit ({1}).").format(offer.contractor, offer.name))
 	else:
-		comment(task, _("{0} declined the visit ({1}).").format(offer.contractor, offer.name))
+		text = _("{0} declined the visit ({1}).").format(offer.contractor, offer.name)
+		comment(task, f"{text} {note}" if note else text)
 		advance(task)
 	return True
 
@@ -251,7 +300,8 @@ def withdraw_open(task: str, note: str) -> None:
 
 
 def record_booking(task: str, contractor: str) -> None:
-	"""A person gives the job to `contractor` as an Accept does: an Accepted offer, one per contractor and visit. The
+	"""A person gives the job to `contractor` on the visit's form, as an Accept does: an Accepted offer, one per contractor
+	and visit. The
 	contractor's Field Service reads it to show the job as Cancelled once the office gives it to someone else."""
 	if frappe.db.exists(
 		OFFER,
