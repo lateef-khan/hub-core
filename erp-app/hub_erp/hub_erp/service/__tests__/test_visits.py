@@ -102,8 +102,35 @@ def test_a_fully_completed_visit_tells_the_issue_its_claim_is_closed(site):
 
 def test_a_visit_on_a_claim_that_is_already_closed_leaves_a_reopened_issue_alone(site):
 	claim_is(site, "Closed")
-	module.update_claim(task(status="Completed", completion_status="Fully Completed"))
+	site.get_all.return_value = ["TASK-1"]
+	module.update_claim(task(name="TASK-1", status="Completed", completion_status="Fully Completed"))
 	site.claims.resolve_issue_of.assert_not_called()
+
+
+def test_a_visit_that_finished_last_writes_its_resolution_on_a_claim_already_closed(site):
+	claim_is(site, "Closed")
+	site.get_all.return_value = ["TASK-1"]
+
+	module.update_claim(
+		task(
+			name="TASK-1", status="Completed", completion_status="Fully Completed", work_done="Belt replaced"
+		)
+	)
+
+	assert written(site)["resolution_details"] == "Belt replaced"
+
+
+def test_a_visit_that_finished_before_the_closing_one_but_was_approved_after_it_leaves_the_resolution(site):
+	"""TASK-1 finished Nov 1 and waited for review; TASK-2 was Fully Completed Nov 3 and closed the claim; TASK-1 is approved
+	on Nov 4."""
+	claim_is(site, "Closed")
+	site.get_all.return_value = ["TASK-2"]
+
+	module.update_claim(
+		task(name="TASK-1", status="Completed", completion_status="Fully Completed", work_done="Belt checked")
+	)
+
+	site.db.set_value.assert_not_called()
 
 
 @pytest.mark.parametrize(

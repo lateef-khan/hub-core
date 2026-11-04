@@ -227,7 +227,8 @@ def closing_task(claim: str) -> str | None:
 
 def update_claim(task) -> None:
 	"""Working, or Partially Completed: the claim is Work In Progress. Pending Review (a contractor's job waiting for the office)
-	moves nothing, except that it reopens a claim this visit's approval closed (Undo approval). Fully Completed: it is Closed. Written
+	moves nothing, except that it reopens a claim this visit's approval closed (Undo approval). Fully Completed: it is Closed, with
+	the resolution of its closing visit (`closing_task`). Written
 	straight to the claim, as ERPNext's visit does, since the person who completes a visit may not edit claims."""
 	if task.status == COMPLETED and task.completion_status == FULL:
 		values = {
@@ -248,6 +249,10 @@ def update_claim(task) -> None:
 	# A contractor's finished visit waits for review and moves nothing, unless the office undid the approval that closed the
 	# claim: then the claim is open again. A claim a later Fully Completed visit closed stays Closed.
 	if task.status == PENDING_REVIEW and (status != CLOSED or not closed_the_claim(task)):
+		return
+	# A Closed claim keeps the resolution of its closing visit, so a visit that finished earlier but was approved later
+	# does not write over it.
+	if status == CLOSED and values["status"] == CLOSED and closing_task(task.warranty_claim) != task.name:
 		return
 	if status == CLOSED and values["status"] == WORK_IN_PROGRESS:
 		values.update(resolution_date=None, resolved_by=None, resolution_details=None)
