@@ -191,7 +191,7 @@ async fn run(stream: &mut Stream, routes: &Routes, ping_window: Duration) {
                 }
                 Packet::Events(event) => {
                     if let Some(chat_id) = event.chat_id.clone() {
-                        routes.deliver(&chat_id, *event);
+                        routes.deliver(&chat_id, &event);
                     }
                 }
                 Packet::Close | Packet::Disconnected | Packet::Refused(_) => return,

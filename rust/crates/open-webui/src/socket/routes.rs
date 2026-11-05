@@ -65,7 +65,7 @@ impl Routes {
         })
     }
 
-    pub(crate) fn deliver(&self, chat_id: &str, event: SocketEvent) {
+    pub(crate) fn deliver(&self, chat_id: &str, event: &SocketEvent) {
         let mut state = self.state();
         let Some(senders) = state.senders.get_mut(chat_id) else {
             return;
@@ -135,7 +135,7 @@ mod tests {
         let mut subscription = routes.subscribe("chat").unwrap();
 
         for _ in 0..=QUEUE_LIMIT {
-            routes.deliver("chat", event());
+            routes.deliver("chat", &event());
         }
 
         for _ in 0..QUEUE_LIMIT {
@@ -150,7 +150,7 @@ mod tests {
         let mut first = routes.subscribe("chat").unwrap();
         let mut second = routes.subscribe("chat").unwrap();
 
-        routes.deliver("chat", event());
+        routes.deliver("chat", &event());
 
         assert_eq!(first.recv().await, Some(event()));
         assert_eq!(second.recv().await, Some(event()));
@@ -161,12 +161,12 @@ mod tests {
         let routes = Arc::new(Routes::default());
         let behind = routes.subscribe("chat").unwrap();
         for _ in 0..=QUEUE_LIMIT {
-            routes.deliver("chat", event());
+            routes.deliver("chat", &event());
         }
 
         let mut again = routes.subscribe("chat").unwrap();
         drop(behind);
-        routes.deliver("chat", event());
+        routes.deliver("chat", &event());
 
         assert!(again.recv().await.is_some());
     }
