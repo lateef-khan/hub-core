@@ -163,7 +163,7 @@ Each step writes a comment on the visit's timeline.
 
 **The dispatcher rule** (`dispatcher_rule.py`). ERPNext's own **Assignment Rule** sends each Needs a Person visit to a dispatcher: the visit
 then sits in the dispatcher's ToDo and in "Assigned To Me", and Frappe sends the assignment email and the bell. This app makes one rule
-once, **Visits that need a person** (document Task, Round Robin, every day of the week), turned off and with no user in it, like the two
+once, **Visits that need a person** (document Task, Round Robin, every day of the week), turned off and with no user in it, like the two offer
 Notifications. A rule a company edited, renamed or deleted is never made or changed again. To turn it on:
 
 1. Open the rule in the Assignment Rule list.
