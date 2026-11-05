@@ -1,8 +1,9 @@
 # The frappe-ui pages (`frontend/`)
 
-Pages that are built with frappe-ui (Desk pages, and the website page Field Service) share one project, `frontend/`: its own npm package (Vue, frappe-ui, Tailwind 3, Vite;
+Apps that are built with frappe-ui (Desk pages, the website page Field Service, and parts of a Desk form) share one project, `frontend/`: its own npm package (Vue, frappe-ui, Tailwind 3, Vite;
 `package-lock.json`), with one folder for each page in `src/pages/` and what they share in `src/shared/`. Field Service
-(`src/pages/field_service/`, a website page, see [Service: Field Service](service/field-service.md#service-field-service)) is the first, and the Customer 360 page (`src/pages/customer_360/`) the second.
+(`src/pages/field_service/`, a website page, see [Service: Field Service](service/field-service.md#service-field-service)) is the first.
+`src/pages/customer_360/` is not a page either: it is the summary at the top of the Customer form (see [Service: the Customer summary and search](service/customer-360.md#service-the-customer-summary-and-search)), mounted by `public/js/customer.js` with `mountPart`.
 `src/pages/coverage_list/` is not a page: it is the list of a coverage's components, a part of the forms and the dialog that show a
 coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `public/js/service_coverage.js` with `mountPart`.
 
@@ -23,7 +24,7 @@ coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `
 - **Padding.** Every custom Desk page of this app puts the class `hub-page` (`public/css/hub_page.css`, loaded on every Desk page) on the element
   that holds its content, because a Desk page body has no side padding. Add it to a new page; do not pad the sides page by page.
   `mountPage` adds it to a frappe-ui page's element. The Exploded View viewer in a form is not a page and has no `hub-page`.
-- **Add a page.** Make `src/pages/<page>/main.js` (copy `field_service/main.js`, or `customer_360/main.js` for a Desk page) and its components. Make the Desk page
+- **Add a page.** Make `src/pages/<page>/main.js` (copy `field_service/main.js`, or `customer_360/main.js` for a part of a form) and its components. Make the Desk page
   (`hub_erp/hub_erp/page/<page>/`), whose script loads `/assets/hub_erp/frontend/<page>/<page>.css` and `.js` with `frappe.require`
   (Frappe adds the version for the cache) and calls `hub_erp.<page>.mount(element, {call, open, user, ...})`, then
   `show(frappe.get_route().slice(1))` on each `on_page_show`. Its calls are whitelisted functions in Python. `build.mjs` finds the page

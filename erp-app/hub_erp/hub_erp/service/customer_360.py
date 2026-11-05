@@ -1,12 +1,13 @@
 # License: MIT
-"""The calls of the Customer 360 page (`page/customer_360/`): `find(query)` picks a customer, `get(customer)` gives
-everything the page shows for one.
+"""The calls of the Customer 360 summary at the top of the Customer form (`public/js/customer.js`) and of the search box of the
+Customer list (`public/js/customer_list.js`): `find(query)` picks the customers, `get(customer)` gives everything the summary
+shows for one.
 
 `get` starts from the summary of `customer_summary.summary_of`, so the coverage of
 a unit and the list of open work have one source. It reads every open record, not the first few, since the
-counts and the steps are only right when nothing is cut. It adds what only this page needs:
+counts and the steps are only right when nothing is cut. It adds what only the summary needs:
 
-- `machines`: each unit with its open case, claim and return, and the one next step the page offers: "Make claim" for a
+- `machines`: each unit with its open case, claim and return, and the one next step the summary offers: "Make claim" for a
   unit with an open case and no claim, "Start RMA" for a unit with no open work at all.
 - `now`: the counts of the "Right now" card.
 - `orders`: the open Sales Orders.
@@ -15,8 +16,8 @@ counts and the steps are only right when nothing is cut. It adds what only this 
   shows too), the customer's cases that name no unit, and their returns, newest first.
 
 Every part is read with the caller's own rights, as in the summary. A part the caller may not read is empty and named in
-`hidden`; the page then offers no step it cannot be sure of (a unit is not called idle when the cases are unreadable).
-The page never saves anything: a step opens a draft in its form (`claims.make_warranty_claim`, `rma.actions.make_rma`).
+`hidden`; the summary then offers no step it cannot be sure of (a unit is not called idle when the cases are unreadable).
+The summary never saves anything: a step opens a draft in its form (`claims.make_warranty_claim`, `rma.actions.make_rma`).
 """
 
 import frappe
@@ -48,7 +49,10 @@ START_RMA = "start_rma"
 # The search takes at least this many letters; a phone number is searched by its digits from `MIN_DIGITS` on.
 MIN_QUERY = 2
 MIN_DIGITS = 4
+# The picker shows `FIND_LIMIT` customers; the Customer list asks for more (`find(query, limit)`) so it does not cut a long list
+# of matches, and `FIND_MAX` is the most a caller may ask for.
 FIND_LIMIT = 10
+FIND_MAX = 200
 # The documents whose number a person may type to find the customer. Each has a `customer` field.
 FOUND_BY_NUMBER = (SERIAL_NO, SALES_ORDER, "Delivery Note", "Sales Invoice", ISSUE, WARRANTY_CLAIM, RMA)
 
@@ -110,7 +114,7 @@ def rma_units_of(rmas: list[dict], with_replacements: bool = False) -> dict[str,
 
 
 def machines_of(summary: dict, rma_units: dict[str, list[str]]) -> list[dict]:
-	"""Each unit of the summary with `case`, `claim` and `rma` (its open ones, or none) and `next`, the step the page
+	"""Each unit of the summary with `case`, `claim` and `rma` (its open ones, or none) and `next`, the step the summary
 	offers for it (`next_step`)."""
 	cases = {}
 	for issue in summary["issues"]:
@@ -227,23 +231,33 @@ def customer_events(customer: str, shown: list[str]) -> list[HistoryEvent]:
 
 
 @frappe.whitelist()
-def find(query: str) -> list[dict]:
+def find(query: str, limit: int = FIND_LIMIT) -> list[dict]:
 	"""The customers that a typed name, phone number, email, serial no or order number points at, as
 	`{customer, customer_name, kind, match}`: `kind` says what was matched (Customer, Serial No, Sales Order, ...) and
 	`match` is the text found. A customer comes once for each thing that points at it. Each DocType is read with the
-	caller's rights, and one the caller may not read is skipped."""
+	caller's rights, and one the caller may not read is skipped. At most `limit` rows come back (`FIND_LIMIT` when it is
+	not a positive number, `FIND_MAX` at the most)."""
 	text = cstr(query).strip()
 	if len(text) < MIN_QUERY:
 		return []
-	found = customers_matching(text)
+	limit = limit_of(limit)
+	found = customers_matching(text, limit)
 	for doctype in FOUND_BY_NUMBER:
-		if len(found) >= FIND_LIMIT:
+		if len(found) >= limit:
 			break
-		found += documents_matching(doctype, text)
-	return named(found)[:FIND_LIMIT]
+		found += documents_matching(doctype, text, limit)
+	return named(found)[:limit]
 
 
-def customers_matching(text: str) -> list[dict]:
+def limit_of(asked) -> int:
+	try:
+		wanted = int(asked)
+	except TypeError, ValueError:
+		return FIND_LIMIT
+	return min(wanted, FIND_MAX) if wanted > 0 else FIND_LIMIT
+
+
+def customers_matching(text: str, limit: int) -> list[dict]:
 	if not frappe.has_permission(CUSTOMER, "read"):
 		return []
 	like = f"%{text}%"
@@ -256,7 +270,7 @@ def customers_matching(text: str) -> list[dict]:
 		or_filters=by,
 		fields=["name", "customer_name", "mobile_no", "email_id"],
 		order_by="customer_name asc",
-		limit=FIND_LIMIT,
+		limit=limit,
 	)
 	return [
 		{
@@ -269,7 +283,7 @@ def customers_matching(text: str) -> list[dict]:
 	]
 
 
-def documents_matching(doctype: str, text: str) -> list[dict]:
+def documents_matching(doctype: str, text: str, limit: int) -> list[dict]:
 	if not frappe.has_permission(doctype, "read"):
 		return []
 	rows = frappe.get_list(
@@ -277,7 +291,7 @@ def documents_matching(doctype: str, text: str) -> list[dict]:
 		filters={"name": ("like", f"%{text}%"), "customer": ("is", "set")},
 		fields=["name", "customer"],
 		order_by="modified desc",
-		limit=FIND_LIMIT,
+		limit=limit,
 	)
 	return [
 		{"customer": row.customer, "customer_name": None, "kind": doctype, "match": row.name} for row in rows

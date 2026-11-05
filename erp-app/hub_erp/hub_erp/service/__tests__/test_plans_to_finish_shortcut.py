@@ -54,3 +54,10 @@ def test_a_site_that_deleted_the_workspace_is_not_given_one(site):
 	site.db.exists.return_value = False
 	module.execute()
 	site.get_doc.assert_not_called()
+
+
+def test_a_layout_the_company_arranged_without_installed_base_keeps_its_blocks():
+	layout = [LAYOUT[1]]
+	assert (
+		module.with_block(layout, "Plans to finish", "Installed base", "shortcut-plans-to-finish") == layout
+	)

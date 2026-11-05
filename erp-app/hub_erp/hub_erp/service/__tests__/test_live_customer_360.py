@@ -1,5 +1,5 @@
 # License: MIT
-"""Checks of the Customer 360 page's calls on a real ERPNext site: the search that picks a customer, the page's data for a
+"""Checks of the Customer 360 summary's and search's calls on a real ERPNext site: the search that picks a customer, the page's data for a
 customer with no units and for one with open work, the draft each step makes, and what a user with fewer roles sees.
 
 They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
@@ -22,11 +22,9 @@ except ImportError:
 if frappe is None or isinstance(frappe, mock.MagicMock):
 	raise unittest.SkipTest("needs a bench: Frappe is not installed")
 
-from frappe.desk.doctype.custom_sidebar.custom_sidebar import get_site_sidebar_layer
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
-from hub_erp.navigation.apply import apply_navigation
 from hub_erp.service import claims, coverage, customer_360, customer_summary
 from hub_erp.service.__tests__.test_live_claims import (
 	ITEM,
@@ -81,15 +79,6 @@ class TestCustomer360Live(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.set_user("Administrator")
-
-	def test_the_page_is_registered_for_the_roles_of_the_service_agent(self):
-		roles = {row.role for row in frappe.get_doc("Page", "customer-360").roles}
-		self.assertLessEqual({"Support Team", "Maintenance User", "Stock User", "Sales User"}, roles)
-
-	def test_the_page_has_a_row_in_the_selling_sidebar_beside_customer(self):
-		apply_navigation()
-		rows = [row.get("link_to") for row in get_site_sidebar_layer("Selling")]
-		self.assertEqual(rows[rows.index("Customer") + 1], "customer-360")
 
 	def test_a_customer_with_no_units_loads_with_empty_cards(self):
 		customer = frappe.get_doc({"doctype": "Customer", "customer_name": "C360 Nobody Owns"}).insert()

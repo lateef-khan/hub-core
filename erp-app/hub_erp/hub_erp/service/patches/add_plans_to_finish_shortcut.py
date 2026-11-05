@@ -11,7 +11,6 @@ import json
 import frappe
 
 from hub_erp.service.desk.workspace import PLANS_TO_FINISH, WORKSPACE
-from hub_erp.service.patches.add_customer_360_shortcut import with_block
 
 AFTER = "Installed base"
 
@@ -29,3 +28,17 @@ def execute():
 		)
 	)
 	workspace.save(ignore_permissions=True)
+
+
+def with_block(blocks: list[dict], label: str, after: str, block_id: str) -> list[dict]:
+	"""The layout with a shortcut block `block_id` for `label` after the shortcut block of `after`; unchanged when the
+	layout has no such block, since the company arranged it by hand."""
+	for index, block in enumerate(blocks):
+		if block.get("type") == "shortcut" and block["data"].get("shortcut_name") == after:
+			new = {
+				"id": block_id,
+				"type": "shortcut",
+				"data": {**block["data"], "shortcut_name": label},
+			}
+			return [*blocks[: index + 1], new, *blocks[index + 1 :]]
+	return blocks

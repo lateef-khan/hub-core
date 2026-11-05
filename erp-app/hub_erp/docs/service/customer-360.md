@@ -1,36 +1,41 @@
-# Service: the Customer 360 page
+# Service: the Customer summary and search
 
-One page for one customer, in Desk's own frame: `/desk/customer-360/<Customer>` (the Desk Page `customer-360`, in `hub_erp/page/customer_360/`).
-It is reached from **Selling** (a row beside Customer), from the **Service Desk** Workspace (the shortcut "Customer 360"), and from
-the Customer form (**View > Customer 360**). A link may also say `?customer=<Customer>`.
+The Customer 360 summary lives in ERPNext's own Customer screens. There is no page of its own.
 
-- **One search box.** A name, phone number (typed with or without spaces), email, serial no, or the number of a Sales Order, Delivery Note,
-  Sales Invoice, Issue, Warranty Claim or RMA. `hub_erp.service.customer_360.find(query)` answers after a pause in typing, from two letters on
+- **The Customer list has one more search box**, the first of the standard filter row, before ID (`public/js/customer_list.js`, in
+  `doctype_list_js`). It takes a name, phone number (typed with or without spaces), email, serial no, or the number of a Sales Order, Delivery
+  Note, Sales Invoice, Issue, Warranty Claim or RMA, and the list shows only the customers that point at it. Clearing the box, or **Clear all
+  filters**, shows the normal list again. ERPNext's own boxes and filters work as before, and the search is added to them. The box is not a
+  field of Customer, so it is kept out of Frappe's own standard filters (its filter area would turn it into a filter on a field of that name), and
+  the list adds the customers it found to its filters when it asks the server.
+- **The Customer form shows the summary at the top**, above the tabs, so it is on every tab (`public/js/customer.js`, in `doctype_js`). It has
+  no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
+  Frappe's own.
+- **The search.** `hub_erp.service.customer_360.find(query, limit)` answers the list's box after a pause in typing, from two letters on
   (a phone is also searched by its digits from four on, in the hidden `phone_digits`). Each DocType is read with the caller's rights and one
-  the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name.
-- **The header.** Name, phone, email and address, and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
+  the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most `limit` rows
+  (10 when the caller names none, 200 at the most): the list asks for 200, so a long list of matches is not cut at ten.
+- **The header.** Name, phone, email and address (the name is not a link: the form is open), and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
   customer's latest case that has one; http and https only) and **New case** (a new Issue for the customer).
 - **Right now**: the counts of the open cases, the visits booked, the draft RMAs and the open Sales Orders, and a list of those orders.
   **Machines**: each unit with one coverage chip (Covered, Partly covered, Out of warranty, Not covered, with the dates in its tooltip), chips for the
   open case, claim and RMA that name it, **New case on this serial** (a new Issue with the customer and that unit), and one next step: **Make claim** for a unit with an open case and no claim, **Start RMA** for a unit with no
   open work. **History**: the Service History of the customer's units (`service/history.py`, so every source a company app adds shows too), their
   cases that name no unit, and their RMAs with no line for one of those units (an RMA with one is in that unit's history), by day, newest first (the latest 40 events of the first 25 units).
-- **Steps open a draft; the page saves nothing.** Make claim is `claims.make_warranty_claim` and Start RMA is `rma.actions.make_rma`, the calls of the
+- **Steps open a draft; the summary saves nothing.** Make claim is `claims.make_warranty_claim` and Start RMA is `rma.actions.make_rma`, the calls of the
   Create menu on the Issue and the Serial No, and the draft opens in its form. A step is offered only when the caller may create that document and, for
   Start RMA, may read the Issues, Claims and RMAs that would say the unit is busy.
 - **One source.** `customer_360.get(customer)` is `customer_summary.summary_of` (the summary the serial picker reads, with its per-DocType
   rights and `hidden` list), with every open record instead of the first 20, so the counts and steps are right for a big customer, plus `machines`, `now`, `orders`, `chat_url` and `history`. A part the caller may not read is empty and named in `hidden`, and the page says so.
   The Customer's address, which ERPNext keeps with `<br>` line breaks, reads as one line in both.
-- **Look and build.** A frappe-ui page, on the shared setup of `frontend/` (see [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)): `frontend/src/pages/customer_360/`, built into
-  `public/frontend/customer_360/` by `bench build`. Desk's page frame and head hold the app, and frappe-ui draws it: `TextInput`, `Avatar`, `Button`, `Badge`,
+- **Look and build.** A frappe-ui app, on the shared setup of `frontend/` (see [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)): `frontend/src/pages/customer_360/`, built into
+  `public/frontend/customer_360/` by `bench build`, and drawn into the form with `mountPart`. frappe-ui draws it: `Avatar`, `Button`, `Badge`,
   `Alert` and `Skeleton`, in frappe-ui's colours, which are the Espresso tokens Desk shares. No shop theme, no custom colours. Its logic (chips, links,
-  timeline, search, steps) is plain modules in `lib/` with tests; the components have tests too (`App.test.js`). `@framework/ui` is not used: none of
+  timeline, steps) is plain modules in `lib/` with tests; the components have tests too (`App.test.js`). `@framework/ui` is not used: none of
   its components fits (its `ActivityTimeline` is the comments and versions of one document, and the History is a merge of events of many).
-  The Desk page (`customer_360.js`) gives the app `call` (`find`, `get`), `xcall` (a step asks any whitelisted method for its draft) and `openDraft`.
-  It shows the page with the route `[customer, count]`: the count makes the app read the customer again each time the page is shown, since a draft may have
-  been made and work may have moved.
-- **Existing sites.** The Service Desk Workspace is made once, so `service/patches/add_customer_360_shortcut.py` adds the shortcut to a site that has
-  it, unless the company deleted the Workspace or arranged it without "Find a customer".
+  The form script gives the app `call` (`get`), `xcall` (a step asks any whitelisted method for its draft), `openDraft`, `newCase`, `formLink`, `formatDate` and `today`.
+- **Old sites.** Hub Core keeps no migration code for the removed page. A site that had the page keeps its Page record, its row in the Selling
+  sidebar and the "Customer 360" shortcut of the Service Desk Workspace until they are deleted once by hand.
 
 **Checking it.** `service/__tests__/test_customer_360.py` (Frappe mocked), `frontend/src/pages/customer_360/` (`npm test` in `frontend/`: the logic and the
-components) and `public/js/__tests__/customer.test.js` and `customer_360_page.test.js` (`npm test` here: the Desk scripts). On a test site: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_customer_360`.
+components) and `public/js/__tests__/customer.test.js` and `customer_list.test.js` (`npm test` here: the Desk scripts). On a test site: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_customer_360`.

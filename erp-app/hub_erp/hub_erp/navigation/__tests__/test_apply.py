@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from hub_erp.navigation import apply as module
-from hub_erp.navigation.placements import PLACEMENTS, QUALITY, SELLING, SETUP, STOCK, Placement, Row
+from hub_erp.navigation.placements import PLACEMENTS, QUALITY, SETUP, STOCK, Placement, Row
 
 
 def sidebar(*rows):
@@ -129,5 +129,5 @@ def test_every_screen_of_the_module_has_a_place_in_an_erpnext_sidebar():
 			screens.add(record["name"])
 	placed = {row.link_to for placements in PLACEMENTS.values() for p in placements for row in p.rows}
 
-	assert set(PLACEMENTS) == {STOCK, SELLING, QUALITY, SETUP}
+	assert set(PLACEMENTS) == {STOCK, QUALITY, SETUP}
 	assert screens - NOT_IN_A_MENU <= placed

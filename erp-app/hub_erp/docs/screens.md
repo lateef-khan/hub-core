@@ -2,7 +2,7 @@
 
 The app has one Frappe Module, **Hub ERP** (`modules.txt`). It has no sidebar, workspace page or drawer tile
 of its own. Its hook `code_only_modules` tells Frappe so and names the modules that carry its navigation:
-Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the sidebar that lists it.
+Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar that lists it.
 
 `navigation/placements.py` says where each screen goes, in the places ERPNext v16 keeps that kind of work:
 
@@ -10,7 +10,6 @@ Stock, Selling, Quality Management and Setup. A Hub ERP screen opens inside the 
 | --- | --- | --- |
 | Stock | main screens, after Delivery Note | Item Explorer, Exploded View |
 | Stock | Reports | Same Spec Items |
-| Selling | main screens, after Customer | Customer 360 |
 | Quality | top, after Quality's own row | Service Desk (the Workspace) |
 | Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, Contractor Explorer, Contractor Offer |
 | Quality | Reports | Installed Base, Service History |

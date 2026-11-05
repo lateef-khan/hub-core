@@ -2,8 +2,8 @@
 """Where each Hub ERP screen sits in ERPNext's own menus (v16).
 
 The Hub ERP module has no menu of its own. Each screen is a row in the sidebar of the ERPNext module that holds that kind of
-work: Item Explorer and Exploded View in Stock, Customer 360 in Selling, the service screens beside Maintenance
-Schedule and Maintenance Visit in Quality, the settings in Setup's Settings section. `navigation/apply.py` writes them as the site's layer
+work: Item Explorer and Exploded View in Stock, the service screens beside Maintenance Schedule and Maintenance Visit in
+Quality, the settings in Setup's Settings section. `navigation/apply.py` writes them as the site's layer
 over those sidebars, so ERPNext's own rows stay as ERPNext ships them.
 
 Support is retired in v16 (its tile is hidden in ERPNext's dock), and its sidebar was where Warranty Claim lived.
@@ -14,7 +14,6 @@ service work goes there too.
 from typing import NamedTuple
 
 STOCK = "Stock"
-SELLING = "Selling"
 QUALITY = "Quality Management"
 SETUP = "Setup"
 
@@ -53,12 +52,6 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			),
 		),
 		Placement("Report", "Stock Analytics", True, (Row("Report", "Same Spec Items", "Same Spec Items"),)),
-	),
-	SELLING: (
-		# Beside Customer, whose page it is a view of.
-		Placement(
-			"DocType", "Customer", False, (Row("Page", "customer-360", "Customer 360", "contact-round"),)
-		),
 	),
 	QUALITY: (
 		# The service agent's home, at the top of the sidebar beside Quality's own workspace row.
