@@ -104,10 +104,7 @@ site's image (`erp-app/test-site`) does the same.
 A company that builds its own image outside the ops kit needs the same two things: `chromium-headless-shell`
 installed (leave `INSTALL_CHROMIUM` on), and `bench set-config -g chromium_path /usr/bin/chromium-headless-shell`.
 
-Hub Core also makes Chrome the default PDF generator: setup sets Print Settings > PDF Generator to "chrome" once,
-on install and on the next migrate of an existing site. The ship queue's "Print pick sheets" calls Frappe with no
-print format, so Frappe takes the engine from this setting, and a format made for Chrome is cut off under
-wkhtmltopdf. A site default records that it was done, so a company that picks another PDF generator later keeps it.
+Hub Core also sets Print Settings > PDF Generator to "chrome" once; see [Site defaults](site-defaults.md).
 
 ## Live updates and Frappe 16.54
 

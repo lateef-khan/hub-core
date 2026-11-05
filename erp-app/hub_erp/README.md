@@ -89,7 +89,7 @@ One file for each topic, in `docs/`.
 ### Site setup
 
 - [Site setup](docs/site-setup.md): `site_setup.run`: the setup wizard and each step, in order
-- [Site defaults](docs/site-defaults.md): System Settings and CRM defaults set on install and migrate
+- [Site defaults](docs/site-defaults.md): System Settings, Print Settings and CRM defaults set on install and migrate
 - [Brand](docs/brand.md): The company's name and logo in Frappe's settings
 - [Frappe's own links](docs/frappe-links.md): Frappe's documents, forum and support links taken out of the Desk
 - [Module access](docs/module-access.md): Each user's blocked modules, worked out from their roles
