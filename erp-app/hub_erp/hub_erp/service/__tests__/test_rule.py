@@ -347,22 +347,6 @@ def test_the_view_of_the_banner_is_partly_covered_with_the_covered_components_fi
 	]
 
 
-# Days left count the last covered day as a day: a part covered until today has 1 day left, so a covered part never shows 0.
-def test_days_left_count_from_the_day_asked_to_the_end_day_included():
-	def days(on_date):
-		return {part.component: part.days_left for part in rule.answer([BOUGHT], on_date).components}
-
-	assert days(date(2026, 6, 1)) == {
-		"Parts": 1066,
-		"Labor": None,
-		"Frame": None,
-		"Motor": None,
-		"Deck": 2892,
-	}
-	assert days(date(2029, 5, 1))["Parts"] == 1
-	assert days(date(2029, 5, 2))["Parts"] is None
-
-
 def test_the_view_is_covered_when_every_component_is_and_not_covered_when_none_is():
 	assert rule.view_of(rule.answer([STANDARD], date(2026, 2, 1))).status == rule.COVERED
 	assert rule.view_of(rule.answer([STANDARD], date(2027, 2, 1))).status == rule.NOT_COVERED

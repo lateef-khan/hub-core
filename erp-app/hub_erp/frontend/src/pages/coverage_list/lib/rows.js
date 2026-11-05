@@ -1,8 +1,8 @@
 // License: MIT
 // What the list shows of each row of a coverage view: the day the component is covered until, the days left, and its status as a
 // badge. `t` is Desk's `__`, `formatDate` writes an ISO day as the user's date and `formatNumber` writes a whole number as the user's
-// number. The days left come from the server, counted to the day its status is for. A component covered for life says Lifetime in
-// the two cells beside, so its days left are empty; an ended or never covered one has a dash.
+// number. The days left come from the server, counted from today whatever day the status is for. A component covered for life says
+// Lifetime in the two cells beside, so its days left are empty; one with no day left today, or never covered, has a dash.
 
 export function coverageRows(rows, t, formatDate, formatNumber) {
 	return rows.map((row) => ({

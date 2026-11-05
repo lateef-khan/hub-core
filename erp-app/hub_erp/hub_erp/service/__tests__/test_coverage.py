@@ -376,7 +376,7 @@ def test_the_view_of_a_unit_is_its_status_and_a_row_per_component_the_covered_on
 				"covered_until": "2027-01-01",
 				"covered": 1,
 				"lifetime": 0,
-				"days_left": 215,
+				"days_left": 74,
 			},
 			{"component": "Motor", "covered_until": None, "covered": 1, "lifetime": 1, "days_left": None},
 			{
@@ -388,6 +388,19 @@ def test_the_view_of_a_unit_is_its_status_and_a_row_per_component_the_covered_on
 			},
 		],
 	}
+
+
+# A Warranty Claim asks for its complaint date: the status is for that day, the days left count from today.
+def test_days_left_count_from_today_with_the_last_day_counted_whatever_day_the_status_is_for(site):
+	site.rows = [coverage_row("WC-1", parts=date(2026, 8, 1), labor=TODAY)]
+
+	shown = module.view(module.resolve("SN-1", "2026-06-01"))
+
+	assert shown["status"] == "covered"
+	assert [(row["component"], row["covered"], row["days_left"]) for row in shown["rows"]] == [
+		("Parts", 1, None),
+		("Labor", 1, 1),
+	]
 
 
 def test_a_coverage_that_starts_on_a_day_to_come_shows_what_it_will_cover(site):
@@ -409,7 +422,7 @@ def test_a_coverage_that_starts_on_a_day_to_come_shows_what_it_will_cover(site):
 				"covered_until": "2027-11-01",
 				"covered": 1,
 				"lifetime": 0,
-				"days_left": 366,
+				"days_left": 378,
 			}
 		],
 	}
