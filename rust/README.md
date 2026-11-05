@@ -33,7 +33,7 @@ has endpoints and hosted services.
 | Port | Setting | Who reaches it | Routes |
 |---|---|---|---|
 | 8800, public | `OPENWEBUI_HUB_PUBLIC_PORT` | The Cloudflare tunnel, over the edge network | `POST /phone/webhook` (the voice provider's incoming call, signed), `OPTIONS` and `POST /calls/goto/webhook/{secret}` (GoTo, the secret is in the path), `GET /desk/open` and `GET /desk/callback` (staff's browsers), `GET /desk/sign-out-chat` (the sign-out page the ERP loads in a hidden frame) |
-| 8801, private | `OPENWEBUI_HUB_PRIVATE_PORT` | The containers on the edge network: Open WebUI, Chatwoot's web and worker | `POST /webchat/chatwoot` (the agent bot), `POST /webchat/tool`, `POST /phone/tool`, `/kb/mcp`, `GET /health` |
+| 8801, private | `OPENWEBUI_HUB_PRIVATE_PORT` | The containers on the edge network: Open WebUI, Chatwoot's web and worker | `POST /webchat/chatwoot` (the agent bot), `POST /webchat/tool`, `POST /phone/tool`, `POST /phone/handoff-note`, `/kb/mcp`, `GET /health` |
 
 The routes on 8801 have no password. The tunnel row is a whole host to port 8800, so it can never
 reach a route with no password: the public port does not have one.
@@ -226,6 +226,26 @@ call code. The lines in `tests/audio` are `price` ("how much was that again"), `
 Only the webhook (`POST /phone/webhook` on the public port) faces the internet; it refuses a
 request whose signature is wrong. The tools (`POST /phone/tool` on the private port, body
 `{ chat_id, name, args }`) are for the private network only.
+
+### The handoff note door
+
+A company's Open WebUI Filter that wants the caller's earlier handoff note in the call asks the
+program for it with `POST /phone/handoff-note` on the private port (`http://hub-agents:8801/phone/handoff-note`
+from Open WebUI), body `{ "caller_number": "+12015550142" }`. The Filter does not hold a Chatwoot
+token: Open WebUI lets any of its administrators run Python and read what the container holds, and
+this program already holds the token.
+
+- `200` with `{ "note": "<text>" }`: the newest private note on the caller's conversation in the phone
+  inbox (`chatwoot.phone_inbox` in `voice/phone.yaml`) that starts with `Handoff`. The text is as
+  Chatwoot holds it, heading included; the Filter decides what to keep and what to tell the model.
+  Only the newest page of messages is read.
+- `200` with `{ "note": null }`: the caller is not a contact, the contact has no conversation in the
+  phone inbox, or the conversation has no handoff note.
+- `502` when Chatwoot answers with an error, `504` when it takes more than 3 seconds. The Filter treats
+  both as no note.
+
+The door only reads Chatwoot, and the route has no password, like every route on the private port.
+The door is on while the phone feature is on.
 
 ## calls settings
 
