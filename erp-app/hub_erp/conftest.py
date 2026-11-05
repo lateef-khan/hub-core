@@ -11,6 +11,10 @@ from unittest.mock import MagicMock
 
 FRAPPE_MODULES = (
 	"erpnext",
+	"erpnext.buying",
+	"erpnext.buying.doctype",
+	"erpnext.buying.doctype.purchase_order",
+	"erpnext.buying.doctype.purchase_order.purchase_order",
 	"erpnext.controllers",
 	"erpnext.controllers.accounts_controller",
 	"erpnext.controllers.website_list_for_contact",

@@ -223,6 +223,8 @@ doc_events = {
 			"hub_erp.service.contractors.offers.on_task_update",
 		],
 	},
+	# A contractor job's Purchase Invoice needs the job approved, and is one per job, on every route (service/contractors/purchase_invoice.py).
+	"Purchase Invoice": {"validate": "hub_erp.service.contractors.purchase_invoice.check_purchase_invoice"},
 	"Timesheet": {"before_validate": "hub_erp.service.visits.default_billable"},
 	"*": {
 		"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit",

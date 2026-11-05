@@ -258,7 +258,14 @@ ws.save(ignore_permissions=True)
 frappe.db.commit()
 ```
 
-Purchase Invoices (Make Purchase Invoice) and the Purchase Order and Invoice tabs in Field Service come in later releases.
+**The Purchase Invoice** (`purchase_invoice.py`). The company makes the contractor's invoice (self-billing), so the contractor types no invoice number (`bill_no` is not asked). ERPNext's own buying flow does the work: the invoice is made from the job's Purchase Order. ERPNext's built-ins checked first: the Purchase Order's own Create → Purchase Invoice stays and works as before; the Supplier portal's own Make Purchase Invoice stays; neither knows whether the office approved the job or whether the job has an invoice, so Hub Core adds only the button and one check.
+
+- **Make Purchase Invoice** is a button on the Task form of an approved contractor job (Completed, Contractor set), next to Undo approval. It shows to a person who may create a Purchase Invoice; the call needs that right and the right to read the Task. It makes a **draft** with ERPNext's own mapper (`make_purchase_invoice`), from the job's Purchase Order (the one the contractor's Accept made), and opens it. The office checks it, may add lines (for example parking), and submits it. A job that already has an invoice (draft or submitted, not cancelled) opens that one: nothing is made twice.
+- **One invoice per job, approved first** (`check_purchase_invoice`, the `validate` hook of Purchase Invoice). Every route goes through it: Desk, the API, the Supplier portal's Make Purchase Invoice. It refuses an invoice that bills the Purchase Order of a contractor job when (1) the office has not approved the job's result (its Task is not Completed, or it went to another contractor), or (2) another invoice that is not cancelled bills that order already. The message names the order and the visit, or the invoice. A return invoice (debit note) is not checked, and an invoice of an order that is no contractor job's is not either. Hiding the button would stop none of this, so the check is the rule. A job is found from its Contractor Offer (the accepted offer holds the order and the visit), so an order made before this release is covered with no migration.
+- **Extra lines** can be added by the office on the draft, as on any Purchase Invoice. The Supplier portal's invoice copies only the order's lines, and a contractor cannot add more. ERPNext's check against billing above the order stays as the company's Accounts Settings sets it; Hub Core changes no Accounts Settings.
+- Undo approval is refused once an invoice that is not cancelled exists for the order (see "Result review"). Cancel or delete the invoice first.
+
+The Purchase Order and Invoice tabs in Field Service come in a later release.
 
 **The links** (`offer_link.py`, `offer_pages.py`). A link is `/contractor-offer?offer=...&action=accept|decline&exp=...&_signature=...`
 (a `website_redirects` rule sends it to `offer_pages.open_offer`). The signature is Frappe's `get_signed_params`, an HMAC with
