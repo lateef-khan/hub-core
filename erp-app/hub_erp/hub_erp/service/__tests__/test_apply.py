@@ -21,6 +21,7 @@ SEEDS = {
 	"seed_contractor_setup": ["contractor_group"],
 	"apply_offer_notifications": ["New contractor offer", "Contractor job accepted"],
 	"apply_review_notifications": ["Result sent back"],
+	"apply_dispatcher_rule": ["Visits that need a person"],
 }
 
 
@@ -61,6 +62,7 @@ def test_the_seeds_are_written_and_no_field_is_made(site):
 		"New contractor offer",
 		"Contractor job accepted",
 		"Result sent back",
+		"Visits that need a person",
 		"Coverage Override rights of Maintenance Manager",
 	]
 	for name in FIELDS:
