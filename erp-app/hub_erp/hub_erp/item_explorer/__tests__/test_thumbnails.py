@@ -10,6 +10,13 @@ from PIL import Image
 from hub_erp.item_explorer import thumbnails as module
 
 
+@pytest.fixture
+def asked():
+	"""The merged job asks (`run_soon`) the code makes."""
+	with mock.patch.object(module, "run_soon") as asked:
+		yield asked
+
+
 def picture(width, height, mode="RGB", fmt="PNG") -> bytes:
 	out = io.BytesIO()
 	Image.new(mode, (width, height), "red").save(out, fmt)
@@ -71,19 +78,15 @@ def test_only_a_raster_picture_attached_to_an_item_gets_a_small_version(values, 
 	assert module.is_item_picture(attached_file(**values)) is expected
 
 
-def test_attaching_a_picture_to_an_item_queues_the_job_after_the_commit():
-	with mock.patch.object(module, "frappe") as frappe:
-		module.queue_thumbnail(attached_file())
-	frappe.enqueue.assert_called_once_with(
-		module.JOB, queue="short", enqueue_after_commit=True, file_name="f1"
-	)
+def test_attaching_a_picture_to_an_item_asks_for_the_merged_job(asked):
+	module.queue_thumbnail(attached_file())
+	asked.assert_called_once_with(module.JOB, ["f1"], "short")
 
 
-def test_attaching_anything_else_queues_nothing():
-	with mock.patch.object(module, "frappe") as frappe:
-		module.queue_thumbnail(attached_file(file_name="manual.pdf"))
-		module.queue_thumbnail(attached_file(attached_to_doctype="Customer"))
-	frappe.enqueue.assert_not_called()
+def test_attaching_anything_else_asks_for_nothing(asked):
+	module.queue_thumbnail(attached_file(file_name="manual.pdf"))
+	module.queue_thumbnail(attached_file(attached_to_doctype="Customer"))
+	asked.assert_not_called()
 
 
 def test_a_picture_in_s3_is_read_through_the_s3_client_and_its_small_version_is_written_to_public_files(
@@ -211,42 +214,40 @@ def turned(tmp_path, file, was_private, sharing=()):
 	return frappe
 
 
-def test_a_picture_that_turns_private_loses_its_public_small_version_and_gets_a_private_one(tmp_path):
+def test_a_picture_that_turns_private_loses_its_public_small_version_and_gets_a_private_one(tmp_path, asked):
 	public = attached_file()
 	url = make_with_s3(tmp_path, public)
 	public.is_private = 1
 	public.thumbnail_url = url
-	frappe = turned(tmp_path, public, was_private=0)
+	turned(tmp_path, public, was_private=0)
 	assert not (tmp_path / "public" / url.lstrip("/")).exists()
 	public.db_set.assert_called_with("thumbnail_url", "", update_modified=False)
-	frappe.enqueue.assert_called_once_with(
-		module.JOB, queue="short", enqueue_after_commit=True, file_name="f1"
-	)
+	asked.assert_called_once_with(module.JOB, ["f1"], "short")
 
 
-def test_a_picture_that_turns_public_loses_its_private_small_version_and_gets_a_public_one(tmp_path):
+def test_a_picture_that_turns_public_loses_its_private_small_version_and_gets_a_public_one(tmp_path, asked):
 	private = attached_file(is_private=1)
 	private.thumbnail_url = make_with_s3(tmp_path, private)
 	private.is_private = 0
-	frappe = turned(tmp_path, private, was_private=1)
+	turned(tmp_path, private, was_private=1)
 	assert list((tmp_path / "private" / "files").iterdir()) == []
 	private.db_set.assert_called_with("thumbnail_url", "", update_modified=False)
-	frappe.enqueue.assert_called_once_with(
-		module.JOB, queue="short", enqueue_after_commit=True, file_name="f1"
-	)
+	asked.assert_called_once_with(module.JOB, ["f1"], "short")
 
 
-def test_a_save_that_keeps_the_scope_or_a_new_file_queues_nothing(tmp_path):
-	frappe = turned(tmp_path, attached_file(), was_private=0)
-	frappe.enqueue.assert_not_called()
+def test_a_save_that_keeps_the_scope_or_a_new_file_asks_for_nothing(tmp_path, asked):
+	turned(tmp_path, attached_file(), was_private=0)
+	asked.assert_not_called()
 	new = attached_file(is_private=1, get_doc_before_save=lambda: None)
-	with mock.patch.object(module, "frappe") as frappe:
+	with mock.patch.object(module, "frappe"):
 		module.rescope_thumbnail(new)
-	frappe.enqueue.assert_not_called()
+	asked.assert_not_called()
 	new.db_set.assert_not_called()
 
 
-def test_pictures_sharing_the_content_of_a_file_that_turns_private_lose_their_public_small_version(tmp_path):
+def test_pictures_sharing_the_content_of_a_file_that_turns_private_lose_their_public_small_version(
+	tmp_path, asked
+):
 	first = attached_file(content_hash="h1")
 	second = attached_file(name="f2", attached_to_name="NUT", content_hash="h1")
 	first_url = make_with_s3(tmp_path, first)
@@ -258,10 +259,12 @@ def test_pictures_sharing_the_content_of_a_file_that_turns_private_lose_their_pu
 	frappe.get_all.assert_called_once()
 	assert frappe.get_all.call_args.kwargs["filters"] == {"content_hash": "h1", "name": ["!=", "f1"]}
 	frappe.db.set_value.assert_called_once_with("File", "f2", "thumbnail_url", "", update_modified=False)
-	assert [c.kwargs["file_name"] for c in frappe.enqueue.call_args_list] == ["f1", "f2"]
+	assert [c.args[1] for c in asked.call_args_list] == [["f1"], ["f2"]]
 
 
-def test_pictures_sharing_the_content_of_a_file_that_turns_public_lose_their_private_small_version(tmp_path):
+def test_pictures_sharing_the_content_of_a_file_that_turns_public_lose_their_private_small_version(
+	tmp_path, asked
+):
 	first = attached_file(is_private=1, content_hash="h1", attached_to_doctype="BOM")
 	second = attached_file(name="f2", is_private=1, content_hash="h1")
 	second.thumbnail_url = make_with_s3(tmp_path, second)
@@ -269,4 +272,4 @@ def test_pictures_sharing_the_content_of_a_file_that_turns_public_lose_their_pri
 	frappe = turned(tmp_path, first, was_private=1, sharing=[second])
 	assert list((tmp_path / "private" / "files").iterdir()) == []
 	frappe.db.set_value.assert_called_once_with("File", "f2", "thumbnail_url", "", update_modified=False)
-	assert [c.kwargs["file_name"] for c in frappe.enqueue.call_args_list] == ["f2"]
+	assert [c.args[1] for c in asked.call_args_list] == [["f2"]]

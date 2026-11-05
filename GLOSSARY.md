@@ -74,6 +74,12 @@ _Avoid_: matched user, mapped account
 An outside app's own password login page, kept as a back door for when the front door (the Hub, or the ERP) is down. An Implementation that signs in by email link alone may turn it off.
 _Avoid_: break-glass login, admin login
 
+### Background work
+
+**Merged job**:
+A background job that many requests share; requests that come while it waits or runs join it.
+_Avoid_: queue, batch job, debounced job
+
 ### Field service
 
 **Field Service**:
