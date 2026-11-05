@@ -9,6 +9,9 @@ use crate::models::ModelCapabilities;
 pub(crate) struct ModelMeta {
     #[serde(rename = "toolIds", default)]
     pub tool_ids: Vec<String>,
+    /// The filters that run for this model, besides the global ones.
+    #[serde(rename = "filterIds", default, skip_serializing_if = "Option::is_none")]
+    pub filter_ids: Option<Vec<String>>,
     /// Kept out of the model list.
     #[serde(default)]
     pub hidden: bool,

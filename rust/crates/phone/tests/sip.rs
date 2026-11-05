@@ -223,6 +223,23 @@ async fn a_signed_webhook_accepts_the_call_with_the_instructions_and_greets() {
 }
 
 #[tokio::test]
+async fn an_accepted_call_warms_the_backend_up_with_the_callers_number() {
+    let mut world = World::start().await;
+    let _voice = world.voice.take().unwrap();
+
+    world.deliver("msg_1", &incoming("call_1")).await;
+
+    let asked =
+        until(|| Some(world.assistant.asked_with_variables()).filter(|a| !a.is_empty())).await;
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].1, "Warm-up: the call has started.");
+    assert_eq!(
+        asked[0].2,
+        std::collections::BTreeMap::from([("caller_number".to_owned(), "+12015550142".to_owned())])
+    );
+}
+
+#[tokio::test]
 async fn a_new_call_while_the_program_stops_is_refused_with_503() {
     let world = World::start().await;
     world.tracker.close();
@@ -505,89 +522,4 @@ async fn goto_mode_needs_a_phone_system() {
     );
 
     assert!(matches!(result, Err(phone::app::AppError::NoPhoneSystem)));
-}
-
-#[tokio::test]
-async fn a_returning_caller_s_brief_is_added_to_the_instructions() {
-    let chatwoot = MockServer::start().await;
-    let reply = |body: String| ResponseTemplate::new(200).set_body_raw(body, "application/json");
-    Mock::given(method("GET"))
-        .and(path("/api/v1/accounts/1/contacts/search"))
-        .respond_with(reply(support::fixture("phone_contacts_found")))
-        .mount(&chatwoot)
-        .await;
-    Mock::given(method("GET"))
-        .and(path("/api/v1/accounts/1/contacts/7/conversations"))
-        .respond_with(reply(support::fixture("contact_conversations")))
-        .mount(&chatwoot)
-        .await;
-    Mock::given(method("GET"))
-        .and(path("/api/v1/accounts/1/conversations/1/messages"))
-        .respond_with(reply(support::fixture("handoff_messages")))
-        .mount(&chatwoot)
-        .await;
-    let mut voice = line();
-    let connection = std::mem::replace(&mut voice.connection, support::line().connection);
-    let sessions = Arc::new(FakeVoice::with_connection(connection));
-    let app = App::new(
-        FakeAssistant::default(),
-        sessions.clone(),
-        None,
-        ChatwootClient::new(
-            Url::parse(&chatwoot.uri()).unwrap(),
-            1,
-            SecretString::from("s"),
-            None,
-        ),
-        AppOptions {
-            bot: ChatwootClient::new(
-                Url::parse(&chatwoot.uri()).unwrap(),
-                1,
-                SecretString::from("bot"),
-                None,
-            ),
-            phone: support::departments("sip-refer"),
-            instructions: "You answer the phone.".into(),
-            greeting: "Hello.".into(),
-            fallback_number: "+12015550100".into(),
-            tracker: tokio_util::task::TaskTracker::new(),
-        },
-        SECRET,
-        Arc::new(Utc::now),
-    )
-    .unwrap();
-    let router = sip::router(app);
-    let body = json!({
-        "type": "realtime.call.incoming",
-        "data": { "call_id": "call_1", "sip_headers": [
-            { "name": "From", "value": "<sip:+12015550100@host>;tag=1" },
-        ]},
-    })
-    .to_string();
-    let timestamp = Utc::now().timestamp();
-    let signature = Webhook::new(SECRET)
-        .unwrap()
-        .sign("msg_1", timestamp, body.as_bytes())
-        .unwrap();
-    let mut request = Request::post("/webhook").body(Body::from(body)).unwrap();
-    request
-        .headers_mut()
-        .insert("webhook-id", HeaderValue::from_static("msg_1"));
-    request.headers_mut().insert(
-        "webhook-timestamp",
-        HeaderValue::from_str(&timestamp.to_string()).unwrap(),
-    );
-    request.headers_mut().insert(
-        "webhook-signature",
-        HeaderValue::from_str(&signature).unwrap(),
-    );
-
-    router.oneshot(request).await.unwrap();
-
-    let accepted = until(|| Some(sessions.accepted()).filter(|a| !a.is_empty())).await;
-    assert_eq!(
-        accepted[0].1,
-        "You answer the phone.\n\nA staff note from this caller's earlier call, for context only. It may not be why they are calling: ask what the call is about. Do not repeat any detail from it until the caller confirms the call is about it.\n\nAsked why the x80 belt slips after a week. Wants a technician visit."
-    );
-    drop(voice);
 }

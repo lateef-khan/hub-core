@@ -1,5 +1,6 @@
 mod support;
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use open_webui::models::{ChatRef, ToolStarted};
@@ -160,6 +161,39 @@ async fn ask_sends_the_callers_trace_context_so_open_webuis_trace_joins_it() {
         completion.headers.get("traceparent").unwrap(),
         SPEC_TRACEPARENT
     );
+}
+
+// Open WebUI v0.13.0 pops `chat_variables` from the request body (`main.py`), saves them on the
+// chat and hands them to the filters. A request without the key keeps the saved ones.
+#[tokio::test]
+async fn ask_with_chat_variables_sends_them_and_plain_ask_leaves_the_key_out() {
+    let world = open_webui("socket_x100_console", After::StayOpen, None).await;
+    let variables = BTreeMap::from([("caller_number".to_owned(), "+12015550142".to_owned())]);
+
+    world
+        .client
+        .completions()
+        .ask_with_chat_variables(&chat(), "guest", "Warm-up.", &variables, None, WAIT)
+        .await
+        .unwrap();
+    world
+        .client
+        .completions()
+        .ask(&chat(), "guest", "It's a 2021.", None, WAIT)
+        .await
+        .unwrap();
+
+    let requests = world.server.received_requests().await.unwrap();
+    let bodies: Vec<Value> = requests
+        .iter()
+        .filter(|request| request.url.path() == "/api/chat/completions")
+        .map(|request| serde_json::from_slice(&request.body).unwrap())
+        .collect();
+    assert_eq!(
+        bodies[0]["chat_variables"],
+        json!({ "caller_number": "+12015550142" })
+    );
+    assert!(bodies[1].get("chat_variables").is_none());
 }
 
 #[tokio::test]

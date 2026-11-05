@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use open_webui::Error;
-use open_webui::models::ToolStarted;
+use open_webui::models::{ChatRef, ToolStarted};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tracing::{Instrument, Span, field};
@@ -147,14 +147,21 @@ impl Call {
         progress: mpsc::UnboundedSender<ToolStarted>,
     ) -> Result<String, Error> {
         let _turn = self.ask_turn.lock().await;
-        let chat = {
-            let mut chat = self.chat.lock().await;
-            match &*chat {
-                Some(chat) => chat.clone(),
-                None => chat.insert(assistant.open_chat(&self.title).await?).clone(),
-            }
-        };
+        let chat = self.chat_for(assistant).await?;
         Ok(assistant.ask(&chat, words, progress).await?.text)
+    }
+
+    /// The call's chat, opened by whoever needs it first: the warm-up or the first question.
+    /// The lock is held while it is opened, so the other finds it and no second chat is made.
+    pub(super) async fn chat_for<A: Assistant>(
+        &self,
+        assistant: &Arc<A>,
+    ) -> Result<ChatRef, Error> {
+        let mut chat = self.chat.lock().await;
+        match &*chat {
+            Some(chat) => Ok(chat.clone()),
+            None => Ok(chat.insert(assistant.open_chat(&self.title).await?).clone()),
+        }
     }
 }
 

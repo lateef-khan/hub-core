@@ -281,6 +281,7 @@ services:
       OPENWEBUI_SETUP_AGENTS: /config/agents.yaml
       OPENWEBUI_SETUP_HUB_DIR: /opt/hub/open-webui
       OPENWEBUI_SETUP_COMPANY_TOOLS: /config/tools
+      OPENWEBUI_SETUP_COMPANY_FILTERS: /config/filters
       # The brand logo is every agent's picture. Empty: Open WebUI's default picture.
       OPENWEBUI_SETUP_LOGO: ${SETUP_LOGO:-}
       # Only an agent with `terminal: true` in agents.yaml uses these: the Hub terminal's address on

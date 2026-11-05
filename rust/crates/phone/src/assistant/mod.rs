@@ -2,6 +2,7 @@
 
 mod open_web_ui_assistant;
 
+use std::collections::BTreeMap;
 use std::future::Future;
 
 use open_webui::Error;
@@ -20,6 +21,16 @@ pub trait Assistant: Send + Sync + 'static {
         &self,
         chat: &ChatRef,
         question: &str,
+        progress: UnboundedSender<ToolStarted>,
+    ) -> impl Future<Output = Result<Answer, Error>> + Send;
+
+    /// Like [`Assistant::ask`], and sets the chat's hidden variables, which reach the model's
+    /// filters and never the model.
+    fn ask_with_variables(
+        &self,
+        chat: &ChatRef,
+        question: &str,
+        variables: &BTreeMap<String, String>,
         progress: UnboundedSender<ToolStarted>,
     ) -> impl Future<Output = Result<Answer, Error>> + Send;
 

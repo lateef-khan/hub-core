@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use open_webui::models::{Answer, ChatRef, ToolStarted};
@@ -42,6 +43,26 @@ impl Assistant for OpenWebUiAssistant {
         self.client
             .completions()
             .ask(chat, &self.model, question, Some(progress), self.wait)
+            .await
+    }
+
+    async fn ask_with_variables(
+        &self,
+        chat: &ChatRef,
+        question: &str,
+        variables: &BTreeMap<String, String>,
+        progress: UnboundedSender<ToolStarted>,
+    ) -> Result<Answer, Error> {
+        self.client
+            .completions()
+            .ask_with_chat_variables(
+                chat,
+                &self.model,
+                question,
+                variables,
+                Some(progress),
+                self.wait,
+            )
             .await
     }
 

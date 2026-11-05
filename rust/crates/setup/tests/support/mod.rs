@@ -109,7 +109,7 @@ impl World {
             .await;
 
         let file = AgentsFile::load(&root.join("agents.yaml")).unwrap();
-        let python = PythonFiles::load(&root.join("hub"), None).unwrap();
+        let python = PythonFiles::load(&root.join("hub"), None, None).unwrap();
         let skills = SkillFiles::load(&root.join("hub"), &root.join("skills")).unwrap();
         let secrets = BTreeMap::from([
             (
@@ -159,6 +159,15 @@ impl World {
         let root = self._dir.path();
         write(&root.join(format!("skills/{id}/SKILL.md")), text);
         self.skills = SkillFiles::load(&root.join("hub"), &root.join("skills")).unwrap();
+    }
+
+    /// Puts a Python filter in the company's filters folder, and reads the Python files again.
+    pub fn write_company_filter(&mut self, id: &str, code: &str) {
+        let root = self._dir.path();
+        write(&root.join(format!("company_filters/{id}.py")), code);
+        self.python =
+            PythonFiles::load(&root.join("hub"), None, Some(&root.join("company_filters")))
+                .unwrap();
     }
 
     /// Puts `skills/<id>/SKILL.md` in Hub Core's folder, and reads the skills again.

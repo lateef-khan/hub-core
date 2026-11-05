@@ -1,6 +1,6 @@
 mod utils;
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 
 use reqwest::Method;
@@ -28,6 +28,10 @@ struct CompletionRequest<'a> {
     user_message: &'a ChatMessage,
     messages: [Question<'a>; 1],
     background_tasks: BackgroundTasks,
+    /// Hidden from the model. Open WebUI saves them on the chat and hands them to the model's
+    /// filters; a request without them keeps the ones saved.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    chat_variables: &'a BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -70,9 +74,28 @@ impl<'a> Completions<'a> {
         progress: Option<UnboundedSender<ToolStarted>>,
         wait: Duration,
     ) -> Result<Answer, Error> {
-        tokio::time::timeout(wait, self.ask_and_listen(chat, model, question, progress))
+        self.ask_with_chat_variables(chat, model, question, &BTreeMap::new(), progress, wait)
             .await
-            .map_err(|_| Error::Timeout)?
+    }
+
+    /// Like [`Completions::ask`], and sets the chat's variables first. A key is lower case with
+    /// digits and `_`, and starts with a letter. The model never sees them; its filters read them
+    /// from `__metadata__["chat_variables"]`, in this request and in the later ones of the chat.
+    pub async fn ask_with_chat_variables(
+        &self,
+        chat: &ChatRef,
+        model: &str,
+        question: &str,
+        chat_variables: &BTreeMap<String, String>,
+        progress: Option<UnboundedSender<ToolStarted>>,
+        wait: Duration,
+    ) -> Result<Answer, Error> {
+        tokio::time::timeout(
+            wait,
+            self.ask_and_listen(chat, model, question, chat_variables, progress),
+        )
+        .await
+        .map_err(|_| Error::Timeout)?
     }
 
     async fn ask_and_listen(
@@ -80,6 +103,7 @@ impl<'a> Completions<'a> {
         chat: &ChatRef,
         model: &str,
         question: &str,
+        chat_variables: &BTreeMap<String, String>,
         progress: Option<UnboundedSender<ToolStarted>>,
     ) -> Result<Answer, Error> {
         let mut socket = self.client.socket().await?;
@@ -122,6 +146,7 @@ impl<'a> Completions<'a> {
                 tags_generation: false,
                 follow_up_generation: false,
             },
+            chat_variables,
         };
         let url = self.client.url(&["api", "chat", "completions"]);
         self.client

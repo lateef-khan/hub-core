@@ -22,6 +22,10 @@ pub struct Settings {
     /// The company's own Python tools, `*.py`. Blank means there are none.
     #[serde(default)]
     company_tools: Option<PathBuf>,
+    /// The company's own Python filters, `*.py`. Each applies only to the agents that name it in
+    /// `agents.yaml`. Blank means there are none.
+    #[serde(default)]
+    company_filters: Option<PathBuf>,
     /// The brand logo, which becomes the picture of every agent. Blank means no picture.
     #[serde(default)]
     logo: Option<PathBuf>,
@@ -54,6 +58,12 @@ impl Settings {
             ),
             key,
         })
+    }
+
+    pub fn company_filters(&self) -> Option<&PathBuf> {
+        self.company_filters
+            .as_ref()
+            .filter(|path| !path.as_os_str().is_empty())
     }
 
     pub fn company_tools(&self) -> Option<&PathBuf> {

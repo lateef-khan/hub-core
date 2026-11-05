@@ -13,6 +13,7 @@ mod serve;
 mod silence;
 mod state;
 mod utils;
+mod warm_up;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -36,6 +37,7 @@ pub use leg_error::LegError;
 pub use office::Office;
 pub(crate) use state::State;
 pub(crate) use utils::caller_number::caller_number;
+pub use warm_up::{CALLER_NUMBER_KEY, WARM_UP_TEXT};
 
 /// A call's chat in Open WebUI is titled this and the call's key.
 pub const TITLE_PREFIX: &str = "call:";

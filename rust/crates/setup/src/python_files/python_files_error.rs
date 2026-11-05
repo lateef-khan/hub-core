@@ -8,6 +8,8 @@ pub enum PythonFilesError {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("two tools are called {id}: Hub Core's and the company's, or two files of one folder")]
+    #[error(
+        "two files are called {id}: Hub Core's and the company's, or two files of one folder (a tool and a filter may share a name; two tools or two filters may not)"
+    )]
     Twice { id: String },
 }

@@ -193,6 +193,36 @@ In mode `sip-refer` OpenAI refers the call to `sip:<extension>@<host>`: Asterisk
 the host of the incoming call's `From` address, which is the phone bridge. The log names the target URI and whether the refer was taken (`asking the voice to refer the
 call`, `the voice took the refer`, `the voice refused the refer`).
 
+### The warm-up
+
+While the greeting plays, the phone program warms the backend up. It is always on and has no setting.
+It opens the call's chat in Open WebUI (titled `call:<key>`, the chat the caller's first question
+then uses) and sends the agent one message: `Warm-up: the call has started.` The caller's number, in
+E.164 (`+12015550142`), goes with it as the hidden Open WebUI chat variable `caller_number`
+(`chat_variables` in the completion request). Open WebUI keeps chat variables out of the model's
+messages and hands them to the model's filters as `__metadata__["chat_variables"]`, in this
+request and in the later ones of the chat. So the model never sees the number, and a company's
+Filter can use it, for example to look the caller up and add a hint to the message.
+A caller whose own number does not come through arrives as `OPENWEBUI_PHONE_FALLBACK_NUMBER`.
+
+Hub Core does nothing with the number itself. What a call knows about its caller is the company's
+Open WebUI Filter, in the company's `open-webui/filters/` folder (see `filters:` under setup).
+
+- The warm-up never makes the caller wait. It runs on its own, outside the turn that holds the
+  caller's questions to one at a time, so the first question is sent at once, even while the warm-up is
+  still being answered.
+- The reply goes to the voice's plan, never to its words. Only a last line that starts with `PLAN:` is
+  used, as a plan from the plan tool is; every other word of the reply is dropped. A reply with no
+  plan line tells the voice nothing.
+- A plan that arrives after the voice has handed over the first question is dropped.
+- The warm-up has 15 seconds. The greeting and the caller's first sentence take a few seconds, so a
+  plan that comes much later helps nobody, and a short limit keeps the warm-up from running beside
+  the first question for long. A warm-up that fails or runs out of time is logged and changes nothing
+  in the call.
+
+The phone program no longer looks up the caller's earlier handoff note in Chatwoot. A company that
+wants it in the call adds it in its Filter. The note is still written to Chatwoot.
+
 How a call ends when nobody speaks, and how the voice is helped when it does not hand a question over:
 
 - A transfer the phone side does not take, or that leaves the call up for 20 seconds, is told to the
@@ -350,6 +380,7 @@ the next run; no other address is touched.
 | `OPENWEBUI_SETUP_AGENTS` | Path of the company's `agents.yaml` (required); prompt files are named relative to its folder |
 | `OPENWEBUI_SETUP_HUB_DIR` | Hub Core's Open WebUI folder (required); `tools/*.py` are Python tools, `filters/*.py` are filters that apply to every model, and `skills/<name>/SKILL.md` are skills |
 | `OPENWEBUI_SETUP_COMPANY_TOOLS` | The company's own Python tools, `*.py`; blank means none |
+| `OPENWEBUI_SETUP_COMPANY_FILTERS` | The company's own Python filters, `*.py`; blank means none. A filter runs only for the agents that name it under `filters:` |
 | `OPENWEBUI_SETUP_LOGO` | The brand logo, a PNG, JPEG, GIF or WebP file; it becomes the picture of every agent model and is updated when the file changes. An SVG, or any other type, stops the program (Open WebUI refuses SVG pictures and turns an invalid one into no picture). Blank leaves Open WebUI's default picture |
 | `OPENWEBUI_SETUP_TERMINAL_KEY` | The key Open WebUI signs in to the Hub terminal with (compose passes `OPENWEBUI_TERMINAL_API_KEY`, and only while `OPENWEBUI_TERMINAL_ENABLED` is `true`). Blank while an agent has `terminal: true` is a failed item that names `OPENWEBUI_TERMINAL_API_KEY` and says the terminal must be on; with no such agent it is not read |
 | `OPENWEBUI_SETUP_TERMINAL_URL` | The Hub terminal's address as Open WebUI reaches it; blank means `http://open-terminal:8000`, the compose service |
@@ -373,6 +404,7 @@ agents:
     groups: [<role>]                # one Open WebUI group per role, named like it
     tools: { <server>: [<tool>] }   # one connection <server>-<agent>, filtered to these tools
     python_tools: [<id>]
+    filters: [<id>]                 # company Python filters that run for this agent only (see below)
     skills: [<name>]                # loaded on demand: skills/<name>/SKILL.md
     pinned: [<name>]                # always in the prompt: skills/<name>/SKILL.md
     compact_token_threshold: 60000  # optional: summarize a chat longer than this many tokens
@@ -383,6 +415,21 @@ The agents the Hub's program asks (guest, phone) list `Service accounts` in `gro
 answers "Model not found" to a user who has no read grant on the model and on every model it is built
 on, and that group is the one the `hub` account is in. Setup also grants the group the base model and
 the Python tools those agents name.
+
+### Company filters
+
+A company's Open WebUI Filter (a Python `class Filter`) is the company's own code and lives in the
+company's repository, in the folder `OPENWEBUI_SETUP_COMPANY_FILTERS` names (`open-webui/filters/`,
+next to `open-webui/tools/`). Setup installs each file there as a filter that is on but not global,
+and `filters: [<id>]` on an agent, where the id is the file name without `.py`, sets the filters of
+that agent's model (`meta.filterIds`) and no other. The key is how setup owns the list: an agent
+without it has none, and takes away one that an earlier run set. A name with no file in the folder
+is a failed item for that agent, which is then not updated; the exit status is 1. Hub Core's own
+filters in `hub_dir/filters/` stay global, are not named in `agents.yaml`, and an id is not used
+by a Hub Core filter and a company one both.
+
+The phone agent's Filter gets the warm-up message and its `caller_number` chat variable (see the
+warm-up under the phone settings).
 
 ### A model and a reasoning effort for one agent
 

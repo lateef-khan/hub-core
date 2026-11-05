@@ -145,6 +145,93 @@ async fn a_python_tool_is_granted_to_the_groups_of_the_agents_that_name_it_and_t
     );
 }
 
+/// The agents of `AGENTS`, with the phone agent naming these company filters.
+fn agents_with_phone_filters(filters: &str) -> String {
+    support::AGENTS.replace(
+        "python_tools: [phone_call]",
+        &format!("python_tools: [phone_call]\n    filters: {filters}"),
+    )
+}
+
+#[tokio::test]
+async fn a_company_filter_runs_for_the_agent_that_names_it_and_for_no_other() {
+    let mut world = World::with_agents(&agents_with_phone_filters("[caller_hint]")).await;
+    world.write_company_filter(
+        "caller_hint",
+        "\"\"\"\ntitle: Caller hint\n\"\"\"\nclass Filter: pass\n",
+    );
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let filter = world.fake.function("caller_hint").unwrap();
+    assert_eq!(
+        (filter["is_active"].clone(), filter["is_global"].clone()),
+        (json!(true), json!(false))
+    );
+    assert_eq!(
+        world.fake.model("phone").unwrap()["meta"]["filterIds"],
+        json!(["caller_hint"])
+    );
+    for other in ["guest", "staff"] {
+        let meta = &world.fake.model(other).unwrap()["meta"];
+        assert!(
+            meta["filterIds"].is_null() || meta["filterIds"] == json!([]),
+            "{other}: {meta}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_second_run_with_a_company_filter_changes_nothing() {
+    let mut world = World::with_agents(&agents_with_phone_filters("[caller_hint]")).await;
+    world.write_company_filter("caller_hint", "class Filter: pass\n");
+    world.run().await;
+    let after_first = world.requests().await;
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let after_second = world.requests().await;
+    assert_eq!(
+        writes(&after_second[after_first.len()..]),
+        Vec::<&(String, String)>::new()
+    );
+}
+
+#[tokio::test]
+async fn an_agent_that_names_a_filter_with_no_file_is_a_failed_item_and_the_rest_is_applied() {
+    let world = World::with_agents(&agents_with_phone_filters("[caller_hint]")).await;
+
+    let report = world.run().await;
+
+    assert_eq!(report.failures.len(), 1, "{:?}", report.failures);
+    assert!(
+        report.failures[0].starts_with("model phone: ")
+            && report.failures[0].contains("caller_hint"),
+        "{:?}",
+        report.failures
+    );
+    assert!(world.fake.model("phone").is_none());
+    assert!(world.fake.model("staff").is_some());
+}
+
+#[tokio::test]
+async fn removing_a_filter_from_an_agent_detaches_it() {
+    let mut world = World::with_agents(&agents_with_phone_filters("[caller_hint]")).await;
+    world.write_company_filter("caller_hint", "class Filter: pass\n");
+    world.run().await;
+
+    world.reload_agents(support::AGENTS);
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert_eq!(
+        world.fake.model("phone").unwrap()["meta"]["filterIds"],
+        json!([])
+    );
+}
+
 #[tokio::test]
 async fn the_key_of_each_service_account_is_reported_under_the_name_its_program_reads() {
     let world = World::new().await;

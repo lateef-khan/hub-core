@@ -76,6 +76,18 @@ pub(super) async fn apply(
             continue;
         }
 
+        if let Some(missing) = agent
+            .filters
+            .iter()
+            .find(|id| apply.python.company_filter(id).is_none())
+        {
+            report.failed(
+                item,
+                format!("the filter {missing} has no file in the company's filters folder"),
+            );
+            continue;
+        }
+
         let mut tool_ids: Vec<String> = agent
             .tools
             .keys()
@@ -127,6 +139,7 @@ pub(super) async fn apply(
                         .collect()
                 }),
             tool_ids,
+            filter_ids: Some(agent.filters.clone()),
             profile_image_url: apply.logo.map(|logo| logo.data_uri().to_owned()),
             read_group_ids,
             // The model calls its tools itself. Files are not put into the prompt: it reads
