@@ -200,7 +200,7 @@ The office reviews on the Task. Each button needs the right to write the Task (E
 
 | Notification | Channel, to | State | When |
 | --- | --- | --- | --- |
-| Contractor result to review | Email, to the CC a company sets (a shared inbox) | off | The Task becomes Pending Review. Hub Core names no company, so it is made with an empty CC and turned off: **type your shared inbox address in the CC of its Recipients, then turn it on** |
+| Contractor result to review | Email, to the CC a company sets (a shared inbox) | off | A contractor Task (Contractor is set) becomes Pending Review; a project Task does not send it. Hub Core names no company, so it is made with an empty CC and turned off: **type your shared inbox address in the CC of its Recipients, then turn it on** |
 | Result sent back | Email, to `contractor_email`, with the office's note | on | The Task goes to Working with a Review Note |
 | Result approved | Email, to `contractor_email` | off | The Task becomes Completed. A company turns it on |
 
