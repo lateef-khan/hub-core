@@ -28,8 +28,9 @@ import { useHost } from "../../shared/host.js";
 import { __ } from "../../shared/i18n.js";
 import { coverageRows } from "./lib/rows.js";
 
-// The component takes what is left, so a long name is cut on a phone; a date, a number of days and a badge have a width of their own.
-const COLUMNS = ["minmax(0,1fr)", "7rem", "5.5rem", "5.5rem"];
+// The component takes what is left but never less than 5rem, so on a phone a long name is cut short, not gone.
+// The other columns are only as wide as their header, a date and a badge need; on the narrowest phones the list scrolls sideways.
+const COLUMNS = ["minmax(5rem,1fr)", "5.5rem", "3.75rem", "4rem"];
 
 // The row's look is on its cells: the built ListRow does not pass a class on to its element.
 const cellClass = (item) => ["h-9", item.ended ? "text-ink-gray-4" : "text-ink-gray-8"];
