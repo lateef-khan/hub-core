@@ -12,6 +12,9 @@ pub struct ModelSpec {
     pub system_prompt: Option<String>,
     /// Tool ids, such as `server:mcp:<connection id>` or a Python tool's id.
     pub tool_ids: Vec<String>,
+    /// Ids of the filters that run for this model only (not the global ones). `None` leaves them
+    /// as they are.
+    pub filter_ids: Option<Vec<String>>,
     /// The model's picture as a `data:image/...;base64,...` URI. `None` leaves the picture as it is.
     pub profile_image_url: Option<String>,
     /// Kept out of the model list; for a base model that is only built upon.

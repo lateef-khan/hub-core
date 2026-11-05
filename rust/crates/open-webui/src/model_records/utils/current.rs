@@ -14,6 +14,10 @@ pub(crate) fn is_current(saved: &ModelRecord, spec: &ModelSpec) -> bool {
         && saved.meta.tool_ids == spec.tool_ids
         && saved.meta.hidden == spec.hidden
         && spec
+            .filter_ids
+            .as_ref()
+            .is_none_or(|ids| saved.meta.filter_ids.as_deref().unwrap_or_default() == ids)
+        && spec
             .profile_image_url
             .as_ref()
             .is_none_or(|picture| saved.meta.profile_image_url.as_ref() == Some(picture))

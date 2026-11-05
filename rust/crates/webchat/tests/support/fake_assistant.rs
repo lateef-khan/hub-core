@@ -95,7 +95,10 @@ impl Assistant for FakeAssistant {
             None => Ok(format!("answer to: {question}")),
         };
         self.0.running.fetch_sub(1, Ordering::SeqCst);
-        result.map(|text| Answer { text })
+        result.map(|text| Answer {
+            reply_id: format!("reply to: {question}"),
+            text,
+        })
     }
 
     async fn title_of(&self, chat_id: &str) -> Result<String, Error> {

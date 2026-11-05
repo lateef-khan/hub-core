@@ -2,6 +2,7 @@
 
 mod open_web_ui_assistant;
 
+use std::collections::BTreeMap;
 use std::future::Future;
 
 use open_webui::Error;
@@ -15,11 +16,24 @@ pub trait Assistant: Send + Sync + 'static {
     /// The chat with exactly this title, made empty when there is none.
     fn open_chat(&self, title: &str) -> impl Future<Output = Result<ChatRef, Error>> + Send;
 
-    /// Asks the model and waits for its answer. `progress` hears each tool the model starts.
+    /// Asks the model and waits for its answer. The question goes under the message `after`, or
+    /// at the start of the chat when that is `None`. `progress` hears each tool the model starts.
     fn ask(
         &self,
         chat: &ChatRef,
+        after: Option<&str>,
         question: &str,
+        progress: UnboundedSender<ToolStarted>,
+    ) -> impl Future<Output = Result<Answer, Error>> + Send;
+
+    /// Like [`Assistant::ask`], and sets the chat's hidden variables, which reach the model's
+    /// filters and never the model.
+    fn ask_with_variables(
+        &self,
+        chat: &ChatRef,
+        after: Option<&str>,
+        question: &str,
+        variables: &BTreeMap<String, String>,
         progress: UnboundedSender<ToolStarted>,
     ) -> impl Future<Output = Result<Answer, Error>> + Send;
 

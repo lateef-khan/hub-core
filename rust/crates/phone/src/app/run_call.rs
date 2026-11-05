@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use tokio::sync::mpsc;
 use uuid::Uuid;
@@ -7,15 +6,11 @@ use uuid::Uuid;
 use super::App;
 use super::app_office::AppOffice;
 use crate::assistant::Assistant;
-use crate::brief;
 use crate::call::{Call, Leg, caller_number};
 use crate::desk;
 use crate::live::Connection;
 use crate::phone_file::TransferMode;
 use crate::sip::{Incoming, SipError, SipLeg, TransferVia, bridge_host};
-
-/// The caller hears the phone ring until the call is accepted, so the brief gets this long.
-const BRIEF_WAIT: Duration = Duration::from_secs(3);
 
 /// Messages waiting for Chatwoot. A call says far fewer lines than this while Chatwoot is up.
 const DESK_LIMIT: usize = 256;
@@ -28,11 +23,9 @@ impl<A: Assistant> App<A> {
         tracing::info!(call = key, call_id = incoming.call_id, "incoming call");
         let number = caller_number(from.as_deref(), &self.options.fallback_number);
 
-        let instructions = match self.brief_for(&number).await {
-            Some(brief) => format!("{}\n\n{brief}", self.options.instructions),
-            None => self.options.instructions.clone(),
-        };
-        self.voice.accept(&incoming.call_id, &instructions).await?;
+        self.voice
+            .accept(&incoming.call_id, &self.options.instructions)
+            .await?;
         let connection = match self.voice.attach(&incoming.call_id).await {
             Ok(connection) => connection,
             Err(error) => {
@@ -68,7 +61,7 @@ impl<A: Assistant> App<A> {
             self.chatwoot.clone(),
             self.options.bot.clone(),
             self.options.phone.chatwoot.phone_inbox,
-            number,
+            number.clone(),
             key.clone(),
             to_write,
         ));
@@ -82,37 +75,14 @@ impl<A: Assistant> App<A> {
         self.calls.lock().await.insert(key.clone(), call.clone());
 
         call.greet(&self.options.greeting);
+        // Always on: a company hooks in with an Open WebUI filter, not with a setting.
+        call.warm_up(&self.assistant, &number);
         on_start(&call);
         call.serve(&self.assistant, connection.events).await;
 
         self.calls.lock().await.remove(&key);
         // The writer stops at the end note, so this waits for Chatwoot to have the whole call.
         let _ = writer.await;
-    }
-
-    /// What the voice is told about this caller's earlier handoff, if anything. Chatwoot being
-    /// slow or down never keeps a call from being answered.
-    async fn brief_for(&self, number: &str) -> Option<String> {
-        let found = tokio::time::timeout(
-            BRIEF_WAIT,
-            brief::find(
-                &self.chatwoot,
-                self.options.phone.chatwoot.phone_inbox,
-                number,
-            ),
-        )
-        .await;
-        match found {
-            Ok(Ok(brief)) => brief,
-            Ok(Err(error)) => {
-                tracing::warn!(%error, "no brief: Chatwoot could not be read");
-                None
-            }
-            Err(_) => {
-                tracing::warn!("no brief: Chatwoot took too long");
-                None
-            }
-        }
     }
 
     fn transfer_via(&self, incoming: &Incoming) -> TransferVia {

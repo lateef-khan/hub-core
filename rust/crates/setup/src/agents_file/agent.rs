@@ -31,6 +31,11 @@ pub struct Agent {
     /// Ids of Python tools: the file names, without `.py`, in Hub Core's or the company's folder.
     #[serde(default)]
     pub python_tools: Vec<String>,
+    /// Ids of the company's Python filters: the file names, without `.py`, in the company's
+    /// filters folder. A filter runs for this agent's model only, before each of its turns. A
+    /// name with no file is a failed item.
+    #[serde(default)]
+    pub filters: Vec<String>,
     /// Names of skills (`skills/<name>/SKILL.md`) the agent may load when a task calls for them.
     /// Open WebUI lists every skill the person may read, so each is made readable by this agent's
     /// groups. An agent that lists none has Open WebUI's skills tool off.

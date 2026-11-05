@@ -14,6 +14,11 @@ pub(crate) fn model_body(existing: Option<ModelRecord>, spec: &ModelSpec) -> Mod
     record.is_active = true;
     record.meta.tool_ids.clone_from(&spec.tool_ids);
     record.meta.hidden = spec.hidden;
+    if let Some(ids) = &spec.filter_ids
+        && (!ids.is_empty() || record.meta.filter_ids.is_some())
+    {
+        record.meta.filter_ids = Some(ids.clone());
+    }
     if let Some(picture) = &spec.profile_image_url {
         record.meta.profile_image_url = Some(picture.clone());
     }

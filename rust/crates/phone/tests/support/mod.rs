@@ -1,7 +1,7 @@
 #![allow(dead_code)] // each test file uses part of this
 //! A call wired to a model, a phone line and a Chatwoot desk that fakes play.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -26,6 +26,9 @@ pub const QUEUE: usize = 1024;
 pub fn fixture(name: &str) -> String {
     std::fs::read_to_string(format!("tests/fixtures/{name}.json")).unwrap()
 }
+
+/// (chat id, question, variables) of an ask that set chat variables.
+pub type AskWithVariables = (String, String, BTreeMap<String, String>);
 
 /// What the fake model does for one `ask`.
 pub struct Reply {
@@ -72,6 +75,10 @@ struct FakeState {
     opened: Mutex<Vec<String>>,
     deleted: Mutex<Vec<String>>,
     asked: Mutex<Vec<(String, String)>>,
+    /// (question, the reply it went under) of every ask.
+    asked_after: Mutex<Vec<(String, Option<String>)>>,
+    /// (chat id, question, variables) of every ask that set chat variables.
+    asked_with_variables: Mutex<Vec<AskWithVariables>>,
     script: Mutex<VecDeque<Reply>>,
     running: AtomicUsize,
     most_running: AtomicUsize,
@@ -101,6 +108,17 @@ impl FakeAssistant {
         self.0.asked.lock().unwrap().clone()
     }
 
+    /// (question, the reply it went under) of every ask, in the order they began. A reply's id is
+    /// `reply to: <question>`; `None` is the start of the chat.
+    pub fn asked_after(&self) -> Vec<(String, Option<String>)> {
+        self.0.asked_after.lock().unwrap().clone()
+    }
+
+    /// (chat id, question, variables) of every ask that set chat variables, in the order they began.
+    pub fn asked_with_variables(&self) -> Vec<AskWithVariables> {
+        self.0.asked_with_variables.lock().unwrap().clone()
+    }
+
     pub fn questions(&self) -> Vec<String> {
         self.asked()
             .into_iter()
@@ -123,6 +141,45 @@ impl FakeAssistant {
     }
 }
 
+impl FakeAssistant {
+    async fn answer(
+        &self,
+        chat: &ChatRef,
+        after: Option<&str>,
+        question: &str,
+        progress: mpsc::UnboundedSender<ToolStarted>,
+    ) -> Result<Answer, Error> {
+        self.0
+            .asked
+            .lock()
+            .unwrap()
+            .push((chat.id.clone(), question.to_owned()));
+        self.0
+            .asked_after
+            .lock()
+            .unwrap()
+            .push((question.to_owned(), after.map(str::to_owned)));
+        let now = self.0.running.fetch_add(1, Ordering::SeqCst) + 1;
+        self.0.most_running.fetch_max(now, Ordering::SeqCst);
+        let reply = self.0.script.lock().unwrap().pop_front();
+        let result = match reply {
+            Some(reply) => {
+                for tool in reply.tools {
+                    let _ = progress.send(ToolStarted { name: tool.into() });
+                }
+                tokio::time::sleep(reply.delay).await;
+                reply.result
+            }
+            None => Ok(format!("answer to: {question}")),
+        };
+        self.0.running.fetch_sub(1, Ordering::SeqCst);
+        result.map(|text| Answer {
+            text,
+            reply_id: format!("reply to: {question}"),
+        })
+    }
+}
+
 impl Assistant for FakeAssistant {
     async fn open_chat(&self, title: &str) -> Result<ChatRef, Error> {
         self.0.opened.lock().unwrap().push(title.to_owned());
@@ -138,29 +195,27 @@ impl Assistant for FakeAssistant {
     async fn ask(
         &self,
         chat: &ChatRef,
+        after: Option<&str>,
         question: &str,
         progress: mpsc::UnboundedSender<ToolStarted>,
     ) -> Result<Answer, Error> {
-        self.0
-            .asked
-            .lock()
-            .unwrap()
-            .push((chat.id.clone(), question.to_owned()));
-        let now = self.0.running.fetch_add(1, Ordering::SeqCst) + 1;
-        self.0.most_running.fetch_max(now, Ordering::SeqCst);
-        let reply = self.0.script.lock().unwrap().pop_front();
-        let result = match reply {
-            Some(reply) => {
-                for tool in reply.tools {
-                    let _ = progress.send(ToolStarted { name: tool.into() });
-                }
-                tokio::time::sleep(reply.delay).await;
-                reply.result
-            }
-            None => Ok(format!("answer to: {question}")),
-        };
-        self.0.running.fetch_sub(1, Ordering::SeqCst);
-        result.map(|text| Answer { text })
+        self.answer(chat, after, question, progress).await
+    }
+
+    async fn ask_with_variables(
+        &self,
+        chat: &ChatRef,
+        after: Option<&str>,
+        question: &str,
+        variables: &BTreeMap<String, String>,
+        progress: mpsc::UnboundedSender<ToolStarted>,
+    ) -> Result<Answer, Error> {
+        self.0.asked_with_variables.lock().unwrap().push((
+            chat.id.clone(),
+            question.to_owned(),
+            variables.clone(),
+        ));
+        self.answer(chat, after, question, progress).await
     }
 
     async fn delete_chat(&self, chat: &ChatRef) -> Result<(), Error> {

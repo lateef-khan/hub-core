@@ -32,6 +32,26 @@ fn a_blank_company_tools_folder_means_there_are_none() {
 }
 
 #[test]
+fn a_blank_company_filters_folder_means_there_are_none() {
+    Jail::expect_with(|jail| {
+        set_required(jail);
+        jail.set_env("OPENWEBUI_SETUP_COMPANY_FILTERS", "");
+        assert_eq!(Settings::load().unwrap().company_filters(), None);
+
+        jail.set_env("OPENWEBUI_SETUP_COMPANY_FILTERS", "/company/filters");
+        assert_eq!(
+            Settings::load()
+                .unwrap()
+                .company_filters()
+                .unwrap()
+                .to_str(),
+            Some("/company/filters")
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn a_missing_required_setting_is_named() {
     Jail::expect_with(|jail| {
         jail.set_env("OPENWEBUI_SETUP_URL", "http://open-webui:8080");

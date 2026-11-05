@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use crate::Error;
 use crate::chats::{Chat, ChatHistory, ChatMessage};
-use crate::models::SeedMessage;
+use crate::models::{Parent, SeedMessage};
 
 /// The chat object for a new chat that starts with `seed`, oldest message first.
 pub(crate) fn new_chat(title: &str, seed: &[SeedMessage], now: u64) -> Chat {
@@ -42,6 +42,7 @@ pub(crate) fn new_chat(title: &str, seed: &[SeedMessage], now: u64) -> Chat {
 
 /// One question and its empty reply, as added to a chat.
 pub(crate) struct Turn<'a> {
+    pub parent: Parent<'a>,
     pub model: &'a str,
     pub question: &'a str,
     pub user_id: &'a str,
@@ -49,16 +50,20 @@ pub(crate) struct Turn<'a> {
     pub at: u64,
 }
 
-/// Adds the question and an empty reply to the end of the chat. Returns the user message, which
-/// the completion request carries.
+/// Adds the question under the turn's parent, and an empty reply under the question. Returns the
+/// user message, which the completion request carries.
 pub(crate) fn append_turn(chat: &mut Chat, turn: &Turn) -> Result<ChatMessage, Error> {
     let history = &mut chat.history;
-    let last = history.current_id.clone();
+    let last = match turn.parent {
+        Parent::Current => history.current_id.clone(),
+        Parent::Message(id) => Some(id.to_owned()),
+        Parent::Root => None,
+    };
     if let Some(last) = &last {
         history
             .messages
             .get_mut(last)
-            .ok_or_else(|| Error::Unexpected("the chat has no current message".into()))?
+            .ok_or_else(|| Error::Unexpected(format!("the chat has no message {last}")))?
             .children_ids
             .push(turn.user_id.to_owned());
     }
@@ -130,6 +135,7 @@ mod tests {
         append_turn(
             chat,
             &Turn {
+                parent: Parent::Current,
                 model: "guest",
                 question: "It's a 2021.",
                 user_id: "user-2",
@@ -207,6 +213,72 @@ mod tests {
         assert_eq!(chat.models, ["guest"]);
     }
 
+    fn question(chat: &mut Chat, parent: Parent, user_id: &str, reply_id: &str) -> ChatMessage {
+        append_turn(
+            chat,
+            &Turn {
+                parent,
+                model: "guest",
+                question: "Is the x80-console in stock?",
+                user_id,
+                reply_id,
+                at: 1_792_809_964,
+            },
+        )
+        .unwrap()
+    }
+
+    // Open WebUI rebuilds the model's messages by following `parentId` up from the question, so a
+    // question placed under a finished reply never sees a reply that is still being written.
+    #[test]
+    fn a_question_under_a_named_message_skips_the_current_one() {
+        let mut chat = chat_after_one_turn();
+        question(&mut chat, Parent::Current, "warm-up", "warm-up-reply");
+
+        let user = question(&mut chat, Parent::Message("reply-1"), "user-2", "reply-2");
+
+        let messages = &chat.history.messages;
+        assert_eq!(user.parent_id.as_deref(), Some("reply-1"));
+        assert_eq!(messages["reply-1"].children_ids, ["warm-up", "user-2"]);
+        assert!(messages["warm-up-reply"].children_ids.is_empty());
+        assert_eq!(chat.history.current_id.as_deref(), Some("reply-2"));
+    }
+
+    #[test]
+    fn a_question_at_the_root_has_no_parent_and_becomes_current() {
+        let mut chat = new_chat("call:k1", &[], 1_792_810_000);
+        question(&mut chat, Parent::Root, "warm-up", "warm-up-reply");
+
+        let user = question(&mut chat, Parent::Root, "user-1", "reply-1");
+
+        assert_eq!(user.parent_id, None);
+        assert!(
+            chat.history.messages["warm-up-reply"]
+                .children_ids
+                .is_empty()
+        );
+        assert_eq!(chat.history.current_id.as_deref(), Some("reply-1"));
+    }
+
+    #[test]
+    fn a_question_under_a_message_the_chat_does_not_have_fails() {
+        let mut chat = chat_after_one_turn();
+
+        let result = append_turn(
+            &mut chat,
+            &Turn {
+                parent: Parent::Message("gone"),
+                model: "guest",
+                question: "Is the x80-console in stock?",
+                user_id: "user-2",
+                reply_id: "reply-2",
+                at: 1_792_809_964,
+            },
+        );
+
+        assert!(matches!(result, Err(Error::Unexpected(_))));
+    }
+
     #[test]
     fn a_seeded_chat_is_a_chain_ending_at_the_last_seed_message() {
         let seed = [
@@ -226,6 +298,7 @@ mod tests {
         append_turn(
             &mut chat,
             &Turn {
+                parent: Parent::Current,
                 model: "guest",
                 question: "A console for the X100?",
                 user_id: "u",

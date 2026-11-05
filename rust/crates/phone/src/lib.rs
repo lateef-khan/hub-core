@@ -5,7 +5,6 @@
 
 pub mod app;
 pub mod assistant;
-mod brief;
 pub mod call;
 pub mod departments;
 pub mod desk;

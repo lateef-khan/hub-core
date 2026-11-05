@@ -14,28 +14,56 @@ pub struct PythonFiles {
     pub tools: Vec<PythonFile>,
     /// `hub_dir/filters/*.py`. Each applies to every model.
     pub filters: Vec<PythonFile>,
+    /// The company's `*.py` filters. Each applies only to the agents that name it.
+    pub company_filters: Vec<PythonFile>,
 }
 
 impl PythonFiles {
-    pub fn load(hub_dir: &Path, company_tools: Option<&PathBuf>) -> Result<Self, PythonFilesError> {
+    pub fn load(
+        hub_dir: &Path,
+        company_tools: Option<&PathBuf>,
+        company_filters: Option<&PathBuf>,
+    ) -> Result<Self, PythonFilesError> {
         let mut tools = read_folder(&hub_dir.join("tools"))?;
         if let Some(folder) = company_tools {
             tools.extend(read_folder(folder)?);
         }
-        tools.sort_by(|a, b| a.id.cmp(&b.id));
-        if let Some(pair) = tools.windows(2).find(|pair| pair[0].id == pair[1].id) {
-            return Err(PythonFilesError::Twice {
-                id: pair[0].id.clone(),
-            });
-        }
+        refuse_twice(&mut tools)?;
+
+        let filters = read_folder(&hub_dir.join("filters"))?;
+        let company_filters = match company_filters {
+            Some(folder) => read_folder(folder)?,
+            None => Vec::new(),
+        };
+        // Both kinds are Open WebUI functions, so an id is taken once across them.
+        let mut all_filters: Vec<PythonFile> =
+            filters.iter().chain(&company_filters).cloned().collect();
+        refuse_twice(&mut all_filters)?;
+
         Ok(Self {
             tools,
-            filters: read_folder(&hub_dir.join("filters"))?,
+            filters,
+            company_filters,
         })
     }
 
     pub fn tool(&self, id: &str) -> Option<&PythonFile> {
         self.tools.iter().find(|tool| tool.id == id)
+    }
+
+    pub fn company_filter(&self, id: &str) -> Option<&PythonFile> {
+        self.company_filters.iter().find(|filter| filter.id == id)
+    }
+}
+
+/// Sorts the files by id and refuses two with one id.
+fn refuse_twice(files: &mut [PythonFile]) -> Result<(), PythonFilesError> {
+    files.sort_by(|a, b| a.id.cmp(&b.id));
+    match files.windows(2).find(|pair| pair[0].id == pair[1].id) {
+        Some(pair) => Err(PythonFilesError::Twice {
+            id: pair[0].id.clone(),
+        }),
+        None => Ok(()),
     }
 }
 

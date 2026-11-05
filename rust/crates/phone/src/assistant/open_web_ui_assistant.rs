@@ -1,6 +1,7 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
-use open_webui::models::{Answer, ChatRef, ToolStarted};
+use open_webui::models::{Answer, AskOptions, ChatRef, Parent, ToolStarted};
 use open_webui::{Error, OpenWebUiClient};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -36,12 +37,51 @@ impl Assistant for OpenWebUiAssistant {
     async fn ask(
         &self,
         chat: &ChatRef,
+        after: Option<&str>,
         question: &str,
         progress: UnboundedSender<ToolStarted>,
     ) -> Result<Answer, Error> {
+        let options = AskOptions {
+            parent: parent(after),
+            chat_variables: None,
+        };
+
         self.client
             .completions()
-            .ask(chat, &self.model, question, Some(progress), self.wait)
+            .ask_with(
+                chat,
+                &self.model,
+                question,
+                options,
+                Some(progress),
+                self.wait,
+            )
+            .await
+    }
+
+    async fn ask_with_variables(
+        &self,
+        chat: &ChatRef,
+        after: Option<&str>,
+        question: &str,
+        variables: &BTreeMap<String, String>,
+        progress: UnboundedSender<ToolStarted>,
+    ) -> Result<Answer, Error> {
+        let options = AskOptions {
+            parent: parent(after),
+            chat_variables: Some(variables),
+        };
+
+        self.client
+            .completions()
+            .ask_with(
+                chat,
+                &self.model,
+                question,
+                options,
+                Some(progress),
+                self.wait,
+            )
             .await
     }
 
@@ -52,4 +92,10 @@ impl Assistant for OpenWebUiAssistant {
     async fn title_of(&self, chat_id: &str) -> Result<String, Error> {
         self.client.chats().title_of(chat_id).await
     }
+}
+
+/// The program names every parent itself: Open WebUI's current message can be a reply that is
+/// still being written.
+fn parent(after: Option<&str>) -> Parent<'_> {
+    after.map_or(Parent::Root, Parent::Message)
 }

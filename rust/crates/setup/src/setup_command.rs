@@ -42,7 +42,11 @@ impl SetupCommand {
 async fn run() -> Result<bool, Box<dyn std::error::Error>> {
     let settings = Settings::load()?;
     let file = AgentsFile::load(&settings.agents)?;
-    let python = PythonFiles::load(&settings.hub_dir, settings.company_tools())?;
+    let python = PythonFiles::load(
+        &settings.hub_dir,
+        settings.company_tools(),
+        settings.company_filters(),
+    )?;
     let skills = SkillFiles::load(&settings.hub_dir, &file.dir().join("skills"))?;
     let logo = settings.logo().map(|path| Logo::load(path)).transpose()?;
 

@@ -1,8 +1,9 @@
 mod support;
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
-use open_webui::models::{ChatRef, ToolStarted};
+use open_webui::models::{AskOptions, ChatRef, Parent, ToolStarted};
 use open_webui::{Error, OpenWebUiClient};
 use serde_json::{Value, json};
 use support::{
@@ -160,6 +161,47 @@ async fn ask_sends_the_callers_trace_context_so_open_webuis_trace_joins_it() {
         completion.headers.get("traceparent").unwrap(),
         SPEC_TRACEPARENT
     );
+}
+
+// Open WebUI v0.13.0 pops `chat_variables` from the request body (`main.py`), saves them on the
+// chat and hands them to the filters. A request without the key keeps the saved ones. The
+// question goes under the parent named, and the answer names its reply.
+#[tokio::test]
+async fn ask_with_sends_the_chat_variables_and_the_parent_and_plain_ask_leaves_the_key_out() {
+    let world = open_webui("socket_x100_console", After::StayOpen, None).await;
+    let variables = BTreeMap::from([("caller_number".to_owned(), "+12015550142".to_owned())]);
+
+    let options = AskOptions {
+        parent: Parent::Root,
+        chat_variables: Some(&variables),
+    };
+
+    let answer = world
+        .client
+        .completions()
+        .ask_with(&chat(), "guest", "Warm-up.", options, None, WAIT)
+        .await
+        .unwrap();
+    world
+        .client
+        .completions()
+        .ask(&chat(), "guest", "It's a 2021.", None, WAIT)
+        .await
+        .unwrap();
+
+    let requests = world.server.received_requests().await.unwrap();
+    let bodies: Vec<Value> = requests
+        .iter()
+        .filter(|request| request.url.path() == "/api/chat/completions")
+        .map(|request| serde_json::from_slice(&request.body).unwrap())
+        .collect();
+    assert_eq!(
+        bodies[0]["chat_variables"],
+        json!({ "caller_number": "+12015550142" })
+    );
+    assert_eq!(bodies[0]["user_message"]["parentId"], Value::Null);
+    assert_eq!(bodies[0]["id"], json!(answer.reply_id));
+    assert!(bodies[1].get("chat_variables").is_none());
 }
 
 #[tokio::test]

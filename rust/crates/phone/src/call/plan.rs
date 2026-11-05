@@ -1,4 +1,4 @@
-use super::Call;
+use super::{Call, State};
 use crate::live::AppendKind;
 
 impl Call {
@@ -6,6 +6,29 @@ impl Call {
     /// others. A plan that comes while a question waits for its answer is sent after the answer.
     pub(crate) fn plan(&self, text: &str) {
         let mut state = self.state();
+        self.send_plan(&mut state, text);
+    }
+
+    /// Takes the warm-up's finished reply as the one the next question goes under, and gives the
+    /// voice its plan, unless a question was handed over first. Then the reply stays on a branch
+    /// of its own, and the plan is dropped: it was made for the start of the call, and the
+    /// question's own answer ends with a fresher one. Says whether the reply was taken.
+    pub(super) fn finish_warm_up(&self, reply_id: String, plan: Option<&str>) -> bool {
+        let mut state = self.state();
+        if state.asked_backend {
+            return false;
+        }
+
+        state.last_reply = Some(reply_id);
+        if let Some(plan) = plan {
+            self.send_plan(&mut state, plan);
+        }
+        drop(state);
+
+        true
+    }
+
+    fn send_plan(&self, state: &mut State, text: &str) {
         let asks_open = state.open_asks > 0;
         let note = state.plans.plan(text, asks_open);
         tracing::info!(
