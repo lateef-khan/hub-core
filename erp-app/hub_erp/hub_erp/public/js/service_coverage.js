@@ -49,10 +49,21 @@ hub_erp.service.drop_coverage_list = function (owner) {
 	owner.hub_coverage_list = null;
 };
 
-// The view in the form's intro, on a plain background: the status line carries the colour.
+const COVERAGE_HOLDER = "hub-coverage-holder";
+
+// The view as the first section of the form, in the form's own column like the sections under it (an intro would run the full
+// width of the page): the status line carries the colour.
 hub_erp.service.show_coverage_view = function (frm, view, { collapsed = false } = {}) {
-	frm.set_intro(hub_erp.service.coverage_view_html(view, { collapsed }), "white");
+	hub_erp.service.place_section(frm, COVERAGE_HOLDER, "", hub_erp.service.coverage_view_html(view, { collapsed }), { first: true });
+
 	return hub_erp.service.mount_coverage_list(frm, frm.wrapper, view);
+};
+
+// Takes the view of `frm` down: its section and its list.
+hub_erp.service.clear_coverage = function (frm) {
+	frm.layout.wrapper.find(`.${COVERAGE_HOLDER}`).remove();
+
+	hub_erp.service.drop_coverage_list(frm);
 };
 
 // Facts about the unit as label and value lines (`facts`: {label, value}), and each warning in its own yellow alert.
@@ -65,11 +76,10 @@ hub_erp.service.unit_facts_html = function ({ facts = [], warnings = [] } = {}) 
 	return lines || alerts ? `<div class="hub-unit-facts">${lines}${alerts}</div>` : "";
 };
 
-// Asks for the coverage of the form's Serial No on `date` and draws it in the form's intro. Returns the answer, or nothing
+// Asks for the coverage of the form's Serial No on `date` and draws it as a section of the form. Returns the answer, or nothing
 // when the form has no Serial No.
 hub_erp.service.show_coverage = function (frm, date, { collapsed = false } = {}) {
-	frm.set_intro("");
-	hub_erp.service.drop_coverage_list(frm);
+	hub_erp.service.clear_coverage(frm);
 	if (!frm.doc.serial_no) return Promise.resolve();
 	const serial_no = frm.doc.serial_no;
 	return frappe.xcall("hub_erp.service.claims.coverage_of", { serial_no, on_date: date }).then((answer) => {

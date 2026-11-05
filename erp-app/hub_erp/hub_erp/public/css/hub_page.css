@@ -21,6 +21,10 @@
 .hub-unit-fact {
 	margin-bottom: var(--margin-xs);
 }
+/* The coverage section has no head, and Desk's dashboard section body has no space above (it expects a head there). */
+.form-dashboard-section.hub-coverage-holder > .section-body {
+	padding-top: var(--padding-md);
+}
 .hub-coverage-parts > summary {
 	cursor: pointer;
 	color: var(--text-muted);
