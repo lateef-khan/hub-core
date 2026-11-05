@@ -4,7 +4,7 @@
 	<section class="flex flex-wrap items-center gap-4 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
 		<Avatar :label="name" size="3xl" theme="blue" />
 		<div class="min-w-60 flex-1">
-			<a :href="host.formLink('Customer', data.customer.name)" class="text-xl font-semibold text-ink-gray-9">{{ name }}</a>
+			<span class="text-xl font-semibold text-ink-gray-9">{{ name }}</span>
 			<div class="mt-1 flex flex-wrap gap-x-3 text-sm text-ink-gray-6">
 				<span v-for="line in lines" :key="line">{{ line }}</span>
 				<span v-if="!lines.length">{{ __("No phone, email or address on the customer.") }}</span>

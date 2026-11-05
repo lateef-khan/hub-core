@@ -1,7 +1,54 @@
 // License: MIT
-// The Customer form (hooks.py `doctype_js`): View > Customer 360, the page for this customer (page/customer_360/).
+// The Customer form (hooks.py `doctype_js`): the Customer 360 summary at the top of the form, above the tabs, so it shows on
+// every tab. It is a frappe-ui app (frontend/src/pages/customer_360/, built into public/frontend/customer_360/ by `bench build`)
+// that reads the customer with `hub_erp.service.customer_360.get`. The form below it is Frappe's own.
+
+const API = "hub_erp.service.customer_360";
+const BUNDLE = "/assets/hub_erp/frontend/customer_360/";
+
 frappe.ui.form.on("Customer", {
 	refresh(frm) {
-		if (!frm.is_new()) frm.add_custom_button(__("Customer 360"), () => frappe.set_route("customer-360", frm.doc.name), __("View"));
+		return show_summary(frm);
 	},
 });
+
+// Each refresh takes a draw number; a summary is drawn only for the latest one, since the app's script may load after the form has
+// refreshed again or turned to another customer. The summary of an earlier draw is taken down first.
+function show_summary(frm) {
+	const draw = (frm.hub_summary_draw || 0) + 1;
+	frm.hub_summary_draw = draw;
+	drop_summary(frm);
+	if (frm.is_new()) return Promise.resolve();
+	const customer = frm.doc.name;
+	return frappe.require([`${BUNDLE}customer_360.css`, `${BUNDLE}customer_360.js`]).then(() => {
+		if (frm.hub_summary_draw !== draw) return;
+		const host = document.createElement("div");
+		frm.layout.wrapper.prepend(host);
+		frm.hub_summary = {
+			host,
+			app: hub_erp.customer_360.mount(host, customer, {
+				call: (method, args) => frappe.xcall(`${API}.${method}`, args),
+				// A step asks any whitelisted method for a draft, and the draft opens in its form. The summary saves nothing.
+				xcall: frappe.xcall,
+				openDraft: (doc) => {
+					frappe.model.sync(doc);
+					frappe.set_route("Form", doc.doctype, doc.name);
+				},
+				// A case on one unit names it too, so the Issue opens with both.
+				newCase: (name, serial_no) => frappe.new_doc("Issue", serial_no ? { customer: name, serial_no } : { customer: name }),
+				formLink: (doctype, name) => frappe.utils.get_form_link(doctype, name),
+				formatDate: (iso) => frappe.datetime.str_to_user(iso),
+				get today() {
+					return frappe.datetime.get_today();
+				},
+				user: frappe.session.user,
+			}),
+		};
+	});
+}
+
+function drop_summary(frm) {
+	frm.hub_summary?.app.destroy();
+	frm.hub_summary?.host.remove();
+	frm.hub_summary = null;
+}

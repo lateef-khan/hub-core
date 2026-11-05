@@ -5,8 +5,8 @@ beyond one `validate` hook. `service.desk.apply.apply_service_desk` makes it on 
 changes nothing.
 
 **The Service Desk.** A public Workspace, `Service Desk`, with five Number Cards (Open cases, Past SLA, Open claims, Visits
-to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), ten shortcuts
-(Find a customer, Customer 360, New case, Warranty claims, Visit calendar, Installed base, Plans to finish, Visits that need a
+to do, and Agent drafts to review, the claims in Proposed that the AI agent made and no person has taken), nine shortcuts
+(Find a customer, New case, Warranty claims, Visit calendar, Installed base, Plans to finish, Visits that need a
 person, Results to review, RMAs) and one quick list (My open cases: the ones assigned to the signed-in user). The roles `Support Team` and `Maintenance User` see it, and it is the
 Home Page of the role `Support Team`, so a person with that role lands on it after sign-in, with a password or with
 the email link (Frappe sends the link's sign-in to the first app's home; `front_door/sign_in_link.py` sends a desk user
@@ -42,7 +42,7 @@ so a company that takes a right away in Role Permissions Manager keeps it taken 
 Settings then follow their Custom DocPerm rows, not the standard rows an ERPNext update brings.
 
 **A new Issue opens in its full form** (`service/desk/issue_form.py`). ERPNext marks Issue "Quick Entry", and Desk's quick entry asks only
-for the Subject, so a case made from a unit or from Customer 360 hid its customer and unit. Quick Entry is turned off with a Property
+for the Subject, so a case made from a unit or from the Customer form's summary hid its customer and unit. Quick Entry is turned off with a Property
 Setter, as Customize Form does it. A site with its own Property Setter for it is left alone. It is done once (the site default
 `hub_erp_issue_full_form_made`), so a company that turns Quick Entry on again in Customize Form keeps it on.
 

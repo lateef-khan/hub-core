@@ -1,14 +1,10 @@
 <!-- License: MIT -->
-<!-- The page: the search box, and for the customer in the route their header and three cards. The route is `[customer, count]`:
-     the count is how many times the Desk page showed it, which makes the page read the customer again (see customer_360.js). -->
+<!-- The summary at the top of a Customer form: the customer's header and three cards. The form script mounts it again each
+     time the form refreshes (see public/js/customer.js), which reads the customer again. -->
 <template>
 	<div class="flex w-full flex-col gap-4 py-3 text-ink-gray-8">
-		<SearchBox />
-		<p v-if="!customer" class="py-8 text-center text-sm text-ink-gray-6">
-			{{ __("Search for a customer to see their machines, cases and history.") }}
-		</p>
 		<Alert
-			v-else-if="failed"
+			v-if="failed"
 			theme="red"
 			:title="__('This customer could not be shown.')"
 			:primary-action="{ label: __('Try again'), onClick: load }"
@@ -32,7 +28,7 @@
 
 <script setup>
 import { Alert, Skeleton } from "frappe-ui";
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 
 import { useHost } from "../../shared/host.js";
 import { __ } from "../../shared/i18n.js";
@@ -40,11 +36,9 @@ import CustomerHeader from "./components/CustomerHeader.vue";
 import HistoryCard from "./components/HistoryCard.vue";
 import MachinesCard from "./components/MachinesCard.vue";
 import NowCard from "./components/NowCard.vue";
-import SearchBox from "./components/SearchBox.vue";
 
-const props = defineProps({ route: { type: Array, default: () => [] } });
+const props = defineProps({ customer: { type: String, required: true } });
 const host = useHost();
-const customer = computed(() => props.route[0] || "");
 const data = ref(null);
 const failed = ref(false);
 // `latest` drops the answer of a customer the person has moved on from.
@@ -54,9 +48,8 @@ async function load() {
 	const mine = ++latest;
 	data.value = null;
 	failed.value = false;
-	if (!customer.value) return;
 	try {
-		const found = await host.call("get", { customer: customer.value });
+		const found = await host.call("get", { customer: props.customer });
 		if (mine === latest) data.value = found;
 	} catch {
 		if (mine === latest) failed.value = true;

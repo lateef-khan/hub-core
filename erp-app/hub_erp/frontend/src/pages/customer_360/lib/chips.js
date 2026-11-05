@@ -1,5 +1,5 @@
 // License: MIT
-// The small marks of the Customer 360 page: what a unit's coverage says, the work open on it, and the step it offers.
+// The small marks of the Customer 360 summary: what a unit's coverage says, the work open on it, and the step it offers.
 // `t` is Desk's `__` (text, then the values for {0}, {1}), and `formatDate` writes an ISO day as the user's date.
 
 const STEP_LABELS = { make_claim: "Make claim", start_rma: "Start RMA" };

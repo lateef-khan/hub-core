@@ -4,7 +4,7 @@ The agent's screen for one customer's report: a unit picker that offers only the
 tells the truth. No ERPNext field is hidden or changed.
 
 - **One call, for any screen.** The serial picker reads `hub_erp.service.customer_summary.get(customer)` (whitelisted, one request). The Customer
-  360 page reads the same summary (`summary_of`, see [Service: the Customer 360 page](customer-360.md#service-the-customer-360-page)), so the coverage of a unit and the list of
+  form's summary reads the same summary (`summary_of`, see [Service: the Customer summary and search](customer-360.md#service-the-customer-summary-and-search)), so the coverage of a unit and the list of
   open work have one source. It returns:
 
   | Key | Is |

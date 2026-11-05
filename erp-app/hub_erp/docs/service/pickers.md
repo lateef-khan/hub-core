@@ -90,5 +90,5 @@ More than one drawing adds a **Drawing** box. The dialog opens on the default BO
 through `hub_erp.item_explorer.add_to_table` (`uom_field: null`: the table has no UOM), each row starting Covered as the unit's coverage on
 the claim's Issue Date covers its Item, and the tray prices them the same way. A Closed or Cancelled claim takes none.
 
-Map, Registered-serial list on Customer 360 and the Serial No list, and the Case path bar and the other next-step buttons are not part of
+Map, Registered-serial list on the Customer form's summary and the Serial No list, and the Case path bar and the other next-step buttons are not part of
 this.

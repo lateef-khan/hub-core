@@ -284,6 +284,7 @@ doctype_js = {
 	],
 }
 doctype_list_js = {
+	"Customer": "public/js/customer_list.js",
 	"Purchase Order": "public/js/purchase_order_list.js",
 	"Sales Order": "public/js/sales_order_list.js",
 	"Warranty Claim": "public/js/warranty_claim_list.js",
@@ -366,8 +367,7 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 # Warranty Claim `on_update` hook above, and `visits.update_claim` for a visit). The two list scripts in `doctype_list_js`
 # show the real status of a claim and a Task, and "Proposed" only while a draft waits.
 #
-# The Customer 360 page (service/customer_360.py, page/customer_360/) opens from the Selling sidebar, the Service Desk shortcut and View > Customer 360 on the Customer form.
-# The patch `add_customer_360_shortcut` adds the shortcut to a Workspace made before the page came.
+# The Customer form shows the Customer 360 summary above its tabs (public/js/customer.js, service/customer_360.py), and the Customer list has a search box for a name, phone, email, serial or order (public/js/customer_list.js).
 #
 # Coverage (service/) is a Warranty Coverage per unit and source. A sale makes it, a return voids it, and the daily `restamp_all` job puts the Serial No's dates and customer back from it.
 scheduler_events = {

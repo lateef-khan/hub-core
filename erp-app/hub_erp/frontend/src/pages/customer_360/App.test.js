@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeHost, mountWith } from "../../shared/test-support.js";
 import App from "./App.vue";
-import { PAUSE_MS } from "./lib/search.js";
 
 // Desk's `__` fills {0}, {1}; the app asks for it on `globalThis`.
 beforeEach(() => {
@@ -11,7 +10,6 @@ beforeEach(() => {
 });
 afterEach(() => {
 	delete globalThis.__;
-	vi.useRealTimers();
 });
 
 const COVERED = {
@@ -78,11 +76,11 @@ function desk(answers = {}, extra = {}) {
 	);
 }
 
-const show = (host, route = ["Jane Alvarez", 1]) => mountWith(App, host, { route });
+const show = (host, customer = "Jane Alvarez") => mountWith(App, host, { customer });
 const button = (wrapper, label) => wrapper.findAll("button, a").find((element) => element.text() === label);
 
-describe("the page", () => {
-	it("reads the customer of the route and shows who they are, with the counts of Right now", async () => {
+describe("the Customer 360 summary", () => {
+	it("reads the customer it is given and shows who they are, with the counts of Right now", async () => {
 		const host = desk();
 		const wrapper = await show(host);
 
@@ -109,7 +107,7 @@ describe("the page", () => {
 
 	it("has no Call, Email or Open chat for a customer who has no phone, email or chat", async () => {
 		const bare = { ...JANE, chat_url: null, customer: { name: "Dana", customer_name: "Dana" } };
-		const wrapper = await show(desk({ get: bare }), ["Dana", 1]);
+		const wrapper = await show(desk({ get: bare }), "Dana");
 
 		expect(["Call", "Email", "Open chat"].map((label) => button(wrapper, label))).toEqual([undefined, undefined, undefined]);
 		expect(wrapper.text()).toContain("No phone, email or address on the customer.");
@@ -200,79 +198,5 @@ describe("the page", () => {
 
 		expect(wrapper.text()).toContain("F85 Treadmill");
 		expect(wrapper.text()).not.toContain("could not be shown");
-	});
-
-	it("reads nothing, and asks for a search, when the route names no customer", async () => {
-		const host = desk();
-		const wrapper = await show(host, []);
-
-		expect(host.calls).toEqual([]);
-		expect(wrapper.text()).toContain("Search for a customer");
-	});
-});
-
-describe("the search box", () => {
-	const ROWS = [
-		{ customer: "Jane Alvarez", customer_name: "Jane Alvarez", kind: "Customer", match: "+1 512 555 0142 · jane.alvarez@example.com" },
-		{ customer: "Peak Fitness Gym", customer_name: "Peak Fitness Gym", kind: "Serial No", match: "F85-PK-0001" },
-	];
-
-	async function type(wrapper, text) {
-		const input = wrapper.get("input");
-		await input.setValue(text);
-		await vi.advanceTimersByTimeAsync(PAUSE_MS);
-		await flushPromises();
-	}
-
-	it("asks the server after a pause and lists the customers, each with what matched", async () => {
-		vi.useFakeTimers();
-		const host = desk({ find: ROWS });
-		const wrapper = await show(host, []);
-
-		await type(wrapper, "5125550142");
-
-		expect(host.call).toHaveBeenCalledWith("find", { query: "5125550142" });
-		const options = wrapper.findAll('[role="option"]');
-		expect(options).toHaveLength(2);
-		expect(options[1].text()).toContain("Serial No · F85-PK-0001");
-	});
-
-	it("goes to the customer that was picked and clears the box", async () => {
-		vi.useFakeTimers();
-		const host = desk({ find: ROWS });
-		const wrapper = await show(host, []);
-		await type(wrapper, "jane");
-
-		await wrapper.get('[role="option"] button').trigger("click");
-
-		expect(host.open).toHaveBeenCalledWith("Jane Alvarez");
-		expect(wrapper.get("input").element.value).toBe("");
-		expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
-	});
-
-	it("keeps the rows when a press on a row blurs the box, so the first click goes to the customer", async () => {
-		vi.useFakeTimers();
-		const host = desk({ find: ROWS });
-		const wrapper = await show(host, []);
-		await type(wrapper, "jane");
-
-		// A press on a row blurs the input first: the browser fires `change` with the same text, before the click.
-		await wrapper.get("input").trigger("change");
-
-		expect(wrapper.text()).not.toContain("Searching...");
-		await wrapper.get('[role="option"] button').trigger("click");
-		expect(host.open).toHaveBeenCalledWith("Jane Alvarez");
-	});
-
-	it("says no customer was found, and does not ask for one letter", async () => {
-		vi.useFakeTimers();
-		const host = desk({ find: [] });
-		const wrapper = await show(host, []);
-
-		await type(wrapper, "j");
-		expect(host.calls).toEqual([]);
-
-		await type(wrapper, "zzzz");
-		expect(wrapper.text()).toContain("No customer found");
 	});
 });
