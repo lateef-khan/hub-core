@@ -162,6 +162,29 @@ Then:
 
 Each step writes a comment on the visit's timeline.
 
+**The dispatcher rule** (`dispatcher_rule.py`). ERPNext's own **Assignment Rule** sends each Needs a Person visit to a dispatcher: the visit
+then sits in the dispatcher's ToDo and in "Assigned To Me", and Frappe sends the assignment email and the bell. This app makes one rule
+once, **Visits that need a person** (document Task, Round Robin, every day of the week), turned off and with no user in it, like the two offer
+Notifications. A rule a company edited, renamed or deleted is never made or changed again. To turn it on:
+
+1. Open the rule in the Assignment Rule list.
+2. Add the dispatcher users to **Users**. Do this first: a rule that is on with no user fails when it picks one, and the app logs that in
+   the Error Log and goes on.
+3. Clear **Disabled**.
+
+The company may change the rule in that list: Load Balancing in place of Round Robin, the days, the priority. Its **Description** is the text
+of the dispatcher's ToDo and email. The assign condition is the visit's Contractor Assignment being Needs a Person. The close condition is
+its being anything else: when a contractor takes the visit, or a person books it, the ToDo is closed. A visit that goes back to Needs a
+Person gets its closed ToDo opened again, with no new email.
+
+Frappe's close condition acts on every ToDo of a Task, not only the rule's, so it holds only for a visit (a Task with a Warranty Claim or a
+Maintenance Schedule row): other Tasks keep their ToDos. With the rule on, a ToDo that someone assigned by hand to a visit that is not Needs a
+Person is closed at the visit's next save. A company that assigns visits by hand keeps the rule off.
+
+Frappe runs its rules when a document is saved, after the Task `on_update` that gives a visit a contractor or finishes it has written the
+new Contractor Assignment. `offers.set_assignment` writes it without a save, so after it the app runs Frappe's rules on the visit
+(`assignment_rule.apply`). The contractor's side is not changed: the visit's Contractor and its offers stay as they were.
+
 **The Purchase Order** (`purchase_order.py`; [ADR 0020](../../../../docs/adr/0020-contractor-money-follows-erpnexts-buying-flow-po-on-accept-invoice-from-the-po.md)). When a contractor accepts, ERPNext makes a native **Purchase Order** and submits it at once, as
 Administrator, and the visit's timeline says "Purchase Order PUR-ORD-... was made for <contractor>, who accepted the visit". The order is a record of what was agreed, not a payment: the contractor is paid on
 the Purchase Invoice that Accounts makes from it (a later release). It is not emailed; the contractor sees it on ERPNext's `/purchase-orders` page until Field Service shows it. The Contractor Offer keeps its

@@ -30,6 +30,7 @@ from frappe.utils import cint, flt, format_datetime, get_datetime, now_datetime
 
 from hub_erp.service.contractors import (
 	assignment_rule,
+	dispatcher_rule,
 	explorer,
 	offer_flow,
 	purchase_order,
@@ -455,6 +456,8 @@ def needs_person(visit, note: str) -> None:
 
 def set_assignment(task: str, status: str, note: str | None) -> None:
 	frappe.db.set_value(TASK, task, {"assignment_status": status, "assignment_note": note})
+
+	dispatcher_rule.run_dispatcher_rule(frappe.get_doc(TASK, task))
 
 
 def comment(task: str, text: str) -> None:
