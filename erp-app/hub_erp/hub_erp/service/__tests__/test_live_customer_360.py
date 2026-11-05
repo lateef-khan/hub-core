@@ -1,5 +1,5 @@
 # License: MIT
-"""Checks of the Customer 360 summary's and search's calls on a real ERPNext site: the search that picks a customer, the page's data for a
+"""Checks of the Customer 360 summary's and search's calls on a real ERPNext site: the search that picks a customer, the summary's data for a
 customer with no units and for one with open work, the draft each step makes, and what a user with fewer roles sees.
 
 They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with
