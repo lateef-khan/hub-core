@@ -26,7 +26,7 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
   Create menu on the Issue and the Serial No, and the draft opens in its form. A step is offered only when the caller may create that document and, for
   Start RMA, may read the Issues, Claims and RMAs that would say the unit is busy.
 - **One source.** `customer_360.get(customer)` is `customer_summary.summary_of` (the summary the serial picker reads, with its per-DocType
-  rights and `hidden` list), with every open record instead of the first 20, so the counts and steps are right for a big customer, plus `machines`, `now`, `orders`, `chat_url` and `history`. A part the caller may not read is empty and named in `hidden`, and the page says so.
+  rights and `hidden` list), with every open record instead of the first 20, so the counts and steps are right for a big customer, plus `machines`, `now`, `orders`, `chat_url` and `history`. A part the caller may not read is empty and named in `hidden`, and the summary says so.
   The Customer's address, which ERPNext keeps with `<br>` line breaks, reads as one line in both.
 - **Look and build.** A frappe-ui app, on the shared setup of `frontend/` (see [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)): `frontend/src/pages/customer_360/`, built into
   `public/frontend/customer_360/` by `bench build`, and drawn into the form with `mountPart`. frappe-ui draws it: `Avatar`, `Button`, `Badge`,
