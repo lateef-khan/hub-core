@@ -176,11 +176,12 @@ of the dispatcher's ToDo and email. The assign condition is the visit's Contract
 its being anything else: when a contractor takes the visit, or a person books it, the ToDo is closed. A visit that goes back to Needs a
 Person gets its closed ToDo opened again, with no new email.
 
-Frappe's close condition acts on every ToDo of a Task, not only the rule's: with the rule on, a ToDo that someone assigned by hand to a visit
-that is not Needs a Person is closed at the visit's next save. A company that assigns visits by hand keeps the rule off.
+Frappe's close condition acts on every ToDo of a Task, not only the rule's, so it holds only for a visit (a Task with a Warranty Claim or a
+Maintenance Schedule row): other Tasks keep their ToDos. With the rule on, a ToDo that someone assigned by hand to a visit that is not Needs a
+Person is closed at the visit's next save. A company that assigns visits by hand keeps the rule off.
 
-Frappe runs its rules when a document is saved, and the app writes the Contractor Assignment without a save. So after each write (`offers.set_assignment`,
-and the Task `on_update` that gives a visit a contractor or finishes it) the app runs Frappe's rules on the visit
+Frappe runs its rules when a document is saved, after the Task `on_update` that gives a visit a contractor or finishes it has written the
+new Contractor Assignment. `offers.set_assignment` writes it without a save, so after it the app runs Frappe's rules on the visit
 (`assignment_rule.apply`). The contractor's side is not changed: the visit's Contractor and its offers stay as they were.
 
 **The Purchase Order** (`purchase_order.py`; [ADR 0020](../../../../docs/adr/0020-contractor-money-follows-erpnexts-buying-flow-po-on-accept-invoice-from-the-po.md)). When a contractor accepts, ERPNext makes a native **Purchase Order** and submits it at once, as

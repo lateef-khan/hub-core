@@ -69,8 +69,6 @@ def on_task_update(doc, method=None) -> None:
 			doc.db_set(
 				{"assignment_status": BOOKED if doc.get("contractor") else None, "assignment_note": note}
 			)
-
-			dispatcher_rule.run_dispatcher_rule(doc)
 	if not may_start(doc):
 		return
 	rule = rules.rule_for(doc)

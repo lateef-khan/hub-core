@@ -73,9 +73,16 @@ def test_the_rule_may_run_on_every_day_of_the_week(site):
 # What Frappe runs
 
 
-def holds(condition, assignment_status):
-	"""Frappe evaluates a rule's condition with the visit's fields as the names (`frappe.safe_eval(code, None, doc)`)."""
-	return bool(eval(condition, {"__builtins__": {}}, {"assignment_status": assignment_status}))
+def holds(condition, assignment_status, warranty_claim="WC-1", maintenance_schedule_detail=None):
+	"""Frappe evaluates a rule's condition with the Task's fields as the names (`frappe.safe_eval(code, None, doc)`). By
+	default the Task is a visit for a claim."""
+	fields = {
+		"assignment_status": assignment_status,
+		"warranty_claim": warranty_claim,
+		"maintenance_schedule_detail": maintenance_schedule_detail,
+	}
+
+	return bool(eval(condition, {"__builtins__": {}}, fields))
 
 
 @pytest.mark.parametrize(
@@ -112,6 +119,20 @@ def test_the_dispatchers_todo_closes_once_the_visit_no_longer_needs_a_person(sit
 	assert holds(rule["close_condition"], status) is closed
 
 
+def test_a_visit_for_a_schedule_row_has_its_todo_closed_too(site):
+	module.apply_dispatcher_rule()
+
+	(rule,) = site.rules
+	assert holds(rule["close_condition"], "Booked by a Person", None, "MSD-1") is True
+
+
+def test_a_todo_on_a_task_that_is_not_a_visit_is_never_closed(site):
+	module.apply_dispatcher_rule()
+
+	(rule,) = site.rules
+	assert holds(rule["close_condition"], None, None, None) is False
+
+
 def test_the_todo_names_the_visit_and_why_it_needs_a_person(site):
 	module.apply_dispatcher_rule()
 
@@ -125,8 +146,8 @@ def test_the_todo_names_the_visit_and_why_it_needs_a_person(site):
 
 
 # When Frappe is told
-# Frappe runs its Assignment Rules on a document's save events. The visit's Contractor Assignment is written with
-# `frappe.db.set_value` and `doc.db_set`, which fire none, so the app runs the rules itself, once the new status is written.
+# Frappe runs its Assignment Rules on a document's save events. `offers.set_assignment` writes the visit's Contractor
+# Assignment with `frappe.db.set_value`, which fires none, so the app runs the rules itself, once the new status is written.
 
 
 @pytest.fixture
@@ -166,38 +187,3 @@ def test_a_rule_that_fails_is_logged_and_does_not_undo_the_visits_change(rules_r
 	offers.set_assignment("TASK-1", "Needs a Person", "No contractor is free.")
 
 	rules_run.frappe.log_error.assert_called_once()
-
-
-class Visit:
-	"""A Task in `on_update`, saved with a contractor: it was Needs a Person. `db_set` writes the fields on it, like Frappe's."""
-
-	name = "TASK-1"
-
-	def __init__(self):
-		self.fields = {"contractor": "Bay Gym Techs", "status": "Open", "assignment_status": "Needs a Person"}
-
-	def get(self, fieldname):
-		return self.fields.get(fieldname)
-
-	@property
-	def assignment_status(self):
-		return self.fields["assignment_status"]
-
-	def has_value_changed(self, fieldname):
-		return False
-
-	def db_set(self, values):
-		self.fields.update(values)
-
-
-def test_a_person_giving_a_needs_a_person_visit_a_contractor_has_the_rules_run_with_the_new_assignment(
-	rules_run,
-):
-	with (
-		mock.patch.object(offers, "frappe"),
-		mock.patch.object(offers, "withdraw_open"),
-		mock.patch.object(offers, "may_start", return_value=False),
-	):
-		offers.on_task_update(Visit())
-
-	assert rules_run.seen == ["Booked by a Person"]

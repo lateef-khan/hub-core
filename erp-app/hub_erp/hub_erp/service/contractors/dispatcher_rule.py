@@ -19,7 +19,8 @@ RULE_NAME = "Visits that need a person"
 RULE_MADE = "hub_erp_dispatcher_assignment_rule_made"
 # Frappe evaluates both conditions with the visit's fields as the names, so a field is written bare.
 ASSIGN_CONDITION = f'assignment_status == "{NEEDS_PERSON}"'
-CLOSE_CONDITION = f'assignment_status != "{NEEDS_PERSON}"'
+# Frappe closes every ToDo of a Task the close condition holds for, so it holds only for a visit (`offers.VISIT_LINKS`).
+CLOSE_CONDITION = f'(warranty_claim or maintenance_schedule_detail) and assignment_status != "{NEEDS_PERSON}"'
 # Frappe renders it with the visit's fields as the names, and it is the text of the dispatcher's ToDo and of the email.
 DESCRIPTION = "Needs a Person: {{ subject }}.{% if assignment_note %} {{ assignment_note }}{% endif %}"
 # Frappe refuses a rule that runs on no day.
