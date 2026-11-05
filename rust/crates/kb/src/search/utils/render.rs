@@ -1,7 +1,7 @@
 use crate::search::Card;
-use crate::search::notices::CITE;
+use crate::search::notices::NO_INVENTED_LINK;
 
-/// The cards as one text for the model: numbered, each with its source, and the citation rule
+/// The cards as one text for the model: numbered, each with its source, and the no-invented-link rule
 /// at the end.
 pub(crate) fn render(cards: &[Card]) -> String {
     let mut out = String::new();
@@ -18,7 +18,7 @@ pub(crate) fn render(cards: &[Card]) -> String {
             card.body.trim()
         ));
     }
-    out.push_str(CITE);
+    out.push_str(NO_INVENTED_LINK);
     out
 }
 
@@ -48,7 +48,7 @@ mod tests {
             render(&cards),
             "[1] Source: Manual, p. 4\nPress and hold Start.\n\n\
              [2] Source: unknown source (linked from card 1)\nReset the console.\n\n\
-             Name the source document when you use it. Do not invent a link."
+             Do not invent a link."
         );
     }
 }

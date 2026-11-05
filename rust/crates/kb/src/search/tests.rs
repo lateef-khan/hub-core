@@ -224,6 +224,6 @@ async fn only_linked_cards_inside_the_filters_are_shown() {
         text,
         "[1] Source: Owner's manual, p. 4\nHold Start.\n\n\
          [2] Source: Owner's manual, p. 4 (linked from card 1)\nBelt tension.\n\n\
-         Name the source document when you use it. Do not invent a link."
+         Do not invent a link."
     );
 }
