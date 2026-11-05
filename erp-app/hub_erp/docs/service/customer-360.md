@@ -11,10 +11,10 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
 - **The Customer form shows the summary at the top**, above the tabs, so it is on every tab (`public/js/customer.js`, in `doctype_js`). It has
   no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
   Frappe's own.
-- **The search.** `hub_erp.service.customer_360.find(query, limit)` answers the list's box after a pause in typing, from two letters on
+- **The search.** `hub_erp.service.customer_360.find(query)` answers the list's box after a pause in typing, from two letters on
   (a phone is also searched by its digits from four on, in the hidden `phone_digits`). Each DocType is read with the caller's rights and one
-  the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most `limit` rows
-  (10 when the caller names none, 200 at the most): the list asks for 200, so a long list of matches is not cut at ten.
+  the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most 200 rows,
+  so a long list of matches is not cut short.
 - **The header.** Name, phone, email and address (the name is not a link: the form is open), and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
   customer's latest case that has one; http and https only) and **New case** (a new Issue for the customer).
 - **Right now**: the counts of the open cases, the visits booked, the draft RMAs and the open Sales Orders, and a list of those orders.

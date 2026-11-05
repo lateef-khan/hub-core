@@ -46,7 +46,7 @@ describe("the search box of the Customer list", () => {
 	it("narrows the list to the customers that the Customer 360 search finds, each once, next to the list's other filters", async () => {
 		const { type, xcall, listview, filter_area } = loadList({ answers: MATCH });
 		await type("Jane");
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.customer_360.find", { query: "Jane", limit: 200 });
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.customer_360.find", { query: "Jane" });
 		expect(listview.get_filters_for_args()).toEqual([
 			["Customer", "customer_group", "=", "Retail"],
 			["Customer", "name", "in", ["Jane Alvarez", "Peak Fitness Gym"]],

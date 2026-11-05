@@ -49,10 +49,8 @@ START_RMA = "start_rma"
 # The search takes at least this many letters; a phone number is searched by its digits from `MIN_DIGITS` on.
 MIN_QUERY = 2
 MIN_DIGITS = 4
-# The picker shows `FIND_LIMIT` customers; the Customer list asks for more (`find(query, limit)`) so it does not cut a long list
-# of matches, and `FIND_MAX` is the most a caller may ask for.
-FIND_LIMIT = 10
-FIND_MAX = 200
+# The most rows the search gives: enough that the Customer list does not cut a long list of matches.
+FIND_LIMIT = 200
 # The documents whose number a person may type to find the customer. Each has a `customer` field.
 FOUND_BY_NUMBER = (SERIAL_NO, SALES_ORDER, "Delivery Note", "Sales Invoice", ISSUE, WARRANTY_CLAIM, RMA)
 
@@ -231,30 +229,20 @@ def customer_events(customer: str, shown: list[str]) -> list[HistoryEvent]:
 
 
 @frappe.whitelist()
-def find(query: str, limit: int = FIND_LIMIT) -> list[dict]:
+def find(query: str) -> list[dict]:
 	"""The customers that a typed name, phone number, email, serial no or order number points at, as
 	`{customer, customer_name, kind, match}`: `kind` says what was matched (Customer, Serial No, Sales Order, ...) and
 	`match` is the text found. A customer comes once for each thing that points at it. Each DocType is read with the
-	caller's rights, and one the caller may not read is skipped. At most `limit` rows come back (`FIND_LIMIT` when it is
-	not a positive number, `FIND_MAX` at the most)."""
+	caller's rights, and one the caller may not read is skipped. At most `FIND_LIMIT` rows come back."""
 	text = cstr(query).strip()
 	if len(text) < MIN_QUERY:
 		return []
-	limit = limit_of(limit)
-	found = customers_matching(text, limit)
+	found = customers_matching(text, FIND_LIMIT)
 	for doctype in FOUND_BY_NUMBER:
-		if len(found) >= limit:
+		if len(found) >= FIND_LIMIT:
 			break
-		found += documents_matching(doctype, text, limit)
-	return named(found)[:limit]
-
-
-def limit_of(asked) -> int:
-	try:
-		wanted = int(asked)
-	except TypeError, ValueError:
-		return FIND_LIMIT
-	return min(wanted, FIND_MAX) if wanted > 0 else FIND_LIMIT
+		found += documents_matching(doctype, text, FIND_LIMIT)
+	return named(found)[:FIND_LIMIT]
 
 
 def customers_matching(text: str, limit: int) -> list[dict]:

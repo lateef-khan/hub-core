@@ -365,12 +365,10 @@ def test_a_search_stops_asking_once_it_has_enough_customers(site):
 	assert [call.args[0] for call in site.frappe.get_list.call_args_list] == ["Customer", "Customer"]
 
 
-def test_a_caller_may_ask_for_more_customers_than_the_picker_shows_but_never_more_than_the_ceiling(site):
+def test_a_search_gives_at_most_two_hundred_customers(site):
 	site.frappe.get_meta.return_value.has_field.return_value = False
-	rows = [customer_row(f"Customer {n}") for n in range(module.FIND_MAX + 5)]
+	rows = [customer_row(f"Customer {n}") for n in range(205)]
 	site.lists["Customer"] = rows
 	site.lists["Customer names"] = [[row.name, row.name] for row in rows]
-	assert len(module.find("Customer", limit=25)) == 25
-	assert len(module.find("Customer", limit=10**6)) == module.FIND_MAX
-	assert len(module.find("Customer", limit=0)) == module.FIND_LIMIT
-	assert len(module.find("Customer", limit="abc")) == module.FIND_LIMIT
+
+	assert len(module.find("Customer")) == 200

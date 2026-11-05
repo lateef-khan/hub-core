@@ -8,9 +8,8 @@
 	const erpnext_onload = settings.onload;
 	const FIND = "hub_erp.service.customer_360.find";
 	const FIELD = "hub_customer_search";
-	// The server answers nothing for less, and a list is no place to cut the matches at ten as the picker does.
+	// The server answers nothing for less.
 	const MIN_LENGTH = 2;
-	const LIMIT = 200;
 	const PAUSE_MS = 300;
 
 	settings.onload = (listview) => {
@@ -33,7 +32,7 @@
 			let found = null;
 			if (query.length >= MIN_LENGTH) {
 				try {
-					const rows = await frappe.xcall(FIND, { query, limit: LIMIT });
+					const rows = await frappe.xcall(FIND, { query });
 					found = [...new Set(rows.map((row) => row.customer))];
 				} catch {
 					// frappe.xcall has already told the person; the list stays as it was.
