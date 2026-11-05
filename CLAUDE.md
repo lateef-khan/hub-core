@@ -15,6 +15,9 @@
   standard practice). Add custom code only when no built-in fits, and say which built-ins you checked and
   why each does not fit.
 - This repo ships the Frappe/ERPNext skills in `.claude/skills/`. Use them for ERPNext work.
+- A background job started once per record (from a document hook on save, insert or submit) uses a merged job
+  (`shared/merged_jobs.py`, `docs/merged-jobs.md`), never a bare `frappe.enqueue`.
+- A job started by a button or a settings save uses `frappe.enqueue` with a fixed `job_id` and `deduplicate=True`.
 
 ## Rules for UI work (pages, components, CSS, motion)
 
