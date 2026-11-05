@@ -148,7 +148,17 @@ impl Call {
     ) -> Result<String, Error> {
         let _turn = self.ask_turn.lock().await;
         let chat = self.chat_for(assistant).await?;
-        Ok(assistant.ask(&chat, words, progress).await?.text)
+        let after = {
+            let mut state = self.state();
+            state.asked_backend = true;
+            state.last_reply.clone()
+        };
+
+        let answer = assistant
+            .ask(&chat, after.as_deref(), words, progress)
+            .await?;
+        self.state().last_reply = Some(answer.reply_id);
+        Ok(answer.text)
     }
 
     /// The call's chat, opened by whoever needs it first: the warm-up or the first question.

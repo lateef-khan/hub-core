@@ -75,6 +75,8 @@ struct FakeState {
     opened: Mutex<Vec<String>>,
     deleted: Mutex<Vec<String>>,
     asked: Mutex<Vec<(String, String)>>,
+    /// (question, the reply it went under) of every ask.
+    asked_after: Mutex<Vec<(String, Option<String>)>>,
     /// (chat id, question, variables) of every ask that set chat variables.
     asked_with_variables: Mutex<Vec<AskWithVariables>>,
     script: Mutex<VecDeque<Reply>>,
@@ -104,6 +106,12 @@ impl FakeAssistant {
     /// (chat id, question) of every ask, in the order they began.
     pub fn asked(&self) -> Vec<(String, String)> {
         self.0.asked.lock().unwrap().clone()
+    }
+
+    /// (question, the reply it went under) of every ask, in the order they began. A reply's id is
+    /// `reply to: <question>`; `None` is the start of the chat.
+    pub fn asked_after(&self) -> Vec<(String, Option<String>)> {
+        self.0.asked_after.lock().unwrap().clone()
     }
 
     /// (chat id, question, variables) of every ask that set chat variables, in the order they began.
@@ -137,6 +145,7 @@ impl FakeAssistant {
     async fn answer(
         &self,
         chat: &ChatRef,
+        after: Option<&str>,
         question: &str,
         progress: mpsc::UnboundedSender<ToolStarted>,
     ) -> Result<Answer, Error> {
@@ -145,6 +154,11 @@ impl FakeAssistant {
             .lock()
             .unwrap()
             .push((chat.id.clone(), question.to_owned()));
+        self.0
+            .asked_after
+            .lock()
+            .unwrap()
+            .push((question.to_owned(), after.map(str::to_owned)));
         let now = self.0.running.fetch_add(1, Ordering::SeqCst) + 1;
         self.0.most_running.fetch_max(now, Ordering::SeqCst);
         let reply = self.0.script.lock().unwrap().pop_front();
@@ -159,7 +173,10 @@ impl FakeAssistant {
             None => Ok(format!("answer to: {question}")),
         };
         self.0.running.fetch_sub(1, Ordering::SeqCst);
-        result.map(|text| Answer { text })
+        result.map(|text| Answer {
+            text,
+            reply_id: format!("reply to: {question}"),
+        })
     }
 }
 
@@ -178,15 +195,17 @@ impl Assistant for FakeAssistant {
     async fn ask(
         &self,
         chat: &ChatRef,
+        after: Option<&str>,
         question: &str,
         progress: mpsc::UnboundedSender<ToolStarted>,
     ) -> Result<Answer, Error> {
-        self.answer(chat, question, progress).await
+        self.answer(chat, after, question, progress).await
     }
 
     async fn ask_with_variables(
         &self,
         chat: &ChatRef,
+        after: Option<&str>,
         question: &str,
         variables: &BTreeMap<String, String>,
         progress: mpsc::UnboundedSender<ToolStarted>,
@@ -196,7 +215,7 @@ impl Assistant for FakeAssistant {
             question.to_owned(),
             variables.clone(),
         ));
-        self.answer(chat, question, progress).await
+        self.answer(chat, after, question, progress).await
     }
 
     async fn delete_chat(&self, chat: &ChatRef) -> Result<(), Error> {

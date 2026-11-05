@@ -78,6 +78,71 @@ async fn the_first_question_does_not_wait_behind_a_slow_warm_up() {
     assert_eq!(call.assistant.most_asks_at_once(), 2);
 }
 
+// Open WebUI builds the model's history by following each message's parent, so a question placed
+// under the warm-up's unfinished reply would show the model an empty answer.
+#[tokio::test(start_paused = true)]
+async fn questions_after_a_late_warm_up_go_under_each_other_and_never_under_the_warm_up() {
+    let assistant = FakeAssistant::default().script(vec![
+        Reply::slow(warm_up_reply(), Duration::from_secs(10)),
+        Reply::text("It is in stock."),
+        Reply::text("It ships today."),
+    ]);
+    let mut call = Harness::start(assistant);
+    start_warm_up(&call);
+    call.settle().await;
+    call.caller_says("Is the x80-console in stock?");
+    call.delegates("d1");
+    call.settle().await;
+
+    // The warm-up reply is written at 10 seconds, after the first answer.
+    tokio::time::sleep(Duration::from_secs(12)).await;
+    call.voice_says("It is in stock.");
+    call.caller_says("When does it ship?");
+    call.delegates("d2");
+    call.settle().await;
+
+    assert_eq!(
+        call.assistant.asked_after(),
+        [
+            ("Warm-up: the call has started.".to_owned(), None),
+            ("Is the x80-console in stock?".to_owned(), None),
+            (
+                "When does it ship?".to_owned(),
+                Some("reply to: Is the x80-console in stock?".to_owned())
+            ),
+        ]
+    );
+    assert_eq!(
+        appends(&call.sent()),
+        [
+            thinking(Some("d1"), "The backend is working on it. No answer yet."),
+            commentary("d1", "It is in stock."),
+            thinking(Some("d2"), "The backend is working on it. No answer yet."),
+            commentary("d2", "It ships today."),
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_question_after_a_finished_warm_up_goes_under_its_reply() {
+    let assistant = FakeAssistant::default().script(vec![Reply::text(warm_up_reply())]);
+    let call = Harness::start(assistant);
+    start_warm_up(&call);
+    call.settle().await;
+
+    call.caller_says("Is the x80-console in stock?");
+    call.delegates("d1");
+    call.settle().await;
+
+    assert_eq!(
+        call.assistant.asked_after()[1],
+        (
+            "Is the x80-console in stock?".to_owned(),
+            Some("reply to: Warm-up: the call has started.".to_owned())
+        )
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_question_that_comes_with_the_warm_up_uses_the_same_chat() {
     let call = Harness::start(FakeAssistant::default());

@@ -22,8 +22,12 @@ pub struct State {
     pub voice_spoke: bool,
     /// Questions to the model that are not answered yet.
     pub open_asks: usize,
-    /// The voice has handed over a question, whether or not it is answered yet.
+    /// The voice has handed over a question, or the model has been asked one, whether or not it
+    /// is answered yet.
     pub asked_backend: bool,
+    /// The last finished reply in the call's chat. The next question goes under it, or at the
+    /// start of the chat while there is none.
+    pub last_reply: Option<String>,
     pub plans: PlanHold,
     /// Why the call is ending, once it is.
     pub ending: Option<EndReason>,
@@ -53,6 +57,7 @@ impl State {
             voice_spoke: false,
             open_asks: 0,
             asked_backend: false,
+            last_reply: None,
             plans: PlanHold::default(),
             ending: None,
             transfer_to: None,

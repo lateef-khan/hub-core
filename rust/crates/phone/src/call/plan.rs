@@ -9,18 +9,23 @@ impl Call {
         self.send_plan(&mut state, text);
     }
 
-    /// Gives the voice the warm-up's plan, unless the voice has already handed a question over:
-    /// the plan was made for the start of the call, and the question's own answer ends with a
-    /// fresher one. Says whether the plan was given.
-    pub(super) fn warm_up_plan(&self, text: &str) -> bool {
+    /// Takes the warm-up's finished reply as the one the next question goes under, and gives the
+    /// voice its plan, unless a question was handed over first. Then the reply stays on a branch
+    /// of its own, and the plan is dropped: it was made for the start of the call, and the
+    /// question's own answer ends with a fresher one. Says whether the reply was taken.
+    pub(super) fn finish_warm_up(&self, reply_id: String, plan: Option<&str>) -> bool {
         let mut state = self.state();
-        let give = !state.asked_backend;
-        if give {
-            self.send_plan(&mut state, text);
+        if state.asked_backend {
+            return false;
+        }
+
+        state.last_reply = Some(reply_id);
+        if let Some(plan) = plan {
+            self.send_plan(&mut state, plan);
         }
         drop(state);
 
-        give
+        true
     }
 
     fn send_plan(&self, state: &mut State, text: &str) {

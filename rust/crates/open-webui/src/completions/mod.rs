@@ -8,7 +8,7 @@ use serde::Serialize;
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::chats::{ChatMessage, Turn, append_turn, now};
-use crate::models::{Answer, ChatRef, ToolStarted};
+use crate::models::{Answer, AskOptions, ChatRef, ToolStarted};
 use crate::socket::ChatCompletion;
 use crate::{Error, OpenWebUiClient};
 use utils::answer_text::answer_text;
@@ -30,8 +30,8 @@ struct CompletionRequest<'a> {
     background_tasks: BackgroundTasks,
     /// Hidden from the model. Open WebUI saves them on the chat and hands them to the model's
     /// filters; a request without them keeps the ones saved.
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    chat_variables: &'a BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chat_variables: Option<&'a BTreeMap<String, String>>,
 }
 
 #[derive(Serialize)]
@@ -65,7 +65,8 @@ impl<'a> Completions<'a> {
     /// drops before the answer, the ask signs in again, listens on the new socket and reads the
     /// saved reply once, in case the answer came while it was away; Open WebUI keeps writing the
     /// reply into the chat whether or not anyone listens. When `wait` runs out first, this is
-    /// [`Error::Timeout`]. One ask at a time per chat.
+    /// [`Error::Timeout`]. The question goes under the chat's current message, so this is one ask
+    /// at a time per chat; [`Completions::ask_with`] can place it elsewhere.
     pub async fn ask(
         &self,
         chat: &ChatRef,
@@ -74,25 +75,24 @@ impl<'a> Completions<'a> {
         progress: Option<UnboundedSender<ToolStarted>>,
         wait: Duration,
     ) -> Result<Answer, Error> {
-        self.ask_with_chat_variables(chat, model, question, &BTreeMap::new(), progress, wait)
+        self.ask_with(chat, model, question, AskOptions::default(), progress, wait)
             .await
     }
 
-    /// Like [`Completions::ask`], and sets the chat's variables first. A key is lower case with
-    /// digits and `_`, and starts with a letter. The model never sees them; its filters read them
-    /// from `__metadata__["chat_variables"]`, in this request and in the later ones of the chat.
-    pub async fn ask_with_chat_variables(
+    /// Like [`Completions::ask`], with the question under `options.parent` and the chat's
+    /// variables set first. Two asks can run in one chat when each names its own parent.
+    pub async fn ask_with(
         &self,
         chat: &ChatRef,
         model: &str,
         question: &str,
-        chat_variables: &BTreeMap<String, String>,
+        options: AskOptions<'_>,
         progress: Option<UnboundedSender<ToolStarted>>,
         wait: Duration,
     ) -> Result<Answer, Error> {
         tokio::time::timeout(
             wait,
-            self.ask_and_listen(chat, model, question, chat_variables, progress),
+            self.ask_and_listen(chat, model, question, options, progress),
         )
         .await
         .map_err(|_| Error::Timeout)?
@@ -103,7 +103,7 @@ impl<'a> Completions<'a> {
         chat: &ChatRef,
         model: &str,
         question: &str,
-        chat_variables: &BTreeMap<String, String>,
+        options: AskOptions<'_>,
         progress: Option<UnboundedSender<ToolStarted>>,
     ) -> Result<Answer, Error> {
         let mut socket = self.client.socket().await?;
@@ -117,6 +117,7 @@ impl<'a> Completions<'a> {
         let user_message = append_turn(
             &mut saved,
             &Turn {
+                parent: options.parent,
                 model,
                 question,
                 user_id: &user_id,
@@ -146,7 +147,9 @@ impl<'a> Completions<'a> {
                 tags_generation: false,
                 follow_up_generation: false,
             },
-            chat_variables,
+            chat_variables: options
+                .chat_variables
+                .filter(|variables| !variables.is_empty()),
         };
         let url = self.client.url(&["api", "chat", "completions"]);
         self.client
@@ -163,7 +166,7 @@ impl<'a> Completions<'a> {
                 socket = self.client.socket().await?;
                 events = socket.subscribe(&chat.id)?;
                 if let Some(done) = self.saved_reply(&chat.id, &reply_id).await? {
-                    return finish(&done);
+                    return finish(&done, &reply_id);
                 }
                 continue;
             };
@@ -175,7 +178,7 @@ impl<'a> Completions<'a> {
                         let _ = progress.send(ToolStarted { name });
                     }
                 }
-                ChatEvent::Done(done) => return finish(&done),
+                ChatEvent::Done(done) => return finish(&done, &reply_id),
                 ChatEvent::Ignored => {}
             }
         }
@@ -197,12 +200,15 @@ impl<'a> Completions<'a> {
     }
 }
 
-fn finish(done: &ChatCompletion) -> Result<Answer, Error> {
+fn finish(done: &ChatCompletion, reply_id: &str) -> Result<Answer, Error> {
     if let Some(error) = &done.error {
         return Err(Error::ModelFailed(error.message()));
     }
     answer_text(done)
-        .map(|text| Answer { text })
+        .map(|text| Answer {
+            text,
+            reply_id: reply_id.to_owned(),
+        })
         .ok_or(Error::EmptyAnswer)
 }
 

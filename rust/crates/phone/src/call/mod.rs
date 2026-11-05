@@ -72,9 +72,9 @@ pub struct Call {
     acks: Notify,
     closed: watch::Sender<bool>,
     refer: watch::Sender<Refer>,
-    /// The call's chat in Open WebUI, made at the first question.
+    /// The call's chat in Open WebUI, made by the warm-up or the first question.
     pub(crate) chat: tokio::sync::Mutex<Option<ChatRef>>,
-    /// One question at a time: Open WebUI answers one ask per chat.
+    /// One question at a time: each goes under the answer before it.
     pub(crate) ask_turn: tokio::sync::Mutex<()>,
 }
 

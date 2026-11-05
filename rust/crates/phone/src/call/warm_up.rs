@@ -29,22 +29,16 @@ impl Call {
     /// nothing in the call.
     ///
     /// This runs on its own, outside `ask_turn`, so the caller's first question never waits for
-    /// it. The two share the call's chat, which is opened once.
+    /// it. The two share the call's chat, which is opened once. Each names the reply it goes
+    /// under, so a question never goes under a warm-up reply that is still being written.
     pub fn warm_up<A: Assistant>(self: &Arc<Self>, assistant: &Arc<A>, number: &str) {
         let (call, assistant, number) = (self.clone(), assistant.clone(), number.to_owned());
         let span = tracing::info_span!(parent: &self.span, "phone.warm_up");
-        tokio::spawn(
-            async move {
-                tokio::select! {
-                    () = call.send_warm_up(&assistant, number) => {}
-                    () = call.closed() => {}
-                }
-            }
-            .instrument(span),
-        );
+        tokio::spawn(async move { call.send_warm_up(&assistant, number).await }.instrument(span));
     }
 
     async fn send_warm_up<A: Assistant>(self: &Arc<Self>, assistant: &Arc<A>, number: String) {
+        // Not raced against the hang-up: a chat dropped half made would never be deleted.
         let chat = match self.chat_for(assistant).await {
             Ok(chat) => chat,
             Err(error) => {
@@ -60,17 +54,24 @@ impl Call {
             return;
         }
 
+        let after = self.state().last_reply.clone();
         let variables = BTreeMap::from([(CALLER_NUMBER_KEY.to_owned(), number)]);
         // The tools the warm-up starts are of no interest to the voice.
         let (progress, _) = mpsc::unbounded_channel();
-        let reply = tokio::time::timeout(
-            WARM_UP_WAIT,
-            assistant.ask_with_variables(&chat, WARM_UP_TEXT, &variables, progress),
-        )
-        .await;
+        let ask = assistant.ask_with_variables(
+            &chat,
+            after.as_deref(),
+            WARM_UP_TEXT,
+            &variables,
+            progress,
+        );
+        let reply = tokio::select! {
+            reply = tokio::time::timeout(WARM_UP_WAIT, ask) => reply,
+            () = self.closed() => return,
+        };
 
-        let text = match reply {
-            Ok(Ok(answer)) => answer.text,
+        let answer = match reply {
+            Ok(Ok(answer)) => answer,
             Ok(Err(error)) => {
                 tracing::warn!(call = self.key, %error, "the warm-up failed");
                 return;
@@ -82,17 +83,16 @@ impl Call {
         };
 
         // Only the plan line counts. The words before it are the backend's, not the voice's.
-        match split_plan(&text).1 {
-            Some(plan) if self.warm_up_plan(&plan) => {
+        let plan = split_plan(&answer.text).1;
+        match (self.finish_warm_up(answer.reply_id, plan.as_deref()), plan) {
+            (true, Some(_)) => {
                 tracing::info!(call = self.key, "the warm-up's plan is with the voice");
             }
-            Some(_) => {
-                tracing::info!(
-                    call = self.key,
-                    "the warm-up's plan came after the first question and is dropped"
-                );
-            }
-            None => tracing::info!(call = self.key, "the warm-up came back with no plan"),
+            (true, None) => tracing::info!(call = self.key, "the warm-up came back with no plan"),
+            (false, _) => tracing::info!(
+                call = self.key,
+                "the warm-up came after the first question; its reply and plan are dropped"
+            ),
         }
     }
 }
