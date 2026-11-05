@@ -14,3 +14,5 @@ class ComponentAnswer:
 	covered_until: date | None
 	covered: bool
 	lifetime: bool
+	# The days of coverage left on that day, the last covered day counted: 1 on that day itself. None: for life, or not covered.
+	days_left: int | None = None

@@ -371,9 +371,21 @@ def test_the_view_of_a_unit_is_its_status_and_a_row_per_component_the_covered_on
 		"covered": 2,
 		"total": 3,
 		"rows": [
-			{"component": "Parts", "covered_until": "2027-01-01", "covered": 1, "lifetime": 0},
-			{"component": "Motor", "covered_until": None, "covered": 1, "lifetime": 1},
-			{"component": "Labor", "covered_until": "2026-04-01", "covered": 0, "lifetime": 0},
+			{
+				"component": "Parts",
+				"covered_until": "2027-01-01",
+				"covered": 1,
+				"lifetime": 0,
+				"days_left": 215,
+			},
+			{"component": "Motor", "covered_until": None, "covered": 1, "lifetime": 1, "days_left": None},
+			{
+				"component": "Labor",
+				"covered_until": "2026-04-01",
+				"covered": 0,
+				"lifetime": 0,
+				"days_left": None,
+			},
 		],
 	}
 
@@ -391,7 +403,15 @@ def test_a_coverage_that_starts_on_a_day_to_come_shows_what_it_will_cover(site):
 		"status": "covered",
 		"covered": 1,
 		"total": 1,
-		"rows": [{"component": "Parts", "covered_until": "2027-11-01", "covered": 1, "lifetime": 0}],
+		"rows": [
+			{
+				"component": "Parts",
+				"covered_until": "2027-11-01",
+				"covered": 1,
+				"lifetime": 0,
+				"days_left": 366,
+			}
+		],
 	}
 	site.frappe.get_doc.return_value.check_permission.assert_called_once_with("read")
 

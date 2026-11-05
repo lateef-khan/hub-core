@@ -157,6 +157,9 @@ def answer(rows: Iterable, on_date: date) -> CoverageAnswer:
 				covered_until=None if lifetime else until,
 				covered=lifetime or (until is not None and on_date <= until),
 				lifetime=lifetime,
+				days_left=None
+				if lifetime or until is None or until < on_date
+				else (until - on_date).days + 1,
 			)
 			for name, (until, lifetime) in _merge(started).items()
 		),

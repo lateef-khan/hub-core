@@ -88,7 +88,7 @@ describe("the coverage list", () => {
 		await service.mount_coverage_list({}, container, VIEW);
 
 		expect(require).toHaveBeenCalledWith(BUNDLE);
-		expect(mount).toHaveBeenCalledWith(host, ROWS, { formatDate: expect.any(Function) });
+		expect(mount).toHaveBeenCalledWith(host, ROWS, { formatDate: expect.any(Function), formatNumber: expect.any(Function) });
 		expect(mount.mock.calls[0][2].formatDate("2036-10-17")).toBe("10-17-2036");
 	});
 

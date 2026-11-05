@@ -103,13 +103,16 @@ def resolve_many(serial_nos: list[str], on_date: date | str | None = None) -> di
 
 def view(answer: CoverageAnswer) -> dict:
 	"""What the coverage screens show of an answer (`rule.view_of`), as the browser's shared renderer
-	(`hub_erp.service.coverage_view_html`) reads it: `status`, `covered`, `total` and `rows`, one per component."""
+	(`hub_erp.service.coverage_view_html`) reads it: `status`, `covered`, `total` and `rows`, one per component (`component_rows`, with its `days_left`)."""
 	shown = rule.view_of(answer)
 	return {
 		"status": shown.status,
 		"covered": shown.covered,
 		"total": shown.total,
-		"rows": component_rows(shown.rows),
+		"rows": [
+			{**row, "days_left": part.days_left}
+			for row, part in zip(component_rows(shown.rows), shown.rows, strict=True)
+		],
 	}
 
 

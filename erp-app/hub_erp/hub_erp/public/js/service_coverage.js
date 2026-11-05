@@ -39,7 +39,10 @@ hub_erp.service.mount_coverage_list = function (owner, container, view) {
 	return frappe.require([`${COVERAGE_LIST}coverage_list.css`, `${COVERAGE_LIST}coverage_list.js`]).then(() => {
 		if (owner.hub_coverage_draw !== draw || !host.isConnected) return;
 		hub_erp.service.drop_coverage_list(owner);
-		owner.hub_coverage_list = hub_erp.coverage_list.mount(host, view.rows, { formatDate: (iso) => frappe.datetime.str_to_user(iso) });
+		owner.hub_coverage_list = hub_erp.coverage_list.mount(host, view.rows, {
+			formatDate: (iso) => frappe.datetime.str_to_user(iso),
+			formatNumber: (number) => format_number(number, null, 0),
+		});
 	});
 };
 
