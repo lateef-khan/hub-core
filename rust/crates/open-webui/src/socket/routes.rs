@@ -15,9 +15,9 @@ const QUEUE_LIMIT: usize = 1024;
 #[derive(Debug, Default)]
 struct State {
     closed: bool,
-    /// Each waiter's number and channel. The number keeps a waiter that was cut off from
-    /// removing the one that took its place, since both are on the same socket.
-    senders: HashMap<String, (u64, Sender<SocketEvent>)>,
+    /// Each chat's waiters, by number and channel. Several asks can wait in one chat; each
+    /// reads only the events of its own reply. The number lets a waiter remove only itself.
+    senders: HashMap<String, Vec<(u64, Sender<SocketEvent>)>>,
     next: u64,
 }
 
@@ -48,17 +48,14 @@ impl Routes {
         if state.closed {
             return Err(Error::SocketClosed);
         }
-        if state
-            .senders
-            .get(chat_id)
-            .is_some_and(|(_, sender)| !sender.is_closed())
-        {
-            return Err(Error::ChatBusy);
-        }
         let (sender, receiver) = channel(QUEUE_LIMIT);
         state.next += 1;
         let number = state.next;
-        state.senders.insert(chat_id.to_owned(), (number, sender));
+        state
+            .senders
+            .entry(chat_id.to_owned())
+            .or_default()
+            .push((number, sender));
         drop(state);
         Ok(Subscription {
             chat_id: chat_id.to_owned(),
@@ -70,10 +67,15 @@ impl Routes {
 
     pub(crate) fn deliver(&self, chat_id: &str, event: SocketEvent) {
         let mut state = self.state();
-        let Some((_, sender)) = state.senders.get(chat_id) else {
+        let Some(senders) = state.senders.get_mut(chat_id) else {
             return;
         };
-        if let Err(TrySendError::Full(_)) = sender.try_send(event) {
+
+        senders.retain(|(_, sender)| {
+            !matches!(sender.try_send(event.clone()), Err(TrySendError::Full(_)))
+        });
+
+        if senders.is_empty() {
             state.senders.remove(chat_id);
         }
     }
@@ -100,11 +102,13 @@ impl Subscription {
 impl Drop for Subscription {
     fn drop(&mut self) {
         let mut state = self.routes.state();
-        if state
-            .senders
-            .get(&self.chat_id)
-            .is_some_and(|(number, _)| *number == self.number)
-        {
+        let Some(senders) = state.senders.get_mut(&self.chat_id) else {
+            return;
+        };
+
+        senders.retain(|(number, _)| *number != self.number);
+
+        if senders.is_empty() {
             state.senders.remove(&self.chat_id);
         }
     }
@@ -138,6 +142,18 @@ mod tests {
             assert!(subscription.recv().await.is_some());
         }
         assert_eq!(subscription.recv().await, None);
+    }
+
+    #[tokio::test]
+    async fn two_asks_in_one_chat_both_hear_its_events() {
+        let routes = Arc::new(Routes::default());
+        let mut first = routes.subscribe("chat").unwrap();
+        let mut second = routes.subscribe("chat").unwrap();
+
+        routes.deliver("chat", event());
+
+        assert_eq!(first.recv().await, Some(event()));
+        assert_eq!(second.recv().await, Some(event()));
     }
 
     #[tokio::test]
