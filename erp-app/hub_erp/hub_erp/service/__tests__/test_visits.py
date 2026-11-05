@@ -26,6 +26,7 @@ def site():
 	):
 		frappe.session.user = "tech@example.com"
 		frappe.throw.side_effect = RuntimeError
+		frappe.get_all.return_value = []
 		frappe.claims = claims
 		yield frappe
 
@@ -102,8 +103,54 @@ def test_a_fully_completed_visit_tells_the_issue_its_claim_is_closed(site):
 
 def test_a_visit_on_a_claim_that_is_already_closed_leaves_a_reopened_issue_alone(site):
 	claim_is(site, "Closed")
-	module.update_claim(task(status="Completed", completion_status="Fully Completed"))
+	site.get_all.return_value = ["TASK-1"]
+	module.update_claim(task(name="TASK-1", status="Completed", completion_status="Fully Completed"))
 	site.claims.resolve_issue_of.assert_not_called()
+
+
+def test_a_visit_that_finished_last_writes_its_resolution_on_a_claim_already_closed(site):
+	claim_is(site, "Closed")
+	site.get_all.return_value = ["TASK-1"]
+
+	module.update_claim(
+		task(
+			name="TASK-1", status="Completed", completion_status="Fully Completed", work_done="Belt replaced"
+		)
+	)
+
+	assert written(site)["resolution_details"] == "Belt replaced"
+
+
+@pytest.mark.parametrize(
+	("completion_status", "claim_status"),
+	[("Partially Completed", "Closed"), ("Fully Completed", "Work In Progress")],
+	ids=["partial after a later full", "full after a later partial"],
+)
+def test_a_visit_approved_after_a_later_finished_one_leaves_the_claim_as_the_later_one_set_it(
+	site, completion_status, claim_status
+):
+	"""TASK-2 finished Nov 3, after TASK-1 finished Nov 1. TASK-2 was approved first and set the claim; TASK-1 is approved on
+	Nov 4 and must not change it."""
+	claim_is(site, claim_status)
+	site.get_all.return_value = ["TASK-2"]
+
+	module.update_claim(task(name="TASK-1", status="Completed", completion_status=completion_status))
+
+	site.db.set_value.assert_not_called()
+	site.claims.resolve_issue_of.assert_not_called()
+
+
+def test_a_visit_that_finished_before_the_closing_one_but_was_approved_after_it_leaves_the_resolution(site):
+	"""TASK-1 finished Nov 1 and waited for review; TASK-2 was Fully Completed Nov 3 and closed the claim; TASK-1 is approved
+	on Nov 4."""
+	claim_is(site, "Closed")
+	site.get_all.return_value = ["TASK-2"]
+
+	module.update_claim(
+		task(name="TASK-1", status="Completed", completion_status="Fully Completed", work_done="Belt checked")
+	)
+
+	site.db.set_value.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -132,6 +179,61 @@ def test_other_statuses_leave_the_claim_alone(site, status):
 def test_a_cancelled_claim_is_not_reopened_by_a_visit(site):
 	claim_is(site, "Cancelled")
 	module.update_claim(task(status="Working"))
+	site.db.set_value.assert_not_called()
+
+
+def undone(was="Fully Completed", finished=date(2026, 11, 4)):
+	"""A contractor's visit whose approval the office undid: Completed on `finished` before the save, Pending Review now."""
+	visit = task(status="Pending Review", completion_status=was, creation=datetime(2026, 11, 1, 9, 0))
+	visit.get_doc_before_save = lambda: task(status="Completed", completion_status=was, completed_on=finished)
+	return visit
+
+
+def closed_with(site, other=None):
+	"""The claim is Closed. `other`: the day its other Fully Completed visit, TASK-2 (made Oct 20), finished; None, it has none."""
+	site.get_all.return_value = ["TASK-2"] if other else []
+	site.db.get_value.side_effect = lambda doctype, name, field: (
+		"Closed" if doctype == "Warranty Claim" else (other, datetime(2026, 10, 20, 9, 0))
+	)
+
+
+REOPENED = {
+	"status": "Work In Progress",
+	"resolution_date": None,
+	"resolved_by": None,
+	"resolution_details": None,
+}
+
+
+def test_a_closed_claim_whose_approval_is_undone_is_reopened_and_loses_its_resolution(site):
+	closed_with(site)
+
+	module.update_claim(undone())
+
+	assert written(site) == REOPENED
+
+
+def test_undoing_the_approval_that_closed_the_claim_after_an_older_full_visit_reopens_it(site):
+	closed_with(site, other=date(2026, 11, 2))
+
+	module.update_claim(undone(finished=date(2026, 11, 4)))
+
+	assert written(site) == REOPENED
+
+
+def test_undoing_an_approval_leaves_a_claim_a_later_fully_completed_visit_closed(site):
+	closed_with(site, other=date(2026, 11, 3))
+
+	module.update_claim(undone(finished=date(2026, 11, 1)))
+
+	site.db.set_value.assert_not_called()
+
+
+def test_undoing_a_partly_completed_approval_leaves_the_claim_another_visit_closed(site):
+	closed_with(site, other=date(2026, 11, 3))
+
+	module.update_claim(undone(was="Partially Completed"))
+
 	site.db.set_value.assert_not_called()
 
 

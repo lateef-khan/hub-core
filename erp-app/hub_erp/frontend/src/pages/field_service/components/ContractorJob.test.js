@@ -291,6 +291,68 @@ describe("finishing a job", () => {
 	});
 });
 
+describe("a job the office reviews", () => {
+	const sentResult = {
+		completion_status: "Fully Completed",
+		work_done: "Replaced the belt",
+		hours: 1.5,
+		other_parts_used: "Two screws",
+		signed: true,
+		signed_by: "Jane Alvarez",
+	};
+
+	it("says the result waits for the office, shows what was sent, and offers no form", async () => {
+		const waiting = contractorJobOf({ ...sentResult, status: "Pending Review", awaiting_review: true, is_done: true, can_finish: false, details_hidden: true });
+		const { wrapper } = await openedFinish(waiting);
+
+		expect(wrapper.get("[data-awaiting-review]").text()).toContain("waiting for the office to review");
+		expect(wrapper.get("[data-result]").text()).toContain("Replaced the belt");
+		expect(wrapper.find("[data-finish]").exists()).toBe(false);
+	});
+
+	it("shows the badge of a waiting job as waiting for review", async () => {
+		const waiting = contractorJobOf({ ...sentResult, status: "Pending Review", awaiting_review: true, is_done: true, can_finish: false, details_hidden: true });
+		const { wrapper } = await opened(waiting);
+
+		expect(wrapper.text()).toContain("Waiting for review");
+	});
+
+	it("says the office approved a Completed job", async () => {
+		const approved = contractorJobOf({ ...sentResult, status: "Completed", is_done: true, can_finish: false, details_hidden: true });
+		const { wrapper } = await openedFinish(approved);
+
+		expect(wrapper.get("[data-approved]").text()).toContain("approved");
+		expect(wrapper.find("[data-awaiting-review]").exists()).toBe(false);
+	});
+
+	it("shows the office's note on a job that was sent back, with the earlier result in the form to edit", async () => {
+		const sentBack = contractorJobOf({ ...sentResult, status: "Working", review_note: "The belt photo is blurry." });
+		const { wrapper } = await openedFinish(sentBack);
+
+		expect(wrapper.get("[data-review-note]").text()).toContain("The belt photo is blurry.");
+		expect(wrapper.get("[data-finish] textarea").element.value).toBe("Replaced the belt");
+		expect(wrapper.get("[data-hours] input, input[data-hours]").element.value).toBe("1.5");
+		expect(wrapper.get("[data-signature] input:not([type=checkbox])").element.value).toBe("Jane Alvarez");
+	});
+
+	it("finishes a job that was sent back again without the customer signing again", async () => {
+		const sentBack = contractorJobOf({ ...sentResult, status: "Working", review_note: "The belt photo is blurry." });
+		const waiting = contractorJobOf({ ...sentResult, status: "Pending Review", awaiting_review: true, is_done: true, can_finish: false });
+		const { host, wrapper } = await openedFinish(sentBack, { finish_visit: waiting });
+		await tabButton(wrapper, "Done").trigger("click");
+		await wrapper.get("[data-finish] textarea").setValue("Replaced the belt and the roller");
+
+		await button(wrapper, "Finish job").trigger("click");
+		await flushPromises();
+
+		const args = host.call.mock.calls.at(-1)[1];
+		expect(args).toMatchObject({ task: "TASK-1", completion_status: "Fully Completed", work_done: "Replaced the belt and the roller", signed_by: "Jane Alvarez" });
+		expect(args.signature).toBeUndefined();
+		expect(wrapper.find("[data-awaiting-review]").exists()).toBe(true);
+	});
+
+});
+
 describe("the photos of a job", () => {
 	const photo = (name, own = true) => ({ name, file_name: `${name}.jpg`, own });
 	const picked = (wrapper, file) => {

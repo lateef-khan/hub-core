@@ -60,3 +60,77 @@ describe("Book visit", () => {
 		expect(frm.reload_doc).toHaveBeenCalledOnce();
 	});
 });
+
+describe("the review of a contractor's finished job", () => {
+	const visit = { name: "TASK-1", warranty_claim: "SER-WRN-1", contractor: "Acme Repair", contractor_hours: 1.5 };
+	const labels = (frm) => frm.add_custom_button.mock.calls.map(([label]) => label);
+
+	it("has Approve result and Send back, and no Book visit, while the job waits for review", () => {
+		const { frm } = refreshed({ ...visit, status: "Pending Review" });
+		expect(labels(frm)).toEqual(["Approve result", "Send back"]);
+	});
+
+	it("reviews a job that ERPNext turned Overdue while it waited, but not an ordinary late job", () => {
+		const waiting = refreshed({ ...visit, status: "Overdue", review_date: "2026-11-05" });
+		const late = refreshed({ ...visit, status: "Overdue" });
+		expect(labels(waiting.frm)).toEqual(["Approve result", "Send back"]);
+		expect(labels(late.frm)).toEqual(["Book visit"]);
+	});
+
+	it("has Undo approval on a Completed contractor job, and nothing on a Completed job with no contractor", () => {
+		const approved = refreshed({ ...visit, status: "Completed" });
+		const staff = refreshed({ ...visit, status: "Completed", contractor: undefined });
+		expect(labels(approved.frm)).toEqual(["Undo approval"]);
+		expect(labels(staff.frm)).toEqual([]);
+	});
+
+	function reviewing(doc = { ...visit, status: "Pending Review" }) {
+		const alerts = [];
+		const reviewed = { status: "Completed" };
+		const xcall = vi.fn(async () => reviewed);
+		const prompts = [];
+		const { hub_erp } = runDeskScript("task.js", {
+			globals: { hub_erp: { service: {} } },
+			frappe: {
+				xcall,
+				show_alert: (alert) => alerts.push(alert),
+				prompt: (fields, onSubmit) => prompts.push({ fields, onSubmit }),
+				confirm: (_message, onYes) => onYes(),
+			},
+		});
+		const frm = { doc, is_dirty: () => false, is_new: () => false, reload_doc: vi.fn() };
+		return { hub_erp, frm, alerts, xcall, prompts };
+	}
+
+	it("approves with the hours the office typed, starting from the hours the contractor wrote", async () => {
+		const { hub_erp, frm, alerts, xcall, prompts } = reviewing();
+
+		await hub_erp.service.approve_result(frm);
+		expect(prompts[0].fields.default).toBe(1.5);
+		await prompts[0].onSubmit({ hours: 2.25 });
+
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.review.approve_result", { task: "TASK-1", hours: 2.25 });
+		expect(frm.reload_doc).toHaveBeenCalledOnce();
+		expect(alerts).toEqual([{ message: "The result is approved.", indicator: "green" }]);
+	});
+
+	it("sends back with a note that is needed", async () => {
+		const { hub_erp, frm, xcall, prompts } = reviewing();
+
+		await hub_erp.service.send_back_result(frm);
+		expect(prompts[0].fields.reqd).toBe(1);
+		await prompts[0].onSubmit({ note: "The belt photo is blurry." });
+
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.review.send_back_result", { task: "TASK-1", note: "The belt photo is blurry." });
+		expect(frm.reload_doc).toHaveBeenCalledOnce();
+	});
+
+	it("undoes an approval after the person confirms", async () => {
+		const { hub_erp, frm, xcall } = reviewing({ ...visit, status: "Completed" });
+
+		await hub_erp.service.undo_approval(frm);
+
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.review.undo_approval", { task: "TASK-1" });
+		expect(frm.reload_doc).toHaveBeenCalledOnce();
+	});
+});

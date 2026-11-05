@@ -2,16 +2,22 @@
 """The rules of a contractor's Finish form and of a job photo. No Frappe here but the translation, so they can be
 tested without a site.
 
+- Review: the office reviews a finished job within `REVIEW_DAYS` days.
 - Hours on site: more than none, not more than a day, in steps of a quarter hour.
 - The customer's signature: the name and the drawing, unless the customer was not there and the form says why.
 - A photo: a JPEG, a PNG or a HEIC (read from the file's first bytes, not from what the browser says it is), with a
   matching file extension, at most `MAX_PHOTO_BYTES`, and at most `MAX_PHOTOS` on one job.
 """
 
+from datetime import date, timedelta
+
 from frappe import _
 
 HOURS_STEP = 0.25
 MAX_HOURS = 24
+
+# The office's review of a finished job is due this many days after the finish day (the Task's Review Date).
+REVIEW_DAYS = 3
 
 MAX_PHOTOS = 10
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
@@ -25,6 +31,11 @@ JPEG_START = b"\xff\xd8\xff"
 PNG_START = b"\x89PNG\r\n\x1a\n"
 # A HEIC file is an ISO base media file: a box size, "ftyp", then the brand (ISO/IEC 23008-12).
 HEIC_BRANDS = (b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1")
+
+
+def review_due(finished_on: date) -> date:
+	"""The day the office should have reviewed a job that was finished on `finished_on`."""
+	return finished_on + timedelta(days=REVIEW_DAYS)
 
 
 def hours_error(hours: float | None) -> str | None:

@@ -39,6 +39,11 @@ describe("what is missing from the Finish form", () => {
 		expect(finishProblem(job, form({ signature: "" }))).toBe("The customer must sign.");
 	});
 
+	it("does not ask the customer to sign again when the job was sent back with their signature", () => {
+		expect(finishProblem({ ...job, signed: true }, form({ signature: "" }))).toBe("");
+		expect(finishProblem({ ...job, signed: true }, form({ signature: "", signedBy: " " }))).toBe("Write the customer's name.");
+	});
+
 	it("does not ask for hours when the company does not", () => {
 		expect(finishProblem({ ...job, show_hours: false }, form({ hours: "" }))).toBe("");
 	});
@@ -64,6 +69,10 @@ describe("finishArguments", () => {
 			signed_by: "Jane Alvarez",
 			signature: SIGNATURE,
 		});
+	});
+
+	it("sends no signature when the job keeps the one it has", () => {
+		expect(finishArguments({ ...job, signed: true }, form({ signature: "" }), new Set()).signature).toBeUndefined();
 	});
 
 	it("sends no hours when the company does not ask for them", () => {

@@ -18,6 +18,7 @@ List and purchase invoices.
 | | `assignment_status` (Offered, Accepted, Needs a Person, Booked by a Person; read only) | Where the offers of an assignment rule stand. Blank: no rule offered it, or the visit closed before a contractor took it |
 | | `assignment_note` (Small Text, read only) | Why the visit needs a person |
 | | `contractor_hours` (Float), `other_parts_used` (Small Text), `customer_not_present` (Check), `not_present_reason` (Small Text) | What the contractor writes in Field Service's Finish form besides Work Done and the signature (see [Field Service](field-service.md#a-contractors-field-service)) |
+| | `contractor_email` (Data, from the contractor's `email_id`, read only), `review_note` (Small Text, read only) | Where the contractor's Notifications go, and why the office sent a result back (see "Result review") |
 | | `required_skills` (Table of `Required Skill`: a Service Skill and Must have or Nice to have) | The skills a contractor needs for the visit. Its model's skills are added (see "Skills") |
 | Support Settings, section "Contractors" | `contractor_group` (Link Supplier Group) | Who the contractors are |
 | | `contractor_visit_fee_item`, `contractor_labor_hour_item` (Link Item) | The two service Items whose prices are a contractor's fee for one visit and its rate for one hour |
@@ -169,7 +170,7 @@ name in `purchase_order`.
   price on the contractor's Price List, and a price made for that contractor wins over a general one (the same prices as the estimate the contractor saw). Extras such as distance or parking are lines the office adds to the invoice.
 - **Estimated hours.** Each offer has its own (`estimate_hours`). They start from Support Settings (`contractor_estimate_hours`), or from the Hours of the Book visit picker. Until the contractor answers, the office can
   change them with **Change Hours** on the Contractor Offer (`offers.set_estimate_hours`; needs write on the visit). They count only for the hourly pay types, and the pay estimate the contractor sees before an Accept uses them.
-  A rule's own offer may not be given hours whose estimate passes the rule's `max_estimate`; an offer a person booked (`booked_by`) may. The real hours replace them when the result is reviewed (a later release).
+  A rule's own offer may not be given hours whose estimate passes the rule's `max_estimate`; an offer a person booked (`booked_by`) may. The real hours replace them when the office approves the result (see "Result review").
   An offer made before this field existed counts the hours of Support Settings.
 - **Company, project, cost center.** The visit's company (blank: ERPNext fills its default) and project, and ERPNext's default cost center. The order is wanted by the visit's planned end, else its planned start, never before today.
 - **No price.** A contractor with no pay type, or with no price on its Price List for what the pay type needs, cannot accept online: the Accept is refused with "This job cannot be accepted online. Please call the
@@ -177,6 +178,63 @@ name in `purchase_order`.
 - **All or nothing.** The order is made before the offer or the visit is written, in the same request. An order ERPNext refuses (for instance a disabled Item) shows its error and leaves the offer Offered and the visit as it was.
 - **A visit that leaves the contractor.** When the visit is saved as Cancelled, or its Contractor is changed or cleared, the order of each contractor that lost it is cancelled if no Purchase Invoice is on it; otherwise it stays
   and the visit's timeline says so. An order ERPNext will not cancel (Closed, On Hold, a payment linked to it) also stays, and the timeline gives ERPNext's reason; the visit's save never fails because of the order. A visit given to a contractor on its form (`record_booking`) has no order, since nothing was agreed through an offer. A second visit is a new visit, a new offer and a new order, which the office books after reviewing the first.
+
+**Result review** (`review.py`, `review_notification.py`; the word is in the [glossary](../../../../GLOSSARY.md)). A contractor's Finish does not complete the job. It leaves the Task in ERPNext's own
+status **Pending Review**, with the finish day as Completed On and a **Review Date** three days later (`finish_rules.REVIEW_DAYS`). A staff technician has no review: `phone_visit.complete_visit` still completes the visit.
+The claim moves nothing while the job waits. ERPNext's daily job turns a Pending Review Task Overdue once its Review Date has passed and its planned end is behind it; such a Task, which still has a Review Date, is
+reviewed the same way (`visits.waiting`). While a job waits, Field Service shows it as "Waiting for review", locked, with the result the contractor sent.
+
+The office reviews on the Task. Each button needs the right to write the Task (ERPNext gives it to the role Projects User; a company narrows it in Role Permissions):
+
+- **Approve result** asks for the hours on site, starting from the contractor's. The Task is Completed with the contractor's result and finish day, and the approver as Completed By; the Task's hooks then close the claim and its Issue.
+  The hours are written back to the Task, and, for the hourly pay types, they become the quantity of the Purchase Order's Labor hour line, with ERPNext's own Update Items (`purchase_order.change_labor_hours`, run as
+  Administrator). An order that is not submitted or has no Labor hour line is left alone, and the timeline says so. An hourly job with no hours is not approved.
+- **Send back** needs a note. The Task goes back to Working with the note in **Review Note**, and the claim to Work In Progress. The note is a field, not only a comment, because Field Service and the Notification read it;
+  the timeline also keeps every note. The contractor sees the note above the job, finds the earlier result in the Finish form (the customer's signature is kept, so the customer does not sign again), and finishes it
+  again. There is no limit on rounds.
+- **Undo approval** (on a Completed contractor job) puts it back to Pending Review, on its finish day, until a Purchase Invoice that is not cancelled exists for its Purchase Order. A claim the approval closed is open again. A claim another visit closed stays Closed, and the Task's timeline says so.
+- **Several visits on one claim.** The claim follows the visit that finished last (the latest Completed On, see [Visits](visit.md)), not the one the office approved last. A visit approved after a later-finished one leaves the claim as that visit set it, whether the later one was Partially or Fully Completed.
+- A contractor job the office moves out of review by hand on the Task form (for example to Working) loses its Review Date, so it is an open job again and stays one when ERPNext later turns it Overdue.
+
+**Who is told.** Three ordinary Notifications on the Task are made once (`review_notification.py`, like the offer ones; a company edits, turns off or deletes them and they are not made again):
+
+| Notification | Channel, to | State | When |
+| --- | --- | --- | --- |
+| Contractor result to review | Email, to the CC a company sets (a shared inbox) | off | A contractor Task (Contractor is set) becomes Pending Review; a project Task does not send it. Hub Core names no company, so it is made with an empty CC and turned off: **type your shared inbox address in the CC of its Recipients, then turn it on** |
+| Result sent back | Email, to `contractor_email`, with the office's note | on | The Task goes to Working with a Review Note |
+| Result approved | Email, to `contractor_email` | off | The Task becomes Completed. A company turns it on |
+
+A site that already made a Notification keeps it as it is. Until the shared inbox is set, the Service Desk's "Results to review" list is the way to find results. Subjects stay under 140 characters.
+
+**Results to review** is a shortcut on the Service Desk workspace (`service/desk/workspace.py`): ERPNext's own Task list, filtered to contractor Tasks (Contractor is set) that are Pending Review (or Overdue) and have a Review Date, with a count. The list shows
+how long each has waited (its last change and its Review Date). A site that already has the Service Desk workspace does not get the new shortcut: no migration code is shipped. Add it once by hand, in the
+workspace editor (a Shortcut to the DocType Task, view List, filters Status in Pending Review, Overdue; Review Date is set; Contractor is set; count label "{} to review"), or in `bench --site <site> console`:
+
+```python
+import json, frappe
+from hub_erp.service.desk.workspace import RESULTS_TO_REVIEW as row, WORKSPACE
+
+ws = frappe.get_doc("Workspace", WORKSPACE)
+ws.append("shortcuts", row)
+blocks = json.loads(ws.content or "[]")
+at = next(
+	(i + 1 for i, b in enumerate(blocks) if b["data"].get("shortcut_name") == "Visits that need a person"),
+	len(blocks),
+)
+blocks.insert(
+	at,
+	{
+		"id": "shortcut-results-to-review",
+		"type": "shortcut",
+		"data": {"shortcut_name": row["label"], "col": 4},
+	},
+)
+ws.content = json.dumps(blocks)
+ws.save(ignore_permissions=True)
+frappe.db.commit()
+```
+
+Purchase Invoices (Make Purchase Invoice) and the Purchase Order and Invoice tabs in Field Service come in later releases.
 
 **The links** (`offer_link.py`, `offer_pages.py`). A link is `/contractor-offer?offer=...&action=accept|decline&exp=...&_signature=...`
 (a `website_redirects` rule sends it to `offer_pages.open_offer`). The signature is Frappe's `get_signed_params`, an HMAC with

@@ -20,6 +20,7 @@ SEEDS = {
 	"seed_dealer_group": ["dealer_group"],
 	"seed_contractor_setup": ["contractor_group"],
 	"apply_offer_notifications": ["New contractor offer", "Contractor job accepted"],
+	"apply_review_notifications": ["Result sent back"],
 }
 
 
@@ -59,6 +60,7 @@ def test_the_seeds_are_written_and_no_field_is_made(site):
 		"contractor_group",
 		"New contractor offer",
 		"Contractor job accepted",
+		"Result sent back",
 		"Coverage Override rights of Maintenance Manager",
 	]
 	for name in FIELDS:

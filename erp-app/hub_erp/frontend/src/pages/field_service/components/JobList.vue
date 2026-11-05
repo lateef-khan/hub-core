@@ -23,7 +23,7 @@ shows its title. -->
 						<span class="text-base font-semibold text-ink-gray-9">
 							{{ timeWindow(job.exp_start_date, job.exp_end_date, { withDay: tab !== "today" }) || __("No time planned") }}
 						</span>
-						<Badge :theme="badgeTheme(job)" :label="__(isDone ? job.completion_status || job.status : job.status)" />
+						<Badge :theme="badgeTheme(job)" :label="__(isDone ? doneLabel(job) : job.status)" />
 					</div>
 					<p class="mt-1 text-sm font-medium text-ink-gray-8">{{ job.customer_name || job.subject }}</p>
 					<p v-if="showCompany && job.company" class="text-sm text-ink-gray-6" data-company>{{ job.company }}</p>
@@ -53,7 +53,7 @@ import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
 import { useReloads } from "../lib/context.js";
 import { DONE } from "../lib/tabs.js";
-import { dayLabel, timeWindow } from "../lib/visit.js";
+import { dayLabel, doneLabel, doneTheme, timeWindow } from "../lib/visit.js";
 import CoverageChips from "./CoverageChips.vue";
 
 const props = defineProps({
@@ -80,7 +80,6 @@ const isDone = computed(() => props.tab === DONE);
 const jobs = computed(() => (isDone.value ? finished.value : groups.value.find((group) => group.key === props.tab)?.visits ?? []));
 
 const showCompany = computed(() => (host.boot?.companies?.length ?? 0) > 1);
-const doneTheme = (job) => (job.status === "Cancelled" ? "red" : job.completion_status === "Fully Completed" ? "green" : "amber");
 const badgeTheme = (job) => (isDone.value ? doneTheme(job) : job.status === "Working" ? "blue" : "gray");
 const search = () => props.search || undefined;
 const company = () => props.company || undefined;

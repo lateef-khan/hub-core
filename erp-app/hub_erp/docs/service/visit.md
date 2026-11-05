@@ -36,10 +36,13 @@ status or one of the two links changed):
 | --- | --- |
 | Working | Work In Progress |
 | Completed, Partially Completed | Work In Progress |
-| Completed, Fully Completed | Closed, with `resolution_date` (now), `resolved_by` (the Task's Completed By, else the user who saved) and `resolution_details` (the Task's Work Done). The claim's Issue then becomes Resolved when this was its last open claim (see [Service: the case screen](case-screen.md#service-the-case-screen)) |
+| Pending Review (a contractor's finished job, see [Result review](contractors.md)) | No change, except that Undo approval reopens (Work In Progress) a claim that this visit's approval closed |
+| Completed, Fully Completed | Closed, with `resolution_date` (now), `resolved_by` (the Task's Completed By, else the user who saved) and `resolution_details` (the Task's Work Done). The claim's Issue then becomes Resolved when this was its last open claim (see [Service: the case screen](case-screen.md#service-the-case-screen)). |
 | Any other status, Cancelled included | No change |
 
-A claim that was Closed and goes back to Work In Progress loses its three resolution fields. A Cancelled claim is not touched. The
+When a claim has several visits, it follows the Completed visit that finished last (the latest Completed On, then the latest
+made), not the one saved last. A Completed visit, Partially or Fully, that finished before another Completed visit of the claim
+does not change the claim. A claim that was Closed and goes back to Work In Progress loses its three resolution fields. A Cancelled claim is not touched. The
 hook writes the claim directly, as ERPNext's visit does, since the person who completes a visit may not edit claims.
 
 For a Maintenance Schedule row, Completed writes the Task's Completion Status and its Completed On date to the row's

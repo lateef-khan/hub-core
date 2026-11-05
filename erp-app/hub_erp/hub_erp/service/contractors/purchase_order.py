@@ -13,14 +13,19 @@ The order is made before anything else of the Accept is written, in the same req
 offer Offered and the visit as it was. No order can be made when the pricing is not set or a price it needs is missing
 (`order_values` gives None): the Accept is then refused (`CannotAcceptOnline`).
 
+When the office approves the contractor's result (`review.py`), the hours worked replace the estimated hours on the order's Labor
+Hour line, with ERPNext's own Update Items (`update_child_qty_rate`), for the hourly pay types (`change_labor_hours`).
+
 When the visit is cancelled, or goes to another contractor, the order of the contractor that lost it is cancelled if
 nothing is billed on it. Otherwise, or when ERPNext refuses the cancel, it stays, and the visit's timeline says so
 (`release`); the visit's save never fails because of the order.
 """
 
+import json
 from contextlib import contextmanager
 
 import frappe
+from erpnext.controllers.accounts_controller import update_child_qty_rate
 from frappe import _
 from frappe.utils import getdate, today
 
@@ -116,6 +121,46 @@ def place(values: dict) -> str:
 	return order.name
 
 
+def labor_rows(items, labor_item: str, hours: float) -> list[dict] | None:
+	"""Every row of the order as Update Items takes it (it deletes a row it is not given), the Labor Hour row with `hours` as
+	its quantity. None when the order has no such row."""
+	rows = [
+		{
+			"docname": item.name,
+			"item_code": item.item_code,
+			"qty": hours if item.item_code == labor_item else item.qty,
+			"rate": item.rate,
+			"uom": item.uom,
+			"conversion_factor": item.conversion_factor,
+			"schedule_date": str(item.schedule_date),
+			"description": item.description,
+		}
+		for item in items
+	]
+
+	return rows if any(item.item_code == labor_item for item in items) else None
+
+
+def change_labor_hours(order: str, hours: float) -> bool:
+	"""The order's Labor Hour line is for `hours`, changed as Administrator: the office person who approves the result may not
+	change a Purchase Order. False, and nothing changed, when the order is not submitted or has no Labor Hour line."""
+	with administrator():
+		doc = frappe.get_doc(PURCHASE_ORDER, order)
+		rows = labor_rows(doc.items, settings.labor_hour_item(), hours) if doc.docstatus == 1 else None
+
+		if rows is None:
+			return False
+
+		update_child_qty_rate(PURCHASE_ORDER, json.dumps(rows), order)
+
+	return True
+
+
+def is_billed(order: str) -> bool:
+	"""Whether a Purchase Invoice that is not cancelled bills the order."""
+	return bool(frappe.db.exists(PURCHASE_INVOICE_ITEM, {"purchase_order": order, "docstatus": ("<", 2)}))
+
+
 def release_action(docstatus: int, billed: bool) -> str:
 	"""What a visit that left its contractor does with the contractor's order: a submitted order nothing is billed on is
 	cancelled, a billed one stays, and any other is left alone."""
@@ -144,10 +189,7 @@ def release(task: str, holder: str | None, why: str) -> None:
 			continue
 
 		order = offer.purchase_order
-		billed = bool(
-			frappe.db.exists(PURCHASE_INVOICE_ITEM, {"purchase_order": order, "docstatus": ("<", 2)})
-		)
-		action = release_action(frappe.db.get_value(PURCHASE_ORDER, order, "docstatus"), billed)
+		action = release_action(frappe.db.get_value(PURCHASE_ORDER, order, "docstatus"), is_billed(order))
 		if action == CANCEL:
 			refusal = cancel(order)
 			if refusal is None:

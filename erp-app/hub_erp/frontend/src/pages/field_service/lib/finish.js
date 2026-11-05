@@ -14,14 +14,14 @@ export function hoursValid(text) {
 }
 
 // What is still missing from the form, in the order the form asks for it, or "" when it can be sent. `job.show_hours` says whether
-// the company asks for hours.
+// the company asks for hours. A job the office sent back keeps the customer's signature (`job.signed`): the customer need not sign again.
 export function finishProblem(job, form) {
 	if (!form.completionStatus) return __("Choose how the job ended.");
 	if (!form.workDone.trim()) return __("Write what was done.");
 	if (job.show_hours && !hoursValid(form.hours)) return __("Write the hours on site: up to {0}, in steps of {1}.", [MAX_HOURS, HOURS_STEP]);
 	if (form.customerNotPresent) return form.notPresentReason.trim() ? "" : __("Say why the customer was not there.");
 	if (!form.signedBy.trim()) return __("Write the customer's name.");
-	if (!form.signature) return __("The customer must sign.");
+	if (!form.signature && !job.signed) return __("The customer must sign.");
 	return "";
 }
 

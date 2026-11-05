@@ -4,13 +4,19 @@
 the job is finished. Finish: how the job ended, what was done, the hours on site (when the company asks for them), the other parts
 used, the customer's signature or why the customer was not there, and photos. One Finish job button sends the form; the job is then
 locked. A contractor has no timer: the hours are one number. Details also has the day of the visit, which the contractor picks and the
-office sees (`plan_visit`). -->
+office sees (`plan_visit`). A finished job waits for the office's review (Pending Review) and is locked; the office approves it (Completed) or
+sends it back with a note, which shows above the tabs, and the Finish form then holds the earlier result to edit again. -->
 <template>
 	<div class="space-y-3">
 		<Button variant="ghost" size="sm" icon-left="lucide-chevron-left" :label="__('Jobs')" @click="back" />
 		<Skeleton v-if="loading" class="h-40 w-full rounded-lg" />
 		<Alert v-else-if="failed" theme="red" :title="__('This job did not load.')" :primary-action="{ label: __('Try again'), onClick: load }" />
 		<template v-else>
+			<section v-if="job.review_note" class="space-y-1 rounded-lg border border-outline-amber-2 bg-surface-amber-1 p-3" data-review-note>
+				<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-amber-8">{{ __("The office sent this back") }}</h2>
+				<p class="whitespace-pre-line text-sm text-ink-gray-9">{{ job.review_note }}</p>
+			</section>
+
 			<TabButtons v-model="tab" fluid :options="tabs" />
 
 			<template v-if="tab === 'details'">
@@ -21,7 +27,7 @@ office sees (`plan_visit`). -->
 							<p v-if="showCompany" class="text-sm text-ink-gray-6" data-company>{{ job.company }}</p>
 							<p class="text-sm text-ink-gray-6">{{ timeWindow(job.exp_start_date, job.exp_end_date, { withDay: true }) }}</p>
 						</div>
-						<Badge :theme="statusTheme" :label="__(job.status)" />
+						<Badge :theme="statusTheme" :label="__(job.awaiting_review ? 'Waiting for review' : job.status)" />
 					</div>
 					<template v-if="!job.details_hidden">
 						<div class="grid grid-cols-2 gap-2">
@@ -87,6 +93,12 @@ office sees (`plan_visit`). -->
 			<template v-else>
 				<section v-if="job.is_done" class="space-y-2 rounded-lg border border-outline-gray-2 bg-surface-base p-3" data-result>
 					<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5">{{ __("Result") }}</h2>
+					<p v-if="job.awaiting_review" class="text-sm font-medium text-ink-gray-8" data-awaiting-review>
+						{{ __("Your result is waiting for the office to review it.") }}
+					</p>
+					<p v-else-if="job.status === 'Completed'" class="text-sm font-medium text-ink-gray-8" data-approved>
+						{{ __("The office approved this result.") }}
+					</p>
 					<Badge :theme="statusTheme" :label="__(job.completion_status || job.status)" />
 					<p v-if="job.work_done" class="whitespace-pre-line text-sm text-ink-gray-8">{{ job.work_done }}</p>
 					<p v-if="job.hours" class="text-sm text-ink-gray-6">{{ __("Hours on site") }}: {{ hoursLabel(job.hours) }}</p>
@@ -207,6 +219,7 @@ const statusOptions = [
 const showCompany = computed(() => (host.boot?.companies?.length ?? 0) > 1);
 const statusTheme = computed(() => {
 	if (job.value.status === "Cancelled") return "red";
+	if (job.value.awaiting_review) return "blue";
 	return job.value.status === "Completed" ? (job.value.completion_status === "Partially Completed" ? "amber" : "green") : "gray";
 });
 const problem = computed(() => finishProblem(job.value, form));
@@ -228,6 +241,12 @@ async function load() {
 			installed.value = new Set(job.value.parts.filter((part) => part.installed).map((part) => part.name));
 			form.otherPartsUsed = job.value.other_parts_used || "";
 			form.hours = job.value.hours ? String(job.value.hours) : "";
+			// A job the office sent back opens with the result it had; the customer's signature stays on the job.
+			form.completionStatus = job.value.completion_status || "";
+			form.workDone = job.value.work_done || "";
+			form.customerNotPresent = Boolean(job.value.customer_not_present);
+			form.notPresentReason = job.value.not_present_reason || "";
+			form.signedBy = job.value.signed_by || "";
 			day.value = String(job.value.exp_start_date || "").slice(0, 10);
 		}
 	} catch {
