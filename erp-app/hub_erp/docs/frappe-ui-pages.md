@@ -14,13 +14,18 @@ coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `
 | `src/shared/mount.js` | `mountPage`: gives the element the classes `hub-ui` and `hub-page` (see "Padding" below), provides what Desk gives the app (`host.js`), points frappe-ui's overlays at the element, and returns `show(route)` and `destroy`. `mountPart` does the same for a part of a form or a dialog, with `hub-ui` only, and returns `destroy` |
 | `src/shared/host.js`, `i18n.js` | What the app asks Desk for (`call`, `open`, `user`, `storage`, `go`, `now`), and Desk's `__` |
 | `src/shared/style.css` | The few rules of Tailwind's reset that a frappe-ui component leans on, inside `.hub-ui` |
+| `src/shared/style.test.js` | Runs `style.css` through the build's PostCSS plugins and checks that no rule of it reaches an element outside `.hub-ui` |
 | `src/shared/test-setup.js`, `test-support.js` | What jsdom lacks, and fakes of Desk's side for component tests |
-| `tailwind.config.js`, `build.mjs` | The one Tailwind and Vite setup. Nothing in them names a page |
+| `tailwind.config.js`, `postcss.config.js`, `scope-to-page.js`, `build.mjs` | The one Tailwind, PostCSS and Vite setup. Nothing in them names a page |
 
 - **The look.** frappe-ui's colors, type and radii are the Espresso tokens Desk shares. Desk has Bootstrap's styles, so Tailwind's
   reset is not used, every utility is written under `.hub-ui`, and frappe-ui's overlays (a Select's list, a Dialog) teleport inside
   the page's element (frappe-ui's portal target) and not to `body`. `container` and `prose`, class names Desk may use, are not generated.
   No shop theme, no custom colors.
+- **Nothing leaks into Desk.** A page's stylesheet stays loaded in Desk after the page is left. `important: ".hub-ui"` scopes only
+  the utilities; frappe-ui's preset also writes element rules (`select`, `input`, `textarea`, `:focus-visible`, the font) outside it.
+  `scope-to-page.js` (a PostCSS plugin in `postcss.config.js`) puts each of them under `:where(.hub-ui)`, which adds no specificity, so
+  a Desk Select keeps Frappe's own arrow. Do not patch a Desk control's look from a page: scope the rule.
 - **Padding.** Every custom Desk page of this app puts the class `hub-page` (`public/css/hub_page.css`, loaded on every Desk page) on the element
   that holds its content, because a Desk page body has no side padding. Add it to a new page; do not pad the sides page by page.
   `mountPage` adds it to a frappe-ui page's element. The Exploded View viewer in a form is not a page and has no `hub-page`.
