@@ -8,6 +8,7 @@ pub mod assistant;
 pub mod call;
 pub mod departments;
 pub mod desk;
+pub mod handoff_note;
 mod hours;
 pub mod ledger;
 pub mod live;

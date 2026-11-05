@@ -11,6 +11,7 @@ use crate::app::{App, AppOptions};
 use crate::assistant::OpenWebUiAssistant;
 use crate::call::TITLE_PREFIX;
 use crate::departments;
+use crate::handoff_note;
 use crate::phone_file::{PhoneFile, TransferMode};
 use crate::phone_system::{GoToPhoneSystem, PhoneSystem};
 use crate::settings::{ChatwootSettings, GoToSettings, OpenAiSettings, Settings};
@@ -67,6 +68,8 @@ impl PhoneFeature {
                 None,
             )
         };
+        let handoff_note =
+            handoff_note::router(client(&chatwoot.admin_token), phone.chatwoot.phone_inbox);
         let app = App::new(
             assistant,
             voice,
@@ -91,7 +94,7 @@ impl PhoneFeature {
 
         Ok(Mount {
             public: Some(sip::router(app.clone())),
-            private: Some(tools::router(app)),
+            private: Some(tools::router(app).merge(handoff_note)),
             // A call's chat is deleted when the call ends, so a chat idle this long is a leftover
             // of a crash: no call lasts that long.
             chat_rules: vec![ChatRule {
