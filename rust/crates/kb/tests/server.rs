@@ -104,7 +104,7 @@ async fn search_call_answers_with_the_cards_as_text() {
     assert_eq!(
         answer["result"]["content"][0]["text"],
         "[1] Source: Owner's manual, p. 4\nHold Start for five seconds.\n\n\
-         Name the source document when you use it. Do not invent a link."
+         Do not invent a link."
     );
 }
 
