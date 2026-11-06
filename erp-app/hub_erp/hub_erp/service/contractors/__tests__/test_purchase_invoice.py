@@ -141,7 +141,8 @@ def test_a_second_invoice_for_the_same_job_is_refused_and_names_the_first(site):
 
 
 def record_lock_and_reads(site):
-	"""Records the steps: each row lock, and each read of the invoices that bill PO-1."""
+	"""Records the steps: each row lock, and each read of the invoices that bill PO-1 (a locking read sees the newest
+	committed invoices)."""
 	steps = []
 	read_value = site.frappe.db.get_value.side_effect
 	read_all = site.frappe.get_all.side_effect
@@ -153,7 +154,7 @@ def record_lock_and_reads(site):
 
 	def get_all(doctype, **kwargs):
 		if doctype == "Purchase Invoice":
-			steps.append("read invoices")
+			steps.append("lock invoices" if kwargs.get("for_update") else "read invoices")
 		return read_all(doctype, **kwargs)
 
 	site.frappe.db.get_value.side_effect = get_value
@@ -166,7 +167,7 @@ def test_the_check_locks_the_order_before_it_looks_for_another_invoice(site):
 
 	module.check_purchase_invoice(invoice("PO-1"))
 
-	assert steps == ["lock Purchase Order PO-1", "read invoices"]
+	assert steps == ["lock Purchase Order PO-1", "lock invoices"]
 
 
 def test_the_invoice_of_the_job_can_be_saved_again(site):
@@ -196,7 +197,7 @@ def test_make_purchase_invoice_locks_the_visit_before_its_first_read(site):
 
 	module.make_purchase_invoice("T1")
 
-	assert steps == ["lock Task T1", "read Task T1", "order of T1", "read invoices"]
+	assert steps == ["lock Task T1", "read Task T1", "order of T1", "lock invoices"]
 
 
 def test_a_job_that_has_an_invoice_opens_it_instead_of_making_a_second(site):
