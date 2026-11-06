@@ -88,7 +88,7 @@ describe("Accept", () => {
 		const confirm = wrapper.get("[data-confirm]").text();
 		expect(confirm).toContain("Accept this job? Please visit by Nov 10, 2026.");
 		expect(confirm).toContain("Pay estimate: $142.50 (1.5 h × $95.00)");
-		expect(host.request).not.toHaveBeenCalledWith(ANSWER, expect.anything());
+		expect(host.request).not.toHaveBeenCalledWith(ANSWER, expect.anything(), expect.anything());
 	});
 
 	it("goes back to the offer on Cancel, with nothing sent", async () => {
@@ -99,7 +99,7 @@ describe("Accept", () => {
 
 		expect(wrapper.find("[data-confirm]").exists()).toBe(false);
 		expect(button(wrapper, "Accept")).toBeDefined();
-		expect(host.request).not.toHaveBeenCalledWith(ANSWER, expect.anything());
+		expect(host.request).not.toHaveBeenCalledWith(ANSWER, expect.anything(), expect.anything());
 	});
 
 	it("sends the Accept when the person confirms, then opens the job to pick the day", async () => {
@@ -109,7 +109,7 @@ describe("Accept", () => {
 		await button(wrapper, "Yes, accept the job").trigger("click");
 		await flushPromises();
 
-		expect(host.request).toHaveBeenCalledWith(ANSWER, { offer: "OFFER-1", accepted: 1 });
+		expect(host.request).toHaveBeenCalledWith(ANSWER, { offer: "OFFER-1", accepted: 1 }, { silent: true });
 		expect(router.currentRoute.value.name).toBe("job");
 		expect(router.currentRoute.value.params.job).toBe("TASK-1");
 	});
@@ -125,12 +125,27 @@ describe("Accept", () => {
 		await button(wrapper, "Yes, accept the job").trigger("click");
 		await flushPromises();
 
-		expect(wrapper.get("[data-refused]").text()).toContain(noPrice);
+		expect(host.request).toHaveBeenCalledWith(ANSWER, { offer: "OFFER-1", accepted: 1 }, { silent: true });
+		expect(wrapper.get("[data-refused]").text()).toBe(noPrice);
 		expect(wrapper.find("[data-offer]").exists()).toBe(false);
 		expect(host.request.mock.calls.filter(([method]) => method === MY_OFFERS)).toHaveLength(2);
 	});
 
-	it("says the offer was not accepted when the server refuses it, and reads the offers again", async () => {
+	it("shows the server's own sentence for any other refusal", async () => {
+		const closed = "OFFER-1 was already answered.";
+		const refused = vi.fn(async () => {
+			throw { exc_type: "ValidationError", _server_messages: JSON.stringify([JSON.stringify({ message: closed })]) };
+		});
+		const { wrapper } = await opened({ answer: refused, lists: [[offerOf()], []] });
+		await button(wrapper, "Accept").trigger("click");
+
+		await button(wrapper, "Yes, accept the job").trigger("click");
+		await flushPromises();
+
+		expect(wrapper.get("[data-refused]").text()).toBe(closed);
+	});
+
+	it("says the offer was not accepted when the server gave no sentence, and reads the offers again", async () => {
 		const refused = vi.fn(async () => {
 			throw new Error("closed");
 		});
@@ -156,7 +171,7 @@ describe("Decline", () => {
 		const options = wrapper.get("[data-reason]").findAll("option").map((option) => option.text());
 		expect(options).toEqual(["Why not? (optional)", "Too far", "Too busy", "No skill", "Price", "Other"]);
 		expect(wrapper.find("[data-note]").exists()).toBe(true);
-		expect(host.request).not.toHaveBeenCalledWith(ANSWER, expect.anything());
+		expect(host.request).not.toHaveBeenCalledWith(ANSWER, expect.anything(), expect.anything());
 	});
 
 	it("sends the reason and the note, then reads the offers again so the answered one leaves the tab", async () => {
@@ -168,7 +183,7 @@ describe("Decline", () => {
 		await button(wrapper, "Decline the job").trigger("click");
 		await flushPromises();
 
-		expect(host.request).toHaveBeenCalledWith(ANSWER, { offer: "OFFER-1", accepted: 0, reason: "Too far", note: "An hour away" });
+		expect(host.request).toHaveBeenCalledWith(ANSWER, { offer: "OFFER-1", accepted: 0, reason: "Too far", note: "An hour away" }, { silent: true });
 		expect(wrapper.find("[data-offer]").exists()).toBe(false);
 		expect(wrapper.get("[data-empty]").text()).toBe("No offers.");
 	});
@@ -180,6 +195,6 @@ describe("Decline", () => {
 		await button(wrapper, "Decline the job").trigger("click");
 		await flushPromises();
 
-		expect(host.request).toHaveBeenCalledWith(ANSWER, { offer: "OFFER-1", accepted: 0, reason: undefined, note: undefined });
+		expect(host.request).toHaveBeenCalledWith(ANSWER, { offer: "OFFER-1", accepted: 0, reason: undefined, note: undefined }, { silent: true });
 	});
 });

@@ -11,15 +11,17 @@ const CONTRACTOR_API = "hub_erp.service.contractors.portal";
 export function pageOptions(root = document, frappe = window.frappe, fetcher = (...args) => window.fetch(...args)) {
 	const boot = JSON.parse(root.getElementById("field-service-boot").textContent);
 	const api = boot.is_contractor ? CONTRACTOR_API : VISIT_API;
-	const request = (method, args) =>
+	// `options.silent` keeps Frappe from popping up its own "Message" dialog with a refusal's sentence, for a screen that says it in
+	// place. Every other call keeps Frappe's dialog, so the person reads the server's reason.
+	const request = (method, args, options = {}) =>
 		new Promise((resolve, reject) => {
-			frappe.call({ method, args, type: "POST", callback: (answer) => resolve(answer.message), error: reject });
+			frappe.call({ method, args, type: "POST", ...options, callback: (answer) => resolve(answer.message), error: reject });
 		});
 
 	return {
 		boot,
 		user: boot.user,
-		// A whitelisted call of any app (the apps list, the theme, log out).
+		// A whitelisted call of any app (the apps list, the theme, log out). `options` may be `{ silent: true }`.
 		request,
 		// A call of the visit API, by its short name.
 		call: (method, args) => request(`${api}.${method}`, args),

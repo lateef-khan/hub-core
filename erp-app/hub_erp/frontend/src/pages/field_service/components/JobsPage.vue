@@ -4,7 +4,7 @@ company, the day tabs on a computer (a phone has them in its bottom bar, App.vue
 too, with the offers in place of jobs and no search. The tab, the search and the company are in the address, so the browser's back
 button keeps them. -->
 <template>
-	<div class="mx-auto w-full max-w-3xl space-y-3 px-3 py-3">
+	<div class="space-y-3">
 		<TextInput v-if="!offering" v-model="typed" type="search" :placeholder="__('Search customer, serial or claim')" :aria-label="__('Search jobs')">
 			<template #prefix><span class="lucide-search size-4 text-ink-gray-5" /></template>
 		</TextInput>

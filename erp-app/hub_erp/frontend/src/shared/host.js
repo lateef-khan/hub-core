@@ -1,7 +1,7 @@
 // License: MIT
 // What the Desk page (or the website page) gives the app: `call(method, args)` (a whitelisted call of the page's own API),
 // `open(...route)` (goes to a route of a Desk page), `user`, and `storage` (the browser's, for what must survive a reload),
-// `go(url)` and `now`. Field Service also gets `request(method, args)` (any whitelisted call) and `boot` (who is signed in and the
+// `go(url)` and `now`. Field Service also gets `request(method, args, options)` (any whitelisted call) and `boot` (who is signed in and the
 // company's branding). The app asks for them here, so a test gives it fakes.
 import { inject } from "vue";
 
