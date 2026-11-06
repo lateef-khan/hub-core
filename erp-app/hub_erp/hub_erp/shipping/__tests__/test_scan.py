@@ -407,6 +407,25 @@ def test_the_no_tracking_code_writes_no_number(site, erpnext_scan):
 	site.db.set_value.assert_not_called()
 
 
+def test_still_short_names_the_stock_lines_left_and_skips_a_service_line_with_a_warehouse(site):
+	freight = Row(name="R3", item_code="SERVICE", stock_qty=1, scanned_qty=0, warehouse="Stores")
+	sheet(site, line("R1", "BOLT", 2, 2), line("R2", "NUT", 2, 1), freight)
+	assert module.still_short("MAT-DN-1") == {"short": ["R2"]}
+
+
+def test_still_short_is_empty_when_only_a_service_line_is_unscanned(site):
+	freight = Row(name="R3", item_code="SERVICE", stock_qty=1, scanned_qty=0, warehouse="Stores")
+	sheet(site, line("R1", "BOLT", 2, 2), freight)
+	assert module.still_short("MAT-DN-1") == {"short": []}
+
+
+@pytest.mark.parametrize("kwargs", [{"may_write": False}, {"is_open": False}])
+def test_still_short_is_refused_unless_the_user_may_write_the_open_sheet(site, kwargs):
+	sheet(site, line("R1", "BOLT", 2, 2), **kwargs)
+	with pytest.raises(Refused):
+		module.still_short("MAT-DN-1")
+
+
 def test_the_finish_without_tracking_button_answers_like_the_code(site):
 	sheet(site, line("R1", "BOLT", 2, 2))
 	assert module.skip_tracking("MAT-DN-1") == {"no_tracking": 1, "short": []}

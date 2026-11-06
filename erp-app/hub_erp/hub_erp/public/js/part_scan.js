@@ -9,8 +9,6 @@
 // - `lines`, `count`, `target`: the lines table, the field a scan counts into, and the field it may not go past. Both
 //   count stock units.
 // - `scan_field`: the box the packer scans into. `prompt_qty`: the switch that asks how many after each scan.
-// - Optional `done_field`: the box a sheet opens in when every line with a warehouse is counted in full (the next scan
-//   goes there). A line with no warehouse is a service: it has nothing to scan.
 // - Optional: `flow_fields` (fields whose change can move the document in or out of the flow), `refresh(frm)`,
 //   `after_scan(frm)` (runs after each counted scan), `after_save(frm, answer)` (runs when the server has the scan: the
 //   answer says which lines are still short), `skip_tracking(frm)` (the "No tracking" code was scanned; a document that
@@ -22,8 +20,7 @@
 // many packages. A part that is not on the document, a part that is complete and a count past the line are refused; a
 // scan never adds a line, and there is no bin step (a bin is not a part, and the lines keep their bins). Text that is no
 // part but the number of another open pick sheet opens that sheet (shipping/scan.py `scan_part`), so after one order the
-// packer scans the next sheet's number into the same box. A sheet opens with the cursor in that box, or in `done_field`
-// when nothing is left to count.
+// packer scans the next sheet's number into the same box. A sheet opens with the cursor in that box.
 //
 // Each counted scan is written at once (shipping/scan.py `save_scan`): a light write of that one line, not a save of the
 // form, so a fast scanner does not stall the form and a closed tab loses nothing. The writes go one after the other, in
@@ -84,21 +81,13 @@
 
 		const toggle_erpnext_box = (frm) => frm.set_df_property("scan_barcode", "hidden", in_flow(frm) ? 1 : 0);
 
-		const all_counted = (frm) =>
-			(frm.doc[plug.lines] || [])
-				.filter((row) => row.warehouse)
-				.every((row) => flt(row[plug.target]) - flt(row[plug.count]) <= TOLERANCE);
-
 		const events = {
 			// Frappe runs this each time the form is shown, also when the packer comes back to a sheet opened before. The
 			// packer scans the parts with no click.
 			refresh(frm) {
 				toggle_erpnext_box(frm);
 				plug.refresh?.(frm);
-				if (!in_flow(frm)) return;
-
-				const field = plug.done_field && all_counted(frm) ? plug.done_field : plug.scan_field;
-				frm.get_field(field)?.$input?.focus();
+				if (in_flow(frm)) frm.get_field(plug.scan_field)?.$input?.focus();
 			},
 
 			validate(frm) {

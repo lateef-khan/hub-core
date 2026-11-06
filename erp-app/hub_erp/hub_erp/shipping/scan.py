@@ -18,6 +18,7 @@ what is in the pack. With Prompt Qty on, a scan asks how many packages. This fil
 - `scan_tracking` and `skip_tracking`: the tracking number scanned into a Delivery Note (ERPNext's Transport Receipt
   No, `lr_no`) or the "No tracking" code or button. Both answer with the lines still short, which is what auto finish
   waits for (`public/js/pack_finish.js`). Another open pick sheet's number scanned for tracking opens that sheet.
+  `still_short` answers the same lines with no write, so a note shown again puts the cursor where the next scan goes.
 - `check_scanned` (the Delivery Note `before_submit` hook): a note marked by "Print pick sheets" cannot be submitted
   until every stock line has its whole quantity scanned. A note made any other way is not checked. A Pick List has
   ERPNext's own Scan Mode check instead (`pick_list.py` `validate_picked_items`).
@@ -212,6 +213,14 @@ def save_scan(doctype: str, name: str, row: str, qty: float) -> dict:
 	frappe.clear_document_cache(doctype, name)
 
 	return {"count": count, "short": short_names(doctype, name, {row: count})}
+
+
+@frappe.whitelist()
+def still_short(name: str) -> dict:
+	"""The lines of an open pick sheet (a Delivery Note) still short, with no write: the browser asks when the note is
+	shown, to put the cursor where the next scan goes. A service line needs no scan (`short_lines`)."""
+	require_open_sheet(DELIVERY_NOTE, name)
+	return {"short": short_names(DELIVERY_NOTE, name)}
 
 
 @frappe.whitelist()

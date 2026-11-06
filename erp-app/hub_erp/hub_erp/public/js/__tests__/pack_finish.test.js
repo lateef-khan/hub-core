@@ -4,6 +4,7 @@ import { Refusal, loadPlug, resetServer, scanInto, server, set_route, short_line
 const SAVE_SCAN = "hub_erp.shipping.scan.save_scan";
 const SCAN_TRACKING = "hub_erp.shipping.scan.scan_tracking";
 const SKIP_TRACKING = "hub_erp.shipping.scan.skip_tracking";
+const STILL_SHORT = "hub_erp.shipping.scan.still_short";
 
 // What `scan_part` answers (shipping/scan.py) for the "No tracking" code.
 const NO_TRACKING = { no_tracking: 1 };
@@ -13,9 +14,7 @@ const NUT = { item_code: "NUT", stock_qty_per_scan: 1 };
 beforeEach(resetServer);
 
 function line(item_code, stock_qty, scanned_qty = 0, extra = {}) {
-	// A service line has no warehouse, as on a pick sheet (shipping/actions.py `make_pick_sheet`).
-	const warehouse = extra.service ? "" : "Stores";
-	return { doctype: "Delivery Note Item", name: `ROW-${item_code}`, idx: 1, item_code, stock_qty, scanned_qty, warehouse, ...extra };
+	return { doctype: "Delivery Note Item", name: `ROW-${item_code}`, idx: 1, item_code, stock_qty, scanned_qty, ...extra };
 }
 
 // A pick sheet: 2 bolts and 1 nut to scan. The fields of the cursor are told apart by name.
@@ -369,11 +368,39 @@ describe("where the cursor goes", () => {
 		expect(focused(frm, "ship_queue_scan_tracking")).toBe(0);
 	});
 
-	it("opens a sheet in Scan Tracking when every part is scanned already, with a service line left unscanned", () => {
-		const frm = note({}, [line("BOLT", 2, 2), line("NUT", 1, 1), line("DELIVERY", 1, 0, { service: true })]);
+	// The server says which lines are short; a service line needs no scan, also when it has a warehouse.
+	it("opens a sheet in Scan Tracking when the server says every part is scanned, with a service line unscanned", async () => {
+		const frm = note({}, [line("BOLT", 2, 2), line("FREIGHT", 1, 0, { service: true, warehouse: "Stores" })]);
 		handlers(frm).refresh(frm);
+		await settle();
+		expect(server.calls).toEqual([{ method: STILL_SHORT, args: { name: "MAT-DN-1" } }]);
 		expect(focused(frm, "ship_queue_scan_tracking")).toBe(1);
-		expect(focused(frm, "ship_queue_scan_part")).toBe(0);
+	});
+
+	it("opens a sheet in Scan Part while a part is still to scan", async () => {
+		const frm = note({}, [line("BOLT", 2, 1, { warehouse: "Stores" })]);
+		handlers(frm).refresh(frm);
+		await settle();
+		expect(focused(frm, "ship_queue_scan_part")).toBe(1);
+		expect(focused(frm, "ship_queue_scan_tracking")).toBe(0);
+	});
+
+	it("leaves the cursor in Scan Part when every part is scanned and tracking is in", async () => {
+		const frm = note({ lr_no: "TRACK-0" }, [line("BOLT", 2, 2)]);
+		handlers(frm).refresh(frm);
+		await settle();
+		expect(focused(frm, "ship_queue_scan_tracking")).toBe(0);
+	});
+
+	it("leaves the cursor in Scan Part, with no message, when the server refuses (a user who may only read)", async () => {
+		const frm = note({}, [line("BOLT", 2, 2)]);
+		server.override[STILL_SHORT] = () => {
+			throw new Refusal("no right");
+		};
+		handlers(frm).refresh(frm);
+		await settle();
+		expect(focused(frm, "ship_queue_scan_tracking")).toBe(0);
+		expect(show_alert).not.toHaveBeenCalled();
 	});
 
 	it("goes back to Scan Part after tracking, while a part is still to scan", async () => {

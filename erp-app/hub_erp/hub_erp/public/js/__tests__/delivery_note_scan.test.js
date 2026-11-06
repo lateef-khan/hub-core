@@ -6,15 +6,7 @@ function loadForm() {
 }
 
 function line(item_code, stock_qty, scanned_qty = 0) {
-	return {
-		doctype: "Delivery Note Item",
-		name: `${item_code}-${stock_qty}`,
-		idx: 1,
-		item_code,
-		stock_qty,
-		scanned_qty,
-		warehouse: "Stores",
-	};
+	return { doctype: "Delivery Note Item", name: `${item_code}-${stock_qty}`, idx: 1, item_code, stock_qty, scanned_qty };
 }
 
 function form(items, doc = {}) {

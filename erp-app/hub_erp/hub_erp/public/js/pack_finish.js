@@ -13,7 +13,8 @@
 //   note with a part not scanned. Then the packer sees "Done. Scan the next sheet.", and the next sheet's number is
 //   scanned as before (`scan_to_open.js`).
 // - The cursor goes where the next scan goes: Scan Tracking after the last part, Scan Part while a part is still to scan.
-//   A sheet opened again with every part scanned opens in Scan Tracking (the plug's `done_field` for `part_scan.js`).
+//   A sheet opened again moves the cursor to Scan Tracking when the server says no part is left to scan
+//   (shipping/scan.py `still_short`) and the note has no tracking number yet.
 //
 // `hub_erp.pack_finish.attach(plug)` puts this on one DocType. The plug gives `doctype`, `in_flow(doc)`, `part_field` (the
 // Scan Part box), `tracking_field` (the Scan Tracking box), `number_field` (Transport Receipt No) and `carrier_field` with
@@ -28,6 +29,7 @@
 
 	const SCAN_TRACKING = "hub_erp.shipping.scan.scan_tracking";
 	const SKIP_TRACKING = "hub_erp.shipping.scan.skip_tracking";
+	const STILL_SHORT = "hub_erp.shipping.scan.still_short";
 
 	hub_erp.pack_finish.attach = function (plug) {
 		const in_flow = (frm) => Boolean(plug.in_flow(frm.doc));
@@ -87,6 +89,24 @@
 				.then((answer) => take(frm, answer), () => focus(frm, plug.part_field));
 		}
 
+		// Which lines need a scan is the server's rule (a service needs none), so the server says which are still short.
+		// `part_scan.js` has put the cursor in Scan Part already; a note with nothing left to scan moves it on. A refusal
+		// (the user may only read the note) leaves it there, with no message.
+		function place_cursor(frm) {
+			const { name } = frm.doc;
+			frappe.call({
+				method: STILL_SHORT,
+				args: { name },
+				silent: true,
+				callback: ({ message }) => {
+					if (frm.doc.name === name && !message.short.length && !frm.doc[plug.number_field]) {
+						focus(frm, plug.tracking_field);
+					}
+				},
+				error: () => {},
+			});
+		}
+
 		function show_carrier(frm) {
 			if (!in_flow(frm)) return;
 
@@ -120,6 +140,7 @@
 				if (!in_flow(frm)) return;
 
 				show_carrier(frm);
+				place_cursor(frm);
 				frm.add_custom_button(__("Finish without tracking"), () => skip_tracking(frm));
 			},
 			after_save: (frm, answer) => after_answer(frm, answer.short),

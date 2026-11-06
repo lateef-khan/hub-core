@@ -148,7 +148,7 @@ only click is **Finish without tracking**, for an order with no carrier that has
   given. It runs after each accepted part scan and each tracking or No tracking scan. It does not ask "Permanently
   Submit?". The server stays the gate: `check_scanned` still refuses a submit with a part not scanned. Then the packer
   sees "Done. Scan the next sheet." and scans the next sheet's number, anywhere in the Desk (below).
-- **The cursor.** A sheet opens with the cursor in Scan Part, or in Scan Tracking when every part is scanned
+- **The cursor.** A sheet opens with the cursor in Scan Part, or in Scan Tracking when the server says every part is scanned (a service line needs no scan) and no tracking number is in
   already. After the last part it jumps to Scan Tracking. After a tracking scan with a part still to scan it goes back to Scan Part. A refused tracking scan keeps it in Scan Tracking.
 - A Pick List has no tracking box here: its finish (submit the list, make the Delivery Note, put the tracking on it,
   submit it) is a later step. The No tracking code scanned into a Pick List's Scan Part is refused ("A Pick List takes

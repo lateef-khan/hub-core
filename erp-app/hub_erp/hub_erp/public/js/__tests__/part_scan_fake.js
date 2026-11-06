@@ -22,6 +22,7 @@ const defaults = (lines) => ({
 		const line = lines.find((l) => l.name === row);
 		return { count: line.scanned_qty ?? line.picked_qty, short: short_lines(lines) };
 	},
+	"hub_erp.shipping.scan.still_short": () => ({ short: short_lines(lines) }),
 });
 
 export function short_lines(lines) {
