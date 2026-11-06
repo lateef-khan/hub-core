@@ -104,6 +104,8 @@ site's image (`erp-app/test-site`) does the same.
 A company that builds its own image outside the ops kit needs the same two things: `chromium-headless-shell`
 installed (leave `INSTALL_CHROMIUM` on), and `bench set-config -g chromium_path /usr/bin/chromium-headless-shell`.
 
+Hub Core also sets Print Settings > PDF Generator to "chrome" once; see [Site defaults](site-defaults.md).
+
 ## Live updates and Frappe 16.54
 
 A new comment, a changed document and a progress bar show on an open ERPNext page at once, through Frappe's

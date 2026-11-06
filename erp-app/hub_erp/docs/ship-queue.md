@@ -65,9 +65,10 @@ order still in Ready it makes one draft Delivery Note of its reserved stock, wit
 `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse (bin) its stock is reserved in. Then
 "Open the PDF" prints them all as one PDF in the **Delivery Note's default print format** (Frappe's standard format
 when the site has set none). Hub Core has no print format of its own for this: a company that wants another layout
-sets its own default print format on Delivery Note. The orders move to Picking. Pick and pack, scan the parts (below),
-then open each draft Delivery Note, add the tracking number and submit it: the order moves to Shipped, and ERPNext
-uses up the reservation.
+sets its own default print format on Delivery Note. The PDF is made with Print Settings > PDF Generator, which
+Hub Core sets to Chrome once (see [Site defaults](site-defaults.md)). The orders move to Picking. Pick and pack,
+scan the parts (below), then open each draft Delivery Note, add the tracking number and submit it: the order moves
+to Shipped, and ERPNext uses up the reservation.
 ERPNext 16 refuses a Pick List for an order that has reserved stock (`create_pick_list` and the Pick List's
 `before_submit`), so the pick sheet is the draft Delivery Note.
 

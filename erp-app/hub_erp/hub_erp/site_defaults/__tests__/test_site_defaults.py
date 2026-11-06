@@ -16,8 +16,15 @@ class Singles:
 	"""`tabSingles` for System Settings, as `frappe.db` reads and writes it one field at a time."""
 
 	def __init__(self, **values):
-		self.values = {"System Settings": dict(values)}
+		self.values = {"System Settings": dict(values), "Print Settings": {"pdf_generator": "wkhtmltopdf"}}
+		self.defaults = {}
 		self.writes = 0
+
+	def get_default(self, key):
+		return self.defaults.get(key)
+
+	def set_default(self, key, value):
+		self.defaults[key] = value
 
 	def get_single_value(self, doctype, field):
 		return self.values[doctype].get(field)
@@ -81,7 +88,7 @@ def test_a_second_run_saves_nothing(site):
 	module.apply_site_defaults()
 
 	site.crm.save.assert_called_once_with()
-	assert site.singles.writes == 1
+	assert site.singles.writes == 2
 
 
 def test_without_crm_its_settings_are_not_touched_and_the_system_setting_is_still_applied(site):
@@ -108,3 +115,22 @@ def test_a_custom_row_named_about_is_not_the_standard_item(site):
 
 	assert site.crm.dropdown_items[0].hidden == 0
 	site.crm.save.assert_not_called()
+
+
+def pdf_generator(site):
+	return site.singles.values["Print Settings"]["pdf_generator"]
+
+
+def test_the_pdf_generator_becomes_chrome(site):
+	module.apply_site_defaults()
+
+	assert pdf_generator(site) == "chrome"
+
+
+def test_a_company_that_picked_another_pdf_generator_keeps_it(site):
+	module.apply_site_defaults()
+	site.singles.values["Print Settings"]["pdf_generator"] = "wkhtmltopdf"
+
+	module.apply_site_defaults()
+
+	assert pdf_generator(site) == "wkhtmltopdf"
