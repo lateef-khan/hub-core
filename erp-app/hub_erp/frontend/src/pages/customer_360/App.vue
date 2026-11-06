@@ -17,7 +17,7 @@
 			<p v-if="data.hidden.length" class="text-sm text-ink-gray-6">
 				{{ __("Not shown, because your roles cannot read it") }}: {{ data.hidden.map((doctype) => __(doctype)).join(", ") }}.
 			</p>
-			<div class="grid items-start gap-4 lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)_minmax(220px,1fr)]">
+			<div class="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)_minmax(220px,1fr)]">
 				<NowCard :data="data" />
 				<MachinesCard :data="data" />
 				<HistoryCard :data="data" />

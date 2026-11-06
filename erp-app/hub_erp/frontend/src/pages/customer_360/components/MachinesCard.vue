@@ -2,17 +2,17 @@
 <!-- "Machines": each unit with its coverage, the open work on it, one next step that opens a draft in its form, and a new
 case on that unit. -->
 <template>
-	<section class="flex flex-col gap-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
+	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
 		<h2 class="text-base font-medium text-ink-gray-9">{{ __("Machines") }} ({{ data.machines.length }})</h2>
 		<p v-if="!data.machines.length" class="text-sm text-ink-gray-5">{{ __("No machines.") }}</p>
 		<div
 			v-for="machine in machines"
 			:key="machine.serial_no"
-			class="flex items-start justify-between gap-3 border-t border-outline-gray-2 pt-3 first-of-type:border-0 first-of-type:pt-0"
+			class="flex flex-col gap-3 border-t border-outline-gray-2 pt-3 first-of-type:border-0 first-of-type:pt-0 sm:flex-row sm:items-start sm:justify-between"
 			:data-machine="machine.serial_no"
 		>
 			<div class="flex min-w-0 flex-col gap-2">
-				<div>
+				<div class="break-words">
 					<a :href="host.formLink('Serial No', machine.serial_no)">{{ machine.serial_no }}</a>
 					<span class="ms-2 text-ink-gray-5">{{ machine.item_name || machine.item_code }}</span>
 				</div>
@@ -23,7 +23,7 @@ case on that unit. -->
 					</a>
 				</div>
 			</div>
-			<div class="flex shrink-0 flex-wrap justify-end gap-2">
+			<div class="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
 				<Button
 					v-if="machine.label"
 					variant="outline"

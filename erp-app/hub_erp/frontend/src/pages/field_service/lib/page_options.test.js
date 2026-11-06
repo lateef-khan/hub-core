@@ -38,18 +38,67 @@ describe("what the page gives the app", () => {
 		await expect(options.request("hub_erp.service.contractors.offer_portal.answer_offer")).rejects.toBe(refusal);
 	});
 
-	// Frappe's request.js pops up a "Message" dialog with the server's sentence for a refused call unless the call is `silent`
-	// (`if (messages && !opts.silent)`). Only a screen that says the sentence in place asks for that.
-	it("keeps Frappe's own message for a refused call, unless the caller asks for a silent call", async () => {
-		const call = answering("answer");
-		const options = pageOptions(page(boot), { call });
+	// The website's `frappe.call` (frappe-web.bundle) shows every server message with `frappe.msgprint` unless `error_msg` is set, and
+	// has no `silent` option, so a silent call cannot go through it. It goes through `fetch`, like a photo does.
+	describe("a silent call", () => {
+		const refusal = {
+			exc_type: "CannotAcceptOnline",
+			_server_messages: JSON.stringify([JSON.stringify({ message: "This job cannot be accepted online. Please call the office." })]),
+		};
+		const ANSWER = "hub_erp.service.contractors.offer_portal.answer_offer";
+		const websiteFrappe = () => {
+			const frappe = { csrf_token: "token-1", msgprint: vi.fn() };
+			frappe.call = vi.fn(({ callback, error }) => {
+				frappe.msgprint(JSON.parse(refusal._server_messages));
+				error(refusal);
+				callback?.({});
+			});
+			return frappe;
+		};
+		const fetching = (ok, answer) => vi.fn(async () => ({ ok, json: async () => answer }));
 
-		await options.request("hub_erp.service.contractors.offer_portal.answer_offer", { offer: "OFFER-1" }, { silent: true });
-		await options.call("finish_visit", { task: "TASK-1" });
-		await options.request("frappe.apps.get_apps");
+		it("rejects with the server's answer and opens no Frappe dialog for a refusal", async () => {
+			const frappe = websiteFrappe();
+			const options = pageOptions(page(boot), frappe, fetching(false, refusal));
 
-		expect(call.mock.calls.map(([{ silent }]) => silent)).toEqual([true, undefined, undefined]);
-		expect(sent(call)[0]).toEqual(["hub_erp.service.contractors.offer_portal.answer_offer", { offer: "OFFER-1" }]);
+			await expect(options.request(ANSWER, { offer: "OFFER-1" }, { silent: true })).rejects.toEqual(refusal);
+
+			expect(frappe.msgprint).not.toHaveBeenCalled();
+		});
+
+		it("posts the arguments as JSON to the method with the page's CSRF token, and resolves with the message", async () => {
+			const fetcher = fetching(true, { message: "Accepted" });
+			const options = pageOptions(page(boot), websiteFrappe(), fetcher);
+
+			const answer = await options.request(ANSWER, { offer: "OFFER-1", accepted: 1, reason: undefined }, { silent: true });
+
+			expect(answer).toBe("Accepted");
+			const [url, init] = fetcher.mock.calls[0];
+			expect(url).toBe(`/api/method/${ANSWER}`);
+			expect(init.method).toBe("POST");
+			expect(init.headers["X-Frappe-CSRF-Token"]).toBe("token-1");
+			expect(init.headers["Content-Type"]).toBe("application/json");
+			expect(JSON.parse(init.body)).toEqual({ offer: "OFFER-1", accepted: 1 });
+		});
+
+		it("rejects when the answer cannot be read, so the page says its general sentence", async () => {
+			const unreadable = vi.fn(async () => ({ ok: false, json: async () => Promise.reject(new SyntaxError("bad json")) }));
+			const options = pageOptions(page(boot), websiteFrappe(), unreadable);
+
+			await expect(options.request(ANSWER, {}, { silent: true })).rejects.toEqual({});
+		});
+
+		it("leaves every other call to Frappe, which shows the server's reason", async () => {
+			const frappe = websiteFrappe();
+			frappe.call = vi.fn(({ callback }) => callback({ message: "ok" }));
+			const fetcher = fetching(true, {});
+			const options = pageOptions(page(boot), frappe, fetcher);
+
+			await options.call("finish_visit", { task: "TASK-1" });
+
+			expect(frappe.call).toHaveBeenCalledTimes(1);
+			expect(fetcher).not.toHaveBeenCalled();
+		});
 	});
 
 	it("calls the contractor API, under the same short names, for a contractor user", async () => {
