@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { loadPlug, scanInto } from "./part_scan_fake.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadPlug, resetServer, scanInto, server } from "./part_scan_fake.js";
 
 // A Pick List line as ERPNext makes it: Qty in the line's UOM, Qty (in Stock UOM) and Picked Qty (in Stock UOM).
 function line(item_code, { qty, stock_qty, picked_qty = 0 }) {
@@ -59,6 +59,34 @@ describe("a draft Pick List for delivery in Scan Mode", () => {
 		const frm = form([line("BOLT", { qty: 2, stock_qty: 2 })]);
 		await scan(frm, BOLT);
 		expect(frm.set_value).toHaveBeenCalledWith("pick_manually", 1);
+	});
+});
+
+// The server has a Pick List in the flow only once it is saved so; until then the count waits for the form save.
+describe("a Pick List the server does not have in the flow yet", () => {
+	beforeEach(resetServer);
+
+	it("counts a scan on a new Pick List and keeps it for the form save", async () => {
+		const locations = [line("BOLT", { qty: 2, stock_qty: 2 })];
+		const frm = { ...form(locations), is_new: () => true };
+		await scan(frm, BOLT);
+		expect(locations[0].picked_qty).toBe(1);
+		expect(server.calls).toEqual([]);
+	});
+
+	it("keeps the count in the form after Scan Mode is turned on and not saved, and writes again after a save", async () => {
+		const locations = [line("BOLT", { qty: 2, stock_qty: 2 })];
+		const frm = form(locations, { name: "STO-PICK-1" });
+		const handlers = loadPlug("pick_list_scan.js", "Pick List");
+		handlers.scan_mode(frm);
+		await scan(frm, BOLT);
+		expect(locations[0].picked_qty).toBe(1);
+		expect(server.calls).toEqual([]);
+
+		handlers.after_save(frm);
+		await scan(frm, BOLT);
+		expect(locations[0].picked_qty).toBe(2);
+		expect(server.calls.map(({ method }) => method)).toEqual(["hub_erp.shipping.scan.save_scan"]);
 	});
 });
 

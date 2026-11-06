@@ -123,7 +123,9 @@ form, and the note's `modified` stays, so the open form can still be saved. The 
 order scanned. The server keeps the scan rules, whatever the browser sends: the line is on this sheet, the sheet is
 still an open draft in the flow, the count never goes past the line's Qty in Stock UOM, and the user may write the
 document (otherwise the scan is refused and the line goes back to the count it had). A scan the form refuses itself
-(a part not on the sheet) is never sent. The count is the same on a Delivery Note and a Pick List. On a Pick List
+(a part not on the sheet) is never sent. A Pick List that is not saved yet, or whose Scan Mode or Purpose was changed
+and not saved, keeps its counts in the form until it is saved, as ERPNext's own scan does: the server does not have it
+in the flow yet. The count is the same on a Delivery Note and a Pick List. On a Pick List
 ERPNext's Scan Mode check stays the gate on submit; on a Delivery Note `check_scanned` does.
 
 **Tracking and finish** (Delivery Note, `public/js/pack_finish.js`). The zero-click loop: scan the sheet, scan the

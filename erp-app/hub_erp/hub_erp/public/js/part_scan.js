@@ -26,6 +26,8 @@
 // form, so a fast scanner does not stall the form and a closed tab loses nothing. The writes go one after the other, in
 // the order scanned. The server keeps the scan rules, so a write it refuses puts the line's count back. A save of the form
 // waits for those writes: it writes the browser's counts, and a write still queued would add its scan a second time.
+// A document the server does not have in the flow yet (a new one, or one whose `flow_fields` changed and are not saved)
+// keeps its counts in the browser until the form is saved, as ERPNext's own scan does.
 (() => {
 	frappe.provide("hub_erp.part_scan");
 
@@ -76,6 +78,9 @@
 	// Quantities are floats: a difference smaller than this is rounding.
 	const TOLERANCE = 1e-6;
 
+	// Whether the server has the document in the flow as the browser shows it, so a scan can be written at once.
+	const saved_in_flow = (frm) => !frm.is_new() && frm._hub_erp_flow_changed !== frm.doc.name;
+
 	hub_erp.part_scan.attach = function (plug) {
 		const in_flow = (frm) => Boolean(plug.in_flow(frm.doc));
 
@@ -92,6 +97,10 @@
 
 			validate(frm) {
 				return frm._hub_erp_writes;
+			},
+
+			after_save(frm) {
+				frm._hub_erp_flow_changed = null;
 			},
 
 			[plug.scan_field](frm) {
@@ -124,7 +133,12 @@
 					.catch(() => {});
 			},
 		};
-		for (const field of plug.flow_fields || []) events[field] = toggle_erpnext_box;
+		for (const field of plug.flow_fields || []) {
+			events[field] = (frm) => {
+				frm._hub_erp_flow_changed = frm.doc.name;
+				toggle_erpnext_box(frm);
+			};
+		}
 
 		frappe.ui.form.on(plug.doctype, events);
 	};
@@ -214,6 +228,8 @@
 			// nothing when it refused: then the line goes back to the count it had.
 			save(row, qty) {
 				const { frm } = this;
+				if (!saved_in_flow(frm)) return Promise.resolve();
+
 				return hub_erp.part_scan
 					.enqueue(frm, () =>
 						hub_erp.part_scan.call("hub_erp.shipping.scan.save_scan", {

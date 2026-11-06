@@ -115,6 +115,8 @@ export async function scanInto(plug_script, frm, scan_field, lines, data, { prom
 	BarcodeScanner.made = [];
 	set_route.mockReset();
 	BarcodeScanner.next_scan = data;
+	// A saved form, unless the test says it is new.
+	frm.is_new ||= () => false;
 	await loadPlug(plug_script, frm.doctype, { lines, prompted })[scan_field](frm);
 	await new Promise((resolve) => setTimeout(resolve));
 	const [scanner] = BarcodeScanner.made;
