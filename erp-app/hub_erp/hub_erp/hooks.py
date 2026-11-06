@@ -262,6 +262,7 @@ doctype_js = {
 		"public/js/delivery_note.js",
 		"public/js/part_scan.js",
 		"public/js/delivery_note_scan.js",
+		"public/js/delivery_note_short.js",
 		"public/js/rma_buttons.js",
 	],
 	"Pick List": ["public/js/part_scan.js", "public/js/pick_list_scan.js"],
@@ -358,6 +359,7 @@ after_migrate = [
 # An order the customer must pay first waits in Awaiting payment until a Payment Request or Payment Entry pays it (shipping/stage.py).
 # The Delivery Note and Sales Invoice (Update Stock) `validate` hook refuses a shipment of such an order until it is paid (shipping/payment_hold.py).
 # The Delivery Note `before_submit` hook refuses a submit until every stock line of a pick sheet is scanned (shipping/scan.py).
+# The Short button on a pick sheet line (shipping/short.py) unreserves the line, makes a draft Material Issue and follows Stock Settings.
 # A Pick List in ERPNext's Scan Mode keeps ERPNext's own check on submit.
 # Stock that comes in reserves itself for the waiting orders, in the background, while Stock Settings > Auto Reserve Stock is on (shipping/auto_reserve.py).
 # Every document that adds stock writes Stock Ledger Entries, so one `on_submit` hook on them covers all of them.
