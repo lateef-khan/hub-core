@@ -76,6 +76,11 @@ FRAPPE_MODULES = (
 	"frappe.desk.page",
 	"frappe.desk.page.setup_wizard",
 	"frappe.desk.page.setup_wizard.setup_wizard",
+	"payments",
+	"payments.payment_gateways",
+	"payments.payment_gateways.doctype",
+	"payments.payment_gateways.doctype.paypal_settings",
+	"payments.payment_gateways.doctype.paypal_settings.paypal_settings",
 	"pypika",
 	"rq",
 	"rq.exceptions",
@@ -114,6 +119,10 @@ if not _frappe_is_installed():
 	sys.modules["frappe"].validate_and_sanitize_search_inputs = lambda fn: fn
 	# `@rate_limit(...)` likewise hands back the function.
 	sys.modules["frappe.rate_limiter"].rate_limit = lambda *_args, **_kwargs: lambda fn: fn
+	# hub_erp's PayPal Settings class extends the payments app's, so the stand-in must be a class.
+	sys.modules["payments.payment_gateways.doctype.paypal_settings.paypal_settings"].PayPalSettings = type(
+		"PayPalSettings", (), {}
+	)
 	# hub_erp's Payment Request class extends Webshop's, so the stand-in must be a class.
 	sys.modules["webshop.webshop.doctype.override_doctype.payment_request"].PaymentRequest = type(
 		"PaymentRequest", (), {"set_as_paid": lambda self: "paid"}
