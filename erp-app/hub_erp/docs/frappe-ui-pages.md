@@ -44,3 +44,33 @@ coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `
 - **`@framework/ui`.** Frappe v16's own `apps/frappe/ui` is not used so far: it is a Vite-host package that builds on frappe-ui and pulls in
   its own dependencies (leaflet, cropperjs, vue-flow, CodeMirror), and none of its components (Link, FormLayout, Grid, ActivityTimeline,
   Composer) was on the first page. A page that needs one adds it to this project, with the dependencies it asks for.
+
+## The shared list (a list that loads more as the user scrolls)
+
+One list is used by both builds: `hub_erp/public/js/virtual_list/VirtualList.vue`. It is under `public/js` and not in `frontend/` because
+the Desk bundles (the Item Explorer and Contractor Explorer grids) and the frappe-ui pages (the Done tab of Field Service) all use it, and
+Frappe's own Vue only reaches code under `public/js`. The frappe-ui build imports it through `src/shared/virtual_list.js`; `build.mjs`
+and `vitest.config.js` make it use this package's Vue and `@tanstack/vue-virtual` (`resolve.dedupe`), which `package.json` lists for that.
+The component uses nothing of Desk or frappe-ui.
+
+It draws only the rows on screen (TanStack Virtual), emits `more` before the user reaches the end (`virtual_list/paging.js`: when the drawn
+rows are within 20 of the last loaded row; after a failed call, only when the user scrolls again), keeps one extra row at the end while there
+is a next page (the loading row), and shows the `empty` slot when there are no rows and no call is on its way. The caller keeps its markup, its
+data and its server call.
+
+To make a new list:
+
+1. Hold the rows loaded so far in an array and the three states: `hasMore` (there is a next page), `busy` (a call is on its way) and `failed`
+   (the last call for the next page failed). TanStack Query's `useInfiniteQuery` gives them as `hasNextPage`, `isFetching` and
+   `isFetchNextPageError`; a plain list sets them itself.
+2. Use `<VirtualList :items :item-key :row-height :has-more :busy :failed @more="loadNextPage">`. The default slot gets `rows`
+   (`{key, index, start, size, item}`: `item` is the row's data, or `null` for the loading row, which you draw as you like) and `totalSize`.
+   Draw a wrapper of `totalSize` pixels high and each row in it at `translateY(row.start)`.
+3. `scroll="self"` (the default) when the list is a box of its own: give it a height and `overflow: auto`, as `.pe-scroll` does.
+   `scroll="ancestor"` when the list is part of a page, such as a page in a frappe-ui shell: the nearest element above it that scrolls up and
+   down scrolls.
+4. Rows of different heights: a guess in `row-height`, and `:ref="measure"` with `:data-index="row.index"` on each row's element
+   (the slot gives `measure`); `gap` is the space between two rows.
+5. Test it with a size given to the scroll box: jsdom lays nothing out (`frontend/src/desk/virtual_list.test.js` shows how).
+
+`Field Service`'s Done tab (`JobList.vue`) is the example of a page list and the Item Explorer (`ItemExplorer.vue`) of a grid.

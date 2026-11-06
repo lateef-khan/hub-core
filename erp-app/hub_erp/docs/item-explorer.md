@@ -11,8 +11,10 @@ same name.
 
 **The page.** `hub_erp/page/item_explorer/` has Desk's own page head and filter controls (Item Group,
 Warehouse, BOM, Compare with, and the **Filter** button with its clear **x**, in one row, as a list view has them). Under them is a Vue grid (`public/js/item_explorer.bundle.js`,
-`public/js/item_explorer/`) built on TanStack Table, Virtual and Query. Its paging, filter boxes, sort, picks and Picked tray
-are in `public/js/explorer_grid/`, which the Contractor Explorer uses too. It draws only the rows on screen, asks the server
+`public/js/item_explorer/`) built on TanStack Table, Virtual and Query. Its filter boxes, sort, picks and Picked tray
+are in `public/js/explorer_grid/`, which the Contractor Explorer uses too. Its scrolling part, with the paging, is the shared
+list `public/js/virtual_list/VirtualList.vue` (see [the frappe-ui pages](frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)),
+which Field Service uses too. It draws only the rows on screen, asks the server
 for the next page when the user scrolls near the end of what it has, opens a row (a machine, a part with its own BOM, a
 part with alternatives) with `get_children`, and keeps every answer it has read: going back to a filter, a sort or an open
 row seen before asks the server nothing (Refresh forgets them). A column header sorts on the server, for the Item's own
@@ -69,7 +71,7 @@ does not use Frappe UI.
 - The page opens with its controls filled from `frappe.route_options` (`frappe.set_route("item-explorer", {bom: "..."})`,
   or a link to `/app/item-explorer?bom=...&compare_with=...`). All of them are set before the grid asks the server, so it
   asks once.
-- The pure logic (the order of the rows, the cache keys, when to ask for the next page, the columns) is in plain
+- The pure logic (the order of the rows, the cache keys, when to ask for the next page (`virtual_list/paging.js`), the columns) is in plain
   JavaScript with tests: `npm test` in `erp-app/hub_erp` (Vitest). The test that mounts the grid itself is
   `frontend/src/desk/item_explorer_grid.test.js`, because the `frontend` package has Vue: `npm ci` here, then `npm test`
   in `frontend`.

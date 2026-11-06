@@ -4,9 +4,10 @@ import frappeui from "frappe-ui/vite";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-	// The Item Explorer grid's test (src/desk) mounts a Desk bundle from ../hub_erp/public/js, whose TanStack Vue packages are
-	// in ../node_modules, which has no Vue: the bundle and those packages use this package's Vue.
-	resolve: { dedupe: ["vue"] },
+	// The tests of src/desk mount Desk bundles and the shared list from ../hub_erp/public/js, whose TanStack Vue packages are
+	// in ../node_modules, which has no Vue: the bundles and those packages use this package's Vue, and the shared list its
+	// TanStack Virtual (as the build does, see build.mjs).
+	resolve: { dedupe: ["vue", "@tanstack/vue-virtual"] },
 	plugins: [frappeui({ frappeProxy: false, jinjaBootData: false, buildConfig: false, codeLanguages: true }), vue()],
 	test: {
 		environment: "jsdom",

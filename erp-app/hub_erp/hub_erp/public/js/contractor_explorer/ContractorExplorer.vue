@@ -2,110 +2,124 @@
 	<div class="pe ce" :style="{ '--pe-tray-space': (pickable ? traySpace(store) : 0) + 'px' }">
 		<div class="pe-main">
 			<div v-if="statusText" class="pe-status text-muted">{{ statusText }}</div>
-			<div ref="scroller" class="pe-scroll">
-				<div class="pe-table" role="grid" :style="{ width: totalWidth + 'px' }">
-					<div class="pe-head">
-						<div class="pe-hrow" role="row">
-							<div
-								v-for="header in table.getHeaderGroups()[0].headers"
-								:key="header.id"
-								class="pe-th"
-								role="columnheader"
-								:aria-sort="ariaSort(header.column.getIsSorted())"
-								:class="{ 'pe-num': header.column.columnDef.meta.numeric, 'pe-sortable': header.column.getCanSort() }"
-								:style="{ width: header.getSize() + 'px' }"
-								@click="header.column.getCanSort() && header.column.toggleSorting()"
-							>
-								<FlexRender :header="header" />
-								<span class="pe-sort">{{ sortMark(header.column.getIsSorted()) }}</span>
+			<VirtualList
+				ref="list"
+				class="pe-scroll"
+				:items="entries"
+				:item-key="(entry) => entry.key"
+				:row-height="ROW_HEIGHT"
+				:has-more="query.hasNextPage.value"
+				:busy="query.isFetching.value"
+				:failed="query.isFetchNextPageError.value"
+				@more="query.fetchNextPage()"
+			>
+				<template #default="{ rows, totalSize }">
+					<div class="pe-table" role="grid" :style="{ width: totalWidth + 'px' }">
+						<div class="pe-head">
+							<div class="pe-hrow" role="row">
 								<div
-									v-if="header.column.getCanResize()"
-									class="pe-resizer"
-									:class="{ 'pe-resizing': header.column.getIsResizing() }"
-									role="separator"
-									:aria-label="__('Resize {0}', [header.column.columnDef.header])"
-									@mousedown.stop="header.getResizeHandler()($event)"
-									@touchstart.stop="header.getResizeHandler()($event)"
-									@click.stop
-								></div>
+									v-for="header in table.getHeaderGroups()[0].headers"
+									:key="header.id"
+									class="pe-th"
+									role="columnheader"
+									:aria-sort="ariaSort(header.column.getIsSorted())"
+									:class="{ 'pe-num': header.column.columnDef.meta.numeric, 'pe-sortable': header.column.getCanSort() }"
+									:style="{ width: header.getSize() + 'px' }"
+									@click="header.column.getCanSort() && header.column.toggleSorting()"
+								>
+									<FlexRender :header="header" />
+									<span class="pe-sort">{{ sortMark(header.column.getIsSorted()) }}</span>
+									<div
+										v-if="header.column.getCanResize()"
+										class="pe-resizer"
+										:class="{ 'pe-resizing': header.column.getIsResizing() }"
+										role="separator"
+										:aria-label="__('Resize {0}', [header.column.columnDef.header])"
+										@mousedown.stop="header.getResizeHandler()($event)"
+										@touchstart.stop="header.getResizeHandler()($event)"
+										@click.stop
+									></div>
+								</div>
 							</div>
-						</div>
-						<div class="pe-hrow pe-filters" role="row">
-							<div
-								v-for="header in table.getHeaderGroups()[0].headers"
-								:key="header.id"
-								class="pe-th pe-fh"
-								role="columnheader"
-								:style="{ width: header.getSize() + 'px' }"
-							>
-								<input
-									v-if="header.column.columnDef.meta.filterable"
-									type="search"
-									class="pe-filter form-control input-xs"
-									:value="typed[header.column.id] || ''"
-									:placeholder="__('Filter')"
-									:aria-label="__('Filter {0}', [header.column.columnDef.header])"
-									@input="typeIn(header.column.id, $event.target.value)"
-									@keydown.enter="sendTexts.flush()"
-								/>
-							</div>
-						</div>
-					</div>
-					<div class="pe-body" :style="{ height: virtualizer.getTotalSize() + 'px' }">
-						<div
-							v-for="item in virtualizer.getVirtualItems()"
-							:key="item.key"
-							class="pe-tr"
-							role="row"
-							:class="{ 'ce-picked': tableRows[item.index] && tableRows[item.index].getIsSelected() }"
-							:style="{ transform: `translateY(${item.start}px)`, height: item.size + 'px' }"
-						>
-							<template v-if="entries[item.index]">
+							<div class="pe-hrow pe-filters" role="row">
 								<div
-									v-for="cell in tableRows[item.index].getAllCells()"
-									:key="cell.id"
-									class="pe-td"
-									role="gridcell"
-									:class="{ 'pe-num': cell.column.columnDef.meta.numeric }"
-									:style="{ width: cell.column.getSize() + 'px' }"
+									v-for="header in table.getHeaderGroups()[0].headers"
+									:key="header.id"
+									class="pe-th pe-fh"
+									role="columnheader"
+									:style="{ width: header.getSize() + 'px' }"
 								>
 									<input
-										v-if="cell.column.id === SELECT"
-										:type="single ? 'radio' : 'checkbox'"
-										class="pe-check"
-										:checked="tableRows[item.index].getIsSelected()"
-										:aria-label="__('Pick {0}', [entries[item.index].row.supplier_name])"
-										@change="tableRows[item.index].toggleSelected(true)"
-										@click="unpick(item.index, $event)"
+										v-if="header.column.columnDef.meta.filterable"
+										type="search"
+										class="pe-filter form-control input-xs"
+										:value="typed[header.column.id] || ''"
+										:placeholder="__('Filter')"
+										:aria-label="__('Filter {0}', [header.column.columnDef.header])"
+										@input="typeIn(header.column.id, $event.target.value)"
+										@keydown.enter="sendTexts.flush()"
 									/>
-									<a v-else-if="cell.column.id === 'supplier_name'" :href="supplierLink(entries[item.index].row.supplier)">
-										{{ cell.getValue() }}
-									</a>
-									<span v-else-if="cell.column.id === 'preferred'" v-show="cell.getValue()" class="indicator-pill blue ce-pill">
-										{{ __("#{0}", [cell.getValue()]) }}
-									</span>
-									<span v-else-if="cell.column.id === 'left_out'" v-show="cell.getValue()" class="indicator-pill red ce-pill">
-										{{ cell.getValue() }}
-									</span>
-									<span v-else-if="cell.column.id === 'serves_area'" v-show="cell.getValue()" class="indicator-pill green ce-pill">
-										{{ __("serves {0}", [cell.getValue()]) }}
-									</span>
-									<span v-else-if="cell.column.id === 'has_skills'" v-show="cell.getValue()" class="indicator-pill green ce-pill">
-										{{ __("has the skills") }}
-									</span>
-									<b v-else-if="cell.column.id === 'estimate'">{{ money(cell.getValue(), entries[item.index].row) }}</b>
-									<span v-else-if="cell.column.columnDef.meta.fieldtype === 'Currency'">
-										{{ money(cell.getValue(), entries[item.index].row) }}
-									</span>
-									<span v-else :title="cell.getValue()">{{ cell.getValue() }}</span>
 								</div>
-							</template>
-							<div v-else class="pe-td pe-wide text-muted">{{ moreText }}</div>
+							</div>
+						</div>
+						<div class="pe-body" :style="{ height: totalSize + 'px' }">
+							<div
+								v-for="item in rows"
+								:key="item.key"
+								class="pe-tr"
+								role="row"
+								:class="{ 'ce-picked': tableRows[item.index] && tableRows[item.index].getIsSelected() }"
+								:style="{ transform: `translateY(${item.start}px)`, height: item.size + 'px' }"
+							>
+								<template v-if="entries[item.index]">
+									<div
+										v-for="cell in tableRows[item.index].getAllCells()"
+										:key="cell.id"
+										class="pe-td"
+										role="gridcell"
+										:class="{ 'pe-num': cell.column.columnDef.meta.numeric }"
+										:style="{ width: cell.column.getSize() + 'px' }"
+									>
+										<input
+											v-if="cell.column.id === SELECT"
+											:type="single ? 'radio' : 'checkbox'"
+											class="pe-check"
+											:checked="tableRows[item.index].getIsSelected()"
+											:aria-label="__('Pick {0}', [entries[item.index].row.supplier_name])"
+											@change="tableRows[item.index].toggleSelected(true)"
+											@click="unpick(item.index, $event)"
+										/>
+										<a v-else-if="cell.column.id === 'supplier_name'" :href="supplierLink(entries[item.index].row.supplier)">
+											{{ cell.getValue() }}
+										</a>
+										<span v-else-if="cell.column.id === 'preferred'" v-show="cell.getValue()" class="indicator-pill blue ce-pill">
+											{{ __("#{0}", [cell.getValue()]) }}
+										</span>
+										<span v-else-if="cell.column.id === 'left_out'" v-show="cell.getValue()" class="indicator-pill red ce-pill">
+											{{ cell.getValue() }}
+										</span>
+										<span v-else-if="cell.column.id === 'serves_area'" v-show="cell.getValue()" class="indicator-pill green ce-pill">
+											{{ __("serves {0}", [cell.getValue()]) }}
+										</span>
+										<span v-else-if="cell.column.id === 'has_skills'" v-show="cell.getValue()" class="indicator-pill green ce-pill">
+											{{ __("has the skills") }}
+										</span>
+										<b v-else-if="cell.column.id === 'estimate'">{{ money(cell.getValue(), entries[item.index].row) }}</b>
+										<span v-else-if="cell.column.columnDef.meta.fieldtype === 'Currency'">
+											{{ money(cell.getValue(), entries[item.index].row) }}
+										</span>
+										<span v-else :title="cell.getValue()">{{ cell.getValue() }}</span>
+									</div>
+								</template>
+								<div v-else class="pe-td pe-wide text-muted">{{ moreText }}</div>
+							</div>
 						</div>
 					</div>
-				</div>
-				<div v-if="emptyText" class="pe-empty text-muted">{{ emptyText }}</div>
-			</div>
+				</template>
+				<template #empty>
+					<div v-if="emptyText" class="pe-empty text-muted">{{ emptyText }}</div>
+				</template>
+			</VirtualList>
 		</div>
 		<PickedTray v-if="pickable && store.picks.size" :store="store" :label="__('Picked contractor')">
 			<template #default="{ pick }">
@@ -125,7 +139,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from "vue";
 import { useInfiniteQuery } from "@tanstack/vue-query";
-import { useVirtualizer } from "@tanstack/vue-virtual";
 import {
 	FlexRender,
 	columnResizingFeature,
@@ -137,7 +150,8 @@ import {
 } from "@tanstack/vue-table";
 import PickedTray from "../explorer_grid/PickedTray.vue";
 import { FILTER_DELAY_MS, cleanTexts, debounce } from "../explorer_grid/column_filters.js";
-import { needsNextPage, nextPageParam } from "../explorer_grid/paging.js";
+import VirtualList from "../virtual_list/VirtualList.vue";
+import { nextPageParam } from "../virtual_list/paging.js";
 import { applySelection, selectionOf, traySpace } from "../explorer_grid/picks.js";
 import { MIN_COLUMN_WIDTH } from "../explorer_grid/columns.js";
 import { pageKey } from "./grid_keys.js";
@@ -256,39 +270,10 @@ function unpick(index, event) {
 	}
 }
 
-const scroller = ref(null);
-const virtualizer = useVirtualizer(
-	computed(() => ({
-		count: entries.value.length + (query.hasNextPage.value ? 1 : 0),
-		getScrollElement: () => scroller.value,
-		estimateSize: () => ROW_HEIGHT,
-		getItemKey: (index) => (index < entries.value.length ? entries.value[index].key : "more"),
-		overscan: 12,
-	}))
-);
-
-const lastDrawn = computed(() => {
-	const drawn = virtualizer.value.getVirtualItems();
-	return drawn.length ? drawn[drawn.length - 1].index : -1;
-});
-
-watch(
-	() => [lastDrawn.value, entries.value.length, query.hasNextPage.value, query.isFetching.value],
-	([drawn], previous) => {
-		const wanted = needsNextPage({
-			lastDrawn: drawn,
-			rowCount: entries.value.length,
-			hasNextPage: query.hasNextPage.value,
-			busy: query.isFetching.value,
-			failed: query.isFetchNextPageError.value,
-			scrolled: !previous || drawn !== previous[0],
-		});
-		if (wanted) query.fetchNextPage();
-	}
-);
+const list = ref(null);
 
 function scrollToTop() {
-	if (scroller.value) scroller.value.scrollTop = 0;
+	list.value?.scrollToTop();
 }
 
 watch(() => JSON.stringify(filters.value), scrollToTop);
