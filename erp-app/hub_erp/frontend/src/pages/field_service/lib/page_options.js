@@ -11,12 +11,26 @@ const CONTRACTOR_API = "hub_erp.service.contractors.portal";
 export function pageOptions(root = document, frappe = window.frappe, fetcher = (...args) => window.fetch(...args)) {
 	const boot = JSON.parse(root.getElementById("field-service-boot").textContent);
 	const api = boot.is_contractor ? CONTRACTOR_API : VISIT_API;
-	// `options.silent` keeps Frappe from popping up its own "Message" dialog with a refusal's sentence, for a screen that says it in
-	// place. Every other call keeps Frappe's dialog, so the person reads the server's reason.
-	const request = (method, args, options = {}) =>
-		new Promise((resolve, reject) => {
-			frappe.call({ method, args, type: "POST", ...options, callback: (answer) => resolve(answer.message), error: reject });
+	// `options.silent` is for a screen that says a refusal's sentence in place: the call must not open Frappe's own "Message" dialog
+	// with the same sentence. The website's `frappe.call` has no such option (it shows every server message with `frappe.msgprint`
+	// unless `error_msg` is set), so a silent call goes through `fetch`, like `upload`, and is rejected with the server's answer.
+	// Every other call keeps Frappe's dialog, so the person reads the server's reason.
+	const silentRequest = async (method, args) => {
+		const response = await fetcher(`/api/method/${method}`, {
+			method: "POST",
+			body: JSON.stringify(args ?? {}),
+			headers: { "X-Frappe-CSRF-Token": frappe.csrf_token, Accept: "application/json", "Content-Type": "application/json" },
 		});
+		const answer = await response.json().catch(() => ({}));
+		if (!response.ok) throw answer;
+		return answer.message;
+	};
+	const request = (method, args, options = {}) =>
+		options.silent
+			? silentRequest(method, args)
+			: new Promise((resolve, reject) => {
+					frappe.call({ method, args, type: "POST", ...options, callback: (answer) => resolve(answer.message), error: reject });
+				});
 
 	return {
 		boot,

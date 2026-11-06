@@ -1,13 +1,13 @@
 <!-- License: MIT -->
 <!-- "History": what happened to the customer's units and cases, by day, newest first. -->
 <template>
-	<section class="flex flex-col gap-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
+	<section class="flex min-w-0 flex-col gap-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
 		<h2 class="text-base font-medium text-ink-gray-9">{{ __("History") }}</h2>
 		<p v-if="!days.length" class="text-sm text-ink-gray-5">{{ __("Nothing has happened yet.") }}</p>
 		<div v-for="day in days" :key="day.day" :data-day="day.day">
 			<h3 class="mb-1 text-sm text-ink-gray-5">{{ day.label }}</h3>
 			<div v-for="event in day.events" :key="event.key" class="py-1">
-				<div>
+				<div class="break-words">
 					<a v-if="event.doctype && event.name" :href="host.formLink(event.doctype, event.name)">{{ event.kind }}</a>
 					<span v-else>{{ event.kind }}</span>
 					<span v-if="event.status" class="text-ink-gray-5"> · {{ __(event.status) }}</span>
