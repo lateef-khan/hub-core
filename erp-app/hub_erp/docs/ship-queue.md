@@ -164,7 +164,7 @@ yet) and says what happens. Then, in one request and one transaction, it:
    - *Ship whole orders only*: the draft Delivery Note is deleted, the parts go back to their bins, and the order goes
      back to **Back ordered** (its short line is no longer reserved).
    - *Allow part shipments*: the note keeps what is scanned. The line goes down by the missing quantity, and a line
-     with nothing scanned leaves the note. What the line keeps (scanned, or still to scan when fewer are marked short
+     with nothing left leaves the note. What the line keeps (scanned, or still to scan when fewer are marked short
      than are not scanned) is reserved again for the order's line with ERPNext's own reserve, so no other order can
      take it before the note ships. The packer scans the rest and submits as usual. The order's remainder is
      **Back ordered**, as soon as the note ships. A note left with no stock line is deleted. A line in a pack UOM

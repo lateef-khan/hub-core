@@ -16,8 +16,8 @@ go out below the reserved stock). `mark_short` does, in one request and one tran
    only misplaced, a stock count puts it back later.
 3. Follows Stock Settings > "Ship Queue: Partly Reserved Orders" (`settings.py`). "Ship whole orders only": the draft
    Delivery Note is deleted, so the parts go back to their bins. "Allow part shipments": the note keeps what is
-   scanned (a line with none leaves it), and ships it as it is. The units the line keeps are reserved again for the
-   order's line with ERPNext's own reserve, so no other order can take them before the note ships.
+   scanned (a line with nothing left leaves it), and ships it as it is. The units the line keeps are reserved again
+   for the order's line with ERPNext's own reserve, so no other order can take them before the note ships.
 4. Works the order's stage out again (`orders.refresh_order`, the ship queue's own rule), so the order is Back
    ordered whenever a line it still has to ship is not reserved. There is no stage of its own for this.
 
