@@ -151,7 +151,8 @@ yet) and says what happens. Then, in one request and one transaction, it:
 
 1. **Unreserves the line**, with ERPNext's own `cancel_stock_reservation_entries`. ERPNext unreserves a whole Stock
    Reservation Entry, never part of one, so the line's whole hold goes, the scanned units too. Only that line is asked
-   for, so the order's other lines keep their reservation.
+   for, so the order's other lines keep their reservation. With *Allow part shipments* the units the note keeps are
+   reserved again (step 3).
 2. **Makes and submits a Stock Entry** (Material Issue) of the missing units, from the line's warehouse, with a remark
    that names the Delivery Note and the Sales Order. The stock count is right at once, so nothing (Reserve stock, the
    Automatic reserve, or ERPNext's own reserve on a Sales Order) can reserve the missing units again. It comes after
@@ -163,7 +164,9 @@ yet) and says what happens. Then, in one request and one transaction, it:
    - *Ship whole orders only*: the draft Delivery Note is deleted, the parts go back to their bins, and the order goes
      back to **Back ordered** (its short line is no longer reserved).
    - *Allow part shipments*: the note keeps what is scanned. The line goes down by the missing quantity, and a line
-     with nothing scanned leaves the note. The packer scans the rest and submits as usual. The order's remainder is
+     with nothing scanned leaves the note. What the line keeps (scanned, or still to scan when fewer are marked short
+     than are not scanned) is reserved again for the order's line with ERPNext's own reserve, so no other order can
+     take it before the note ships. The packer scans the rest and submits as usual. The order's remainder is
      **Back ordered**, as soon as the note ships. A note left with no stock line is deleted.
 4. **Works the order's stage out again** with the ship queue's own rule (`shipping/stage.py`). There is no stage of
    its own for a short order.

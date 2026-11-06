@@ -7,7 +7,8 @@ go out below the reserved stock). `mark_short` does, in one request and one tran
 
 1. Unreserves the line with ERPNext's own `cancel_stock_reservation_entries`. ERPNext unreserves a whole Stock
    Reservation Entry, never part of one, so the line's whole hold goes, scanned units too. It is asked for the order's
-   line (`voucher_detail_no`) alone, so the order's other lines keep their reservation and need no new one.
+   line (`voucher_detail_no`) alone, so the order's other lines keep their reservation and need no new one. The units
+   the note keeps are reserved again in step 3.
 2. Makes and submits a Stock Entry (Material Issue) of the missing units from the line's warehouse, with a remark
    that names the note and the order. The count is right at once, so nothing can reserve the missing units again. It
    comes after the unreserve, because ERPNext refuses stock going out below the reserved stock. It is submitted as the
@@ -15,7 +16,8 @@ go out below the reserved stock). `mark_short` does, in one request and one tran
    only misplaced, a stock count puts it back later.
 3. Follows Stock Settings > "Ship Queue: Partly Reserved Orders" (`settings.py`). "Ship whole orders only": the draft
    Delivery Note is deleted, so the parts go back to their bins. "Allow part shipments": the note keeps what is
-   scanned (a line with none leaves it), and ships it as it is.
+   scanned (a line with none leaves it), and ships it as it is. The units the line keeps are reserved again for the
+   order's line with ERPNext's own reserve, so no other order can take them before the note ships.
 4. Works the order's stage out again (`orders.refresh_order`, the ship queue's own rule), so the order is Back
    ordered whenever a line it still has to ship is not reserved. There is no stage of its own for this.
 
@@ -107,10 +109,29 @@ def take_off_note(note, row, qty: float, part_shipments: bool) -> str:
 
 		if any(is_stock_item(other.item_code) for other in note.items):
 			note.save()
+			if keep > TOLERANCE:
+				reserve_again(row, keep)
+
 			return REDUCED
 
 	frappe.delete_doc(DELIVERY_NOTE, note.name)
 	return DELETED
+
+
+def reserve_again(row, qty: float) -> None:
+	"""Reserves `qty` stock units for the note's line on its Sales Order line again, with ERPNext's own reserve."""
+	frappe.get_doc(SALES_ORDER, row.against_sales_order).create_stock_reservation_entries(
+		items_details=[
+			{
+				"sales_order_item": row.so_detail,
+				"item_code": row.item_code,
+				"warehouse": row.warehouse,
+				"qty_to_reserve": qty,
+				"conversion_factor": 1,
+			}
+		],
+		notify=False,
+	)
 
 
 def make_material_issue(note, row, qty: float):

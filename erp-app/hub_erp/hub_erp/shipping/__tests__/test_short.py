@@ -83,10 +83,25 @@ def pick_sheet(frappe, *rows):
 	note.name = "DN-0001"
 	note.get.side_effect = lambda field: getattr(note, field)
 	note.remove.side_effect = note.items.remove
-	frappe.get_doc.side_effect = lambda doctype, name=None: (
-		note if doctype == "Delivery Note" else mock.Mock()
-	)
+	order = mock.Mock(name="order")
+	frappe.get_doc.side_effect = lambda doctype, name=None: note if doctype == "Delivery Note" else order
 	return note
+
+
+def reserved_again(frappe, qty):
+	"""The order's line is reserved again for `qty` stock units, with ERPNext's own reserve."""
+	frappe.get_doc("Sales Order", "SO-1").create_stock_reservation_entries.assert_called_once_with(
+		items_details=[
+			{
+				"sales_order_item": "SOI-BOLT",
+				"item_code": "BOLT",
+				"warehouse": "Shelf B - CO",
+				"qty_to_reserve": qty,
+				"conversion_factor": 1,
+			}
+		],
+		notify=False,
+	)
 
 
 def test_a_short_line_loses_its_reservation_on_the_order(site, erpnext):
@@ -132,6 +147,7 @@ def test_with_whole_orders_only_the_note_is_deleted_and_the_order_goes_back_orde
 	state["stage"] = "Back ordered"
 	result = module.mark_short("DN-0001", "DNI-BOLT")
 	frappe.delete_doc.assert_called_once_with("Delivery Note", "DN-0001")
+	frappe.get_doc("Sales Order", "SO-1").create_stock_reservation_entries.assert_not_called()
 	assert result["outcome"] == "deleted"
 	assert result["stage"] == "Back ordered"
 
@@ -142,11 +158,18 @@ def test_with_part_shipments_the_note_line_is_reduced_to_what_is_scanned(site, e
 	# 2 cartons of 12 on the line, one carton scanned: the line goes down to 1 carton.
 	bolt = line("BOLT", stock_qty=24, scanned_qty=12, conversion_factor=12)
 	note = pick_sheet(frappe, bolt, line("NUT", stock_qty=1, scanned_qty=1))
+	order = frappe.get_doc("Sales Order", "SO-1")
+	# ERPNext refuses a reserve on stock the Material Issue has not taken out yet.
+	order.create_stock_reservation_entries.side_effect = lambda **kwargs: (
+		None if state["entry"].docstatus == 1 else pytest.fail("reserved before the Material Issue")
+	)
 	result = module.mark_short("DN-0001", "DNI-BOLT")
 	assert bolt.qty == 1
 	note.save.assert_called_once_with()
 	frappe.delete_doc.assert_not_called()
 	assert result["outcome"] == "reduced"
+	# The 12 scanned units stay held, so no other order can take them before the note ships.
+	reserved_again(frappe, 12)
 
 
 def test_with_part_shipments_a_line_with_nothing_scanned_leaves_the_note(site, erpnext):
@@ -157,6 +180,7 @@ def test_with_part_shipments_a_line_with_nothing_scanned_leaves_the_note(site, e
 	module.mark_short("DN-0001", "DNI-BOLT")
 	assert note.items == [nut]
 	note.save.assert_called_once_with()
+	frappe.get_doc("Sales Order", "SO-1").create_stock_reservation_entries.assert_not_called()
 
 
 def test_with_part_shipments_a_note_left_with_no_stock_line_is_deleted(site, erpnext):
@@ -176,6 +200,7 @@ def test_a_short_quantity_below_what_is_missing_keeps_the_rest_to_scan(site, erp
 	module.mark_short("DN-0001", "DNI-BOLT", qty=2)
 	assert bolt.qty == 3
 	assert state["entry"].items[0]["qty"] == 2
+	reserved_again(frappe, 3)
 
 
 def test_a_user_erpnext_refuses_to_submit_the_stock_entry_for_changes_nothing(site, erpnext):
