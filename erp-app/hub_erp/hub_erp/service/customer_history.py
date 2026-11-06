@@ -43,8 +43,9 @@ STOCK_ENTRY = "Serial and Batch Entry"
 # Visits that name one, as subqueries.
 UNITS = "select `name` from `tabSerial No` where `customer` = %(customer)s"
 RMAS_OF_UNITS = (
-	"select `parent` from `tabRMA Item` where `parenttype` = 'RMA'"
-	f" and (`serial_no` in ({UNITS}) or `replacement_serial_no` in ({UNITS}))"
+	f"select `parent` from `tabRMA Item` where `parenttype` = 'RMA' and `serial_no` in ({UNITS})"
+	" union "
+	f"select `parent` from `tabRMA Item` where `parenttype` = 'RMA' and `replacement_serial_no` in ({UNITS})"
 )
 VISITS_OF_UNITS = (
 	"select `parent` from `tabMaintenance Visit Purpose` where `parenttype` = 'Maintenance Visit'"
