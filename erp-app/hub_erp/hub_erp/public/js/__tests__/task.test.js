@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-function refreshed(doc) {
+function refreshed(doc, { can_create_invoice = false } = {}) {
 	const service = { show_case_path: vi.fn() };
 	const { form_handlers } = runDeskScript("task.js", {
 		globals: { hub_erp: { service } },
-		frappe: { xcall: vi.fn() },
+		frappe: { xcall: vi.fn(), model: { can_create: (doctype) => doctype === "Purchase Invoice" && can_create_invoice } },
 	});
 	const frm = { doc, add_custom_button: vi.fn() };
 	form_handlers.Task.refresh(frm);
@@ -132,5 +132,56 @@ describe("the review of a contractor's finished job", () => {
 
 		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.review.undo_approval", { task: "TASK-1" });
 		expect(frm.reload_doc).toHaveBeenCalledOnce();
+	});
+});
+
+describe("Make Purchase Invoice", () => {
+	const approved = { name: "TASK-1", warranty_claim: "SER-WRN-1", contractor: "Acme Repair", status: "Completed" };
+	const labels = (frm) => frm.add_custom_button.mock.calls.map(([label]) => label);
+
+	it("is on an approved contractor job for a person who may create a Purchase Invoice, beside Undo approval", () => {
+		const { frm } = refreshed(approved, { can_create_invoice: true });
+		expect(labels(frm)).toEqual(["Make Purchase Invoice", "Undo approval"]);
+	});
+
+	it("is not shown to a person who may not create a Purchase Invoice", () => {
+		const { frm } = refreshed(approved);
+		expect(labels(frm)).toEqual(["Undo approval"]);
+	});
+
+	it("is not shown while the job waits for review", () => {
+		const { frm } = refreshed({ ...approved, status: "Pending Review" }, { can_create_invoice: true });
+		expect(labels(frm)).toEqual(["Approve result", "Send back"]);
+	});
+
+	function making(made) {
+		const alerts = [];
+		const set_route = vi.fn();
+		const xcall = vi.fn(async () => ({ purchase_invoice: "ACC-PINV-1", made }));
+		const { hub_erp } = runDeskScript("task.js", {
+			globals: { hub_erp: { service: {} } },
+			frappe: { xcall, set_route, show_alert: (alert) => alerts.push(alert) },
+		});
+		const frm = { doc: approved, is_dirty: () => false, is_new: () => false };
+		return { hub_erp, frm, alerts, set_route, xcall };
+	}
+
+	it("makes the draft from the job and opens it", async () => {
+		const { hub_erp, frm, alerts, set_route, xcall } = making(true);
+
+		await hub_erp.service.make_purchase_invoice(frm);
+
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.contractors.purchase_invoice.make_purchase_invoice", { task: "TASK-1" });
+		expect(set_route).toHaveBeenCalledWith("Form", "Purchase Invoice", "ACC-PINV-1");
+		expect(alerts).toEqual([{ message: "A draft Purchase Invoice is made. Check it, then submit it.", indicator: "green" }]);
+	});
+
+	it("opens the invoice the job has already, and says nothing new was made", async () => {
+		const { hub_erp, frm, alerts, set_route } = making(false);
+
+		await hub_erp.service.make_purchase_invoice(frm);
+
+		expect(set_route).toHaveBeenCalledWith("Form", "Purchase Invoice", "ACC-PINV-1");
+		expect(alerts).toEqual([]);
 	});
 });

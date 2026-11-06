@@ -5,11 +5,14 @@
 // Service (`contractors.api.book_visit`); "No contractor can take it" writes why instead. The Contractor field offers only Suppliers of
 // the contractor group. A job the contractor finished waits for review: Approve result (with the hours corrected, if need be) completes
 // it, Send back (with a note) returns it to the contractor, and Undo approval takes an approval back
-// (`contractors.review`, the rights are the Task's write right).
+// (`contractors.review`, the rights are the Task's write right). An approved contractor job has Make Purchase Invoice for a person who
+// may create a Purchase Invoice: a draft from the job's Purchase Order for the office to check, or the one the job already has
+// (`contractors.purchase_invoice`).
 frappe.provide("hub_erp.service");
 
 const CONTRACTORS_API = "hub_erp.service.contractors.api";
 const REVIEW_API = "hub_erp.service.contractors.review";
+const INVOICE_API = "hub_erp.service.contractors.purchase_invoice";
 
 hub_erp.service.is_visit = (doc) => !!(doc.warranty_claim || doc.make_claim || doc.maintenance_schedule_detail);
 
@@ -33,6 +36,9 @@ frappe.ui.form.on("Task", {
 			return;
 		}
 		if (frm.doc.status === "Completed" && frm.doc.contractor) {
+			if (frappe.model.can_create("Purchase Invoice")) {
+				frm.add_custom_button(__("Make Purchase Invoice"), () => hub_erp.service.make_purchase_invoice(frm));
+			}
 			frm.add_custom_button(__("Undo approval"), () => hub_erp.service.undo_approval(frm));
 			return;
 		}
@@ -81,6 +87,17 @@ hub_erp.service.send_back_result = (frm) =>
 
 hub_erp.service.undo_approval = (frm) =>
 	frappe.confirm(__("Undo the approval? The job waits for review again."), () => review(frm, "undo_approval", {}, __("The approval is undone.")));
+
+// The server makes the draft, or gives the job's invoice if it has one; either is opened.
+hub_erp.service.make_purchase_invoice = (frm) => {
+	const saved = frm.is_dirty() || frm.is_new() ? frm.save() : Promise.resolve();
+	return saved
+		.then(() => frappe.xcall(`${INVOICE_API}.make_purchase_invoice`, { task: frm.doc.name }))
+		.then(({ purchase_invoice, made }) => {
+			if (made) frappe.show_alert({ message: __("A draft Purchase Invoice is made. Check it, then submit it."), indicator: "green" });
+			frappe.set_route("Form", "Purchase Invoice", purchase_invoice);
+		});
+};
 
 // A new or changed visit is saved first: the booking is written on the saved visit.
 hub_erp.service.book_visit = function (frm) {
