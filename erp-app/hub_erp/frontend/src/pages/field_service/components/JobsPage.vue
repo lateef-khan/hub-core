@@ -1,6 +1,7 @@
 <!-- License: MIT -->
 <!-- The job list screen: one search box (customer, serial, claim), a company filter for a contractor user who works for more than one
-company, the day tabs on a computer (a phone has them in its bottom bar, App.vue), and the list. A contractor user has the Offers tab
+company, the day tabs on a computer (a technician's phone has them in its bottom bar, App.vue; a contractor user's phone has them as a
+row here, since its bar is Jobs, Orders, Invoices and More), and the list. A contractor user has the Offers tab
 too, with the offers in place of jobs and no search. The tab, the search and the company are in the address, so the browser's back
 button keeps them. -->
 <template>
@@ -20,6 +21,9 @@ button keeps them. -->
 			<option v-for="name in companies" :key="name" :value="name">{{ name }}</option>
 		</select>
 		<TabButtons v-if="desktop" fluid :model-value="tab" :options="tabs" @update:model-value="chooseTab" />
+		<div v-else-if="contractor" class="overflow-x-auto" data-day-tabs>
+			<TabButtons :model-value="tab" :options="tabs" @update:model-value="chooseTab" />
+		</div>
 		<OfferList v-if="offering" :company="company" />
 		<JobList v-else :tab="tab" :search="search" :company="company" />
 	</div>

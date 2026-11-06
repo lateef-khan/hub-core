@@ -187,7 +187,7 @@ new Contractor Assignment. `offers.set_assignment` writes it without a save, so 
 
 **The Purchase Order** (`purchase_order.py`; [ADR 0020](../../../../docs/adr/0020-contractor-money-follows-erpnexts-buying-flow-po-on-accept-invoice-from-the-po.md)). When a contractor accepts, ERPNext makes a native **Purchase Order** and submits it at once, as
 Administrator, and the visit's timeline says "Purchase Order PUR-ORD-... was made for <contractor>, who accepted the visit". The order is a record of what was agreed, not a payment: the contractor is paid on
-the Purchase Invoice made from it (see "The Purchase Invoice" below). It is not emailed; the contractor sees it on ERPNext's `/purchase-orders` page until Field Service shows it. The Contractor Offer keeps its
+the Purchase Invoice made from it (see "The Purchase Invoice" below). It is not emailed; the contractor reads it on the Purchase Orders tab of Field Service ([Field Service](field-service.md#a-contractors-purchase-orders-and-invoices)). The Contractor Offer keeps its
 name in `purchase_order`.
 
 - **Lines.** By the contractor's labor pricing (`pricing.order_lines`): *Flat per visit*, the Visit fee Item once; *Per hour*, the Labor hour Item for the offer's estimated hours; *Visit fee + per hour*, both. Each is at the

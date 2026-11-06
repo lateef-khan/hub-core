@@ -13,7 +13,7 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   signed-in person who may not read a Task and is no contractor user, a Customer for one, gets a permission error (403) that says "Field Service is for field staff and contractors. Ask the office if you need access." There is one list for everyone, the jobs assigned to the
   person: office staff who want every job use ERPNext's Task list, and assigning stays there too.
 - **The look.** Built with **frappe-ui** (DesktopShell and Sidebar on a computer; MobileShell and MobileNav on a phone, with the day tabs in
-  the bottom bar; Button, Badge, Alert, TextInput, Textarea, TabButtons, Skeleton, Dropdown), with the frappe-ui setup shared with the other pages (see
+  the bottom bar, but a contractor user's phone has Jobs, Orders, Invoices and More there; Button, Badge, Alert, TextInput, Textarea, TabButtons, Skeleton, Dropdown), with the frappe-ui setup shared with the other pages (see
   [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)). No colour is written by the page. It follows the staff
   screen's theme: the user's Desk Theme (Light, Dark or Automatic, on the User) is put on `<html data-theme>` the way Desk does, and
   frappe-ui's colours follow it. The brand button at the top of the sidebar shows the company's logo and name (Website Settings, which
@@ -79,7 +79,8 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
 - **Landing.** After any sign-in, a contractor user lands on `/field-service`: the hook `get_website_user_home_page` (`contractor_user.home_page`) covers the password sign-in, and
   `front_door/sign_in_link.login_via_key` the "Login with email link". Another Supplier keeps Frappe's landing.
 - **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate), as it has one
-  for Projects User (above). ERPNext's own Supplier rows (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on.
+  for Projects User (above). ERPNext's own Supplier rows (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on: Hub Core turns off no ERPNext
+  portal row, and a company that wants one off unticks it in Portal Settings itself.
 - **The calls** are `service/contractors/portal.py`, under the same names as `phone_visit`'s (`my_visits`, `done_visits`, `get_visit`), and the page makes them in place of `phone_visit`'s when
   the page's boot data says `is_contractor` (`lib/page_options.js`). Each call first checks that the caller has a contractor, and that the job is one of their contractors'; another company's job,
   a job that is not there and a Task that is no visit all give the same "This job is not yours." Then it reads and writes with the permission check skipped (a contractor user has no right to
@@ -91,7 +92,8 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
   office's review and shows **Waiting for review** until the office approves it (then it is Completed). A job the office sent back is open again, with the office's note above it. A job the office took away, however the company got it, is in Done as **Cancelled** with only its number and model: the company has
   an Accepted Contractor Offer for it (an Accept, or a Contractor set on the visit's form, which records one, `offers.record_booking`), and the Task's Contractor
   is now another or none. One query reads it, by the offers' contractor. A site with bookings, or the "New contractor offer" Notification, from before this change needs a one-time
-  update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay is not on the page yet: it comes from the Purchase Order that its Accept makes ([contractors](contractors.md#the-purchase-order)), not from a Timesheet; until the page shows it, the contractor sees the order on ERPNext's `/purchase-orders` page.
+  update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay comes from the Purchase Order that its Accept makes ([contractors](contractors.md#the-purchase-order)), not from a Timesheet; the contractor reads it in
+  [Purchase Orders and Invoices](#a-contractors-purchase-orders-and-invoices). The job screen keeps hiding the customer once the job is finished; the order and the invoice name the customer and the unit of their job, since that is how the contractor matches the money to the work.
 - **Offers** (`service/contractors/offer_portal.py`). The first tab, for a contractor user only (`?tab=offers`; anyone else's address opens Today). It lists the open offers
   of the person's companies, the soonest reply first (`my_offers`; Offered and before the reply time, so an answered, expired or withdrawn offer leaves the tab). Each shows the job
   as the offer email does before an Accept, with no customer name, phone or address: its title, the model and postal code, the problem, the planned day, the **pay estimate** (the contractor's
@@ -114,14 +116,51 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
 - **Photos** (`portal.upload_photo`, `delete_photo`). A picture is a JPEG, a PNG or a HEIC (read from the file's first bytes, with a matching extension), at most 10 MB, at most 10 on a job. It is a
   private File of the [kind](../typed-attachments.md) "Photo" attached to the Task. The person who added a photo may delete it until the job is finished. A contractor user may not open a private file,
   so the screen lists the photos by name, with no picture.
-- **Limits.** Frappe's default rate limits only. There is no print button.
+- **Limits.** Frappe's default rate limits only. There is no print button on a job; an order and an invoice have a PDF (below).
+
+## A contractor's Purchase Orders and Invoices
+
+A contractor user sees their own money next to their jobs, read only: nothing here makes or changes a Purchase Order, an invoice or a payment. A technician has none of it: the calls refuse them
+(the same "Field Service is for field staff and contractors" refusal as every contractor call, `contractor_user.check_contractor`), and the page sends them to the job list if they type the address.
+The calls are `service/contractors/money.py` (`my_orders`, `my_invoices`, `invoice_totals`, `get_invoice`); the screens are `OrdersPage.vue`, `InvoicesPage.vue`, `InvoiceScreen.vue`, `MorePage.vue` and
+`PagedRows.vue` in `frontend/src/pages/field_service/components/`.
+
+- **Where.** On a computer the side menu is Jobs, Purchase Orders and Invoices (`/field-service/orders`, `/field-service/invoices`, `/field-service/invoices/<invoice>`). On a phone the bottom bar is **Jobs, Orders,
+  Invoices, More**, for a contractor user only: the day tabs (Offers, Today, Earlier, Later, No day planned, Done) are a row at the top of Jobs, and **More** holds what the brand button holds on a computer (Log out; Apps and
+  Theme for a desk user), so a contractor user's phone has no brand button at the top. A technician's phone bar and every computer layout are as they were. ERPNext's own Purchase Orders and Purchase Invoices pages and their
+  menu rows stay (see Menu above).
+- **Purchase Orders** (`my_orders`): the submitted orders of the person's contractors, the newest first, in the tabs **To bill** (ERPNext's status To Receive and Bill or To Bill, so a Closed or On Hold order is not listed there) and **Billed**. A row has the order's number, the job (customer and unit),
+  the visit day, the amount, how much is billed, and a **PDF**. A draft and a cancelled order are not listed.
+- **Invoices** (`my_invoices`, `invoice_totals`): the submitted invoices, the newest first, in the tabs **Not paid** (money owed), **Paid** and **All**. Above them three totals: what is **Not paid**, what is **Overdue**
+  (owed and past its due date) and what was **Paid in the last 30 days**. A row has the invoice (a link), the job, the invoice date, the due date, the amount, the status, when and by which check it was paid, and a **PDF**. **A draft invoice
+  is not listed** (nor a cancelled one), and an invoice of no job shows the job as "-". The page for one invoice (`get_invoice`) has the lines, a job card (the job's number, customer and unit, and its Purchase Order), a payment card
+  (the day, the check no., the amount of the payment and the other invoices the same payment pays) and **Download PDF**.
+- **Both lists** are the shared virtual list ([the frappe-ui pages](../frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)): 20 rows a page, the next page asked for before the end of the list. One search
+  box finds an order or invoice by its number or by its job (the job's number, customer, serial no or claim). The tab and the search are in the address.
+- **The job** of an order is found by its Contractor Offer (`reference_name` is the visit, `purchase_order` the order), and the job of an invoice through its order's lines: PR 4 added no field for the visit on either
+  document. A job the office took from the contractor shows its number and model, and no customer, and a search finds it only by its number.
+- **The PDF** is Frappe's print view, `/printview?doctype=...&name=...`, with no format named: it prints in the default print format of the document type (Customize Form / Print Format Builder, which the company already sets in
+  ERPNext), else Standard. There is no setting for it. The print view asks ERPNext's own rule whether the person may read the document.
+- **Who may read what** is ERPNext's own portal rule, not a rule of Hub Core: `get_parents_for_user("Supplier")` names the Suppliers whose Portal Users hold the person (the lists keep those that are the person's
+  contractors), and one invoice must also pass `frappe.has_website_permission` (ERPNext's hook for Purchase Invoice) and be submitted. Another company's invoice, a draft, and one that is not there all get the same refusal,
+  "This invoice is not yours." ERPNext's own list (`get_transaction_list`) is not called: it sets the docstatus filter itself, so it lists drafts and cannot page a filtered list, and it returns only the fields of its own row.
+- **Paid on and the check no.** ERPNext has no portal rule for payments: **Payment Entry has no `has_website_permission`**, so a Supplier user cannot read one. `money.payments_of` is the one narrow read: the submitted Payment
+  Entries (type Pay) that reference an invoice of the person's contractors, with the date, the reference no. (the check no.) and the amount, read by the code without the person's right. It is
+  asked only for invoices the person may read (it checks again whatever it is given), and the other invoices a payment pays are named only when the person may read them too. A payment made with a **Journal Entry** is not
+  read, so such an invoice shows only "Paid", and the total "Paid in the last 30 days" leaves it out.
+- **Upgrade risk.** `get_parents_for_user` and `has_website_permission` are ERPNext internals, not a promised API: an ERPNext update may rename them or change what they return. Every call to them is in `money.py`, so a break is
+  in one file, and each ERPNext update needs a live test as a Supplier portal user (open the lists, open an invoice, open the PDF). ERPNext's own rule asks for the role Supplier, which ERPNext gives a person when they are added to a Supplier's Portal Users. ERPNext still
+  lets a Supplier make a draft invoice from its order on `/purchase-orders` (`make_purchase_invoice_from_portal`); the guard of [the invoice](contractors.md#the-purchase-invoice) stays.
 
 **Build.** See [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend).
 
 **Checking it.** `service/__tests__/test_phone_visit.py`, `test_field_service.py`, `test_field_service_page.py` and `test_remove_my_visits.py` check the logic with Frappe mocked, and `frontend/src/**/*.test.js` the screens.
 For a contractor user, `service/contractors/__tests__/test_contractor_user.py` (who is one), `test_offer_portal.py` (the Offers calls: a contractor with their own offer, another company's, and a person with no contractor), `test_portal.py` (each call as a person with no contractor, as a contractor with another company's job, and with their own; the
 lists, the hidden customer, the job taken away, Finish and the photos on a small fake database) and `test_finish_rules.py` (hours, signature, photo kinds) check the logic with Frappe mocked, and
-`components/OfferList.test.js`, `components/ContractorJob.test.js`, `lib/finish.test.js` and the other tests of the screens check the page. They do not run on a site. `service/contractors/__tests__/test_live_contractor_sign_in.py` does: a website user with no Supplier, a contractor user and a supplier user of no contractor sign in through `/api/method/login` and land on Frappe's page, `/field-service` and `/portal`; then each opens `/field-service`: the contractor gets the page, the other two a 403 with the office's sentence, and a signed-out visitor goes to the login page: `bench --site erp run-tests --module hub_erp.service.contractors.__tests__.test_live_contractor_sign_in`. Portal Settings and the upload of a photo are checked by hand on a real site.
+`components/OfferList.test.js`, `components/ContractorJob.test.js`, `lib/finish.test.js` and the other tests of the screens check the page. For the money screens,
+`service/contractors/__tests__/test_money.py` (the four calls on a small fake database: own Supplier only, drafts hidden, an invoice of no job, the payment read limited to readable invoices, a person with no contractor refused) and
+`OrdersPage.test.js`, `InvoicesPage.test.js`, `InvoiceScreen.test.js`, `MorePage.test.js`, `lib/money.test.js` and `main.test.js` (the phone bar and the side menu) check them; ERPNext's own functions are faked there, and the real ones
+run in the release prod-copy test. They do not run on a site. `service/contractors/__tests__/test_live_contractor_sign_in.py` does: a website user with no Supplier, a contractor user and a supplier user of no contractor sign in through `/api/method/login` and land on Frappe's page, `/field-service` and `/portal`; then each opens `/field-service`: the contractor gets the page, the other two a 403 with the office's sentence, and a signed-out visitor goes to the login page: `bench --site erp run-tests --module hub_erp.service.contractors.__tests__.test_live_contractor_sign_in`. Portal Settings and the upload of a photo are checked by hand on a real site.
 `service/__tests__/test_live_phone_visit.py` checks the calls on a test site as a person with only the Technician roles: who may open the page, the list and
 its groups, the visit, the refusals, the timer's Timesheet row and its billable default, and a completed visit that closes the claim and
 resolves the Issue: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_phone_visit`.
