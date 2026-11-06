@@ -3,9 +3,9 @@
 
 The pack flow scans parts into two documents, one plug each: the draft Delivery Notes that "Print pick sheets" makes
 (`actions.py`), and ERPNext's own Pick List for a delivery in its Scan Mode. One scan counts one package: one unit, or
-one pack when the Item Barcode has a UOM (a carton). Scanned Qty counts in the Item's stock UOM and the check compares
-it with the line's Qty in Stock UOM (`stock_qty`), so a pack scan counts what is in the pack. With the note's Prompt Qty
-on, a scan asks how many packages. This file has two server sides:
+one pack when the Item Barcode has a UOM (a carton). The count (Scanned Qty on a Delivery Note, Picked Qty on a Pick
+List) is in the Item's stock UOM and is compared with the line's Qty in Stock UOM (`stock_qty`), so a pack scan counts
+what is in the pack. With Prompt Qty on, a scan asks how many packages. This file has two server sides:
 
 - `scan_part`: what the scan box of either plug asks. A package's barcode is its part number (an Item Barcode equal to
   the item code), but ERPNext's scan finds only an Item Barcode, a Serial No, a Batch or a Warehouse, never a plain item

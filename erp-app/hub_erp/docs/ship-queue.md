@@ -100,10 +100,11 @@ it. On a document in the flow:
   (an Item Barcode with the carton's UOM) counts one pack: what is in the carton, from the Item's UOM conversion.
   The line's quantity is compared in stock units (`stock_qty`, "Qty as per Stock UOM"), so a pack scan counts
   right whatever UOM the line is in.
-- **Prompt Qty**: after a scan, ask how many packages instead of counting one. The count is still capped at what is left on the line. There is no rule to scan every unit one by one.
+- **Prompt Qty**: after a scan, ask how many packages instead of counting one. The count is still capped at what is
+  left on the line. There is no rule to scan every unit one by one.
 - A part that is not on the document is refused ("X is not on this Delivery Note.", "X is not on this Pick List."),
-  and so is one more of a part that is fully scanned ("All X are scanned already."), and a pack or a count that is more than what is left on the line. A
-  scan never adds a line.
+  and so is one more of a part that is fully scanned ("All X are scanned already."), and a pack or a count that is
+  more than what is left on the line. A scan never adds a line.
 - It checks the part and the quantity only. There is no bin check: a bin label is refused ("Scan a part, not a bin."),
   and each line keeps the bin its stock is reserved in.
 - ERPNext's own Scan Barcode box is hidden, because it adds a line for any part, and two boxes would count each scan
