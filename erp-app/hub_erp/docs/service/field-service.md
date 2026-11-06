@@ -8,8 +8,8 @@ has no data of its own. It reads and writes the Task's fields with the signed-in
 hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and the Task (see the glossary's Field service group, and
 [ADR 0018](../../../../docs/adr/0018-field-service-is-one-website-page-for-staff-and-contractors.md)). It replaces the Desk page "My visits".
 
-- **Who.** Anyone who may read a Task, and every contractor user (below), opens the page, and the app drawer shows the Portal tile (`add_to_apps_screen` with
-  `service/field_service.has_app_permission`) to the same people. A guest goes to the login page and back to the job they asked for. A
+- **Who.** Anyone who may read a Task, and every contractor user (below), opens the page. The app drawer shows the Portal tile (`add_to_apps_screen` with
+  `service/field_service.has_app_permission`) to the people the portal menu shows the "Field Service" row to (Entry, below). A guest goes to the login page and back to the job they asked for. A
   signed-in person who may not read a Task and is no contractor user, a Customer for one, gets a permission error (403) that says "Field Service is for field staff and contractors. Ask the office if you need access." There is one list for everyone, the jobs assigned to the
   person: office staff who want every job use ERPNext's Task list, and assigning stays there too.
 - **The look.** Built with **frappe-ui** (DesktopShell and Sidebar on a computer; MobileShell and MobileNav on a phone, with the day tabs in
@@ -59,9 +59,11 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
 - **Role Profile "Technician"** (made once, with the Service Agent; the company edits or deletes it): Maintenance User, Projects User
   and Stock User. Projects User works Tasks and Timesheets, Maintenance User reads the claim, the Address and the Contact, and Stock User
   reads the Customer and the Serial No. A site that already made the Service Desk gets the profile on its next migrate.
-- **Entry.** One way in for everyone: ERPNext's own portal at `/portal`, whose menu has a "Field Service" row. A technician opens the portal from the app drawer's
+- **Entry.** One way in for everyone: ERPNext's own portal at `/portal`, whose menu has a "Field Service" row. It is `/portal` and not `/me`, because `/portal` is the
+  portal home with the menu as its sidebar and `/me` is the account page. A technician opens the portal from the app drawer's
   Portal tile; a contractor user lands on the page after sign-in (below) and finds the same row in the portal. The row shows by role: Projects User, the role that works Tasks in the Technician and Service Agent
-  profiles (a `portal_menu_items` row in `hooks.py`), and Supplier (below). A person who may read a Task by another role opens the page from its address.
+  profiles (a `portal_menu_items` row in `hooks.py`), and Supplier (below). Frappe gates a portal menu row by role only, so the tile follows the same rule: it reads
+  the roles of the Field Service rows from the hooks. A person who may read a Task by another role gets neither the tile nor the row, and opens the page from its address.
   There is no sidebar row or workspace list for it in ERPNext: the patch `service/patches/remove_my_visits.py` deletes the old Page `my-visits`, its Quality sidebar row and the Service Desk's "My visits" quick list, and an old `/desk/my-visits` link goes nowhere.
 
 ## A contractor's Field Service

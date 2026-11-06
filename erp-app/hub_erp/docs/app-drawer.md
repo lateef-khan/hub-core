@@ -23,9 +23,10 @@ after Frappe's own entries. It opens Webshop's `/all-products` page, and its ico
 (`app_drawer/web_shop.py`, `public/images/app_drawer/web-shop.svg`). Website users do not see it.
 
 A **Portal** tile (Lucide's `globe`, `public/images/app_drawer/portal.svg`) is this app's own `add_to_apps_screen` entry
-in `hooks.py`, for anyone who may read a Task, and for a contractor user (`service/field_service.has_app_permission`). It opens ERPNext's own portal, `/portal`,
-whose menu has the "Field Service" row (see [Service: Field Service](service/field-service.md#service-field-service)). Frappe's desk app list reads
-only the first entry an app lists, so this stays the only one.
+in `hooks.py`. It opens ERPNext's own portal, `/portal`, whose menu has the "Field Service" row (see [Service: Field
+Service](service/field-service.md#service-field-service)). It is `/portal` and not `/me`: `/portal` is the portal home with the menu as its sidebar,
+and `/me` is the account page. A portal menu row shows by role only, so the tile shows to the same roles as the Field Service rows, Projects User and
+Supplier (`service/field_service.has_app_permission` reads the rows from the hooks). Frappe's desk app list reads only the first entry an app lists, so this stays the only one.
 
 The drawer also shows the external apps the user may open, after Frappe's own entries (see [External
 apps](external-apps.md#external-apps)). This app owns the `get_apps` override, so the company app adds a tile through

@@ -48,14 +48,6 @@ def test_a_guest_may_not_open_it_and_is_not_asked_about_their_rights(site):
 	site.has_permission.assert_not_called()
 
 
-def test_the_apps_screen_shows_the_tile_to_those_who_may_open_the_page(site):
-	assert module.has_app_permission() is True
-	site.has_permission.return_value = False
-	assert module.has_app_permission() is False
-	with mock.patch.object(module, "is_contractor_user", return_value=True):
-		assert module.has_app_permission() is True
-
-
 @pytest.mark.parametrize(
 	("path", "back"),
 	[

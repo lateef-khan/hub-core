@@ -399,7 +399,7 @@ hub_erp_service_history = [
 ]
 
 # One way in to Field Service for everyone: ERPNext's own portal (`/portal`, its sidebar is the portal menu), with a "Field Service" row
-# in that menu. The app drawer's tile opens the portal for those who may open the page (service/field_service.py, www/field_service.py).
+# in that menu. The app drawer's tile opens the portal for those the menu shows that row to (service/field_service.py).
 # The desk's own app list reads only an app's first entry here, so this stays the only one.
 add_to_apps_screen = [
 	{
@@ -420,7 +420,7 @@ standard_portal_menu_items = [
 
 # A technician's row. `standard_portal_menu_items` keeps one role for a route, so the row for Projects User (the role that works
 # Tasks, in the Role Profiles Technician and Service Agent) is a `portal_menu_items` row. Frappe reads those at each request,
-# so no migrate is needed. The page still asks `field_service.may_open`, so a person who may read a Task by another role opens it from its address.
+# so no migrate is needed. The Portal tile follows the roles of these rows, so a person with the tile always finds the row.
 portal_menu_items = [
 	{
 		"title": "Field Service",
