@@ -78,13 +78,13 @@ def coverage(serial_no: str) -> list[HistoryEvent]:
 			doctype="Warranty Coverage",
 			name=row.name,
 			status=row.status,
-			detail=_coverage_detail(row),
+			detail=coverage_detail(row),
 		)
 		for row in with_components(rows)
 	]
 
 
-def _coverage_detail(row) -> str:
+def coverage_detail(row) -> str:
 	periods = [_period(label(part.component), part.end_date, part.lifetime) for part in row.components]
 	return "{}: {}".format(row.coverage_item, ", ".join(periods))
 

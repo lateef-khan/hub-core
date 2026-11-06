@@ -11,13 +11,13 @@ paint needs:
 - `machines`: the first page of the Machines card, and how many units the customer has in all.
 
 The two long lists are read a page at a time, as the card is scrolled (the shared virtual list, `public/js/virtual_list/`).
-A page is `{rows, total, next_start}`: `next_start` is the `start` of the next page, None on the last.
+A page has `rows` and `next_start`, the `start` of the next page (None on the last); a page of units has their `total` too.
 
 - `machines_page`: each unit (Item Code, then Serial No) with its coverage, its open case, claim and return, and the one
   next step the summary offers: "Make claim" for a unit with an open case and no claim, "Start RMA" for a unit with no open work
   at all. Only the units of the page are asked about their work, not the customer's whole list.
-- `history_page`: the Service History of the customer's first units (`history.events_for`, so every source a company app adds
-  shows too), the customer's cases that name no unit, and their returns, newest first.
+- `history_page`: the events of all the customer's units, the customer's cases that name no unit, and their returns, newest
+  first, each page read at the database from where the last ended (`customer_history.py`).
 
 Every part is read with the caller's own rights, as in the summary. A part the caller may not read is empty and named in
 `hidden`; the summary then offers no step it cannot be sure of (a unit is not called idle when the cases are unreadable).
@@ -25,12 +25,9 @@ The summary never saves anything: a step opens a draft in its form (`claims.make
 """
 
 import frappe
-from frappe import _
-from frappe.utils import cint, cstr, getdate
+from frappe.utils import cint, cstr
 
-from hub_erp.service import customer_summary, history
-from hub_erp.service.history_sources import shorten
-from hub_erp.service.types.history_event import HistoryEvent
+from hub_erp.service import customer_history, customer_summary
 
 CUSTOMER = customer_summary.CUSTOMER
 SERIAL_NO = customer_summary.SERIAL_NO
@@ -47,11 +44,6 @@ DRAFT = "Draft"
 # A list is read this many rows at a time, and a caller can ask for fewer or at most `PAGE_MAX`.
 PAGE_LENGTH = 20
 PAGE_MAX = 100
-
-# The history reads this many of the customer's units, since a source asks the database once for each unit, and this many
-# of the customer's cases without a unit and of their returns.
-HISTORY_UNITS = 25
-HISTORY_LIMIT = 40
 
 MAKE_CLAIM = "make_claim"
 START_RMA = "start_rma"
@@ -92,23 +84,24 @@ def machines_page(customer: str, start: int = 0, page_length: int = PAGE_LENGTH)
 
 
 @frappe.whitelist()
-def history_page(customer: str, start: int = 0, page_length: int = PAGE_LENGTH) -> dict:
-	"""The page of the customer's history from the `start`-th event on, newest first, as `{rows, total, next_start}`. Each
-	row has `serial_no` when it belongs to a unit. Each call reads the customer's events again and gives one slice of them,
-	so an event that happens between two calls can move a row to the next page: the card ignores a row it has."""
+def history_page(customer: str, start: str | int | None = None, page_length: int = PAGE_LENGTH) -> dict:
+	"""The page of the customer's history after `start` (the `next_start` of the page before; none for the first), newest
+	first, as `{rows, next_start}` (`customer_history.page`). Each row has `serial_no` when it belongs to a unit."""
 	customer_summary.check_customer(customer)
-	start, length = page_bounds(start, page_length)
-	events = history_of(customer)
 
-	return page_of(events[start : start + length], start, len(events))
+	return customer_history.page(customer, start, length_of(page_length))
 
 
 def page_bounds(start, page_length) -> tuple[int, int]:
-	"""The `start` and the length of a page as the caller asked for them: a start below 0 is 0, a length below 1 is the
-	usual one, and none is above `PAGE_MAX`."""
+	"""The `start` and the length of a page as the caller asked for them: a start below 0 is 0 (see `length_of`)."""
+	return max(cint(start), 0), length_of(page_length)
+
+
+def length_of(page_length) -> int:
+	"""The length of a page as the caller asked for it: a length below 1 is the usual one, and none is above `PAGE_MAX`."""
 	length = cint(page_length)
 
-	return max(cint(start), 0), min(length if length >= 1 else PAGE_LENGTH, PAGE_MAX)
+	return min(length if length >= 1 else PAGE_LENGTH, PAGE_MAX)
 
 
 def page_of(rows: list, start: int, total: int) -> dict:
@@ -274,28 +267,6 @@ def orders_of(customer: str, hidden: list[str]) -> list[dict]:
 	)
 
 
-def rma_units_of(rmas: list[dict], with_replacements: bool = False) -> dict[str, list[str]]:
-	"""The units on the lines of each RMA, by RMA name, and with `with_replacements` the units sent out to replace them
-	too. The RMAs were read with the caller's rights, so their lines are theirs to see."""
-	if not rmas:
-		return {}
-	lines = frappe.get_all(
-		RMA_ITEM,
-		filters={
-			"parent": ("in", [rma["name"] for rma in rmas]),
-			"parenttype": RMA,
-			"serial_no": ("is", "set"),
-		},
-		fields=["parent", "serial_no", *(["replacement_serial_no"] if with_replacements else [])],
-	)
-	units: dict[str, list[str]] = {}
-	for line in lines:
-		units.setdefault(line.parent, []).append(line.serial_no)
-		if with_replacements and line.replacement_serial_no:
-			units[line.parent].append(line.replacement_serial_no)
-	return units
-
-
 def next_step(case, claim, rma, may_claim: bool, may_return: bool) -> dict | None:
 	"""The one step for a unit. A unit with a claim or a return open has its work under way: no step. A unit with an
 	open case and no claim gets "Make claim" (from that case); a unit with no open work gets "Start RMA"."""
@@ -318,79 +289,6 @@ def chat_url_of(customer: str) -> str | None:
 		limit=1,
 	)
 	return rows[0].conversation_url if rows else None
-
-
-def history_of(customer: str) -> list[dict]:
-	"""The events of the customer, newest first. Each has `serial_no` when it belongs to a unit."""
-	shown = shown_units_of(customer)
-	events = [(event, serial_no) for serial_no in shown for event in history.events_for(serial_no)]
-	events += [(event, None) for event in customer_events(customer, shown)]
-	events.sort(key=lambda pair: getdate(pair[0].when), reverse=True)
-	return [
-		{
-			"when": event.when.isoformat(),
-			"kind": event.kind,
-			"doctype": event.doctype,
-			"name": event.name,
-			"status": event.status,
-			"detail": event.detail,
-			"serial_no": serial_no,
-		}
-		for event, serial_no in events
-	]
-
-
-def shown_units_of(customer: str) -> list[str]:
-	"""The first `HISTORY_UNITS` units of the customer (the order of the Machines card) whose history is read."""
-	if not frappe.has_permission(SERIAL_NO, "read"):
-		return []
-	return frappe.get_list(
-		SERIAL_NO,
-		filters={"customer": customer},
-		order_by="item_code asc, name asc",
-		page_length=HISTORY_UNITS,
-		pluck="name",
-	)
-
-
-def customer_events(customer: str, shown: list[str]) -> list[HistoryEvent]:
-	"""What the histories of the `shown` units do not hold: the customer's cases that name no unit, and their returns
-	with no line for a shown unit. A return with a line for a shown unit, sent back or sent out to replace one, is in that
-	unit's history (`history_sources.rmas`)."""
-	events = []
-	if frappe.has_permission(ISSUE, "read"):
-		events += [
-			HistoryEvent(
-				when=row.opening_date,
-				kind=_("Issue"),
-				doctype=ISSUE,
-				name=row.name,
-				status=row.status,
-				detail=shorten(row.subject),
-			)
-			for row in frappe.get_list(
-				ISSUE,
-				filters={"customer": customer, "serial_no": ("is", "not set")},
-				fields=["name", "opening_date", "status", "subject"],
-				order_by="opening_date desc, creation desc",
-				limit=HISTORY_LIMIT,
-			)
-		]
-	if frappe.has_permission(RMA, "read"):
-		rows = frappe.get_list(
-			RMA,
-			filters={"customer": customer, "docstatus": ("<", 2)},
-			fields=["name", "posting_date", "status"],
-			order_by="posting_date desc, creation desc",
-			limit=HISTORY_LIMIT,
-		)
-		units = rma_units_of([{"name": row.name} for row in rows], with_replacements=True)
-		events += [
-			HistoryEvent(when=row.posting_date, kind=_("RMA"), doctype=RMA, name=row.name, status=row.status)
-			for row in rows
-			if not set(units.get(row.name, ())) & set(shown)
-		]
-	return events
 
 
 @frappe.whitelist()

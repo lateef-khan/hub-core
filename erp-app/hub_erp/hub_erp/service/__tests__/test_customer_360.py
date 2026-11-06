@@ -1,13 +1,11 @@
 # License: MIT
 
-from datetime import date, datetime
 from types import SimpleNamespace
 from unittest import mock
 
 import pytest
 
 from hub_erp.service import customer_360 as module
-from hub_erp.service.types.history_event import HistoryEvent
 
 F85 = "F85-JA-0001"
 E35 = "E35-JA-0007"
@@ -45,21 +43,14 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "customer_summary") as customer_summary,
-		mock.patch.object(module, "history") as history,
-		mock.patch.object(module, "_", side_effect=lambda text: text),
-		mock.patch.object(module, "shorten", side_effect=lambda text: text),
 		mock.patch.object(module, "cstr", side_effect=lambda value: "" if value is None else str(value)),
 		mock.patch.object(module, "cint", side_effect=lambda value: int(value)),
-		mock.patch.object(
-			module, "getdate", side_effect=lambda when: when.date() if isinstance(when, datetime) else when
-		),
 	):
 		frappe.has_permission.side_effect = lambda doctype, ptype="read", doc=None: (
 			doctype not in (no_create if ptype == "create" else denied)
 		)
 		frappe.get_list.side_effect = lambda doctype, **kwargs: answer_for(lists, doctype, kwargs)
 		frappe.get_all.return_value = []
-		history.events_for.return_value = []
 		customer_summary.contact_of.return_value = {"name": JANE}
 		customer_summary.count_of.side_effect = lambda doctype, filters: counts.get(doctype, len(units))
 		customer_summary.units_of.side_effect = lambda customer, hidden, limit, start: (
@@ -78,7 +69,6 @@ def site():
 		yield SimpleNamespace(
 			frappe=frappe,
 			customer_summary=customer_summary,
-			history=history,
 			denied=denied,
 			no_create=no_create,
 			lists=lists,
@@ -270,109 +260,6 @@ def test_there_is_no_chat_when_no_case_has_a_conversation_or_the_cases_are_unrea
 	site.lists["Issue"] = [SimpleNamespace(conversation_url="https://chat.example.com/c/42")]
 	site.denied.add("Issue")
 	assert module.get(JANE)["chat_url"] is None
-
-
-# --- the history -----------------------------------------------------------------------------------------------------
-
-
-def event(when, kind, name=None):
-	return HistoryEvent(when=when, kind=kind, doctype="Issue", name=name, status="Open", detail="text")
-
-
-def names_of_units(site, *serial_nos):
-	"""The units whose history is read: `Serial No` listed with `pluck`, as many as asked for."""
-	site.lists["Serial No"] = lambda kwargs: list(serial_nos)[: kwargs["page_length"]]
-
-
-def test_the_history_merges_the_units_events_newest_first_and_tags_each_with_its_unit(site):
-	names_of_units(site, F85, E35)
-	by_unit = {
-		F85: [event(date(2026, 10, 21), "Issue", "ISS-1"), event(date(2026, 7, 23), "Stock Out")],
-		E35: [event(datetime(2026, 8, 1, 9, 30), "Installed")],
-	}
-	site.history.events_for.side_effect = lambda serial_no: by_unit[serial_no]
-	rows = module.history_page(JANE)["rows"]
-	assert [(row["kind"], row["serial_no"], row["when"]) for row in rows] == [
-		("Issue", F85, "2026-10-21"),
-		("Installed", E35, "2026-08-01T09:30:00"),
-		("Stock Out", F85, "2026-07-23"),
-	]
-
-
-def test_the_history_comes_a_page_at_a_time_newest_first_and_each_page_names_where_the_next_starts(site):
-	names_of_units(site, F85)
-	site.history.events_for.return_value = [
-		event(date(2026, 1, day), "Issue", f"ISS-{day}") for day in range(1, 8)
-	]
-	first = module.history_page(JANE, 0, 3)
-	second = module.history_page(JANE, first["next_start"], 3)
-	last = module.history_page(JANE, second["next_start"], 3)
-	assert [[row["name"] for row in page["rows"]] for page in (first, second, last)] == [
-		["ISS-7", "ISS-6", "ISS-5"],
-		["ISS-4", "ISS-3", "ISS-2"],
-		["ISS-1"],
-	]
-	assert [page["next_start"] for page in (first, second, last)] == [3, 6, None]
-	assert {page["total"] for page in (first, second, last)} == {7}
-
-
-def test_the_history_has_the_cases_without_a_unit_and_the_returns_with_no_unit_tag(site):
-	site.lists["Issue"] = [
-		SimpleNamespace(
-			name="ISS-9", opening_date=date(2026, 9, 1), status="Open", subject="Call about noise"
-		)
-	]
-	site.lists["RMA"] = [SimpleNamespace(name="RMA-1", posting_date=date(2026, 10, 1), status="Draft")]
-	rows = module.history_page(JANE)["rows"]
-	assert [(row["kind"], row["name"], row["serial_no"], row["detail"]) for row in rows] == [
-		("RMA", "RMA-1", None, None),
-		("Issue", "ISS-9", None, "Call about noise"),
-	]
-
-
-def test_the_history_leaves_out_a_return_that_the_history_of_a_shown_unit_has(site):
-	names_of_units(site, E35)
-	site.lists["RMA"] = [
-		SimpleNamespace(name="RMA-1", posting_date=date(2026, 10, 1), status="Draft"),
-		SimpleNamespace(name="RMA-2", posting_date=date(2026, 9, 1), status="Draft"),
-	]
-	site.frappe.get_all.return_value = [
-		SimpleNamespace(parent="RMA-1", serial_no=E35, replacement_serial_no=None),
-		SimpleNamespace(parent="RMA-2", serial_no="SN-SOLD-ON", replacement_serial_no=None),
-	]
-	rows = module.history_page(JANE)["rows"]
-	assert [(row["name"], row["serial_no"]) for row in rows] == [("RMA-2", None)]
-
-
-def test_the_history_leaves_out_a_return_whose_replacement_is_a_shown_unit(site):
-	names_of_units(site, E35)
-	site.lists["RMA"] = [SimpleNamespace(name="RMA-1", posting_date=date(2026, 10, 1), status="Completed")]
-	site.frappe.get_all.return_value = [
-		SimpleNamespace(parent="RMA-1", serial_no="SN-OLD", replacement_serial_no=E35)
-	]
-	assert module.history_page(JANE)["rows"] == []
-
-
-def test_the_history_reads_the_first_units_only_and_all_of_their_events(site):
-	serial_nos = [f"U-{n}" for n in range(module.HISTORY_UNITS + 5)]
-	names_of_units(site, *serial_nos)
-	site.history.events_for.side_effect = lambda serial_no: [
-		event(date(2026, 1, 1 + int(serial_no[2:]) % 28), "Issue", f"ISS-{serial_no}") for _ in range(3)
-	]
-	page = module.history_page(JANE, 0, module.PAGE_MAX)
-	assert [call.args[0] for call in site.history.events_for.call_args_list] == serial_nos[
-		: module.HISTORY_UNITS
-	]
-	assert page["total"] == 3 * module.HISTORY_UNITS
-	assert [row["when"] for row in page["rows"]] == sorted(
-		(row["when"] for row in page["rows"]), reverse=True
-	)
-
-
-def test_the_history_of_a_caller_who_may_not_read_serial_nos_has_no_unit_events(site):
-	site.denied.add("Serial No")
-	assert module.history_page(JANE) == {"rows": [], "total": 0, "next_start": None}
-	site.history.events_for.assert_not_called()
 
 
 # --- the search ------------------------------------------------------------------------------------------------------

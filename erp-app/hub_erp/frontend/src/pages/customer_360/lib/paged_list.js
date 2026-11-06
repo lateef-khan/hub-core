@@ -1,6 +1,6 @@
 // License: MIT
-// A list the summary reads a page at a time (`customer_360.machines_page`, `history_page`): a page is `{rows, total, next_start}`,
-// and `next_start` is the `start` of the next page, null on the last. The card draws `rows` in the shared virtual list, which
+// A list the summary reads a page at a time (`customer_360.machines_page`, `history_page`): a page is `{rows, next_start}` (and
+// `total` for the units), and `next_start` is what the next page is asked with as `start`, null on the last. The card draws `rows` in the shared virtual list, which
 // calls `more` when the user scrolls near the end of what is loaded.
 import { computed, ref } from "vue";
 

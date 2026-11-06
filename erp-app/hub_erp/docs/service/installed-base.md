@@ -67,6 +67,9 @@ Read with `frappe.get_list` (and check `frappe.has_permission` first) so the use
 within a source. The report sorts by day, newest first; on one day the source that comes later in the hook list is shown
 first, so a source that adds a step of the unit's life goes where that step falls (stock, coverage, installation, issues,
 claims, visits).
+The History card of the Customer summary does not call these functions: it reads hub_erp's own sources for all the
+customer's units at once, a page at a time (`service/customer_history.py`), so a source a company app adds shows in the
+report and not in that card.
 
 **Checking it on a site.** `service/__tests__/test_live_installed_base.py` receives and delivers serial units, installs them,
 returns one, and reads both reports: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_installed_base`.

@@ -21,14 +21,17 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
 - **Right now**: the counts of the open cases, the visits booked, the draft RMAs and the open Sales Orders, and a list of those orders.
   **Machines** (the heading counts all the customer's units, by a count query): each unit with one coverage chip (Covered, Partly covered, Out of warranty, Not covered, with the dates in its tooltip), chips for the
   open case, claim and RMA that name it, **New case on this serial** (a new Issue with the customer and that unit), and one next step: **Make claim** for a unit with an open case and no claim, **Start RMA** for a unit with no
-  open work. **History**: the Service History of the customer's units (`service/history.py`, so every source a company app adds shows too), their
-  cases that name no unit, and their RMAs with no line for one of those units (an RMA with one is in that unit's history), by day, newest first (the events of the first 25 units).
+  open work. **History**: the events of all the customer's units (hub_erp's sources of the Service History, `service/history_sources.py`: stock,
+  coverage, installation, cases, RMAs, claims and visits), their cases that name no unit, and their RMAs with no line for one of those units
+  (an RMA with one is shown under that unit), by day, newest first. A source a company app adds under `hub_erp_service_history` shows in the Service History report only.
 - **Long lists load as you scroll.** Machines and History are cards of a fixed height that draw only the rows on screen, in the shared virtual list
   (`public/js/virtual_list/`, see [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)), and ask the server for the next page before the end:
   `customer_360.machines_page(customer, start)` (units by Item Code, then Serial No; the open case, claim and return are read for the units of the page only)
-  and `history_page(customer, start)`. A page is `{rows, total, next_start}` of 20 rows (a caller can ask for fewer, at most 100). `get`, which the summary reads first, has the counts of Right now (count queries), the open orders,
+  and `history_page(customer, start)`. A page is `{rows, next_start}` of 20 rows (a page of Machines has the `total` too) (a caller can ask for fewer, at most 100). `get`, which the summary reads first, has the counts of Right now (count queries), the open orders,
   the header and the first page of Machines; the History card asks for its first page when it is drawn, so the summary does not wait for it. A customer with thousands of units is no longer cut to 500.
-  Each `history_page` call reads the events of the first 25 units again and gives one slice of them, since a history source (`history.py`, one call for each unit) cannot be paged by the database.
+  `history_page` reads the History at the database (`service/customer_history.py`): each source is one query, newest first, that starts right after the last
+  row of the page before (its day, source, date, document and unit, which `next_start` holds) and stops a row past the page; the page merges them. So a page
+  reads one page from each source, never the whole history, and nothing is cut: every unit and every case of the customer comes in turn.
 - **Steps open a draft; the summary saves nothing.** Make claim is `claims.make_warranty_claim` and Start RMA is `rma.actions.make_rma`, the calls of the
   Create menu on the Issue and the Serial No, and the draft opens in its form. A step is offered only when the caller may create that document and, for
   Start RMA, may read the Issues, Claims and RMAs that would say the unit is busy.
@@ -47,5 +50,5 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
 - **Old sites.** Hub Core keeps no migration code for the removed page. A site that had the page keeps its Page record, its row in the Selling
   sidebar and the "Customer 360" shortcut of the Service Desk Workspace until they are deleted once by hand.
 
-**Checking it.** `service/__tests__/test_customer_360.py` (Frappe mocked), `frontend/src/pages/customer_360/` (`npm test` in `frontend/`: the logic and the
+**Checking it.** `service/__tests__/test_customer_360.py` and `test_customer_history.py` (Frappe mocked), `frontend/src/pages/customer_360/` (`npm test` in `frontend/`: the logic and the
 components) and `public/js/__tests__/customer.test.js` and `customer_list.test.js` (`npm test` here: the Desk scripts). On a test site: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_customer_360`.
