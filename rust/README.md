@@ -245,7 +245,8 @@ How a call ends when nobody speaks, and how the voice is helped when it does not
 - When a model turn ends, the log has one line `the backend tool ended` for each tool it used: `tool`,
   `outcome` (`ok` or `error`) and `ms`. Never the tool's arguments or result. Open WebUI tells when a
   tool begins and the answer tells how it went, but nothing tells when one tool ends, so `ms` runs from the
-  tool's start to the start of the model's next round of tools, or to the end of the turn. A tool with
+  tool's start to the start of the model's next round of tools, or to the end of the turn. A tool the
+  answer lists whose start was missed (the socket dropped) gets the whole turn as its `ms`. A tool with
   `error` (no result in the answer, or a call or result not marked `completed`) is also told to staff as a
   private note in the call's conversation.
 - The model may end its reply with one line `PLAN: ...`. Only the reply's last non-empty line counts, and only

@@ -35,14 +35,16 @@ impl ToolEnd {
 /// when one tool ends. The model asks for the tools of one round together and asks for the next
 /// round only once they are back, so a tool is taken to end when the next round begins, or when
 /// the turn ends. A tool is ok when the answer lists it as ok; the answer's tools are matched to
-/// the started ones by name, in order, and a tool the answer does not list is not ok.
+/// the started ones by name, in order, and a tool the answer does not list is not ok. A tool the
+/// answer lists but that was never seen to begin (its start was lost while the socket was down)
+/// still ends, and is taken to have run for the whole turn.
 pub fn tool_ends(
     started: &[(String, Duration)],
     finished: Duration,
     ran: &[ToolRun],
 ) -> Vec<ToolEnd> {
     let mut unmatched: Vec<&ToolRun> = ran.iter().collect();
-    started
+    let mut ends: Vec<ToolEnd> = started
         .iter()
         .enumerate()
         .map(|(index, (name, began))| {
@@ -62,7 +64,14 @@ pub fn tool_ends(
                 took: round_ends.saturating_sub(*began),
             }
         })
-        .collect()
+        .collect();
+
+    ends.extend(unmatched.into_iter().map(|run| ToolEnd {
+        name: run.name.clone(),
+        ok: run.ok,
+        took: finished,
+    }));
+    ends
 }
 
 #[cfg(test)]
@@ -155,6 +164,24 @@ mod tests {
         assert_eq!(
             ends.iter().map(|end| end.ok).collect::<Vec<_>>(),
             [false, true]
+        );
+    }
+
+    // The socket dropped mid-turn, so only the first tool was seen to begin.
+    #[test]
+    fn a_listed_tool_that_was_not_seen_to_begin_still_ends_over_the_whole_turn() {
+        let ends = tool_ends(
+            &started(&[("kb-phone_search", 1_000)]),
+            Duration::from_millis(7_000),
+            &ran(&[("kb-phone_search", true), ("dab-phone_find", false)]),
+        );
+
+        assert_eq!(
+            ends,
+            [
+                end("kb-phone_search", true, 6_000),
+                end("dab-phone_find", false, 7_000),
+            ]
         );
     }
 
