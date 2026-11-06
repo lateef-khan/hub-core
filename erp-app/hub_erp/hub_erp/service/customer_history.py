@@ -4,7 +4,9 @@
 The History is every event of the customer's units (the Serial Nos with the customer) and the customer's cases and returns
 that name none of them, newest day first. Each kind of event is a source in `SOURCES`: one query, newest first, that starts
 right after where the last page ended and stops a row or two past a page. A page merges the sources and keeps its first rows,
-so it reads one page from each source and never the whole history, however many units and cases the customer has.
+so it reads one page from each source and never the whole history, however many units and cases the customer has: a
+source finds the customer's units by a subquery on Serial No `customer` (indexed, `serial_no_index.py`), and reads the lines
+of a return or a visit for the rows of the page only.
 
 The order: the newest day first; within a day, the later source of `SOURCES` first; within a source, the latest `when`
 first, then the latest row name, then the units of that row by Serial No. A page ends with the place of its last row
@@ -17,7 +19,6 @@ be paged here: it shows in the unit's Service History report.
 
 import json
 from datetime import date, datetime, timedelta
-from functools import cached_property
 from typing import NamedTuple
 
 import frappe
@@ -35,7 +36,20 @@ TASK = "Task"
 WARRANTY_CLAIM = "Warranty Claim"
 WARRANTY_COVERAGE = "Warranty Coverage"
 MAINTENANCE_VISIT = "Maintenance Visit"
+MAINTENANCE_VISIT_PURPOSE = "Maintenance Visit Purpose"
 STOCK_ENTRY = "Serial and Batch Entry"
+
+# The customer's units, the returns that have a line for one (sent back or sent out to replace one), and the Maintenance
+# Visits that name one, as subqueries.
+UNITS = "select `name` from `tabSerial No` where `customer` = %(customer)s"
+RMAS_OF_UNITS = (
+	"select `parent` from `tabRMA Item` where `parenttype` = 'RMA'"
+	f" and (`serial_no` in ({UNITS}) or `replacement_serial_no` in ({UNITS}))"
+)
+VISITS_OF_UNITS = (
+	"select `parent` from `tabMaintenance Visit Purpose` where `parenttype` = 'Maintenance Visit'"
+	f" and `serial_no` in ({UNITS})"
+)
 
 
 class Found(NamedTuple):
@@ -65,39 +79,36 @@ class Bound(NamedTuple):
 
 
 class Customer:
-	"""What the sources of one page share: the customer, their units, and the returns that have a line for one."""
+	"""The customer whose History is read, and whether the caller may read their units."""
 
 	def __init__(self, name: str):
 		self.name = name
-		self.units = (
-			frappe.get_list(SERIAL_NO, filters={"customer": name}, pluck="name", limit=0)
-			if frappe.has_permission(SERIAL_NO, "read")
-			else []
+		self.reads_units = frappe.has_permission(SERIAL_NO, "read")
+
+	def units_among(self, serial_nos) -> set[str]:
+		"""Those of `serial_nos` that are the customer's units the caller may read."""
+		wanted = list({serial_no for serial_no in serial_nos if serial_no})
+		if not wanted or not self.reads_units:
+			return set()
+		return set(
+			frappe.get_list(
+				SERIAL_NO, filters={"customer": self.name, "name": ("in", wanted)}, pluck="name", limit=0
+			)
 		)
 
-	@cached_property
-	def unit_rmas(self) -> dict[str, dict[str, str]]:
-		"""The returns that have a line for one of the units, sent back or sent out to replace one, as
-		`{rma: {serial_no: detail}}`."""
-		if not self.units or not frappe.has_permission(RMA, "read"):
-			return {}
-		lines = frappe.get_all(
-			RMA_ITEM,
-			filters={"parenttype": RMA},
-			or_filters=[["serial_no", "in", self.units], ["replacement_serial_no", "in", self.units]],
-			fields=["parent", "serial_no", "rma_type", "replacement_serial_no"],
+	def readable(self, doctype: str, rows: list, unit: str | None = None) -> list:
+		"""The `rows` of `doctype` the caller may read, and with `unit` only those whose unit is one of the customer's they
+		may read."""
+		if not rows:
+			return []
+		names = set(
+			frappe.get_list(
+				doctype, filters={"name": ("in", [row.name for row in rows])}, pluck="name", limit=0
+			)
 		)
-		mine = set(self.units)
-		by_rma: dict[str, dict[str, str]] = {}
-		for line in lines:
-			if line.serial_no in mine:
-				by_rma.setdefault(line.parent, {}).setdefault(line.serial_no, line.rma_type)
-			if line.replacement_serial_no in mine:
-				by_rma.setdefault(line.parent, {}).setdefault(
-					line.replacement_serial_no, _("Replaces {0}").format(line.serial_no)
-				)
+		units = self.units_among(row[unit] for row in rows) if unit else None
 
-		return by_rma
+		return [row for row in rows if row.name in names and (units is None or row[unit] in units)]
 
 
 def page(customer: str, start, length: int) -> dict:
@@ -170,33 +181,33 @@ def row_of(item: Found) -> dict:
 	}
 
 
-def keyset(when: str, bound: Bound | None) -> tuple[list, list | None]:
-	"""The filters and the or-filters that start a read newest first by `when`, then by name, at `bound`."""
-	since = [[when, "is", "set"]]
+def keyset(when: str, bound: Bound | None) -> tuple[str, dict]:
+	"""The condition and its values that start a read newest first by `when`, then by name, at `bound`."""
 	if bound is None:
-		return since, None
+		return "", {}
 	if bound.key is None:
-		return [*since, [when, "<", bound.when]], None
-	return [*since, [when, "<=", bound.when]], [[when, "<", bound.when], ["name", "<=", bound.key]]
+		return f" and `{when}` < %(bound_when)s", {"bound_when": bound.when}
+	return (
+		f" and (`{when}` < %(bound_when)s or (`{when}` = %(bound_when)s and `name` <= %(bound_key)s))",
+		{"bound_when": bound.when, "bound_key": bound.key},
+	)
 
 
-def rows_after(doctype, when, filters, fields, bound, limit, read=None, keep=None) -> list:
-	"""The rows of `doctype` that `filters` match, from `bound` on, newest first by `when`, then by name: `limit` + 2 of
-	them when there are that many, so a page has a row past its end once the row of `bound` is dropped. `keep` drops a
-	row the caller may not see; the read goes on until enough are kept."""
-	read = read or frappe.get_list
+def rows_after(customer: Customer, table, when, where, fields, bound, limit, keep) -> list:
+	"""The rows of `table` that `where` matches, from `bound` on, newest first by `when`, then by name: `limit` + 2 of
+	them when there are that many, so a page has a row past its end once the row of `bound` is dropped. `keep(rows)` gives
+	those the caller may see; the read goes on until enough are kept. `where` may use `%(customer)s`."""
+	columns = ", ".join(f"`{field}`" for field in ("name", when, *fields))
 	rows, seen = [], set()
 	while True:
-		since, or_filters = keyset(when, bound)
-		batch = read(
-			doctype,
-			filters=[*filters, *since],
-			or_filters=or_filters,
-			fields=["name", when, *fields],
-			order_by=f"{when} desc, name desc",
-			limit=limit + 2,
+		since, values = keyset(when, bound)
+		batch = frappe.db.sql(
+			f"select {columns} from `tab{table}` where `{when}` is not null and ({where}){since}"
+			f" order by `{when}` desc, `name` desc limit {limit + 2}",
+			{"customer": customer.name, **values},
+			as_dict=True,
 		)
-		rows += [row for row in batch if row.name not in seen and (keep is None or keep(row))]
+		rows += keep([row for row in batch if row.name not in seen])
 		seen.update(row.name for row in batch)
 
 		if len(batch) < limit + 2 or len(rows) >= limit + 2:
@@ -211,10 +222,19 @@ def loose_rmas(customer: Customer, bound, limit) -> list[Found]:
 	"""The customer's returns that were not cancelled and have no line for one of their units."""
 	if not frappe.has_permission(RMA, "read"):
 		return []
-	filters = [["customer", "=", customer.name], ["docstatus", "<", 2]]
-	if customer.unit_rmas:
-		filters.append(["name", "not in", list(customer.unit_rmas)])
-	rows = rows_after(RMA, "posting_date", filters, ["status"], bound, limit)
+	where = "`customer` = %(customer)s and `docstatus` < 2"
+	if customer.reads_units:
+		where += f" and `name` not in ({RMAS_OF_UNITS})"
+	rows = rows_after(
+		customer,
+		RMA,
+		"posting_date",
+		where,
+		["status"],
+		bound,
+		limit,
+		lambda rows: customer.readable(RMA, rows),
+	)
 
 	return [
 		Found(
@@ -231,12 +251,14 @@ def loose_issues(customer: Customer, bound, limit) -> list[Found]:
 	if not frappe.has_permission(ISSUE, "read"):
 		return []
 	rows = rows_after(
+		customer,
 		ISSUE,
 		"opening_date",
-		[["customer", "=", customer.name], ["serial_no", "is", "not set"]],
+		"`customer` = %(customer)s and ifnull(`serial_no`, '') = ''",
 		["status", "subject"],
 		bound,
 		limit,
+		lambda rows: customer.readable(ISSUE, rows),
 	)
 
 	return [Found(issue_event(row), row.name, None) for row in rows]
@@ -244,17 +266,26 @@ def loose_issues(customer: Customer, bound, limit) -> list[Found]:
 
 def stock_moves(customer: Customer, bound, limit) -> list[Found]:
 	"""Each stock movement of a unit whose document the caller may read."""
-	if not customer.units:
+	if not customer.reads_units:
 		return []
+
+	def keep(rows):
+		units = customer.units_among(row.serial_no for row in rows)
+		return [
+			row
+			for row in rows
+			if row.serial_no in units and frappe.has_permission(row.voucher_type, "read", row.voucher_no)
+		]
+
 	rows = rows_after(
+		customer,
 		STOCK_ENTRY,
 		"posting_datetime",
-		[["serial_no", "in", customer.units], ["is_cancelled", "=", 0]],
+		f"`serial_no` in ({UNITS}) and `is_cancelled` = 0",
 		["serial_no", "voucher_type", "voucher_no", "type_of_transaction", "warehouse"],
 		bound,
 		limit,
-		read=frappe.get_all,
-		keep=lambda row: frappe.has_permission(row.voucher_type, "read", row.voucher_no),
+		keep,
 	)
 
 	return [
@@ -275,15 +306,17 @@ def stock_moves(customer: Customer, bound, limit) -> list[Found]:
 
 def coverage(customer: Customer, bound, limit) -> list[Found]:
 	"""Each submitted or voided Warranty Coverage of a unit, from its start date."""
-	if not customer.units or not frappe.has_permission(WARRANTY_COVERAGE, "read"):
+	if not customer.reads_units or not frappe.has_permission(WARRANTY_COVERAGE, "read"):
 		return []
 	rows = rows_after(
+		customer,
 		WARRANTY_COVERAGE,
 		"start_date",
-		[["serial_no", "in", customer.units], ["docstatus", "in", (1, 2)]],
+		f"`serial_no` in ({UNITS}) and `docstatus` in (1, 2)",
 		["serial_no", "coverage_item", "status"],
 		bound,
 		limit,
+		lambda rows: customer.readable(WARRANTY_COVERAGE, rows, "serial_no"),
 	)
 
 	return [
@@ -305,15 +338,17 @@ def coverage(customer: Customer, bound, limit) -> list[Found]:
 
 def installation(customer: Customer, bound, limit) -> list[Found]:
 	"""The installation each unit records (`installation.py`)."""
-	if not customer.units:
+	if not customer.reads_units:
 		return []
 	rows = rows_after(
+		customer,
 		SERIAL_NO,
 		"installation_date",
-		[["customer", "=", customer.name]],
+		"`customer` = %(customer)s",
 		["installation_note", "installed_at"],
 		bound,
 		limit,
+		lambda rows: customer.readable(SERIAL_NO, rows),
 	)
 	found = []
 	for row in rows:
@@ -335,18 +370,20 @@ def installation(customer: Customer, bound, limit) -> list[Found]:
 def issues(customer: Customer, bound, limit) -> list[Found]:
 	"""Each case that names a unit."""
 	if not (
-		customer.units
+		customer.reads_units
 		and frappe.has_permission(ISSUE, "read")
 		and frappe.get_meta(ISSUE).has_field("serial_no")
 	):
 		return []
 	rows = rows_after(
+		customer,
 		ISSUE,
 		"opening_date",
-		[["serial_no", "in", customer.units]],
+		f"`serial_no` in ({UNITS})",
 		["serial_no", "status", "subject"],
 		bound,
 		limit,
+		lambda rows: customer.readable(ISSUE, rows, "serial_no"),
 	)
 
 	return [Found(issue_event(row), row.name, row.serial_no) for row in rows]
@@ -354,42 +391,76 @@ def issues(customer: Customer, bound, limit) -> list[Found]:
 
 def rmas(customer: Customer, bound, limit) -> list[Found]:
 	"""Each return that was not cancelled and has a line for a unit, once for each of its units."""
-	units = customer.unit_rmas
-	if not units:
+	if not customer.reads_units or not frappe.has_permission(RMA, "read"):
 		return []
+
+	def keep(rows):
+		rows = customer.readable(RMA, rows)
+		lines = (
+			frappe.get_all(
+				RMA_ITEM,
+				filters={"parenttype": RMA, "parent": ("in", [row.name for row in rows])},
+				fields=["parent", "serial_no", "rma_type", "replacement_serial_no"],
+				order_by="idx asc",
+			)
+			if rows
+			else []
+		)
+		mine = customer.units_among(
+			serial_no for line in lines for serial_no in (line.serial_no, line.replacement_serial_no)
+		)
+		units: dict[str, dict[str, str]] = {}
+		for line in lines:
+			if line.serial_no in mine:
+				units.setdefault(line.parent, {}).setdefault(line.serial_no, line.rma_type)
+			if line.replacement_serial_no in mine:
+				units.setdefault(line.parent, {}).setdefault(
+					line.replacement_serial_no, _("Replaces {0}").format(line.serial_no)
+				)
+		return [{**row, "units": units[row.name]} for row in rows if row.name in units]
+
 	rows = rows_after(
-		RMA, "posting_date", [["name", "in", list(units)], ["docstatus", "<", 2]], ["status"], bound, limit
+		customer,
+		RMA,
+		"posting_date",
+		f"`docstatus` < 2 and `name` in ({RMAS_OF_UNITS})",
+		["status"],
+		bound,
+		limit,
+		keep,
 	)
 
 	return [
 		Found(
 			HistoryEvent(
-				when=row.posting_date,
+				when=row["posting_date"],
 				kind=_("RMA"),
 				doctype=RMA,
-				name=row.name,
-				status=row.status,
-				detail=units[row.name][serial_no],
+				name=row["name"],
+				status=row["status"],
+				detail=row["units"][serial_no],
 			),
-			row.name,
+			row["name"],
 			serial_no,
 		)
 		for row in rows
-		for serial_no in sorted(units[row.name])
+		for serial_no in sorted(row["units"])
 	]
 
 
 def warranty_claims(customer: Customer, bound, limit) -> list[Found]:
 	"""Each Warranty Claim of a unit that was not cancelled."""
-	if not customer.units or not frappe.has_permission(WARRANTY_CLAIM, "read"):
+	if not customer.reads_units or not frappe.has_permission(WARRANTY_CLAIM, "read"):
 		return []
 	rows = rows_after(
+		customer,
 		WARRANTY_CLAIM,
 		"complaint_date",
-		[["serial_no", "in", customer.units], ["docstatus", "<", 2]],
+		f"`serial_no` in ({UNITS}) and `docstatus` < 2",
 		["serial_no", "status", "complaint"],
 		bound,
 		limit,
+		lambda rows: customer.readable(WARRANTY_CLAIM, rows, "serial_no"),
 	)
 
 	return [
@@ -409,24 +480,26 @@ def warranty_claims(customer: Customer, bound, limit) -> list[Found]:
 	]
 
 
-def visits_on(when: str, filters: list):
+def visits_on(when: str, where: str):
 	"""The source of the visits (Tasks, `visits.py`) of the units dated by `when`: a visit is on the day it was done,
 	else the day it was planned, else the day it was made, so each of those days is its own source."""
 
 	def visits(customer: Customer, bound, limit) -> list[Found]:
 		if not (
-			customer.units
+			customer.reads_units
 			and frappe.has_permission(TASK, "read")
 			and frappe.get_meta(TASK).has_field("serial_no")
 		):
 			return []
 		rows = rows_after(
+			customer,
 			TASK,
 			when,
-			[["serial_no", "in", customer.units], ["status", "!=", "Cancelled"], *filters],
+			f"`serial_no` in ({UNITS}) and `status` != 'Cancelled'{where}",
 			["serial_no", "subject", "status", "completion_status", "work_done"],
 			bound,
 			limit,
+			lambda rows: customer.readable(TASK, rows, "serial_no"),
 		)
 
 		return [
@@ -450,41 +523,54 @@ def visits_on(when: str, filters: list):
 
 def maintenance_visits(customer: Customer, bound, limit) -> list[Found]:
 	"""Each Maintenance Visit that names a unit in one of its purposes, once for each of its units."""
-	if not customer.units or not frappe.has_permission(MAINTENANCE_VISIT, "read"):
+	if not customer.reads_units or not frappe.has_permission(MAINTENANCE_VISIT, "read"):
 		return []
-	work: dict[str, dict[str, str]] = {}
-	for purpose in frappe.get_all(
-		"Maintenance Visit Purpose",
-		filters={"parenttype": MAINTENANCE_VISIT, "serial_no": ("in", customer.units)},
-		fields=["parent", "serial_no", "work_done"],
-	):
-		work.setdefault(purpose.parent, {})[purpose.serial_no] = purpose.work_done
-	if not work:
-		return []
+
+	def keep(rows):
+		rows = customer.readable(MAINTENANCE_VISIT, rows)
+		purposes = (
+			frappe.get_all(
+				MAINTENANCE_VISIT_PURPOSE,
+				filters={"parenttype": MAINTENANCE_VISIT, "parent": ("in", [row.name for row in rows])},
+				fields=["parent", "serial_no", "work_done"],
+				order_by="idx asc",
+			)
+			if rows
+			else []
+		)
+		mine = customer.units_among(purpose.serial_no for purpose in purposes)
+		work: dict[str, dict[str, str]] = {}
+		for purpose in purposes:
+			if purpose.serial_no in mine:
+				work.setdefault(purpose.parent, {})[purpose.serial_no] = purpose.work_done
+		return [{**row, "units": work[row.name]} for row in rows if row.name in work]
+
 	rows = rows_after(
+		customer,
 		MAINTENANCE_VISIT,
 		"mntc_date",
-		[["name", "in", list(work)], ["docstatus", "<", 2]],
+		f"`docstatus` < 2 and `name` in ({VISITS_OF_UNITS})",
 		["status", "completion_status"],
 		bound,
 		limit,
+		keep,
 	)
 
 	return [
 		Found(
 			HistoryEvent(
-				when=row.mntc_date,
+				when=row["mntc_date"],
 				kind=_("Maintenance Visit"),
 				doctype=MAINTENANCE_VISIT,
-				name=row.name,
-				status=row.completion_status or row.status,
-				detail=shorten(work[row.name][serial_no]),
+				name=row["name"],
+				status=row["completion_status"] or row["status"],
+				detail=shorten(row["units"][serial_no]),
 			),
-			row.name,
+			row["name"],
 			serial_no,
 		)
 		for row in rows
-		for serial_no in sorted(work[row.name])
+		for serial_no in sorted(row["units"])
 	]
 
 
@@ -510,8 +596,8 @@ SOURCES = (
 	issues,
 	rmas,
 	warranty_claims,
-	visits_on("creation", [["completed_on", "is", "not set"], ["exp_start_date", "is", "not set"]]),
-	visits_on("exp_start_date", [["completed_on", "is", "not set"]]),
-	visits_on("completed_on", []),
+	visits_on("creation", " and `completed_on` is null and `exp_start_date` is null"),
+	visits_on("exp_start_date", " and `completed_on` is null"),
+	visits_on("completed_on", ""),
 	maintenance_visits,
 )

@@ -1,6 +1,8 @@
 # License: MIT
 
-from datetime import date, datetime, time, timedelta
+import re
+import sqlite3
+from datetime import date, datetime, timedelta
 from unittest import mock
 
 import pytest
@@ -13,59 +15,80 @@ JANE = "Jane Alvarez"
 DAY = date(2026, 10, 5)
 
 
+# The columns of each table the History reads, as on a site.
+SCHEMA = {
+	"Serial No": ["customer", "installation_date", "installation_note", "installed_at"],
+	"Issue": ["customer", "serial_no", "opening_date", "status", "subject"],
+	"RMA": ["customer", "docstatus", "posting_date", "status"],
+	"RMA Item": ["parent", "parenttype", "idx", "serial_no", "rma_type", "replacement_serial_no"],
+	"Serial and Batch Entry": [
+		"serial_no", "voucher_type", "voucher_no", "type_of_transaction", "posting_datetime", "warehouse",
+		"is_cancelled",
+	],
+	"Warranty Coverage": ["serial_no", "docstatus", "start_date", "coverage_item", "status"],
+	"Warranty Claim": ["serial_no", "docstatus", "complaint_date", "status", "complaint"],
+	"Task": [
+		"serial_no", "status", "completion_status", "completed_on", "exp_start_date", "creation", "subject", "work_done",
+	],
+	"Maintenance Visit Purpose": ["parent", "parenttype", "idx", "serial_no", "work_done"],
+	"Maintenance Visit": ["docstatus", "mntc_date", "status", "completion_status"],
+}  # fmt: skip
+
+
 class Row(dict):
 	__getattr__ = dict.get
 
 
-def as_time(value):
-	return datetime.combine(value, time()) if type(value) is date else value
+def stored(value):
+	if isinstance(value, datetime):
+		return value.isoformat(sep=" ")
+	return value.isoformat() if isinstance(value, date) else value
 
 
-def matches(row, condition) -> bool:
-	field, op, value = condition
-	have = row.get(field)
-	if op == "is":
-		return (have not in (None, "")) == (value == "set")
-	if op == "in":
-		return have in value
-	if op == "not in":
-		return have not in value
-	if op == "=":
-		return have == value
-	if op == "!=":
-		return have != value
-	if have is None:
-		return False
-	if op == "<":
-		return as_time(have) < as_time(value)
-	if op == "<=":
-		return as_time(have) <= as_time(value)
-	raise AssertionError(f"no fake for {op}")
+def loaded(value):
+	if isinstance(value, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", value):
+		return date.fromisoformat(value)
+	if isinstance(value, str) and re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", value):
+		return datetime.fromisoformat(value)
+	return value
 
 
-def conditions(filters) -> list:
-	if isinstance(filters, dict):
-		return [
-			[field, *value] if isinstance(value, tuple) else [field, "=", value]
-			for field, value in filters.items()
-		]
-	return list(filters or [])
+def sql_over(tables):
+	"""`frappe.db.sql` over `tables`, run by SQLite: the query the code sends, as the database answers it."""
+
+	def sql(query, values=None, as_dict=False):
+		db = sqlite3.connect(":memory:")
+		for table, columns in SCHEMA.items():
+			db.execute(f"create table `tab{table}` (`name` text, {', '.join(f'`{c}`' for c in columns)})")
+			for row in tables.get(table, []):
+				db.execute(
+					f"insert into `tab{table}` ({', '.join(f'`{c}`' for c in row)}) values ({', '.join('?' * len(row))})",
+					[stored(value) for value in row.values()],
+				)
+		cursor = db.execute(
+			re.sub(r"%\((\w+)\)s", r":\1", query),
+			{key: stored(value) for key, value in (values or {}).items()},
+		)
+		names = [column[0] for column in cursor.description]
+		return [Row(zip(names, map(loaded, row), strict=True)) for row in cursor.fetchall()]
+
+	return sql
 
 
-def database(tables):
-	"""`frappe.get_list` and `get_all` over `tables`, as the database answers them: filters, or-filters, order and limit."""
+def lists_over(tables, secret=frozenset()):
+	"""`frappe.get_list` (with `secret`, the documents the caller may not read) and `get_all` over `tables`: the
+	`=` and `in` filters, `idx asc` and `pluck`."""
 
-	def read(doctype, filters=None, or_filters=None, fields=None, order_by=None, limit=0, pluck=None):
-		either = conditions(or_filters)
-		rows = [
-			row
-			for row in tables.get(doctype, [])
-			if all(matches(row, c) for c in conditions(filters))
-			and (not either or any(matches(row, c) for c in either))
-		]
-		for part in reversed([part.split() for part in (order_by or "").split(",") if part.strip()]):
-			rows.sort(key=lambda row, field=part[0]: as_time(row[field]), reverse=part[1] == "desc")
-		rows = rows[:limit] if limit else rows
+	def read(doctype, filters=None, fields=None, order_by=None, limit=0, pluck=None):
+		def matches(row):
+			return all(
+				row.get(field) in value[1] if isinstance(value, tuple) else row.get(field) == value
+				for field, value in (filters or {}).items()
+			)
+
+		rows = [row for row in tables.get(doctype, []) if row.get("name") not in secret and matches(row)]
+		if order_by == "idx asc":
+			rows.sort(key=lambda row: row.get("idx", 0))
 		return [row[pluck] for row in rows] if pluck else [Row(row) for row in rows]
 
 	return read
@@ -85,8 +108,9 @@ def site():
 		mock.patch.object(customer_history, "coverage_detail", side_effect=lambda row: row.coverage_item),
 		mock.patch.object(customer_history, "with_components", side_effect=lambda rows: rows),
 	):
-		frappe.get_list.side_effect = database(tables)
-		frappe.get_all.side_effect = database(tables)
+		frappe.db.sql.side_effect = sql_over(tables)
+		frappe.get_list.side_effect = lists_over(tables, secret)
+		frappe.get_all.side_effect = lists_over(tables)
 		frappe.has_permission.side_effect = lambda doctype, ptype="read", doc=None: (
 			doctype not in denied and doc not in secret
 		)

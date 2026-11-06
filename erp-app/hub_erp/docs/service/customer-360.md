@@ -32,6 +32,8 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
   `history_page` reads the History at the database (`service/customer_history.py`): each source is one query, newest first, that starts right after the last
   row of the page before (its day, source, date, document and unit, which `next_start` holds) and stops a row past the page; the page merges them. So a page
   reads one page from each source, never the whole history, and nothing is cut: every unit and every case of the customer comes in turn.
+  A source finds the customer's units by a subquery on Serial No `customer`, not by a list of them, and reads the lines of a return or a Maintenance Visit
+  for the rows of its page only, so a page costs the same for a customer with 5 units or 5,000. RMA Item `serial_no` and `replacement_serial_no` are indexed for it.
 - **Steps open a draft; the summary saves nothing.** Make claim is `claims.make_warranty_claim` and Start RMA is `rma.actions.make_rma`, the calls of the
   Create menu on the Issue and the Serial No, and the draft opens in its form. A step is offered only when the caller may create that document and, for
   Start RMA, may read the Issues, Claims and RMAs that would say the unit is busy.
