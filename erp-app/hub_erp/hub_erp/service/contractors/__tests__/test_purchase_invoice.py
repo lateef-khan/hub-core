@@ -31,6 +31,60 @@ def invoice(*orders, name="PINV-NEW", is_return=0):
 	)
 
 
+class Column:
+	"""A column of `frappe.qb.DocType(...)`: the comparisons and `&` that Frappe's query builder lets a query use."""
+
+	def __eq__(self, other):
+		return Column()
+
+	def __lt__(self, other):
+		return Column()
+
+	def __and__(self, other):
+		return Column()
+
+
+class Table:
+	def __getattr__(self, _column):
+		return Column()
+
+
+class Reading:
+	"""`frappe.qb`'s query as the read of the invoices uses it: only the steps Frappe's query builder has. `run` gives the
+	names of the Purchase Invoices that bill PO-1, and tells `hooks["read"]` whether the query locks (`for_update`)."""
+
+	def __init__(self, names, hooks):
+		self.names = names
+		self.hooks = hooks
+		self.locking = False
+
+	def join(self, _table):
+		return self
+
+	def on(self, _condition):
+		return self
+
+	def select(self, *_columns):
+		return self
+
+	def where(self, _condition):
+		return self
+
+	def distinct(self):
+		return self
+
+	def orderby(self, _column):
+		return self
+
+	def for_update(self):
+		self.locking = True
+		return self
+
+	def run(self, pluck=None):
+		self.hooks["read"](self.locking)
+		return list(self.names)
+
+
 @pytest.fixture
 def site():
 	"""PO-1 is the order of T1, which Acme Repair holds and the office approved (Completed). `site.visit` is T1's status and
@@ -39,13 +93,13 @@ def site():
 	visit = {"status": "Completed", "contractor": "Acme Repair"}
 	billing = []
 	offers = {"PO-1": SimpleNamespace(reference_name="T1", contractor="Acme Repair")}
+	hooks = {"read": lambda locking: None}
 
-	def get_all(doctype, filters=None, **_kwargs):
-		if doctype == "Contractor Offer":
-			order = filters["purchase_order"]
-			return [offers[order]] if order in offers else []
-		assert doctype == "Purchase Invoice"
-		return list(billing)
+	def get_all(doctype, filters=None, fields=None, order_by=None, limit=None, pluck=None):
+		"""Frappe 16's `get_all`: it has no `for_update`, so a call with one fails as it does on a site."""
+		assert doctype == "Contractor Offer"
+		order = filters["purchase_order"]
+		return [offers[order]] if order in offers else []
 
 	task = mock.MagicMock(status="Completed", contractor="Acme Repair")
 	draft = mock.MagicMock()
@@ -61,6 +115,8 @@ def site():
 		frappe.PermissionError = Denied
 		frappe.throw.side_effect = throw
 		frappe.get_all.side_effect = get_all
+		frappe.qb.DocType.side_effect = lambda _doctype: Table()
+		frappe.qb.from_.side_effect = lambda _table: Reading(billing, hooks)
 		frappe.db.get_value.side_effect = lambda doctype, name, fields, as_dict=False, for_update=False: (
 			SimpleNamespace(**visit)
 		)
@@ -69,6 +125,7 @@ def site():
 			frappe=frappe,
 			visit=visit,
 			billing=billing,
+			hooks=hooks,
 			offers=offers,
 			task=task,
 			mapper=mapper,
@@ -145,20 +202,14 @@ def record_lock_and_reads(site):
 	committed invoices)."""
 	steps = []
 	read_value = site.frappe.db.get_value.side_effect
-	read_all = site.frappe.get_all.side_effect
 
 	def get_value(doctype, name, fields, as_dict=False, for_update=False):
 		if for_update:
 			steps.append(f"lock {doctype} {name}")
 		return read_value(doctype, name, fields, as_dict=as_dict, for_update=for_update)
 
-	def get_all(doctype, **kwargs):
-		if doctype == "Purchase Invoice":
-			steps.append("lock invoices" if kwargs.get("for_update") else "read invoices")
-		return read_all(doctype, **kwargs)
-
 	site.frappe.db.get_value.side_effect = get_value
-	site.frappe.get_all.side_effect = get_all
+	site.hooks["read"] = lambda locking: steps.append("lock invoices" if locking else "read invoices")
 	return steps
 
 
