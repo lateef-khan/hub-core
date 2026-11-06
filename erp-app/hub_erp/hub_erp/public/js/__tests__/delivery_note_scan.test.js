@@ -1,56 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { runDeskScript } from "./desk_script.js";
+import { loadPlug, scanInto } from "./part_scan_fake.js";
 
-// ERPNext's scanner as far as the script uses it (barcode_scanner.js of ERPNext 16.50): `update_table` takes the row
-// `get_row_to_modify_on_scan` gives, has `set_item` count the scan on it, and tells the packer what happened.
-class BarcodeScanner {
-	static made = [];
-
-	constructor(opts) {
-		Object.assign(this, { frm: opts.frm, opts, qty_field: opts.qty_field, prompt_qty: opts.prompt_qty });
-		this.items_table_name = "items";
-		this.has_last_scanned_warehouse = true;
-		this.show_alert = vi.fn();
-		this.clean_up = vi.fn();
-		BarcodeScanner.made.push(this);
-	}
-
-	process_scan() {
-		return this.update_table(BarcodeScanner.next_scan);
-	}
-
-	update_table(data) {
-		const row = this.get_row_to_modify_on_scan(data.item_code);
-		if (!row) return Promise.reject();
-		return this.set_item(row, data.item_code).then((qty) => {
-			this.show_scan_message(row.idx, true, qty);
-			return row;
-		});
-	}
-
-	show_scan_message(idx, is_existing_row, qty) {
-		this.show_alert(`Row #${idx}: Qty increased by ${qty}`, "green");
-	}
-}
-
-function loadForm(prompted, items = []) {
-	const set_value = vi.fn((doctype, name, field, value) => {
-		items.find((row) => row.name === name)[field] = value;
-		return Promise.resolve();
-	});
-	const { form_handlers } = runDeskScript("delivery_note_scan.js", {
-		globals: {
-			erpnext: { utils: { BarcodeScanner } },
-			flt: (value) => Number(value || 0),
-			__: (text, args = []) => text.replace(/\{(\d+)\}/g, (_match, index) => args[index]),
-		},
-		frappe: {
-			flags: {},
-			model: { set_value },
-			prompt: vi.fn((_field, callback) => callback({ value: prompted })),
-		},
-	});
-	return { handlers: form_handlers["Delivery Note"], set_value };
+function loadForm() {
+	return { handlers: loadPlug("delivery_note_scan.js", "Delivery Note") };
 }
 
 function line(item_code, stock_qty, scanned_qty = 0) {
@@ -59,6 +11,7 @@ function line(item_code, stock_qty, scanned_qty = 0) {
 
 function form(items, doc = {}) {
 	return {
+		doctype: "Delivery Note",
 		doc: { docstatus: 0, ship_queue_scan: 1, items, ...doc },
 		set_df_property: vi.fn(),
 		fields_dict: { items: { grid: { set_column_disp: vi.fn() } } },
@@ -66,13 +19,8 @@ function form(items, doc = {}) {
 }
 
 // Scans `data` into the note and returns the alerts the packer saw and the scanner.
-async function scan(frm, data, { prompted } = {}) {
-	BarcodeScanner.made = [];
-	BarcodeScanner.next_scan = data;
-	await loadForm(prompted, frm.doc.items).handlers.ship_queue_scan_part(frm);
-	await new Promise((resolve) => setTimeout(resolve));
-	const [scanner] = BarcodeScanner.made;
-	return { scanner, alerts: scanner ? scanner.show_alert.mock.calls : [] };
+function scan(frm, data, { prompted } = {}) {
+	return scanInto("delivery_note_scan.js", frm, "ship_queue_scan_part", frm.doc.items, data, { prompted });
 }
 
 describe("the Delivery Note a pick sheet was made for", () => {

@@ -3,8 +3,9 @@
 
 - "Print pick sheets": for each ticked order in Ready, one draft Delivery Note of its reserved stock, made with
   ERPNext's own `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse its stock is reserved in.
-  Each note is marked for the part scan check (`scan.py`). The list then prints them all as one PDF, in the Delivery
-  Note's default print format, so a company changes what is printed there, not here. The orders move to Picking.
+  Its lines are in bin order, and it is marked for the part scan check (`scan.py`). The list then prints them all as
+  one PDF, in the Delivery Note's default print format, so a company changes what is printed there, not here. The
+  orders move to Picking.
 - "Reserve stock": for each ticked order in Back ordered, ERPNext's own Sales Order reserve, one order at a time in
   queue order (priority first, then the oldest), so the first orders get the stock first. With "Allow part
   shipments" (`settings.py`) a partly reserved order in Ready gets its missing lines topped up too. With "Fill whole
@@ -104,7 +105,7 @@ def make_pick_sheets(orders) -> dict:
 
 
 def make_pick_sheet(name: str) -> str:
-	"""The order's draft Delivery Note of its reserved stock. Returns its name."""
+	"""The order's draft Delivery Note of its reserved stock, its lines in bin order. Returns its name."""
 	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 
 	note = make_delivery_note(name, kwargs={"for_reserved_stock": 1})
@@ -117,6 +118,10 @@ def make_pick_sheet(name: str) -> str:
 		)
 	)
 	note.items = [row for row in note.items if row.so_detail in reserved or not is_stock_item(row.item_code)]
+
+	# The picker walks the bins in order; a line with no bin (a service) has nothing to pick, so it goes last. The sort
+	# is stable, so the lines of one bin keep the order's own order.
+	note.items.sort(key=lambda row: (not row.warehouse, row.warehouse or ""))
 	for idx, row in enumerate(note.items, 1):
 		row.idx = idx
 

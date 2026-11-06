@@ -106,6 +106,34 @@ def test_a_pick_sheet_carries_only_reserved_stock_and_the_non_stock_lines(site, 
 	note.insert.assert_called_once()
 
 
+def test_a_pick_sheet_lists_its_lines_in_bin_order_with_the_lines_that_have_no_bin_last(site, erpnext):
+	frappe, _state = site
+	selling, _reservation = erpnext
+	note = mock.Mock(
+		items=[
+			Row(item_code="BOLT", so_detail="L1", warehouse="Shelf C - CO", idx=1),
+			Row(item_code="SERVICE", so_detail="L2", warehouse=None, idx=2),
+			Row(item_code="NUT", so_detail="L3", warehouse="Shelf A - CO", idx=3),
+			Row(item_code="AXLE", so_detail="L4", warehouse="Shelf B - CO", idx=4),
+			Row(item_code="WASHER", so_detail="L5", warehouse="Shelf A - CO", idx=5),
+		]
+	)
+	selling.make_delivery_note.return_value = note
+	frappe.get_all.side_effect = lambda doctype, **kwargs: (
+		[Row(name="SO-1", ship_priority=0, delivery_date="2026-10-20")]
+		if doctype == "Sales Order"
+		else ["L1", "L3", "L4", "L5"]
+	)
+	module.make_pick_sheets(["SO-1"])
+	assert [(row.item_code, row.idx) for row in note.items] == [
+		("NUT", 1),
+		("WASHER", 2),
+		("AXLE", 3),
+		("BOLT", 4),
+		("SERVICE", 5),
+	]
+
+
 def test_a_pick_sheet_is_marked_for_the_scan_check(site, erpnext):
 	_frappe, _state = site
 	selling, _reservation = erpnext
