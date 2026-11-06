@@ -225,10 +225,11 @@ wants it in the call adds it in its Filter. The note is still written to Chatwoo
 
 How a call ends when nobody speaks, and how the voice is helped when it does not hand a question over:
 
-- A transfer the phone side does not take, or that leaves the call up for 20 seconds, is told to the
-  caller as "I couldn't reach the team just now", and only while the office is closed also "please call
-  back during office hours". The call's end note says "transferred to staff" only after the phone side took
-  the transfer.
+- A transfer the phone side does not take, or (GoTo API mode only) that leaves the call up for 20
+  seconds, is told to the caller as "I couldn't reach the team just now", and only while the office is
+  closed also "please call back during office hours". In sip-refer mode the phone side taking the transfer
+  ends the hub's part: the session is hung up at once and nothing is spoken. The call's end note then says
+  the call was handed to the phone system and the hub cannot see if anyone answered.
 - When the caller spoke last and neither side has said anything for 4 seconds, or the voice's last line was
   a bare "okay", a promised look-up or a promised transfer and nothing has been said for 3 seconds, and
   the caller's words were never handed over, the program sends the caller's last turn to the model

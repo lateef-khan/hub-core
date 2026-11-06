@@ -108,7 +108,63 @@ async fn a_transfer_runs_once_the_voice_has_read_the_answer_and_gone_quiet() {
     }));
     let notes = ended_notes(&messages);
     assert_eq!(notes.len(), 1);
-    assert!(notes[0].ends_with("transferred to staff."), "{}", notes[0]);
+    assert!(
+        notes[0].ends_with("handed to the phone system; the hub cannot see if anyone answered."),
+        "{}",
+        notes[0]
+    );
+}
+
+// From the trace of the test call: on a sip-refer line the phone side took the refer and the caller
+// left at once, but the session stayed up; the old code waited 20 s and then spoke the failure.
+#[tokio::test(start_paused = true)]
+async fn a_sip_refer_transfer_the_phone_side_took_hangs_up_the_session_without_a_failure_line() {
+    let mut call = asking("Connecting you now.", "Put me through.").await;
+    call.leg.stays_up_on_transfer();
+    call.call.request_transfer(&sales(), "x").await;
+    let id = answer_id(&mut call, "Connecting you now.").await;
+    voice_takes(&call, &id);
+    call.sent();
+
+    tokio::time::sleep(Duration::from_secs(5)).await;
+
+    assert_eq!(call.leg.transfers(), ["1101"]);
+    assert_eq!(call.leg.hang_ups(), 1);
+    // Long past the point where a goto-mode call would be marked failed.
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    assert!(appends(&call.sent()).is_empty());
+    assert_eq!(call.leg.hang_ups(), 1);
+    call.closes();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let notes = ended_notes(&call.desk_messages());
+    assert_eq!(notes.len(), 1);
+    assert!(
+        notes[0].ends_with("handed to the phone system; the hub cannot see if anyone answered."),
+        "{}",
+        notes[0]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_sip_refer_transfer_the_phone_side_refuses_still_speaks_failure() {
+    let mut call = asking("Connecting you now.", "Put me through.").await;
+    call.leg.stays_up_on_transfer();
+    *call.leg.transfer_refused.lock().unwrap() = Some("the voice refused the refer".into());
+    call.call.request_transfer(&sales(), "x").await;
+    let id = answer_id(&mut call, "Connecting you now.").await;
+    voice_takes(&call, &id);
+    call.sent();
+
+    tokio::time::sleep(Duration::from_secs(5)).await;
+
+    assert_eq!(
+        appends(&call.sent()),
+        [(
+            "session.commentary.append".to_owned(),
+            None,
+            TRANSFER_FAILED.to_owned()
+        )]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -310,7 +366,11 @@ async fn a_session_that_closes_before_the_refer_is_answered_is_noted_as_transfer
 
     let notes = ended_notes(&call.desk_messages());
     assert_eq!(notes.len(), 1);
-    assert!(notes[0].ends_with("transferred to staff."), "{}", notes[0]);
+    assert!(
+        notes[0].ends_with("handed to the phone system; the hub cannot see if anyone answered."),
+        "{}",
+        notes[0]
+    );
 }
 
 #[tokio::test(start_paused = true)]

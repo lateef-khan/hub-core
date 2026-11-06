@@ -25,7 +25,9 @@ fn why(reason: EndReason) -> &'static str {
     match reason {
         EndReason::AiEnded => "the AI ended the call",
         EndReason::TransferFailed => "the transfer failed",
-        EndReason::Transferred => "transferred to staff",
+        EndReason::Transferred => {
+            "handed to the phone system; the hub cannot see if anyone answered"
+        }
         EndReason::CallerHungUp => "the caller hung up",
         EndReason::WentQuiet => "the line went quiet",
         EndReason::Other => "it ended",
@@ -47,7 +49,7 @@ mod tests {
         );
         assert_eq!(
             ended_note(Duration::from_secs(75), EndReason::Transferred),
-            "📞 AI phone call ended after 1 min 15 s: transferred to staff."
+            "📞 AI phone call ended after 1 min 15 s: handed to the phone system; the hub cannot see if anyone answered."
         );
     }
 
