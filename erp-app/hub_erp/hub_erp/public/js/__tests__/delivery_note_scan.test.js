@@ -38,6 +38,14 @@ describe("the Delivery Note a pick sheet was made for", () => {
 		expect(frm.fields_dict.items.grid.set_column_disp).toHaveBeenCalledWith("scanned_qty", true);
 	});
 
+	// The packer opens a sheet by scanning it and then scans the parts with no click.
+	it("puts the cursor in the Scan Part box when the note opens", () => {
+		const frm = { ...form([]), get_field: vi.fn(() => ({ $input: { focus: vi.fn() } })) };
+		loadForm().handlers.onload_post_render(frm);
+		expect(frm.get_field).toHaveBeenCalledWith("ship_queue_scan_part");
+		expect(frm.get_field.mock.results[0].value.$input.focus).toHaveBeenCalledTimes(1);
+	});
+
 	it("scans with ERPNext's scanner into Scanned Qty, capped by the line's Qty in Stock UOM, adding no line", async () => {
 		const frm = form([line("BOLT", 2)]);
 		const { scanner } = await scan(frm, { item_code: "BOLT", stock_qty_per_scan: 1 });
@@ -133,6 +141,13 @@ describe("the Delivery Note a pick sheet was made for", () => {
 });
 
 describe("any other Delivery Note", () => {
+	it("does not move the cursor when it opens", () => {
+		const frm = { ...form([], { ship_queue_scan: 0 }), get_field: vi.fn() };
+		loadForm().handlers.onload_post_render(frm);
+		expect(frm.get_field).not.toHaveBeenCalled();
+	});
+
+
 	it("keeps ERPNext's scan box and has no Scanned Qty column", () => {
 		const frm = form([], { ship_queue_scan: 0 });
 		loadForm().handlers.refresh(frm);

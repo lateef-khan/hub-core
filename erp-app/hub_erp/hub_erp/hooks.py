@@ -504,6 +504,11 @@ extend_doctype_class = {
 # One module, "Hub ERP", holds every DocType, page and report. Frappe's `code_only_modules` puts its screens inside ERPNext's own sidebars (navigation/).
 code_only_modules = {"Hub ERP": ["Stock", "Quality Management", "Setup"]}
 
+# The top search bar offers the open pick sheet whose number is typed in it (shipping/scan.py).
+awesomebar_search = ["hub_erp.shipping.scan.awesomebar_hint"]
+
+# The pack flow opens a pick sheet by its scanned number: a scanner anywhere in the Desk (public/js/scan_to_open.js) or
+# the camera button in a phone's page header (public/js/scan_camera_button.js, in `app_include_js` below).
 # Desk scripts. The sign-out script loads each framed app's sign-out page in a hidden frame before ERPNext
 # signs the user out (see docs/external-apps.md). The other hides Frappe's own links (About, Frappe
 # Support, documentation); site setup hides the Help menu rows (help_menu/). See docs/frappe-links.md. The BOM box
@@ -513,6 +518,8 @@ app_include_js = [
 	"/assets/hub_erp/js/sign_out_fan_out.js",
 	"/assets/hub_erp/js/hide_frappe_links.js",
 	"/assets/hub_erp/js/typed_attachments.js",
+	"/assets/hub_erp/js/scan_to_open.js",
+	"/assets/hub_erp/js/scan_camera_button.js",
 	"item_explorer_bom_box.bundle.js",
 ]
 

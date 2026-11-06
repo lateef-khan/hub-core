@@ -117,6 +117,34 @@ it. On a document in the flow:
   scan. ERPNext's own scan box caps a line at its Qty in the line's UOM (a line of 2 Box of 10 stops after 2 scans,
   while Scan Mode wants 20); Hub Core's box caps it at the Qty in Stock UOM.
 
+**Open a pick sheet by scanning its number.** A pick sheet is a document in the pack flow (the table above) that is
+still a draft: a Delivery Note that "Print pick sheets" marked, or a Pick List for a delivery in Scan Mode. Its number is
+its document name. Three ways open it, all with the same rule: the text must be the **exact name** of an open pick sheet
+that you may read (`open_by_scan` in `shipping/scan.py`; there is no search). A submitted document, a document not in the
+flow, an unknown number and a sheet you may not read all get the same refusal: "No open pick sheet has this number."
+
+- **Scan anywhere** (`public/js/scan_to_open.js`, loaded on every Desk page). With no field focused and no dialog open,
+  scan the sheet's barcode. A scanner types its keys a few milliseconds apart and ends with Enter; Desk catches a burst
+  that fast, so a person typing and the keyboard shortcuts are not caught. The sheet opens, and the cursor is in its
+  **Scan Part** box. A wrong scan shows a red message that goes away by itself. While a field has focus the scan goes
+  into that field as it always did.
+- **The camera button** (`public/js/scan_camera_button.js`), for a phone. Frappe 16's own camera icon (Lucide
+  `icon-camera`) sits in the page header next to the search button, at phone widths only. It opens Frappe's camera
+  scanner (`frappe.ui.Scanner`) and opens the sheet it reads. Frappe 16 has no hook for the header, so the script adds the
+  button to each page when Desk shows it.
+- **The Scan Part box** of a sheet. Text that is not a part but is the exact name of another open pick sheet opens that
+  sheet; the part rules above come first, so a real wrong part is still refused. Scans live in the browser until the form
+  is saved, so a sheet with scans not yet saved is saved before the next one opens (if it cannot be saved, it stays).
+  So after one order the packer scans the next sheet's number into the same box.
+
+Typing a sheet's number into the top search bar offers the sheet in the results (Frappe 16's `awesomebar_search` hook,
+`awesomebar_hint`); it opens when picked, not at once.
+
+**The sheet must print its number as a barcode.** Hub Core has no print format of its own for the pick sheet (above), so
+a site's print format on Delivery Note must print the document name as a barcode, for example
+`<svg data-barcode-value="{{ doc.name }}"></svg>` (Frappe draws a Code 128 barcode from it). A Pick List needs the same
+in its print format; ERPNext's standard Pick List format has none.
+
 **Reserve stock** (after a restock). ERPNext reserves by itself only when a Sales Order is submitted with stock on
 hand, or when a Purchase Receipt comes from a Purchase Order made for that order. Stock from any other document
 reserves nothing by itself, so Hub Core does it (see **Automatic reserve** below). When Stock Settings > "Auto Reserve

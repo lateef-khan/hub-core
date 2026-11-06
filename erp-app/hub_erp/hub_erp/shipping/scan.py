@@ -5,7 +5,7 @@ The pack flow scans parts into two documents, one plug each: the draft Delivery 
 (`actions.py`), and ERPNext's own Pick List for a delivery in its Scan Mode. One scan counts one package: one unit, or
 one pack when the Item Barcode has a UOM (a carton). The count (Scanned Qty on a Delivery Note, Picked Qty on a Pick
 List) is in the Item's stock UOM and is compared with the line's Qty in Stock UOM (`stock_qty`), so a pack scan counts
-what is in the pack. With Prompt Qty on, a scan asks how many packages. This file has two server sides:
+what is in the pack. With Prompt Qty on, a scan asks how many packages. This file has three server sides:
 
 - `scan_part`: what the scan box of either plug asks. A package's barcode is its part number (an Item Barcode equal to
   the item code), but ERPNext's scan finds only an Item Barcode, a Serial No, a Batch or a Warehouse, never a plain item
@@ -14,6 +14,10 @@ what is in the pack. With Prompt Qty on, a scan asks how many packages. This fil
 - `check_scanned` (the Delivery Note `before_submit` hook): a note marked by "Print pick sheets" cannot be submitted
   until every stock line has its whole quantity scanned. A note made any other way is not checked. A Pick List has
   ERPNext's own Scan Mode check instead (`pick_list.py` `validate_picked_items`).
+- `open_by_scan`: a pick sheet's number, scanned anywhere in the Desk (`public/js/scan_to_open.js`), opens that sheet.
+  A pick sheet is a draft document in the pack flow, as a plug (`FLOW`) says, that the user may read. The text must be
+  the document's exact name: there is no search. The part scan box takes a sheet number too (`scan_part`), and so does
+  the top search bar (`awesomebar_hint`, Frappe 16's `awesomebar_search` hook), which offers the sheet to pick.
 """
 
 from html import escape
@@ -33,6 +37,12 @@ SCAN_PART_FIELD = "ship_queue_scan_part"
 PROMPT_QTY_FIELD = "ship_queue_prompt_qty"
 SCANNED_FIELD = "scanned_qty"
 
+# The open pick sheets: the drafts each plug has in the pack flow (the plugs' `in_flow` in `public/js/`).
+FLOW = {
+	DELIVERY_NOTE: {"docstatus": 0, SCAN_FLAG: 1},
+	PICK_LIST: {"docstatus": 0, "purpose": "Delivery", "scan_mode": 1},
+}
+
 
 @frappe.whitelist()
 def scan_part(search_value: str, ctx=None) -> dict:
@@ -45,10 +55,49 @@ def scan_part(search_value: str, ctx=None) -> dict:
 
 	item_code = frappe.db.get_value("Item", (search_value or "").strip(), "name")
 	if not item_code:
-		return {}
+		# Not a part: the number of another pick sheet opens that sheet.
+		route = sheet_route(search_value)
+		return {"open_sheet": route} if route else {}
 
 	frappe.has_permission("Item", "select", doc=item_code, throw=True)
 	return {"item_code": item_code, "stock_qty_per_scan": 1}
+
+
+@frappe.whitelist()
+def open_by_scan(text: str) -> list[str]:
+	"""The Desk route of the open pick sheet whose exact name is `text`, or a refusal."""
+	route = sheet_route(text)
+	if not route:
+		frappe.throw(_("No open pick sheet has this number."))
+
+	return route
+
+
+def awesomebar_hint(txt: str) -> list[dict]:
+	"""Frappe 16's `awesomebar_search` hook: the top search bar offers the sheet whose number is typed in it."""
+	route = sheet_route(txt)
+	return (
+		[{"label": txt.strip(), "description": _("Open pick sheet"), "route": route, "index": 200}]
+		if route
+		else []
+	)
+
+
+def sheet_route(text: str | None) -> list[str] | None:
+	"""The route of the open pick sheet named `text` that the user may read, or None. A sheet the user may not read
+	is answered like one that is not there."""
+	name = (text or "").strip()
+	if not name:
+		return None
+
+	for doctype, filters in FLOW.items():
+		# The database compares names loosely (case, trailing spaces); a scan must be the exact name.
+		if frappe.db.get_value(doctype, {**filters, "name": name}, "name") == name and frappe.has_permission(
+			doctype, "read", doc=name
+		):
+			return ["Form", doctype, name]
+
+	return None
 
 
 def stock_qty_per_scan(item_code: str | None, uom: str | None) -> float:

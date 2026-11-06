@@ -135,3 +135,105 @@ def test_the_check_compares_stock_units_so_a_pack_scan_counts(site):
 	site.throw.reset_mock()
 	module.check_scanned(note(Row(item_code="BOLT", stock_qty=24, scanned_qty=24)))
 	site.throw.assert_not_called()
+
+
+class Database:
+	"""A few rows per DocType, found the way `frappe.db.get_value(doctype, filters, "name")` finds one."""
+
+	def __init__(self, **tables):
+		self.tables = tables
+
+	def get_value(self, doctype, filters, fieldname):
+		if isinstance(filters, str):
+			filters = {"name": filters}
+		for row in self.tables.get(doctype, []):
+			if all(row.get(key) == value for key, value in filters.items()):
+				return row["name"]
+
+
+def database(site, readable=True, **tables):
+	site.db = Database(**tables)
+	site.has_permission.side_effect = lambda doctype, ptype, doc=None, **kwargs: readable
+
+
+NOT_FOUND = "No open pick sheet has this number."
+
+
+def test_the_name_of_a_draft_pick_sheet_opens_it(site):
+	database(site, **{"Delivery Note": [{"name": "MAT-DN-1", "docstatus": 0, "ship_queue_scan": 1}]})
+	assert module.open_by_scan("MAT-DN-1") == ["Form", "Delivery Note", "MAT-DN-1"]
+
+
+def test_the_name_of_a_draft_pick_list_in_scan_mode_opens_it(site):
+	database(
+		site,
+		**{"Pick List": [{"name": "STO-PICK-1", "docstatus": 0, "purpose": "Delivery", "scan_mode": 1}]},
+	)
+	assert module.open_by_scan("STO-PICK-1") == ["Form", "Pick List", "STO-PICK-1"]
+
+
+def test_the_scanner_s_line_end_around_the_number_does_not_matter(site):
+	database(site, **{"Delivery Note": [{"name": "MAT-DN-1", "docstatus": 0, "ship_queue_scan": 1}]})
+	assert module.open_by_scan(" MAT-DN-1\n") == ["Form", "Delivery Note", "MAT-DN-1"]
+
+
+@pytest.mark.parametrize(
+	("case", "tables"),
+	[
+		(
+			"a submitted pick sheet",
+			{"Delivery Note": [{"name": "MAT-DN-1", "docstatus": 1, "ship_queue_scan": 1}]},
+		),
+		(
+			"a note not made by Print pick sheets",
+			{"Delivery Note": [{"name": "MAT-DN-1", "docstatus": 0, "ship_queue_scan": 0}]},
+		),
+		(
+			"a Pick List with Scan Mode off",
+			{"Pick List": [{"name": "MAT-DN-1", "docstatus": 0, "purpose": "Delivery", "scan_mode": 0}]},
+		),
+		(
+			"a Pick List for a transfer",
+			{
+				"Pick List": [
+					{"name": "MAT-DN-1", "docstatus": 0, "purpose": "Material Transfer", "scan_mode": 1}
+				]
+			},
+		),
+		("a number nobody has", {}),
+	],
+)
+def test_anything_else_is_refused(site, case, tables):
+	database(site, **tables)
+	with pytest.raises(Refused):
+		module.open_by_scan("MAT-DN-1")
+	assert site.throw.call_args.args[0] == NOT_FOUND, case
+
+
+def test_a_sheet_the_user_may_not_read_is_refused_like_one_that_is_not_there(site):
+	database(
+		site,
+		readable=False,
+		**{"Delivery Note": [{"name": "MAT-DN-1", "docstatus": 0, "ship_queue_scan": 1}]},
+	)
+	with pytest.raises(Refused):
+		module.open_by_scan("MAT-DN-1")
+	assert site.throw.call_args.args[0] == NOT_FOUND
+
+
+def test_a_name_the_database_matches_loosely_is_not_the_exact_name(site):
+	database(site, **{"Delivery Note": [{"name": "mat-dn-1", "docstatus": 0, "ship_queue_scan": 1}]})
+	site.db.get_value = lambda doctype, filters, fieldname: "mat-dn-1"
+	with pytest.raises(Refused):
+		module.open_by_scan("MAT-DN-1")
+
+
+def test_a_scan_that_is_no_part_but_is_a_sheet_number_answers_with_the_sheet(site, erpnext_scan):
+	database(site, **{"Delivery Note": [{"name": "MAT-DN-2", "docstatus": 0, "ship_queue_scan": 1}]})
+	assert module.scan_part("MAT-DN-2") == {"open_sheet": ["Form", "Delivery Note", "MAT-DN-2"]}
+
+
+def test_a_part_comes_before_a_sheet_of_the_same_name(site, erpnext_scan):
+	erpnext_scan.return_value = {"item_code": "MAT-DN-2", "barcode": "MAT-DN-2"}
+	database(site, **{"Delivery Note": [{"name": "MAT-DN-2", "docstatus": 0, "ship_queue_scan": 1}]})
+	assert "open_sheet" not in module.scan_part("MAT-DN-2")
