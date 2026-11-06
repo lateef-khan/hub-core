@@ -6,6 +6,52 @@ import { runDeskScript } from "./desk_script.js";
 // The route Desk was sent to, and where a test reads it.
 export const set_route = vi.fn();
 
+// The alerts Desk showed that were not the scanner's own (`frappe.show_alert`).
+export const show_alert = vi.fn();
+
+// The server of shipping/scan.py as far as the scripts call it. `calls` are the requests, in order. A test sets
+// `override[method]` to answer a call itself: the answer, a promise of it, or a thrown `Refusal` (what `frappe.throw` is).
+export const server = { calls: [], override: {} };
+
+export class Refusal extends Error {}
+
+// What the server answers when a test says nothing: the contract of shipping/scan.py `save_scan`, with the browser's
+// own count (the scanner counted it first) as the line's new count and the stock lines below their quantity as short.
+const defaults = (lines) => ({
+	"hub_erp.shipping.scan.save_scan": ({ row }) => {
+		const line = lines.find((l) => l.name === row);
+		return { count: line.scanned_qty ?? line.picked_qty, short: short_lines(lines) };
+	},
+});
+
+export function short_lines(lines) {
+	return lines
+		.filter((l) => !l.service && (l.scanned_qty ?? l.picked_qty ?? 0) < l.stock_qty)
+		.map((l) => l.name);
+}
+
+function call(lines) {
+	return ({ method, args, callback, error }) => {
+		server.calls.push({ method, args });
+		const answer = server.override[method] || defaults(lines)[method];
+		return Promise.resolve()
+			.then(() => answer(args))
+			.then(
+				(message) => callback({ message }),
+				(refusal) => error({ _server_messages: JSON.stringify([JSON.stringify({ message: refusal.message })]) })
+			);
+	};
+}
+
+export function resetServer() {
+	server.calls = [];
+	server.override = {};
+	show_alert.mockReset();
+}
+
+// The scripts a DocType loads, in the order hooks.py `doctype_js` gives them.
+const SHARED = { "Delivery Note": ["part_scan.js", "pack_finish.js"], "Pick List": ["part_scan.js"] };
+
 // ERPNext's scanner as far as the scripts use it (barcode_scanner.js of ERPNext 16.50): `update_table` takes the row
 // `get_row_to_modify_on_scan` gives, has `set_item` count the scan on it, and tells the packer what happened.
 class BarcodeScanner {
@@ -44,7 +90,7 @@ export function loadPlug(plug_script, doctype, { lines = [], prompted } = {}) {
 		lines.find((row) => row.name === name)[field] = value;
 		return Promise.resolve();
 	});
-	const { form_handlers } = runDeskScript(["part_scan.js", plug_script], {
+	const { form_handlers } = runDeskScript([...SHARED[doctype], plug_script], {
 		globals: {
 			erpnext: { utils: { BarcodeScanner } },
 			flt: (value) => Number(value || 0),
@@ -54,13 +100,16 @@ export function loadPlug(plug_script, doctype, { lines = [], prompted } = {}) {
 			flags: {},
 			model: { set_value },
 			set_route,
+			show_alert,
+			call: vi.fn(call(lines)),
 			prompt: vi.fn((_field, callback) => callback({ value: prompted })),
 		},
 	});
 	return form_handlers[doctype];
 }
 
-// Scans `data` into the box `scan_field` of the form and returns the alerts the packer saw and the scanner.
+// Scans `data` into the box `scan_field` of the form and returns the alerts the packer saw and the scanner. The write of
+// the scan (`save_scan`) has settled when it returns.
 export async function scanInto(plug_script, frm, scan_field, lines, data, { prompted } = {}) {
 	BarcodeScanner.made = [];
 	set_route.mockReset();

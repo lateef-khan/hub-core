@@ -14,6 +14,7 @@ function form(items, doc = {}) {
 		doctype: "Delivery Note",
 		doc: { docstatus: 0, ship_queue_scan: 1, items, ...doc },
 		set_df_property: vi.fn(),
+		add_custom_button: vi.fn(),
 		get_field: vi.fn(() => ({ $input: { focus: vi.fn() } })),
 		fields_dict: { items: { grid: { set_column_disp: vi.fn() } } },
 	};

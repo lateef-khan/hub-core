@@ -69,8 +69,8 @@ walks the bins in order. Then
 when the site has set none). Hub Core has no print format of its own for this: a company that wants another layout
 sets its own default print format on Delivery Note. The PDF is made with Print Settings > PDF Generator, which
 Hub Core sets to Chrome once (see [Site defaults](site-defaults.md)). The orders move to Picking. Pick and pack,
-scan the parts (below), then open each draft Delivery Note, add the tracking number and submit it: the order moves
-to Shipped, and ERPNext uses up the reservation.
+scan the parts and the tracking (below): the note submits by itself, the order moves to Shipped, and ERPNext uses up
+the reservation.
 ERPNext 16 refuses a Pick List for an order that has reserved stock (`create_pick_list` and the Pick List's
 `before_submit`), so the pick sheet is the draft Delivery Note.
 
@@ -117,6 +117,43 @@ it. On a document in the flow:
   scan. ERPNext's own scan box caps a line at its Qty in the line's UOM (a line of 2 Box of 10 stops after 2 scans,
   while Scan Mode wants 20); Hub Core's box caps it at the Qty in Stock UOM.
 
+**Save each scan.** Each accepted scan is written at once (`save_scan` in `shipping/scan.py`), so a tab that closes
+loses nothing. It is a light write of that one line's count, not a save of the form: a fast scanner does not stall the
+form, and the note's `modified` stays, so the open form can still be saved. The writes go one after the other in the
+order scanned. The server keeps the scan rules, whatever the browser sends: the line is on this sheet, the sheet is
+still an open draft in the flow, the count never goes past the line's Qty in Stock UOM, and the user may write the
+document (otherwise the scan is refused and the line goes back to the count it had). A scan the form refuses itself
+(a part not on the sheet) is never sent. The count is the same on a Delivery Note and a Pick List. On a Pick List
+ERPNext's Scan Mode check stays the gate on submit; on a Delivery Note `check_scanned` does.
+
+**Tracking and finish** (Delivery Note, `public/js/pack_finish.js`). The zero-click loop: scan the sheet, scan the
+parts, scan the carrier label's tracking barcode, and the note submits and the cursor is free for the next sheet. The
+only click is **Finish without tracking**, for an order with no carrier that has no code to scan.
+
+- **Scan Tracking** (under Scan Part) takes the label's tracking barcode and puts it on ERPNext's own **Transport
+  Receipt No** (`lr_no`). It is written at once, and it cannot change after the note is submitted, which is why
+  the note waits for it: a site's tracking email (a Notification on Submit) reads Transport Receipt No and Transporter. The
+  **Transporter** (ERPNext's own field, in Transporter Info) shows under the box; the packer or the site's own setup
+  chooses it. The box refuses an obvious mis-scan with a red message and writes nothing: a pick sheet's number (this
+  note's or another open one) and a part (an Item Barcode or a part number), and a value longer than the field's 140
+  characters.
+- **No tracking** is for an order with no carrier (customer pickup, your own van). It needs no number. Scan the **No
+  tracking code** into Scan Tracking *or* Scan Part, any time, or press **Finish without tracking** on the form. The
+  code is one fixed text, `NO-TRACKING` (`NO_TRACKING_CODE` in `shipping/scan.py`), so a site's print format prints
+  it as a barcode, like the sheet's number: for example `<svg data-barcode-value="NO-TRACKING"></svg>` in the
+  Delivery Note's print format. Hub Core prints nothing itself. The browser remembers "no tracking" only until the
+  note is closed (it is not written on the note); scanning the code again after a reopen is one scan.
+- **Auto finish.** The note submits by itself when **both** are done, in any order: every stock line is scanned in
+  full (a service line needs no scan), and tracking is in (a Transport Receipt No on the note) or "No tracking" was
+  given. It runs after each accepted part scan and each tracking or No tracking scan. It does not ask "Permanently
+  Submit?". The server stays the gate: `check_scanned` still refuses a submit with a part not scanned. Then the packer
+  sees "Done. Scan the next sheet." and scans the next sheet's number, anywhere in the Desk (below).
+- **The cursor.** A sheet opens with the cursor in Scan Part. After the last part it jumps to Scan Tracking. After a
+  tracking scan with a part still to scan it goes back to Scan Part. A refused tracking scan keeps it in Scan Tracking.
+- A Pick List has no tracking box here: its finish (submit the list, make the Delivery Note, put the tracking on it,
+  submit it) is a later step. The No tracking code scanned into a Pick List's Scan Part is refused ("A Pick List takes
+  no tracking scan.").
+
 **Open a pick sheet by scanning its number.** A pick sheet is a document in the pack flow (the table above) that is
 still a draft: a Delivery Note that "Print pick sheets" marked, or a Pick List for a delivery in Scan Mode. Its number is
 its document name. Three ways open it, all with the same rule: the text must be the **exact name** of an open pick sheet
@@ -135,7 +172,8 @@ flow, an unknown number and a sheet you may not read all get the same refusal: "
 - **The Scan Part box** of a sheet. Text that is not a part but is the exact name of another open pick sheet opens that
   sheet; the part rules above come first, so a real wrong part is still refused. Scans live in the browser until the form
   is saved, so a sheet with scans not yet saved is saved before the next one opens (if it cannot be saved, it stays).
-  So after one order the packer scans the next sheet's number into the same box.
+  So after one order the packer scans the next sheet's number into the same box. (Each scan is written at once, see
+  **Save each scan**; this save is for a form with other changes.)
 
 **The sheet must print its number as a barcode.** Hub Core has no print format of its own for the pick sheet (above), so
 a site's print format on Delivery Note must print the document name as a barcode, for example

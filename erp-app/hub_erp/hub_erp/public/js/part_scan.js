@@ -10,7 +10,9 @@
 //   count stock units.
 // - `scan_field`: the box the packer scans into. `prompt_qty`: the switch that asks how many after each scan.
 // - Optional: `flow_fields` (fields whose change can move the document in or out of the flow), `refresh(frm)`,
-//   `after_scan(frm)` (runs after each counted scan) and `scanner_options` (more options for ERPNext's scanner).
+//   `after_scan(frm)` (runs after each counted scan), `after_save(frm, answer)` (runs when the server has the scan: the
+//   answer says which lines are still short), `skip_tracking(frm)` (the "No tracking" code was scanned; a document that
+//   takes no tracking leaves it out) and `scanner_options` (more options for ERPNext's scanner).
 //
 // The packer scans each part's package, or types its part number, with ERPNext's own `erpnext.utils.BarcodeScanner`.
 // One scan counts one package: one unit, or one pack when the Item Barcode has a UOM (a carton). The count is in stock
@@ -19,8 +21,46 @@
 // scan never adds a line, and there is no bin step (a bin is not a part, and the lines keep their bins). Text that is no
 // part but the number of another open pick sheet opens that sheet (shipping/scan.py `scan_part`), so after one order the
 // packer scans the next sheet's number into the same box. A sheet opens with the cursor in that box.
+//
+// Each counted scan is written at once (shipping/scan.py `save_scan`): a light write of that one line, not a save of the
+// form, so a fast scanner does not stall the form and a closed tab loses nothing. The writes go one after the other, in
+// the order scanned. The server keeps the scan rules, so a write it refuses puts the line's count back.
 (() => {
 	frappe.provide("hub_erp.part_scan");
+
+	// The server's method `method`, with no dialog to close: a refusal shows as a red message that goes away by itself
+	// (scanning is done with no mouse) and rejects.
+	hub_erp.part_scan.call = function (method, args) {
+		return new Promise((resolve, reject) => {
+			frappe.call({
+				method,
+				args,
+				silent: true,
+				callback: (r) => resolve(r.message),
+				error: (r) => {
+					frappe.show_alert({ message: refusal(r), indicator: "red" });
+					reject();
+				},
+			});
+		});
+	};
+
+	// The message `frappe.throw` sent, or the usual one when the answer has none (no connection, a server error).
+	function refusal(r) {
+		try {
+			return JSON.parse(JSON.parse(r._server_messages)[0]).message;
+		} catch {
+			return __("The server did not take that scan.");
+		}
+	}
+
+	// Runs `task` (a call to the server that gives a promise) when every task queued before it on this form is done, so
+	// what the server answers is in the order of the scans.
+	hub_erp.part_scan.enqueue = function (frm, task) {
+		const done = (frm._hub_erp_writes || Promise.resolve()).then(task);
+		frm._hub_erp_writes = done.catch(() => {});
+		return done;
+	};
 
 	hub_erp.part_scan.attach = function (plug) {
 		const in_flow = (frm) => Boolean(plug.in_flow(frm.doc));
@@ -39,7 +79,7 @@
 			[plug.scan_field](frm) {
 				if (!in_flow(frm)) return;
 
-				new (part_scanner(plug))({
+				const scanner = new (part_scanner(plug))({
 					frm,
 					scan_field_name: plug.scan_field,
 					// Finds a part by its Item Barcode as ERPNext does, and by its typed part number too.
@@ -51,10 +91,18 @@
 					dont_allow_new_row: 1,
 					prompt_qty: frm.doc[plug.prompt_qty],
 					...plug.scanner_options,
-				})
+				});
+
+				scanner
 					.process_scan()
-					// A scan that opened another sheet counted nothing, so it gives no row.
-					.then((row) => row && plug.after_scan?.(frm))
+					// A scan that opened another sheet or gave the No tracking code counted nothing, so it gives no row.
+					.then((row) => {
+						if (!row) return;
+
+						plug.after_scan?.(frm);
+						return scanner.saved;
+					})
+					.then((answer) => answer && plug.after_save?.(frm, answer))
 					.catch(() => {});
 			},
 		};
@@ -81,6 +129,7 @@
 
 			update_table(data) {
 				if (data.open_sheet) return this.open_sheet(data.open_sheet);
+				if (data.no_tracking) return this.skip_tracking();
 
 				const rows = (this.frm.doc[this.items_table_name] || []).filter((row) => row.item_code === data.item_code);
 				const most_left = Math.max(0, ...rows.map(left));
@@ -123,7 +172,10 @@
 
 					frappe.flags.trigger_from_barcode_scanner = true;
 					const scanned = flt(row[this.qty_field]) + qty;
-					return frappe.model.set_value(row.doctype, row.name, this.qty_field, scanned).then(() => qty);
+					return frappe.model.set_value(row.doctype, row.name, this.qty_field, scanned).then(() => {
+						this.saved = this.save(row, qty);
+						return qty;
+					});
 				};
 
 				if (!this.prompt_qty) return Promise.resolve(add(1));
@@ -143,6 +195,33 @@
 				});
 			}
 
+			// Writes the scan at once. Answers with what the server says (the line's count, the lines still short), or with
+			// nothing when it refused: then the line goes back to the count it had.
+			save(row, qty) {
+				const { frm } = this;
+				return hub_erp.part_scan
+					.enqueue(frm, () =>
+						hub_erp.part_scan.call("hub_erp.shipping.scan.save_scan", {
+							doctype: plug.doctype,
+							name: frm.doc.name,
+							row: row.name,
+							qty,
+						})
+					)
+					.then(
+						(answer) => {
+							if (flt(answer.count) !== flt(row[this.qty_field])) this.show_count(row, answer.count);
+							return answer;
+						},
+						() => this.show_count(row, flt(row[this.qty_field]) - qty)
+					);
+			}
+
+			show_count(row, count) {
+				row[this.qty_field] = count;
+				this.frm.refresh_field(this.items_table_name);
+			}
+
 			show_scan_message(idx, is_existing_row, qty) {
 				if (qty) super.show_scan_message(idx, is_existing_row, qty);
 			}
@@ -155,6 +234,18 @@
 					frappe.set_route(...route);
 				};
 				return this.frm.is_dirty() ? this.frm.save().then(open) : Promise.resolve(open());
+			}
+
+			// The text scanned is the "No tracking" code (`scan_part` answers `no_tracking`): the plug finishes the order with
+			// no tracking, or refuses it when its document has none.
+			skip_tracking() {
+				this.clean_up();
+				if (!plug.skip_tracking) {
+					this.refuse(__("A {0} takes no tracking scan.", [__(plug.doctype)]));
+					return Promise.reject();
+				}
+
+				return plug.skip_tracking(this.frm).then(() => {});
 			}
 
 			refuse(message) {

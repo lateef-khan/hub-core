@@ -261,6 +261,7 @@ doctype_js = {
 		"public/js/case_path.js",
 		"public/js/delivery_note.js",
 		"public/js/part_scan.js",
+		"public/js/pack_finish.js",
 		"public/js/delivery_note_scan.js",
 		"public/js/rma_buttons.js",
 	],

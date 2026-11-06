@@ -237,3 +237,185 @@ def test_a_part_comes_before_a_sheet_of_the_same_name(site, erpnext_scan):
 	erpnext_scan.return_value = {"item_code": "MAT-DN-2", "barcode": "MAT-DN-2"}
 	database(site, **{"Delivery Note": [{"name": "MAT-DN-2", "docstatus": 0, "ship_queue_scan": 1}]})
 	assert "open_sheet" not in module.scan_part("MAT-DN-2")
+
+
+def sheet(site, *rows, doctype="Delivery Note", name="MAT-DN-1", is_open=True, may_write=True, others=()):
+	"""A pick sheet `name` with `rows` for the fake site: a draft in the pack flow when `is_open`, and `others` are
+	the names of more open pick sheets. The user may write it when `may_write`."""
+	line_doctype = f"{doctype} Item"
+
+	def get_value(dt, filters, fieldname=None, as_dict=False, **kwargs):
+		if dt == doctype:
+			return filters["name"] if is_open and filters["name"] in (name, *others) else None
+		if dt == line_doctype:
+			is_here = filters["parent"] == name and filters["parenttype"] == doctype
+			return next((row for row in rows if is_here and row.name == filters["name"]), None)
+
+	def has_permission(dt, ptype, doc=None, throw=False, **kwargs):
+		if ptype == "write" and not may_write:
+			raise Refused("no right")
+		return True
+
+	site.db.get_value.side_effect = get_value
+	site.has_permission.side_effect = has_permission
+	site.get_all.return_value = list(rows)
+
+
+def line(name, item_code, stock_qty, scanned_qty=0):
+	return Row(name=name, item_code=item_code, stock_qty=stock_qty, scanned_qty=scanned_qty)
+
+
+def test_a_scan_adds_its_count_to_the_stored_count_of_the_line(site):
+	sheet(site, line("R1", "BOLT", 4, 1), line("R2", "NUT", 2))
+	module.save_scan("Delivery Note", "MAT-DN-1", "R1", 2)
+	site.db.set_value.assert_called_once_with(
+		"Delivery Note Item", "R1", "scanned_qty", 3, update_modified=False
+	)
+
+
+def test_the_save_answers_with_the_new_count_and_the_lines_still_short(site):
+	sheet(site, line("R1", "BOLT", 4, 1), line("R2", "NUT", 2))
+	assert module.save_scan("Delivery Note", "MAT-DN-1", "R1", 1) == {"count": 2, "short": ["R1", "R2"]}
+
+
+def test_a_line_scanned_in_full_is_no_longer_short(site):
+	sheet(site, line("R1", "BOLT", 4, 3), line("R2", "NUT", 2, 2), line("R3", "SERVICE", 1))
+	assert module.save_scan("Delivery Note", "MAT-DN-1", "R1", 1)["short"] == []
+
+
+def test_a_scan_past_the_line_is_refused_and_writes_nothing(site):
+	sheet(site, line("R1", "BOLT", 4, 3))
+	with pytest.raises(Refused):
+		module.save_scan("Delivery Note", "MAT-DN-1", "R1", 2)
+	assert site.throw.call_args.args[0] == "2 is more than the 1 left to scan on this line."
+	site.db.set_value.assert_not_called()
+
+
+def test_a_count_of_zero_is_refused(site):
+	sheet(site, line("R1", "BOLT", 4, 1))
+	with pytest.raises(Refused):
+		module.save_scan("Delivery Note", "MAT-DN-1", "R1", 0)
+	site.db.set_value.assert_not_called()
+
+
+def test_a_line_that_is_not_on_the_sheet_is_refused(site):
+	sheet(site, line("R1", "BOLT", 4))
+	with pytest.raises(Refused):
+		module.save_scan("Delivery Note", "MAT-DN-1", "OTHER-SHEETS-ROW", 1)
+	assert site.throw.call_args.args[0] == "This line is not on this Delivery Note."
+	site.db.set_value.assert_not_called()
+
+
+def test_a_sheet_that_is_not_open_is_not_written(site):
+	sheet(site, line("R1", "BOLT", 4), is_open=False)
+	with pytest.raises(Refused):
+		module.save_scan("Delivery Note", "MAT-DN-1", "R1", 1)
+	assert site.throw.call_args.args[0] == "This Delivery Note is not open for scanning."
+	site.db.set_value.assert_not_called()
+
+
+def test_a_user_who_may_not_write_the_sheet_writes_nothing(site):
+	sheet(site, line("R1", "BOLT", 4), may_write=False)
+	with pytest.raises(Refused):
+		module.save_scan("Delivery Note", "MAT-DN-1", "R1", 1)
+	site.has_permission.assert_any_call("Delivery Note", "write", doc="MAT-DN-1", throw=True)
+	site.db.set_value.assert_not_called()
+
+
+def test_a_doctype_that_is_not_scanned_is_refused(site):
+	sheet(site, line("R1", "BOLT", 4))
+	with pytest.raises(Refused):
+		module.save_scan("Sales Order", "MAT-DN-1", "R1", 1)
+	site.db.set_value.assert_not_called()
+
+
+def test_a_pick_list_counts_into_picked_qty(site):
+	rows = [Row(name="L1", item_code="BOLT", stock_qty=4, picked_qty=1)]
+	sheet(site, *rows, doctype="Pick List", name="STO-PICK-1")
+	assert module.save_scan("Pick List", "STO-PICK-1", "L1", 3) == {"count": 4, "short": []}
+	site.db.set_value.assert_called_once_with("Pick List Item", "L1", "picked_qty", 4, update_modified=False)
+
+
+def test_the_tracking_number_is_written_on_the_note(site, erpnext_scan):
+	sheet(site, line("R1", "BOLT", 1, 1))
+	assert module.scan_tracking("MAT-DN-1", " 1Z999AA10123456784\n") == {
+		"tracking": "1Z999AA10123456784",
+		"short": [],
+	}
+	site.db.set_value.assert_called_once_with(
+		"Delivery Note", "MAT-DN-1", "lr_no", "1Z999AA10123456784", update_modified=False
+	)
+
+
+def test_the_tracking_scan_names_the_lines_still_short(site, erpnext_scan):
+	sheet(site, line("R1", "BOLT", 2, 1))
+	assert module.scan_tracking("MAT-DN-1", "TRACK-1")["short"] == ["R1"]
+
+
+@pytest.mark.parametrize("text", ["MAT-DN-1", "MAT-DN-2"])
+def test_a_sheet_number_is_refused_as_a_tracking_number(site, erpnext_scan, text):
+	sheet(site, line("R1", "BOLT", 1), others=("MAT-DN-2",))
+	with pytest.raises(Refused):
+		module.scan_tracking("MAT-DN-1", text)
+	assert site.throw.call_args.args[0] == f"{text} is a pick sheet number, not a tracking number."
+	site.db.set_value.assert_not_called()
+
+
+def test_a_part_barcode_is_refused_as_a_tracking_number(site, erpnext_scan):
+	sheet(site, line("R1", "BOLT", 1))
+	erpnext_scan.return_value = {"item_code": "BOLT", "barcode": "BOLT"}
+	with pytest.raises(Refused):
+		module.scan_tracking("MAT-DN-1", "BOLT")
+	assert site.throw.call_args.args[0] == "BOLT is a part, not a tracking number."
+	site.db.set_value.assert_not_called()
+
+
+def test_a_part_number_with_no_barcode_is_refused_as_a_tracking_number(site, erpnext_scan):
+	sheet(site, line("R1", "BOLT", 1))
+	get_value = site.db.get_value.side_effect
+	site.db.get_value.side_effect = lambda dt, *args, **kwargs: (
+		"NUT" if dt == "Item" else get_value(dt, *args, **kwargs)
+	)
+	with pytest.raises(Refused):
+		module.scan_tracking("MAT-DN-1", "NUT")
+	site.db.set_value.assert_not_called()
+
+
+def test_a_tracking_number_longer_than_the_field_holds_is_refused(site, erpnext_scan):
+	sheet(site, line("R1", "BOLT", 1))
+	with pytest.raises(Refused):
+		module.scan_tracking("MAT-DN-1", "9" * 141)
+	site.db.set_value.assert_not_called()
+
+
+def test_the_tracking_scan_needs_a_value(site, erpnext_scan):
+	sheet(site, line("R1", "BOLT", 1))
+	with pytest.raises(Refused):
+		module.scan_tracking("MAT-DN-1", "  ")
+
+
+def test_the_no_tracking_code_writes_no_number(site, erpnext_scan):
+	sheet(site, line("R1", "BOLT", 2, 1))
+	assert module.scan_tracking("MAT-DN-1", "NO-TRACKING") == {"no_tracking": 1, "short": ["R1"]}
+	site.db.set_value.assert_not_called()
+
+
+def test_the_finish_without_tracking_button_answers_like_the_code(site):
+	sheet(site, line("R1", "BOLT", 2, 2))
+	assert module.skip_tracking("MAT-DN-1") == {"no_tracking": 1, "short": []}
+	site.db.set_value.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	"call", [lambda: module.scan_tracking("MAT-DN-1", "T-1"), lambda: module.skip_tracking("MAT-DN-1")]
+)
+def test_a_user_who_may_not_write_the_note_cannot_give_it_tracking(site, erpnext_scan, call):
+	sheet(site, line("R1", "BOLT", 1), may_write=False)
+	with pytest.raises(Refused):
+		call()
+	site.db.set_value.assert_not_called()
+
+
+def test_the_no_tracking_code_in_the_scan_part_box_is_not_a_part(site, erpnext_scan):
+	assert module.scan_part("NO-TRACKING") == {"no_tracking": 1}
+	erpnext_scan.assert_not_called()
