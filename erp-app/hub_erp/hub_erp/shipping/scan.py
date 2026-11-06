@@ -17,7 +17,7 @@ what is in the pack. With Prompt Qty on, a scan asks how many packages. This fil
   document, the count never goes past the line) and the user's right to write the document.
 - `scan_tracking` and `skip_tracking`: the tracking number scanned into a Delivery Note (ERPNext's Transport Receipt
   No, `lr_no`) or the "No tracking" code or button. Both answer with the lines still short, which is what auto finish
-  waits for (`public/js/pack_finish.js`).
+  waits for (`public/js/pack_finish.js`). Another open pick sheet's number scanned for tracking opens that sheet.
 - `check_scanned` (the Delivery Note `before_submit` hook): a note marked by "Print pick sheets" cannot be submitted
   until every stock line has its whole quantity scanned. A note made any other way is not checked. A Pick List has
   ERPNext's own Scan Mode check instead (`pick_list.py` `validate_picked_items`).
@@ -218,7 +218,8 @@ def save_scan(doctype: str, name: str, row: str, qty: float) -> dict:
 def scan_tracking(name: str, text: str) -> dict:
 	"""A scan in a Delivery Note's Scan Tracking box. The "No tracking" code gives no number (`skip_tracking`). Any
 	other text is the tracking number and is written at once on the note's Transport Receipt No, unless it is an
-	obvious mis-scan: a pick sheet's number or a part. Answers with the lines still short."""
+	obvious mis-scan: this note's number or a part. Answers with the lines still short. The number of another open
+	pick sheet answers `open_sheet` (its route), as `scan_part` does, so the packer can stop and scan the next sheet."""
 	require_open_sheet(DELIVERY_NOTE, name)
 	text = (text or "").strip()
 	if not text:
@@ -227,8 +228,12 @@ def scan_tracking(name: str, text: str) -> dict:
 	if text == NO_TRACKING_CODE:
 		return skip_tracking(name)
 
-	if text == name or sheet_route(text):
+	if text == name:
 		frappe.throw(_("{0} is a pick sheet number, not a tracking number.").format(text))
+
+	route = sheet_route(text)
+	if route:
+		return {"open_sheet": route}
 
 	from erpnext.stock.utils import scan_barcode
 

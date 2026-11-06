@@ -134,9 +134,9 @@ only click is **Finish without tracking**, for an order with no carrier that has
   Receipt No** (`lr_no`). It is written at once, and it cannot change after the note is submitted, which is why
   the note waits for it: a site's tracking email (a Notification on Submit) reads Transport Receipt No and Transporter. The
   **Transporter** (ERPNext's own field, in Transporter Info) shows under the box; the packer or the site's own setup
-  chooses it. The box refuses an obvious mis-scan with a red message and writes nothing: a pick sheet's number (this
-  note's or another open one) and a part (an Item Barcode or a part number), and a value longer than the field's 140
-  characters.
+  chooses it. The box refuses an obvious mis-scan with a red message and writes nothing: this note's own number, a
+  part (an Item Barcode or a part number), and a value longer than the field's 140 characters. Another open pick
+  sheet's number opens that sheet, as in Scan Part, so the packer can stop before the label and go on.
 - **No tracking** is for an order with no carrier (customer pickup, your own van). It needs no number. Scan the **No
   tracking code** into Scan Tracking *or* Scan Part, any time, or press **Finish without tracking** on the form. The
   code is one fixed text, `NO-TRACKING` (`NO_TRACKING_CODE` in `shipping/scan.py`), so a site's print format prints
@@ -148,8 +148,8 @@ only click is **Finish without tracking**, for an order with no carrier that has
   given. It runs after each accepted part scan and each tracking or No tracking scan. It does not ask "Permanently
   Submit?". The server stays the gate: `check_scanned` still refuses a submit with a part not scanned. Then the packer
   sees "Done. Scan the next sheet." and scans the next sheet's number, anywhere in the Desk (below).
-- **The cursor.** A sheet opens with the cursor in Scan Part. After the last part it jumps to Scan Tracking. After a
-  tracking scan with a part still to scan it goes back to Scan Part. A refused tracking scan keeps it in Scan Tracking.
+- **The cursor.** A sheet opens with the cursor in Scan Part, or in Scan Tracking when every line is scanned
+  already. After the last part it jumps to Scan Tracking. After a tracking scan with a part still to scan it goes back to Scan Part. A refused tracking scan keeps it in Scan Tracking.
 - A Pick List has no tracking box here: its finish (submit the list, make the Delivery Note, put the tracking on it,
   submit it) is a later step. The No tracking code scanned into a Pick List's Scan Part is refused ("A Pick List takes
   no tracking scan.").

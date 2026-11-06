@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Refusal, loadPlug, resetServer, scanInto, server, short_lines, show_alert } from "./part_scan_fake.js";
+import { Refusal, loadPlug, resetServer, scanInto, server, set_route, short_lines, show_alert } from "./part_scan_fake.js";
 
 const SAVE_SCAN = "hub_erp.shipping.scan.save_scan";
 const SCAN_TRACKING = "hub_erp.shipping.scan.scan_tracking";
@@ -28,6 +28,7 @@ function note(doc = {}, items = [line("BOLT", 2), line("NUT", 1)]) {
 		refresh_field: vi.fn(),
 		add_custom_button: vi.fn(),
 		save: vi.fn(() => Promise.resolve()),
+		is_dirty: () => false,
 		fields,
 	};
 }
@@ -120,6 +121,25 @@ describe("saving each scan", () => {
 		expect(frm.doc.items[0].scanned_qty).toBe(0);
 		expect(show_alert).toHaveBeenCalledWith({ message: "2 is more than the 1 left to scan on this line.", indicator: "red" });
 	});
+
+	// A save writes the browser's counts; a scan still queued after it would be added twice.
+	it("holds a save of the form until every queued write is done", async () => {
+		const frm = note();
+		let release;
+		server.override[SAVE_SCAN] = () => new Promise((resolve) => (release = () => resolve({ count: 1, short: [] })));
+		const scanning = scanPart(frm, BOLT);
+		await settle();
+
+		let saved = false;
+		const validated = Promise.resolve(handlers(frm).validate(frm)).then(() => (saved = true));
+		await settle();
+		expect(saved).toBe(false);
+
+		release();
+		await scanning;
+		await validated;
+		expect(saved).toBe(true);
+	});
 });
 
 describe("the Scan Tracking box", () => {
@@ -142,6 +162,16 @@ describe("the Scan Tracking box", () => {
 		expect(frm.doc.lr_no).toBe("OLD-1");
 		expect(show_alert).toHaveBeenCalledWith({ message: "MAT-DN-1 is a pick sheet number, not a tracking number.", indicator: "red" });
 		expect(focused(frm, "ship_queue_scan_tracking")).toBe(1);
+		expect(submitted(frm)).toBe(0);
+	});
+
+	it("opens another open pick sheet whose number is scanned, and writes no tracking", async () => {
+		const frm = note({ lr_no: "OLD-1" });
+		set_route.mockReset();
+		server.override[SCAN_TRACKING] = () => ({ open_sheet: ["Form", "Delivery Note", "MAT-DN-2"] });
+		await scanTracking(frm, "MAT-DN-2");
+		expect(set_route).toHaveBeenCalledWith("Form", "Delivery Note", "MAT-DN-2");
+		expect(frm.doc.lr_no).toBe("OLD-1");
 		expect(submitted(frm)).toBe(0);
 	});
 
@@ -335,6 +365,13 @@ describe("where the cursor goes", () => {
 		serverTakes(frm);
 		await scanPart(frm, BOLT);
 		expect(focused(frm, "ship_queue_scan_tracking")).toBe(0);
+	});
+
+	it("opens a sheet in Scan Tracking when every part is scanned already", () => {
+		const frm = note({}, [line("BOLT", 2, 2), line("NUT", 1, 1)]);
+		handlers(frm).refresh(frm);
+		expect(focused(frm, "ship_queue_scan_tracking")).toBe(1);
+		expect(focused(frm, "ship_queue_scan_part")).toBe(0);
 	});
 
 	it("goes back to Scan Part after tracking, while a part is still to scan", async () => {

@@ -352,12 +352,19 @@ def test_the_tracking_scan_names_the_lines_still_short(site, erpnext_scan):
 	assert module.scan_tracking("MAT-DN-1", "TRACK-1")["short"] == ["R1"]
 
 
-@pytest.mark.parametrize("text", ["MAT-DN-1", "MAT-DN-2"])
-def test_a_sheet_number_is_refused_as_a_tracking_number(site, erpnext_scan, text):
+def test_the_note_s_own_number_is_refused_as_a_tracking_number(site, erpnext_scan):
 	sheet(site, line("R1", "BOLT", 1), others=("MAT-DN-2",))
 	with pytest.raises(Refused):
-		module.scan_tracking("MAT-DN-1", text)
-	assert site.throw.call_args.args[0] == f"{text} is a pick sheet number, not a tracking number."
+		module.scan_tracking("MAT-DN-1", "MAT-DN-1")
+	assert site.throw.call_args.args[0] == "MAT-DN-1 is a pick sheet number, not a tracking number."
+	site.db.set_value.assert_not_called()
+
+
+def test_another_open_sheet_s_number_in_the_tracking_box_opens_that_sheet(site, erpnext_scan):
+	sheet(site, line("R1", "BOLT", 1), others=("MAT-DN-2",))
+	assert module.scan_tracking("MAT-DN-1", "MAT-DN-2") == {
+		"open_sheet": ["Form", "Delivery Note", "MAT-DN-2"]
+	}
 	site.db.set_value.assert_not_called()
 
 

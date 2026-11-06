@@ -9,6 +9,7 @@
 // - `lines`, `count`, `target`: the lines table, the field a scan counts into, and the field it may not go past. Both
 //   count stock units.
 // - `scan_field`: the box the packer scans into. `prompt_qty`: the switch that asks how many after each scan.
+// - Optional `done_field`: the box a sheet opens in when every line is counted in full (the next scan goes there).
 // - Optional: `flow_fields` (fields whose change can move the document in or out of the flow), `refresh(frm)`,
 //   `after_scan(frm)` (runs after each counted scan), `after_save(frm, answer)` (runs when the server has the scan: the
 //   answer says which lines are still short), `skip_tracking(frm)` (the "No tracking" code was scanned; a document that
@@ -20,11 +21,13 @@
 // many packages. A part that is not on the document, a part that is complete and a count past the line are refused; a
 // scan never adds a line, and there is no bin step (a bin is not a part, and the lines keep their bins). Text that is no
 // part but the number of another open pick sheet opens that sheet (shipping/scan.py `scan_part`), so after one order the
-// packer scans the next sheet's number into the same box. A sheet opens with the cursor in that box.
+// packer scans the next sheet's number into the same box. A sheet opens with the cursor in that box, or in `done_field`
+// when nothing is left to count.
 //
 // Each counted scan is written at once (shipping/scan.py `save_scan`): a light write of that one line, not a save of the
 // form, so a fast scanner does not stall the form and a closed tab loses nothing. The writes go one after the other, in
-// the order scanned. The server keeps the scan rules, so a write it refuses puts the line's count back.
+// the order scanned. The server keeps the scan rules, so a write it refuses puts the line's count back. A save of the form
+// waits for those writes: it writes the browser's counts, and a write still queued would add its scan a second time.
 (() => {
 	frappe.provide("hub_erp.part_scan");
 
@@ -62,10 +65,26 @@
 		return done;
 	};
 
+	// Opens another open pick sheet (`route`, as shipping/scan.py `sheet_route` gives it). A form with changes is saved
+	// first; when that save fails the packer stays on this sheet.
+	hub_erp.part_scan.open_sheet = function (frm, route) {
+		const open = () => {
+			frappe.set_route(...route);
+		};
+
+		return frm.is_dirty() ? frm.save().then(open, () => {}) : Promise.resolve(open());
+	};
+
+	// Quantities are floats: a difference smaller than this is rounding.
+	const TOLERANCE = 1e-6;
+
 	hub_erp.part_scan.attach = function (plug) {
 		const in_flow = (frm) => Boolean(plug.in_flow(frm.doc));
 
 		const toggle_erpnext_box = (frm) => frm.set_df_property("scan_barcode", "hidden", in_flow(frm) ? 1 : 0);
+
+		const all_counted = (frm) =>
+			(frm.doc[plug.lines] || []).every((row) => flt(row[plug.target]) - flt(row[plug.count]) <= TOLERANCE);
 
 		const events = {
 			// Frappe runs this each time the form is shown, also when the packer comes back to a sheet opened before. The
@@ -73,7 +92,14 @@
 			refresh(frm) {
 				toggle_erpnext_box(frm);
 				plug.refresh?.(frm);
-				if (in_flow(frm)) frm.get_field(plug.scan_field)?.$input?.focus();
+				if (!in_flow(frm)) return;
+
+				const field = plug.done_field && all_counted(frm) ? plug.done_field : plug.scan_field;
+				frm.get_field(field)?.$input?.focus();
+			},
+
+			validate(frm) {
+				return frm._hub_erp_writes;
 			},
 
 			[plug.scan_field](frm) {
@@ -110,9 +136,6 @@
 
 		frappe.ui.form.on(plug.doctype, events);
 	};
-
-	// Quantities are floats: a difference smaller than this is rounding.
-	const TOLERANCE = 1e-6;
 
 	// The scanner of one plug: ERPNext's, counting in stock units a package at a time, with a clear refusal for a part that
 	// is not on the document, a part that is complete and a count that goes past the line, and with no bin step.
@@ -226,14 +249,10 @@
 				if (qty) super.show_scan_message(idx, is_existing_row, qty);
 			}
 
-			// The text scanned is the number of another open pick sheet (`scan_part` answers `open_sheet`, the route). Scans
-			// live in the browser until the form is saved, so a sheet left half scanned is saved first.
+			// The text scanned is the number of another open pick sheet (`scan_part` answers `open_sheet`, the route).
 			open_sheet(route) {
 				this.clean_up();
-				const open = () => {
-					frappe.set_route(...route);
-				};
-				return this.frm.is_dirty() ? this.frm.save().then(open) : Promise.resolve(open());
+				return hub_erp.part_scan.open_sheet(this.frm, route);
 			}
 
 			// The text scanned is the "No tracking" code (`scan_part` answers `no_tracking`): the plug finishes the order with

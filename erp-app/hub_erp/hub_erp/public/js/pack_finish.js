@@ -3,8 +3,9 @@
 // and the finish.
 //
 // - The **Scan Tracking** box takes the tracking barcode of the carrier's label and puts it on ERPNext's own Transport
-//   Receipt No. The server writes it at once and refuses an obvious mis-scan (a pick sheet's number, a part); see
-//   shipping/scan.py `scan_tracking`. The note's Transporter shows under the box.
+//   Receipt No. The server writes it at once and refuses an obvious mis-scan (this note's number, a part); see
+//   shipping/scan.py `scan_tracking`. Another open pick sheet's number opens that sheet, as in Scan Part. The note's
+//   Transporter shows under the box.
 // - The "No tracking" code (scanned into either box) and the **Finish without tracking** button say the order goes with no
 //   carrier (customer pickup, own van). The note then needs no Transport Receipt No.
 // - **Auto finish**: when every part is scanned and tracking is in or "No tracking" was given, in any order, the note is
@@ -12,6 +13,7 @@
 //   note with a part not scanned. Then the packer sees "Done. Scan the next sheet.", and the next sheet's number is
 //   scanned as before (`scan_to_open.js`).
 // - The cursor goes where the next scan goes: Scan Tracking after the last part, Scan Part while a part is still to scan.
+//   A sheet opened again with every part scanned opens in Scan Tracking (the plug's `done_field` for `part_scan.js`).
 //
 // `hub_erp.pack_finish.attach(plug)` puts this on one DocType. The plug gives `doctype`, `in_flow(doc)`, `part_field` (the
 // Scan Part box), `tracking_field` (the Scan Tracking box), `number_field` (Transport Receipt No) and `carrier_field` with
@@ -65,6 +67,8 @@
 
 		// What the server answers to a tracking scan, to the "No tracking" code and to the button.
 		function take(frm, answer) {
+			if (answer.open_sheet) return hub_erp.part_scan.open_sheet(frm, answer.open_sheet);
+
 			if (answer.tracking) {
 				frm.doc[plug.number_field] = answer.tracking;
 				frm.refresh_field(plug.number_field);

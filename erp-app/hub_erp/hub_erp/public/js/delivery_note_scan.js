@@ -31,6 +31,7 @@
 		target: "stock_qty",
 		prompt_qty: "ship_queue_prompt_qty",
 		scan_field: "ship_queue_scan_part",
+		done_field: "ship_queue_scan_tracking",
 		refresh: (frm) => {
 			// A submitted pick sheet still shows what was scanned.
 			frm.fields_dict.items.grid.set_column_disp("scanned_qty", Boolean(frm.doc.ship_queue_scan));

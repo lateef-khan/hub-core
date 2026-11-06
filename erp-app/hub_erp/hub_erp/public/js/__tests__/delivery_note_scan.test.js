@@ -42,7 +42,7 @@ describe("the Delivery Note a pick sheet was made for", () => {
 
 	// The packer opens a sheet by scanning it and then scans the parts with no click.
 	it("puts the cursor in the Scan Part box each time the note is shown", () => {
-		const frm = form([]);
+		const frm = form([line("BOLT", 1)]);
 		const { handlers } = loadForm();
 		handlers.refresh(frm);
 		handlers.refresh(frm);
