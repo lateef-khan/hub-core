@@ -17,7 +17,6 @@ shows its title. -->
 		<VirtualList
 			v-else-if="isDone"
 			scroll="ancestor"
-			measured
 			:items="finished"
 			:item-key="(job) => job.name"
 			:row-height="CARD_HEIGHT"

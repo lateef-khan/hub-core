@@ -69,7 +69,7 @@ To make a new list:
 3. `scroll="self"` (the default) when the list is a box of its own: give it a height and `overflow: auto`, as `.pe-scroll` does.
    `scroll="ancestor"` when the list is part of a page, such as a page in a frappe-ui shell: the nearest element above it that scrolls up and
    down scrolls.
-4. Rows of different heights: `measured`, a guess in `row-height`, and `:ref="measure"` with `:data-index="row.index"` on each row's element
+4. Rows of different heights: a guess in `row-height`, and `:ref="measure"` with `:data-index="row.index"` on each row's element
    (the slot gives `measure`); `gap` is the space between two rows.
 5. Test it with a size given to the scroll box: jsdom lays nothing out (`frontend/src/desk/virtual_list.test.js` shows how).
 

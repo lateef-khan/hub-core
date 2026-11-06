@@ -6,7 +6,7 @@ keeps one more row at the end of the list while there is a next page (the loadin
 nothing to list. The caller draws everything else: a row, the loading row, the heading of a grid. -->
 <template>
 	<div ref="root">
-		<slot :rows="rows" :totalSize="totalSize" :measure="measure" :failed="failed" />
+		<slot :rows="rows" :totalSize="totalSize" :measure="measure" />
 		<slot v-if="!items.length && !busy" name="empty" />
 	</div>
 </template>
@@ -23,10 +23,9 @@ const props = defineProps({
 	items: { type: Array, required: true },
 	// A row's key: stays the same when rows are added before it.
 	itemKey: { type: Function, required: true },
-	// A row's height in pixels: its real height when `measured` is false, otherwise a guess until the row is drawn.
+	// A row's height in pixels: a guess until the row is drawn when the caller passes `measure` as the ref of each row (with its
+	// `data-index`), otherwise its real height.
 	rowHeight: { type: Number, required: true },
-	// Rows of other heights (call `measure` as the ref of each row, with its `data-index`).
-	measured: { type: Boolean, default: false },
 	// Pixels between two rows (rows of a measured list that are not spaced with their own margin).
 	gap: { type: Number, default: 0 },
 	// How many rows past the edge of the screen are drawn.
