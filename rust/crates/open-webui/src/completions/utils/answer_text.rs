@@ -35,6 +35,7 @@ fn last_tool_text(output: &[OutputItem]) -> Option<String> {
         .find(|item| !matches!(item, OutputItem::Reasoning))?;
     let OutputItem::FunctionCallOutput {
         output: Some(output),
+        ..
     } = last
     else {
         return None;

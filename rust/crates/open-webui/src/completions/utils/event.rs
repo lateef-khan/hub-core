@@ -24,7 +24,9 @@ pub(crate) fn parse(event: SocketEvent, message_id: &str) -> ChatEvent {
     };
     match known {
         KnownEvent::ResponseCompletion(ResponseCompletion::OutputItemAdded {
-            item: OutputItem::FunctionCall { id, call_id, name },
+            item: OutputItem::FunctionCall {
+                id, call_id, name, ..
+            },
         }) => match (id.or(call_id), name) {
             (Some(item_id), Some(name)) => ChatEvent::ToolStarted { item_id, name },
             _ => ChatEvent::Ignored,

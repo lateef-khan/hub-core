@@ -20,6 +20,7 @@ use crate::call::{Call, TITLE_PREFIX};
 pub use tool::Tool;
 pub use tool_answer::ToolAnswer;
 pub use tool_error::ToolError;
+use utils::opening_words::opening_words;
 pub(crate) use utils::plan_text::PLAN_LIMIT;
 use utils::plan_text::plan_text;
 
@@ -100,12 +101,12 @@ impl<A: Assistant> App<A> {
                 department = line.department,
                 "transfer refused: the office is closed"
             );
+            // Staff find the case when the office opens. The caller is still promised no call back.
+            call.note_not_put_through(&line, summary.unwrap_or_default())
+                .await;
             return Ok(format!(
                 "The office is closed now; it opens {}. Tell the caller, and ask them to call again then.",
-                hours
-                    .next_opening
-                    .as_deref()
-                    .unwrap_or("on the next working day")
+                opening_words(&hours)
             ));
         }
         Ok(call

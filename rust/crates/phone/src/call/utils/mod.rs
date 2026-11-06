@@ -4,4 +4,5 @@ pub(super) mod failed_transfer;
 pub(super) mod pieces;
 pub(super) mod plan_hold;
 pub(super) mod plan_line;
+pub(super) mod tool_ends;
 pub(super) mod tool_rounds;

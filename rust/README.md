@@ -234,7 +234,20 @@ How a call ends when nobody speaks, and how the voice is helped when it does not
   the caller's words were never handed over, the program sends the caller's last turn to the model
   itself (not words the voice already answered).
 - A line nobody speaks on is asked "Are you still there?" after 30 seconds. After 30 more it hears a short
-  goodbye and is hung up.
+  goodbye and is hung up. A call whose voice said goodbye and then went quiet for 6 seconds is hung up
+  too, and its end note says "the AI ended the call": the voice often says goodbye without handing it
+  to the model, so no `end_call` comes.
+- When the model asks for staff while the office is closed, nobody is put through, but the private
+  handoff note is still written, with the line "This call was not put through: the office was closed."
+  The team and the conversation's status stay as they are. The model is told when the office opens: for an
+  opening later the same day, the time with its time zone (and "in about N minutes" when it is under an
+  hour away) and not the weekday and date.
+- When a model turn ends, the log has one line `the backend tool ended` for each tool it used: `tool`,
+  `outcome` (`ok` or `error`) and `ms`. Never the tool's arguments or result. Open WebUI tells when a
+  tool begins and the answer tells how it went, but nothing tells when one tool ends, so `ms` runs from the
+  tool's start to the start of the model's next round of tools, or to the end of the turn. A tool with
+  `error` (no result in the answer, or a call or result not marked `completed`) is also told to staff as a
+  private note in the call's conversation.
 - The model may end its reply with one line `PLAN: ...`. Only the reply's last non-empty line counts, and only
   when it starts with the plain capital label `PLAN:` (not `Plan:`, not inside markdown); a `Plan:` line
   anywhere else is spoken. The program cuts that one line off before the voice reads the reply and gives it to the voice as the plan (a thinking note, spoken after the answer). The `plan` tool of

@@ -98,6 +98,7 @@ impl Assistant for FakeAssistant {
         result.map(|text| Answer {
             reply_id: format!("reply to: {question}"),
             text,
+            ..Answer::default()
         })
     }
 

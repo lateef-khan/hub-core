@@ -13,6 +13,7 @@ use crate::socket::ChatCompletion;
 use crate::{Error, OpenWebUiClient};
 use utils::answer_text::answer_text;
 use utils::event::{ChatEvent, parse};
+use utils::tool_runs::tool_runs;
 
 /// A pause before a new socket is opened, so a server that is restarting is not asked in a tight loop.
 const RECONNECT_AFTER: Duration = Duration::from_millis(500);
@@ -208,6 +209,7 @@ fn finish(done: &ChatCompletion, reply_id: &str) -> Result<Answer, Error> {
         .map(|text| Answer {
             text,
             reply_id: reply_id.to_owned(),
+            tools: tool_runs(done.output()),
         })
         .ok_or(Error::EmptyAnswer)
 }

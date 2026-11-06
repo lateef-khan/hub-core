@@ -30,6 +30,7 @@ mod tests {
             now: "Saturday 10:00".into(),
             today: "closed".into(),
             next_opening: next_opening.map(str::to_owned),
+            opens_in_minutes: None,
         }
     }
 

@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use open_webui::Error;
-use open_webui::models::{ChatRef, ToolStarted};
+use open_webui::models::{ChatRef, ToolRun, ToolStarted};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tracing::{Instrument, Span, field};
@@ -10,8 +10,10 @@ use tracing::{Instrument, Span, field};
 use super::Call;
 use super::utils::pieces::pieces;
 use super::utils::plan_line::split_plan;
+use super::utils::tool_ends::tool_ends;
 use super::utils::tool_rounds::tool_rounds;
 use crate::assistant::Assistant;
+use crate::desk::DeskMessage;
 use crate::live::AppendKind;
 
 const COULD_NOT_ANSWER: &str =
@@ -62,7 +64,7 @@ impl Call {
                 async move {
                     let mut starts = Vec::new();
                     while let Some(tool) = tools.recv().await {
-                        starts.push(began.elapsed());
+                        starts.push((tool.name.clone(), began.elapsed()));
                         tracing::info!(
                             call = call.key,
                             tool = tool.name,
@@ -92,15 +94,20 @@ impl Call {
         };
         // The ask has let go of its end of the channel; the teller tells what is left and stops.
         let starts = teller.await.unwrap_or_default();
-        turn.record("wait_ms", millis(began.elapsed()));
+        let finished = began.elapsed();
+        turn.record("wait_ms", millis(finished));
         turn.record("tools", starts.len() as u64);
         let Some(answer) = answer else {
             turn.record("outcome", "caller_left");
             self.close_ask();
             return None;
         };
+        // With no answer there is no word on how the tools went, so they count as not ok.
+        let ran: &[ToolRun] = answer.as_ref().map_or(&[], |(_, ran)| ran);
+        self.tell_tool_ends(&starts, finished, ran);
 
-        let text = match answer {
+        let starts: Vec<_> = starts.iter().map(|(_, began)| *began).collect();
+        let text = match answer.map(|(text, _)| text) {
             Ok(text) => {
                 // One more round than the rounds that asked for tools: the one that writes the
                 // answer.
@@ -140,12 +147,30 @@ impl Call {
         last
     }
 
+    /// Logs one line for each backend tool of the turn: its name, how it went and how long it
+    /// took, never what it was given or gave back. A tool that did not go well is also told to
+    /// staff in the call's private notes.
+    fn tell_tool_ends(&self, starts: &[(String, Duration)], finished: Duration, ran: &[ToolRun]) {
+        for end in tool_ends(starts, finished, ran) {
+            tracing::info!(
+                call = self.key,
+                tool = end.name,
+                outcome = if end.ok { "ok" } else { "error" },
+                ms = end.millis(),
+                "the backend tool ended"
+            );
+            if !end.ok {
+                self.tell_desk(DeskMessage::Note(end.error_note()));
+            }
+        }
+    }
+
     async fn ask<A: Assistant>(
         &self,
         assistant: &Arc<A>,
         words: &str,
         progress: mpsc::UnboundedSender<ToolStarted>,
-    ) -> Result<String, Error> {
+    ) -> Result<(String, Vec<ToolRun>), Error> {
         let _turn = self.ask_turn.lock().await;
         let chat = self.chat_for(assistant).await?;
         let after = {
@@ -158,7 +183,7 @@ impl Call {
             .ask(&chat, after.as_deref(), words, progress)
             .await?;
         self.state().last_reply = Some(answer.reply_id);
-        Ok(answer.text)
+        Ok((answer.text, answer.tools))
     }
 
     /// The call's chat, opened by whoever needs it first: the warm-up or the first question.

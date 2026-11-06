@@ -123,6 +123,33 @@ async fn no_new_words_is_not_asked_again() {
     );
 }
 
+// A tool that did not come back ok is told to staff in a private note; one that did is not.
+#[tokio::test(start_paused = true)]
+async fn a_backend_tool_that_failed_is_told_to_staff() {
+    let assistant = FakeAssistant::default().script(vec![
+        Reply::text("Done.")
+            .with_tools(vec!["find_model", "search_parts"])
+            .with_failed_tools(vec!["search_parts"]),
+    ]);
+    let mut call = Harness::start(assistant);
+
+    call.caller_says("A part for my x80, please.");
+    call.delegates("item_1");
+    call.settle().await;
+
+    let notes: Vec<DeskMessage> = call
+        .desk_messages()
+        .into_iter()
+        .filter(|message| matches!(message, DeskMessage::Note(_)))
+        .collect();
+    assert_eq!(
+        notes,
+        [DeskMessage::Note(
+            "⚠ The backend tool search_parts did not finish ok (0 ms).".into()
+        )]
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn each_tool_the_backend_runs_is_told_to_the_voice() {
     let assistant = FakeAssistant::default().script(vec![

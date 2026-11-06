@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use open_webui::Error;
-use open_webui::models::{Answer, ChatRef, ToolStarted};
+use open_webui::models::{Answer, ChatRef, ToolRun, ToolStarted};
 use phone::assistant::Assistant;
 use phone::call::{Call, Leg, LegError, Office};
 use phone::desk::DeskMessage;
@@ -35,6 +35,8 @@ pub struct Reply {
     pub delay: Duration,
     /// Tools the model starts before it answers.
     pub tools: Vec<&'static str>,
+    /// The tools among them that do not come back ok.
+    pub failed_tools: Vec<&'static str>,
     pub result: Result<String, Error>,
 }
 
@@ -43,6 +45,7 @@ impl Reply {
         Self {
             delay: Duration::ZERO,
             tools: Vec::new(),
+            failed_tools: Vec::new(),
             result: Ok(text.to_owned()),
         }
     }
@@ -59,10 +62,16 @@ impl Reply {
         self
     }
 
+    pub fn with_failed_tools(mut self, failed: Vec<&'static str>) -> Self {
+        self.failed_tools = failed;
+        self
+    }
+
     pub fn failing(error: Error) -> Self {
         Self {
             delay: Duration::ZERO,
             tools: Vec::new(),
+            failed_tools: Vec::new(),
             result: Err(error),
         }
     }
@@ -162,12 +171,23 @@ impl FakeAssistant {
         let now = self.0.running.fetch_add(1, Ordering::SeqCst) + 1;
         self.0.most_running.fetch_max(now, Ordering::SeqCst);
         let reply = self.0.script.lock().unwrap().pop_front();
+        let mut tools = Vec::new();
         let result = match reply {
             Some(reply) => {
-                for tool in reply.tools {
-                    let _ = progress.send(ToolStarted { name: tool.into() });
+                for tool in &reply.tools {
+                    let _ = progress.send(ToolStarted {
+                        name: (*tool).into(),
+                    });
                 }
                 tokio::time::sleep(reply.delay).await;
+                tools = reply
+                    .tools
+                    .iter()
+                    .map(|name| ToolRun {
+                        name: (*name).into(),
+                        ok: !reply.failed_tools.contains(name),
+                    })
+                    .collect();
                 reply.result
             }
             None => Ok(format!("answer to: {question}")),
@@ -176,6 +196,7 @@ impl FakeAssistant {
         result.map(|text| Answer {
             text,
             reply_id: format!("reply to: {question}"),
+            tools,
         })
     }
 }
