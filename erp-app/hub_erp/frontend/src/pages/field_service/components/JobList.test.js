@@ -1,5 +1,5 @@
 import { flushPromises } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeHost, mountWith } from "../../../shared/test-support.js";
 import { routerAt, visitOf } from "../test-support.js";
@@ -25,8 +25,14 @@ async function listed(props, answers, extra) {
 	return { host, router, wrapper };
 }
 
+// jsdom lays nothing out: the page's scroll box gets a size, so the Done list draws its cards.
+beforeEach(() => {
+	vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(800);
+	vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(400);
+});
+
 afterEach(() => {
-	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 describe("the open jobs", () => {
@@ -132,45 +138,28 @@ describe("the finished jobs", () => {
 		expect(wrapper.get("[data-empty]").text()).toBe("No finished jobs.");
 	});
 
-	it("loads the next page when the end of the list comes into view, and stops at the last page", async () => {
-		let watchEnd;
-		vi.stubGlobal(
-			"IntersectionObserver",
-			class {
-				constructor(callback) {
-					watchEnd = callback;
-				}
-				observe() {}
-				disconnect() {}
-			},
-		);
+	it("loads the next page when the end of the list is on screen, and stops at the last page", async () => {
 		const pages = [{ visits: finished(2), has_more: true }, { visits: finished(1, 2), has_more: false }];
 		const { host, wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: () => pages.shift() });
 		await flushPromises();
-		expect(wrapper.findAll("li")).toHaveLength(2);
-		expect(wrapper.find("[data-more]").exists()).toBe(true);
 
-		watchEnd([{ isIntersecting: true }]);
-		await flushPromises();
-
-		expect(host.call).toHaveBeenLastCalledWith("done_visits", { search: undefined, start: 2 });
+		expect(host.call).toHaveBeenCalledWith("done_visits", { search: undefined, start: 2 });
 		expect(wrapper.findAll("li")).toHaveLength(3);
-		expect(wrapper.find("[data-more]").exists()).toBe(false);
+		expect(host.call.mock.calls.filter(([method]) => method === "done_visits")).toHaveLength(2);
 	});
 
-	it("waits for Try again after a page did not load, while the end of the list stays in view", async () => {
-		vi.stubGlobal(
-			"IntersectionObserver",
-			class {
-				constructor(callback) {
-					this.callback = callback;
-				}
-				observe() {
-					queueMicrotask(() => this.callback([{ isIntersecting: true }]));
-				}
-				disconnect() {}
-			},
-		);
+	it("draws only the cards on screen of a long list, and keeps the place of the rest", async () => {
+		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(120);
+		const { wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: { visits: finished(300), has_more: true } });
+		await flushPromises();
+
+		const drawn = wrapper.get('[data-tab="done"]').findAll("li").length;
+		expect(drawn).toBeGreaterThan(0);
+		expect(drawn).toBeLessThan(40);
+		expect(wrapper.get('[data-tab="done"]').attributes("style")).toMatch(/height: \d{4,}px/);
+	});
+
+	it("waits for Try again after a page did not load, while the end of the list stays on screen", async () => {
 		let pageCalls = 0;
 		const done = () => {
 			pageCalls += 1;
@@ -190,16 +179,7 @@ describe("the finished jobs", () => {
 
 		expect(pageCalls).toBe(3);
 		expect(wrapper.findAll("li")).toHaveLength(3);
-	});
-
-	it("has a Load more button where the browser cannot watch the end of the list", async () => {
-		const pages = [{ visits: finished(2), has_more: true }, { visits: finished(1, 2), has_more: false }];
-		const { wrapper } = await listed({ tab: "done" }, { my_visits: { groups: [] }, done_visits: () => pages.shift() });
-
-		await wrapper.findAll("button").find((button) => button.text() === "Load more").trigger("click");
-		await flushPromises();
-
-		expect(wrapper.findAll("li")).toHaveLength(3);
+		expect(wrapper.text()).not.toContain("More jobs did not load.");
 	});
 
 	it("starts again from the first page for a new search", async () => {

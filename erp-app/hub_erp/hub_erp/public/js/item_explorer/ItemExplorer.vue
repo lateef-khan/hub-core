@@ -36,173 +36,187 @@
 					</table>
 				</details>
 			</div>
-			<div ref="scroller" class="pe-scroll">
-				<div class="pe-table" role="treegrid" :style="{ width: totalWidth + 'px' }">
-					<div class="pe-head">
-						<div class="pe-hrow" role="row">
-							<div
-								v-for="header in table.getHeaderGroups()[0].headers"
-								:key="header.id"
-								class="pe-th"
-								role="columnheader"
-								:aria-sort="comparing ? undefined : ariaSort(header.column.getIsSorted())"
-								:class="{ 'pe-num': header.column.columnDef.meta.numeric, 'pe-sortable': header.column.getCanSort() }"
-								:style="{ width: header.getSize() + 'px' }"
-								@click="header.column.getCanSort() && header.column.toggleSorting()"
-							>
-								<FlexRender :header="header" />
-								<span class="pe-sort">{{ comparing ? "" : sortMark(header.column.getIsSorted()) }}</span>
+			<VirtualList
+				ref="list"
+				class="pe-scroll"
+				:items="entries"
+				:item-key="(entry) => entry.key"
+				:row-height="ROW_HEIGHT"
+				:has-more="hasMore"
+				:busy="query.isFetching.value"
+				:failed="query.isFetchNextPageError.value"
+				@more="query.fetchNextPage()"
+			>
+				<template #default="{ rows, totalSize }">
+					<div class="pe-table" role="treegrid" :style="{ width: totalWidth + 'px' }">
+						<div class="pe-head">
+							<div class="pe-hrow" role="row">
 								<div
-									v-if="header.column.getCanResize()"
-									class="pe-resizer"
-									:class="{ 'pe-resizing': header.column.getIsResizing() }"
-									role="separator"
-									:aria-label="__('Resize {0}', [header.column.columnDef.header])"
-									@mousedown.stop="header.getResizeHandler()($event)"
-									@touchstart.stop="header.getResizeHandler()($event)"
-									@click.stop
-								></div>
-							</div>
-						</div>
-						<div class="pe-hrow pe-filters" role="row">
-							<div
-								v-for="header in table.getHeaderGroups()[0].headers"
-								:key="header.id"
-								class="pe-th pe-fh"
-								role="columnheader"
-								:style="{ width: header.getSize() + 'px' }"
-							>
-								<input
-									v-if="header.column.columnDef.meta.filterable"
-									type="search"
-									class="pe-filter form-control input-xs"
-									:value="typed[header.column.id] || ''"
-									:placeholder="__('Filter')"
-									:aria-label="__('Filter {0}', [header.column.columnDef.header])"
-									@input="typeIn(header.column.id, $event.target.value)"
-									@keydown.enter="sendTexts.flush()"
-								/>
-							</div>
-						</div>
-					</div>
-					<div class="pe-body" :style="{ height: virtualizer.getTotalSize() + 'px' }">
-						<div
-							v-for="item in virtualizer.getVirtualItems()"
-							:key="item.key"
-							class="pe-tr"
-							role="row"
-							:class="rowClass(entries[item.index])"
-							:aria-level="entries[item.index] ? entries[item.index].depth + 1 : undefined"
-							:aria-expanded="ariaExpanded(entries[item.index])"
-							:style="{ transform: `translateY(${item.start}px)`, height: item.size + 'px' }"
-						>
-							<template v-if="entries[item.index] && entries[item.index].loading">
-								<div class="pe-td pe-wide text-muted" :style="{ paddingLeft: indent(entries[item.index].depth) + 'px' }">
-									{{ __("Loading...") }}
+									v-for="header in table.getHeaderGroups()[0].headers"
+									:key="header.id"
+									class="pe-th"
+									role="columnheader"
+									:aria-sort="comparing ? undefined : ariaSort(header.column.getIsSorted())"
+									:class="{ 'pe-num': header.column.columnDef.meta.numeric, 'pe-sortable': header.column.getCanSort() }"
+									:style="{ width: header.getSize() + 'px' }"
+									@click="header.column.getCanSort() && header.column.toggleSorting()"
+								>
+									<FlexRender :header="header" />
+									<span class="pe-sort">{{ comparing ? "" : sortMark(header.column.getIsSorted()) }}</span>
+									<div
+										v-if="header.column.getCanResize()"
+										class="pe-resizer"
+										:class="{ 'pe-resizing': header.column.getIsResizing() }"
+										role="separator"
+										:aria-label="__('Resize {0}', [header.column.columnDef.header])"
+										@mousedown.stop="header.getResizeHandler()($event)"
+										@touchstart.stop="header.getResizeHandler()($event)"
+										@click.stop
+									></div>
 								</div>
-							</template>
-							<template v-else-if="entries[item.index]">
+							</div>
+							<div class="pe-hrow pe-filters" role="row">
 								<div
-									v-for="cell in tableRows[item.index].getAllCells()"
-									:key="cell.id"
-									class="pe-td"
-									role="gridcell"
-									:class="cellClass(cell, entries[item.index].row)"
-									:style="{ width: cell.column.getSize() + 'px' }"
+									v-for="header in table.getHeaderGroups()[0].headers"
+									:key="header.id"
+									class="pe-th pe-fh"
+									role="columnheader"
+									:style="{ width: header.getSize() + 'px' }"
 								>
 									<input
-										v-if="cell.column.id === SELECT"
-										type="checkbox"
-										class="pe-check"
-										:checked="tableRows[item.index].getIsSelected()"
-										:aria-label="__('Pick {0}', [entries[item.index].row.item_code])"
-										@change="tableRows[item.index].toggleSelected()"
+										v-if="header.column.columnDef.meta.filterable"
+										type="search"
+										class="pe-filter form-control input-xs"
+										:value="typed[header.column.id] || ''"
+										:placeholder="__('Filter')"
+										:aria-label="__('Filter {0}', [header.column.columnDef.header])"
+										@input="typeIn(header.column.id, $event.target.value)"
+										@keydown.enter="sendTexts.flush()"
 									/>
-									<template v-else-if="cell.column.id === 'item_code'">
-										<span class="pe-indent" :style="{ width: entries[item.index].depth * INDENT_PX + 'px' }"></span>
-										<button
-											v-if="canOpen(entries[item.index].row)"
-											class="pe-toggle btn btn-xs btn-default"
-											:aria-label="open[entries[item.index].key] ? __('Close') : __('Open')"
-											@click="toggle(entries[item.index].row)"
-										>
-											{{ open[entries[item.index].key] ? "▾" : "▸" }}
-										</button>
-										<span v-else class="pe-toggle-gap"></span>
-										<a :href="itemLink(entries[item.index].row.item_code)">{{ entries[item.index].row.item_code }}</a>
-										<span v-if="entries[item.index].row.kind === 'machine'" class="indicator-pill blue pe-pill">{{ __("BOM") }}</span>
-										<span v-if="entries[item.index].row.kind === 'alternative'" class="indicator-pill orange pe-pill">{{ __("Alt") }}</span>
-										<button
-											v-if="gridHint(entries[item.index].row)"
-											class="indicator-pill yellow pe-pill pe-alt-hint"
-											:title="gridHintTitle(entries[item.index].row)"
-											@click.stop="showAlternative(entries[item.index])"
-										>
-											{{ rowHintText(gridHint(entries[item.index].row), __) }}
-										</button>
-										<button
-											v-if="entries[item.index].row.drawing"
-											class="btn btn-xs btn-default pe-drawing"
-											:title="__('Open the drawing of {0}', [entries[item.index].row.bom])"
-											:aria-label="__('Open the drawing of {0}', [entries[item.index].row.bom])"
-											@click.stop="store.onOpenDrawing && store.onOpenDrawing(entries[item.index].row)"
-										>
-											<svg class="pe-drawing-icon" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
-												<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
-												<circle cx="5.5" cy="6.5" r="1.3" />
-												<path d="M2 12l4-3.5 3 2.5 2-1.5 3 2.5" />
-											</svg>
-										</button>
-									</template>
-									<span
-										v-else-if="cell.column.id === CHANGE_COLUMN"
-										class="pe-change-label"
-										:title="changeTitle(entries[item.index].row)"
-									>
-										{{ changeLabel(entries[item.index].row) }}
-									</span>
-									<span v-else-if="isEdited(entries[item.index].row, cell.column.id)" class="pe-edit">
-										<span class="pe-was">{{ previousText(cell, entries[item.index].row) }}</span> →
-										{{ cellText(cell) }}
-									</span>
-									<span v-else-if="cell.column.columnDef.meta.fieldtype === 'Attachments'" class="pe-files">
-										<a
-											v-for="file in entries[item.index].row.attachments"
-											:key="file.url"
-											class="pe-file"
-											:href="file.url"
-											target="_blank"
-											rel="noopener"
-											:title="file.name"
-											@click.prevent="openFiles(entries[item.index].row, file.url)"
-										>
-											<img v-if="file.image && file.src" class="pe-thumb" :src="file.src" :alt="file.name" loading="lazy" />
-											<span v-else class="pe-file-icon">{{ extensionOf(file.name) }}</span>
-										</a>
-										<button
-											v-if="moreCount(entries[item.index].row)"
-											class="pe-more"
-											:title="__('Show all files')"
-											@click="openFiles(entries[item.index].row)"
-										>
-											+{{ moreCount(entries[item.index].row) }}
-										</button>
-									</span>
-									<a
-										v-else-if="cell.column.columnDef.meta.fieldtype === 'Link' && cell.getValue()"
-										:href="docLink(cell.column.columnDef.meta.options, cell.getValue())"
-									>
-										{{ cell.getValue() }}
-									</a>
-									<span v-else :class="valueClass(cell, entries[item.index].row)">{{ cellText(cell) }}</span>
 								</div>
-							</template>
-							<div v-else class="pe-td pe-wide text-muted">{{ moreText }}</div>
+							</div>
+						</div>
+						<div class="pe-body" :style="{ height: totalSize + 'px' }">
+							<div
+								v-for="item in rows"
+								:key="item.key"
+								class="pe-tr"
+								role="row"
+								:class="rowClass(entries[item.index])"
+								:aria-level="entries[item.index] ? entries[item.index].depth + 1 : undefined"
+								:aria-expanded="ariaExpanded(entries[item.index])"
+								:style="{ transform: `translateY(${item.start}px)`, height: item.size + 'px' }"
+							>
+								<template v-if="entries[item.index] && entries[item.index].loading">
+									<div class="pe-td pe-wide text-muted" :style="{ paddingLeft: indent(entries[item.index].depth) + 'px' }">
+										{{ __("Loading...") }}
+									</div>
+								</template>
+								<template v-else-if="entries[item.index]">
+									<div
+										v-for="cell in tableRows[item.index].getAllCells()"
+										:key="cell.id"
+										class="pe-td"
+										role="gridcell"
+										:class="cellClass(cell, entries[item.index].row)"
+										:style="{ width: cell.column.getSize() + 'px' }"
+									>
+										<input
+											v-if="cell.column.id === SELECT"
+											type="checkbox"
+											class="pe-check"
+											:checked="tableRows[item.index].getIsSelected()"
+											:aria-label="__('Pick {0}', [entries[item.index].row.item_code])"
+											@change="tableRows[item.index].toggleSelected()"
+										/>
+										<template v-else-if="cell.column.id === 'item_code'">
+											<span class="pe-indent" :style="{ width: entries[item.index].depth * INDENT_PX + 'px' }"></span>
+											<button
+												v-if="canOpen(entries[item.index].row)"
+												class="pe-toggle btn btn-xs btn-default"
+												:aria-label="open[entries[item.index].key] ? __('Close') : __('Open')"
+												@click="toggle(entries[item.index].row)"
+											>
+												{{ open[entries[item.index].key] ? "▾" : "▸" }}
+											</button>
+											<span v-else class="pe-toggle-gap"></span>
+											<a :href="itemLink(entries[item.index].row.item_code)">{{ entries[item.index].row.item_code }}</a>
+											<span v-if="entries[item.index].row.kind === 'machine'" class="indicator-pill blue pe-pill">{{ __("BOM") }}</span>
+											<span v-if="entries[item.index].row.kind === 'alternative'" class="indicator-pill orange pe-pill">{{ __("Alt") }}</span>
+											<button
+												v-if="gridHint(entries[item.index].row)"
+												class="indicator-pill yellow pe-pill pe-alt-hint"
+												:title="gridHintTitle(entries[item.index].row)"
+												@click.stop="showAlternative(entries[item.index])"
+											>
+												{{ rowHintText(gridHint(entries[item.index].row), __) }}
+											</button>
+											<button
+												v-if="entries[item.index].row.drawing"
+												class="btn btn-xs btn-default pe-drawing"
+												:title="__('Open the drawing of {0}', [entries[item.index].row.bom])"
+												:aria-label="__('Open the drawing of {0}', [entries[item.index].row.bom])"
+												@click.stop="store.onOpenDrawing && store.onOpenDrawing(entries[item.index].row)"
+											>
+												<svg class="pe-drawing-icon" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+													<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+													<circle cx="5.5" cy="6.5" r="1.3" />
+													<path d="M2 12l4-3.5 3 2.5 2-1.5 3 2.5" />
+												</svg>
+											</button>
+										</template>
+										<span
+											v-else-if="cell.column.id === CHANGE_COLUMN"
+											class="pe-change-label"
+											:title="changeTitle(entries[item.index].row)"
+										>
+											{{ changeLabel(entries[item.index].row) }}
+										</span>
+										<span v-else-if="isEdited(entries[item.index].row, cell.column.id)" class="pe-edit">
+											<span class="pe-was">{{ previousText(cell, entries[item.index].row) }}</span> →
+											{{ cellText(cell) }}
+										</span>
+										<span v-else-if="cell.column.columnDef.meta.fieldtype === 'Attachments'" class="pe-files">
+											<a
+												v-for="file in entries[item.index].row.attachments"
+												:key="file.url"
+												class="pe-file"
+												:href="file.url"
+												target="_blank"
+												rel="noopener"
+												:title="file.name"
+												@click.prevent="openFiles(entries[item.index].row, file.url)"
+											>
+												<img v-if="file.image && file.src" class="pe-thumb" :src="file.src" :alt="file.name" loading="lazy" />
+												<span v-else class="pe-file-icon">{{ extensionOf(file.name) }}</span>
+											</a>
+											<button
+												v-if="moreCount(entries[item.index].row)"
+												class="pe-more"
+												:title="__('Show all files')"
+												@click="openFiles(entries[item.index].row)"
+											>
+												+{{ moreCount(entries[item.index].row) }}
+											</button>
+										</span>
+										<a
+											v-else-if="cell.column.columnDef.meta.fieldtype === 'Link' && cell.getValue()"
+											:href="docLink(cell.column.columnDef.meta.options, cell.getValue())"
+										>
+											{{ cell.getValue() }}
+										</a>
+										<span v-else :class="valueClass(cell, entries[item.index].row)">{{ cellText(cell) }}</span>
+									</div>
+								</template>
+								<div v-else class="pe-td pe-wide text-muted">{{ moreText }}</div>
+							</div>
 						</div>
 					</div>
-				</div>
-				<div v-if="emptyText" class="pe-empty text-muted">{{ emptyText }}</div>
-			</div>
+				</template>
+				<template #empty>
+					<div v-if="emptyText" class="pe-empty text-muted">{{ emptyText }}</div>
+				</template>
+			</VirtualList>
 		</div>
 		<PickedTray v-if="store.picks.size" :store="store" :label="__('Picked items')">
 			<template #head>
@@ -295,7 +309,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/vue-query";
-import { useVirtualizer } from "@tanstack/vue-virtual";
 import {
 	FlexRender,
 	columnResizingFeature,
@@ -318,7 +331,8 @@ import { applySelection, selectionOf, setQty, swapPick, undoSwap } from "./picks
 import { hintCounts, pickHint, pickHintText, rowHint, rowHintText } from "./stock_hint.js";
 import { traySpace } from "../explorer_grid/picks.js";
 import { lineText } from "./picker.js";
-import { needsNextPage, nextPageParam } from "../explorer_grid/paging.js";
+import VirtualList from "../virtual_list/VirtualList.vue";
+import { nextPageParam } from "../virtual_list/paging.js";
 import { childFilters, childrenKey, cleanFilters, isCompareKey, pageKey } from "./query_keys.js";
 import { LOADING, canOpen, flatten, nodeOf } from "./tree.js";
 import { openState, stepIndex, withFiles } from "./viewer.js";
@@ -523,42 +537,10 @@ const table = useTable({
 });
 const tableRows = computed(() => table.getRowModel().rows);
 
-const scroller = ref(null);
-const virtualizer = useVirtualizer(
-	computed(() => ({
-		count: entries.value.length + (hasMore.value ? 1 : 0),
-		getScrollElement: () => scroller.value,
-		estimateSize: () => ROW_HEIGHT,
-		getItemKey: (index) => (index < entries.value.length ? entries.value[index].key : "more"),
-		overscan: 12,
-	}))
-);
-
-// The index of the last row the virtualizer draws. It changes when the user scrolls, and when rows arrive.
-const lastDrawn = computed(() => {
-	const drawn = virtualizer.value.getVirtualItems();
-	return drawn.length ? drawn[drawn.length - 1].index : -1;
-});
-
-// Ask for the next page when the drawn rows reach the end of what is loaded. Also when the rows do not fill the
-// screen yet, or a page just arrived and the user is still at the end.
-watch(
-	() => [lastDrawn.value, entries.value.length, hasMore.value, query.isFetching.value],
-	([drawn], previous) => {
-		const wanted = needsNextPage({
-			lastDrawn: drawn,
-			rowCount: entries.value.length,
-			hasNextPage: hasMore.value,
-			busy: query.isFetching.value,
-			failed: query.isFetchNextPageError.value,
-			scrolled: !previous || drawn !== previous[0],
-		});
-		if (wanted) query.fetchNextPage();
-	}
-);
+const list = ref(null);
 
 function scrollToTop() {
-	if (scroller.value) scroller.value.scrollTop = 0;
+	list.value?.scrollToTop();
 }
 
 // The Drawing pane asks for the rows of a callout's BOM lines (`store.focus`). They are drawn highlighted (see `rowClass`).
@@ -572,7 +554,7 @@ watch(
 		if (!focus || !focus.bomItems.length) return;
 		const at = focusIndex(entries.value, focus.bomItems);
 		if (at >= 0) {
-			if (focus.scroll && scrolledFor !== focus.id) virtualizer.value.scrollToIndex(at, { align: "center" });
+			if (focus.scroll && scrolledFor !== focus.id) list.value.scrollToIndex(at, { align: "center" });
 			scrolledFor = focus.id;
 			props.store.focusFound = true;
 		} else if (query.isFetching.value) {
@@ -656,7 +638,7 @@ async function showAlternative(entry) {
 	flashed.value = key;
 	await nextTick();
 	const at = entries.value.findIndex((one) => one.key === key);
-	if (at >= 0) virtualizer.value.scrollToIndex(at, { align: "center" });
+	if (at >= 0) list.value.scrollToIndex(at, { align: "center" });
 }
 
 const totalWidth = computed(() => table.getTotalSize());

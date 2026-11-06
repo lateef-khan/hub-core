@@ -33,6 +33,8 @@ for (const page of wanted.length ? wanted : all) {
 			frappeui({ frappeProxy: false, jinjaBootData: false, buildConfig: false, codeLanguages: true }),
 			vue(),
 		],
+		// The shared list (hub_erp/public/js/virtual_list/) is outside this package: its Vue and TanStack Virtual are this package's.
+		resolve: { dedupe: ["vue", "@tanstack/vue-virtual"] },
 		define: { "process.env.NODE_ENV": '"production"' },
 		build: {
 			outDir: join(root, "..", "hub_erp", "public", "frontend", page),

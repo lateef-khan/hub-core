@@ -26,8 +26,9 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   is midnight with no end, as a Maintenance Schedule's visit is), the customer, the address on one line, the unit, and a chip for each component of the unit's coverage on the claim's Issue Date (what the claim says; a visit with no claim has no
   chip). A tap opens the job; the link is a real address, so a long press opens it in a tab. The one search box (customer, serial or claim) is
   `search` of the call; the tab and the search are in the address.
-- **Done** (`phone_visit.done_visits`): every finished job assigned to the caller, the last one completed first (the Task's Completed On), 20 at a time: the next page
-  loads when the end of the list comes into view (a "Load more" button where the browser cannot watch that). Read-only.
+- **Done** (`phone_visit.done_visits`): every finished job assigned to the caller, the last one completed first (the Task's Completed On), 20 at a time: the list is the shared virtual list
+  (see [the frappe-ui pages](../frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)), which draws the cards on screen and loads the next page
+  before the user reaches the end. Read-only.
 - **A job taken away.** When the office assigns a job to someone else, or cancels it, ERPNext cancels the caller's assignment (their ToDo becomes Cancelled) and the Task goes on
   for whoever has it. A job whose assignment to the caller is Cancelled, with no other live one, is in the caller's Done as **Cancelled**: its title, its time and its model, and no
   customer, address, serial no, problem or parts (`phone_visit.taken_away`). The caller may not start or complete it, and the job screen is read-only. It is never in the open tabs. A job
