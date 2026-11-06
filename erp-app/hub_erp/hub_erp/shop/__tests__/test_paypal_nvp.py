@@ -46,11 +46,3 @@ def test_text_plain_reply_is_left_as_frappe_made_it():
 		paypal_nvp.install()
 
 		assert paypal_settings.make_post_request("https://api-3t.paypal.com/nvp", data=b"x") == frappe_dict
-
-
-def test_installing_twice_parses_once():
-	with mock.patch.object(paypal_settings, "make_post_request", reply_as(FORM_ENCODED, NVP_BODY)):
-		paypal_nvp.install()
-		paypal_nvp.install()
-
-		assert paypal_settings.make_post_request("https://api-3t.paypal.com/nvp", data=b"x") == EXPECTED

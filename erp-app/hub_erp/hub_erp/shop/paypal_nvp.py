@@ -25,10 +25,8 @@ FORM_ENCODED = "application/x-www-form-urlencoded"
 
 
 def install():
-	"""Wrap the module's `make_post_request` once."""
+	"""Wrap the module's `make_post_request`."""
 	original = paypal_settings.make_post_request
-	if getattr(original, "parses_form_encoded", False) is True:
-		return
 
 	def make_post_request(*args, **kwargs):
 		reply = original(*args, **kwargs)
@@ -40,7 +38,6 @@ def install():
 
 		return reply
 
-	make_post_request.parses_form_encoded = True
 	paypal_settings.make_post_request = make_post_request
 
 
