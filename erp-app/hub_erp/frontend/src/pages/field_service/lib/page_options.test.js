@@ -38,6 +38,18 @@ describe("what the page gives the app", () => {
 		await expect(options.request("hub_erp.service.contractors.offer_portal.answer_offer")).rejects.toBe(refusal);
 	});
 
+	// Frappe's request.js pops up a "Message" dialog with the server's sentence for a refused call unless the call is `silent`
+	// (`if (messages && !opts.silent)`). The screen already says the sentence in place, so the dialog would say it twice.
+	it("keeps Frappe from popping up its own message for a refused call, since the screen says why in place", async () => {
+		const call = answering("answer");
+		const options = pageOptions(page(boot), { call });
+
+		await options.request("hub_erp.service.contractors.offer_portal.answer_offer");
+		await options.call("get_visit", { task: "TASK-1" });
+
+		expect(call.mock.calls.map(([{ silent }]) => silent)).toEqual([true, true]);
+	});
+
 	it("calls the contractor API, under the same short names, for a contractor user", async () => {
 		const call = answering("answer");
 		const options = pageOptions(page({ ...boot, is_contractor: true }), { call });

@@ -1,6 +1,7 @@
 <!-- License: MIT -->
 <!-- Field Service's frame, the Office inbox look. On a computer: frappe-ui's DesktopShell with a Sidebar (the brand and user menu, then
-Jobs). On a phone: MobileShell with the brand and user menu at the top and the day tabs in the bottom bar (MobileNav). The two screens
+Jobs). On a phone: MobileShell with the brand and user menu at the top and the day tabs in the bottom bar (MobileNav). Both have one
+`main` around the screens, with the page's side space (12 px, as the brand button's text has), so a screen adds none of its own. The two screens
 are the job list (`/field-service`) and one job (`/field-service/<job>`), by the router. A red bar shows when the browser is offline. -->
 <template>
 	<div class="h-dvh w-full bg-surface-base text-ink-gray-9">
@@ -17,12 +18,12 @@ are the job list (`/field-service`) and one job (`/field-service/<job>`), by the
 					</div>
 				</Sidebar>
 			</template>
-			<RouterView />
+			<main class="mx-auto w-full max-w-3xl px-3 py-3"><RouterView /></main>
 		</DesktopShell>
 
 		<MobileShell v-else>
 			<div class="border-b border-outline-gray-2 px-1"><BrandMenu /></div>
-			<RouterView />
+			<main class="mx-auto w-full max-w-3xl px-3 py-3"><RouterView /></main>
 			<template #nav>
 				<MobileNav v-if="onList">
 					<MobileNavItem

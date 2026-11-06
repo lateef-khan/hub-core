@@ -13,7 +13,8 @@ export function pageOptions(root = document, frappe = window.frappe, fetcher = (
 	const api = boot.is_contractor ? CONTRACTOR_API : VISIT_API;
 	const request = (method, args) =>
 		new Promise((resolve, reject) => {
-			frappe.call({ method, args, type: "POST", callback: (answer) => resolve(answer.message), error: reject });
+			// `silent`: Frappe would also pop up a "Message" dialog with the refusal's sentence. The screen says it in place, once.
+			frappe.call({ method, args, type: "POST", silent: true, callback: (answer) => resolve(answer.message), error: reject });
 		});
 
 	return {
