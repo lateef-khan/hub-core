@@ -2,7 +2,7 @@
 """What a service agent needs to know about a customer, in one call: `get(customer)`.
 
 The serial picker of the Issue form (`public/js/serial_picker.js`) lists the units from it, and the summary at the top of the Customer form
-reads the same summary (`summary_of`), so the coverage of a unit and the list of open work have one source.
+reads the contact and units with the same functions (`contact_of`, `units_of`), so the coverage of a unit has one source.
 
 Every part is read with the caller's own rights (`frappe.get_list`, `has_permission`). A part the caller may not
 read is left out and named in `hidden`, so a screen can say so instead of showing a wrong zero. Coverage comes from
