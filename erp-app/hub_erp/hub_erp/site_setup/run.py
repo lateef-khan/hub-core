@@ -10,8 +10,9 @@ in the order of "Site setup" (docs/site-setup.md). Each step does nothing when t
 asks for, so a second run changes nothing, and a site that has its apps but never finished the setup
 wizard gets the wizard.
 
-Progress goes to stderr. The one line on stdout is the Hub API user's new key, when there is one:
-`HUB_API_PAIR <key> <secret>`. The setup script reads it and writes it into secrets/<env>.env.
+Progress goes to stderr. The lines on stdout are a user's new key, when there is one: `HUB_API_PAIR <key> <secret>` for the Hub
+API user, `AI_READER_PAIR <key> <secret>` for the AI reader user. The setup script reads them and writes
+them into secrets/<env>.env.
 """
 
 import os
@@ -20,6 +21,9 @@ from collections.abc import Mapping
 
 import frappe
 
+from hub_erp.ai_reader.ai_reader_user import USER as AI_READER_USER
+from hub_erp.ai_reader.ai_reader_user import ensure_ai_reader_user
+from hub_erp.ai_reader.ai_reader_user import load_known_pair as load_ai_reader_pair
 from hub_erp.branding.apply_brand import apply_brand
 from hub_erp.branding.brand import load_brand
 from hub_erp.external_apps.app_list import load_external_apps
@@ -27,7 +31,6 @@ from hub_erp.external_apps.apply_external_apps import apply_external_apps
 from hub_erp.help_menu.help_menu import hide_frappe_help_items
 from hub_erp.hub_api.hub_api_user import ensure_hub_api_user, load_known_pair
 from hub_erp.hub_api.rights import USER
-from hub_erp.hub_api.types.api_pair import ApiPair
 from hub_erp.module_access.apply import MAP_KEY, module_map, site_modules, unmapped_modules
 from hub_erp.module_access.apply import apply_to_all_users as apply_module_access
 from hub_erp.onboarding.onboarding import turn_off_onboarding
@@ -40,9 +43,11 @@ from hub_erp.shared.company_hooks import hook_functions
 from hub_erp.shared.entry_point import entry_point
 from hub_erp.shop.apply import apply_shop
 from hub_erp.site_setup.company_settings import load_company_settings
+from hub_erp.site_setup.types.new_pairs import NewPairs
 from hub_erp.site_setup.wizard import complete_setup_wizard
 
 PAIR_MARKER = "HUB_API_PAIR"
+AI_READER_MARKER = "AI_READER_PAIR"
 # The company app's own steps: dotted paths of functions that take the environment and return a line
 # for the log, or None. They run after hub_erp's steps, in install order, then in the app's own order.
 STEPS_KEY = "hub_erp_setup_steps"
@@ -51,14 +56,16 @@ STEPS_KEY = "hub_erp_setup_steps"
 @entry_point
 def run() -> None:
 	"""The `bench execute` entry point. Any failure ends the process with status 1 and no half-done save."""
-	pair = setup_site(os.environ)
-	if pair:
-		print(f"{PAIR_MARKER} {pair.key} {pair.secret}")
+	pairs = setup_site(os.environ)
+	if pairs.hub_api:
+		print(f"{PAIR_MARKER} {pairs.hub_api.key} {pairs.hub_api.secret}")
+	if pairs.ai_reader:
+		print(f"{AI_READER_MARKER} {pairs.ai_reader.key} {pairs.ai_reader.secret}")
 
 
-def setup_site(environ: Mapping[str, str]) -> ApiPair | None:
-	"""Every step, in order, as Administrator. Returns the Hub API user's new key and secret, or None
-	when it kept its pair."""
+def setup_site(environ: Mapping[str, str]) -> NewPairs:
+	"""Every step, in order, as Administrator. Returns the new key and secret of the Hub API user and of the
+	AI reader user; a user that kept its pair has None."""
 	# Read and check every setting before the first change, so a typo in secrets/<env>.env or in the
 	# company app's hooks costs nothing.
 	company = load_company_settings()
@@ -67,6 +74,7 @@ def setup_site(environ: Mapping[str, str]) -> ApiPair | None:
 	with_s3 = s3_app_installed()
 	s3_settings = load_s3_settings(environ) if with_s3 else None
 	known_pair = load_known_pair(environ)
+	known_ai_reader_pair = load_ai_reader_pair(environ)
 	roles_modules = module_map()
 	company_steps = hook_functions(STEPS_KEY)
 
@@ -91,6 +99,8 @@ def setup_site(environ: Mapping[str, str]) -> ApiPair | None:
 	)
 	pair = ensure_hub_api_user(known_pair)
 	_say(f"Hub API user {USER}: {'made a new key' if pair else 'kept its key'}.")
+	ai_reader_pair = ensure_ai_reader_user(known_ai_reader_pair)
+	_say(f"AI reader user {AI_READER_USER}: {'made a new key' if ai_reader_pair else 'kept its key'}.")
 	if roles_modules:
 		unmapped = unmapped_modules(site_modules(), roles_modules)
 		if unmapped:
@@ -110,9 +120,9 @@ def setup_site(environ: Mapping[str, str]) -> ApiPair | None:
 		if line:
 			_say(line)
 
-	# The new pair must be on disk before the setup script writes it to secrets/<env>.env.
+	# The new pairs must be on disk before the setup script writes them to secrets/<env>.env.
 	frappe.db.commit()
-	return pair
+	return NewPairs(pair, ai_reader_pair)
 
 
 def _say(line: str) -> None:
