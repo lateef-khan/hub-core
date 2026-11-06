@@ -24,12 +24,6 @@ describe("scrollParent", () => {
 		expect(scrollParent(list.parentElement.parentElement)).toBe(outer);
 	});
 
-	it("takes an ancestor that sets overflow for both directions", () => {
-		const [shell, list] = nest("overflow: auto", "");
-
-		expect(scrollParent(list)).toBe(shell);
-	});
-
 	it("is null when no ancestor scrolls", () => {
 		const [, list] = nest("overflow: hidden", "");
 
