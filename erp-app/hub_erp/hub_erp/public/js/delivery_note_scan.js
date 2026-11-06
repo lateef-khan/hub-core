@@ -8,7 +8,6 @@
 // A note made any other way keeps ERPNext's own scan box and is left as ERPNext has it.
 hub_erp.part_scan.attach({
 	doctype: "Delivery Note",
-	label: "Delivery Note",
 	in_flow: (doc) => doc.docstatus === 0 && Boolean(doc.ship_queue_scan),
 	lines: "items",
 	count: "scanned_qty",

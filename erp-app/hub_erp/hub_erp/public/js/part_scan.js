@@ -3,7 +3,7 @@
 // file before the document's plug). A plug is a few values for one DocType; `hub_erp.part_scan.attach(plug)` puts the
 // scan on that form:
 //
-// - `doctype`, and `label`: what the messages call the document ("X is not on this Delivery Note.").
+// - `doctype`: the DocType, and what the messages call the document ("X is not on this Delivery Note.").
 // - `in_flow(doc)`: whether the document is in the pack flow. Only then is it scanned, and ERPNext's own Scan Barcode box
 //   is hidden: it adds a row for any part and +1 to any qty (both boxes on one form would count each scan twice).
 // - `lines`, `count`, `target`: the lines table, the field a scan counts into, and the field it may not go past. Both
@@ -84,7 +84,7 @@
 					!data.item_code
 						? __("Scan a part, not a bin.")
 						: !rows.length
-							? __("{0} is not on this {1}.", [data.item_code, __(plug.label)])
+							? __("{0} is not on this {1}.", [data.item_code, __(plug.doctype)])
 							: most_left <= TOLERANCE
 								? __("All {0} are scanned already.", [data.item_code])
 								: __("One scan of {0} counts {1}, and only {2} are left to scan.", [

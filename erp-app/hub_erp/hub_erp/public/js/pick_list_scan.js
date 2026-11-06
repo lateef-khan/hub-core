@@ -7,7 +7,6 @@
 // A Pick List for any other purpose, or with Scan Mode off, keeps ERPNext's own scan box and is left as ERPNext has it.
 hub_erp.part_scan.attach({
 	doctype: "Pick List",
-	label: "Pick List",
 	in_flow: (doc) => doc.docstatus === 0 && doc.purpose === "Delivery" && Boolean(doc.scan_mode),
 	flow_fields: ["purpose", "scan_mode"],
 	lines: "locations",
