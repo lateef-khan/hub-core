@@ -190,6 +190,19 @@ def test_with_part_shipments_a_short_that_leaves_part_of_a_pack_is_refused(site,
 	frappe.delete_doc.assert_not_called()
 
 
+def test_with_part_shipments_a_line_in_its_stock_uom_may_keep_part_of_a_unit(site, erpnext):
+	frappe, state = site
+	state["part_shipments"] = True
+	# 2.5 of a stock-UOM line (factor 1), 1 short: 1.5 stays on the note.
+	bolt = line("BOLT", stock_qty=2.5, scanned_qty=0, uom="Nos")
+	note = pick_sheet(frappe, bolt, line("NUT", stock_qty=1, scanned_qty=1))
+	result = module.mark_short("DN-0001", "DNI-BOLT", qty=1)
+	assert bolt.qty == 1.5
+	note.save.assert_called_once_with()
+	assert result["outcome"] == "reduced"
+	reserved_again(frappe, 1.5)
+
+
 def test_with_part_shipments_a_line_with_nothing_scanned_leaves_the_note(site, erpnext):
 	frappe, state = site
 	state["part_shipments"] = True

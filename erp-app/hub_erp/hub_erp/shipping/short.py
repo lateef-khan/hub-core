@@ -125,8 +125,13 @@ def take_off_note(note, row, qty: float, part_shipments: bool) -> str:
 
 
 def whole_packs(row, keep: float) -> bool:
-	"""True when `keep` stock units are a whole number of the line's UOM (none left counts as whole)."""
-	packs = keep / (flt(row.conversion_factor) or 1)
+	"""True when `keep` stock units are a whole number of the line's UOM (none left counts as whole). A line in its
+	stock UOM may keep any quantity."""
+	factor = flt(row.conversion_factor) or 1
+	if abs(factor - 1) <= TOLERANCE:
+		return True
+
+	packs = keep / factor
 	return abs(packs - round(packs)) <= TOLERANCE
 
 
