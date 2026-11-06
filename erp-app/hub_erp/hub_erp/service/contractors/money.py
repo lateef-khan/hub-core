@@ -102,7 +102,7 @@ def page_start(start) -> int:
 
 def job_orders(suppliers: list[str], search: str | None) -> list[str]:
 	"""The Purchase Orders whose job matches `search` (the job's number, serial no, claim or customer). None are found
-	when there is no search."""
+	when there is no search. A job the office took away is found only by its number, which its row shows."""
 	text = (search or "").strip()
 	if not text:
 		return []
@@ -118,7 +118,10 @@ def job_orders(suppliers: list[str], search: str | None) -> list[str]:
 		fields=["reference_name", "purchase_order"],
 	)
 	tasks = list(dict.fromkeys(offer.reference_name for offer in offers))
-	found = set(portal.matching(tasks, text)) | {task for task in tasks if text.lower() in task.lower()}
+	ours = frappe.get_all(
+		TASK, filters={"name": ("in", tasks), "contractor": ("in", suppliers)}, pluck="name"
+	)
+	found = set(portal.matching(ours, text)) | {task for task in tasks if text.lower() in task.lower()}
 
 	return list(dict.fromkeys(offer.purchase_order for offer in offers if offer.reference_name in found))
 

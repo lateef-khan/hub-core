@@ -441,6 +441,15 @@ def test_the_orders_are_searched_by_their_number_and_by_the_customer_serial_or_n
 	assert names(module.my_orders(search="T1")["orders"]) == ["PO-1"]
 
 
+def test_a_job_the_office_took_away_is_found_only_by_its_number(site):
+	site.tables["Task"][0]["contractor"] = "Bolt Service"
+
+	assert names(module.my_orders(search="dana")["orders"]) == []
+	assert names(module.my_orders(search="SN-10")["orders"]) == []
+	assert names(module.my_invoices("all", search="dana")["invoices"]) == []
+	assert names(module.my_orders(search="T1")["orders"]) == ["PO-1"]
+
+
 def test_the_orders_come_a_page_at_a_time_with_the_next_page_flagged(site):
 	site.tables["Purchase Order"].extend([order("PO-6", day="2026-11-02"), order("PO-7", day="2026-11-01")])
 

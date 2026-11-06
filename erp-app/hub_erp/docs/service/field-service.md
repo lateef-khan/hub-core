@@ -138,7 +138,7 @@ The calls are `service/contractors/money.py` (`my_orders`, `my_invoices`, `invoi
 - **Both lists** are the shared virtual list ([the frappe-ui pages](../frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)): 20 rows a page, the next page asked for before the end of the list. One search
   box finds an order or invoice by its number or by its job (the job's number, customer, serial no or claim). The tab and the search are in the address.
 - **The job** of an order is found by its Contractor Offer (`reference_name` is the visit, `purchase_order` the order), and the job of an invoice through its order's lines: PR 4 added no field for the visit on either
-  document. A job the office took from the contractor shows its number and model, and no customer.
+  document. A job the office took from the contractor shows its number and model, and no customer, and a search finds it only by its number.
 - **The PDF** is Frappe's print view, `/printview?doctype=...&name=...`, with no format named: it prints in the default print format of the document type (Customize Form / Print Format Builder, which the company already sets in
   ERPNext), else Standard. There is no setting for it. The print view asks ERPNext's own rule whether the person may read the document.
 - **Who may read what** is ERPNext's own portal rule, not a rule of Hub Core: `get_parents_for_user("Supplier")` names the Suppliers whose Portal Users hold the person (the lists keep those that are the person's
