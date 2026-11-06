@@ -14,28 +14,43 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
 - **The search.** `hub_erp.service.customer_360.find(query)` answers the list's box after a pause in typing, from two letters on
   (a phone is also searched by its digits from four on, in the hidden `phone_digits`). Each DocType is read with the caller's rights and one
   the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most 200 rows,
-  so a long list of matches is not cut short.
+  so a long list of matches is not cut short. A serial no or a number is matched by any part of it, as before; what keeps that fast on a shop with
+  hundreds of thousands of units is an index on Serial No `customer` (below), so the search reads only the units that have an owner.
 - **The header.** Name, phone, email and address (the name is not a link: the form is open), and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
   customer's latest case that has one; http and https only) and **New case** (a new Issue for the customer).
 - **Right now**: the counts of the open cases, the visits booked, the draft RMAs and the open Sales Orders, and a list of those orders.
-  **Machines**: each unit with one coverage chip (Covered, Partly covered, Out of warranty, Not covered, with the dates in its tooltip), chips for the
+  **Machines** (the heading counts all the customer's units, by a count query): each unit with one coverage chip (Covered, Partly covered, Out of warranty, Not covered, with the dates in its tooltip), chips for the
   open case, claim and RMA that name it, **New case on this serial** (a new Issue with the customer and that unit), and one next step: **Make claim** for a unit with an open case and no claim, **Start RMA** for a unit with no
-  open work. **History**: the Service History of the customer's units (`service/history.py`, so every source a company app adds shows too), their
-  cases that name no unit, and their RMAs with no line for one of those units (an RMA with one is in that unit's history), by day, newest first (the latest 40 events of the first 25 units).
+  open work. **History**: the events of all the customer's units (hub_erp's sources of the Service History, `service/history_sources.py`: stock,
+  coverage, installation, cases, RMAs, claims and visits), their cases that name no unit, and their RMAs with no line for one of those units
+  (an RMA with one is shown under that unit), by day, newest first. A source a company app adds under `hub_erp_service_history` shows in the Service History report only.
+- **Long lists load as you scroll.** Machines and History are cards of a fixed height that draw only the rows on screen, in the shared virtual list
+  (`public/js/virtual_list/`, see [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)), and ask the server for the next page before the end:
+  `customer_360.machines_page(customer, start)` (units by Item Code, then Serial No; the open case, claim and return are read for the units of the page only)
+  and `history_page(customer, start)`. A page is `{rows, next_start}` of 20 rows (a page of Machines has the `total` too) (a caller can ask for fewer, at most 100). `get`, which the summary reads first, has the counts of Right now (count queries), the open orders,
+  the header and the first page of Machines; the History card asks for its first page when it is drawn, so the summary does not wait for it. A customer with thousands of units is no longer cut to 500.
+  `history_page` reads the History at the database (`service/customer_history.py`): each source is one query, newest first, that starts right after the last
+  row of the page before (its day, source, date, document and unit, which `next_start` holds) and stops a row past the page; the page merges them. So a page
+  reads one page from each source, never the whole history, and nothing is cut: every unit and every case of the customer comes in turn.
+  A source finds the customer's units by a subquery on Serial No `customer`, not by a list of them, and reads the lines of a return or a Maintenance Visit
+  for the rows of its page only, so a page costs the same for a customer with 5 units or 5,000. RMA Item `serial_no` and `replacement_serial_no` are indexed for it, and each is read by its own half of a `union`, so each uses its index.
 - **Steps open a draft; the summary saves nothing.** Make claim is `claims.make_warranty_claim` and Start RMA is `rma.actions.make_rma`, the calls of the
   Create menu on the Issue and the Serial No, and the draft opens in its form. A step is offered only when the caller may create that document and, for
   Start RMA, may read the Issues, Claims and RMAs that would say the unit is busy.
-- **One source.** `customer_360.get(customer)` is `customer_summary.summary_of` (the summary the serial picker reads, with its per-DocType
-  rights and `hidden` list), with every open record instead of the first 20, so the counts and steps are right for a big customer, plus `machines`, `now`, `orders`, `chat_url` and `history`. A part the caller may not read is empty and named in `hidden`, and the summary says so.
+- **One source.** `customer_360.get(customer)` reads the customer's contact and units as the summary the serial picker reads does (`customer_summary.contact_of`,
+  `units_of`, with their per-DocType rights and the `hidden` list), so the coverage of a unit has one source, and adds `machines`, `now`, `orders` and `chat_url`. A part the caller may not read is empty (a count is 0) and named in `hidden`, and the summary says so.
   The Customer's address, which ERPNext keeps with `<br>` line breaks, reads as one line in both.
+- **The index.** ERPNext has no index on Serial No `customer`, so each question "which units does this customer own" read the whole table (467,519 rows on a big shop: about 2.5 seconds for the
+  summary and for the search). `service/serial_no_index.py` makes the index as a Property Setter (`search_index`, as Customize Form makes it) on every install and migrate, and brings the column up to it.
+  A site whose Customize Form already has a Property Setter for it, on or off, keeps it.
 - **Look and build.** A frappe-ui app, on the shared setup of `frontend/` (see [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)): `frontend/src/pages/customer_360/`, built into
   `public/frontend/customer_360/` by `bench build`, and drawn into the form with `mountPart`. frappe-ui draws it: `Avatar`, `Button`, `Badge`,
   `Alert` and `Skeleton`, in frappe-ui's colours, which are the Espresso tokens Desk shares. No shop theme, no custom colours. Its logic (chips, links,
-  timeline, steps) is plain modules in `lib/` with tests; the components have tests too (`App.test.js`). `@framework/ui` is not used: none of
+  timeline, steps, the paged list) is plain modules in `lib/` with tests; the components have tests too (`App.test.js`). `@framework/ui` is not used: none of
   its components fits (its `ActivityTimeline` is the comments and versions of one document, and the History is a merge of events of many).
-  The form script gives the app `call` (`get`), `xcall` (a step asks any whitelisted method for its draft), `openDraft`, `newCase`, `formLink`, `formatDate` and `today`.
+  The form script gives the app `call` (`get`, `machines_page`, `history_page`), `xcall` (a step asks any whitelisted method for its draft), `openDraft`, `newCase`, `formLink`, `formatDate` and `today`.
 - **Old sites.** Hub Core keeps no migration code for the removed page. A site that had the page keeps its Page record, its row in the Selling
   sidebar and the "Customer 360" shortcut of the Service Desk Workspace until they are deleted once by hand.
 
-**Checking it.** `service/__tests__/test_customer_360.py` (Frappe mocked), `frontend/src/pages/customer_360/` (`npm test` in `frontend/`: the logic and the
+**Checking it.** `service/__tests__/test_customer_360.py` and `test_customer_history.py` (Frappe mocked), `frontend/src/pages/customer_360/` (`npm test` in `frontend/`: the logic and the
 components) and `public/js/__tests__/customer.test.js` and `customer_list.test.js` (`npm test` here: the Desk scripts). On a test site: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_customer_360`.

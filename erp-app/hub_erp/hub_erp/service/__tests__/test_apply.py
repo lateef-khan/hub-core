@@ -12,6 +12,7 @@ FIELDS = (
 	"apply_billing_custom_fields",
 	"apply_dealer_fields",
 	"apply_contractor_fields",
+	"apply_serial_no_index",
 )
 SEEDS = {
 	"apply_defaults": ["warranty_starts_on"],

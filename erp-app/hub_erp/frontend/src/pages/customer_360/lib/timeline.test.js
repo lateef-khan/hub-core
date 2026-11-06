@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayGroups } from "./timeline.js";
+import { eventKey, timelineRows } from "./timeline.js";
 
 const t = (text) => text;
 const formatDate = (iso) => `d:${iso}`;
@@ -11,27 +11,33 @@ const EVENTS = [
 	{ when: "2026-07-26", kind: "Installed", doctype: null, name: null, serial_no: "F85-JA-0001" },
 ];
 
-describe("dayGroups", () => {
-	const groups = dayGroups(EVENTS, "2026-10-22", t, formatDate);
+describe("timelineRows", () => {
+	const rows = timelineRows(EVENTS, "2026-10-22", t, formatDate);
 
-	it("groups the events of one day, whether the server gave a day or a time", () => {
-		expect(groups.map((group) => [group.label, group.events.length])).toEqual([
-			["Today", 2],
-			["d:2026-10-21", 1],
-			["d:2026-07-26", 1],
+	it("puts a heading before the first event of each day, whether the server gave a day or a time", () => {
+		expect(rows.map((row) => (row.event ? row.event.name || row.event.kind : row.label))).toEqual([
+			"Today",
+			"ISS-2",
+			"WC-1",
+			"d:2026-10-21",
+			"ISS-1",
+			"d:2026-07-26",
+			"Installed",
 		]);
 	});
 
-	it("keeps the order of the events, newest first", () => {
-		expect(groups[0].events.map((event) => event.name)).toEqual(["ISS-2", "WC-1"]);
+	it("gives each row a key of its own, though two events name the same document", () => {
+		const twins = timelineRows([EVENTS[2], { ...EVENTS[2] }], "2026-10-22", t, formatDate);
+		expect(new Set(twins.map((row) => row.key)).size).toBe(3);
 	});
 
-	it("gives each event a key of its own, though two events name the same document", () => {
-		const twins = dayGroups([EVENTS[2], { ...EVENTS[2] }], "2026-10-22", t, formatDate);
-		expect(new Set(twins[0].events.map((event) => event.key)).size).toBe(2);
+	it("has no rows for no events", () => {
+		expect(timelineRows([], "2026-10-22", t, formatDate)).toEqual([]);
 	});
+});
 
-	it("has no groups for no events", () => {
-		expect(dayGroups([], "2026-10-22", t, formatDate)).toEqual([]);
+describe("eventKey", () => {
+	it("tells two events of the same document and day apart by their detail", () => {
+		expect(eventKey({ ...EVENTS[2], detail: "A" })).not.toBe(eventKey({ ...EVENTS[2], detail: "B" }));
 	});
 });

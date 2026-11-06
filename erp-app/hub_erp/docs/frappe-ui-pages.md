@@ -48,7 +48,7 @@ coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `
 ## The shared list (a list that loads more as the user scrolls)
 
 One list is used by both builds: `hub_erp/public/js/virtual_list/VirtualList.vue`. It is under `public/js` and not in `frontend/` because
-the Desk bundles (the Item Explorer and Contractor Explorer grids) and the frappe-ui pages (the Done tab, Purchase Orders and Invoices of Field Service) all use it, and
+the Desk bundles (the Item Explorer and Contractor Explorer grids) and the frappe-ui pages (the Done tab, Purchase Orders and Invoices of Field Service, the Machines and History cards of the Customer summary) all use it, and
 Frappe's own Vue only reaches code under `public/js`. The frappe-ui build imports it through `src/shared/virtual_list.js`; `build.mjs`
 and `vitest.config.js` make it use this package's Vue and `@tanstack/vue-virtual` (`resolve.dedupe`), which `package.json` lists for that.
 The component uses nothing of Desk or frappe-ui.
