@@ -280,17 +280,20 @@ def payments_of(names: list[str], suppliers: list[str], since=None) -> dict[str,
 		if entry is None:
 			continue
 
-		payments.setdefault(reference.reference_name, []).append(
-			{
-				"payment": entry.name,
-				"paid_on": entry.posting_date,
-				"check_no": entry.reference_no or None,
-				"amount": entry.paid_amount,
-				"allocated": reference.allocated_amount,
-			}
-		)
+		of_invoice = payments.setdefault(reference.reference_name, {})
+		if entry.name in of_invoice:
+			of_invoice[entry.name]["allocated"] += reference.allocated_amount
+			continue
 
-	return payments
+		of_invoice[entry.name] = {
+			"payment": entry.name,
+			"paid_on": entry.posting_date,
+			"check_no": entry.reference_no or None,
+			"amount": entry.paid_amount,
+			"allocated": reference.allocated_amount,
+		}
+
+	return {invoice: list(of_invoice.values()) for invoice, of_invoice in payments.items()}
 
 
 def last_payment(payments: list[dict]) -> dict | None:
@@ -457,8 +460,9 @@ def also_paid(name: str, payments: list[dict], suppliers: list[str]) -> list[dic
 			)
 		)
 		for reference in references:
-			if reference.reference_name in readable:
-				others.setdefault(reference.parent, []).append(reference.reference_name)
+			also_pays = others.setdefault(reference.parent, [])
+			if reference.reference_name in readable and reference.reference_name not in also_pays:
+				also_pays.append(reference.reference_name)
 
 	return [
 		{

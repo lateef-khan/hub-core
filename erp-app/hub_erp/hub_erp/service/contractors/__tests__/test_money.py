@@ -575,6 +575,33 @@ def test_an_invoice_opens_with_its_lines_its_job_and_its_payment(site):
 	}
 
 
+def test_a_payment_split_by_payment_term_is_one_payment_of_the_invoice(site):
+	references = site.tables["Payment Entry Reference"]
+	references[0]["allocated_amount"] = 100
+	references[1]["allocated_amount"] = 30
+	references.extend(
+		[
+			Row(
+				parent="PE-1",
+				reference_doctype="Purchase Invoice",
+				reference_name="PINV-1",
+				allocated_amount=45,
+			),
+			Row(
+				parent="PE-1",
+				reference_doctype="Purchase Invoice",
+				reference_name="PINV-6",
+				allocated_amount=20,
+			),
+		]
+	)
+
+	payments = module.get_invoice("PINV-1")["payments"]
+
+	assert [(payment["payment"], payment["also_pays"]) for payment in payments] == [("PE-1", ["PINV-6"])]
+	assert module.invoice_totals()["paid_last_30_days"] == 195
+
+
 def test_an_invoice_of_no_order_has_no_job_on_its_page(site):
 	assert module.get_invoice("PINV-3")["job"] is None
 
