@@ -72,16 +72,17 @@ def invoices_of(order: str, except_name: str | None = None) -> list[str]:
 	"""The Purchase Invoices that bill the order and are not cancelled or returns, but `except_name`. The caller locks the
 	order's row first, so two invoices made at the same time for one job wait for each other; the read locks too, because a
 	plain read sees the transaction's first snapshot, not the invoice the other one committed."""
-	names = frappe.get_all(
-		PURCHASE_INVOICE,
-		filters=[
-			[PURCHASE_INVOICE_ITEM, "purchase_order", "=", order],
-			[PURCHASE_INVOICE, "docstatus", "<", 2],
-			[PURCHASE_INVOICE, "is_return", "=", 0],
-		],
-		pluck="name",
-		order_by="creation asc",
-		for_update=True,
+	invoice, line = frappe.qb.DocType(PURCHASE_INVOICE), frappe.qb.DocType(PURCHASE_INVOICE_ITEM)
+	names = (
+		frappe.qb.from_(invoice)
+		.join(line)
+		.on(line.parent == invoice.name)
+		.select(invoice.name, invoice.creation)
+		.where((line.purchase_order == order) & (invoice.docstatus < 2) & (invoice.is_return == 0))
+		.distinct()
+		.orderby(invoice.creation)
+		.for_update()
+		.run(pluck="name")
 	)
 
 	return [name for name in names if name != except_name]
