@@ -55,11 +55,21 @@ def matches(row, filters):
 	return True
 
 
-def order(name, supplier="Acme Repair", docstatus=1, per_billed=0, total=145, day="2026-11-03", **values):
+def order(
+	name,
+	supplier="Acme Repair",
+	docstatus=1,
+	status="To Receive and Bill",
+	per_billed=0,
+	total=145,
+	day="2026-11-03",
+	**values,
+):
 	return Row(
 		name=name,
 		supplier=supplier,
 		docstatus=docstatus,
+		status=status,
 		per_billed=per_billed,
 		transaction_date=date.fromisoformat(day),
 		grand_total=total,
@@ -108,7 +118,7 @@ def site():
 	tables = {
 		"Purchase Order": [
 			order("PO-1"),
-			order("PO-2", per_billed=100, total=345, day="2026-10-28"),
+			order("PO-2", status="Completed", per_billed=100, total=345, day="2026-10-28"),
 			order("PO-3", supplier="Bolt Service"),
 			order("PO-4", docstatus=0),
 			order("PO-5", docstatus=2),
@@ -392,6 +402,14 @@ def test_an_order_row_has_the_job_the_visit_day_the_amount_and_how_much_is_bille
 			"visit_day": date(2026, 11, 3),
 		},
 	}
+
+
+def test_a_closed_or_on_hold_order_is_not_to_bill(site):
+	site.tables["Purchase Order"].extend(
+		[order("PO-6", status="Closed", day="2026-11-02"), order("PO-7", status="On Hold", day="2026-11-01")]
+	)
+
+	assert names(module.my_orders()["orders"]) == ["PO-1"]
 
 
 def test_the_billed_tab_has_the_fully_billed_orders(site):

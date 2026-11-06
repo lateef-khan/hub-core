@@ -129,7 +129,7 @@ The calls are `service/contractors/money.py` (`my_orders`, `my_invoices`, `invoi
   Invoices, More**, for a contractor user only: the day tabs (Offers, Today, Earlier, Later, No day planned, Done) are a row at the top of Jobs, and **More** holds what the brand button holds on a computer (Log out; Apps and
   Theme for a desk user), so a contractor user's phone has no brand button at the top. A technician's phone bar and every computer layout are as they were. ERPNext's own Purchase Orders and Purchase Invoices pages and their
   menu rows stay (see Menu above).
-- **Purchase Orders** (`my_orders`): the submitted orders of the person's contractors, the newest first, in the tabs **To bill** (less than 100% billed) and **Billed**. A row has the order's number, the job (customer and unit),
+- **Purchase Orders** (`my_orders`): the submitted orders of the person's contractors, the newest first, in the tabs **To bill** (ERPNext's status To Receive and Bill or To Bill, so a Closed or On Hold order is not listed there) and **Billed**. A row has the order's number, the job (customer and unit),
   the visit day, the amount, how much is billed, and a **PDF**. A draft and a cancelled order are not listed.
 - **Invoices** (`my_invoices`, `invoice_totals`): the submitted invoices, the newest first, in the tabs **Not paid** (money owed), **Paid** and **All**. Above them three totals: what is **Not paid**, what is **Overdue**
   (owed and past its due date) and what was **Paid in the last 30 days**. A row has the invoice (a link), the job, the invoice date, the due date, the amount, the status, when and by which check it was paid, and a **PDF**. **A draft invoice

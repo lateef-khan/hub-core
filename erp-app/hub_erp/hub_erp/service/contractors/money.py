@@ -44,7 +44,10 @@ SUBMITTED = 1
 PAID = "Paid"
 PAYMENT_DAYS = 30
 
-ORDER_TABS = {"to_bill": ("<", 100), "billed": (">=", 100)}
+ORDER_TABS = {
+	"to_bill": {"status": ("in", ["To Receive and Bill", "To Bill"])},
+	"billed": {"per_billed": (">=", 100)},
+}
 INVOICE_TABS = {
 	"not_paid": {"outstanding_amount": (">", 0)},
 	"paid": {"status": PAID},
@@ -170,8 +173,9 @@ def jobs_of(orders: list[str], suppliers: list[str]) -> dict[str, dict]:
 
 @frappe.whitelist()
 def my_orders(tab: str = "to_bill", start: int = 0, search: str | None = None) -> dict:
-	"""The submitted Purchase Orders of the caller's contractors, the newest first, a page at a time: the orders still to
-	bill (`to_bill`) or fully billed (`billed`). `search` is an order's number or its job."""
+	"""The submitted Purchase Orders of the caller's contractors, the newest first, a page at a time: the orders ERPNext
+	still has to bill (`to_bill`: status To Receive and Bill or To Bill, so not Closed or On Hold) or fully billed
+	(`billed`). `search` is an order's number or its job."""
 	suppliers = suppliers_of()
 	if tab not in ORDER_TABS:
 		frappe.throw(_("Unknown tab."), frappe.ValidationError)
@@ -186,7 +190,7 @@ def my_orders(tab: str = "to_bill", start: int = 0, search: str | None = None) -
 
 	rows = frappe.get_all(
 		PURCHASE_ORDER,
-		filters={"supplier": ("in", suppliers), "docstatus": SUBMITTED, "per_billed": ORDER_TABS[tab]},
+		filters={"supplier": ("in", suppliers), "docstatus": SUBMITTED, **ORDER_TABS[tab]},
 		or_filters=or_filters or None,
 		fields=ORDER_FIELDS,
 		order_by="transaction_date desc, creation desc",
