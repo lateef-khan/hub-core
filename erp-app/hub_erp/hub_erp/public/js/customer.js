@@ -1,6 +1,7 @@
 // License: MIT
-// The Customer form (hooks.py `doctype_js`, after form_section.js): the Customer 360 summary as the first section of the form,
-// placed by `hub_erp.service.place_section` so Desk's own CSS spaces its sides and its foot like the fields below. It is a frappe-ui app (frontend/src/pages/customer_360/, built into public/frontend/customer_360/ by `bench build`)
+// The Customer form (hooks.py `doctype_js`, after form_section.js): the Customer 360 summary at the top of the form, above the tabs,
+// so it shows on every tab. It is placed by `hub_erp.service.place_section`, so Desk's own CSS spaces its sides and its foot like
+// the fields below. It is a frappe-ui app (frontend/src/pages/customer_360/, built into public/frontend/customer_360/ by `bench build`)
 // that reads the customer with `hub_erp.service.customer_360.get`. The form below it is Frappe's own.
 
 const API = "hub_erp.service.customer_360";
@@ -23,7 +24,7 @@ function show_summary(frm) {
 	const customer = frm.doc.name;
 	return frappe.require([`${BUNDLE}customer_360.css`, `${BUNDLE}customer_360.js`]).then(() => {
 		if (frm.hub_summary_draw !== draw) return;
-		hub_erp.service.place_section(frm, HOLDER, "", '<div class="hub-customer-summary"></div>', { first: true });
+		hub_erp.service.place_section(frm, HOLDER, "", '<div class="hub-customer-summary"></div>', { above_tabs: true });
 		const host = frm.wrapper.querySelector(`.${HOLDER} .hub-customer-summary`);
 		frm.hub_summary = {
 			host,

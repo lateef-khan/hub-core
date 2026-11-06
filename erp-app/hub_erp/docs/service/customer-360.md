@@ -8,7 +8,7 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
   filters**, shows the normal list again. ERPNext's own boxes and filters work as before, and the search is added to them. The box is not a
   field of Customer, so it is kept out of Frappe's own standard filters (its filter area would turn it into a filter on a field of that name), and
   the list adds the customers it found to its filters when it asks the server.
-- **The Customer form shows the summary at the top**, as the first section of the first tab (`public/js/customer.js`, in `doctype_js`, placed by
+- **The Customer form shows the summary at the top**, above the tabs, so it is on every tab (`public/js/customer.js`, in `doctype_js`, placed by
   `hub_erp.service.place_section`, so Desk's own CSS gives it the side and bottom space of the fields below). It has no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
   Frappe's own.
 - **The search.** `hub_erp.service.customer_360.find(query)` answers the list's box after a pause in typing, from two letters on

@@ -25,6 +25,18 @@ describe("place_section", () => {
 		expect(prependTo).toHaveBeenCalledWith("first");
 	});
 
+	it("puts it at the top of the form, above its tabs, when asked, so it shows on every tab", () => {
+		const prependTo = vi.fn();
+		const $ = vi.fn(() => ({ prependTo }));
+		const { hub_erp } = runDeskScript("form_section.js", { globals: { $ } });
+		const frm = form([{ wrapper: "first" }, { wrapper: "second" }]);
+
+		hub_erp.service.place_section(frm, "my-holder", "", "<b>x</b>", { above_tabs: true });
+
+		expect(frm.dashboard.add_section).not.toHaveBeenCalled();
+		expect(prependTo).toHaveBeenCalledWith(frm.layout.wrapper);
+	});
+
 	// The structure Desk builds for a section of a form (frappe/form/section.js and column.js): the head, then the body
 	// with one full-width column holding a control. Desk's own CSS spaces the sides and the foot of such a section.
 	// A section in a tab with no control in it is hidden by Desk (`refresh_sections`), so the content is a control.

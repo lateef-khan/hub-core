@@ -22,9 +22,9 @@ function load({ held = false } = {}) {
 		session: { user: "dan@example.com" },
 		datetime: { str_to_user: (iso) => `user:${iso}`, get_today: () => "2026-10-22" },
 	};
-	// The page as `place_section` (the real file, as `doctype_js` loads it first) leaves it: the sections it put in a tab of the form.
+	// The page as `place_section` (the real file, as `doctype_js` loads it first) leaves it: the sections it put on the form, and where.
 	const sections = [];
-	const $ = (html) => ({ prependTo: (tab) => sections.push({ html, tab, host: {} }) });
+	const $ = (html) => ({ prependTo: (place) => sections.push({ html, place, host: {} }) });
 	const loaded = runDeskScript(["form_section.js", "customer.js"], {
 		frappe,
 		globals: { $, hub_erp: { customer_360: { mount } } },
@@ -32,7 +32,7 @@ function load({ held = false } = {}) {
 	return { handlers: loaded.form_handlers.Customer, frappe: loaded.frappe, apps, sections, mount, release: () => release() };
 }
 
-// A Customer form has tabs, so `place_section` puts the summary at the top of the first one. `find(...).remove()` takes out the
+// A Customer form has tabs; the summary goes above them, at the top of the form's layout. `find(...).remove()` takes out the
 // sections of that class, and `wrapper.querySelector` finds the host the section holds, as Desk's DOM would.
 const form = (sections, { name = "Jane Alvarez", is_new = false } = {}) => ({
 	doc: { name },
@@ -51,9 +51,10 @@ const form = (sections, { name = "Jane Alvarez", is_new = false } = {}) => ({
 });
 
 describe("the Customer form", () => {
-	it("shows the Customer 360 summary of the customer as the first section of the form, with no title, once the app's script and style are loaded", async () => {
+	it("shows the Customer 360 summary of the customer above the form's tabs, with no title, once the app's script and style are loaded", async () => {
 		const { handlers, frappe, apps, sections } = load();
-		handlers.refresh(form(sections));
+		const frm = form(sections);
+		handlers.refresh(frm);
 		await settle();
 
 		expect(frappe.require).toHaveBeenCalledWith([
@@ -61,7 +62,7 @@ describe("the Customer form", () => {
 			"/assets/hub_erp/frontend/customer_360/customer_360.js",
 		]);
 		expect(sections).toHaveLength(1);
-		expect(sections[0].tab).toBe("first tab");
+		expect(sections[0].place).toBe(frm.layout.wrapper);
 		expect(sections[0].html).not.toContain("section-head");
 		expect(apps).toHaveLength(1);
 		expect([apps[0].host, apps[0].customer]).toEqual([sections[0].host, "Jane Alvarez"]);
