@@ -15,10 +15,9 @@ describe("the Apps submenu", () => {
 		expect(rows[0].route).toBe("/desk");
 	});
 
-	it("leaves out Field Service itself, and the second ERP row", () => {
+	it("leaves out the second ERP row", () => {
 		const rows = appRows(desk, [
 			{ name: "erpnext", title: "ERP", logo: "/erp.svg", route: "/desk/home" },
-			{ name: "field_service", title: "Field Service", logo: "/fs.svg", route: "/field-service" },
 			{ name: "crm", title: "CRM", logo: "/crm.svg", route: "/crm" },
 		]);
 

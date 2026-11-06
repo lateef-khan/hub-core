@@ -32,8 +32,12 @@ def may_open(user: str | None = None) -> bool:
 
 
 def has_app_permission() -> bool:
-	"""The app drawer's tile `has_permission` (`add_to_apps_screen` in hooks.py): the tile is for those who may open the page."""
-	return may_open()
+	"""The app drawer's Portal tile `has_permission` (`add_to_apps_screen` in hooks.py). Portal menu rows show by role only,
+	so the tile shows to the people the portal menu shows a "Field Service" row to: those with the role of one of its rows."""
+	rows = [*frappe.get_hooks("standard_portal_menu_items"), *frappe.get_hooks("portal_menu_items")]
+	roles = set(frappe.get_roles())
+
+	return any(row.get("route") == PAGE and row.get("role") in roles for row in rows)
 
 
 def login_url(path: str | None) -> str:

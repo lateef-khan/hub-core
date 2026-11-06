@@ -83,7 +83,7 @@ _Avoid_: queue, batch job, debounced job
 ### Field service
 
 **Field Service**:
-The one page where a Technician or a Contractor works their Jobs. It lives in the ERP, at `/field-service`, and a Person opens it from the ERP's app drawer.
+The one page where a Technician or a Contractor works their Jobs. It lives in the ERP, at `/field-service`, and a Person opens it from the "Field Service" row of the ERP's portal menu.
 _Avoid_: portal, contractor portal, technician app, My visits
 
 **Technician**:
