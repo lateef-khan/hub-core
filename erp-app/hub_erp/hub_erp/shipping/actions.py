@@ -26,6 +26,7 @@ from hub_erp.shipping.fill import can_fill, stock_needed
 from hub_erp.shipping.orders import SALES_ORDER, is_stock_item, refresh_order
 from hub_erp.shipping.scan import DELIVERY_NOTE, SCAN_FLAG
 from hub_erp.shipping.settings import fill_whole_orders_first, part_shipments_allowed
+from hub_erp.shipping.short import held_by_short
 from hub_erp.shipping.stage import BACK_ORDERED, NOT_IN_QUEUE, READY, TOLERANCE, queue_order
 from hub_erp.shipping.types.reserve_line import ReserveLine
 
@@ -173,13 +174,16 @@ def reserve_order(
 	if stage == READY and all(line.unreserved_qty <= TOLERANCE for line in lines):
 		return "skipped", skipped(name, stage, ALL_RESERVED)
 
-	reason = why_not_filled(lines) if whole_orders else ""
+	held = held_by_short(
+		{(line.item_code, line.warehouse) for line in lines if line.unreserved_qty > TOLERANCE}
+	)
+	reason = why_not_filled(lines, held) if whole_orders else ""
 	if reason:
 		return "skipped", skipped(name, stage, reason)
 
 	frappe.db.savepoint(SAVEPOINT)
 	try:
-		order.create_stock_reservation_entries(notify=False)
+		reserve(order, lines, held)
 	except frappe.ValidationError as error:
 		frappe.db.rollback(save_point=SAVEPOINT)
 		return "failed", failed(name, error)
@@ -207,6 +211,7 @@ def reserve_lines(order) -> list[ReserveLine]:
 			- flt(reserved.get(row.name, 0)),
 			reservable=bool(row.reserve_stock)
 			and not frappe.get_cached_value("Warehouse", row.warehouse, "is_group"),
+			name=row.name,
 		)
 		for row in order.items
 		if not row.delivered_by_supplier and is_stock_item(row.item_code)
@@ -218,14 +223,48 @@ def missing_qty(lines: list[ReserveLine]) -> float:
 	return sum(max(line.unreserved_qty, 0) for line in lines)
 
 
-def why_not_filled(lines: list[ReserveLine]) -> str:
-	"""Why the stock free to reserve now cannot cover every line the order still needs, or "" when it can."""
+def reserve(order, lines: list[ReserveLine], held: dict[tuple[str, str], float]) -> None:
+	"""ERPNext's own Sales Order reserve. Units `held` on a draft Short Material Issue are not on the shelf, so while an
+	item and warehouse of the order has some, each line is asked for at most the free stock less them."""
+	if not held:
+		order.create_stock_reservation_entries(notify=False)
+		return
+
+	waiting = [line for line in lines if line.reservable and line.unreserved_qty > TOLERANCE]
+	free = free_stock({(line.item_code, line.warehouse) for line in waiting}, held)
+	details = []
+	for line in waiting:
+		key = (line.item_code, line.warehouse)
+		qty = min(line.unreserved_qty, free[key])
+		if qty <= TOLERANCE:
+			continue
+
+		free[key] -= qty
+		details.append(
+			{
+				"sales_order_item": line.name,
+				"warehouse": line.warehouse,
+				"qty_to_reserve": qty,
+				"conversion_factor": 1,
+			}
+		)
+
+	if details:
+		order.create_stock_reservation_entries(items_details=details, notify=False)
+
+
+def free_stock(keys, held: dict[tuple[str, str], float]) -> dict[tuple[str, str], float]:
+	"""The stock free to reserve now per (item, warehouse), less the units `held` on a draft Short Material Issue."""
 	from erpnext.stock.doctype.stock_reservation_entry.stock_reservation_entry import (
 		get_available_qty_to_reserve,
 	)
 
+	return {key: flt(get_available_qty_to_reserve(*key)) - held.get(key, 0) for key in keys}
+
+
+def why_not_filled(lines: list[ReserveLine], held: dict[tuple[str, str], float]) -> str:
+	"""Why the stock free to reserve now cannot cover every line the order still needs, or "" when it can."""
 	needed = stock_needed(lines)
 	if needed is None:
 		return CANNOT_RESERVE
-	available = {key: flt(get_available_qty_to_reserve(*key)) for key in needed}
-	return "" if can_fill(needed, available) else NOT_ENOUGH_STOCK
+	return "" if can_fill(needed, free_stock(needed, held)) else NOT_ENOUGH_STOCK

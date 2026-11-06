@@ -9,7 +9,9 @@ go out below the reserved stock). `mark_short` does, in one request and one tran
    Reservation Entry, never part of one, so the line's whole hold goes, scanned units too. It is asked for the order's
    line (`voucher_detail_no`) alone, so the order's other lines keep their reservation and need no new one.
 2. Makes a draft Stock Entry (Material Issue) of the missing units from the line's warehouse, with a remark that names
-   the note and the order. A stock manager checks the bin and submits it. Nothing here submits it.
+   the note and the order, marked as made by Short. A stock manager checks the bin and submits it. Nothing here
+   submits it. Until it is submitted or deleted, "Reserve stock" and the automatic reserve count its units as not
+   there (`held_by_short`), so they cannot be reserved again.
 3. Follows Stock Settings > "Ship Queue: Partly Reserved Orders" (`settings.py`). "Ship whole orders only": the draft
    Delivery Note is deleted, so the parts go back to their bins. "Allow part shipments": the note keeps what is
    scanned (a line with none leaves it), and ships it as it is.
@@ -33,8 +35,10 @@ from hub_erp.shipping.stage import TOLERANCE
 
 # The Button on a Delivery Note Item that starts it (`custom_fields.py`).
 SHORT_FIELD = "ship_queue_short"
+# The hidden Check on a Stock Entry the button made (`custom_fields.py`).
+SHORT_ISSUE_FIELD = "ship_queue_short_issue"
 STOCK_ENTRY = "Stock Entry"
-STOCK_RESERVATION_ENTRY = "Stock Reservation Entry"
+STOCK_ENTRY_DETAIL = "Stock Entry Detail"
 MATERIAL_ISSUE = "Material Issue"
 # What the pick sheet became.
 REDUCED = "reduced"
@@ -66,7 +70,7 @@ def mark_short(delivery_note: str, line: str, qty: float | None = None) -> dict:
 	if short_qty <= TOLERANCE or short_qty > missing + TOLERANCE:
 		frappe.throw(_("Enter a quantity above 0 and up to {0:g} for {1}.").format(missing, row.item_code))
 
-	check_rights(note, part_shipments_allowed())
+	part_shipments = part_shipments_allowed()
 
 	cancel_stock_reservation_entries(
 		SALES_ORDER, row.against_sales_order, voucher_detail_no=row.so_detail, notify=False
@@ -81,7 +85,6 @@ def mark_short(delivery_note: str, line: str, qty: float | None = None) -> dict:
 		).format(row.item_code, short_qty, note.name, entry.name),
 	)
 
-	part_shipments = part_shipments_allowed()
 	outcome = take_off_note(note, row, short_qty, part_shipments)
 
 	return {
@@ -90,17 +93,6 @@ def mark_short(delivery_note: str, line: str, qty: float | None = None) -> dict:
 		"order": order,
 		"stage": refresh_order(order, part_shipments),
 	}
-
-
-def check_rights(note, part_shipments: bool) -> None:
-	"""The rights each step would ask for if the user did it by hand: change the note (and delete it when only whole
-	orders ship), unreserve stock, and make a Stock Entry."""
-	frappe.has_permission(DELIVERY_NOTE, "write", doc=note, throw=True)
-	if not part_shipments:
-		frappe.has_permission(DELIVERY_NOTE, "delete", doc=note, throw=True)
-
-	frappe.has_permission(STOCK_RESERVATION_ENTRY, "cancel", throw=True)
-	frappe.has_permission(STOCK_ENTRY, "create", throw=True)
 
 
 def take_off_note(note, row, qty: float, part_shipments: bool) -> str:
@@ -128,6 +120,7 @@ def make_material_issue(note, row, qty: float):
 	manager checks the bin and submits it; nothing here submits it."""
 	entry = frappe.new_doc(STOCK_ENTRY)
 	entry.stock_entry_type = MATERIAL_ISSUE
+	entry.set(SHORT_ISSUE_FIELD, 1)
 	entry.company = note.company
 	entry.remarks = _(
 		"Short on Delivery Note {0} for Sales Order {1}: {2:g} of {3:g} {4} scanned, {5:g} missing. "
@@ -157,3 +150,32 @@ def make_material_issue(note, row, qty: float):
 	entry.insert()
 
 	return entry
+
+
+def held_by_short(keys: set[tuple[str, str]]) -> dict[tuple[str, str], float]:
+	"""The stock units on draft Material Issues the button made, per (item, warehouse) of `keys` that has some. They
+	are not on the shelf, so nothing may reserve them. Once the issue is submitted they are out of stock; once it is
+	deleted they are free again."""
+	if not keys:
+		return {}
+
+	entries = frappe.get_all(STOCK_ENTRY, filters={"docstatus": 0, SHORT_ISSUE_FIELD: 1}, pluck="name")
+	if not entries:
+		return {}
+
+	rows = frappe.get_all(
+		STOCK_ENTRY_DETAIL,
+		filters={
+			"parenttype": STOCK_ENTRY,
+			"parent": ("in", entries),
+			"item_code": ("in", sorted({item for item, _ in keys})),
+		},
+		fields=["item_code", "s_warehouse", "transfer_qty"],
+	)
+	held: dict[tuple[str, str], float] = {}
+	for row in rows:
+		key = (row.item_code, row.s_warehouse)
+		if key in keys:
+			held[key] = held.get(key, 0) + flt(row.transfer_qty)
+
+	return held

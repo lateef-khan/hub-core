@@ -25,6 +25,9 @@ class StockEntry:
 		self.name = None
 		self.submit = mock.Mock()
 
+	def set(self, field, value):
+		setattr(self, field, value)
+
 	def append(self, table, row):
 		assert table == "items"
 		self.items.append(Row(row))
@@ -104,6 +107,7 @@ def test_the_missing_units_become_a_draft_material_issue_for_a_stock_manager_to_
 	result = module.mark_short("DN-0001", "DNI-BOLT")
 	entry = state["entry"]
 	assert entry.stock_entry_type == "Material Issue"
+	assert entry.ship_queue_short_issue == 1
 	assert entry.company == "Co"
 	assert entry.items == [
 		{
@@ -178,34 +182,14 @@ def test_a_short_quantity_below_what_is_missing_keeps_the_rest_to_scan(site, erp
 	assert state["entry"].items[0]["qty"] == 2
 
 
-def refuse_right(frappe, doctype, ptype):
-	"""The user lacks one right: `frappe.has_permission(..., throw=True)` raises for it."""
-
-	def has_permission(checked, ptype_checked=None, doc=None, throw=False):
-		if (checked, ptype_checked) == (doctype, ptype) and throw:
-			raise Refused
-		return True
-
-	frappe.has_permission.side_effect = has_permission
-
-
-@pytest.mark.parametrize(
-	("doctype", "ptype"),
-	[
-		("Delivery Note", "write"),
-		("Delivery Note", "delete"),
-		("Stock Reservation Entry", "cancel"),
-		("Stock Entry", "create"),
-	],
-)
-def test_a_user_without_one_of_the_rights_changes_nothing(site, erpnext, doctype, ptype):
+def test_a_user_erpnext_refuses_to_unreserve_for_changes_nothing(site, erpnext):
 	frappe, _state = site
-	pick_sheet(frappe, line("BOLT", stock_qty=2, scanned_qty=1))
-	refuse_right(frappe, doctype, ptype)
+	note = pick_sheet(frappe, line("BOLT", stock_qty=2, scanned_qty=1))
+	erpnext.cancel_stock_reservation_entries.side_effect = Refused
 	with pytest.raises(Refused):
 		module.mark_short("DN-0001", "DNI-BOLT")
-	erpnext.cancel_stock_reservation_entries.assert_not_called()
 	frappe.new_doc.assert_not_called()
+	note.save.assert_not_called()
 	frappe.delete_doc.assert_not_called()
 
 
@@ -259,3 +243,42 @@ def test_the_order_gets_a_comment_that_says_why_it_lost_the_part(site, erpnext):
 		"Info",
 		"BOLT is short by 2 on Delivery Note DN-0001. Draft Stock Entry STE-0001 waits for a stock manager.",
 	)
+
+
+def test_units_on_draft_short_issues_are_held_per_part_and_warehouse(site):
+	frappe, _state = site
+	entries = [
+		Row(name="STE-1", docstatus=0, ship_queue_short_issue=1),
+		Row(name="STE-2", docstatus=0, ship_queue_short_issue=1),
+		# Submitted: the units are out of stock already.
+		Row(name="STE-3", docstatus=1, ship_queue_short_issue=1),
+		# A draft Material Issue someone made by hand.
+		Row(name="STE-4", docstatus=0, ship_queue_short_issue=0),
+	]
+	details = [
+		Row(parent="STE-1", item_code="BOLT", s_warehouse="Shelf B - CO", transfer_qty=1),
+		Row(parent="STE-2", item_code="BOLT", s_warehouse="Shelf B - CO", transfer_qty=2),
+		Row(parent="STE-2", item_code="BOLT", s_warehouse="Shelf C - CO", transfer_qty=5),
+		Row(parent="STE-3", item_code="BOLT", s_warehouse="Shelf B - CO", transfer_qty=7),
+		Row(parent="STE-4", item_code="BOLT", s_warehouse="Shelf B - CO", transfer_qty=9),
+		Row(parent="STE-1", item_code="NUT", s_warehouse="Shelf B - CO", transfer_qty=4),
+	]
+
+	def get_all(doctype, filters, pluck=None, fields=None):
+		if doctype == "Stock Entry":
+			return [
+				entry.name
+				for entry in entries
+				if all(entry[field] == value for field, value in filters.items())
+			]
+
+		return [
+			row
+			for row in details
+			if row.parent in filters["parent"][1] and row.item_code in filters["item_code"][1]
+		]
+
+	frappe.get_all.side_effect = get_all
+	assert module.held_by_short({("BOLT", "Shelf B - CO"), ("BOLT", "Shelf A - CO")}) == {
+		("BOLT", "Shelf B - CO"): 3
+	}

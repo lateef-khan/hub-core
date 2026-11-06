@@ -5,7 +5,7 @@ from hub_erp.shipping.types.reserve_line import ReserveLine
 
 
 def line(qty, item="BOLT", warehouse="Bin A", reservable=True):
-	return ReserveLine(item, warehouse, qty, reservable)
+	return ReserveLine(item, warehouse, qty, reservable, f"{item}-line")
 
 
 def test_two_lines_of_one_part_in_one_bin_need_their_sum():
