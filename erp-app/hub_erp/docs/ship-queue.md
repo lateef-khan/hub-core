@@ -148,8 +148,10 @@ only click is **Finish without tracking**, for an order with no carrier that has
   given. It runs after each accepted part scan and each tracking or No tracking scan. It does not ask "Permanently
   Submit?". The server stays the gate: `check_scanned` still refuses a submit with a part not scanned. Then the packer
   sees "Done. Scan the next sheet." and scans the next sheet's number, anywhere in the Desk (below).
-- **The cursor.** A sheet opens with the cursor in Scan Part, or in Scan Tracking when the server says every part is scanned (a service line needs no scan) and no tracking number is in
-  already. After the last part it jumps to Scan Tracking. After a tracking scan with a part still to scan it goes back to Scan Part. A refused tracking scan keeps it in Scan Tracking.
+- **The cursor.** A sheet opens with the cursor in Scan Part, or in Scan Tracking when the server says every part is
+  scanned (a service line needs no scan; `still_short` in `shipping/scan.py`) and no tracking number is in already.
+  After the last part it jumps to Scan Tracking. After a tracking scan with a part still to scan it goes back to Scan
+  Part. A refused tracking scan keeps it in Scan Tracking.
 - A Pick List has no tracking box here: its finish (submit the list, make the Delivery Note, put the tracking on it,
   submit it) is a later step. The No tracking code scanned into a Pick List's Scan Part is refused ("A Pick List takes
   no tracking scan.").
@@ -170,10 +172,9 @@ flow, an unknown number and a sheet you may not read all get the same refusal: "
   scanner (`frappe.ui.Scanner`) and opens the sheet it reads. Frappe 16 has no hook for the header, so the script adds the
   button to each page when Desk shows it.
 - **The Scan Part box** of a sheet. Text that is not a part but is the exact name of another open pick sheet opens that
-  sheet; the part rules above come first, so a real wrong part is still refused. Scans live in the browser until the form
-  is saved, so a sheet with scans not yet saved is saved before the next one opens (if it cannot be saved, it stays).
-  So after one order the packer scans the next sheet's number into the same box. (Each scan is written at once, see
-  **Save each scan**; this save is for a form with other changes.)
+  sheet; the part rules above come first, so a real wrong part is still refused. Each scan is written at once (see
+  **Save each scan**), so only a form with other changes is saved before the next one opens (if it cannot be saved,
+  it stays). So after one order the packer scans the next sheet's number into the same box.
 
 **The sheet must print its number as a barcode.** Hub Core has no print format of its own for the pick sheet (above), so
 a site's print format on Delivery Note must print the document name as a barcode, for example
