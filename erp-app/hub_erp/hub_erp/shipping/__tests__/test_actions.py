@@ -28,15 +28,9 @@ def site():
 		],
 		"stages": {"SO-1": "Ready", "SO-2": "Ready", "SO-3": "Back ordered"},
 		"part_shipments": False,
-		"held": {},
 	}
 	with (
 		mock.patch.object(module, "frappe") as frappe,
-		mock.patch.object(
-			module,
-			"held_by_short",
-			side_effect=lambda keys: {key: qty for key, qty in state["held"].items() if key in keys},
-		),
 		mock.patch.object(
 			module, "refresh_order", side_effect=lambda name, part_shipments=None: state["stages"][name]
 		),
@@ -199,16 +193,12 @@ def back_orders(site, erpnext):
 	frappe.get_cached_value.return_value = 0
 
 	def reserve(order):
-		def run(notify, items_details=None):
+		def run(notify):
 			line = order.items[0]
 			if not line.reserve_stock:
 				return
 			reserved = stock["reserved"].setdefault(order.name, {})
 			taken = min(stock["free"], line.stock_qty - reserved.get(line.name, 0))
-			if items_details is not None:
-				(asked,) = items_details
-				assert asked["sales_order_item"] == line.name
-				taken = min(taken, asked["qty_to_reserve"] * asked["conversion_factor"])
 			stock["free"] -= taken
 			reserved[line.name] = reserved.get(line.name, 0) + taken
 			if reserved[line.name] >= line.stock_qty:
@@ -280,7 +270,7 @@ def test_a_line_in_a_group_warehouse_cannot_be_reserved(site, erpnext):
 	frappe, _state = site
 	frappe.get_cached_value.return_value = 1
 	lines = module.reserve_lines(back_ordered_order("SO-1"))
-	assert module.why_not_filled(lines, {}) == "a line cannot be reserved"
+	assert module.why_not_filled(lines) == "a line cannot be reserved"
 
 
 def test_with_part_shipments_a_partly_reserved_ready_order_is_topped_up(site, back_orders):
@@ -358,27 +348,3 @@ def test_an_order_with_a_line_for_the_stock_that_came_in_is_reserved_with_no_per
 	outcome, entry = module.reserve_order("SO-1", None, True, False, {("BOLT", "Bin A")})
 	assert (outcome, entry) == ("reserved", {"order": "SO-1", "stage": "Ready"})
 	frappe.has_permission.assert_not_called()
-
-
-def test_stock_coming_in_does_not_reserve_units_on_a_draft_short_issue(site, back_orders):
-	_frappe, state = site
-	orders, stock = back_orders
-	# The system says 4 BOLT are free in Bin A, but a Short left 1 of them on a draft Material Issue.
-	state["held"] = {("BOLT", "Bin A"): 1}
-	outcome, entry = module.reserve_order("SO-1", None, True, False, {("BOLT", "Bin A")})
-	assert (outcome, entry) == (
-		"skipped",
-		{"order": "SO-1", "stage": "Back ordered", "reason": "not enough free stock"},
-	)
-	orders["SO-1"].create_stock_reservation_entries.assert_not_called()
-	assert stock["reserved"] == {}
-
-
-def test_reserve_stock_takes_only_the_units_not_on_a_draft_short_issue(site, back_orders):
-	_frappe, state = site
-	_orders, stock = back_orders
-	state["held"] = {("BOLT", "Bin A"): 1}
-	with mock.patch.object(module, "fill_whole_orders_first", return_value=False):
-		result = module.reserve_stock(["SO-1"])
-	assert result["reserved"] == [{"order": "SO-1", "stage": "Back ordered"}]
-	assert stock["reserved"] == {"SO-1": {"SO-1-line-1": 3}}

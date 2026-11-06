@@ -9,8 +9,6 @@
   `ship_queue_prompt_qty`: ERPNext's "Prompt Qty" for this scan box, as Pick List has. Delivery Note Item
   `scanned_qty`: how many stock units of the line are scanned (`scan.py`). `ship_queue_short`: the Short button on
   the line (`short.py`).
-- Stock Entry `ship_queue_short_issue`: set on the draft Material Issue the Short button makes (`short.py`), so
-  "Reserve stock" counts its units as not there until it is submitted or deleted.
 - Pick List `ship_queue_scan_part`: the same Scan Part box, on a draft Pick List for a delivery in ERPNext's Scan Mode.
   The scan counts into ERPNext's own Picked Qty; ERPNext's own Scan Barcode box is hidden there by the form script
   (`public/js/pick_list_scan.js`), not by a change to its field.
@@ -43,7 +41,7 @@ from hub_erp.shipping.settings import (
 	STOCK_SETTINGS,
 	WHOLE_ORDERS_ONLY,
 )
-from hub_erp.shipping.short import SHORT_FIELD, SHORT_ISSUE_FIELD, STOCK_ENTRY
+from hub_erp.shipping.short import SHORT_FIELD
 from hub_erp.shipping.stage import STAGES
 
 
@@ -54,7 +52,6 @@ def apply_custom_fields() -> None:
 			DELIVERY_NOTE: after(delivery_note_fields(), "scan_barcode"),
 			DELIVERY_NOTE_ITEM: after(delivery_note_item_fields(), "qty"),
 			PICK_LIST: after(pick_list_fields(), "scan_barcode"),
-			STOCK_ENTRY: after(stock_entry_fields(), "stock_entry_type"),
 			STOCK_SETTINGS: after(stock_settings_fields(), "auto_reserve_stock"),
 		}
 	)
@@ -171,22 +168,6 @@ def delivery_note_item_fields() -> list[dict]:
 			"label": "Short",
 			"in_list_view": 1,
 			"print_hide": 1,
-		},
-	]
-
-
-def stock_entry_fields() -> list[dict]:
-	return [
-		{
-			"fieldname": SHORT_ISSUE_FIELD,
-			"fieldtype": "Check",
-			"label": "Made by Short",
-			"hidden": 1,
-			"read_only": 1,
-			"no_copy": 1,
-			"print_hide": 1,
-			"description": "Set on the draft Material Issue a pick sheet's Short button makes: its units are not "
-			"reserved while it is a draft.",
 		},
 	]
 

@@ -152,14 +152,13 @@ yet) and says what happens. Then, in one request and one transaction, it:
 1. **Unreserves the line**, with ERPNext's own `cancel_stock_reservation_entries`. ERPNext unreserves a whole Stock
    Reservation Entry, never part of one, so the line's whole hold goes, the scanned units too. Only that line is asked
    for, so the order's other lines keep their reservation.
-2. **Makes a draft Stock Entry** (Material Issue) of the missing units, from the line's warehouse, with a remark that
-   names the Delivery Note and the Sales Order. A stock manager checks the bin and submits it. Hub Core never submits
-   it. The expense account and cost centre are the company's Stock Adjustment Account and default cost centre; for a
-   part with a batch or serial number the manager adds them before submitting. The Sales Order gets a comment that
-   names the part, the note and the Stock Entry. While the Stock Entry is a draft, its units still count as stock in
-   ERPNext, but they are not on the shelf. So **Reserve stock** and the **Automatic reserve** count them as not there
-   for that part in that warehouse (the Stock Entry is marked as made by Short), until the manager submits or deletes
-   it.
+2. **Makes and submits a Stock Entry** (Material Issue) of the missing units, from the line's warehouse, with a remark
+   that names the Delivery Note and the Sales Order. The stock count is right at once, so nothing (Reserve stock, the
+   Automatic reserve, or ERPNext's own reserve on a Sales Order) can reserve the missing units again. It comes after
+   the unreserve, because ERPNext refuses stock going out below the reserved stock. The expense account and cost
+   centre are the company's Stock Adjustment Account and default cost centre. ERPNext refuses the submit for a part
+   with a batch or serial number, so such a part is refused and nothing changes. The Sales Order gets a comment that
+   names the part, the note and the Stock Entry. If the part was only misplaced, a stock count puts it back later.
 3. **Follows Stock Settings > Ship Queue: Partly Reserved Orders**:
    - *Ship whole orders only*: the draft Delivery Note is deleted, the parts go back to their bins, and the order goes
      back to **Back ordered** (its short line is no longer reserved).
@@ -171,7 +170,9 @@ yet) and says what happens. Then, in one request and one transaction, it:
 
 When stock comes in, the **Automatic reserve** (below) reserves the order's missing line again. The button needs the
 rights ERPNext asks for each step: change the note (and delete it when it is deleted), cancel on Stock Reservation
-Entry, and create on Stock Entry. ERPNext checks each one, and a refusal rolls the whole request back. A line that is fully scanned has nothing short, so it is refused, and so
+Entry, and create and submit on Stock Entry. The Stock Entry is submitted as the user, not as the system, so a user
+without the submit right on Stock Entry is refused. ERPNext checks each right, and a refusal rolls the whole request
+back, so nothing changes. A line that is fully scanned has nothing short, so it is refused, and so
 is a quantity above what is not scanned. The Short button is on the Delivery Note only: an order with reserved stock
 cannot have a Pick List, so there is no reservation to unreserve there.
 

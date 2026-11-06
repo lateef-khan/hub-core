@@ -1,8 +1,8 @@
 // License: MIT
 // The Short button of the pack flow (server side `shipping/short.py`): on each line of a draft pick sheet, for a part
 // that ran out halfway. One dialog asks how many are missing (default: what is not scanned yet) and says what happens;
-// the server unreserves the line, makes a draft Stock Entry (Material Issue) for a stock manager and cuts the pick sheet
-// down or deletes it, as Stock Settings > "Ship Queue: Partly Reserved Orders" says.
+// the server unreserves the line, makes and submits a Stock Entry (Material Issue) of the missing units and cuts the
+// pick sheet down or deletes it, as Stock Settings > "Ship Queue: Partly Reserved Orders" says.
 (() => {
 	const TOLERANCE = 1e-6;
 
@@ -36,7 +36,7 @@
 						options: `<p>${__("{0} of {1} {2} are scanned.", [scanned, flt(row.stock_qty), frappe.utils.escape_html(row.item_code)])}</p>
 							<ul>
 								<li>${__("The hold on this line is removed.")}</li>
-								<li>${__("A draft Stock Entry (Material Issue) is made for a stock manager to check.")}</li>
+								<li>${__("A Stock Entry (Material Issue) takes the missing units out of stock.")}</li>
 								<li>${__('Stock Settings > "Ship Queue: Partly Reserved Orders" decides the rest. "Ship whole orders only": this note is deleted and the order goes back to Back ordered. "Allow part shipments": this note ships what is scanned and the rest goes to Back ordered.')}</li>
 							</ul>`,
 					},
@@ -50,7 +50,7 @@
 					});
 
 					frappe.show_alert({
-						message: __("Draft Stock Entry {0} is waiting for a stock manager.", [
+						message: __("Stock Entry {0} took the missing units out of stock.", [
 							frappe.utils.get_form_link("Stock Entry", result.stock_entry, true),
 						]),
 						indicator: "green",

@@ -17,16 +17,13 @@ class Row(dict):
 
 
 class StockEntry:
-	"""A new Stock Entry: it is only a draft after `insert`."""
+	"""A new Stock Entry: a draft after `insert`, submitted after `submit`."""
 
 	def __init__(self):
 		self.items = []
 		self.docstatus = 0
 		self.name = None
-		self.submit = mock.Mock()
-
-	def set(self, field, value):
-		setattr(self, field, value)
+		self.submit = mock.Mock(side_effect=lambda: setattr(self, "docstatus", 1))
 
 	def append(self, table, row):
 		assert table == "items"
@@ -101,13 +98,12 @@ def test_a_short_line_loses_its_reservation_on_the_order(site, erpnext):
 	)
 
 
-def test_the_missing_units_become_a_draft_material_issue_for_a_stock_manager_to_check(site, erpnext):
+def test_the_missing_units_are_taken_out_of_stock_by_a_submitted_material_issue(site, erpnext):
 	frappe, state = site
 	pick_sheet(frappe, line("BOLT", stock_qty=3, scanned_qty=1))
 	result = module.mark_short("DN-0001", "DNI-BOLT")
 	entry = state["entry"]
 	assert entry.stock_entry_type == "Material Issue"
-	assert entry.ship_queue_short_issue == 1
 	assert entry.company == "Co"
 	assert entry.items == [
 		{
@@ -123,10 +119,10 @@ def test_the_missing_units_become_a_draft_material_issue_for_a_stock_manager_to_
 	]
 	assert entry.remarks == (
 		"Short on Delivery Note DN-0001 for Sales Order SO-1: 1 of 3 BOLT scanned, 2 missing. "
-		"Check the count in Shelf B - CO, then submit."
+		"Taken out of Shelf B - CO."
 	)
-	assert (entry.docstatus, result["stock_entry"]) == (0, "STE-0001")
-	entry.submit.assert_not_called()
+	assert (entry.docstatus, result["stock_entry"]) == (1, "STE-0001")
+	entry.submit.assert_called_once_with()
 
 
 def test_with_whole_orders_only_the_note_is_deleted_and_the_order_goes_back_ordered(site, erpnext):
@@ -182,15 +178,17 @@ def test_a_short_quantity_below_what_is_missing_keeps_the_rest_to_scan(site, erp
 	assert state["entry"].items[0]["qty"] == 2
 
 
-def test_a_user_erpnext_refuses_to_unreserve_for_changes_nothing(site, erpnext):
-	frappe, _state = site
+def test_a_user_erpnext_refuses_to_submit_the_stock_entry_for_changes_nothing(site, erpnext):
+	frappe, state = site
+	order = mock.Mock()
 	note = pick_sheet(frappe, line("BOLT", stock_qty=2, scanned_qty=1))
-	erpnext.cancel_stock_reservation_entries.side_effect = Refused
+	frappe.get_doc.side_effect = lambda doctype, name=None: note if doctype == "Delivery Note" else order
+	state["entry"].submit.side_effect = Refused
 	with pytest.raises(Refused):
 		module.mark_short("DN-0001", "DNI-BOLT")
-	frappe.new_doc.assert_not_called()
 	note.save.assert_not_called()
 	frappe.delete_doc.assert_not_called()
+	order.add_comment.assert_not_called()
 
 
 def test_a_line_with_everything_scanned_is_refused(site, erpnext):
@@ -241,44 +239,5 @@ def test_the_order_gets_a_comment_that_says_why_it_lost_the_part(site, erpnext):
 	module.mark_short("DN-0001", "DNI-BOLT")
 	order.add_comment.assert_called_once_with(
 		"Info",
-		"BOLT is short by 2 on Delivery Note DN-0001. Draft Stock Entry STE-0001 waits for a stock manager.",
+		"BOLT is short by 2 on Delivery Note DN-0001. Stock Entry STE-0001 took the missing units out of stock.",
 	)
-
-
-def test_units_on_draft_short_issues_are_held_per_part_and_warehouse(site):
-	frappe, _state = site
-	entries = [
-		Row(name="STE-1", docstatus=0, ship_queue_short_issue=1),
-		Row(name="STE-2", docstatus=0, ship_queue_short_issue=1),
-		# Submitted: the units are out of stock already.
-		Row(name="STE-3", docstatus=1, ship_queue_short_issue=1),
-		# A draft Material Issue someone made by hand.
-		Row(name="STE-4", docstatus=0, ship_queue_short_issue=0),
-	]
-	details = [
-		Row(parent="STE-1", item_code="BOLT", s_warehouse="Shelf B - CO", transfer_qty=1),
-		Row(parent="STE-2", item_code="BOLT", s_warehouse="Shelf B - CO", transfer_qty=2),
-		Row(parent="STE-2", item_code="BOLT", s_warehouse="Shelf C - CO", transfer_qty=5),
-		Row(parent="STE-3", item_code="BOLT", s_warehouse="Shelf B - CO", transfer_qty=7),
-		Row(parent="STE-4", item_code="BOLT", s_warehouse="Shelf B - CO", transfer_qty=9),
-		Row(parent="STE-1", item_code="NUT", s_warehouse="Shelf B - CO", transfer_qty=4),
-	]
-
-	def get_all(doctype, filters, pluck=None, fields=None):
-		if doctype == "Stock Entry":
-			return [
-				entry.name
-				for entry in entries
-				if all(entry[field] == value for field, value in filters.items())
-			]
-
-		return [
-			row
-			for row in details
-			if row.parent in filters["parent"][1] and row.item_code in filters["item_code"][1]
-		]
-
-	frappe.get_all.side_effect = get_all
-	assert module.held_by_short({("BOLT", "Shelf B - CO"), ("BOLT", "Shelf A - CO")}) == {
-		("BOLT", "Shelf B - CO"): 3
-	}

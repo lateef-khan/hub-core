@@ -15,5 +15,3 @@ class ReserveLine:
 	warehouse: str
 	unreserved_qty: float
 	reservable: bool
-	# The Sales Order Item.
-	name: str
