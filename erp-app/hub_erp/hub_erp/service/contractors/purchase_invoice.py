@@ -14,6 +14,7 @@ from frappe import _
 from hub_erp.service import visits
 from hub_erp.service.contractors import review
 
+PURCHASE_ORDER = "Purchase Order"
 PURCHASE_INVOICE = "Purchase Invoice"
 PURCHASE_INVOICE_ITEM = "Purchase Invoice Item"
 OFFER = "Contractor Offer"
@@ -56,6 +57,7 @@ def check_purchase_invoice(doc, method=None) -> None:
 				frappe.ValidationError,
 			)
 
+		frappe.db.get_value(PURCHASE_ORDER, order, "name", for_update=True)
 		earlier = invoices_of(order, except_name=doc.name)
 		if earlier:
 			frappe.throw(
@@ -67,7 +69,8 @@ def check_purchase_invoice(doc, method=None) -> None:
 
 
 def invoices_of(order: str, except_name: str | None = None) -> list[str]:
-	"""The Purchase Invoices that bill the order and are not cancelled or returns, but `except_name`."""
+	"""The Purchase Invoices that bill the order and are not cancelled or returns, but `except_name`. The caller locks the
+	order's row first, so two invoices made at the same time for one job wait for each other."""
 	names = frappe.get_all(
 		PURCHASE_INVOICE,
 		filters=[
@@ -99,6 +102,7 @@ def make_purchase_invoice(task: str) -> dict:
 	if not order:
 		frappe.throw(_("{0} has no Purchase Order.").format(task), frappe.ValidationError)
 
+	frappe.db.get_value(PURCHASE_ORDER, order, "name", for_update=True)
 	earlier = invoices_of(order)
 	if earlier:
 		return {"purchase_invoice": earlier[0], "made": False}

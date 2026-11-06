@@ -61,8 +61,8 @@ def site():
 		frappe.PermissionError = Denied
 		frappe.throw.side_effect = throw
 		frappe.get_all.side_effect = get_all
-		frappe.db.get_value.side_effect = lambda doctype, name, fields, as_dict=False: SimpleNamespace(
-			**visit
+		frappe.db.get_value.side_effect = lambda doctype, name, fields, as_dict=False, for_update=False: (
+			SimpleNamespace(**visit)
 		)
 		frappe.get_doc.return_value = task
 		yield SimpleNamespace(
@@ -140,6 +140,35 @@ def test_a_second_invoice_for_the_same_job_is_refused_and_names_the_first(site):
 		module.check_purchase_invoice(invoice("PO-1"))
 
 
+def record_lock_and_reads(site):
+	"""Records the steps: the lock of PO-1's row, and each read of the invoices that bill it."""
+	steps = []
+	read_value = site.frappe.db.get_value.side_effect
+	read_all = site.frappe.get_all.side_effect
+
+	def get_value(doctype, name, fields, as_dict=False, for_update=False):
+		if for_update:
+			steps.append(f"lock {doctype} {name}")
+		return read_value(doctype, name, fields, as_dict=as_dict, for_update=for_update)
+
+	def get_all(doctype, **kwargs):
+		if doctype == "Purchase Invoice":
+			steps.append("read invoices")
+		return read_all(doctype, **kwargs)
+
+	site.frappe.db.get_value.side_effect = get_value
+	site.frappe.get_all.side_effect = get_all
+	return steps
+
+
+def test_the_check_locks_the_order_before_it_looks_for_another_invoice(site):
+	steps = record_lock_and_reads(site)
+
+	module.check_purchase_invoice(invoice("PO-1"))
+
+	assert steps == ["lock Purchase Order PO-1", "read invoices"]
+
+
 def test_the_invoice_of_the_job_can_be_saved_again(site):
 	module.check_purchase_invoice(invoice("PO-1", name="PINV-1"))
 
@@ -155,6 +184,15 @@ def test_the_approved_job_gets_a_draft_invoice_from_its_order(site):
 	site.mapper.assert_called_once_with("PO-1")
 	site.draft.insert.assert_called_once_with()
 	assert result == {"purchase_invoice": "PINV-2", "made": True}
+
+
+def test_make_purchase_invoice_locks_the_order_before_it_looks_for_the_invoice(site):
+	steps = record_lock_and_reads(site)
+	site.billing.append("PINV-1")
+
+	module.make_purchase_invoice("T1")
+
+	assert steps == ["lock Purchase Order PO-1", "read invoices"]
 
 
 def test_a_job_that_has_an_invoice_opens_it_instead_of_making_a_second(site):
