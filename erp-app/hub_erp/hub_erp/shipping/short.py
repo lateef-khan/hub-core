@@ -71,6 +71,12 @@ def mark_short(delivery_note: str, line: str, qty: float | None = None) -> dict:
 		frappe.throw(_("Enter a quantity above 0 and up to {0:g} for {1}.").format(missing, row.item_code))
 
 	part_shipments = part_shipments_allowed()
+	if part_shipments and not whole_packs(row, flt(row.stock_qty) - short_qty):
+		frappe.throw(
+			_("Short leaves part of a {0}. Short a whole {0}, or change the line to {1} first.").format(
+				row.uom, row.stock_uom
+			)
+		)
 
 	cancel_stock_reservation_entries(
 		SALES_ORDER, row.against_sales_order, voucher_detail_no=row.so_detail, notify=False
@@ -103,7 +109,7 @@ def take_off_note(note, row, qty: float, part_shipments: bool) -> str:
 	if part_shipments:
 		keep = flt(row.stock_qty) - qty
 		if keep > TOLERANCE:
-			set_kept_qty(row, keep)
+			row.qty = keep / (flt(row.conversion_factor) or 1)
 		else:
 			note.remove(row)
 
@@ -118,24 +124,10 @@ def take_off_note(note, row, qty: float, part_shipments: bool) -> str:
 	return DELETED
 
 
-def set_kept_qty(row, keep: float) -> None:
-	"""Cuts the line down to `keep` stock units. When they are not a whole number of the line's UOM (19 of a Box of
-	12), the line moves to the stock UOM at the same price per unit, so its stock quantity is exactly `keep`."""
-	factor = flt(row.conversion_factor) or 1
-	packs = keep / factor
-	if abs(packs - round(packs)) <= TOLERANCE:
-		row.qty = round(packs)
-		return
-
-	row.uom = row.stock_uom
-	row.conversion_factor = 1
-	row.qty = keep
-	row.rate = flt(row.rate) / factor
-	row.price_list_rate = flt(row.price_list_rate) / factor
-	row.rate_with_margin = flt(row.rate_with_margin) / factor
-	row.discount_amount = flt(row.discount_amount) / factor
-	if row.margin_type == "Amount":
-		row.margin_rate_or_amount = flt(row.margin_rate_or_amount) / factor
+def whole_packs(row, keep: float) -> bool:
+	"""True when `keep` stock units are a whole number of the line's UOM (none left counts as whole)."""
+	packs = keep / (flt(row.conversion_factor) or 1)
+	return abs(packs - round(packs)) <= TOLERANCE
 
 
 def reserve_again(row, qty: float) -> None:

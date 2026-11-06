@@ -167,7 +167,9 @@ yet) and says what happens. Then, in one request and one transaction, it:
      with nothing scanned leaves the note. What the line keeps (scanned, or still to scan when fewer are marked short
      than are not scanned) is reserved again for the order's line with ERPNext's own reserve, so no other order can
      take it before the note ships. The packer scans the rest and submits as usual. The order's remainder is
-     **Back ordered**, as soon as the note ships. A note left with no stock line is deleted.
+     **Back ordered**, as soon as the note ships. A note left with no stock line is deleted. A line in a pack UOM
+     must keep a whole number of packs: a short that leaves part of one (5 short on 2 Box of 12, 12 scanned) is
+     refused and nothing changes. Short a whole pack, or change the line to the stock UOM first.
 4. **Works the order's stage out again** with the ship queue's own rule (`shipping/stage.py`). There is no stage of
    its own for a short order.
 
