@@ -72,7 +72,8 @@ import { useRouter } from "vue-router";
 import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
 import { useReloads } from "../lib/context.js";
-import { OFFER_API, acceptArguments, acceptQuestion, cannotAcceptText, declineArguments, declineReasons, payLine } from "../lib/offers.js";
+import { OFFER_API, acceptArguments, acceptQuestion, declineArguments, declineReasons, payLine } from "../lib/offers.js";
+import { serverReason } from "../lib/page_options.js";
 import { dayLabel, parseServerDateTime, timeWindow } from "../lib/visit.js";
 
 const props = defineProps({ company: { type: String, default: "" } });
@@ -119,17 +120,18 @@ function ask(offer, mode) {
 }
 
 // A call the server refused (the offer was answered, closed or ran out, or the connection failed) reads the list again, since the
-// offer is probably gone. An Accept refused for no price says the server's sentence instead of the general one.
+// offer is probably gone. The screen says the server's own sentence in place, or the general one when the server gave none, so the
+// call is `silent`: Frappe's own dialog would say the same sentence a second time.
 async function answer(args, done) {
 	busy.value = true;
 	refused.value = "";
 	try {
-		await host.request(`${OFFER_API}.answer_offer`, args);
+		await host.request(`${OFFER_API}.answer_offer`, args, { silent: true });
 		asking.value = null;
 		await done();
 	} catch (failure) {
 		asking.value = null;
-		refused.value = cannotAcceptText(failure) || __("The answer was not accepted. The offer may have closed, or the connection failed. The list is read again.");
+		refused.value = serverReason(failure) || __("The answer was not accepted. The offer may have closed, or the connection failed. The list is read again.");
 		await reload();
 	} finally {
 		busy.value = false;
