@@ -141,7 +141,7 @@ def test_a_second_invoice_for_the_same_job_is_refused_and_names_the_first(site):
 
 
 def record_lock_and_reads(site):
-	"""Records the steps: the lock of PO-1's row, and each read of the invoices that bill it."""
+	"""Records the steps: each row lock, and each read of the invoices that bill PO-1."""
 	steps = []
 	read_value = site.frappe.db.get_value.side_effect
 	read_all = site.frappe.get_all.side_effect
@@ -186,13 +186,17 @@ def test_the_approved_job_gets_a_draft_invoice_from_its_order(site):
 	assert result == {"purchase_invoice": "PINV-2", "made": True}
 
 
-def test_make_purchase_invoice_locks_the_order_before_it_looks_for_the_invoice(site):
+def test_make_purchase_invoice_locks_the_visit_before_its_first_read(site):
 	steps = record_lock_and_reads(site)
+	site.frappe.get_doc.side_effect = lambda doctype, name: (
+		steps.append(f"read {doctype} {name}") or site.task
+	)
+	site.order_of.side_effect = lambda name, contractor: steps.append(f"order of {name}") or "PO-1"
 	site.billing.append("PINV-1")
 
 	module.make_purchase_invoice("T1")
 
-	assert steps == ["lock Purchase Order PO-1", "read invoices"]
+	assert steps == ["lock Task T1", "read Task T1", "order of T1", "read invoices"]
 
 
 def test_a_job_that_has_an_invoice_opens_it_instead_of_making_a_second(site):

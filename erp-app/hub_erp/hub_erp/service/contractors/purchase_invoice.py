@@ -91,6 +91,7 @@ def make_purchase_invoice(task: str) -> dict:
 	ERPNext's own mapper, for the office to check, add lines to and submit. A job that has an invoice already opens that one.
 	Needs the right to read the Task and to create a Purchase Invoice. Returns the invoice's name as `purchase_invoice`, and
 	`made`: whether it is new."""
+	frappe.db.get_value(TASK, task, "name", for_update=True)
 	doc = frappe.get_doc(TASK, task)
 	doc.check_permission("read")
 	frappe.has_permission(PURCHASE_INVOICE, "create", throw=True)
@@ -102,7 +103,6 @@ def make_purchase_invoice(task: str) -> dict:
 	if not order:
 		frappe.throw(_("{0} has no Purchase Order.").format(task), frappe.ValidationError)
 
-	frappe.db.get_value(PURCHASE_ORDER, order, "name", for_update=True)
 	earlier = invoices_of(order)
 	if earlier:
 		return {"purchase_invoice": earlier[0], "made": False}
