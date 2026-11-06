@@ -6,6 +6,7 @@
 // `above_tabs` puts the section at the top of the form, above its tabs, so it shows on every tab.
 // A tab's or the form's section is built as Desk builds a section of a form (head, body, one full-width column, one control), so Desk's own CSS
 // spaces its sides and its foot; a section in a tab with no form control in it is hidden by Desk (`refresh_sections`), hence the control.
+// Its `<form>` never submits: a `<button>` with no type in the content would submit it and reload the Desk page.
 frappe.provide("hub_erp.service");
 
 hub_erp.service.place_section = function (frm, holder, title, html, { first = false, above_tabs = false } = {}) {
