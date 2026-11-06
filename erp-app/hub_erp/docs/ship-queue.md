@@ -137,9 +137,6 @@ flow, an unknown number and a sheet you may not read all get the same refusal: "
   is saved, so a sheet with scans not yet saved is saved before the next one opens (if it cannot be saved, it stays).
   So after one order the packer scans the next sheet's number into the same box.
 
-Typing a sheet's number into the top search bar offers the sheet in the results (Frappe 16's `awesomebar_search` hook,
-`awesomebar_hint`); it opens when picked, not at once.
-
 **The sheet must print its number as a barcode.** Hub Core has no print format of its own for the pick sheet (above), so
 a site's print format on Delivery Note must print the document name as a barcode, for example
 `<svg data-barcode-value="{{ doc.name }}"></svg>` (Frappe draws a Code 128 barcode from it). A Pick List needs the same

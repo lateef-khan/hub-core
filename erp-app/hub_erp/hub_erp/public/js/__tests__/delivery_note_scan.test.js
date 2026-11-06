@@ -14,6 +14,7 @@ function form(items, doc = {}) {
 		doctype: "Delivery Note",
 		doc: { docstatus: 0, ship_queue_scan: 1, items, ...doc },
 		set_df_property: vi.fn(),
+		get_field: vi.fn(() => ({ $input: { focus: vi.fn() } })),
 		fields_dict: { items: { grid: { set_column_disp: vi.fn() } } },
 	};
 }
@@ -39,11 +40,13 @@ describe("the Delivery Note a pick sheet was made for", () => {
 	});
 
 	// The packer opens a sheet by scanning it and then scans the parts with no click.
-	it("puts the cursor in the Scan Part box when the note opens", () => {
-		const frm = { ...form([]), get_field: vi.fn(() => ({ $input: { focus: vi.fn() } })) };
-		loadForm().handlers.onload_post_render(frm);
+	it("puts the cursor in the Scan Part box each time the note is shown", () => {
+		const frm = form([]);
+		const { handlers } = loadForm();
+		handlers.refresh(frm);
+		handlers.refresh(frm);
 		expect(frm.get_field).toHaveBeenCalledWith("ship_queue_scan_part");
-		expect(frm.get_field.mock.results[0].value.$input.focus).toHaveBeenCalledTimes(1);
+		expect(frm.get_field.mock.results.map((r) => r.value.$input.focus.mock.calls.length)).toEqual([1, 1]);
 	});
 
 	it("scans with ERPNext's scanner into Scanned Qty, capped by the line's Qty in Stock UOM, adding no line", async () => {
@@ -142,8 +145,8 @@ describe("the Delivery Note a pick sheet was made for", () => {
 
 describe("any other Delivery Note", () => {
 	it("does not move the cursor when it opens", () => {
-		const frm = { ...form([], { ship_queue_scan: 0 }), get_field: vi.fn() };
-		loadForm().handlers.onload_post_render(frm);
+		const frm = form([], { ship_queue_scan: 0 });
+		loadForm().handlers.refresh(frm);
 		expect(frm.get_field).not.toHaveBeenCalled();
 	});
 

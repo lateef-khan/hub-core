@@ -16,8 +16,7 @@ what is in the pack. With Prompt Qty on, a scan asks how many packages. This fil
   ERPNext's own Scan Mode check instead (`pick_list.py` `validate_picked_items`).
 - `open_by_scan`: a pick sheet's number, scanned anywhere in the Desk (`public/js/scan_to_open.js`), opens that sheet.
   A pick sheet is a draft document in the pack flow, as a plug (`FLOW`) says, that the user may read. The text must be
-  the document's exact name: there is no search. The part scan box takes a sheet number too (`scan_part`), and so does
-  the top search bar (`awesomebar_hint`, Frappe 16's `awesomebar_search` hook), which offers the sheet to pick.
+  the document's exact name: there is no search. The part scan box takes a sheet number too (`scan_part`).
 """
 
 from html import escape
@@ -71,16 +70,6 @@ def open_by_scan(text: str) -> list[str]:
 		frappe.throw(_("No open pick sheet has this number."))
 
 	return route
-
-
-def awesomebar_hint(txt: str) -> list[dict]:
-	"""Frappe 16's `awesomebar_search` hook: the top search bar offers the sheet whose number is typed in it."""
-	route = sheet_route(txt)
-	return (
-		[{"label": txt.strip(), "description": _("Open pick sheet"), "route": route, "index": 200}]
-		if route
-		else []
-	)
 
 
 def sheet_route(text: str | None) -> list[str] | None:

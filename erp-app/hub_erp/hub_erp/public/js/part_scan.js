@@ -28,13 +28,11 @@
 		const toggle_erpnext_box = (frm) => frm.set_df_property("scan_barcode", "hidden", in_flow(frm) ? 1 : 0);
 
 		const events = {
+			// Frappe runs this each time the form is shown, also when the packer comes back to a sheet opened before. The
+			// packer scans the parts with no click.
 			refresh(frm) {
 				toggle_erpnext_box(frm);
 				plug.refresh?.(frm);
-			},
-
-			// Frappe runs this once, as a document opens. The packer scans the parts with no click.
-			onload_post_render(frm) {
 				if (in_flow(frm)) frm.get_field(plug.scan_field)?.$input?.focus();
 			},
 
