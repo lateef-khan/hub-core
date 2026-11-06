@@ -123,6 +123,47 @@ describe("saving each scan", () => {
 		expect(show_alert).toHaveBeenCalledWith({ message: "2 is more than the 1 left to scan on this line.", indicator: "red" });
 	});
 
+	it("keeps a scan still queued in the line's count when an earlier write answers", async () => {
+		const frm = note();
+		const releases = [];
+		let count = 0;
+		server.override[SAVE_SCAN] = () => new Promise((resolve) => releases.push(() => resolve({ count: ++count, short: [] })));
+		const first = scanPart(frm, BOLT);
+		await settle();
+		const second = scanPart(frm, BOLT);
+		await settle();
+		expect(frm.doc.items[0].scanned_qty).toBe(2);
+
+		releases[0]();
+		await first;
+		await settle();
+		expect(frm.doc.items[0].scanned_qty).toBe(2);
+
+		await settle();
+		releases[1]();
+		await second;
+		await settle();
+		expect(frm.doc.items[0].scanned_qty).toBe(2);
+	});
+
+	it("takes back only the refused scan when a later write fails", async () => {
+		const frm = note();
+		const answers = [];
+		server.override[SAVE_SCAN] = () => new Promise((resolve, reject) => answers.push({ resolve, reject }));
+		const first = scanPart(frm, BOLT);
+		await settle();
+		const second = scanPart(frm, BOLT);
+		await settle();
+
+		answers[0].resolve({ count: 1, short: ["ROW-BOLT", "ROW-NUT"] });
+		await first;
+		await settle();
+		answers[1].reject(new Refusal("No connection."));
+		await second;
+		await settle();
+		expect(frm.doc.items[0].scanned_qty).toBe(1);
+	});
+
 	// A save writes the browser's counts; a scan still queued after it would be added twice.
 	it("holds a save of the form until every queued write is done", async () => {
 		const frm = note();

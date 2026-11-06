@@ -230,6 +230,12 @@
 				const { frm } = this;
 				if (!saved_in_flow(frm)) return Promise.resolve();
 
+				const queued = (frm._hub_erp_queued ||= {});
+				queued[row.name] = flt(queued[row.name]) + qty;
+				const done = () => {
+					queued[row.name] -= qty;
+				};
+
 				return hub_erp.part_scan
 					.enqueue(frm, () =>
 						hub_erp.part_scan.call("hub_erp.shipping.scan.save_scan", {
@@ -241,10 +247,15 @@
 					)
 					.then(
 						(answer) => {
-							if (flt(answer.count) !== flt(row[this.qty_field])) this.show_count(row, answer.count);
+							done();
+							const count = flt(answer.count) + queued[row.name];
+							if (Math.abs(count - flt(row[this.qty_field])) > TOLERANCE) this.show_count(row, count);
 							return answer;
 						},
-						() => this.show_count(row, flt(row[this.qty_field]) - qty)
+						() => {
+							done();
+							this.show_count(row, flt(row[this.qty_field]) - qty);
+						}
 					);
 			}
 
