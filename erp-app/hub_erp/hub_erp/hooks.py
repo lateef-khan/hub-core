@@ -398,14 +398,15 @@ hub_erp_service_history = [
 	"hub_erp.service.history_sources.maintenance_visits",
 ]
 
-# Field Service (service/field_service.py, www/field_service.py): the website page of the technician's jobs. Its tile is in the app drawer for
-# anyone who may read a Task. The desk's own app list reads only an app's first entry here, so this stays the only one.
+# One way in to Field Service for everyone: ERPNext's own portal (`/portal`, its sidebar is the portal menu), with a "Field Service" row
+# in that menu. The app drawer's tile opens the portal for those who may open the page (service/field_service.py, www/field_service.py).
+# The desk's own app list reads only an app's first entry here, so this stays the only one.
 add_to_apps_screen = [
 	{
-		"name": "field_service",
-		"logo": "/assets/hub_erp/images/app_drawer/field-service.svg",
-		"title": "Field Service",
-		"route": "/field-service",
+		"name": "portal",
+		"logo": "/assets/hub_erp/images/app_drawer/portal.svg",
+		"title": "Portal",
+		"route": "/portal",
 		"has_permission": "hub_erp.service.field_service.has_app_permission",
 	}
 ]
@@ -415,6 +416,18 @@ add_to_apps_screen = [
 # DocType does not exist, so the row names Task, the DocType the page serves. ERPNext's own Supplier rows stay.
 standard_portal_menu_items = [
 	{"title": "Field Service", "route": "/field-service", "reference_doctype": "Task", "role": "Supplier"},
+]
+
+# A technician's row. `standard_portal_menu_items` keeps one role for a route, so the row for Projects User (the role that works
+# Tasks, in the Role Profiles Technician and Service Agent) is a `portal_menu_items` row. Frappe reads those at each request,
+# so no migrate is needed. The page still asks `field_service.may_open`, so a person who may read a Task by another role opens it from its address.
+portal_menu_items = [
+	{
+		"title": "Field Service",
+		"route": "/field-service",
+		"reference_doctype": "Task",
+		"role": "Projects User",
+	},
 ]
 
 # A contractor user lands on Field Service after a password sign-in; the email link does the same in front_door/sign_in_link.py.

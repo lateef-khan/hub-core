@@ -32,7 +32,7 @@ def may_open(user: str | None = None) -> bool:
 
 
 def has_app_permission() -> bool:
-	"""The app drawer's tile `has_permission` (`add_to_apps_screen` in hooks.py): the tile is for those who may open the page."""
+	"""The app drawer's Portal tile `has_permission` (`add_to_apps_screen` in hooks.py): the tile is for those who may open the page."""
 	return may_open()
 
 

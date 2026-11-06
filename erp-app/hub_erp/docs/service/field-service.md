@@ -8,7 +8,7 @@ has no data of its own. It reads and writes the Task's fields with the signed-in
 hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and the Task (see the glossary's Field service group, and
 [ADR 0018](../../../../docs/adr/0018-field-service-is-one-website-page-for-staff-and-contractors.md)). It replaces the Desk page "My visits".
 
-- **Who.** Anyone who may read a Task, and every contractor user (below), opens the page, and the app drawer shows its tile ("Field Service", `add_to_apps_screen` with
+- **Who.** Anyone who may read a Task, and every contractor user (below), opens the page, and the app drawer shows the Portal tile (`add_to_apps_screen` with
   `service/field_service.has_app_permission`) to the same people. A guest goes to the login page and back to the job they asked for. A
   signed-in person who may not read a Task and is no contractor user, a Customer for one, gets a permission error (403) that says "Field Service is for field staff and contractors. Ask the office if you need access." There is one list for everyone, the jobs assigned to the
   person: office staff who want every job use ERPNext's Task list, and assigning stays there too.
@@ -59,7 +59,10 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
 - **Role Profile "Technician"** (made once, with the Service Agent; the company edits or deletes it): Maintenance User, Projects User
   and Stock User. Projects User works Tasks and Timesheets, Maintenance User reads the claim, the Address and the Contact, and Stock User
   reads the Customer and the Serial No. A site that already made the Service Desk gets the profile on its next migrate.
-- **Entry.** The app drawer's tile. There is no sidebar row or workspace list for it in ERPNext: the patch `service/patches/remove_my_visits.py` deletes the old Page `my-visits`, its Quality sidebar row and the Service Desk's "My visits" quick list, and an old `/desk/my-visits` link goes nowhere.
+- **Entry.** One way in for everyone: ERPNext's own portal at `/portal`, whose menu has a "Field Service" row. A technician opens the portal from the app drawer's
+  Portal tile; a contractor user lands on the page after sign-in (below) and finds the same row in the portal. The row shows by role: Projects User, the role that works Tasks in the Technician and Service Agent
+  profiles (a `portal_menu_items` row in `hooks.py`), and Supplier (below). A person who may read a Task by another role opens the page from its address.
+  There is no sidebar row or workspace list for it in ERPNext: the patch `service/patches/remove_my_visits.py` deletes the old Page `my-visits`, its Quality sidebar row and the Service Desk's "My visits" quick list, and an old `/desk/my-visits` link goes nowhere.
 
 ## A contractor's Field Service
 
@@ -72,8 +75,8 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
   sign-up: a person who makes an account on the site is a Customer, and opening Field Service gives them that same permission error.
 - **Landing.** After any sign-in, a contractor user lands on `/field-service`: the hook `get_website_user_home_page` (`contractor_user.home_page`) covers the password sign-in, and
   `front_door/sign_in_link.login_via_key` the "Login with email link". Another Supplier keeps Frappe's landing.
-- **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate). ERPNext's own Supplier rows
-  (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on.
+- **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate), as it has one
+  for Projects User (above). ERPNext's own Supplier rows (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on.
 - **The calls** are `service/contractors/portal.py`, under the same names as `phone_visit`'s (`my_visits`, `done_visits`, `get_visit`), and the page makes them in place of `phone_visit`'s when
   the page's boot data says `is_contractor` (`lib/page_options.js`). Each call first checks that the caller has a contractor, and that the job is one of their contractors'; another company's job,
   a job that is not there and a Task that is no visit all give the same "This job is not yours." Then it reads and writes with the permission check skipped (a contractor user has no right to
