@@ -9,12 +9,15 @@ import { mountApp } from "../../shared/mount.js";
 import App from "./App.vue";
 import { followDevice, setTheme } from "./lib/theme.js";
 import { pageOptions } from "./lib/page_options.js";
+import { CONTRACTOR_ROUTES } from "./lib/sections.js";
 import { routes } from "./routes.js";
 
 export const BASE = "/field-service";
 
 export function mount(host, options) {
 	const router = createRouter({ history: options.history || createWebHistory(BASE), routes });
+	// Purchase Orders, Invoices and More are a contractor user's; anyone else's address for them opens the job list.
+	router.beforeEach((to) => (CONTRACTOR_ROUTES.includes(to.name) && !options.boot?.is_contractor ? { name: "jobs" } : true));
 	setTheme(options.boot?.desk_theme);
 	return mountApp(App, host, options, [router]);
 }

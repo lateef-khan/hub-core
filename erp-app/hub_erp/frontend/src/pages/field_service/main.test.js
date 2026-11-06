@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 // `wide` is the computer's layout; a phone's matchMedia says the screen is narrow.
-function mountApp({ wide = false, answers = {}, boot = {} } = {}) {
+function mountApp({ wide = false, answers = {}, boot = {}, path = "/" } = {}) {
 	vi.stubGlobal("matchMedia", (query) => ({
 		matches: query.includes("min-width") ? wide : false,
 		addEventListener() {},
@@ -31,7 +31,9 @@ function mountApp({ wide = false, answers = {}, boot = {} } = {}) {
 	document.body.append(host);
 	const fake = fakeHost({ my_visits: { groups: [] }, get_visit: visitOf(), ...answers });
 	fake.boot = { ...fake.boot, ...boot };
-	app = mount(host, { ...fake, history: createMemoryHistory("/field-service") });
+	const history = createMemoryHistory("/field-service");
+	history.push(path);
+	app = mount(host, { ...fake, history });
 	return { fake };
 }
 
@@ -96,5 +98,90 @@ describe("the page's app", () => {
 
 		expect(host.querySelector("[data-offline]")).toBeNull();
 		expect(reads()).toBe(2);
+	});
+});
+
+// A contractor user is the person the boot data says `is_contractor` for; its calls are the job API's, and the money calls go through
+// `request`.
+const contractor = { is_contractor: true, companies: ["Acme Repair"], is_desk_user: false };
+const contractorAnswers = {
+	my_visits: { groups: [] },
+	done_visits: { visits: [], has_more: false },
+	my_offers: { offers: [] },
+};
+
+describe("a contractor user's frame", () => {
+	it("has the bottom bar Jobs, Orders, Invoices and More on a phone, and the day tabs as a row at the top of Jobs", async () => {
+		mountApp({ answers: contractorAnswers, boot: contractor });
+		await flushPromises();
+
+		const bar = host.querySelector("[data-slot=mobile-nav]");
+		const items = [...bar.querySelectorAll("[data-slot=mobile-nav-item]")].map((item) => item.textContent.trim());
+		expect(items).toEqual(["Jobs", "Orders", "Invoices", "More"]);
+		const days = [...host.querySelectorAll("[data-day-tabs] button[role=radio]")].map((tab) => tab.textContent.trim());
+		expect(days).toEqual(["Offers", "Today", "Earlier", "Later", "No day planned", "Done"]);
+	});
+
+	it("has no brand button at the top of a phone, since More holds the menu", async () => {
+		mountApp({ answers: contractorAnswers, boot: contractor });
+		await flushPromises();
+
+		expect(host.querySelector("[data-brand]")).toBeNull();
+	});
+
+	it("leaves a technician's bottom bar as it is, with the brand button at the top", async () => {
+		mountApp();
+		await flushPromises();
+
+		const items = [...host.querySelectorAll("[data-slot=mobile-nav-item]")].map((item) => item.textContent.trim());
+		expect(items).toEqual(["Today", "Earlier", "Later", "No day", "Done"]);
+		expect(host.querySelector("[data-brand]")).not.toBeNull();
+		expect(host.querySelector("[data-day-tabs]")).toBeNull();
+	});
+
+	it("has Jobs, Purchase Orders and Invoices in the side menu on a computer, and the brand button", async () => {
+		mountApp({ wide: true, answers: contractorAnswers, boot: contractor });
+		await flushPromises();
+
+		const side = host.querySelector("[data-slot=sidebar]").textContent;
+		expect(side).toContain("Jobs");
+		expect(side).toContain("Purchase Orders");
+		expect(side).toContain("Invoices");
+		expect(side).not.toContain("More");
+		expect(host.querySelector("[data-brand]")).not.toBeNull();
+	});
+
+	it("leaves a technician's side menu as it is", async () => {
+		mountApp({ wide: true });
+		await flushPromises();
+
+		const side = host.querySelector("[data-slot=sidebar]").textContent;
+		expect(side).toContain("Jobs");
+		expect(side).not.toContain("Purchase Orders");
+		expect(side).not.toContain("Invoices");
+	});
+
+	it("opens the orders from the bottom bar and keeps the bar there", async () => {
+		const { fake } = mountApp({ answers: contractorAnswers, boot: contractor });
+		fake.request.mockImplementation(async () => ({ orders: [], has_more: false }));
+		await flushPromises();
+
+		[...host.querySelectorAll("[data-slot=mobile-nav-item]")].find((item) => item.textContent.includes("Orders")).click();
+		await flushPromises();
+
+		expect(host.textContent).toContain("Purchase Orders");
+		expect(host.querySelector("[data-slot=mobile-nav]")).not.toBeNull();
+		expect(host.querySelector("[data-day-tabs]")).toBeNull();
+	});
+
+	it("sends a technician who types the address of the orders, the invoices or More to the job list", async () => {
+		for (const path of ["/orders", "/invoices", "/invoices/PINV-1", "/more"]) {
+			mountApp({ path });
+			await flushPromises();
+
+			expect(host.textContent, path).toContain("No jobs.");
+			app.destroy();
+			host.remove();
+		}
 	});
 });
