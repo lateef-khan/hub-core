@@ -1,0 +1,63 @@
+import { describe, expect, it, vi } from "vitest";
+import { scanInto, set_route } from "./part_scan_fake.js";
+
+// What `scan_part` answers (shipping/scan.py) for text that is no part but the number of an open pick sheet.
+const NEXT_SHEET = { open_sheet: ["Form", "Delivery Note", "SHIP-2"] };
+
+function form({ dirty = false, save = () => Promise.resolve() } = {}) {
+	const items = [{ doctype: "Delivery Note Item", name: "BOLT-2", idx: 1, item_code: "BOLT", stock_qty: 2, scanned_qty: 1 }];
+	return {
+		doctype: "Delivery Note",
+		doc: { docstatus: 0, ship_queue_scan: 1, items },
+		set_df_property: vi.fn(),
+		is_dirty: () => dirty,
+		save: vi.fn(save),
+	};
+}
+
+function scan(frm, data) {
+	return scanInto("delivery_note_scan.js", frm, "ship_queue_scan_part", frm.doc.items, data);
+}
+
+describe("a sheet number scanned into the Scan Part box", () => {
+	it("opens that sheet", async () => {
+		const frm = form();
+		await scan(frm, NEXT_SHEET);
+		expect(set_route).toHaveBeenCalledWith("Form", "Delivery Note", "SHIP-2");
+	});
+
+	it("counts nothing and refuses nothing", async () => {
+		const frm = form();
+		const { alerts } = await scan(frm, NEXT_SHEET);
+		expect(frm.doc.items[0].scanned_qty).toBe(1);
+		expect(alerts).toEqual([]);
+	});
+
+	// Scans live in the browser until the form is saved, so leaving would lose them.
+	it("saves the scans of the sheet it leaves first", async () => {
+		const frm = form({ dirty: true });
+		await scan(frm, NEXT_SHEET);
+		expect(frm.save).toHaveBeenCalledTimes(1);
+		expect(frm.save.mock.invocationCallOrder[0]).toBeLessThan(set_route.mock.invocationCallOrder[0]);
+	});
+
+	it("stays on the sheet when it cannot be saved", async () => {
+		const frm = form({ dirty: true, save: () => Promise.reject() });
+		await scan(frm, NEXT_SHEET);
+		expect(set_route).not.toHaveBeenCalled();
+	});
+
+	// The Pick List plug turns Pick Manually on after a counted scan; opening a sheet counts nothing.
+	it("opens it from a Pick List too, and leaves Pick Manually as it was", async () => {
+		const pick = {
+			doctype: "Pick List",
+			doc: { docstatus: 0, purpose: "Delivery", scan_mode: 1, pick_manually: 0, locations: [] },
+			set_df_property: vi.fn(),
+			set_value: vi.fn(),
+			is_dirty: () => false,
+		};
+		await scanInto("pick_list_scan.js", pick, "ship_queue_scan_part", [], { open_sheet: ["Form", "Pick List", "PICK-2"] });
+		expect(set_route).toHaveBeenCalledWith("Form", "Pick List", "PICK-2");
+		expect(pick.set_value).not.toHaveBeenCalled();
+	});
+});

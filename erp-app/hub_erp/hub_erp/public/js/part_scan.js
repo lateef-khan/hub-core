@@ -16,7 +16,9 @@
 // One scan counts one package: one unit, or one pack when the Item Barcode has a UOM (a carton). The count is in stock
 // units and is capped at the target, so a pack scan counts what is in the pack. With Prompt Qty on, a scan asks how
 // many packages. A part that is not on the document, a part that is complete and a count past the line are refused; a
-// scan never adds a line, and there is no bin step (a bin is not a part, and the lines keep their bins).
+// scan never adds a line, and there is no bin step (a bin is not a part, and the lines keep their bins). Text that is no
+// part but the number of another open pick sheet opens that sheet (shipping/scan.py `scan_part`), so after one order the
+// packer scans the next sheet's number into the same box. A sheet opens with the cursor in that box.
 (() => {
 	frappe.provide("hub_erp.part_scan");
 
@@ -26,9 +28,12 @@
 		const toggle_erpnext_box = (frm) => frm.set_df_property("scan_barcode", "hidden", in_flow(frm) ? 1 : 0);
 
 		const events = {
+			// Frappe runs this each time the form is shown, also when the packer comes back to a sheet opened before. The
+			// packer scans the parts with no click.
 			refresh(frm) {
 				toggle_erpnext_box(frm);
 				plug.refresh?.(frm);
+				if (in_flow(frm)) frm.get_field(plug.scan_field)?.$input?.focus();
 			},
 
 			[plug.scan_field](frm) {
@@ -48,7 +53,8 @@
 					...plug.scanner_options,
 				})
 					.process_scan()
-					.then(() => plug.after_scan?.(frm))
+					// A scan that opened another sheet counted nothing, so it gives no row.
+					.then((row) => row && plug.after_scan?.(frm))
 					.catch(() => {});
 			},
 		};
@@ -74,6 +80,8 @@
 			}
 
 			update_table(data) {
+				if (data.open_sheet) return this.open_sheet(data.open_sheet);
+
 				const rows = (this.frm.doc[this.items_table_name] || []).filter((row) => row.item_code === data.item_code);
 				const most_left = Math.max(0, ...rows.map(left));
 				this.stock_qty_per_scan = flt(data.stock_qty_per_scan) || 1;
@@ -137,6 +145,16 @@
 
 			show_scan_message(idx, is_existing_row, qty) {
 				if (qty) super.show_scan_message(idx, is_existing_row, qty);
+			}
+
+			// The text scanned is the number of another open pick sheet (`scan_part` answers `open_sheet`, the route). Scans
+			// live in the browser until the form is saved, so a sheet left half scanned is saved first.
+			open_sheet(route) {
+				this.clean_up();
+				const open = () => {
+					frappe.set_route(...route);
+				};
+				return this.frm.is_dirty() ? this.frm.save().then(open) : Promise.resolve(open());
 			}
 
 			refuse(message) {

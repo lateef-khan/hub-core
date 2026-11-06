@@ -3,6 +3,9 @@
 import { vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
+// The route Desk was sent to, and where a test reads it.
+export const set_route = vi.fn();
+
 // ERPNext's scanner as far as the scripts use it (barcode_scanner.js of ERPNext 16.50): `update_table` takes the row
 // `get_row_to_modify_on_scan` gives, has `set_item` count the scan on it, and tells the packer what happened.
 class BarcodeScanner {
@@ -50,6 +53,7 @@ export function loadPlug(plug_script, doctype, { lines = [], prompted } = {}) {
 		frappe: {
 			flags: {},
 			model: { set_value },
+			set_route,
 			prompt: vi.fn((_field, callback) => callback({ value: prompted })),
 		},
 	});
@@ -59,6 +63,7 @@ export function loadPlug(plug_script, doctype, { lines = [], prompted } = {}) {
 // Scans `data` into the box `scan_field` of the form and returns the alerts the packer saw and the scanner.
 export async function scanInto(plug_script, frm, scan_field, lines, data, { prompted } = {}) {
 	BarcodeScanner.made = [];
+	set_route.mockReset();
 	BarcodeScanner.next_scan = data;
 	await loadPlug(plug_script, frm.doctype, { lines, prompted })[scan_field](frm);
 	await new Promise((resolve) => setTimeout(resolve));
