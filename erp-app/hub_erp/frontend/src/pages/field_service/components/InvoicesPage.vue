@@ -1,7 +1,7 @@
 <!-- License: MIT -->
 <!-- The Invoices tab of a contractor user (`money.my_invoices`, `money.invoice_totals`): three totals (not paid, overdue, paid in the last
 30 days), the tabs Not paid, Paid and All, one search box (the invoice's number or its job), and one row for each invoice: its number
-(a link to the invoice), the job, the due date, the amount, the status, when and by which check it was paid, and a PDF (Frappe's print
+(a link to the invoice), the job, the invoice date, the due date, the amount, the status, when and by which check it was paid, and a PDF (Frappe's print
 view). Read only. The tab and the search are in the address. -->
 <template>
 	<div class="space-y-3">
@@ -31,7 +31,7 @@ view). Read only. The tab and the search are in the address. -->
 						<span class="text-base font-semibold text-ink-gray-9">{{ money(item.amount, item.currency) }}</span>
 					</div>
 					<p class="text-sm text-ink-gray-7">{{ __("Job") }} {{ jobLabel(item.job) }}</p>
-					<p v-if="item.due_date" class="text-sm text-ink-gray-6">{{ __("Due") }} {{ dayLabel(item.due_date) }}</p>
+					<p class="text-sm text-ink-gray-6">{{ dayLabel(item.posting_date) }}<template v-if="item.due_date"> · {{ __("Due") }} {{ dayLabel(item.due_date) }}</template></p>
 					<div class="flex items-center justify-between gap-2">
 						<span class="flex items-center gap-2">
 							<Badge :theme="statusTheme(item)" :label="__(item.status)" />

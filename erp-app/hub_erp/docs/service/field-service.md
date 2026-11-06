@@ -132,7 +132,7 @@ The calls are `service/contractors/money.py` (`my_orders`, `my_invoices`, `invoi
 - **Purchase Orders** (`my_orders`): the submitted orders of the person's contractors, the newest first, in the tabs **To bill** (less than 100% billed) and **Billed**. A row has the order's number, the job (customer and unit),
   the visit day, the amount, how much is billed, and a **PDF**. A draft and a cancelled order are not listed.
 - **Invoices** (`my_invoices`, `invoice_totals`): the submitted invoices, the newest first, in the tabs **Not paid** (money owed), **Paid** and **All**. Above them three totals: what is **Not paid**, what is **Overdue**
-  (owed and past its due date) and what was **Paid in the last 30 days**. A row has the invoice (a link), the job, the due date, the amount, the status, when and by which check it was paid, and a **PDF**. **A draft invoice
+  (owed and past its due date) and what was **Paid in the last 30 days**. A row has the invoice (a link), the job, the invoice date, the due date, the amount, the status, when and by which check it was paid, and a **PDF**. **A draft invoice
   is not listed** (nor a cancelled one), and an invoice of no job shows the job as "-". The page for one invoice (`get_invoice`) has the lines, a job card (the job's number, customer and unit, and its Purchase Order), a payment card
   (the day, the check no., the amount of the payment and the other invoices the same payment pays) and **Download PDF**.
 - **Both lists** are the shared virtual list ([the frappe-ui pages](../frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)): 20 rows a page, the next page asked for before the end of the list. One search

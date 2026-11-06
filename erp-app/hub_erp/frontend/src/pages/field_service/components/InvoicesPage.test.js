@@ -53,14 +53,14 @@ describe("the Invoices tab", () => {
 		expect(wrapper.findAll("li")).toHaveLength(1);
 	});
 
-	it("lists the invoices not paid, each with its job, due date, amount, status and a PDF", async () => {
+	it("lists the invoices not paid, each with its job, date, due date, amount, status and a PDF", async () => {
 		const { host, wrapper } = await page();
 
 		expect(asked(host)).toEqual([{ tab: "not_paid", search: undefined, start: 0 }]);
 		const row = wrapper.get("li").text();
 		expect(row).toContain("PINV-00091");
 		expect(row).toContain("Dana Ortiz · Treadmill TR-50");
-		expect(row).toContain("Due Dec 3, 2026");
+		expect(row).toContain("Oct 28, 2026 · Due Dec 3, 2026");
 		expect(row).toContain("$175.00");
 		expect(row).toContain("Unpaid");
 		expect(wrapper.findAll("li a").at(-1).attributes("href")).toBe("/printview?doctype=Purchase%20Invoice&name=PINV-00091");
