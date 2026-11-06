@@ -8,6 +8,9 @@
   `ship_queue_scan_part`: the box a part's package is scanned (or its part number typed) into.
   `ship_queue_prompt_qty`: ERPNext's "Prompt Qty" for this scan box, as Pick List has. Delivery Note Item
   `scanned_qty`: how many stock units of the line are scanned (`scan.py`).
+- Pick List `ship_queue_scan_part`: the same Scan Part box, on a draft Pick List for a delivery in ERPNext's Scan Mode.
+  The scan counts into ERPNext's own Picked Qty; ERPNext's own Scan Barcode box is hidden there by the form script
+  (`public/js/pick_list_scan.js`), not by a change to its field.
 - Stock Settings `ship_queue_partly_reserved` and `ship_queue_restock_reserve`: the company's two choices
   (`settings.py`), right after "Auto Reserve Stock" in the Stock Reservation tab.
 
@@ -22,6 +25,7 @@ from hub_erp.shipping.orders import SALES_ORDER
 from hub_erp.shipping.scan import (
 	DELIVERY_NOTE,
 	DELIVERY_NOTE_ITEM,
+	PICK_LIST,
 	PROMPT_QTY_FIELD,
 	SCAN_FLAG,
 	SCAN_PART_FIELD,
@@ -45,6 +49,7 @@ def apply_custom_fields() -> None:
 			SALES_ORDER: after(sales_order_fields(), "delivery_date"),
 			DELIVERY_NOTE: after(delivery_note_fields(), "scan_barcode"),
 			DELIVERY_NOTE_ITEM: after(delivery_note_item_fields(), "qty"),
+			PICK_LIST: after(pick_list_fields(), "scan_barcode"),
 			STOCK_SETTINGS: after(stock_settings_fields(), "auto_reserve_stock"),
 		}
 	)
@@ -125,6 +130,21 @@ def delivery_note_fields() -> list[dict]:
 			"no_copy": 1,
 			"print_hide": 1,
 			"description": "Ask how many after each scan, instead of counting one.",
+		},
+	]
+
+
+def pick_list_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": SCAN_PART_FIELD,
+			"fieldtype": "Data",
+			"options": "Barcode",
+			"label": "Scan Part",
+			"depends_on": "eval:doc.docstatus==0 && doc.purpose=='Delivery' && doc.scan_mode",
+			"no_copy": 1,
+			"print_hide": 1,
+			"description": "Scan a part's package, or type its part number and press Enter.",
 		},
 	]
 

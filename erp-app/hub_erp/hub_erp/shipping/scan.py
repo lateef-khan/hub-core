@@ -1,18 +1,19 @@
 # License: MIT
-"""The part scan check of the draft Delivery Notes that "Print pick sheets" makes (`actions.py`).
+"""The server side of the part scan (`public/js/part_scan.js`, ERPNext's own `erpnext.utils.BarcodeScanner`).
 
-The packer scans each part's package into the note (`public/js/delivery_note_scan.js`, ERPNext's own
-`erpnext.utils.BarcodeScanner`). One scan counts one package: one unit, or one pack when the Item Barcode has a UOM
-(a carton). Scanned Qty counts in the Item's stock UOM and the check compares it with the line's Qty in Stock UOM
-(`stock_qty`), so a pack scan counts what is in the pack. With the note's Prompt Qty on, a scan asks how many packages.
-This file has the two server sides:
+The pack flow scans parts into two documents, one plug each: the draft Delivery Notes that "Print pick sheets" makes
+(`actions.py`), and ERPNext's own Pick List for a delivery in its Scan Mode. One scan counts one package: one unit, or
+one pack when the Item Barcode has a UOM (a carton). Scanned Qty counts in the Item's stock UOM and the check compares
+it with the line's Qty in Stock UOM (`stock_qty`), so a pack scan counts what is in the pack. With the note's Prompt Qty
+on, a scan asks how many packages. This file has the Delivery Note plug's server values and two server sides:
 
-- `scan_part`: what the scan box asks. A package's barcode is its part number (an Item Barcode equal to the item
-  code), but ERPNext's scan finds only an Item Barcode, a Serial No, a Batch or a Warehouse, never a plain item code.
-  A part with no Item Barcode could not be scanned, so a typed part number counts as a scan too. The answer also
+- `scan_part`: what the scan box of either plug asks. A package's barcode is its part number (an Item Barcode equal to
+  the item code), but ERPNext's scan finds only an Item Barcode, a Serial No, a Batch or a Warehouse, never a plain item
+  code. A part with no Item Barcode could not be scanned, so a typed part number counts as a scan too. The answer also
   carries `stock_qty_per_scan`: the stock units in one scan.
 - `check_scanned` (the Delivery Note `before_submit` hook): a note marked by "Print pick sheets" cannot be submitted
-  until every stock line has its whole quantity scanned. A note made any other way is not checked.
+  until every stock line has its whole quantity scanned. A note made any other way is not checked. A Pick List has
+  ERPNext's own Scan Mode check instead (`pick_list.py` `validate_picked_items`).
 """
 
 from html import escape
@@ -23,13 +24,18 @@ from frappe.utils import flt
 
 from hub_erp.shipping.orders import is_stock_item
 from hub_erp.shipping.stage import TOLERANCE
+from hub_erp.shipping.types.scan_plug import ScanPlug
 
 DELIVERY_NOTE = "Delivery Note"
 DELIVERY_NOTE_ITEM = "Delivery Note Item"
+PICK_LIST = "Pick List"
 SCAN_FLAG = "ship_queue_scan"
 SCAN_PART_FIELD = "ship_queue_scan_part"
 PROMPT_QTY_FIELD = "ship_queue_prompt_qty"
 SCANNED_FIELD = "scanned_qty"
+
+# The server side of the Delivery Note plug: Hub Core's fields, on the notes "Print pick sheets" marks with SCAN_FLAG.
+DELIVERY_NOTE_PLUG = ScanPlug(doctype=DELIVERY_NOTE, lines="items", count=SCANNED_FIELD, target="stock_qty")
 
 
 @frappe.whitelist()
@@ -70,17 +76,18 @@ def check_scanned(doc, method=None) -> None:
 	if not doc.get(SCAN_FLAG):
 		return
 
+	plug = DELIVERY_NOTE_PLUG
 	short = [
 		row
-		for row in doc.items
-		if is_stock_item(row.item_code) and flt(row.get(SCANNED_FIELD)) + TOLERANCE < flt(row.stock_qty)
+		for row in doc.get(plug.lines)
+		if is_stock_item(row.item_code) and flt(row.get(plug.count)) + TOLERANCE < flt(row.get(plug.target))
 	]
 	if not short:
 		return
 
 	lines = "<br>".join(
 		_("{0}: {1} of {2} scanned").format(
-			escape(row.item_code), flt(row.get(SCANNED_FIELD)), flt(row.stock_qty)
+			escape(row.item_code), flt(row.get(plug.count)), flt(row.get(plug.target))
 		)
 		for row in short
 	)
