@@ -9,7 +9,8 @@
 // - `lines`, `count`, `target`: the lines table, the field a scan counts into, and the field it may not go past. Both
 //   count stock units.
 // - `scan_field`: the box the packer scans into. `prompt_qty`: the switch that asks how many after each scan.
-// - Optional `done_field`: the box a sheet opens in when every line is counted in full (the next scan goes there).
+// - Optional `done_field`: the box a sheet opens in when every line with a warehouse is counted in full (the next scan
+//   goes there). A line with no warehouse is a service: it has nothing to scan.
 // - Optional: `flow_fields` (fields whose change can move the document in or out of the flow), `refresh(frm)`,
 //   `after_scan(frm)` (runs after each counted scan), `after_save(frm, answer)` (runs when the server has the scan: the
 //   answer says which lines are still short), `skip_tracking(frm)` (the "No tracking" code was scanned; a document that
@@ -84,7 +85,9 @@
 		const toggle_erpnext_box = (frm) => frm.set_df_property("scan_barcode", "hidden", in_flow(frm) ? 1 : 0);
 
 		const all_counted = (frm) =>
-			(frm.doc[plug.lines] || []).every((row) => flt(row[plug.target]) - flt(row[plug.count]) <= TOLERANCE);
+			(frm.doc[plug.lines] || [])
+				.filter((row) => row.warehouse)
+				.every((row) => flt(row[plug.target]) - flt(row[plug.count]) <= TOLERANCE);
 
 		const events = {
 			// Frappe runs this each time the form is shown, also when the packer comes back to a sheet opened before. The

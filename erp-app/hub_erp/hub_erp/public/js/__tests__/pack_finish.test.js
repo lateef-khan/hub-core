@@ -13,7 +13,9 @@ const NUT = { item_code: "NUT", stock_qty_per_scan: 1 };
 beforeEach(resetServer);
 
 function line(item_code, stock_qty, scanned_qty = 0, extra = {}) {
-	return { doctype: "Delivery Note Item", name: `ROW-${item_code}`, idx: 1, item_code, stock_qty, scanned_qty, ...extra };
+	// A service line has no warehouse, as on a pick sheet (shipping/actions.py `make_pick_sheet`).
+	const warehouse = extra.service ? "" : "Stores";
+	return { doctype: "Delivery Note Item", name: `ROW-${item_code}`, idx: 1, item_code, stock_qty, scanned_qty, warehouse, ...extra };
 }
 
 // A pick sheet: 2 bolts and 1 nut to scan. The fields of the cursor are told apart by name.
@@ -367,8 +369,8 @@ describe("where the cursor goes", () => {
 		expect(focused(frm, "ship_queue_scan_tracking")).toBe(0);
 	});
 
-	it("opens a sheet in Scan Tracking when every part is scanned already", () => {
-		const frm = note({}, [line("BOLT", 2, 2), line("NUT", 1, 1)]);
+	it("opens a sheet in Scan Tracking when every part is scanned already, with a service line left unscanned", () => {
+		const frm = note({}, [line("BOLT", 2, 2), line("NUT", 1, 1), line("DELIVERY", 1, 0, { service: true })]);
 		handlers(frm).refresh(frm);
 		expect(focused(frm, "ship_queue_scan_tracking")).toBe(1);
 		expect(focused(frm, "ship_queue_scan_part")).toBe(0);
