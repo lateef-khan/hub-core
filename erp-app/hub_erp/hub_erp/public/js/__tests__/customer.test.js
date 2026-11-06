@@ -24,7 +24,10 @@ function load({ held = false } = {}) {
 	};
 	// The page as `place_section` (the real file, as `doctype_js` loads it first) leaves it: the sections it put on the form, and where.
 	const sections = [];
-	const $ = (html) => ({ prependTo: (place) => sections.push({ html, place, host: {} }) });
+	const $ = (html) => {
+		const section = { on: () => section, prependTo: (place) => sections.push({ html, place, host: {} }) };
+		return section;
+	};
 	const loaded = runDeskScript(["form_section.js", "customer.js"], {
 		frappe,
 		globals: { $, hub_erp: { customer_360: { mount } } },

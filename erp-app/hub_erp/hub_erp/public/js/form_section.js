@@ -24,5 +24,7 @@ hub_erp.service.place_section = function (frm, holder, title, html, { first = fa
 	$(
 		`<div class="form-section card-section visible-section ${holder}">${head}` +
 			`<div class="section-body"><div class="form-column col-sm-12"><form><div class="frappe-control form-group">${html}</div></form></div></div></div>`
-	).prependTo(above_tabs ? frm.layout.wrapper : tabs[0].wrapper);
+	)
+		.on("submit", false)
+		.prependTo(above_tabs ? frm.layout.wrapper : tabs[0].wrapper);
 };
