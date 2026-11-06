@@ -7,9 +7,13 @@ changes nothing that is right already.
 ## What it is for
 
 - The AI tools call ERPNext with this user's key, so ERPNext's own rights decide what they can read.
-- Public agents use this user. So the role starts with **no DocType permission row**: it can read
-  nothing yet. A DocType read right is granted later, one named need at a time.
-- The role has desk access, because ERPNext's MCP endpoint needs it. Each run sets desk access on and
+- Public agents use this user. So the role starts with **no DocType permission row**. A DocType read
+  right is granted later, one named need at a time.
+- The role has desk access, because ERPNext's MCP endpoint needs it. Desk access makes the user a System
+  User, so Frappe also gives it its automatic roles `All` and `Desk User`. The user can read what those
+  two roles may read. **Before any agent gets ERPNext's MCP tools with this key, check those reads on a
+  test site.**
+- Each run sets desk access on and
   the user's one role and enabled flag again. It adds no permission row and removes none.
 
 ## The key

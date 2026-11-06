@@ -2,8 +2,10 @@
 """The user the company's AI tools read ERPNext as, and its key.
 
 The user has one role, "Hub AI Reader", with desk access (the ERPNext MCP endpoint needs it) and no DocType
-permission rows. Read rights are granted later, one named need at a time, because public agents use this
-user. The tools call ERPNext with `Authorization: token <key>:<secret>`, kept as
+permission rows. Desk access makes it a System User, so Frappe also gives it the automatic roles "All" and
+"Desk User", and it can read what those roles may read. Check those reads on a test site before any agent
+gets ERPNext's MCP tools with this key, because public agents use this user. More read rights are granted
+later, one named need at a time. The tools call ERPNext with `Authorization: token <key>:<secret>`, kept as
 `ERPNEXT_AI_READER_AUTH` in secrets/<env>.env. When the pair setup is given is not the user's, this makes a
 new pair; any old pair stops working.
 """
