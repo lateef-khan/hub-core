@@ -88,7 +88,7 @@ describe("the coverage list", () => {
 		await service.mount_coverage_list({}, container, VIEW);
 
 		expect(require).toHaveBeenCalledWith(BUNDLE);
-		expect(mount).toHaveBeenCalledWith(host, ROWS, { formatDate: expect.any(Function) });
+		expect(mount).toHaveBeenCalledWith(host, ROWS, { formatDate: expect.any(Function), formatNumber: expect.any(Function) });
 		expect(mount.mock.calls[0][2].formatDate("2036-10-17")).toBe("10-17-2036");
 	});
 
@@ -146,28 +146,50 @@ describe("the facts of a unit", () => {
 	});
 });
 
-describe("the coverage banner of a form", () => {
-	it("draws the view of the form's unit on a plain background, and its list in the form", async () => {
+describe("the coverage of a form", () => {
+	// A form with no tabs: the dashboard adds a section and hands back its body, and `first` moves it above the others.
+	function formWith(doc) {
+		const prependTo = vi.fn();
+		const find = vi.fn(() => ({ remove: vi.fn() }));
+		const frm = {
+			doc,
+			wrapper: { querySelector: () => ({ isConnected: true }) },
+			layout: { tabs: [], wrapper: { find } },
+			dashboard: { parent: "dashboard-parent", add_section: vi.fn(() => ({ closest: () => ({ prependTo }) })) },
+		};
+		return { frm, prependTo, find };
+	}
+	function loadForm(overrides = {}) {
+		const { hub_erp } = runDeskScript(["form_section.js", "service_coverage.js"], { globals: { __: translate }, ...overrides });
+		hub_erp.coverage_list = { mount: vi.fn(() => ({ destroy: vi.fn() })) };
+		return hub_erp;
+	}
+
+	it("draws the view of the form's unit as a section of the form, above the others, and its list in it", async () => {
 		const view = { status: "covered", covered: 1, total: 1, rows: [ROWS[0]] };
 		const xcall = vi.fn().mockResolvedValue({ covered: 1, view });
-		const { hub_erp } = runDeskScript("service_coverage.js", { globals: { __: translate }, frappe: { xcall, require: vi.fn(() => Promise.resolve()) } });
-		hub_erp.coverage_list = { mount: vi.fn(() => ({ destroy: vi.fn() })) };
-		const host = { isConnected: true };
-		const frm = { doc: { serial_no: "T85-JA-0001" }, set_intro: vi.fn(), wrapper: { querySelector: () => host } };
+		const hub_erp = loadForm({ frappe: { xcall, require: vi.fn(() => Promise.resolve()) } });
+		const { frm, prependTo } = formWith({ serial_no: "T85-JA-0001" });
 		await hub_erp.service.show_coverage(frm, "2026-10-29", { collapsed: true });
 
 		expect(xcall).toHaveBeenCalledWith("hub_erp.service.claims.coverage_of", { serial_no: "T85-JA-0001", on_date: "2026-10-29" });
-		expect(frm.set_intro).toHaveBeenLastCalledWith(hub_erp.service.coverage_view_html(view, { collapsed: true }), "white");
-		await vi.waitFor(() => expect(hub_erp.coverage_list.mount).toHaveBeenCalledWith(host, [ROWS[0]], expect.anything()));
+		expect(frm.dashboard.add_section).toHaveBeenCalledWith(
+			hub_erp.service.coverage_view_html(view, { collapsed: true }),
+			"",
+			"hub-coverage-holder"
+		);
+		expect(prependTo).toHaveBeenCalledWith("dashboard-parent");
+		await vi.waitFor(() => expect(hub_erp.coverage_list.mount).toHaveBeenCalledWith(expect.anything(), [ROWS[0]], expect.anything()));
 	});
 
-	it("takes the list down when the form's unit is cleared", async () => {
-		const { hub_erp } = runDeskScript("service_coverage.js");
+	it("takes the section and its list down when the form's unit is cleared", async () => {
+		const hub_erp = loadForm();
 		const list = { destroy: vi.fn() };
-		const frm = { doc: { serial_no: "" }, set_intro: vi.fn(), hub_coverage_list: list };
+		const { frm, find } = formWith({ serial_no: "" });
+		frm.hub_coverage_list = list;
 		await hub_erp.service.show_coverage(frm);
 
+		expect(find).toHaveBeenCalledWith(".hub-coverage-holder");
 		expect(list.destroy).toHaveBeenCalled();
-		expect(frm.set_intro).toHaveBeenLastCalledWith("");
 	});
 });

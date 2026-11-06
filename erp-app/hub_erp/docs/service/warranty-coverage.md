@@ -69,9 +69,11 @@ company's data.
 - **The coverage view** (`coverage.view`, drawn by `public/js/service_coverage.js`) is the same on the Issue, the Warranty Claim, the
   Warranty Coverage form and the Register dialog. First one short status line with a coloured dot: "Covered" (every component),
   "Partly covered: 6 of 8 components" or "Not covered". Under it a frappe-ui list (`frontend/src/pages/coverage_list/`, see [The
-  frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)), one row per component ("Whole unit" for a row with no component): Component, Covered until ("Lifetime" for life) and Status, a badge (Covered green,
+  frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)), one row per component ("Whole unit" for a row with no component): Component, Covered until ("Lifetime" for life), Days left and Status, a badge (Covered green,
   Lifetime blue, Ended grey); an ended row is grey, and the covered rows come first. On the claim the list is folded under
-  "See components". On a phone a long component name is cut short; the date and the badge keep their width. Facts about a unit are label and value lines, and each
+  "See components". Days left counts from today, whatever day the status is for, to the covered-until day, that day counted (1 on
+  the last day); it is empty for life and a dash when today is past that day, so a claim's row can say Covered with a dash. On a
+  phone a long component name is cut short, never gone; the other columns keep their width. Facts about a unit are label and value lines, and each
   warning is its own yellow alert (`unit_facts_html`). The Warranty Coverage form shows what that one coverage says
   (`coverage.coverage_view`); one that starts on a day to come shows what it will say on its first day, and a voided one shows
   "Not covered".
@@ -140,7 +142,7 @@ delivery) gets its dates back.
 | --- | --- |
 | `resolve(serial_no, on_date=None)` | A `CoverageAnswer`: `components` (a `ComponentAnswer` for each component the coverage names: `component`, `covered_until`, `covered`, `lifetime`; `component` is None for the whole unit), `any_covered`, and the names of the coverages that cover it (`coverages`). Only submitted coverage that has started counts. Every screen uses this one rule |
 | `register(*, coverage_item, start_date, serial_no=None, customer=None, source_doctype=None, source_name=None, source_detail=None, submit=True, use=None, components=None)` | Makes a coverage and returns its name, for example from the sync of another system's invoices. `components` are its Components rows (`component`, `end_date`, `lifetime`); with none, the Item's terms for `use`. With `submit=False` it stays a draft |
-| `view(answer)` | What the coverage screens draw of an answer: `status` (covered, partly or none), `covered`, `total` and `rows` (`component`, `covered_until` as an ISO date, `covered`, `lifetime`), the covered rows first |
+| `view(answer)` | What the coverage screens draw of an answer: `status` (covered, partly or none), `covered`, `total` and `rows` (`component`, `covered_until` as an ISO date, `covered`, `lifetime`, `days_left` counted from today, None for life or when ended today), the covered rows first |
 | `void(name, reason)`, `void_serial(serial_no, reason)`, `void_by_source(source_doctype, source_name, reason, coverage_item=None, source_detail=None)` | Cancels coverage with a reason. `void_by_source` also deletes the matching drafts |
 | `move(from_serial, to_serial, reason, source_doctype=None, source_name=None)` | A replacement unit takes over the coverage of the unit it replaces, with the **same use and end dates**, component by component; the old coverage is voided. The new coverage's source is the given document (empty when none). When an earlier move with the same `reason` already voided the old coverage, the new unit takes that voided coverage's dates (it stays voided). The RMA uses it (see [Service: RMA](rma.md#service-rma)) |
 | `transfer(serial_no, to_customer, reason)` | The unit's coverage follows it to its new owner, with the **same dates**: each submitted coverage is made again for `to_customer` (same Item, use, start and end dates for each component, and source) and the old one is voided with "Transferred to <customer>: <reason>". A voided coverage stays voided. See "A second owner" |

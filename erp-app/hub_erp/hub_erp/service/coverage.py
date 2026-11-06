@@ -103,14 +103,28 @@ def resolve_many(serial_nos: list[str], on_date: date | str | None = None) -> di
 
 def view(answer: CoverageAnswer) -> dict:
 	"""What the coverage screens show of an answer (`rule.view_of`), as the browser's shared renderer
-	(`hub_erp.service.coverage_view_html`) reads it: `status`, `covered`, `total` and `rows`, one per component."""
+	(`hub_erp.service.coverage_view_html`) reads it: `status`, `covered`, `total` and `rows`, one per component (`component_rows`).
+
+	Each row's `days_left` counts from today, whatever day the status is for, to its covered-until day, that day
+	counted: 1 on the last day. None when covered for life, or when today is past that day."""
 	shown = rule.view_of(answer)
+	today = getdate(nowdate())
 	return {
 		"status": shown.status,
 		"covered": shown.covered,
 		"total": shown.total,
-		"rows": component_rows(shown.rows),
+		"rows": [
+			{**row, "days_left": _days_left(part, today)}
+			for row, part in zip(component_rows(shown.rows), shown.rows, strict=True)
+		],
 	}
+
+
+def _days_left(part, today: date) -> int | None:
+	if part.covered_until is None or part.covered_until < today:
+		return None
+
+	return (part.covered_until - today).days + 1
 
 
 def component_rows(components) -> list[dict]:
