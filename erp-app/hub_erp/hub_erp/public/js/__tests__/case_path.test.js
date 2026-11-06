@@ -84,7 +84,10 @@ describe("show_case_path", () => {
 
 	it("puts the bar at the top of the first tab of a tabbed form", async () => {
 		const prependTo = vi.fn();
-		const $ = vi.fn(() => ({ prependTo }));
+		const $ = vi.fn(() => {
+			const section = { on: () => section, prependTo };
+			return section;
+		});
 		const { hub_erp } = runDeskScript(["form_section.js", "case_path.js"], {
 			globals: { $ },
 			frappe: { xcall: vi.fn().mockResolvedValue(PATH) },

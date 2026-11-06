@@ -22,22 +22,41 @@ function load({ held = false } = {}) {
 		session: { user: "dan@example.com" },
 		datetime: { str_to_user: (iso) => `user:${iso}`, get_today: () => "2026-10-22" },
 	};
-	const hosts = [];
-	const document = { createElement: () => hosts[hosts.push({ remove: vi.fn() }) - 1] };
-	const loaded = runDeskScript("customer.js", { frappe, globals: { document, hub_erp: { customer_360: { mount } } } });
-	return { handlers: loaded.form_handlers.Customer, frappe: loaded.frappe, apps, hosts, mount, release: () => release() };
+	// The page as `place_section` (the real file, as `doctype_js` loads it first) leaves it: the sections it put on the form, and where.
+	const sections = [];
+	const $ = (html) => {
+		const section = { on: () => section, prependTo: (place) => sections.push({ html, place, host: {} }) };
+		return section;
+	};
+	const loaded = runDeskScript(["form_section.js", "customer.js"], {
+		frappe,
+		globals: { $, hub_erp: { customer_360: { mount } } },
+	});
+	return { handlers: loaded.form_handlers.Customer, frappe: loaded.frappe, apps, sections, mount, release: () => release() };
 }
 
-const form = ({ name = "Jane Alvarez", is_new = false } = {}) => ({
+// A Customer form has tabs; the summary goes above them, at the top of the form's layout. `find(...).remove()` takes out the
+// sections of that class, and `wrapper.querySelector` finds the host the section holds, as Desk's DOM would.
+const form = (sections, { name = "Jane Alvarez", is_new = false } = {}) => ({
 	doc: { name },
 	is_new: () => is_new,
-	layout: { wrapper: { prepend: vi.fn() } },
+	layout: {
+		tabs: [{ wrapper: "first tab" }, { wrapper: "second tab" }],
+		wrapper: {
+			find: (selector) => ({
+				remove: () => {
+					for (let i = sections.length - 1; i >= 0; i--) if (sections[i].html.includes(selector.slice(1))) sections.splice(i, 1);
+				},
+			}),
+		},
+	},
+	wrapper: { querySelector: (selector) => sections.find((section) => section.html.includes(selector.split(".").pop()))?.host },
 });
 
 describe("the Customer form", () => {
-	it("shows the Customer 360 summary of the customer above the form's tabs once the app's script and style are loaded", async () => {
-		const { handlers, frappe, apps, hosts } = load();
-		const frm = form();
+	it("shows the Customer 360 summary of the customer above the form's tabs, with no title, once the app's script and style are loaded", async () => {
+		const { handlers, frappe, apps, sections } = load();
+		const frm = form(sections);
 		handlers.refresh(frm);
 		await settle();
 
@@ -45,24 +64,26 @@ describe("the Customer form", () => {
 			"/assets/hub_erp/frontend/customer_360/customer_360.css",
 			"/assets/hub_erp/frontend/customer_360/customer_360.js",
 		]);
-		expect(frm.layout.wrapper.prepend).toHaveBeenCalledWith(hosts[0]);
+		expect(sections).toHaveLength(1);
+		expect(sections[0].place).toBe(frm.layout.wrapper);
+		expect(sections[0].html).not.toContain("section-head");
 		expect(apps).toHaveLength(1);
-		expect([apps[0].host, apps[0].customer]).toEqual([hosts[0], "Jane Alvarez"]);
+		expect([apps[0].host, apps[0].customer]).toEqual([sections[0].host, "Jane Alvarez"]);
 	});
 
 	it("shows no summary on a customer that is not saved yet", async () => {
-		const { handlers, frappe, mount } = load();
-		const frm = form({ is_new: true });
-		handlers.refresh(frm);
+		const { handlers, frappe, mount, sections } = load();
+		handlers.refresh(form(sections, { is_new: true }));
 		await settle();
 
 		expect(frappe.require).not.toHaveBeenCalled();
 		expect(mount).not.toHaveBeenCalled();
+		expect(sections).toEqual([]);
 	});
 
 	it("draws the summary again on each refresh, so it shows the customer as saved, and takes the old one down", async () => {
-		const { handlers, apps, hosts } = load();
-		const frm = form();
+		const { handlers, apps, sections } = load();
+		const frm = form(sections);
 		handlers.refresh(frm);
 		await settle();
 		handlers.refresh(frm);
@@ -70,13 +91,14 @@ describe("the Customer form", () => {
 
 		expect(apps).toHaveLength(2);
 		expect(apps[0].destroy).toHaveBeenCalled();
-		expect(hosts[0].remove).toHaveBeenCalled();
 		expect(apps[1].destroy).not.toHaveBeenCalled();
+		expect(sections).toHaveLength(1);
+		expect(apps[1].host).toBe(sections[0].host);
 	});
 
 	it("takes the summary down when the form turns to a new customer", async () => {
-		const { handlers, apps, hosts } = load();
-		const frm = form();
+		const { handlers, apps, sections } = load();
+		const frm = form(sections);
 		handlers.refresh(frm);
 		await settle();
 		frm.is_new = () => true;
@@ -85,12 +107,12 @@ describe("the Customer form", () => {
 
 		expect(apps).toHaveLength(1);
 		expect(apps[0].destroy).toHaveBeenCalled();
-		expect(hosts[0].remove).toHaveBeenCalled();
+		expect(sections).toEqual([]);
 	});
 
 	it("draws only the summary of the latest refresh when the app's script loads slowly", async () => {
-		const { handlers, apps, release } = load({ held: true });
-		const frm = form();
+		const { handlers, apps, sections, release } = load({ held: true });
+		const frm = form(sections);
 		handlers.refresh(frm);
 		frm.doc.name = "Marcus Lee";
 		handlers.refresh(frm);
@@ -98,11 +120,12 @@ describe("the Customer form", () => {
 		await settle();
 
 		expect(apps.map((app) => app.customer)).toEqual(["Marcus Lee"]);
+		expect(sections).toHaveLength(1);
 	});
 
 	it("gives the app the call of the summary, the way to open a draft, and a new case for the customer or for one unit", async () => {
-		const { handlers, frappe, apps } = load();
-		handlers.refresh(form());
+		const { handlers, frappe, apps, sections } = load();
+		handlers.refresh(form(sections));
 		await settle();
 		const options = apps[0].options;
 
