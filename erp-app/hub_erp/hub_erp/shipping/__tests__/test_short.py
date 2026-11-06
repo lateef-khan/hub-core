@@ -177,14 +177,26 @@ def test_with_part_shipments_units_left_that_are_not_whole_packs_move_the_line_t
 ):
 	frappe, state = site
 	state["part_shipments"] = True
-	# 2 Box of 12 at 120 a box (list price 144), 12 scanned, 5 short: 19 Nos left at 10 each, 190 in all.
+	# 2 Box of 12: list price 144 a box, plus a margin of 12 (156), less a discount of 36: 120 a box. 12 scanned,
+	# 5 short: 19 Nos left at 12 + 1 - 3 = 10 each, 190 in all.
 	bolt = line(
-		"BOLT", stock_qty=24, scanned_qty=12, conversion_factor=12, uom="Box", rate=120, price_list_rate=144
+		"BOLT",
+		stock_qty=24,
+		scanned_qty=12,
+		conversion_factor=12,
+		uom="Box",
+		rate=120,
+		price_list_rate=144,
+		margin_type="Amount",
+		margin_rate_or_amount=12,
+		rate_with_margin=156,
+		discount_amount=36,
 	)
 	note = pick_sheet(frappe, bolt, line("NUT", stock_qty=1, scanned_qty=1))
 	module.mark_short("DN-0001", "DNI-BOLT", qty=5)
 	assert (bolt.uom, bolt.conversion_factor, bolt.qty) == ("Nos", 1, 19)
-	assert (bolt.rate, bolt.price_list_rate) == (10, 12)
+	assert (bolt.price_list_rate, bolt.margin_rate_or_amount, bolt.rate_with_margin) == (12, 1, 13)
+	assert (bolt.discount_amount, bolt.rate) == (3, 10)
 	note.save.assert_called_once_with()
 	reserved_again(frappe, 19)
 

@@ -132,6 +132,10 @@ def set_kept_qty(row, keep: float) -> None:
 	row.qty = keep
 	row.rate = flt(row.rate) / factor
 	row.price_list_rate = flt(row.price_list_rate) / factor
+	row.rate_with_margin = flt(row.rate_with_margin) / factor
+	row.discount_amount = flt(row.discount_amount) / factor
+	if row.margin_type == "Amount":
+		row.margin_rate_or_amount = flt(row.margin_rate_or_amount) / factor
 
 
 def reserve_again(row, qty: float) -> None:
