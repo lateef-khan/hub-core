@@ -11,8 +11,8 @@ read is left out and named in `hidden`, so a screen can say so instead of showin
 A caller who reads none of Customer, Issue, Warranty Claim and Serial No is refused.
 
 The lists are short on purpose: the open ones (up to `OPEN_LIMIT`) and a few of the latest finished Issues
-(`RECENT_LIMIT`). The full lists are the Connections of the Customer. The Customer form's summary reads every open record
-(`summary_of(customer, open_limit=0)`), since its counts and steps are only right when nothing is cut.
+(`RECENT_LIMIT`). The full lists are the Connections of the Customer. The Customer form's summary does not read them: it
+counts (`count_of`) and reads a page at a time (`customer_360.py`), using `check_customer`, `contact_of` and `units_of` from here.
 """
 
 import re
@@ -51,8 +51,8 @@ def get(customer: str) -> dict:
 	return summary_of(customer)
 
 
-def summary_of(customer: str, open_limit: int = OPEN_LIMIT) -> dict:
-	"""`get` with up to `open_limit` open records of each kind; 0 reads them all."""
+def check_customer(customer: str) -> None:
+	"""Refuses a caller who reads none of Customer, Issue, Warranty Claim and Serial No, and a customer that does not exist."""
 	if not any(
 		frappe.has_permission(doctype, "read") for doctype in (CUSTOMER, ISSUE, WARRANTY_CLAIM, SERIAL_NO)
 	):
@@ -64,6 +64,17 @@ def summary_of(customer: str, open_limit: int = OPEN_LIMIT) -> dict:
 		)
 	if not frappe.db.exists(CUSTOMER, customer):
 		frappe.throw(_("Customer {0} does not exist.").format(customer), frappe.DoesNotExistError)
+
+
+def count_of(doctype: str, filters: dict) -> int:
+	"""How many records of `doctype` the caller may read that match `filters`, counted by the database."""
+	rows = frappe.get_list(doctype, filters=filters, fields=[{"COUNT": "name", "as": "total"}], limit=0)
+	return rows[0].total if rows else 0
+
+
+def summary_of(customer: str, open_limit: int = OPEN_LIMIT) -> dict:
+	"""`get` with up to `open_limit` open records of each kind; 0 reads them all."""
+	check_customer(customer)
 	hidden = []
 	summary = {"customer": contact_of(customer, hidden)}
 	summary["units"] = units_of(customer, hidden)
@@ -136,8 +147,9 @@ def address_line(name: str) -> str | None:
 	)
 
 
-def units_of(customer: str, hidden: list[str]) -> list[dict]:
-	"""The units that belong to the customer, each with what its coverage says today."""
+def units_of(customer: str, hidden: list[str], limit: int = UNIT_LIMIT, start: int = 0) -> list[dict]:
+	"""`limit` of the units that belong to the customer from the `start`-th on (Item Code, then Serial No), each with what
+	its coverage says today."""
 	if not frappe.has_permission(SERIAL_NO, "read"):
 		hidden.append(SERIAL_NO)
 		return []
@@ -146,7 +158,8 @@ def units_of(customer: str, hidden: list[str]) -> list[dict]:
 		filters={"customer": customer},
 		fields=["name", "item_code", "item_name", "installed_at", "installation_date"],
 		order_by="item_code asc, name asc",
-		limit=UNIT_LIMIT,
+		start=start,
+		page_length=limit,
 	)
 	answers = coverage.resolve_many([row.name for row in rows])
 	units = []

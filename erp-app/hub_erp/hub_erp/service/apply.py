@@ -1,8 +1,8 @@
 # License: MIT
 """The service side of a site's setup, in two parts that run in two places.
 
-`apply_service_fields` makes the custom fields. It needs no record of ERPNext's setup wizard, so `after_install` and
-`after_migrate` run it (`hooks.py`).
+`apply_service_fields` makes the custom fields and the index on Serial No `customer` (`serial_no_index.py`). It needs no
+record of ERPNext's setup wizard, so `after_install` and `after_migrate` run it (`hooks.py`).
 
 `seed_service` makes the starting data: the defaults, the RMA Types, the Resolution Types, the dealer
 group, the contractor setup and the rights on a claim's Coverage Override. Some of it hangs under what the wizard
@@ -29,6 +29,7 @@ from hub_erp.service.override_rights import apply_override_rights
 from hub_erp.service.resolution_types import seed_resolution_types
 from hub_erp.service.rma.custom_fields import apply_rma_custom_fields
 from hub_erp.service.rma.seeds import seed_types
+from hub_erp.service.serial_no_index import apply_serial_no_index
 from hub_erp.service.settings import apply_defaults
 
 ERPNEXT_APP = "erpnext"
@@ -44,6 +45,7 @@ def apply_service_fields() -> None:
 	apply_billing_custom_fields()
 	apply_dealer_fields()
 	apply_contractor_fields()
+	apply_serial_no_index()
 
 
 def seed_service() -> list[str]:

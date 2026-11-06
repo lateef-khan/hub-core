@@ -83,20 +83,32 @@ class TestCustomer360Live(IntegrationTestCase):
 	def test_a_customer_with_no_units_loads_with_empty_cards(self):
 		customer = frappe.get_doc({"doctype": "Customer", "customer_name": "C360 Nobody Owns"}).insert()
 		result = customer_360.get(customer.name)
-		self.assertEqual(result["machines"], [])
+		self.assertEqual(result["machines"], {"rows": [], "total": 0, "next_start": None})
 		self.assertEqual(result["now"], {"cases": 0, "visits": 0, "draft_rmas": 0, "orders": 0})
-		self.assertEqual((result["orders"], result["history"], result["chat_url"]), ([], [], None))
+		self.assertEqual((result["orders"], result["chat_url"]), ([], None))
+		self.assertEqual(customer_360.history_page(customer.name)["rows"], [])
 		self.assertEqual(result["customer"]["name"], customer.name)
 
-	def test_the_data_is_the_summary_of_the_case_screen_with_the_page_parts_added(self):
+	def test_the_units_and_their_coverage_are_those_of_the_case_screen(self):
 		world = make_world("Summary")
 		make_issue(customer=world.customer, serial_no=world.covered).insert()
 		page, summary = customer_360.get(world.customer), customer_summary.get(world.customer)
-		for key in ("customer", "units", "issues", "claims", "rmas", "visits"):
-			self.assertEqual(page[key], summary[key], key)
+		self.assertEqual(page["customer"], summary["customer"])
 		self.assertEqual(
-			[m["serial_no"] for m in page["machines"]], [u["serial_no"] for u in summary["units"]]
+			[(m["serial_no"], m["components"]) for m in page["machines"]["rows"]],
+			[(u["serial_no"], u["components"]) for u in summary["units"]],
 		)
+
+	def test_the_units_come_a_page_at_a_time_and_the_count_is_all_of_them(self):
+		world = make_world("Pages")
+		first = customer_360.machines_page(world.customer, 0, 1)
+		last = customer_360.machines_page(world.customer, first["next_start"], 1)
+		self.assertEqual((first["total"], last["total"]), (2, 2))
+		self.assertEqual(
+			[row["serial_no"] for row in first["rows"] + last["rows"]], [world.covered, world.ended]
+		)
+		self.assertEqual((first["next_start"], last["next_start"]), (1, None))
+		self.assertEqual(customer_360.get(world.customer)["machines"]["total"], 2)
 
 	def test_a_customer_with_more_open_cases_than_one_page_of_the_summary_shows_has_them_all_counted_and_on_its_units(
 		self,
@@ -109,13 +121,13 @@ class TestCustomer360Live(IntegrationTestCase):
 		page = customer_360.get(world.customer)
 		self.assertEqual(page["now"]["cases"], customer_summary.OPEN_LIMIT + 1)
 		self.assertEqual(
-			steps_of(page["machines"])[world.covered], {"action": "make_claim", "issue": oldest.name}
+			steps_of(page["machines"]["rows"])[world.covered], {"action": "make_claim", "issue": oldest.name}
 		)
 
 	def test_an_idle_unit_offers_start_rma_and_a_unit_with_an_open_case_offers_make_claim(self):
 		world = make_world("Steps")
 		issue = make_issue(customer=world.customer, serial_no=world.covered).insert()
-		machines = customer_360.get(world.customer)["machines"]
+		machines = customer_360.get(world.customer)["machines"]["rows"]
 		self.assertEqual(
 			steps_of(machines),
 			{
@@ -129,7 +141,7 @@ class TestCustomer360Live(IntegrationTestCase):
 		world = make_world("Claim")
 		issue = make_issue(customer=world.customer, serial_no=world.covered).insert()
 		claim = claims.make_warranty_claim(issue.name).insert()
-		machine = customer_360.get(world.customer)["machines"][0]
+		machine = customer_360.get(world.customer)["machines"]["rows"][0]
 		self.assertEqual((machine["claim"]["name"], machine["next"]), (claim.name, None))
 
 	def test_a_unit_on_the_line_of_a_draft_return_has_it_and_no_step(self):
@@ -138,14 +150,14 @@ class TestCustomer360Live(IntegrationTestCase):
 		rma.items[0].rma_type = "Refund"
 		rma.insert()
 		result = customer_360.get(world.customer)
-		machine = next(m for m in result["machines"] if m["serial_no"] == world.ended)
+		machine = next(m for m in result["machines"]["rows"] if m["serial_no"] == world.ended)
 		self.assertEqual((machine["rma"]["name"], machine["next"]), (rma.name, None))
 		self.assertEqual(result["now"]["draft_rmas"], 1)
 
 	def test_the_step_make_claim_opens_a_claim_for_the_case_and_start_rma_a_return_for_the_unit(self):
 		world = make_world("Draft")
 		issue = make_issue(customer=world.customer, serial_no=world.covered).insert()
-		steps = steps_of(customer_360.get(world.customer)["machines"])
+		steps = steps_of(customer_360.get(world.customer)["machines"]["rows"])
 		claim = claims.make_warranty_claim(steps[world.covered]["issue"])
 		self.assertEqual(
 			(claim.issue, claim.serial_no, claim.customer), (issue.name, world.covered, world.customer)
@@ -184,7 +196,7 @@ class TestCustomer360Live(IntegrationTestCase):
 			customer=world.customer, serial_no=world.covered, subject="Belt slips"
 		).insert()
 		without_unit = make_issue(customer=world.customer, subject="Called about a noise").insert()
-		history = customer_360.get(world.customer)["history"]
+		history = customer_360.history_page(world.customer)["rows"]
 		cases = {row["name"]: row for row in history if row["doctype"] == "Issue"}
 		self.assertEqual(cases[with_unit.name]["serial_no"], world.covered)
 		self.assertIsNone(cases[without_unit.name]["serial_no"])
@@ -200,7 +212,7 @@ class TestCustomer360Live(IntegrationTestCase):
 		with as_user(OUTSIDER):  # Stock User: reads Customer, Serial No and RMA, not Issue or Warranty Claim
 			result = customer_360.get(world.customer)
 		self.assertIn("Issue", result["hidden"])
-		self.assertEqual([m["next"] for m in result["machines"]], [None, None])
+		self.assertEqual([m["next"] for m in result["machines"]["rows"]], [None, None])
 		self.assertEqual(result["now"]["cases"], 0)
 		self.assertIsNone(result["chat_url"])
 
