@@ -564,7 +564,13 @@ def test_an_invoice_opens_with_its_lines_its_job_and_its_payment(site):
 			"purchase_order": "PO-2",
 		},
 		"payments": [
-			{"paid_on": date(2026, 10, 30), "check_no": "10233", "amount": 375, "also_pays": ["PINV-6"]}
+			{
+				"payment": "PE-1",
+				"paid_on": date(2026, 10, 30),
+				"check_no": "10233",
+				"amount": 375,
+				"also_pays": ["PINV-6"],
+			}
 		],
 	}
 

@@ -462,6 +462,7 @@ def also_paid(name: str, payments: list[dict], suppliers: list[str]) -> list[dic
 
 	return [
 		{
+			"payment": payment["payment"],
 			"paid_on": payment["paid_on"],
 			"check_no": payment["check_no"],
 			"amount": payment["amount"],

@@ -27,7 +27,7 @@ same: this invoice is not available. -->
 				<p class="text-sm text-ink-gray-6">{{ __("Purchase Order") }} {{ invoice.job.purchase_order }}</p>
 			</section>
 
-			<section v-for="payment in invoice.payments" :key="`${payment.paid_on}-${payment.check_no}`" class="space-y-1 rounded-lg border border-outline-gray-2 bg-surface-base p-3" data-payment>
+			<section v-for="payment in invoice.payments" :key="payment.payment" class="space-y-1 rounded-lg border border-outline-gray-2 bg-surface-base p-3" data-payment>
 				<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-6">{{ __("Payment") }}</h2>
 				<p class="text-sm text-ink-gray-9">{{ dayLabel(payment.paid_on) }}<template v-if="payment.check_no"> · {{ __("check") }} {{ payment.check_no }}</template></p>
 				<p class="text-sm text-ink-gray-7">{{ money(payment.amount, invoice.currency) }}<template v-if="payment.also_pays.length"> · {{ __("also pays") }} {{ payment.also_pays.join(", ") }}</template></p>

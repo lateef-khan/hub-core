@@ -173,7 +173,7 @@ export function invoicePageOf(values = {}) {
 			{ item_name: "Labor hour", qty: 1, rate: 60, amount: 60 },
 		],
 		job: { task: "TASK-361", customer_name: "Ann Cole", unit: "Treadmill TR-50", visit_day: "2026-10-12", purchase_order: "PO-00031" },
-		payments: [{ paid_on: "2026-10-30", check_no: "10233", amount: 375, also_pays: ["PINV-00080"] }],
+		payments: [{ payment: "ACC-PAY-2026-00012", paid_on: "2026-10-30", check_no: "10233", amount: 375, also_pays: ["PINV-00080"] }],
 		...values,
 	};
 }
