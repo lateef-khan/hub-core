@@ -173,7 +173,8 @@ yet) and says what happens. Then, in one request and one transaction, it:
 
 When stock comes in, the **Automatic reserve** (below) reserves the order's missing line again. The button needs the
 rights ERPNext asks for each step: change the note (and delete it when it is deleted), cancel on Stock Reservation
-Entry, and create and submit on Stock Entry. The Stock Entry is submitted as the user, not as the system, so a user
+Entry, create and submit on Stock Entry, and create and submit on Stock Reservation Entry (with *Allow part
+shipments*, for the units the note keeps). The Stock Entry is submitted as the user, not as the system, so a user
 without the submit right on Stock Entry is refused. ERPNext checks each right, and a refusal rolls the whole request
 back, so nothing changes. A line that is fully scanned has nothing short, so it is refused, and so
 is a quantity above what is not scanned. The Short button is on the Delivery Note only: an order with reserved stock

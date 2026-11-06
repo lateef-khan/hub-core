@@ -172,6 +172,23 @@ def test_with_part_shipments_the_note_line_is_reduced_to_what_is_scanned(site, e
 	reserved_again(frappe, 12)
 
 
+def test_with_part_shipments_units_left_that_are_not_whole_packs_move_the_line_to_the_stock_uom(
+	site, erpnext
+):
+	frappe, state = site
+	state["part_shipments"] = True
+	# 2 Box of 12 at 120 a box (list price 144), 12 scanned, 5 short: 19 Nos left at 10 each, 190 in all.
+	bolt = line(
+		"BOLT", stock_qty=24, scanned_qty=12, conversion_factor=12, uom="Box", rate=120, price_list_rate=144
+	)
+	note = pick_sheet(frappe, bolt, line("NUT", stock_qty=1, scanned_qty=1))
+	module.mark_short("DN-0001", "DNI-BOLT", qty=5)
+	assert (bolt.uom, bolt.conversion_factor, bolt.qty) == ("Nos", 1, 19)
+	assert (bolt.rate, bolt.price_list_rate) == (10, 12)
+	note.save.assert_called_once_with()
+	reserved_again(frappe, 19)
+
+
 def test_with_part_shipments_a_line_with_nothing_scanned_leaves_the_note(site, erpnext):
 	frappe, state = site
 	state["part_shipments"] = True

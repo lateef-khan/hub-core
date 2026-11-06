@@ -103,7 +103,7 @@ def take_off_note(note, row, qty: float, part_shipments: bool) -> str:
 	if part_shipments:
 		keep = flt(row.stock_qty) - qty
 		if keep > TOLERANCE:
-			row.qty = keep / (flt(row.conversion_factor) or 1)
+			set_kept_qty(row, keep)
 		else:
 			note.remove(row)
 
@@ -116,6 +116,22 @@ def take_off_note(note, row, qty: float, part_shipments: bool) -> str:
 
 	frappe.delete_doc(DELIVERY_NOTE, note.name)
 	return DELETED
+
+
+def set_kept_qty(row, keep: float) -> None:
+	"""Cuts the line down to `keep` stock units. When they are not a whole number of the line's UOM (19 of a Box of
+	12), the line moves to the stock UOM at the same price per unit, so its stock quantity is exactly `keep`."""
+	factor = flt(row.conversion_factor) or 1
+	packs = keep / factor
+	if abs(packs - round(packs)) <= TOLERANCE:
+		row.qty = round(packs)
+		return
+
+	row.uom = row.stock_uom
+	row.conversion_factor = 1
+	row.qty = keep
+	row.rate = flt(row.rate) / factor
+	row.price_list_rate = flt(row.price_list_rate) / factor
 
 
 def reserve_again(row, qty: float) -> None:
