@@ -419,8 +419,8 @@ standard_portal_menu_items = [
 ]
 
 # A technician's row. `standard_portal_menu_items` keeps one role for a route, so the row for Projects User (the role that works
-# Tasks, in the Role Profiles Technician and Service Agent) is a `portal_menu_items` row. Frappe reads those at each request,
-# so no migrate is needed. The Portal tile follows the roles of these rows, so a person with the tile always finds the row.
+# Tasks, in the Role Profiles Technician and Service Agent) is a `portal_menu_items` row. It comes from the hook, not
+# Portal Settings, so no migrate is needed; Frappe caches each user's menu, so it shows after a cache clear. The Portal tile follows the roles of these rows, so a person with the tile always finds the row.
 portal_menu_items = [
 	{
 		"title": "Field Service",
