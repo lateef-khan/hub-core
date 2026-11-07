@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 
 # Makes the site the first time, installs the apps on it, and calls Hub Core's hub_erp site setup,
-# which does the rest: the setup wizard, the brand, the Apps screen's list, the Hub's API user,
-# module access and the S3 bucket, then the company app's own steps (hub_erp_setup_steps). Then
-# hub_erp's email-link sign-in (the outgoing Email Account). Then writes the Hub API user's new key
-# to secrets/<env>.env. Safe to run again. The ERP's address and the Hub's roles are not here:
-# `hub_erp.front_door.setup.apply` does those (`just erpnext front-door-setup`).
+# which does the rest: the setup wizard, the brand, the Apps screen's list, the Hub's API user, the
+# AI reader user, module access and the S3 bucket, then the company app's own steps
+# (hub_erp_setup_steps). Then hub_erp's email-link sign-in (the outgoing Email Account). Then writes
+# the Hub API user's new key and the AI reader user's new key to secrets/<env>.env. Safe to run
+# again. The ERP's address and the Hub's roles are not here: `hub_erp.front_door.setup.apply` does
+# those (`just erpnext front-door-setup`).
 # Secrets reach the container as environment variables, never on a command line.
 #
 #   hub/erpnext/site.sh <dev|prod> <site> <docker compose command> <apps to install, in order>
@@ -69,10 +70,18 @@ export HUB_API_KEY HUB_API_SECRET
 HUB_API_KEY="$(secret_of Auth__Erp__ApiKey)"
 HUB_API_SECRET="$(secret_of Auth__Erp__ApiSecret)"
 
+# The AI reader user: the company's AI tools read ERPNext with this key and secret
+# (ERPNEXT_AI_READER_AUTH="token <key>:<secret>" in secrets/<env>.env, in quotes because of the space).
+# The quotes are taken off here; hub_erp keeps a known pair and makes a new one when it is not the user's.
+export AI_READER_AUTH
+AI_READER_AUTH="$(secret_of ERPNEXT_AI_READER_AUTH)"
+AI_READER_AUTH="${AI_READER_AUTH#\"}"
+AI_READER_AUTH="${AI_READER_AUTH%\"}"
+
 # HUB_ERP_ENV says which secrets/<env>.env the settings came from: only dev may leave some empty.
 export HUB_ERP_ENV="$env" BRAND_LOGO_PATH=/tmp/brand-logo
 passed_env=(DB_ROOT_PASSWORD ADMIN_PASSWORD ENCRYPTION_KEY BRAND_NAME BRAND_LOGO_FILE BRAND_LOGO_PATH
-    HUB_API_KEY HUB_API_SECRET HUB_ERP_ENV "${setup_keys[@]}")
+    HUB_API_KEY HUB_API_SECRET AI_READER_AUTH HUB_ERP_ENV "${setup_keys[@]}")
 
 # Runs a command in the backend container. Only the names of the settings are on the command line.
 bench() {
@@ -111,8 +120,8 @@ for app in $apps; do
 done
 
 # Everything else is hub_erp's site setup, with the company app's steps (hub_erp_setup_steps). Its
-# progress goes to stderr, which shows here. Its one line on stdout, when it has one, is the Hub API
-# user's new key.
+# progress goes to stderr, which shows here. Its lines on stdout, when it has any, are the Hub API
+# user's new key and the AI reader user's new key.
 bash -c "$compose cp $brand_logo backend:/tmp/brand-logo"
 # `compose cp` makes the copy root's, and the sticky /tmp does not let the frappe user delete it,
 # so root removes it, even when the setup fails.
@@ -120,7 +129,8 @@ status=0
 output="$(bench 'bench --site "$SITE" execute hub_erp.site_setup.run.run')" || status=$?
 bash -c "$compose exec -T -u root backend rm -f /tmp/brand-logo"
 [ "$status" -eq 0 ] || exit "$status"
-grep -v '^HUB_API_PAIR ' <<<"$output" || true
+grep -v -e '^HUB_API_PAIR ' -e '^AI_READER_PAIR ' <<<"$output" || true
+new_ai_pair="$(sed -n 's/^AI_READER_PAIR //p' <<<"$output")"
 new_pair="$(sed -n 's/^HUB_API_PAIR //p' <<<"$output")"
 if [ -n "$new_pair" ]; then
     HUB_API_KEY="${new_pair%% *}"
@@ -132,6 +142,14 @@ if [ -n "$new_pair" ]; then
     echo "Hub API user hub-api@erp.invalid: wrote its new key to Auth__Erp__ApiKey and Auth__Erp__ApiSecret in secrets/$env.env."
 else
     echo "Hub API user hub-api@erp.invalid: its key is Auth__Erp__ApiKey in secrets/$env.env."
+fi
+
+# A kept pair is not written again: the line in secrets/<env>.env stays as it is. Never echo the pair.
+if [ -n "$new_ai_pair" ]; then
+    "$hub/secrets/set.sh" "$env" ERPNEXT_AI_READER_AUTH "\"token ${new_ai_pair%% *}:${new_ai_pair#* }\""
+    echo "AI reader user hub-ai@erp.invalid: wrote its new key to ERPNEXT_AI_READER_AUTH in secrets/$env.env."
+else
+    echo "AI reader user hub-ai@erp.invalid: its key is ERPNEXT_AI_READER_AUTH in secrets/$env.env."
 fi
 
 # Email-link sign-in: the outgoing Email Account and the System Settings. Password sign-in stays on

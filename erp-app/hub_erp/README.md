@@ -34,7 +34,7 @@ The Dockerfile lines, the registry login and local development are in [Install i
 
 ## Run
 
-Each setup call is `bench --site <site> execute hub_erp.front_door.<module>.<function>`. See [Run the front door](docs/run-the-front-door.md) and [Site setup](docs/site-setup.md).
+Each setup call is `bench --site <site> execute hub_erp.front_door.<module>.<function>`. See [Run the front door](docs/run-the-front-door.md), [AI reader user](docs/ai-reader-user.md) and [Site setup](docs/site-setup.md).
 
 ## Tests
 

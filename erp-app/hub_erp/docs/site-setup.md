@@ -8,7 +8,7 @@ bench --site <site> execute hub_erp.site_setup.run.run
 ```
 
 It first reads and checks every setting it needs: `hub_erp_company`, the brand keys, the external apps,
-the S3 keys (only with the S3 app installed), the Hub's known API pair, the module map and the list of
+the S3 keys (only with the S3 app installed), the Hub's known API pair, the AI reader's known pair, the module map and the list of
 company steps. A missing or wrong one stops it before it changes anything. Then it runs, in this order:
 
 | Order | Step | Does |
@@ -22,6 +22,7 @@ company steps. A missing or wrong one stops it before it changes anything. Then 
 | 7 | `branding/` | The brand (see [Brand](brand.md#brand)) |
 | 8 | `external_apps/` | Writes `hub_erp_external_apps` into External Apps Settings (see [External apps](external-apps.md#external-apps)). Without it: the record holds no app |
 | 9 | `hub_api/` | The Hub's API user and its role (see [Run the front door](run-the-front-door.md#run-the-front-door)) |
+| 9a | `ai_reader/` | The AI reader user and its role (see [AI reader user](ai-reader-user.md#ai-reader-user)) |
 | 10 | `module_access/` | With `hub_erp_module_access`: names the modules no role lists, then sets every enabled user's blocked modules. Without it: skipped |
 | 11 | `s3/` | With the S3 app installed and `S3_BUCKET` set: the bucket. Without the app: skipped, and it says so |
 | 12 | `hub_erp_setup_steps` | Each company step, in install order, then in the company app's own order. Each is called with the environment |
@@ -33,7 +34,8 @@ what differs.
 
 A site that finished the wizard before it got this app needs no special case: `install-app` makes the fields, and the next site setup run makes the seeds.
 
-Progress goes to stderr. The only line on stdout is `HUB_API_PAIR <key> <secret>`, printed when the Hub
-API user got a new key; the setup script writes it to the Hub's `Auth:Erp:ApiKey` and
-`Auth:Erp:ApiSecret`. On any failure the run undoes its unsaved changes, prints the error and exits
+Progress goes to stderr. The lines on stdout are `HUB_API_PAIR <key> <secret>`, printed when the Hub
+API user got a new key (the setup script writes it to the Hub's `Auth:Erp:ApiKey` and
+`Auth:Erp:ApiSecret`), and `AI_READER_PAIR <key> <secret>`, printed when the AI reader user got a new key
+(the setup script writes it to `ERPNEXT_AI_READER_AUTH`). On any failure the run undoes its unsaved changes, prints the error and exits
 with status 1. The setup wizard saves its own work, so a run that fails after it leaves the wizard done.
