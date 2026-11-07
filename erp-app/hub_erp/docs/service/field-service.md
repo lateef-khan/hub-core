@@ -62,7 +62,7 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   reads the Customer and the Serial No. A site that already made the Service Desk gets the profile on its next migrate.
 - **Entry.** One way in for everyone: ERPNext's own portal at `/portal`, whose menu has a "Field Service" row. It is `/portal` and not `/me`, because `/portal` is the
   portal home with the menu as its sidebar and `/me` is the account page. A technician opens the portal from the app drawer's
-  Portal tile; a contractor user lands on the page after sign-in (below) and finds the same row in the portal. The row shows by role: Projects User, the role that works Tasks in the Technician and Service Agent
+  Portal tile; a contractor user lands on the portal after sign-in, like everyone, and opens the page from the same row. The row shows by role: Projects User, the role that works Tasks in the Technician and Service Agent
   profiles (a `portal_menu_items` row in `hooks.py`), and Supplier (below). Frappe gates a portal menu row by role only, so the tile follows the same rule: it reads
   the roles of the Field Service rows from the hooks. A person who may read a Task by another role gets neither the tile nor the row, and opens the page from its address.
   There is no sidebar row or workspace list for it in ERPNext: the patch `service/patches/remove_my_visits.py` deletes the old Page `my-visits`, its Quality sidebar row and the Service Desk's "My visits" quick list, and an old `/desk/my-visits` link goes nowhere.
@@ -76,8 +76,8 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
 
 - **Logins.** One login for each person, added by the office to the Portal Users table of the Supplier form. Whoever may edit the Supplier (ERPNext's own rule) adds and removes logins. There is no
   sign-up: a person who makes an account on the site is a Customer, and opening Field Service gives them that same permission error.
-- **Landing.** After any sign-in, a contractor user lands on `/field-service`: the hook `get_website_user_home_page` (`contractor_user.home_page`) covers the password sign-in, and
-  `front_door/sign_in_link.login_via_key` the "Login with email link". Another Supplier keeps Frappe's landing.
+- **Landing.** A contractor user lands where Frappe sends everyone after sign-in: the portal at `/portal`, by the password sign-in and by the "Login with email link" alike. They open Field
+  Service from the portal menu row (below). Hub Core sets no landing rule for them.
 - **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate), as it has one
   for Projects User (above). ERPNext's own Supplier rows (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on: Hub Core turns off no ERPNext
   portal row, and a company that wants one off unticks it in Portal Settings itself.
@@ -160,7 +160,7 @@ lists, the hidden customer, the job taken away, Finish and the photos on a small
 `components/OfferList.test.js`, `components/ContractorJob.test.js`, `lib/finish.test.js` and the other tests of the screens check the page. For the money screens,
 `service/contractors/__tests__/test_money.py` (the four calls on a small fake database: own Supplier only, drafts hidden, an invoice of no job, the payment read limited to readable invoices, a person with no contractor refused) and
 `OrdersPage.test.js`, `InvoicesPage.test.js`, `InvoiceScreen.test.js`, `MorePage.test.js`, `lib/money.test.js` and `main.test.js` (the phone bar and the side menu) check them; ERPNext's own functions are faked there, and the real ones
-run in the release prod-copy test. They do not run on a site. `service/contractors/__tests__/test_live_contractor_sign_in.py` does: a website user with no Supplier, a contractor user and a supplier user of no contractor sign in through `/api/method/login` and land on Frappe's page, `/field-service` and `/portal`; then each opens `/field-service`: the contractor gets the page, the other two a 403 with the office's sentence, and a signed-out visitor goes to the login page: `bench --site erp run-tests --module hub_erp.service.contractors.__tests__.test_live_contractor_sign_in`. Portal Settings and the upload of a photo are checked by hand on a real site.
+run in the release prod-copy test. They do not run on a site. `service/contractors/__tests__/test_live_contractor_sign_in.py` does: a website user with no Supplier, a contractor user and a supplier user of no contractor sign in through `/api/method/login` and land on Frappe's own page (`/me` for the first, `/portal` for the other two); then each opens `/field-service`: the contractor gets the page, the other two a 403 with the office's sentence, and a signed-out visitor goes to the login page: `bench --site erp run-tests --module hub_erp.service.contractors.__tests__.test_live_contractor_sign_in`. Portal Settings and the upload of a photo are checked by hand on a real site.
 `service/__tests__/test_live_phone_visit.py` checks the calls on a test site as a person with only the Technician roles: who may open the page, the list and
 its groups, the visit, the refusals, the timer's Timesheet row and its billable default, and a completed visit that closes the claim and
 resolves the Issue: `bench --site erp run-tests --module hub_erp.service.__tests__.test_live_phone_visit`.

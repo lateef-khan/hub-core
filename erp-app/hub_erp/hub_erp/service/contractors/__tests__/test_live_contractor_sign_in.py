@@ -1,7 +1,6 @@
 # License: MIT
 """Checks of the sign-in of a website user on a real ERPNext site: a person with no Desk (a customer, a supplier, a
-contractor) signs in through `/api/method/login`, with no mock, and the hook `get_website_user_home_page` reads their
-Suppliers from the real Portal User table. Then each opens the website page `/field-service` the way a browser does, through
+contractor) signs in through `/api/method/login`, with no mock, and lands where Frappe sends everyone. Then each opens the website page `/field-service` the way a browser does, through
 Frappe's own page renderer (which finds the page's controller by its file name).
 
 They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe mocked). On
@@ -101,11 +100,11 @@ class TestContractorSignInLive(FrappeAPITestCase):
 		self.assertEqual(response.json["message"], "No App")
 		self.assertEqual(response.json["home_page"], "/me")
 
-	def test_a_contractor_user_signs_in_and_lands_on_field_service(self):
+	def test_a_contractor_user_signs_in_and_lands_on_the_portal_like_everyone(self):
 		response = self.sign_in(CONTRACTOR_USER)
 
 		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
-		self.assertEqual(response.json["home_page"], "/field-service")
+		self.assertEqual(response.json["home_page"], "/portal")
 
 	def test_a_supplier_user_of_no_contractor_signs_in_and_gets_frappes_landing(self):
 		response = self.sign_in(SUPPLIER_USER)
