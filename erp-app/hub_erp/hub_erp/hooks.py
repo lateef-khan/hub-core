@@ -452,7 +452,11 @@ override_whitelisted_methods = {
 # The shop (shop/) is Webshop made ready to sell parts. Its overrides are the entries in `override_whitelisted_methods` and `override_doctype_class`.
 # The catalog rule (shop/catalog_rule.py) brings each Item to the rule of Shop Catalog Settings on save; "Publish now" runs it on every Item.
 # The finished good filter is off until Shop Finished Good Filter Settings is enabled (shop/finished_good_filter.py).
-override_doctype_class = {"Payment Request": "hub_erp.shop.payment.PaymentRequest"}
+override_doctype_class = {
+	"Payment Request": "hub_erp.shop.payment.PaymentRequest",
+	# TODO(paypal-nvp): works around frappe/payments issue #256 / PR #259. Remove this line, shop/paypal_nvp.py and its test when the payments app ships that fix.
+	"PayPal Settings": "hub_erp.shop.paypal_nvp.HubPayPalSettings",
+}
 web_include_js = [
 	"/shop_script_messages.js",
 	"/assets/hub_erp/js/shop_grid_view.js",

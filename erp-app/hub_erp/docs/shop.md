@@ -169,6 +169,10 @@ install and migrate puts `payments` and `webshop` just before `hub_erp` in that 
 (`shop/app_order.py`; Desk's "Update Hooks Resolution Order" button writes the same list). The other apps
 keep their order.
 
+A PayPal payment also fails with `'str' object has no attribute 'get'`, because PayPal's reply comes back as a
+string. `shop/paypal_nvp.py` reads it as a dict again until frappe/payments ships its fix (issue #256, PR #259);
+its docstring says why and how. Search for `TODO(paypal-nvp)` to find every piece to remove then.
+
 ## Search (`shop/search.py`)
 
 Webshop finds a part by `like %term%` on its code, name and long description and lists the hits by ranking
