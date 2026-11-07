@@ -521,6 +521,9 @@ app_include_css = ["/assets/hub_erp/css/hub_page.css"]
 app_include_js = [
 	"/assets/hub_erp/js/sign_out_fan_out.js",
 	"/assets/hub_erp/js/hide_frappe_links.js",
+	# HACK(payreq-pencil): ERPNext's payment schedule picker sets in_place_edit false, so Frappe shows a pencil that
+	# opens a broken row editor. Remove this line and the file when ERPNext fixes make_payment_request_with_schedule.
+	"/assets/hub_erp/js/payment_schedule_dialog.js",
 	"/assets/hub_erp/js/typed_attachments.js",
 	"/assets/hub_erp/js/scan_to_open.js",
 	"/assets/hub_erp/js/scan_camera_button.js",

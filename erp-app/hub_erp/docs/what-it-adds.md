@@ -38,6 +38,7 @@
 | `onboarding/` | Frappe's onboarding off (System Settings, Enable Onboarding) |
 | `help_menu/` | The Help menu rows that open Frappe's About dialog or a Frappe or ERPNext page hidden (Navbar Settings) |
 | `public/js/hide_frappe_links.js` | Frappe's own links taken out of the Desk in the browser (hook `app_include_js`; see [Frappe's own links](frappe-links.md#frappes-own-links)) |
+| `public/js/payment_schedule_dialog.js` | A stopgap: no row pencil in ERPNext's "Select Payment Schedule" dialog (Create > Payment Request on a Sales Order), because that pencil opens a broken row editor (hook `app_include_js`; the why and when to remove it are in the file, under `HACK(payreq-pencil)`) |
 | `branding/` | The company's name and logo in System, Website and Navbar Settings, and FCRM Settings when CRM is installed; the standard email footer off; the website footer "© <name>" |
 | `module_access/` | With `hub_erp_module_access`: each user's blocked modules from their roles (User `validate`, setup and every `bench migrate`) |
 | `usernames/` | With `hub_erp_first_name_usernames`: a new user's username is their first name (User `before_validate`) |
