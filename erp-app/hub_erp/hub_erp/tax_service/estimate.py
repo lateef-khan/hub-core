@@ -1,0 +1,64 @@
+# License: MIT
+"""The `validate` hook of Quotation, Sales Order and Sales Invoice (hooks.py).
+
+Tax Service Settings names a Tax Account. ERPNext's Tax Rule and Sales Taxes and Charges Template put a tax row on
+that account (or leave it out); when the row is there, this asks the provider for the tax and writes the amount into
+the row as an Actual charge. ERPNext then works out the totals and the General Ledger entries as it does for any tax
+row. No field is added to the tax templates: the Tax Account is the switch.
+
+A document that cannot be priced (the service is down, or it has no shipping address) is saved with "Tax not checked"
+ticked and no tax in the row. A Quotation and a Sales Order can wait; a Sales Invoice cannot be submitted (reporting.py).
+"""
+
+import frappe
+from frappe import _
+
+from hub_erp.tax_service.settings import read_settings
+from hub_erp.tax_service.tax_call import prepare_call
+from hub_erp.tax_service.tax_rows import is_exempt, rows_on
+from hub_erp.tax_service.types.tax_service_error import TaxServiceError
+
+TAX_ROW_DESCRIPTION = "Sales tax"
+NOT_CHECKED = "tax_not_checked"
+
+
+def set_tax(doc, method=None) -> None:
+	settings = read_settings()
+	if not settings.enabled or doc.get("is_return"):
+		return
+
+	rows = rows_on(doc, settings.tax_account)
+	if not rows:
+		# A mark from an earlier save is about a row that is gone now.
+		doc.set(NOT_CHECKED, 0)
+		return
+
+	if is_exempt(doc):
+		write_tax(doc, rows, 0.0)
+		return
+
+	try:
+		provider, request = prepare_call(doc, settings)
+		answer = provider.estimate(request)
+	except TaxServiceError as error:
+		write_tax(doc, rows, 0.0, checked=False)
+		frappe.msgprint(
+			_("The tax was not checked: {0}").format(error), title=_("Tax not checked"), indicator="orange"
+		)
+		return
+
+	write_tax(doc, rows, answer.total_tax)
+
+
+def write_tax(doc, rows: list, amount: float, checked: bool = True) -> None:
+	"""Puts `amount` in the first row on the Tax Account (the others, if any, get none), then lets ERPNext work out
+	the totals and the payment schedule."""
+	for position, row in enumerate(rows):
+		row.charge_type = "Actual"
+		row.description = row.get("description") or TAX_ROW_DESCRIPTION
+		row.tax_amount = amount if position == 0 else 0.0
+
+	doc.set(NOT_CHECKED, 0 if checked else 1)
+
+	doc.run_method("calculate_taxes_and_totals")
+	doc.run_method("validate_all_documents_schedule")

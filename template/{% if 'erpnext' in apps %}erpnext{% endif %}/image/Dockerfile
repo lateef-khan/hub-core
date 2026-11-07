@@ -49,6 +49,9 @@ RUN mkdir apps/erpnext_s3_integration \
 # service install it on the site.
 COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
 RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/hub_erp
+# hub_erp's one Python package that Frappe lacks: Avalara's SDK, for the tax service's Avalara provider. The same version
+# as hub_erp's pyproject.toml.
+RUN ./env/bin/pip install --no-cache-dir "Avalara==26.10.1"
 
 # The company's own app, which names hub_erp in required_apps and sets its hub_erp_* hooks (hub_erp's
 # README, "The company app's hooks"). Add it to site_apps in ../justfile, and to `bench build` below.

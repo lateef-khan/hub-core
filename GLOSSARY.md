@@ -74,6 +74,20 @@ _Avoid_: matched user, mapped account
 An outside app's own password login page, kept as a back door for when the front door (the Hub, or the ERP) is down. An Implementation that signs in by email link alone may turn it off.
 _Avoid_: break-glass login, admin login
 
+### Tax
+
+**Tax service**:
+An outside service the ERP asks for the sales tax of a quote, an order or an invoice, from the ship-to address and the goods. Each Implementation chooses its provider in Tax Service Settings, and an app can add one.
+_Avoid_: tax engine, tax integration
+
+**Tax Account**:
+The ERP account of the tax row. A document with a row on it is priced by the Tax service, and the amount goes into that row.
+_Avoid_: tax switch, tax head
+
+**Tax Group**:
+A kind of goods the Tax service taxes alike, with one Tax Code for the chosen provider. An Item or an Item Group names it.
+_Avoid_: tax category (ERPNext's own record), product tax code
+
 ### Background work
 
 **Merged job**:
