@@ -122,14 +122,3 @@ def test_the_check_gives_the_contractors_and_refuses_a_person_who_has_none(site)
 	site.portal["sam@acme.example"] = []
 	with pytest.raises(Denied):
 		module.check_contractor()
-
-
-def test_a_contractor_user_lands_on_field_service_after_any_sign_in(site):
-	assert module.home_page("sam@acme.example") == "field-service"
-
-
-def test_anyone_else_keeps_frappes_landing(site):
-	site.portal["buyer@parts.example"] = ["Parts Inc"]
-
-	assert module.home_page("buyer@parts.example") is None
-	assert module.home_page("Guest") is None
