@@ -15,7 +15,7 @@ Payment Entry has no portal rule in ERPNext. `payments_of` is the one narrow rea
 reference an invoice the person may read, with the date, the reference no. (the check) and the amount. A Journal Entry
 payment is not read, so such an invoice shows only "Paid".
 
-A job is tied to an order by the Contractor Offer (`purchase_order`, `reference_name`); an invoice is tied to a job through
+A job is tied to an order by the Assignment Offer (`purchase_order`, `reference_name`); an invoice is tied to a job through
 its order (PR 4 added no field for the visit on either document).
 """
 
@@ -35,8 +35,9 @@ PURCHASE_INVOICE = "Purchase Invoice"
 PURCHASE_INVOICE_ITEM = "Purchase Invoice Item"
 PAYMENT_ENTRY = "Payment Entry"
 PAYMENT_ENTRY_REFERENCE = "Payment Entry Reference"
-OFFER = "Contractor Offer"
+OFFER = "Assignment Offer"
 TASK = "Task"
+SUPPLIER = "Supplier"
 CUSTOMER = "Customer"
 ITEM = "Item"
 
@@ -110,7 +111,8 @@ def job_orders(suppliers: list[str], search: str | None) -> list[str]:
 	offers = frappe.get_all(
 		OFFER,
 		filters={
-			"contractor": ("in", suppliers),
+			"party_type": SUPPLIER,
+			"party": ("in", suppliers),
 			"reference_doctype": TASK,
 			"status": offer_flow.ACCEPTED,
 			"purchase_order": ("is", "set"),

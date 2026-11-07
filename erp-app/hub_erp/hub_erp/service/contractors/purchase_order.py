@@ -33,7 +33,7 @@ from hub_erp.service.contractors import explorer, pricing, settings
 
 PURCHASE_ORDER = "Purchase Order"
 PURCHASE_INVOICE_ITEM = "Purchase Invoice Item"
-OFFER = "Contractor Offer"
+OFFER = "Assignment Offer"
 TASK = "Task"
 ADMINISTRATOR = "Administrator"
 SAVEPOINT = "release_purchase_order"
@@ -182,10 +182,10 @@ def release(task: str, holder: str | None, why: str) -> None:
 			"status": "Accepted",
 			"purchase_order": ("is", "set"),
 		},
-		fields=["name", "contractor", "purchase_order"],
+		fields=["name", "party", "purchase_order"],
 		order_by="creation asc",
 	):
-		if offer.contractor == holder:
+		if offer.party == holder:
 			continue
 
 		order = offer.purchase_order

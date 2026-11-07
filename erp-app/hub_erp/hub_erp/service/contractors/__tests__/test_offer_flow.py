@@ -5,7 +5,8 @@ from datetime import datetime
 import pytest
 
 from hub_erp.service.contractors import offer_flow as module
-from hub_erp.service.contractors.assignment_rule import A_PERSON, NEXT_CONTRACTOR, Rule
+from hub_erp.service.contractors.assignment_rule import Rule
+from hub_erp.service.offer_rules.names import A_PERSON, NEXT_IN_TURN
 
 NOW = datetime(2026, 10, 28, 9, 0)
 
@@ -15,7 +16,7 @@ def rows(*names, preferred=None):
 
 
 RANKED = rows("First", "Second", "Third", "Fourth")
-RULE = Rule("Auto", auto_assign=True, max_offers=3, reply_days=3, after_limit=NEXT_CONTRACTOR)
+RULE = Rule("Auto", auto_assign=True, max_offers=3, reply_days=3, after_limit=NEXT_IN_TURN)
 
 
 def offer(contractor, status, reply_by=None):

@@ -17,18 +17,18 @@ from hub_erp.service.contractors import review
 PURCHASE_ORDER = "Purchase Order"
 PURCHASE_INVOICE = "Purchase Invoice"
 PURCHASE_INVOICE_ITEM = "Purchase Invoice Item"
-OFFER = "Contractor Offer"
+OFFER = "Assignment Offer"
 TASK = "Task"
 ACCEPTED = "Accepted"
 
 
 def visit_of(order: str):
-	"""The offer (its `reference_name` is the visit, its `contractor` the one that accepted) whose Purchase Order is `order`, or
+	"""The offer (its `reference_name` is the visit, its `party` the contractor that accepted) whose Purchase Order is `order`, or
 	None when the order is not a contractor job's."""
 	offers = frappe.get_all(
 		OFFER,
 		filters={"purchase_order": order, "reference_doctype": TASK, "status": ACCEPTED},
-		fields=["reference_name", "contractor"],
+		fields=["reference_name", "party"],
 		order_by="creation desc",
 		limit=1,
 	)
@@ -49,7 +49,7 @@ def check_purchase_invoice(doc, method=None) -> None:
 			continue
 
 		visit = frappe.db.get_value(TASK, offer.reference_name, ["status", "contractor"], as_dict=True)
-		if not visit or visit.status != visits.COMPLETED or visit.contractor != offer.contractor:
+		if not visit or visit.status != visits.COMPLETED or visit.contractor != offer.party:
 			frappe.throw(
 				_(
 					"Purchase Order {0} is for visit {1}, which the office has not approved. Approve the result on the visit first."

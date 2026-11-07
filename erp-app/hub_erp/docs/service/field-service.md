@@ -90,7 +90,7 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
 - **What the contractor sees.** The job, the time, the customer's name, phone (**Call**) and address (**Navigate**), the unit, the problem and the claim's parts (no billing: whether a part is
   covered is not shown). Customer name, phone and address are left out once the job is finished or cancelled; the job stays in Done with its number and date. A finished job waits for the
   office's review and shows **Waiting for review** until the office approves it (then it is Completed). A job the office sent back is open again, with the office's note above it. A job the office took away, however the company got it, is in Done as **Cancelled** with only its number and model: the company has
-  an Accepted Contractor Offer for it (an Accept, or a Contractor set on the visit's form, which records one, `offers.record_booking`), and the Task's Contractor
+  an Accepted Assignment Offer for it (an Accept, or a Contractor set on the visit's form, which records one, `offers.record_booking`), and the Task's Contractor
   is now another or none. One query reads it, by the offers' contractor. A site with bookings, or the "New contractor offer" Notification, from before this change needs a one-time
   update by hand (see [contractors](contractors.md)): no migration code is shipped. Contractor pay comes from the Purchase Order that its Accept makes ([contractors](contractors.md#the-purchase-order)), not from a Timesheet; the contractor reads it in
   [Purchase Orders and Invoices](#a-contractors-purchase-orders-and-invoices). The job screen keeps hiding the customer once the job is finished; the order and the invoice name the customer and the unit of their job, since that is how the contractor matches the money to the work.
@@ -101,8 +101,8 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
   Please visit by <day>." (the day the office wants the visit by, the job's planned end, else its planned start; left out when the job has none) with the pay estimate; **Yes, accept the job** sends it, and
   the job opens. **Decline** may give a reason (Too far, Too busy, No skill, Price, Other) and a note, both optional, kept in the offer's Note (`answer_offer`). Both go through `offers.answer`,
   the path of the signed links and the office's buttons, after the same checks on the person's contractors as every call here: another company's offer, an offer that is not there, a disabled
-  Supplier, a removed Portal User and a Customer all get a refusal. A contractor user has no right on Contractor Offer, and none is given; the calls read it with the check skipped, after the
-  Supplier check. The office hears of the answer in the visit's timeline; a company can add an ERPNext Notification on Contractor Offer for a bell or an email ([contractors](contractors.md#service-contractors)).
+  Supplier, a removed Portal User and a Customer all get a refusal. A contractor user has no right on Assignment Offer, and none is given; the calls read it with the check skipped, after the
+  Supplier check. The office hears of the answer in the visit's timeline; a company can add an ERPNext Notification on Assignment Offer for a bell or an email ([contractors](contractors.md#service-contractors)).
 - **The day of the visit** (`portal.plan_visit`). After an Accept, the Details tab of the job has a **Visit day**: the contractor picks the day (today or later) and saves it as the Task's Expected Start Date, so the
   office sees it on the Task. A planned end before that day is cleared, since the Task refuses an end before its start. Once the job is finished, there is no day to pick.
 - **Finish** (`portal.finish_visit`). *Result* Done (Fully Completed) or Needs another visit (Partially Completed); *Work done*; *Hours on site* (Task `contractor_hours`: more than 0, at most 24, in
@@ -137,7 +137,7 @@ The calls are `service/contractors/money.py` (`my_orders`, `my_invoices`, `invoi
   (the day, the check no., the amount of the payment and the other invoices the same payment pays) and **Download PDF**.
 - **Both lists** are the shared virtual list ([the frappe-ui pages](../frappe-ui-pages.md#the-shared-list-a-list-that-loads-more-as-the-user-scrolls)): 20 rows a page, the next page asked for before the end of the list. One search
   box finds an order or invoice by its number or by its job (the job's number, customer, serial no or claim). The tab and the search are in the address.
-- **The job** of an order is found by its Contractor Offer (`reference_name` is the visit, `purchase_order` the order), and the job of an invoice through its order's lines: PR 4 added no field for the visit on either
+- **The job** of an order is found by its Assignment Offer (`reference_name` is the visit, `purchase_order` the order), and the job of an invoice through its order's lines: PR 4 added no field for the visit on either
   document. A job the office took from the contractor shows its number and model, and no customer, and a search finds it only by its number.
 - **The PDF** is Frappe's print view, `/printview?doctype=...&name=...`, with no format named: it prints in the default print format of the document type (Customize Form / Print Format Builder, which the company already sets in
   ERPNext), else Standard. There is no setting for it. The print view asks ERPNext's own rule whether the person may read the document.

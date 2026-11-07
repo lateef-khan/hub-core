@@ -198,9 +198,9 @@ def released():
 	(submitted, billed), OFFER-3 of Old Co with PUR-ORD-3 (already cancelled) and OFFER-4 of Acme, a booking, with no order."""
 	orders = {"PUR-ORD-1": 1, "PUR-ORD-2": 1, "PUR-ORD-3": 2}
 	offers = [
-		Row(name="OFFER-1", contractor="Acme Repair", purchase_order="PUR-ORD-1"),
-		Row(name="OFFER-2", contractor="Bolt Service", purchase_order="PUR-ORD-2"),
-		Row(name="OFFER-3", contractor="Old Co", purchase_order="PUR-ORD-3"),
+		Row(name="OFFER-1", party="Acme Repair", purchase_order="PUR-ORD-1"),
+		Row(name="OFFER-2", party="Bolt Service", purchase_order="PUR-ORD-2"),
+		Row(name="OFFER-3", party="Old Co", purchase_order="PUR-ORD-3"),
 	]
 	billed = {"PUR-ORD-2"}
 	refused = {}

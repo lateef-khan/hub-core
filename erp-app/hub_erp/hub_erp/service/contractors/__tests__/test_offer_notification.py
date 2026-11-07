@@ -1,5 +1,5 @@
 # License: MIT
-"""The two Notifications on a Contractor Offer. Their texts are Jinja that Frappe renders and their conditions are Python that
+"""The two Notifications on a contractor's Assignment Offer. Their texts are Jinja that Frappe renders and their conditions are Python that
 Frappe evaluates; here both run against a small fake of `frappe`, so a slip in either shows without a site."""
 
 from types import SimpleNamespace
@@ -43,9 +43,9 @@ def test_both_notifications_are_made_the_first_time_and_both_start_turned_off(si
 		"status",
 	)
 	for values in site.notifications:
-		assert values["document_type"] == "Contractor Offer"
-	assert offer["recipients"] == [{"receiver_by_document_field": "contractor_email"}]
-	assert job["recipients"] == [{"receiver_by_document_field": "contractor_email"}]
+		assert values["document_type"] == "Assignment Offer"
+	assert offer["recipients"] == [{"receiver_by_document_field": "party_email"}]
+	assert job["recipients"] == [{"receiver_by_document_field": "party_email"}]
 
 
 def test_a_second_run_makes_nothing_and_a_notification_a_company_deleted_is_not_made_again(site):
@@ -76,7 +76,9 @@ def fake_frappe():
 
 
 def offer(status):
-	return SimpleNamespace(status=status, reference_name="TASK-1", reply_by="2026-11-05 09:00:00")
+	return SimpleNamespace(
+		party_type="Supplier", status=status, reference_name="TASK-1", reply_by="2026-11-05 09:00:00"
+	)
 
 
 def render(text):

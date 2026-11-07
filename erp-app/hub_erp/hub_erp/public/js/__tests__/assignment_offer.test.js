@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
-const FORM = "../../hub_erp/doctype/contractor_offer/contractor_offer.js";
+const FORM = "../../hub_erp/doctype/assignment_offer/assignment_offer.js";
 
-function refreshed(status) {
+function refreshed(status, partyType = "Supplier") {
 	const confirms = [];
 	const prompts = [];
 	const xcall = vi.fn(async () => status);
@@ -11,14 +11,14 @@ function refreshed(status) {
 		globals: { __: (text, args = []) => text.replace(/\{(\d+)\}/g, (_match, index) => args[index]), },
 		frappe: { xcall, confirm: (message, onYes) => confirms.push({ message, onYes }), prompt: (field, onSubmit, title, label) => prompts.push({ field, onSubmit, title, label }) },
 	});
-	const frm = { doc: { name: "OFFER-1", status, contractor: "Acme Repair", estimate_hours: 1.5 }, add_custom_button: vi.fn(() => ({ addClass: vi.fn() })), reload_doc: vi.fn() };
-	form_handlers["Contractor Offer"].refresh(frm);
+	const frm = { doc: { name: "OFFER-1", status, party_type: partyType, party: "Acme Repair", estimate_hours: 1.5 }, add_custom_button: vi.fn(() => ({ addClass: vi.fn() })), reload_doc: vi.fn() };
+	form_handlers["Assignment Offer"].refresh(frm);
 	return { frm, xcall, confirms, prompts };
 }
 
 const press = (frm, label) => frm.add_custom_button.mock.calls.find(([name]) => name === label)[1]();
 
-describe("the Contractor Offer form", () => {
+describe("the Assignment Offer form", () => {
 	it("has Accept, Decline, Withdraw and Change Hours while the offer is open", () => {
 		const { frm } = refreshed("Offered");
 
@@ -27,6 +27,12 @@ describe("the Contractor Offer form", () => {
 
 	it.each(["Accepted", "Declined", "Expired", "Withdrawn"])("has no button once the offer is %s", (status) => {
 		const { frm } = refreshed(status);
+
+		expect(frm.add_custom_button).not.toHaveBeenCalled();
+	});
+
+	it("has no button on an open offer to a party type other than a contractor", () => {
+		const { frm } = refreshed("Offered", "User");
 
 		expect(frm.add_custom_button).not.toHaveBeenCalled();
 	});

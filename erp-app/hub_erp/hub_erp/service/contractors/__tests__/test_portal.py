@@ -70,14 +70,20 @@ def task(name, contractor="Acme Repair", status="Open", **values):
 
 
 def accepted(name, contractor, **values):
-	"""An Accepted Contractor Offer of the Task `name`: an Accept, or the office's Book visit (`offers.record_booking`)."""
+	"""An Accepted Assignment Offer of the Task `name` to a contractor: an Accept, or the office's Book visit
+	(`offers.record_booking`)."""
 	return Row(
-		reference_doctype="Task", reference_name=name, contractor=contractor, status="Accepted", **values
+		reference_doctype="Task",
+		reference_name=name,
+		party_type="Supplier",
+		party=contractor,
+		status="Accepted",
+		**values,
 	)
 
 
 def run_sql(tables, query, values):
-	"""Runs `query` as `frappe.db.sql` would, on an SQLite copy of the Tasks and Contractor Offers. A tuple value expands
+	"""Runs `query` as `frappe.db.sql` would, on an SQLite copy of the Tasks and Assignment Offers. A tuple value expands
 	to a list, as the MariaDB driver does."""
 	params = []
 
@@ -91,7 +97,9 @@ def run_sql(tables, query, values):
 
 	db = sqlite3.connect(":memory:")
 	db.execute("create table `tabTask` (name, contractor, warranty_claim, maintenance_schedule_detail)")
-	db.execute("create table `tabContractor Offer` (reference_doctype, reference_name, contractor, status)")
+	db.execute(
+		"create table `tabAssignment Offer` (reference_doctype, reference_name, party_type, party, status)"
+	)
 	db.executemany(
 		"insert into `tabTask` values (?, ?, ?, ?)",
 		[
@@ -100,10 +108,10 @@ def run_sql(tables, query, values):
 		],
 	)
 	db.executemany(
-		"insert into `tabContractor Offer` values (?, ?, ?, ?)",
+		"insert into `tabAssignment Offer` values (?, ?, ?, ?, ?)",
 		[
-			(r["reference_doctype"], r["reference_name"], r["contractor"], r["status"])
-			for r in tables["Contractor Offer"]
+			(r["reference_doctype"], r["reference_name"], r["party_type"], r["party"], r["status"])
+			for r in tables["Assignment Offer"]
 		],
 	)
 	return db.execute(re.sub(r"%\((\w+)\)s", place, query), params).fetchall()
@@ -140,7 +148,7 @@ def site():
 			task("T4", status="Cancelled"),
 			task("T5", contractor="Bolt Service"),
 		],
-		"Contractor Offer": [
+		"Assignment Offer": [
 			accepted("T1", "Acme Repair"),
 			accepted("T3", "Bolt Service"),
 			accepted("T5", "Acme Repair"),
@@ -406,7 +414,7 @@ def test_a_job_the_office_gave_back_to_the_company_is_its_own_again(site):
 
 def test_an_accepted_job_the_office_left_with_no_contractor_is_cancelled_in_done(site):
 	site.tables["Task"].append(task("T6", contractor=None))
-	site.tables["Contractor Offer"].append(accepted("T6", "Acme Repair"))
+	site.tables["Assignment Offer"].append(accepted("T6", "Acme Repair"))
 
 	*_others, lost = module.done_visits()["visits"]
 

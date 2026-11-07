@@ -27,7 +27,7 @@ SIGNATURE = "_signature"
 ACCEPT = "accept"
 DECLINE = "decline"
 ACTIONS = (ACCEPT, DECLINE)
-OFFER = "Contractor Offer"
+OFFER = "Assignment Offer"
 
 
 def link(offer: str, action: str, expires: int) -> str:
@@ -40,7 +40,7 @@ def links(offer: str, expires: int) -> dict:
 
 
 def contractor_offer_links(doc) -> dict:
-	"""The Jinja method of a Notification on a Contractor Offer: `{accept_url, decline_url}`, signed for that offer."""
+	"""The Jinja method of a Notification on an Assignment Offer: `{accept_url, decline_url}`, signed for that offer."""
 	return links(doc.name, cint(doc.get("link_expires")))
 
 

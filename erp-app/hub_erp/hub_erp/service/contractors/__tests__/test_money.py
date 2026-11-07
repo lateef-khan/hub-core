@@ -123,11 +123,12 @@ def site():
 			order("PO-4", docstatus=0),
 			order("PO-5", docstatus=2),
 		],
-		"Contractor Offer": [
+		"Assignment Offer": [
 			Row(
 				reference_doctype="Task",
 				reference_name="T1",
-				contractor="Acme Repair",
+				party_type="Supplier",
+				party="Acme Repair",
 				status="Accepted",
 				purchase_order="PO-1",
 				creation="1",
@@ -135,7 +136,8 @@ def site():
 			Row(
 				reference_doctype="Task",
 				reference_name="T2",
-				contractor="Acme Repair",
+				party_type="Supplier",
+				party="Acme Repair",
 				status="Accepted",
 				purchase_order="PO-2",
 				creation="2",
@@ -143,7 +145,8 @@ def site():
 			Row(
 				reference_doctype="Task",
 				reference_name="T3",
-				contractor="Bolt Service",
+				party_type="Supplier",
+				party="Bolt Service",
 				status="Accepted",
 				purchase_order="PO-3",
 				creation="3",

@@ -7,18 +7,38 @@ Suppliers, so the explorer lets in a user who may read Suppliers, or may edit vi
 
 import frappe
 from frappe import _
-from frappe.utils import flt, format_datetime
+from frappe.utils import cint, flt, format_datetime
 
 from hub_erp.service.contractors import explorer, offers, rules, settings
+from hub_erp.service.offer_rules.names import RULE
 
 TASK = "Task"
 SUPPLIER = "Supplier"
+PAGE = "contractor-explorer"
 
 
 def check_access() -> None:
 	if frappe.has_permission(SUPPLIER, "read") or frappe.has_permission(TASK, "write"):
 		return
 	frappe.throw(_("You may not read the contractors."), frappe.PermissionError)
+
+
+@frappe.whitelist()
+def rule_query(doctype, txt, searchfield, start, page_len, filters):
+	"""The Link search of the explorer's Assignment Rule filter: the names of the "Offer in Turn" rules to contractors.
+	Only a System Manager may read Assignment Rule, so this reads the names for anyone who may open the explorer."""
+	if not frappe.get_doc("Page", PAGE).is_permitted():
+		frappe.throw(_("You may not open the Contractor Explorer."), frappe.PermissionError)
+
+	return frappe.get_all(
+		RULE,
+		filters={**rules.CONTRACTOR_RULES, "name": ("like", f"%{txt or ''}%")},
+		fields=["name"],
+		order_by="name asc",
+		limit_start=cint(start),
+		limit_page_length=cint(page_len),
+		as_list=True,
+	)
 
 
 @frappe.whitelist()
@@ -121,7 +141,7 @@ def book_visit(
 ) -> dict:
 	"""Offers the visit to a contractor, or writes why no contractor can take it.
 
-	With a contractor, the visit is not booked yet: the contractor gets a Contractor Offer, to accept or decline in Field
+	With a contractor, the visit is not booked yet: the contractor gets an Assignment Offer, to accept or decline in Field
 	Service (`offers.offer_to`). The offer has the reply time of the assignment rule the visit matches, and, with no rule,
 	2 days. When it is declined or runs out: with a rule whose `auto_assign` is off, or with no rule, the visit goes back
 	to a person (Needs a Person); with a rule whose `auto_assign` is on, the rule's `after_limit` decides. An open offer is Withdrawn, and the visit's Contractor Assignment is "Offered". A visit that already has a

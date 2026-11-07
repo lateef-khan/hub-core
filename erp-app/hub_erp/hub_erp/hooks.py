@@ -36,7 +36,7 @@ required_apps = ["erpnext", "payments", "webshop"]
 # key and all, to Frappe's `login_via_key`, so Frappe checks the key and does the redirect after sign-in.
 # The old address works as before. A 302, so no browser keeps it. Frappe's `login_via_key` is overridden below,
 # so a person whose role has a home page lands there after the link, as after a password.
-# `contractor_offer_links(doc)` gives a Notification on a Contractor Offer the signed Accept and Decline links
+# `contractor_offer_links(doc)` gives a Notification on a contractor's Assignment Offer the signed Accept and Decline links
 # (service/contractors/offer_link.py).
 jinja = {
 	"methods": [
@@ -230,9 +230,13 @@ doc_events = {
 	"Timesheet": {"before_validate": "hub_erp.service.visits.default_billable"},
 	"*": {
 		"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit",
-		# After Frappe's own attach hook, and before the Version is written: the Exploded View puts back the Drawing (PDF)
-		# it hid from that hook.
-		"on_update": "hub_erp.hub_erp.doctype.exploded_view.exploded_view.show_drawing",
+		"on_update": [
+			# After Frappe's own attach hook, and before the Version is written: the Exploded View puts back the Drawing
+			# (PDF) it hid from that hook.
+			"hub_erp.hub_erp.doctype.exploded_view.exploded_view.show_drawing",
+			# A record whose DocType has an "Offer in Turn" Assignment Rule starts its offers (service/offer_rules/runner.py).
+			"hub_erp.service.offer_rules.runner.on_update",
+		],
 	},
 }
 
@@ -350,7 +354,7 @@ after_migrate = [
 # The visit (service/visits.py) is ERPNext's Task. A claim cannot be Cancelled while a Task of it is open, and a Timesheet row on it is billable unless the claim's labor is covered.
 
 # Contractors (service/contractors/): a Supplier in the contractor group, with its area, skills and labor pricing.
-# An assignment rule can offer a visit to one contractor at a time (service/contractors/offers.py). The hourly job below expires an offer past its reply time and moves on.
+# An "Offer in Turn" Assignment Rule can offer a visit to one contractor at a time (service/offer_rules/, service/contractors/offers.py). The hourly job below expires an offer past its reply time and moves on.
 
 # The Case path bar (service/case_path.py, public/js/case_path.js) shows where a record stands in its case, and the next step.
 
@@ -381,7 +385,7 @@ global_search_doctypes = {"Default": [{"doctype": "RMA"}, {"doctype": "Warranty 
 #
 # Coverage (service/) is a Warranty Coverage per unit and source. A sale makes it, a return voids it, and the daily `restamp_all` job puts the Serial No's dates and customer back from it.
 scheduler_events = {
-	"hourly": ["hub_erp.service.contractors.offers.expire_offers"],
+	"hourly": ["hub_erp.service.offer_rules.runner.expire_offers"],
 	"daily": [
 		"hub_erp.usage.job.recompute_usage",
 		"hub_erp.ordering.job.make_due_drafts",
@@ -507,7 +511,9 @@ extend_doctype_class = {
 		"hub_erp.exploded_view.pdf_file.PdfWithTextInFront",
 		"hub_erp.s3.shared_objects.KeepsSharedObject",
 		"hub_erp.s3.local_copies.DropsLocalCopy",
-	]
+	],
+	# The rule type "Offer in Turn": Frappe skips such a rule on a save, and Hub Core runs it (service/offer_rules/offer_rule.py).
+	"Assignment Rule": ["hub_erp.service.offer_rules.offer_rule.OfferInTurn"],
 }
 
 # One module, "Hub ERP", holds every DocType, page and report. Frappe's `code_only_modules` puts its screens inside ERPNext's own sidebars (navigation/).

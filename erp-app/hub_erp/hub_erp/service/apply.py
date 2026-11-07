@@ -25,6 +25,7 @@ from hub_erp.service.contractors.seeds import seed_contractor_setup
 from hub_erp.service.custom_fields import apply_custom_fields
 from hub_erp.service.dealers.custom_fields import apply_dealer_fields
 from hub_erp.service.dealers.seeds import seed_dealer_group
+from hub_erp.service.offer_rules.rule_type import apply_offer_rule_fields
 from hub_erp.service.override_rights import apply_override_rights
 from hub_erp.service.resolution_types import seed_resolution_types
 from hub_erp.service.rma.custom_fields import apply_rma_custom_fields
@@ -44,6 +45,8 @@ def apply_service_fields() -> None:
 	apply_rma_custom_fields()
 	apply_billing_custom_fields()
 	apply_dealer_fields()
+	# The contractors' fields on an offer rule go after the rule's own.
+	apply_offer_rule_fields()
 	apply_contractor_fields()
 	apply_serial_no_index()
 

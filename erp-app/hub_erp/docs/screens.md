@@ -11,9 +11,9 @@ Stock, Quality Management and Setup. A Hub ERP screen opens inside the sidebar t
 | Stock | main screens, after Delivery Note | Item Explorer, Exploded View |
 | Stock | Reports | Same Spec Items |
 | Quality | top, after Quality's own row | Service Desk (the Workspace) |
-| Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, Contractor Explorer, Contractor Offer |
+| Quality | Maintenance, after Maintenance Visit | Issue, Task, Warranty Claim, Warranty Coverage, RMA, Contractor Explorer, Assignment Offer |
 | Quality | Reports | Installed Base, Service History |
-| Quality | Setup | Issue Type, Issue Priority, RMA Type, Resolution Type, Warranty Component, Warranty Use, Service Skill, Contractor Assignment Rule |
+| Quality | Setup | Issue Type, Issue Priority, RMA Type, Resolution Type, Warranty Component, Warranty Use, Service Skill, Assignment Rule |
 | Setup | Settings | Item Explorer, Exploded View, External Apps, Shop Catalog, Shop Finished Good Filter, File Document Type |
 
 Support is retired in v16: ERPNext hides its tile in the dock, and Quality's Maintenance section is where it

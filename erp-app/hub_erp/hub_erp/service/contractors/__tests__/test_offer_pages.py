@@ -35,7 +35,7 @@ def page():
 	Price List. The office estimated the job at 1.5 hours."""
 	offer = Row(
 		name="OFFER-1",
-		contractor="Acme Repair",
+		party="Acme Repair",
 		reference_name="TASK-1",
 		reply_by="2026-11-05 09:00:00",
 		estimate_hours=1.5,
@@ -44,7 +44,7 @@ def page():
 	prices = [price("Visit fee", 49), price("Labor hour", 95)]
 
 	def get_value(doctype, name, fields, as_dict=False):
-		if doctype == "Contractor Offer":
+		if doctype == "Assignment Offer":
 			return offer
 		if doctype == "Task":
 			return ("Treadmill belt slips", None, None)

@@ -92,12 +92,12 @@ def site():
 	mapper, which gives `site.draft`. The person may create a Purchase Invoice and read T1."""
 	visit = {"status": "Completed", "contractor": "Acme Repair"}
 	billing = []
-	offers = {"PO-1": SimpleNamespace(reference_name="T1", contractor="Acme Repair")}
+	offers = {"PO-1": SimpleNamespace(reference_name="T1", party="Acme Repair")}
 	hooks = {"read": lambda locking: None}
 
 	def get_all(doctype, filters=None, fields=None, order_by=None, limit=None, pluck=None):
 		"""Frappe 16's `get_all`: it has no `for_update`, so a call with one fails as it does on a site."""
-		assert doctype == "Contractor Offer"
+		assert doctype == "Assignment Offer"
 		order = filters["purchase_order"]
 		return [offers[order]] if order in offers else []
 
