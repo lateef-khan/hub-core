@@ -7,7 +7,8 @@
 - Delivery Note `ship_queue_scan`: set on the draft notes "Print pick sheets" makes, so only they have the scan check.
   `ship_queue_scan_part`: the box a part's package is scanned (or its part number typed) into.
   `ship_queue_prompt_qty`: ERPNext's "Prompt Qty" for this scan box, as Pick List has. Delivery Note Item
-  `scanned_qty`: how many stock units of the line are scanned (`scan.py`).
+  `scanned_qty`: how many stock units of the line are scanned (`scan.py`). `ship_queue_short`: the Short button on
+  the line (`short.py`).
 - Pick List `ship_queue_scan_part`: the same Scan Part box, on a draft Pick List for a delivery in ERPNext's Scan Mode.
   The scan counts into ERPNext's own Picked Qty; ERPNext's own Scan Barcode box is hidden there by the form script
   (`public/js/pick_list_scan.js`), not by a change to its field.
@@ -40,6 +41,7 @@ from hub_erp.shipping.settings import (
 	STOCK_SETTINGS,
 	WHOLE_ORDERS_ONLY,
 )
+from hub_erp.shipping.short import SHORT_FIELD
 from hub_erp.shipping.stage import STAGES
 
 
@@ -158,6 +160,13 @@ def delivery_note_item_fields() -> list[dict]:
 			"in_list_view": 1,
 			"read_only": 1,
 			"no_copy": 1,
+			"print_hide": 1,
+		},
+		{
+			"fieldname": SHORT_FIELD,
+			"fieldtype": "Button",
+			"label": "Short",
+			"in_list_view": 1,
 			"print_hide": 1,
 		},
 	]
