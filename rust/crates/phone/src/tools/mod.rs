@@ -53,7 +53,14 @@ impl<A: Assistant> App<A> {
                 call.plan(plan_text(text.as_deref())?);
                 Ok("The plan is sent to the voice.".to_owned())
             }
-            Tool::BusinessHours => Ok(serde_json::to_string(&self.office_hours().await?)?),
+            Tool::BusinessHours => {
+                let mut hours = self.office_hours().await?;
+
+                if hours.opens_in_minutes.is_some() {
+                    hours.next_opening = Some(opening_words(&hours));
+                }
+                Ok(serde_json::to_string(&hours)?)
+            }
             Tool::TransferToStaff {
                 department,
                 summary,
