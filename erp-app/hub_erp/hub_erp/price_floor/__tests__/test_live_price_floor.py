@@ -176,6 +176,11 @@ class TestPriceFloorLive(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.rollback(save_point="price_floor")
 
+		# The rollback undoes a test's Price List changes in the database but not in Frappe's document cache, which
+		# floor_list.of reads. Without this, a list one test disabled stays disabled for the next test.
+		for name in (RETAIL, DEALER, EURO_DEALER):
+			frappe.clear_document_cache("Price List", name)
+
 	def saved_rate(self, doc):
 		doc.insert()
 		return doc.items[0].net_rate
