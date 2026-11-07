@@ -4,7 +4,7 @@
 - Price List `floor_price_list` (Price List): the lowest price an order on this list may have, as the item's price on
   the floor list. Retail points at Dealer and Dealer at itself. Empty: no floor for orders on this list.
 - Selling Settings `price_floor_override_role`: the role that may save a price below a floor. Empty: nobody. It is one
-  setting for the site, not a field of each rule: who may sell below the dealer price is one decision, as the
+  setting for the site, not a field of each price list: who may sell below the dealer price is one decision, as the
   Warranty Approver Role is one decision.
 - Quotation Item and Sales Order Item `quick_price_list`: a price list to pick for the line. Picking it fills the
   line's Rate with the item's price on that list (`list_price.line_price`). Rate stays a field a person types in.

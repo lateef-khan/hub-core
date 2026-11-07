@@ -72,7 +72,7 @@ The Quick Price does not enforce the floor. Saving does.
 | --- | --- |
 | `price_floor/custom_fields.py` | The Price List field `floor_price_list`, the Selling Settings field `price_floor_override_role`, and `quick_price_list` on both item tables; made on every install and migrate (`apply.py`) |
 | `price_floor/check.py` | The `validate` hook of Sales Order and Quotation, and `before_update_after_submit` of Sales Order |
-| `price_floor/floor_list.py` | The floor list of an order's price list, and whether any list has one |
+| `price_floor/floor_list.py` | The floor list of an order's price list, or none when it has none or it is disabled |
 | `price_floor/list_price.py` | A list's price for a line (ERPNext's `get_price_list_rate`) and the whitelisted `line_price` the Quick Price calls |
 | `public/js/price_floor.js` | The Quick Price on the Sales Order and Quotation forms |
 
