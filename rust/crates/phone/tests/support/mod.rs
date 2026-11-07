@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use open_webui::Error;
-use open_webui::models::{Answer, ChatRef, ToolRun, ToolStarted};
+use open_webui::models::{Answer, ChatRef, ToolStarted};
 use phone::assistant::Assistant;
 use phone::call::{Call, Leg, LegError, Office};
 use phone::desk::DeskMessage;
@@ -162,23 +162,12 @@ impl FakeAssistant {
         let now = self.0.running.fetch_add(1, Ordering::SeqCst) + 1;
         self.0.most_running.fetch_max(now, Ordering::SeqCst);
         let reply = self.0.script.lock().unwrap().pop_front();
-        let mut tools = Vec::new();
         let result = match reply {
             Some(reply) => {
-                for tool in &reply.tools {
-                    let _ = progress.send(ToolStarted {
-                        name: (*tool).into(),
-                    });
+                for tool in reply.tools {
+                    let _ = progress.send(ToolStarted { name: tool.into() });
                 }
                 tokio::time::sleep(reply.delay).await;
-                tools = reply
-                    .tools
-                    .iter()
-                    .map(|name| ToolRun {
-                        name: (*name).into(),
-                        ok: true,
-                    })
-                    .collect();
                 reply.result
             }
             None => Ok(format!("answer to: {question}")),
@@ -187,7 +176,6 @@ impl FakeAssistant {
         result.map(|text| Answer {
             text,
             reply_id: format!("reply to: {question}"),
-            tools,
         })
     }
 }

@@ -26,22 +26,12 @@ pub(crate) enum OutputItem {
         #[serde_as(as = "DefaultOnError")]
         #[serde(default)]
         name: Option<String>,
-        /// `completed` once the call is written out in full.
-        #[serde_as(as = "DefaultOnError")]
-        #[serde(default)]
-        status: Option<String>,
     },
     /// What the tool gave back.
     FunctionCallOutput {
         #[serde_as(as = "DefaultOnError")]
         #[serde(default)]
-        call_id: Option<String>,
-        #[serde_as(as = "DefaultOnError")]
-        #[serde(default)]
         output: Option<ToolOutput>,
-        #[serde_as(as = "DefaultOnError")]
-        #[serde(default)]
-        status: Option<String>,
     },
     Reasoning,
     #[default]

@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 /// Tool calls that begin this close together were asked for in one model round.
-pub(super) const SAME_ROUND: Duration = Duration::from_millis(300);
+const SAME_ROUND: Duration = Duration::from_millis(300);
 
 /// How many model rounds asked for tools, given when each tool began (time since the turn began,
 /// oldest first). The model asks for its tools of one round together, so tools that begin within
