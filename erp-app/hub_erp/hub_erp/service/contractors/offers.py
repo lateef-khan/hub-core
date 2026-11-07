@@ -71,6 +71,10 @@ def on_task_update(doc, method=None) -> None:
 			doc.db_set(
 				{"assignment_status": BOOKED if doc.get("contractor") else None, "assignment_note": note}
 			)
+	if doc.get("assignment_status") != NEEDS_PERSON:
+		# Frappe does not run the dispatcher rule on a save (`dispatcher_rule.py`), so a visit that does not need a person
+		# any more has the rule's ToDo closed here.
+		dispatcher_rule.close_dispatcher_todos(doc)
 	if not may_start(doc):
 		return
 	rule = rules.rule_for(doc)

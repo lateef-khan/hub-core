@@ -165,25 +165,29 @@ Each step writes a comment on the visit's timeline.
 **The dispatcher rule** (`dispatcher_rule.py`). ERPNext's own **Assignment Rule** sends each Needs a Person visit to a dispatcher: the visit
 then sits in the dispatcher's ToDo and in "Assigned To Me", and Frappe sends the assignment email and the bell. This app makes one rule
 once, **Visits that need a person** (document Task, Round Robin, every day of the week), turned off and with no user in it, like the two offer
-Notifications. A rule a company edited, renamed or deleted is never made or changed again. To turn it on:
+Notifications. A rule a company edited, renamed or deleted is never made or changed again.
+
+The rule stays **turned off**, and the app refuses to save it turned on. A rule that Frappe runs on a save closes every ToDo of a visit that
+is not Needs a Person, a technician's too, so the visit leaves the technician's Field Service list, and opens again every ToDo of any other
+Task that a person closed. Nothing in the rule's conditions can stop that. So the app runs the rule itself, and Frappe still picks the
+dispatcher, makes the ToDo and sends the email and the bell. To use it:
 
 1. Open the rule in the Assignment Rule list.
-2. Add the dispatcher users to **Users**. Do this first: a rule that is on with no user fails when it picks one, and the app logs that in
-   the Error Log and goes on.
-3. Clear **Disabled**.
+2. Add the dispatcher users to **Users**. That is all: a rule with at least one user hands each Needs a Person visit to a dispatcher, and a
+   rule with none hands over nothing. Leave **Disabled** on.
 
-The company may change the rule in that list: Load Balancing in place of Round Robin, the days, the priority. Its **Description** is the text
-of the dispatcher's ToDo and email. The assign condition is the visit's Contractor Assignment being Needs a Person. The close condition is
-its being anything else: when a contractor takes the visit, or a person books it, the ToDo is closed. A visit that goes back to Needs a
-Person gets its closed ToDo opened again, with no new email.
+The company may change the rule in that list: Load Balancing in place of Round Robin, the priority. Its **Description** is the text of the
+dispatcher's ToDo and email. The days and the conditions are not used, since the app calls the rule's own `do_assignment`.
 
-Frappe's close condition acts on every ToDo of a Task, not only the rule's, so it holds only for a visit (a Task with a Warranty Claim or a
-Maintenance Schedule row): other Tasks keep their ToDos. With the rule on, a ToDo that someone assigned by hand to a visit that is not Needs a
-Person is closed at the visit's next save. A company that assigns visits by hand keeps the rule off.
+- A visit goes to Needs a Person (`offers.set_assignment`, which writes it without a save): the app calls `do_assignment` on the visit.
+- A visit is anything else, after a save (the Task `on_update`) or after `set_assignment`: the app closes the open ToDos of that visit whose
+  `assignment_rule` is this rule, and no other. A technician's ToDo, one a person made, and the ToDos of other Tasks are never touched.
+  A visit that goes back to Needs a Person gets a new ToDo and a new email.
+- A visit that is saved while it still needs a person keeps its ToDo as it is.
+- A rule that fails is logged in the Error Log. The contractor's answer or the office's booking that changed the visit stands.
 
-Frappe runs its rules when a document is saved, after the Task `on_update` that gives a visit a contractor or finishes it has written the
-new Contractor Assignment. `offers.set_assignment` writes it without a save, so after it the app runs Frappe's rules on the visit
-(`assignment_rule.apply`). The contractor's side is not changed: the visit's Contractor and its offers stay as they were.
+Frappe's `do_assignment` cancels every ToDo of the visit before it adds the dispatcher's, so a ToDo that someone assigned by hand to a visit
+at the moment it goes to Needs a Person is cancelled.
 
 **The Purchase Order** (`purchase_order.py`; [ADR 0020](../../../../docs/adr/0020-contractor-money-follows-erpnexts-buying-flow-po-on-accept-invoice-from-the-po.md)). When a contractor accepts, ERPNext makes a native **Purchase Order** and submits it at once, as
 Administrator, and the visit's timeline says "Purchase Order PUR-ORD-... was made for <contractor>, who accepted the visit". The order is a record of what was agreed, not a payment: the contractor is paid on
