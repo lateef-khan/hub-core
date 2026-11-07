@@ -1,8 +1,8 @@
 # License: MIT
-"""What ERPNext knows about a line when it looks up a price or a Pricing Rule: the order's own fields, then the line's.
+"""What ERPNext knows about a line when it looks up a price: the order's own fields, then the line's.
 
-It is built as ERPNext builds it in `AccountsController.set_missing_item_details`, so `matching.py` and `list_price.py`
-ask ERPNext's own functions the same question ERPNext asks.
+It is built as ERPNext builds it in `AccountsController.set_missing_item_details`, so `list_price.py` asks ERPNext's
+own function the same question ERPNext asks.
 """
 
 import frappe
@@ -11,7 +11,7 @@ SELLING = "selling"
 
 
 def line_context(doc, row) -> frappe._dict:
-	"""The arguments of ERPNext's Pricing Rule matching and Item Price lookup for `row` of `doc`."""
+	"""The arguments of ERPNext's Item Price lookup for `row` of `doc`."""
 	context = frappe._dict({fieldname: doc.get(fieldname) for fieldname in doc.meta.get_valid_columns()})
 
 	# A Quotation's customer is its party, as ERPNext reads it.

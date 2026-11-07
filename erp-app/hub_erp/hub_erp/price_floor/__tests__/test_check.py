@@ -1,6 +1,6 @@
 # License: MIT
-"""The `validate` hook of Sales Order and Quotation, with ERPNext's side (which rules match a line, and what a price
-list says) played by the test. The same chain runs against real ERPNext in `test_live_price_floor.py`."""
+"""The `validate` hook of Sales Order and Quotation, with ERPNext's side (which floor list the order's price list has,
+and what a price list says) played by the test. The same chain runs against real ERPNext in `test_live_price_floor.py`."""
 
 from unittest import mock
 
@@ -21,8 +21,11 @@ class Row(dict):
 
 
 class Order:
-	def __init__(self, *rows, is_return=0, doctype="Sales Order", order_type="Sales", before=None):
+	def __init__(
+		self, *rows, is_return=0, doctype="Sales Order", order_type="Sales", before=None, price_list="Retail"
+	):
 		self.items, self.is_return, self.doctype, self.currency = list(rows), is_return, doctype, "USD"
+		self.selling_price_list = price_list
 		self.order_type, self.before = order_type, before
 
 	def get_doc_before_save(self):
@@ -45,14 +48,11 @@ def line(idx=1, net_rate=30.0, **values):
 	)
 
 
-RULE = {"name": "PRLE-1", "floor_price_list": "Dealer", "block_below_floor": 1}
-
-
 @pytest.fixture
 def site():
-	"""`rules` is what ERPNext matches to every line; `prices` is each price list's price for the item; `roles` are
-	the roles of the user who saves."""
-	rules, prices, roles = [RULE], {"Dealer": 40.0}, []
+	"""`floors` is the Floor Price List of each Price List; `prices` is each price list's price for the item; `roles`
+	are the roles of the user who saves."""
+	floors, prices, roles = {"Retail": "Dealer"}, {"Dealer": 40.0}, []
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "_", side_effect=lambda text: text),
@@ -60,8 +60,10 @@ def site():
 		mock.patch.object(
 			module, "fmt_money", side_effect=lambda value, currency=None: f"{value:.2f} {currency}"
 		),
-		mock.patch.object(module.matching, "has_floor_rules", side_effect=lambda: bool(rules)),
-		mock.patch.object(module.matching, "floor_rules", side_effect=lambda _doc, _row: rules),
+		mock.patch.object(module.floor_list, "in_use", side_effect=lambda: bool(floors)),
+		mock.patch.object(
+			module.floor_list, "of", side_effect=lambda doc: floors.get(doc.selling_price_list)
+		),
 		mock.patch.object(
 			module.list_price,
 			"rate_on_list",
@@ -71,11 +73,11 @@ def site():
 	):
 		frappe.throw.side_effect = Refused
 		frappe.get_roles.side_effect = lambda: roles
-		yield frappe, rules, prices, roles
+		yield frappe, floors, prices, roles
 
 
 def test_a_line_below_the_floor_stops_the_save_and_the_message_gives_row_price_and_floor(site):
-	frappe, _rules, _prices, _roles = site
+	frappe, _floors, _prices, _roles = site
 	with pytest.raises(Refused):
 		module.check_floor(Order(line(idx=2, net_rate=30.0)))
 	message = frappe.throw.call_args.args[0]
@@ -86,7 +88,7 @@ def test_a_line_below_the_floor_stops_the_save_and_the_message_gives_row_price_a
 	assert "Dealer" in message
 
 
-def test_a_web_shop_cart_below_the_floor_is_refused_without_naming_the_floor_price_list_or_rule(site):
+def test_a_web_shop_cart_below_the_floor_is_refused_without_naming_the_floor_price_or_list(site):
 	frappe, *_ = site
 	with pytest.raises(Refused):
 		module.check_floor(Order(line(net_rate=30.0), doctype="Quotation", order_type="Shopping Cart"))
@@ -95,7 +97,6 @@ def test_a_web_shop_cart_below_the_floor_is_refused_without_naming_the_floor_pri
 	assert "BOLT" in message
 	assert "40.00" not in message
 	assert "Dealer" not in message
-	assert "PRLE-1" not in message
 
 
 def test_a_line_at_the_floor_is_let_through(site):
@@ -116,20 +117,11 @@ def test_every_line_below_the_floor_is_named_in_the_one_message(site):
 	assert "Row 2" not in message
 
 
-def test_a_rule_that_does_not_block_only_warns(site):
-	frappe, rules, *_ = site
-	rules[:] = [{**RULE, "block_below_floor": 0}]
-	module.check_floor(Order(line(idx=4, net_rate=30.0)))
-	frappe.throw.assert_not_called()
-	assert "Row 4" in frappe.msgprint.call_args.args[0]
-
-
 def test_a_user_with_the_override_role_may_go_below_the_floor(site):
-	frappe, _rules, _prices, roles = site
+	frappe, _floors, _prices, roles = site
 	roles.append("Price Overrider")
 	module.check_floor(Order(line(net_rate=30.0)))
 	frappe.throw.assert_not_called()
-	frappe.msgprint.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -153,15 +145,21 @@ def test_a_return_is_left_alone(site):
 
 
 def test_an_item_with_no_price_on_the_floor_list_has_no_floor(site):
-	frappe, _rules, prices, _roles = site
+	frappe, _floors, prices, _roles = site
 	prices.clear()
 	module.check_floor(Order(line(net_rate=1.0)))
 	frappe.throw.assert_not_called()
 
 
-def test_a_line_that_no_floor_rule_matches_is_left_alone(site):
-	frappe, rules, *_ = site
-	rules.clear()
+def test_an_order_on_a_price_list_with_no_floor_is_left_alone(site):
+	frappe, *_ = site
+	module.check_floor(Order(line(net_rate=1.0), price_list="Wholesale"))
+	frappe.throw.assert_not_called()
+
+
+def test_a_site_where_no_price_list_has_a_floor_checks_nothing(site):
+	frappe, floors, *_ = site
+	floors.clear()
 	module.check_floor(Order(line(net_rate=1.0)))
 	frappe.throw.assert_not_called()
 

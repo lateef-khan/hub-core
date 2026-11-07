@@ -1,10 +1,10 @@
 # License: MIT
-"""Checks of the price floor on a real ERPNext site: a Pricing Rule with a Floor Price List and a Sales Order or Quotation
-line, with ERPNext matching the rules and reading the price lists.
+"""Checks of the price floor on a real ERPNext site: a Price List with a Floor Price List and a Sales Order or Quotation
+line, with ERPNext reading the price lists.
 
 The prices are worked by hand. The item sells at 100.00 on the retail list and 70.00 on the dealer list, and a discount rule
-takes 10 percent off, so the line is 90.00 unless a person types another price. A line at 70.00 is on the floor and may
-be saved; 60.00 is below it.
+takes 10 percent off, so the line is 90.00 unless a person types another price. The retail list's floor is the dealer
+list, so a line at 70.00 is on the floor and may be saved; 60.00 is below it.
 
 They need a bench, so they are skipped where Frappe is not installed (the CI runs the other tests with Frappe mocked).
 On a bench or a test site (`erp-app/test-site/test-site.sh`):
@@ -31,7 +31,7 @@ from erpnext.controllers.accounts_controller import update_child_qty_rate
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
-from hub_erp.price_floor import list_price, matching
+from hub_erp.price_floor import floor_list, list_price
 from hub_erp.price_floor.custom_fields import apply_custom_fields
 
 COMPANY = "Test Company"
@@ -91,8 +91,8 @@ def make_user(email, *roles):
 		)
 
 
-def make_rule(title, discount=0, floor=None, block=1, validate_applied=1, multiple=0, priority=0, **values):
-	"""A Pricing Rule on the bolt: `floor` makes it a floor rule, which keeps the price; `discount` percent makes it a discount rule."""
+def make_discount(title, discount, priority=0):
+	"""A Pricing Rule on the bolt that takes `discount` percent off."""
 	return make(
 		"Pricing Rule",
 		title=title,
@@ -103,13 +103,15 @@ def make_rule(title, discount=0, floor=None, block=1, validate_applied=1, multip
 		price_or_product_discount="Price",
 		rate_or_discount="Discount Percentage",
 		discount_percentage=discount,
-		validate_applied_rule=validate_applied,
-		floor_price_list=floor,
-		block_below_floor=block,
-		apply_multiple_pricing_rules=multiple,
 		priority=priority,
-		**values,
 	)
+
+
+def set_floor(price_list, floor):
+	"""Orders on `price_list` may not price an item below its price on `floor`."""
+	doc = frappe.get_doc("Price List", price_list)
+	doc.floor_price_list = floor
+	doc.save()
 
 
 def order(doctype="Sales Order", rate=None, item_code=BOLT, uom="Nos", **values):
@@ -179,7 +181,7 @@ class TestPriceFloorLive(IntegrationTestCase):
 		return doc.items[0].net_rate
 
 	def test_a_typed_price_below_the_dealer_price_is_refused_and_the_dealer_price_is_allowed(self):
-		make_rule("floor", floor=DEALER)
+		set_floor(RETAIL, DEALER)
 		with self.assertRaises(frappe.ValidationError) as refused:
 			order(rate=60).insert()
 		message = str(refused.exception)
@@ -190,59 +192,42 @@ class TestPriceFloorLive(IntegrationTestCase):
 		self.assertEqual(self.saved_rate(order(rate=70)), 70)
 		self.assertEqual(self.saved_rate(order(rate=95)), 95)
 
-	def test_erpnext_records_only_the_discount_rule_that_wins_on_priority_and_the_floor_rule_is_still_found(
-		self,
-	):
-		floor = make_rule("floor", floor=DEALER)
-		make_rule("ten percent off", discount=10, validate_applied=0, priority=2)
-		doc = order()
-		doc.insert()
-		self.assertEqual(doc.items[0].rate, 90)
-		self.assertEqual(len(json.loads(doc.items[0].pricing_rules)), 1)
-		self.assertEqual([rule["name"] for rule in matching.floor_rules(doc, doc.items[0])], [floor.name])
+	def test_an_order_on_the_dealer_list_is_held_to_the_dealer_price_too(self):
+		set_floor(DEALER, DEALER)
+		with self.assertRaises(frappe.ValidationError):
+			order(rate=60, selling_price_list=DEALER).insert()
+		self.assertEqual(self.saved_rate(order(rate=70, selling_price_list=DEALER)), 70)
 
-	def test_the_floor_holds_when_a_discount_rule_that_wins_on_priority_takes_the_price_below_it(self):
-		make_rule("floor", floor=DEALER)
-		make_rule("forty percent off", discount=40, validate_applied=0, priority=2)
+	def test_the_floor_holds_when_a_discount_rule_takes_the_price_below_it(self):
+		set_floor(RETAIL, DEALER)
+		make_discount("forty percent off", 40, priority=2)
 		with self.assertRaises(frappe.ValidationError) as refused:
 			order().insert()
 		self.assertIn("60.00", str(refused.exception))
 
-	def test_the_floor_holds_when_the_floor_rule_is_the_one_erpnext_applies(self):
-		make_rule("floor", floor=DEALER, priority=2)
-		make_rule("ten percent off", discount=10, validate_applied=0, priority=1)
-		with self.assertRaises(frappe.ValidationError):
-			order(rate=60).insert()
-
-	def test_the_floor_holds_when_every_rule_applies_together(self):
-		floor = make_rule("floor", floor=DEALER, multiple=1)
-		make_rule("ten percent off", discount=10, validate_applied=0, multiple=1)
-		doc = order()
-		doc.insert()
-		self.assertEqual(len(json.loads(doc.items[0].pricing_rules)), 2)
-		self.assertEqual([rule["name"] for rule in matching.floor_rules(doc, doc.items[0])], [floor.name])
-		make_rule("forty percent off", discount=40, validate_applied=0, multiple=1, priority=2)
-		with self.assertRaises(frappe.ValidationError):
-			order().insert()
+	def test_a_discount_rule_that_leaves_the_price_above_the_floor_is_fine(self):
+		set_floor(RETAIL, DEALER)
+		make_discount("ten percent off", 10)
+		self.assertEqual(self.saved_rate(order()), 90)
 
 	def test_a_discount_that_takes_the_price_below_the_floor_is_refused_too(self):
-		make_rule("floor", floor=DEALER)
+		set_floor(RETAIL, DEALER)
 		with self.assertRaises(frappe.ValidationError):
 			order(rate=100, additional_discount_percentage=40).insert()
 
 	def test_ticking_ignore_pricing_rule_does_not_lift_the_floor(self):
-		make_rule("floor", floor=DEALER)
+		set_floor(RETAIL, DEALER)
 		with self.assertRaises(frappe.ValidationError):
 			order(rate=60, ignore_pricing_rule=1).insert()
 
 	def test_a_quotation_is_held_to_the_floor_too(self):
-		make_rule("floor", floor=DEALER)
+		set_floor(RETAIL, DEALER)
 		with self.assertRaises(frappe.ValidationError):
 			order("Quotation", rate=60).insert()
 		self.assertEqual(self.saved_rate(order("Quotation", rate=70)), 70)
 
 	def test_update_items_on_a_submitted_order_cannot_take_a_line_below_the_floor(self):
-		make_rule("floor", floor=DEALER)
+		set_floor(RETAIL, DEALER)
 		doc = order(rate=70)
 		doc.insert()
 		doc.submit()
@@ -260,14 +245,8 @@ class TestPriceFloorLive(IntegrationTestCase):
 		)
 		self.assertEqual(frappe.db.get_value("Sales Order Item", row.name, "rate"), 75)
 
-	def test_a_rule_that_does_not_block_warns_and_lets_the_save_through(self):
-		make_rule("floor", floor=DEALER, block=0)
-		frappe.clear_messages()
-		self.assertEqual(self.saved_rate(order(rate=60)), 60)
-		self.assertIn("Row 1", str(frappe.message_log))
-
 	def test_the_override_role_may_save_below_the_floor_and_others_may_not(self):
-		make_rule("floor", floor=DEALER)
+		set_floor(RETAIL, DEALER)
 		frappe.db.set_single_value("Selling Settings", "price_floor_override_role", OVERRIDE_ROLE)
 		with as_user(SALES_USER), self.assertRaises(frappe.ValidationError):
 			order(rate=60).insert()
@@ -275,42 +254,36 @@ class TestPriceFloorLive(IntegrationTestCase):
 			self.assertEqual(self.saved_rate(order(rate=60)), 60)
 
 	def test_with_no_override_role_nobody_may_go_below_the_floor(self):
-		make_rule("floor", floor=DEALER)
+		set_floor(RETAIL, DEALER)
 		with as_user(MANAGER), self.assertRaises(frappe.ValidationError):
 			order(rate=60).insert()
 
 	def test_a_box_is_held_to_ten_times_the_dealer_price_of_one(self):
-		make_rule("floor", floor=DEALER)
+		set_floor(RETAIL, DEALER)
 		with self.assertRaises(frappe.ValidationError) as refused:
 			order(rate=650, uom="Box").insert()
 		self.assertIn("700.00", str(refused.exception))
 		self.assertEqual(self.saved_rate(order(rate=700, uom="Box")), 700)
 
 	def test_a_floor_list_in_another_currency_is_converted_to_the_orders(self):
-		make_rule("floor", floor=EURO_DEALER)
+		set_floor(RETAIL, EURO_DEALER)
 		with self.assertRaises(frappe.ValidationError) as refused:
 			order(rate=60).insert()
 		self.assertIn("70.00", str(refused.exception))
 		self.assertEqual(self.saved_rate(order(rate=70)), 70)
 
 	def test_an_item_with_no_price_on_the_floor_list_has_no_floor(self):
-		make_rule("floor", floor=DEALER)
+		set_floor(RETAIL, DEALER)
 		self.assertEqual(self.saved_rate(order(item_code=NUT, rate=1)), 1)
 
-	def test_a_rule_that_does_not_match_the_line_gives_no_floor(self):
-		make_rule("floor", floor=DEALER, applicable_for="Customer", customer=CUSTOMER)
-		make("Customer", customer_name="PF Other Customer")
-		self.assertEqual(self.saved_rate(order(rate=60, customer="PF Other Customer")), 60)
+	def test_a_price_list_with_no_floor_does_not_hold_the_order(self):
+		set_floor(RETAIL, DEALER)
+		self.assertEqual(self.saved_rate(order(rate=60, selling_price_list=DEALER)), 60)
 
-	def test_a_rule_with_a_floor_must_leave_the_price_alone(self):
-		with self.assertRaises(frappe.ValidationError):
-			make_rule("floor", floor=DEALER, validate_applied=0)
-
-	def test_floor_rules_are_found_only_when_one_is_in_use(self):
-		frappe.db.set_value("Pricing Rule", {"floor_price_list": ["is", "set"]}, "disable", 1)
-		self.assertFalse(matching.has_floor_rules())
-		make_rule("floor", floor=DEALER)
-		self.assertTrue(matching.has_floor_rules())
+	def test_floors_are_in_use_only_while_a_price_list_has_one(self):
+		self.assertFalse(floor_list.in_use())
+		set_floor(RETAIL, DEALER)
+		self.assertTrue(floor_list.in_use())
 
 	def test_quick_price_gives_the_price_of_the_picked_list_for_the_lines_unit(self):
 		doc = order()

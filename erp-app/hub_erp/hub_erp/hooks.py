@@ -117,9 +117,8 @@ doc_events = {
 		"on_trash": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
 	},
-	# The price floor (price_floor/): a Pricing Rule with a Floor Price List stops a line priced below the item's price on that list.
+	# The price floor (price_floor/): a Price List with a Floor Price List stops a line priced below the item's price on the floor list.
 	"Quotation": {"validate": "hub_erp.price_floor.check.check_floor"},
-	"Pricing Rule": {"validate": "hub_erp.price_floor.pricing_rule.check_floor_rule"},
 	"Stock Reservation Entry": {"on_change": "hub_erp.shipping.orders.on_reservation_change"},
 	# A payment moves the order's or its invoice's paid state without saving either, so these restage it (Awaiting payment).
 	"Payment Request": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
