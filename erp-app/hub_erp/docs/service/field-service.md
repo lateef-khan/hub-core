@@ -76,8 +76,8 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
 
 - **Logins.** One login for each person, added by the office to the Portal Users table of the Supplier form. Whoever may edit the Supplier (ERPNext's own rule) adds and removes logins. There is no
   sign-up: a person who makes an account on the site is a Customer, and opening Field Service gives them that same permission error.
-- **Landing.** A contractor user lands where Frappe sends everyone after sign-in: the portal at `/portal`, by the password sign-in and by the "Login with email link" alike. They open Field
-  Service from the portal menu row (below). Hub Core sets no landing rule for them.
+- **Landing.** Hub Core sets no landing rule for contractors. The password sign-in and the "Login with email link" (`/signin?key=...`) both follow Frappe's own landing, so they land
+  the same way: a contractor user lands on the portal at `/portal`, and a website user with no Supplier lands on `/me`. A contractor opens Field Service from the portal menu row (below).
 - **Menu.** ERPNext's portal menu gets a "Field Service" row for the role Supplier (`standard_portal_menu_items` in `hooks.py`; Portal Settings adds it on migrate), as it has one
   for Projects User (above). ERPNext's own Supplier rows (Request for Quotations, Supplier Quotation, Purchase Orders, Purchase Invoices) stay on: Hub Core turns off no ERPNext
   portal row, and a company that wants one off unticks it in Portal Settings itself.
