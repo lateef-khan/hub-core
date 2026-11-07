@@ -6,6 +6,8 @@
   `last_shipped_on`: the posting date of the latest submitted Delivery Note; the "Shipped (7 days)" tab counts from it.
 - Delivery Note `ship_queue_scan`: set on the draft notes "Print pick sheets" makes, so only they have the scan check.
   `ship_queue_scan_part`: the box a part's package is scanned (or its part number typed) into.
+  `ship_queue_scan_tracking`: the box the carrier label's tracking barcode (or the "No tracking" code) is scanned into;
+  it fills ERPNext's own Transport Receipt No, which stays where ERPNext has it.
   `ship_queue_prompt_qty`: ERPNext's "Prompt Qty" for this scan box, as Pick List has. Delivery Note Item
   `scanned_qty`: how many stock units of the line are scanned (`scan.py`). `ship_queue_short`: the Short button on
   the line (`short.py`).
@@ -30,6 +32,7 @@ from hub_erp.shipping.scan import (
 	PROMPT_QTY_FIELD,
 	SCAN_FLAG,
 	SCAN_PART_FIELD,
+	SCAN_TRACKING_FIELD,
 	SCANNED_FIELD,
 )
 from hub_erp.shipping.settings import (
@@ -123,6 +126,16 @@ def delivery_note_fields() -> list[dict]:
 			"no_copy": 1,
 			"print_hide": 1,
 			"description": "Scan a part's package, or type its part number and press Enter.",
+		},
+		{
+			"fieldname": SCAN_TRACKING_FIELD,
+			"fieldtype": "Data",
+			"options": "Barcode",
+			"label": "Scan Tracking",
+			"depends_on": f"eval:doc.docstatus==0 && doc.{SCAN_FLAG}",
+			"no_copy": 1,
+			"print_hide": 1,
+			"description": "Scan the carrier label's tracking barcode, or the No tracking code.",
 		},
 		{
 			"fieldname": PROMPT_QTY_FIELD,
