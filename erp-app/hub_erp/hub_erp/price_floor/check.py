@@ -13,8 +13,8 @@ buyer and a dealer are each held to the floor their own list names. No Pricing R
 
 A line below the floor stops the save, with every such line named in one message. These are left alone: a return, a
 line that is free under the warranty (`given_under_warranty`, which the warranty gate owns), a free item of a Pricing
-Rule, a line with no item, an item with no price on the floor list, an order on a price list with no floor, and the
-user with the role of Selling Settings' Price Floor Override Role.
+Rule, a line with no item, an item with no price on the floor list, an order on a price list with no floor or with a
+disabled floor list, and the user with the role of Selling Settings' Price Floor Override Role.
 
 A web shop cart and the order the shop makes from it (`order_type` Shopping Cart) are held to the floor too, but the
 shopper's message names only the item: never the floor price or its list.
@@ -46,7 +46,7 @@ def check_changed_lines(doc, method=None) -> None:
 
 
 def _check(doc, is_checked) -> None:
-	if doc.get("is_return") or _may_override() or not floor_list.in_use():
+	if doc.get("is_return") or _may_override():
 		return
 
 	price_list = floor_list.of(doc)

@@ -60,7 +60,6 @@ def site():
 		mock.patch.object(
 			module, "fmt_money", side_effect=lambda value, currency=None: f"{value:.2f} {currency}"
 		),
-		mock.patch.object(module.floor_list, "in_use", side_effect=lambda: bool(floors)),
 		mock.patch.object(
 			module.floor_list, "of", side_effect=lambda doc: floors.get(doc.selling_price_list)
 		),
@@ -154,13 +153,6 @@ def test_an_item_with_no_price_on_the_floor_list_has_no_floor(site):
 def test_an_order_on_a_price_list_with_no_floor_is_left_alone(site):
 	frappe, *_ = site
 	module.check_floor(Order(line(net_rate=1.0), price_list="Wholesale"))
-	frappe.throw.assert_not_called()
-
-
-def test_a_site_where_no_price_list_has_a_floor_checks_nothing(site):
-	frappe, floors, *_ = site
-	floors.clear()
-	module.check_floor(Order(line(net_rate=1.0)))
 	frappe.throw.assert_not_called()
 
 

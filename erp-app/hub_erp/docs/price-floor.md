@@ -13,7 +13,7 @@ names no company and no price list: you choose the lists.
    the floor list has no floor.
 2. Open each selling **Price List** that has a floor and pick its **Floor Price List**. Retail points at Dealer, and
    Dealer points at itself, so a retail order and a dealer order are both held to the dealer price. A list with no
-   Floor Price List has no floor.
+   Floor Price List has no floor. A disabled floor list also counts as no floor, so its orders still save.
 3. Optional: in **Selling Settings** set **Price Floor Override Role**. A user with that role may save a price
    below a floor. Empty: nobody may. It is one setting for the site, because who may sell below the dealer price is
    one decision for the company, as the Warranty Approver Role is.

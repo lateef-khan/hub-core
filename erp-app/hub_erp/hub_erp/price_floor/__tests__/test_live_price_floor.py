@@ -31,7 +31,7 @@ from erpnext.controllers.accounts_controller import update_child_qty_rate
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
-from hub_erp.price_floor import floor_list, list_price
+from hub_erp.price_floor import list_price
 from hub_erp.price_floor.custom_fields import apply_custom_fields
 
 COMPANY = "Test Company"
@@ -280,10 +280,12 @@ class TestPriceFloorLive(IntegrationTestCase):
 		set_floor(RETAIL, DEALER)
 		self.assertEqual(self.saved_rate(order(rate=60, selling_price_list=DEALER)), 60)
 
-	def test_floors_are_in_use_only_while_a_price_list_has_one(self):
-		self.assertFalse(floor_list.in_use())
+	def test_a_disabled_floor_list_does_not_hold_the_order(self):
 		set_floor(RETAIL, DEALER)
-		self.assertTrue(floor_list.in_use())
+		dealer = frappe.get_doc("Price List", DEALER)
+		dealer.enabled = 0
+		dealer.save()
+		self.assertEqual(self.saved_rate(order(rate=60)), 60)
 
 	def test_quick_price_gives_the_price_of_the_picked_list_for_the_lines_unit(self):
 		doc = order()

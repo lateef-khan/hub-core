@@ -12,13 +12,13 @@ FLOOR_FIELD = "floor_price_list"
 
 
 def of(doc) -> str | None:
-	"""The floor price list of the order's own price list, or None: the order has no floor."""
+	"""The floor price list of the order's own price list, or None: the order has no floor. A disabled floor list is
+	no floor, as ERPNext reads no price from a disabled list."""
 	if not doc.get("selling_price_list"):
 		return None
 
-	return frappe.get_cached_value(PRICE_LIST, doc.selling_price_list, FLOOR_FIELD) or None
+	floor = frappe.get_cached_value(PRICE_LIST, doc.selling_price_list, FLOOR_FIELD)
+	if not floor or not frappe.get_cached_value(PRICE_LIST, floor, "enabled"):
+		return None
 
-
-def in_use() -> bool:
-	"""Whether any Price List has a floor: the one query that lets a site without them skip the check."""
-	return bool(frappe.db.exists(PRICE_LIST, {FLOOR_FIELD: ["is", "set"]}))
+	return floor
