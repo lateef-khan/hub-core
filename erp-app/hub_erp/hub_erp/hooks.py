@@ -210,6 +210,8 @@ doc_events = {
 		"on_submit": "hub_erp.service.installation.on_installation_note_submit",
 		"on_cancel": "hub_erp.service.installation.on_installation_note_cancel",
 	},
+	# The rule that sends a Needs a Person visit to a dispatcher stays turned off: the app runs it (service/contractors/dispatcher_rule.py).
+	"Assignment Rule": {"validate": "hub_erp.service.contractors.dispatcher_rule.refuse_enabling"},
 	"Task": {
 		"before_insert": "hub_erp.service.visits.claim_on_insert",
 		"after_insert": "hub_erp.service.agent_access.workflows.start_accepted",

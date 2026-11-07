@@ -73,6 +73,7 @@ def site():
 		mock.patch.object(module, "time") as clock,
 		mock.patch.object(module, "advance") as advance,
 		mock.patch.object(module, "comment") as comment,
+		mock.patch.object(module, "dispatcher_rule"),
 		mock.patch.object(module, "withdraw_open", side_effect=withdraw_open) as withdraw,
 		mock.patch.object(module, "now_datetime", return_value="2026-10-28 09:00:00"),
 		mock.patch.object(module, "cint", lambda value: int(value or 0)),
