@@ -14,10 +14,20 @@ from frappe.utils import cint, flt
 
 from hub_erp.service.contractors import assignment_rule, explorer, ranking, settings
 from hub_erp.service.contractors.ranking import DEFAULT_STEPS, RankingSteps
-from hub_erp.service.offer_rules.names import OFFER_IN_TURN, RULE, STEP, SUPPLIER
+from hub_erp.service.offer_rules.names import OFFER_IN_TURN, RULE, SUPPLIER
 
 TASK = "Task"
 
+STEP_FIELDS = (
+	"use_preferred",
+	"use_area",
+	"area_required",
+	"postal_prefix_length",
+	"use_skills",
+	"must_have_required",
+	"use_price",
+	"max_estimate",
+)
 # The rule's fields the code reads, under the names of `assignment_rule.Rule`.
 RULE_FIELDS = {
 	"name": "name",
@@ -33,14 +43,14 @@ RULE_FIELDS = {
 	"offer_reply_days": "reply_days",
 	"offer_after_limit": "after_limit",
 	"offer_max_offers": "max_offers",
-	"offer_person_rule": "person_rule",
+	**{field: field for field in STEP_FIELDS},
 }
 CONTRACTOR_RULES = {"rule": OFFER_IN_TURN, "offer_party_type": SUPPLIER, "document_type": TASK}
 
 
-def rule_of(values: dict, step_rows: list[dict] | None = None) -> assignment_rule.Rule:
-	"""A rule's row, under the names of `RULE_FIELDS`, and its ranking step rows in their order, as the rule the code
-	reads. A blank number keeps the code's default."""
+def rule_of(values: dict) -> assignment_rule.Rule:
+	"""A rule's row, under the names of `RULE_FIELDS`, as the rule the code reads. A blank number keeps the code's
+	default."""
 	return assignment_rule.Rule(
 		name=values["name"],
 		priority=cint(values.get("priority")),
@@ -48,7 +58,16 @@ def rule_of(values: dict, step_rows: list[dict] | None = None) -> assignment_rul
 		item_group=values.get("item_group") or "",
 		territory=values.get("territory") or "",
 		needs_dealer=bool(cint(values.get("needs_dealer"))),
-		steps=steps_of(step_rows or []),
+		steps=RankingSteps(
+			use_preferred=bool(cint(values.get("use_preferred"))),
+			use_area=bool(cint(values.get("use_area"))),
+			area_required=bool(cint(values.get("area_required"))),
+			postal_prefix_length=max(cint(values.get("postal_prefix_length")), 0),
+			use_skills=bool(cint(values.get("use_skills"))),
+			must_have_required=bool(cint(values.get("must_have_required"))),
+			use_price=bool(cint(values.get("use_price"))),
+			max_estimate=max(flt(values.get("max_estimate")), 0.0),
+		),
 		auto_assign=bool(cint(values.get("auto_assign"))),
 		offer_preferred=bool(cint(values.get("offer_preferred"))),
 		offer_others=bool(cint(values.get("offer_others"))),
@@ -56,31 +75,6 @@ def rule_of(values: dict, step_rows: list[dict] | None = None) -> assignment_rul
 		reply_days=flt(values.get("reply_days")) or assignment_rule.DEFAULT_REPLY_DAYS,
 		after_limit=values.get("after_limit") or assignment_rule.NEXT_IN_TURN,
 		max_offers=cint(values.get("max_offers")) or assignment_rule.DEFAULT_MAX_OFFERS,
-		person_rule=values.get("person_rule") or "",
-	)
-
-
-def steps_of(rows: list[dict]) -> RankingSteps:
-	"""The ranking steps of a rule's step rows (`step`, `leave_out`, `number`), in their order. A step with no row is off.
-	The postal code characters compared are the Area row's number, else the Preferred row's."""
-	by_step = {row.get("step"): row for row in rows if row.get("step") in ranking.STEPS}
-	area = by_step.get(ranking.AREA) or {}
-	price = by_step.get(ranking.PRICE) or {}
-	length = (
-		area.get("number")
-		if ranking.AREA in by_step
-		else (by_step.get(ranking.PREFERRED) or {}).get("number")
-	)
-	return RankingSteps(
-		use_preferred=ranking.PREFERRED in by_step,
-		use_area=ranking.AREA in by_step,
-		area_required=bool(cint(area.get("leave_out"))),
-		postal_prefix_length=max(cint(length), 0),
-		use_skills=ranking.SKILLS in by_step,
-		must_have_required=bool(cint((by_step.get(ranking.SKILLS) or {}).get("leave_out"))),
-		use_price=ranking.PRICE in by_step,
-		max_estimate=max(flt(price.get("number")), 0.0) if cint(price.get("leave_out")) else 0.0,
-		order=tuple(by_step),
 	)
 
 
@@ -90,17 +84,7 @@ def _rules(filters: dict) -> list[assignment_rule.Rule]:
 		filters={**CONTRACTOR_RULES, **filters},
 		fields=[f"{field} as {name}" for field, name in RULE_FIELDS.items()],
 	)
-	steps: dict[str, list[dict]] = {}
-	if rows:
-		for step in frappe.get_all(
-			STEP,
-			filters={"parenttype": RULE, "parent": ("in", [row["name"] for row in rows])},
-			fields=["parent", "step", "leave_out", "number"],
-			order_by="idx asc",
-		):
-			steps.setdefault(step["parent"], []).append(step)
-
-	return [rule_of(row, steps.get(row["name"])) for row in rows]
+	return [rule_of(row) for row in rows]
 
 
 def enabled_rules() -> list[assignment_rule.Rule]:

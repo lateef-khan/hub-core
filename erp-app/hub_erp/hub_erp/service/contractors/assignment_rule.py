@@ -39,8 +39,6 @@ class Rule:
 	reply_days: float = DEFAULT_REPLY_DAYS
 	after_limit: str = NEXT_IN_TURN
 	max_offers: int = DEFAULT_MAX_OFFERS
-	# The Assignment Rule that gives the job to a person when no contractor takes it; blank: the dispatcher rule.
-	person_rule: str = ""
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,6 @@
 # License: MIT
-"""The ranking steps of an "Offer in Turn" rule to contractors: its step rows, as the Assignment Offer Step form says
-each column works."""
+"""The ranking steps of an "Offer in Turn" rule to contractors: its on/off settings, as the old Contractor Assignment
+Rule's form says each one works."""
 
 from unittest import mock
 
@@ -12,7 +12,7 @@ from hub_erp.service.contractors.ranking import RankingSteps
 
 @pytest.fixture(autouse=True)
 def numbers():
-	"""Frappe's `cint` and `flt`, for the numbers a row holds."""
+	"""Frappe's `cint` and `flt`, for the numbers a rule holds."""
 	with (
 		mock.patch.object(module, "cint", lambda value: int(value or 0)),
 		mock.patch.object(module, "flt", lambda value: float(value or 0)),
@@ -20,52 +20,34 @@ def numbers():
 		yield
 
 
-def test_the_rows_rank_in_their_order_and_a_step_with_no_row_is_off():
-	steps = module.steps_of([{"step": "Price"}, {"step": "Area"}])
+def test_a_step_that_is_off_is_off_and_the_leave_out_settings_are_read():
+	rule = module.rule_of(
+		{
+			"name": "Austin rule",
+			"use_preferred": 0,
+			"use_area": 1,
+			"area_required": 1,
+			"postal_prefix_length": 3,
+			"use_skills": 1,
+			"must_have_required": 1,
+			"use_price": 1,
+			"max_estimate": 150,
+		}
+	)
 
-	assert steps == RankingSteps(
+	assert rule.steps == RankingSteps(
 		use_preferred=False,
 		use_area=True,
-		use_skills=False,
+		area_required=True,
+		postal_prefix_length=3,
+		use_skills=True,
+		must_have_required=True,
 		use_price=True,
-		order=("Price", "Area"),
+		max_estimate=150.0,
 	)
 
 
-def test_leave_out_and_number_set_each_steps_own_limit():
-	steps = module.steps_of(
-		[
-			{"step": "Preferred", "leave_out": 0, "number": 0},
-			{"step": "Area", "leave_out": 1, "number": 3},
-			{"step": "Skills", "leave_out": 1, "number": 0},
-			{"step": "Price", "leave_out": 1, "number": 150},
-		]
-	)
-
-	assert (
-		steps.area_required,
-		steps.postal_prefix_length,
-		steps.must_have_required,
-		steps.max_estimate,
-	) == (
-		True,
-		3,
-		True,
-		150.0,
-	)
-
-
-def test_a_price_number_with_leave_out_off_keeps_every_estimate():
-	steps = module.steps_of([{"step": "Price", "leave_out": 0, "number": 150}])
-
-	assert steps.max_estimate == 0.0
-
-
-def test_with_no_area_row_the_preferred_rows_number_is_the_postal_code_characters_compared():
-	assert module.steps_of([{"step": "Preferred", "number": 3}]).postal_prefix_length == 3
-	assert (
-		module.steps_of(
-			[{"step": "Preferred", "number": 5}, {"step": "Area", "number": 3}]
-		).postal_prefix_length
-		== 3
+def test_a_rule_with_every_step_off_ranks_by_nothing_but_the_name():
+	assert module.rule_of({"name": "Austin rule"}).steps == RankingSteps(
+		use_preferred=False, use_area=False, use_skills=False, use_price=False
 	)

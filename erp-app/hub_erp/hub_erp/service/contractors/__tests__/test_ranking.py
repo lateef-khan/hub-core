@@ -58,30 +58,6 @@ def test_those_who_serve_the_area_come_first_then_those_with_the_skills_then_the
 	]
 
 
-def test_a_rule_whose_price_step_comes_first_ranks_the_cheaper_before_those_who_serve_the_area():
-	rows = [
-		{"supplier_name": "Hill Country Service", "serves_area": "", "has_skills": 0, "estimate": 165.0},
-		{"supplier_name": "Bay Gym Techs", "serves_area": "787", "has_skills": 0, "estimate": 150.0},
-		{
-			"supplier_name": "FixRight Fitness Repair",
-			"serves_area": "787",
-			"has_skills": 1,
-			"estimate": 191.5,
-		},
-		{"supplier_name": "No Price Yet", "serves_area": "787", "has_skills": 1, "estimate": None},
-		{"supplier_name": "Cheap Faraway", "serves_area": "", "has_skills": 0, "estimate": 20.0},
-	]
-	steps = module.RankingSteps(order=(module.PRICE, module.AREA, module.SKILLS))
-
-	assert [row["supplier_name"] for row in sorted(rows, key=lambda row: module.rank_key(row, steps))] == [
-		"Cheap Faraway",
-		"Bay Gym Techs",
-		"Hill Country Service",
-		"FixRight Fitness Repair",
-		"No Price Yet",
-	]
-
-
 def test_more_nice_to_have_skills_rank_higher_than_a_lower_estimate():
 	rows = [
 		{"supplier_name": "A", "serves_area": "787", "has_skills": 1, "nice_count": 0, "estimate": 100.0},

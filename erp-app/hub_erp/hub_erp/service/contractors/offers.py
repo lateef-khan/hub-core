@@ -1,7 +1,7 @@
 # License: MIT
 """The offers of an "Offer in Turn" Assignment Rule to a Supplier: a visit offered to one contractor at a time
-(`offer_flow.py`). This is the party type "Supplier" of `service/offer_rules/runner.py`: its `DOCTYPES`, `PARTY_FIELD`,
-`STEPS`, `validate_rule`, `start` and `expire_offers`.
+(`offer_flow.py`). This is the party type "Supplier" of `service/offer_rules/runner.py`: its `DOCTYPES`,
+`validate_rule`, `start` and `expire_offers`.
 
 - A saved visit with no contractor, not started and not finished, whose rule offers by itself (`start`, from the
   runner's `on_update`), is offered in a merged job (`shared/merged_jobs.py`) after the save (`advance`). Frappe does not
@@ -16,11 +16,9 @@
 - Each hour, an offer past its reply time expires (`expire_offers`), and the visit goes to the next contractor, or to a
   person when the rule says so.
 - After the rule's most offers, or with no contractor left, the visit goes on the Needs a Person list: its Contractor
-  Assignment is "Needs a Person", with why in its Assignment Note. The rule's "Then a Person" Assignment Rule, when it
-  names one, picks the person and makes the ToDo (`hand_to_person`); else the dispatcher rule does (`dispatcher_rule.py`).
-  A person offers it to a contractor with Book visit
-  (`api.book_visit`, `offer_to`), which withdraws an open offer. The offer has the reply time of the rule the visit
-  matches, and with no rule 2 days. After it: `auto_assign` off or no rule, back to a person; `auto_assign` on, the
+  Assignment is "Needs a Person", with why in its Assignment Note, and the dispatcher rule gives it to a person
+  (`dispatcher_rule.py`). A person offers it to a contractor with Book visit (`api.book_visit`, `offer_to`), which
+  withdraws an open offer. The offer has the reply time of the rule the visit matches, and with no rule 2 days. After it: `auto_assign` off or no rule, back to a person; `auto_assign` on, the
   rule's `after_limit` decides. A person may also withdraw an open offer by hand
   (`withdraw_by_staff`); the visit then needs a person.
 - A visit saved with a new contractor (its form) records an Accepted offer to it (`record_booking`), so every contractor
@@ -39,21 +37,16 @@ from hub_erp.service.contractors import (
 	explorer,
 	offer_flow,
 	purchase_order,
-	ranking,
 	rules,
 	settings,
 )
 from hub_erp.service.contractors.custom_fields import ACCEPTED, BOOKED, NEEDS_PERSON, OFFERED
-from hub_erp.service.offer_rules import runner
-from hub_erp.service.offer_rules.names import OFFER, RULE, SUPPLIER
+from hub_erp.service.offer_rules.names import OFFER, SUPPLIER
 from hub_erp.shared.merged_jobs import run_soon
 
 TASK = "Task"
-# The party type's code for `offer_rules/runner.py`: a contractor is offered visits, and an Accept writes it in the
-# visit's Contractor. A new rule ranks with every step.
+# The party type's code for `offer_rules/runner.py`: a contractor is offered visits.
 DOCTYPES = (TASK,)
-PARTY_FIELD = "contractor"
-STEPS = ranking.STEPS
 JOB = "hub_erp.service.contractors.offers.advance_visit"
 # What an Accept reads of the visit: its state, and what its Purchase Order takes (`purchase_order.order_values`).
 VISIT_FIELDS = ["name", "contractor", "status", "company", "project", "exp_start_date", "exp_end_date"]
@@ -79,8 +72,8 @@ def start(doc) -> None:
 
 def on_task_update(doc, method=None) -> None:
 	"""Task `on_update`: a visit that got a contractor or is finished another way withdraws its open offers and leaves
-	the offers and the Needs a Person list. A visit saved with a new contractor records the booking. A visit out of Needs a
-	Person has the ToDos of the "Then a Person" rules closed. Starting the offers is `start`."""
+	the offers and the Needs a Person list. A visit saved with a new contractor records the booking. Starting the offers is
+	`start`."""
 	if doc.get("contractor") and doc.has_value_changed("contractor"):
 		record_booking(doc.name, doc.get("contractor"))
 
@@ -102,7 +95,6 @@ def on_task_update(doc, method=None) -> None:
 		# Frappe does not run the dispatcher rule on a save (`dispatcher_rule.py`), so a visit that does not need a person
 		# any more has the rule's ToDo closed here.
 		dispatcher_rule.close_dispatcher_todos(doc)
-		close_person_todos(doc.name)
 
 
 def may_start(doc) -> bool:
@@ -153,11 +145,7 @@ def advance(task: str) -> str:
 	rule = rules.rule_for(visit)
 	if not rule or not rule.auto_assign:
 		if made and not any(offer.status == offer_flow.OFFERED for offer in made):
-			needs_person(
-				visit,
-				_("No assignment rule offers this visit by itself any more."),
-				rule.person_rule if rule else "",
-			)
+			needs_person(visit, _("No assignment rule offers this visit by itself any more."))
 			return offer_flow.NEEDS_PERSON
 		return offer_flow.WAIT if made else offer_flow.DONE
 	rows = [
@@ -167,7 +155,7 @@ def advance(task: str) -> str:
 	if step.action == offer_flow.OFFER:
 		make_offer(visit, rule, step.contractor, len(made) + 1)
 	elif step.action == offer_flow.NEEDS_PERSON:
-		needs_person(visit, reason_text(step.reason, rule), rule.person_rule)
+		needs_person(visit, reason_text(step.reason, rule))
 	return step.action
 
 
@@ -305,7 +293,7 @@ def withdraw_by_staff(offer: str) -> str:
 		frappe.throw(_("Only an open offer can be withdrawn."))
 	note = _("{0} withdrew the offer.").format(frappe.session.user)
 	frappe.db.set_value(OFFER, offer, {"status": offer_flow.WITHDRAWN, "note": note})
-	needs_person(frappe.get_doc(TASK, values.reference_name), note, person_rule_of(values.rule))
+	needs_person(frappe.get_doc(TASK, values.reference_name), note)
 	return offer_flow.WITHDRAWN
 
 
@@ -377,7 +365,7 @@ def answer(offer_name: str, accepted: bool, note: str | None = None) -> bool:
 			TASK,
 			task,
 			{
-				PARTY_FIELD: offer.party,
+				"contractor": offer.party,
 				"no_contractor_reason": None,
 				"assignment_status": ACCEPTED,
 				"assignment_note": None,
@@ -410,7 +398,7 @@ def order_for(offer, visit) -> str:
 def refuse_online(offer, visit) -> None:
 	note = _("{0} could not accept the visit: it has no price to order for its pay type.").format(offer.party)
 	frappe.db.set_value(OFFER, offer.name, {"status": offer_flow.WITHDRAWN, "note": note})
-	needs_person(visit, note, person_rule_of(offer.rule))
+	needs_person(visit, note)
 	# The refusal is an error, and an error rolls the request back; the move to a person must stay.
 	frappe.db.commit()
 	raise purchase_order.CannotAcceptOnline(purchase_order.cannot_accept_text())
@@ -489,71 +477,15 @@ def record_booking(task: str, contractor: str) -> None:
 	).insert(ignore_permissions=True)
 
 
-def needs_person(visit, note: str, person_rule: str = "") -> None:
-	"""The visit goes on the Needs a Person list. `person_rule`: the offer rule's "Then a Person" Assignment Rule, which
-	then gives it to a person; blank: the dispatcher rule does."""
-	set_assignment(visit.name, NEEDS_PERSON, note, person_rule)
+def needs_person(visit, note: str) -> None:
+	set_assignment(visit.name, NEEDS_PERSON, note)
 	comment(visit.name, _("Needs a person: {0}").format(note))
 
 
-def set_assignment(task: str, status: str, note: str | None, person_rule: str = "") -> None:
+def set_assignment(task: str, status: str, note: str | None) -> None:
 	frappe.db.set_value(TASK, task, {"assignment_status": status, "assignment_note": note})
 
-	visit = frappe.get_doc(TASK, task)
-	if status == NEEDS_PERSON and person_rule:
-		hand_to_person(visit, person_rule)
-	else:
-		dispatcher_rule.run_dispatcher_rule(visit)
-	if status != NEEDS_PERSON:
-		close_person_todos(task)
-
-
-def person_rule_of(rule: str | None) -> str:
-	"""The "Then a Person" Assignment Rule of the offer rule named `rule`, or blank."""
-	return (frappe.db.get_value(RULE, rule, "offer_person_rule") if rule else None) or ""
-
-
-def hand_to_person(visit, person_rule: str) -> None:
-	"""Frappe's own `do_assignment` of the "Then a Person" rule picks the person, makes the ToDo and sends the email. It
-	does not look at `disabled`, so the rule stays turned off and Frappe never runs it on a save. It cancels the visit's
-	other ToDos first; a visit that needs a person has none of a technician. A hand-off that fails is logged: the move to
-	Needs a Person stands."""
-	try:
-		frappe.get_doc(RULE, person_rule).do_assignment(visit.as_dict())
-	except Exception:  # noqa: BLE001 - see the docstring
-		frappe.log_error(title=f"Assignment Rule {person_rule} could not give visit {visit.name} to a person")
-
-
-def close_person_todos(task: str) -> None:
-	"""Closes the visit's open ToDos that a "Then a Person" rule of the offer rules made. Another ToDo, a technician's or
-	one a person made, stays as it is."""
-	names = runner.offer_rules(TASK)
-	person_rules = (
-		frappe.get_all(
-			RULE,
-			filters={"name": ("in", names), "offer_person_rule": ("is", "set")},
-			pluck="offer_person_rule",
-			distinct=True,
-		)
-		if names
-		else []
-	)
-	if not person_rules:
-		return
-
-	for name in frappe.get_all(
-		"ToDo",
-		filters={
-			"reference_type": TASK,
-			"reference_name": task,
-			"assignment_rule": ("in", sorted(person_rules)),
-			"status": "Open",
-		},
-		pluck="name",
-	):
-		todo = frappe.get_doc("ToDo", name)
-		todo.status = "Closed"
-		todo.save(ignore_permissions=True)
+	dispatcher_rule.run_dispatcher_rule(frappe.get_doc(TASK, task))
 
 
 def comment(task: str, text: str) -> None:

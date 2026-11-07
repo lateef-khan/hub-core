@@ -14,10 +14,11 @@
   customer's signature (`portal.finish_visit`). `contractor_email` and `review_note`: where to send the contractor's Notifications, and why the office sent a result back (`review.py`, `review_notification.py`).
 - Customer, section "Preferred Contractors": `preferred_contractors` (Preferred Contractor rows). Every Customer can have them.
 - Support Settings, section "Contractors" (`settings.py`).
-- Assignment Rule, section "Contractors" of an "Offer in Turn" rule to a Supplier (`service/offer_rules`), after the
-  rule's ranking steps: the conditions `offer_brand`, `offer_item_group`, `offer_territory` and `offer_needs_dealer`
-  (`assignment_rule.applies`), and who the rule may offer a job to by itself, `offer_preferred`, `offer_others` and
-  `offer_skill` (`assignment_rule.may_offer`).
+- Assignment Rule, sections "Contractors" and "Ranking" of an "Offer in Turn" rule to a Supplier (`service/offer_rules`),
+  after the rule's own fields: the conditions `offer_brand`, `offer_item_group`, `offer_territory` and
+  `offer_needs_dealer` (`assignment_rule.applies`), who the rule may offer a job to by itself, `offer_preferred`,
+  `offer_others` and `offer_skill` (`assignment_rule.may_offer`), and the ranking steps, each on or off, in a fixed order
+  (`ranking.RankingSteps`).
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -46,7 +47,7 @@ SUPPLIER_ANCHOR = "image"
 TASK_ANCHOR = "territory"
 SETTINGS_ANCHOR = "field_service_project"
 # The last field of an offer rule's own fields (`offer_rules/rule_type.py`).
-RULE_ANCHOR = "offer_steps"
+RULE_ANCHOR = "offer_max_offers"
 TO_A_CONTRACTOR = f'eval:doc.rule === "{OFFER_IN_TURN}" && doc.offer_party_type === "{SUPPLIER}"'
 
 
@@ -120,6 +121,76 @@ def rule_fields() -> list[dict]:
 			"label": "Only Those with This Skill",
 			"depends_on": "eval:doc.offer_by_itself && doc.offer_others",
 			"description": "Other contractors are offered the visit only when they have this skill. Empty: any of them.",
+		},
+		{
+			"fieldname": "offer_ranking_section",
+			"fieldtype": "Section Break",
+			"label": "Ranking",
+			"depends_on": TO_A_CONTRACTOR,
+			"description": "The contractors are ranked by these steps, in this order. A step that is off neither orders the "
+			"list nor leaves anyone out.",
+		},
+		{
+			"fieldname": "use_preferred",
+			"fieldtype": "Check",
+			"label": "Preferred Contractors First",
+			"default": "1",
+			"description": "The Preferred Contractors of the visit customer, else of its dealer, for the job area.",
+		},
+		{
+			"fieldname": "use_area",
+			"fieldtype": "Check",
+			"label": "Those Who Serve the Area Next",
+			"default": "1",
+			"description": "By the contractor's postal code prefixes and territories.",
+		},
+		{
+			"fieldname": "area_required",
+			"fieldtype": "Check",
+			"label": "Leave Out Those Outside the Area",
+			"default": "0",
+			"depends_on": "eval:doc.use_area",
+			"description": "A preferred contractor stays.",
+		},
+		{
+			"fieldname": "postal_prefix_length",
+			"fieldtype": "Int",
+			"label": "Postal Code Characters Compared",
+			"default": "0",
+			"non_negative": 1,
+			"depends_on": "eval:doc.use_area || doc.use_preferred",
+			"description": "Only this many characters of the job's postal code are compared with the prefixes. 0: all of it.",
+		},
+		{"fieldname": "offer_ranking_column_break", "fieldtype": "Column Break"},
+		{
+			"fieldname": "use_skills",
+			"fieldtype": "Check",
+			"label": "Those with the Required Skills Next",
+			"default": "1",
+			"description": "Every must-have skill first, then more nice-to-have skills.",
+		},
+		{
+			"fieldname": "must_have_required",
+			"fieldtype": "Check",
+			"label": "Leave Out Those Who Lack a Must-Have Skill",
+			"default": "0",
+			"depends_on": "eval:doc.use_skills",
+		},
+		{
+			"fieldname": "use_price",
+			"fieldtype": "Check",
+			"label": "The Lower Estimate Next",
+			"default": "1",
+			"description": "The estimate of a visit by the contractor's labor pricing.",
+		},
+		{
+			"fieldname": "max_estimate",
+			"fieldtype": "Currency",
+			"label": "Leave Out an Estimate Above",
+			"default": "0",
+			"non_negative": 1,
+			"depends_on": "eval:doc.use_price",
+			"description": "0: no limit. A contractor with no estimate stays.",
 		},
 	]
 

@@ -16,7 +16,7 @@ from frappe import _
 from frappe.cache_manager import clear_doctype_map
 
 from hub_erp.service.offer_rules import conditions, runner
-from hub_erp.service.offer_rules.names import NEXT_IN_TURN, OFFER_IN_TURN, RULE
+from hub_erp.service.offer_rules.names import NEXT_IN_TURN, OFFER_IN_TURN
 
 # Frappe's form requires these of its own rule types. Its server does not check `mandatory_depends_on`, which
 # `rule_type.py` uses so an offer rule may leave them blank, so this checks them for Frappe's rule types.
@@ -64,37 +64,10 @@ class OfferInTurn:
 				)
 			)
 
-		self.offer_party_field = party.PARTY_FIELD
 		self.offer_after_limit = self.offer_after_limit or NEXT_IN_TURN
-		if self.is_new() and not self.offer_steps:
-			for step in party.STEPS:
-				self.append("offer_steps", {"step": step})
-
-		steps = [row.step for row in self.offer_steps]
-		repeated = sorted({step for step in steps if steps.count(step) > 1})
-		if repeated:
-			frappe.throw(_("Each ranking step may be there once: {0}.").format(", ".join(repeated)))
 		if self.offer_by_itself and self.offer_reply_days <= 0:
 			frappe.throw(_("Days to Reply must be more than 0."))
 		if self.offer_by_itself and self.offer_max_offers < 1:
 			frappe.throw(_("Most Offers must be 1 or more."))
 
-		self.validate_person_rule()
 		party.validate_rule(self)
-
-	def validate_person_rule(self):
-		if not self.offer_person_rule:
-			return
-
-		values = frappe.db.get_value(RULE, self.offer_person_rule, ["rule", "document_type"], as_dict=True)
-		if (
-			self.offer_person_rule == self.name
-			or not values
-			or values.rule == OFFER_IN_TURN
-			or values.document_type != self.document_type
-		):
-			frappe.throw(
-				_(
-					"Then a Person must be an Assignment Rule on {0} that gives the record to a person."
-				).format(_(self.document_type))
-			)

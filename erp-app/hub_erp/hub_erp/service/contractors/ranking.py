@@ -3,10 +3,10 @@
 
 A contractor serves the area when the visit's postal code starts with one of its postal code prefixes, or the visit's
 territory is one of its territories or under one. The list is ranked by the steps of an assignment rule
-(`RankingSteps`), each on or off, in the rule's order (by default this one): the preferred contractors first, by their
-priority; then those who serve the area; then those with every must-have skill of the visit, then those with more of its
-nice-to-have skills (`skills.py`); then by the estimate (none last). Then by name. A step can also leave a contractor out:
-one outside the area, one that lacks a must-have skill, one whose estimate is above a limit.
+(`RankingSteps`), each on or off, in a fixed order: the preferred contractors first, by their priority; then
+those who serve the area; then those with every must-have skill of the visit, then those with more of its nice-to-have
+skills (`skills.py`); then by the estimate (none last); then by name. A step can also leave a contractor out: one outside
+the area, one that lacks a must-have skill, one whose estimate is above a limit.
 
 No Frappe here, so the rules can be tested without a site.
 """
@@ -17,13 +17,6 @@ from dataclasses import dataclass
 from hub_erp.service.contractors import pricing
 
 SEPARATORS = re.compile(r"[\s,;]+")
-
-# The ranking steps, as an "Offer in Turn" rule's rows name them, in their default order.
-PREFERRED = "Preferred"
-AREA = "Area"
-SKILLS = "Skills"
-PRICE = "Price"
-STEPS = (PREFERRED, AREA, SKILLS, PRICE)
 
 # Why a step left a contractor out. The explorer shows them translated.
 OUTSIDE_AREA = "Outside the area"
@@ -47,8 +40,6 @@ class RankingSteps:
 	use_price: bool = True
 	# Leave out a contractor whose estimate is above this; 0 is no limit.
 	max_estimate: float = 0.0
-	# The order the steps that are on rank in.
-	order: tuple[str, ...] = STEPS
 
 
 # The steps of the Contractor Explorer when no rule applies: every step orders, none leaves anyone out.
@@ -122,31 +113,19 @@ def left_out_reason(row: dict, steps: RankingSteps = DEFAULT_STEPS) -> str:
 
 
 def rank_key(row: dict, steps: RankingSteps = DEFAULT_STEPS) -> tuple:
-	on = {
-		PREFERRED: steps.use_preferred,
-		AREA: steps.use_area,
-		SKILLS: steps.use_skills,
-		PRICE: steps.use_price,
-	}
 	key: list = []
-	for step in steps.order:
-		if on.get(step):
-			key += _step_key(step, row)
-
+	if steps.use_preferred:
+		preferred = row.get("preferred")
+		key += [preferred is None, preferred or 0]
+	if steps.use_area:
+		key.append(not row.get("serves_area"))
+	if steps.use_skills:
+		key += [not row.get("has_skills"), -(row.get("nice_count") or 0)]
+	if steps.use_price:
+		estimate = row.get("estimate")
+		key += [estimate is None, estimate or 0]
 	key.append((row.get("supplier_name") or row.get("supplier") or "").lower())
 	return tuple(key)
-
-
-def _step_key(step: str, row: dict) -> list:
-	if step == PREFERRED:
-		preferred = row.get("preferred")
-		return [preferred is None, preferred or 0]
-	if step == AREA:
-		return [not row.get("serves_area")]
-	if step == SKILLS:
-		return [not row.get("has_skills"), -(row.get("nice_count") or 0)]
-	estimate = row.get("estimate")
-	return [estimate is None, estimate or 0]
 
 
 def rank(rows: list[dict], steps: RankingSteps = DEFAULT_STEPS) -> tuple[list[dict], list[dict]]:

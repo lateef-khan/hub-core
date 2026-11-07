@@ -54,8 +54,8 @@ function filterFields(change) {
 			label: __("Assignment Rule"),
 			fieldtype: "Link",
 			options: "Assignment Rule",
-			// Only the "Offer in Turn" rules to contractors rank (service/offer_rules).
-			get_query: () => ({ filters: { rule: "Offer in Turn", offer_party_type: "Supplier", document_type: "Task" } }),
+			// Only the "Offer in Turn" rules to contractors rank; the search reads them for anyone who may open the page.
+			get_query: () => ({ query: "hub_erp.service.contractors.api.rule_query" }),
 			description: __("Rank by its steps"),
 			change,
 		},

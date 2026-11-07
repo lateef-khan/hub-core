@@ -44,8 +44,6 @@ TECHNICIAN = "or-technician@example.com"
 CLERK = "or-clerk@example.com"
 LEAD = "or-lead@example.com"
 OFFER_RULE = "OR offer to contractors"
-PERSON_RULE = "OR give to the lead"
-RARE_SKILL = "OR skill no one has"
 
 
 def ensure(doctype, name, values):
@@ -115,9 +113,8 @@ class TestOfferRuleLive(IntegrationTestCase):
 	def tearDown(self):
 		# The tests share one transaction, rolled back at the end: each test's rules go now, and the caches of the rules
 		# must not keep them.
-		for name in (OFFER_RULE, PERSON_RULE):
-			if frappe.db.exists(RULE, name):
-				frappe.delete_doc(RULE, name, force=True)
+		if frappe.db.exists(RULE, OFFER_RULE):
+			frappe.delete_doc(RULE, OFFER_RULE, force=True)
 		frappe.clear_cache(doctype=RULE)
 		clear_doctype_map(RULE, "Task")
 		clear_doctype_map(RULE, runner.offer_rules_key("Task"))
@@ -133,7 +130,6 @@ class TestOfferRuleLive(IntegrationTestCase):
 				"priority": 10,
 				"description": "Offer the visit to the contractors in turn",
 				"offer_party_type": "Supplier",
-				"offer_candidates": "Contractors",
 				"offer_by_itself": 1,
 				"offer_reply_days": 1,
 				"offer_after_limit": "A person",
@@ -180,8 +176,11 @@ class TestOfferRuleLive(IntegrationTestCase):
 		rule = self.offer_rule()
 
 		self.assertEqual((rule.assign_condition, len(rule.assignment_days), len(rule.users)), (None, 0, 0))
-		self.assertEqual(rule.offer_party_field, "contractor")
-		self.assertEqual([row.step for row in rule.offer_steps], ["Preferred", "Area", "Skills", "Price"])
+		self.assertEqual([rule.use_preferred, rule.use_area, rule.use_skills, rule.use_price], [1, 1, 1, 1])
+		self.assertEqual(
+			[rule.area_required, rule.postal_prefix_length, rule.must_have_required, rule.max_estimate],
+			[0, 0, 0, 0],
+		)
 		with self.assertRaises(frappe.MandatoryError):
 			frappe.get_doc(
 				{
@@ -236,30 +235,3 @@ class TestOfferRuleLive(IntegrationTestCase):
 
 		self.assertEqual(frappe.db.count(OFFER, {"reference_name": branded.name}), 1)
 		self.assertEqual(frappe.db.count(OFFER, {"reference_name": other.name}), 0)
-
-	def test_when_no_one_takes_the_visit_the_person_rule_gives_it_to_the_lead(self):
-		frappe.get_doc(
-			{
-				"doctype": RULE,
-				"name": PERSON_RULE,
-				"document_type": "Task",
-				"rule": "Round Robin",
-				"description": "Needs a person: {{ subject }}",
-				"assign_condition": "0",
-				"assignment_days": [{"day": "Monday"}],
-				"users": [{"user": LEAD}],
-				"disabled": 1,
-			}
-		).insert()
-		# A rule that offers only to those with a skill no contractor has sends the visit to a person at once.
-		ensure("Service Skill", RARE_SKILL, {"skill_name": RARE_SKILL})
-		self.offer_rule(
-			offer_person_rule=PERSON_RULE, offer_preferred=0, offer_others=1, offer_skill=RARE_SKILL
-		)
-
-		with mock.patch.object(offers, "run_soon", side_effect=run_merged_job_now):
-			task = self.visit()
-
-		self.assertEqual(frappe.get_all(OFFER, filters={"reference_name": task.name}, pluck="party"), [])
-		self.assertEqual(frappe.db.get_value("Task", task.name, "assignment_status"), "Needs a Person")
-		self.assertEqual(todos(task.name), [(LEAD, "Open")])

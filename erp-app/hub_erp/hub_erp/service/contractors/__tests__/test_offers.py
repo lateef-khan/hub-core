@@ -566,9 +566,8 @@ def test_the_office_withdrawing_an_open_offer_takes_it_back_and_the_visit_needs_
 		"OFFER-1",
 		{"status": "Withdrawn", "note": "rep@example.com withdrew the offer."},
 	)
-	# RULE-1 names no "Then a Person" rule.
 	needs_person.assert_called_once_with(
-		site.frappe.get_doc.return_value, "rep@example.com withdrew the offer.", ""
+		site.frappe.get_doc.return_value, "rep@example.com withdrew the offer."
 	)
 
 
@@ -863,57 +862,3 @@ def test_staff_who_may_not_edit_the_visit_cannot_change_the_hours(site):
 		module.set_estimate_hours("OFFER-1", 1)
 
 	site.frappe.db.set_value.assert_not_called()
-
-
-# Then a person
-
-
-@pytest.fixture
-def hand_off():
-	"""TASK-1 going on the Needs a Person list. `hand_off.rules` are the Assignment Rules by name, each with its own
-	`do_assignment`."""
-	visit = SimpleNamespace(name="TASK-1", as_dict=lambda: {"name": "TASK-1", "subject": "Fix belt"})
-	person_rule = mock.Mock()
-	with (
-		mock.patch.object(module, "frappe") as frappe,
-		mock.patch.object(module.dispatcher_rule, "run_dispatcher_rule") as dispatcher,
-		mock.patch.object(module, "comment"),
-		mock.patch.object(module, "_", side_effect=lambda text: text),
-	):
-		frappe.get_doc.side_effect = lambda doctype, name: visit if doctype == module.TASK else person_rule
-		yield SimpleNamespace(frappe=frappe, dispatcher=dispatcher, person_rule=person_rule, visit=visit)
-
-
-def test_a_rule_that_names_a_person_rule_has_that_rule_pick_the_person(hand_off):
-	module.needs_person(
-		hand_off.visit, "No other contractor may be offered the visit.", "Visits to the leads"
-	)
-
-	hand_off.frappe.get_doc.assert_any_call("Assignment Rule", "Visits to the leads")
-	hand_off.person_rule.do_assignment.assert_called_once_with({"name": "TASK-1", "subject": "Fix belt"})
-	hand_off.dispatcher.assert_not_called()
-
-
-def test_a_rule_that_names_no_person_rule_leaves_the_visit_to_the_dispatcher_rule(hand_off):
-	module.needs_person(hand_off.visit, "No other contractor may be offered the visit.")
-
-	hand_off.person_rule.do_assignment.assert_not_called()
-	hand_off.dispatcher.assert_called_once_with(hand_off.visit)
-
-
-def test_a_person_rule_that_fails_is_logged_and_the_visit_still_needs_a_person(hand_off):
-	hand_off.person_rule.do_assignment.side_effect = IndexError("no users")
-
-	module.needs_person(
-		hand_off.visit, "No other contractor may be offered the visit.", "Visits to the leads"
-	)
-
-	hand_off.frappe.db.set_value.assert_called_once_with(
-		"Task",
-		"TASK-1",
-		{
-			"assignment_status": "Needs a Person",
-			"assignment_note": "No other contractor may be offered the visit.",
-		},
-	)
-	hand_off.frappe.log_error.assert_called_once()

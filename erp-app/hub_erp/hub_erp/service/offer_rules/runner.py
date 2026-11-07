@@ -6,8 +6,7 @@
 - `expire_offers`, each hour (`hooks.py` `scheduler_events`): each party type's code expires its open offers past their
   reply time and moves their records on.
 
-The code of a party type (`PARTIES`) is a module with `DOCTYPES` (the records it can be offered), `PARTY_FIELD` (the field
-of the record an Accept writes the party in), `STEPS` (the ranking steps of a new rule), `validate_rule(rule)`,
+The code of a party type (`PARTIES`) is a module with `DOCTYPES` (the records it can be offered), `validate_rule(rule)`,
 `start(doc)` and `expire_offers()`. Book visit, a Decline and the staff buttons call that code directly.
 """
 

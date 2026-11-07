@@ -88,7 +88,9 @@ migrate checks that). It is made once, turned off (`offer_notification.py`); a c
 **The calls** (`service/contractors/api.py`). `find_contractors(filters, start, page_length, sort_by, sort_order)` and
 `get_columns()` let in a user who may read Suppliers or may edit Tasks: the person who books a visit has Projects User, not a
 buying role. `book_visit(task, contractor | no_contractor_reason)` needs write on the visit and refuses a Supplier outside the
-contractor group or a disabled one. `picker_filters(task)` needs read on the visit. `contractor_group()` and
+contractor group or a disabled one. `picker_filters(task)` needs read on the visit. `rule_query` is the search of the
+explorer's Assignment Rule filter: it lists the names of the "Offer in Turn" rules to contractors to anyone who may open the
+Contractor Explorer page, since only a System Manager may read Assignment Rule. `contractor_group()` and
 `is_contractor_group(group)` answer any Desk user: the forms that need them are opened by people who may not read Support
 Settings.
 
@@ -102,9 +104,9 @@ written again on each migrate) and the fields below as Custom Fields, made on ea
 | --- | --- |
 | Applies to | Frappe's `document_type` (Task for a contractor), `disabled`, `priority`: a visit takes the enabled rule of the highest priority whose conditions it meets; two of the same priority go by name |
 | Conditions (blank: every visit) | Frappe's **Assign Condition**, optional for an offer rule; besides the visit's own fields it may use `value("Item", item_code, "brand")` to read another record and `is_under("Territory", territory, "West")` for a tree (`offer_rules/conditions.py`). Then the section **Contractors**: `offer_brand` (of the visit's model, or of its template), `offer_item_group` (the model is in it or under it), `offer_territory` (the visit is in it or under it), `offer_needs_dealer` |
-| Who and where from | `offer_party_type` (Supplier), `offer_candidates` (Contractors: the enabled Suppliers of the contractor group), `offer_party_field` (set by the app: the visit's `contractor`, which an Accept writes) |
-| Ranking | `offer_steps`, rows of **Assignment Offer Step** (Preferred, Area, Skills, Price), ranked in the rows' order, then by name; a step with no row is off. A new rule starts with all four. Preferred: the preferred contractors of the visit's customer, else of its dealer, first (`rules.preferred_party`). Area: Leave Out drops those outside the area (not a preferred one); Number is how many characters of the visit's postal code are compared (0: all; with no Area row, the Preferred row's Number). Skills: Leave Out drops those who lack a must-have. Price: the lower estimate first; with Leave Out, Number is the highest estimate kept (0: no limit) |
-| Offer the job by itself | `offer_by_itself`; `offer_preferred` (to a preferred contractor), `offer_others` (to the others), `offer_skill` (the others only with this skill); `offer_reply_days` (default 2); `offer_after_limit` (Next in turn, the default, or A person); `offer_max_offers` (default 3); `offer_person_rule` ("Then a Person", below) |
+| Who | `offer_party_type` (Supplier: the enabled Suppliers of the contractor group; an Accept writes the visit's `contractor`) |
+| Ranking (section **Ranking**, each step on or off, in this fixed order, then by name) | `use_preferred` (the preferred contractors of the visit's customer, else of its dealer, first, `rules.preferred_party`), `use_area` (those who serve the area next) with `area_required` (leave out those outside the area, not a preferred one) and `postal_prefix_length` (how many characters of the visit's postal code are compared; 0: all), `use_skills` (every must-have skill first, then more nice-to-have skills) with `must_have_required` (leave out those who lack a must-have), `use_price` (the lower estimate next) with `max_estimate` (leave out an estimate above it; 0: no limit). A new rule has the four steps on and nothing left out |
+| Offer the job by itself | `offer_by_itself`; `offer_preferred` (to a preferred contractor), `offer_others` (to the others), `offer_skill` (the others only with this skill); `offer_reply_days` (default 2); `offer_after_limit` (Next in turn, the default, or A person); `offer_max_offers` (default 3) |
 
 **Frappe does not run an offer rule.** Frappe runs every enabled Assignment Rule of a record's DocType on each save, and
 that run would stop at the visit's first ToDo and close or open again every ToDo of the visit, the technician's too. Hub
@@ -200,14 +202,6 @@ dispatcher's ToDo and email. The days and the conditions are not used, since the
 
 Frappe's `do_assignment` cancels every ToDo of the visit before it adds the dispatcher's, so a ToDo that someone assigned by hand to a visit
 at the moment it goes to Needs a Person is cancelled.
-
-**Then a Person** (`offers.hand_to_person`). An offer rule may name another Assignment Rule on Task in
-`offer_person_rule` (Round Robin, Load Balancing, Based on Field or Weighted Distribution). When the visit goes on the Needs
-a Person list under that offer rule, the app calls that rule's own `do_assignment`: Frappe picks the person, makes the ToDo
-and sends its email and bell. The dispatcher rule above is then not run. Keep the named rule turned off: Frappe's
-`do_assignment` does not look at `disabled`, and a rule that is on would close and open again every ToDo of every Task on
-each save. `do_assignment` cancels the visit's other ToDos first. When the visit leaves Needs a Person, the app closes the
-open ToDos that a "Then a Person" rule made, and no other.
 
 **The Purchase Order** (`purchase_order.py`; [ADR 0020](../../../../docs/adr/0020-contractor-money-follows-erpnexts-buying-flow-po-on-accept-invoice-from-the-po.md)). When a contractor accepts, ERPNext makes a native **Purchase Order** and submits it at once, as
 Administrator, and the visit's timeline says "Purchase Order PUR-ORD-... was made for <contractor>, who accepted the visit". The order is a record of what was agreed, not a payment: the contractor is paid on
