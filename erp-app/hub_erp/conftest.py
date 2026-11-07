@@ -38,6 +38,7 @@ FRAPPE_MODULES = (
 	"frappe.automation.doctype",
 	"frappe.automation.doctype.assignment_rule",
 	"frappe.automation.doctype.assignment_rule.assignment_rule",
+	"frappe.cache_manager",
 	"frappe.core",
 	"frappe.core.doctype",
 	"frappe.core.doctype.communication",

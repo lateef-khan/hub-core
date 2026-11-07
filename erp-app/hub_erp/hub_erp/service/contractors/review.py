@@ -25,7 +25,7 @@ from hub_erp.service.contractors import finish_rules, offer_flow, pricing, purch
 
 TASK = "Task"
 SUPPLIER = "Supplier"
-OFFER = "Contractor Offer"
+OFFER = "Assignment Offer"
 
 
 def waiting_job(task: str):
@@ -54,7 +54,8 @@ def order_of(task: str, contractor: str) -> str | None:
 		filters={
 			"reference_doctype": TASK,
 			"reference_name": task,
-			"contractor": contractor,
+			"party_type": "Supplier",
+			"party": contractor,
 			"status": offer_flow.ACCEPTED,
 			"purchase_order": ("is", "set"),
 		},

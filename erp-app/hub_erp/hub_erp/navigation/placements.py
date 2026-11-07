@@ -69,7 +69,7 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 				Row("DocType", "Warranty Coverage", "Warranty Coverage"),
 				Row("DocType", "RMA", "RMA"),
 				Row("Page", "contractor-explorer", "Contractor Explorer"),
-				Row("DocType", "Contractor Offer", "Contractor Offer"),
+				Row("DocType", "Assignment Offer", "Assignment Offer"),
 			),
 		),
 		Placement(
@@ -93,7 +93,7 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 				Row("DocType", "Warranty Component", "Warranty Component"),
 				Row("DocType", "Warranty Use", "Warranty Use"),
 				Row("DocType", "Service Skill", "Service Skill"),
-				Row("DocType", "Contractor Assignment Rule", "Contractor Assignment Rule"),
+				Row("DocType", "Assignment Rule", "Assignment Rule"),
 			),
 		),
 	),

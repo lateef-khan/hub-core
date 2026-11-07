@@ -1,10 +1,12 @@
 # License: MIT
-"""Which Contractor Assignment Rule a job takes, and whether the rule may offer the job to a contractor by itself.
+"""Which "Offer in Turn" Assignment Rule to a contractor a job takes, and whether the rule may offer the job to a
+contractor by itself.
 
-The rule has the shape of Frappe's Assignment Rule: what it applies to, a priority and an on/off switch. Its conditions
-are fixed fields, not code: the brand of the job's model, the Item Group the model is in (or under), the territory the
-job is in (or under), and whether the job has a dealer. A blank condition holds for every job. A job takes the enabled
-rule of the highest priority whose conditions it meets; two of the same priority go by name.
+The rule is Frappe's Assignment Rule with the rule type "Offer in Turn" (`service/offer_rules`). Its contractor conditions
+are fixed fields: the brand of the job's model, the Item Group the model is in (or under), the territory the job is in
+(or under), and whether the job has a dealer. A blank condition holds for every job. Its Assign Condition, when it has
+one, is checked before (`rules.rule_for`). A job takes the enabled rule of the highest priority whose conditions it meets;
+two of the same priority go by name.
 
 No Frappe here, so the rules can be tested without a site.
 """
@@ -12,10 +14,7 @@ No Frappe here, so the rules can be tested without a site.
 from dataclasses import dataclass, field
 
 from hub_erp.service.contractors.ranking import DEFAULT_STEPS, RankingSteps
-
-# What the rule does when a contractor does not reply in time.
-NEXT_CONTRACTOR = "Next contractor"
-A_PERSON = "A person"
+from hub_erp.service.offer_rules.names import NEXT_IN_TURN
 
 # A company sets its own; these only keep a new rule from waiting forever or offering without end.
 DEFAULT_REPLY_DAYS = 2.0
@@ -38,8 +37,10 @@ class Rule:
 	offer_others: bool = True
 	offer_skill: str = ""
 	reply_days: float = DEFAULT_REPLY_DAYS
-	after_limit: str = NEXT_CONTRACTOR
+	after_limit: str = NEXT_IN_TURN
 	max_offers: int = DEFAULT_MAX_OFFERS
+	# The Assignment Rule that gives the job to a person when no contractor takes it; blank: the dispatcher rule.
+	person_rule: str = ""
 
 
 @dataclass(frozen=True)

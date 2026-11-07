@@ -14,6 +14,10 @@
   customer's signature (`portal.finish_visit`). `contractor_email` and `review_note`: where to send the contractor's Notifications, and why the office sent a result back (`review.py`, `review_notification.py`).
 - Customer, section "Preferred Contractors": `preferred_contractors` (Preferred Contractor rows). Every Customer can have them.
 - Support Settings, section "Contractors" (`settings.py`).
+- Assignment Rule, section "Contractors" of an "Offer in Turn" rule to a Supplier (`service/offer_rules`), after the
+  rule's ranking steps: the conditions `offer_brand`, `offer_item_group`, `offer_territory` and `offer_needs_dealer`
+  (`assignment_rule.applies`), and who the rule may offer a job to by itself, `offer_preferred`, `offer_others` and
+  `offer_skill` (`assignment_rule.may_offer`).
 """
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -22,6 +26,7 @@ from hub_erp.purchasing.custom_fields import after, last_native_field
 from hub_erp.service.contractors import settings
 from hub_erp.service.contractors.pricing import LABOR_PRICINGS
 from hub_erp.service.contractors.skills import IMPORTANCES
+from hub_erp.service.offer_rules.names import OFFER_IN_TURN, RULE
 
 SUPPLIER = "Supplier"
 TASK = "Task"
@@ -40,6 +45,9 @@ SUPPLIER_ANCHOR = "image"
 # The visit's place on the Task (`service/custom_fields.py`): the contractor goes under it.
 TASK_ANCHOR = "territory"
 SETTINGS_ANCHOR = "field_service_project"
+# The last field of an offer rule's own fields (`offer_rules/rule_type.py`).
+RULE_ANCHOR = "offer_steps"
+TO_A_CONTRACTOR = f'eval:doc.rule === "{OFFER_IN_TURN}" && doc.offer_party_type === "{SUPPLIER}"'
 
 
 def apply_contractor_fields() -> None:
@@ -49,8 +57,71 @@ def apply_contractor_fields() -> None:
 			TASK: after(task_fields(), TASK_ANCHOR),
 			SUPPORT_SETTINGS: after(support_settings_fields(), SETTINGS_ANCHOR),
 			CUSTOMER: after(customer_fields(), last_native_field(CUSTOMER)),
+			RULE: after(rule_fields(), RULE_ANCHOR),
 		}
 	)
+
+
+def rule_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "offer_contractor_section",
+			"fieldtype": "Section Break",
+			"label": "Contractors",
+			"depends_on": TO_A_CONTRACTOR,
+			"description": "The visits this rule is for. A blank condition holds for every visit.",
+		},
+		{
+			"fieldname": "offer_brand",
+			"fieldtype": "Link",
+			"options": "Brand",
+			"label": "Brand",
+			"description": "Of the visit's model, or of its template.",
+		},
+		{
+			"fieldname": "offer_item_group",
+			"fieldtype": "Link",
+			"options": "Item Group",
+			"label": "Item Group",
+			"description": "The visit's model is in it, or in a group under it.",
+		},
+		{
+			"fieldname": "offer_territory",
+			"fieldtype": "Link",
+			"options": "Territory",
+			"label": "Territory",
+			"description": "The visit is in it, or in a territory under it.",
+		},
+		{
+			"fieldname": "offer_needs_dealer",
+			"fieldtype": "Check",
+			"label": "Only Visits with a Dealer",
+			"default": "0",
+		},
+		{"fieldname": "offer_contractor_column_break", "fieldtype": "Column Break"},
+		{
+			"fieldname": "offer_preferred",
+			"fieldtype": "Check",
+			"label": "Offer to a Preferred Contractor",
+			"default": "1",
+			"depends_on": "eval:doc.offer_by_itself",
+		},
+		{
+			"fieldname": "offer_others",
+			"fieldtype": "Check",
+			"label": "Offer to Other Contractors",
+			"default": "1",
+			"depends_on": "eval:doc.offer_by_itself",
+		},
+		{
+			"fieldname": "offer_skill",
+			"fieldtype": "Link",
+			"options": "Service Skill",
+			"label": "Only Those with This Skill",
+			"depends_on": "eval:doc.offer_by_itself && doc.offer_others",
+			"description": "Other contractors are offered the visit only when they have this skill. Empty: any of them.",
+		},
+	]
 
 
 def supplier_fields() -> list[dict]:

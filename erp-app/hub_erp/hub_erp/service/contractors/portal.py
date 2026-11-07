@@ -21,7 +21,7 @@ Task's history names them.
 
 Customer name, phone and address are shown while the job is the contractor's to do. They are left out once the job is
 finished (Pending Review or Completed) or cancelled, and a job the office took away from the contractor shows only as Cancelled, with its number. A
-job is taken away when the contractor has an Accepted offer for it (a Contractor Offer: an Accept, or a Contractor the office
+job is taken away when the contractor has an Accepted offer for it (an Assignment Offer: an Accept, or a Contractor the office
 sets on the visit's form, `offers.record_booking`) and the Task's Contractor is now another or none.
 A Completed job is an approved one.
 """
@@ -37,6 +37,7 @@ from hub_erp.service.customer_summary import address_line
 from hub_erp.shared.company_hooks import hook_flag
 
 TASK = "Task"
+SUPPLIER = "Supplier"
 CLAIM = "Warranty Claim"
 CLAIM_PART = "Warranty Claim Part"
 CUSTOMER = "Customer"
@@ -74,12 +75,13 @@ def chosen(companies: list[str], company: str | None) -> list[str]:
 
 
 TAKEN_AWAY = """
-	select offer.reference_name, offer.contractor
-	from `tabContractor Offer` offer
+	select offer.reference_name, offer.party
+	from `tabAssignment Offer` offer
 	join `tabTask` job on job.name = offer.reference_name
 	where offer.reference_doctype = %(task_doctype)s
+		and offer.party_type = %(supplier)s
 		and offer.status = %(accepted)s
-		and offer.contractor in %(companies)s
+		and offer.party in %(companies)s
 		and (job.contractor is null or job.contractor not in %(companies)s)
 		and (%(task)s is null or offer.reference_name = %(task)s)
 """
@@ -90,7 +92,13 @@ def taken_away(companies: list[str], task: str | None = None) -> dict[str, str]:
 	to one job. One query, by the offers' supplier."""
 	rows = frappe.db.sql(
 		TAKEN_AWAY,
-		{"task_doctype": TASK, "accepted": offer_flow.ACCEPTED, "companies": tuple(companies), "task": task},
+		{
+			"task_doctype": TASK,
+			"supplier": SUPPLIER,
+			"accepted": offer_flow.ACCEPTED,
+			"companies": tuple(companies),
+			"task": task,
+		},
 	)
 
 	return {name: contractor for name, contractor in rows}

@@ -1,9 +1,9 @@
 # License: MIT
-"""The two Notifications on a Contractor Offer, made once by `service/apply.py` (`seed_service`).
+"""The two Notifications on a contractor's Assignment Offer, made once by `service/apply.py` (`seed_service`).
 
-An offer (a Contractor Offer) is the channel by itself: the contractor answers it in Field Service, and staff answer it with
+An offer (an Assignment Offer to a Supplier) is the channel by itself: the contractor answers it in Field Service, and staff answer it with
 its buttons. Both Notifications are ordinary Frappe Notifications, so a company changes them in the Notification list at any
-time: the text, the channel, who gets them, on or off. Both go to the offer's `contractor_email` (the Supplier's own
+time: the text, the channel, who gets them, on or off. Both go to the offer's `party_email` (the Supplier's own
 `email_id`, the email of its primary contact).
 
 - **New contractor offer**, turned off. A company that wants the contractor emailed turns it on. It shows the job, the reply
@@ -21,15 +21,16 @@ contractor offer" before this change keeps its old text, with no link to Field S
 import frappe
 
 from hub_erp.service.contractors import offer_flow
+from hub_erp.service.offer_rules.names import SUPPLIER
 
 NOTIFICATION = "Notification"
-OFFER = "Contractor Offer"
+OFFER = "Assignment Offer"
 
 OFFER_NAME = "New contractor offer"
 OFFER_MADE = "hub_erp_contractor_offer_notification_made"
-# A booking (`offers.record_booking`) is made Accepted: there is nothing to answer.
-OFFER_CONDITION = f'doc.status == "{offer_flow.OFFERED}"'
-# Jinja over the Contractor Offer, as `doc`.
+# A booking (`offers.record_booking`) is made Accepted: there is nothing to answer. Only an offer to a contractor.
+OFFER_CONDITION = f'doc.party_type == "{SUPPLIER}" and doc.status == "{offer_flow.OFFERED}"'
+# Jinja over the Assignment Offer, as `doc`.
 OFFER_SUBJECT = (
 	'Job offer: {{ frappe.db.get_value("Task", doc.reference_name, "subject") or doc.reference_name }}'
 )
@@ -45,7 +46,7 @@ OFFER_MESSAGE = (
 
 ACCEPTED_NAME = "Contractor job accepted"
 ACCEPTED_MADE = "hub_erp_contractor_job_notification_made"
-ACCEPTED_CONDITION = f'doc.status == "{offer_flow.ACCEPTED}"'
+ACCEPTED_CONDITION = f'doc.party_type == "{SUPPLIER}" and doc.status == "{offer_flow.ACCEPTED}"'
 # Notification's `subject` is a Data field of 140 characters, and Frappe checks that on a migrate, so the subject stays short.
 ACCEPTED_SUBJECT = "Job: {{ doc.reference_name }}"
 ACCEPTED_MESSAGE = (
@@ -92,7 +93,7 @@ def make_once(marker: str, name: str, values: dict) -> list[str]:
 				"name": name,
 				"document_type": OFFER,
 				"channel": "Email",
-				"recipients": [{"receiver_by_document_field": "contractor_email"}],
+				"recipients": [{"receiver_by_document_field": "party_email"}],
 				**values,
 			}
 		).insert()

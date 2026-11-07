@@ -52,7 +52,8 @@ def kept(row, filters):
 def offer(name, contractor, task, status="Offered", reply_by=datetime(2026, 11, 5, 9, 0), **values):
 	return Row(
 		name=name,
-		contractor=contractor,
+		party_type="Supplier",
+		party=contractor,
 		reference_doctype="Task",
 		reference_name=task,
 		status=status,
@@ -78,7 +79,7 @@ def site():
 			Row(name="Bolt Service", disabled=0, supplier_group="Contractors", labor_pricing="Per hour"),
 			Row(name="Old Co", disabled=1, supplier_group="Contractors", labor_pricing="Per hour"),
 		],
-		"Contractor Offer": [
+		"Assignment Offer": [
 			offer("OFFER-1", "Acme Repair", "T1", estimate_hours=2.5),
 			offer("OFFER-2", "Acme Repair", "T2", reply_by=datetime(2026, 11, 4, 9, 0)),
 			offer("OFFER-3", "Acme Repair", "T3", status="Accepted"),
@@ -196,7 +197,7 @@ def test_a_person_with_no_contractor_is_refused_before_any_offer_is_read(site, c
 		CALLS[call]()
 
 	site.answer_checked.assert_not_called()
-	assert "Contractor Offer" not in [call.args[0] for call in site.frappe.get_all.call_args_list]
+	assert "Assignment Offer" not in [call.args[0] for call in site.frappe.get_all.call_args_list]
 
 
 def test_a_contractor_may_ask_for_the_offers_of_one_of_their_own_companies_only(site):
@@ -265,7 +266,7 @@ def test_the_estimate_is_blank_when_the_pricing_gives_none(site):
 
 
 def test_a_person_with_no_open_offer_gets_an_empty_list(site):
-	site.tables["Contractor Offer"].clear()
+	site.tables["Assignment Offer"].clear()
 
 	assert module.my_offers() == []
 

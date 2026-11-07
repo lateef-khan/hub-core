@@ -3,7 +3,7 @@
 
 As in `portal.py`, each call first checks the person's contractors (`contractor_user.check_contractor`), and an offer is
 the caller's only when it is one of their contractors'. Another company's offer and an offer that is not there give the same
-refusal, so the call tells nothing about it. A contractor user has no right on a Contractor Offer or a Task (and gets none), so
+refusal, so the call tells nothing about it. A contractor user has no right on an Assignment Offer or a Task (and gets none), so
 the calls read with the permission check skipped, and answer through `offers.answer`, the path a link and the office's
 buttons take.
 
@@ -22,7 +22,7 @@ from frappe.utils import cint, flt, fmt_money, getdate, now_datetime
 from hub_erp.service.contractors import explorer, offer_flow, offers, portal, settings
 from hub_erp.service.contractors.contractor_user import check_contractor
 
-OFFER = "Contractor Offer"
+OFFER = "Assignment Offer"
 TASK = "Task"
 SUPPLIER = "Supplier"
 ITEM = "Item"
@@ -52,12 +52,13 @@ def my_offers(company: str | None = None) -> list[dict]:
 	rows = frappe.get_all(
 		OFFER,
 		filters={
-			"contractor": ("in", companies),
+			"party_type": SUPPLIER,
+			"party": ("in", companies),
 			"status": offer_flow.OFFERED,
 			"reference_doctype": TASK,
 			"reply_by": (">", now_datetime()),
 		},
-		fields=["name", "contractor", "reference_name", "reply_by", "estimate_hours"],
+		fields=["name", "party", "reference_name", "reply_by", "estimate_hours"],
 		order_by="reply_by asc, creation asc",
 	)
 	if not rows:
@@ -113,7 +114,7 @@ def estimates(companies: list[str], rows: list) -> dict[str, dict]:
 	prices = explorer.read_prices(list(suppliers.values()))
 	found = {}
 	for row in rows:
-		supplier = suppliers.get(row.contractor)
+		supplier = suppliers.get(row.party)
 		if not supplier:
 			continue
 
@@ -141,7 +142,7 @@ def offer_of(row, job: dict, pay: dict) -> dict:
 
 	return {
 		"name": row.name,
-		"company": row.contractor,
+		"company": row.party,
 		"task": task.name,
 		"subject": task.subject,
 		"item_name": job["item_name"],
@@ -165,10 +166,15 @@ def answer_offer(offer: str, accepted: int | str, reason: str | None = None, not
 	values = frappe.db.get_value(
 		OFFER,
 		offer,
-		["contractor", "status", "link_expires", "reference_doctype", "reference_name"],
+		["party_type", "party", "status", "link_expires", "reference_doctype", "reference_name"],
 		as_dict=True,
 	)
-	if not values or values.contractor not in companies or values.reference_doctype != TASK:
+	if (
+		not values
+		or values.party_type != SUPPLIER
+		or values.party not in companies
+		or values.reference_doctype != TASK
+	):
 		refuse()
 
 	accepting = bool(cint(accepted))

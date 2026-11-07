@@ -16,8 +16,9 @@ No Frappe here, so the rules can be tested without a site.
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from hub_erp.service.contractors.assignment_rule import A_PERSON, Rule, may_offer
+from hub_erp.service.contractors.assignment_rule import Rule, may_offer
 from hub_erp.service.contractors.pricing import above_cap
+from hub_erp.service.offer_rules.names import A_PERSON
 
 OFFERED = "Offered"
 ACCEPTED = "Accepted"

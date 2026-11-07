@@ -260,7 +260,7 @@ class TestContractorsLive(IntegrationTestCase):
 			frappe.db.get_value("Task", task.name, ["contractor", "assignment_status"]), (None, "Offered")
 		)
 		offer = frappe.get_all(
-			"Contractor Offer", filters={"reference_name": task.name}, fields=["name", "status", "reply_by"]
+			"Assignment Offer", filters={"reference_name": task.name}, fields=["name", "status", "reply_by"]
 		)[0]
 		self.assertEqual(offer.status, "Offered")
 		self.assertGreater(offer.reply_by, frappe.utils.now_datetime())
@@ -277,7 +277,7 @@ class TestContractorsLive(IntegrationTestCase):
 
 		task = self.visit()
 		api.book_visit(task.name, contractor=CERTIFIED)
-		offer = frappe.db.get_value("Contractor Offer", {"reference_name": task.name}, "name")
+		offer = frappe.db.get_value("Assignment Offer", {"reference_name": task.name}, "name")
 		with mock.patch.object(frappe, "sendmail") as sendmail:
 			offers.answer(offer, True)
 		sent = sendmail.call_args.kwargs
@@ -291,7 +291,7 @@ class TestContractorsLive(IntegrationTestCase):
 		api.book_visit(other.name, contractor=CERTIFIED)
 		with mock.patch.object(frappe, "sendmail") as sendmail:
 			offers.answer(
-				frappe.db.get_value("Contractor Offer", {"reference_name": other.name}, "name"), True
+				frappe.db.get_value("Assignment Offer", {"reference_name": other.name}, "name"), True
 			)
 		sendmail.assert_not_called()
 
@@ -313,13 +313,13 @@ class TestContractorsLive(IntegrationTestCase):
 		for contractor in (CERTIFIED, NEARBY, CERTIFIED):
 			api.book_visit(task.name, contractor=contractor)
 		rows = frappe.get_all(
-			"Contractor Offer",
+			"Assignment Offer",
 			filters={"reference_doctype": "Task", "reference_name": task.name},
-			fields=["contractor", "status"],
+			fields=["party", "status"],
 			order_by="creation asc",
 		)
 		self.assertEqual(
-			[(row.contractor, row.status) for row in rows],
+			[(row.party, row.status) for row in rows],
 			[(CERTIFIED, "Withdrawn"), (NEARBY, "Withdrawn"), (CERTIFIED, "Offered")],
 		)
 

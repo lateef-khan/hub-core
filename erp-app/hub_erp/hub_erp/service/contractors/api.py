@@ -121,7 +121,7 @@ def book_visit(
 ) -> dict:
 	"""Offers the visit to a contractor, or writes why no contractor can take it.
 
-	With a contractor, the visit is not booked yet: the contractor gets a Contractor Offer, to accept or decline in Field
+	With a contractor, the visit is not booked yet: the contractor gets an Assignment Offer, to accept or decline in Field
 	Service (`offers.offer_to`). The offer has the reply time of the assignment rule the visit matches, and, with no rule,
 	2 days. When it is declined or runs out: with a rule whose `auto_assign` is off, or with no rule, the visit goes back
 	to a person (Needs a Person); with a rule whose `auto_assign` is on, the rule's `after_limit` decides. An open offer is Withdrawn, and the visit's Contractor Assignment is "Offered". A visit that already has a

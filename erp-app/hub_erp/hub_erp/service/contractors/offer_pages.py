@@ -59,9 +59,9 @@ def job_html(offer: str) -> str:
 	"""What the job is, without the customer's name or address: the visit, its model, its postal code, the reply time, and
 	the pay the contractor would accept, as Field Service shows it (`offer_portal.estimates`)."""
 	values = frappe.db.get_value(
-		"Contractor Offer",
+		"Assignment Offer",
 		offer,
-		["name", "contractor", "reference_name", "reply_by", "estimate_hours"],
+		["name", "party", "reference_name", "reply_by", "estimate_hours"],
 		as_dict=True,
 	)
 	subject, item_code, address = frappe.db.get_value(
@@ -74,7 +74,7 @@ def job_html(offer: str) -> str:
 		(_("Item"), model),
 		(_("Postal Code"), postal_code),
 		(_("Answer By"), format_datetime(values.reply_by)),
-		(_("Pay Estimate"), pay_text(offer_portal.estimates([values.contractor], [values]).get(offer, {}))),
+		(_("Pay Estimate"), pay_text(offer_portal.estimates([values.party], [values]).get(offer, {}))),
 	)
 	return (
 		"<table class='table'>"

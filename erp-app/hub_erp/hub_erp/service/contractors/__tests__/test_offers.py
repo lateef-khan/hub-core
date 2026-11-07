@@ -46,7 +46,8 @@ def site():
 		"link_expires": NOW + 10,
 		"reference_doctype": "Task",
 		"reference_name": "TASK-1",
-		"contractor": "Bay Gym Techs",
+		"party_type": "Supplier",
+		"party": "Bay Gym Techs",
 		"name": "OFFER-1",
 		"estimate_hours": 1.5,
 		"purchase_order": None,
@@ -187,7 +188,7 @@ def test_an_accept_with_no_price_to_order_is_refused_and_the_visit_goes_to_a_per
 		module.answer("OFFER-1", True)
 
 	offer_values = site.frappe.db.set_value.call_args_list[0].args
-	assert offer_values[:2] == ("Contractor Offer", "OFFER-1")
+	assert offer_values[:2] == ("Assignment Offer", "OFFER-1")
 	assert offer_values[2]["status"] == offer_flow.WITHDRAWN
 	assert "no price to order" in offer_values[2]["note"]
 	site.place.assert_not_called()
@@ -334,7 +335,7 @@ def test_saving_a_visit_that_a_rule_offers_by_itself_asks_for_the_merged_job():
 		mock.patch.object(module, "frappe"),
 	):
 		rules.rule_for.return_value = SimpleNamespace(auto_assign=1)
-		module.on_task_update(visit_doc(warranty_claim="WC-1"))
+		module.start(visit_doc(warranty_claim="WC-1"))
 	run_soon.assert_called_once_with(module.JOB, ["TASK-1"], "short")
 
 
@@ -466,7 +467,7 @@ def test_a_booking_records_one_accepted_offer_to_each_contractor_booked():
 		for contractor in ("Bay Gym Techs", "Valley Repair", "Bay Gym Techs"):
 			module.record_booking("TASK-1", contractor)
 
-	assert [(row["contractor"], row["status"]) for row in saved] == [
+	assert [(row["party"], row["status"]) for row in saved] == [
 		("Bay Gym Techs", "Accepted"),
 		("Valley Repair", "Accepted"),
 	]
@@ -498,7 +499,8 @@ def test_a_recorded_booking_does_not_stop_the_rule_from_offering_the_visit_once_
 		Row(
 			reference_doctype="Task",
 			reference_name="TASK-1",
-			contractor="Bay Gym Techs",
+			party_type="Supplier",
+			party="Bay Gym Techs",
 			status=offer_flow.ACCEPTED,
 			reply_by=None,
 			rule=None,
@@ -560,12 +562,13 @@ def test_the_office_withdrawing_an_open_offer_takes_it_back_and_the_visit_needs_
 		assert module.withdraw_by_staff("OFFER-1") == offer_flow.WITHDRAWN
 	site.frappe.has_permission.assert_called_once_with("Task", "write", "TASK-1", throw=True)
 	site.frappe.db.set_value.assert_called_once_with(
-		"Contractor Offer",
+		"Assignment Offer",
 		"OFFER-1",
 		{"status": "Withdrawn", "note": "rep@example.com withdrew the offer."},
 	)
+	# RULE-1 names no "Then a Person" rule.
 	needs_person.assert_called_once_with(
-		site.frappe.get_doc.return_value, "rep@example.com withdrew the offer."
+		site.frappe.get_doc.return_value, "rep@example.com withdrew the offer.", ""
 	)
 
 
@@ -633,7 +636,7 @@ def test_an_offer_of_the_office_has_the_reply_time_of_the_rule_the_visit_matches
 	assert values["rule"] == "Austin rule"
 	assert values["reply_by"] == datetime(2026, 11, 6, 9, 0)
 	assert values["link_expires"] == NOW + 3 * 86400
-	assert (values["contractor"], values["status"], values["offer_number"]) == (
+	assert (values["party"], values["status"], values["offer_number"]) == (
 		"Bay Gym Techs",
 		"Offered",
 		1,
@@ -686,8 +689,8 @@ def test_an_offer_of_the_office_withdraws_an_open_offer_first_and_counts_the_one
 
 def test_an_offer_of_the_office_counts_as_an_offer_but_a_recorded_booking_does_not():
 	rows = [
-		Row(contractor="Valley Repair", status=offer_flow.ACCEPTED, reply_by=None),
-		Row(contractor="Bay Gym Techs", status=offer_flow.DECLINED, reply_by="2026-11-05 09:00:00"),
+		Row(party="Valley Repair", status=offer_flow.ACCEPTED, reply_by=None),
+		Row(party="Bay Gym Techs", status=offer_flow.DECLINED, reply_by="2026-11-05 09:00:00"),
 	]
 
 	def get_all(doctype, filters, fields, order_by):
@@ -747,7 +750,7 @@ def test_an_office_offer_with_no_rule_that_ended_sends_the_visit_to_a_person(aft
 @pytest.mark.parametrize("status", [offer_flow.DECLINED, offer_flow.EXPIRED])
 def test_an_office_offer_whose_rule_does_not_offer_by_itself_sends_the_visit_to_a_person(after, status):
 	after.rules.rule_for.return_value = Rule(
-		name="Austin rule", auto_assign=False, after_limit="Next contractor"
+		name="Austin rule", auto_assign=False, after_limit="Next in turn"
 	)
 	after.offers_of.return_value = ended(status)
 
@@ -788,7 +791,7 @@ def test_the_office_changes_the_hours_of_an_open_offer_within_the_rules_cap(site
 
 	assert module.set_estimate_hours("OFFER-1", "1") == 1
 	site.frappe.has_permission.assert_called_once_with("Task", "write", "TASK-1", throw=True)
-	site.frappe.db.set_value.assert_called_once_with("Contractor Offer", "OFFER-1", "estimate_hours", 1)
+	site.frappe.db.set_value.assert_called_once_with("Assignment Offer", "OFFER-1", "estimate_hours", 1)
 	site.comment.assert_called_once_with(
 		"TASK-1", "rep@example.com changed the estimated hours of OFFER-1 to 1."
 	)
@@ -806,7 +809,7 @@ def test_an_offer_a_person_booked_may_go_above_the_rules_cap(site):
 	site.offer["booked_by"] = "rep@example.com"
 
 	assert module.set_estimate_hours("OFFER-1", 2) == 2
-	site.frappe.db.set_value.assert_called_once_with("Contractor Offer", "OFFER-1", "estimate_hours", 2)
+	site.frappe.db.set_value.assert_called_once_with("Assignment Offer", "OFFER-1", "estimate_hours", 2)
 
 
 def test_an_offer_with_no_rule_has_no_cap(site):
@@ -860,3 +863,57 @@ def test_staff_who_may_not_edit_the_visit_cannot_change_the_hours(site):
 		module.set_estimate_hours("OFFER-1", 1)
 
 	site.frappe.db.set_value.assert_not_called()
+
+
+# Then a person
+
+
+@pytest.fixture
+def hand_off():
+	"""TASK-1 going on the Needs a Person list. `hand_off.rules` are the Assignment Rules by name, each with its own
+	`do_assignment`."""
+	visit = SimpleNamespace(name="TASK-1", as_dict=lambda: {"name": "TASK-1", "subject": "Fix belt"})
+	person_rule = mock.Mock()
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module.dispatcher_rule, "run_dispatcher_rule") as dispatcher,
+		mock.patch.object(module, "comment"),
+		mock.patch.object(module, "_", side_effect=lambda text: text),
+	):
+		frappe.get_doc.side_effect = lambda doctype, name: visit if doctype == module.TASK else person_rule
+		yield SimpleNamespace(frappe=frappe, dispatcher=dispatcher, person_rule=person_rule, visit=visit)
+
+
+def test_a_rule_that_names_a_person_rule_has_that_rule_pick_the_person(hand_off):
+	module.needs_person(
+		hand_off.visit, "No other contractor may be offered the visit.", "Visits to the leads"
+	)
+
+	hand_off.frappe.get_doc.assert_any_call("Assignment Rule", "Visits to the leads")
+	hand_off.person_rule.do_assignment.assert_called_once_with({"name": "TASK-1", "subject": "Fix belt"})
+	hand_off.dispatcher.assert_not_called()
+
+
+def test_a_rule_that_names_no_person_rule_leaves_the_visit_to_the_dispatcher_rule(hand_off):
+	module.needs_person(hand_off.visit, "No other contractor may be offered the visit.")
+
+	hand_off.person_rule.do_assignment.assert_not_called()
+	hand_off.dispatcher.assert_called_once_with(hand_off.visit)
+
+
+def test_a_person_rule_that_fails_is_logged_and_the_visit_still_needs_a_person(hand_off):
+	hand_off.person_rule.do_assignment.side_effect = IndexError("no users")
+
+	module.needs_person(
+		hand_off.visit, "No other contractor may be offered the visit.", "Visits to the leads"
+	)
+
+	hand_off.frappe.db.set_value.assert_called_once_with(
+		"Task",
+		"TASK-1",
+		{
+			"assignment_status": "Needs a Person",
+			"assignment_note": "No other contractor may be offered the visit.",
+		},
+	)
+	hand_off.frappe.log_error.assert_called_once()

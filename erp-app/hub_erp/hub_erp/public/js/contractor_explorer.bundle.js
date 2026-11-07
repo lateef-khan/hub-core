@@ -53,7 +53,9 @@ function filterFields(change) {
 			fieldname: "rule",
 			label: __("Assignment Rule"),
 			fieldtype: "Link",
-			options: "Contractor Assignment Rule",
+			options: "Assignment Rule",
+			// Only the "Offer in Turn" rules to contractors rank (service/offer_rules).
+			get_query: () => ({ filters: { rule: "Offer in Turn", offer_party_type: "Supplier", document_type: "Task" } }),
 			description: __("Rank by its steps"),
 			change,
 		},
