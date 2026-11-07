@@ -34,6 +34,10 @@ discount, so a typed Rate, a line discount and a discount on the whole order are
   for a variant, and the list's currency changed to the order's. It does not write an Item Price.
 - A message names every line that is too low, in one message: the row, the item, the price, the floor, the list and
   the rule. A Quotation line and a Sales Order line are held the same.
+- A **web shop** cart (a Quotation with Order Type Shopping Cart) and the Sales Order the shop makes from it are held
+  to the floor too. A shopper gets the retail list, and a dealer customer the dealer list, through ERPNext's own
+  price list choice, so only a discount or coupon that takes the price under the floor is stopped. The shopper's
+  message names only the item and says to contact us: it never shows the floor price, the list or the rule.
 - **Update Items** on a submitted Sales Order is checked for the lines it adds or reprices, so it is not a way
   around the floor. A line left as it was is not checked again, so a person without the override role can still
   change the delivery date of an order that a manager priced lower.
