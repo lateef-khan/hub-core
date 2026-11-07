@@ -17,6 +17,10 @@ impl Leg for DirectLeg {
         Ok(())
     }
 
+    fn ends_on_transfer(&self) -> bool {
+        true
+    }
+
     async fn transfer(&self, _extension: &str) -> Result<(), LegError> {
         self.outbox.send(&ClientEvent::SessionClose);
         Ok(())

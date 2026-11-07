@@ -2,7 +2,7 @@
 //! A call wired to a model, a phone line and a Chatwoot desk that fakes play.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -250,9 +250,16 @@ pub struct FakeLeg {
     /// When set, a transfer ends the session, as a real one does.
     closes_session: Arc<Mutex<Option<Sender<LiveEvent>>>>,
     pub refused: Arc<Mutex<Option<String>>>,
+    /// Set for a sip-refer line: the session does not close by itself after a transfer.
+    stays_up_on_transfer: Arc<AtomicBool>,
 }
 
 impl FakeLeg {
+    /// Makes this a sip-refer line.
+    pub fn stays_up_on_transfer(&self) {
+        self.stays_up_on_transfer.store(true, Ordering::SeqCst);
+    }
+
     pub fn hang_ups(&self) -> usize {
         self.hang_ups.load(Ordering::SeqCst)
     }
@@ -275,6 +282,10 @@ impl Leg for FakeLeg {
             Some(why) => Err(LegError(why)),
             None => Ok(()),
         }
+    }
+
+    fn ends_on_transfer(&self) -> bool {
+        !self.stays_up_on_transfer.load(Ordering::SeqCst)
     }
 
     async fn transfer(&self, extension: &str) -> Result<(), LegError> {

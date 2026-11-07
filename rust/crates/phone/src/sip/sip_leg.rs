@@ -23,6 +23,10 @@ impl Leg for SipLeg {
             .map_err(|error| LegError(error.to_string()))
     }
 
+    fn ends_on_transfer(&self) -> bool {
+        matches!(self.via, TransferVia::Goto { .. })
+    }
+
     async fn transfer(&self, extension: &str) -> Result<(), LegError> {
         match &self.via {
             TransferVia::Goto {

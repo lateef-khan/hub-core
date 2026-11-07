@@ -8,8 +8,8 @@ use crate::desk::DeskMessage;
 use crate::live::AppendKind;
 use crate::phone_file::TransferLine;
 
-/// The phone side ends the bridge's leg at once on a transfer; a session still up after this
-/// is a failed one.
+/// Where the phone side ends the bridge's leg at once on a transfer (`ends_on_transfer`), a
+/// session still up after this is a failed one.
 pub(super) const TRANSFER_WAIT: Duration = Duration::from_secs(20);
 
 pub const CONNECTING: &str = "The caller is put through to a person right after your answer. Tell them in one short sentence that you are connecting them now.";
@@ -101,6 +101,12 @@ impl Call {
                 );
                 // Only now is the call known to be on its way to staff; its end note says so.
                 self.refer.send_replace(Refer::Taken);
+                if !self.leg.ends_on_transfer() {
+                    // The caller has left this leg and nothing here closes the session, so the
+                    // hub's part is over; a line spoken now would reach nobody.
+                    self.hang_up(EndReason::Transferred);
+                    return;
+                }
                 tokio::time::timeout(TRANSFER_WAIT, self.closed())
                     .await
                     .err()
