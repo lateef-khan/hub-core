@@ -76,8 +76,8 @@ a round button; the pick shows in the Picked tray's sheet with its pricing and e
 to the contractor (`api.book_visit`, `offers.offer_to`). The contractor gets an Offered Assignment Offer, which it accepts or declines in
 [Field Service](field-service.md#a-contractors-field-service), and the visit's Contractor Assignment is Offered. An open offer is Withdrawn first. The offer takes the
 reply time (`offer_reply_days`) of the assignment rule the visit matches (`rules.rule_for`, the rule the automatic offers use); with no matching rule the reply
-time is 2 days. After a Decline or an offer that ran out: with a rule whose `auto_assign` is off, or with no rule, the visit goes back to a person (the Needs a
-Person list); with a rule whose `auto_assign` is on, the rule's `after_limit` decides (the next contractor, or "A person"). A visit that already has a contractor is refused: clear its Contractor first. The visit's timeline names the
+time is 2 days. After a Decline or an offer that ran out: with a rule whose `offer_by_itself` is off, or with no rule, the visit goes back to a person (the Needs a
+Person list); with a rule whose `offer_by_itself` is on, the rule's `offer_after_limit` decides (the next contractor, or "A person"). A visit that already has a contractor is refused: clear its Contractor first. The visit's timeline names the
 person who booked it. **No contractor can take it** asks why and writes the reason instead, clearing the contractor, and the visit's Contractor Assignment is Booked by a Person.
 
 **The job email.** Book visit sends no email. The Notification **Contractor job accepted** (document Assignment Offer, event Value Change on `status`, condition
