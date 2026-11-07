@@ -15,6 +15,9 @@ left alone: a return, a line that is free under the warranty (`given_under_warra
 free item of a Pricing Rule, a line with no item, an item with no price on the floor list, and the user with the role of
 Selling Settings' Price Floor Override Role.
 
+A web shop cart and the order the shop makes from it (`order_type` Shopping Cart) are held to the floor too, but the
+shopper's message names only the item: never the floor price, its list or the rule.
+
 A Sales Invoice and a Delivery Note are not checked: they copy the rate of the order, which a person with the override
 role may have set below the floor, and the person who bills or ships may not have that role.
 """
@@ -89,6 +92,9 @@ def _floors(doc, row, precision: int) -> list[Floor]:
 
 
 def _describe(doc, row, floor: Floor) -> str:
+	if doc.get("order_type") == "Shopping Cart":
+		return _("{0} cannot be sold at this price. Please contact us.").format(row.item_code)
+
 	return _(
 		"Row {0}: {1} is priced at {2}. The lowest price allowed is {3}, the price on {4} (Pricing Rule {5})."
 	).format(

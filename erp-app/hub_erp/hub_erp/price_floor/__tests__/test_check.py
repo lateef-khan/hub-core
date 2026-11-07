@@ -21,9 +21,9 @@ class Row(dict):
 
 
 class Order:
-	def __init__(self, *rows, is_return=0, doctype="Sales Order", before=None):
+	def __init__(self, *rows, is_return=0, doctype="Sales Order", order_type="Sales", before=None):
 		self.items, self.is_return, self.doctype, self.currency = list(rows), is_return, doctype, "USD"
-		self.before = before
+		self.order_type, self.before = order_type, before
 
 	def get_doc_before_save(self):
 		return self.before
@@ -84,6 +84,18 @@ def test_a_line_below_the_floor_stops_the_save_and_the_message_gives_row_price_a
 	assert "30.00 USD" in message
 	assert "40.00 USD" in message
 	assert "Dealer" in message
+
+
+def test_a_web_shop_cart_below_the_floor_is_refused_without_naming_the_floor_price_list_or_rule(site):
+	frappe, *_ = site
+	with pytest.raises(Refused):
+		module.check_floor(Order(line(net_rate=30.0), doctype="Quotation", order_type="Shopping Cart"))
+
+	message = frappe.throw.call_args.args[0]
+	assert "BOLT" in message
+	assert "40.00" not in message
+	assert "Dealer" not in message
+	assert "PRLE-1" not in message
 
 
 def test_a_line_at_the_floor_is_let_through(site):
