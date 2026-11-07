@@ -77,7 +77,7 @@ pub async fn write(
                 department,
                 summary,
             } => {
-                let note = format!("Handoff — phone, to {department}\n\n{}", summary.trim());
+                let note = handoff_note(&department, &summary);
                 skip(
                     "handoff note",
                     post(note, MessageType::Outgoing, true).await,
@@ -94,12 +94,30 @@ pub async fn write(
                         .map(drop),
                 );
             }
+            // Staff who open the inbox when the office opens still find the case.
+            DeskMessage::NotPutThrough {
+                department,
+                summary,
+            } => {
+                let note = format!(
+                    "{}\n\nThis call was not put through: the office was closed.",
+                    handoff_note(&department, &summary)
+                );
+                skip(
+                    "handoff note",
+                    post(note, MessageType::Outgoing, true).await,
+                );
+            }
             DeskMessage::Ended(note) => {
                 skip("end note", post(note, MessageType::Outgoing, true).await);
                 break;
             }
         }
     }
+}
+
+fn handoff_note(department: &str, summary: &str) -> String {
+    format!("Handoff — phone, to {department}\n\n{}", summary.trim())
 }
 
 /// Sets the team whose name is `name`, when there is one. `chatwoot` reads the teams and `bot`

@@ -411,6 +411,40 @@ async fn a_transfer_leaves_the_note_then_the_team_then_opens_the_conversation() 
 }
 
 #[tokio::test]
+async fn a_call_not_put_through_leaves_the_note_and_changes_nothing_else() {
+    let desk = Desk::start().await;
+    desk.known_caller().await;
+
+    desk.write(vec![
+        DeskMessage::NotPutThrough {
+            department: "service".into(),
+            summary: "  The belt slips.  ".into(),
+        },
+        DeskMessage::Ended("end".into()),
+    ])
+    .await;
+
+    let calls = desk.calls().await;
+    assert!(
+        calls
+            .iter()
+            .all(|(_, path, _)| path == "conversations/1/messages"
+                || path.starts_with("contacts/")),
+        "no team and no status change: {calls:?}"
+    );
+    let notes: Vec<Value> = desk.posted(1).await.into_iter().skip(1).collect();
+    assert_eq!(
+        notes,
+        [
+            note(
+                "Handoff — phone, to service\n\nThe belt slips.\n\nThis call was not put through: the office was closed."
+            ),
+            note("end"),
+        ]
+    );
+}
+
+#[tokio::test]
 async fn no_conversation_means_the_call_still_runs_to_its_end() {
     let desk = Desk::start().await;
     desk.mount("GET", "contacts/search", 500, "{}").await;

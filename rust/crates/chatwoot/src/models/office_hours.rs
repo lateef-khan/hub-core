@@ -11,4 +11,7 @@ pub struct OfficeHours {
     pub today: String,
     /// Such as `Monday 2026-09-28 09:00`; none when open now or when no hours are set.
     pub next_opening: Option<String>,
+    /// Whole minutes until the office opens, when that is later today.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opens_in_minutes: Option<u32>,
 }

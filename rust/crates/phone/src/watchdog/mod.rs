@@ -50,8 +50,10 @@ pub(crate) fn tick<A: Assistant>(call: &Arc<Call>, assistant: &Arc<A>) {
         return;
     }
 
+    // The voice often says goodbye without handing it to the backend, so no `end_call` comes;
+    // the caller going quiet after it is still the AI ending the call.
     if said_goodbye(&line) && quiet >= QUIET_AFTER_GOODBYE {
-        call.hang_up(EndReason::WentQuiet);
+        call.hang_up(EndReason::AiEnded);
         return;
     }
 

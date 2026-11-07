@@ -45,6 +45,18 @@ impl Call {
         CONNECTING
     }
 
+    /// The model asked for staff while the office was closed. The call is not put through; staff
+    /// still get the handoff note, saying so.
+    pub async fn note_not_put_through(&self, line: &TransferLine, summary: &str) {
+        let _ = self
+            .desk
+            .send(DeskMessage::NotPutThrough {
+                department: line.department.clone(),
+                summary: summary.to_owned(),
+            })
+            .await;
+    }
+
     /// The model ended the call. It hangs up once the voice has read the answer.
     pub fn request_end(&self) -> &'static str {
         {

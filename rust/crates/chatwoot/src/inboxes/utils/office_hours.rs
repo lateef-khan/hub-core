@@ -22,13 +22,14 @@ pub fn office_hours(inbox: &Inbox, now: DateTime<Utc>) -> OfficeHours {
             now: now_text,
             today: "no hours set".into(),
             next_opening: None,
+            opens_in_minutes: None,
         };
     }
 
     let today = day_of(inbox, local.weekday());
     let time = local.time();
     let open = today.is_some_and(|day| is_open(day, time));
-    let next_opening = if open {
+    let next = if open {
         None
     } else {
         next_opening(inbox, local.date_naive(), time)
@@ -38,7 +39,10 @@ pub fn office_hours(inbox: &Inbox, now: DateTime<Utc>) -> OfficeHours {
         time_zone,
         now: now_text,
         today: describe(today),
-        next_opening,
+        next_opening: next.map(|(_, opens)| opens.format("%A %Y-%m-%d %H:%M").to_string()),
+        opens_in_minutes: next
+            .filter(|(ahead, _)| *ahead == 0)
+            .map(|(_, opens)| minutes_until(opens.time(), time)),
     }
 }
 
@@ -71,8 +75,19 @@ fn is_open(day: &WorkingHours, time: NaiveTime) -> bool {
     }
 }
 
-/// The first opening after `time` on `date`, looking a week ahead.
-fn next_opening(inbox: &Inbox, date: NaiveDate, time: NaiveTime) -> Option<String> {
+/// Whole minutes from `time` to `opens`, rounded up, so "in about N minutes" is never early.
+fn minutes_until(opens: NaiveTime, time: NaiveTime) -> u32 {
+    let seconds = (opens - time).num_seconds().max(0);
+    u32::try_from((seconds + 59) / 60).unwrap_or(u32::MAX)
+}
+
+/// The first opening after `time` on `date`, looking a week ahead, with how many days ahead it
+/// is (0 is later today).
+fn next_opening(
+    inbox: &Inbox,
+    date: NaiveDate,
+    time: NaiveTime,
+) -> Option<(i64, chrono::NaiveDateTime)> {
     (0..=7).find_map(|ahead| {
         let day = date + Duration::days(ahead);
         let hours = day_of(inbox, day.weekday())?;
@@ -87,7 +102,7 @@ fn next_opening(inbox: &Inbox, date: NaiveDate, time: NaiveTime) -> Option<Strin
         if ahead == 0 && opens <= time {
             return None;
         }
-        Some(day.and_time(opens).format("%A %Y-%m-%d %H:%M").to_string())
+        Some((ahead, day.and_time(opens)))
     })
 }
 
@@ -159,6 +174,31 @@ mod tests {
             answer.next_opening.as_deref(),
             Some("Monday 2026-10-26 09:00")
         );
+    }
+
+    // Friday 08:44 in Chicago: daylight time ended on 2026-11-01, so Chicago is UTC-6 and it is 14:44Z.
+    #[test]
+    fn an_opening_later_today_says_how_many_minutes_away() {
+        let inbox = Inbox {
+            working_hours: vec![nine_to_five(5)],
+            ..chicago_week()
+        };
+
+        let answer = office_hours(&inbox, at("2026-11-06T14:44:00Z"));
+
+        assert!(!answer.open);
+        assert_eq!(
+            answer.next_opening.as_deref(),
+            Some("Friday 2026-11-06 09:00")
+        );
+        assert_eq!(answer.opens_in_minutes, Some(16));
+    }
+
+    #[test]
+    fn an_opening_on_another_day_has_no_minutes() {
+        let answer = office_hours(&chicago_week(), at("2026-10-24T15:00:00Z"));
+
+        assert_eq!(answer.opens_in_minutes, None);
     }
 
     #[test]

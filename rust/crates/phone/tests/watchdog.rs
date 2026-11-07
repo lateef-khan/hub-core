@@ -16,7 +16,7 @@ fn ended_note(messages: &[DeskMessage]) -> String {
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_call_is_hung_up_six_seconds_after_the_voice_says_goodbye() {
+async fn the_call_is_hung_up_six_seconds_after_the_voice_says_goodbye_and_counts_as_the_ais_end() {
     let mut call = Harness::start(FakeAssistant::default());
     call.voice_says("Thanks for calling, have a great day!");
 
@@ -27,7 +27,7 @@ async fn the_call_is_hung_up_six_seconds_after_the_voice_says_goodbye() {
     assert_eq!(call.leg.hang_ups(), 1);
     call.closes();
     tokio::time::sleep(Duration::from_secs(1)).await;
-    assert!(ended_note(&call.desk_messages()).ends_with("the line went quiet."));
+    assert!(ended_note(&call.desk_messages()).ends_with("the AI ended the call."));
 }
 
 const STILL_THERE: &str = "Are you still there?";

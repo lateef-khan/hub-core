@@ -173,6 +173,28 @@ async fn business_hours_answer_the_office_hours_json() {
     let _ = &world.chatwoot;
 }
 
+// 2026-11-06 14:44 UTC is Friday 08:44 in Chicago, 16 minutes before the office opens: the
+// opening is given by time and minutes, not the weekday and date.
+#[tokio::test]
+async fn business_hours_give_an_opening_later_today_by_time_and_minutes() {
+    let world = World::start("2026-11-06T14:44:00Z").await;
+
+    let answer = world.tool("chat-k1", "business_hours", json!({})).await;
+
+    let hours: Value = serde_json::from_str(answer.as_str().unwrap()).unwrap();
+    assert_eq!(
+        hours,
+        json!({
+            "open": false,
+            "time_zone": "America/Chicago",
+            "now": "Friday 08:44",
+            "today": "09:00-17:00",
+            "next_opening": "in about 16 minutes, today at 09:00 (America/Chicago time zone)",
+            "opens_in_minutes": 16,
+        })
+    );
+}
+
 #[tokio::test]
 async fn a_chat_that_is_not_a_call_gets_a_plain_failure() {
     let world = World::start("2026-10-26T15:00:00Z").await;
@@ -235,11 +257,41 @@ async fn closed_office_refuses_transfer() {
         answer,
         "The office is closed now; it opens Monday 2026-10-26 09:00. Tell the caller, and ask them to call again then."
     );
-    assert!(
-        world.desk.try_recv().is_err(),
-        "nothing is written for staff"
+    assert_eq!(
+        world.desk.try_recv().unwrap(),
+        DeskMessage::NotPutThrough {
+            department: "sales".into(),
+            summary: "The console is dead.".into()
+        }
     );
     assert!(!world.call.is_ending());
+}
+
+// 2026-11-06 14:44 UTC is Friday 08:44 in Chicago, 16 minutes before the office opens: as in the
+// recorded call, but the caller is told the time and the minutes, not the weekday and date.
+#[tokio::test]
+async fn an_office_opening_later_today_is_told_by_time_and_minutes() {
+    let mut world = World::start("2026-11-06T14:44:00Z").await;
+
+    let answer = world
+        .tool(
+            "chat-k1",
+            "transfer_to_staff",
+            json!({ "department": "service", "summary": "The belt slips." }),
+        )
+        .await;
+
+    assert_eq!(
+        answer,
+        "The office is closed now; it opens in about 16 minutes, today at 09:00 (America/Chicago time zone). Tell the caller, and ask them to call again then."
+    );
+    assert_eq!(
+        world.desk.try_recv().unwrap(),
+        DeskMessage::NotPutThrough {
+            department: "service".into(),
+            summary: "The belt slips.".into()
+        }
+    );
 }
 
 // 2026-10-26 15:00 UTC is Monday 10:00 in Chicago: open.
