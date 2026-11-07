@@ -10,8 +10,6 @@ pub enum DeskMessage {
     /// The model asked for staff while the office was closed: the same note for staff, saying the
     /// call was not put through. The team and the conversation's status stay as they are.
     NotPutThrough { department: String, summary: String },
-    /// A private note for staff, such as a tool that failed.
-    Note(String),
     /// The end note. The writer stops after it.
     Ended(String),
 }

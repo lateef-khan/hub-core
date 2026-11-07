@@ -246,9 +246,9 @@ How a call ends when nobody speaks, and how the voice is helped when it does not
   `outcome` (`ok` or `error`) and `ms`. Never the tool's arguments or result. Open WebUI tells when a
   tool begins and the answer tells how it went, but nothing tells when one tool ends, so `ms` runs from the
   tool's start to the start of the model's next round of tools, or to the end of the turn. A tool the
-  answer lists whose start was missed (the socket dropped) gets the whole turn as its `ms`. A tool with
-  `error` (no result in the answer, or a call or result not marked `completed`) is also told to staff as a
-  private note in the call's conversation.
+  answer lists whose start was missed (the socket dropped) gets the whole turn as its `ms`. A tool is
+  `error` when the answer holds no result for it, or marks the call or its result as not `completed`. These
+  lines are for the logs and traces only; Chatwoot gets no note about a tool.
 - The model may end its reply with one line `PLAN: ...`. Only the reply's last non-empty line counts, and only
   when it starts with the plain capital label `PLAN:` (not `Plan:`, not inside markdown); a `Plan:` line
   anywhere else is spoken. The program cuts that one line off before the voice reads the reply and gives it to the voice as the plan (a thinking note, spoken after the answer). The `plan` tool of

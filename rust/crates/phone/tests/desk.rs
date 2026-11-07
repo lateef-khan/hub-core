@@ -420,7 +420,6 @@ async fn a_call_not_put_through_leaves_the_note_and_changes_nothing_else() {
             department: "service".into(),
             summary: "  The belt slips.  ".into(),
         },
-        DeskMessage::Note("A tool failed.".into()),
         DeskMessage::Ended("end".into()),
     ])
     .await;
@@ -440,7 +439,6 @@ async fn a_call_not_put_through_leaves_the_note_and_changes_nothing_else() {
             note(
                 "Handoff — phone, to service\n\nThe belt slips.\n\nThis call was not put through: the office was closed."
             ),
-            note("A tool failed."),
             note("end"),
         ]
     );

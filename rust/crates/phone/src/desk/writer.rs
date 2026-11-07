@@ -108,9 +108,6 @@ pub async fn write(
                     post(note, MessageType::Outgoing, true).await,
                 );
             }
-            DeskMessage::Note(note) => {
-                skip("note", post(note, MessageType::Outgoing, true).await);
-            }
             DeskMessage::Ended(note) => {
                 skip("end note", post(note, MessageType::Outgoing, true).await);
                 break;

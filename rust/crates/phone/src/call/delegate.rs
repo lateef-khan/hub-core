@@ -13,7 +13,6 @@ use super::utils::plan_line::split_plan;
 use super::utils::tool_ends::tool_ends;
 use super::utils::tool_rounds::tool_rounds;
 use crate::assistant::Assistant;
-use crate::desk::DeskMessage;
 use crate::live::AppendKind;
 
 const COULD_NOT_ANSWER: &str =
@@ -148,8 +147,7 @@ impl Call {
     }
 
     /// Logs one line for each backend tool of the turn: its name, how it went and how long it
-    /// took, never what it was given or gave back. A tool that did not go well is also told to
-    /// staff in the call's private notes.
+    /// took, never what it was given or gave back. It goes to the logs and traces only.
     fn tell_tool_ends(&self, starts: &[(String, Duration)], finished: Duration, ran: &[ToolRun]) {
         for end in tool_ends(starts, finished, ran) {
             tracing::info!(
@@ -159,9 +157,6 @@ impl Call {
                 ms = end.millis(),
                 "the backend tool ended"
             );
-            if !end.ok {
-                self.tell_desk(DeskMessage::Note(end.error_note()));
-            }
         }
     }
 

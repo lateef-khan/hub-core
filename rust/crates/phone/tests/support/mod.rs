@@ -35,8 +35,6 @@ pub struct Reply {
     pub delay: Duration,
     /// Tools the model starts before it answers.
     pub tools: Vec<&'static str>,
-    /// The tools among them that do not come back ok.
-    pub failed_tools: Vec<&'static str>,
     pub result: Result<String, Error>,
 }
 
@@ -45,7 +43,6 @@ impl Reply {
         Self {
             delay: Duration::ZERO,
             tools: Vec::new(),
-            failed_tools: Vec::new(),
             result: Ok(text.to_owned()),
         }
     }
@@ -62,16 +59,10 @@ impl Reply {
         self
     }
 
-    pub fn with_failed_tools(mut self, failed: Vec<&'static str>) -> Self {
-        self.failed_tools = failed;
-        self
-    }
-
     pub fn failing(error: Error) -> Self {
         Self {
             delay: Duration::ZERO,
             tools: Vec::new(),
-            failed_tools: Vec::new(),
             result: Err(error),
         }
     }
@@ -185,7 +176,7 @@ impl FakeAssistant {
                     .iter()
                     .map(|name| ToolRun {
                         name: (*name).into(),
-                        ok: !reply.failed_tools.contains(name),
+                        ok: true,
                     })
                     .collect();
                 reply.result

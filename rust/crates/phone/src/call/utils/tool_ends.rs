@@ -16,15 +16,6 @@ impl ToolEnd {
     pub fn millis(&self) -> u64 {
         u64::try_from(self.took.as_millis()).unwrap_or(u64::MAX)
     }
-
-    /// The private note for staff when the tool failed. It holds no customer data.
-    pub fn error_note(&self) -> String {
-        format!(
-            "⚠ The backend tool {} did not finish ok ({} ms).",
-            self.name,
-            self.millis()
-        )
-    }
 }
 
 /// How each tool of a turn ended. `started` has each tool's name and when it began (time since
@@ -182,14 +173,6 @@ mod tests {
                 end("kb-phone_search", true, 6_000),
                 end("dab-phone_find", false, 7_000),
             ]
-        );
-    }
-
-    #[test]
-    fn the_error_note_names_the_tool_and_the_time_and_nothing_else() {
-        assert_eq!(
-            end("kb-phone_search", false, 4_800).error_note(),
-            "⚠ The backend tool kb-phone_search did not finish ok (4800 ms)."
         );
     }
 }
