@@ -1,7 +1,7 @@
 <template>
 	<div class="pe ce" :style="{ '--pe-tray-space': (pickable ? traySpace(store) : 0) + 'px' }">
 		<div class="pe-main">
-			<MapPanel v-if="mapPoints.length" class="ce-map" :points="mapPoints" @pick="showContractor" />
+			<MapPanel v-if="mapPoints.length" class="ce-map" :points="mapPoints" heat @pick="showContractor" />
 			<div v-if="statusText" class="pe-status text-muted">{{ statusText }}</div>
 			<VirtualList
 				ref="list"

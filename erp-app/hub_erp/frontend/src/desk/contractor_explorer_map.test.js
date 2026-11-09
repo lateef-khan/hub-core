@@ -3,11 +3,11 @@
 // page and the Book visit dialog mount it, with the server's page as `find_contractors` sends it. The distances are the
 // lab's (the maps design, section 5.1): the four offices of Lab Contractor from COSI, the visit's place.
 import { flushPromises } from "@vue/test-utils";
-import { readFileSync } from "node:fs";
 import L from "leaflet";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-const LIB = "../hub_erp/public/js/lib/";
+import { addLeafletPlugins } from "./leaflet_plugins.js";
+
 const COSI = { lat: 39.9596528, lng: -83.0066678 };
 const SOUTH = { key: "LC-S", supplier: "LC-S", supplier_name: "Lab Contractor South", lat: 39.881998, lng: -83.093899, distance: 11.4 };
 const WEST = { key: "LC-W", supplier: "LC-W", supplier_name: "Lab Contractor West", lat: 40.0729937, lng: -83.1298753, distance: 16.4 };
@@ -44,9 +44,7 @@ beforeAll(async () => {
 	}
 
 	window.L = L;
-	for (const file of ["leaflet_markercluster/leaflet.markercluster-src.js", "leaflet_extra_markers/js/leaflet.extra-markers.min.js"]) {
-		new Function(readFileSync(LIB + file, "utf8")).call(window);
-	}
+	addLeafletPlugins();
 
 	globalThis.__ = (text, replace) => text.replace(/\{(\d+)\}/g, (_match, index) => replace[index]);
 	globalThis.hub_erp = { contractor_explorer: {} };
@@ -92,6 +90,7 @@ it("puts the visit and each contractor office that has a point on the map, with 
 	expect(pinTitles(host)).toEqual(["Lab Contractor South · 11.4 km", "Lab Contractor West · 16.4 km", "The visit"]);
 	expect(pinOf(host, "The visit").classList).toContain("extra-marker-circle-orange-dark");
 	expect(status(host)).toContain("distance from the visit");
+	expect(host.querySelector(".leaflet-control-layers-overlays").textContent.trim()).toBe("Heat");
 });
 
 it("names the typed Near place on its pin and in the line above the grid", async () => {

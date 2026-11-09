@@ -2,28 +2,37 @@
 // it, drawn by Leaflet 1.2.0, the version Frappe ships. jsdom lays nothing out, so the map is given a size: Leaflet reads
 // it from the map's element, and the cluster group draws only the pins inside it.
 import { flushPromises, mount } from "@vue/test-utils";
-import { readFileSync } from "node:fs";
 import L from "leaflet";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PLUGINS } from "../../../hub_erp/public/js/map/load_leaflet.js";
 import { MapPanel } from "../shared/map.js";
-
-// The plugins are plain scripts that add to the global `L`: each runs as the page runs it after Leaflet.
-// From this package's folder, where `npm test` runs.
-const LIB = "../hub_erp/public/js/lib/";
-
-function addPlugins() {
-	for (const file of ["leaflet_markercluster/leaflet.markercluster-src.js", "leaflet_extra_markers/js/leaflet.extra-markers.min.js"]) {
-		new Function(readFileSync(LIB + file, "utf8")).call(window);
-	}
-}
+import { addLeafletPlugins } from "./leaflet_plugins.js";
 
 // Three of the lab's visits (the maps design, section 5.1) and one whose Address has no point.
 const STADIUM = { id: "TASK-1", lat: 40.0016458, lng: -83.0197374, label: "Visit: Ohio Stadium" };
 const ZOO = { id: "TASK-2", lat: 40.1562, lng: -83.1179, label: "Visit: Columbus Zoo" };
 const EASTON = { id: "TASK-3", lat: 40.0506, lng: -82.9154, label: "Visit: Easton" };
 const UNPLACED = { id: "TASK-4", lat: null, lng: null, label: "Visit: no point" };
+
+// jsdom has no canvas. Leaflet.heat draws each point onto one with `globalAlpha` as its strength (simpleheat's `draw`): the
+// stand-in keeps those values and draws nothing.
+const alphas = [];
+
+function canvasContext() {
+	const drawn = {
+		getImageData: (_x, _y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+		createLinearGradient: () => ({ addColorStop: () => {} }),
+	};
+	return new Proxy(drawn, {
+		get: (target, key) => (key in target ? target[key] : () => {}),
+		set: (target, key, value) => {
+			if (key === "globalAlpha") alphas.push(value);
+			target[key] = value;
+			return true;
+		},
+	});
+}
 
 const SIZE = { clientWidth: 800, clientHeight: 600 };
 const jsdomSize = Object.fromEntries(Object.keys(SIZE).map((key) => [key, Object.getOwnPropertyDescriptor(Element.prototype, key)]));
@@ -44,7 +53,8 @@ beforeAll(async () => {
 	}
 
 	window.L = L;
-	addPlugins();
+	addLeafletPlugins();
+	vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(canvasContext);
 });
 
 afterAll(() => {
@@ -54,6 +64,8 @@ afterAll(() => {
 });
 
 beforeEach(() => {
+	alphas.length = 0;
+	window.__ = (text) => text;
 	window.L = L;
 	window.frappe = {
 		require: vi.fn(),
@@ -97,13 +109,14 @@ describe("MapPanel", () => {
 	});
 
 	it("loads Frappe's Leaflet when the page has none yet, then the plugins", async () => {
-		const { markerClusterGroup, ExtraMarkers } = L;
+		const { markerClusterGroup, ExtraMarkers, heatLayer } = L;
 		delete window.L;
 		delete L.markerClusterGroup;
 		delete L.ExtraMarkers;
+		delete L.heatLayer;
 		window.frappe.require.mockImplementation(async (assets) => {
 			if (assets === PLUGINS) {
-				Object.assign(L, { markerClusterGroup, ExtraMarkers });
+				Object.assign(L, { markerClusterGroup, ExtraMarkers, heatLayer });
 			} else {
 				window.L = L;
 			}
@@ -132,5 +145,28 @@ describe("MapPanel", () => {
 		const cluster = wrapper.find(".marker-cluster");
 		expect(cluster.text()).toBe("2");
 		expect(pins(wrapper)).toHaveLength(2);
+	});
+
+	it("turns the heat layer on with the Heat box of a map that asks for one", async () => {
+		const wrapper = await mountMap({ points: [STADIUM, ZOO, EASTON], heat: true });
+
+		const box = wrapper.find(".leaflet-control-layers-overlays label");
+		expect(box.text()).toBe("Heat");
+		await box.find("input").trigger("click");
+
+		expect(wrapper.find("canvas.leaflet-heatmap-layer").exists()).toBe(true);
+	});
+
+	// Leaflet.heat's README: `maxZoom` is the "zoom level where the points reach maximum intensity". A lone point of
+	// intensity 1 at that zoom is drawn at full strength, 1; at the map's own top zoom a city-wide map drew it near 0.
+	it("draws a lone point at full strength at any zoom the map shows", async () => {
+		const wrapper = await mountMap({ points: [STADIUM], heat: true });
+		await wrapper.find(".leaflet-control-layers-overlays input").trigger("click");
+		expect(alphas.at(-1)).toBe(1);
+
+		await wrapper.find(".leaflet-control-zoom-out").trigger("click");
+		await wrapper.find(".leaflet-control-zoom-out").trigger("click");
+
+		expect(alphas.at(-1)).toBe(1);
 	});
 });

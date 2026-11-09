@@ -85,6 +85,17 @@ The maps use Leaflet plugins rather than code of their own. Each is the plugin's
   click on it zooms to its pins. The shared map and Frappe's Map view draw their pins with it (`map/pin_layer.js`).
 - **Leaflet.ExtraMarkers** 1.2.2 (MIT): the pins, in the colour a point names (`colour`, one of the plugin's colour
   names; blue when it names none), so a map tells kinds of points apart with no icon code of its own.
+- **Leaflet.heat** 0.2.0 (BSD-2-Clause): a heat layer, which glows where the points crowd (`map/heat_layer.js`).
+
+### Heat
+
+Frappe's Map view (through Map Settings) and the Contractor Explorer's map have a **Heat** box (Leaflet's own layers
+control) that turns the heat layer of the map's points on and off; it starts off. The shared map draws it when the caller
+asks (`<MapPanel heat>`); the Field Service map has none.
+
+Leaflet.heat draws a point at full strength only at its `maxZoom` and halves it for each zoom level out, and its default
+`maxZoom` is the map's top zoom, so a city-wide map showed almost nothing. `heat_layer.js` sets `maxZoom` to the zoom the
+map shows, each time it changes.
 
 ## The map of the jobs (Field Service)
 
@@ -113,5 +124,6 @@ Unit of Geolocation Settings, to one decimal. A click on its heading sorts by it
 office point has no distance. Distance does not rank the contractors and does not filter them out: the area a
 contractor serves stays its postal code prefixes and territories.
 
-A map above the grid shows the origin (an orange pin) and the office of each contractor loaded so far, with its distance.
+A map above the grid shows the origin (an orange pin) and the office of each contractor loaded so far, with its distance,
+and a Heat box.
 A click on an office scrolls to its row and marks it; in the Book visit dialog it also picks that contractor.
