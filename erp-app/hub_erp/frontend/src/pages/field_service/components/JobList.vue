@@ -4,7 +4,8 @@
 (`phone_visit.done_visits`), in the shared virtual list (shared/virtual_list.js), which draws the cards on screen and asks for the
 next page before the end. A contractor user has the same lists from `contractors/portal.py`: each card names its company when the
 person works for more than one, and `company` narrows the list to one. A job with no customer (finished, cancelled or taken away)
-shows its title. -->
+shows its title. With `view` "map", an open-jobs tab shows its jobs on the shared map (shared/map.js), a pin at each job's Address,
+and a tap on a pin opens the job. -->
 <template>
 	<div class="space-y-2">
 		<div v-if="loading" class="space-y-2" aria-busy="true">
@@ -14,6 +15,12 @@ shows its title. -->
 		<p v-else-if="!jobs.length" class="rounded-lg border border-outline-gray-2 p-4 text-center text-sm text-ink-gray-6" data-empty>
 			{{ isDone ? __("No finished jobs.") : __("No jobs.") }}
 		</p>
+		<template v-else-if="view === 'map' && !isDone">
+			<MapPanel v-if="points.length" class="h-[60vh] overflow-hidden rounded-lg border border-outline-gray-2" :points="points" @pick="openJob" />
+			<p v-else class="rounded-lg border border-outline-gray-2 p-4 text-center text-sm text-ink-gray-6" data-no-map>
+				{{ __("No job here has a place on the map.") }}
+			</p>
+		</template>
 		<VirtualList
 			v-else-if="isDone"
 			scroll="ancestor"
@@ -54,9 +61,11 @@ shows its title. -->
 <script setup>
 import { Alert, Skeleton } from "frappe-ui";
 import { computed, onMounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 
 import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
+import { MapPanel } from "../../../shared/map.js";
 import { VirtualList } from "../../../shared/virtual_list.js";
 import { useReloads } from "../lib/context.js";
 import { DONE } from "../lib/tabs.js";
@@ -66,7 +75,9 @@ const props = defineProps({
 	tab: { type: String, required: true },
 	search: { type: String, default: "" },
 	company: { type: String, default: "" },
+	view: { type: String, default: "list" },
 });
+const router = useRouter();
 const host = useHost();
 const reloads = useReloads();
 
@@ -85,6 +96,12 @@ let finishedFor = null;
 
 const isDone = computed(() => props.tab === DONE);
 const jobs = computed(() => (isDone.value ? finished.value : groups.value.find((group) => group.key === props.tab)?.visits ?? []));
+
+// The jobs whose Address has a point, as the map takes them.
+const points = computed(() =>
+	jobs.value.filter((job) => job.lat != null && job.lng != null).map((job) => ({ id: job.name, lat: job.lat, lng: job.lng, label: job.label || job.subject })),
+);
+const openJob = (job) => router.push({ name: "job", params: { job } });
 
 const search = () => props.search || undefined;
 const company = () => props.company || undefined;

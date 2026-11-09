@@ -6,6 +6,7 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.geocoding.types.point import Point
 from hub_erp.service import phone_visit as module
 from hub_erp.service.types.component_answer import ComponentAnswer
 from hub_erp.service.types.coverage_answer import CoverageAnswer
@@ -171,6 +172,28 @@ def test_a_listed_visit_falls_back_to_the_ids_and_has_no_coverage_for_what_the_c
 	site.frappe.get_list.assert_not_called()
 
 
+def test_a_listed_visit_has_the_point_of_its_service_address_for_the_map(site):
+	site.frappe.get_list.side_effect = [[("Jane Alvarez", "Jane A.")], [("F85", "F85 Treadmill")], []]
+	stadium = Point(40.0016458, -83.0197374)
+
+	with mock.patch.object(module, "points_of", return_value={"Jane-Shipping": stadium}) as points_of:
+		jane, unplaced = module.describe_visits([row(), row(name="TASK-2", service_address="Elsewhere")])
+
+	assert (jane["lat"], jane["lng"], jane["label"]) == (40.0016458, -83.0197374, "Jane A.")
+	assert (unplaced["lat"], unplaced["lng"]) == (None, None)
+	assert set(points_of.call_args.args[0]) == {"Jane-Shipping", "Elsewhere"}
+
+
+def test_a_caller_who_may_not_read_addresses_gets_no_point(site):
+	site.denied.add("Address")
+
+	with mock.patch.object(module, "points_of") as points_of:
+		(visit,) = module.describe_visits([row(warranty_claim=None)])
+
+	assert (visit["lat"], visit["lng"]) == (None, None)
+	points_of.assert_not_called()
+
+
 def test_a_visit_with_no_claim_has_no_coverage(site):
 	site.frappe.get_list.side_effect = [[("Jane Alvarez", "Jane A.")], [("F85", "F85 Treadmill")]]
 
@@ -289,6 +312,7 @@ def test_a_job_the_office_took_away_is_in_done_as_cancelled_with_no_customer_or_
 	assert done == cards["TASK-1"]
 	assert (taken["name"], taken["status"]) == ("TASK-2", "Cancelled")
 	assert (taken["customer_name"], taken["address"], taken["serial_no"]) == (None, None, None)
+	assert (taken["lat"], taken["lng"]) == (None, None)
 
 
 @pytest.mark.parametrize(
@@ -328,7 +352,17 @@ def test_the_visit_screen_of_a_job_taken_away_shows_cancelled_and_nothing_of_the
 		True,
 	)
 	assert visit["item_name"] == "SOLE F85 Treadmill"
-	for hidden in ("customer_name", "phone", "tel", "address", "maps_url", "serial_no", "warranty_claim"):
+	for hidden in (
+		"customer_name",
+		"phone",
+		"tel",
+		"address",
+		"maps_url",
+		"lat",
+		"lng",
+		"serial_no",
+		"warranty_claim",
+	):
 		assert visit[hidden] is None
 	assert (visit["problem"], visit["parts"]) == ("", [])
 

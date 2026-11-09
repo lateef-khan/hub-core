@@ -9,6 +9,7 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.geocoding import points as address_points
 from hub_erp.maps import map_view
 
 STADIUM = {"name": "Stadium-Shipping", "latitude": 40.0016458, "longitude": -83.0197374}
@@ -66,7 +67,7 @@ def site():
 			if task["name"] in names and task["name"] in fake.readable
 		]
 
-	def get_all(doctype, filters=None, fields=None, pluck=None):
+	def get_all(doctype, filters=None, fields=None, pluck=None, **kw):
 		if doctype == "Address":
 			return [Doc(a) for a in (STADIUM, ZOO, UNPLACED) if a["name"] in filters["name"][1]]
 		if doctype == "Client Script":
@@ -94,7 +95,7 @@ def site():
 		return doc
 
 	frappe.get_doc.side_effect = get_doc
-	with mock.patch.object(map_view, "frappe", frappe):
+	with mock.patch.object(map_view, "frappe", frappe), mock.patch.object(address_points, "frappe", frappe):
 		fake.frappe = frappe
 		yield fake
 

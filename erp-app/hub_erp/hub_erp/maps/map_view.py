@@ -14,6 +14,8 @@ import json
 import frappe
 from frappe import _
 
+from hub_erp.geocoding.points import points_of
+
 SETTINGS = "Map Settings"
 ROWS = "map_doctypes"
 ADDRESS = "Address"
@@ -38,30 +40,20 @@ def get_points(doctype: str, names: list[str] | str) -> list[dict]:
 		fields=list(dict.fromkeys(["name", row.address_field, label_field])),
 		limit_page_length=len(names),
 	)
-	linked = sorted({record.get(row.address_field) for record in records} - {None, ""})
-	if not linked:
-		return []
-
-	places = {
-		address.name: address
-		for address in frappe.get_all(
-			ADDRESS, filters={"name": ["in", linked]}, fields=["name", "latitude", "longitude"]
-		)
-	}
+	places = points_of(record.get(row.address_field) for record in records)
 
 	points = []
 	for record in records:
-		address = places.get(record.get(row.address_field))
-		# Frappe's Map view leaves out a point at 0, 0 too: it is an Address with no point.
-		if not address or not (address.latitude or address.longitude):
+		place = places.get(record.get(row.address_field))
+		if not place:
 			continue
 
 		points.append(
 			{
 				"name": record.name,
 				"label": record.get(label_field) or record.name,
-				"latitude": address.latitude,
-				"longitude": address.longitude,
+				"latitude": place.lat,
+				"longitude": place.lng,
 			}
 		)
 

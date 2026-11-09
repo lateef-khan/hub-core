@@ -33,6 +33,7 @@ from frappe.utils import cint, flt, getdate, strip_html_tags, today
 from hub_erp.service import phone_visit, visits
 from hub_erp.service.contractors import finish_rules, offer_flow
 from hub_erp.service.contractors.contractor_user import check_contractor
+from hub_erp.geocoding.points import points_of
 from hub_erp.service.customer_summary import address_line
 from hub_erp.shared.company_hooks import hook_flag
 
@@ -254,6 +255,7 @@ def cards_of(rows: list, gone: dict[str, str]) -> list[dict]:
 	shown = [row for row in rows if row.name not in gone and not is_finished(row.status, row.review_date)]
 	customers = names_of(CUSTOMER, "customer_name", {row.customer for row in shown})
 	items = names_of(ITEM, "item_name", {row.item_code for row in rows})
+	places = points_of(row.service_address for row in shown)
 
 	cards = []
 	for row in rows:
@@ -274,6 +276,8 @@ def cards_of(rows: list, gone: dict[str, str]) -> list[dict]:
 				"completed_on": None if lost else row.completed_on,
 				"customer_name": None if hidden else customers.get(row.customer) or row.customer,
 				"address": None if hidden or not row.service_address else address_line(row.service_address),
+				**phone_visit.point_fields(None if hidden else places.get(row.service_address)),
+				"label": (None if hidden else customers.get(row.customer)) or row.subject,
 			}
 		)
 
@@ -303,7 +307,9 @@ def visit_of(doc, company: str, lost: bool) -> dict:
 	hidden = done
 	claim = None if lost else claim_of(doc)
 	customer = {} if hidden or not doc.customer else customer_of(doc.customer)
-	address = None if hidden else place_of(doc)
+	address_name = None if hidden else address_of(doc)
+	address = address_line(address_name) if address_name else None
+	point = points_of([address_name]).get(address_name) if address_name else None
 	item_name = frappe.db.get_value(ITEM, doc.item_code, "item_name") if doc.item_code else None
 
 	return {
@@ -318,6 +324,8 @@ def visit_of(doc, company: str, lost: bool) -> dict:
 		"tel": phone_visit.tel_number(customer.get("phone")),
 		"address": address,
 		"maps_url": phone_visit.maps_url(address),
+		**phone_visit.point_fields(point),
+		"label": customer.get("customer_name") or doc.subject,
 		"serial_no": None if lost else doc.serial_no,
 		"item_code": doc.item_code,
 		"item_name": item_name or doc.item_code,
@@ -369,13 +377,13 @@ def customer_of(customer: str) -> dict:
 	return {"customer_name": values.customer_name, "phone": phone}
 
 
-def place_of(doc) -> str | None:
-	"""The visit's Service Address on one line, else the Customer's primary address."""
+def address_of(doc) -> str | None:
+	"""The visit's Service Address, else the Customer's primary address."""
 	name = doc.service_address
 	if not name and doc.customer:
 		name = frappe.db.get_value(CUSTOMER, doc.customer, "customer_primary_address")
 
-	return address_line(name) if name else None
+	return name or None
 
 
 def parts_of(doc, claim) -> list[dict]:

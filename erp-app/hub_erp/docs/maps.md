@@ -85,3 +85,16 @@ The maps use Leaflet plugins rather than code of their own. Each is the plugin's
   click on it zooms to its pins. The shared map and Frappe's Map view draw their pins with it (`map/pin_layer.js`).
 - **Leaflet.ExtraMarkers** 1.2.2 (MIT): the pins, in the colour a point names (`colour`, one of the plugin's colour
   names; blue when it names none), so a map tells kinds of points apart with no icon code of its own.
+
+## The map of the jobs (Field Service)
+
+An open-jobs tab of Field Service (Today, Earlier, Later, No day planned) has a **List | Map** switch. Map shows the tab's
+jobs on the shared map, a pin at each job's Address, and a tap on a pin opens the job. List or Map is in the page's
+address (`?view=map`), so the back button keeps it. Done and Offers have no map: a finished job and an offer show no
+address.
+
+The job calls give each job `lat`, `lng` and `label` (the customer's name, else the job's title) beside `address`:
+`phone_visit.my_visits`, `done_visits` and `get_visit` for a technician, and the same calls of `contractors/portal.py` for
+a contractor user. The point is the Service Address's (a visit with none: the Customer's primary Address), read for a
+whole list at once (`geocoding/points.py`). A technician who may not read Addresses gets no point, as they get no address;
+a contractor user gets the point exactly when they get the address.
