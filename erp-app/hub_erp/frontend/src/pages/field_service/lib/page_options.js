@@ -1,7 +1,8 @@
 // License: MIT
 // What the website page gives the app (shared/host.js): the signed-in person and the branding the page's Python wrote into the
-// page (`field-service-boot`), and calls through Frappe's own `frappe.call`, which sends the page's CSRF token. A refused call is
-// rejected with Frappe's answer (`exc_type`, `_server_messages`); `frappe.xcall` keeps only its `message`, which a refusal has not.
+// page (`field-service-boot`), and calls through `fetch` with the page's CSRF token, read as the call goes out (Frappe writes it
+// into the page after the page's own scripts). Frappe's website `frappe.call` has no handler for HTTP 400, 401 or 500, so a refused
+// call would never end; `fetch` rejects every answer that is not OK, with Frappe's answer (`exc_type`, `_server_messages`).
 
 // A technician's calls are `phone_visit`'s; a contractor user's are `contractors/portal.py`'s, under the same names where the
 // screen is the same (`my_visits`, `done_visits`, `get_visit`).
@@ -12,25 +13,21 @@ export function pageOptions(root = document, frappe = window.frappe, fetcher = (
 	const boot = JSON.parse(root.getElementById("field-service-boot").textContent);
 	const api = boot.is_contractor ? CONTRACTOR_API : VISIT_API;
 	// `options.silent` is for a screen that says a refusal's sentence in place: the call must not open Frappe's own "Message" dialog
-	// with the same sentence. The website's `frappe.call` has no such option (it shows every server message with `frappe.msgprint`
-	// unless `error_msg` is set), so a silent call goes through `fetch`, like `upload`, and is rejected with the server's answer.
-	// Every other call keeps Frappe's dialog, so the person reads the server's reason.
-	const silentRequest = async (method, args) => {
+	// with the same sentence. Every other refused call opens the dialog, as Frappe's `frappe.call` does, so the person reads the
+	// server's reason.
+	const request = async (method, args, options = {}) => {
 		const response = await fetcher(`/api/method/${method}`, {
 			method: "POST",
 			body: JSON.stringify(args ?? {}),
 			headers: { "X-Frappe-CSRF-Token": frappe.csrf_token, Accept: "application/json", "Content-Type": "application/json" },
 		});
 		const answer = await response.json().catch(() => ({}));
-		if (!response.ok) throw answer;
+		if (!response.ok) {
+			if (!options.silent) serverMessages(answer).forEach((message) => frappe.msgprint(message));
+			throw answer;
+		}
 		return answer.message;
 	};
-	const request = (method, args, options = {}) =>
-		options.silent
-			? silentRequest(method, args)
-			: new Promise((resolve, reject) => {
-					frappe.call({ method, args, type: "POST", ...options, callback: (answer) => resolve(answer.message), error: reject });
-				});
 
 	return {
 		boot,
@@ -58,13 +55,17 @@ export function pageOptions(root = document, frappe = window.frappe, fetcher = (
 }
 
 // Frappe puts the reasons of a refused call in `_server_messages`: a JSON list of JSON texts, each with a `message`.
-export function serverReason(answer) {
+function serverMessages(answer) {
 	try {
-		return JSON.parse(answer._server_messages || "[]")
-			.map((text) => JSON.parse(text).message)
-			.filter(Boolean)
-			.join(" ");
+		return JSON.parse(answer._server_messages || "[]").map((text) => JSON.parse(text));
 	} catch {
-		return "";
+		return [];
 	}
+}
+
+export function serverReason(answer) {
+	return serverMessages(answer)
+		.map((message) => message.message)
+		.filter(Boolean)
+		.join(" ");
 }

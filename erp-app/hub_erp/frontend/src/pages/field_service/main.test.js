@@ -6,7 +6,7 @@ import { fakeHost } from "../../shared/test-support.js";
 import { visitOf } from "./test-support.js";
 
 // main.js puts `mount` on `window.hub_erp.field_service`, as the page's own start finds it.
-import "./main.js";
+import { start } from "./main.js";
 
 const { mount } = window.hub_erp.field_service;
 
@@ -183,5 +183,80 @@ describe("a contractor user's frame", () => {
 			app.destroy();
 			host.remove();
 		}
+	});
+});
+
+// Frappe's page writes `frappe.csrf_token` after the page's own scripts (templates/base.html), and a signed-in staff user's session
+// refuses a call without it with HTTP 400. So the app starts when the page has been read, and a refused call ends in the error state.
+describe("the page's start", () => {
+	let page;
+	let started;
+	afterEach(() => {
+		started?.destroy();
+		page?.remove();
+	});
+
+	function loadingPage() {
+		vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+		page = document.createElement("div");
+		page.innerHTML = `<div id="field-service"></div><script type="application/json" id="field-service-boot">${JSON.stringify({
+			user: "dan@example.com",
+			desk: { title: "Desk", route: "/desk" },
+		})}</script>`;
+		document.body.append(page);
+		const waiting = [];
+		return {
+			readyState: "loading",
+			getElementById: (id) => page.querySelector(`#${id}`),
+			addEventListener: (type, listener) => waiting.push([type, listener]),
+			// The browser reads the rest of the page, runs Frappe's token script, and then fires this.
+			finishReading() {
+				waiting.filter(([type]) => type === "DOMContentLoaded").forEach(([, listener]) => listener());
+			},
+		};
+	}
+
+	const answer = (ok, status, body) => vi.fn(async () => ({ ok, status, json: async () => body }));
+	const sentToken = (fetcher, method) =>
+		fetcher.mock.calls.find(([url]) => url.endsWith(method))?.[1].headers["X-Frappe-CSRF-Token"];
+
+	it("makes its first calls only once the page has its token, and sends it", async () => {
+		const frappe = { csrf_token: undefined, msgprint: vi.fn() };
+		const fetcher = answer(true, 200, { message: { groups: [] } });
+		const doc = loadingPage();
+
+		started = start(doc, frappe, fetcher);
+		await flushPromises();
+		expect(fetcher).not.toHaveBeenCalled();
+
+		frappe.csrf_token = "token-1";
+		doc.finishReading();
+		await flushPromises();
+
+		expect(sentToken(fetcher, "phone_visit.my_visits")).toBe("token-1");
+		expect(page.textContent).toContain("No jobs.");
+	});
+
+	it("shows the error and Try again, not grey boxes, when the server refuses the job list", async () => {
+		const frappe = { csrf_token: "token-1", msgprint: vi.fn() };
+		const refusal = { exc_type: "CSRFTokenError", _server_messages: JSON.stringify([JSON.stringify({ message: "Invalid Request" })]) };
+		const doc = loadingPage();
+
+		started = start(doc, frappe, answer(false, 400, refusal));
+		doc.finishReading();
+		await flushPromises();
+
+		expect(page.textContent).toContain("The jobs did not load.");
+		expect(page.textContent).toContain("Try again");
+		expect(page.querySelector("[aria-busy=true]")).toBeNull();
+	});
+
+	it("starts at once when the page has been read already", async () => {
+		const doc = { ...loadingPage(), readyState: "interactive" };
+
+		started = start(doc, { csrf_token: "token-1", msgprint: vi.fn() }, answer(true, 200, { message: { groups: [] } }));
+		await flushPromises();
+
+		expect(page.textContent).toContain("No jobs.");
 	});
 });
