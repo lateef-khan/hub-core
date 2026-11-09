@@ -1,7 +1,7 @@
 <!-- License: MIT -->
 <!--
 The map the Field Service page and the Contractor Explorer share, on Frappe's own Leaflet and tiles
-(`frappe.utils.map_defaults`). It draws a pin for each point that has a place, fits the map to them, and reports the point
+(`frappe.utils.map_defaults`). It draws a pin for each point that has a place (map/pin_layer.js), fits the map to them, and reports the point
 whose pin is clicked (`pick`). A point is `{ id, lat, lng, label }`.
 -->
 <template>
@@ -12,6 +12,7 @@ whose pin is clicked (`pick`). A point is `{ id, lat, lng, label }`.
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { loadLeaflet } from "./load_leaflet.js";
+import { pinLayer } from "./pin_layer.js";
 
 const props = defineProps({ points: { type: Array, required: true } });
 const emit = defineEmits(["pick"]);
@@ -32,7 +33,6 @@ onMounted(async () => {
 	L.Icon.Default.imagePath = defaults.image_path;
 	map = L.map(host.value).setView(defaults.center, defaults.zoom);
 	L.tileLayer(defaults.tiles.default_tile.url, defaults.tiles.default_tile.options).addTo(map);
-	pins = L.featureGroup().addTo(map);
 
 	draw(L);
 });
@@ -49,17 +49,8 @@ onBeforeUnmount(() => {
 });
 
 function draw(L) {
-	pins.clearLayers();
-	for (const point of props.points) {
-		if (point.lat == null || point.lng == null) {
-			continue;
-		}
-
-		L.marker([point.lat, point.lng], { title: point.label })
-			.on("click", () => emit("pick", point.id))
-			.addTo(pins);
-	}
-
+	pins && map.removeLayer(pins);
+	pins = pinLayer(L, props.points, { pick: (id) => emit("pick", id) }).addTo(map);
 	if (pins.getLayers().length) {
 		map.fitBounds(pins.getBounds(), { padding: [32, 32], maxZoom: 15 });
 	}

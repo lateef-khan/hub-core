@@ -62,7 +62,7 @@ row.
 
 A save of Map Settings makes one List Client Script for each row, "Hub Core Map: <DocType>", and deletes the one of a
 row taken out. Frappe runs a Client Script after the DocType's own list scripts, so it can turn the Map entry on and
-draw the pins without a patch of Frappe. The script calls `hub_erp.maps.address_map_view` (`public/js/address_map_view.js`,
+draw the pins without a patch of Frappe. The script calls `hub_erp.maps.address_map_view` (`public/js/address_map_view.bundle.js`,
 in `app_include_js`), which reads the points of the records on the page from `get_points` and draws them with the Map
 view's own code. `get_points` reads the records through Frappe's `get_list`, so a user sees only the records they may
 read; a record whose Address has no point has no pin.
@@ -75,3 +75,11 @@ shared list (`public/js/virtual_list/`); the frappe-ui pages through `frontend/s
 It draws on Frappe's own Leaflet (1.2.0) and tiles (`frappe.utils.map_defaults`), loaded with `frappe.require` when the
 first map is drawn (`load_leaflet.js`), so no map package is added. It takes points `{ id, lat, lng, label }`, draws a
 pin for each one that has a place, fits the map to them, and reports the point whose pin is clicked (`pick`).
+
+### Leaflet plugins (`public/js/lib/`)
+
+The maps use Leaflet plugins rather than code of their own. Each is the plugin's own built files with its licence (see
+`public/js/lib/README.md` for the versions), loaded by `map/load_leaflet.js` after Frappe's Leaflet:
+
+- **Leaflet.markercluster** 1.2.0 (MIT): pins close together show as one numbered circle until the map is zoomed in; a
+  click on it zooms to its pins. The shared map and Frappe's Map view draw their pins with it (`map/pin_layer.js`).
