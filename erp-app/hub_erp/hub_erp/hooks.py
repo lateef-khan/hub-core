@@ -122,8 +122,8 @@ doc_events = {
 		"on_trash": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
 	},
-	# Update Items saves each line before the order: a free line's Qty raised after an approved submit needs the Warranty
-	# Approver Role (service/warranty_gate.py).
+	# Update Items saves each line before the order: a free line's stock quantity raised after an approved submit needs the
+	# Warranty Approver Role (service/warranty_gate.py).
 	"Sales Order Item": {
 		"before_update_after_submit": "hub_erp.service.warranty_gate.check_raised_free_line"
 	},

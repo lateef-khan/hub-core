@@ -62,9 +62,10 @@ renames the function fails there.
 ## Free warranty parts need approval after submit
 
 With **Submit only through the Workflow** ticked on the Sales Order Workflow, ERPNext's **Update Items** on a submitted
-order may not raise the stock quantity (Qty times Conversion Factor, so a bigger UOM counts too) of a line Given Under Warranty, unless the user holds Support Settings' Warranty Approver
-Role (default Maintenance Manager). A free line cannot be added after submit at all. A submitted order cannot go back to its approval state, so this is the
-approval again ([Service: the warranty gate](service/warranty-gate.md)).
+order may not raise the stock quantity (Qty times Conversion Factor, so a bigger UOM counts too) of a line Given Under
+Warranty, unless the user holds Support Settings' Warranty Approver Role (default Maintenance Manager). A free line
+cannot be added after submit at all. A submitted order cannot go back to its approval state, so this is the approval
+again ([Service: the warranty gate](service/warranty-gate.md)).
 
 ## Example: approve every order with a free warranty part
 

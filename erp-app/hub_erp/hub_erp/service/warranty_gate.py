@@ -22,11 +22,12 @@ says so with a reason.
   order made before `rma_item` was).
 - **After submit** (`check_raised_free_line`, the `before_update_after_submit` hook of Sales Order Item). When the
   order's Workflow has "Submit only through the Workflow" ticked (`workflow_guards/`), the order was approved before it
-  was submitted, so ERPNext's Update Items may not raise the Qty of a line Given Under Warranty; only the Warranty
-  Approver Role may. A submitted order cannot go back to the approval state, so this is the approval again. The check is
-  on the line: Update Items saves each line before it saves the order, so the order's own hooks no longer see the old
-  Qty. A free line cannot be added after submit: Update Items copies only the Item's own fields onto a new line, and
-  Frappe refuses a new line in any other save of a submitted order. `check_order` does not run on Update Items.
+  was submitted, so ERPNext's Update Items may not raise the stock quantity (Qty times Conversion Factor, so a bigger
+  UOM counts too) of a line Given Under Warranty; only the Warranty Approver Role may. A submitted order cannot go back
+  to the approval state, so this is the approval again. The check is on the line: Update Items saves each line before
+  it saves the order, so the order's own hooks no longer see the old quantity. A free line cannot be added after
+  submit: Update Items copies only the Item's own fields onto a new line, and Frappe refuses a new line in any other
+  save of a submitted order. `check_order` does not run on Update Items.
 - `line_covered` is what the claim form asks when a line's Item is set, and `covered_items` what Send items asks: whether
   the coverage covers the Item. A new line starts Covered as they say.
 - `labor_covered(claim)` says whether the visit time of a claim is free: the Labor Item of Support Settings is covered by
