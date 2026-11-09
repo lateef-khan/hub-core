@@ -18,8 +18,9 @@ def calls(site):
 	return [call for call, _argument in site.provider.asked]
 
 
-def test_an_invoice_the_service_could_not_price_cannot_be_submitted(site):
-	doc = invoice(tax_not_checked=1)
+@pytest.mark.parametrize("doctype", ["Sales Order", "Sales Invoice"])
+def test_an_order_or_invoice_the_service_could_not_price_cannot_be_submitted(site, doctype):
+	doc = order(doctype, tax_not_checked=1)
 
 	with pytest.raises(Thrown, match="not checked"):
 		module.check_submit(doc)

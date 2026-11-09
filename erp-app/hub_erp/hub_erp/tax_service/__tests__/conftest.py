@@ -5,7 +5,16 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.tax_service import estimate, registry, reporting, request_builder, settings, tax_codes, tax_rows
+from hub_erp.tax_service import (
+	estimate,
+	payment_gate,
+	registry,
+	reporting,
+	request_builder,
+	settings,
+	tax_codes,
+	tax_rows,
+)
 from hub_erp.tax_service.__tests__.support import ADDRESS, Site, provider_class, throw
 
 
@@ -28,7 +37,16 @@ def site():
 	frappe.throw.side_effect = throw
 	frappe.msgprint.side_effect = lambda message, **kw: fake.messages.append(message)
 	with ExitStack() as stack:
-		for target in (estimate, reporting, settings, registry, request_builder, tax_codes, tax_rows):
+		for target in (
+			estimate,
+			payment_gate,
+			reporting,
+			settings,
+			registry,
+			request_builder,
+			tax_codes,
+			tax_rows,
+		):
 			stack.enter_context(mock.patch.object(target, "frappe", frappe))
 		stack.enter_context(mock.patch.object(request_builder, "get_company_address"))
 		fake.frappe = frappe

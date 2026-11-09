@@ -91,13 +91,24 @@ def test_a_document_ticked_exempt_has_no_tax_and_the_service_is_not_asked(site):
 def test_a_service_that_is_down_saves_the_document_with_the_tax_not_checked_mark(site):
 	site.provider.error = TaxServiceError("The tax service did not answer in time.")
 	doc = order("Quotation")
-	doc.taxes[0].tax_amount = 99.0
 
 	module.set_tax(doc)
 
 	assert doc.tax_not_checked == 1
 	assert doc.taxes[0].tax_amount == 0.0
 	assert "did not answer" in site.messages[0]
+
+
+def test_a_service_that_is_down_keeps_the_tax_of_the_last_good_save(site):
+	doc = order("Sales Order")
+	module.set_tax(doc)
+	site.provider.error = TaxServiceError("The tax service did not answer in time.")
+
+	module.set_tax(doc)
+
+	assert doc.tax_not_checked == 1
+	assert doc.taxes[0].tax_amount == 107.5
+	assert doc.recalculated_with[-1] == ("validate_all_documents_schedule", [107.5])
 
 
 def test_a_document_with_no_shipping_address_is_saved_with_the_mark_and_the_service_is_not_asked(site):

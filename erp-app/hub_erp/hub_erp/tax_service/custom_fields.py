@@ -2,7 +2,8 @@
 """The custom fields of the tax service.
 
 - Quotation, Sales Order and Sales Invoice `tax_not_checked`: ticked by the `validate` hook when the tax service
-  could not give a tax (estimate.py). A Sales Invoice with it ticked cannot be submitted (reporting.py).
+  could not give a tax (estimate.py). A Sales Order or Sales Invoice with it ticked cannot be submitted (reporting.py),
+  and its payment link is refused (payment_gate.py).
 - Item and Item Group `tax_group`: a Tax Group. An Item with none follows its Item Group, which follows the
   group above it (tax_codes.py). Both sit under the Taxes table of their form.
 

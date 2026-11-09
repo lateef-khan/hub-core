@@ -1,0 +1,30 @@
+# License: MIT
+"""A payment link for a document the tax service could not price (hooks.py).
+
+A Sales Order or Sales Invoice with "Tax not checked" ticked has no tax in its tax row, so a customer who paid
+its link would pay too little. The `validate` hook of Payment Request refuses the request, whichever way it is
+made (Desk, the shop's Pay button, a guest's order link). Save the document again when the tax service answers.
+"""
+
+import frappe
+from frappe import _
+
+from hub_erp.tax_service.custom_fields import SALES_DOCUMENTS
+from hub_erp.tax_service.estimate import NOT_CHECKED
+from hub_erp.tax_service.settings import read_settings
+
+
+def check_payment_request(doc, method=None) -> None:
+	"""The `validate` hook of Payment Request."""
+	if doc.get("reference_doctype") not in SALES_DOCUMENTS:
+		return
+
+	if not read_settings().enabled:
+		return
+
+	if frappe.db.get_value(doc.reference_doctype, doc.reference_name, NOT_CHECKED):
+		frappe.throw(
+			_(
+				"The tax of {0} {1} was not checked, so it cannot be paid by link yet. Save it again when the tax service answers."
+			).format(_(doc.reference_doctype), doc.reference_name)
+		)

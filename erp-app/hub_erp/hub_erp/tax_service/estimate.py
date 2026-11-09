@@ -7,7 +7,8 @@ the row as an Actual charge. ERPNext then works out the totals and the General L
 row. No field is added to the tax templates: the Tax Account is the switch.
 
 A document that cannot be priced (the service is down, or it has no shipping address) is saved with "Tax not checked"
-ticked and no tax in the row. A Quotation and a Sales Order can wait; a Sales Invoice cannot be submitted (reporting.py).
+ticked. The row keeps the tax of the last good save (a new document has none yet). A Quotation can wait; a Sales Order
+and a Sales Invoice cannot be submitted (reporting.py), and their payment link is refused (payment_gate.py).
 """
 
 import frappe
@@ -41,7 +42,7 @@ def set_tax(doc, method=None) -> None:
 		provider, request = prepare_call(doc, settings)
 		answer = provider.estimate(request)
 	except TaxServiceError as error:
-		write_tax(doc, rows, 0.0, checked=False)
+		write_tax(doc, rows, None, checked=False)
 		frappe.msgprint(
 			_("The tax was not checked: {0}").format(error), title=_("Tax not checked"), indicator="orange"
 		)
@@ -50,13 +51,14 @@ def set_tax(doc, method=None) -> None:
 	write_tax(doc, rows, answer.total_tax)
 
 
-def write_tax(doc, rows: list, amount: float, checked: bool = True) -> None:
+def write_tax(doc, rows: list, amount: float | None, checked: bool = True) -> None:
 	"""Puts `amount` in the first row on the Tax Account (the others, if any, get none), then lets ERPNext work out
-	the totals and the payment schedule."""
+	the totals and the payment schedule. With no `amount` the rows keep what they hold."""
 	for position, row in enumerate(rows):
 		row.charge_type = "Actual"
 		row.description = row.get("description") or TAX_ROW_DESCRIPTION
-		row.tax_amount = amount if position == 0 else 0.0
+		if amount is not None:
+			row.tax_amount = amount if position == 0 else 0.0
 
 	doc.set(NOT_CHECKED, 0 if checked else 1)
 

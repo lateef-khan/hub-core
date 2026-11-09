@@ -1,7 +1,8 @@
 # License: MIT
-"""A Sales Invoice and the tax service (hooks.py).
+"""A Sales Order, a Sales Invoice and the tax service (hooks.py).
 
-An invoice the service could not price (Tax not checked) cannot be submitted: its tax would be wrong in the books.
+An order or invoice the service could not price (Tax not checked) cannot be submitted: its tax would be wrong in the
+books, or in what the customer pays.
 
 With "Report sales to the tax service" on, a submitted invoice is committed under its name, a credit note is
 refunded against the invoice it gives back, and a cancelled one is voided. A failed call stops the submit or the
@@ -22,14 +23,14 @@ from hub_erp.tax_service.types.tax_service_error import TaxServiceError
 
 
 def check_submit(doc, method=None) -> None:
-	"""The `before_submit` hook of Sales Invoice."""
+	"""The `before_submit` hook of Sales Order and Sales Invoice."""
 	settings = read_settings()
 
 	if settings.enabled and doc.get(NOT_CHECKED) and rows_on(doc, settings.tax_account):
 		frappe.throw(
 			_(
-				"The tax of this invoice was not checked. Save it again when the tax service answers, then submit."
-			)
+				"The tax of this {0} was not checked. Save it again when the tax service answers, then submit."
+			).format(_(doc.doctype))
 		)
 
 

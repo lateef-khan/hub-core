@@ -55,8 +55,10 @@ be priced: it is saved with the mark, as when the service is down.
 ### When the service is down
 
 A call that fails or times out (10 seconds) is not an error on the save. The document saves with **Tax not checked**
-ticked and the row at 0, and the user gets a message. A Quotation and a Sales Order can wait. A Sales Invoice with the
-mark cannot be submitted (`before_submit`); saving it again when the service answers clears the mark.
+ticked, and the user gets a message. The row keeps the tax of the last good save (a new document has none yet, so 0).
+A Quotation can wait. A Sales Order or a Sales Invoice with the mark cannot be submitted (`before_submit`), and a
+Payment Request (the payment link) for one is refused, so no customer pays an amount with no tax. Saving the document
+again when the service answers clears the mark.
 
 ## Tax Groups and tax codes
 

@@ -111,6 +111,7 @@ doc_events = {
 			"hub_erp.price_floor.check.check_floor",
 			"hub_erp.tax_service.estimate.set_tax",
 		],
+		"before_submit": "hub_erp.tax_service.reporting.check_submit",
 		"before_update_after_submit": [
 			"hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
 			"hub_erp.price_floor.check.check_changed_lines",
@@ -130,7 +131,11 @@ doc_events = {
 	},
 	"Stock Reservation Entry": {"on_change": "hub_erp.shipping.orders.on_reservation_change"},
 	# A payment moves the order's or its invoice's paid state without saving either, so these restage it (Awaiting payment).
-	"Payment Request": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
+	# A payment link for an order or invoice with "Tax not checked" is refused (tax_service/payment_gate.py).
+	"Payment Request": {
+		"validate": "hub_erp.tax_service.payment_gate.check_payment_request",
+		"on_change": "hub_erp.shipping.orders.on_payment_change",
+	},
 	"Payment Entry": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
 	"Stock Settings": {"on_update": "hub_erp.shipping.settings.on_stock_settings_update"},
 	"Supplier Group": {"validate": "hub_erp.purchasing.order_cycle.validate_supplier_group"},
