@@ -35,6 +35,16 @@ def test_a_new_site_gets_a_print_format_for_pick_list(site):
 	assert (made["doc_type"], made["print_format_type"], made["custom_format"]) == ("Pick List", "Jinja", 1)
 
 
+# The barcode is drawn by JavaScript, and the default PDF generator (wkhtmltopdf) does not run it, so the PDF has none.
+# Chrome runs it, the same as the Pick Sheet format and the site's PDF Generator.
+def test_the_format_is_made_for_chrome_so_the_pdf_has_the_barcode(site):
+	module.apply_pick_list_format()
+
+	made = site["docs"][("Print Format", "Pick List Barcode")]
+
+	assert made["pdf_generator"] == "chrome"
+
+
 # Scanning the paper must open the list (`open_by_scan`), so the barcode holds the list's name and nothing else.
 def test_the_format_prints_the_name_of_the_list_as_a_barcode():
 	html = render(name="STO-PICK-0001", locations=[])

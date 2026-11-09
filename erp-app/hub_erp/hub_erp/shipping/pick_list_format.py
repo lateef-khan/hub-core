@@ -3,7 +3,8 @@
 list (`scan.py` `open_by_scan`, `public/js/scan_to_open.js`). ERPNext's standard Pick List format has no barcode.
 
 It draws the code with the same `<svg data-barcode-value>` tag that Frappe's own Barcode field prints; Frappe's print
-page draws it as Code 128. Below it the lines are listed in the order of the list, each with its bin (warehouse),
+page draws it as Code 128. The format is printed with Chrome, because the default PDF generator does not run that script,
+so the PDF would have no barcode. Below it the lines are listed in the order of the list, each with its bin (warehouse),
 part and quantity, so the picker walks the bins. A company that wants another layout makes its own Print Format with
 the same tag. It is made once, when missing, and it is not made the default: choose it in the Pick List's print
 view, or set it as the default on Pick List (Customize Form). After the first run a site default records it, so a format a user edited, renamed or deleted
@@ -64,6 +65,7 @@ def apply_pick_list_format() -> list[str]:
 				"standard": "No",
 				"custom_format": 1,
 				"print_format_type": "Jinja",
+				"pdf_generator": "chrome",
 				"html": HTML,
 			}
 		).insert()

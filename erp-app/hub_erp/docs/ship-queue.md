@@ -212,7 +212,8 @@ flow, an unknown number and a sheet you may not read all get the same refusal: "
 
 A Pick List has the same need, and ERPNext's standard Pick List format has no barcode. So Hub Core makes a Print Format
 **Pick List Barcode** (`shipping/pick_list_format.py`): the list's name as a Code 128 barcode, the name in text, and a
-table of its lines in the order of the list (bin, part, description, quantity in stock UOM). Scanning the paper opens
+table of its lines in the order of the list (bin, part, description, quantity in stock UOM). The format it makes
+uses Chrome as its PDF generator, so the PDF has the barcode too (the default generator drops it). Scanning the paper opens
 the list: the scan finds it only while it is a draft for a delivery with Scan Mode on, as for every pick sheet. It is
 made once, on the first install or migrate that finds it missing, and it is not made the default: choose it in the
 Pick List's print view, or set it as the default on Pick List (Customize Form). A format a user edited, renamed or
