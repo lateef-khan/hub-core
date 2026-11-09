@@ -66,3 +66,12 @@ draw the pins without a patch of Frappe. The script calls `hub_erp.maps.address_
 in `app_include_js`), which reads the points of the records on the page from `get_points` and draws them with the Map
 view's own code. `get_points` reads the records through Frappe's `get_list`, so a user sees only the records they may
 read; a record whose Address has no point has no pin.
+
+## The shared map (`public/js/map/`)
+
+`MapPanel.vue` is the map of the Field Service page and of the Contractor Explorer. Both builds import it, as they do the
+shared list (`public/js/virtual_list/`); the frappe-ui pages through `frontend/src/shared/map.js`.
+
+It draws on Frappe's own Leaflet (1.2.0) and tiles (`frappe.utils.map_defaults`), loaded with `frappe.require` when the
+first map is drawn (`load_leaflet.js`), so no map package is added. It takes points `{ id, lat, lng, label }`, draws a
+pin for each one that has a place, fits the map to them, and reports the point whose pin is clicked (`pick`).
