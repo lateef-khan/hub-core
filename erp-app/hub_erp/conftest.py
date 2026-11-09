@@ -59,6 +59,7 @@ FRAPPE_MODULES = (
 	"frappe.email.doctype.email_template.email_template",
 	"frappe.installer",
 	"frappe.model",
+	"frappe.model.workflow",
 	"frappe.permissions",
 	"frappe.rate_limiter",
 	"frappe.translate",

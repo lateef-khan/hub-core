@@ -32,6 +32,13 @@ and a manager's goodwill is a separate, recorded decision. The case itself is ne
   order line (Sales Order Item `rma_item`, hidden) and makes a line free by the same rule (`replacement_covered`). An order made
   before `rma_item` was is found from the RMA side (the RMA Item whose `sales_order_item` is the order line), so it needs no change. An RMA has no override. A free line from
   neither is refused.
+- **After submit** (`check_raised_free_line`, the `before_update_after_submit` hook of Sales Order Item). When the Sales Order's
+  Workflow has **Submit only through the Workflow** ticked, the order was approved before it was submitted, so ERPNext's **Update
+  Items** may not raise the Qty of a line Given Under Warranty; only the Warranty Approver Role may. The check is on the line,
+  because Update Items saves each line before the order. A free line cannot be added after submit: Update Items copies only the
+  Item's own fields onto a new line, and Frappe refuses a new line in any other save of a submitted order. Without that box nothing
+  changes. See [Workflow guards](../workflow-guards.md#example-approve-every-order-with-a-free-warranty-part) for the Workflow that
+  sends an order with a free line to the approver.
 - **The visit time** (`labor_covered`). The labor is the **Labor Item** of Support Settings. Visit time on a claim's Task is not
   billable (`visits.default_billable`) when the Labor Item is covered by its Warranty Component on the claim's Issue Date, by the
   same rule as a part line (its component lists it, or the unlisted-parts component covers it, or a whole-unit coverage does). The

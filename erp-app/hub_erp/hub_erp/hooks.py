@@ -122,6 +122,11 @@ doc_events = {
 		"on_trash": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
 	},
+	# Update Items saves each line before the order: a free line's Qty raised after an approved submit needs the Warranty
+	# Approver Role (service/warranty_gate.py).
+	"Sales Order Item": {
+		"before_update_after_submit": "hub_erp.service.warranty_gate.check_raised_free_line"
+	},
 	# The price floor (price_floor/): a Price List with a Floor Price List stops a line priced below the item's price on the floor list.
 	# The tax service (tax_service/): a document with a row on the Tax Account gets its tax from the provider.
 	"Quotation": {
@@ -255,7 +260,11 @@ doc_events = {
 	"Purchase Invoice": {"validate": "hub_erp.service.contractors.purchase_invoice.check_purchase_invoice"},
 	"Timesheet": {"before_validate": "hub_erp.service.visits.default_billable"},
 	"*": {
+		# A Workflow's two Hub Core boxes (workflow_guards/): "Enforce Only Allow Edit For on the server" refuses a change by
+		# a user who may not edit the state, and "Submit only through the Workflow" holds a plain Submit to its transitions.
+		"before_validate": "hub_erp.workflow_guards.edit_guard.refuse_edit_outside_allow_edit",
 		"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit",
+		"before_submit": "hub_erp.workflow_guards.submit_guard.refuse_skipped_submit",
 		"on_update": [
 			# After Frappe's own attach hook, and before the Version is written: the Exploded View puts back the Drawing
 			# (PDF) it hid from that hook.
@@ -354,6 +363,7 @@ after_install = [
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.tax_service.apply.apply_tax_service",
+	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 ]
 after_migrate = [
@@ -372,6 +382,7 @@ after_migrate = [
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.tax_service.apply.apply_tax_service",
+	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
@@ -548,6 +559,8 @@ extend_doctype_class = {
 	],
 	# The rule type "Offer in Turn": Frappe skips such a rule on a save, and Hub Core runs it (service/offer_rules/offer_rule.py).
 	"Assignment Rule": ["hub_erp.service.offer_rules.offer_rule.OfferInTurn"],
+	# A Workflow with "Submit only through the Workflow" ticked needs every role on a submit transition to have Submit (workflow_guards/).
+	"Workflow": ["hub_erp.workflow_guards.guarded_workflow.GuardedWorkflow"],
 }
 
 # One module, "Hub ERP", holds every DocType, page and report. Frappe's `code_only_modules` puts its screens inside ERPNext's own sidebars (navigation/).
@@ -574,13 +587,15 @@ app_include_js = [
 
 # Uploads to S3 go up with no ACL (s3/object_acl.py), and it does nothing without the S3 app.
 # Frappe serves hooks from its Redis cache, so these hooks run in every request and job. `bench execute` runs neither, so site setup calls `install()` itself.
-# The same hooks install supplier_pi/no_price_insert.py, shop/group_stock.py, shop/listing.py and shop/guest/visitor_party.py.
+# The same hooks install supplier_pi/no_price_insert.py, shop/group_stock.py, shop/listing.py, shop/guest/visitor_party.py and
+# conditions/workflow.py (Hub Core's condition helpers in Workflow conditions).
 before_request = [
 	"hub_erp.s3.object_acl.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
 	"hub_erp.shop.group_stock.install",
 	"hub_erp.shop.listing.install",
 	"hub_erp.shop.guest.visitor_party.install",
+	"hub_erp.conditions.workflow.install",
 ]
 before_job = [
 	"hub_erp.s3.object_acl.install",
@@ -588,6 +603,7 @@ before_job = [
 	"hub_erp.shop.group_stock.install",
 	"hub_erp.shop.listing.install",
 	"hub_erp.shop.guest.visitor_party.install",
+	"hub_erp.conditions.workflow.install",
 ]
 
 # The tax service (tax_service/): Tax Service Settings names a provider and a Tax Account. A Quotation, Sales Order or Sales Invoice
