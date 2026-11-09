@@ -49,8 +49,10 @@ submit:
 5. ERPNext's `calculate_taxes_and_totals` and its payment schedule check run again with the new amount.
 
 ERPNext's **Update Items** on a submitted Sales Order changes its lines and saves it without `validate`. The Sales
-Order's `before_update_after_submit` hook (`estimate.update_tax`) then asks again, as above, when the lines changed. A
-save of a submitted order that leaves the lines as they were (a new delivery date, say) asks nothing.
+Order's `before_update_after_submit` hook (`estimate.update_tax`) then asks again, as above, when the lines changed or
+the order has the mark. Update Items is the only save of a submitted order that may change its tax (Frappe refuses a
+changed tax on any other save after submit), so any other save (a new delivery date, say) asks nothing, and a marked
+submitted order is cleared by Update Items again once the service answers.
 
 The request is built in `request_builder.py`: the ship-to is the document's shipping address (else its billing
 address), the ship-from is its company address (else the company's default), each item row is a line with its Tax
@@ -64,7 +66,7 @@ A call that fails or times out (10 seconds) is not an error on the save. The doc
 ticked, and the user gets a message. The row keeps the tax of the last good save (a new document has none yet, so 0).
 A Quotation can wait. A Sales Order or a Sales Invoice with the mark cannot be submitted (`before_submit`), and a
 Payment Request (the payment link) for one is refused, so no customer pays an amount with no tax. Saving the document
-again when the service answers clears the mark.
+again when the service answers clears the mark (for a submitted Sales Order, Update Items again).
 
 ## Tax Groups and tax codes
 

@@ -164,7 +164,7 @@ def test_a_return_names_the_invoice_it_gives_back_and_its_date(site):
 	request = module.build_request(doc, codes, shipping_code=None)
 
 	assert (request.original_code, request.original_date) == ("ACC-SINV-1", "2026-11-07")
-	assert request.lines[0].amount == -999.99
+	assert (request.lines[0].quantity, request.lines[0].amount) == (1, -999.99)
 
 
 @pytest.mark.parametrize(

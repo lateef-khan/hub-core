@@ -22,6 +22,7 @@ class Doc:
 	def __init__(self, doctype, **fields):
 		self.__dict__.update({"name": "DOC-1", "docstatus": 0, "taxes": [], "items": [], **fields})
 		self.doctype = doctype
+		self.flags = Row(**self.__dict__.pop("flags", {}))
 		self.recalculated_with = []
 
 	def get(self, key, default=None):

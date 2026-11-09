@@ -32,7 +32,7 @@ def check_submit(doc, method=None) -> None:
 	if settings.enabled and doc.get(NOT_CHECKED) and rows_on(doc, settings.tax_account):
 		frappe.throw(
 			_(
-				"The tax of this {0} was not checked. Save it again when the tax service answers, then submit."
+				"The tax of this {0} was not checked. Save it again when the tax service answers (a submitted Sales Order: use Update Items again), then submit."
 			).format(_(doc.doctype))
 		)
 

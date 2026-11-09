@@ -25,6 +25,6 @@ def check_payment_request(doc, method=None) -> None:
 	if frappe.db.get_value(doc.reference_doctype, doc.reference_name, NOT_CHECKED):
 		frappe.throw(
 			_(
-				"The tax of {0} {1} was not checked, so it cannot be paid by link yet. Save it again when the tax service answers."
+				"The tax of {0} {1} was not checked, so it cannot be paid by link yet. Save it again when the tax service answers (a submitted Sales Order: use Update Items again)."
 			).format(_(doc.reference_doctype), doc.reference_name)
 		)

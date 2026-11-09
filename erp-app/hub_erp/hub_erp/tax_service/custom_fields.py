@@ -29,7 +29,7 @@ def tax_not_checked_field() -> dict:
 		"fieldname": "tax_not_checked",
 		"fieldtype": "Check",
 		"label": "Tax not checked",
-		"description": "The tax service gave no tax for this document. Save it again when the service answers.",
+		"description": "The tax service gave no tax for this document. Save it again when the service answers (a submitted Sales Order: use Update Items again).",
 		"read_only": 1,
 		"no_copy": 1,
 		"print_hide": 1,

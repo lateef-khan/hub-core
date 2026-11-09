@@ -8,8 +8,7 @@ the row as an Actual charge. ERPNext then works out the totals and the General L
 row. No field is added to the tax templates: the Tax Account is the switch.
 
 A credit note is asked about its own lines, so it gives back the tax of what is returned (an Actual row copied from
-the invoice would give back all of it). A submitted Sales Order whose lines ERPNext's "Update Items" changed is asked
-again too.
+the invoice would give back all of it). A submitted Sales Order is asked again when ERPNext's "Update Items" saves it.
 
 A document that cannot be priced (the service is down, or it has no shipping address) is saved with "Tax not checked"
 ticked. The row keeps the tax of the last good save (a new document has none yet). A Quotation can wait; a Sales Order
@@ -58,9 +57,14 @@ def set_tax(doc, method=None) -> None:
 
 def update_tax(doc, method=None) -> None:
 	"""The `before_update_after_submit` hook of Sales Order. "Update Items" changes the lines of a submitted order and
-	saves it without `validate`. A save that leaves the lines as they were (a new delivery date, say) asks nothing."""
+	saves it without `validate`, with Frappe's check of fields changed after submit turned off, so it is the one save
+	of a submitted order that may write a new tax. It asks again when the lines changed or the order is marked, so
+	Update Items with the same lines clears the mark once the service answers. Any other save asks nothing."""
+	if not doc.flags.get("ignore_validate_update_after_submit"):
+		return
+
 	before = doc.get_doc_before_save()
-	if before and lines_of(before) == lines_of(doc):
+	if before and lines_of(before) == lines_of(doc) and not doc.get(NOT_CHECKED):
 		return
 
 	set_tax(doc)

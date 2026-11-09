@@ -145,7 +145,7 @@ def test_a_credit_note_gives_back_the_tax_of_its_returned_lines_only(site):
 
 	(call, request) = site.provider.asked[0]
 	assert (call, request.is_return, request.original_code) == ("estimate", True, "ACC-SINV-1")
-	assert [(line.quantity, line.amount) for line in request.lines] == [(-1, -1000.0)]
+	assert [(line.quantity, line.amount) for line in request.lines] == [(1, -1000.0)]
 	assert (doc.taxes[0].tax_amount, doc.tax_not_checked) == (-80.0, 0)
 
 
@@ -158,12 +158,15 @@ def test_a_credit_note_the_service_could_not_price_keeps_its_row_and_gets_the_ma
 	assert (doc.taxes[0].tax_amount, doc.tax_not_checked) == (-160.0, 1)
 
 
+UPDATE_ITEMS = {"ignore_validate_update_after_submit": True}
+
+
 def submitted_order_with_a_part_added():
 	"""A service order submitted with tax 8.00 on 100.00, then 'Update Items' adds a 400.00 part."""
 	before = order(docstatus=1)
 	before.items = [Row(item_code="SVC-1", item_name="Service", qty=1, net_amount=100.0, idx=1)]
 	before.taxes[0].tax_amount = 8.0
-	doc = order(docstatus=1, before=before)
+	doc = order(docstatus=1, before=before, flags=UPDATE_ITEMS)
 	doc.items = before.items + [Row(item_code="PART-1", item_name="Part", qty=1, net_amount=400.0, idx=2)]
 	doc.taxes[0].tax_amount = 8.0
 	return doc
@@ -189,13 +192,32 @@ def test_update_items_with_the_service_down_keeps_the_last_tax_and_gets_the_mark
 	assert (doc.taxes[0].tax_amount, doc.tax_not_checked) == (8.0, 1)
 
 
-def test_a_submitted_order_saved_with_its_lines_as_they_were_is_not_asked_again(site):
-	before = order(docstatus=1)
-	doc = order(docstatus=1, before=before, delivery_date="2026-12-01")
+def test_update_items_with_the_lines_as_they_were_is_not_asked_again(site):
+	doc = order(docstatus=1, before=order(docstatus=1), flags=UPDATE_ITEMS)
 
 	module.update_tax(doc)
 
 	assert site.provider.asked == []
+
+
+def test_update_items_with_the_lines_as_they_were_clears_the_mark_once_the_service_answers(site):
+	site.provider.tax = 40.0
+	before = order(docstatus=1, tax_not_checked=1)
+	doc = order(docstatus=1, before=before, tax_not_checked=1, flags=UPDATE_ITEMS)
+
+	module.update_tax(doc)
+
+	assert (doc.taxes[0].tax_amount, doc.tax_not_checked) == (40.0, 0)
+
+
+def test_any_other_save_of_a_submitted_order_asks_nothing(site):
+	doc = submitted_order_with_a_part_added()
+	doc.flags = Row()
+
+	module.update_tax(doc)
+
+	assert site.provider.asked == []
+	assert (doc.taxes[0].tax_amount, doc.tax_not_checked) == (8.0, 0)
 
 
 def test_the_shipping_charge_is_sent_with_the_shipping_tax_groups_code(site):

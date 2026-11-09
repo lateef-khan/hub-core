@@ -30,7 +30,7 @@ def build_request(doc, tax_code_of: Callable[[str], str | None], shipping_code: 
 			number=str(row.idx if row.get("idx") else position),
 			item_code=row.item_code,
 			description=row.get("item_name") or row.item_code,
-			quantity=row.qty,
+			quantity=abs(row.qty),
 			amount=row.get("net_amount") if row.get("net_amount") is not None else row.get("amount"),
 			tax_code=tax_code_of(row.item_code),
 		)
