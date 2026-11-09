@@ -20,6 +20,14 @@ says so with a reason.
   replacement whose old unit is covered on the order's date (`replacement_covered`: Support Settings' Component for free
   replacement covers it, or with that blank any component does; the RMA's button uses it too). The RMA line is the order line's `rma_item`, else the RMA Item whose `sales_order_item` is the order line (an
   order made before `rma_item` was).
+- **After submit** (`check_raised_free_line`, the `before_update_after_submit` hook of Sales Order Item). When the
+  order's Workflow has "Submit only through the Workflow" ticked (`workflow_guards/`), the order was approved before it
+  was submitted, so ERPNext's Update Items may not raise the stock quantity (Qty times Conversion Factor, so a bigger
+  UOM counts too) of a line Given Under Warranty; only the Warranty Approver Role may. A submitted order cannot go back
+  to the approval state, so this is the approval again. The check is on the line: Update Items saves each line before
+  it saves the order, so the order's own hooks no longer see the old quantity. A free line cannot be added after
+  submit: Update Items copies only the Item's own fields onto a new line, and Frappe refuses a new line in any other
+  save of a submitted order. `check_order` does not run on Update Items.
 - `line_covered` is what the claim form asks when a line's Item is set, and `covered_items` what Send items asks: whether
   the coverage covers the Item. A new line starts Covered as they say.
 - `labor_covered(claim)` says whether the visit time of a claim is free: the Labor Item of Support Settings is covered by
@@ -29,11 +37,13 @@ says so with a reason.
 
 import frappe
 from frappe import _
-from frappe.utils import formatdate, getdate, now_datetime, nowdate
+from frappe.model.workflow import get_workflow
+from frappe.utils import flt, formatdate, getdate, now_datetime, nowdate
 
 from hub_erp.service import components, coverage, rule, settings
 from hub_erp.service.billing_rule import ADD
 from hub_erp.service.types.coverage_answer import CoverageAnswer
+from hub_erp.workflow_guards.custom_fields import SUBMIT_ONLY_THROUGH_WORKFLOW
 
 WARRANTY_CLAIM = "Warranty Claim"
 PART = "Warranty Claim Part"
@@ -171,6 +181,37 @@ def check_order(doc, method=None) -> None:
 			frappe.throw(
 				_("Row {0}: {1} is Given Under Warranty, but {2}").format(row.idx, row.item_code, reason)
 			)
+
+
+def check_raised_free_line(row, method=None) -> None:
+	"""The `before_update_after_submit` hook of Sales Order Item: a free line's stock quantity (Qty times Conversion
+	Factor) raised on an approved, submitted order needs the Warranty Approver Role."""
+	if not row.get("given_under_warranty") or not _approved_before_submit(row.parenttype):
+		return
+
+	before = row.get_doc_before_save()
+	if not before or _stock_qty(row) <= _stock_qty(before):
+		return
+
+	approver = settings.approver_role()
+	if approver not in frappe.get_roles():
+		frappe.throw(
+			_(
+				"Row {0}: {1} is Given Under Warranty. Only {2} may raise its quantity after the order is approved."
+			).format(row.idx, row.item_code, approver)
+		)
+
+
+def _stock_qty(row) -> float:
+	"""The line's quantity in the Item's stock unit: Update Items may change the unit as well as the Qty."""
+	return flt(row.qty) * (flt(row.conversion_factor) or 1)
+
+
+def _approved_before_submit(doctype: str) -> bool:
+	"""Whether the DocType's active Workflow holds every Submit to its transitions."""
+	return bool(frappe.get_meta(doctype).get_workflow()) and bool(
+		get_workflow(doctype).get(SUBMIT_ONLY_THROUGH_WORKFLOW)
+	)
 
 
 def replacement_covered(serial_no: str | None, on_date=None) -> bool:
