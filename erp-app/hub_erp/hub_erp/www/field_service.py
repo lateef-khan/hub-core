@@ -21,7 +21,7 @@ def get_context(context):
 		frappe.throw(not_field_staff_message(), frappe.PermissionError)
 
 	context.no_cache = 1
-	context.show_sidebar = False
+	context.show_sidebar = True
 	context.title = _("Field Service")
 	# Not named `boot`: the base template's own `boot` is Frappe's.
 	context.field_service_boot = field_service.page_boot()

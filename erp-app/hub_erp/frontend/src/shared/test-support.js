@@ -33,7 +33,7 @@ export function fakeHost(answers = {}, extra = {}) {
 			throw new Error("no answer for request");
 		}),
 		go: vi.fn(),
-		boot: { user: "dan@example.com", full_name: "Dan Reyes", brand_name: "Acme Fitness", brand_logo: "/files/logo.png", is_desk_user: true, desk_theme: "Light", desk: { title: "ERP", logo: "/erp.svg", route: "/desk" } },
+		boot: { user: "dan@example.com" },
 		user: "dan@example.com",
 		storage: memoryStorage(),
 		now: () => 0,

@@ -1,23 +1,21 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
 
 import { HOST } from "../../../shared/host.js";
 import { fakeHost } from "../../../shared/test-support.js";
-import { DESKTOP } from "../lib/context.js";
 import { routerAt } from "../test-support.js";
 import JobsPage from "./JobsPage.vue";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-async function page(path = "/", { desktop = true, companies } = {}) {
+async function page(path = "/", { companies } = {}) {
 	const host = fakeHost(
 		{ my_visits: { groups: [] }, done_visits: { visits: [], has_more: false } },
 		companies ? { boot: { companies, is_contractor: true } } : {},
 	);
 	const router = await routerAt(path);
-	const wrapper = mount(JobsPage, { global: { plugins: [router], provide: { [HOST]: host, [DESKTOP]: ref(desktop) } } });
+	const wrapper = mount(JobsPage, { global: { plugins: [router], provide: { [HOST]: host } } });
 	await vi.runOnlyPendingTimersAsync();
 	await flushPromises();
 	return { host, router, wrapper };
@@ -43,7 +41,7 @@ describe("the job list screen", () => {
 		expect(host.call).toHaveBeenCalledWith("my_visits", { search: "F85-JA-0001" });
 	});
 
-	it("has the five tabs on a computer, and opens Done from one", async () => {
+	it("has the five day tabs as a row, and opens Done from one", async () => {
 		const { router, wrapper } = await page();
 		const tabs = wrapper.findAll("button[role=radio]").map((tab) => tab.text());
 		expect(tabs).toEqual(["Today", "Earlier", "Later", "No day planned", "Done"]);
@@ -60,12 +58,6 @@ describe("the job list screen", () => {
 
 		const checked = wrapper.findAll("button[role=radio]").filter((tab) => tab.attributes("aria-checked") === "true");
 		expect(checked.map((tab) => tab.text())).toEqual(["Today"]);
-	});
-
-	it("leaves the tabs to the phone's bottom bar", async () => {
-		const { wrapper } = await page("/", { desktop: false });
-
-		expect(wrapper.findAll("button[role=radio]")).toHaveLength(0);
 	});
 });
 

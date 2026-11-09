@@ -78,7 +78,7 @@ describe("one visit", () => {
 	it("goes back to the list", async () => {
 		const { router, wrapper } = await opened();
 
-		await button(wrapper, "Jobs").trigger("click");
+		await button(wrapper, "Back to jobs").trigger("click");
 		await flushPromises();
 
 		expect(router.currentRoute.value.name).toBe("jobs");
