@@ -99,7 +99,17 @@ def test_with_report_sales_on_a_cancelled_invoice_is_voided_under_its_name(site)
 
 	module.report_cancel(invoice())
 
-	assert site.provider.asked == [("void", "ACC-SINV-1")]
+	assert site.provider.asked == [("void", ("ACC-SINV-1", False))]
+
+
+def test_a_cancelled_credit_note_is_voided_as_a_return(site):
+	site.saved["report_sales"] = 1
+
+	module.report_cancel(
+		order("Sales Invoice", name="ACC-SINV-1-1", is_return=1, return_against="ACC-SINV-1")
+	)
+
+	assert site.provider.asked == [("void", ("ACC-SINV-1-1", True))]
 
 
 def test_with_report_sales_off_a_cancelled_invoice_is_not_voided(site):

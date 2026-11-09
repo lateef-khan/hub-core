@@ -37,14 +37,20 @@ When it is on, saving the settings checks that the provider is listed and the ac
 The `validate` hook of Quotation, Sales Order and Sales Invoice (`estimate.set_tax`) runs, for each save and for a
 submit:
 
-1. The service is off, or the document is a credit note: nothing happens.
+1. The service is off: nothing happens.
 2. The tax table has no row on the Tax Account: nothing happens (ERPNext's Tax Rule and template did not put one there,
    so the document is not taxed by the service). A "Tax not checked" mark left from an earlier save is cleared.
 3. The document or its Customer is ticked exempt: the row is set to 0, and the provider is not asked.
 4. Otherwise the provider is asked for an estimate, and the answer goes into the row as an **Actual** amount. For
    Avalara that is a `SalesOrder` transaction with `commit` off, filed under the ERPNext name of the document.
-   AvaTax keeps nothing for it, so a second save asks again.
+   AvaTax keeps nothing for it, so a second save asks again. A credit note is asked about its own lines (negative
+   amounts), so it gives back the tax of what is returned, not all of the invoice's tax: for Avalara a `ReturnOrder`
+   with `commit` off, taxed as of the invoice it returns.
 5. ERPNext's `calculate_taxes_and_totals` and its payment schedule check run again with the new amount.
+
+ERPNext's **Update Items** on a submitted Sales Order changes its lines and saves it without `validate`. The Sales
+Order's `before_update_after_submit` hook (`estimate.update_tax`) then asks again, as above, when the lines changed. A
+save of a submitted order that leaves the lines as they were (a new delivery date, say) asks nothing.
 
 The request is built in `request_builder.py`: the ship-to is the document's shipping address (else its billing
 address), the ship-from is its company address (else the company's default), each item row is a line with its Tax
@@ -83,13 +89,16 @@ With **Report sales to the tax service** on (Sales Invoice only):
 
 | Event | Call | Avalara |
 | --- | --- | --- |
-| Submit | commit | `SalesInvoice`, `commit` on, code = the invoice name |
-| Cancel | void | `DocVoided` on that code. A sale the service never had counts as void |
-| Submit of a credit note | refund | `ReturnInvoice`, negative amounts, `referenceCode` = the invoice it returns, taxed as of that invoice's date (`taxOverride` `TaxDate`) |
+| Submit | commit | `SalesInvoice`, `commit` on, code = the invoice name, through CreateOrAdjustTransaction |
+| Cancel | void | `DocVoided` on that code, for the `SalesInvoice` (or, for a credit note, the `ReturnInvoice`). A sale the service never had counts as void |
+| Submit of a credit note | refund | `ReturnInvoice`, negative amounts, `referenceCode` = the invoice it returns, taxed as of that invoice's date (`taxOverride` `TaxDate`), through CreateOrAdjustTransaction |
 
-A refused call stops the submit or the cancel, so ERPNext and the service never disagree about a sale. An invoice with no
-row on the Tax Account, or an exempt one, is not reported. Off (the default) is for a company whose invoicing system does
-the reporting: the provider is then only asked for estimates.
+A refused call stops the submit or the cancel. The call is made before the other hooks of the submit or the cancel, but
+it is not undone with them. When a later hook or the database stops the submit, the service keeps the sale; a second
+submit changes it (CreateOrAdjustTransaction) and is not refused. When one stops the cancel, the sale stays void in the
+service while the invoice stays submitted in ERPNext. An invoice with no row on the Tax Account, or an exempt one, is
+not reported. Off (the default) is for a company whose invoicing system does the reporting: the provider is then only
+asked for estimates.
 
 ## Adding a provider
 

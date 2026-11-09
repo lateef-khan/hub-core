@@ -52,8 +52,11 @@ class FakeClient:
 	def create_transaction(self, model, include=None):
 		return self._reply("create_transaction", model)
 
+	def create_or_adjust_transaction(self, model, include=None):
+		return self._reply("create_or_adjust_transaction", model)
+
 	def void_transaction(self, company_code, transaction_code, model, include=None):
-		return self._reply("void_transaction", company_code, transaction_code, model)
+		return self._reply("void_transaction", company_code, transaction_code, model, include)
 
 	def _reply(self, name, *args):
 		self.calls.append((name, *args))
@@ -127,33 +130,54 @@ def test_an_estimate_is_an_uncommitted_sales_order_filed_under_the_document_name
 	]
 
 
-def test_a_commit_is_a_committed_sales_invoice():
+def test_a_commit_is_a_committed_sales_invoice_made_or_adjusted_under_the_document_name():
 	client = FakeClient(FakeResponse(200, {"totalTax": 201.05}))
 
 	Avalara(SETTINGS, client).commit(REQUEST)
 
-	(_, model) = client.calls[0]
+	(name, adjust) = client.calls[0]
+	model = adjust["createTransactionModel"]
+	assert name == "create_or_adjust_transaction"
+	assert (adjust["adjustmentReason"], bool(adjust["adjustmentDescription"])) == ("Other", True)
 	assert (model["type"], model["commit"], model["code"]) == ("SalesInvoice", True, "SAL-ORD-2026-00001")
 
 
-def test_a_refund_is_a_return_invoice_with_negative_amounts_that_names_the_invoice_it_gives_back():
-	request = TaxRequest(
-		document_code="ACC-SINV-2026-00009-1",
-		customer_code="CUST-0001",
-		date="2026-11-20",
-		currency="USD",
-		ship_from=REQUEST.ship_from,
-		ship_to=REQUEST.ship_to,
-		lines=(TaxLine("1", "TM-100", "Treadmill", -1, -999.99, "P0000000"),),
-		original_code="ACC-SINV-2026-00009",
-		original_date="2026-11-07",
-	)
+RETURN_REQUEST = TaxRequest(
+	document_code="ACC-SINV-2026-00009-1",
+	customer_code="CUST-0001",
+	date="2026-11-20",
+	currency="USD",
+	ship_from=REQUEST.ship_from,
+	ship_to=REQUEST.ship_to,
+	lines=(TaxLine("1", "TM-100", "Treadmill", -1, -999.99, "P0000000"),),
+	is_return=True,
+	original_code="ACC-SINV-2026-00009",
+	original_date="2026-11-07",
+)
+
+
+def test_the_estimate_of_a_credit_note_is_an_uncommitted_return_order_taxed_as_of_the_invoice():
 	client = FakeClient(FakeResponse(200, {"totalTax": -100.5}))
 
-	answer = Avalara(SETTINGS, client).refund(request)
+	answer = Avalara(SETTINGS, client).estimate(RETURN_REQUEST)
 
 	assert answer.total_tax == -100.5
-	(_, model) = client.calls[0]
+	(name, model) = client.calls[0]
+	assert name == "create_transaction"
+	assert (model["type"], model["commit"]) == ("ReturnOrder", False)
+	assert model["referenceCode"] == "ACC-SINV-2026-00009"
+	assert model["taxOverride"] == {"type": "TaxDate", "reason": "Return", "taxDate": "2026-11-07"}
+
+
+def test_a_refund_is_a_return_invoice_with_negative_amounts_that_names_the_invoice_it_gives_back():
+	client = FakeClient(FakeResponse(200, {"totalTax": -100.5}))
+
+	answer = Avalara(SETTINGS, client).refund(RETURN_REQUEST)
+
+	assert answer.total_tax == -100.5
+	(name, adjust) = client.calls[0]
+	model = adjust["createTransactionModel"]
+	assert name == "create_or_adjust_transaction"
 	assert model["type"] == "ReturnInvoice"
 	assert model["commit"] is True
 	assert model["code"] == "ACC-SINV-2026-00009-1"
@@ -165,9 +189,26 @@ def test_a_refund_is_a_return_invoice_with_negative_amounts_that_names_the_invoi
 def test_a_void_names_the_company_and_the_transaction():
 	client = FakeClient(FakeResponse(200, {}))
 
-	Avalara(SETTINGS, client).void("ACC-SINV-2026-00009")
+	Avalara(SETTINGS, client).void("ACC-SINV-2026-00009", is_return=False)
 
-	assert client.calls == [("void_transaction", "ACME", "ACC-SINV-2026-00009", {"code": "DocVoided"})]
+	assert client.calls == [
+		(
+			"void_transaction",
+			"ACME",
+			"ACC-SINV-2026-00009",
+			{"code": "DocVoided"},
+			{"documentType": "SalesInvoice"},
+		)
+	]
+
+
+def test_a_void_of_a_credit_note_names_the_return_invoice_type():
+	client = FakeClient(FakeResponse(200, {}))
+
+	Avalara(SETTINGS, client).void("ACC-SINV-2026-00009-1", is_return=True)
+
+	(_, _company, _code, _model, include) = client.calls[0]
+	assert include == {"documentType": "ReturnInvoice"}
 
 
 def test_a_void_of_a_sale_the_service_never_had_is_done():
@@ -175,7 +216,7 @@ def test_a_void_of_a_sale_the_service_never_had_is_done():
 		404, {"error": {"code": "EntityNotFoundError", "message": "Transaction not found."}}
 	)
 
-	Avalara(SETTINGS, FakeClient(missing)).void("ACC-SINV-2026-00009")
+	Avalara(SETTINGS, FakeClient(missing)).void("ACC-SINV-2026-00009", is_return=False)
 
 
 def test_the_service_refusing_a_call_gives_its_own_message():

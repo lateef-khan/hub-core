@@ -48,6 +48,7 @@ def build_request(doc, tax_code_of: Callable[[str], str | None], shipping_code: 
 		ship_from=ship_from(doc),
 		ship_to=ship_to(doc),
 		lines=tuple(lines),
+		is_return=bool(doc.get("is_return")),
 		original_code=original_code or "",
 		original_date=str(frappe.db.get_value("Sales Invoice", original_code, "posting_date") or "")
 		if original_code

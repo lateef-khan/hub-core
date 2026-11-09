@@ -1,10 +1,15 @@
 # License: MIT
-"""The `validate` hook of Quotation, Sales Order and Sales Invoice (hooks.py).
+"""The `validate` hook of Quotation, Sales Order and Sales Invoice, and the `before_update_after_submit` hook of Sales
+Order (hooks.py).
 
 Tax Service Settings names a Tax Account. ERPNext's Tax Rule and Sales Taxes and Charges Template put a tax row on
 that account (or leave it out); when the row is there, this asks the provider for the tax and writes the amount into
 the row as an Actual charge. ERPNext then works out the totals and the General Ledger entries as it does for any tax
 row. No field is added to the tax templates: the Tax Account is the switch.
+
+A credit note is asked about its own lines, so it gives back the tax of what is returned (an Actual row copied from
+the invoice would give back all of it). A submitted Sales Order whose lines ERPNext's "Update Items" changed is asked
+again too.
 
 A document that cannot be priced (the service is down, or it has no shipping address) is saved with "Tax not checked"
 ticked. The row keeps the tax of the last good save (a new document has none yet). A Quotation can wait; a Sales Order
@@ -25,7 +30,7 @@ NOT_CHECKED = "tax_not_checked"
 
 def set_tax(doc, method=None) -> None:
 	settings = read_settings()
-	if not settings.enabled or doc.get("is_return"):
+	if not settings.enabled:
 		return
 
 	rows = rows_on(doc, settings.tax_account)
@@ -49,6 +54,20 @@ def set_tax(doc, method=None) -> None:
 		return
 
 	write_tax(doc, rows, answer.total_tax)
+
+
+def update_tax(doc, method=None) -> None:
+	"""The `before_update_after_submit` hook of Sales Order. "Update Items" changes the lines of a submitted order and
+	saves it without `validate`. A save that leaves the lines as they were (a new delivery date, say) asks nothing."""
+	before = doc.get_doc_before_save()
+	if before and lines_of(before) == lines_of(doc):
+		return
+
+	set_tax(doc)
+
+
+def lines_of(doc) -> list:
+	return [(row.item_code, row.get("qty"), row.get("net_amount")) for row in doc.get("items")]
 
 
 def write_tax(doc, rows: list, amount: float | None, checked: bool = True) -> None:

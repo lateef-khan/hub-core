@@ -31,6 +31,9 @@ class Doc:
 	def set(self, key, value):
 		setattr(self, key, value)
 
+	def get_doc_before_save(self):
+		return self.__dict__.get("before")
+
 	def append(self, table, values):
 		row = Row(**values)
 		getattr(self, table).append(row)
@@ -60,8 +63,8 @@ class FakeProvider:
 	def refund(self, request):
 		return self._answer("refund", request)
 
-	def void(self, document_code):
-		self._answer("void", document_code)
+	def void(self, document_code, is_return):
+		self._answer("void", (document_code, is_return))
 
 	def _answer(self, call, argument):
 		self.asked.append((call, argument))

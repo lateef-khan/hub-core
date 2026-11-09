@@ -19,6 +19,8 @@ class TaxRequest:
 	ship_from: TaxAddress
 	ship_to: TaxAddress
 	lines: tuple[TaxLine, ...] = field(default_factory=tuple)
+	# A credit note: its lines have negative amounts.
+	is_return: bool = False
 	# For a return: the name of the invoice it gives back, and that invoice's date.
 	original_code: str = ""
 	original_date: str = ""

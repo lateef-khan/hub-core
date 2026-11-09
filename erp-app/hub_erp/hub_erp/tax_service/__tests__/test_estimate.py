@@ -128,10 +128,72 @@ def test_a_good_answer_takes_the_mark_off(site):
 	assert doc.tax_not_checked == 0
 
 
-def test_a_credit_note_is_not_estimated(site):
-	doc = order("Sales Invoice", is_return=1)
+def credit_note():
+	"""A credit note for one of the two treadmills of an invoice taxed 160. ERPNext copies the invoice's Actual row,
+	so the row holds all of the invoice's tax, given back."""
+	doc = order("Sales Invoice", name="ACC-SINV-1-1", is_return=1, return_against="ACC-SINV-1")
+	doc.items = [Row(item_code="TM-100", item_name="Treadmill", qty=-1, net_amount=-1000.0, idx=1)]
+	doc.taxes[0].tax_amount = -160.0
+	return doc
+
+
+def test_a_credit_note_gives_back_the_tax_of_its_returned_lines_only(site):
+	site.provider.tax = -80.0
+	doc = credit_note()
 
 	module.set_tax(doc)
+
+	(call, request) = site.provider.asked[0]
+	assert (call, request.is_return, request.original_code) == ("estimate", True, "ACC-SINV-1")
+	assert [(line.quantity, line.amount) for line in request.lines] == [(-1, -1000.0)]
+	assert (doc.taxes[0].tax_amount, doc.tax_not_checked) == (-80.0, 0)
+
+
+def test_a_credit_note_the_service_could_not_price_keeps_its_row_and_gets_the_mark(site):
+	site.provider.error = TaxServiceError("The tax service did not answer in time.")
+	doc = credit_note()
+
+	module.set_tax(doc)
+
+	assert (doc.taxes[0].tax_amount, doc.tax_not_checked) == (-160.0, 1)
+
+
+def submitted_order_with_a_part_added():
+	"""A service order submitted with tax 8.00 on 100.00, then 'Update Items' adds a 400.00 part."""
+	before = order(docstatus=1)
+	before.items = [Row(item_code="SVC-1", item_name="Service", qty=1, net_amount=100.0, idx=1)]
+	before.taxes[0].tax_amount = 8.0
+	doc = order(docstatus=1, before=before)
+	doc.items = before.items + [Row(item_code="PART-1", item_name="Part", qty=1, net_amount=400.0, idx=2)]
+	doc.taxes[0].tax_amount = 8.0
+	return doc
+
+
+def test_update_items_on_a_submitted_order_asks_for_the_tax_of_the_new_lines(site):
+	site.provider.tax = 40.0
+	doc = submitted_order_with_a_part_added()
+
+	module.update_tax(doc)
+
+	(_call, request) = site.provider.asked[0]
+	assert [line.amount for line in request.lines] == [100.0, 400.0]
+	assert (doc.taxes[0].tax_amount, doc.tax_not_checked) == (40.0, 0)
+
+
+def test_update_items_with_the_service_down_keeps_the_last_tax_and_gets_the_mark(site):
+	site.provider.error = TaxServiceError("The tax service did not answer in time.")
+	doc = submitted_order_with_a_part_added()
+
+	module.update_tax(doc)
+
+	assert (doc.taxes[0].tax_amount, doc.tax_not_checked) == (8.0, 1)
+
+
+def test_a_submitted_order_saved_with_its_lines_as_they_were_is_not_asked_again(site):
+	before = order(docstatus=1)
+	doc = order(docstatus=1, before=before, delivery_date="2026-12-01")
+
+	module.update_tax(doc)
 
 	assert site.provider.asked == []
 

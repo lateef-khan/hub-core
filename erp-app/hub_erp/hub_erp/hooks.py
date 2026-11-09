@@ -115,6 +115,7 @@ doc_events = {
 		"before_update_after_submit": [
 			"hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
 			"hub_erp.price_floor.check.check_changed_lines",
+			"hub_erp.tax_service.estimate.update_tax",
 		],
 		"on_update": "hub_erp.service.billing.on_order_update",
 		"on_cancel": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],

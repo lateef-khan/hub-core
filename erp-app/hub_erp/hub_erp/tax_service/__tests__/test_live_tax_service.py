@@ -62,8 +62,11 @@ class FakeClient:
 			raise self.error
 		return Answer(200, {"totalTax": self.tax})
 
+	def create_or_adjust_transaction(self, model, include=None):
+		return self.create_transaction(model["createTransactionModel"])
+
 	def void_transaction(self, company_code, transaction_code, model, include=None):
-		self.voided.append((company_code, transaction_code, model))
+		self.voided.append((company_code, transaction_code, model, include))
 		return Answer(200, {})
 
 
@@ -274,7 +277,10 @@ class TestTaxServiceLive(IntegrationTestCase):
 		self.assertEqual(self.client.created[-1]["code"], invoice.name)
 
 		invoice.cancel()
-		self.assertEqual(self.client.voided, [("ACME", invoice.name, {"code": "DocVoided"})])
+		self.assertEqual(
+			self.client.voided,
+			[("ACME", invoice.name, {"code": "DocVoided"}, {"documentType": "SalesInvoice"})],
+		)
 
 	def test_a_down_service_blocks_the_submit_of_an_invoice(self):
 		self.client.error = requests.exceptions.Timeout()
