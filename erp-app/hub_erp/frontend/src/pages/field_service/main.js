@@ -25,9 +25,24 @@ export function mount(host, options) {
 window.hub_erp = window.hub_erp || {};
 window.hub_erp.field_service = { mount };
 
-const host = document.getElementById("field-service");
-if (host) {
-	const options = pageOptions();
-	followDevice();
-	mount(host, options);
+// Frappe's page writes `frappe.csrf_token` after the page's own scripts (templates/base.html), and a signed-in staff user's session
+// refuses a call without it (HTTP 400). So the app starts when the page has been read, not when this script runs. A call also reads
+// the token as it goes out (lib/page_options.js). Returns `destroy`.
+export function start(doc = document, frappe = window.frappe, fetcher = undefined) {
+	let app;
+	const run = () => {
+		const host = doc.getElementById("field-service");
+		if (!host) return;
+
+		const options = pageOptions(doc, frappe, fetcher);
+		followDevice();
+		app = mount(host, options);
+	};
+
+	if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", run, { once: true });
+	else run();
+
+	return { destroy: () => app?.destroy() };
 }
+
+start();
