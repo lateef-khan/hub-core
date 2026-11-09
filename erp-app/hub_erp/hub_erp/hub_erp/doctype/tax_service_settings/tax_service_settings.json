@@ -67,7 +67,7 @@
    "label": "Tax"
   },
   {
-   "description": "The account of the tax row. ERPNext's Tax Rule and Sales Taxes and Charges Template put a row on this account on the documents that are taxed; the provider's tax goes into that row as an Actual amount.",
+   "description": "The account of the tax row. The Tax Rule and the Sales Taxes and Charges Template put a row on this account on the documents that are taxed; the provider's tax goes into that row as an Actual amount.",
    "fieldname": "tax_account",
    "fieldtype": "Link",
    "label": "Tax Account",
