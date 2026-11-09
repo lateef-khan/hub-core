@@ -236,7 +236,7 @@ class TestOfferRuleLive(IntegrationTestCase):
 		self.assertEqual(frappe.db.count(OFFER, {"reference_name": branded.name}), 1)
 		self.assertEqual(frappe.db.count(OFFER, {"reference_name": other.name}), 0)
 
-	def test_a_condition_has_the_helpers_a_workflow_condition_has(self):
+	def test_a_condition_can_ask_whether_a_matching_record_exists(self):
 		self.offer_rule(assign_condition=f'exists("Item", {{"name": item_code, "brand": "{BRAND}"}})')
 
 		with mock.patch.object(offers, "run_soon", side_effect=run_merged_job_now):

@@ -587,15 +587,13 @@ app_include_js = [
 
 # Uploads to S3 go up with no ACL (s3/object_acl.py), and it does nothing without the S3 app.
 # Frappe serves hooks from its Redis cache, so these hooks run in every request and job. `bench execute` runs neither, so site setup calls `install()` itself.
-# The same hooks install supplier_pi/no_price_insert.py, shop/group_stock.py, shop/listing.py, shop/guest/visitor_party.py and
-# conditions/workflow.py (Hub Core's condition helpers in Workflow conditions).
+# The same hooks install supplier_pi/no_price_insert.py, shop/group_stock.py, shop/listing.py and shop/guest/visitor_party.py.
 before_request = [
 	"hub_erp.s3.object_acl.install",
 	"hub_erp.supplier_pi.no_price_insert.install",
 	"hub_erp.shop.group_stock.install",
 	"hub_erp.shop.listing.install",
 	"hub_erp.shop.guest.visitor_party.install",
-	"hub_erp.conditions.workflow.install",
 ]
 before_job = [
 	"hub_erp.s3.object_acl.install",
@@ -603,7 +601,6 @@ before_job = [
 	"hub_erp.shop.group_stock.install",
 	"hub_erp.shop.listing.install",
 	"hub_erp.shop.guest.visitor_party.install",
-	"hub_erp.conditions.workflow.install",
 ]
 
 # The tax service (tax_service/): Tax Service Settings names a provider and a Tax Account. A Quotation, Sales Order or Sales Invoice

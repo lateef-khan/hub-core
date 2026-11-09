@@ -1,14 +1,15 @@
 # Workflow guards
 
 Frappe's **Workflow** moves a record through states, and each transition says who may take it and when (its
-Condition). Hub Core uses it as it is, for approvals on any DocType. It adds two boxes on the Workflow form and a set of
-helpers for conditions, and nothing on the DocType the Workflow runs on. A Workflow nobody ticks works as Frappe made
-it.
+Condition). Hub Core uses it as it is, for approvals on any DocType. It adds two boxes on the Workflow form and a setup
+check, and nothing on the DocType the Workflow runs on. A Workflow nobody ticks works as Frappe made it.
 
 ## The two boxes
 
-Frappe checks a Workflow when a record's state changes, and the form hides Submit and greys out the fields. The server
-does not check two things, so the REST API (and the desk's own `savedocs`) can go around an approval:
+Frappe's Workflow docs (https://docs.frappe.io/erpnext/workflows) say that once a Workflow is active the document "will
+function based on your Workflow". On the server that is not so. Frappe checks a Workflow when a record's state changes,
+and the form hides Submit and greys out the fields, but the server does not check two things, so the REST API (and the
+desk's own `savedocs`) can go around an approval:
 
 - A plain **Submit** keeps the state, so Frappe's check passes, and then Frappe moves the record to the first submitted
   state. A Submit that names another draft state goes through the same way.
@@ -25,7 +26,7 @@ an `extend_doctype_class` of Workflow). Such a role could press the button and o
 
 The AI agent keeps its own stricter rule on every Workflow, ticked or not ([AI agent access](agent-access.md)).
 
-## Condition helpers
+## Conditions
 
 A Workflow transition's **Condition** (and an Update Value marked "evaluate as expression") gets the record as `doc`, a
 dict: read a field as `doc.customer` or `doc.get("customer")`, and the lines as `doc.get("items")` or `doc["items"]`.
@@ -34,30 +35,21 @@ comprehension works, and an empty list counts as no:
 
     [row for row in doc.get("items") if row.given_under_warranty]
 
-Hub Core adds five helpers to every Workflow condition, the same set an "Offer in Turn" Assignment Rule's Assign Condition
-has (`conditions/helpers.py`). They read other records, so a rule needs no new field on the DocType:
+To read other records, use the names Frappe gives every Workflow condition (`frappe.db.get_value`, `frappe.db.get_list`,
+`frappe.session` and `frappe.utils.now_datetime`, `add_to_date`, `get_datetime`, `now`). Hub Core adds no names to
+Workflow conditions. These forms work in Frappe 16:
 
-| Helper | Gives |
+| To ask | Write |
 | --- | --- |
-| `value(doctype, name, fieldname)` | A field of another record, or None |
-| `is_under(doctype, name, ancestor)` | Whether a tree record (Territory, Item Group) is `ancestor` or under it |
-| `count(doctype, filters)` | How many records match Frappe's filter dict |
-| `exists(doctype, filters)` | Whether a record matches the filters, or has that name |
-| `days_ago(n)` | The date `n` days before today, for a filter such as `{"creation": [">=", days_ago(90)]}` |
+| A field of another record | `frappe.db.get_value("Customer", doc.customer, "customer_group")` |
+| Whether a record matches | `frappe.db.get_value("Customer", {"name": doc.customer, "disabled": 0}, "name")` (None when none does) |
+| How many records match | `frappe.db.get_value("Sales Order", {"customer": doc.customer, "docstatus": 1}, [{"COUNT": "name"}])` |
+| Whether a tree record is under another | `frappe.db.get_value("Customer", {"name": doc.customer, "customer_group": ["descendants of (inclusive)", "Commercial"]}, "name")` |
+| A date some days ago | `frappe.utils.add_to_date(frappe.utils.now_datetime(), days=-90)`, for a filter such as `{"creation": [">=", ...]}` |
 
-Frappe's own `frappe.db.get_value`, `frappe.db.get_list`, `frappe.session` and date functions stay as they are.
-
-The helpers read as the system, not as the user, like Frappe's `frappe.db.get_value` in a condition. Only a System
-Manager may write a Workflow or an Assignment Rule, and a helper gives back a value, a number or a yes/no. A count limited
-to what the user may read would give two users two answers for one record, so a user who cannot read the records could
-skip the rule.
-
-Frappe has no hook for the names of a Workflow condition. Hub Core wraps Frappe's `get_workflow_safe_globals` before every
-web request and background job (`conditions/workflow.py`, in `before_request` and `before_job`), as it does for the
-shop's Webshop fixes. `bench execute` and `bench console` run neither hook, so a condition that uses a helper fails
-there with "name 'count' is not defined" unless `hub_erp.conditions.workflow.install()` runs first. The live test
-`conditions/__tests__/test_live_workflow_conditions.py` asks Frappe's real `get_transitions`, so a Frappe update that
-renames the function fails there.
+These do not work: an SQL function as a string (`"count(name)"`: Frappe asks for the dict form `{"COUNT": "name"}`),
+`len(...)`, and `frappe.utils.date_diff` (not one of the names). `frappe.db.get_value` reads as the system;
+`frappe.db.get_list` applies the user's permissions, so it can give two users two answers for one record.
 
 ## Free warranty parts need approval after submit
 
@@ -74,6 +66,8 @@ The setup a company makes, in **Workflow** (no code). Hub Core makes no Workflow
 - **Workflow Name**: Sales Order Approval. **Document Type**: Sales Order. **Is Active**: on. **Don't Override Status**:
   on (ERPNext keeps the order's own status). **Send Email Alert**: on, so the approver gets the Workflow Action email.
 - **Submit only through the Workflow**: on. **Enforce Only Allow Edit For on the server**: on.
+- Leave **Is Optional State** off on every state. An optional state is one a record may skip, which is not what an
+  approval is.
 
 States:
 
@@ -111,7 +105,10 @@ A rule that reads other records, as an example only: an order from a Warranty Cl
 unit had another claim in the last 90 days. Add `or REPEAT` to Ask approval's Condition and `and not REPEAT` to Draft's
 Submit, where `REPEAT` is:
 
-    count("Warranty Claim", {"serial_no": value("Warranty Claim", doc.warranty_claim, "serial_no"),
-        "name": ["!=", doc.warranty_claim], "creation": [">=", days_ago(90)]}) > 0
+    frappe.db.get_value("Warranty Claim", {
+        "serial_no": frappe.db.get_value("Warranty Claim", doc.warranty_claim, "serial_no"),
+        "name": ["!=", doc.warranty_claim],
+        "creation": [">=", frappe.utils.add_to_date(frappe.utils.now_datetime(), days=-90)],
+    }, [{"COUNT": "name"}]) > 0
 
 Keep each pair of Conditions the opposite of each other, so an order always has one way on.
