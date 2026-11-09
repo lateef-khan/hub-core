@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { pageOptions, serverReason } from "./page_options.js";
 
-const boot = { user: "dan@example.com", brand_name: "Acme Fitness" };
+const boot = { user: "dan@example.com", is_contractor: false, companies: [] };
 const page = (data) => ({ getElementById: () => ({ textContent: JSON.stringify(data) }) });
 const fetching = (ok, answer, status = ok ? 200 : 400) => vi.fn(async () => ({ ok, status, json: async () => answer }));
 const frappeWith = (token = "token-1") => ({ csrf_token: token, msgprint: vi.fn() });
 const messagesOf = (...texts) => JSON.stringify(texts.map((message) => JSON.stringify({ message })));
 
 describe("what the page gives the app", () => {
-	it("is the person and branding the page's Python wrote", () => {
+	it("is the person and what the page's Python wrote", () => {
 		const options = pageOptions(page(boot), frappeWith(), fetching(true, {}));
 
 		expect(options.user).toBe("dan@example.com");

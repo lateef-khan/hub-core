@@ -1,7 +1,6 @@
 <!-- License: MIT -->
 <!-- The job list screen: one search box (customer, serial, claim), a company filter for a contractor user who works for more than one
-company, the day tabs on a computer (a technician's phone has them in its bottom bar, App.vue; a contractor user's phone has them as a
-row here, since its bar is Jobs, Orders, Invoices and More), and the list. A contractor user has the Offers tab
+company, the day tabs as a row (it scrolls sideways when the screen is narrow), and the list. A contractor user has the Offers tab
 too, with the offers in place of jobs and no search. The tab, the search and the company are in the address, so the browser's back
 button keeps them. -->
 <template>
@@ -20,8 +19,7 @@ button keeps them. -->
 			<option value="">{{ __("All companies") }}</option>
 			<option v-for="name in companies" :key="name" :value="name">{{ name }}</option>
 		</select>
-		<TabButtons v-if="desktop" fluid :model-value="tab" :options="tabs" @update:model-value="chooseTab" />
-		<div v-else-if="contractor" class="overflow-x-auto" data-day-tabs>
+		<div class="overflow-x-auto" data-day-tabs>
 			<TabButtons :model-value="tab" :options="tabs" @update:model-value="chooseTab" />
 		</div>
 		<OfferList v-if="offering" :company="company" />
@@ -37,7 +35,6 @@ import { useRoute, useRouter } from "vue-router";
 import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
 import { debounce } from "../lib/debounce.js";
-import { useDesktopLayout } from "../lib/context.js";
 import { OFFERS, jobTabs, tabOf } from "../lib/tabs.js";
 import JobList from "./JobList.vue";
 import OfferList from "./OfferList.vue";
@@ -47,7 +44,6 @@ const SEARCH_DELAY = 300;
 const host = useHost();
 const route = useRoute();
 const router = useRouter();
-const desktop = useDesktopLayout();
 const contractor = Boolean(host.boot?.is_contractor);
 const tabs = jobTabs(contractor).map(({ value, label }) => ({ value, label }));
 

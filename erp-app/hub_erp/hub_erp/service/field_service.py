@@ -10,16 +10,10 @@ the login page and back. Anyone else, a Customer for one, is told Field Service 
 from urllib.parse import urlencode
 
 import frappe
-from frappe import _
-from frappe.utils import get_fullname
 
-from hub_erp.app_drawer.app_brands import APP_BRANDS
 from hub_erp.service.contractors.contractor_user import contractors_of, is_contractor_user
 
 PAGE = "/field-service"
-DESK = "/desk"
-DESK_USER = "System User"
-DEFAULT_THEME = "Light"
 
 
 def may_open(user: str | None = None) -> bool:
@@ -47,30 +41,10 @@ def login_url(path: str | None) -> str:
 
 
 def page_boot(user: str | None = None) -> dict:
-	"""What the page's app reads at its start: who is signed in, the company's name and logo (from ERPNext's own
-	branding), the user's Desk theme, the first row of the Apps menu, and, for a contractor user, their contractors (the
-	page then makes its calls to `contractors/portal.py`)."""
+	"""What the page's app reads at its start: who is signed in and, for a contractor user, their contractors (the page
+	then makes its calls to `contractors/portal.py`). The company's name, the person's name and the theme are the
+	portal's own, on its header."""
 	user = user or frappe.session.user
-	erp = APP_BRANDS["erpnext"]
 	companies = contractors_of(user)
 
-	return {
-		"user": user,
-		"full_name": get_fullname(user),
-		"brand_name": brand_name(),
-		"brand_logo": frappe.get_website_settings("app_logo") or None,
-		"is_desk_user": frappe.get_cached_value("User", user, "user_type") == DESK_USER,
-		"desk_theme": frappe.db.get_value("User", user, "desk_theme") or DEFAULT_THEME,
-		"desk": {"title": erp.title, "logo": erp.logo, "route": DESK},
-		"is_contractor": bool(companies),
-		"companies": companies,
-	}
-
-
-def brand_name() -> str:
-	"""The company's name as Website Settings, then System Settings, hold it (`branding/apply_brand.py` sets both)."""
-	return (
-		frappe.get_website_settings("app_name")
-		or frappe.get_system_settings("app_name")
-		or _("Field Service")
-	)
+	return {"user": user, "is_contractor": bool(companies), "companies": companies}

@@ -80,3 +80,5 @@ def test_a_person_who_may_read_a_task_gets_the_page_with_what_the_app_starts_fro
 	assert context.field_service_boot == {"user": "dan@example.com"}
 	assert context.no_cache == 1
 	assert context.title == "Field Service"
+	# The portal's side menu (the Portal Settings rows) shows, with Field Service marked.
+	assert context.show_sidebar is True

@@ -3,8 +3,8 @@
 Field Service is the page of the technician and of the contractor: the jobs assigned to them ("Jobs", with Today, Earlier, Later, No day planned and Done), and "One job"
 (Call, Navigate, the unit, the problem, the parts, a timer, the signature and one Complete job button; a contractor has hours in place of the timer, and a Finish job button, see
 [A contractor's Field Service](#a-contractors-field-service)). It is a website page,
-`/field-service` and `/field-service/<job>` (`www/field-service.html` and `www/field_service.py`, and a `website_route_rules` row), with no Desk frame, and it
-has no data of its own. It reads and writes the Task's fields with the signed-in person's rights, so the claim and its Issue close by the
+`/field-service` and `/field-service/<job>` (`www/field-service.html` and `www/field_service.py`, and a `website_route_rules` row), inside ERPNext's portal (see
+**The frame** below), with no Desk frame, and it has no data of its own. It reads and writes the Task's fields with the signed-in person's rights, so the claim and its Issue close by the
 hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and the Task (see the glossary's Field service group, and
 [ADR 0018](../../../../docs/adr/0018-field-service-is-one-website-page-for-staff-and-contractors.md)). It replaces the Desk page "My visits".
 
@@ -12,15 +12,15 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   `service/field_service.has_app_permission`) to the people the portal menu shows the "Field Service" row to (Entry, below). A guest goes to the login page and back to the job they asked for. A
   signed-in person who may not read a Task and is no contractor user, a Customer for one, gets a permission error (403) that says "Field Service is for field staff and contractors. Ask the office if you need access." There is one list for everyone, the jobs assigned to the
   person: office staff who want every job use ERPNext's Task list, and assigning stays there too.
-- **The look.** Built with **frappe-ui** (DesktopShell and Sidebar on a computer; MobileShell and MobileNav on a phone, with the day tabs in
-  the bottom bar, but a contractor user's phone has Jobs, Orders, Invoices and More there; Button, Badge, Alert, TextInput, Textarea, TabButtons, Skeleton, Dropdown), with the frappe-ui setup shared with the other pages (see
-  [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)). No colour is written by the page. It follows the staff
-  screen's theme: the user's Desk Theme (Light, Dark or Automatic, on the User) is put on `<html data-theme>` the way Desk does, and
-  frappe-ui's colours follow it. The brand button at the top of the sidebar shows the company's logo and name (Website Settings, which
-  `branding/apply_brand.py` sets) and the person's name.
-- **The user menu** (the brand button): **Apps** (the staff screen, "ERP", first, then the other apps of `frappe.apps.get_apps`, which
-  hub_erp's `get_branded_apps` brands), **Theme** (Light, Dark, Automatic: it changes the page at once and the user's Desk Theme through
-  Frappe's `switch_theme`), and **Log out**. A person who is not a desk user has only Log out, as Frappe Helpdesk's customers do.
+- **The frame.** Field Service is inside ERPNext's portal, the one portal: the page extends Frappe's portal page (`templates/web.html`), so the website header (the company's logo, and the person's menu
+  with My Account, Log out, Switch To Desk and Apps), the portal side menu (the Portal Settings rows, with "Field Service" marked) and the footer stay around it, and the app fills the content area
+  (`www/field-service.html`; `www/field_service.py` sets `show_sidebar`). The app has no frame, header or user menu of its own: the portal's header is the user menu, and the portal's theme is the
+  page's theme. On a phone the portal's side menu is behind the header's menu button. The only frame the app draws is a red bar when the browser is offline (below), and, for a contractor user, a row of tabs
+  at the top (**Where**, below).
+- **The look.** Built with **frappe-ui** (Button, Badge, Alert, TextInput, Textarea, TabButtons, Skeleton, Dropdown), with the frappe-ui setup shared with the other pages (see
+  [The frappe-ui pages](../frappe-ui-pages.md#the-frappe-ui-pages-frontend)). Every rule of the page's CSS is under `.hub-ui` and Tailwind's reset is off, so the portal's own styles and the app's do not
+  touch each other. The layout is the same on every screen size: the day tabs (Today, Earlier, Later, No day planned, Done; a contractor user also has Offers) are one row at the top of the job list, which scrolls
+  sideways when the screen is narrow. A job has a **Back to jobs** link at the top. A technician has Jobs only, so nothing else.
 - **List** (`phone_visit.my_visits`): the open Tasks that serve a Warranty Claim or a Maintenance Schedule row and are assigned to the
   caller (ERPNext's Assign To, a ToDo), in the tabs Today, Earlier, Later and No day planned. Each card has the time window (only the day when the start
   is midnight with no end, as a Maintenance Schedule's visit is), the customer, the address on one line, the unit, and a chip for each component of the unit's coverage on the claim's Issue Date (what the claim says; a visit with no claim has no
@@ -122,13 +122,13 @@ access at the person's next request. See [ADR 0019](../../../../docs/adr/0019-co
 
 A contractor user sees their own money next to their jobs, read only: nothing here makes or changes a Purchase Order, an invoice or a payment. A technician has none of it: the calls refuse them
 (the same "Field Service is for field staff and contractors" refusal as every contractor call, `contractor_user.check_contractor`), and the page sends them to the job list if they type the address.
-The calls are `service/contractors/money.py` (`my_orders`, `my_invoices`, `invoice_totals`, `get_invoice`); the screens are `OrdersPage.vue`, `InvoicesPage.vue`, `InvoiceScreen.vue`, `MorePage.vue` and
+The calls are `service/contractors/money.py` (`my_orders`, `my_invoices`, `invoice_totals`, `get_invoice`); the screens are `OrdersPage.vue`, `InvoicesPage.vue`, `InvoiceScreen.vue` and
 `PagedRows.vue` in `frontend/src/pages/field_service/components/`.
 
-- **Where.** On a computer the side menu is Jobs, Purchase Orders and Invoices (`/field-service/orders`, `/field-service/invoices`, `/field-service/invoices/<invoice>`). On a phone the bottom bar is **Jobs, Orders,
-  Invoices, More**, for a contractor user only: the day tabs (Offers, Today, Earlier, Later, No day planned, Done) are a row at the top of Jobs, and **More** holds what the brand button holds on a computer (Log out; Apps and
-  Theme for a desk user), so a contractor user's phone has no brand button at the top. A technician's phone bar and every computer layout are as they were. ERPNext's own Purchase Orders and Purchase Invoices pages and their
-  menu rows stay (see Menu above).
+- **Where.** A contractor user has a row of tabs at the top of the page: **Jobs, Purchase Orders, Invoices** (`/field-service`, `/field-service/orders`, `/field-service/invoices`, `/field-service/invoices/<invoice>`), on every screen size; the day tabs (Offers,
+  Today, Earlier, Later, No day planned, Done) are a second row under it, on Jobs. The row is not on a job or an invoice, which have a Back link instead. A technician has no such row. ERPNext's own Purchase Orders and Purchase Invoices pages and
+  their portal menu rows stay (see Menu above), so a contractor reaches the orders in two places: this is a decision still open for the office (either these screens get their own portal rows, or Field Service drops them and contractors use ERPNext's
+  own rows).
 - **Purchase Orders** (`my_orders`): the submitted orders of the person's contractors, the newest first, in the tabs **To bill** (ERPNext's status To Receive and Bill or To Bill, so a Closed or On Hold order is not listed there) and **Billed**. A row has the order's number, the job (customer and unit),
   the visit day, the amount, how much is billed, and a **PDF**. A draft and a cancelled order are not listed.
 - **Invoices** (`my_invoices`, `invoice_totals`): the submitted invoices, the newest first, in the tabs **Not paid** (money owed), **Paid** and **All**. Above them three totals: what is **Not paid**, what is **Overdue**
@@ -159,7 +159,7 @@ For a contractor user, `service/contractors/__tests__/test_contractor_user.py` (
 lists, the hidden customer, the job taken away, Finish and the photos on a small fake database) and `test_finish_rules.py` (hours, signature, photo kinds) check the logic with Frappe mocked, and
 `components/OfferList.test.js`, `components/ContractorJob.test.js`, `lib/finish.test.js` and the other tests of the screens check the page. For the money screens,
 `service/contractors/__tests__/test_money.py` (the four calls on a small fake database: own Supplier only, drafts hidden, an invoice of no job, the payment read limited to readable invoices, a person with no contractor refused) and
-`OrdersPage.test.js`, `InvoicesPage.test.js`, `InvoiceScreen.test.js`, `MorePage.test.js`, `lib/money.test.js` and `main.test.js` (the phone bar and the side menu) check them; ERPNext's own functions are faked there, and the real ones
+`OrdersPage.test.js`, `InvoicesPage.test.js`, `InvoiceScreen.test.js`, `lib/money.test.js` and `main.test.js` (the row of tabs) check them; ERPNext's own functions are faked there, and the real ones
 run in the release prod-copy test. They do not run on a site. `service/contractors/__tests__/test_live_contractor_sign_in.py` does: a website user with no Supplier, a contractor user and a supplier user of no contractor sign in through `/api/method/login` and land on Frappe's own page (`/me` for the first, `/portal` for the other two); then each opens `/field-service`: the contractor gets the page, the other two a 403 with the office's sentence, and a signed-out visitor goes to the login page: `bench --site erp run-tests --module hub_erp.service.contractors.__tests__.test_live_contractor_sign_in`. Portal Settings and the upload of a photo are checked by hand on a real site.
 `service/__tests__/test_live_phone_visit.py` checks the calls on a test site as a person with only the Technician roles: who may open the page, the list and
 its groups, the visit, the refusals, the timer's Timesheet row and its billable default, and a completed visit that closes the claim and

@@ -8,7 +8,7 @@ office sees (`plan_visit`). A finished job waits for the office's review (Pendin
 sends it back with a note, which shows above the tabs, and the Finish form then holds the earlier result to edit again. -->
 <template>
 	<div class="space-y-3">
-		<Button variant="ghost" size="sm" icon-left="lucide-chevron-left" :label="__('Jobs')" @click="back" />
+		<Button variant="ghost" size="sm" icon-left="lucide-chevron-left" :label="__('Back to jobs')" @click="back" />
 		<Skeleton v-if="loading" class="h-40 w-full rounded-lg" />
 		<Alert v-else-if="failed" theme="red" :title="__('This job did not load.')" :primary-action="{ label: __('Try again'), onClick: load }" />
 		<template v-else>

@@ -1,6 +1,6 @@
-{% extends "templates/base.html" %}
+{% extends "templates/web.html" %}
 {# License: MIT #}
-{# Field Service (field_service.py): a full page with no website header or footer. The app is frontend/src/pages/field_service/, built into public/frontend/field_service/. #}
+{# Field Service (field_service.py): a page inside ERPNext's portal, with its header, footer and side menu (the Portal Settings rows). The app is frontend/src/pages/field_service/, built into public/frontend/field_service/ and mounted in the page's content area. #}
 
 {% block title %}{{ _("Field Service") }}{% endblock %}
 
@@ -16,13 +16,11 @@
 <link rel="stylesheet" href="/assets/hub_erp/frontend/field_service/field_service.css?v={{ build_version }}">
 {% endblock %}
 
-{% block banner %}{% endblock %}
-{% block navbar %}{% endblock %}
-{% block footer %}{% endblock %}
-
-{% block content %}
+{% block page_content %}
 <div id="field-service"></div>
 <script type="application/json" id="field-service-boot">{{ field_service_boot | tojson }}</script>
+{# The side menu marks the row whose address is the page's exactly; the app moves the address to /field-service/ and to a job's, so mark it again once the menu has done its own marking. #}
+<script>frappe.ready(function () { $('.sidebar-item a[href="/field-service"]').addClass('active'); });</script>
 {% endblock %}
 
 {% block script %}

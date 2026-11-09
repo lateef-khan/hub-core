@@ -1,5 +1,5 @@
 // License: MIT
-// What the website page gives the app (shared/host.js): the signed-in person and the branding the page's Python wrote into the
+// What the website page gives the app (shared/host.js): the signed-in person and what the page's Python wrote into the
 // page (`field-service-boot`), and calls through `fetch` with the page's CSRF token, read as the call goes out (Frappe writes it
 // into the page after the page's own scripts). Frappe's website `frappe.call` has no handler for HTTP 400, 401 or 500, so a refused
 // call would never end; `fetch` rejects every answer that is not OK, with Frappe's answer (`exc_type`, `_server_messages`).
