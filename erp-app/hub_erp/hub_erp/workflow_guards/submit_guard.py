@@ -6,13 +6,14 @@ Frappe checks a Workflow when a record's state changes. A plain Submit (the form
 submitted state of the Workflow (`set_workflow_state_on_action`). So a record waiting for approval could be submitted
 around it.
 
-When the record's active Workflow has "Submit only through the Workflow" ticked, a plain Submit is taken as one of
-the Workflow's transitions from the saved state into a submitted state: the first that this user may take (role,
-condition, self approval), as if they had pressed its button. None open: refused. Its state and its Update Field
-are set here; Frappe then checks the move as it checks any state change. A record inserted already submitted is
-checked from the first state, but its state is left for Frappe to set, as Frappe refuses a new record whose state is
-not the first one. A Submit that names a submitted state itself (the Workflow's button, `apply_workflow`) is left to
-Frappe's check.
+When the record's active Workflow has "Submit only through the Workflow" ticked, every Submit is taken as one of the
+Workflow's transitions from the saved state: into the submitted state the record names (the Workflow's button,
+`apply_workflow`, or a call that sets the state itself), or else into any submitted state. It is the first that this
+user may take (role, condition, self approval), with the condition run on the record being submitted, not the saved
+one that Frappe's own check reads. None open: refused. A plain Submit gets that transition's state and Update Field
+here, as if the user had pressed its button; Frappe then checks the move as it checks any state change. A record
+inserted already submitted is checked from the first state, but its state is left for Frappe to set, as Frappe
+refuses a new record whose state is not the first one.
 
 Code that submits with `ignore_permissions` (a web shop order, a job) is held to the condition only, and the state
 is left for Frappe to set as before, so code that never took a role keeps working when the condition holds.
@@ -46,11 +47,11 @@ def refuse_skipped_submit(doc, method=None) -> None:
 	field = workflow.workflow_state_field
 	saved = _saved_state(doc, workflow)
 	submitted = {row.state for row in workflow.states if row.doc_status == SUBMITTED}
-	if doc.get(field) in submitted and doc.get(field) != saved:
-		return
+	named = doc.get(field) in submitted and doc.get(field) != saved
+	targets = {doc.get(field)} if named else submitted
 
 	system = bool(doc.flags.ignore_permissions)
-	step = _open_submit(doc, workflow, saved, submitted, system)
+	step = _open_submit(doc, workflow, saved, targets, system)
 	if not step:
 		frappe.throw(
 			_("{0} is {1}: use the Workflow's actions. No Submit is open to you from this state.").format(
@@ -59,7 +60,7 @@ def refuse_skipped_submit(doc, method=None) -> None:
 			frappe.ValidationError,
 		)
 
-	if not system and doc.get_doc_before_save():
+	if not named and not system and doc.get_doc_before_save():
 		doc.set(field, step.next_state)
 		_set_update_field(doc, workflow, step.next_state)
 
@@ -72,10 +73,10 @@ def _saved_state(doc, workflow) -> str:
 	return state or workflow.states[0].state
 
 
-def _open_submit(doc, workflow, saved: str, submitted: set[str], system: bool):
+def _open_submit(doc, workflow, saved: str, targets: set[str], system: bool):
 	roles = set(frappe.get_roles())
 	for step in workflow.transitions:
-		if step.state != saved or step.next_state not in submitted:
+		if step.state != saved or step.next_state not in targets:
 			continue
 		if not system and step.allowed not in roles:
 			continue

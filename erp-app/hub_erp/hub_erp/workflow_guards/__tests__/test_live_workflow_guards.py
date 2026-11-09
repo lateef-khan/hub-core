@@ -49,6 +49,15 @@ WORKFLOW = "WG Sales Order Approval"
 APPROVER_ROLE = "Maintenance Manager"  # Support Settings' Warranty Approver Role when it is blank
 REP = "wg-rep@example.com"
 APPROVER = "wg-approver@example.com"
+FREE_LINE_FIELDS = (
+	"item_code",
+	"qty",
+	"rate",
+	"uom",
+	"conversion_factor",
+	"given_under_warranty",
+	"warranty_claim_part",
+)
 HAS_FREE_LINE = '[row for row in doc.get("items") if row.given_under_warranty]'
 
 
@@ -296,6 +305,17 @@ class TestWorkflowGuardsLive(IntegrationTestCase):
 		with as_user(REP), self.assertRaisesRegex(frappe.ValidationError, "use the Workflow's actions"):
 			doc = frappe.get_doc("Sales Order", name)
 			doc.workflow_state = "Pending Approval"
+			doc.submit()
+
+	def test_a_submit_that_names_the_submitted_state_and_adds_a_free_line_in_the_same_call_is_refused(self):
+		name = ordinary_order()
+		claim = new_claim([part(covered=1)])
+		free_line = billing.make_sales_order(claim.name).items[0].as_dict()
+
+		with as_user(REP), self.assertRaisesRegex(frappe.ValidationError, "use the Workflow's actions"):
+			doc = frappe.get_doc("Sales Order", name)
+			doc.append("items", {key: free_line[key] for key in FREE_LINE_FIELDS})
+			doc.workflow_state = "Submitted"
 			doc.submit()
 
 	def test_with_the_box_unticked_a_plain_submit_skips_the_workflow_as_frappe_does(self):
