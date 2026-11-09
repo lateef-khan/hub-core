@@ -33,7 +33,7 @@ INVOICE = "SalesInvoice"
 RETURN = "ReturnInvoice"
 VOID_REASON = "DocVoided"
 ADJUST_REASON = "Other"
-ADJUST_DESCRIPTION = "Reported again after ERPNext undid the submit"
+ADJUST_DESCRIPTION = "Reported again: the same document was submitted again after the first submit stopped"
 NOT_FOUND = 404
 
 

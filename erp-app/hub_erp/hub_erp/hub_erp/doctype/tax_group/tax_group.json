@@ -19,7 +19,7 @@
    "unique": 1
   },
   {
-   "description": "The code sent to the tax service for an item in this group, in the service's own list (for Avalara, a tax code such as P0000000). Empty: the service's default. Not ERPNext's Tax Category or Item Tax Template.",
+   "description": "The code sent to the tax service for an item in this group, in the service's own list (for Avalara, a tax code such as P0000000). Empty: the service's default. Not the Tax Category or Item Tax Template.",
    "fieldname": "tax_code",
    "fieldtype": "Data",
    "in_list_view": 1,
