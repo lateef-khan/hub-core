@@ -16,9 +16,12 @@ what is in the pack. With Prompt Qty on, a scan asks how many packages. This fil
   would stall the form under a fast scanner), so a closed tab loses nothing. It keeps the scan rules (the line is on the
   document, the count never goes past the line) and the user's right to write the document.
 - `scan_tracking` and `skip_tracking`: the tracking number scanned into a Delivery Note (ERPNext's Transport Receipt
-  No, `lr_no`) or the "No tracking" code or button. Both answer with the lines still short, which is what auto finish
-  waits for (`public/js/pack_finish.js`). Another open pick sheet's number scanned for tracking opens that sheet.
-  `still_short` answers the same lines with no write, so a note shown again puts the cursor where the next scan goes.
+  No, `lr_no`) or a Pick List (Hub Core's own field, kept until the list's note is made) or the "No tracking" code or
+  button. Both answer with the lines still short, which is what auto finish waits for (`public/js/pack_finish.js`).
+  Another open pick sheet's number scanned for tracking opens that sheet. `still_short` answers the same lines with no
+  write, so a sheet shown again puts the cursor where the next scan goes. All three take the DocType (a Delivery Note
+  unless the call says Pick List).
+- The finish of a Pick List is in `finish.py`.
 - `check_scanned` (the Delivery Note `before_submit` hook): a note marked by "Print pick sheets" cannot be submitted
   until every stock line has its whole quantity scanned. A note made any other way is not checked. A Pick List has
   ERPNext's own Scan Mode check instead (`pick_list.py` `validate_picked_items`).
@@ -45,9 +48,13 @@ SCAN_TRACKING_FIELD = "ship_queue_scan_tracking"
 PROMPT_QTY_FIELD = "ship_queue_prompt_qty"
 SCANNED_FIELD = "scanned_qty"
 TARGET_FIELD = "stock_qty"
-# ERPNext's "Transport Receipt No" (Data, 140 characters) holds the tracking number.
-TRACKING_FIELD = "lr_no"
+# The tracking number scanned into a pick sheet. A Delivery Note keeps it on ERPNext's "Transport Receipt No" (Data, 140
+# characters). A Pick List has no such field, so Hub Core's own holds it until the list's Delivery Note is made
+# (`finish.py` copies it to that note).
+TRACKING_FIELDS = {DELIVERY_NOTE: "lr_no", PICK_LIST: "ship_queue_tracking_no"}
 TRACKING_LENGTH = 140
+# The carrier, as a Link to a Supplier. A Pick List's is Hub Core's field; `finish.py` puts it on the note.
+TRANSPORTER_FIELDS = {DELIVERY_NOTE: "transporter", PICK_LIST: "ship_queue_transporter"}
 # The code a site prints on its pick sheet, as a barcode, for an order that goes with no carrier (docs/ship-queue.md).
 NO_TRACKING_CODE = "NO-TRACKING"
 
@@ -216,26 +223,27 @@ def save_scan(doctype: str, name: str, row: str, qty: float) -> dict:
 
 
 @frappe.whitelist()
-def still_short(name: str) -> dict:
-	"""The lines of an open pick sheet (a Delivery Note) still short, with no write: the browser asks when the note is
-	shown, to put the cursor where the next scan goes. A service line needs no scan (`short_lines`)."""
-	require_open_sheet(DELIVERY_NOTE, name)
-	return {"short": short_names(DELIVERY_NOTE, name)}
+def still_short(name: str, doctype: str = DELIVERY_NOTE) -> dict:
+	"""The lines of an open pick sheet still short, with no write: the browser asks when the sheet is shown, to put the
+	cursor where the next scan goes. A service line needs no scan (`short_lines`)."""
+	require_open_sheet(doctype, name)
+	return {"short": short_names(doctype, name)}
 
 
 @frappe.whitelist()
-def scan_tracking(name: str, text: str) -> dict:
-	"""A scan in a Delivery Note's Scan Tracking box. The "No tracking" code gives no number (`skip_tracking`). Any
-	other text is the tracking number and is written at once on the note's Transport Receipt No, unless it is an
-	obvious mis-scan: this note's number or a part. Answers with the lines still short. The number of another open
-	pick sheet answers `open_sheet` (its route), as `scan_part` does, so the packer can stop and scan the next sheet."""
-	require_open_sheet(DELIVERY_NOTE, name)
+def scan_tracking(name: str, text: str, doctype: str = DELIVERY_NOTE) -> dict:
+	"""A scan in a pick sheet's Scan Tracking box. The "No tracking" code gives no number (`skip_tracking`). Any
+	other text is the tracking number and is written at once (a Delivery Note's Transport Receipt No, a Pick List's
+	own field), unless it is an obvious mis-scan: this sheet's number or a part. Answers with the lines still short.
+	The number of another open pick sheet answers `open_sheet` (its route), as `scan_part` does, so the packer can
+	stop and scan the next sheet."""
+	require_open_sheet(doctype, name)
 	text = (text or "").strip()
 	if not text:
 		frappe.throw(_("Scan the tracking number."))
 
 	if text == NO_TRACKING_CODE:
-		return skip_tracking(name)
+		return skip_tracking(name, doctype)
 
 	if text == name:
 		frappe.throw(_("{0} is a pick sheet number, not a tracking number.").format(text))
@@ -252,15 +260,15 @@ def scan_tracking(name: str, text: str) -> dict:
 	if len(text) > TRACKING_LENGTH:
 		frappe.throw(_("A tracking number has at most {0} characters.").format(TRACKING_LENGTH))
 
-	frappe.db.set_value(DELIVERY_NOTE, name, TRACKING_FIELD, text, update_modified=False)
-	frappe.clear_document_cache(DELIVERY_NOTE, name)
+	frappe.db.set_value(doctype, name, TRACKING_FIELDS[doctype], text, update_modified=False)
+	frappe.clear_document_cache(doctype, name)
 
-	return {"tracking": text, "short": short_names(DELIVERY_NOTE, name)}
+	return {"tracking": text, "short": short_names(doctype, name)}
 
 
 @frappe.whitelist()
-def skip_tracking(name: str) -> dict:
+def skip_tracking(name: str, doctype: str = DELIVERY_NOTE) -> dict:
 	"""The "No tracking" code or button: the order goes with no carrier. Nothing is written; the browser remembers it
-	until the note is finished. Answers with the lines still short."""
-	require_open_sheet(DELIVERY_NOTE, name)
-	return {"no_tracking": 1, "short": short_names(DELIVERY_NOTE, name)}
+	until the sheet is finished. Answers with the lines still short."""
+	require_open_sheet(doctype, name)
+	return {"no_tracking": 1, "short": short_names(doctype, name)}

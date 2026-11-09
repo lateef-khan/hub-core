@@ -86,6 +86,7 @@ works on two documents, through one small "plug" each: the values that say where
 | Prompt Qty | Hub Core's switch on the note | ERPNext's own Prompt Qty |
 | Scan box | Hub Core's **Scan Part** | Hub Core's **Scan Part** |
 | Submit refused until all is scanned | Hub Core's check (`check_scanned`) | ERPNext's own Scan Mode check |
+| Finish | Submit the note | Submit the list, make the note, put the tracking on it, submit it (**The Pick List finish**) |
 | Plug | `public/js/delivery_note_scan.js` | `public/js/pick_list_scan.js` |
 
 A Delivery Note made any other way, and a Pick List for another purpose or with Scan Mode off, is left as ERPNext has
@@ -154,9 +155,36 @@ only click is **Finish without tracking**, for an order with no carrier that has
   scanned (a service line needs no scan; `still_short` in `shipping/scan.py`) and no tracking number is in already.
   After the last part it jumps to Scan Tracking. After a tracking scan with a part still to scan it goes back to Scan
   Part. A refused tracking scan keeps it in Scan Tracking.
-- A Pick List has no tracking box here: its finish (submit the list, make the Delivery Note, put the tracking on it,
-  submit it) is a later step. The No tracking code scanned into a Pick List's Scan Part is refused ("A Pick List takes
-  no tracking scan.").
+- A Pick List in the flow has the same Scan Tracking box and the same finish, with a different last step: see **The
+  Pick List finish** below.
+
+**The Pick List finish** (`shipping/finish.py`, `public/js/pick_list_scan.js`). On a Pick List the finish rule is the
+Delivery Note's: every part picked, and tracking or "No tracking" given, in any order, or the **Finish without
+tracking** button. The packer scans the list's parts and the tracking as on a pick sheet, and then one request does it
+all, from server code (so Desk's "Permanently Submit?" question is not asked):
+
+1. **Submits the Pick List.** ERPNext's own Scan Mode check is still the gate: a list with a part not picked is
+   refused with ERPNext's message, naming the row.
+2. **Makes the Delivery Note** with ERPNext's own `create_delivery`, the same as Create > Delivery Note. ERPNext makes one
+   draft note for each customer and address set of the list, so a list of orders for two customers makes two notes.
+3. **Puts the tracking on each new note and submits it.** The note gets the Transport Receipt No and the Transporter
+   (Supplier) that were on the list. With "No tracking" it gets no number; a Transporter the packer chose still goes on
+   it. The one scan covers every note the list made.
+
+A Pick List has no field for tracking, so Hub Core adds three to it, shown while the list is in the flow:
+**Scan Tracking** (the box, as on a note), **Transporter** (a Supplier marked Transporter; choose it on the list,
+before the last scan) and **Tracking Number** (read only, written by Scan Tracking at once, so a closed tab loses
+nothing). They are only holders until the finish copies them to the notes. "No tracking" is remembered by the browser
+until the list is closed, as on a note. The form is saved first when it has changes (the server reads the list as
+saved).
+
+Any step that ERPNext refuses (the list, the note, the customer who must pay first, a note without a customer) undoes
+the whole request: the message says "Could not <step>: <ERPNext's reason>. Nothing was submitted. Fix it and finish
+again." So the packer never finds a submitted list with no note, or a note without its tracking. When it works, the
+packer sees "Done. <list> and Delivery Note <notes> are submitted. Scan the next sheet." The Delivery Notes made this
+way are ordinary notes: they are not marked as pick sheets, because the list was already scanned.
+ERPNext's own Submit button on the list still works as ERPNext has it: it submits the list only, and the tracking
+on the list is not used.
 
 **Open a pick sheet by scanning its number.** A pick sheet is a document in the pack flow (the table above) that is
 still a draft: a Delivery Note that "Print pick sheets" marked, or a Pick List for a delivery in Scan Mode. Its number is
@@ -178,10 +206,20 @@ flow, an unknown number and a sheet you may not read all get the same refusal: "
   **Save each scan**), so only a form with other changes is saved before the next one opens (if it cannot be saved,
   it stays). So after one order the packer scans the next sheet's number into the same box.
 
-**The sheet must print its number as a barcode.** Hub Core has no print format of its own for the pick sheet (above), so
-a site's print format on Delivery Note must print the document name as a barcode, for example
-`<svg data-barcode-value="{{ doc.name }}"></svg>` (Frappe draws a Code 128 barcode from it). A Pick List needs the same
-in its print format; ERPNext's standard Pick List format has none.
+**The sheet must print its number as a barcode.** Hub Core has no print format of its own for the Delivery Note pick sheet
+(above), so a site's print format on Delivery Note must print the document name as a barcode, for example
+`<svg data-barcode-value="{{ doc.name }}"></svg>` (Frappe draws a Code 128 barcode from it).
+
+A Pick List has the same need, and ERPNext's standard Pick List format has no barcode. So Hub Core makes a Print Format
+**Pick List Barcode** (`shipping/pick_list_format.py`): the list's name as a Code 128 barcode, the name in text, and a
+table of its lines in the order of the list (bin, part, description, quantity in stock UOM). Scanning the paper opens
+the list: the scan finds it only while it is a draft for a delivery with Scan Mode on, as for every pick sheet. It is
+made once, on the first install or migrate that finds it missing, and it is not made the default: choose it in the
+Pick List's print view, or set it as the default on Pick List (Customize Form). A format a user edited, renamed or
+deleted is not touched or made again (site default `hub_erp_pick_list_format_made`). A company that wants another
+layout makes its own Print Format with the same `<svg data-barcode-value="{{ doc.name }}">` tag. To let a packer
+finish an order with no carrier by scanning, the layout can also print the No tracking code as a barcode, for
+example `<svg data-barcode-value="NO-TRACKING"></svg>`; Hub Core prints nothing of it itself.
 
 **The Short button** (`shipping/short.py`, `public/js/delivery_note_short.js`). A part runs out halfway through a pick
 sheet: the system says the bin has it, the shelf does not. Without a step for it, the order's reservation stays on stock

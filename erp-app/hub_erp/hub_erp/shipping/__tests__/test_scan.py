@@ -445,3 +445,43 @@ def test_a_user_who_may_not_write_the_note_cannot_give_it_tracking(site, erpnext
 def test_the_no_tracking_code_in_the_scan_part_box_is_not_a_part(site, erpnext_scan):
 	assert module.scan_part("NO-TRACKING") == {"no_tracking": 1}
 	erpnext_scan.assert_not_called()
+
+
+def pick_list(site, *rows, **kwargs):
+	"""An open Pick List `STO-PICK-1` with `rows` (lines that count into `picked_qty`)."""
+	sheet(site, *rows, doctype="Pick List", name="STO-PICK-1", **kwargs)
+
+
+def pick_line(name, item_code, stock_qty, picked_qty=0):
+	return Row(name=name, item_code=item_code, stock_qty=stock_qty, picked_qty=picked_qty)
+
+
+def test_the_tracking_number_of_a_pick_list_is_kept_on_the_list_until_its_note_is_made(site, erpnext_scan):
+	pick_list(site, pick_line("L1", "BOLT", 1, 1))
+	assert module.scan_tracking("STO-PICK-1", " 1Z999AA10123456784\n", "Pick List") == {
+		"tracking": "1Z999AA10123456784",
+		"short": [],
+	}
+	site.db.set_value.assert_called_once_with(
+		"Pick List", "STO-PICK-1", "ship_queue_tracking_no", "1Z999AA10123456784", update_modified=False
+	)
+
+
+def test_a_pick_list_tracking_scan_names_the_lines_still_short(site, erpnext_scan):
+	pick_list(site, pick_line("L1", "BOLT", 2, 1))
+	assert module.scan_tracking("STO-PICK-1", "TRACK-1", "Pick List")["short"] == ["L1"]
+
+
+def test_the_no_tracking_code_and_button_answer_for_a_pick_list_too(site, erpnext_scan):
+	pick_list(site, pick_line("L1", "BOLT", 2, 1))
+	assert module.scan_tracking("STO-PICK-1", "NO-TRACKING", "Pick List") == {
+		"no_tracking": 1,
+		"short": ["L1"],
+	}
+	assert module.skip_tracking("STO-PICK-1", "Pick List") == {"no_tracking": 1, "short": ["L1"]}
+	site.db.set_value.assert_not_called()
+
+
+def test_still_short_names_the_lines_of_a_pick_list_left_to_pick(site):
+	pick_list(site, pick_line("L1", "BOLT", 2, 2), pick_line("L2", "NUT", 2, 1))
+	assert module.still_short("STO-PICK-1", "Pick List") == {"short": ["L2"]}
