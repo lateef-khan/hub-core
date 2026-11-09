@@ -51,7 +51,6 @@ from hub_erp.shipping.settings import (
 from hub_erp.shipping.short import SHORT_FIELD
 from hub_erp.shipping.stage import STAGES
 
-
 # A Pick List is in the pack flow while it is a draft for a delivery with ERPNext's Scan Mode on.
 IN_FLOW = "eval:doc.docstatus==0 && doc.purpose=='Delivery' && doc.scan_mode"
 
