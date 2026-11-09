@@ -32,7 +32,6 @@ function mountApp({ answers = {}, boot = {}, path = "/" } = {}) {
 }
 
 const dayTabs = () => [...host.querySelectorAll("[data-day-tabs] button[role=radio]")].map((tab) => tab.textContent.trim());
-const placeTabs = () => [...host.querySelectorAll("[data-places] button[role=radio]")].map((tab) => tab.textContent.trim());
 
 describe("the page's app", () => {
 	it("is under the page's own class, so frappe-ui's styles reach only it", () => {
@@ -81,8 +80,7 @@ describe("the page's app", () => {
 	});
 });
 
-// A contractor user is the person the boot data says `is_contractor` for; its calls are the job API's, and the money calls go through
-// `request`.
+// A contractor user is the person the boot data says `is_contractor` for; its calls are the job API's.
 const contractor = { is_contractor: true, companies: ["Acme Repair"], is_desk_user: false };
 const contractorAnswers = {
 	my_visits: { groups: [] },
@@ -91,43 +89,11 @@ const contractorAnswers = {
 };
 
 describe("a contractor user's frame", () => {
-	it("has Jobs, Purchase Orders and Invoices as a row of tabs at the top, and the day tabs under Jobs", async () => {
+	it("opens the job list with Offers first in the day tabs", async () => {
 		mountApp({ answers: contractorAnswers, boot: contractor });
 		await flushPromises();
 
-		expect(placeTabs()).toEqual(["Jobs", "Purchase Orders", "Invoices"]);
 		expect(dayTabs()).toEqual(["Offers", "Today", "Earlier", "Later", "No day planned", "Done"]);
-	});
-
-	it("gives a technician no row of places, since Jobs is all they have", async () => {
-		mountApp();
-		await flushPromises();
-
-		expect(host.querySelector("[data-places]")).toBeNull();
-	});
-
-	it("opens the orders from the row of places and keeps the row there", async () => {
-		const { fake } = mountApp({ answers: contractorAnswers, boot: contractor });
-		fake.request.mockImplementation(async () => ({ orders: [], has_more: false }));
-		await flushPromises();
-
-		[...host.querySelectorAll("[data-places] button[role=radio]")].find((tab) => tab.textContent.includes("Purchase Orders")).click();
-		await flushPromises();
-
-		expect(host.textContent).toContain("Purchase Orders");
-		expect(placeTabs()).toEqual(["Jobs", "Purchase Orders", "Invoices"]);
-		expect(host.querySelector("[data-day-tabs]")).toBeNull();
-	});
-
-	it("sends a technician who types the address of the orders or the invoices to the job list", async () => {
-		for (const path of ["/orders", "/invoices", "/invoices/PINV-1"]) {
-			mountApp({ path });
-			await flushPromises();
-
-			expect(host.textContent, path).toContain("No jobs.");
-			app.destroy();
-			host.remove();
-		}
 	});
 });
 
