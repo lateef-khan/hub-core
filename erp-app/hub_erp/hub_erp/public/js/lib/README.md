@@ -7,6 +7,7 @@ bundled: Frappe's build has no loader for the images a plugin's CSS names.
 
 | Folder | Package | Version | Licence | Why this version |
 | --- | --- | --- | --- | --- |
+| `leaflet_extra_markers/` | [leaflet-extra-markers](https://github.com/coryasilva/Leaflet.ExtraMarkers) | 1.2.2 | MIT (`LICENSE.txt`) | Takes Leaflet 0.5 to 1.x; 2.0 asks for Leaflet 1.9.4 |
 | `leaflet_markercluster/` | [leaflet.markercluster](https://github.com/Leaflet/Leaflet.markercluster) | 1.2.0 | MIT (`LICENSE.txt`) | Released for Leaflet 1.2; 1.4 and later ask for Leaflet 1.3.1 or later |
 
 Each was tried on Frappe's Leaflet 1.2.0 in a lab site before it was added (the maps design report).

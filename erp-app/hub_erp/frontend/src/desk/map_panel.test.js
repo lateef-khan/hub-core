@@ -2,15 +2,21 @@
 // it, drawn by Leaflet 1.2.0, the version Frappe ships. jsdom lays nothing out, so the map is given a size: Leaflet reads
 // it from the map's element, and the cluster group draws only the pins inside it.
 import { flushPromises, mount } from "@vue/test-utils";
+import { readFileSync } from "node:fs";
 import L from "leaflet";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PLUGINS } from "../../../hub_erp/public/js/map/load_leaflet.js";
 import { MapPanel } from "../shared/map.js";
 
-// The plugins are plain scripts that add to the global `L`, as the page loads them after Leaflet.
-async function addPlugins() {
-	await import("../../../hub_erp/public/js/lib/leaflet_markercluster/leaflet.markercluster-src.js");
+// The plugins are plain scripts that add to the global `L`: each runs as the page runs it after Leaflet.
+// From this package's folder, where `npm test` runs.
+const LIB = "../hub_erp/public/js/lib/";
+
+function addPlugins() {
+	for (const file of ["leaflet_markercluster/leaflet.markercluster-src.js", "leaflet_extra_markers/js/leaflet.extra-markers.min.js"]) {
+		new Function(readFileSync(LIB + file, "utf8")).call(window);
+	}
 }
 
 // Three of the lab's visits (the maps design, section 5.1) and one whose Address has no point.
@@ -38,7 +44,7 @@ beforeAll(async () => {
 	}
 
 	window.L = L;
-	await addPlugins();
+	addPlugins();
 });
 
 afterAll(() => {
@@ -91,12 +97,13 @@ describe("MapPanel", () => {
 	});
 
 	it("loads Frappe's Leaflet when the page has none yet, then the plugins", async () => {
-		const clusters = L.markerClusterGroup;
+		const { markerClusterGroup, ExtraMarkers } = L;
 		delete window.L;
 		delete L.markerClusterGroup;
+		delete L.ExtraMarkers;
 		window.frappe.require.mockImplementation(async (assets) => {
 			if (assets === PLUGINS) {
-				L.markerClusterGroup = clusters;
+				Object.assign(L, { markerClusterGroup, ExtraMarkers });
 			} else {
 				window.L = L;
 			}
@@ -106,6 +113,14 @@ describe("MapPanel", () => {
 
 		expect(window.frappe.require.mock.calls).toEqual([[["leaflet.bundle.js", "leaflet.bundle.css"]], [PLUGINS]]);
 		expect(pins(wrapper)).toHaveLength(1);
+	});
+
+	it("colours a pin with its point's colour, and blue when it has none", async () => {
+		const wrapper = await mountMap({ points: [{ ...STADIUM, colour: "orange-dark" }, ZOO] });
+
+		// Leaflet.ExtraMarkers names a pin's look `extra-marker-<shape>-<colour>` (its CSS).
+		expect(pinOf(wrapper, "Visit: Ohio Stadium").classes()).toContain("extra-marker-circle-orange-dark");
+		expect(pinOf(wrapper, "Visit: Columbus Zoo").classes()).toContain("extra-marker-circle-blue");
 	});
 
 	it("shows pins close together as one cluster with their count", async () => {

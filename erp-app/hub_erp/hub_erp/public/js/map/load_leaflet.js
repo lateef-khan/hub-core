@@ -8,6 +8,8 @@ export const PLUGINS = [
 	`${LIB}/leaflet_markercluster/leaflet.markercluster-src.js`,
 	`${LIB}/leaflet_markercluster/MarkerCluster.css`,
 	`${LIB}/leaflet_markercluster/MarkerCluster.Default.css`,
+	`${LIB}/leaflet_extra_markers/js/leaflet.extra-markers.min.js`,
+	`${LIB}/leaflet_extra_markers/css/leaflet.extra-markers.min.css`,
 ];
 
 export async function loadLeaflet() {
@@ -15,7 +17,7 @@ export async function loadLeaflet() {
 		await window.frappe.require(["leaflet.bundle.js", "leaflet.bundle.css"]);
 	}
 
-	if (!window.L.markerClusterGroup) {
+	if (!window.L.markerClusterGroup || !window.L.ExtraMarkers) {
 		await window.frappe.require(PLUGINS);
 	}
 

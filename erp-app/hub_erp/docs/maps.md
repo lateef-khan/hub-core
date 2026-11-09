@@ -83,3 +83,5 @@ The maps use Leaflet plugins rather than code of their own. Each is the plugin's
 
 - **Leaflet.markercluster** 1.2.0 (MIT): pins close together show as one numbered circle until the map is zoomed in; a
   click on it zooms to its pins. The shared map and Frappe's Map view draw their pins with it (`map/pin_layer.js`).
+- **Leaflet.ExtraMarkers** 1.2.2 (MIT): the pins, in the colour a point names (`colour`, one of the plugin's colour
+  names; blue when it names none), so a map tells kinds of points apart with no icon code of its own.
