@@ -5,16 +5,28 @@ an assignment rule rank with the same rows (`offers.py`).
 
 A site has tens or hundreds of contractors, not thousands, so they are all read and ranked here, and a page is a slice
 of the ranked list.
+
+The map search: a Near place (a typed address or postal code, else the visit Book visit picks for) gives each contractor
+its straight-line distance from there to its office (the Supplier's primary Address), and the list can be sorted by it.
+The distance does not narrow or rank the list: the rule's order stays the order until the user sorts.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import cint, flt, fmt_money, getdate, today
 
+from hub_erp.geocoding import settings as geocoding_settings
+from hub_erp.geocoding.lookup import geocode_text
+from hub_erp.geocoding.points import points_of
+from hub_erp.geocoding.types.geocoding_error import GeocodingError
+from hub_erp.geocoding.types.point import Point
 from hub_erp.service.contractors import pricing, ranking, settings, skills, visit_skills
+from hub_erp.service.contractors.utils.distance import distance
 
 SUPPLIER = "Supplier"
 SUPPLIER_GROUP = "Supplier Group"
+TASK = "Task"
+CUSTOMER = "Customer"
 TERRITORY = "Territory"
 
 # The most rows one call sends.
@@ -31,16 +43,18 @@ TEXT_COLUMNS = (
 	"labor_pricing",
 	"email_id",
 )
-SORT_COLUMNS = ("supplier_name", "visit_fee", "hourly_rate", "estimate")
+SORT_COLUMNS = ("supplier_name", "distance", "visit_fee", "hourly_rate", "estimate")
 
 
 def parse_filters(filters: str | dict | None) -> dict:
 	"""The filters of a call: the page's controls and `columns`, the text under the column headings. `task` is the visit
-	Book visit picks for: its Required Skills count too, and its assignment rule ranks the list unless a `rule` is picked."""
+	Book visit picks for: its Required Skills count too, and its assignment rule ranks the list unless a `rule` is picked.
+	`near` is a typed address or postal code the distances are from (else the visit's place)."""
 	chosen = frappe.parse_json(filters) if isinstance(filters, str) else dict(filters or {})
 	hours = flt(chosen.get("hours"))
 	return {
 		"postal_code": (chosen.get("postal_code") or "").strip(),
+		"near": (chosen.get("near") or "").strip(),
 		"territory": chosen.get("territory") or "",
 		"item_code": chosen.get("item_code") or "",
 		"skill": chosen.get("skill") or "",
@@ -71,6 +85,10 @@ def page(
 	if sort_by and sort_by not in SORT_COLUMNS:
 		frappe.throw(_("The contractors cannot be sorted by {0}.").format(sort_by))
 	rows = [row for row in contractor_rows(filters, steps) if passes(row, filters)]
+	origin, near_found = near_point(filters)
+	unit = geocoding_settings.distance_unit()
+	place_rows(rows, origin, unit)
+
 	if sort_by:
 		rows = sort_rows(rows, sort_by, sort_order)
 	length = min(max(1, cint(page_length) or MAX_PAGE_LENGTH), MAX_PAGE_LENGTH)
@@ -83,7 +101,53 @@ def page(
 		"hours": filters["hours"],
 		"group": settings.contractor_group(),
 		"rule": rule,
+		"origin": {"lat": origin.lat, "lng": origin.lng} if origin else None,
+		"near_found": near_found,
+		"distance_unit": unit,
 	}
+
+
+def near_point(filters: dict) -> tuple[Point | None, bool]:
+	"""The place the distances are from, and whether a typed Near was found: a typed address or postal code (asked of the
+	geocoder once, then cached), else the visit's place. A provider that does not answer is a Near not found."""
+	if filters["near"]:
+		try:
+			point = geocode_text(filters["near"])
+		except GeocodingError:
+			point = None
+
+		return point, point is not None
+
+	if filters["task"]:
+		visit = frappe.db.get_value(TASK, filters["task"], ["service_address", "customer"], as_dict=True)
+		address = visit and (
+			visit.service_address
+			or (visit.customer and frappe.db.get_value(CUSTOMER, visit.customer, "customer_primary_address"))
+		)
+
+		return (points_of([address]).get(address) if address else None), True
+
+	return None, True
+
+
+def place_rows(rows: list[dict], origin: Point | None, unit: str) -> None:
+	"""Gives each row its office's point (`lat`, `lng`) and its distance from `origin` in `unit`, to one decimal; None where
+	either has no point."""
+	offices = {
+		supplier.name: supplier.supplier_primary_address
+		for supplier in frappe.get_all(
+			SUPPLIER,
+			filters={"name": ("in", [row["supplier"] for row in rows])},
+			fields=["name", "supplier_primary_address"],
+		)
+	}
+	places = points_of(offices.values())
+
+	for row in rows:
+		home = places.get(offices.get(row["supplier"]))
+		row["lat"] = home.lat if home else None
+		row["lng"] = home.lng if home else None
+		row["distance"] = round(distance(origin, home, unit), 1) if origin and home else None
 
 
 def sort_rows(rows: list[dict], sort_by: str, sort_order: str) -> list[dict]:

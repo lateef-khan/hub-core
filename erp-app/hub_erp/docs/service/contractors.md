@@ -52,12 +52,13 @@ importance of Support Settings (`visit_skills.add_model_skills`, Task `validate`
 model changes again. A contractor lacks the must-haves it does not have, and has the nice-to-haves it has (`skills.fit`).
 
 **The Contractor Explorer** (`/app/contractor-explorer`, roles Purchase Manager and User, Projects Manager and User, Support
-Team and System Manager; in the Quality sidebar, see [Where the screens are](../screens.md#where-the-screens-are)). Desk's page head holds the filters: Postal Code,
+Team and System Manager; in the Quality sidebar, see [Where the screens are](../screens.md#where-the-screens-are)). Desk's page head holds the filters: Postal Code, Near (an address or postal code to measure the distance from, see
+[Maps](../maps.md#near-and-distance-in-the-contractor-explorer)),
 Territory, Item (its skills count), Must Have Skill, Customer (any Customer; its preferred contractors first; Book visit opens it with the visit's own customer when
 one of that customer's preferred contractors holds for the visit's area, else the visit's dealer), Labor Pricing, Hours, "Only those who serve the area", and
 "Offer in Turn" Assignment Rule (rank by that rule's steps). Under them is the same Vue grid as the Item
 Explorer (`public/js/contractor_explorer.bundle.js`, `public/js/contractor_explorer/`, and the shared `public/js/explorer_grid/`):
-filter boxes under the text headings, a sort on Contractor, Visit Fee, Per Hour and Estimate, and rows loaded as the user
+filter boxes under the text headings, a sort on Contractor, Distance, Visit Fee, Per Hour and Estimate, and rows loaded as the user
 scrolls. The rows are ranked by the steps of an assignment rule (`ranking.rank`, see "Assignment rules"): the rule picked, else
 the rule of the visit Book visit picks for, else every step on and none leaving anyone out: the preferred contractors (of the Customer filter)
 first, by their priority ("#1"), then those who serve the area, then those with every must-have skill, then those with

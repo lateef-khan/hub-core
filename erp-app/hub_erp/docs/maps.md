@@ -98,3 +98,20 @@ The job calls give each job `lat`, `lng` and `label` (the customer's name, else 
 a contractor user. The point is the Service Address's (a visit with none: the Customer's primary Address), read for a
 whole list at once (`geocoding/points.py`). A technician who may not read Addresses gets no point, as they get no address;
 a contractor user gets the point exactly when they get the address.
+
+## Near and distance in the Contractor Explorer
+
+The Contractor Explorer measures how far each contractor's office is from one place, the **origin**:
+
+- **Near** typed in the filters (an address or a postal code), geocoded with `geocode_text`. A text the provider does not
+  place gives no distances, and the line above the grid says so.
+- Else the visit Book visit picks for: its Service Address, or the Customer's primary Address.
+
+A contractor's office is its Supplier's primary Address (`supplier_primary_address`). The **Distance** column is the
+straight line between the two points (the haversine formula, `service/contractors/utils/distance.py`), in the Distance
+Unit of Geolocation Settings, to one decimal. A click on its heading sorts by it, the nearest first; a contractor with no
+office point has no distance. Distance does not rank the contractors and does not filter them out: the area a
+contractor serves stays its postal code prefixes and territories.
+
+A map above the grid shows the origin (an orange pin) and the office of each contractor loaded so far, with its distance.
+A click on an office scrolls to its row and marks it; in the Book visit dialog it also picks that contractor.

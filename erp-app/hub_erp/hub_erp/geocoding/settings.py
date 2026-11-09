@@ -29,6 +29,11 @@ def read_settings() -> GeocodingSettings:
 	)
 
 
+def distance_unit() -> str:
+	"""The unit the maps and the Contractor Explorer show distances in: "km" or "mi"."""
+	return frappe.get_cached_doc(SETTINGS).get("distance_unit") or KM
+
+
 def active_geocoder() -> tuple[str, Geocoder] | None:
 	"""The provider's name and its geocoder, or None when Geolocation Settings names no provider."""
 	read = read_settings()
