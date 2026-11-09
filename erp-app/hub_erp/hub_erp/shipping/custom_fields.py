@@ -13,7 +13,9 @@
   the line (`short.py`).
 - Pick List `ship_queue_scan_part`: the same Scan Part box, on a draft Pick List for a delivery in ERPNext's Scan Mode.
   The scan counts into ERPNext's own Picked Qty; ERPNext's own Scan Barcode box is hidden there by the form script
-  (`public/js/pick_list_scan.js`), not by a change to its field.
+  (`public/js/pick_list_scan.js`), not by a change to its field. `ship_queue_scan_tracking`, `ship_queue_transporter`
+  and `ship_queue_tracking_no`: the Scan Tracking box, the carrier and the tracking number, which a Pick List has no
+  field for. They are kept on the list until its finish makes the Delivery Note and puts them on it (`finish.py`).
 - Stock Settings `ship_queue_partly_reserved` and `ship_queue_restock_reserve`: the company's two choices
   (`settings.py`), right after "Auto Reserve Stock" in the Stock Reservation tab.
 
@@ -34,6 +36,8 @@ from hub_erp.shipping.scan import (
 	SCAN_PART_FIELD,
 	SCAN_TRACKING_FIELD,
 	SCANNED_FIELD,
+	TRACKING_FIELDS,
+	TRANSPORTER_FIELDS,
 )
 from hub_erp.shipping.settings import (
 	ALLOW_PART_SHIPMENTS,
@@ -46,6 +50,9 @@ from hub_erp.shipping.settings import (
 )
 from hub_erp.shipping.short import SHORT_FIELD
 from hub_erp.shipping.stage import STAGES
+
+# A Pick List is in the pack flow while it is a draft for a delivery with ERPNext's Scan Mode on.
+IN_FLOW = "eval:doc.docstatus==0 && doc.purpose=='Delivery' && doc.scan_mode"
 
 
 def apply_custom_fields() -> None:
@@ -156,10 +163,42 @@ def pick_list_fields() -> list[dict]:
 			"fieldtype": "Data",
 			"options": "Barcode",
 			"label": "Scan Part",
-			"depends_on": "eval:doc.docstatus==0 && doc.purpose=='Delivery' && doc.scan_mode",
+			"depends_on": IN_FLOW,
 			"no_copy": 1,
 			"print_hide": 1,
 			"description": "Scan a part's package, or type its part number and press Enter.",
+		},
+		{
+			"fieldname": SCAN_TRACKING_FIELD,
+			"fieldtype": "Data",
+			"options": "Barcode",
+			"label": "Scan Tracking",
+			"depends_on": IN_FLOW,
+			"no_copy": 1,
+			"print_hide": 1,
+			"description": "Scan the carrier label's tracking barcode, or the No tracking code.",
+		},
+		{
+			"fieldname": TRANSPORTER_FIELDS[PICK_LIST],
+			"fieldtype": "Link",
+			"options": "Supplier",
+			"label": "Transporter",
+			"link_filters": '[["Supplier","is_transporter","=",1]]',
+			"depends_on": IN_FLOW,
+			"no_copy": 1,
+			"print_hide": 1,
+			"description": "The carrier. It goes on the Delivery Note this list makes.",
+		},
+		{
+			"fieldname": TRACKING_FIELDS[PICK_LIST],
+			"fieldtype": "Data",
+			"label": "Tracking Number",
+			"read_only": 1,
+			"depends_on": f"eval:doc.docstatus==0 && doc.{TRACKING_FIELDS[PICK_LIST]}",
+			"no_copy": 1,
+			"print_hide": 1,
+			"description": "Written by the Scan Tracking box. It goes on the Delivery Note this list makes, as its "
+			"Transport Receipt No.",
 		},
 	]
 

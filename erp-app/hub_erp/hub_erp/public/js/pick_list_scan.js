@@ -4,21 +4,73 @@
 // the line's Qty (in Stock UOM), the quantity Scan Mode's submit check wants (ERPNext's own scanner caps at the Qty in
 // the line's UOM). ERPNext's Prompt Qty asks how many packages. ERPNext's Scan Mode check stays the gate on submit.
 //
+// The tracking and the finish are the same flow as a Delivery Note's (`pack_finish.js`): the carrier label's tracking
+// barcode goes into "Scan Tracking", and when every part is picked and tracking is in (or "No tracking" was given) the
+// server finishes the list: it submits the list, makes the Delivery Note with ERPNext's own `create_delivery`, puts the
+// tracking on it and submits it (shipping/finish.py). A Pick List has no field for tracking, so the number and the
+// Transporter wait in Hub Core's own fields on the list.
+//
 // A Pick List for any other purpose, or with Scan Mode off, keeps ERPNext's own scan box and is left as ERPNext has it.
-hub_erp.part_scan.attach({
-	doctype: "Pick List",
-	in_flow: (doc) => doc.docstatus === 0 && doc.purpose === "Delivery" && Boolean(doc.scan_mode),
-	flow_fields: ["purpose", "scan_mode"],
-	lines: "locations",
-	count: "picked_qty",
-	target: "stock_qty",
-	prompt_qty: "prompt_qty",
-	scan_field: "ship_queue_scan_part",
-	// As ERPNext's own Pick List scan has it: a scanned serial number is not written on the line.
-	scanner_options: { serial_no_field: "not_supported" },
-	// With Pick Manually off, ERPNext finds the bins again on each save and drops each line not yet picked, so a save
-	// in the middle of a pick could move the lines still to scan.
-	after_scan: (frm) => {
-		if (!frm.doc.pick_manually) frm.set_value("pick_manually", 1);
-	},
-});
+(() => {
+	const in_flow = (doc) => doc.docstatus === 0 && doc.purpose === "Delivery" && Boolean(doc.scan_mode);
+
+	const FINISH = "hub_erp.shipping.finish.finish_pick_list";
+
+	// The server reads the list as saved, so a form with changes (Pick Manually, the Transporter) is saved first. It waits
+	// for the scans still being written.
+	function finish(frm, { no_tracking }) {
+		const saved = frm.is_new() || frm.is_dirty() ? frm.save() : Promise.resolve();
+
+		return saved
+			.then(() =>
+				hub_erp.part_scan.enqueue(frm, () =>
+					hub_erp.part_scan.call(FINISH, { name: frm.doc.name, no_tracking: no_tracking ? 1 : 0 })
+				)
+			)
+			.then((answer) => {
+				const notes = answer.delivery_notes.map(frappe.utils.escape_html).join(", ");
+				frappe.show_alert({
+					message: __("Done. {0} and Delivery Note {1} are submitted. Scan the next sheet.", [
+						frappe.utils.escape_html(answer.pick_list),
+						notes,
+					]),
+					indicator: "green",
+				});
+
+				return frm.reload_doc();
+			});
+	}
+
+	const pack = hub_erp.pack_finish.attach({
+		doctype: "Pick List",
+		in_flow,
+		part_field: "ship_queue_scan_part",
+		tracking_field: "ship_queue_scan_tracking",
+		number_field: "ship_queue_tracking_no",
+		carrier_field: "ship_queue_transporter",
+		no_carrier_message: __("No Transporter yet. Choose it in the Transporter field."),
+		server_args: { doctype: "Pick List" },
+		finish,
+	});
+
+	hub_erp.part_scan.attach({
+		doctype: "Pick List",
+		in_flow,
+		flow_fields: ["purpose", "scan_mode"],
+		lines: "locations",
+		count: "picked_qty",
+		target: "stock_qty",
+		prompt_qty: "prompt_qty",
+		scan_field: "ship_queue_scan_part",
+		// As ERPNext's own Pick List scan has it: a scanned serial number is not written on the line.
+		scanner_options: { serial_no_field: "not_supported" },
+		refresh: pack.refresh,
+		// With Pick Manually off, ERPNext finds the bins again on each save and drops each line not yet picked, so a save
+		// in the middle of a pick could move the lines still to scan.
+		after_scan: (frm) => {
+			if (!frm.doc.pick_manually) frm.set_value("pick_manually", 1);
+		},
+		after_save: pack.after_save,
+		skip_tracking: pack.skip_tracking,
+	});
+})();

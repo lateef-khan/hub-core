@@ -1,6 +1,6 @@
 // License: MIT
-// The end of the pack flow on a Delivery Note (hooks.py `doctype_js` loads this file after `part_scan.js`): the tracking
-// and the finish.
+// The end of the pack flow on a Delivery Note or a Pick List (hooks.py `doctype_js` loads this file after `part_scan.js`):
+// the tracking and the finish.
 //
 // - The **Scan Tracking** box takes the tracking barcode of the carrier's label and puts it on ERPNext's own Transport
 //   Receipt No. The server writes it at once and refuses an obvious mis-scan (this note's number, a part); see
@@ -11,15 +11,18 @@
 // - **Auto finish**: when every part is scanned and tracking is in or "No tracking" was given, in any order, the note is
 //   submitted with no "Permanently Submit?" question. The server stays the gate: `check_scanned` (before_submit) refuses a
 //   note with a part not scanned. Then the packer sees "Done. Scan the next sheet.", and the next sheet's number is
-//   scanned as before (`scan_to_open.js`).
+//   scanned as before (`scan_to_open.js`). A Pick List finishes the same way, through the plug's own `finish`: the server
+//   submits the list, makes its Delivery Note and submits that, with the tracking on it (shipping/finish.py).
 // - The cursor goes where the next scan goes: Scan Tracking after the last part, Scan Part while a part is still to scan.
 //   A sheet opened again moves the cursor to Scan Tracking when the server says no part is left to scan
 //   (shipping/scan.py `still_short`) and the note has no tracking number yet.
 //
 // `hub_erp.pack_finish.attach(plug)` puts this on one DocType. The plug gives `doctype`, `in_flow(doc)`, `part_field` (the
-// Scan Part box), `tracking_field` (the Scan Tracking box), `number_field` (Transport Receipt No) and `carrier_field` with
-// `carrier_name_field` (Transporter). It answers `refresh(frm)`, `after_save(frm, answer)` and `skip_tracking(frm)`, which
-// the plug hands to `hub_erp.part_scan.attach`.
+// Scan Part box), `tracking_field` (the Scan Tracking box), `number_field` (the field that holds the tracking number) and
+// `carrier_field` (the Transporter). It may give `carrier_name_field` (the Transporter's name), `no_carrier_message` (what
+// the box says with no Transporter), `server_args` (more arguments for the server's calls, which tell a Pick List from a
+// note) and `finish(frm, { no_tracking })` (a promise: the plug's own finish, instead of submitting the form). It answers
+// `refresh(frm)`, `after_save(frm, answer)` and `skip_tracking(frm)`, which the plug hands to `hub_erp.part_scan.attach`.
 (() => {
 	frappe.provide("hub_erp.pack_finish");
 
@@ -35,6 +38,7 @@
 		const in_flow = (frm) => Boolean(plug.in_flow(frm.doc));
 		const focus = (frm, field) => frm.get_field(field)?.$input?.focus();
 		const alert = (message, indicator) => frappe.show_alert({ message, indicator });
+		const args = (more) => ({ ...plug.server_args, ...more });
 
 		// The form object is the same for every Delivery Note, so what it remembers is kept for one note by name.
 		const pack = (frm) =>
@@ -60,11 +64,10 @@
 
 			state.finishing = true;
 			// No question to answer: `check_scanned` on the server is the check.
-			return frm
-				.save("Submit")
-				.then(() => alert(__("Done. Scan the next sheet."), "green"))
-				.catch(() => {})
-				.finally(() => (state.finishing = false));
+			const submit = plug.finish
+				? plug.finish(frm, { no_tracking: state.no_tracking })
+				: frm.save("Submit").then(() => alert(__("Done. Scan the next sheet."), "green"));
+			return submit.catch(() => {}).finally(() => (state.finishing = false));
 		}
 
 		// What the server answers to a tracking scan, to the "No tracking" code and to the button.
@@ -85,7 +88,7 @@
 
 		function skip_tracking(frm) {
 			return hub_erp.part_scan
-				.enqueue(frm, () => hub_erp.part_scan.call(SKIP_TRACKING, { name: frm.doc.name }))
+				.enqueue(frm, () => hub_erp.part_scan.call(SKIP_TRACKING, args({ name: frm.doc.name })))
 				.then((answer) => take(frm, answer), () => focus(frm, plug.part_field));
 		}
 
@@ -96,7 +99,7 @@
 			const { name } = frm.doc;
 			frappe.call({
 				method: STILL_SHORT,
-				args: { name },
+				args: args({ name }),
 				silent: true,
 				callback: ({ message }) => {
 					if (frm.doc.name === name && !message.short.length && !frm.doc[plug.number_field]) {
@@ -114,7 +117,9 @@
 			frm.set_df_property(
 				plug.tracking_field,
 				"description",
-				carrier ? __("Transporter: {0}", [carrier]) : __("No Transporter yet. Choose it in Transporter Info.")
+				carrier
+					? __("Transporter: {0}", [carrier])
+					: plug.no_carrier_message || __("No Transporter yet. Choose it in Transporter Info.")
 			);
 		}
 
@@ -128,7 +133,7 @@
 				if (!text) return;
 
 				return hub_erp.part_scan
-					.enqueue(frm, () => hub_erp.part_scan.call(SCAN_TRACKING, { name: frm.doc.name, text }))
+					.enqueue(frm, () => hub_erp.part_scan.call(SCAN_TRACKING, args({ name: frm.doc.name, text })))
 					.then((answer) => take(frm, answer), () => focus(frm, plug.tracking_field));
 			},
 

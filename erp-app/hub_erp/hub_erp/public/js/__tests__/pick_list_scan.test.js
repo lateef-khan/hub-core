@@ -12,6 +12,7 @@ function form(locations, doc = {}) {
 		doc: { docstatus: 0, purpose: "Delivery", scan_mode: 1, pick_manually: 0, locations, ...doc },
 		set_df_property: vi.fn(),
 		set_value: vi.fn(),
+		add_custom_button: vi.fn(),
 		get_field: vi.fn(() => ({ $input: { focus: vi.fn() } })),
 	};
 }

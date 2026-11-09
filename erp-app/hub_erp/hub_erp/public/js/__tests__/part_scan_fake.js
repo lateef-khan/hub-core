@@ -51,7 +51,7 @@ export function resetServer() {
 }
 
 // The scripts a DocType loads, in the order hooks.py `doctype_js` gives them.
-const SHARED = { "Delivery Note": ["part_scan.js", "pack_finish.js"], "Pick List": ["part_scan.js"] };
+const SHARED = { "Delivery Note": ["part_scan.js", "pack_finish.js"], "Pick List": ["part_scan.js", "pack_finish.js"] };
 
 // ERPNext's scanner as far as the scripts use it (barcode_scanner.js of ERPNext 16.50): `update_table` takes the row
 // `get_row_to_modify_on_scan` gives, has `set_item` count the scan on it, and tells the packer what happened.
