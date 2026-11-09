@@ -3,6 +3,8 @@
 for it, and answers the way the API does (a `requests` response). The request shapes below are copied from
 Avalara's CreateTransactionModel, VoidTransactionModel and CommitTransactionModel pages."""
 
+import datetime
+
 import pytest
 import requests
 
@@ -232,6 +234,21 @@ def test_the_service_refusing_a_call_gives_its_own_message():
 def test_a_service_that_does_not_answer_is_a_tax_service_error(failure):
 	with pytest.raises(TaxServiceError, match="did not answer"):
 		Avalara(SETTINGS, FakeClient(error=failure)).estimate(REQUEST)
+
+
+def test_a_gateway_error_page_with_no_correlation_id_is_a_tax_service_error(monkeypatch):
+	# A proxy's 502 page has no x-correlation-id header, and the pinned SDK's logger reads that header.
+	def gateway_page(*_args, **_kwargs):
+		response = requests.models.Response()
+		response.status_code = 502
+		response._content = b"<html>Bad Gateway</html>"
+		response.elapsed = datetime.timedelta(0)
+		return response
+
+	monkeypatch.setattr(requests, "post", gateway_page)
+
+	with pytest.raises(TaxServiceError):
+		Avalara(SETTINGS, build_client(SETTINGS)).estimate(REQUEST)
 
 
 def test_an_answer_with_no_total_is_a_tax_service_error():

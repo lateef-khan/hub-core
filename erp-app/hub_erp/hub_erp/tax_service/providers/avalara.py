@@ -104,6 +104,11 @@ class Avalara(TaxProvider):
 			raise TaxServiceError(
 				"The tax service did not answer in time. Save again in a moment."
 			) from error
+		except KeyError as error:
+			# The SDK's logger reads the x-correlation-id header, which a proxy's error page does not have.
+			raise TaxServiceError(
+				"The tax service did not answer. Save again in a moment."
+			) from error
 
 
 def read(response) -> dict:
