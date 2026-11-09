@@ -106,13 +106,19 @@ doc_events = {
 		"validate": [
 			"hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
 			"hub_erp.service.warranty_gate.check_order",
+			"hub_erp.price_floor.check.check_floor",
 		],
-		"before_update_after_submit": "hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
+		"before_update_after_submit": [
+			"hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
+			"hub_erp.price_floor.check.check_changed_lines",
+		],
 		"on_update": "hub_erp.service.billing.on_order_update",
 		"on_cancel": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
 		"on_trash": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
 	},
+	# The price floor (price_floor/): a Price List with a Floor Price List stops a line priced below the item's price on the floor list.
+	"Quotation": {"validate": "hub_erp.price_floor.check.check_floor"},
 	"Stock Reservation Entry": {"on_change": "hub_erp.shipping.orders.on_reservation_change"},
 	# A payment moves the order's or its invoice's paid state without saving either, so these restage it (Awaiting payment).
 	"Payment Request": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
@@ -273,7 +279,13 @@ doctype_js = {
 		"public/js/rma_buttons.js",
 	],
 	"Pick List": ["public/js/part_scan.js", "public/js/pick_list_scan.js"],
-	"Sales Order": ["public/js/form_section.js", "public/js/case_path.js", "public/js/sales_order.js"],
+	"Sales Order": [
+		"public/js/form_section.js",
+		"public/js/case_path.js",
+		"public/js/sales_order.js",
+		"public/js/price_floor.js",
+	],
+	"Quotation": "public/js/price_floor.js",
 	"Sales Invoice": "public/js/rma_buttons.js",
 	"Serial No": ["public/js/rma_buttons.js", "public/js/serial_warranty.js"],
 	"Item": "public/js/item.js",
@@ -320,6 +332,7 @@ after_install = [
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
 	"hub_erp.shipping.apply.apply_shipping",
+	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.navigation.apply.apply_navigation",
 ]
 after_migrate = [
@@ -336,6 +349,7 @@ after_migrate = [
 	"hub_erp.typed_attachments.apply.apply_typed_attachments",
 	"hub_erp.shop.apply.apply_shop",
 	"hub_erp.shipping.apply.apply_shipping",
+	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]

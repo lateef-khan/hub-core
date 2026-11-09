@@ -80,6 +80,16 @@ _Avoid_: break-glass login, admin login
 A background job that many requests share; requests that come while it waits or runs join it.
 _Avoid_: queue, batch job, debounced job
 
+### Selling
+
+**Price floor**:
+The lowest price a Sales Order or Quotation line may have: the item's price on the Floor Price List of the order's price list. Staff may type any price at or above it.
+_Avoid_: minimum price, price limit
+
+**Quick Price**:
+The drop-down on a Sales Order or Quotation line that picks a price list and fills the line's Rate with the item's price on it.
+_Avoid_: price tier, price level
+
 ### Field service
 
 **Field Service**:
