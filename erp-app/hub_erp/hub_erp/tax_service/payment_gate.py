@@ -1,9 +1,10 @@
 # License: MIT
 """A payment link for a document the tax service could not price (hooks.py).
 
-A Sales Order or Sales Invoice with "Tax not checked" ticked has no tax in its tax row, so a customer who paid
-its link would pay too little. The `validate` hook of Payment Request refuses the request, whichever way it is
-made (Desk, the shop's Pay button, a guest's order link). Save the document again when the tax service answers.
+A Sales Order or Sales Invoice with "Tax not checked" ticked has an unchecked tax in its tax row (the last good
+one, or none on a new document), so a customer who paid its link could pay the wrong amount. The `validate` hook of
+Payment Request refuses the request, whichever way it is made (Desk, the shop's Pay button, a guest's order link). Save
+the document again when the tax service answers (a submitted Sales Order: use Update Items again).
 """
 
 import frappe
