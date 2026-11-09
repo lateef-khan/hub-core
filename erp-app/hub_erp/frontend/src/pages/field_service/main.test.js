@@ -95,6 +95,14 @@ describe("a contractor user's frame", () => {
 
 		expect(dayTabs()).toEqual(["Offers", "Today", "Earlier", "Later", "No day planned", "Done"]);
 	});
+
+	// The page had a screen for one invoice at `/invoices/<name>`; a saved link to it opens the job list, not an empty page.
+	it("opens the job list from an old link to one invoice", async () => {
+		mountApp({ answers: contractorAnswers, boot: contractor, path: "/invoices/PINV-0001" });
+		await flushPromises();
+
+		expect(dayTabs()).toEqual(["Offers", "Today", "Earlier", "Later", "No day planned", "Done"]);
+	});
 });
 
 // Frappe's page writes `frappe.csrf_token` after the page's own scripts (templates/base.html), and a signed-in staff user's session
