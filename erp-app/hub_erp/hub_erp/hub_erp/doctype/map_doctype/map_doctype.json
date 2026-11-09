@@ -1,0 +1,49 @@
+{
+ "actions": [],
+ "creation": "2026-11-09 16:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "document_type",
+  "address_field",
+  "label_field"
+ ],
+ "fields": [
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "DocType",
+   "options": "DocType",
+   "reqd": 1
+  },
+  {
+   "description": "The field that links each record to its Address, whose point the map shows.",
+   "fieldname": "address_field",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Address Field",
+   "reqd": 1
+  },
+  {
+   "description": "The field a pin shows. Empty: the record's ID.",
+   "fieldname": "label_field",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Label Field"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-09 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hub ERP",
+ "name": "Map DocType",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

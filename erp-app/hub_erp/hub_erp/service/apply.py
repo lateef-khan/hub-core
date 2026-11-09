@@ -16,6 +16,7 @@ Shipment and Purchase Receipt are ERPNext's.
 
 import frappe
 
+from hub_erp.maps.map_view import seed_row
 from hub_erp.service.billing_custom_fields import apply_billing_custom_fields
 from hub_erp.service.contractors.custom_fields import apply_contractor_fields
 from hub_erp.service.contractors.dispatcher_rule import apply_dispatcher_rule
@@ -54,7 +55,7 @@ def apply_service_fields() -> None:
 def seed_service() -> list[str]:
 	"""Site setup runs this after the wizard, and the `after_migrate` hook runs it again. Returns the defaults, the RMA
 	Types, the Resolution Types, the dealer group, the contractor settings, the offer and review
-	Notifications, the dispatcher Assignment Rule and the roles given rights on a claim's Coverage Override it
+	Notifications, the dispatcher Assignment Rule, the Task row of Map Settings and the roles given rights on a claim's Coverage Override it
 	wrote; a second run returns none."""
 	if ERPNEXT_APP not in frappe.get_installed_apps():
 		return []
@@ -68,5 +69,7 @@ def seed_service() -> list[str]:
 		+ apply_offer_notifications()
 		+ apply_review_notifications()
 		+ apply_dispatcher_rule()
+		# Frappe's Map view of visits, at each visit's Service Address (maps/).
+		+ seed_row("Task", "service_address", "subject")
 		+ [f"Coverage Override rights of {role}" for role in apply_override_rights()]
 	)

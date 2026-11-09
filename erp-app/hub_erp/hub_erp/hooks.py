@@ -589,6 +589,8 @@ app_include_js = [
 	"/assets/hub_erp/js/typed_attachments.js",
 	"/assets/hub_erp/js/scan_to_open.js",
 	"/assets/hub_erp/js/scan_camera_button.js",
+	# Frappe's Map view for a DocType whose place is its Address, called by the Client Scripts Map Settings makes (maps/).
+	"/assets/hub_erp/js/address_map_view.js",
 	"item_explorer_bom_box.bundle.js",
 ]
 
