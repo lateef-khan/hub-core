@@ -183,22 +183,27 @@ def check_order(doc, method=None) -> None:
 
 
 def check_raised_free_line(row, method=None) -> None:
-	"""The `before_update_after_submit` hook of Sales Order Item: a free line's Qty raised on an approved, submitted
-	order needs the Warranty Approver Role."""
+	"""The `before_update_after_submit` hook of Sales Order Item: a free line's stock quantity (Qty times Conversion
+	Factor) raised on an approved, submitted order needs the Warranty Approver Role."""
 	if not row.get("given_under_warranty") or not _approved_before_submit(row.parenttype):
 		return
 
 	before = row.get_doc_before_save()
-	if not before or flt(row.qty) <= flt(before.qty):
+	if not before or _stock_qty(row) <= _stock_qty(before):
 		return
 
 	approver = settings.approver_role()
 	if approver not in frappe.get_roles():
 		frappe.throw(
 			_(
-				"Row {0}: {1} is Given Under Warranty. Only {2} may raise its Qty after the order is approved."
+				"Row {0}: {1} is Given Under Warranty. Only {2} may raise its quantity after the order is approved."
 			).format(row.idx, row.item_code, approver)
 		)
+
+
+def _stock_qty(row) -> float:
+	"""The line's quantity in the Item's stock unit: Update Items may change the unit as well as the Qty."""
+	return flt(row.qty) * (flt(row.conversion_factor) or 1)
 
 
 def _approved_before_submit(doctype: str) -> bool:

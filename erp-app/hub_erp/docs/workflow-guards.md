@@ -16,7 +16,7 @@ does not check two things, so the REST API (and the desk's own `savedocs`) can g
 
 | Box (on Workflow) | What it does |
 | --- | --- |
-| **Submit only through the Workflow** (`submit_only_through_workflow`) | A plain Submit counts as one of the Workflow's transitions from the saved state into a submitted state: the first that the user may take (role, Condition, self approval). The record gets that state and its Update Field, as the button gives. None open: refused with "<name> is <state>: use the Workflow's actions". Code that submits with `ignore_permissions` (a web shop order, a job) is held to the Condition only, and Frappe sets the state as before. A plain Submit does not run the transition's Transition Tasks; the Workflow's button does. (`workflow_guards/submit_guard.py`, a `"*"` `before_submit` hook) |
+| **Submit only through the Workflow** (`submit_only_through_workflow`) | A plain Submit counts as one of the Workflow's transitions from the saved state into a submitted state: the first that the user may take (role, Condition, self approval). The record gets that state and its Update Field, as the button gives. A record inserted already submitted is checked from the first state, and Frappe sets its state, because Frappe refuses a new record in any other state. None open: refused with "<name> is <state>: use the Workflow's actions". Code that submits with `ignore_permissions` (a web shop order, a job) is held to the Condition only, and Frappe sets the state as before. A plain Submit does not run the transition's Transition Tasks; the Workflow's button does. (`workflow_guards/submit_guard.py`, a `"*"` `before_submit` hook) |
 | **Enforce Only Allow Edit For on the server** (`enforce_allow_edit`) | A user who holds none of the saved state's Only Allow Edit For roles may change only the state, the Update Field of the state they move it to, and the docstatus of a Submit: what the Workflow's buttons change. Any other field, or a row added, removed or changed, is refused. Frappe still checks that the move is one of their transitions. A new record and code with `ignore_permissions` are not checked. (`workflow_guards/edit_guard.py`, a `"*"` `before_validate` hook) |
 
 When **Submit only through the Workflow** is ticked, saving the Workflow is refused while a role on a transition into a
@@ -62,7 +62,7 @@ renames the function fails there.
 ## Free warranty parts need approval after submit
 
 With **Submit only through the Workflow** ticked on the Sales Order Workflow, ERPNext's **Update Items** on a submitted
-order may not raise the Qty of a line Given Under Warranty, unless the user holds Support Settings' Warranty Approver
+order may not raise the stock quantity (Qty times Conversion Factor, so a bigger UOM counts too) of a line Given Under Warranty, unless the user holds Support Settings' Warranty Approver
 Role (default Maintenance Manager). A free line cannot be added after submit at all. A submitted order cannot go back to its approval state, so this is the
 approval again ([Service: the warranty gate](service/warranty-gate.md)).
 

@@ -160,18 +160,44 @@ def update_items(name, quantities):
 	return [row.qty for row in frappe.get_doc("Sales Order", name).items]
 
 
+def change_unit(name, uom, conversion_factor):
+	"""ERPNext's Update Items on a submitted order: the first line's unit changed, its Qty kept."""
+	doc = frappe.get_doc("Sales Order", name)
+	row = doc.items[0]
+	rows = [
+		{
+			"docname": row.name,
+			"item_code": row.item_code,
+			"qty": row.qty,
+			"rate": row.rate,
+			"uom": uom,
+			"conversion_factor": conversion_factor,
+		}
+	]
+	update_child_qty_rate("Sales Order", json.dumps(rows), name)
+
+
+def add_unit(item_code, uom, conversion_factor):
+	item = frappe.get_doc("Item", item_code)
+	if not [row for row in item.uoms if row.uom == uom]:
+		item.append("uoms", {"uom": uom, "conversion_factor": conversion_factor})
+		item.save()
+
+
+def order_values():
+	return {
+		"doctype": "Sales Order",
+		"customer": CUSTOMER,
+		"company": COMPANY,
+		"delivery_date": frappe.utils.add_days(frappe.utils.nowdate(), 7),
+		"items": [{"item_code": PART, "qty": 1, "rate": 60}],
+	}
+
+
 def ordinary_order():
 	"""The rep's draft order of a part at its price."""
 	with as_user(REP):
-		order = frappe.get_doc(
-			{
-				"doctype": "Sales Order",
-				"customer": CUSTOMER,
-				"company": COMPANY,
-				"delivery_date": frappe.utils.add_days(frappe.utils.nowdate(), 7),
-				"items": [{"item_code": PART, "qty": 1, "rate": 60}],
-			}
-		).insert()
+		order = frappe.get_doc(order_values()).insert()
 	return order.name
 
 
@@ -244,6 +270,12 @@ class TestWorkflowGuardsLive(IntegrationTestCase):
 
 		with as_user(REP):
 			self.assertEqual(submit(name), ("Submitted", 1))
+
+	def test_an_order_with_no_free_line_inserted_already_submitted_goes_through_as_the_workflows_submit(self):
+		with as_user(REP):
+			order = frappe.get_doc({**order_values(), "docstatus": 1}).insert()
+
+		self.assertEqual(state(order.name), ("Submitted", 1))
 
 	def test_code_that_submits_with_ignore_permissions_is_held_to_the_condition_only(self):
 		ordinary, free = ordinary_order(), warranty_order()
@@ -328,6 +360,14 @@ class TestWorkflowGuardsLive(IntegrationTestCase):
 			self.assertEqual(update_items(name, [1, 3]), [1, 3])
 		with as_user(APPROVER):
 			self.assertEqual(update_items(name, [2, 3]), [2, 3])
+
+	def test_after_submit_the_rep_may_not_move_a_free_line_to_a_bigger_unit(self):
+		add_unit(PART, "Box", 10)
+		name = warranty_order()
+		approved_and_submitted(name)
+
+		with as_user(REP), self.assertRaisesRegex(frappe.ValidationError, "Row 1"):
+			change_unit(name, "Box", 10)
 
 	def test_the_submit_box_is_refused_while_a_role_that_may_take_a_submit_transition_has_no_submit_right(
 		self,

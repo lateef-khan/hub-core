@@ -34,8 +34,9 @@ and a manager's goodwill is a separate, recorded decision. The case itself is ne
   neither is refused.
 - **After submit** (`check_raised_free_line`, the `before_update_after_submit` hook of Sales Order Item). When the Sales Order's
   Workflow has **Submit only through the Workflow** ticked, the order was approved before it was submitted, so ERPNext's **Update
-  Items** may not raise the Qty of a line Given Under Warranty; only the Warranty Approver Role may. The check is on the line,
-  because Update Items saves each line before the order. A free line cannot be added after submit: Update Items copies only the
+  Items** may not raise the stock quantity (Qty times Conversion Factor, so a bigger UOM counts too) of a line Given Under
+  Warranty; only the Warranty Approver Role may. The check is on the line, because Update Items saves each line before the
+  order. A free line cannot be added after submit: Update Items copies only the
   Item's own fields onto a new line, and Frappe refuses a new line in any other save of a submitted order. Without that box nothing
   changes. See [Workflow guards](../workflow-guards.md#example-approve-every-order-with-a-free-warranty-part) for the Workflow that
   sends an order with a free line to the approver.
