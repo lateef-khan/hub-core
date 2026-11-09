@@ -39,6 +39,10 @@ FRAPPE_MODULES = (
 	"frappe.automation.doctype.assignment_rule",
 	"frappe.automation.doctype.assignment_rule.assignment_rule",
 	"frappe.cache_manager",
+	"frappe.contacts",
+	"frappe.contacts.doctype",
+	"frappe.contacts.doctype.address",
+	"frappe.contacts.doctype.address.address",
 	"frappe.core",
 	"frappe.core.doctype",
 	"frappe.core.doctype.communication",
@@ -118,6 +122,8 @@ if not _frappe_is_installed():
 	# `@frappe.whitelist(...)` must hand back the function, not a mock, so a test can call it.
 	sys.modules["frappe"].whitelist = lambda *_args, **_kwargs: lambda fn: fn
 	sys.modules["frappe"].validate_and_sanitize_search_inputs = lambda fn: fn
+	# `_("text")` gives the text back, so a test can read a message.
+	sys.modules["frappe"]._ = lambda text, *_args, **_kwargs: text
 	# `@rate_limit(...)` likewise hands back the function.
 	sys.modules["frappe.rate_limiter"].rate_limit = lambda *_args, **_kwargs: lambda fn: fn
 	# hub_erp's PayPal Settings class extends the payments app's, so the stand-in must be a class.

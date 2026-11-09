@@ -7,7 +7,10 @@ description = "The ERP side of the Hub: ERPNext as the front door, the Person id
 requires-python = ">=3.14"
 readme = "README.md"
 dynamic = ["version"]
-dependencies = []
+dependencies = [
+    # Avalara's own AvaTax SDK, for the tax service's Avalara provider (hub_erp/tax_service/providers/avalara.py).
+    "Avalara==26.10.1",
+]
 
 [project.optional-dependencies]
 test = [

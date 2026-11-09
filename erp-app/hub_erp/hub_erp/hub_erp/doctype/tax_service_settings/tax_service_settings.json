@@ -1,0 +1,121 @@
+{
+ "actions": [],
+ "creation": "2026-11-07 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "provider",
+  "environment",
+  "credentials_section",
+  "account_id",
+  "license_key",
+  "company_code",
+  "tax_section",
+  "tax_account",
+  "shipping_tax_group",
+  "report_sales"
+ ],
+ "fields": [
+  {
+   "default": "0",
+   "description": "On: a Quotation, Sales Order or Sales Invoice with a row on the Tax Account gets its tax from the provider.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable Tax Service"
+  },
+  {
+   "fieldname": "provider",
+   "fieldtype": "Select",
+   "label": "Provider",
+   "mandatory_depends_on": "enabled"
+  },
+  {
+   "default": "Sandbox",
+   "fieldname": "environment",
+   "fieldtype": "Select",
+   "label": "Environment",
+   "options": "Sandbox\nProduction"
+  },
+  {
+   "fieldname": "credentials_section",
+   "fieldtype": "Section Break",
+   "label": "Credentials"
+  },
+  {
+   "fieldname": "account_id",
+   "fieldtype": "Data",
+   "label": "Account ID",
+   "mandatory_depends_on": "enabled"
+  },
+  {
+   "fieldname": "license_key",
+   "fieldtype": "Password",
+   "label": "License Key",
+   "mandatory_depends_on": "enabled"
+  },
+  {
+   "description": "The company the provider files the sales under.",
+   "fieldname": "company_code",
+   "fieldtype": "Data",
+   "label": "Company Code",
+   "mandatory_depends_on": "enabled"
+  },
+  {
+   "fieldname": "tax_section",
+   "fieldtype": "Section Break",
+   "label": "Tax"
+  },
+  {
+   "description": "The account of the tax row. ERPNext's Tax Rule and Sales Taxes and Charges Template put a row on this account on the documents that are taxed; the provider's tax goes into that row as an Actual amount.",
+   "fieldname": "tax_account",
+   "fieldtype": "Link",
+   "label": "Tax Account",
+   "mandatory_depends_on": "enabled",
+   "options": "Account"
+  },
+  {
+   "description": "The Tax Group whose Tax Code goes with a Shipping Rule's charge (for Avalara, FR020100).",
+   "fieldname": "shipping_tax_group",
+   "fieldtype": "Link",
+   "label": "Shipping Tax Group",
+   "options": "Tax Group"
+  },
+  {
+   "default": "0",
+   "description": "On: a submitted Sales Invoice is recorded with the provider, a cancelled one is taken back, and a credit note is refunded. Off: the provider is only asked for estimates, as when another system does the invoicing and the reporting.",
+   "fieldname": "report_sales",
+   "fieldtype": "Check",
+   "label": "Report sales to the tax service"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-07 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hub ERP",
+ "name": "Tax Service Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -111,6 +111,7 @@ One file for each topic, in `docs/`.
 - [Shop](docs/shop.md): Frappe's Webshop made ready to sell parts
 - [Ship queue](docs/ship-queue.md): Stages, pick sheets and Reserve stock on the Sales Order list
 - [Price floor](docs/price-floor.md): A Floor Price List on a Price List that stops a Sales Order or Quotation line below it, and the Quick Price drop-down
+- [Tax service](docs/tax-service.md): A tax provider (Avalara first) fills the tax row of a quote, order or invoice
 
 ### Purchasing
 

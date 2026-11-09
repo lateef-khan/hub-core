@@ -30,6 +30,8 @@ required_apps = ["erpnext", "payments", "webshop"]
 #   hub_erp_order_exclusions  the functions that leave parts out of the ordering job's drafts, called once per run (ordering/exclusions.py)
 #   hub_erp_service_history  the functions that add events to a unit's Service History (service/history.py); hub_erp's own
 #                         are named below
+#   hub_erp_tax_providers  the tax services Tax Service Settings offers, a name and the dotted path of a `TaxProvider` class
+#                         (tax_service/registry.py); hub_erp's own is named below
 
 # The "Login with email link" email carries `/signin?key=...`, not Frappe's own `/api/method/...` address
 # (front_door/sign_in_link.py, and the email template in templates/emails/). The redirect sends the visitor,
@@ -107,10 +109,13 @@ doc_events = {
 			"hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
 			"hub_erp.service.warranty_gate.check_order",
 			"hub_erp.price_floor.check.check_floor",
+			"hub_erp.tax_service.estimate.set_tax",
 		],
+		"before_submit": "hub_erp.tax_service.reporting.check_submit",
 		"before_update_after_submit": [
 			"hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
 			"hub_erp.price_floor.check.check_changed_lines",
+			"hub_erp.tax_service.estimate.update_tax",
 		],
 		"on_update": "hub_erp.service.billing.on_order_update",
 		"on_cancel": ["hub_erp.service.billing.on_order_gone", "hub_erp.service.rma.events.forget"],
@@ -118,10 +123,20 @@ doc_events = {
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
 	},
 	# The price floor (price_floor/): a Price List with a Floor Price List stops a line priced below the item's price on the floor list.
-	"Quotation": {"validate": "hub_erp.price_floor.check.check_floor"},
+	# The tax service (tax_service/): a document with a row on the Tax Account gets its tax from the provider.
+	"Quotation": {
+		"validate": [
+			"hub_erp.price_floor.check.check_floor",
+			"hub_erp.tax_service.estimate.set_tax",
+		],
+	},
 	"Stock Reservation Entry": {"on_change": "hub_erp.shipping.orders.on_reservation_change"},
 	# A payment moves the order's or its invoice's paid state without saving either, so these restage it (Awaiting payment).
-	"Payment Request": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
+	# A payment link for an order or invoice with "Tax not checked" is refused (tax_service/payment_gate.py).
+	"Payment Request": {
+		"validate": "hub_erp.tax_service.payment_gate.check_payment_request",
+		"on_change": "hub_erp.shipping.orders.on_payment_change",
+	},
 	"Payment Entry": {"on_change": "hub_erp.shipping.orders.on_payment_change"},
 	"Stock Settings": {"on_update": "hub_erp.shipping.settings.on_stock_settings_update"},
 	"Supplier Group": {"validate": "hub_erp.purchasing.order_cycle.validate_supplier_group"},
@@ -158,8 +173,12 @@ doc_events = {
 			"hub_erp.shipping.payment_hold.check_paid",
 			"hub_erp.service.rma.events.check_sales_invoice",
 			"hub_erp.service.billing.set_warranty_expense_account",
+			"hub_erp.tax_service.estimate.set_tax",
 		],
+		"before_submit": "hub_erp.tax_service.reporting.check_submit",
+		# The report to the tax service is first: a refused call stops the submit before the other hooks make records.
 		"on_submit": [
+			"hub_erp.tax_service.reporting.report_submit",
 			"hub_erp.service.sales.on_sales_invoice_submit",
 			"hub_erp.service.rma.events.on_sales_invoice_submit",
 			"hub_erp.service.billing.on_shipment_submit",
@@ -167,6 +186,7 @@ doc_events = {
 		# Read before ERPNext's own on_cancel drops the serial and batch bundles of the lines.
 		"before_cancel": "hub_erp.service.sales.before_cancel",
 		"on_cancel": [
+			"hub_erp.tax_service.reporting.report_cancel",
 			"hub_erp.service.sales.on_cancel",
 			"hub_erp.service.rma.events.forget",
 			"hub_erp.service.billing.on_shipment_gone",
@@ -333,6 +353,7 @@ after_install = [
 	"hub_erp.shop.apply.apply_shop",
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
+	"hub_erp.tax_service.apply.apply_tax_service",
 	"hub_erp.navigation.apply.apply_navigation",
 ]
 after_migrate = [
@@ -350,6 +371,7 @@ after_migrate = [
 	"hub_erp.shop.apply.apply_shop",
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
+	"hub_erp.tax_service.apply.apply_tax_service",
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.module_access.apply.apply_to_all_users",
 ]
@@ -566,3 +588,9 @@ before_job = [
 	"hub_erp.shop.listing.install",
 	"hub_erp.shop.guest.visitor_party.install",
 ]
+
+# The tax service (tax_service/): Tax Service Settings names a provider and a Tax Account. A Quotation, Sales Order or Sales Invoice
+# with a row on that account gets the provider's tax in the row (the `validate` hooks above); with "Report sales to the tax service" on,
+# a Sales Invoice is committed on submit, voided on cancel, and a credit note refunded. Another app adds a provider by listing its class
+# under the same key in its own hooks.py.
+hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}

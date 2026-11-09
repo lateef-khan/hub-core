@@ -44,6 +44,9 @@ USER frappe
 
 COPY --from=hub-erp --chown=frappe:root /hub_erp apps/hub_erp
 RUN ./env/bin/pip install --no-cache-dir --no-deps -e apps/hub_erp
+# hub_erp's one Python package that Frappe lacks: Avalara's SDK, for the tax service's Avalara provider. The same version
+# as hub_erp's pyproject.toml.
+RUN ./env/bin/pip install --no-cache-dir "Avalara==26.10.1"
 
 # The company app, which names hub_erp in required_apps.
 COPY --chown=frappe:root acme_custom apps/acme_custom
