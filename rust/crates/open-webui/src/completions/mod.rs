@@ -64,8 +64,9 @@ impl<'a> Completions<'a> {
     /// `progress` gets a [`ToolStarted`] the first time each tool call begins. When the socket
     /// drops before the answer, the ask signs in again, listens on the new socket and reads the
     /// saved reply once, in case the answer came while it was away; Open WebUI keeps writing the
-    /// reply into the chat whether or not anyone listens. When `wait` runs out first, this is
-    /// [`Error::Timeout`]. The question goes under the chat's current message, so this is one ask
+    /// reply into the chat whether or not anyone listens. A `chat:message:error` event ends the
+    /// ask at once as [`Error::ModelFailed`]. When `wait` runs out first, the saved reply is read
+    /// once more: its error is [`Error::ModelFailed`], and with none this is [`Error::Timeout`]. The question goes under the chat's current message, so this is one ask
     /// at a time per chat; [`Completions::ask_with`] can place it elsewhere.
     pub async fn ask(
         &self,
@@ -90,12 +91,21 @@ impl<'a> Completions<'a> {
         progress: Option<UnboundedSender<ToolStarted>>,
         wait: Duration,
     ) -> Result<Answer, Error> {
-        tokio::time::timeout(
-            wait,
-            self.ask_and_listen(chat, model, question, options, progress),
-        )
-        .await
-        .map_err(|_| Error::Timeout)?
+        let reply_id = new_id();
+
+        let listening = self.ask_and_listen(chat, model, question, options, progress, &reply_id);
+
+        match tokio::time::timeout(wait, listening).await {
+            Ok(answered) => answered,
+            // The error event may have been missed; Open WebUI saves the error in the reply too,
+            // so the log can name the real reason. A chat that cannot be read leaves the timeout.
+            Err(_) => match self.saved_reply(&chat.id, &reply_id).await {
+                Ok(Some(ChatCompletion {
+                    error: Some(error), ..
+                })) => Err(Error::ModelFailed(error.message())),
+                _ => Err(Error::Timeout),
+            },
+        }
     }
 
     async fn ask_and_listen(
@@ -105,13 +115,13 @@ impl<'a> Completions<'a> {
         question: &str,
         options: AskOptions<'_>,
         progress: Option<UnboundedSender<ToolStarted>>,
+        reply_id: &str,
     ) -> Result<Answer, Error> {
         let mut socket = self.client.socket().await?;
         // Listen before asking, so no event of the answer can be missed.
         let mut events = socket.subscribe(&chat.id)?;
 
         let user_id = new_id();
-        let reply_id = new_id();
         let chats = self.client.chats();
         let mut saved = chats.load(&chat.id).await?;
         let user_message = append_turn(
@@ -121,7 +131,7 @@ impl<'a> Completions<'a> {
                 model,
                 question,
                 user_id: &user_id,
-                reply_id: &reply_id,
+                reply_id,
                 at: now(),
             },
         )?;
@@ -136,7 +146,7 @@ impl<'a> Completions<'a> {
             model,
             stream: true,
             chat_id: &chat.id,
-            id: &reply_id,
+            id: reply_id,
             session_id: socket.sid(),
             user_message: &user_message,
             messages: [Question {
@@ -165,12 +175,12 @@ impl<'a> Completions<'a> {
                 tokio::time::sleep(RECONNECT_AFTER).await;
                 socket = self.client.socket().await?;
                 events = socket.subscribe(&chat.id)?;
-                if let Some(done) = self.saved_reply(&chat.id, &reply_id).await? {
-                    return finish(&done, &reply_id);
+                if let Some(done) = self.saved_reply(&chat.id, reply_id).await? {
+                    return finish(&done, reply_id);
                 }
                 continue;
             };
-            match parse(event, &reply_id) {
+            match parse(event, reply_id) {
                 ChatEvent::ToolStarted { item_id, name } => {
                     if let Some(progress) = &progress
                         && started.insert(item_id)
@@ -178,7 +188,8 @@ impl<'a> Completions<'a> {
                         let _ = progress.send(ToolStarted { name });
                     }
                 }
-                ChatEvent::Done(done) => return finish(&done, &reply_id),
+                ChatEvent::Done(done) => return finish(&done, reply_id),
+                ChatEvent::Failed(reason) => return Err(Error::ModelFailed(reason)),
                 ChatEvent::Ignored => {}
             }
         }
