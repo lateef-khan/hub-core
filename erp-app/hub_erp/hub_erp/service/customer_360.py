@@ -24,6 +24,8 @@ Every part is read with the caller's own rights, as in the summary. A part the c
 The summary never saves anything: a step opens a draft in its form (`claims.make_warranty_claim`, `rma.actions.make_rma`).
 """
 
+import re
+
 import frappe
 from frappe.utils import cint, cstr, global_search
 
@@ -56,7 +58,7 @@ MIN_QUERY = 2
 MIN_DIGITS = 4
 # The most rows the search gives: enough that the Customer list does not cut a long list of matches.
 FIND_LIMIT = 200
-# The documents whose number a person may type to find the customer. Each has a `customer` field.
+# The documents whose number a person may type, from its start, to find the customer. Each has a `customer` field.
 FOUND_BY_NUMBER = (SERIAL_NO, SALES_ORDER, "Delivery Note", "Sales Invoice", ISSUE, WARRANTY_CLAIM, RMA)
 
 
@@ -299,14 +301,17 @@ def find(query: str) -> list[dict]:
 	"""The customers that a typed name, phone number, email, serial no or order number points at, as
 	`{customer, customer_name, kind, match}`: `kind` says what was matched (Customer, Serial No, Sales Order, ...) and
 	`match` is the text found. A customer comes once for each thing that points at it. Each DocType is read with the
-	caller's rights, and one the caller may not read is skipped. A whole phone number (ten digits or more) is also looked up in
-	the numbers of Contacts, and a hit is the Customers that link to that Contact (kind `Contact`). At most `FIND_LIMIT` rows come back."""
+	caller's rights, and one the caller may not read is skipped. Each part reads an index: a customer's id and a serial no or document
+	number from their start (`like 'text%'`), the words of a customer's name and email through Global Search, a part of a number by
+	`phone_digits`, and a whole phone number (ten digits or more) through Global Search in the numbers of Customers and Contacts, a
+	Contact hit being the Customers that link to it (kind `Contact`). At most `FIND_LIMIT` rows come back."""
 	text = cstr(query).strip()
 	if len(text) < MIN_QUERY:
 		return []
 	found = customers_matching(text, FIND_LIMIT)
-	if len(found) < FIND_LIMIT:
-		found += customers_by_number(text, FIND_LIMIT - len(found))
+	for by_index in (customers_by_words, customers_by_number):
+		if len(found) < FIND_LIMIT:
+			found += by_index(text, FIND_LIMIT - len(found))
 	for doctype in FOUND_BY_NUMBER:
 		if len(found) >= FIND_LIMIT:
 			break
@@ -315,10 +320,11 @@ def find(query: str) -> list[dict]:
 
 
 def customers_matching(text: str, limit: int) -> list[dict]:
+	"""The customers whose id starts with `text`, or whose number has these digits (a part of a number, from `MIN_DIGITS` to
+	`NATIONAL_NUMBER_LENGTH` - 1 digits; `like` on `phone_digits`). The id is read by its index: `name like 'text%'`."""
 	if not frappe.has_permission(CUSTOMER, "read"):
 		return []
-	like = f"%{text}%"
-	by = [[field, "like", like] for field in ("customer_name", "name", "email_id", "mobile_no")]
+	by = [["name", "like", f"{text}%"]]
 	digits = digits_of(text)
 	if MIN_DIGITS <= len(digits) < NATIONAL_NUMBER_LENGTH and frappe.get_meta(CUSTOMER).has_field(
 		"phone_digits"
@@ -328,7 +334,7 @@ def customers_matching(text: str, limit: int) -> list[dict]:
 		CUSTOMER,
 		or_filters=by,
 		fields=["name", "customer_name", "mobile_no", "email_id"],
-		order_by="customer_name asc",
+		order_by="name asc",
 		limit=limit,
 	)
 	return [
@@ -340,6 +346,43 @@ def customers_matching(text: str, limit: int) -> list[dict]:
 		}
 		for row in rows
 	]
+
+
+def words_of(text: str) -> list[str]:
+	return re.findall(r"\w+", text.lower())
+
+
+def customers_by_words(text: str, limit: int) -> list[dict]:
+	"""The customers with every word of `text` at the start of a word of their name, email or other value in Global Search
+	(customer name, alias, tax id, mobile no and email, and the id), as `customer_name`, `email_id` and the rest are in
+	Frappe's FULLTEXT index and not read by `like`. Frappe's `global_search.search` asks the index for the longest word as a
+	word start (`+word*`) and reads each hit with the caller's rights; the other words are checked here on the hit's content.
+	Text with no letter is a number, which `customers_matching` and `customers_by_number` search."""
+	words = words_of(text)
+	query = max(words, key=len, default="")
+	if len(query) < MIN_QUERY or not any(char.isalpha() for char in text):
+		return []
+
+	found = []
+	for hit in global_search.search(query, limit=limit, doctype=CUSTOMER):
+		parts = [part.strip() for part in (hit.get("content") or "").split("|||")]
+		having = [part for part in parts if starts_every_word(part, words)]
+		if having or starts_every_word(hit.get("content") or "", words):
+			found.append(
+				{
+					"customer": hit["name"],
+					"customer_name": None,
+					"kind": CUSTOMER,
+					"match": having[0] if having else hit["name"],
+				}
+			)
+	return found[:limit]
+
+
+def starts_every_word(content: str, words: list[str]) -> bool:
+	"""True when each of `words` is the start of a word of `content`."""
+	in_content = words_of(content)
+	return all(any(word.startswith(start) for word in in_content) for start in words)
 
 
 def digits_of(text: str) -> str:
@@ -388,9 +431,9 @@ def documents_matching(doctype: str, text: str, limit: int) -> list[dict]:
 		return []
 	rows = frappe.get_list(
 		doctype,
-		filters={"name": ("like", f"%{text}%"), "customer": ("is", "set")},
+		filters={"name": ("like", f"{text}%"), "customer": ("is", "set")},
 		fields=["name", "customer"],
-		order_by="modified desc",
+		order_by="name asc",
 		limit=limit,
 	)
 	return [

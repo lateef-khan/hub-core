@@ -27,15 +27,23 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
 - **The Customer form shows the summary at the top**, above the tabs, so it is on every tab (`public/js/customer.js`, in `doctype_js`, placed by
   `hub_erp.service.place_section`, so Desk's own CSS gives it the side and bottom space of the fields below). It has no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
   Frappe's own.
-- **The search.** `hub_erp.service.customer_360.find(query)` answers the list's box after a pause in typing, from two letters on
-  (a phone is also searched by its digits from four on, in the hidden `phone_digits`: a part of a number, four to nine digits, by `like` on
-  the Customer; a whole number, ten digits or more, by its last ten digits as one word in Frappe's Global Search index, which is fast, and holds `phone_digits` of both
-  Customer and Contact (`service/desk/search.py` flags them). A Contact hit gives every Customer that links to it (Dynamic Link, `link_doctype` Customer), so a number that is on a
-  contact that is not the primary one, in a contact's phone table, or on a contact of two customers, finds those customers. Frappe's own `global_search.search` reads each hit with the
-  caller's rights, and a Customer the caller may not read is left out). Each DocType is read with the caller's rights and one
-  the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most 200 rows,
-  so a long list of matches is not cut short. A serial no or a number is matched by any part of it, as before; what keeps that fast on a shop with
-  hundreds of thousands of units is an index on Serial No `customer` (below), so the search reads only the units that have an owner.
+- **The search.** `hub_erp.service.customer_360.find(query)` answers the list's box after a pause in typing, from two letters on. Every part of it
+  reads an index, so it stays fast on a shop with hundreds of thousands of units and tens of thousands of customers. Each DocType is read with the
+  caller's rights and one the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most 200 rows,
+  so a long list of matches is not cut short.
+  - **A customer by its words.** The name, alias, tax id, mobile no and email of a customer are in Frappe's Global Search index (a FULLTEXT index),
+    and `find` asks it through Frappe's own `global_search.search`, which reads each hit with the caller's rights. Each word typed must be the **start of a word** in
+    the customer's values: `jane`, `alv` and `jane alvarez` find Jane Alvarez, and so does `jane@example.com`. The **middle** of a word (`varez`) does not.
+    Global Search does not index words of fewer than four letters on MariaDB, so a name that is only short words, such as `Bo Li`, is found by the start of its id,
+    which is the name, and not by its words. The customer's id (its name) is also matched from its start, by the primary key.
+  - **A serial no or the number of a document** (Sales Order, Delivery Note, Sales Invoice, Issue, Warranty Claim, RMA) is matched from its **start**
+    (`name like 'text%'`), in the order of its name, so the primary key is read and no table is scanned. **The middle of a serial no or of an order number no
+    longer finds it**: `F85` finds `F85-JA-0001`, and `85-JA` does not. Type it from its first character. An index on Serial No `customer` (below) lets the
+    search read only the units that have an owner.
+  - **A phone number**, typed with or without spaces, by its digits in the hidden `phone_digits` (`service/desk/search.py`). A part of a number, four to nine
+    digits, is a `like` on the Customer's `phone_digits`, as before. A whole number, ten digits or more, is looked up by its last ten digits as one word in
+    the Global Search index, in the Customers and in the Contacts, and a Contact hit gives every Customer that links to it (Dynamic Link, `link_doctype` Customer). So a
+    number that is on a contact that is not the primary one, in a contact's phone table, or on a contact of two customers, finds those customers.
 - **The header.** Name, phone, email and address (the name is not a link: the form is open), and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
   customer's latest case that has one; http and https only) and **New case** (a new Issue for the customer).
 - **Right now**: the counts of the open cases, the visits booked, the draft RMAs and the open Sales Orders, and a list of those orders.
