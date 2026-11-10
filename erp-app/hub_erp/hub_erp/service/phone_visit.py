@@ -438,7 +438,8 @@ def tel_number(phone: str | None) -> str | None:
 
 
 def maps_url(address: str | None) -> str | None:
-	"""A maps link that opens the directions to the address, with no key: Google's own URL scheme."""
+	"""The web directions to the address, with no key (Google's own URL scheme): Navigate on a computer, which has no map
+	app of its own. A phone builds its own link from the job's point (frontend `lib/navigate.js`)."""
 	if not address:
 		return None
 	return "https://www.google.com/maps/dir/?api=1&destination=" + quote(" ".join(address.split()), safe="")

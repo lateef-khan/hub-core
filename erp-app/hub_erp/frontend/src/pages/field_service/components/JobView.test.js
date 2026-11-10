@@ -63,7 +63,7 @@ describe("one visit", () => {
 
 		expect(host.go.mock.calls).toEqual([
 			["tel:+15125550142"],
-			["https://www.google.com/maps/dir/?api=1&destination=418%20Barton%20Springs%20Rd"],
+			["https://www.google.com/maps/dir/?api=1&destination=418%20Barton%20Springs%20Rd", { newTab: true }],
 		]);
 	});
 

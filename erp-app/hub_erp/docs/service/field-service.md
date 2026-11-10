@@ -33,7 +33,7 @@ hooks of [The visit](visit.md). The page says "job"; ERPNext keeps "visit" and t
   customer, address, serial no, problem or parts (`phone_visit.taken_away`). The caller may not start or complete it, and the job screen is read-only. It is never in the open tabs. A job
   given back (a new live assignment) is theirs again.
 - **Job** (`phone_visit.get_visit`), in three tabs. *Details*: the customer's name and phone (**Call**, a `tel:` link), the address and
-  **Navigate**, a plain Google Maps directions link built from the address (no key, no embedded map), the unit and its coverage, and the
+  **Navigate**, which opens the phone's own map app at the job's point (see [Maps](../maps.md#navigate)), the unit and its coverage, and the
   problem (the claim's complaint, else the Task's description, as text). *Parts*: the claim's Parts rows with their Add or Remove and Covered or
   Billed, read-only: they are added on the claim. *Finish*: the timer and the form (*Result* for a job that is done, read-only).
 - **Timer.** *Start timer* calls `start_visit`: an Open visit becomes Working, and so its claim Work In Progress. The phone counts and
