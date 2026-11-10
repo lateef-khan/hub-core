@@ -10,9 +10,8 @@ The library is `phonenumbers`, a dependency of Frappe itself. Frappe uses it onl
 rewrite one.
 """
 
-import phonenumbers
-
 import frappe
+import phonenumbers
 
 
 def normalize(text: str | None, region: str | None) -> str | None:
