@@ -60,6 +60,14 @@ only): the posting date of its latest submitted Delivery Note, kept up to date w
 `modified`, so an edit or an invoice on an old order does not bring it back. The tabs are made once (site default
 `hub_erp_ship_queue_layouts_made`), so a layout staff change or delete stays as they left it. The Ship Stage filter in the list's filter bar does the same for any stage.
 
+**Leaving orders out of the queue** (`shipping/exclusions.py`). A company that does not ship some orders itself (someone
+else ships them) lists functions under `hub_erp_ship_queue_exclusions` in its app's `hooks.py` (see
+[company hooks](company-hooks.md)). Each time an order's stage is worked out, each function is called with the order's
+name and its `OrderState`; if any returns True, the order is stored with no stage, at any stage it would have had. It
+shows in no queue tab, no pick sheet is made for it, and Automatic reserve skips it. An order that is already stored
+changes only the next time its stage is worked out (any change to the order, its notes, reservations, payments or
+invoices), so a new rule does not move old orders by itself. No company function: no order is left out.
+
 **Print pick sheets** (packer). In "Ship queue: Ready", tick the orders, then Actions > Print pick sheets. For each
 order still in Ready it makes one draft Delivery Note of its reserved stock, with ERPNext's own
 `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse (bin) its stock is reserved in. The note

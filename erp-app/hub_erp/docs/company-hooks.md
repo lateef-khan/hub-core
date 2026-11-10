@@ -52,6 +52,7 @@ hub_erp_external_apps = [
 | `hub_erp_external_apps` | list of dicts, in order | `site_setup.run` | The apps the drawer opens in a frame inside ERPNext. Each dict has `app_id`, `title`, `logo`, `url` and `roles` (see [External apps](external-apps.md#external-apps)). None: no external apps |
 | `hub_erp_service_history` | list of functions | `service` | Functions that add events to a unit's Service History: `service_history(serial_no)` returns a list of `HistoryEvent` (see [Service: installed base](service/installed-base.md#service-installed-base)). hub_erp's own sources are named under this key in its `hooks.py`; yours run with them. None: only those |
 | `hub_erp_order_exclusions` | list of functions | `ordering` | Functions that leave parts out of the ordering job's drafts: each takes the list of due `OrderPart` once per run and returns the item codes to leave out (see [Ordering](ordering.md#ordering)) |
+| `hub_erp_ship_queue_exclusions` | list of functions | `shipping` | Functions that leave an order out of the ship queue, for an order someone else ships: each takes the order's name and its `OrderState` and returns True to leave it out. If any returns True, the order has no stage: it shows in no queue tab, gets no pick sheet, and Automatic reserve skips it. None: no order is left out (see [Ship queue](ship-queue.md#ship-queue)) |
 
 Frappe gathers a hook key from every installed app, in install order. For a list key, this app takes
 the values of every app together, each once; the setup steps and the external apps keep that order,

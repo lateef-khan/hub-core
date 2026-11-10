@@ -28,6 +28,7 @@ required_apps = ["erpnext", "payments", "webshop"]
 #                         company pays a flat rate (service/contractors/portal.py)
 #   hub_erp_external_apps  the apps the drawer opens in a frame inside ERPNext (external_apps/)
 #   hub_erp_order_exclusions  the functions that leave parts out of the ordering job's drafts, called once per run (ordering/exclusions.py)
+#   hub_erp_ship_queue_exclusions  the functions that leave an order out of the ship queue, called when its stage is worked out (shipping/exclusions.py)
 #   hub_erp_service_history  the functions that add events to a unit's Service History (service/history.py); hub_erp's own
 #                         are named below
 #   hub_erp_tax_providers  the tax services Tax Service Settings offers, a name and the dotted path of a `TaxProvider` class

@@ -4,7 +4,7 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.shipping import orders as module
+from hub_erp.shipping import exclusions, orders as module
 
 
 class Row(dict):
@@ -251,3 +251,54 @@ def test_a_sales_invoice_restages_the_orders_of_its_lines(site):
 	with mock.patch.object(module, "refresh_order") as refresh_order:
 		module.on_sales_invoice_change(invoice, "on_change")
 	assert [call.args[0] for call in refresh_order.call_args_list] == ["SO-1"]
+
+
+def leave_out(rules):
+	return mock.patch.object(exclusions, "hook_functions", return_value=rules)
+
+
+@pytest.mark.parametrize(
+	("changes", "lines"),
+	[
+		({"status": "To Deliver and Bill"}, {}),
+		({"status": "On Hold"}, {}),
+		({"grand_total": 120}, {}),
+		({}, {"stock_reserved_qty": 3}),
+		({"per_delivered": 100}, {"delivered_qty": 5}),
+	],
+	ids=["ready", "on hold", "awaiting payment", "back ordered", "shipped"],
+)
+def test_an_excluded_order_is_stored_out_of_the_queue_at_every_stage(site, changes, lines):
+	frappe, state = site
+	state["order"].update(changes)
+	state["lines"][0].update(lines)
+	state["order"].update(ship_stage="X", ship_queue_order="1 2026-10-27 SO-1")
+	with leave_out([lambda name, state: True]):
+		assert module.refresh_order("SO-1") == ""
+	assert stored(frappe) == {"ship_stage": "", "ship_queue_order": "", "last_shipped_on": None}
+
+
+def test_an_excluded_picking_order_is_stored_out_of_the_queue(site):
+	frappe, state = site
+	state["draft"] = True
+	state["order"].update(ship_stage="Picking", ship_queue_order="1 2026-10-27 SO-1")
+	with leave_out([lambda name, state: True]):
+		assert module.refresh_order("SO-1") == ""
+	assert stored(frappe)["ship_stage"] == ""
+
+
+def test_an_order_no_function_excludes_keeps_its_stage(site):
+	frappe, _state = site
+	with leave_out([lambda name, state: False]):
+		assert module.refresh_order("SO-1") == "Ready"
+	assert stored(frappe)["ship_stage"] == "Ready"
+
+
+def test_a_function_gets_the_order_name_and_the_state_the_stage_reads(site):
+	_frappe, _state = site
+	rule = mock.Mock(return_value=False)
+	with leave_out([rule]):
+		module.refresh_order("SO-1")
+	name, state = rule.call_args.args
+	assert name == "SO-1"
+	assert (state.docstatus, state.status, len(state.lines)) == (1, "To Deliver and Bill", 1)

@@ -24,6 +24,7 @@ The values are written with `frappe.db.set_value`, which runs no hooks, so writi
 import frappe
 from frappe.utils import flt
 
+from hub_erp.shipping.exclusions import left_out_of_queue
 from hub_erp.shipping.settings import part_shipments_allowed
 from hub_erp.shipping.stage import NOT_IN_QUEUE, queue_order, ship_stage
 from hub_erp.shipping.types.order_line import OrderLine
@@ -115,7 +116,9 @@ def last_shipped_on(name: str):
 
 
 def refresh_order(name: str, part_shipments: bool | None = None) -> str:
-	"""Works out the order's stage, sort key and last ship date, stores them when they changed, and returns the stage."""
+	"""Works out the order's stage, sort key and last ship date, stores them when they changed, and returns the stage.
+
+	An order a company function leaves out (`exclusions.py`) is stored as not in the queue, at any stage."""
 	order = frappe.db.get_value(
 		SALES_ORDER,
 		name,
@@ -133,7 +136,10 @@ def refresh_order(name: str, part_shipments: bool | None = None) -> str:
 		return NOT_IN_QUEUE
 	if part_shipments is None:
 		part_shipments = part_shipments_allowed()
-	stage = ship_stage(order_state(name, order), part_shipments)
+
+	state = order_state(name, order)
+	stage = NOT_IN_QUEUE if left_out_of_queue(name, state) else ship_stage(state, part_shipments)
+
 	key = queue_order(bool(order.get(PRIORITY_FIELD)), order.delivery_date, name) if stage else ""
 	shipped_on = last_shipped_on(name)
 	stored = (
