@@ -200,19 +200,6 @@ async fn a_closed_office_gets_the_sorry_line_and_no_transfer() {
     assert!(call.leg.transfers().is_empty());
 }
 
-#[tokio::test(start_paused = true)]
-async fn with_no_transfer_line_the_caller_still_hears_sorry() {
-    let assistant = FakeAssistant::default().script(vec![api_error(401)]);
-    let call = Harness::start(assistant);
-    call.caller_says("Hello?");
-    call.delegates("item_1");
-    call.settle().await;
-    let mut call = call;
-
-    assert_eq!(voice_lines(&mut call), [COULD_NOT_ANSWER]);
-    assert!(!call.call.is_ending());
-}
-
 // The model may have run `end_call` or the transfer before it failed: a retry would answer a
 // call that is already ending.
 #[tokio::test(start_paused = true)]

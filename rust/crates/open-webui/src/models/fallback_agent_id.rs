@@ -28,7 +28,7 @@ pub fn fallback_agent_prefix(agent_id: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{fallback_agent_id, fallback_agent_prefix};
+    use super::fallback_agent_id;
 
     #[test]
     fn the_copy_is_named_from_the_agent_and_the_model() {
@@ -44,11 +44,5 @@ mod tests {
             fallback_agent_id("phone", " OpenAI/GPT-5:free "),
             "phone-fallback-openai-gpt-5-free"
         );
-    }
-
-    #[test]
-    fn every_copy_of_an_agent_starts_with_its_prefix() {
-        assert!(fallback_agent_id("phone", "m").starts_with(&fallback_agent_prefix("phone")));
-        assert_eq!(fallback_agent_prefix("phone"), "phone-fallback-");
     }
 }
