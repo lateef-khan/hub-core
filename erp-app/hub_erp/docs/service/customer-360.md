@@ -32,10 +32,14 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
   caller's rights and one the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most 200 rows,
   so a long list of matches is not cut short.
   - **A customer by its words.** The name, alias, tax id, mobile no and email of a customer are in Frappe's Global Search index (a FULLTEXT index),
-    and `find` asks it through Frappe's own `global_search.search`, which reads each hit with the caller's rights. Each word typed must be the **start of a word** in
-    the customer's values: `jane`, `alv` and `jane alvarez` find Jane Alvarez, and so does `jane@example.com`. The **middle** of a word (`varez`) does not.
-    Global Search does not index words of fewer than four letters on MariaDB, so a name that is only short words, such as `Bo Li`, is found by the start of its id,
-    which is the name, and not by its words. The customer's id (its name) is also matched from its start, by the primary key.
+    and `find` asks it for every typed word of four letters or more at once, each as a required word start (`jane.doe@gmail.com` asks `+jane* +gmail*`), so a
+    common word such as `gmail` does not fill the 200 rows before the customer typed is reached. Only the hits the caller may read are kept. Each word typed must
+    be the **start of a word** in one of the customer's values: `jane`, `alv` and `jane alvarez` find Jane Alvarez, and so does `jane@example.com`. The **middle**
+    of a word (`varez`) does not. Global Search writes each value as `Label : value` (`Mobile No : +1 512 ...`); the label is not a value, so `austin mobile`
+    finds Austin Mobile Gym Service and not every Austin customer that has a mobile number.
+    Global Search does not index words of fewer than four letters on MariaDB, so a shorter word (`gym` in `peak gym`) is checked on the values of the hits, and a
+    name that is only short words, such as `Bo Li`, is found by the start of its id, which is the name. The customer's id (its name) is also matched from its start,
+    by the primary key.
   - **A serial no or the number of a document** (Sales Order, Delivery Note, Sales Invoice, Issue, Warranty Claim, RMA) is matched from its **start**
     (`name like 'text%'`), in the order of its name, so the primary key is read and no table is scanned. **The middle of a serial no or of an order number no
     longer finds it**: `F85` finds `F85-JA-0001`, and `85-JA` does not. Type it from its first character. An index on Serial No `customer` (below) lets the
@@ -44,6 +48,12 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
     digits, is a `like` on the Customer's `phone_digits`, as before. A whole number, ten digits or more, is looked up by its last ten digits as one word in
     the Global Search index, in the Customers and in the Contacts, and a Contact hit gives every Customer that links to it (Dynamic Link, `link_doctype` Customer). So a
     number that is on a contact that is not the primary one, in a contact's phone table, or on a contact of two customers, finds those customers.
+  - **The index is up to 15 minutes late.** Frappe writes a saved record into Global Search from a queue that a scheduler job empties every 15 minutes. So
+    for up to 15 minutes after a save, a new or changed Customer or Contact is not found by the words of its name or its email, nor by a whole number
+    through the index. For a whole number only, when the index gives no customer, `find` looks for it at the **start** of any number in `phone_digits` of
+    Customers and Contacts (`phone_digits like 'X%' or like '% X%'`, for the digits typed and for their last ten), with the caller's rights, and a Contact
+    found that way gives its Customers as above. This finds a customer the agent has just saved from the Chatwoot tab, and a contact's second number. This
+    look-up reads the whole tables, but only when the index has no customer for the number. Names, emails, serial numbers and orders have no such fallback.
 - **The header.** Name, phone, email and address (the name is not a link: the form is open), and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
   customer's latest case that has one; http and https only) and **New case** (a new Issue for the customer).
 - **Right now**: the counts of the open cases, the visits booked, the draft RMAs and the open Sales Orders, and a list of those orders.

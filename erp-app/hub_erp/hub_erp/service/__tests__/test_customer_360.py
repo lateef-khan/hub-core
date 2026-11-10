@@ -57,6 +57,7 @@ def site():
 		global_search.search.side_effect = lambda text, start=0, limit=20, doctype="": whole_word_hits(
 			index, text, limit, doctype, denied
 		)
+		frappe.db.sql.side_effect = lambda query, values, as_dict=False: boolean_hits(index, *values)
 		customer_summary.contact_of.return_value = {"name": JANE}
 		customer_summary.count_of.side_effect = lambda doctype, filters: counts.get(doctype, len(units))
 		customer_summary.units_of.side_effect = lambda customer, hidden, limit, start: (
@@ -97,6 +98,21 @@ def whole_word_hits(index, text, limit, doctype, denied):
 		if hit["doctype"] == doctype
 		and any(word.startswith(text.lower()) for word in re.split(r"\W+", hit["content"].lower()))
 	][:limit]
+
+
+def boolean_hits(index, doctype, against, limit):
+	"""What MariaDB answers to `match(content) against ('+jane* +gmail*' in boolean mode)` on `__global_search`: the rows of
+	`doctype` with, for each `+word*`, an indexed word that starts with it. The MyISAM FULLTEXT index holds the words of four
+	letters or more (`ft_min_word_len`), the labels of the content too. The limit is applied to the rows that match."""
+	asked = [term.strip("+*") for term in against.split()]
+	rows = []
+	for hit in index:
+		indexed = [word for word in re.split(r"\W+", hit["content"].lower()) if len(word) >= 4]
+		if hit["doctype"] == doctype and all(
+			any(word.startswith(term) for word in indexed) for term in asked
+		):
+			rows.append({"name": hit["name"], "content": hit["content"]})
+	return rows[:limit]
 
 
 def rows_of(page):
@@ -378,33 +394,63 @@ PEAK = "Peak Fitness Gym"
 HARBOR = "Harbor Gym"
 
 
+def like(value, pattern):
+	"""SQL `like` on `value`: `%` is any text."""
+	return re.fullmatch(".*".join(re.escape(part) for part in pattern.split("%")), value or "") is not None
+
+
+def readable_customers(names, hidden):
+	"""What `frappe.get_list` answers to a Customer asked by `name in names` or by `or_filters` of `like`: the
+	customers it holds that the caller may read."""
+
+	def rows(kwargs):
+		if "or_filters" in kwargs:
+			return [
+				SimpleNamespace(name=name, customer_name=name, mobile_no=None, email_id=None)
+				for name, values in names.items()
+				if name not in hidden
+				and any(like(values.get(field), pattern) for field, _like, pattern in kwargs["or_filters"])
+			]
+		return [
+			SimpleNamespace(name=name, customer_name=name)
+			for name in kwargs["filters"]["name"][1]
+			if name in names and name not in hidden
+		]
+
+	return rows
+
+
 @pytest.fixture
 def numbers(site):
-	"""A site with a hidden `phone_digits` on Customer and Contact, whose Global Search index holds what is in the comments.
-	The `content` of a document is the values of its fields in global search joined by " ||| ", and `phone_digits` is each
-	stored number as digits, and as its last ten digits too when it has more (service/desk/search.py)."""
+	"""A site with a hidden `phone_digits` on Customer and Contact: each stored number as digits, and as its last ten digits
+	too when it has more, joined by spaces (service/desk/search.py). Global Search's index holds the `Label : value` of each
+	field of a record saved before its last sync (`saved`); a record saved since (`saved(..., synced=False)`) is not in it yet."""
 	site.frappe.get_meta.return_value.has_field.return_value = True
-	site.index += [
-		# Primary contact of Peak: its mobile is +1 303 555 0100, so the customer holds only that number.
-		{"doctype": "Customer", "name": PEAK, "content": f"{PEAK} ||| 13035550100 3035550100"},
-		{"doctype": "Customer", "name": HARBOR, "content": f"{HARBOR}"},
-		# A contact of Peak that is not its primary contact, with mobile +1 512 555 0142.
-		{"doctype": "Contact", "name": "Sam Lee", "content": "Sam Lee ||| 15125550142 5125550142"},
-		# A contact with the number only in its phone table: (512) 555-0199.
-		{"doctype": "Contact", "name": "Dana Ortiz", "content": "Dana Ortiz ||| 5125550199"},
-		# A contact of two customers, with mobile +44 7911 123456.
-		{"doctype": "Contact", "name": "Pat Kim", "content": "Pat Kim ||| 447911123456 7911123456"},
-		# A contact of a supplier only.
-		{"doctype": "Contact", "name": "Lee Supplies", "content": "Lee Supplies ||| 6175550123"},
-	]
-	links = [
-		("Sam Lee", "Customer", PEAK),
-		("Dana Ortiz", "Customer", HARBOR),
-		("Pat Kim", "Customer", PEAK),
-		("Pat Kim", "Customer", HARBOR),
-		("Lee Supplies", "Supplier", "Acme Parts"),
-	]
-	hidden = set()
+	customers, contacts, links, hidden = {}, {}, [], set()
+
+	def saved(doctype, name, phone_digits="", synced=True, customers_of=()):
+		(customers if doctype == "Customer" else contacts)[name] = {
+			"name": name,
+			"phone_digits": phone_digits,
+		}
+		links.extend((name, "Customer", customer) for customer in customers_of)
+		if synced:
+			label = "Customer Name" if doctype == "Customer" else "First Name"
+			content = f"{label} : {name}" + (f" ||| Phone Digits : {phone_digits}" if phone_digits else "")
+			site.index.append({"doctype": doctype, "name": name, "content": content})
+
+	# Primary contact of Peak: its mobile is +1 303 555 0100, so the customer holds only that number.
+	saved("Customer", PEAK, "13035550100 3035550100")
+	saved("Customer", HARBOR)
+	# A contact of Peak that is not its primary contact, with mobile +1 512 555 0142.
+	saved("Contact", "Sam Lee", "15125550142 5125550142", customers_of=[PEAK])
+	# A contact with the number only in its phone table: (512) 555-0199.
+	saved("Contact", "Dana Ortiz", "5125550199", customers_of=[HARBOR])
+	# A contact of two customers, with mobile +44 7911 123456.
+	saved("Contact", "Pat Kim", "447911123456 7911123456", customers_of=[PEAK, HARBOR])
+	# A contact of a supplier only.
+	saved("Contact", "Lee Supplies", "6175550123")
+	links.append(("Lee Supplies", "Supplier", "Acme Parts"))
 
 	def get_all(doctype, **kwargs):
 		if doctype != "Dynamic Link":
@@ -418,19 +464,19 @@ def numbers(site):
 			and link_doctype == filters["link_doctype"]
 		]
 
-	def customers(kwargs):
-		if "or_filters" in kwargs:
-			return []
+	def contact_rows(kwargs):
 		return [
-			SimpleNamespace(name=name, customer_name=name)
-			for name in kwargs["filters"]["name"][1]
-			if name not in hidden and name in (PEAK, HARBOR)
+			SimpleNamespace(name=name)
+			for name, values in contacts.items()
+			if any(like(values.get(field), pattern) for field, _like, pattern in kwargs["or_filters"])
 		]
 
 	site.frappe.get_all.side_effect = get_all
-	site.lists["Customer"] = customers
-	site.lists["Customer names"] = [[PEAK, PEAK], [HARBOR, HARBOR]]
+	site.lists["Customer"] = readable_customers(customers, hidden)
+	site.lists["Contact"] = contact_rows
+	site.lists["Customer names"] = lambda kwargs: [[name, name] for name in customers]
 	site.hidden_customers = hidden
+	site.saved = saved
 	return site
 
 
@@ -464,9 +510,22 @@ def test_a_full_number_is_looked_up_as_a_whole_word_of_the_index_by_its_last_ten
 	assert asked == {("5125550142", "Customer"), ("5125550142", "Contact")}
 
 
-def test_part_of_a_number_finds_nothing_in_the_index_and_keeps_the_like_search_of_the_customer(numbers):
-	assert customers_found("5550") == []
+def test_part_of_a_number_finds_the_customer_whose_number_holds_it_and_no_contact(numbers):
+	assert customers_found("5550") == [PEAK]
 	assert ["phone_digits", "like", "%5550%"] in or_filters_of(numbers)
+	numbers.global_search.search.assert_not_called()
+
+
+def test_a_customer_saved_since_the_last_index_sync_is_found_by_its_whole_number(numbers):
+	numbers.saved("Customer", "Mesa Gym", "14155550111 4155550111", synced=False)
+	[row] = module.find("+1 415 555 0111")
+	assert (row["customer"], row["kind"]) == ("Mesa Gym", "Customer")
+
+
+def test_the_second_number_of_a_contact_saved_since_the_last_index_sync_finds_its_customer(numbers):
+	numbers.saved("Contact", "Rio Park", "5125550177 7205550123", synced=False, customers_of=[HARBOR])
+	[row] = module.find("(720) 555-0123")
+	assert (row["customer"], row["kind"], row["match"]) == (HARBOR, "Contact", "Rio Park")
 
 
 def test_a_contact_of_a_supplier_only_finds_no_customer(numbers):
@@ -522,30 +581,37 @@ def test_the_middle_of_a_serial_no_no_longer_finds_it(site):
 	assert module.find("85-JA") == []
 
 
+GMAIL_CUSTOMERS = 250
+
+
+def customer_content(name, *fields):
+	"""The content of a Customer in Global Search: `Label : value` of each field, joined by " ||| "."""
+	return " ||| ".join([f"Customer Name : {name}", *fields])
+
+
 @pytest.fixture
 def named_customers(site):
-	"""Two customers in the Global Search index. A document's content is the values of its fields in global search, joined by
-	" ||| ": the name, an email, and the phone digits."""
+	"""Customers in the Global Search index, with their content as Frappe writes it."""
 	site.frappe.get_meta.return_value.has_field.return_value = True
+	contents = {
+		JANE: customer_content(
+			JANE,
+			"Mobile No : +1 512 555 0142",
+			"Email Id : jane@example.com",
+			"Phone Digits : 15125550142 5125550142",
+		),
+		"Jane Smith": customer_content("Jane Smith", "Email Id : js@example.org"),
+		"Peak Fitness Gym": customer_content("Peak Fitness Gym", "Email Id : desk@peak.example"),
+		"Austin Fitness": customer_content("Austin Fitness", "Mobile No : +1 512 555 0100"),
+		"Austin Mobile Gym Service": customer_content("Austin Mobile Gym Service"),
+	}
 	site.index += [
-		{
-			"doctype": "Customer",
-			"name": JANE,
-			"content": f"{JANE} ||| jane@example.com ||| 15125550142 5125550142",
-		},
-		{"doctype": "Customer", "name": "Jane Smith", "content": "Jane Smith ||| js@example.org"},
-		{
-			"doctype": "Customer",
-			"name": "Peak Fitness Gym",
-			"content": "Peak Fitness Gym ||| desk@peak.example",
-		},
+		{"doctype": "Customer", "name": name, "content": content} for name, content in contents.items()
 	]
-	site.lists["Customer"] = []
-	site.lists["Customer names"] = [
-		[JANE, JANE],
-		["Jane Smith", "Jane Smith"],
-		["Peak Fitness Gym", "Peak Fitness Gym"],
-	]
+	hidden = set()
+	site.lists["Customer"] = readable_customers({name: {} for name in contents}, hidden)
+	site.lists["Customer names"] = lambda kwargs: [[name, name] for name in contents]
+	site.hidden_customers = hidden
 	return site
 
 
@@ -558,6 +624,7 @@ def named_customers(site):
 		("jane alvarez", [JANE]),
 		("jane@example.com", [JANE]),
 		("example", [JANE, "Jane Smith", "Peak Fitness Gym"]),
+		("austin mobile", ["Austin Mobile Gym Service"]),
 	],
 )
 def test_a_customer_is_found_by_the_words_of_its_name_and_its_email_in_the_index(
@@ -578,3 +645,31 @@ def test_a_customer_found_by_a_word_shows_the_value_that_matched(named_customers
 def test_a_caller_who_may_not_read_customers_finds_none_by_a_word(named_customers):
 	named_customers.denied.add("Customer")
 	assert module.find("jane") == []
+
+
+def test_a_customer_the_caller_may_not_read_is_not_found_by_a_word(named_customers):
+	named_customers.hidden_customers.add("Jane Smith")
+	assert [row["customer"] for row in module.find("jane")] == [JANE]
+
+
+def test_a_full_email_finds_its_customer_among_many_with_the_same_mail_domain(named_customers):
+	named_customers.index[:0] = [
+		{
+			"doctype": "Customer",
+			"name": f"Gmail {n}",
+			"content": customer_content(f"Gmail {n}", f"Email Id : person{n}@gmail.com"),
+		}
+		for n in range(GMAIL_CUSTOMERS)
+	]
+	named_customers.index.append(
+		{
+			"doctype": "Customer",
+			"name": "Jane Doe",
+			"content": customer_content("Jane Doe", "Email Id : jane.doe@gmail.com"),
+		}
+	)
+	named_customers.lists["Customer"] = readable_customers(
+		{hit["name"]: {} for hit in named_customers.index}, set()
+	)
+	[row] = module.find("jane.doe@gmail.com")
+	assert (row["customer"], row["match"]) == ("Jane Doe", "jane.doe@gmail.com")
