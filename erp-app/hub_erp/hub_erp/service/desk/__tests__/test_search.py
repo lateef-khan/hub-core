@@ -1,48 +1,58 @@
 # License: MIT
 
+import sys
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 
 from hub_erp.service.desk import search as module
 
 
-@pytest.mark.parametrize(
-	("numbers", "expected"),
-	[
-		(["+1 512 555 0142"], "15125550142 5125550142"),
-		(["(512) 555-0142"], "5125550142"),
-		(["512.555.0142", "+1 512 555 0142"], "5125550142 15125550142"),
-		(["+44 20 7946 0958"], "442079460958 2079460958"),
-		(["ext", "", None], ""),
-	],
-)
-def test_a_number_is_searchable_as_digits(numbers, expected):
-	assert module.digits_of(*numbers) == expected
+@pytest.fixture
+def site():
+	"""A site where no flag is made yet, with ERPNext's Global Search Settings listing nothing."""
+	made = {}
+	settings = SimpleNamespace(allowed_in_global_search=[])
+	settings.append = lambda _table, row: settings.allowed_in_global_search.append(SimpleNamespace(**row))
+	settings.save = mock.Mock()
+	rebuild = mock.Mock()
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(
+			module, "ensure_document", side_effect=lambda _doctype, name, values: made.update({name: values})
+		),
+		mock.patch.dict(
+			sys.modules, {"frappe.utils.global_search": SimpleNamespace(rebuild_for_doctype=rebuild)}
+		),
+	):
+		frappe.db.exists.side_effect = lambda _doctype, name: name in made
+		frappe.get_meta.return_value.has_field.return_value = True
+		frappe.get_doc.return_value = settings
+		yield SimpleNamespace(frappe=frappe, made=made, settings=settings, rebuild=rebuild)
 
 
-def document(doctype, **fields):
-	doc = SimpleNamespace(doctype=doctype, **fields)
-	doc.get = lambda field: getattr(doc, field, None)
-	doc.set = lambda field, value: setattr(doc, field, value)
-	return doc
+def test_a_contacts_phone_rows_are_flagged_so_ctrl_k_finds_the_contact_by_the_start_of_any_of_its_numbers(
+	site,
+):
+	changed = module.apply_search()
+
+	assert "Contact" in changed
+	assert site.made["Contact Phone-phone-in_global_search"] == {
+		"doctype_or_field": "DocField",
+		"doc_type": "Contact Phone",
+		"field_name": "phone",
+		"property": "in_global_search",
+		"property_type": "Check",
+		"value": "1",
+	}
+	assert "Contact" in [row.document_type for row in site.settings.allowed_in_global_search]
+	site.rebuild.assert_any_call("Contact")
 
 
-def test_a_customer_takes_the_mobile_number_of_its_primary_contact():
-	customer = document("Customer", mobile_no="+1 512 555 0142")
+def test_a_second_run_changes_nothing_and_rebuilds_nothing(site):
+	module.apply_search()
+	site.rebuild.reset_mock()
 
-	module.fill_phone_digits(customer)
-
-	assert customer.phone_digits == "15125550142 5125550142"
-
-
-def test_a_contact_takes_every_number_it_has_once():
-	rows = [
-		document("Contact Phone", phone="415-555-0177"),
-		document("Contact Phone", phone="+1 512 555 0142"),
-	]
-	contact = document("Contact", mobile_no="+1 512 555 0142", phone="512 555 0199", phone_nos=rows)
-
-	module.fill_phone_digits(contact)
-
-	assert contact.phone_digits == "15125550142 5125550142 5125550199 4155550177"
+	assert module.apply_search() == []
+	site.rebuild.assert_not_called()

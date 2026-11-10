@@ -230,14 +230,20 @@ class TestCustomer360Live(IntegrationTestCase):
 		found = customer_360.find("Findable")
 		self.assertEqual((found[0]["customer"], found[0]["kind"]), (world.customer, "Customer"))
 
-	def test_a_customer_is_found_by_a_phone_number_typed_without_spaces(self):
+	def test_a_customer_is_found_by_the_phone_of_its_contact_typed_any_way_with_its_country_code(self):
 		world = make_world("Phone")
-		frappe.db.set_value(
-			"Customer", world.customer, {"mobile_no": PHONE, "phone_digits": "14155550987 4155550987"}
-		)
-		found = customer_360.find("4155550987")
-		self.assertEqual([row["customer"] for row in found if row["kind"] == "Customer"], [world.customer])
-		self.assertIn(PHONE, found[0]["match"])
+		frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": "Phone",
+				"phone_nos": [{"phone": PHONE, "is_primary_mobile_no": 1}],
+				"links": [{"link_doctype": "Customer", "link_name": world.customer}],
+			}
+		).insert()
+
+		for typed in ("+14155550987", "+1 (415) 555-0987"):
+			found = customer_360.find(typed)
+			self.assertEqual([row["customer"] for row in found if row["kind"] == "Contact"], [world.customer])
 
 	def test_a_customer_is_found_by_the_serial_no_of_a_unit_and_by_the_number_of_a_case(self):
 		world = make_world("Numbers")

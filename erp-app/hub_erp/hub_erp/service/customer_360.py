@@ -30,7 +30,7 @@ import frappe
 from frappe.utils import cint, cstr, global_search
 
 from hub_erp.service import customer_history, customer_summary
-from hub_erp.service.desk.search import NATIONAL_NUMBER_LENGTH
+from hub_erp.shared.phone import home_region, normalize
 
 CUSTOMER = customer_summary.CUSTOMER
 SERIAL_NO = customer_summary.SERIAL_NO
@@ -52,8 +52,8 @@ PAGE_MAX = 100
 MAKE_CLAIM = "make_claim"
 START_RMA = "start_rma"
 
-# The search takes at least this many letters; a phone number is searched by its digits from `MIN_DIGITS` on. From `NATIONAL_NUMBER_LENGTH`
-# digits on it is a whole number, which Global Search's index finds as one word, and fast, in the numbers of Customers and of Contacts.
+# The search takes at least this many letters; a phone number is searched from `MIN_DIGITS` digits on, by the start of its
+# national number (`customers_by_phone`).
 MIN_QUERY = 2
 MIN_DIGITS = 4
 # The most rows the search gives: enough that the Customer list does not cut a long list of matches.
@@ -304,15 +304,15 @@ def find(query: str) -> list[dict]:
 	`{customer, customer_name, kind, match}`: `kind` says what was matched (Customer, Serial No, Sales Order, ...) and
 	`match` is the text found. A customer comes once for each thing that points at it. Each DocType is read with the
 	caller's rights, and one the caller may not read is skipped. Each part reads an index: a customer's id and a serial no or document
-	number from their start (`like 'text%'`), the words of a customer's name and email through Global Search, a part of a number by
-	`phone_digits`, and a whole phone number (ten digits or more) through Global Search in the numbers of Customers and Contacts, a
-	Contact hit being the Customers that link to it (kind `Contact`); when the index has none yet, a whole number is matched at
-	the start of a stored number in `phone_digits`. At most `FIND_LIMIT` rows come back."""
+	number from their start (`like 'text%'`), the words of a customer's name and email through Global Search, and a phone number
+	through the one stored form of every number (`customers_by_phone`): a whole number by an exact match on the Contact's phone row,
+	the start of a number through Global Search, a Contact hit being the Customers that link to it (kind `Contact`). At most
+	`FIND_LIMIT` rows come back."""
 	text = cstr(query).strip()
 	if len(text) < MIN_QUERY:
 		return []
 	found = customers_matching(text, FIND_LIMIT)
-	for by_index in (customers_by_words, customers_by_number):
+	for by_index in (customers_by_words, customers_by_phone):
 		if len(found) < FIND_LIMIT:
 			found += by_index(text, FIND_LIMIT - len(found))
 	for doctype in FOUND_BY_NUMBER:
@@ -323,19 +323,12 @@ def find(query: str) -> list[dict]:
 
 
 def customers_matching(text: str, limit: int) -> list[dict]:
-	"""The customers whose id starts with `text`, or whose number has these digits (a part of a number, from `MIN_DIGITS` to
-	`NATIONAL_NUMBER_LENGTH` - 1 digits; `like` on `phone_digits`). The id is read by its index: `name like 'text%'`."""
+	"""The customers whose id starts with `text`, read by the id's index: `name like 'text%'`."""
 	if not frappe.has_permission(CUSTOMER, "read"):
 		return []
-	by = [["name", "like", f"{text}%"]]
-	digits = digits_of(text)
-	if MIN_DIGITS <= len(digits) < NATIONAL_NUMBER_LENGTH and frappe.get_meta(CUSTOMER).has_field(
-		"phone_digits"
-	):
-		by.append(["phone_digits", "like", f"%{digits}%"])
 	rows = frappe.get_list(
 		CUSTOMER,
-		or_filters=by,
+		filters={"name": ("like", f"{text}%")},
 		fields=["name", "customer_name", "mobile_no", "email_id"],
 		order_by="name asc",
 		limit=limit,
@@ -362,7 +355,7 @@ def customers_by_words(text: str, limit: int) -> list[dict]:
 	required (`+jane* +gmail*`), so a common word does not fill the rows before the customer typed is reached. The longest word
 	is also asked alone, and its hits are added, as a word that MyISAM does not index (a stopword) fails the query that requires
 	it. Every word is checked here on the values, without the `Label : ` that Global Search puts in front of each. The hits are kept only
-	when the caller may read them. Text with no letter is a number, which `customers_matching` and `customers_by_number` search."""
+	when the caller may read them. Text with no letter is a number, which `customers_by_phone` searches."""
 	words = words_of(text)
 	if not any(char.isalpha() for char in text) or not frappe.has_permission(CUSTOMER, "read"):
 		return []
@@ -404,54 +397,61 @@ def starts_every_word(content: str, words: list[str]) -> bool:
 	return all(any(word.startswith(start) for word in in_content) for start in words)
 
 
-def digits_of(text: str) -> str:
-	"""The digits of `text`, and the last `NATIONAL_NUMBER_LENGTH` of them when there are more: the form in which `phone_digits`
-	holds every number (service/desk/search.py)."""
-	return "".join(char for char in text if char.isdigit())[-NATIONAL_NUMBER_LENGTH:]
+def customers_by_phone(text: str, limit: int) -> list[dict]:
+	"""The customers of a phone number, which `phone/hook.py` stores in one form (`+1-5125550142`) in every Contact's phone rows.
 
+	- A whole number, typed any way (`(512) 555-0142`, `5125550142`, Chatwoot's `+15125550142`; a number with no country code is
+	  read in the country of System Settings): an exact match on the phone rows, which the `search_index` of `Contact Phone`
+	  `phone` reads (`contacts_with_number`), then the Customers that link to those Contacts.
+	- The start of a number, four digits or more: Global Search finds the Customers and the Contacts with a number that starts with
+	  these digits, as it holds the national number of each as one word (`5125550142`). The middle and the end of a number are not
+	  found: `0142` finds nothing. Global Search is filled up to 15 minutes after a save.
 
-def customers_by_number(text: str, limit: int) -> list[dict]:
-	"""The customers of a whole phone number: the Customers and the Contacts that hold it in `phone_digits`, found as one word in
-	Frappe's Global Search index (`frappe.utils.global_search.search`, which reads each DocType and document with the caller's
-	rights), and for each Contact the Customers that link to it. The index is filled up to 15 minutes after a save, so when it
-	gives no customer, the number is looked for at the start of any number in `phone_digits` (`customers_by_number_start`).
-	A Customer the caller may not read is left out."""
-	digits = digits_of(text)
-	if len(digits) < NATIONAL_NUMBER_LENGTH or not frappe.has_permission(CUSTOMER, "read"):
+	A Customer the caller may not read is left out, and so is a Contact the caller may not read."""
+	digits = "".join(char for char in text if char.isdigit())
+	if (
+		any(char.isalpha() for char in text)
+		or len(digits) < MIN_DIGITS
+		or not frappe.has_permission(CUSTOMER, "read")
+	):
 		return []
-	if not frappe.get_meta(CUSTOMER).has_field("phone_digits"):
-		return []
+
+	stored = normalize(text, home_region())
+	if stored:
+		return customers_of_contacts(contacts_with_number(stored, limit))[:limit]
 
 	found = [
 		{"customer": hit["name"], "customer_name": None, "kind": CUSTOMER, "match": digits}
 		for hit in global_search.search(digits, limit=limit, doctype=CUSTOMER)
 	]
 	contacts = [hit["name"] for hit in global_search.search(digits, limit=limit, doctype=CONTACT)]
-	found += customers_of_contacts(contacts)
-	if not found:
-		found = customers_by_number_start(text, limit)
-	return found[:limit]
+	return (found + customers_of_contacts(contacts))[:limit]
 
 
-def customers_by_number_start(text: str, limit: int) -> list[dict]:
-	"""The Customers and the Contacts with a number in `phone_digits` that starts with the digits of `text`, typed whole or as
-	their last `NATIONAL_NUMBER_LENGTH`. `phone_digits` holds the numbers joined by spaces, so a number starts the field or
-	follows a space. Each is read with the caller's rights, and a Contact gives the Customers that link to it."""
-	digits = digits_of(text)
-	by = [
-		["phone_digits", "like", pattern]
-		for form in dict.fromkeys(("".join(char for char in text if char.isdigit()), digits))
-		for pattern in (f"{form}%", f"% {form}%")
+def contacts_with_number(stored: str, limit: int) -> list[str]:
+	"""The Contacts, readable by the caller, with `stored` in a row of their phone table: exactly, or with an extension
+	(`+1-5125550142` finds `+1-5125550142,204`)."""
+	if not frappe.has_permission(CONTACT, "read"):
+		return []
+	parents = {
+		row.parent
+		for row in frappe.get_all(
+			"Contact Phone",
+			filters={"parenttype": CONTACT},
+			or_filters=[["phone", "=", stored], ["phone", "like", f"{stored},%"]],
+			fields=["parent"],
+			limit=limit,
+		)
+	}
+	if not parents:
+		return []
+
+	return [
+		row.name
+		for row in frappe.get_list(
+			CONTACT, filters={"name": ("in", list(parents))}, fields=["name"], limit=limit
+		)
 	]
-
-	found = [
-		{"customer": row.name, "customer_name": None, "kind": CUSTOMER, "match": digits}
-		for row in frappe.get_list(CUSTOMER, or_filters=by, fields=["name"], limit=limit)
-	]
-	if frappe.has_permission(CONTACT, "read"):
-		contacts = frappe.get_list(CONTACT, or_filters=by, fields=["name"], limit=limit)
-		found += customers_of_contacts([row.name for row in contacts])
-	return found
 
 
 def customers_of_contacts(contacts: list[str]) -> list[dict]:

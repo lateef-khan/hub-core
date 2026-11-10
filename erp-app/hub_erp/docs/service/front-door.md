@@ -51,17 +51,16 @@ Customer, its Serial Nos, RMAs, Tasks and Warranty Coverages; on a Serial No, it
 Coverages and RMAs (an RMA holds a unit in its `items` table). A link that is missing comes back on the next migrate.
 
 **Search.** Ctrl+K reads the fields marked "in global search" of the DocTypes in Global Search Settings. `service/desk/search.py`
-marks Serial No `customer`, RMA `customer` and `customer_name`, and Warranty Claim `serial_no`, puts the number of an RMA and
+marks Serial No `customer`, RMA `customer` and `customer_name`, Warranty Claim `serial_no` and Contact Phone `phone`, puts the number of an RMA and
 of a Warranty Claim in the index (`show_name_in_global_search`), and adds those two DocTypes to Global Search Settings (the hook
 `global_search_doctypes` adds them on a new site). Each is a Property Setter made once, so a company that clears one in
 Customize Form keeps it cleared. The index is filled as documents are saved, so the run that makes a setter rebuilds that DocType's
 entries.
 
-A phone number is stored as it was typed ("+1 512 555 0142"), and Global Search matches whole words, so "5125550142" found
-nothing. Customer and Contact get a hidden Custom Field `phone_digits`, filled on `validate` (`fill_phone_digits`): each number
-as digits, and, when it has more than ten, the last ten as well ("15125550142 5125550142"). The same run fills it on the
-records that are there, with no save and no new `modified`. A customer's number is its primary contact's mobile, so a customer
-is found once its contact is its primary contact.
+Every phone number is stored in one form (`+1-5125550142`, [Phone numbers](../phone.md)), so Ctrl+K finds a number by its digits (`5125550142`) and by
+their start (`512555`), and not by its end (`0142`). A Customer's `mobile_no` is in Global Search already (ERPNext). A Contact's numbers are the rows of its phone
+table, so `service/desk/search.py` also flags Contact Phone `phone` (a Property Setter, made once, like the others), puts Contact in Global Search Settings
+and rebuilds its entries: Frappe puts each row of a flagged child field into its Contact's entry, so every number of a contact finds it, not only the primary one.
 
 **Checking it on a site.** `service/desk/__tests__/test_live_front_door.py`: start a test site
 (`erp-app/test-site/test-site.sh start <name> erp-app/hub_erp`), then

@@ -13,6 +13,7 @@ FIELDS = (
 	"apply_dealer_fields",
 	"apply_contractor_fields",
 	"apply_serial_no_index",
+	"apply_phone_index",
 )
 SEEDS = {
 	"apply_defaults": ["warranty_starts_on"],

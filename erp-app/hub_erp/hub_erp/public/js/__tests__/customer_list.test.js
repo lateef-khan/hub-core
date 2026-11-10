@@ -13,7 +13,7 @@ function loadList({ answers = {}, desk_origin, framed = false } = {}) {
 	const listeners = [];
 	window.addEventListener = vi.fn((type, listener) => type === "message" && listeners.push(listener));
 	window.removeEventListener = vi.fn((type, listener) => listeners.splice(listeners.indexOf(listener), 1));
-	const loaded = runDeskScript(["phone_search_digits.js", "customer_list.js"], {
+	const loaded = runDeskScript(["customer_list.js"], {
 		globals: { window },
 		frappe: {
 			boot: { hub_desk_origin: desk_origin },
@@ -126,23 +126,23 @@ const DESK = "https://desk.example.com";
 const FETCH_INFO = "chatwoot-dashboard-app:fetch-info";
 const app_context = (data) => ({ event: "appContext", data });
 const conversation_of = (phone_number) => ({ meta: { sender: { phone_number } } });
-const PHONE_MATCH = { 5125550142: [{ customer: "Jane Alvarez" }] };
+const PHONE_MATCH = { "+15125550142": [{ customer: "Jane Alvarez" }] };
 
 describe("the Customer list inside Chatwoot's Dashboard App tab", () => {
 	const framed = () => loadList({ framed: true, desk_origin: DESK, answers: PHONE_MATCH });
 
-	it("searches the number of the conversation's contact, as its last ten digits", async () => {
+	it("searches the number of the conversation's contact as Chatwoot sends it, and leaves the form of it to the server", async () => {
 		const { receive, box, xcall, listview } = framed();
 		await receive(app_context({ conversation: conversation_of("+15125550142"), contact: {} }));
-		expect(box.value).toBe("5125550142");
-		expect(xcall).toHaveBeenCalledWith("hub_erp.service.customer_360.find", { query: "5125550142" });
+		expect(box.value).toBe("+15125550142");
+		expect(xcall).toHaveBeenCalledWith("hub_erp.service.customer_360.find", { query: "+15125550142" });
 		expect(listview.get_filters_for_args()).toContainEqual(["Customer", "name", "in", ["Jane Alvarez"]]);
 	});
 
 	it("takes the number of the contact when the conversation's sender has none", async () => {
 		const { receive, box } = framed();
 		await receive(app_context({ conversation: conversation_of(null), contact: { phone_number: "+15125550142" } }));
-		expect(box.value).toBe("5125550142");
+		expect(box.value).toBe("+15125550142");
 	});
 
 	it("asks Chatwoot for the contact once the list is ready, and only Chatwoot's origin", () => {
@@ -167,7 +167,6 @@ describe("the Customer list inside Chatwoot's Dashboard App tab", () => {
 		["another event", { event: "somethingElse", data: { conversation: conversation_of("+15125550142") } }],
 		["a context with no data", { event: "appContext" }],
 		["a context with no number", app_context({ conversation: conversation_of(null), contact: {} })],
-		["a number of fewer than four digits", app_context({ conversation: conversation_of("+123") })],
 	])("leaves the list as it is for %s", async (_name, message) => {
 		const { receive, box, xcall, listview } = framed();
 		await receive(message);

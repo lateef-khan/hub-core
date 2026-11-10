@@ -45,6 +45,7 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "global_search") as global_search,
+		mock.patch.object(module, "home_region", return_value="US"),
 		mock.patch.object(module, "customer_summary") as customer_summary,
 		mock.patch.object(module, "cstr", side_effect=lambda value: "" if value is None else str(value)),
 		mock.patch.object(module, "cint", side_effect=lambda value: int(value)),
@@ -316,13 +317,7 @@ def customer_row(name="Jane Alvarez", mobile="+1 512 555 0142", email="jane@exam
 	return SimpleNamespace(name=name, customer_name=name, mobile_no=mobile, email_id=email)
 
 
-def or_filters_of(site):
-	"""The fieldnames of the Customer search, as the first call to `get_list` made it."""
-	return site.frappe.get_list.call_args_list[0].kwargs["or_filters"]
-
-
 def test_a_customer_is_found_by_the_start_of_its_id_and_shows_its_phone_and_email(site):
-	site.frappe.get_meta.return_value.has_field.return_value = False
 	site.lists["Customer"] = [customer_row()]
 	site.lists["Customer names"] = [["Jane Alvarez", "Jane Alvarez"]]
 	[found] = module.find("jane")
@@ -332,20 +327,7 @@ def test_a_customer_is_found_by_the_start_of_its_id_and_shows_its_phone_and_emai
 		"kind": "Customer",
 		"match": "+1 512 555 0142 · jane@example.com",
 	}
-	assert ["name", "like", "jane%"] in or_filters_of(site)
-	assert [fieldname for fieldname, *_rest in or_filters_of(site)] == ["name"]
-
-
-def test_part_of_a_phone_typed_with_spaces_is_also_searched_by_its_digits_when_the_field_is_there(site):
-	site.frappe.get_meta.return_value.has_field.return_value = True
-	module.find("555-0142")
-	assert ["phone_digits", "like", "%5550142%"] in or_filters_of(site)
-
-
-def test_a_few_digits_are_not_searched_as_a_phone(site):
-	site.frappe.get_meta.return_value.has_field.return_value = True
-	module.find("F85")
-	assert "phone_digits" not in [fieldname for fieldname, *_rest in or_filters_of(site)]
+	assert site.frappe.get_list.call_args_list[0].kwargs["filters"] == {"name": ("like", "jane%")}
 
 
 def test_a_serial_no_or_an_order_number_finds_the_owner(site):
@@ -391,7 +373,7 @@ def test_a_search_gives_at_most_two_hundred_customers(site):
 	assert len(module.find("Customer")) == 200
 
 
-# --- the search by a whole phone number ------------------------------------------------------------------------------
+# --- the search by a phone number ------------------------------------------------------------------------------------
 
 PEAK = "Peak Fitness Gym"
 HARBOR = "Harbor Gym"
@@ -403,21 +385,15 @@ def like(value, pattern):
 
 
 def readable_customers(names, hidden):
-	"""What `frappe.get_list` answers to a Customer asked by `name in names` or by `or_filters` of `like`: the
-	customers it holds that the caller may read."""
+	"""What `frappe.get_list` answers to a Customer asked by `name in names` or by `name like`: the customers it holds that the
+	caller may read."""
 
 	def rows(kwargs):
-		if "or_filters" in kwargs:
-			return [
-				SimpleNamespace(name=name, customer_name=name, mobile_no=None, email_id=None)
-				for name, values in names.items()
-				if name not in hidden
-				and any(like(values.get(field), pattern) for field, _like, pattern in kwargs["or_filters"])
-			]
+		asked = kwargs["filters"]["name"]
 		return [
-			SimpleNamespace(name=name, customer_name=name)
-			for name in kwargs["filters"]["name"][1]
-			if name in names and name not in hidden
+			SimpleNamespace(name=name, customer_name=name, mobile_no=None, email_id=None)
+			for name in names
+			if name not in hidden and (name in asked[1] if asked[0] == "in" else like(name, asked[1]))
 		]
 
 	return rows
@@ -425,39 +401,50 @@ def readable_customers(names, hidden):
 
 @pytest.fixture
 def numbers(site):
-	"""A site with a hidden `phone_digits` on Customer and Contact: each stored number as digits, and as its last ten digits
-	too when it has more, joined by spaces (service/desk/search.py). Global Search's index holds the `Label : value` of each
-	field of a record saved before its last sync (`saved`); a record saved since (`saved(..., synced=False)`) is not in it yet."""
-	site.frappe.get_meta.return_value.has_field.return_value = True
-	customers, contacts, links, hidden = {}, {}, [], set()
+	"""A site in the United States where every number is stored in the one form `phone/hook.py` writes (`+1-5125550142`), in
+	the phone rows of a Contact. Global Search's index holds the `Label : value` of each flagged field of a record saved before
+	its last sync (`saved`), a Contact's rows among them; a record saved since (`synced=False`) is not in it yet."""
+	customers, contacts, links, rows, hidden = {}, {}, [], [], set()
 
-	def saved(doctype, name, phone_digits="", synced=True, customers_of=()):
-		(customers if doctype == "Customer" else contacts)[name] = {
-			"name": name,
-			"phone_digits": phone_digits,
-		}
+	def saved(doctype, name, numbers=(), synced=True, customers_of=()):
+		if doctype == "Customer":
+			customers[name] = {}
+			content = f"Customer Name : {name}" + "".join(f" ||| Mobile No : {number}" for number in numbers)
+		else:
+			contacts[name] = {}
+			rows.extend((name, number) for number in numbers)
+			content = f"First Name : {name}" + "".join(f" ||| Phone : {number}" for number in numbers)
 		links.extend((name, "Customer", customer) for customer in customers_of)
 		if synced:
-			label = "Customer Name" if doctype == "Customer" else "First Name"
-			content = f"{label} : {name}" + (f" ||| Phone Digits : {phone_digits}" if phone_digits else "")
 			site.index.append({"doctype": doctype, "name": name, "content": content})
 
-	# Primary contact of Peak: its mobile is +1 303 555 0100, so the customer holds only that number.
-	saved("Customer", PEAK, "13035550100 3035550100")
+	# Peak's primary contact has the mobile +1 303 555 0100, which Peak holds too (ERPNext copies it into the Customer).
+	saved("Customer", PEAK, ["+1-3035550100"])
 	saved("Customer", HARBOR)
+	saved("Contact", "Peak Desk", ["+1-3035550100"], customers_of=[PEAK])
 	# A contact of Peak that is not its primary contact, with mobile +1 512 555 0142.
-	saved("Contact", "Sam Lee", "15125550142 5125550142", customers_of=[PEAK])
-	# A contact with the number only in its phone table: (512) 555-0199.
-	saved("Contact", "Dana Ortiz", "5125550199", customers_of=[HARBOR])
+	saved("Contact", "Sam Lee", ["+1-5125550142"], customers_of=[PEAK])
+	# A contact with two numbers in its phone table; the second is +1 720 555 0123.
+	saved("Contact", "Dana Ortiz", ["+1-5125550199", "+1-7205550123"], customers_of=[HARBOR])
 	# A contact of two customers, with mobile +44 7911 123456.
-	saved("Contact", "Pat Kim", "447911123456 7911123456", customers_of=[PEAK, HARBOR])
+	saved("Contact", "Pat Kim", ["+44-7911123456"], customers_of=[PEAK, HARBOR])
+	# A contact with an extension: +1 415 555 0111 ext 204.
+	saved("Contact", "Front Desk", ["+1-4155550111,204"], customers_of=[HARBOR])
 	# A contact of a supplier only.
-	saved("Contact", "Lee Supplies", "6175550123")
+	saved("Contact", "Lee Supplies", ["+1-6175550123"])
 	links.append(("Lee Supplies", "Supplier", "Acme Parts"))
 
 	def get_all(doctype, **kwargs):
-		if doctype != "Dynamic Link":
-			return []
+		if doctype == "Contact Phone":
+			assert kwargs["filters"] == {"parenttype": "Contact"}
+			return [
+				SimpleNamespace(parent=parent)
+				for parent, phone in rows
+				if any(
+					like(phone, asked) if op == "like" else phone == asked
+					for _field, op, asked in kwargs["or_filters"]
+				)
+			]
 		filters = kwargs["filters"]
 		return [
 			SimpleNamespace(parent=parent, link_name=name)
@@ -468,11 +455,7 @@ def numbers(site):
 		]
 
 	def contact_rows(kwargs):
-		return [
-			SimpleNamespace(name=name)
-			for name, values in contacts.items()
-			if any(like(values.get(field), pattern) for field, _like, pattern in kwargs["or_filters"])
-		]
+		return [SimpleNamespace(name=name) for name in kwargs["filters"]["name"][1] if name in contacts]
 
 	site.frappe.get_all.side_effect = get_all
 	site.lists["Customer"] = readable_customers(customers, hidden)
@@ -487,48 +470,85 @@ def customers_found(query):
 	return sorted({row["customer"] for row in module.find(query)})
 
 
-def test_a_full_number_in_e164_finds_the_customer_of_a_contact_that_is_not_its_primary_contact(numbers):
-	assert customers_found("+15125550142") == [PEAK]
-	[row] = module.find("+15125550142")
+@pytest.mark.parametrize(
+	"typed", ["+15125550142", "(512) 555-0142", "512.555.0142", "5125550142", "1 512 555 0142"]
+)
+def test_a_whole_number_typed_any_way_finds_the_customer_of_a_contact_that_is_not_its_primary_contact(
+	numbers, typed
+):
+	assert customers_found(typed) == [PEAK]
+	[row] = module.find(typed)
 	assert (row["customer_name"], row["kind"], row["match"]) == (PEAK, "Contact", "Sam Lee")
 
 
-def test_a_number_that_is_only_in_the_phone_table_of_a_contact_is_found_typed_any_way(numbers):
-	assert customers_found("(512) 555-0199") == [HARBOR]
-	assert customers_found("5125550199") == [HARBOR]
+def test_a_whole_number_is_an_exact_match_on_the_phone_rows_and_never_asks_global_search(numbers):
+	module.find("(512) 555-0142")
+	[asked] = [call for call in numbers.frappe.get_all.call_args_list if call.args[0] == "Contact Phone"]
+	assert asked.kwargs["or_filters"] == [
+		["phone", "=", "+1-5125550142"],
+		["phone", "like", "+1-5125550142,%"],
+	]
+	numbers.global_search.search.assert_not_called()
+
+
+def test_a_number_that_is_the_second_row_of_a_contact_is_found(numbers):
+	assert customers_found("(720) 555-0123") == [HARBOR]
+
+
+def test_a_local_number_of_another_country_typed_without_its_code_is_not_read_as_a_number_of_the_site(
+	numbers,
+):
+	assert customers_found("07911 123456") == []
+
+
+def test_a_number_without_an_extension_finds_the_contact_that_has_one(numbers):
+	assert customers_found("415-555-0111") == [HARBOR]
+
+
+def test_a_number_with_an_extension_that_no_contact_has_finds_nothing(numbers):
+	assert customers_found("415-555-0111 x999") == []
 
 
 def test_a_contact_of_two_customers_finds_both(numbers):
 	assert customers_found("+447911123456") == [HARBOR, PEAK]
 
 
-def test_the_number_of_the_customers_own_primary_contact_still_finds_it(numbers):
-	[row] = module.find("(303) 555-0100")
-	assert (row["customer"], row["kind"]) == (PEAK, "Customer")
+def test_the_start_of_a_number_finds_the_customers_and_contacts_that_hold_a_number_with_it(numbers):
+	assert customers_found("512555") == [HARBOR, PEAK]
+	assert {
+		(call.args[0], call.kwargs["doctype"]) for call in numbers.global_search.search.call_args_list
+	} == {
+		("512555", "Customer"),
+		("512555", "Contact"),
+	}
 
 
-def test_a_full_number_is_looked_up_as_a_whole_word_of_the_index_by_its_last_ten_digits(numbers):
-	module.find("+1 512 555 0142")
-	asked = {(call.args[0], call.kwargs["doctype"]) for call in numbers.global_search.search.call_args_list}
-	assert asked == {("5125550142", "Customer"), ("5125550142", "Contact")}
+def test_the_start_of_a_number_typed_with_spaces_is_read_by_its_digits(numbers):
+	assert customers_found("(303) 555") == [PEAK]
 
 
-def test_part_of_a_number_finds_the_customer_whose_number_holds_it_and_no_contact(numbers):
-	assert customers_found("5550") == [PEAK]
-	assert ["phone_digits", "like", "%5550%"] in or_filters_of(numbers)
+def test_the_start_of_a_number_finds_the_customer_that_holds_it_without_a_contact(numbers):
+	numbers.saved("Customer", "Mesa Gym", ["+1-4155550111"])
+	[row] = [row for row in module.find("4155550") if row["kind"] == "Customer"]
+	assert row["customer"] == "Mesa Gym"
+
+
+@pytest.mark.parametrize("query", ["5550", "0142", "555-0142"])
+def test_the_middle_and_the_end_of_a_number_find_nothing(numbers, query):
+	assert customers_found(query) == []
+
+
+@pytest.mark.parametrize("query", ["F85", "123", "ab12345", "jane 5125550142"])
+def test_few_digits_or_a_number_with_letters_is_not_searched_as_a_phone(numbers, query):
+	module.customers_by_phone(query, module.FIND_LIMIT)
 	numbers.global_search.search.assert_not_called()
+	assert not [call for call in numbers.frappe.get_all.call_args_list if call.args[0] == "Contact Phone"]
 
 
-def test_a_customer_saved_since_the_last_index_sync_is_found_by_its_whole_number(numbers):
-	numbers.saved("Customer", "Mesa Gym", "14155550111 4155550111", synced=False)
-	[row] = module.find("+1 415 555 0111")
-	assert (row["customer"], row["kind"]) == ("Mesa Gym", "Customer")
-
-
-def test_the_second_number_of_a_contact_saved_since_the_last_index_sync_finds_its_customer(numbers):
-	numbers.saved("Contact", "Rio Park", "5125550177 7205550123", synced=False, customers_of=[HARBOR])
-	[row] = module.find("(720) 555-0123")
-	assert (row["customer"], row["kind"], row["match"]) == (HARBOR, "Contact", "Rio Park")
+def test_a_customer_saved_since_the_last_index_sync_is_found_by_the_contact_row_at_once(numbers):
+	numbers.saved("Contact", "Rio Park", ["+1-4155550111"], synced=False, customers_of=[HARBOR])
+	[row] = [row for row in module.find("+1 415 555 0111") if row["match"] == "Rio Park"]
+	assert (row["customer"], row["kind"]) == (HARBOR, "Contact")
 
 
 def test_a_contact_of_a_supplier_only_finds_no_customer(numbers):

@@ -3,7 +3,7 @@
 The Customer 360 summary lives in ERPNext's own Customer screens. There is no page of its own.
 
 - **The Customer list has one more search box**, the first of the standard filter row, before ID (`public/js/customer_list.js`, in
-  `doctype_list_js`). It takes a name, phone number (typed with or without spaces), email, serial no, or the number of a Sales Order, Delivery
+  `doctype_list_js`). It takes a name, phone number (typed any way), email, serial no, or the number of a Sales Order, Delivery
   Note, Sales Invoice, Issue, Warranty Claim or RMA, and the list shows only the customers that point at it. Clearing the box, or **Clear all
   filters**, shows the normal list again. ERPNext's own boxes and filters work as before, and the search is added to them. The box is not a
   field of Customer, so it is kept out of Frappe's own standard filters (its filter area would turn it into a filter on a field of that name), and
@@ -15,9 +15,8 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
     (`service/chatwoot_tab.py`, an `extend_bootinfo` hook); a site with no `desk_url` has no key, and the list never listens.
   - It takes a message only from its own parent window and only from that origin. It reads the number from
     `conversation.meta.sender.phone_number`, then from `contact.phone_number`.
-  - The number is made into digits, and the last ten when there are more (`public/js/phone_search_digits.js`; the same rule as
-    `NATIONAL_NUMBER_LENGTH` in `service/desk/search.py`). `+15125550142` becomes `5125550142`, which matches the same number
-    stored as `(512) 555-0142` or `+1 512 555 0142`. No number, or fewer than four digits, leaves the list as it is.
+  - The number goes into the box as Chatwoot sends it (`+15125550142`), and the server reads it in the one form every number is stored in
+    ([Phone numbers](../phone.md)), so it finds the same customer as `(512) 555-0142` and `5125550142`. No number leaves the list as it is.
   - Chatwoot sends the contact when the frame loads, which is before the list script runs. So the list asks again
     (`chatwoot-dashboard-app:fetch-info`) once it is ready.
   - One match stays on the list as one row; click it to open the Customer. No match shows Frappe's empty list and its own **New Customer** button.
@@ -46,16 +45,18 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
     (`name like 'text%'`), in the order of its name, so the primary key is read and no table is scanned. **The middle of a serial no or of an order number no
     longer finds it**: `F85` finds `F85-JA-0001`, and `85-JA` does not. Type it from its first character. An index on Serial No `customer` (below) lets the
     search read only the units that have an owner.
-  - **A phone number**, typed with or without spaces, by its digits in the hidden `phone_digits` (`service/desk/search.py`). A part of a number, four to nine
-    digits, is a `like` on the Customer's `phone_digits`, as before. A whole number, ten digits or more, is looked up by its last ten digits as one word in
-    the Global Search index, in the Customers and in the Contacts, and a Contact hit gives every Customer that links to it (Dynamic Link, `link_doctype` Customer). So a
-    number that is on a contact that is not the primary one, in a contact's phone table, or on a contact of two customers, finds those customers.
+  - **A phone number** (`customers_by_phone`): every number is stored in one form, `+1-5125550142`, in the phone rows of a Contact ([Phone numbers](../phone.md)),
+    so the search reads one column, `Contact Phone.phone`.
+    - **A whole number**, typed any way (`(512) 555-0142`, `5125550142`, `+15125550142`; with no country code it is read in the country of System Settings), is an exact match
+      on that column, which has an index (`service/phone_index.py`). The Contacts found give every Customer that links to them (Dynamic Link, `link_doctype` Customer), read
+      with the caller's rights, so a number on a contact that is not the primary one, in a contact's second row, or on a contact of two customers, finds those customers. A
+      number that has an extension (`+1-5125550142,204`) is found by the number without it. The match reads the table, not Global Search, so a contact saved a moment ago is found at once.
+    - **The start of a number**, four digits or more (`512555`, `(512) 555`), is read through Global Search, in the Customers (their `mobile_no`) and the Contacts (every row of their
+      phone table, `service/desk/search.py`). **The middle and the end of a number are not found**: `0142` finds nothing, as an index cannot read the end of a value. Type the number from
+      its start.
   - **The index is up to 15 minutes late.** Frappe writes a saved record into Global Search from a queue that a scheduler job empties every 15 minutes. So
-    for up to 15 minutes after a save, a new or changed Customer or Contact is not found by the words of its name or its email, nor by a whole number
-    through the index. For a whole number only, when the index gives no customer, `find` looks for it at the **start** of any number in `phone_digits` of
-    Customers and Contacts (`phone_digits like 'X%' or like '% X%'`, for the digits typed and for their last ten), with the caller's rights, and a Contact
-    found that way gives its Customers as above. This finds a customer the agent has just saved from the Chatwoot tab, and a contact's second number. This
-    look-up reads the whole tables, but only when the index has no customer for the number. Names, emails, serial numbers and orders have no such fallback.
+    for up to 15 minutes after a save, a new or changed Customer or Contact is not found by the words of its name or its email, nor by the start of a number. A whole number
+    is not read from the index, so it is found at once. Names and emails have no such fallback.
 - **The header.** Name, phone, email and address (the name is not a link: the form is open), and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
   customer's latest case that has one; http and https only) and **New case** (a new Issue for the customer).
 - **Right now**: the counts of the open cases, the visits booked, the draft RMAs and the open Sales Orders, and a list of those orders.

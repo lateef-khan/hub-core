@@ -23,6 +23,8 @@ test = [
     # The Exploded View importer's libraries. ERPNext (through pdfplumber) and Frappe install both in a bench, so the app itself lists neither.
     "pypdfium2",
     "pillow",
+    # The phone number rules (hub_erp/shared/phone.py). Frappe installs it in a bench, so the app itself lists none.
+    "phonenumbers~=9.0.23",
 ]
 
 [build-system]
