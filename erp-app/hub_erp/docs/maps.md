@@ -26,7 +26,8 @@ Each Address gets a **Map** section: `latitude` and `longitude` (named so that F
 **Point**:
 
 - **Found**: the provider placed the text.
-- **Not found**: the provider found no match. Correct the text, or type the point and pick "Set by hand".
+- **Not found**: the provider found no match, and the point is 0, 0 (a Float field cannot be empty; every map treats 0, 0
+  as no point). Correct the text, or type the point and pick "Set by hand".
 - **Set by hand**: the point is kept when the text changes.
 
 A save whose postal text changed (`address_line1` to `country`) puts the Address in a merged job
@@ -82,7 +83,7 @@ row taken out. Frappe runs a Client Script after the DocType's own list scripts,
 draw the pins without a patch of Frappe. The script calls `hub_erp.maps.address_map_view` (`public/js/address_map_view.bundle.js`,
 in `app_include_js`), which reads the points of the records on the page from `get_points` and draws them with the Map
 view's own code. `get_points` reads the records through Frappe's `get_list`, so a user sees only the records they may
-read; a record whose Address has no point has no pin.
+read; a record whose Address has no point has no pin. A user who may not read Addresses gets no pins.
 
 ## The shared map (`public/js/map/`)
 
@@ -149,7 +150,7 @@ The Contractor Explorer measures how far each contractor's office is from one pl
 
 - **Near** typed in the filters (an address or a postal code), geocoded with `geocode_text`. A text the provider does not
   place gives no distances, and the line above the grid says so.
-- Else the visit Book visit picks for: its Service Address, or the Customer's primary Address.
+- Else the visit Book visit picks for, when the user may read it: its Service Address, or the Customer's primary Address.
 
 A contractor's office is its Supplier's primary Address (`supplier_primary_address`). The **Distance** column is the
 straight line between the two points (the haversine formula, `service/contractors/utils/distance.py`), in the Distance
