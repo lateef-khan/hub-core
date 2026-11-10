@@ -344,7 +344,7 @@ doctype_js = {
 	],
 }
 doctype_list_js = {
-	"Customer": "public/js/customer_list.js",
+	"Customer": ["public/js/phone_search_digits.js", "public/js/customer_list.js"],
 	"Purchase Order": "public/js/purchase_order_list.js",
 	"Sales Order": "public/js/sales_order_list.js",
 	"Warranty Claim": "public/js/warranty_claim_list.js",
@@ -545,7 +545,8 @@ web_include_css = ["/assets/hub_erp/css/shop_finished_good_filter.css", "/assets
 # The apps ERPNext opens in a frame (`hub_erp_external_apps`, such as Desk) get their own tiles in the same
 # drawer, for the users with one of their roles (external_apps/). `extend_bootinfo` runs after Frappe reads
 # the cached boot, so a change to the list reaches a signed-in user on the next load.
-extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot"]
+# The second one gives the Customer list the origin of Chatwoot's Desk, for its Dashboard App tab (service/chatwoot_tab.py).
+extend_bootinfo = ["hub_erp.external_apps.apps.extend_boot", "hub_erp.service.chatwoot_tab.extend_boot"]
 
 # The Item Explorer (item_explorer/) lists parts with their stock. The BOM form's "Compare with previous version" button opens it in compare mode (`doctype_js` above).
 

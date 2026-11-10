@@ -8,14 +8,54 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
   filters**, shows the normal list again. ERPNext's own boxes and filters work as before, and the search is added to them. The box is not a
   field of Customer, so it is kept out of Frappe's own standard filters (its filter area would turn it into a filter on a field of that name), and
   the list adds the customers it found to its filters when it asks the server.
+- **In a Chatwoot tab, the box is filled for you.** An admin can add the Customer list as a Chatwoot Dashboard App. Chatwoot then shows it as a tab
+  next to **Messages** in a conversation and sends it the conversation's contact. The list puts the contact's phone number in the box, so the list shows
+  the customers of that number. No new page and no new field: it is the same list and the same box. How it works:
+  - The list listens only when it is framed and `frappe.boot.hub_desk_origin` is set. That key is the origin of the site config `desk_url`
+    (`service/chatwoot_tab.py`, an `extend_bootinfo` hook); a site with no `desk_url` has no key, and the list never listens.
+  - It takes a message only from its own parent window and only from that origin. It reads the number from
+    `conversation.meta.sender.phone_number`, then from `contact.phone_number`.
+  - The number is made into digits, and the last ten when there are more (`public/js/phone_search_digits.js`; the same rule as
+    `NATIONAL_NUMBER_LENGTH` in `service/desk/search.py`). `+15125550142` becomes `5125550142`, which matches the same number
+    stored as `(512) 555-0142` or `+1 512 555 0142`. No number, or fewer than four digits, leaves the list as it is.
+  - Chatwoot sends the contact when the frame loads, which is before the list script runs. So the list asks again
+    (`chatwoot-dashboard-app:fetch-info`) once it is ready.
+  - One match stays on the list as one row; click it to open the Customer. No match shows Frappe's empty list and its own **New Customer** button.
+    The agent can clear the box and search by name as usual.
+  - **One step by hand, once, on prod:** in Chatwoot, **Settings > Integrations > Dashboard Apps**, add an app with a name (for example
+    `Customer`) and the site's `/desk/selling/customer` address as its endpoint. Staging is not for this: its Cloudflare Access page refuses frames.
 - **The Customer form shows the summary at the top**, above the tabs, so it is on every tab (`public/js/customer.js`, in `doctype_js`, placed by
   `hub_erp.service.place_section`, so Desk's own CSS gives it the side and bottom space of the fields below). It has no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
   Frappe's own.
-- **The search.** `hub_erp.service.customer_360.find(query)` answers the list's box after a pause in typing, from two letters on
-  (a phone is also searched by its digits from four on, in the hidden `phone_digits`). Each DocType is read with the caller's rights and one
-  the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most 200 rows,
-  so a long list of matches is not cut short. A serial no or a number is matched by any part of it, as before; what keeps that fast on a shop with
-  hundreds of thousands of units is an index on Serial No `customer` (below), so the search reads only the units that have an owner.
+- **The search.** `hub_erp.service.customer_360.find(query)` answers the list's box after a pause in typing, from two letters on. Every part of it
+  reads an index, so it stays fast on a shop with hundreds of thousands of units and tens of thousands of customers. Each DocType is read with the
+  caller's rights and one the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most 200 rows,
+  so a long list of matches is not cut short.
+  - **A customer by its words.** The name, alias, tax id, mobile no and email of a customer are in Frappe's Global Search index (a FULLTEXT index),
+    and `find` asks it for every typed word of four letters or more at once, each as a required word start (`jane.doe@gmail.com` asks `+jane* +gmail*`), so a
+    common word such as `gmail` does not fill the 200 rows before the customer typed is reached. Only the hits the caller may read are kept. Each word typed must
+    be the **start of a word** in one of the customer's values: `jane`, `alv` and `jane alvarez` find Jane Alvarez, and so does `jane@example.com`. The **middle**
+    of a word (`varez`) does not. Global Search writes each value as `Label : value` (`Mobile No : +1 512 ...`); the label is not a value, so `austin mobile`
+    finds Austin Mobile Gym Service and not every Austin customer that has a mobile number.
+    Global Search does not index words of fewer than four letters on MariaDB, so a shorter word (`gym` in `peak gym`) is checked on the values of the hits, and a
+    name that is only short words, such as `Bo Li`, is found by the start of its id, which is the name. The customer's id (its name) is also matched from its start,
+    by the primary key. MariaDB's MyISAM tables also leave a list of common words (such as `best`) out of the index, so `find` always also asks for the longest
+    word alone, adds those hits, and checks every word on the values: `best fitness` finds `Best Fitness Equipment` even when `Bestway Fitness` passes the
+    query that asks for every word. `Bestway Fitness` is found too, as `best` starts its word `Bestway`.
+  - **A serial no or the number of a document** (Sales Order, Delivery Note, Sales Invoice, Issue, Warranty Claim, RMA) is matched from its **start**
+    (`name like 'text%'`), in the order of its name, so the primary key is read and no table is scanned. **The middle of a serial no or of an order number no
+    longer finds it**: `F85` finds `F85-JA-0001`, and `85-JA` does not. Type it from its first character. An index on Serial No `customer` (below) lets the
+    search read only the units that have an owner.
+  - **A phone number**, typed with or without spaces, by its digits in the hidden `phone_digits` (`service/desk/search.py`). A part of a number, four to nine
+    digits, is a `like` on the Customer's `phone_digits`, as before. A whole number, ten digits or more, is looked up by its last ten digits as one word in
+    the Global Search index, in the Customers and in the Contacts, and a Contact hit gives every Customer that links to it (Dynamic Link, `link_doctype` Customer). So a
+    number that is on a contact that is not the primary one, in a contact's phone table, or on a contact of two customers, finds those customers.
+  - **The index is up to 15 minutes late.** Frappe writes a saved record into Global Search from a queue that a scheduler job empties every 15 minutes. So
+    for up to 15 minutes after a save, a new or changed Customer or Contact is not found by the words of its name or its email, nor by a whole number
+    through the index. For a whole number only, when the index gives no customer, `find` looks for it at the **start** of any number in `phone_digits` of
+    Customers and Contacts (`phone_digits like 'X%' or like '% X%'`, for the digits typed and for their last ten), with the caller's rights, and a Contact
+    found that way gives its Customers as above. This finds a customer the agent has just saved from the Chatwoot tab, and a contact's second number. This
+    look-up reads the whole tables, but only when the index has no customer for the number. Names, emails, serial numbers and orders have no such fallback.
 - **The header.** Name, phone, email and address (the name is not a link: the form is open), and the buttons **Call** (`tel:`), **Email** (`mailto:`), **Open chat** (the Conversation of the
   customer's latest case that has one; http and https only) and **New case** (a new Issue for the customer).
 - **Right now**: the counts of the open cases, the visits booked, the draft RMAs and the open Sales Orders, and a list of those orders.
