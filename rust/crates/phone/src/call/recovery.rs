@@ -23,17 +23,15 @@ const PAUSE_BEFORE_RETRY: Duration = Duration::from_secs(2);
 /// question takes.
 const FALLBACK_BUDGET: Duration = Duration::from_secs(30);
 
-/// A second hold line is not said when one was said this recently.
-const HOLD_LINES_APART: Duration = Duration::from_secs(10);
+/// A failure that comes later than this counts as a timeout: the same model is not asked again.
+const FAST_FAILURE: Duration = Duration::from_secs(10);
 
 const ONE_MOMENT: &str = "The backend is slow. Tell the caller in one short sentence that you need a moment more. Do not ask them to repeat.";
-const STILL_CHECKING: &str =
-    "Still checking. Tell the caller in one short sentence that you are still on it.";
 pub(super) const PUTTING_THROUGH: &str = "The backend cannot answer right now. Tell the caller in one short sentence that you are putting them through to a person on our team now.";
 
 impl Call {
-    /// Asks the model what the caller said. After a failure worth another try, the same model is
-    /// asked once more (not after a timeout), then each fallback agent in order within a shared
+    /// Asks the model what the caller said. After a fast failure worth another try, the same model
+    /// is asked once more (not after a timeout or a late failure), then each fallback agent in order within a shared
     /// time budget. A call that is ending is not asked again: the model may have run `end_call`
     /// or a transfer before it failed. Gives the last error when every ask failed.
     pub(super) async fn ask_through_failures<A: Assistant>(
@@ -43,15 +41,18 @@ impl Call {
         progress: UnboundedSender<ToolStarted>,
         delegation: Option<&str>,
     ) -> Result<String, Error> {
+        let asked_at = Instant::now();
         let mut error = match self.ask(assistant, None, words, progress.clone()).await {
             Ok(text) => return Ok(text),
             Err(error) => error,
         };
-        let mut last_hold = None;
+        let failed_fast = asked_at.elapsed() < FAST_FAILURE;
+        let mut held = false;
 
-        if self.may_try_again(&error) && worth_retrying_the_same_model(&error) {
+        if failed_fast && self.may_try_again(&error) && worth_retrying_the_same_model(&error) {
             tracing::warn!(call = self.key, %error, "the backend failed; the same model is asked again");
-            last_hold = Some(self.hold(delegation, ONE_MOMENT));
+            self.hold(delegation, ONE_MOMENT);
+            held = true;
             tokio::time::sleep(PAUSE_BEFORE_RETRY).await;
 
             match self.ask(assistant, None, words, progress.clone()).await {
@@ -64,8 +65,8 @@ impl Call {
         if fallbacks.is_empty() || !self.may_try_again(&error) {
             return Err(error);
         }
-        if last_hold.is_none_or(|at: Instant| at.elapsed() >= HOLD_LINES_APART) {
-            self.hold(delegation, STILL_CHECKING);
+        if !held {
+            self.hold(delegation, ONE_MOMENT);
         }
 
         let deadline = Instant::now() + FALLBACK_BUDGET;
@@ -122,9 +123,7 @@ impl Call {
     }
 
     /// Tells the voice to say a short line to the caller while the program tries again.
-    fn hold(&self, delegation: Option<&str>, line: &str) -> Instant {
+    fn hold(&self, delegation: Option<&str>, line: &str) {
         self.out.append(AppendKind::Commentary, delegation, line);
-
-        Instant::now()
     }
 }

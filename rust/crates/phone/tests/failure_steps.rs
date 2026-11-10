@@ -12,8 +12,6 @@ use tokio::time::Instant;
 const COULD_NOT_ANSWER: &str =
     "The backend could not answer. Say sorry, and ask the caller to try again.";
 const ONE_MOMENT: &str = "The backend is slow. Tell the caller in one short sentence that you need a moment more. Do not ask them to repeat.";
-const STILL_CHECKING: &str =
-    "Still checking. Tell the caller in one short sentence that you are still on it.";
 const PUTTING_THROUGH: &str = "The backend cannot answer right now. Tell the caller in one short sentence that you are putting them through to a person on our team now.";
 
 // What 11-10 gave: Open WebUI passes on the provider's text only.
@@ -85,7 +83,31 @@ async fn a_timeout_is_not_asked_of_the_same_model_again_but_of_the_fallbacks() {
         call.assistant.asked_agents(),
         [None, Some("phone-fallback-a".to_owned())]
     );
-    assert_eq!(voice_lines(&mut call), [STILL_CHECKING, "It is in stock."]);
+    assert_eq!(voice_lines(&mut call), [ONE_MOMENT, "It is in stock."]);
+}
+
+// A failure that comes near the end of the wait (the model ran tools, then failed, or the saved
+// reply named the error after the wait ran out) costs the caller as much as a timeout.
+#[tokio::test(start_paused = true)]
+async fn a_late_failure_is_not_asked_of_the_same_model_again_but_of_the_fallbacks() {
+    let failing_late = Reply {
+        delay: Duration::from_secs(20),
+        ..rate_limited()
+    };
+    let assistant = FakeAssistant::default()
+        .with_fallbacks(&["phone-fallback-a"])
+        .script(vec![failing_late, Reply::text("It is in stock.")]);
+    let began = Instant::now();
+    let mut call = asks(assistant, "Is the console in stock?").await;
+
+    tokio::time::sleep(Duration::from_secs(21)).await;
+
+    assert_eq!(
+        call.assistant.asked_agents(),
+        [None, Some("phone-fallback-a".to_owned())]
+    );
+    assert_eq!(voice_lines(&mut call), [ONE_MOMENT, "It is in stock."]);
+    assert!(began.elapsed() < Duration::from_secs(22));
 }
 
 #[tokio::test(start_paused = true)]
@@ -113,7 +135,7 @@ async fn the_fallbacks_are_asked_in_order_until_one_answers() {
             Some("phone-fallback-c".to_owned()),
         ]
     );
-    // The retry's hold line came 3 s or so before the fallbacks, so no second one is said.
+    // The retry already said the hold line, so the fallbacks say none.
     assert_eq!(voice_lines(&mut call), [ONE_MOMENT, "It is in stock."]);
     assert!(!call.call.is_ending());
 }

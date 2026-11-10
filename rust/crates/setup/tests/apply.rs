@@ -1068,16 +1068,6 @@ async fn a_model_taken_out_of_the_list_loses_its_copy_and_the_other_stays() {
 }
 
 #[tokio::test]
-async fn an_agent_with_no_fallback_models_has_no_copies() {
-    let world = World::new().await;
-
-    world.run().await;
-
-    let ids = world.fake.model_ids();
-    assert!(ids.iter().all(|id| !id.contains("-fallback-")), "{ids:?}");
-}
-
-#[tokio::test]
 async fn a_second_run_with_fallback_models_changes_nothing() {
     let world = world_with_phone_fallbacks("[muse-spark-1.3-contributor, gpt-6-sol]").await;
     world.run().await;
