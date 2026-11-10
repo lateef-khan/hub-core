@@ -8,6 +8,22 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
   filters**, shows the normal list again. ERPNext's own boxes and filters work as before, and the search is added to them. The box is not a
   field of Customer, so it is kept out of Frappe's own standard filters (its filter area would turn it into a filter on a field of that name), and
   the list adds the customers it found to its filters when it asks the server.
+- **In a Chatwoot tab, the box is filled for you.** An admin can add the Customer list as a Chatwoot Dashboard App. Chatwoot then shows it as a tab
+  next to **Messages** in a conversation and sends it the conversation's contact. The list puts the contact's phone number in the box, so the list shows
+  the customers of that number. No new page and no new field: it is the same list and the same box. How it works:
+  - The list listens only when it is framed and `frappe.boot.hub_desk_origin` is set. That key is the origin of the site config `desk_url`
+    (`service/chatwoot_tab.py`, an `extend_bootinfo` hook); a site with no `desk_url` has no key, and the list never listens.
+  - It takes a message only from its own parent window and only from that origin. It reads the number from
+    `conversation.meta.sender.phone_number`, then from `contact.phone_number`.
+  - The number is made into digits, and the last ten when there are more (`public/js/phone_search_digits.js`; the same rule as
+    `NATIONAL_NUMBER_LENGTH` in `service/desk/search.py`). `+15125550142` becomes `5125550142`, which matches the same number
+    stored as `(512) 555-0142` or `+1 512 555 0142`. No number, or fewer than four digits, leaves the list as it is.
+  - Chatwoot sends the contact when the frame loads, which is before the list script runs. So the list asks again
+    (`chatwoot-dashboard-app:fetch-info`) once it is ready.
+  - One match stays on the list as one row; click it to open the Customer. No match shows Frappe's empty list and its own **New Customer** button.
+    The agent can clear the box and search by name as usual.
+  - **One step by hand, once, on prod:** in Chatwoot, **Settings > Integrations > Dashboard Apps**, add an app with a name (for example
+    `Customer`) and the site's `/desk/selling/customer` address as its endpoint. Staging is not for this: its Cloudflare Access page refuses frames.
 - **The Customer form shows the summary at the top**, above the tabs, so it is on every tab (`public/js/customer.js`, in `doctype_js`, placed by
   `hub_erp.service.place_section`, so Desk's own CSS gives it the side and bottom space of the fields below). It has no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
   Frappe's own.

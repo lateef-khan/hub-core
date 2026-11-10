@@ -3,6 +3,10 @@
 // serial no or order number. It asks the Customer 360 search (`hub_erp.service.customer_360.find`) and the list shows the
 // customers it found; with the box empty the list is Frappe's own. Frappe loads this after ERPNext's list script, so ERPNext's
 // onload runs first and stays.
+//
+// Inside a Chatwoot Dashboard App tab (the list framed by Chatwoot, whose origin is `frappe.boot.hub_desk_origin`), the box is filled
+// with the number of the conversation's contact, so the list opens on the customers of that number (docs/service/customer-360.md).
+// `phone_search_digits.js` loads before this script and makes the number ready for the box.
 (() => {
 	const settings = (frappe.listview_settings["Customer"] ||= {});
 	const erpnext_onload = settings.onload;
@@ -11,11 +15,42 @@
 	// The server answers nothing for less.
 	const MIN_LENGTH = 2;
 	const PAUSE_MS = 300;
+	// What Chatwoot's Dashboard App frame is sent (`appContext`, as a JSON string) and what it posts to ask for that again.
+	const APP_CONTEXT = "appContext";
+	const FETCH_INFO = "chatwoot-dashboard-app:fetch-info";
+
+	// The message listener of the list that is open now. A list that opens again drops the one of the list before it.
+	let chatwoot_listener = null;
 
 	settings.onload = (listview) => {
 		if (erpnext_onload) erpnext_onload(listview);
 		add_search_box(listview);
 	};
+
+	function listen_to_chatwoot(box, origin) {
+		if (chatwoot_listener) window.removeEventListener("message", chatwoot_listener);
+
+		chatwoot_listener = (event) => {
+			if (event.source !== window.parent || event.origin !== origin) return;
+
+			let message;
+			try {
+				message = JSON.parse(event.data);
+			} catch {
+				return;
+			}
+			if (!message || message.event !== APP_CONTEXT) return;
+
+			const { conversation, contact } = message.data || {};
+			// The contact of the conversation is the one Chatwoot always sends; the one of its contact store can be empty.
+			const digits = hub_erp.service.phone_search_digits(conversation?.meta?.sender?.phone_number || contact?.phone_number);
+			if (digits) box.set_value(digits);
+		};
+		window.addEventListener("message", chatwoot_listener);
+
+		// Chatwoot sends the context when the frame has loaded, before this script exists, so the list asks for it again.
+		window.parent.postMessage(FETCH_INFO, origin);
+	}
 
 	function add_search_box(listview) {
 		const area = listview.filter_area;
@@ -58,6 +93,9 @@
 		// Frappe turns every box in `fields_dict` into a filter on the field of that name, and this box is no field of Customer.
 		// Out of it, the box is left alone by Frappe's own filter code, and the list adds what it found to its filters here.
 		delete listview.page.fields_dict[FIELD];
+
+		const origin = frappe.boot?.hub_desk_origin;
+		if (origin && window.self !== window.top) listen_to_chatwoot(box, origin);
 
 		const filters_of = listview.get_filters_for_args.bind(listview);
 		listview.get_filters_for_args = () => {
