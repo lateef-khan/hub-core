@@ -154,6 +154,11 @@ impl FakeOpenWebUi {
         self.state.lock().unwrap().models.get(id).cloned()
     }
 
+    /// The ids of every saved model, in order.
+    pub fn model_ids(&self) -> Vec<String> {
+        self.state.lock().unwrap().models.keys().cloned().collect()
+    }
+
     /// Sets a param of a saved model the way a person does in the model editor.
     pub fn set_model_param(&self, id: &str, key: &str, value: Value) {
         self.state.lock().unwrap().models.get_mut(id).unwrap()["params"][key] = value;
@@ -498,6 +503,15 @@ impl Respond for FakeOpenWebUi {
                 }
                 state.models.insert(id, saved.clone());
                 reply(200, &saved)
+            }
+            // Admin only, and unlike `GET /api/models` it lists hidden models too.
+            ("GET", ["api", "v1", "models", "all"]) => reply(
+                200,
+                &json!(state.models.values().cloned().collect::<Vec<_>>()),
+            ),
+            ("POST", ["api", "v1", "models", "model", "delete"]) => {
+                let id = body["id"].as_str().unwrap_or_default();
+                reply(200, &json!(state.models.remove(id).is_some()))
             }
             ("POST", ["api", "v1", "models", "model", "access", "update"]) => {
                 let id = body["id"].as_str().unwrap_or_default();

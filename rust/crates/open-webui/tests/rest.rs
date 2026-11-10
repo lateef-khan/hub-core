@@ -365,6 +365,54 @@ async fn model_upsert_updates_a_record_that_exists_and_creates_one_that_does_not
     );
 }
 
+// `GET /api/v1/models/all` (an administrator's) answers every record, hidden or not.
+#[tokio::test]
+async fn model_record_ids_lists_every_saved_record() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/models/all"))
+        .and(header("authorization", format!("Bearer {TOKEN}").as_str()))
+        .respond_with(json_reply(
+            200,
+            r#"[{"id": "phone", "name": "Phone", "meta": {"hidden": false}},
+                {"id": "phone-fallback-muse", "name": "Phone (fallback muse)", "meta": {"hidden": true}}]"#,
+        ))
+        .mount(&server)
+        .await;
+
+    let ids = client(&server).models().record_ids().await.unwrap();
+
+    assert_eq!(ids, ["phone", "phone-fallback-muse"]);
+}
+
+// Open WebUI v0.13.0 `routers/models.py`: `POST /api/v1/models/model/delete` with `{"id": ...}`.
+#[tokio::test]
+async fn model_delete_posts_the_id_and_a_model_that_is_gone_is_fine() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/models/model/delete"))
+        .and(header("authorization", format!("Bearer {TOKEN}").as_str()))
+        .and(body_json(json!({"id": "phone-fallback-muse"})))
+        .respond_with(json_reply(200, "true"))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/models/model/delete"))
+        .and(body_json(json!({"id": "gone"})))
+        .respond_with(not_found())
+        .mount(&server)
+        .await;
+
+    client(&server)
+        .models()
+        .delete("phone-fallback-muse")
+        .await
+        .unwrap();
+    client(&server).models().delete("gone").await.unwrap();
+
+    assert_eq!(requests(&server).await.len(), 2);
+}
+
 #[tokio::test]
 async fn filter_upsert_turns_a_new_filter_on_and_global() {
     let server = MockServer::start().await;

@@ -80,6 +80,10 @@ agents:
     #                                   # base model's AI connection takes: reasoning_effort for chat
     #                                   # completions, reasoning.effort for responses. Blank leaves the
     #                                   # provider's default, and takes away an effort that setup set before.
+    # fallback_models: [REPLACE-WITH-A-PROVIDER-MODEL-ID]   # optional: setup makes a hidden copy of this agent on
+    #                                   # each model; the phone asks the copies in this order after the phone
+    #                                   # agent's own model fails. Set the same list as
+    #                                   # OPENWEBUI_PHONE_FALLBACK_MODELS for hub-agents.
 #  admin:                              # an agent for administrators that can make Excel files and charts
 #    model: admin
 #    name: Admin

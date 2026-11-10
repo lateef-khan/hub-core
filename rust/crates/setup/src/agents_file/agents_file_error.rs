@@ -23,6 +23,14 @@ pub enum AgentsFileError {
     BadSkillName { agent: String, name: String },
     #[error("the agent {agent} has a blank base_model: name a model or leave the key out")]
     BlankBaseModel { agent: String },
+    #[error(
+        "the agent {agent} has a blank fallback model: name a model or take it out of the list"
+    )]
+    BlankFallbackModel { agent: String },
+    #[error("the agent {agent} lists the fallback model {model} twice")]
+    DuplicateFallbackModel { agent: String, model: String },
+    #[error("the agent {agent} lists {model} as a fallback model, but it is already built on it")]
+    OwnFallbackModel { agent: String, model: String },
     #[error("the agent {agent} uses the server {server}, which the file does not define")]
     UnknownServer { agent: String, server: String },
 }
