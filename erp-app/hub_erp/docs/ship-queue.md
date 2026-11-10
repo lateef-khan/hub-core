@@ -10,7 +10,7 @@ changes (`shipping/orders.py`). First match wins:
 
 | Stage | Rule |
 | --- | --- |
-| (none) | Not submitted, Closed or Cancelled, or nothing left to ship (only non-stock lines) |
+| (none) | Not submitted, Closed or Cancelled, or nothing left to ship (only non-stock lines), or a company function leaves it out (see **Leaving orders out of the queue** below) |
 | On hold | ERPNext's own status On Hold: a person uses Status > Hold, and Status > Resume |
 | Shipped | Every line delivered (`per_delivered` 100) |
 | Awaiting payment | The customer must pay first and has not paid yet (see **Awaiting payment** below) |
