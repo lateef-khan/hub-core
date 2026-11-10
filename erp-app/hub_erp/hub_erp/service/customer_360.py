@@ -359,46 +359,45 @@ def customers_by_words(text: str, limit: int) -> list[dict]:
 	"""The customers with every word of `text` at the start of a word of one of their values in Global Search (customer name,
 	alias, tax id, mobile no, email and the rest), as `customer_name`, `email_id` and the rest are in Frappe's FULLTEXT index
 	and not read by `like`. The index is asked for every word it holds (`INDEXED_WORD` letters or more) as a word start, all
-	required (`+jane* +gmail*`), so a common word does not fill the rows before the customer typed is reached (when that finds
-	nothing, because a word is one that MyISAM does not index, the longest word is asked alone); a shorter word
-	is checked here on the values, without the `Label : ` that Global Search puts in front of each. The hits are kept only
+	required (`+jane* +gmail*`), so a common word does not fill the rows before the customer typed is reached. The longest word
+	is also asked alone, and its hits are added, as a word that MyISAM does not index (a stopword) fails the query that requires
+	it. Every word is checked here on the values, without the `Label : ` that Global Search puts in front of each. The hits are kept only
 	when the caller may read them. Text with no letter is a number, which `customers_matching` and `customers_by_number` search."""
 	words = words_of(text)
 	if not any(char.isalpha() for char in text) or not frappe.has_permission(CUSTOMER, "read"):
 		return []
 	asked = [word for word in words if len(word) >= INDEXED_WORD] or [max(words, key=len)]
 
-	# MyISAM leaves its stopwords ("best", "next", "well", ...) out of the index, so a customer with one of them in its name fails a
-	# query that requires it. When every word together finds nothing, the longest word alone is asked, and the check below does the rest.
-	hits = []
+	# MyISAM leaves its stopwords ("best", "next", "well", ...) out of the index, so a customer with one of them in its name fails the
+	# query that requires every word, even when another customer passes it. The longest word alone finds it, and the check below does the rest.
+	hits = {}
 	for terms in dict.fromkeys([tuple(asked), (max(asked, key=len),)]):
-		hits = frappe.db.sql(
+		for hit in frappe.db.sql(
 			"""select name, content from `__global_search`
 			where doctype = %s and match(content) against (%s in boolean mode)
 			limit %s""",
 			(CUSTOMER, " ".join(f"+{word}*" for word in terms), limit),
 			as_dict=True,
-		)
-		if hits:
-			break
+		):
+			hits.setdefault(hit["name"], hit)
 	if not hits:
 		return []
 	readable = {
 		row.name
 		for row in frappe.get_list(
-			CUSTOMER, filters={"name": ("in", [hit["name"] for hit in hits])}, fields=["name"], limit=0
+			CUSTOMER, filters={"name": ("in", list(hits))}, fields=["name"], limit=0
 		)
 	}
 
 	found = []
-	for hit in hits:
+	for hit in hits.values():
 		values = [part.split(" : ", 1)[-1].strip() for part in (hit["content"] or "").split("|||")]
 		having = [value for value in values if starts_every_word(value, words)]
 		if having and hit["name"] in readable:
 			found.append(
 				{"customer": hit["name"], "customer_name": None, "kind": CUSTOMER, "match": having[0]}
 			)
-	return found
+	return found[:limit]
 
 
 def starts_every_word(content: str, words: list[str]) -> bool:

@@ -39,8 +39,9 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
     finds Austin Mobile Gym Service and not every Austin customer that has a mobile number.
     Global Search does not index words of fewer than four letters on MariaDB, so a shorter word (`gym` in `peak gym`) is checked on the values of the hits, and a
     name that is only short words, such as `Bo Li`, is found by the start of its id, which is the name. The customer's id (its name) is also matched from its start,
-    by the primary key. MariaDB's MyISAM tables also leave a list of common words (such as `best`) out of the index; when asking for every word finds nothing, `find`
-    asks for the longest word alone and checks the rest on the values, so `best fitness` still finds `Best Fitness Equipment`.
+    by the primary key. MariaDB's MyISAM tables also leave a list of common words (such as `best`) out of the index, so `find` always also asks for the longest
+    word alone, adds those hits, and checks every word on the values: `best fitness` finds `Best Fitness Equipment` even when `Bestway Fitness` passes the
+    query that asks for every word. `Bestway Fitness` is found too, as `best` starts its word `Bestway`.
   - **A serial no or the number of a document** (Sales Order, Delivery Note, Sales Invoice, Issue, Warranty Claim, RMA) is matched from its **start**
     (`name like 'text%'`), in the order of its name, so the primary key is read and no table is scanned. **The middle of a serial no or of an order number no
     longer finds it**: `F85` finds `F85-JA-0001`, and `85-JA` does not. Type it from its first character. An index on Serial No `customer` (below) lets the

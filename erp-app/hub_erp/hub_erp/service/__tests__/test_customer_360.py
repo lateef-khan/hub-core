@@ -608,6 +608,8 @@ def named_customers(site):
 		"Austin Fitness": customer_content("Austin Fitness", "Mobile No : +1 512 555 0100"),
 		"Austin Mobile Gym Service": customer_content("Austin Mobile Gym Service"),
 		"Best Fitness Equipment": customer_content("Best Fitness Equipment"),
+		"Bestway Fitness": customer_content("Bestway Fitness"),
+		"Bestway Rowing": customer_content("Bestway Rowing"),
 	}
 	site.index += [
 		{"doctype": "Customer", "name": name, "content": content} for name, content in contents.items()
@@ -629,7 +631,8 @@ def named_customers(site):
 		("jane@example.com", [JANE]),
 		("example", [JANE, "Jane Smith", "Peak Fitness Gym"]),
 		("austin mobile", ["Austin Mobile Gym Service"]),
-		("best fitness", ["Best Fitness Equipment"]),
+		("best fitness", ["Best Fitness Equipment", "Bestway Fitness"]),
+		("best equipment", ["Best Fitness Equipment"]),
 	],
 )
 def test_a_customer_is_found_by_the_words_of_its_name_and_its_email_in_the_index(
