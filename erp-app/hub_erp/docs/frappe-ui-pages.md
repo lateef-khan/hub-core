@@ -68,9 +68,14 @@ To make a new list:
    Draw a wrapper of `totalSize` pixels high and each row in it at `translateY(row.start)`.
 3. `scroll="self"` (the default) when the list is a box of its own: give it a height and `overflow: auto`, as `.pe-scroll` does.
    `scroll="ancestor"` when the list is part of a page, such as a page in a frappe-ui shell: the nearest element above it that scrolls up and
-   down scrolls.
+   down scrolls. `scroll="window"` when the list is part of a web page that scrolls as a whole (the shop's product list): the browser window
+   scrolls (TanStack's window virtualizer), and the list reads where it starts in the page. A list does not change its mode after it is made.
 4. Rows of different heights: a guess in `row-height`, and `:ref="measure"` with `:data-index="row.index"` on each row's element
    (the slot gives `measure`); `gap` is the space between two rows.
-5. Test it with a size given to the scroll box: jsdom lays nothing out (`frontend/src/desk/virtual_list.test.js` shows how).
+5. Test it with a size given to the scroll box: jsdom lays nothing out (`frontend/src/desk/virtual_list.test.js` shows how; for `scroll="window"` it gives
+   `window.innerHeight` and moves `window.scrollY`).
+
+The list also tells the caller which row is at the top of the screen (`top`, for example to write the place in the page address) and takes a
+`lookahead`, the number of rows before the last loaded row at which it asks for the next page (20 by default; a list of tall rows, like the shop's cards, asks for fewer).
 
 `Field Service`'s Done tab (`JobList.vue`) is the example of a page list and the Item Explorer (`ItemExplorer.vue`) of a grid.

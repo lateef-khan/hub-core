@@ -8,12 +8,16 @@
 // `enabled: false`, nothing is changed and the page is Webshop's own, with its search drop-down and its paging.
 // With finished goods picked, the drawing cards of those that have a drawing in the shop sit above the list
 // (shop_drawing_cards.js), and on a part's page each finished good it fits links to the part on that finished good's drawing.
+// The list itself is one scrolling list of the parts (shop_grid.bundle.js): it draws the cards with Webshop's own card methods and
+// loads the next page as the visitor scrolls, in place of Webshop's Prev and Next buttons.
 (() => {
 	if (!window.webshop || !webshop.ProductView) return;
 
 	const API = "hub_erp.shop.finished_good_filter.";
 	const DRAWINGS = "hub_erp.exploded_view.shop.";
 	const LISTING = "webshop.webshop.api.get_product_filter_data";
+	const CART = "webshop.webshop.shopping_cart.cart.update_cart";
+	const WISHLIST = "webshop.webshop.doctype.wishlist.wishlist.";
 	const params = () => frappe.utils.get_query_params();
 	const escape = (text) => frappe.utils.escape_html(String(text ?? ""));
 	const server = (method, args, prefix = API) => frappe.call({ method: prefix + method, args }).then((r) => r.message);
@@ -26,7 +30,16 @@
 		}
 	};
 
+	// The names of the finished goods the address names (the chips, and the no-results line), asked once.
+	let address_names = null;
+	const names_in_address = () =>
+		(address_names ??= picked_in_address().length
+			? server("get_finished_good_names", { codes: JSON.stringify(picked_in_address()) })
+			: Promise.resolve([]));
+
 	let view = null; // Webshop's ProductView, once the page has made it
+	let grid = null; // the scrolling list of parts, while the page shows one
+	let first_draw = true; // the page has not drawn its list yet: a visit back to its address may put the list back
 	const picked = new Map(); // finished good code -> name
 
 	// The tree's top level, asked once; Webshop's first draw of the list waits for it.
@@ -47,6 +60,10 @@
 	let ready = false;
 	View.make = function (from_filters) {
 		view = this;
+		// The list draws only the parts on screen, so the browser cannot put the page back where it was: the list does.
+		if (first_draw) history.scrollRestoration = "manual";
+		if (grid) grid.destroy();
+		grid = null;
 		if (ready) {
 			make.call(this, from_filters);
 			return place_drawings(this);
@@ -132,9 +149,21 @@
 			$(".page_content input").prop("disabled", false);
 		};
 
-		// The listing call also answers `total_count`; show "1-24 of 16,033 parts" where Webshop has an empty corner.
+		// The listing call also answers `total_count`; the scrolling list shows it as "16,033 parts" over the list.
 		const call = frappe.call;
 		frappe.call = function (opts) {
+			// A part added to the cart or the wish list stays so in the list when its row is drawn again.
+			if (opts && opts.callback && (opts.method === CART || String(opts.method).startsWith(WISHLIST))) {
+				const original = opts.callback;
+				opts.callback = (result) => {
+					if (grid && !(result && result.exc)) {
+						const code = opts.args && opts.args.item_code;
+						if (opts.method === CART) grid.patchItem(code, { in_cart: cint(opts.args.qty) > 0 ? 1 : 0 });
+						else grid.patchItem(code, { wished: opts.method.endsWith("add_to_wishlist") ? 1 : 0 });
+					}
+					original(result);
+				};
+			}
 			if (opts && opts.method === LISTING && opts.callback) {
 				const original = opts.callback;
 				opts.callback = (result) => {
@@ -148,15 +177,139 @@
 			}
 			return call.call(this, opts);
 		};
+		// The parts load as the visitor scrolls, so Webshop's Prev and Next buttons give way to the list's own links (ShopGrid.vue).
 		const add_paging_section = View.add_paging_section;
 		View.add_paging_section = function (settings) {
-			add_paging_section.call(this, settings);
-			if (this.total_count == null || !this.products) return;
-			const start = cint(params().start || 0);
-			const shown = this.products.length;
-			const text = shown ? __("{0}-{1} of {2} parts", [start + 1, start + shown, format_number(this.total_count, null, 0)]) : "";
-			$(".product-paging-area .col-3").text(text).addClass("text-muted");
+			if (!scrolling_list()) return add_paging_section.call(this, settings);
+			$(".product-paging-area").remove();
 		};
+
+		const render_grid_view = View.render_grid_view;
+		View.render_grid_view = function (items, settings) {
+			if (!scrolling_list()) return render_grid_view.call(this, items, settings);
+			this.prepare_product_area_wrapper("grid");
+			grid = mount_grid(this, items, settings);
+			first_draw = false;
+		};
+		// Grid and list are one scrolling list, so the list view is drawn by it too.
+		const render_list_view = View.render_list_view;
+		View.render_list_view = function (items, settings) {
+			if (!scrolling_list()) return render_list_view.call(this, items, settings);
+		};
+		const bind_view_toggler_actions = View.bind_view_toggler_actions;
+		View.bind_view_toggler_actions = function () {
+			bind_view_toggler_actions.call(this);
+			if (!scrolling_list()) return;
+			// Webshop's buttons hide one area and show the other; the one list stays in the grid's area.
+			$("#list").on("click", () => switch_view("list"));
+			$("#image-view").on("click", () => switch_view("grid"));
+		};
+
+		// A search or a pick that fits no part says so and offers the way out.
+		const render_no_products_section = View.render_no_products_section;
+		View.render_no_products_section = function (error) {
+			const term = this.search ?? params().search ?? "";
+			const codes = picked_in_address();
+			if (error || !(codes.length || term)) return render_no_products_section.call(this, error);
+			const section = this.products_section;
+			names_in_address().then((found) => {
+				if (section.find(".shop-no-parts").length) return;
+				const name = (code) => picked.get(code) || (found.find((one) => one.value === code) || {}).label || code;
+				section.append(no_parts_html(codes.map(name), term));
+				section.find(".shop-no-parts-machine").on("click", () => clear_search_and_picks(false));
+				section.find(".shop-no-parts-all").on("click", () => clear_search_and_picks(true));
+			});
+		};
+	}
+
+	// --- The scrolling list --------------------------------------------------------------------------------------------------
+	const scrolling_list = () => window.hub_erp && hub_erp.shop && hub_erp.shop.grid;
+
+	function switch_view(name) {
+		$("#products-grid-area").removeClass("hidden");
+		if (grid) grid.setView(name);
+	}
+
+	// Webshop's own card and list row markup, one part at a time, as its ProductGrid and ProductList make them.
+	function item_markup(settings) {
+		const cards = Object.create(webshop.ProductGrid.prototype);
+		const rows = Object.create(webshop.ProductList.prototype);
+		const title = (item, longest) => {
+			const text = item.web_item_name || item.item_name || item.item_code || "";
+			return text.length > longest ? text.substr(0, longest) + "..." : text;
+		};
+		return (item, view_name) => {
+			if (view_name === "list") {
+				const name = title(item, 200);
+				return `<div class="row list-row w-100 mb-4">${rows.get_image_html(item, name, settings)}${rows.get_row_body_html(item, name, settings)}</div>`;
+			}
+			const name = title(item, 90);
+			return `<div class="col-sm-4 item-card"><div class="card text-left">${cards.get_image_html(item, name)}${cards.get_card_body_html(item, name, settings)}</div></div>`;
+		};
+	}
+
+	function address_with(start) {
+		const query = { ...params() };
+		if (start) query.start = start;
+		else delete query.start;
+		const text = frappe.utils.get_url_from_dict(query);
+		return text ? `${location.pathname}?${text}` : location.pathname;
+	}
+
+	function mount_grid(product_view, items, settings) {
+		const navigation = performance.getEntriesByType("navigation")[0];
+		const page_length = settings.products_per_page || items.length || 24;
+		return hub_erp.shop.grid.mount(product_view.products_section.find("#products-grid-area")[0], {
+			first: { items, start: cint(params().start || 0), pageLength: page_length, total: product_view.total_count ?? null },
+			fetchPage: (start) =>
+				frappe
+					.call({ method: LISTING, args: { query_args: { ...product_view.get_query_filters(), start, from_filters: false } } })
+					.then((r) => {
+						const message = r && r.message;
+						if (!message || message.exc) throw new Error("The listing call failed");
+						return { items: message.items || [], total: message.total_count ?? null };
+					}),
+			render: item_markup(settings),
+			view: product_view.preference === "List View" ? "list" : "grid",
+			labels: {
+				count: (total) => (total === 1 ? __("1 part") : __("{0} parts", [format_number(total, null, 0)])),
+				failed: __("Could not load more parts"),
+				retry: __("Try again"),
+				previous: __("Previous parts"),
+				next: __("More parts"),
+				pages: __("Pages"),
+			},
+			hrefFor: address_with,
+			// The address follows the page under the top of the list; it adds no step to the visitor's history.
+			onStart: (start) => history.replaceState(history.state, "", address_with(start)),
+			storageKey: () => `hub_erp_shop_grid:${location.pathname}${location.search}`,
+			storage: window.sessionStorage,
+			restore: first_draw && !product_view.from_filters && ["back_forward", "reload"].includes(navigation && navigation.type),
+		});
+	}
+
+	function no_parts_html(machines, term) {
+		const names = machines.map(escape).join(", ");
+		const quoted = escape(`\u201c${term}\u201d`);
+		const heading = machines.length
+			? term
+				? __("No parts fit {0} and match {1}", [names, quoted])
+				: __("No parts fit {0}", [names])
+			: __("No parts match {0}", [quoted]);
+		const remove = machines.length === 1 ? __("Remove this machine") : __("Remove these machines");
+		return `<div class="shop-no-parts frappe-card mt-4" role="status"><h3>${heading}</h3>
+			${machines.length ? `<button type="button" class="btn btn-primary btn-sm shop-no-parts-machine">${remove}</button>` : ""}
+			<button type="button" class="btn btn-default btn-sm shop-no-parts-all">${__("Search all parts")}</button></div>`;
+	}
+
+	// "Remove this machine" keeps the typed search; "Search all parts" drops the machines and the search.
+	function clear_search_and_picks(with_search) {
+		if (with_search) view.search = "";
+		view.refocus = with_search;
+		picked.clear();
+		const box = $(".finished-good-filter");
+		box.find(".fgf-box").prop("checked", false);
+		commit(box);
 	}
 
 	// --- The box on the left -----------------------------------------------------------------------------------------
@@ -262,7 +415,7 @@
 
 		const codes = picked_in_address();
 		if (codes.length) {
-			const names = await server("get_finished_good_names", { codes: JSON.stringify(codes) });
+			const names = await names_in_address();
 			codes.forEach((code) => picked.set(code, (names.find((n) => n.value === code) || {}).label || code));
 			show_chips(box);
 		}

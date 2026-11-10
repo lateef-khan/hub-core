@@ -179,3 +179,95 @@ describe("a list inside a page", () => {
 		expect(first.attributes("style")).toContain("translateY(3000px)");
 	});
 });
+
+describe("a list in a page that scrolls the whole window", () => {
+	// jsdom has a window with no layout: the test gives it a height and moves it.
+	function windowOf(height) {
+		window.innerHeight = height;
+		Object.defineProperty(window, "scrollY", { value: 0, writable: true, configurable: true });
+	}
+
+	function scrollWindowTo(top) {
+		window.scrollY = top;
+		window.dispatchEvent(new Event("scroll"));
+	}
+
+	afterEach(() => {
+		delete window.scrollY;
+	});
+
+	it("draws the rows on the window's screen and a few past its edges", async () => {
+		windowOf(SCREEN);
+		const wrapper = mountList({ items: numbered(5000), overscan: 3, scroll: "window" });
+		await flushPromises();
+
+		const drawn = wrapper.findAll(".row").map((row) => row.text());
+		expect(drawn[0]).toBe("Row 0");
+		expect(drawn).toHaveLength(13);
+		expect(wrapper.get(".body").attributes("style")).toContain(`height: ${5000 * ROW}px`);
+	});
+
+	it("draws the rows at the place the window was scrolled to", async () => {
+		windowOf(SCREEN);
+		const wrapper = mountList({ items: numbered(5000), overscan: 0, scroll: "window" });
+		await flushPromises();
+
+		scrollWindowTo(3000);
+		await flushPromises();
+
+		const first = wrapper.findAll(".row")[0];
+		expect(first.text()).toBe("Row 100");
+		expect(first.attributes("style")).toContain("translateY(3000px)");
+	});
+
+	it("starts its rows where the list starts in the page, not at the top of the page", async () => {
+		windowOf(SCREEN);
+		// The list starts 120 pixels below the top of the page.
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: 120 - window.scrollY }));
+		const wrapper = mountList({ items: numbered(5000), overscan: 0, scroll: "window" });
+		await flushPromises();
+
+		scrollWindowTo(120 + 3000);
+		await flushPromises();
+
+		const first = wrapper.findAll(".row")[0];
+		expect(first.text()).toBe("Row 100");
+		expect(first.attributes("style")).toContain("translateY(3000px)");
+	});
+
+	it("waits until the window is scrolled to the last 20 rows, then asks once", async () => {
+		windowOf(SCREEN);
+		const wrapper = mountList({ items: numbered(100), hasMore: true, overscan: 0, scroll: "window" });
+		await flushPromises();
+		expect(wrapper.emitted("more")).toBeUndefined();
+
+		scrollWindowTo(71 * ROW);
+		await flushPromises();
+		expect(wrapper.emitted("more")).toHaveLength(1);
+	});
+
+	it("says which row is at the top of the screen when it changes", async () => {
+		windowOf(SCREEN);
+		const wrapper = mountList({ items: numbered(5000), overscan: 5, scroll: "window" });
+		await flushPromises();
+		expect(wrapper.emitted("top")).toBeUndefined();
+
+		scrollWindowTo(3000 + 10);
+		await flushPromises();
+
+		// Row 100 spans 3000-3030, so at 3010 it is the first row on screen, whatever is drawn above it.
+		expect(wrapper.emitted("top").at(-1)).toEqual([100]);
+	});
+
+	it("scrolls the window back to the top of the list", async () => {
+		windowOf(SCREEN);
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: 120 - window.scrollY }));
+		window.scrollTo = vi.fn();
+		const wrapper = mountList({ items: numbered(50), scroll: "window" });
+		await flushPromises();
+
+		wrapper.vm.scrollToTop();
+
+		expect(window.scrollTo).toHaveBeenCalledWith(0, 120);
+	});
+});

@@ -1,0 +1,31 @@
+/* License: MIT */
+/* The shop's scrolling product list (js/shop_grid.bundle.js, js/shop_grid/ShopGrid.vue) in Webshop's grid area. Rows of cards are
+   placed by the list, so a card is as wide as a share of the row, whatever Bootstrap's column classes on the card say. */
+.shop-grid { flex: 0 0 100%; max-width: 100%; min-width: 0; }
+/* The grid's area is a Bootstrap row with side margins: the bar, the links and the cards' columns keep its 15px padding. */
+.shop-grid-count {
+	position: sticky; top: 0; z-index: 3; padding: .6rem 15px; font-size: .85rem; color: var(--text-muted, #6e6e73);
+	background: var(--gray-50, var(--bg-color, #fff)); border-bottom: 1px solid var(--border-color, #e8e8ed);
+}
+.shop-grid-previous { display: block; padding: .75rem 15px; font-size: .9rem; }
+.shop-grid-body { position: relative; }
+.shop-grid-row { position: absolute; top: 0; left: 0; width: 100%; display: flex; flex-wrap: nowrap; align-items: stretch; padding-bottom: 1.5rem; }
+.shop-grid-cells { display: contents; }
+.shop-grid-grid .shop-grid-row > .shop-grid-cells > .item-card,
+.shop-grid-grid .shop-grid-row > .shop-grid-loading > .shop-grid-skeleton {
+	flex: 0 0 calc(100% / var(--shop-grid-cols)); max-width: calc(100% / var(--shop-grid-cols)); min-width: 0; margin: 0;
+}
+.shop-grid-list .shop-grid-row > .shop-grid-cells { display: block; width: 100%; }
+.shop-grid-list .shop-grid-row .list-row { margin-bottom: 0 !important; }
+.shop-grid-loading { display: flex; width: 100%; }
+.shop-grid-skeleton { height: 22rem; padding: 0 15px; }
+.shop-grid-skeleton::after { content: ""; display: block; height: 100%; border-radius: var(--card-border-radius, 1.25rem); background: var(--gray-100, #f5f5f7); }
+.shop-grid-failed { width: 100%; padding: 1rem 0; text-align: center; color: var(--text-muted, #6e6e73); }
+.shop-grid-failed button { margin-left: .5rem; }
+.shop-grid-pages { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem 15px; font-size: .9rem; }
+.shop-grid-pages a:only-child { margin-left: auto; }
+.shop-grid-pages a[rel="prev"]:only-child { margin-left: 0; margin-right: auto; }
+/* Webshop's no-results block, with the way out the shop script adds. */
+.shop-no-parts { width: 100%; padding: 2rem 0; text-align: center; }
+.shop-no-parts h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 1rem; }
+.shop-no-parts .btn { margin: 0 .25rem; }

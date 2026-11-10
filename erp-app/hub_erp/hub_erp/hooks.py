@@ -527,6 +527,8 @@ web_include_js = [
 	"/assets/hub_erp/js/shop_grid_view.js",
 	"/assets/hub_erp/js/guest_checkout.js",
 	"/assets/hub_erp/js/shop_drawing_cards.js",
+	# The scrolling product list is a Vue bundle: Frappe names it by its built (hashed) file. The finished good filter script mounts it.
+	"shop_grid.bundle.js",
 	"/assets/hub_erp/js/shop_finished_good_filter.js",
 	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
 	"map_tiles.bundle.js",
@@ -536,7 +538,7 @@ website_route_rules = [
 	# Field Service (www/field_service.py): `/field-service` is the job list, `/field-service/<job>` one job.
 	{"from_route": "/field-service/<path:job>", "to_route": "field-service"},
 ]
-web_include_css = ["/assets/hub_erp/css/shop_finished_good_filter.css"]
+web_include_css = ["/assets/hub_erp/css/shop_finished_good_filter.css", "/assets/hub_erp/css/shop_grid.css"]
 # Frappe fills `__()`'s dictionary only on Desk. The first script is a page (www/shop_script_messages.js) that hands `__()` the
 # translated strings, the Translation list included, of the scripts below it, in the visitor's language (shop/script_messages.py).
 

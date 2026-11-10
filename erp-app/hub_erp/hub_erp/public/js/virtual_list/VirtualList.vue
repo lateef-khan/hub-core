@@ -12,10 +12,10 @@ nothing to list. The caller draws everything else: a row, the loading row, the h
 </template>
 
 <script setup>
-import { useVirtualizer } from "@tanstack/vue-virtual";
+import { useVirtualizer, useWindowVirtualizer } from "@tanstack/vue-virtual";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 
-import { needsNextPage } from "./paging.js";
+import { LOOKAHEAD_ROWS, needsNextPage } from "./paging.js";
 import { scrollParent } from "./scroll_parent.js";
 
 const props = defineProps({
@@ -32,7 +32,11 @@ const props = defineProps({
 	overscan: { type: Number, default: 12 },
 	// "self": the list's own element scrolls, and the caller gives it a height and `overflow: auto`. "ancestor": the list is
 	// part of a page, and the nearest element above it that scrolls up and down (a shell of the page) is what scrolls.
-	scroll: { type: String, default: "self", validator: (value) => ["self", "ancestor"].includes(value) },
+	// "window": the list is part of a web page that scrolls as a whole (the shop); the browser window is what scrolls. Chosen
+	// when the list is made: a list does not change mode.
+	scroll: { type: String, default: "self", validator: (value) => ["self", "ancestor", "window"].includes(value) },
+	// How many rows before the last loaded row the next page is asked for: more for short rows, fewer for tall ones.
+	lookahead: { type: Number, default: LOOKAHEAD_ROWS },
 	// There is a next page to ask for.
 	hasMore: { type: Boolean, default: false },
 	// A call for rows is on its way.
@@ -40,7 +44,7 @@ const props = defineProps({
 	// The last call for the next page failed: it is asked again only after the user scrolls.
 	failed: { type: Boolean, default: false },
 });
-const emit = defineEmits(["more"]);
+const emit = defineEmits(["more", "top"]);
 
 const LOADING_ROW = "loading-row";
 
@@ -49,8 +53,11 @@ const scroller = ref(null);
 // Where the list starts in the scrolling element, when that is not the list itself.
 const margin = ref(0);
 
+const inWindow = props.scroll === "window";
+
 function findScroller() {
 	if (props.scroll === "self") return root.value;
+	if (inWindow) return window;
 
 	// With no scrolling element above, the list is as tall as its rows and draws all of them.
 	return scrollParent(root.value) || root.value;
@@ -58,7 +65,8 @@ function findScroller() {
 
 function readMargin() {
 	const element = scroller.value;
-	margin.value = element && element !== root.value ? root.value.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop : 0;
+	if (inWindow) margin.value = root.value.getBoundingClientRect().top + window.scrollY;
+	else margin.value = element && element !== root.value ? root.value.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop : 0;
 }
 
 // Before useVirtualizer's own onMounted, which needs the element.
@@ -67,21 +75,20 @@ onMounted(() => {
 	readMargin();
 });
 
-const virtualizer = useVirtualizer(
-	computed(() => {
-		const element = scroller.value;
+const options = computed(() => {
+	const element = scroller.value;
 
-		return {
-			count: props.items.length + (props.hasMore ? 1 : 0),
-			getScrollElement: () => element,
-			estimateSize: () => props.rowHeight,
-			getItemKey: (index) => (index < props.items.length ? props.itemKey(props.items[index]) : LOADING_ROW),
-			overscan: props.overscan,
-			gap: props.gap,
-			scrollMargin: margin.value,
-		};
-	})
-);
+	return {
+		count: props.items.length + (props.hasMore ? 1 : 0),
+		getScrollElement: () => element,
+		estimateSize: () => props.rowHeight,
+		getItemKey: (index) => (index < props.items.length ? props.itemKey(props.items[index]) : LOADING_ROW),
+		overscan: props.overscan,
+		gap: props.gap,
+		scrollMargin: margin.value,
+	};
+});
+const virtualizer = inWindow ? useWindowVirtualizer(options) : useVirtualizer(options);
 
 // What the caller draws: `item` is the row's data, null for the loading row; `start` is the pixels from the top of the list.
 const rows = computed(() =>
@@ -103,6 +110,16 @@ const lastDrawn = computed(() => {
 	return drawn.length ? drawn[drawn.length - 1].index : -1;
 });
 
+// The index of the first row that reaches into the screen: the row at the top, whatever is drawn above it. The caller hears of
+// a change (`top`), for example to write the place in the page address.
+const firstVisible = computed(() => {
+	const offset = virtualizer.value.scrollOffset ?? 0;
+	const row = virtualizer.value.getVirtualItems().find((one) => one.end > offset);
+
+	return row ? row.index : 0;
+});
+watch(firstVisible, (index) => emit("top", index));
+
 // Ask for the next page when the drawn rows reach the end of what is loaded. Also when the rows do not fill the screen
 // yet, or a page just arrived and the user is still at the end.
 watch(
@@ -114,6 +131,7 @@ watch(
 			hasNextPage: props.hasMore,
 			busy: props.busy,
 			failed: props.failed,
+			lookahead: props.lookahead,
 			scrolled: !previous || drawn !== previous[0],
 		});
 		if (wanted) emit("more");
@@ -129,7 +147,8 @@ watch(
 defineExpose({
 	scrollToIndex: (index, options) => virtualizer.value.scrollToIndex(index, options),
 	scrollToTop() {
-		if (scroller.value) scroller.value.scrollTop = margin.value;
+		if (inWindow) window.scrollTo(0, margin.value);
+		else if (scroller.value) scroller.value.scrollTop = margin.value;
 	},
 });
 </script>

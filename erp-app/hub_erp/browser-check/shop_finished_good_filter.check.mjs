@@ -7,7 +7,8 @@
 // real `views.js`, `grid.js`, `list.js`, `search.js` and `all-products/index.js` from a checkout, then the filter's
 // script, in one page, with a stand-in for the server. It ticks a finished good and counts the cards. It also checks the
 // drawing cards above the list (shop_drawing_cards.js): one card, the carousel and its one-time hint, and the
-// "See it on the drawing" link on a part's page.
+// "See it on the drawing" link on a part's page. And it checks the scrolling list of parts (shop_grid.bundle.js): the bundle is
+// built here with Vite, from the same files Frappe builds, and the list is scrolled, counted, left and come back to.
 //
 //   git clone --depth 1 --branch version-16 https://github.com/frappe/webshop /tmp/webshop
 //   WEBSHOP_DIR=/tmp/webshop npm run check:shop
@@ -18,7 +19,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { chromium } from "playwright-core";
 
@@ -32,6 +33,26 @@ if (!webshopDir) {
 const read = (...parts) => readFileSync(join(...parts), "utf8");
 const webshopJs = (name) => read(webshopDir, "webshop/public/js/product_ui", name);
 const jquery = read(dirname(createRequire(import.meta.url).resolve("jquery")), "jquery.min.js");
+
+// The scrolling list's bundle, built as Frappe's `bench build` builds public/js/shop_grid.bundle.js (a classic script with Vue in it).
+// Vite and the Vue plugin are the frappe-ui pages' (frontend/, `npm ci` there first).
+async function buildGridBundle() {
+	const frontend = join(app, "frontend");
+	const modules = join(frontend, "node_modules");
+	const { build } = await import(pathToFileURL(join(modules, "vite/dist/node/index.js")));
+	const vue = (await import(pathToFileURL(join(modules, "@vitejs/plugin-vue/dist/index.mjs")))).default;
+	const built = await build({
+		root: frontend,
+		configFile: false,
+		logLevel: "error",
+		plugins: [vue()],
+		resolve: { dedupe: ["vue", "@tanstack/vue-virtual"] },
+		define: { "process.env.NODE_ENV": '"production"', __VUE_OPTIONS_API__: "true", __VUE_PROD_DEVTOOLS__: "false" },
+		build: { write: false, minify: true, lib: { entry: join(app, "hub_erp/public/js/shop_grid.bundle.js"), formats: ["iife"], name: "hubErpShopGrid" } },
+	});
+	return [built].flat()[0].output[0].code;
+}
+const gridBundle = await buildGridBundle();
 
 // --- What the server would answer --------------------------------------------------------------------------------
 
@@ -52,6 +73,8 @@ const LEVELS = { two: ["brand", "item_group"], one: ["item_group"] };
 // The finished goods with a drawing in the shop: code -> drawing title. E25 and XT have none.
 const DRAWINGS = { F63: "F63-YT101", F80: "F80-YT201" };
 const NAMES = Object.fromEntries(PARTS.map((code, n) => [code, n === 0 ? "Belt" : n === 3 ? "Belt, long" : `Part ${n + 1}`]));
+// A big list, for the scrolling checks: `size` parts with no machine picked.
+const manyParts = (size) => Array.from({ length: size }, (_, n) => `M-${String(n + 1).padStart(3, "0")}`);
 
 const groupsOf = (finished_good, levels) => finished_good[1].slice(-levels.length);
 
@@ -84,18 +107,19 @@ function nodes({ path, query, start }, enabled, levels) {
 }
 
 // Without a finished good filter, search.py adds no `total_count` and reads no `finished good` key: the answer is Webshop's own.
-function listing(args, enabled) {
+function listing(args, enabled, size) {
 	const filters = args.query_args.field_filters || {};
-	let codes = PARTS;
+	let codes = size ? manyParts(size) : PARTS;
 	if (enabled && filters.finished_good?.length) {
 		codes = PARTS.filter((code) => filters.finished_good.some((finished_good) => FINISHED_GOODS[finished_good][2].includes(code)));
 	}
 	const term = (args.query_args.search || "").toLowerCase();
-	if (term) codes = codes.filter((code) => `${code} ${NAMES[code]}`.toLowerCase().includes(term));
+	const nameOf = (code) => NAMES[code] ?? `Machine part ${code}`;
+	if (term) codes = codes.filter((code) => `${code} ${nameOf(code)}`.toLowerCase().includes(term));
 	const start = args.query_args.from_filters ? 0 : Number(args.query_args.start) || 0;
 	const page = codes.slice(start, start + PAGE);
 	const result = {
-		items: page.map((code) => ({ item_code: code, web_item_name: NAMES[code], route: code.toLowerCase() })),
+		items: page.map((code) => ({ item_code: code, web_item_name: nameOf(code), route: code.toLowerCase() })),
 		filters: {},
 		settings: { products_per_page: PAGE },
 		items_count: codes.length - start,
@@ -104,12 +128,12 @@ function listing(args, enabled) {
 	return enabled ? { ...result, total_count: codes.length } : result;
 }
 
-function server(method, args, enabled, levels) {
+function server(method, args, enabled, levels, size) {
 	if (method.endsWith("get_finished_good_nodes")) return nodes(args, enabled, levels);
 	if (method.endsWith("get_finished_good_names")) {
 		return JSON.parse(args.codes).map((code) => ({ value: code, label: FINISHED_GOODS[code][0] }));
 	}
-	if (method.endsWith("get_product_filter_data")) return listing(args, enabled);
+	if (method.endsWith("get_product_filter_data")) return listing(args, enabled, size);
 	if (method === "webshop.templates.pages.product_search.search") {
 		const term = args.query.toLowerCase();
 		const hits = PARTS.filter((code) => `${code} ${NAMES[code]}`.toLowerCase().includes(term)).slice(0, 10);
@@ -157,7 +181,7 @@ const prelude = `
 	window.webshop = { webshop: { shopping_cart: { bind_add_to_cart_action() {} }, wishlist: { bind_wishlist_action() {} } } };
 `;
 
-function pageHtml(kind) {
+function pageHtml(kind, cardHeight) {
 	const body =
 		kind === "part"
 			? `<div class="item-main"><p class="product-code"><span class="product-item-group">Parts</span><span class="product-item-code">Item Code:</span>
@@ -171,16 +195,18 @@ function pageHtml(kind) {
 	const scripts = [
 		jquery,
 		prelude,
+		// The shop opens its list as a grid: Webshop shows a list when the browser has stored no view.
+		read(app, "hub_erp/public/js/shop_grid_view.js"),
 		...["views.js", "grid.js", "list.js", "search.js"].map(webshopJs),
 		read(app, "hub_erp/public/js/shop_drawing_cards.js"),
+		gridBundle,
 		read(app, "hub_erp/public/js/shop_finished_good_filter.js"),
 		kind === "part" ? "" : read(webshopDir, "webshop/www/all-products/index.js"),
 	];
-	// Bootstrap's grid, as Webshop's page uses it, and a card as tall as Webshop's: the filter column sits left of a list that
-	// is taller than the screen.
-	const grid = ".row { display: flex; flex-wrap: wrap; } .col-12 { flex: 0 0 100%; } .order-1 { order: 1; } .order-2 { order: 2; } @media (min-width: 768px) { .col-md-3 { flex: 0 0 25%; max-width: 25%; } .col-md-9 { flex: 0 0 75%; max-width: 75%; } } .item-card { flex: 0 0 33%; min-height: 260px; }";
+	// Bootstrap's grid, as Webshop's page uses it, and a card as tall as the test asks: the filter column sits left of a list.
+	const grid = `.row { display: flex; flex-wrap: wrap; } .col-12 { flex: 0 0 100%; } .order-1 { order: 1; } .order-2 { order: 2; } @media (min-width: 768px) { .col-md-3 { flex: 0 0 25%; max-width: 25%; } .col-md-9 { flex: 0 0 75%; max-width: 75%; } } .item-card { flex: 0 0 33%; min-height: ${cardHeight}px; }`;
 	const css = grid + "@media (max-width: 767.98px) { .d-md-block, #product-filters { display: none; } #product-filters.show { display: block; } } .d-md-none { display: none; } @media (max-width: 767.98px) { .d-md-none { display: block; } }";
-	return `<!doctype html><html><head><style>${read(app, "hub_erp/public/css/shop_finished_good_filter.css")}${css}</style></head><body>${body}${scripts
+	return `<!doctype html><html><head><style>${read(app, "hub_erp/public/css/shop_finished_good_filter.css")}${read(app, "hub_erp/public/css/shop_grid.css")}${css}</style></head><body>${body}${scripts
 		.map((code) => `<script>${code.replaceAll("</script>", "<\\/script>")}</script>`)
 		.join("")}</body></html>`;
 }
@@ -193,13 +219,23 @@ const browser = await chromium.launch(
 let failed = 0;
 const pageErrors = [];
 
-async function open({ enabled = true, levels = LEVELS.two, kind = "list", width = 1280, height = 900, path = "/all-products", reducedMotion = "no-preference" } = {}) {
+async function open({ enabled = true, levels = LEVELS.two, kind = "list", width = 1280, height = 2400, path = "/all-products", reducedMotion = "no-preference", size = 0, cardHeight = 60, failOnce = false } = {}) {
 	const context = await browser.newContext({ viewport: { width, height }, reducedMotion });
 	const page = await context.newPage();
 	page.on("pageerror", (error) => pageErrors.push(error.message));
-	await page.exposeFunction("__serverCall", (method, args) => server(method, args, enabled, levels));
+	if (process.env.DEBUG) page.on("console", (message) => console.log(`     [page] ${message.text()}`));
+	let refused = false;
+	await page.exposeFunction("__serverCall", (method, args) => {
+		// The call for the second page fails once, as a dropped connection does.
+		if (failOnce && !refused && method.endsWith("get_product_filter_data") && Number(args.query_args.start) >= PAGE) {
+			refused = true;
+			throw new Error("offline");
+		}
+		return server(method, args, enabled, levels, size);
+	});
+	// Frappe answers a page with `no-store`, which turns off the browser's back-forward cache: Back loads the page again.
 	await page.route("http://shop.test/**", (route) =>
-		route.fulfill({ contentType: "text/html", body: pageHtml(kind) }),
+		route.fulfill({ contentType: "text/html", headers: { "cache-control": "no-store" }, body: pageHtml(kind, cardHeight) }),
 	);
 	await page.goto(`http://shop.test${path}`);
 	return page;
@@ -207,9 +243,12 @@ async function open({ enabled = true, levels = LEVELS.two, kind = "list", width 
 
 // Webshop draws both views and hides one; count the grid's.
 const gridCards = (page) => page.locator("#products-grid-area .item-card").count();
+// The scrolling list's count over the list; Webshop's own corner (the page with no finished good filter) is `paging`.
+const count = (page) => page.locator(".shop-grid-count").innerText();
 const paging = (page) => page.locator(".product-paging-area .col-3").innerText();
 
 async function check(name, run) {
+	if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
 	try {
 		pageErrors.length = 0;
 		await run();
@@ -217,15 +256,15 @@ async function check(name, run) {
 		console.log(`ok   ${name}`);
 	} catch (error) {
 		failed += 1;
-		console.log(`FAIL ${name}\n     ${error.message.split("\n").join("\n     ")}`);
+		console.log(`FAIL ${name}\n     ${error.message.split("\n").join("\n     ")}${pageErrors.length ? `\n     page errors: ${pageErrors.join("; ")}` : ""}`);
 	}
 }
 
 await check("nothing ticked: the first page of all the parts, with the count", async () => {
 	const page = await open();
-	await page.waitForSelector("#products-grid-area .item-card");
-	assert.equal(await gridCards(page), 24);
-	assert.equal(await paging(page), "1-24 of 30 parts");
+	// 24 parts come first and the next 6 are asked for at once, since they are within the list's look-ahead: all 30 are drawn on this tall screen.
+	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 30);
+	assert.equal(await count(page), "30 parts");
 	await page.context().close();
 });
 
@@ -237,7 +276,7 @@ await check("one level (for example a group tree flattened to its last group): t
 	await page.waitForSelector('.fgf-box[value="F80"]');
 	await page.locator('.fgf-box[value="F80"]').check();
 	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 5);
-	assert.equal(await paging(page), "1-5 of 5 parts");
+	assert.equal(await count(page), "5 parts");
 	assert.deepEqual(JSON.parse(new URL(page.url()).searchParams.get("field_filters")), { finished_good: ["F80"] });
 	await page.context().close();
 });
@@ -251,7 +290,7 @@ await check("two levels (for example brand, type) and the finished good: ticking
 	await page.locator('.fgf-group[data-value="Treadmills"] > .fgf-toggle').click();
 	await page.locator('.fgf-box[value="F63"]').check();
 	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 5);
-	assert.equal(await paging(page), "1-5 of 5 parts");
+	assert.equal(await count(page), "5 parts");
 	assert.deepEqual(JSON.parse(new URL(page.url()).searchParams.get("field_filters")), { finished_good: ["F63"] });
 	assert.equal(await page.locator(".fgf-chip").count(), 1);
 	await page.context().close();
@@ -265,7 +304,7 @@ await check("a second finished good adds its parts; P-04 and P-05 are on both an
 	await page.locator('.fgf-group[data-value="Treadmills"] > .fgf-toggle').click();
 	await page.locator('.fgf-box[value="F80"]').check();
 	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 8);
-	assert.equal(await paging(page), "1-8 of 8 parts");
+	assert.equal(await count(page), "8 parts");
 	await page.context().close();
 });
 
@@ -275,24 +314,23 @@ await check("the search box searches inside the pick only", async () => {
 	await page.fill("#search-box", "belt");
 	// P-01 "Belt" and P-04 "Belt, long" are on F63; no other part is named Belt.
 	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 2);
-	assert.equal(await paging(page), "1-2 of 2 parts");
+	assert.equal(await count(page), "2 parts");
 	assert.equal(new URL(page.url()).searchParams.get("search"), "belt");
 	assert.equal(await page.inputValue("#search-box"), "belt");
 	await page.context().close();
 });
 
-await check("a search that matches nothing in the pick shows no count, and clearing it shows the pick again", async () => {
+await check("a search that matches nothing in the pick says so, and clearing it shows the pick again", async () => {
 	const page = await open({ path: "/all-products?field_filters=" + encodeURIComponent(JSON.stringify({ finished_good: ["F63"] })) });
 	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 5);
 	await page.fill("#search-box", "zzz");
 	await page.waitForFunction(() => new URL(location.href).searchParams.get("search") === "zzz");
-	await page.waitForSelector(".cart-empty-message");
-	assert.match(await page.locator(".cart-empty-message").innerText(), /No products found/);
-	assert.equal(await paging(page), "");
-	assert.equal(await page.locator(".btn-next").isDisabled(), true);
+	await page.waitForSelector(".shop-no-parts");
+	assert.equal(await page.locator(".shop-no-parts h3").innerText(), "No parts fit F63 and match \u201czzz\u201d");
+	assert.equal(await page.locator(".shop-grid-count").count(), 0);
 	await page.fill("#search-box", "");
 	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 5);
-	assert.equal(await paging(page), "1-5 of 5 parts");
+	assert.equal(await count(page), "5 parts");
 	await page.context().close();
 });
 
@@ -379,7 +417,7 @@ await check("chosen machines: a fade shows only on the side that has hidden chip
 });
 
 await check("the filter column stays on screen and scrolls by itself while the page scrolls", async () => {
-	const page = await open({ height: 220 });
+	const page = await open({ height: 220, cardHeight: 260 });
 	await page.waitForSelector(".finished-good-filter .fgf-toggle");
 	await openSpiritTreadmills(page);
 	const filters = page.locator("#product-filters");
@@ -404,7 +442,7 @@ await check("the filter column stays on screen and scrolls by itself while the p
 });
 
 await check("on a phone the filter is the panel above the list and scrolls away with the page", async () => {
-	const page = await open({ width: 390, height: 700 });
+	const page = await open({ width: 390, height: 700, cardHeight: 260 });
 	await page.waitForSelector(".fgf-open");
 	await page.locator(".fgf-open").click();
 	await page.waitForSelector("#products-grid-area .item-card");
@@ -417,17 +455,30 @@ await check("removing the chip lists all the parts again", async () => {
 	const page = await open({ path: "/all-products?field_filters=" + encodeURIComponent(JSON.stringify({ finished_good: ["F63"] })) });
 	await page.waitForSelector(".fgf-chip");
 	await page.locator(".fgf-chip").click();
-	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 24);
-	assert.equal(await paging(page), "1-24 of 30 parts");
+	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 30);
+	assert.equal(await count(page), "30 parts");
 	await page.context().close();
 });
 
-await check("paging: Next shows the last 6 of 30 parts", async () => {
+await check("30 parts of a page of 24: the list loads the last 6 as well, and a link names the page after the first", async () => {
 	const page = await open();
-	await page.waitForSelector(".btn-next:not([disabled])");
-	await Promise.all([page.waitForURL(/start=24/), page.locator(".btn-next").click()]);
-	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 6);
-	assert.equal(await paging(page), "25-30 of 30 parts");
+	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 30);
+	assert.equal(await count(page), "30 parts");
+	assert.equal(await page.locator('.shop-grid-pages a[rel="next"]').getAttribute("href"), "/all-products?start=24");
+	assert.equal(await page.locator(".shop-grid-pages a[rel=prev]").count(), 0);
+	assert.equal(await page.locator(".product-paging-area").count(), 0);
+	await page.context().close();
+});
+
+await check("an address with start=24 lists the parts from there, with real links to the page before", async () => {
+	const page = await open({ path: "/all-products?start=24" });
+	await page.waitForSelector("#products-grid-area .item-card");
+	assert.equal(await page.locator("#products-grid-area .item-card").count(), 6);
+	assert.equal(await page.locator("#products-grid-area .item-card a").first().getAttribute("href"), "/p-25");
+	assert.equal(await count(page), "30 parts");
+	assert.equal(await page.locator(".shop-grid-previous").getAttribute("href"), "/all-products");
+	assert.equal(await page.locator('.shop-grid-pages a[rel="prev"]').getAttribute("href"), "/all-products");
+	assert.equal(await page.locator('.shop-grid-pages a[rel="next"]').count(), 0);
 	await page.context().close();
 });
 
@@ -557,6 +608,138 @@ await check("a part's page links the finished good whose drawing shows it, at it
 	assert.equal(await page.locator(".fgf-drawing").count(), 1);
 	assert.equal(await page.locator('li[data-finished-good="F63"] .fgf-drawing').textContent(), "See it on the drawing (37)");
 	assert.equal(await page.locator(".fgf-drawing").getAttribute("href"), "/parts-diagram/F63?drawing=F63-YT101#37");
+	await page.context().close();
+});
+
+// --- The scrolling list --------------------------------------------------------------------------------------------
+
+const scrollToEnd = async (page, times = 1) => {
+	for (let n = 0; n < times; n++) {
+		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+		await page.waitForTimeout(300);
+	}
+};
+// The first card whose top is on screen, by its link.
+const firstOnScreen = (page) =>
+	page.evaluate(() => {
+		const card = [...document.querySelectorAll("#products-grid-area .item-card")].find((one) => one.getBoundingClientRect().top >= 0);
+		return card && card.querySelector("a").getAttribute("href");
+	});
+// How far below the top of the screen that card is.
+const topOf = (page, href) => page.evaluate((link) => document.querySelector(`#products-grid-area a[href="${link}"]`).closest(".item-card").getBoundingClientRect().top, href);
+const startOf = (page) => new URL(page.url()).searchParams.get("start");
+
+await check("300 parts: the count is on top and only the cards near the screen are drawn", async () => {
+	const page = await open({ size: 300, height: 900, cardHeight: 300 });
+	await page.waitForSelector("#products-grid-area .item-card");
+	assert.equal(await count(page), "300 parts");
+	const drawn = await gridCards(page);
+	assert.ok(drawn >= 3 && drawn <= 30, `${drawn} cards are drawn`);
+	await page.context().close();
+});
+
+await check("scrolling loads the next pages, draws only the cards near the screen, and the address follows without a new history entry", async () => {
+	const page = await open({ size: 300, height: 900, cardHeight: 300 });
+	await page.waitForSelector("#products-grid-area .item-card");
+	assert.equal(startOf(page), null);
+	const history = await page.evaluate(() => window.history.length);
+	await scrollToEnd(page, 6);
+	const start = Number(startOf(page));
+	assert.ok(start >= 24 && start % 24 === 0, `the address says start=${start}`);
+	assert.equal(await page.evaluate(() => window.history.length), history);
+	assert.ok((await gridCards(page)) <= 30, "only the cards near the screen are drawn");
+	// The count stays on top while the page scrolls.
+	const bar = await box(page.locator(".shop-grid-count"));
+	assert.ok(bar.y >= -1 && bar.y < 2, `the count is ${bar.y}px from the top`);
+	assert.equal(await count(page), "300 parts");
+	await page.context().close();
+});
+
+await check("coming back from a part with Back puts the list at the same place, with the same address", async () => {
+	const page = await open({ size: 300, height: 900, cardHeight: 300 });
+	await page.waitForSelector("#products-grid-area .item-card");
+	await scrollToEnd(page, 5);
+	await page.evaluate(() => window.scrollBy(0, -700));
+	await page.waitForTimeout(300);
+	const card = await firstOnScreen(page);
+	const where = { address: page.url(), card, top: await topOf(page, card) };
+	assert.notEqual(startOf(page), null);
+	await Promise.all([page.waitForURL(/\/m-\d+$/), page.locator(`a[href="${where.card}"]`).first().click()]);
+	await page.goBack();
+	await page.waitForSelector("#products-grid-area .item-card");
+	await page.waitForTimeout(500);
+	assert.equal(page.url(), where.address);
+	// The same part is at the top of the screen, as far down as it was: not the same pixels, since the rows the visitor scrolled past
+	// without drawing had only a guessed height before.
+	assert.equal(await firstOnScreen(page), where.card);
+	assert.ok(Math.abs((await topOf(page, where.card)) - where.top) <= 3, "the part is where it was on the screen");
+	assert.equal(await count(page), "300 parts");
+	await page.context().close();
+});
+
+await check("a refused call for the next page ends in \"Could not load more parts\" and Try again asks once more", async () => {
+	// A tall screen draws the row at the end of the list, where the message is, without a scroll (a scroll asks again by itself).
+	const page = await open({ size: 300, height: 2400, cardHeight: 300, failOnce: true });
+	await page.waitForSelector(".shop-grid-failed");
+	assert.match(await page.locator(".shop-grid-failed").innerText(), /Could not load more parts/);
+	assert.equal(await page.locator('a[href="/m-025"]').count(), 0);
+	await page.locator(".shop-grid-failed button").click();
+	await page.waitForSelector('a[href="/m-025"]', { state: "attached" });
+	assert.equal(await page.locator(".shop-grid-failed").count(), 0);
+	await page.context().close();
+});
+
+await check("the list view is the same list, one part a row, and the grid comes back", async () => {
+	const page = await open({ height: 6000 });
+	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 30);
+	await page.locator("#list").click();
+	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .list-row").length === 30);
+	assert.equal(await page.locator("#products-grid-area .item-card").count(), 0);
+	assert.equal(await page.locator("#products-grid-area").isVisible(), true);
+	assert.equal(await page.evaluate(() => localStorage.getItem("product_view")), "List View");
+	assert.equal(await count(page), "30 parts");
+	await page.locator("#image-view").click();
+	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 30);
+	assert.equal(await page.locator("#products-grid-area .list-row").count(), 0);
+	await page.context().close();
+});
+
+await check("a phone draws two cards a row", async () => {
+	const page = await open({ width: 390, size: 300, height: 700, cardHeight: 200 });
+	await page.waitForSelector("#products-grid-area .item-card");
+	assert.equal(await page.locator('.shop-grid-row[data-index="0"] .item-card').count(), 2);
+	await page.context().close();
+});
+
+await check("a machine with no part says so and offers the way out: Remove this machine lists all the parts", async () => {
+	const page = await open({ path: picking("LB") });
+	await page.waitForSelector(".shop-no-parts");
+	assert.equal(await page.locator(".shop-no-parts h3").innerText(), "No parts fit Treadmill Recumbent Spirit 7.0R Blk");
+	assert.deepEqual(await page.locator(".shop-no-parts button").allInnerTexts(), ["Remove this machine", "Search all parts"]);
+	await page.locator(".shop-no-parts-machine").click();
+	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 30);
+	assert.equal(await page.locator(".fgf-chip").count(), 0);
+	assert.equal(await page.locator(".shop-no-parts").count(), 0);
+	await page.context().close();
+});
+
+await check("no part fits the machine and the search: Search all parts drops both", async () => {
+	const page = await open({ path: picking("LB") + "&search=belt" });
+	await page.waitForSelector(".shop-no-parts");
+	assert.equal(await page.locator(".shop-no-parts h3").innerText(), "No parts fit Treadmill Recumbent Spirit 7.0R Blk and match \u201cbelt\u201d");
+	await page.locator(".shop-no-parts-all").click();
+	await page.waitForFunction(() => document.querySelectorAll("#products-grid-area .item-card").length === 30);
+	assert.equal(await page.inputValue("#search-box"), "");
+	assert.equal(await page.locator(".fgf-chip").count(), 0);
+	assert.equal(new URL(page.url()).searchParams.get("search"), null);
+	await page.context().close();
+});
+
+await check("a search that fits no part, with no machine picked, says so", async () => {
+	const page = await open({ path: "/all-products?search=zzz" });
+	await page.waitForSelector(".shop-no-parts");
+	assert.equal(await page.locator(".shop-no-parts h3").innerText(), "No parts match \u201czzz\u201d");
+	assert.deepEqual(await page.locator(".shop-no-parts button").allInnerTexts(), ["Search all parts"]);
 	await page.context().close();
 });
 
