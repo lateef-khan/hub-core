@@ -218,6 +218,17 @@ describe("the address", () => {
 		expect(wrapper.find("nav a").exists()).toBe(false);
 		expect(wrapper.find(".shop-grid-previous").exists()).toBe(false);
 	});
+
+	it("keeps the link above the list away while the visitor scrolls past the first page, so the cards do not move", async () => {
+		const wrapper = mountGrid({ first: { items: parts(72), start: 0, total: 400 } });
+		await flushPromises();
+
+		scrollWindowTo(8 * ROW + 10);
+		await flushPromises();
+
+		expect(wrapper.find(".shop-grid-previous").exists()).toBe(false);
+		expect(wrapper.get("nav a[rel=prev]").attributes("href")).toBe("/all-products?start=0");
+	});
 });
 
 describe("coming back", () => {
@@ -284,5 +295,22 @@ describe("a part changed on the page", () => {
 		await flushPromises();
 
 		expect(seen).toContain("P-1");
+	});
+
+	it("finds the part by its item code when Webshop's row names the Website Item", async () => {
+		const named = parts(6).map((item, index) => ({ ...item, name: `WEB-ITM-000${index + 1}` }));
+		const wrapper = mountGrid({ first: { items: named, total: 6 } });
+		await flushPromises();
+		const seen = [];
+		const rendering = (item, view) => {
+			seen.push(item.in_cart ? item.item_code : null);
+			return render(item, view);
+		};
+		await wrapper.setProps({ render: rendering });
+
+		wrapper.vm.patchItem("P-2", { in_cart: 1 });
+		await flushPromises();
+
+		expect(seen).toContain("P-2");
 	});
 });

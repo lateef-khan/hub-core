@@ -9,7 +9,7 @@ Everything it says comes in `labels`, so the strings stay in the shop script, wh
 <template>
 	<div class="shop-grid" :class="`shop-grid-${view}`" :style="{ '--shop-grid-cols': cols }">
 		<div v-if="countText" class="shop-grid-count" role="status">{{ countText }}</div>
-		<a v-if="topStart > 0" class="shop-grid-previous" :href="hrefFor(previousStart)">{{ labels.previous }}</a>
+		<a v-if="listStart > 0" class="shop-grid-previous" :href="hrefFor(Math.max(0, listStart - pageLength))">{{ labels.previous }}</a>
 		<VirtualList
 			ref="list"
 			scroll="window"
@@ -217,7 +217,7 @@ function putBack({ item, offset }) {
 
 // --- A part changed on the page (in the cart, on the wish list) -----------------------------------------------------
 function patchItem(code, changes) {
-	items.value = items.value.map((item) => (keyOf(item) === code ? { ...item, ...changes } : item));
+	items.value = items.value.map((item) => (item.item_code === code ? { ...item, ...changes } : item));
 }
 
 onMounted(() => {
