@@ -86,11 +86,11 @@ describe("the Claim step when the Issue has more than one claim", () => {
 		expect(claimStep(tries(2, 2))).toContain(">earlier tries</a>");
 	});
 
-	it("reads Claim 1 of 2 on the older claim's own form, and keeps the claim's own link and the (this) mark", () => {
+	it("reads Claim 1 of 2 on the older claim's own form, keeps the claim's own link and the (this) mark, and has no earlier tries link", () => {
 		const step = claimStep({ ...tries(1, 2), steps: PATH.steps.map((s) => (s.key === "claim" ? { ...s, this: true } : s)) });
 		expect(step).toContain("Claim 1 of 2 (this)");
 		expect(step).toContain('href="/desk/warranty-claim/SER-WRN-1"');
-		expect(step).toContain("earlier tries");
+		expect(step).not.toContain("earlier tries");
 	});
 
 	it("leaves the other steps as they are", () => {

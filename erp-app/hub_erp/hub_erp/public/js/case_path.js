@@ -32,13 +32,17 @@ const STEP_COLORS = {
 	hidden: "background:var(--gray-100);color:var(--text-muted)",
 };
 
-// The Claim step of an Issue with more than one claim that is not Cancelled says which try the bar follows ("Claim 2 of 2") and
-// links to the Issue's claims. With one try the server sends no numbers and the step is as it always was.
+// The Claim step of an Issue with more than one claim that is not Cancelled says which try the bar follows ("Claim 2 of 2"). When
+// that claim has an earlier try, it also links to the Issue's claims. With one try the server sends no numbers and the step is as
+// it always was.
 hub_erp.service.case_path_tries = function (step, path) {
 	if (step.key !== "claim" || !(path.claim_count > 1)) return { label: "", link: "" };
+	const label = __("Claim {0} of {1}", [path.claim_position, path.claim_count]);
+	if (!(path.claim_position > 1)) return { label, link: "" };
+
 	const issue = encodeURIComponent(path.issue || "");
 	return {
-		label: __("Claim {0} of {1}", [path.claim_position, path.claim_count]),
+		label,
 		link: `<a href="/desk/warranty-claim?issue=${issue}" style="color:inherit;text-decoration:underline">${__("earlier tries")}</a>`,
 	};
 };
