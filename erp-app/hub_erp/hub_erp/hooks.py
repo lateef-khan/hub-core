@@ -94,6 +94,8 @@ doc_events = {
 	},
 	# An Address whose text changed gets its point from the geocoder in a merged job (geocoding/address.py).
 	"Address": {"on_update": "hub_erp.geocoding.address.queue_geocode"},
+	# The tile setting rides in each user's cached Desk boot, which a save of the settings drops (maps/tiles.py).
+	"Geolocation Settings": {"on_update": "hub_erp.maps.tiles.clear_boot"},
 	"Item Price": {
 		"on_update": "hub_erp.shop.catalog_rule.on_price_change",
 		"after_delete": "hub_erp.shop.catalog_rule.on_price_change",
@@ -499,7 +501,9 @@ portal_menu_items = [
 
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
 # hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/app-drawer.md and docs/s3.md).
-boot_session = "hub_erp.app_drawer.app_brands.extend_boot"
+# The second boot hook, and the website one below it, put the tile setting of every map in the page's boot (maps/tiles.py).
+boot_session = ["hub_erp.app_drawer.app_brands.extend_boot", "hub_erp.maps.tiles.extend_boot"]
+update_website_context = ["hub_erp.maps.tiles.update_website_context"]
 override_whitelisted_methods = {
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
 	"erpnext_s3_integration.api.get_file": "hub_erp.s3.private_files.get_file",
@@ -524,6 +528,8 @@ web_include_js = [
 	"/assets/hub_erp/js/guest_checkout.js",
 	"/assets/hub_erp/js/shop_drawing_cards.js",
 	"/assets/hub_erp/js/shop_finished_good_filter.js",
+	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
+	"map_tiles.bundle.js",
 ]
 website_route_rules = [
 	{"from_route": "/parts-diagram/<path:finished_good>", "to_route": "parts_diagram"},
@@ -591,6 +597,8 @@ app_include_js = [
 	"/assets/hub_erp/js/scan_camera_button.js",
 	# Frappe's Map view for a DocType whose place is its Address, called by the Client Scripts Map Settings makes (maps/).
 	"address_map_view.bundle.js",
+	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
+	"map_tiles.bundle.js",
 	"item_explorer_bom_box.bundle.js",
 ]
 

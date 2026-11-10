@@ -22,6 +22,12 @@ def geocoder_names() -> list[str]:
 	return sorted(frappe.get_hooks(HOOK))
 
 
+def attribution_of(name: str) -> str:
+	"""The credit line the geocoder listed under `name` asks for on a map; blank for a name no app lists."""
+	paths = frappe.get_hooks(HOOK).get(name)
+	return frappe.get_attr(paths[-1]).attribution if paths else ""
+
+
 def build_geocoder(name: str, settings: GeocoderSettings) -> Geocoder:
 	"""The geocoder listed under `name`, built with `settings`."""
 	paths = frappe.get_hooks(HOOK).get(name)

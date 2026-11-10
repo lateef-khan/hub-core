@@ -15,6 +15,8 @@ Hub ERP adds a **Geocoding** section to Geolocation Settings:
 | Geocode addresses | On: each Address gets the point of its text when it is saved |
 | Geocoding Provider | The geocoder. Blank: the Provider above |
 | Distance Unit | km or mi, for the distances the maps and the Contractor Explorer show |
+| Tile URL | The tiles of every map (see [Tiles](#tiles)). Blank: OpenStreetMap's |
+| Tile Attribution | The credit line the tile provider asks for |
 
 The **Geocode all addresses** button asks for every Address that has no point for its text yet: for a site that turns
 geocoding on with Addresses already saved, or that changed its provider. It runs in the background
@@ -44,6 +46,21 @@ times, then the Address goes to the Error Log.
 
 `geocoding/lookup.py` `geocode_text(text)` gives the point of a typed address or postal code, kept in Frappe's cache for
 30 days (a text with no match for 1 day).
+
+## Tiles (`maps/tiles.py`)
+
+Every map draws the tiles of `frappe.utils.map_defaults.tiles.default_tile`: Frappe's Map view, the map of a Geolocation
+field, and the shared map. **Tile URL** and **Tile Attribution** in Geolocation Settings change it for all of them at
+once, with no code: any provider that serves XYZ tiles (`https://.../{z}/{x}/{y}.png`) works. Blank keeps Frappe's own
+OpenStreetMap tiles, whose public server is for light use only.
+
+The values ride in the page's boot, so a page asks for nothing more: the Desk's (`boot_session`) and the website's
+(`update_website_context`, for Field Service). `public/js/map_tiles.bundle.js`, in `app_include_js` and
+`web_include_js`, sets the default tile from them before any map is drawn. The credit line also names the geocoder when
+a provider is set, since a provider can ask for it ("Powered by Geoapify").
+
+Frappe keeps each user's Desk boot in the cache, so a save of Geolocation Settings drops it: each user gets the new
+tiles at their next page load.
 
 ## Frappe's Map view through the Address (`maps/map_view.py`)
 

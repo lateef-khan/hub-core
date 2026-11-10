@@ -18,7 +18,7 @@ def read_settings() -> GeocodingSettings:
 	doc = frappe.get_cached_doc(SETTINGS)
 	return GeocodingSettings(
 		geocode_addresses=bool(doc.get("geocode_addresses")),
-		provider=doc.get("geocoding_provider") or doc.get("provider") or "",
+		provider=provider_name(doc),
 		distance_unit=doc.get("distance_unit") or KM,
 		geocoder=GeocoderSettings(
 			api_key=doc.get_password("api_key", raise_exception=False) or "",
@@ -27,6 +27,11 @@ def read_settings() -> GeocodingSettings:
 			user_agent=f"hub_erp geocoder (+{get_url()})",
 		),
 	)
+
+
+def provider_name(doc) -> str:
+	"""The geocoder's name: the Geocoding Provider, else Frappe's own Provider; blank when neither is set."""
+	return doc.get("geocoding_provider") or doc.get("provider") or ""
 
 
 def distance_unit() -> str:

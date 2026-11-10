@@ -2,7 +2,8 @@
 """The custom fields of geocoding.
 
 - Geolocation Settings (Frappe's own page, which already names the provider and its key for address autocomplete):
-  "Geocode addresses", the Geocoding Provider (blank: Frappe's own Provider) and the unit distances are shown in.
+  "Geocode addresses", the Geocoding Provider (blank: Frappe's own Provider), the unit distances are shown in, and the
+  tiles of every map (maps/tiles.py).
 - Address: `latitude` and `longitude`, named so that Frappe's Map view shows Addresses, and how the point was set.
 
 Frappe's `create_custom_fields` makes a field that is missing and brings one that is there back to this declaration, so a
@@ -49,6 +50,28 @@ def geolocation_settings_fields() -> list[dict]:
 			"options": "km\nmi",
 			"default": "km",
 			"insert_after": "geocoding_provider",
+		},
+		{
+			"fieldname": "map_tiles_section",
+			"fieldtype": "Section Break",
+			"label": "Map Tiles",
+			"insert_after": "distance_unit",
+		},
+		{
+			"fieldname": "tile_url",
+			"fieldtype": "Data",
+			"label": "Tile URL",
+			"description": "The tiles of every map, as an XYZ address such as https://tiles.example.org/{z}/{x}/{y}.png. "
+			"Blank: OpenStreetMap's.",
+			"insert_after": "map_tiles_section",
+		},
+		{
+			"fieldname": "tile_attribution",
+			"fieldtype": "Small Text",
+			"label": "Tile Attribution",
+			"description": "The credit line the tile provider asks for, shown in the corner of every map. HTML links are kept.",
+			"depends_on": "tile_url",
+			"insert_after": "tile_url",
 		},
 	]
 
