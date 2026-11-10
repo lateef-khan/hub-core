@@ -15,7 +15,7 @@ const API = "hub_erp.service.contractors.api";
 // Rows are kept for this long after the grid stops showing them, so going back to filters seen before costs no call.
 const KEEP_MS = 30 * 60 * 1000;
 // The columns the dialog shows: what the person who books needs to choose. The page shows them all.
-const DIALOG_COLUMNS = ["supplier_name", "preferred", "serves_area", "has_skills", "missing_skills", "left_out", "pricing", "estimate", "skills"];
+const DIALOG_COLUMNS = ["supplier_name", "preferred", "serves_area", "distance", "has_skills", "missing_skills", "left_out", "pricing", "estimate", "skills"];
 // The labor pricings of a Supplier (`service/contractors/pricing.py`).
 const LABOR_PRICINGS = ["Per hour", "Flat per visit", "Visit fee + per hour"];
 
@@ -27,6 +27,13 @@ function filterFields(change) {
 			label: __("Postal Code"),
 			fieldtype: "Data",
 			description: __("Of the visit's address"),
+			change,
+		},
+		{
+			fieldname: "near",
+			label: __("Near"),
+			fieldtype: "Data",
+			description: __("An address or postal code: the distance is from there"),
 			change,
 		},
 		{ fieldname: "territory", label: __("Territory"), fieldtype: "Link", options: "Territory", change },
@@ -119,12 +126,13 @@ function pick({ title, filters, onPick, onNone }) {
 	const changed = () => {
 		if (grid) grid.store.filters = read();
 	};
-	const [postal, territory, model, skill, dealer, pricing, hours, areaOnly] = filterFields(changed);
+	const [postal, near, territory, model, skill, dealer, pricing, hours, areaOnly] = filterFields(changed);
 	const dialog = new frappe.ui.Dialog({
 		title,
 		size: "extra-large",
 		fields: [
 			postal,
+			near,
 			territory,
 			{ fieldtype: "Column Break" },
 			model,

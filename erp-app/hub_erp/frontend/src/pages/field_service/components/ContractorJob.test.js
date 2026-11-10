@@ -53,7 +53,16 @@ describe("a contractor's job", () => {
 		await button(wrapper, "Navigate").trigger("click");
 
 		expect(host.go).toHaveBeenNthCalledWith(1, "tel:+15125550142");
-		expect(host.go).toHaveBeenNthCalledWith(2, expect.stringContaining("google.com/maps/dir"));
+		expect(host.go).toHaveBeenNthCalledWith(2, expect.stringContaining("google.com/maps/dir"), { newTab: true });
+	});
+
+	it("opens the job's point in the phone's own map app on Navigate on an Android phone", async () => {
+		const android = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
+		const { host, wrapper } = await opened(contractorJobOf(), {}, { userAgent: android });
+
+		await button(wrapper, "Navigate").trigger("click");
+
+		expect(host.go).toHaveBeenCalledWith("geo:0,0?q=30.261,-97.7514(Jane%20Alvarez)", { newTab: false });
 	});
 
 	it("names the company only for a person who works for more than one", async () => {

@@ -10,6 +10,7 @@ from unittest import mock
 
 import pytest
 
+from hub_erp.geocoding import points
 from hub_erp.service.contractors import contractor_user, finish_rules
 from hub_erp.service.contractors import portal as module
 
@@ -156,6 +157,8 @@ def site():
 		],
 		"Customer": [Row(name="CUST-1", customer_name="Jane Alvarez", mobile_no="+1 512 555 0142")],
 		"Item": [Row(name="F85", item_name="SOLE F85 Treadmill")],
+		# The point the job's Address has stored (geocoding/).
+		"Address": [Row(name="ADDR-1", latitude=30.2610, longitude=-97.7514)],
 		"File": [],
 	}
 	claim = Row(
@@ -238,6 +241,7 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(contractor_user, "frappe", frappe),
+		mock.patch.object(points, "frappe", frappe),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(finish_rules, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "cint", side_effect=lambda value: int(value or 0)),
@@ -347,6 +351,20 @@ def test_the_open_jobs_are_those_of_the_callers_contractor_with_the_customer_the
 		"418 Barton Springs Rd, Austin, TX 78704",
 	)
 	assert (card["item_name"], card["serial_no"]) == ("SOLE F85 Treadmill", "SN-1")
+
+
+def test_an_open_job_has_the_point_of_its_address_for_the_map(site):
+	(group,) = module.my_visits()["groups"]
+	(card,) = group["visits"]
+
+	assert (card["lat"], card["lng"], card["label"]) == (30.2610, -97.7514, "Jane Alvarez")
+	assert (module.get_visit("T1")["lat"], module.get_visit("T1")["lng"]) == (30.2610, -97.7514)
+
+
+def test_a_finished_cancelled_or_lost_job_has_no_point_as_it_has_no_address(site):
+	for card in module.done_visits()["visits"]:
+		assert (card["lat"], card["lng"]) == (None, None)
+	assert (module.get_visit("T2")["lat"], module.get_visit("T2")["lng"]) == (None, None)
 
 
 def test_a_person_in_two_contractors_has_one_list_with_a_company_on_each_card_and_may_filter_by_company(site):

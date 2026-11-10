@@ -32,6 +32,8 @@ required_apps = ["erpnext", "payments", "webshop"]
 #                         are named below
 #   hub_erp_tax_providers  the tax services Tax Service Settings offers, a name and the dotted path of a `TaxProvider` class
 #                         (tax_service/registry.py); hub_erp's own is named below
+#   hub_erp_geocoders     the geocoders Geolocation Settings offers, a name and the dotted path of a `Geocoder` class
+#                         (geocoding/registry.py); hub_erp's own are named below
 
 # The "Login with email link" email carries `/signin?key=...`, not Frappe's own `/api/method/...` address
 # (front_door/sign_in_link.py, and the email template in templates/emails/). The redirect sends the visitor,
@@ -90,6 +92,10 @@ doc_events = {
 		# After Webshop's own `on_update`, which unpublishes the Website Item of a disabled Item (shop/catalog_rule.py).
 		"on_update": "hub_erp.shop.catalog_rule.on_item_update",
 	},
+	# An Address whose text changed gets its point from the geocoder in a merged job (geocoding/address.py).
+	"Address": {"on_update": "hub_erp.geocoding.address.queue_geocode"},
+	# The tile setting rides in each user's cached Desk boot, which a save of the settings drops (maps/tiles.py).
+	"Geolocation Settings": {"on_update": "hub_erp.maps.tiles.clear_boot"},
 	"Item Price": {
 		"on_update": "hub_erp.shop.catalog_rule.on_price_change",
 		"after_delete": "hub_erp.shop.catalog_rule.on_price_change",
@@ -331,6 +337,7 @@ doctype_js = {
 	"Supplier Group": "public/js/supplier_group.js",
 	"Supplier": "public/js/supplier.js",
 	"Task": ["public/js/form_section.js", "public/js/case_path.js", "public/js/task.js"],
+	"Geolocation Settings": "public/js/geolocation_settings.js",
 	"Supplier Quotation": [
 		"public/js/supplier_quotation.js",
 		"public/js/supplier_quotation_apply.js",
@@ -363,6 +370,7 @@ after_install = [
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.tax_service.apply.apply_tax_service",
+	"hub_erp.geocoding.apply.apply_geocoding",
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 ]
@@ -382,6 +390,7 @@ after_migrate = [
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.tax_service.apply.apply_tax_service",
+	"hub_erp.geocoding.apply.apply_geocoding",
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.module_access.apply.apply_to_all_users",
@@ -492,7 +501,9 @@ portal_menu_items = [
 
 # The app drawer (the apps screen and the app switcher) shows ERPNext as "ERP" and CRM as "CRM", with the Hub's icons (app_drawer/).
 # hub_erp owns `get_apps` and `get_file`. An app that loads later and overrides one replaces hub_erp's (docs/app-drawer.md and docs/s3.md).
-boot_session = "hub_erp.app_drawer.app_brands.extend_boot"
+# The second boot hook, and the website one below it, put the tile setting of every map in the page's boot (maps/tiles.py).
+boot_session = ["hub_erp.app_drawer.app_brands.extend_boot", "hub_erp.maps.tiles.extend_boot"]
+update_website_context = ["hub_erp.maps.tiles.update_website_context"]
 override_whitelisted_methods = {
 	"frappe.apps.get_apps": "hub_erp.app_drawer.app_brands.get_branded_apps",
 	"erpnext_s3_integration.api.get_file": "hub_erp.s3.private_files.get_file",
@@ -517,6 +528,8 @@ web_include_js = [
 	"/assets/hub_erp/js/guest_checkout.js",
 	"/assets/hub_erp/js/shop_drawing_cards.js",
 	"/assets/hub_erp/js/shop_finished_good_filter.js",
+	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
+	"map_tiles.bundle.js",
 ]
 website_route_rules = [
 	{"from_route": "/parts-diagram/<path:finished_good>", "to_route": "parts_diagram"},
@@ -582,6 +595,10 @@ app_include_js = [
 	"/assets/hub_erp/js/typed_attachments.js",
 	"/assets/hub_erp/js/scan_to_open.js",
 	"/assets/hub_erp/js/scan_camera_button.js",
+	# Frappe's Map view for a DocType whose place is its Address, called by the Client Scripts Map Settings makes (maps/).
+	"address_map_view.bundle.js",
+	# The tiles of every map, from Geolocation Settings (maps/tiles.py).
+	"map_tiles.bundle.js",
 	"item_explorer_bom_box.bundle.js",
 ]
 
@@ -608,3 +625,12 @@ before_job = [
 # a Sales Invoice is committed on submit, voided on cancel, and a credit note refunded. Another app adds a provider by listing its class
 # under the same key in its own hooks.py.
 hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}
+
+# Geocoding (geocoding/): with "Geocode addresses" on in Geolocation Settings, each Address gets the point of its text (the
+# Address `on_update` hook above). The names are those of Frappe's own Provider list ("Nomatim" is Frappe's spelling).
+# Another app adds a geocoder by listing its class under the same key in its own hooks.py.
+hub_erp_geocoders = {
+	"Geoapify": "hub_erp.geocoding.providers.geoapify.Geoapify",
+	"HERE": "hub_erp.geocoding.providers.here.Here",
+	"Nomatim": "hub_erp.geocoding.providers.nominatim.Nominatim",
+}

@@ -49,6 +49,7 @@ def get_columns() -> list[dict]:
 		("supplier_name", _("Contractor"), "Link", SUPPLIER, 220),
 		("preferred", _("Preferred"), "Int", "", 110),
 		("serves_area", _("Serves the Area"), "Data", "", 130),
+		("distance", _("Distance"), "Float", "", 100),
 		("has_skills", _("Has the Skills"), "Check", "", 110),
 		("missing_skills", _("Lacks"), "Data", "", 140),
 		("left_out", _("Left Out By the Rule"), "Data", "", 170),
@@ -92,8 +93,12 @@ def find_contractors(
 	the list, and so does the text under the column headings (`columns`, by column). `sort_by` is a column of
 	`explorer.SORT_COLUMNS`, else the call is refused.
 
+	`near` is a typed address or postal code; each row's `distance` is from there, else from the visit (`task`), to the
+	contractor's office, and each row has its office's `lat` and `lng` for the map.
+
 	Returns `rows`, `total`, `next_start` (None on the last page), `max_page_length`, the `hours` the estimates count, and the
-	contractor `group` (blank when Support Settings names none, and then there are no rows), and the `rule` that ranked.
+	contractor `group` (blank when Support Settings names none, and then there are no rows), and the `rule` that ranked; the
+	Near place (`origin`), whether a typed Near was found (`near_found`), and the `distance_unit`.
 	"""
 	check_access()
 	chosen = explorer.parse_filters(filters)

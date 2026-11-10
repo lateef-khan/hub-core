@@ -52,9 +52,15 @@ function start(render, host, options, plugins = []) {
 	const app = createApp({ render });
 	plugins.forEach((plugin) => app.use(plugin));
 	app.provide(HOST, {
-		go: (url) => {
+		go: (url, { newTab = false } = {}) => {
+			if (newTab) {
+				window.open(url, "_blank", "noopener");
+				return;
+			}
+
 			window.location.href = url;
 		},
+		userAgent: window.navigator.userAgent,
 		now: Date.now,
 		storage: window.localStorage,
 		...options,

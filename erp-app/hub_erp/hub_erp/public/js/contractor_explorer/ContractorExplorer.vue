@@ -1,6 +1,15 @@
 <template>
 	<div class="pe ce" :style="{ '--pe-tray-space': (pickable ? traySpace(store) : 0) + 'px' }">
 		<div class="pe-main">
+			<MapPanel
+				v-if="mapPoints.length"
+				class="ce-map"
+				:points="mapPoints"
+				:hovered="hovered"
+				heat
+				@pick="showContractor"
+				@hover="(id) => (hovered = id)"
+			/>
 			<div v-if="statusText" class="pe-status text-muted">{{ statusText }}</div>
 			<VirtualList
 				ref="list"
@@ -68,8 +77,14 @@
 								:key="item.key"
 								class="pe-tr"
 								role="row"
-								:class="{ 'ce-picked': tableRows[item.index] && tableRows[item.index].getIsSelected() }"
+								:class="{
+									'ce-picked': tableRows[item.index] && tableRows[item.index].getIsSelected(),
+									'ce-focus': entries[item.index] && entries[item.index].row.supplier === focused,
+									'ce-hover': entries[item.index] && entries[item.index].row.supplier === hovered,
+								}"
 								:style="{ transform: `translateY(${item.start}px)`, height: item.size + 'px' }"
+								@mouseenter="hovered = entries[item.index]?.row.supplier ?? null"
+								@mouseleave="hovered = null"
 							>
 								<template v-if="entries[item.index]">
 									<div
@@ -104,6 +119,7 @@
 										<span v-else-if="cell.column.id === 'has_skills'" v-show="cell.getValue()" class="indicator-pill green ce-pill">
 											{{ __("has the skills") }}
 										</span>
+										<span v-else-if="cell.column.id === 'distance'">{{ distanceText(cell.getValue()) }}</span>
 										<b v-else-if="cell.column.id === 'estimate'">{{ money(cell.getValue(), entries[item.index].row) }}</b>
 										<span v-else-if="cell.column.columnDef.meta.fieldtype === 'Currency'">
 											{{ money(cell.getValue(), entries[item.index].row) }}
@@ -150,6 +166,7 @@ import {
 } from "@tanstack/vue-table";
 import PickedTray from "../explorer_grid/PickedTray.vue";
 import { FILTER_DELAY_MS, cleanTexts, debounce } from "../explorer_grid/column_filters.js";
+import MapPanel from "../map/MapPanel.vue";
 import VirtualList from "../virtual_list/VirtualList.vue";
 import { nextPageParam } from "../virtual_list/paging.js";
 import { applySelection, selectionOf, traySpace } from "../explorer_grid/picks.js";
@@ -288,17 +305,62 @@ watch(
 
 const totalWidth = computed(() => table.getTotalSize());
 
+// The map above the grid: the Near place (a typed address or postal code, else the visit) and the office of each contractor
+// loaded so far. A click on an office marks its row and scrolls to it; in the dialog it picks that contractor too.
+const NEAR = "near";
+const unit = computed(() => pages.value[0]?.distance_unit || "km");
+const focused = ref(null);
+// The contractor under the mouse, on its row or its pin: both are lit. A row off screen is not drawn, so a pin lights its
+// row only when the row is on screen; the list does not scroll to it, as it would jump while the mouse crosses the map.
+const hovered = ref(null);
+const mapPoints = computed(() => {
+	const first = pages.value[0];
+	const points = [];
+	if (first?.origin) {
+		const label = props.store.filters.near || __("The visit");
+		points.push({ id: NEAR, lat: first.origin.lat, lng: first.origin.lng, label, colour: "orange-dark" });
+	}
+
+	for (const { row } of entries.value) {
+		if (row.lat == null || row.lng == null) continue;
+		const label = row.distance == null ? row.supplier_name : `${row.supplier_name} · ${distanceText(row.distance)}`;
+		points.push({ id: row.supplier, lat: row.lat, lng: row.lng, label });
+	}
+
+	return points;
+});
+
+function showContractor(supplier) {
+	if (supplier === NEAR) return;
+	focused.value = supplier;
+	const index = entries.value.findIndex((entry) => entry.row.supplier === supplier);
+	if (index < 0) return;
+	list.value?.scrollToIndex(index, { align: "center" });
+	if (props.pickable && !tableRows.value[index].getIsSelected()) tableRows.value[index].toggleSelected(true);
+}
+
+function distanceText(value) {
+	return value === null || value === undefined || value === "" ? "" : `${value} ${unit.value}`;
+}
+
 // The line above the grid: what the ranking counted, so the user knows why the order is what it is.
 const statusText = computed(() => {
 	const first = pages.value[0];
 	if (!first) return "";
-	const { postal_code, territory, item_code } = props.store.filters;
+	const { postal_code, territory, item_code, near } = props.store.filters;
 	const area = [postal_code, territory].filter(Boolean).join(", ");
+	if (near && first.near_found === false) {
+		return __("{0} was not found on the map, so there are no distances · {1} contractors", [near, first.total]);
+	}
+
 	const parts = [];
 	if (area) parts.push(__("area {0}", [area]));
 	if (item_code) parts.push(__("model {0}", [item_code]));
 	parts.push(__("estimate for {0} h", [first.hours]));
-	return __("{0} contractors · ranked by {1}", [first.total, parts.join(" · ")]);
+	const ranked = __("{0} contractors · ranked by {1}", [first.total, parts.join(" · ")]);
+	if (!first.origin) return ranked;
+
+	return `${ranked} · ${__("distance from {0}", [near || __("the visit")])}`;
 });
 
 // The page's Refresh button spins while this is true (explorer_grid/busy_button.js); the grid has no line for it.
@@ -351,6 +413,19 @@ defineExpose({ query });
 }
 .ce-pick-estimate {
 	margin-top: var(--margin-xs);
+}
+.ce .pe-tr.ce-hover {
+	background: var(--subtle-fg, #f3f3f3);
+}
+.ce .pe-tr.ce-focus {
+	box-shadow: inset 3px 0 0 var(--orange-500, #f59e0b);
+}
+.ce-map {
+	height: 280px;
+	min-height: 0;
+	margin-bottom: var(--margin-sm);
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius);
 }
 /* In a dialog the grid is as tall as the dialog allows, not the page. */
 .ce-dialog .pe-scroll {

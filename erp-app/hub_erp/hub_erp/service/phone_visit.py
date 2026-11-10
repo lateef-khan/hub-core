@@ -34,6 +34,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, get_datetime, getdate, strip_html_tags, today
 
+from hub_erp.geocoding.points import points_of
+from hub_erp.geocoding.types.point import Point
 from hub_erp.service import coverage, visits
 from hub_erp.service.customer_summary import address_line, contact_of
 
@@ -162,6 +164,9 @@ def taken_away_card(card: dict) -> dict:
 		"customer": None,
 		"customer_name": None,
 		"address": None,
+		"lat": None,
+		"lng": None,
+		"label": card.get("subject"),
 		"serial_no": None,
 		"warranty_claim": None,
 		"components": None,
@@ -233,16 +238,33 @@ def describe_visits(rows: list) -> list[dict]:
 	customers = names_of("Customer", "customer_name", {row.customer for row in rows})
 	items = names_of("Item", "item_name", {row.item_code for row in rows})
 	claims = claim_flags({row.warranty_claim for row in rows})
+	places = points_of(row.service_address for row in rows) if frappe.has_permission(ADDRESS, "read") else {}
+
 	return [
 		{
 			**dict(row),
 			"customer_name": customers.get(row.customer) or row.customer,
 			"address": place_of(row.service_address),
+			**point_fields(places.get(row.service_address)),
+			"label": customers.get(row.customer) or row.customer or row.subject,
 			"item_name": items.get(row.item_code) or row.item_code,
 			"components": claims.get(row.warranty_claim),
 		}
 		for row in rows
 	]
+
+
+def point_fields(point: Point | None) -> dict:
+	"""Where a visit's pin goes on the map (`lat`, `lng`): its Address's point, none when it has no point."""
+	return {"lat": point.lat if point else None, "lng": point.lng if point else None}
+
+
+def point_at(address: str | None) -> dict:
+	"""`point_fields` of one Address, none when the caller may not read Addresses."""
+	if not address or not frappe.has_permission(ADDRESS, "read"):
+		return point_fields(None)
+
+	return point_fields(points_of([address]).get(address))
 
 
 def names_of(doctype: str, field: str, names: set) -> dict:
@@ -302,6 +324,8 @@ def get_visit(task: str) -> dict:
 		"tel": tel_number(phone),
 		"address": address,
 		"maps_url": maps_url(address),
+		**point_at(doc.service_address or customer_address(doc.customer)),
+		"label": customer.get("customer_name") or doc.customer or doc.subject,
 		"serial_no": doc.serial_no,
 		"item_code": doc.item_code,
 		"item_name": frappe.db.get_value("Item", doc.item_code, "item_name") if doc.item_code else None,
@@ -320,6 +344,11 @@ def get_visit(task: str) -> dict:
 	}
 
 
+def customer_address(customer: str | None) -> str | None:
+	"""The Customer's primary Address, where a visit with no Service Address takes place."""
+	return frappe.db.get_value("Customer", customer, "customer_primary_address") if customer else None
+
+
 def taken_away_visit(doc) -> dict:
 	"""What the visit screen shows of a visit taken away from the caller: Cancelled, its number and model."""
 	return {
@@ -334,6 +363,9 @@ def taken_away_visit(doc) -> dict:
 		"tel": None,
 		"address": None,
 		"maps_url": None,
+		"lat": None,
+		"lng": None,
+		"label": doc.subject,
 		"serial_no": None,
 		"item_code": doc.item_code,
 		"item_name": frappe.db.get_value("Item", doc.item_code, "item_name") if doc.item_code else None,
@@ -406,7 +438,8 @@ def tel_number(phone: str | None) -> str | None:
 
 
 def maps_url(address: str | None) -> str | None:
-	"""A maps link that opens the directions to the address, with no key: Google's own URL scheme."""
+	"""The web directions to the address, with no key (Google's own URL scheme): Navigate on a computer, which has no map
+	app of its own. A phone builds its own link from the job's point (frontend `lib/navigate.js`)."""
 	if not address:
 		return None
 	return "https://www.google.com/maps/dir/?api=1&destination=" + quote(" ".join(address.split()), safe="")

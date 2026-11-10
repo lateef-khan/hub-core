@@ -123,6 +123,7 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 				Row("DocType", "Shop Catalog Settings", "Shop Catalog"),
 				Row("DocType", "Shop Finished Good Filter Settings", "Shop Finished Good Filter"),
 				Row("DocType", "File Document Type", "File Document Type"),
+				Row("DocType", "Map Settings", "Map Settings"),
 			),
 		),
 	),

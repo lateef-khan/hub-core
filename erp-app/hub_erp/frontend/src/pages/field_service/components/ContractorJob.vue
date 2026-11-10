@@ -32,7 +32,7 @@ sends it back with a note, which shows above the tabs, and the Finish form then 
 					<template v-if="!job.details_hidden">
 						<div class="grid grid-cols-2 gap-2">
 							<Button size="lg" variant="solid" icon-left="lucide-phone" :label="__('Call')" :disabled="!job.tel" @click="host.go(`tel:${job.tel}`)" />
-							<Button size="lg" icon-left="lucide-navigation" :label="__('Navigate')" :disabled="!job.maps_url" @click="host.go(job.maps_url)" />
+							<Button size="lg" icon-left="lucide-navigation" :label="__('Navigate')" :disabled="!navigation" @click="navigate" />
 						</div>
 						<p v-if="job.address" class="text-sm text-ink-gray-7">{{ job.address }}</p>
 						<p v-if="!job.tel || !job.address" class="text-xs text-ink-gray-5">{{ __("The phone or the address is missing on the customer.") }}</p>
@@ -175,6 +175,7 @@ import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
 import { useReloads } from "../lib/context.js";
 import { PHOTO_TYPES, finishArguments, finishProblem } from "../lib/finish.js";
+import { navigateLink, platformOf } from "../lib/navigate.js";
 import { hoursLabel, timeWindow } from "../lib/visit.js";
 import SignaturePad from "./SignaturePad.vue";
 
@@ -185,6 +186,9 @@ const reloads = useReloads();
 
 const tab = ref("details");
 const job = ref(null);
+// Navigate opens the phone's own map app (lib/navigate.js).
+const navigation = computed(() => job.value && navigateLink(platformOf(host.userAgent), job.value));
+const navigate = () => host.go(navigation.value.url, { newTab: navigation.value.newTab });
 const loading = ref(true);
 const failed = ref(false);
 const busy = ref("");

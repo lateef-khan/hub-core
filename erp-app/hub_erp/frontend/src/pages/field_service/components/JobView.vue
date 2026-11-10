@@ -23,7 +23,7 @@ its Issue close by the Task's own hooks. -->
 					<template v-if="!visit.details_hidden">
 						<div class="grid grid-cols-2 gap-2">
 							<Button size="lg" variant="solid" icon-left="lucide-phone" :label="__('Call')" :disabled="!visit.tel" @click="host.go(`tel:${visit.tel}`)" />
-							<Button size="lg" icon-left="lucide-navigation" :label="__('Navigate')" :disabled="!visit.maps_url" @click="host.go(visit.maps_url)" />
+							<Button size="lg" icon-left="lucide-navigation" :label="__('Navigate')" :disabled="!navigation" @click="navigate" />
 						</div>
 						<p v-if="visit.address" class="text-sm text-ink-gray-7">{{ visit.address }}</p>
 						<p v-if="!visit.tel || !visit.address" class="text-xs text-ink-gray-5">
@@ -133,6 +133,7 @@ import { useRouter } from "vue-router";
 import { useHost } from "../../../shared/host.js";
 import { __ } from "../../../shared/i18n.js";
 import { useReloads } from "../lib/context.js";
+import { navigateLink, platformOf } from "../lib/navigate.js";
 import { createTimer, timerKey } from "../lib/timer.js";
 import { clock, completionArguments, hoursLabel, timeWindow } from "../lib/visit.js";
 import CoverageChips from "./CoverageChips.vue";
@@ -151,6 +152,9 @@ const tabs = computed(() => [
 	{ value: "finish", label: visit.value?.is_done ? __("Result") : __("Finish") },
 ]);
 const visit = ref(null);
+// Navigate opens the phone's own map app (lib/navigate.js).
+const navigation = computed(() => visit.value && navigateLink(platformOf(host.userAgent), visit.value));
+const navigate = () => host.go(navigation.value.url, { newTab: navigation.value.newTab });
 const loading = ref(true);
 const failed = ref(false);
 const busy = ref("");
