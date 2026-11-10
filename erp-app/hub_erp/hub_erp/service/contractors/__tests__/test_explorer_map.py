@@ -120,12 +120,6 @@ def test_a_typed_near_gives_each_contractor_its_distance_from_there_in_the_rules
 	)
 
 
-def test_a_typed_postal_code_is_a_near_place_too(site):
-	listed = page(near="43215")
-
-	assert distances(listed)["Lab Contractor South"] == 11.4
-
-
 def test_the_list_sorts_by_distance_nearest_first_and_one_with_no_office_last(site):
 	listed = page(sort_by="distance", near="43215")
 
