@@ -28,6 +28,7 @@ use tracing::Span;
 use crate::desk::DeskMessage;
 use crate::ledger::{Line, Speaker};
 use crate::live::{AppendKind, Outbox};
+use crate::watchdog::utils::courtesy::is_courtesy;
 use refer::Refer;
 
 pub use end_reason::EndReason;
@@ -211,6 +212,11 @@ impl Call {
         self.post(&mut state, lines);
 
         if std::mem::take(&mut state.voice_spoke_since_caller) {
+            // A new turn begins. When the turn before it asked for something, that is a new
+            // request, not thanks for the handed-over one.
+            if !state.caller_turn.trim().is_empty() && !is_courtesy(&state.caller_turn) {
+                state.handed_over = false;
+            }
             state.caller_turn.clear();
         }
         state.caller_words.push_str(delta);

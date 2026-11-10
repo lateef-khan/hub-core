@@ -86,6 +86,7 @@ impl Call {
             if !words.is_empty() {
                 state.open_asks += 1;
                 state.asked_backend = true;
+                state.handed_over = true;
             }
             words
         };

@@ -2,7 +2,7 @@
 //! over what the caller said, asks a silent line whether anyone is there, and says goodbye before
 //! it hangs up.
 
-mod utils;
+pub(crate) mod utils;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -31,7 +31,7 @@ pub(crate) fn tick<A: Assistant>(call: &Arc<Call>, assistant: &Arc<A>) {
         return;
     }
 
-    let (quiet, line, caller_turn, asked, caller_spoke_last, nudged_at) = {
+    let (quiet, line, caller_turn, asked, caller_spoke_last, handed_over, nudged_at) = {
         let state = call.state();
         (
             state.last_voice.elapsed().min(state.last_caller.elapsed()),
@@ -39,12 +39,14 @@ pub(crate) fn tick<A: Assistant>(call: &Arc<Call>, assistant: &Arc<A>) {
             state.caller_turn.clone(),
             state.asked,
             state.last_caller > state.last_voice,
+            state.handed_over,
             state.nudged_at,
         )
     };
 
     if !asked
-        && rescue_delay(&line, &caller_turn, caller_spoke_last).is_some_and(|delay| quiet >= delay)
+        && rescue_delay(&line, &caller_turn, caller_spoke_last, handed_over)
+            .is_some_and(|delay| quiet >= delay)
         && ask_backend_for_the_voice(call, assistant, &line)
     {
         return;
@@ -81,6 +83,7 @@ fn ask_backend_for_the_voice<A: Assistant>(
         if !words.is_empty() {
             state.caller_words.clear();
             state.asked = true;
+            state.handed_over = false;
             state.open_asks += 1;
         }
         words
