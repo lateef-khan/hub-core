@@ -103,11 +103,14 @@ def whole_word_hits(index, text, limit, doctype, denied):
 def boolean_hits(index, doctype, against, limit):
 	"""What MariaDB answers to `match(content) against ('+jane* +gmail*' in boolean mode)` on `__global_search`: the rows of
 	`doctype` with, for each `+word*`, an indexed word that starts with it. The MyISAM FULLTEXT index holds the words of four
-	letters or more (`ft_min_word_len`), the labels of the content too. The limit is applied to the rows that match."""
+	letters or more (`ft_min_word_len`), the labels of the content too, but not a stopword of MyISAM's built-in list (here "best",
+	one of its words). The limit is applied to the rows that match."""
 	asked = [term.strip("+*") for term in against.split()]
 	rows = []
 	for hit in index:
-		indexed = [word for word in re.split(r"\W+", hit["content"].lower()) if len(word) >= 4]
+		indexed = [
+			word for word in re.split(r"\W+", hit["content"].lower()) if len(word) >= 4 and word != "best"
+		]
 		if hit["doctype"] == doctype and all(
 			any(word.startswith(term) for word in indexed) for term in asked
 		):
@@ -604,6 +607,7 @@ def named_customers(site):
 		"Peak Fitness Gym": customer_content("Peak Fitness Gym", "Email Id : desk@peak.example"),
 		"Austin Fitness": customer_content("Austin Fitness", "Mobile No : +1 512 555 0100"),
 		"Austin Mobile Gym Service": customer_content("Austin Mobile Gym Service"),
+		"Best Fitness Equipment": customer_content("Best Fitness Equipment"),
 	}
 	site.index += [
 		{"doctype": "Customer", "name": name, "content": content} for name, content in contents.items()
@@ -625,6 +629,7 @@ def named_customers(site):
 		("jane@example.com", [JANE]),
 		("example", [JANE, "Jane Smith", "Peak Fitness Gym"]),
 		("austin mobile", ["Austin Mobile Gym Service"]),
+		("best fitness", ["Best Fitness Equipment"]),
 	],
 )
 def test_a_customer_is_found_by_the_words_of_its_name_and_its_email_in_the_index(

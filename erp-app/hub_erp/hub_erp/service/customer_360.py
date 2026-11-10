@@ -359,7 +359,8 @@ def customers_by_words(text: str, limit: int) -> list[dict]:
 	"""The customers with every word of `text` at the start of a word of one of their values in Global Search (customer name,
 	alias, tax id, mobile no, email and the rest), as `customer_name`, `email_id` and the rest are in Frappe's FULLTEXT index
 	and not read by `like`. The index is asked for every word it holds (`INDEXED_WORD` letters or more) as a word start, all
-	required (`+jane* +gmail*`), so a common word does not fill the rows before the customer typed is reached; a shorter word
+	required (`+jane* +gmail*`), so a common word does not fill the rows before the customer typed is reached (when that finds
+	nothing, because a word is one that MyISAM does not index, the longest word is asked alone); a shorter word
 	is checked here on the values, without the `Label : ` that Global Search puts in front of each. The hits are kept only
 	when the caller may read them. Text with no letter is a number, which `customers_matching` and `customers_by_number` search."""
 	words = words_of(text)
@@ -367,13 +368,19 @@ def customers_by_words(text: str, limit: int) -> list[dict]:
 		return []
 	asked = [word for word in words if len(word) >= INDEXED_WORD] or [max(words, key=len)]
 
-	hits = frappe.db.sql(
-		"""select name, content from `__global_search`
-		where doctype = %s and match(content) against (%s in boolean mode)
-		limit %s""",
-		(CUSTOMER, " ".join(f"+{word}*" for word in asked), limit),
-		as_dict=True,
-	)
+	# MyISAM leaves its stopwords ("best", "next", "well", ...) out of the index, so a customer with one of them in its name fails a
+	# query that requires it. When every word together finds nothing, the longest word alone is asked, and the check below does the rest.
+	hits = []
+	for terms in dict.fromkeys([tuple(asked), (max(asked, key=len),)]):
+		hits = frappe.db.sql(
+			"""select name, content from `__global_search`
+			where doctype = %s and match(content) against (%s in boolean mode)
+			limit %s""",
+			(CUSTOMER, " ".join(f"+{word}*" for word in terms), limit),
+			as_dict=True,
+		)
+		if hits:
+			break
 	if not hits:
 		return []
 	readable = {
