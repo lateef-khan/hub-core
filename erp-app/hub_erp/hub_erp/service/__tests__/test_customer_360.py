@@ -1,5 +1,6 @@
 # License: MIT
 
+import re
 from types import SimpleNamespace
 from unittest import mock
 
@@ -40,8 +41,10 @@ def site():
 	in `site.no_create`, what each DocType lists in `site.lists`, the customer's units in `site.units` (in the order of the
 	Machines card) and the counts the database gives in `site.counts`."""
 	denied, no_create, lists, counts, units = set(), set(), {}, {}, [unit(F85), unit(E35)]
+	index = []
 	with (
 		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "global_search") as global_search,
 		mock.patch.object(module, "customer_summary") as customer_summary,
 		mock.patch.object(module, "cstr", side_effect=lambda value: "" if value is None else str(value)),
 		mock.patch.object(module, "cint", side_effect=lambda value: int(value)),
@@ -51,6 +54,9 @@ def site():
 		)
 		frappe.get_list.side_effect = lambda doctype, **kwargs: answer_for(lists, doctype, kwargs)
 		frappe.get_all.return_value = []
+		global_search.search.side_effect = lambda text, start=0, limit=20, doctype="": whole_word_hits(
+			index, text, limit, doctype, denied
+		)
 		customer_summary.contact_of.return_value = {"name": JANE}
 		customer_summary.count_of.side_effect = lambda doctype, filters: counts.get(doctype, len(units))
 		customer_summary.units_of.side_effect = lambda customer, hidden, limit, start: (
@@ -74,7 +80,21 @@ def site():
 			lists=lists,
 			counts=counts,
 			units=units,
+			index=index,
+			global_search=global_search,
 		)
+
+
+def whole_word_hits(index, text, limit, doctype, denied):
+	"""What Frappe's `global_search.search` answers: the documents of `doctype` (and of no DocType the caller may not read)
+	whose content, the values of its fields joined by " ||| ", has `text` as a whole word, as the FULLTEXT index matches it."""
+	if doctype in denied:
+		return []
+	return [
+		{"doctype": hit["doctype"], "name": hit["name"], "content": hit["content"]}
+		for hit in index
+		if hit["doctype"] == doctype and text in re.split(r"\W+", hit["content"])
+	][:limit]
 
 
 def rows_of(page):
@@ -299,10 +319,10 @@ def test_a_customer_is_found_by_name_phone_or_email_and_shows_its_phone_and_emai
 	]
 
 
-def test_a_phone_typed_without_spaces_is_also_searched_by_its_digits_when_the_field_is_there(site):
+def test_part_of_a_phone_typed_with_spaces_is_also_searched_by_its_digits_when_the_field_is_there(site):
 	site.frappe.get_meta.return_value.has_field.return_value = True
-	module.find("(512) 555-0142")
-	assert ["phone_digits", "like", "%5125550142%"] in or_filters_of(site)
+	module.find("555-0142")
+	assert ["phone_digits", "like", "%5550142%"] in or_filters_of(site)
 
 
 def test_a_few_digits_are_not_searched_as_a_phone(site):
@@ -352,3 +372,120 @@ def test_a_search_gives_at_most_two_hundred_customers(site):
 	site.lists["Customer names"] = [[row.name, row.name] for row in rows]
 
 	assert len(module.find("Customer")) == 200
+
+
+# --- the search by a whole phone number ------------------------------------------------------------------------------
+
+PEAK = "Peak Fitness Gym"
+HARBOR = "Harbor Gym"
+
+
+@pytest.fixture
+def numbers(site):
+	"""A site with a hidden `phone_digits` on Customer and Contact, whose Global Search index holds what is in the comments.
+	The `content` of a document is the values of its fields in global search joined by " ||| ", and `phone_digits` is each
+	stored number as digits, and as its last ten digits too when it has more (service/desk/search.py)."""
+	site.frappe.get_meta.return_value.has_field.return_value = True
+	site.index += [
+		# Primary contact of Peak: its mobile is +1 303 555 0100, so the customer holds only that number.
+		{"doctype": "Customer", "name": PEAK, "content": f"{PEAK} ||| 13035550100 3035550100"},
+		{"doctype": "Customer", "name": HARBOR, "content": f"{HARBOR}"},
+		# A contact of Peak that is not its primary contact, with mobile +1 512 555 0142.
+		{"doctype": "Contact", "name": "Sam Lee", "content": "Sam Lee ||| 15125550142 5125550142"},
+		# A contact with the number only in its phone table: (512) 555-0199.
+		{"doctype": "Contact", "name": "Dana Ortiz", "content": "Dana Ortiz ||| 5125550199"},
+		# A contact of two customers, with mobile +44 7911 123456.
+		{"doctype": "Contact", "name": "Pat Kim", "content": "Pat Kim ||| 447911123456 7911123456"},
+		# A contact of a supplier only.
+		{"doctype": "Contact", "name": "Lee Supplies", "content": "Lee Supplies ||| 6175550123"},
+	]
+	links = [
+		("Sam Lee", "Customer", PEAK),
+		("Dana Ortiz", "Customer", HARBOR),
+		("Pat Kim", "Customer", PEAK),
+		("Pat Kim", "Customer", HARBOR),
+		("Lee Supplies", "Supplier", "Acme Parts"),
+	]
+	hidden = set()
+
+	def get_all(doctype, **kwargs):
+		if doctype != "Dynamic Link":
+			return []
+		filters = kwargs["filters"]
+		return [
+			SimpleNamespace(parent=parent, link_name=name)
+			for parent, link_doctype, name in links
+			if filters["parenttype"] == "Contact"
+			and parent in filters["parent"][1]
+			and link_doctype == filters["link_doctype"]
+		]
+
+	def customers(kwargs):
+		if "or_filters" in kwargs:
+			return []
+		return [
+			SimpleNamespace(name=name, customer_name=name)
+			for name in kwargs["filters"]["name"][1]
+			if name not in hidden and name in (PEAK, HARBOR)
+		]
+
+	site.frappe.get_all.side_effect = get_all
+	site.lists["Customer"] = customers
+	site.lists["Customer names"] = [[PEAK, PEAK], [HARBOR, HARBOR]]
+	site.hidden_customers = hidden
+	return site
+
+
+def customers_found(query):
+	return sorted({row["customer"] for row in module.find(query)})
+
+
+def test_a_full_number_in_e164_finds_the_customer_of_a_contact_that_is_not_its_primary_contact(numbers):
+	assert customers_found("+15125550142") == [PEAK]
+	[row] = module.find("+15125550142")
+	assert (row["customer_name"], row["kind"], row["match"]) == (PEAK, "Contact", "Sam Lee")
+
+
+def test_a_number_that_is_only_in_the_phone_table_of_a_contact_is_found_typed_any_way(numbers):
+	assert customers_found("(512) 555-0199") == [HARBOR]
+	assert customers_found("5125550199") == [HARBOR]
+
+
+def test_a_contact_of_two_customers_finds_both(numbers):
+	assert customers_found("+447911123456") == [HARBOR, PEAK]
+
+
+def test_the_number_of_the_customers_own_primary_contact_still_finds_it(numbers):
+	[row] = module.find("(303) 555-0100")
+	assert (row["customer"], row["kind"]) == (PEAK, "Customer")
+
+
+def test_a_full_number_is_looked_up_as_a_whole_word_of_the_index_by_its_last_ten_digits(numbers):
+	module.find("+1 512 555 0142")
+	asked = {(call.args[0], call.kwargs["doctype"]) for call in numbers.global_search.search.call_args_list}
+	assert asked == {("5125550142", "Customer"), ("5125550142", "Contact")}
+
+
+def test_part_of_a_number_finds_nothing_in_the_index_and_keeps_the_like_search_of_the_customer(numbers):
+	assert customers_found("5550") == []
+	assert ["phone_digits", "like", "%5550%"] in or_filters_of(numbers)
+
+
+def test_a_contact_of_a_supplier_only_finds_no_customer(numbers):
+	assert customers_found("(617) 555-0123") == []
+
+
+def test_a_customer_the_caller_may_not_read_is_not_found_through_its_contact(numbers):
+	numbers.hidden_customers.add(PEAK)
+	assert customers_found("+15125550142") == []
+	assert customers_found("+447911123456") == [HARBOR]
+
+
+def test_a_caller_who_may_not_read_contacts_finds_no_customer_by_a_contacts_number(numbers):
+	numbers.denied.add("Contact")
+	assert customers_found("+15125550142") == []
+
+
+def test_a_caller_who_may_not_read_customers_finds_nothing_by_a_number(numbers):
+	numbers.denied.add("Customer")
+	assert customers_found("+15125550142") == []

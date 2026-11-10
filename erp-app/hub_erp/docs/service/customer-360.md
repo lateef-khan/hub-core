@@ -28,7 +28,11 @@ The Customer 360 summary lives in ERPNext's own Customer screens. There is no pa
   `hub_erp.service.place_section`, so Desk's own CSS gives it the side and bottom space of the fields below). It has no title. It is drawn again on each refresh, so a saved change shows, and it is not drawn for a customer that is not saved yet. The form below it is
   Frappe's own.
 - **The search.** `hub_erp.service.customer_360.find(query)` answers the list's box after a pause in typing, from two letters on
-  (a phone is also searched by its digits from four on, in the hidden `phone_digits`). Each DocType is read with the caller's rights and one
+  (a phone is also searched by its digits from four on, in the hidden `phone_digits`: a part of a number, four to nine digits, by `like` on
+  the Customer; a whole number, ten digits or more, by its last ten digits as one word in Frappe's Global Search index, which is fast, and holds `phone_digits` of both
+  Customer and Contact (`service/desk/search.py` flags them). A Contact hit gives every Customer that links to it (Dynamic Link, `link_doctype` Customer), so a number that is on a
+  contact that is not the primary one, in a contact's phone table, or on a contact of two customers, finds those customers. Frappe's own `global_search.search` reads each hit with the
+  caller's rights, and a Customer the caller may not read is left out). Each DocType is read with the caller's rights and one
   the caller may not read is skipped; a caller who may not read Customer sees the customer's id for its name. It gives at most 200 rows,
   so a long list of matches is not cut short. A serial no or a number is matched by any part of it, as before; what keeps that fast on a shop with
   hundreds of thousands of units is an index on Serial No `customer` (below), so the search reads only the units that have an owner.

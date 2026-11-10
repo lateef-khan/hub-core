@@ -25,9 +25,10 @@ The summary never saves anything: a step opens a draft in its form (`claims.make
 """
 
 import frappe
-from frappe.utils import cint, cstr
+from frappe.utils import cint, cstr, global_search
 
 from hub_erp.service import customer_history, customer_summary
+from hub_erp.service.desk.search import NATIONAL_NUMBER_LENGTH
 
 CUSTOMER = customer_summary.CUSTOMER
 SERIAL_NO = customer_summary.SERIAL_NO
@@ -36,6 +37,7 @@ WARRANTY_CLAIM = customer_summary.WARRANTY_CLAIM
 RMA = customer_summary.RMA
 TASK = customer_summary.TASK
 SALES_ORDER = "Sales Order"
+CONTACT = "Contact"
 RMA_ITEM = "RMA Item"
 
 ORDER_DONE = ("Completed", "Cancelled", "Closed")
@@ -48,7 +50,8 @@ PAGE_MAX = 100
 MAKE_CLAIM = "make_claim"
 START_RMA = "start_rma"
 
-# The search takes at least this many letters; a phone number is searched by its digits from `MIN_DIGITS` on.
+# The search takes at least this many letters; a phone number is searched by its digits from `MIN_DIGITS` on. From `NATIONAL_NUMBER_LENGTH`
+# digits on it is a whole number, which Global Search's index finds as one word, and fast, in the numbers of Customers and of Contacts.
 MIN_QUERY = 2
 MIN_DIGITS = 4
 # The most rows the search gives: enough that the Customer list does not cut a long list of matches.
@@ -296,11 +299,14 @@ def find(query: str) -> list[dict]:
 	"""The customers that a typed name, phone number, email, serial no or order number points at, as
 	`{customer, customer_name, kind, match}`: `kind` says what was matched (Customer, Serial No, Sales Order, ...) and
 	`match` is the text found. A customer comes once for each thing that points at it. Each DocType is read with the
-	caller's rights, and one the caller may not read is skipped. At most `FIND_LIMIT` rows come back."""
+	caller's rights, and one the caller may not read is skipped. A whole phone number (ten digits or more) is also looked up in
+	the numbers of Contacts, and a hit is the Customers that link to that Contact (kind `Contact`). At most `FIND_LIMIT` rows come back."""
 	text = cstr(query).strip()
 	if len(text) < MIN_QUERY:
 		return []
 	found = customers_matching(text, FIND_LIMIT)
+	if len(found) < FIND_LIMIT:
+		found += customers_by_number(text, FIND_LIMIT - len(found))
 	for doctype in FOUND_BY_NUMBER:
 		if len(found) >= FIND_LIMIT:
 			break
@@ -313,8 +319,10 @@ def customers_matching(text: str, limit: int) -> list[dict]:
 		return []
 	like = f"%{text}%"
 	by = [[field, "like", like] for field in ("customer_name", "name", "email_id", "mobile_no")]
-	digits = "".join(char for char in text if char.isdigit())
-	if len(digits) >= MIN_DIGITS and frappe.get_meta(CUSTOMER).has_field("phone_digits"):
+	digits = digits_of(text)
+	if MIN_DIGITS <= len(digits) < NATIONAL_NUMBER_LENGTH and frappe.get_meta(CUSTOMER).has_field(
+		"phone_digits"
+	):
 		by.append(["phone_digits", "like", f"%{digits}%"])
 	rows = frappe.get_list(
 		CUSTOMER,
@@ -332,6 +340,47 @@ def customers_matching(text: str, limit: int) -> list[dict]:
 		}
 		for row in rows
 	]
+
+
+def digits_of(text: str) -> str:
+	"""The digits of `text`, and the last `NATIONAL_NUMBER_LENGTH` of them when there are more: the form in which `phone_digits`
+	holds every number (service/desk/search.py)."""
+	return "".join(char for char in text if char.isdigit())[-NATIONAL_NUMBER_LENGTH:]
+
+
+def customers_by_number(text: str, limit: int) -> list[dict]:
+	"""The customers of a whole phone number: the Customers and the Contacts that hold it in `phone_digits`, found as one word in
+	Frappe's Global Search index (`frappe.utils.global_search.search`, which reads each DocType and document with the caller's
+	rights), and for each Contact the Customers that link to it. A Customer the caller may not read is left out."""
+	digits = digits_of(text)
+	if len(digits) < NATIONAL_NUMBER_LENGTH or not frappe.has_permission(CUSTOMER, "read"):
+		return []
+	if not frappe.get_meta(CUSTOMER).has_field("phone_digits"):
+		return []
+
+	found = [
+		{"customer": hit["name"], "customer_name": None, "kind": CUSTOMER, "match": digits}
+		for hit in global_search.search(digits, limit=limit, doctype=CUSTOMER)
+	]
+	contacts = [hit["name"] for hit in global_search.search(digits, limit=limit, doctype=CONTACT)]
+	if contacts:
+		links = frappe.get_all(
+			"Dynamic Link",
+			filters={"parenttype": CONTACT, "parent": ("in", contacts), "link_doctype": CUSTOMER},
+			fields=["parent", "link_name"],
+		)
+		readable = {
+			row.name
+			for row in frappe.get_list(
+				CUSTOMER, filters={"name": ("in", list({link.link_name for link in links}))}, fields=["name"]
+			)
+		}
+		found += [
+			{"customer": link.link_name, "customer_name": None, "kind": CONTACT, "match": link.parent}
+			for link in links
+			if link.link_name in readable
+		]
+	return found[:limit]
 
 
 def documents_matching(doctype: str, text: str, limit: int) -> list[dict]:
