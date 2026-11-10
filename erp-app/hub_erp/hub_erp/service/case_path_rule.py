@@ -12,6 +12,9 @@ The chain is Case, Claim, Order, Shipped, Visit.
 - Visit is optional until one is booked. A visit that is booked and not finished is work still to do: finish it.
 
 The first step that is not done, and is not optional, is `next`; the ones after it are `todo`. A closed claim has no next step.
+
+An Issue may have several claims that are not Cancelled, one for each try. The bar follows one of them, and `claim_try` says which try
+that is, so the Claim step can read "Claim 2 of 2".
 """
 
 from typing import NamedTuple
@@ -71,6 +74,13 @@ def steps(facts: CaseFacts) -> list[PathStep]:
 		)
 	)
 	return _with_states(rows, facts.closed, facts.hidden)
+
+
+def claim_try(facts: CaseFacts) -> tuple[int, int] | None:
+	"""(position, count) of the claim among the tries of its Issue, oldest first. None when it is the only try, or is not one of them."""
+	if len(facts.tries) < 2 or facts.claim not in facts.tries:
+		return None
+	return facts.tries.index(facts.claim) + 1, len(facts.tries)
 
 
 def _order_row(facts: CaseFacts) -> _Row:
