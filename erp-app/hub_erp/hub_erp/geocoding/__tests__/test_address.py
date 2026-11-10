@@ -139,8 +139,8 @@ def test_an_address_the_provider_cannot_place_is_marked_not_found_and_loses_its_
 	address.geocode_address("Stadium-Shipping", [])
 
 	assert site.written["geocode_status"] == "Not found"
-	assert site.written["latitude"] is None
-	assert site.written["longitude"] is None
+	assert site.written["latitude"] == 0
+	assert site.written["longitude"] == 0
 
 
 def test_a_provider_that_does_not_answer_fails_the_key_so_the_merged_job_tries_again(site):

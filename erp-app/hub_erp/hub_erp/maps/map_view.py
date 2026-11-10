@@ -30,7 +30,7 @@ def get_points(doctype: str, names: list[str] | str) -> list[dict]:
 	"""The point and label of each record of `names` the user can read whose Address has a point."""
 	row = configured_row(doctype)
 	names = list(frappe.parse_json(names) if isinstance(names, str) else names)[:MAX_NAMES]
-	if not names:
+	if not names or not frappe.has_permission(ADDRESS, "read"):
 		return []
 
 	label_field = row.label_field or "name"

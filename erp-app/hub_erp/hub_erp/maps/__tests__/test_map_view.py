@@ -117,6 +117,14 @@ def test_a_record_the_user_cannot_read_has_no_point(site):
 	assert [point["name"] for point in points] == ["TASK-2"]
 
 
+def test_a_user_who_cannot_read_addresses_gets_no_points(site):
+	site.frappe.has_permission.side_effect = lambda doctype, ptype: doctype != "Address"
+
+	points = map_view.get_points("Task", ["TASK-1", "TASK-2"])
+
+	assert points == []
+
+
 def test_a_doctype_that_is_not_in_map_settings_is_refused(site):
 	with pytest.raises(ValueError, match="Customer"):
 		map_view.get_points("Customer", ["CUST-1"])

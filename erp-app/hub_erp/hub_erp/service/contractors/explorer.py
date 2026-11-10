@@ -118,7 +118,7 @@ def near_point(filters: dict) -> tuple[Point | None, bool]:
 
 		return point, point is not None
 
-	if filters["task"]:
+	if filters["task"] and frappe.has_permission(TASK, "read", doc=filters["task"]):
 		visit = frappe.db.get_value(TASK, filters["task"], ["service_address", "customer"], as_dict=True)
 		address = visit and (
 			visit.service_address

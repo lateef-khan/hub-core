@@ -72,8 +72,8 @@ def geocode_address(key: str, notes: list[str]) -> None:
 		ADDRESS,
 		key,
 		{
-			"latitude": point.lat if point else None,
-			"longitude": point.lng if point else None,
+			"latitude": point.lat if point else 0,
+			"longitude": point.lng if point else 0,
 			"geocode_status": FOUND if point else NOT_FOUND,
 			"geocoded_hash": done,
 		},

@@ -139,6 +139,15 @@ def test_with_no_near_typed_the_visit_book_visit_picks_for_is_the_near_place(sit
 	site.geocode.assert_not_called()
 
 
+def test_a_visit_the_user_cannot_read_gives_no_near_place(site):
+	site.frappe.has_permission.side_effect = lambda doctype, ptype, doc=None: doctype != "Task"
+
+	listed = page(task="TASK-2026-00003")
+
+	assert listed["origin"] is None
+	assert set(distances(listed).values()) == {None}
+
+
 def test_each_contractor_has_the_point_of_its_office_for_the_map(site):
 	(north, *_others, nowhere) = page(near="43215")["rows"]
 
