@@ -20,8 +20,9 @@ person. Quick Entry and an edit in a list save through `frappe.client.*`, which 
 keep a bad number as typed.
 
 Only a number whose text changed is refused, so a person who saves a record that holds an old bad number is not
-stopped by a number they did not touch. Frappe's own check of the type Phone (`validate_phone_number_with_country_code`)
-still runs after this hook, on the stored form, which it accepts.
+stopped by a number they did not touch. Frappe keeps the saved copy on the document only, not on its child rows, so a
+row's saved number is found by the row's name in that copy; a row that is not in it is new. Frappe's own check of the
+type Phone (`validate_phone_number_with_country_code`) still runs after this hook, on the stored form, which it accepts.
 """
 
 import html
@@ -37,10 +38,6 @@ DESK_COMMANDS = ("frappe.desk.form.save.savedocs",)
 SHOP_COMMANDS = ("webshop.", "hub_erp.shop.")
 # Frappe's own flags for a save that no person typed.
 BULK_FLAGS = ("in_import", "in_patch", "in_install", "in_migrate")
-
-CONTACT_PHONES = "phone_nos"
-# The Contact's copy of its primary numbers, and the flag of the row each is copied from (`Contact.set_primary`).
-PRIMARY_FLAGS = {"mobile_no": "is_primary_mobile_no", "phone": "is_primary_phone"}
 
 
 def phone_fieldnames(record) -> list[str]:
@@ -61,17 +58,21 @@ def typed_by_a_person() -> bool:
 
 def clean_phone_numbers(doc, method: str | None = None) -> None:
 	"""The `before_validate` hook of every DocType."""
-	targets = [(doc, phone_fieldnames(doc))]
+	before = doc.get_doc_before_save()
+	targets = [(doc, phone_fieldnames(doc), before)]
 	for table in doc.meta.get_table_fields():
-		targets += [(row, phone_fieldnames(row)) for row in doc.get(table.fieldname) or []]
-	targets = [(record, fieldnames) for record, fieldnames in targets if fieldnames]
+		saved_rows = {row.name: row for row in (before.get(table.fieldname) or [])} if before else {}
+		targets += [
+			(row, phone_fieldnames(row), saved_rows.get(row.name)) for row in doc.get(table.fieldname) or []
+		]
+	targets = [target for target in targets if target[1]]
 	if not targets:
 		return
 
 	region = home_region()
 	person = typed_by_a_person()
 	refused = []
-	for record, fieldnames in targets:
+	for record, fieldnames, saved in targets:
 		for fieldname in fieldnames:
 			typed = record.get(fieldname)
 			if not typed:
@@ -80,7 +81,7 @@ def clean_phone_numbers(doc, method: str | None = None) -> None:
 			stored = normalize(typed, region)
 			if stored:
 				record.set(fieldname, stored)
-			elif person and record.has_value_changed(fieldname):
+			elif person and (saved is None or saved.get(fieldname) != typed):
 				refused.append(typed)
 
 	if refused:
@@ -91,27 +92,3 @@ def clean_phone_numbers(doc, method: str | None = None) -> None:
 			title=_("Not a valid phone number"),
 			exc=frappe.InvalidPhoneNumberError,
 		)
-
-
-def keep_primary_numbers(contact, method: str | None = None) -> None:
-	"""The `before_validate` hook of Contact: a number written on the Contact itself (`mobile_no`, `phone`) goes into
-	a row of its phone table and takes the primary flag there.
-
-	Contact's own `validate` copies the primary row into `mobile_no` and `phone`, and blanks both when the Contact has
-	no rows. So a number written on a Contact with no rows was lost on save: the shop's guest checkout
-	(`webshop...cart.update_party`) writes the guest's phone this way. A number the Contact already had, in a row, in
-	any form, only moves the flag to that row. It runs before the "*" hook above, which then cleans the new row.
-	"""
-	region = None
-	for fieldname, flag in PRIMARY_FLAGS.items():
-		number = contact.get(fieldname)
-		if not number or not (contact.is_new() or contact.has_value_changed(fieldname)):
-			continue
-
-		region = region or home_region()
-		wanted = normalize(number, region) or number
-		rows = contact.get(CONTACT_PHONES)
-		row = next((row for row in rows if (normalize(row.phone, region) or row.phone) == wanted), None)
-		row = row or contact.append(CONTACT_PHONES, {"phone": number})
-		for other in contact.get(CONTACT_PHONES):
-			other.set(flag, 1 if other is row else 0)

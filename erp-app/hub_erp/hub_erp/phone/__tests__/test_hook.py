@@ -1,6 +1,6 @@
 # License: MIT
-"""The seam is the two hooks, `clean_phone_numbers` and `keep_primary_numbers`, called the way Frappe calls them: with
-a document that has a meta, child rows and `has_value_changed`. A stand-in document keeps the tests to those. The stored
+"""The seam is the hook `clean_phone_numbers`, called the way Frappe calls it: with a document that has a meta, child
+rows and `get_doc_before_save`. A stand-in document keeps the tests to those. The stored
 numbers come from `phonenumbers` and Frappe's Phone field (see shared/__tests__/test_phone.py)."""
 
 from types import SimpleNamespace
@@ -36,8 +36,9 @@ MOBILE = field("mobile_no", options="Phone")
 
 
 class Record:
-	"""A document, or a child row, as far as the hooks look at it. `saved` is its values before the save (None when
-	it is new), as Frappe's `get_doc_before_save` has them."""
+	"""A document, or a child row, as far as the hook looks at it. `saved` is the document before the save (None when
+	it is new), as Frappe's `get_doc_before_save` has it. As in Frappe, a child row has no saved copy of its own, so its
+	`has_value_changed` is always true."""
 
 	def __init__(self, doctype, fields, saved=None, tables=None, **values):
 		self.doctype = doctype
@@ -47,6 +48,7 @@ class Record:
 		)
 		self.saved = saved
 		self.tables = tables or {}
+		self.name = values.pop("name", None)
 		self.__dict__.update(self.tables, **values)
 
 	def get(self, fieldname):
@@ -55,16 +57,12 @@ class Record:
 	def set(self, fieldname, value):
 		setattr(self, fieldname, value)
 
-	def is_new(self):
-		return self.saved is None
+	def get_doc_before_save(self):
+		return self.saved
 
 	def has_value_changed(self, fieldname):
-		return self.saved is None or self.saved.get(fieldname) != self.get(fieldname)
-
-	def append(self, fieldname, values):
-		row = Record("Contact Phone", [PHONE], **values)
-		self.tables[fieldname].append(row)
-		return row
+		before = self.get_doc_before_save()
+		return before is None or before.get(fieldname) != self.get(fieldname)
 
 
 def contact(rows=(), saved=None, **values):
@@ -77,8 +75,8 @@ def contact(rows=(), saved=None, **values):
 	)
 
 
-def number_row(phone, saved=None, **flags):
-	return Record("Contact Phone", [PHONE], saved=saved, phone=phone, **flags)
+def number_row(phone, **values):
+	return Record("Contact Phone", [PHONE], phone=phone, **values)
 
 
 @pytest.fixture
@@ -184,18 +182,47 @@ def test_a_save_of_a_data_import_or_a_patch_keeps_a_bad_number_even_from_the_des
 
 
 def test_a_bad_number_a_person_did_not_change_is_not_refused(site):
-	row = number_row("555-0142", saved={"phone": "555-0142"})
+	row = number_row("555-0142", name="row-1")
+	saved = contact([number_row("555-0142", name="row-1")])
 
-	module.clean_phone_numbers(contact([row], saved={}))
+	module.clean_phone_numbers(contact([row], saved=saved, last_name="Changed"))
 
 	assert row.phone == "555-0142"
 	site.frappe.throw.assert_not_called()
 
 
-def test_a_good_number_a_person_did_not_change_is_still_rewritten(site):
-	row = number_row("(512) 555-0142", saved={"phone": "(512) 555-0142"})
+def test_a_bad_number_on_the_document_a_person_did_not_change_is_not_refused(site):
+	saved = Record("Lead", [MOBILE], mobile_no="555-0142")
+	doc = Record("Lead", [MOBILE], saved=saved, mobile_no="555-0142")
 
-	module.clean_phone_numbers(contact([row], saved={}))
+	module.clean_phone_numbers(doc)
+
+	site.frappe.throw.assert_not_called()
+
+
+def test_a_saved_number_a_person_changes_to_a_bad_one_is_refused(site):
+	saved = contact([number_row("(512) 555-0142", name="row-1")])
+
+	with pytest.raises(Refused):
+		module.clean_phone_numbers(contact([number_row("555-0142", name="row-1")], saved=saved))
+
+
+def test_a_bad_number_in_a_new_row_of_a_saved_document_is_refused(site):
+	saved = contact([number_row("555-0142", name="row-1")])
+	doc = contact([number_row("555-0142", name="row-1"), number_row("555-0199", name="row-2")], saved=saved)
+
+	with pytest.raises(Refused):
+		module.clean_phone_numbers(doc)
+
+	assert "555-0199" in site.frappe.throw.call_args.args[0]
+	assert "555-0142" not in site.frappe.throw.call_args.args[0]
+
+
+def test_a_good_number_a_person_did_not_change_is_still_rewritten(site):
+	row = number_row("(512) 555-0142", name="row-1")
+	saved = contact([number_row("(512) 555-0142", name="row-1")])
+
+	module.clean_phone_numbers(contact([row], saved=saved))
 
 	assert row.phone == "+1-5125550142"
 
@@ -209,62 +236,3 @@ def test_every_bad_number_is_named_in_one_refusal(site):
 	site.frappe.throw.assert_called_once()
 	assert "555-0142" in site.frappe.throw.call_args.args[0]
 	assert "020 7946 0958" in site.frappe.throw.call_args.args[0]
-
-
-# --- a number written on the Contact itself ----------------------------------------------------------------------------
-
-
-def test_a_number_written_on_a_contact_with_no_rows_gets_a_row_so_that_set_primary_does_not_blank_it(site):
-	doc = contact(mobile_no="(512) 555-0142", phone="")
-
-	module.keep_primary_numbers(doc)
-
-	[row] = doc.phone_nos
-	assert (row.phone, row.is_primary_mobile_no) == ("(512) 555-0142", 1)
-
-
-def test_the_phone_of_a_contact_gets_a_row_with_the_primary_phone_flag(site):
-	doc = contact(mobile_no="", phone="(512) 555-0142")
-
-	module.keep_primary_numbers(doc)
-
-	[row] = doc.phone_nos
-	assert (row.phone, row.is_primary_phone) == ("(512) 555-0142", 1)
-
-
-def test_a_number_that_is_in_a_row_in_another_form_takes_the_primary_flag_in_place_of_a_new_row(site):
-	other = number_row("+1 303 555 0100", is_primary_mobile_no=1)
-	same = number_row("5125550142", is_primary_mobile_no=0)
-	doc = contact([other, same], mobile_no="+1 512 555 0142", saved={"mobile_no": "+1 303 555 0100"})
-
-	module.keep_primary_numbers(doc)
-
-	assert doc.phone_nos == [other, same]
-	assert (other.is_primary_mobile_no, same.is_primary_mobile_no) == (0, 1)
-
-
-def test_a_new_number_moves_the_primary_flag_to_its_own_row(site):
-	old = number_row("+1 303 555 0100", is_primary_mobile_no=1)
-	doc = contact([old], mobile_no="+1 512 555 0142", saved={"mobile_no": "+1 303 555 0100"})
-
-	module.keep_primary_numbers(doc)
-
-	new = doc.phone_nos[1]
-	assert (old.is_primary_mobile_no, new.phone, new.is_primary_mobile_no) == (0, "+1 512 555 0142", 1)
-
-
-def test_a_number_the_contact_already_had_is_not_written_again(site):
-	row = number_row("+1 512 555 0142", is_primary_mobile_no=1)
-	doc = contact([row], mobile_no="+1 512 555 0142", saved={"mobile_no": "+1 512 555 0142"})
-
-	module.keep_primary_numbers(doc)
-
-	assert doc.phone_nos == [row]
-
-
-def test_a_contact_with_no_number_gets_no_row(site):
-	doc = contact(mobile_no="", phone="")
-
-	module.keep_primary_numbers(doc)
-
-	assert doc.phone_nos == []

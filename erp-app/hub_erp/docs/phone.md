@@ -45,14 +45,6 @@ The signal is the request's command, with Frappe's flags for the bulk paths firs
 Only a number whose text changed is refused. A person who saves a record that holds an old bad number is not stopped by a number they did not touch; a valid
 old number in another form is rewritten on that save.
 
-### The number written on a Contact itself
-
-A Contact keeps its numbers in the rows of its phone table, and its own `mobile_no` and `phone` are copies of the rows marked primary. Frappe's `Contact.validate` copies the primary row
-into them, and **blanks both when the Contact has no rows**. So a number written straight on `mobile_no`, as the shop's guest checkout does
-(`webshop...cart.update_party`), was lost on save. `keep_primary_numbers`, a Contact `before_validate` hook that runs before the one above, puts a new or changed `mobile_no` or `phone`
-into a row of the phone table with the primary flag (a row that has the number in another form gets the flag instead, and the flag leaves the row that had it). A value that
-did not change is left alone, so a person who deletes a row in the form does not get it back from the old copy.
-
 ## What a person sees in the Desk (`public/js/phone_control.js`)
 
 In a Desk form, every **Data** field with the option **Phone** is shown as Frappe's own Phone control: the flag, the country picker, set to the country of System Settings,
@@ -86,6 +78,8 @@ field is kept. Both Property Setters are made once on every install and migrate,
 - A write that skips hooks (`frappe.db.set_value`, `db_set`, raw SQL) is not cleaned. Write through `doc.save()` / `doc.insert()`, or call `normalize` first.
 - A Data field's value is at most 20 characters for Frappe's own pattern check, so a number with a long extension can be refused by Frappe, not by this hook.
 - A site that never ran the clean-up keeps old numbers as they were typed until each record is saved.
+- A known existing bug, filed as separate follow-up work: Frappe's `Contact.set_primary` blanks a `mobile_no` written on a Contact that has no phone rows, so the
+  phone of a shop guest checkout (`webshop...cart.update_party`) is lost on save. This change does not fix it.
 
 ## Old numbers
 

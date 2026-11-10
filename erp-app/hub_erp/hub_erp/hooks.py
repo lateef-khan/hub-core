@@ -107,8 +107,6 @@ doc_events = {
 		"on_update": "hub_erp.item_explorer.thumbnails.rescope_thumbnail",
 		"on_trash": "hub_erp.item_explorer.thumbnails.remove_private_thumbnail",
 	},
-	# A number written on a Contact itself goes into its phone table, which Contact's own `validate` copies it back from (phone/hook.py).
-	"Contact": {"before_validate": "hub_erp.phone.hook.keep_primary_numbers"},
 	"Sales Order": {
 		"validate": [
 			"hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
