@@ -52,7 +52,7 @@ it("draws the visits on the page at the points of their Addresses, with a Heat b
 	await flushPromises();
 
 	expect(frappe.xcall).toHaveBeenCalledWith("hub_erp.maps.map_view.get_points", { doctype: "Task", names: ["TASK-1", "TASK-2"] });
-	const titles = [...host.querySelectorAll(".leaflet-marker-icon")].map((pin) => pin.title).sort();
+	const titles = [...host.querySelectorAll(".leaflet-marker-icon")].map((pin) => pin.getAttribute("aria-label")).sort();
 	expect(titles).toEqual(["COSI", "Ohio Stadium"]);
 	expect(host.querySelector(".leaflet-control-layers-overlays").textContent.trim()).toBe("Heat");
 });

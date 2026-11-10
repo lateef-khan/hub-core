@@ -93,6 +93,22 @@ It draws on Frappe's own Leaflet (1.2.0) and tiles (`frappe.utils.map_defaults`)
 first map is drawn (`load_leaflet.js`), so no map package is added. It takes points `{ id, lat, lng, label }`, draws a
 pin for each one that has a place, fits the map to them, and reports the point whose pin is clicked (`pick`).
 
+### Hover
+
+Every pin (the shared map's and the Map view's) shows its label in Leaflet's own tooltip while the mouse is on it, and
+rises above its neighbours. The label is shown as text, never as HTML, and names the pin for a screen reader.
+
+On a device with a mouse (`(hover: hover)`), the shared map also reports the point under the mouse (`hover`, an id or
+null) and lights the pin of the `hovered` point in red, in front, with its tooltip open. A page with a list beside the map
+lights both together:
+
+- **Contractor Explorer:** the mouse on a row lights that contractor's pin; the mouse on a pin marks its row. The list
+  draws only the rows on screen, so a pin marks its row only when the row is on screen; the list does not scroll, as
+  it would jump while the mouse crosses the map.
+- **Field Service:** List and Map are separate tabs, so a pin shows only its tooltip. On a phone a tap opens the job, as
+  before.
+- **Frappe's Map view** has no list beside the map: its pins get the tooltip, and a click opens the popup as before.
+
 ### Leaflet plugins (`public/js/lib/`)
 
 The maps use Leaflet plugins rather than code of their own. Each is the plugin's own built files with its licence (see

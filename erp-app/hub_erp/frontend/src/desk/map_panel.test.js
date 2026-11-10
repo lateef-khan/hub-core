@@ -44,8 +44,10 @@ async function mountMap(props) {
 }
 
 const pins = (wrapper) => wrapper.findAll(".leaflet-marker-icon:not(.marker-cluster)");
-const titles = (wrapper) => pins(wrapper).map((pin) => pin.attributes("title")).sort();
-const pinOf = (wrapper, label) => pins(wrapper).find((pin) => pin.attributes("title") === label);
+// A pin is named by its label for a screen reader; the label shows in a tooltip.
+const titles = (wrapper) => pins(wrapper).map((pin) => pin.attributes("aria-label")).sort();
+const pinOf = (wrapper, label) => pins(wrapper).find((pin) => pin.attributes("aria-label") === label);
+const tooltip = (wrapper) => wrapper.find(".leaflet-tooltip");
 
 beforeAll(async () => {
 	for (const [key, value] of Object.entries(SIZE)) {
@@ -168,5 +170,36 @@ describe("MapPanel", () => {
 		await wrapper.find(".leaflet-control-zoom-out").trigger("click");
 
 		expect(alphas.at(-1)).toBe(1);
+	});
+
+	it("shows a pin's label in a tooltip while the mouse is on it", async () => {
+		const wrapper = await mountMap({ points: [STADIUM, ZOO] });
+
+		await pinOf(wrapper, "Visit: Columbus Zoo").trigger("mouseover");
+
+		expect(tooltip(wrapper).text()).toBe("Visit: Columbus Zoo");
+	});
+
+	it("reports the point the mouse is on, and none when it leaves", async () => {
+		const wrapper = await mountMap({ points: [STADIUM, ZOO] });
+
+		await pinOf(wrapper, "Visit: Columbus Zoo").trigger("mouseover");
+		await pinOf(wrapper, "Visit: Columbus Zoo").trigger("mouseout");
+
+		expect(wrapper.emitted("hover")).toEqual([["TASK-2"], [null]]);
+	});
+
+	it("lights the pin of the hovered point in red with its tooltip, and puts it back when the hover moves on", async () => {
+		const wrapper = await mountMap({ points: [STADIUM, ZOO] });
+
+		await wrapper.setProps({ hovered: "TASK-2" });
+
+		expect(pinOf(wrapper, "Visit: Columbus Zoo").classes()).toContain("extra-marker-circle-red");
+		expect(tooltip(wrapper).text()).toBe("Visit: Columbus Zoo");
+
+		await wrapper.setProps({ hovered: "TASK-1" });
+
+		expect(pinOf(wrapper, "Visit: Columbus Zoo").classes()).toContain("extra-marker-circle-blue");
+		expect(pinOf(wrapper, "Visit: Ohio Stadium").classes()).toContain("extra-marker-circle-red");
 	});
 });

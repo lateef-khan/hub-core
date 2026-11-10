@@ -33,8 +33,8 @@ async function mountExplorer(answer, options = {}) {
 	return { host, grid };
 }
 
-const pinTitles = (host) => [...host.querySelectorAll(".leaflet-marker-icon:not(.marker-cluster)")].map((pin) => pin.title).sort();
-const pinOf = (host, title) => [...host.querySelectorAll(".leaflet-marker-icon")].find((pin) => pin.title === title);
+const pinTitles = (host) => [...host.querySelectorAll(".leaflet-marker-icon:not(.marker-cluster)")].map((pin) => pin.getAttribute("aria-label")).sort();
+const pinOf = (host, title) => [...host.querySelectorAll(".leaflet-marker-icon")].find((pin) => pin.getAttribute("aria-label") === title);
 const rowOf = (host, name) => [...host.querySelectorAll(".pe-tr")].find((row) => row.textContent.includes(name));
 const status = (host) => host.querySelector(".pe-status").textContent.trim();
 
@@ -117,6 +117,20 @@ it("marks a contractor's row when its pin is clicked, and picks it in the Book v
 
 	expect(rowOf(host, "Lab Contractor West").classList).toContain("ce-focus");
 	expect(grid.picked().supplier).toBe("LC-W");
+});
+
+it("lights a contractor's pin while the mouse is on its row, and marks its row while the mouse is on its pin", async () => {
+	const { host } = await mountExplorer(page({ origin: COSI }));
+
+	rowOf(host, "Lab Contractor West").dispatchEvent(new MouseEvent("mouseenter"));
+	await flushPromises();
+	expect(pinOf(host, "Lab Contractor West · 16.4 km").classList).toContain("extra-marker-circle-red");
+
+	rowOf(host, "Lab Contractor West").dispatchEvent(new MouseEvent("mouseleave"));
+	pinOf(host, "Lab Contractor South · 11.4 km").dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+	await flushPromises();
+	expect(rowOf(host, "Lab Contractor South").classList).toContain("ce-hover");
+	expect(pinOf(host, "Lab Contractor West · 16.4 km").classList).toContain("extra-marker-circle-blue");
 });
 
 it("draws no map when no row and no Near place has a point", async () => {

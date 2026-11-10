@@ -1,7 +1,15 @@
 <template>
 	<div class="pe ce" :style="{ '--pe-tray-space': (pickable ? traySpace(store) : 0) + 'px' }">
 		<div class="pe-main">
-			<MapPanel v-if="mapPoints.length" class="ce-map" :points="mapPoints" heat @pick="showContractor" />
+			<MapPanel
+				v-if="mapPoints.length"
+				class="ce-map"
+				:points="mapPoints"
+				:hovered="hovered"
+				heat
+				@pick="showContractor"
+				@hover="(id) => (hovered = id)"
+			/>
 			<div v-if="statusText" class="pe-status text-muted">{{ statusText }}</div>
 			<VirtualList
 				ref="list"
@@ -72,8 +80,11 @@
 								:class="{
 									'ce-picked': tableRows[item.index] && tableRows[item.index].getIsSelected(),
 									'ce-focus': entries[item.index] && entries[item.index].row.supplier === focused,
+									'ce-hover': entries[item.index] && entries[item.index].row.supplier === hovered,
 								}"
 								:style="{ transform: `translateY(${item.start}px)`, height: item.size + 'px' }"
+								@mouseenter="hovered = entries[item.index]?.row.supplier ?? null"
+								@mouseleave="hovered = null"
 							>
 								<template v-if="entries[item.index]">
 									<div
@@ -299,6 +310,9 @@ const totalWidth = computed(() => table.getTotalSize());
 const NEAR = "near";
 const unit = computed(() => pages.value[0]?.distance_unit || "km");
 const focused = ref(null);
+// The contractor under the mouse, on its row or its pin: both are lit. A row off screen is not drawn, so a pin lights its
+// row only when the row is on screen; the list does not scroll to it, as it would jump while the mouse crosses the map.
+const hovered = ref(null);
 const mapPoints = computed(() => {
 	const first = pages.value[0];
 	const points = [];
@@ -399,6 +413,9 @@ defineExpose({ query });
 }
 .ce-pick-estimate {
 	margin-top: var(--margin-xs);
+}
+.ce .pe-tr.ce-hover {
+	background: var(--subtle-fg, #f3f3f3);
 }
 .ce .pe-tr.ce-focus {
 	box-shadow: inset 3px 0 0 var(--orange-500, #f59e0b);
