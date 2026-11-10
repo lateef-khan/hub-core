@@ -152,7 +152,7 @@ class TestFrontDoorLive(IntegrationTestCase):
 		for fieldname in ("section_service_visit", "warranty_claim", "customer", "section_service_result"):
 			self.assertLess(fieldnames.index(fieldname), first_tab_break, fieldname)
 
-	def test_a_phone_number_without_spaces_finds_the_customer_and_the_contact(self):
+	def test_a_phone_number_is_stored_in_one_form_and_found_by_its_digits_and_by_its_start(self):
 		contact = frappe.get_doc(
 			{
 				"doctype": "Contact",
@@ -165,10 +165,11 @@ class TestFrontDoorLive(IntegrationTestCase):
 		customer.customer_primary_contact = contact.name
 		customer.save()
 
-		self.assertEqual(customer.phone_digits, "15125550142 5125550142")
+		self.assertEqual(contact.phone_nos[0].phone, "+1-5125550142")
+		self.assertEqual(contact.mobile_no, "+1-5125550142")
 		self.assertIn(CUSTOMER, found("5125550142", "Customer"))
 		self.assertIn(contact.name, found("5125550142", "Contact"))
-		self.assertIn(CUSTOMER, found(PHONE, "Customer"))
+		self.assertIn(contact.name, found("512555", "Contact"))
 
 	def test_a_unit_is_found_by_its_owner(self):
 		self.assertIn(UNIT, found(CUSTOMER, "Serial No"))

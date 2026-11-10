@@ -107,9 +107,8 @@ doc_events = {
 		"on_update": "hub_erp.item_explorer.thumbnails.rescope_thumbnail",
 		"on_trash": "hub_erp.item_explorer.thumbnails.remove_private_thumbnail",
 	},
-	# A phone number typed without spaces finds the customer or contact (service/desk/search.py).
-	"Customer": {"validate": "hub_erp.service.desk.search.fill_phone_digits"},
-	"Contact": {"validate": "hub_erp.service.desk.search.fill_phone_digits"},
+	# A number written on a Contact itself goes into its phone table, which Contact's own `validate` copies it back from (phone/hook.py).
+	"Contact": {"before_validate": "hub_erp.phone.hook.keep_primary_numbers"},
 	"Sales Order": {
 		"validate": [
 			"hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
@@ -268,7 +267,12 @@ doc_events = {
 	"*": {
 		# A Workflow's two Hub Core boxes (workflow_guards/): "Enforce Only Allow Edit For on the server" refuses a change by
 		# a user who may not edit the state, and "Submit only through the Workflow" holds a plain Submit to its transitions.
-		"before_validate": "hub_erp.workflow_guards.edit_guard.refuse_edit_outside_allow_edit",
+		"before_validate": [
+			"hub_erp.workflow_guards.edit_guard.refuse_edit_outside_allow_edit",
+			# Every phone field of every DocType is saved in one form (phone/hook.py). After the guard above, which compares what the
+			# user sent with the saved record, so a number this hook rewrites is not read as the user's change.
+			"hub_erp.phone.hook.clean_phone_numbers",
+		],
 		"validate": "hub_erp.service.agent_access.edit_guard.refuse_agent_edit",
 		"before_submit": "hub_erp.workflow_guards.submit_guard.refuse_skipped_submit",
 		"on_update": [
@@ -344,7 +348,7 @@ doctype_js = {
 	],
 }
 doctype_list_js = {
-	"Customer": ["public/js/phone_search_digits.js", "public/js/customer_list.js"],
+	"Customer": "public/js/customer_list.js",
 	"Purchase Order": "public/js/purchase_order_list.js",
 	"Sales Order": "public/js/sales_order_list.js",
 	"Warranty Claim": "public/js/warranty_claim_list.js",
@@ -598,6 +602,8 @@ app_include_js = [
 	"/assets/hub_erp/js/typed_attachments.js",
 	"/assets/hub_erp/js/scan_to_open.js",
 	"/assets/hub_erp/js/scan_camera_button.js",
+	# Frappe's own Phone control (country picker and number box) on every Data field with the option Phone, in a Desk form (phone/).
+	"/assets/hub_erp/js/phone_control.js",
 	# Frappe's Map view for a DocType whose place is its Address, called by the Client Scripts Map Settings makes (maps/).
 	"address_map_view.bundle.js",
 	# The tiles of every map, from Geolocation Settings (maps/tiles.py).

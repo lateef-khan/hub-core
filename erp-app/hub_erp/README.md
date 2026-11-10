@@ -85,6 +85,7 @@ One file for each topic, in `docs/`.
 - [Environment keys](docs/environment-keys.md): The `ERPNEXT_<NAME>` keys the company's site setup script passes
 - [The company app's hooks](docs/company-hooks.md): The hook keys the company app sets in its `hooks.py`
 - [Merged jobs](docs/merged-jobs.md): One background job that many requests share, so a burst never fills Frappe's queue
+- [Phone numbers](docs/phone.md): Every phone number saved in one form, the save hook for all DocTypes, Frappe's Phone control on each phone field, and the search it allows
 
 ### Site setup
 
