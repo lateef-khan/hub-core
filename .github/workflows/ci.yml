@@ -82,7 +82,8 @@ jobs:
 
     steps:
       # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
-      # in the job's own temp folder, which the runner clears at the start of the next job.
+      # in the job's own temp folder, which the runner clears at the start of the next job. The one deliberate
+      # exception is the Rust job's build cache in Docker's BuildKit cache (see the rust job), which is capped.
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -236,6 +237,12 @@ jobs:
   # The Rust workspace in rust/: SDK crates and programs. Build with two jobs; the runner has little free memory.
   # The runner has no C compiler and some crates (ring, aws-lc-sys) build C code, so the checks run in the
   # Rust image, which has one.
+  #
+  # This job is the one deliberate exception to "a shared runner keeps nothing between jobs": it keeps one
+  # Rust build cache in Docker's BuildKit cache, so a run does not build every dependency from zero. The cache
+  # is three cache mounts with fixed ids (cargo registry, cargo git, and the target folder), shared by every
+  # branch and PR. The last step trims Docker's build cache to 20 GB, even when the build fails. The mounts
+  # are never part of the image, and the job still removes its image.
   rust:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
@@ -253,23 +260,41 @@ jobs:
 
       # Built from the repository root because a setup test reads the template's agents.yaml; the
       # template sits next to the workspace, as it does in the repository.
+      #
+      # The cache mounts keep the compiled dependencies and the downloaded crates between runs. Cargo
+      # rebuilds only the workspace crates, whose files have a new time on each checkout. sharing=locked makes
+      # a second build at the same time wait, so two builds never write the cache together. CI_RUN changes on
+      # every run and attempt, so Docker never reuses the result of a past check; the checks always run.
       - name: Format, lint and test
         run: |
-          docker build -t hub-rust-ci -f - . <<'EOF'
+          docker build -t hub-rust-ci --build-arg "CI_RUN=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -f - . <<'EOF'
           FROM rust:1
           RUN rustup component add rustfmt clippy
           WORKDIR /src
           COPY rust .
           COPY template /template
-          RUN cargo fmt --check
-          RUN cargo clippy --all-targets -j 2 -- -D warnings
-          RUN cargo test -j 2
+          ARG CI_RUN
+          RUN --mount=type=cache,id=hub-rust-ci-registry,target=/usr/local/cargo/registry,sharing=locked \
+              --mount=type=cache,id=hub-rust-ci-git,target=/usr/local/cargo/git,sharing=locked \
+              --mount=type=cache,id=hub-rust-ci-target,target=/src/target,sharing=locked \
+              set -eu; \
+              cargo fmt --check; \
+              cargo clippy --all-targets -j 2 -- -D warnings; \
+              cargo test -j 2
           EOF
 
-      # The runner is shared: remove the image this job built, and nothing else.
+      # The runner is shared: remove the image this job built.
       - name: Remove this job's image
         if: always()
         run: docker rmi -f hub-rust-ci || true
+
+      # Keep the shared Rust build cache within 20 GB. Docker removes the least recently used cache first and
+      # never removes a cache a running build uses. This prunes only the build cache: never images,
+      # containers or volumes, because production runs on this machine. --max-used-space is the current flag;
+      # --keep-storage is the older name of it.
+      - name: Trim the build cache to 20 GB
+        if: always()
+        run: docker builder prune --max-used-space 20GB --force || docker builder prune --keep-storage 20GB --force
 
   # The release job pushes this image. The build context is the repository root: the image also holds
   # the Open WebUI Python files of the ops kit. The one program must refuse to set up without its
