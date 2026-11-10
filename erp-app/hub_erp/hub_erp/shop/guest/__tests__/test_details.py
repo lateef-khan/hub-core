@@ -94,6 +94,42 @@ def test_something_that_is_not_a_form_is_refused():
 		module.parse_details("ann@example.com")
 
 
+class FakeRow(SimpleNamespace):
+	def update(self, values):
+		vars(self).update(values)
+
+
+class FakeContact:
+	"""A guest's Contact, with the phone rules of Frappe's Contact (`frappe/contacts/doctype/contact/contact.py`):
+	`save` runs `validate`, and `validate` sets `phone` and `mobile_no` from the rows in `phone_nos`, blank when
+	there are none."""
+
+	def __init__(self):
+		self.phone_nos = []
+		self.phone = ""
+		self.mobile_no = ""
+
+	def add_phone(self, phone, is_primary_phone=0, is_primary_mobile_no=0, autosave=False):
+		self.phone_nos.append(
+			FakeRow(phone=phone, is_primary_phone=is_primary_phone, is_primary_mobile_no=is_primary_mobile_no)
+		)
+		if autosave:
+			self.save(ignore_permissions=True)
+
+	def save(self, **_kwargs):
+		for fieldname in ("phone", "mobile_no"):
+			primary = [row.phone for row in self.phone_nos if getattr(row, f"is_primary_{fieldname}")]
+			setattr(self, fieldname, primary[0] if primary else "")
+
+
+def webshop_update_party(contact, fullname, company_name=None, mobile_no=None, phone=None):
+	"""The Contact part of Webshop's `update_party` (`webshop/shopping_cart/cart.py`): it sets the two fields,
+	then saves the Contact."""
+	contact.mobile_no = mobile_no
+	contact.phone = phone
+	contact.save()
+
+
 @pytest.fixture
 def site():
 	"""A shopper in session with one item in the cart, and Webshop's functions as mocks."""
@@ -109,9 +145,16 @@ def site():
 		frappe.parse_json.side_effect = lambda value: value
 		frappe.db.exists.return_value = True
 		frappe.get_all.return_value = []
-		frappe.get_doc.side_effect = lambda values: SimpleNamespace(
-			save=mock.Mock(), name=f"ADDR-{values['address_type']}", **values
-		)
+		contact = FakeContact()
+
+		def get_doc(doctype_or_values, name=None):
+			if doctype_or_values == "Contact":
+				return contact
+			values = doctype_or_values
+			return SimpleNamespace(save=mock.Mock(), name=f"ADDR-{values['address_type']}", **values)
+
+		frappe.get_doc.side_effect = get_doc
+		update_party.side_effect = lambda *args, **kwargs: webshop_update_party(contact, *args, **kwargs)
 		get_party.return_value = SimpleNamespace(name="CUST-1", customer_group="Individual")
 		cart.return_value = mock.MagicMock(get=lambda key: [object()])
 		yield SimpleNamespace(
@@ -119,6 +162,7 @@ def site():
 			cart=cart,
 			update_party=update_party,
 			update_cart_address=update_cart_address,
+			contact=contact,
 		)
 
 
@@ -128,7 +172,25 @@ def test_saving_the_details_puts_the_email_on_the_shoppers_own_customer_and_the_
 	site.frappe.db.set_value.assert_called_once_with(
 		"Customer", "CUST-1", "hub_erp_guest_email", "ann.lee@example.com"
 	)
-	site.update_party.assert_called_once_with("Ann Lee", None, mobile_no="512-555-0100", phone="512-555-0100")
+	site.update_party.assert_called_once_with("Ann Lee", None)
+
+
+def test_the_guests_phone_is_still_on_their_contact_after_the_details_are_saved(site):
+	module.save_details(form())
+
+	assert (site.contact.phone, site.contact.mobile_no) == ("512-555-0100", "512-555-0100")
+
+
+def test_saving_the_details_again_with_another_phone_replaces_the_number(site):
+	module.save_details(form())
+	module.save_details(form(phone="512-555-0199"))
+
+	assert (site.contact.phone, site.contact.mobile_no) == ("512-555-0199", "512-555-0199")
+	assert len(site.contact.phone_nos) == 1
+
+
+def new_addresses(site):
+	return [call.args[0] for call in site.frappe.get_doc.call_args_list if isinstance(call.args[0], dict)]
 
 
 def test_billing_the_same_as_shipping_gets_a_billing_copy_of_the_shipping_address(site):
@@ -137,7 +199,7 @@ def test_billing_the_same_as_shipping_gets_a_billing_copy_of_the_shipping_addres
 	site.update_cart_address.assert_has_calls(
 		[mock.call("shipping", "ADDR-Shipping"), mock.call("billing", "ADDR-Billing")]
 	)
-	billing = site.frappe.get_doc.call_args_list[1].args[0]
+	billing = new_addresses(site)[1]
 	assert billing["address_type"] == "Billing"
 	assert billing["address_line1"] == "12 Oak Street"
 
@@ -145,7 +207,7 @@ def test_billing_the_same_as_shipping_gets_a_billing_copy_of_the_shipping_addres
 def test_a_separate_billing_address_is_its_own_address(site):
 	module.save_details(form(billing_same=0, billing={**SHIPPING, "line1": "PO Box 9"}))
 
-	billing = site.frappe.get_doc.call_args_list[1].args[0]
+	billing = new_addresses(site)[1]
 	assert billing["address_line1"] == "PO Box 9"
 
 
