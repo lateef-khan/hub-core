@@ -243,7 +243,11 @@ order of `shop/search.py`).
   "1-24 of N parts" and add a button that opens the filter on a phone (Webshop hides the filters under 768 px and
   draws no button). On a part's page it adds "Fits N finished goods" (`get_finished_goods_for_part` answers none when the filter
   is off). With finished goods picked, it also puts the drawing cards above the list, and on a part's page the "See it on the
-  drawing" links (`public/js/shop_drawing_cards.js`; see [Parts diagrams in the shop](exploded-view.md#parts-diagrams-in-the-shop-exploded_viewshoppy)). It adds to Webshop's `ProductView` and changes none of Webshop's files, and
+  drawing" links (`public/js/shop_drawing_cards.js`; see [Parts diagrams in the shop](exploded-view.md#parts-diagrams-in-the-shop-exploded_viewshoppy)).
+  In the box, a machine row shows the name (it wraps, never cut with "…") and the model number on its own small line under it; the chosen machines sit in a
+  one-line slot of fixed height under the search box (always there, "No machine picked" when empty) that scrolls sideways, so a pick never moves the list;
+  and on a screen 768 px or wider the filter column stays on screen and scrolls by itself (`#product-filters` is `position: sticky`), while the page keeps its one scrollbar.
+  It adds to Webshop's `ProductView` and changes none of Webshop's files, and
   it uses the theme's CSS variables, so it changes no theme file.
 - **Webshop updates.** The script changes four `ProductView` methods (`make`, `get_query_filters`,
   `change_route_with_filters`, `add_paging_section`), replaces `webshop.ProductSearch` and wraps `frappe.call` for the

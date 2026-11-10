@@ -16,13 +16,36 @@
 .finished-good-filter .fgf-toggle[aria-expanded="true"] > .fgf-chevron { transform: rotate(45deg); }
 .finished-good-filter .fgf-children { padding-left: 1rem; }
 .finished-good-filter .fgf-children .fgf-group { border-bottom: 0; }
-.finished-good-filter .fgf-finished-good { display: block; margin: 0; padding: .25rem 0; }
-.finished-good-filter .fgf-finished-good label, .finished-good-filter label.fgf-finished-good { cursor: pointer; }
+/* A machine row: the checkbox has its own column; the name and, under it, the small model number line up in the next one. */
+.finished-good-filter .fgf-finished-good {
+	display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; align-items: start; margin: 0; padding: .25rem 0; cursor: pointer;
+}
+.finished-good-filter .fgf-finished-good .fgf-box { margin-top: .25rem; }
+.finished-good-filter .fgf-finished-good .label-area { min-width: 0; }
+.finished-good-filter .fgf-label { display: block; overflow-wrap: anywhere; }
+.finished-good-filter .fgf-model { display: block; font-size: .75rem; font-variant-numeric: tabular-nums; }
 .finished-good-filter .fgf-path { display: block; }
-.finished-good-filter .fgf-picked { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .75rem; }
+/* The chosen machines: a one-line slot of fixed height that is always there; the chips scroll sideways inside it. */
+.finished-good-filter .fgf-picked {
+	position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: .35rem; height: 2rem; margin-bottom: .75rem;
+	overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+	--fgf-fade-start: 0px; --fgf-fade-end: 0px;
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fgf-fade-start), #000 calc(100% - var(--fgf-fade-end)), transparent);
+	mask-image: linear-gradient(to right, transparent, #000 var(--fgf-fade-start), #000 calc(100% - var(--fgf-fade-end)), transparent);
+}
+.finished-good-filter .fgf-picked::-webkit-scrollbar { display: none; }
+.finished-good-filter .fgf-picked[data-fade="start"], .finished-good-filter .fgf-picked[data-fade="both"] { --fgf-fade-start: 1.5rem; }
+.finished-good-filter .fgf-picked[data-fade="end"], .finished-good-filter .fgf-picked[data-fade="both"] { --fgf-fade-end: 1.5rem; }
+.finished-good-filter .fgf-none { font-size: .8rem; white-space: nowrap; }
 .finished-good-filter .fgf-chip {
-	border: 0; border-radius: 980px; background: var(--primary, #000); color: #fff; font-size: .75rem;
-	padding: .25rem .65rem; line-height: 1.2;
+	flex: none; border: 0; border-radius: 980px; background: var(--primary, #000); color: #fff; font-size: .75rem;
+	padding: .25rem .65rem; line-height: 1.2; white-space: nowrap;
+}
+/* The filter column stays on screen and scrolls by itself; the page keeps its one scrollbar. Below 768 px it is the panel above the list. */
+@media (min-width: 768px) {
+	#product-filters {
+		position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; overscroll-behavior: contain;
+	}
 }
 .finished-good-filter .fgf-more { margin: .25rem 0 .5rem; }
 .fgf-fits summary { cursor: pointer; font-weight: 500; }

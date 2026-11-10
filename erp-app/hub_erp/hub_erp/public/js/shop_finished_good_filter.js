@@ -179,7 +179,8 @@
 			.map((node) => `<label class="fgf-finished-good checkbox" title="${escape(node.value)}">
 					<input type="checkbox" class="fgf-box" value="${escape(node.value)}" data-name="${escape(node.label)}"
 						${picked.has(node.value) ? "checked" : ""}>
-					<span class="label-area">${escape(node.label)}<small class="text-muted"> ${escape(node.value)}</small>
+					<span class="label-area"><span class="fgf-label">${escape(node.label)}</span>
+					<small class="fgf-model text-muted">${escape(node.value)}</small>
 					${answer.query ? `<small class="fgf-path text-muted">${escape(node.group)}</small>` : ""}</span>
 				</label>`)
 			.join("");
@@ -198,23 +199,36 @@
 		return answer;
 	}
 
-	function show_chips(box) {
+	// The chips sit in a one-line slot that is always there, so picking a machine never moves the list under it. They scroll
+	// sideways; a fade shows on each side that has chips out of sight.
+	function show_fade(holder) {
+		const room = holder.scrollWidth - holder.clientWidth;
+		const before = holder.scrollLeft > 1;
+		const after = holder.scrollLeft < room - 1;
+		holder.dataset.fade = before && after ? "both" : before ? "start" : after ? "end" : "none";
+	}
+
+	function show_chips(box, newest) {
 		const holder = box.find(".fgf-picked").empty();
+		if (!picked.size) holder.append(`<span class="fgf-none text-muted">${__("No machine picked")}</span>`);
 		picked.forEach((name, code) => {
 			holder.append(
 				`<button type="button" class="fgf-chip" data-code="${escape(code)}" title="${__("Remove")}">${escape(name)} <span aria-hidden="true">&times;</span></button>`
 			);
 		});
-		holder.toggleClass("hidden", !picked.size);
+		const slot = holder[0];
+		const chip = newest == null ? null : holder.find(".fgf-chip").filter((i, element) => element.dataset.code === newest)[0];
+		slot.scrollLeft = chip ? chip.offsetLeft + chip.offsetWidth - slot.clientWidth : 0;
+		show_fade(slot);
 	}
 
-	function commit(box) {
+	function commit(box, newest) {
 		if (!view) return;
 		view.field_filters = view.field_filters || {};
 		if (picked.size) view.field_filters.finished_good = [...picked.keys()];
 		else delete view.field_filters.finished_good;
 		view.from_filters = true;
-		show_chips(box);
+		show_chips(box, newest);
 		view.change_route_with_filters();
 	}
 
@@ -226,7 +240,7 @@
 			<div class="mb-4 filter-block pb-5 finished-good-filter">
 				<div class="filter-label mb-3">${escape(answer.label)}</div>
 				<input type="search" class="form-control form-control-sm mb-2 fgf-find" placeholder="${__("Model number or name")}">
-				<div class="fgf-picked hidden"></div>
+				<div class="fgf-picked"></div>
 				<div class="fgf-tree"></div>
 				<div class="fgf-found hidden"></div>
 			</div>`);
@@ -240,6 +254,10 @@
 		});
 		const tree = box.find(".fgf-tree");
 		const found = box.find(".fgf-found");
+		show_chips(box);
+		box.find(".fgf-picked").on("scroll", function () {
+			show_fade(this);
+		});
 		tree.append(nodes_html(answer));
 
 		const codes = picked_in_address();
@@ -269,7 +287,7 @@
 			if (this.checked) picked.set(code, $(this).data("name"));
 			else picked.delete(code);
 			box.find(`.fgf-box[value="${CSS.escape(code)}"]`).prop("checked", this.checked);
-			commit(box);
+			commit(box, this.checked ? code : null);
 		});
 		box.on("click", ".fgf-chip", function () {
 			const code = String($(this).data("code"));
