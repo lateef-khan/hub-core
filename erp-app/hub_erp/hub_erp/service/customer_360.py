@@ -384,9 +384,7 @@ def customers_by_words(text: str, limit: int) -> list[dict]:
 		return []
 	readable = {
 		row.name
-		for row in frappe.get_list(
-			CUSTOMER, filters={"name": ("in", list(hits))}, fields=["name"], limit=0
-		)
+		for row in frappe.get_list(CUSTOMER, filters={"name": ("in", list(hits))}, fields=["name"], limit=0)
 	}
 
 	found = []
