@@ -24,6 +24,11 @@ describe("needsNextPage", () => {
 		expect(needsNextPage({ ...base, lastDrawn: 99 })).toBe(true);
 	});
 
+	it("asks sooner or later when the list names its own look-ahead (tall rows ask for a smaller number)", () => {
+		expect(needsNextPage({ ...base, lastDrawn: 90, lookahead: 4 })).toBe(false);
+		expect(needsNextPage({ ...base, lastDrawn: 96, lookahead: 4 })).toBe(true);
+	});
+
 	it("does not ask on the last page, or while a page is on the way", () => {
 		expect(needsNextPage({ ...base, lastDrawn: 99, hasNextPage: false })).toBe(false);
 		expect(needsNextPage({ ...base, lastDrawn: 99, busy: true })).toBe(false);
