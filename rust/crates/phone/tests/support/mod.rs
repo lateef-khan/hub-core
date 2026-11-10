@@ -80,6 +80,10 @@ struct FakeState {
     /// (chat id, question, variables) of every ask that set chat variables.
     asked_with_variables: Mutex<Vec<AskWithVariables>>,
     script: Mutex<VecDeque<Reply>>,
+    /// The agents asked when the usual one fails, in order.
+    fallbacks: Mutex<Vec<String>>,
+    /// The agent each ask went to, in the order they began; None is the usual one.
+    asked_agents: Mutex<Vec<Option<String>>>,
     running: AtomicUsize,
     most_running: AtomicUsize,
 }
@@ -92,6 +96,16 @@ impl FakeAssistant {
     pub fn script(self, replies: Vec<Reply>) -> Self {
         *self.0.script.lock().unwrap() = replies.into();
         self
+    }
+
+    pub fn with_fallbacks(self, agents: &[&str]) -> Self {
+        *self.0.fallbacks.lock().unwrap() = agents.iter().map(|a| (*a).to_owned()).collect();
+        self
+    }
+
+    /// The agent each ask went to, in the order they began. None is the usual agent.
+    pub fn asked_agents(&self) -> Vec<Option<String>> {
+        self.0.asked_agents.lock().unwrap().clone()
     }
 
     pub fn with_chat(self, title: &str, id: &str) -> Self {
@@ -199,6 +213,27 @@ impl Assistant for FakeAssistant {
         question: &str,
         progress: mpsc::UnboundedSender<ToolStarted>,
     ) -> Result<Answer, Error> {
+        self.0.asked_agents.lock().unwrap().push(None);
+        self.answer(chat, after, question, progress).await
+    }
+
+    fn fallback_agents(&self) -> Vec<String> {
+        self.0.fallbacks.lock().unwrap().clone()
+    }
+
+    async fn ask_as(
+        &self,
+        agent: &str,
+        chat: &ChatRef,
+        after: Option<&str>,
+        question: &str,
+        progress: mpsc::UnboundedSender<ToolStarted>,
+    ) -> Result<Answer, Error> {
+        self.0
+            .asked_agents
+            .lock()
+            .unwrap()
+            .push(Some(agent.to_owned()));
         self.answer(chat, after, question, progress).await
     }
 

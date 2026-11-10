@@ -13,4 +13,7 @@ pub struct Mount {
     pub jobs: Vec<Job>,
     /// The chats of this feature that the one chat sweep deletes when idle.
     pub chat_rules: Vec<ChatRule>,
+    /// A line `/health` shows beside the running feature, such as which optional setting is on.
+    /// It holds variable names, never a secret value.
+    pub note: Option<String>,
 }

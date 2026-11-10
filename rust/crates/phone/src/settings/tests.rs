@@ -79,3 +79,32 @@ fn a_fallback_number_that_is_not_a_number_stops_the_program_and_names_the_variab
         Ok(())
     });
 }
+
+#[test]
+fn no_fallback_models_means_none() {
+    Jail::expect_with(|jail| {
+        set_required(jail);
+        assert!(Settings::load().unwrap().fallback_models.is_empty());
+
+        jail.set_env("OPENWEBUI_PHONE_FALLBACK_MODELS", "  ");
+        assert!(Settings::load().unwrap().fallback_models.is_empty());
+        Ok(())
+    });
+}
+
+#[test]
+fn fallback_models_are_a_comma_list_read_in_order() {
+    Jail::expect_with(|jail| {
+        set_required(jail);
+        jail.set_env(
+            "OPENWEBUI_PHONE_FALLBACK_MODELS",
+            "muse-spark-1.3-contributor, glm-5.3 ,,kimi-k3",
+        );
+
+        assert_eq!(
+            Settings::load().unwrap().fallback_models,
+            ["muse-spark-1.3-contributor", "glm-5.3", "kimi-k3"]
+        );
+        Ok(())
+    });
+}
