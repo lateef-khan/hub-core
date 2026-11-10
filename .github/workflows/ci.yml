@@ -265,6 +265,10 @@ jobs:
       # rebuilds only the workspace crates, whose files have a new time on each checkout. sharing=locked makes
       # a second build at the same time wait, so two builds never write the cache together. CI_RUN changes on
       # every run and attempt, so Docker never reuses the result of a past check; the checks always run.
+      #
+      # Cargo never deletes old build files, and the trim step can only drop the target cache whole. So the
+      # build first empties the target folder when it is over 15 GB: one full build plus the registry then
+      # stays under the 20 GB cap, and files left by old toolchains and old dependencies go away.
       - name: Format, lint and test
         run: |
           docker build -t hub-rust-ci --build-arg "CI_RUN=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -f - . <<'EOF'
@@ -278,6 +282,9 @@ jobs:
               --mount=type=cache,id=hub-rust-ci-git,target=/usr/local/cargo/git,sharing=locked \
               --mount=type=cache,id=hub-rust-ci-target,target=/src/target,sharing=locked \
               set -eu; \
+              if [ "$(du -sk /src/target | cut -f1)" -gt 15728640 ]; then \
+                rm -rf /src/target/* /src/target/.[!.]*; \
+              fi; \
               cargo fmt --check; \
               cargo clippy --all-targets -j 2 -- -D warnings; \
               cargo test -j 2
@@ -292,6 +299,7 @@ jobs:
       # never removes a cache a running build uses. This prunes only the build cache: never images,
       # containers or volumes, because production runs on this machine. --max-used-space is the current flag;
       # --keep-storage is the older name of it.
+      # It trims the whole host's build cache on purpose: the 20 GB limit is for the whole runner.
       - name: Trim the build cache to 20 GB
         if: always()
         run: docker builder prune --max-used-space 20GB --force || docker builder prune --keep-storage 20GB --force
