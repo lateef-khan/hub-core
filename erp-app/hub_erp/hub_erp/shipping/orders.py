@@ -228,7 +228,7 @@ def refresh_works(name: str, part_shipments: bool | None = None) -> dict[str, st
 	invoiced = invoice_totals(name)
 	stages = {}
 	for point, lines in works.items():
-		# With one work the order's own per_delivered is that work's, exactly as before points.
+		# With one work the order's own per_delivered is that work's.
 		delivered = flt(order.per_delivered) if len(works) == 1 else delivered_percent(lines)
 		state = state_of(order, stock_lines(lines), delivered, holds(lines, drafts), invoiced)
 		stages[point] = stage_for_type(ship_stage(state, part_shipments), point_type(point))
@@ -284,6 +284,21 @@ def refresh_open_orders() -> None:
 		frappe.get_all(
 			SALES_ORDER,
 			filters={"docstatus": 1, "status": ("not in", ("Closed", "Completed"))},
+			pluck="name",
+		)
+	)
+
+
+def refresh_point_orders(point: str) -> None:
+	"""The open orders with a line on the point: after the point changes type (`fulfillment_points.on_type_change`)."""
+	refresh_orders(
+		frappe.get_all(
+			SALES_ORDER,
+			filters=[
+				[SALES_ORDER, "docstatus", "=", 1],
+				[SALES_ORDER, "status", "not in", ("Closed", "Completed")],
+				[SALES_ORDER_ITEM, POINT_FIELD, "=", point],
+			],
 			pluck="name",
 		)
 	)

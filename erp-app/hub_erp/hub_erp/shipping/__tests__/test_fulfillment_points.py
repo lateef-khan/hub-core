@@ -150,3 +150,25 @@ def test_a_point_that_does_not_exist_is_refused(site):
 )
 def test_a_line_with_no_point_is_shipped_by_us(site, point, kind):
 	assert module.point_type(point) == kind
+
+
+def test_a_point_that_changes_type_works_out_its_open_orders_again_in_one_job():
+	with mock.patch.object(module, "frappe") as frappe:
+		module.on_type_change("Partner ships", "Ship", "Partner")
+
+	frappe.enqueue.assert_called_once_with(
+		"hub_erp.shipping.orders.refresh_point_orders",
+		point="Partner ships",
+		queue="long",
+		job_id="hub_erp_refresh_point_orders::Partner ships",
+		deduplicate=True,
+		enqueue_after_commit=True,
+	)
+
+
+@pytest.mark.parametrize(("old_type", "new_type"), [(None, "Ship"), ("Ship", "Ship")])
+def test_a_new_point_or_a_point_saved_with_the_same_type_starts_no_job(old_type, new_type):
+	with mock.patch.object(module, "frappe") as frappe:
+		module.on_type_change("Partner ships", old_type, new_type)
+
+	frappe.enqueue.assert_not_called()

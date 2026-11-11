@@ -3,7 +3,7 @@
 
 Each acts on works: an order's lines for one fulfillment point. From a point's tab the list sends the point, and the
 action works on that point's lines of each ticked order. With no point it works on each work of the order. An order
-whose lines are all on one point has one work, so it is handled as before points.
+whose lines are all on one point has one work: the whole order.
 
 - "Print pick sheets": for each ticked work in Ready, one draft Delivery Note of its reserved stock, made with
   ERPNext's own `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse its stock is reserved in.
@@ -251,7 +251,7 @@ def reserve_order(
 
 def reserve(order, lines: list[ReserveLine], whole_order: bool) -> None:
 	"""ERPNext's own Sales Order reserve, for the work's `lines`. When the work is every stock line of the order it is
-	the reserve of the whole order, the same call as before points. Otherwise ERPNext is given the work's lines, each
+	the reserve of the whole order. Otherwise ERPNext is given the work's lines, each
 	for what it still needs; it reserves no more than is free, as it does for the whole order."""
 	if whole_order:
 		order.create_stock_reservation_entries(notify=False)

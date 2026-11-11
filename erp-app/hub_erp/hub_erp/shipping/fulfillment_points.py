@@ -31,7 +31,7 @@ POINT_FIELD = "fulfillment_point"
 ORDER_POINT_FIELD = "set_fulfillment_point"
 HOOK = "hub_erp_fulfillment_point"
 POINT_FIELDS = ["fulfillment_type", "disabled", "scan_parts"]
-# The point every site starts with. Its tabs are the six tabs the ship queue had before points.
+# The point every site starts with, with the ship queue's six tabs.
 SHIP_QUEUE = "Ship queue"
 MADE = "hub_erp_ship_queue_point_made"
 
@@ -85,15 +85,31 @@ def point_values(point: str):
 
 
 def point_type(point: str) -> str:
-	"""The point's type. A line with no point, or a point that is gone, is shipped by us, as before points existed."""
+	"""The point's type. A line with no point, or a point that is gone, is shipped by us."""
 	values = point_values(point)
 	return (values and values.fulfillment_type) or SHIP
 
 
 def scans_parts(point: str) -> bool:
-	"""True when the point's pick sheets have the part scan check. A line with no point has it, as before."""
+	"""True when the point's pick sheets have the part scan check. A line with no point has it."""
 	values = point_values(point)
 	return not values or bool(values.scan_parts)
+
+
+def on_type_change(point: str, old_type: str | None, new_type: str) -> None:
+	"""Fulfillment Point `on_update`. A point that changes type changes its stages, so the open work on it is worked out
+	again: its lines would keep stages the new type has no tab for. One job per point, after the save commits."""
+	if old_type is None or old_type == new_type:
+		return
+
+	frappe.enqueue(
+		"hub_erp.shipping.orders.refresh_point_orders",
+		point=point,
+		queue="long",
+		job_id=f"hub_erp_refresh_point_orders::{point}",
+		deduplicate=True,
+		enqueue_after_commit=True,
+	)
 
 
 def default_point() -> str | None:
@@ -101,9 +117,9 @@ def default_point() -> str | None:
 
 
 def apply_ship_queue_point() -> list[str]:
-	"""Once per site, from `apply.apply_shipping` after the custom fields its tabs filter on: a site with no point gets
-	the default point "Ship queue", of type Ship, which makes the queue's tabs. A site that had the ship queue before
-	gets it from the patch instead (`patches/make_ship_queue_point.py`). Returns what it made."""
+	"""From `apply.apply_shipping` on every install and migrate, after the custom fields its tabs filter on: a site with
+	no point gets the default point "Ship queue", of type Ship, which makes the queue's six tabs. It is made once (the
+	site default `MADE`), so a company that deletes it does not get it back. Returns what it made."""
 	if frappe.db.get_default(MADE):
 		return []
 

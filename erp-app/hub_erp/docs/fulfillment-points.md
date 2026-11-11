@@ -25,16 +25,16 @@ every user, which Frappe lets only a System Manager change.
 | Field | What it does |
 | --- | --- |
 | Point Name | The name staff see. The default tab names start with it: "<name>: <stage>". It cannot be renamed |
-| Fulfillment Type | Ship or Partner. It fixes the stages. Changing it puts the Tabs table back to the new type's stages and names |
+| Fulfillment Type | Ship or Partner. It fixes the stages. Changing it puts the Tabs table back to the new type's stages and names, and works out the stage of the open orders on the point again, in a background job |
 | Partner | The Supplier who does the work, on a Partner point. A label for now |
 | Default | The point of a line that gets no other point. One point at most: marking one unmarks the others |
 | Disabled | Takes no new lines, and its tabs go away. Lines that have it keep it. A disabled point cannot be the default |
 | Scan Parts On Pick Sheets | A Ship point's one optional step. On (the default): a pick sheet from "Print pick sheets" has the part scan check, the Scan Part and Scan Tracking boxes, the Short button and auto finish. Off: the pick sheet is a plain draft Delivery Note that the packer submits |
 | Tabs | One row per stage of the type: the tab's name, and **Show As Tab**. Drag the rows to order the tabs. Rows cannot be added or deleted: the stages are fixed |
 
-Every site gets one point, **Ship queue**, of type Ship and the default, on install or on the first migrate with
-points (`shipping/patches/make_ship_queue_point.py`). Its tabs are the six tabs the ship queue always had, with the same
-names, so staff see no change.
+Every site gets one point, **Ship queue**, of type Ship and the default, from the shipping setup that runs on every
+install and migrate (`apply_shipping`), when the site has no point. Its tabs are the ship queue's six tabs. It is made
+once, so a company that deletes it does not get it back.
 
 ## Which point a line gets
 
@@ -68,7 +68,7 @@ record of Hub Core's:
 
 So an order with lines on two points is in both points' tabs, each by the stage of its own lines: its "Ship queue" lines
 can be Ready while its "Partner ships" lines are With partner. An order whose lines all share one point has one work: its
-stage, tabs, pick sheet and reserve are exactly the ship queue's as before.
+stage, tabs, pick sheet and reserve are the ship queue's for the whole order.
 
 The order's own **Ship Stage** (the list column and filter) is the stage of its least advanced work, in this order:
 On hold, Awaiting payment, Back ordered, Ready, Picking, With partner, Shipped. On hold and Awaiting payment are the
@@ -84,7 +84,8 @@ order. With "Allow part shipments", a partly reserved Partner work (With partner
 Saving a point makes its tabs (`shipping/layouts.py`): one shared list layout of Sales Order per stage it shows, named
 as its Tabs table says, in its order (the layout's `layout_order`). It renames and orders the tabs it made, deletes the
 tab of a stage it no longer shows, and deletes all of them when it is disabled or deleted. A tab is the point's while
-its filters are exactly the ones the point makes; a tab staff changed in Desk is theirs, and stays as they left it.
+its filters are exactly the ones the point makes; a tab staff changed in Desk is theirs, and stays as they left it. The
+point makes no tab with the name of another shared layout, so it never makes a second tab beside one staff changed.
 
 ## Built-ins checked first
 

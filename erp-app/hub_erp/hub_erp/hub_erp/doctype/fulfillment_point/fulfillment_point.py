@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from hub_erp.shipping.fulfillment_points import on_type_change
 from hub_erp.shipping.layouts import remove_tabs, sync_tabs, tab_rows
 
 
@@ -35,6 +36,9 @@ class FulfillmentPoint(Document):
 				frappe.db.set_value("Fulfillment Point", other, "is_default", 0)
 
 		sync_tabs(self.name, self.tabs, enabled=not self.disabled)
+
+		before = self.get_doc_before_save()
+		on_type_change(self.name, before.fulfillment_type if before else None, self.fulfillment_type)
 
 	def on_trash(self):
 		remove_tabs(self.name)

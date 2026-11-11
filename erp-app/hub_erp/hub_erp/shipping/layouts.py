@@ -90,11 +90,14 @@ def own_stage(point: str, filters: str | None) -> str | None:
 
 def sync_tabs(point: str, rows, enabled: bool) -> None:
 	"""Makes the point's tabs what its rows ask for: makes the missing ones, renames and orders the others, and deletes
-	the ones for a stage it no longer shows. A disabled point keeps none."""
+	the ones for a stage it no longer shows. A disabled point keeps none. A tab whose name another shared layout has is
+	not made: that layout is one staff changed, and it stays the only tab of that name."""
 	wanted = {tab.stage: tab for tab in wanted_tabs(point, rows)} if enabled else {}
+	taken_names = set()
 	for layout in shared_layouts():
 		stage = own_stage(point, layout.filters)
 		if stage is None:
+			taken_names.add(layout.filter_name)
 			continue
 
 		tab = wanted.pop(stage, None)
@@ -111,6 +114,9 @@ def sync_tabs(point: str, rows, enabled: bool) -> None:
 			frappe.db.set_value(LIST_FILTER, layout.name, changes)
 
 	for tab in wanted.values():
+		if tab.name in taken_names:
+			continue
+
 		frappe.get_doc({"doctype": LIST_FILTER, "reference_doctype": SALES_ORDER, **tab_values(tab)}).insert(
 			ignore_permissions=True
 		)

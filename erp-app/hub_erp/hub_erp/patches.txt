@@ -5,4 +5,3 @@ hub_erp.service.patches.turn_on_sla_tracking
 hub_erp.service.patches.let_people_accept_their_own_review
 hub_erp.service.patches.add_plans_to_finish_shortcut
 hub_erp.service.patches.remove_my_visits
-hub_erp.shipping.patches.make_ship_queue_point

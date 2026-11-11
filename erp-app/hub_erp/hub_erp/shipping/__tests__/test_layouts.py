@@ -188,6 +188,18 @@ def test_a_tab_staff_changed_stays_as_they_left_it(site):
 	assert tabs_by_name(site) == {"Ship queue: Ready": site["layouts"][ready]}
 
 
+def test_saving_the_point_again_makes_no_second_tab_beside_one_staff_changed(site):
+	module.sync_tabs("Ship queue", ship_rows(), enabled=True)
+	ready = next(
+		name for name, layout in site["layouts"].items() if layout["filter_name"] == "Ship queue: Ready"
+	)
+	site["layouts"][ready]["filters"] = json.dumps([["Sales Order", "customer", "=", "CUST-1"]])
+	module.sync_tabs("Ship queue", ship_rows(), enabled=True)
+	names = [layout["filter_name"] for layout in site["layouts"].values()]
+	assert names.count("Ship queue: Ready") == 1
+	assert len(names) == 6
+
+
 def test_a_tab_saved_again_in_desk_with_the_same_filters_is_still_the_points(site):
 	# Desk saves each filter with a fifth value (hidden).
 	module.sync_tabs("Ship queue", ship_rows(), enabled=True)
