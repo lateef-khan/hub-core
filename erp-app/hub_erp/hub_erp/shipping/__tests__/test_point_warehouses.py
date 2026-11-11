@@ -52,6 +52,7 @@ def site():
 	):
 		frappe.db.get_value.side_effect = lambda doctype, name, field, **kwargs: warehouses.get(name)
 		frappe.db.get_single_value.side_effect = lambda doctype, field: "Main - X"
+		frappe.db.exists.side_effect = lambda doctype, filters: filters["company"] == "X"
 		yield
 
 
@@ -148,5 +149,21 @@ def test_erpnexts_warehouse_is_the_item_then_group_then_brand_then_stock_setting
 		mock.patch.object(module, "get_brand_defaults", return_value={"default_warehouse": brand}),
 	):
 		frappe.db.get_single_value.return_value = "Main - X"
+		frappe.db.exists.side_effect = lambda doctype, filters: (
+			filters == {"name": "Main - X", "company": "X"}
+		)
 
 		assert module.erpnext_warehouse("BOLT", "X") == expected
+
+
+# ERPNext's get_item_warehouse uses Stock Settings' warehouse only when it is of the line's company.
+def test_a_line_that_leaves_the_store_point_keeps_the_store_warehouse_when_stock_settings_is_of_another_company(
+	site,
+):
+	before = sales_order(line("Counter", "Store - X", "NUT", name="1"))
+	order = sales_order(
+		line("Ship queue", "Store - X", "NUT", name="1"), set_warehouse="Store - X", before=before
+	)
+	order.company = "Y"
+	module.fill_warehouses(order)
+	assert order.items[0].warehouse == "Store - X"

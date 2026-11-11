@@ -9,7 +9,8 @@ warehouse. The order's own Set Source Warehouse (`set_warehouse`) follows when e
 with lines in two, it is left as it is, as no one warehouse is the order's.
 
 A line that moves from a point with a warehouse to a point with none, and still has the old point's warehouse, gets back
-the warehouse ERPNext gives a new line: the item's (or its group's or brand's) default, else the company's. The order's
+the warehouse ERPNext gives a new line: the item's (or its group's or brand's) default, else Stock Settings' default
+when it is of the order's company. The order's
 Set Source Warehouse does the same when no stock line is left in the old point's warehouse. A warehouse a person changed
 stays.
 
@@ -60,13 +61,17 @@ def fill_warehouses(doc, method=None) -> None:
 
 
 def erpnext_warehouse(item_code: str, company: str) -> str | None:
-	"""The warehouse ERPNext gives a new line of the item: its item, item group or brand default, else the default of Stock Settings (Company has no such field in v16)."""
+	"""The warehouse ERPNext gives a new line of the item: its item, item group or brand default, else the default of Stock Settings when that warehouse is of the company (Company has no such field in v16), as ERPNext's get_item_warehouse does."""
 	for defaults_of in (get_item_defaults, get_item_group_defaults, get_brand_defaults):
 		warehouse = defaults_of(item_code, company).get("default_warehouse")
 		if warehouse:
 			return warehouse
 
-	return frappe.db.get_single_value("Stock Settings", "default_warehouse")
+	warehouse = frappe.db.get_single_value("Stock Settings", "default_warehouse")
+	if warehouse and frappe.db.exists("Warehouse", {"name": warehouse, "company": company}):
+		return warehouse
+
+	return None
 
 
 def point_warehouse(point: str | None) -> str | None:
