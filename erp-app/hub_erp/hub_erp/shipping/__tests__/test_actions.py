@@ -32,8 +32,9 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(
-			module, "refresh_order", side_effect=lambda name, part_shipments=None: state["stages"][name]
+			module, "refresh_works", side_effect=lambda name, part_shipments=None: {"": state["stages"][name]}
 		),
+		mock.patch.object(module, "scans_parts", return_value=True),
 		mock.patch.object(module, "part_shipments_allowed", side_effect=lambda: state["part_shipments"]),
 		mock.patch.object(module, "flt", side_effect=lambda value=0: float(value or 0)),
 		mock.patch.object(module, "is_stock_item", side_effect=lambda code: code != "SERVICE"),
@@ -43,9 +44,23 @@ def site():
 		frappe.get_all.side_effect = lambda doctype, **kwargs: (
 			[row for row in state["orders"] if row.name in kwargs["filters"]["name"][1]]
 			if doctype == "Sales Order"
-			else ["SO-1-line-1"]
+			else order_lines(kwargs, state.get("reserved"))
 		)
 		yield frappe, state
+
+
+def order_lines(kwargs, reserved=None):
+	"""The lines of the order the query asks for, all on no point: only line 1 has stock reserved, unless `reserved`
+	names the reserved lines."""
+	parent = kwargs["filters"]["parent"]
+	names = reserved or [f"{parent}-line-1"]
+	rows = [
+		Row(name=name, fulfillment_point="", stock_reserved_qty=1 if name in names else 0)
+		for name in [*names, *(f"{parent}-line-{idx}" for idx in (1, 2, 3))]
+	]
+	if kwargs.get("pluck"):
+		return [row[kwargs["pluck"]] for row in rows]
+	return rows
 
 
 @pytest.fixture
@@ -122,7 +137,7 @@ def test_a_pick_sheet_lists_its_lines_in_bin_order_with_the_lines_that_have_no_b
 	frappe.get_all.side_effect = lambda doctype, **kwargs: (
 		[Row(name="SO-1", ship_priority=0, delivery_date="2026-10-20")]
 		if doctype == "Sales Order"
-		else ["L1", "L3", "L4", "L5"]
+		else order_lines(kwargs, ["L1", "L3", "L4", "L5"]) + [Row(name="L2", fulfillment_point="")]
 	)
 	module.make_pick_sheets(["SO-1"])
 	assert [(row.item_code, row.idx) for row in note.items] == [
@@ -307,7 +322,7 @@ def test_an_order_the_user_may_not_open_is_skipped_without_its_stage(site, back_
 	result = action(["SO-2"])
 	assert result["skipped"] == [{"order": "SO-2", "stage": "", "reason": "no permission for this order"}]
 	assert frappe.has_permission.call_args.args == ("Sales Order", right, "SO-2")
-	module.refresh_order.assert_not_called()
+	module.refresh_works.assert_not_called()
 
 
 @pytest.mark.parametrize("action", [module.make_pick_sheets, module.reserve_stock])
@@ -320,8 +335,8 @@ def test_each_order_is_locked_before_its_stage_is_read_again(site, back_orders, 
 	frappe.db.get_value.side_effect = lambda doctype, name, field, for_update=False: steps.append(
 		("lock", name) if for_update else ("read", name)
 	)
-	module.refresh_order.side_effect = lambda name, part_shipments=None: (
-		steps.append(("stage", name)) or _state["stages"][name]
+	module.refresh_works.side_effect = lambda name, part_shipments=None: (
+		steps.append(("stage", name)) or {"": _state["stages"][name]}
 	)
 	action(["SO-1", "SO-3"])
 	for name in ("SO-1", "SO-3"):
@@ -332,7 +347,7 @@ def test_each_order_is_locked_before_its_stage_is_read_again(site, back_orders, 
 def test_an_order_with_no_line_for_the_stock_that_came_in_is_skipped(site, back_orders):
 	_frappe, _state = site
 	orders, _stock = back_orders
-	outcome, entry = module.reserve_order("SO-1", None, True, False, {("NUT", "Bin A")})
+	outcome, entry = module.reserve_order("SO-1", "", None, True, False, {("NUT", "Bin A")})
 	assert (outcome, entry) == (
 		"skipped",
 		{"order": "SO-1", "stage": "Back ordered", "reason": "no line waits for this stock"},
@@ -345,6 +360,165 @@ def test_an_order_with_a_line_for_the_stock_that_came_in_is_reserved_with_no_per
 ):
 	frappe, _state = site
 	_orders, _stock = back_orders
-	outcome, entry = module.reserve_order("SO-1", None, True, False, {("BOLT", "Bin A")})
+	outcome, entry = module.reserve_order("SO-1", "", None, True, False, {("BOLT", "Bin A")})
 	assert (outcome, entry) == ("reserved", {"order": "SO-1", "stage": "Ready"})
 	frappe.has_permission.assert_not_called()
+
+
+@pytest.fixture
+def two_points(site, erpnext):
+	"""SO-1 has BOLT and SERVICE on "Ship queue" and NUT on the partner "Partner ships". Every stock line is reserved."""
+	frappe, state = site
+	selling, _reservation = erpnext
+	points = {"SO-1-line-1": "Ship queue", "SO-1-line-2": "Partner ships", "SO-1-line-3": "Ship queue"}
+	state["works"] = {"SO-1": {"Ship queue": "Ready", "Partner ships": "With partner"}}
+	module.refresh_works.side_effect = lambda name, part_shipments=None: dict(state["works"][name])
+	frappe.get_all.side_effect = lambda doctype, **kwargs: (
+		[row for row in state["orders"] if row.name in kwargs["filters"]["name"][1]]
+		if doctype == "Sales Order"
+		else [
+			Row(name=line, fulfillment_point=point, stock_reserved_qty=0 if line.endswith("3") else 2)
+			for line, point in points.items()
+		]
+	)
+	selling.make_delivery_note.side_effect = lambda name, kwargs: delivery_note(name)
+	return frappe, state, selling
+
+
+def test_a_pick_sheet_from_a_points_tab_carries_only_that_points_lines(two_points):
+	_frappe, _state, selling = two_points
+	notes = []
+	selling.make_delivery_note.side_effect = lambda name, kwargs: (
+		notes.append(delivery_note(name)) or notes[-1]
+	)
+	result = module.make_pick_sheets(["SO-1"], point="Ship queue")
+	assert result["delivery_notes"] == ["DN-SO-1"]
+	assert [row.item_code for row in notes[0].items] == ["BOLT", "SERVICE"]
+
+
+def test_a_partner_points_work_gets_no_pick_sheet(two_points):
+	_frappe, _state, selling = two_points
+	result = module.make_pick_sheets(["SO-1"], point="Partner ships")
+	assert result["delivery_notes"] == []
+	assert result["skipped"] == [{"order": "SO-1", "stage": "With partner", "reason": ""}]
+	selling.make_delivery_note.assert_not_called()
+
+
+def test_with_no_point_each_ready_work_of_the_order_gets_its_own_pick_sheet(two_points):
+	_frappe, state, _selling = two_points
+	state["works"]["SO-1"] = {"Ship queue": "Ready", "Partner ships": "Ready"}
+	result = module.make_pick_sheets(["SO-1"])
+	assert result["delivery_notes"] == ["DN-SO-1", "DN-SO-1"]
+
+
+def test_a_point_without_the_scan_step_makes_a_plain_draft(two_points):
+	_frappe, _state, selling = two_points
+	notes = []
+	selling.make_delivery_note.side_effect = lambda name, kwargs: (
+		notes.append(delivery_note(name)) or notes[-1]
+	)
+	module.scans_parts.return_value = False
+	module.make_pick_sheets(["SO-1"], point="Ship queue")
+	notes[0].set.assert_not_called()
+	notes[0].insert.assert_called_once()
+
+
+def two_point_order():
+	"""SO-1 needing 4 BOLT on "Ship queue" and 3 NUT on "Partner ships", nothing reserved."""
+	order = mock.Mock(
+		items=[
+			Row(
+				name="SO-1-line-1",
+				item_code="BOLT",
+				warehouse="Bin A",
+				stock_qty=4,
+				delivered_qty=0,
+				conversion_factor=1,
+				reserve_stock=1,
+				fulfillment_point="Ship queue",
+			),
+			Row(
+				name="SO-1-line-2",
+				item_code="NUT",
+				warehouse="Bin B",
+				stock_qty=3,
+				delivered_qty=0,
+				conversion_factor=1,
+				reserve_stock=1,
+				fulfillment_point="Partner ships",
+			),
+		]
+	)
+	order.name = "SO-1"
+	return order
+
+
+@pytest.fixture
+def two_point_stock(two_points, erpnext):
+	"""Plenty of free stock. Reserving a line moves its work to Ready (With partner on the partner point)."""
+	frappe, state, _selling = two_points
+	_selling, reservation = erpnext
+	order = two_point_order()
+	reserved = {}
+	reservation.get_sre_reserved_qty_details_for_voucher.side_effect = lambda doctype, name: dict(reserved)
+	reservation.get_available_qty_to_reserve.side_effect = lambda item, warehouse: 10
+	frappe.get_doc.side_effect = lambda doctype, name: order
+	frappe.get_cached_value.return_value = 0
+	shown = {"Ship queue": "Ready", "Partner ships": "With partner"}
+	points = {row.name: row.fulfillment_point for row in order.items}
+
+	def reserve(items_details=None, notify=True):
+		for detail in items_details or [
+			{"sales_order_item": row.name, "qty_to_reserve": row.stock_qty} for row in order.items
+		]:
+			reserved[detail["sales_order_item"]] = detail["qty_to_reserve"]
+			state["works"]["SO-1"][points[detail["sales_order_item"]]] = shown[
+				points[detail["sales_order_item"]]
+			]
+
+	order.create_stock_reservation_entries.side_effect = reserve
+	state["works"]["SO-1"] = {"Ship queue": "Back ordered", "Partner ships": "Back ordered"}
+	return order, reserved, state
+
+
+def test_reserve_stock_from_a_points_tab_reserves_only_that_points_lines(two_point_stock):
+	order, reserved, state = two_point_stock
+	result = module.reserve_stock(["SO-1"], point="Partner ships")
+	assert result["reserved"] == [{"order": "SO-1", "stage": "With partner"}]
+	assert reserved == {"SO-1-line-2": 3}
+	assert state["works"]["SO-1"]["Ship queue"] == "Back ordered"
+	assert order.create_stock_reservation_entries.call_args.kwargs["items_details"] == [
+		{
+			"sales_order_item": "SO-1-line-2",
+			"item_code": "NUT",
+			"warehouse": "Bin B",
+			"qty_to_reserve": 3,
+			"conversion_factor": 1,
+		}
+	]
+
+
+def test_reserve_stock_with_no_point_reserves_each_work_of_the_order(two_point_stock, site):
+	frappe, _state = site
+	_order, reserved, _state = two_point_stock
+	frappe.get_all.side_effect = lambda doctype, **kwargs: (
+		[Row(name="SO-1", ship_priority=0, delivery_date="2026-10-20")]
+		if doctype == "Sales Order"
+		else ["Ship queue", "Partner ships", "Ship queue"]
+	)
+	result = module.reserve_stock(["SO-1"])
+	assert result["reserved"] == [
+		{"order": "SO-1", "stage": "Ready"},
+		{"order": "SO-1", "stage": "With partner"},
+	]
+	assert reserved == {"SO-1-line-1": 4, "SO-1-line-2": 3}
+
+
+def test_with_part_shipments_a_partly_reserved_partner_work_is_topped_up(two_point_stock, site):
+	_frappe, state = site
+	_order, reserved, works = two_point_stock
+	state["part_shipments"] = True
+	works["works"]["SO-1"]["Partner ships"] = "With partner"
+	result = module.reserve_stock(["SO-1"], point="Partner ships")
+	assert result["reserved"] == [{"order": "SO-1", "stage": "With partner"}]
+	assert reserved == {"SO-1-line-2": 3}

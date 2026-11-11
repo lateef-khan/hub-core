@@ -1,0 +1,152 @@
+# License: MIT
+"""Which fulfillment point each line of a Sales Order gets. The order of the rules comes from the fulfillment model
+design (data/hubcore-fulfillment-model-design, section 3.4), per line as the captain chose: the line's own point, then
+the order's default point, then the company hook, then the site's default point."""
+
+from unittest import mock
+
+import pytest
+
+from hub_erp.shipping import fulfillment_points as module
+
+
+class Row(dict):
+	__getattr__ = dict.get
+
+	def __setattr__(self, key, value):
+		self[key] = value
+
+
+class Refused(Exception):
+	"""Stands in for frappe.ValidationError."""
+
+
+def sales_order(*points, default=None, before=None):
+	order = mock.Mock()
+	order.items = [Row(name=f"line-{idx}", fulfillment_point=point) for idx, point in enumerate(points, 1)]
+	order.get.side_effect = lambda field, fallback=None: (
+		order.items if field == "items" else default if field == "set_fulfillment_point" else fallback
+	)
+	order.get_doc_before_save.return_value = before
+	return order
+
+
+@pytest.fixture
+def site():
+	"""Three points: "Ship queue" (the default), "Partner ships" (a partner) and "Old dock" (disabled)."""
+	points = {
+		"Ship queue": Row(fulfillment_type="Ship", disabled=0, is_default=1),
+		"Partner ships": Row(fulfillment_type="Partner", disabled=0, is_default=0),
+		"Old dock": Row(fulfillment_type="Ship", disabled=1, is_default=0),
+	}
+	state = {"points": points, "hooks": []}
+
+	def get_value(doctype, name, fields=None, **kwargs):
+		if isinstance(name, dict):
+			return next(
+				(key for key, point in state["points"].items() if point.is_default and not point.disabled),
+				None,
+			)
+		return state["points"].get(name)
+
+	def throw(message, *args, **kwargs):
+		raise Refused(message)
+
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "hook_functions", side_effect=lambda key: state["hooks"]),
+	):
+		frappe.db.get_value.side_effect = get_value
+		frappe.throw.side_effect = throw
+		yield state
+
+
+def points_of(order):
+	return [row.fulfillment_point for row in order.items]
+
+
+def test_a_line_with_its_own_point_keeps_it_and_the_hook_is_not_asked(site):
+	hook = mock.Mock(return_value="Ship queue")
+	site["hooks"] = [hook]
+	order = sales_order("Partner ships")
+	module.set_points(order)
+	assert points_of(order) == ["Partner ships"]
+	hook.assert_not_called()
+
+
+def test_the_orders_default_point_fills_the_lines_that_have_none(site):
+	hook = mock.Mock(return_value="Ship queue")
+	site["hooks"] = [hook]
+	order = sales_order(None, "Ship queue", "", default="Partner ships")
+	module.set_points(order)
+	assert points_of(order) == ["Partner ships", "Ship queue", "Partner ships"]
+	hook.assert_not_called()
+
+
+def test_with_no_hook_a_line_gets_the_default_point(site):
+	order = sales_order(None, None)
+	module.set_points(order)
+	assert points_of(order) == ["Ship queue", "Ship queue"]
+
+
+def test_the_company_hook_may_choose_a_point_for_each_line(site):
+	# The hook gets the order, the line and the default point, and sends line 2 to the partner.
+	site["hooks"] = [lambda order, line, proposed: "Partner ships" if line.name == "line-2" else None]
+	order = sales_order(None, None)
+	module.set_points(order)
+	assert points_of(order) == ["Ship queue", "Partner ships"]
+
+
+def test_the_first_hook_that_names_a_point_wins(site):
+	second = mock.Mock(return_value="Ship queue")
+	site["hooks"] = [
+		lambda order, line, proposed: None,
+		lambda order, line, proposed: "Partner ships",
+		second,
+	]
+	order = sales_order(None)
+	module.set_points(order)
+	assert points_of(order) == ["Partner ships"]
+	second.assert_not_called()
+
+
+def test_the_hook_is_told_the_default_point(site):
+	hook = mock.Mock(return_value=None)
+	site["hooks"] = [hook]
+	order = sales_order(None)
+	module.set_points(order)
+	assert hook.call_args.args[1:] == (order.items[0], "Ship queue")
+
+
+def test_a_site_with_no_default_point_leaves_the_line_with_none(site):
+	site["points"]["Ship queue"].is_default = 0
+	order = sales_order(None)
+	module.set_points(order)
+	assert points_of(order) == [""]
+
+
+def test_a_new_line_on_a_disabled_point_is_refused(site):
+	order = sales_order("Old dock")
+	with pytest.raises(Refused, match="Old dock"):
+		module.set_points(order)
+
+
+def test_an_old_line_keeps_its_disabled_point(site):
+	before = sales_order("Old dock")
+	order = sales_order("Old dock", before=before)
+	module.set_points(order)
+	assert points_of(order) == ["Old dock"]
+
+
+def test_a_point_that_does_not_exist_is_refused(site):
+	site["hooks"] = [lambda order, line, proposed: "No such point"]
+	order = sales_order(None)
+	with pytest.raises(Refused, match="No such point"):
+		module.set_points(order)
+
+
+@pytest.mark.parametrize(
+	("point", "kind"), [("Partner ships", "Partner"), ("Ship queue", "Ship"), ("", "Ship")]
+)
+def test_a_line_with_no_point_is_shipped_by_us(site, point, kind):
+	assert module.point_type(point) == kind

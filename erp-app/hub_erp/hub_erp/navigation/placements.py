@@ -54,6 +54,8 @@ PLACEMENTS: dict[str, tuple[Placement, ...]] = {
 			),
 		),
 		Placement("Report", "Stock Analytics", True, (Row("Report", "Same Spec Items", "Same Spec Items"),)),
+		# A fulfillment point is a kind of outbound work at a warehouse, so it goes beside Warehouse in Setup.
+		Placement("DocType", "Warehouse", True, (Row("DocType", "Fulfillment Point", "Fulfillment Point"),)),
 	),
 	QUALITY: (
 		# The service agent's home, at the top of the sidebar beside Quality's own workspace row.

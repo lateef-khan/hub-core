@@ -5,6 +5,11 @@ stock is **reserved** (ERPNext's Stock Reservation, Stock Settings > Stock Reser
 for that order: no other order can take it, and a Pick List that picks it makes the Delivery Note fail. So a pick
 sheet printed from the Ready stage has its stock. `apply_shipping` runs on every install and migrate of a site with ERPNext.
 
+**Fulfillment points.** Each line of a Sales Order goes to a fulfillment point, and each point has its own tabs (see
+[Fulfillment points](fulfillment-points.md)). The stage below is worked out for each point's lines of the order; a
+Partner point shows **With partner** where this table says Ready or Picking. Every site has the point "Ship queue",
+and an order whose lines are all on one point is staged exactly as this page says.
+
 **The stages** (`shipping/stage.py`). Nobody sets a stage by hand; the hooks work it out again whenever what it reads
 changes (`shipping/orders.py`). First match wins:
 
@@ -52,16 +57,18 @@ invoice without Update Stock ships nothing, so it is not held either. The Warran
 "Print pick sheets" never makes a pick sheet for an order in Awaiting payment, and "Reserve stock" and the automatic reserve skip it, as they skip any order
 that is not Back ordered. Once it is paid and in Back ordered, use Reserve stock as before.
 
-**The tabs.** Six list layouts of Sales Order for everyone, in the list's layout menu: "Ship queue: Awaiting payment",
-"Ship queue: Ready",
-"Ship queue: Back ordered", "Ship queue: Picking", "Ship queue: On hold" (each in queue order), and
-"Ship queue: Shipped (7 days)". Shipped counts its 7 days from the order's last ship date (`last_shipped_on`, read
-only): the posting date of its latest submitted Delivery Note, kept up to date with the stage. It does not count from
-`modified`, so an edit or an invoice on an old order does not bring it back. The tabs are made once (site default
-`hub_erp_ship_queue_layouts_made`), so a layout staff change or delete stays as they left it. The Ship Stage filter in the list's filter bar does the same for any stage.
+**The tabs.** The tabs of the point "Ship queue": six list layouts of Sales Order for everyone, in the list's layout
+menu: "Ship queue: Awaiting payment", "Ship queue: Back ordered", "Ship queue: On hold", "Ship queue: Picking",
+"Ship queue: Ready" (each in queue order), and "Ship queue: Shipped (7 days)". Each filters on the point and the stage of
+the order's lines. Shipped counts its 7 days from the last ship date of the point's lines (`fulfillment_shipped_on`, read
+only): the posting date of the latest submitted Delivery Note with one of them, kept up to date with the stage. It does
+not count from `modified`, so an edit or an invoice on an old order does not bring it back. The point makes its tabs
+when it is saved: rename, order or hide them on the Fulfillment Point (see [Fulfillment points](fulfillment-points.md)).
+A tab staff change in Desk stays as they left it. The Ship Stage filter in the list's filter bar does the same for any
+stage of the whole order.
 
 **Print pick sheets** (packer). In "Ship queue: Ready", tick the orders, then Actions > Print pick sheets. For each
-order still in Ready it makes one draft Delivery Note of its reserved stock, with ERPNext's own
+order still in Ready it makes one draft Delivery Note of its reserved stock on the tab's point, with ERPNext's own
 `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse (bin) its stock is reserved in. The note
 lists its lines in bin order (by warehouse name; a line with no warehouse, such as a service, last), so the picker
 walks the bins in order. Then

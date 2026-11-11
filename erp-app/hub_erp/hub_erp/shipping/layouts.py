@@ -1,64 +1,140 @@
 # License: MIT
-"""The ship queue's tabs: one saved list layout of Sales Order per stage, for everyone, each in queue order.
+"""The queue tabs of each fulfillment point: one saved list layout of Sales Order per stage the point shows, for
+everyone, in the point's order.
 
-Frappe calls them List Filters; a List Filter with no user is a layout every user sees in the list's layout menu.
-They are made once: after the first run a site default records it, so a layout that staff changed or deleted in
-Desk stays as they left it.
+Frappe calls them List Filters; a List Filter with no user is a layout every user sees in the list's layout menu, in
+`layout_order`. A tab's filters are on the order's lines: the line's point, and the stage of that point's work
+(`orders.py`). Frappe joins the lines table once for both, so both hold on one line, and the list shows each order
+once. So an order with lines on two points is in each point's tabs, by the stage of that point's lines.
+
+The stages of each point type are fixed (`stage.TYPE_STAGES`). The point chooses which show, their names and their
+order (its Tabs table, `tab_rows`). Saving the point makes, renames, orders and deletes its tabs (`sync_tabs`); a
+disabled or deleted point has none. A tab is the point's while its filters are exactly the ones the point makes, so a
+tab that staff changed in Desk is theirs and stays as they left it.
 """
 
 import json
 
 import frappe
 
-from hub_erp.shipping.orders import SALES_ORDER
-from hub_erp.shipping.stage import AWAITING_PAYMENT, BACK_ORDERED, ON_HOLD, PICKING, READY, SHIPPED
+from hub_erp.shipping.fulfillment_points import POINT_FIELD
+from hub_erp.shipping.orders import LINE_SHIPPED_ON_FIELD, LINE_STAGE_FIELD, SALES_ORDER, SALES_ORDER_ITEM
+from hub_erp.shipping.stage import SHIPPED, STAGES, TYPE_STAGES
+from hub_erp.shipping.types.queue_tab import QueueTab
 
 LIST_FILTER = "List Filter"
-MADE = "hub_erp_ship_queue_layouts_made"
+SHIPPED_LABEL = "Shipped (7 days)"
 
 
-def stage_is(stage: str) -> list:
-	return [SALES_ORDER, "ship_stage", "=", stage]
+def default_tab_name(point: str, stage: str) -> str:
+	return f"{point}: {SHIPPED_LABEL if stage == SHIPPED else stage}"
 
 
-# The name, the filters, and the sort. Shipped counts its 7 days from the last submitted Delivery Note
-# (`orders.last_shipped_on`), not from `modified`, so an edit or an invoice on an old order does not bring it back.
-LAYOUTS = (
-	("Ship queue: Awaiting payment", [stage_is(AWAITING_PAYMENT)], "ship_queue_order", "asc"),
-	("Ship queue: Ready", [stage_is(READY)], "ship_queue_order", "asc"),
-	("Ship queue: Back ordered", [stage_is(BACK_ORDERED)], "ship_queue_order", "asc"),
-	("Ship queue: Picking", [stage_is(PICKING)], "ship_queue_order", "asc"),
-	("Ship queue: On hold", [stage_is(ON_HOLD)], "ship_queue_order", "asc"),
-	(
-		"Ship queue: Shipped (7 days)",
-		[stage_is(SHIPPED), [SALES_ORDER, "last_shipped_on", "Timespan", "last 7 days"]],
-		"last_shipped_on",
-		"desc",
-	),
-)
+def tab_rows(point: str, fulfillment_type: str, rows) -> list[dict]:
+	"""The point's Tabs table, one row per stage of its type: its own rows first, in its order, then a row with the
+	default name for each stage it lacks. A row for a stage the type does not have, or a second row for a stage, goes."""
+	stages = TYPE_STAGES[fulfillment_type]
+	kept = {}
+	for row in rows:
+		stage = row.get("stage")
+		if stage in stages and stage not in kept:
+			kept[stage] = {"stage": stage, "tab_name": row.get("tab_name"), "show": row.get("show")}
+
+	missing = [
+		{"stage": stage, "tab_name": default_tab_name(point, stage), "show": 1}
+		for stage in stages
+		if stage not in kept
+	]
+	return [*kept.values(), *missing]
 
 
-def apply_layouts() -> list[str]:
-	"""Runs from `apply.apply_shipping`, after the fields the layouts filter on. Returns the names it made."""
-	if frappe.db.get_default(MADE):
-		return []
-	made = []
-	for name, filters, sort_field, sort_order in LAYOUTS:
-		everyone = {"reference_doctype": SALES_ORDER, "filter_name": name, "for_user": ("is", "not set")}
-		if frappe.db.exists(LIST_FILTER, everyone):
+def tab_filters(point: str, stage: str) -> list[list]:
+	"""The filters of the point's tab for `stage`. Shipped counts its 7 days from the last Delivery Note of the point's
+	lines (`orders.py`), not from `modified`, so an edit or an invoice on an old order does not bring it back."""
+	filters = [
+		[SALES_ORDER_ITEM, POINT_FIELD, "=", point],
+		[SALES_ORDER_ITEM, LINE_STAGE_FIELD, "=", stage],
+	]
+	if stage == SHIPPED:
+		filters.append([SALES_ORDER_ITEM, LINE_SHIPPED_ON_FIELD, "Timespan", "last 7 days"])
+
+	return filters
+
+
+def wanted_tabs(point: str, rows) -> list[QueueTab]:
+	"""The tabs the point's rows ask for, in their order."""
+	shown = [row for row in rows if row.get("show")]
+	return [
+		QueueTab(
+			name=row.get("tab_name"),
+			stage=row.get("stage"),
+			filters=tab_filters(point, row.get("stage")),
+			sort_field="last_shipped_on" if row.get("stage") == SHIPPED else "ship_queue_order",
+			sort_order="desc" if row.get("stage") == SHIPPED else "asc",
+			layout_order=order,
+		)
+		for order, row in enumerate(shown, 1)
+	]
+
+
+def own_stage(point: str, filters: str | None) -> str | None:
+	"""The stage whose tab of the point has exactly these filters, or None when the layout is not the point's. Desk
+	saves a fifth value (hidden) with each filter, so only the first four count."""
+	try:
+		rules = [list(rule[:4]) for rule in json.loads(filters or "[]")]
+	except TypeError, ValueError:
+		return None
+
+	return next((stage for stage in STAGES if rules == tab_filters(point, stage)), None)
+
+
+def sync_tabs(point: str, rows, enabled: bool) -> None:
+	"""Makes the point's tabs what its rows ask for: makes the missing ones, renames and orders the others, and deletes
+	the ones for a stage it no longer shows. A disabled point keeps none."""
+	wanted = {tab.stage: tab for tab in wanted_tabs(point, rows)} if enabled else {}
+	for layout in shared_layouts():
+		stage = own_stage(point, layout.filters)
+		if stage is None:
 			continue
 
-		frappe.get_doc(
-			{
-				"doctype": LIST_FILTER,
-				"reference_doctype": SALES_ORDER,
-				"filter_name": name,
-				"filters": json.dumps(filters),
-				"sort_field": sort_field,
-				"sort_order": sort_order,
-			}
-		).insert()
-		made.append(name)
+		tab = wanted.pop(stage, None)
+		if tab is None:
+			frappe.delete_doc(LIST_FILTER, layout.name, ignore_permissions=True)
+			continue
 
-	frappe.db.set_default(MADE, "1")
-	return made
+		changes = {
+			field: value
+			for field, value in tab_values(tab).items()
+			if field != "filters" and layout.get(field) != value
+		}
+		if changes:
+			frappe.db.set_value(LIST_FILTER, layout.name, changes)
+
+	for tab in wanted.values():
+		frappe.get_doc({"doctype": LIST_FILTER, "reference_doctype": SALES_ORDER, **tab_values(tab)}).insert(
+			ignore_permissions=True
+		)
+
+
+def remove_tabs(point: str) -> None:
+	"""Deletes the point's tabs: the point is gone."""
+	sync_tabs(point, [], enabled=False)
+
+
+def shared_layouts() -> list:
+	"""The Sales Order layouts every user sees."""
+	return frappe.get_all(
+		LIST_FILTER,
+		filters={"reference_doctype": SALES_ORDER, "for_user": ("is", "not set")},
+		fields=["name", "filter_name", "filters", "sort_field", "sort_order", "layout_order"],
+	)
+
+
+def tab_values(tab: QueueTab) -> dict:
+	return {
+		"filter_name": tab.name,
+		"filters": json.dumps(tab.filters),
+		"sort_field": tab.sort_field,
+		"sort_order": tab.sort_order,
+		"layout_order": tab.layout_order,
+	}

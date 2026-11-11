@@ -20,6 +20,11 @@ The rules, first match wins:
 
 Reserved stock is held for the order: no other order can take it, and a Pick List that picks it makes the Delivery
 Note fail. So an order in Ready has its stock.
+
+The rules run once for each work of the order: its lines for one fulfillment point (`fulfillment_points.py`). The
+point's type changes only how a stage shows (`stage_for_type`): a Partner point's work is "With partner" where a Ship
+point's is Ready or Picking, because the partner, not us, picks it. The stages of each type are fixed here; a point
+chooses only which of them show as tabs, under what names and in what order (`layouts.py`).
 """
 
 from hub_erp.shipping.types.order_state import OrderState
@@ -31,7 +36,21 @@ BACK_ORDERED = "Back ordered"
 READY = "Ready"
 PICKING = "Picking"
 SHIPPED = "Shipped"
-STAGES = (ON_HOLD, AWAITING_PAYMENT, BACK_ORDERED, READY, PICKING, SHIPPED)
+WITH_PARTNER = "With partner"
+STAGES = (ON_HOLD, AWAITING_PAYMENT, BACK_ORDERED, READY, PICKING, WITH_PARTNER, SHIPPED)
+
+# The kinds of fulfillment point, and the stages each one has, in the order its tabs come by default. The Ship
+# order is the order today's six tabs had in the list's layout menu (by name), so a site sees no change.
+SHIP = "Ship"
+PARTNER = "Partner"
+TYPE_STAGES = {
+	SHIP: (AWAITING_PAYMENT, BACK_ORDERED, ON_HOLD, PICKING, READY, SHIPPED),
+	PARTNER: (AWAITING_PAYMENT, BACK_ORDERED, ON_HOLD, WITH_PARTNER, SHIPPED),
+}
+# The work of a Partner point that the rules call Ready or Picking: the partner has it.
+PARTNER_STAGES = {READY: WITH_PARTNER, PICKING: WITH_PARTNER}
+# From least to most advanced: an order with lines on two points shows the stage of its least advanced work.
+PROGRESS = (ON_HOLD, AWAITING_PAYMENT, BACK_ORDERED, READY, PICKING, WITH_PARTNER, SHIPPED)
 
 # ERPNext's Advance Payment Status of an order whose Payment Requests are all paid.
 FULLY_PAID = "Fully Paid"
@@ -64,6 +83,23 @@ def ship_stage(order: OrderState, part_shipments: bool) -> str:
 	if part_shipments and any(line.reserved_qty > TOLERANCE for line in pending):
 		return READY
 	return BACK_ORDERED
+
+
+def stage_for_type(stage: str, fulfillment_type: str) -> str:
+	"""How the rules' stage shows for a point of `fulfillment_type`."""
+	if fulfillment_type == PARTNER:
+		return PARTNER_STAGES.get(stage, stage)
+
+	return stage
+
+
+def order_stage(work_stages) -> str:
+	"""The stage the order itself shows: the least advanced stage of its works in the queue, or NOT_IN_QUEUE."""
+	stages = [stage for stage in work_stages if stage]
+	if not stages:
+		return NOT_IN_QUEUE
+
+	return min(stages, key=PROGRESS.index)
 
 
 def awaiting_payment(order: OrderState) -> bool:

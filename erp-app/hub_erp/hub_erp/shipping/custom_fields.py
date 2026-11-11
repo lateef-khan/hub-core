@@ -1,9 +1,16 @@
 # License: MIT
 """The custom fields of the ship queue.
 
-- Sales Order `ship_priority`: a person's call, the order goes first in its stage. `ship_stage`: the stage, read only,
-  worked out by `orders.py` (`stage.py` has the rules). `ship_queue_order`: the hidden key the queue sorts by.
-  `last_shipped_on`: the posting date of the latest submitted Delivery Note; the "Shipped (7 days)" tab counts from it.
+- Sales Order `set_fulfillment_point`: the order's default point, which fills each line that has none
+  (`fulfillment_points.py`). `ship_priority`: a person's call, the order goes first in its stage. `ship_stage`: the
+  stage of its least advanced work, read only, worked out by `orders.py` (`stage.py` has the rules).
+  `ship_queue_order`: the hidden key the queue sorts by. `last_shipped_on`: the posting date of the latest submitted
+  Delivery Note.
+- Sales Order Item `fulfillment_point`: the point that ships the line. `fulfillment_stage` and
+  `fulfillment_shipped_on`: the stage and the last ship date of the line's work (the order's lines on its point),
+  read only. A point's tabs filter on them (`layouts.py`); the "Shipped (7 days)" tab counts from
+  `fulfillment_shipped_on`. No line field has the name of an order field, because Frappe's list puts a filter into
+  the order's filter box of the same name, even a filter on a line.
 - Delivery Note `ship_queue_scan`: set on the draft notes "Print pick sheets" makes, so only they have the scan check.
   `ship_queue_scan_part`: the box a part's package is scanned (or its part number typed) into.
   `ship_queue_scan_tracking`: the box the carrier label's tracking barcode (or the "No tracking" code) is scanned into;
@@ -26,7 +33,8 @@ declaration, so a second run changes nothing. No ERPNext field is changed, hidde
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from hub_erp.purchasing.custom_fields import after
-from hub_erp.shipping.orders import SALES_ORDER
+from hub_erp.shipping.fulfillment_points import FULFILLMENT_POINT, ORDER_POINT_FIELD, POINT_FIELD
+from hub_erp.shipping.orders import LINE_SHIPPED_ON_FIELD, LINE_STAGE_FIELD, SALES_ORDER, SALES_ORDER_ITEM
 from hub_erp.shipping.scan import (
 	DELIVERY_NOTE,
 	DELIVERY_NOTE_ITEM,
@@ -59,6 +67,7 @@ def apply_custom_fields() -> None:
 	create_custom_fields(
 		{
 			SALES_ORDER: after(sales_order_fields(), "delivery_date"),
+			SALES_ORDER_ITEM: after(sales_order_item_fields(), "warehouse"),
 			DELIVERY_NOTE: after(delivery_note_fields(), "scan_barcode"),
 			DELIVERY_NOTE_ITEM: after(delivery_note_item_fields(), "qty"),
 			PICK_LIST: after(pick_list_fields(), "scan_barcode"),
@@ -67,8 +76,23 @@ def apply_custom_fields() -> None:
 	)
 
 
+# Only a point that is not disabled can be picked for a line.
+OPEN_POINTS = '[["Fulfillment Point","disabled","=",0]]'
+
+
 def sales_order_fields() -> list[dict]:
 	return [
+		{
+			"fieldname": ORDER_POINT_FIELD,
+			"fieldtype": "Link",
+			"options": FULFILLMENT_POINT,
+			"label": "Set Fulfillment Point",
+			"link_filters": OPEN_POINTS,
+			"allow_on_submit": 1,
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"description": "Ships the lines that have no point of their own. Changing it moves every line to it.",
+		},
 		{
 			"fieldname": "ship_priority",
 			"fieldtype": "Check",
@@ -104,6 +128,41 @@ def sales_order_fields() -> list[dict]:
 			"fieldname": "ship_queue_order",
 			"fieldtype": "Data",
 			"label": "Ship Queue Order",
+			"hidden": 1,
+			"read_only": 1,
+			"allow_on_submit": 1,
+			"no_copy": 1,
+		},
+	]
+
+
+def sales_order_item_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": POINT_FIELD,
+			"fieldtype": "Link",
+			"options": FULFILLMENT_POINT,
+			"label": "Fulfillment Point",
+			"link_filters": OPEN_POINTS,
+			"allow_on_submit": 1,
+			"search_index": 1,
+			"description": "Who ships this line, and so which queue it is in. Empty: the order's point.",
+		},
+		{
+			"fieldname": LINE_STAGE_FIELD,
+			"fieldtype": "Select",
+			"label": "Fulfillment Stage",
+			"options": "\n" + "\n".join(STAGES),
+			"read_only": 1,
+			"allow_on_submit": 1,
+			"no_copy": 1,
+			"search_index": 1,
+			"description": "The stage of this order's lines on the line's point.",
+		},
+		{
+			"fieldname": LINE_SHIPPED_ON_FIELD,
+			"fieldtype": "Date",
+			"label": "Fulfillment Shipped On",
 			"hidden": 1,
 			"read_only": 1,
 			"allow_on_submit": 1,

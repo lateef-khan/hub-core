@@ -109,6 +109,7 @@ doc_events = {
 	},
 	"Sales Order": {
 		"validate": [
+			"hub_erp.shipping.fulfillment_points.set_points",
 			"hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
 			"hub_erp.service.warranty_gate.check_order",
 			"hub_erp.price_floor.check.check_floor",
@@ -116,6 +117,7 @@ doc_events = {
 		],
 		"before_submit": "hub_erp.tax_service.reporting.check_submit",
 		"before_update_after_submit": [
+			"hub_erp.shipping.fulfillment_points.set_points",
 			"hub_erp.retiring.sales_order.refuse_added_retiring_parts_beyond_stock",
 			"hub_erp.price_floor.check.check_changed_lines",
 			"hub_erp.tax_service.estimate.update_tax",
@@ -421,6 +423,8 @@ after_migrate = [
 # A retiring part is an Item with Allow Purchase off (retiring/). The usage and ordering jobs below leave it, and one past its End of Life, alone.
 
 # The ship queue (shipping/): each submitted Sales Order has a stage, worked out from ERPNext's own records and never set by hand.
+# Each line of a Sales Order goes to a Fulfillment Point on save (shipping/fulfillment_points.py); each point has its own tabs,
+# and the stage is worked out for each point's lines (shipping/orders.py).
 # An order the customer must pay first waits in Awaiting payment until a Payment Request or Payment Entry pays it (shipping/stage.py).
 # The Delivery Note and Sales Invoice (Update Stock) `validate` hook refuses a shipment of such an order until it is paid (shipping/payment_hold.py).
 # The Delivery Note `before_submit` hook refuses a submit until every stock line of a pick sheet is scanned (shipping/scan.py).
