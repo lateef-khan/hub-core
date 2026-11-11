@@ -29,9 +29,11 @@
 		if (!$button.length) {
 			// The same markup as Frappe's search button (`page.html`): `search-bar` gives the icon colour and spacing,
 			// and the `search-icon` span gives the rounded background and padding. Without the span the camera had
-			// no background, so it did not line up with the buttons next to it.
+			// no background, so it did not line up with the buttons next to it. Frappe puts a 10px right margin on
+			// `search-bar` only on a form (`mobile.scss`), so on a list the two boxes touched; the inline margin gives
+			// the same gap on every page.
 			$button = $(
-				`<button class="btn-reset search-bar ${BUTTON_CLASS}" aria-label="${__("Scan a pick sheet")}">
+				`<button class="btn-reset search-bar ${BUTTON_CLASS}" style="margin-right: 10px" aria-label="${__("Scan a pick sheet")}">
 					<span class="search-icon">${frappe.utils.icon("camera", "sm")}</span>
 				</button>`
 			).on("click", open_camera);
