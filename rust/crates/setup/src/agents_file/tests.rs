@@ -326,10 +326,23 @@ fn a_blank_duplicate_or_own_fallback_model_is_refused() {
     );
     assert_eq!(
         twice.to_string(),
-        "the agent phone lists the fallback model gpt-6-sol twice"
+        "the agent phone lists the fallback model gpt-6-sol twice (names that differ only in case or punctuation are the same)"
     );
     assert_eq!(
         own.to_string(),
         "the agent phone lists gpt-6-luna as a fallback model, but it is already built on it"
+    );
+}
+
+// Both give the copy id phone-fallback-openai-gpt-5, so one copy would overwrite the other.
+#[test]
+fn two_fallback_models_that_differ_only_in_case_or_punctuation_are_refused() {
+    let error = with_fallbacks("[OpenAI/GPT-5, 'openai:gpt-5']")
+        .check()
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "the agent phone lists the fallback model openai:gpt-5 twice (names that differ only in case or punctuation are the same)"
     );
 }

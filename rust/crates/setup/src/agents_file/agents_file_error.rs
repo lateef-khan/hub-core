@@ -27,7 +27,9 @@ pub enum AgentsFileError {
         "the agent {agent} has a blank fallback model: name a model or take it out of the list"
     )]
     BlankFallbackModel { agent: String },
-    #[error("the agent {agent} lists the fallback model {model} twice")]
+    #[error(
+        "the agent {agent} lists the fallback model {model} twice (names that differ only in case or punctuation are the same)"
+    )]
     DuplicateFallbackModel { agent: String, model: String },
     #[error("the agent {agent} lists {model} as a fallback model, but it is already built on it")]
     OwnFallbackModel { agent: String, model: String },

@@ -337,26 +337,40 @@ impl Leg for FakeLeg {
     }
 }
 
-/// The office hours, as a test sets them: open unless a test says otherwise.
+/// The office hours, as a test sets them: open unless a test says otherwise. The check takes
+/// `delay` (none unless a test says otherwise).
 #[derive(Clone)]
-pub struct FakeOffice(pub Arc<Mutex<Option<bool>>>);
+pub struct FakeOffice {
+    open: Arc<Mutex<Option<bool>>>,
+    delay: Arc<Mutex<Duration>>,
+}
 
 impl Default for FakeOffice {
     fn default() -> Self {
-        Self(Arc::new(Mutex::new(Some(true))))
+        Self {
+            open: Arc::new(Mutex::new(Some(true))),
+            delay: Arc::default(),
+        }
     }
 }
 
 impl FakeOffice {
     pub fn set(&self, open: Option<bool>) {
-        *self.0.lock().unwrap() = open;
+        *self.open.lock().unwrap() = open;
+    }
+
+    pub fn answer_after(&self, delay: Duration) {
+        *self.delay.lock().unwrap() = delay;
     }
 }
 
 #[async_trait]
 impl Office for FakeOffice {
     async fn is_open(&self) -> Option<bool> {
-        *self.0.lock().unwrap()
+        let delay = *self.delay.lock().unwrap();
+        tokio::time::sleep(delay).await;
+
+        *self.open.lock().unwrap()
     }
 }
 

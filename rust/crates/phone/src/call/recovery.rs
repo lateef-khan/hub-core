@@ -10,8 +10,8 @@ use open_webui::models::ToolStarted;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::time::Instant;
 
-use super::Call;
 use super::utils::worth_retrying::{worth_retrying, worth_retrying_the_same_model};
+use super::{ALREADY_ENDING, Call};
 use crate::assistant::Assistant;
 use crate::live::AppendKind;
 
@@ -112,7 +112,9 @@ impl Call {
             "The AI could not answer ({error}). The caller's words: {}",
             words.trim()
         );
-        self.request_transfer(line, &summary).await;
+        if self.request_transfer(line, &summary).await == ALREADY_ENDING {
+            return None;
+        }
 
         Some(PUTTING_THROUGH)
     }

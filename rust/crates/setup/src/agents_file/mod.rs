@@ -8,6 +8,7 @@ mod server;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use open_webui::models::fallback_agent_id;
 use serde::Deserialize;
 
 pub use agent::Agent;
@@ -104,11 +105,13 @@ impl AgentsFile {
         Ok(())
     }
 
-    /// The fallback models of an agent must each name a model, once, other than its own.
+    /// The fallback models of an agent must each name a model other than its own, and no two may
+    /// give the same copy id.
     fn check_fallback_models(&self, name: &str, agent: &Agent) -> Result<(), AgentsFileError> {
         let own = self.base_model_of(agent);
         let mut seen = BTreeSet::new();
         for model in &agent.fallback_models {
+            let copy_id = fallback_agent_id(&agent.model, model);
             let agent = name.to_owned();
             let model = model.trim();
             if model.is_empty() {
@@ -120,7 +123,7 @@ impl AgentsFile {
                     model: model.to_owned(),
                 });
             }
-            if !seen.insert(model) {
+            if !seen.insert(copy_id) {
                 return Err(AgentsFileError::DuplicateFallbackModel {
                     agent,
                     model: model.to_owned(),
