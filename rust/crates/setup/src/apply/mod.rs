@@ -5,6 +5,7 @@ mod agent_models;
 mod base_model;
 mod connections;
 mod defaults;
+mod fallback_copies;
 mod filters;
 mod groups;
 mod python_tools;

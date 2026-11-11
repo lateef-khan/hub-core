@@ -161,6 +161,7 @@ any other server, or uses Open WebUI's own Knowledge.
 | `OPENWEBUI_PHONE_GREETING_FILE` | Path of the file that holds what the voice says first (required) |
 | `OPENWEBUI_PHONE_FALLBACK_NUMBER` | The number written to Chatwoot for a caller whose own does not come through, such as `+12015550100` (required) |
 | `OPENWEBUI_PHONE_ANSWER_WAIT_SECONDS` | How long one answer may take before the caller is told it failed, `120` by default |
+| `OPENWEBUI_PHONE_FALLBACK_MODELS` | Optional. The provider models, as a comma list, whose hidden copies of the phone agent are asked in this order when the agent fails (after one more try of the agent itself when it failed within 10 s; none after a timeout or a later failure), within 30 s in all. Name the same models as the agent's `fallback_models` in `agents.yaml`, which is what makes the copies. When every ask fails, the caller is put through to a person on the transfer line, or told sorry while the office is closed. Blank: no copies are asked. The log and `/health` say which are set |
 | `OPENAI_API_KEY` | Shared name; the key that accepts and ends calls (required) |
 | `CHATWOOT_URL`, `CHATWOOT_ACCOUNT_ID` | Shared names; where Chatwoot is (required) |
 | `CHATWOOT_ADMIN_TOKEN` | Shared name; an administrator's token: finds and makes the caller's contact and conversation and lists the teams (required) |
@@ -429,6 +430,7 @@ agents:
     name: <shown name>
     base_model: <provider model id> # optional: this agent's own model; default is the top-level base_model
     effort: low                     # optional: low, medium or high; default is Open WebUI's own
+    fallback_models: [<provider model id>]   # optional: hidden copies of this agent on these models, in order (see below)
     prompt: <file>
     groups: [<role>]                # one Open WebUI group per role, named like it
     tools: { <server>: [<tool>] }   # one connection <server>-<agent>, filtered to these tools
@@ -491,6 +493,22 @@ is fixed by running setup again.
 Setup owns these two places (`reasoning_effort` and `custom_params.reasoning.effort`); every other
 param a person set by hand in Open WebUI stays, and so does the rest of `custom_params`. Both keys are
 kept in `agents.yaml`, so a new Open WebUI server gets them at its first `just open-webui setup`.
+
+### Fallback models for one agent
+
+Open WebUI v0.13.0 cannot run an agent on another base model for one request, and it does not retry a
+failed provider call. `fallback_models:` is the way around it: setup makes one hidden copy of the agent
+for each listed model. The copy has the same prompt, tools, filters, skills, pinned parts, groups,
+terminal and chat length, and the effort in the form of that model's connection; only the base model
+differs. Its id is `<agent model id>-fallback-<model id>` (the model id in lower case, with any character
+Open WebUI does not take in an id turned into `-`), for example `phone-fallback-gpt-6-sol`; its name is
+`<name> (fallback <model id>)`. The copies use the agent's own tool connections, and each fallback model
+is hidden and readable by every group like any other base model.
+
+A copy whose model leaves the list is removed at the next run; setup finds the copies by the prefix
+`<agent model id>-fallback-`. A model that is blank, the agent's own base model, or gives the same copy
+id as another entry (`OpenAI/GPT-5` and `openai:gpt-5`, say) stops the program with a message. The phone reads the same list from `OPENWEBUI_PHONE_FALLBACK_MODELS` (comma
+separated, blank means none) and asks the copies in that order after its own model fails.
 
 ### Open WebUI's built-in tools
 

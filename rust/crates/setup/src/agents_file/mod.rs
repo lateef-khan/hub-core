@@ -8,6 +8,7 @@ mod server;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use open_webui::models::fallback_agent_id;
 use serde::Deserialize;
 
 pub use agent::Agent;
@@ -70,6 +71,7 @@ impl AgentsFile {
                     agent: name.clone(),
                 });
             }
+            self.check_fallback_models(name, agent)?;
             if agent.groups.is_empty() {
                 return Err(AgentsFileError::NoGroups {
                     agent: name.clone(),
@@ -103,15 +105,48 @@ impl AgentsFile {
         Ok(())
     }
 
+    /// The fallback models of an agent must each name a model other than its own, and no two may
+    /// give the same copy id.
+    fn check_fallback_models(&self, name: &str, agent: &Agent) -> Result<(), AgentsFileError> {
+        let own = self.base_model_of(agent);
+        let mut seen = BTreeSet::new();
+        for model in &agent.fallback_models {
+            let copy_id = fallback_agent_id(&agent.model, model);
+            let agent = name.to_owned();
+            let model = model.trim();
+            if model.is_empty() {
+                return Err(AgentsFileError::BlankFallbackModel { agent });
+            }
+            if model == own {
+                return Err(AgentsFileError::OwnFallbackModel {
+                    agent,
+                    model: model.to_owned(),
+                });
+            }
+            if !seen.insert(copy_id) {
+                return Err(AgentsFileError::DuplicateFallbackModel {
+                    agent,
+                    model: model.to_owned(),
+                });
+            }
+        }
+        Ok(())
+    }
+
     /// The model the agent is built on: its own `base_model`, else the file's.
     pub fn base_model_of<'a>(&'a self, agent: &'a Agent) -> &'a str {
         agent.base_model.as_deref().unwrap_or(&self.base_model)
     }
 
-    /// Every provider model an agent is built on, and the file's own `base_model`.
+    /// Every provider model an agent is built on or falls back to, and the file's own `base_model`.
     pub fn base_models(&self) -> BTreeSet<&str> {
         std::iter::once(self.base_model.as_str())
             .chain(self.agents.values().map(|agent| self.base_model_of(agent)))
+            .chain(
+                self.agents
+                    .values()
+                    .flat_map(|agent| agent.fallback_models.iter().map(|model| model.trim())),
+            )
             .collect()
     }
 

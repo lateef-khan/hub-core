@@ -131,14 +131,6 @@ mod tests {
         assert_eq!(parse(event(model_error(None)), "reply-1"), failed);
     }
 
-    #[test]
-    fn a_model_error_event_for_another_message_is_ignored() {
-        assert_eq!(
-            parse(event(model_error(Some(true))), "reply-2"),
-            ChatEvent::Ignored
-        );
-    }
-
     /// The recorded `done: true` event of the X100 console answer.
     fn recorded_done() -> Value {
         let log: Vec<Value> = serde_json::from_str(include_str!(

@@ -60,3 +60,19 @@ fn a_job_that_panicked_shows_its_restarts_and_the_panic() {
         json!({ "state": "restarting", "restarts": 2, "last_panic": "boom" })
     );
 }
+
+#[test]
+fn a_running_feature_shows_its_note() {
+    let health = Health::default();
+    health.set_feature(
+        "phone",
+        FeatureStatus::running_with_note(Some("fallback models are off".into())),
+    );
+
+    let report = serde_json::to_value(health.report()).unwrap();
+
+    assert_eq!(
+        report["features"]["phone"],
+        json!({ "state": "running", "note": "fallback models are off" })
+    );
+}

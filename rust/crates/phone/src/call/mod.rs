@@ -8,6 +8,7 @@ mod leg;
 mod leg_error;
 mod office;
 mod plan;
+mod recovery;
 mod refer;
 mod serve;
 mod silence;
@@ -15,7 +16,7 @@ mod state;
 mod utils;
 mod warm_up;
 
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
 use open_webui::models::ChatRef;
@@ -28,6 +29,7 @@ use tracing::Span;
 use crate::desk::DeskMessage;
 use crate::ledger::{Line, Speaker};
 use crate::live::{AppendKind, Outbox};
+use crate::phone_file::TransferLine;
 use crate::watchdog::utils::courtesy::is_courtesy;
 use refer::Refer;
 
@@ -69,6 +71,9 @@ pub struct Call {
     /// Asked when a transfer fails, to tell the caller the truth about the hours.
     office: Arc<dyn Office>,
     state: Mutex<State>,
+    /// Where the call is put through when the model cannot answer. Unset: the caller is only told
+    /// sorry.
+    failure_transfer: OnceLock<TransferLine>,
     /// Woken when the voice acknowledges an append, and when the call closes.
     acks: Notify,
     closed: watch::Sender<bool>,
@@ -113,12 +118,19 @@ impl Call {
             leg,
             office,
             state: Mutex::new(State::new(now)),
+            failure_transfer: OnceLock::new(),
             acks: Notify::new(),
             closed: watch::Sender::new(false),
             refer: watch::Sender::new(Refer::NotSent),
             chat: tokio::sync::Mutex::new(None),
             ask_turn: tokio::sync::Mutex::new(()),
         })
+    }
+
+    /// Sets where the call is put through when the model cannot answer. Set once, before the first
+    /// question.
+    pub fn set_failure_transfer(&self, line: TransferLine) {
+        let _ = self.failure_transfer.set(line);
     }
 
     /// Says the greeting, which belongs to no delegation. Gives the id of the append.

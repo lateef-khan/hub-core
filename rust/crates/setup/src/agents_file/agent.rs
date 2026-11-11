@@ -17,6 +17,14 @@ pub struct Agent {
     /// The provider's model this agent is built on, when it is not the file's `base_model`.
     #[serde(default)]
     pub base_model: Option<String>,
+    /// Provider models the phone tries, in this order, after the agent's own model fails. Setup
+    /// makes one hidden copy of the agent for each: the same prompt, tools, filters, skills,
+    /// pinned parts, groups, terminal and chat length, and the reasoning effort in the form that
+    /// model's connection takes; only the base model differs. A copy is removed when its model
+    /// leaves the list. The phone asks the copies through `OPENWEBUI_PHONE_FALLBACK_MODELS`, which
+    /// holds the same list.
+    #[serde(default)]
+    pub fallback_models: Vec<String>,
     /// How much the model reasons before it answers: `low`, `medium` or `high`. Blank leaves Open
     /// WebUI's default, and takes away an effort that setup set before.
     #[serde(default)]

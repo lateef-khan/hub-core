@@ -976,3 +976,109 @@ async fn the_connection_keeps_what_open_webui_added_and_the_key_is_updated() {
     assert_eq!(terminal["config"]["chat_uploads"], "filesystem");
     assert_eq!(terminal["forward_cookies"], true);
 }
+
+// The phone agent with two fallback models, which setup copies the agent for.
+fn agents_with_phone_fallbacks(list: &str) -> String {
+    support::AGENTS.replace(
+        "    name: Phone\n",
+        &format!("    name: Phone\n    effort: low\n    fallback_models: {list}\n"),
+    )
+}
+
+const MUSE_COPY: &str = "phone-fallback-muse-spark-1.3-contributor";
+const SOL_COPY: &str = "phone-fallback-gpt-6-sol";
+
+async fn world_with_phone_fallbacks(list: &str) -> World {
+    let world = World::with_agents(&agents_with_phone_fallbacks(list)).await;
+    world.fake.add_provider_model("gpt-6-sol", 0);
+    world
+}
+
+#[tokio::test]
+async fn each_fallback_model_gets_a_hidden_copy_of_the_agent_on_that_model() {
+    let world = world_with_phone_fallbacks("[muse-spark-1.3-contributor, gpt-6-sol]").await;
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let phone = world.fake.model("phone").unwrap();
+    for (copy, base) in [
+        (MUSE_COPY, "muse-spark-1.3-contributor"),
+        (SOL_COPY, "gpt-6-sol"),
+    ] {
+        let record = world.fake.model(copy).unwrap();
+        assert_eq!(record["base_model_id"], base, "{copy}");
+        assert_eq!(record["meta"]["hidden"], true, "{copy}");
+        assert_eq!(
+            record["params"]["system"], phone["params"]["system"],
+            "{copy}"
+        );
+        assert_eq!(
+            record["meta"]["toolIds"], phone["meta"]["toolIds"],
+            "{copy}"
+        );
+        assert_eq!(grant_ids(&record), grant_ids(&phone), "{copy}");
+    }
+    assert_eq!(
+        world.fake.model(SOL_COPY).unwrap()["name"],
+        "Phone (fallback gpt-6-sol)"
+    );
+    assert_eq!(phone["base_model_id"], "gpt-6-luna");
+    assert_eq!(phone["meta"]["hidden"], false);
+}
+
+#[tokio::test]
+async fn a_copy_writes_the_effort_in_the_form_of_its_own_models_connection() {
+    let world = world_with_phone_fallbacks("[muse-spark-1.3-contributor, gpt-6-sol]").await;
+
+    world.run().await;
+
+    assert_eq!(
+        params_of(&world, MUSE_COPY)["custom_params"],
+        json!({"reasoning": {"effort": "low"}})
+    );
+}
+
+#[tokio::test]
+async fn every_fallback_model_is_hidden_and_granted_to_every_group() {
+    let world = world_with_phone_fallbacks("[muse-spark-1.3-contributor, gpt-6-sol]").await;
+
+    world.run().await;
+
+    let mut every_group = names(&world.fake.groups(), "id");
+    every_group.sort();
+    for base in ["muse-spark-1.3-contributor", "gpt-6-sol"] {
+        let record = world.fake.model(base).unwrap();
+        assert_eq!(record["meta"]["hidden"], true, "{base}");
+        assert_eq!(grant_ids(&record), every_group, "{base}");
+    }
+}
+
+#[tokio::test]
+async fn a_model_taken_out_of_the_list_loses_its_copy_and_the_other_stays() {
+    let mut world = world_with_phone_fallbacks("[muse-spark-1.3-contributor, gpt-6-sol]").await;
+    world.run().await;
+    world.reload_agents(&agents_with_phone_fallbacks("[muse-spark-1.3-contributor]"));
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert!(world.fake.model(MUSE_COPY).is_some());
+    assert!(world.fake.model(SOL_COPY).is_none());
+}
+
+#[tokio::test]
+async fn a_second_run_with_fallback_models_changes_nothing() {
+    let world = world_with_phone_fallbacks("[muse-spark-1.3-contributor, gpt-6-sol]").await;
+    world.run().await;
+    let after_first = world.requests().await;
+
+    let report = world.run().await;
+
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let after_second = world.requests().await;
+    assert_eq!(
+        writes(&after_second[after_first.len()..]),
+        Vec::<&(String, String)>::new()
+    );
+}

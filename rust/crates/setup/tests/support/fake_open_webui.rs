@@ -499,6 +499,15 @@ impl Respond for FakeOpenWebUi {
                 state.models.insert(id, saved.clone());
                 reply(200, &saved)
             }
+            // Admin only, and unlike `GET /api/models` it lists hidden models too.
+            ("GET", ["api", "v1", "models", "all"]) => reply(
+                200,
+                &json!(state.models.values().cloned().collect::<Vec<_>>()),
+            ),
+            ("POST", ["api", "v1", "models", "model", "delete"]) => {
+                let id = body["id"].as_str().unwrap_or_default();
+                reply(200, &json!(state.models.remove(id).is_some()))
+            }
             ("POST", ["api", "v1", "models", "model", "access", "update"]) => {
                 let id = body["id"].as_str().unwrap_or_default();
                 match state.models.get_mut(id) {

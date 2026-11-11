@@ -25,6 +25,17 @@ struct AccessForm<'a> {
     access_grants: Vec<AccessGrant>,
 }
 
+#[derive(Deserialize)]
+struct RecordId {
+    id: String,
+}
+
+/// The body that removes a model.
+#[derive(Serialize)]
+struct DeleteForm<'a> {
+    id: &'a str,
+}
+
 impl<'a> Models<'a> {
     pub(crate) fn new(client: &'a OpenWebUiClient) -> Self {
         Self { client }
@@ -35,6 +46,29 @@ impl<'a> Models<'a> {
     pub async fn list(&self) -> Result<Vec<ModelInfo>, Error> {
         let list: ModelList = self.client.get(self.client.url(&["api", "models"])).await?;
         Ok(list.data)
+    }
+
+    /// The ids of every model record, hidden ones included. This is an administrator's call.
+    pub async fn record_ids(&self) -> Result<Vec<String>, Error> {
+        let records: Vec<RecordId> = self
+            .client
+            .get(self.client.url(&["api", "v1", "models", "all"]))
+            .await?;
+
+        Ok(records.into_iter().map(|record| record.id).collect())
+    }
+
+    /// Removes the model record. A record that is already gone is not an error.
+    pub async fn delete(&self, id: &str) -> Result<(), Error> {
+        let url = self.client.url(&["api", "v1", "models", "model", "delete"]);
+        match self
+            .client
+            .send_unit(Method::POST, url, &DeleteForm { id })
+            .await
+        {
+            Err(error) if error.is_not_found() => Ok(()),
+            result => result,
+        }
     }
 
     /// Makes the model record, or updates it when one has the id. Safe to run again: a record

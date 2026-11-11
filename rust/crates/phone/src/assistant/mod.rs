@@ -26,6 +26,21 @@ pub trait Assistant: Send + Sync + 'static {
         progress: UnboundedSender<ToolStarted>,
     ) -> impl Future<Output = Result<Answer, Error>> + Send;
 
+    /// The ids of the agents asked, in this order, when the model of [`Assistant::ask`] failed:
+    /// copies of it on other base models. Empty when none is set.
+    fn fallback_agents(&self) -> Vec<String>;
+
+    /// Like [`Assistant::ask`], to the agent `agent` (one of [`Assistant::fallback_agents`])
+    /// instead of the usual one.
+    fn ask_as(
+        &self,
+        agent: &str,
+        chat: &ChatRef,
+        after: Option<&str>,
+        question: &str,
+        progress: UnboundedSender<ToolStarted>,
+    ) -> impl Future<Output = Result<Answer, Error>> + Send;
+
     /// Like [`Assistant::ask`], and sets the chat's hidden variables, which reach the model's
     /// filters and never the model.
     fn ask_with_variables(

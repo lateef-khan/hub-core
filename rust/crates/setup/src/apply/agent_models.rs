@@ -6,9 +6,11 @@ use open_webui::models::{
 };
 
 use super::connections::connection_id;
+use super::fallback_copies;
 use super::terminal::{CONNECTION_ID, Outcome};
 use super::utils::{api_type_of, system_prompt};
 use super::{Apply, Report};
+use crate::agents_file::Effort;
 
 /// One model for each agent: its prompt, its base model and reasoning effort, the groups that may
 /// use it, and the tools it has. The effort is written in the form that the API of the base model's
@@ -96,30 +98,13 @@ pub(super) async fn apply(
         tool_ids.extend(agent.python_tools.iter().cloned());
 
         // Setup owns this param: an agent without an effort loses one setup set before.
-        let reasoning_effort =
-            match agent.effort {
-                None => ModelReasoningEffort::Clear,
-                Some(effort) => {
-                    let found = connections.as_ref().map_err(Clone::clone).and_then(
-                        |(models, connections)| {
-                            api_type_of(apply.file.base_model_of(agent), models, connections)
-                        },
-                    );
-                    match found {
-                        Ok(api_type) => ModelReasoningEffort::Set {
-                            effort: effort.as_str().to_owned(),
-                            api_type,
-                        },
-                        Err(why) => {
-                            report.failed(
-                                &item,
-                                format!("its reasoning effort is left as it is: {why}"),
-                            );
-                            ModelReasoningEffort::Keep
-                        }
-                    }
-                }
-            };
+        let reasoning_effort = reasoning_effort(
+            agent.effort,
+            apply.file.base_model_of(agent),
+            &connections,
+            &item,
+            report,
+        );
 
         let spec = ModelSpec {
             id: agent.model.clone(),
@@ -160,17 +145,57 @@ pub(super) async fn apply(
             },
             ..ModelSpec::default()
         };
-        match apply.client.models().upsert(&spec).await {
-            Ok(()) => tracing::info!("{item} is ready"),
-            Err(error) => report.failed(item, error),
+        let agent_made = match apply.client.models().upsert(&spec).await {
+            Ok(()) => {
+                tracing::info!("{item} is ready");
+                true
+            }
+            Err(error) => {
+                report.failed(item, error);
+                false
+            }
+        };
+
+        fallback_copies::apply(apply, agent, &spec, &connections, agent_made, report).await;
+    }
+}
+
+/// The effort in the form the API of `base_model`'s connection takes. When the connection cannot
+/// be found the saved effort is left as it is, and the report says so.
+pub(super) fn reasoning_effort(
+    effort: Option<Effort>,
+    base_model: &str,
+    connections: &Result<Connections, String>,
+    item: &str,
+    report: &mut Report,
+) -> ModelReasoningEffort {
+    let Some(effort) = effort else {
+        return ModelReasoningEffort::Clear;
+    };
+
+    let found = connections
+        .as_ref()
+        .map_err(Clone::clone)
+        .and_then(|(models, connections)| api_type_of(base_model, models, connections));
+    match found {
+        Ok(api_type) => ModelReasoningEffort::Set {
+            effort: effort.as_str().to_owned(),
+            api_type,
+        },
+        Err(why) => {
+            report.failed(
+                item,
+                format!("its reasoning effort is left as it is: {why}"),
+            );
+            ModelReasoningEffort::Keep
         }
     }
 }
 
 /// Open WebUI's model list and AI connections: together they say which API a base model uses.
-async fn read_connections(
-    apply: &Apply<'_>,
-) -> Result<(Vec<ModelInfo>, Vec<OpenAiConnection>), String> {
+pub(super) type Connections = (Vec<ModelInfo>, Vec<OpenAiConnection>);
+
+async fn read_connections(apply: &Apply<'_>) -> Result<Connections, String> {
     let models = apply
         .client
         .models()

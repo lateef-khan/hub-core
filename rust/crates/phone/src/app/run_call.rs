@@ -72,6 +72,11 @@ impl<A: Assistant> App<A> {
             leg,
             Arc::new(AppOffice(self.clone())),
         );
+        // When the model cannot answer, the caller goes where a transfer without a department
+        // goes.
+        if let Some(line) = self.options.phone.transfer_line(None) {
+            call.set_failure_transfer(line);
+        }
         self.calls.lock().await.insert(key.clone(), call.clone());
 
         call.greet(&self.options.greeting);

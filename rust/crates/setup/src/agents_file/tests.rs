@@ -269,3 +269,80 @@ fn an_agent_with_a_blank_base_model_is_refused() {
         "the agent admin has a blank base_model: name a model or leave the key out"
     );
 }
+
+const WITH_FALLBACKS: &str = "
+base_model: gpt-6-luna
+agents:
+  phone:
+    model: phone
+    name: Phone
+    prompt: prompts/phone.md
+    groups: [AI-Guest]
+    fallback_models: [muse-spark-1.3-contributor, gpt-6-sol]
+  guest:
+    model: guest
+    name: Guest
+    prompt: prompts/guest.md
+    groups: [AI-Guest]
+";
+
+fn with_fallbacks(list: &str) -> AgentsFile {
+    AgentsFile::parse(&WITH_FALLBACKS.replace("[muse-spark-1.3-contributor, gpt-6-sol]", list))
+        .unwrap()
+}
+
+#[test]
+fn the_fallback_models_of_an_agent_are_read_in_order_and_default_to_none() {
+    let file = AgentsFile::parse(WITH_FALLBACKS).unwrap();
+
+    assert_eq!(
+        file.agents["phone"].fallback_models,
+        ["muse-spark-1.3-contributor", "gpt-6-sol"]
+    );
+    assert!(file.agents["guest"].fallback_models.is_empty());
+}
+
+#[test]
+fn every_fallback_model_is_a_base_model_to_hide_and_grant() {
+    let file = AgentsFile::parse(WITH_FALLBACKS).unwrap();
+
+    assert_eq!(
+        file.base_models().into_iter().collect::<Vec<_>>(),
+        ["gpt-6-luna", "gpt-6-sol", "muse-spark-1.3-contributor"]
+    );
+}
+
+#[test]
+fn a_blank_duplicate_or_own_fallback_model_is_refused() {
+    let blank = with_fallbacks("[gpt-6-sol, ' ']").check().unwrap_err();
+    let twice = with_fallbacks("[gpt-6-sol, gpt-6-sol]")
+        .check()
+        .unwrap_err();
+    let own = with_fallbacks("[gpt-6-luna]").check().unwrap_err();
+
+    assert_eq!(
+        blank.to_string(),
+        "the agent phone has a blank fallback model: name a model or take it out of the list"
+    );
+    assert_eq!(
+        twice.to_string(),
+        "the agent phone lists the fallback model gpt-6-sol twice (names that differ only in case or punctuation are the same)"
+    );
+    assert_eq!(
+        own.to_string(),
+        "the agent phone lists gpt-6-luna as a fallback model, but it is already built on it"
+    );
+}
+
+// Both give the copy id phone-fallback-openai-gpt-5, so one copy would overwrite the other.
+#[test]
+fn two_fallback_models_that_differ_only_in_case_or_punctuation_are_refused() {
+    let error = with_fallbacks("[OpenAI/GPT-5, 'openai:gpt-5']")
+        .check()
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "the agent phone lists the fallback model openai:gpt-5 twice (names that differ only in case or punctuation are the same)"
+    );
+}

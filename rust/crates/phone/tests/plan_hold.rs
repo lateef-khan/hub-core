@@ -173,8 +173,9 @@ async fn a_plan_held_for_a_failed_answer_is_still_sent() {
     let assistant = FakeAssistant::default().script(vec![Reply {
         delay: Duration::from_secs(5),
         ..Reply::failing(open_webui::Error::Api {
-            status: 500,
-            body: "down".into(),
+            // Not a status the program asks again after: a 5xx would be tried a second time.
+            status: 400,
+            body: "bad request".into(),
         })
     }]);
     let (mut call, router) = start(assistant).await;

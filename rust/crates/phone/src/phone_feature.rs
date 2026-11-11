@@ -59,7 +59,10 @@ impl PhoneFeature {
             open_webui.clone(),
             settings.model.clone(),
             Duration::from_secs(settings.answer_wait_seconds),
-        );
+        )
+        .with_fallback_models(&settings.fallback_models);
+        let fallbacks = fallbacks_note(&settings.fallback_models);
+        tracing::info!("the phone's {fallbacks}");
         let client = |token: &SecretString| {
             ChatwootClient::new(
                 chatwoot.url.clone(),
@@ -101,7 +104,20 @@ impl PhoneFeature {
                 prefix: TITLE_PREFIX,
                 idle: Duration::from_secs(phone.call_chat_idle_minutes * 60),
             }],
+            note: Some(fallbacks),
             ..Mount::default()
         })
+    }
+}
+
+/// What the log and `/health` say about the models asked when the phone's own fails.
+fn fallbacks_note(models: &[String]) -> String {
+    if models.is_empty() {
+        "fallback models are off (OPENWEBUI_PHONE_FALLBACK_MODELS is not set)".to_owned()
+    } else {
+        format!(
+            "fallback models are, in order: {} (OPENWEBUI_PHONE_FALLBACK_MODELS)",
+            models.join(", ")
+        )
     }
 }

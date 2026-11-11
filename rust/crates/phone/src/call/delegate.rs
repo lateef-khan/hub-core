@@ -87,7 +87,7 @@ impl Call {
 
         // A caller who hangs up has no use for the answer.
         let answer = tokio::select! {
-            answer = self.ask(assistant, &words, progress) => Some(answer),
+            answer = self.ask_through_failures(assistant, &words, progress, delegation.as_deref()) => Some(answer),
             () = self.closed() => None,
         };
         // The ask has let go of its end of the channel; the teller tells what is left and stops.
@@ -118,7 +118,10 @@ impl Call {
                         "failed"
                     },
                 );
-                COULD_NOT_ANSWER.to_owned()
+                match self.hand_to_a_person(&error, &words).await {
+                    Some(told) => told.to_owned(),
+                    None => COULD_NOT_ANSWER.to_owned(),
+                }
             }
         };
         // The model ends its reply with a plan line for the voice. The voice never reads it out;
@@ -140,9 +143,11 @@ impl Call {
         last
     }
 
-    async fn ask<A: Assistant>(
+    /// One ask to the usual agent, or to the fallback agent `agent`.
+    pub(super) async fn ask<A: Assistant>(
         &self,
         assistant: &Arc<A>,
+        agent: Option<&str>,
         words: &str,
         progress: mpsc::UnboundedSender<ToolStarted>,
     ) -> Result<String, Error> {
@@ -154,9 +159,18 @@ impl Call {
             state.last_reply.clone()
         };
 
-        let answer = assistant
-            .ask(&chat, after.as_deref(), words, progress)
-            .await?;
+        let answer = match agent {
+            Some(agent) => {
+                assistant
+                    .ask_as(agent, &chat, after.as_deref(), words, progress)
+                    .await?
+            }
+            None => {
+                assistant
+                    .ask(&chat, after.as_deref(), words, progress)
+                    .await?
+            }
+        };
         self.state().last_reply = Some(answer.reply_id);
         Ok(answer.text)
     }

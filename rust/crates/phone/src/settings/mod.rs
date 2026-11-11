@@ -5,6 +5,7 @@
 
 mod chatwoot_settings;
 mod goto_settings;
+mod model_list;
 mod open_ai_settings;
 mod phone_number;
 
@@ -36,6 +37,11 @@ pub struct Settings {
     /// How long one answer may take before the caller is told it failed.
     #[serde(default = "default_answer_wait_seconds")]
     pub answer_wait_seconds: u64,
+    /// The provider models, as a comma list, whose hidden copies of the `model` agent are asked
+    /// in this order when it fails. Setup makes the copies from the agent's `fallback_models` in
+    /// `agents.yaml`; name the same models here. Blank: none are asked.
+    #[serde(default, deserialize_with = "model_list::model_list")]
+    pub fallback_models: Vec<String>,
 }
 
 fn default_answer_wait_seconds() -> u64 {
