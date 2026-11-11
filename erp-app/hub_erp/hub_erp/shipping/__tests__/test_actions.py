@@ -528,7 +528,7 @@ def test_with_part_shipments_a_partly_reserved_partner_work_is_topped_up(two_poi
 # reserved. A Pickup point's pick sheet waits for hand-over.
 @pytest.fixture
 def mixed_order(site, erpnext):
-	frappe, state = site
+	frappe, _state = site
 	selling, _reservation = erpnext
 	rows = [
 		Row(name="SO-1-line-1", fulfillment_point="Ship queue", stock_reserved_qty=1),
