@@ -6,6 +6,7 @@ comes again only after the service has answered once more, or a day later if it 
 import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+from frappe.utils import escape_html
 from frappe.utils.user import get_users_with_role
 
 from hub_erp.geolocation.types.service_error import ServiceError
@@ -40,7 +41,7 @@ def went_down(name: str, error: ServiceError, standby: str) -> None:
 			"document_type": SETTINGS,
 			"document_name": SETTINGS,
 			"subject": message,
-			"email_content": f"{message}<br>{frappe.utils.escape_html(str(error))}",
+			"email_content": f"{message}<br>{escape_html(str(error))}",
 		},
 	)
 
