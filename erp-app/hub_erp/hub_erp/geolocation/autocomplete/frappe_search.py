@@ -18,11 +18,12 @@ from hub_erp.geolocation.autocomplete import api, suggestions
 
 @frappe.whitelist()
 @rate_limit(limit=api.CALLS_PER_PERSON, seconds=api.WINDOW_SECONDS, user_based=True, ip_based=False)
+@rate_limit(limit=api.CALLS_PER_NETWORK, seconds=api.WINDOW_SECONDS, endpoint=api.NETWORK_LIMIT)
 def autocomplete(txt: str) -> list[dict]:
 	found = suggestions.suggest(txt)["places"]
 
 	return [
 		{"label": f"{row['main']}, {row['sub']}", "value": json.dumps(fields)}
 		for row in found
-		if (fields := suggestions.pick(row["id"]))
+		if (fields := suggestions.pick(row["id"], txt))
 	]

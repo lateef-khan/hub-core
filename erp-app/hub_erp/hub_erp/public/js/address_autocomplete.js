@@ -52,7 +52,10 @@
 		loading ||= Promise.all([
 			add("link", { rel: "stylesheet", href: `${PART}.css?v=${version}` }),
 			add("script", { src: `${PART}.js?v=${version}` }),
-		]);
+		]).catch((error) => {
+			loading = null;
+			throw error;
+		});
 		return loading;
 	}
 
@@ -91,7 +94,7 @@
 
 					return load(answer.assets).then(() => mount(input, screen, { text, answer }));
 				})
-				.catch(() => input.addEventListener("input", first));
+				.catch(() => {});
 		};
 		input.addEventListener("input", first);
 	}
@@ -107,7 +110,7 @@
 			{ input, first: firstAnswer },
 			{
 				suggest: (text) => call("suggest", { text }),
-				pick: (id) => call("pick", { id }),
+				pick: (id) => call("pick", { id, text: input.value.trim() }),
 				fill: (fields) => fill(screen, fields),
 				stop: () => {
 					stopped = true;

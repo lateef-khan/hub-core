@@ -77,6 +77,28 @@ describe("address_autocomplete", () => {
 		expect(host.previousElementSibling).toBe(control.input);
 	});
 
+	it("leaves the box plain when the list fails to load, asks no more as the person types on, and loads it again for the next box", async () => {
+		const { box, fetch, mount } = load();
+		const control = box({ fieldname: "address_line1" }, { frm: form(["address_line1"]) });
+
+		await type(control.input, "1313 Broad");
+		await vi.waitFor(() => expect(document.head.querySelector("script")).not.toBeNull());
+		document.head.querySelector("script").onerror(new Event("error"));
+		await type(control.input, "1313 Broadw");
+		await type(control.input, "1313 Broadwa");
+
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(mount).not.toHaveBeenCalled();
+
+		document.head.innerHTML = "";
+		const next = box({ fieldname: "address_line1" }, { frm: form(["address_line1"]) });
+		await type(next.input, "1313 Broad");
+		await vi.waitFor(() => expect(document.head.querySelector("script")).not.toBeNull());
+		loadThePart();
+
+		await vi.waitFor(() => expect(mount).toHaveBeenCalledTimes(1));
+	});
+
 	it.each([
 		["address_line_1, the other spelling", { fieldname: "address_line_1" }, true],
 		["Address Line 2", { fieldname: "address_line2" }, false],

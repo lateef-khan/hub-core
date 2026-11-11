@@ -18,11 +18,12 @@ CALLS_PER_PERSON = 150
 # Many Desk users can share one office network.
 CALLS_PER_NETWORK = 600
 MAX_ID_LETTERS = 300
+NETWORK_LIMIT = "hub_erp.address_suggestions.network"
 
 
 @frappe.whitelist(methods=["GET"])
 @rate_limit(limit=CALLS_PER_PERSON, seconds=WINDOW_SECONDS, user_based=True, ip_based=False)
-@rate_limit(limit=CALLS_PER_NETWORK, seconds=WINDOW_SECONDS, endpoint="hub_erp.address_suggestions.network")
+@rate_limit(limit=CALLS_PER_NETWORK, seconds=WINDOW_SECONDS, endpoint=NETWORK_LIMIT)
 def suggest(text: str) -> dict:
 	# `assets`: the build, so the page loads the list's script and style of this build, not an old cached one.
 	return {**suggestions.suggest(text), "assets": get_build_version()}
@@ -30,9 +31,9 @@ def suggest(text: str) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 @rate_limit(limit=CALLS_PER_PERSON, seconds=WINDOW_SECONDS, user_based=True, ip_based=False)
-@rate_limit(limit=CALLS_PER_NETWORK, seconds=WINDOW_SECONDS, endpoint="hub_erp.address_suggestions.network")
-def pick(id: str) -> dict | None:
+@rate_limit(limit=CALLS_PER_NETWORK, seconds=WINDOW_SECONDS, endpoint=NETWORK_LIMIT)
+def pick(id: str, text: str = "") -> dict | None:
 	if len(id or "") > MAX_ID_LETTERS:
 		return None
 
-	return suggestions.pick(id)
+	return suggestions.pick(id, text[: suggestions.MAX_LETTERS])

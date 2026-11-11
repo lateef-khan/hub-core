@@ -66,7 +66,7 @@ class AddressService(ABC):
 		try:
 			response = requests.get(url, params=params, headers=headers or {}, timeout=timeout)
 		except Exception as error:
-			raise ServiceError(f"{name} did not answer: {type(error).__name__}") from error
+			raise ServiceError(f"{name} did not answer: {type(error).__name__}") from None
 
 		if self.no_match(response):
 			return None
@@ -80,8 +80,8 @@ class AddressService(ABC):
 
 		try:
 			return response.json()
-		except ValueError as error:
-			raise ServiceError(f"{name} answered with no JSON") from error
+		except ValueError:
+			raise ServiceError(f"{name} answered with no JSON") from None
 
 	def no_match(self, response) -> bool:
 		"""True when the service answers "nothing found" with an error status, as LocationIQ does with 404."""

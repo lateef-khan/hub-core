@@ -176,6 +176,28 @@ def test_a_pick_fills_the_address_fields_from_the_kept_suggestion_with_no_second
 	assert site.calls == ["Geoapify"]
 
 
+def test_a_pick_of_a_street_with_no_house_number_keeps_the_number_the_person_typed(site):
+	# OpenStreetMap knows the street but not the building, so the service gives the street alone.
+	site.looked_up["W1"] = Place(
+		service="",
+		id="W1",
+		label="Woody Hayes Drive, Columbus, OH 43210, United States of America",
+		line1="Woody Hayes Drive",
+		city="Columbus",
+		county="Franklin County",
+		state="Ohio",
+		postcode="43210",
+		country="United States of America",
+		country_code="us",
+		lat=None,
+		lng=None,
+	)
+
+	picked = suggestions.pick("LocationIQ|W1", "411 Woody Hayes Dr")
+
+	assert picked["address_line1"] == "411 Woody Hayes Dr"
+
+
 def test_a_pick_whose_suggestion_is_gone_asks_its_own_service_to_look_it_up(site):
 	site.looked_up["W50637691"] = TACOMA
 

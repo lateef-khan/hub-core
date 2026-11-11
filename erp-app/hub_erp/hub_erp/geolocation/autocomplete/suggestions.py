@@ -61,12 +61,13 @@ def suggest(text: str) -> dict:
 	}
 
 
-def pick(id: str) -> dict | None:
+def pick(id: str, text: str = "") -> dict | None:
 	"""The Address fields of the suggestion `id`: {"address_line1", "city", "county", "state", "pincode", "country"},
-	with only the ones the service gave. None when the suggestion is gone and its service cannot look it up."""
+	with only the ones the service gave. None when the suggestion is gone and its service cannot look it up. `text` is
+	what the person typed: its house number is kept when the place is a whole street with none."""
 	place = kept(id) or looked_up(id)
 
-	return address_fields(place) if place else None
+	return address_fields(place, text) if place else None
 
 
 def empty() -> dict:
@@ -115,9 +116,9 @@ def shown(place: Place) -> dict:
 	return {"id": suggestion_id(place), "main": main, "sub": rest or place.label}
 
 
-def address_fields(place: Place) -> dict:
+def address_fields(place: Place, text: str = "") -> dict:
 	values = {
-		"address_line1": place.line1,
+		"address_line1": with_typed_number(place.line1, text),
 		"city": place.city,
 		"county": place.county,
 		"state": place.state,
@@ -126,3 +127,13 @@ def address_fields(place: Place) -> dict:
 	}
 
 	return {field: value for field, value in values.items() if value}
+
+
+def with_typed_number(line1: str, text: str) -> str:
+	"""`line1` with the house number the person typed in front, when `line1` has none: OpenStreetMap often knows the street
+	but not the building, and the pick must not drop the number."""
+	words = (text or "").split()
+	if not line1 or line1[0].isdigit() or not words or not words[0][0].isdigit():
+		return line1
+
+	return f"{words[0]} {line1}"
