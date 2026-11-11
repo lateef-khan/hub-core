@@ -37,6 +37,7 @@ def read_settings() -> GeolocationSettings:
 		autocomplete=bool(doc.get("enable_address_autocompletion")),
 		geocode_addresses=bool(doc.get("geocode_addresses")),
 		services=services,
+		hidden_credits=hidden_credits(doc),
 		distance_unit=doc.get("distance_unit") or KM,
 	)
 
@@ -44,6 +45,17 @@ def read_settings() -> GeolocationSettings:
 def distance_unit() -> str:
 	"""The unit the maps and the Contractor Explorer show distances in: "km" or "mi"."""
 	return frappe.get_cached_doc(SETTINGS).get("distance_unit") or KM
+
+
+def hidden_credits(doc=None) -> frozenset[str]:
+	"""The services whose row has "Show Service Credit" off. A row saved before the switch existed shows its credit."""
+	doc = doc or frappe.get_cached_doc(SETTINGS)
+
+	return frozenset(
+		row.service
+		for row in doc.get(SERVICES_TABLE) or []
+		if row.get("service") and row.get("show_credit") == 0
+	)
 
 
 def service_names() -> list[str]:

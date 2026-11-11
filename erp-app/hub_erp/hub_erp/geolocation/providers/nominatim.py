@@ -11,6 +11,7 @@ from hub_erp.geolocation.types.place import Place
 class Nominatim(AddressService):
 	attribution = "© OpenStreetMap contributors"
 	attribution_url = "https://www.openstreetmap.org/copyright"
+	osm_data = True
 
 	def geocode(self, text: str) -> Place | None:
 		params = {"q": text, "format": "jsonv2", "limit": 1, "addressdetails": 1}

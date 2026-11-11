@@ -59,12 +59,21 @@ class Cache:
 		self.values.pop(key, None)
 
 
+NOTHING = {"enabled": True, "answered": False, "places": [], "credit": None, "osm": False}
+
+
+class Row(SimpleNamespace):
+	"""A row of the Address services table."""
+
+	def get(self, field, default=None):
+		return getattr(self, field, default)
+
+	def get_password(self, field, raise_exception=True):
+		return "key"
+
+
 def service_row(name):
-	return SimpleNamespace(
-		service=name,
-		get=lambda field, default=None: {"service": name}.get(field, default),
-		get_password=lambda field, raise_exception=True: "key",
-	)
+	return Row(service=name, show_credit=1)
 
 
 @pytest.fixture
@@ -95,6 +104,7 @@ def site():
 
 		StandIn.attribution = attribution
 		StandIn.attribution_url = f"https://{name.lower()}.example"
+		StandIn.osm_data = True
 		return StandIn
 
 	services = {
@@ -133,12 +143,23 @@ def test_typing_gives_the_first_services_cleaned_suggestions_and_its_credit_line
 	found = suggestions.suggest("1313 Broad")
 
 	assert found == {
+		"enabled": True,
+		"answered": True,
 		"places": [
 			{"id": "Geoapify|5194bd", "main": "1313 Broadway", "sub": "Tacoma, WA 98402, United States"}
 		],
 		"credit": {"text": "Powered by Geoapify", "url": "https://geoapify.example"},
+		"osm": True,
 	}
 	assert site.calls == ["Geoapify"]
+
+
+def test_a_service_whose_credit_switch_is_off_is_not_named_but_openstreetmap_still_is(site):
+	site.saved["address_services"][0].show_credit = 0
+
+	found = suggestions.suggest("1313 Broad")
+
+	assert (found["credit"], found["osm"]) == (None, True)
 
 
 def test_a_pick_fills_the_address_fields_from_the_kept_suggestion_with_no_second_call(site):
@@ -167,14 +188,14 @@ def test_a_pick_nobody_can_find_gives_nothing_and_the_box_keeps_its_text(site):
 
 @pytest.mark.parametrize("text", ["13", "x" * 201, "   "])
 def test_a_text_too_short_or_too_long_asks_no_service(site, text):
-	assert suggestions.suggest(text) == {"places": [], "credit": None}
+	assert suggestions.suggest(text) == NOTHING
 	assert site.calls == []
 
 
-def test_with_autocompletion_off_there_are_no_suggestions(site):
+def test_with_autocompletion_off_there_are_no_suggestions_and_the_page_is_told_to_stop_asking(site):
 	site.saved["enable_address_autocompletion"] = 0
 
-	assert suggestions.suggest("1313 Broad") == {"places": [], "credit": None}
+	assert suggestions.suggest("1313 Broad") == {**NOTHING, "enabled": False}
 	assert site.calls == []
 
 
@@ -232,7 +253,7 @@ def test_when_every_service_fails_the_box_is_a_plain_text_box_and_the_admins_hea
 	site.failing["Geoapify"] = ServiceError("HTTP 402", out_of_credit=True)
 	site.failing["LocationIQ"] = ServiceError("HTTP 401")
 
-	assert suggestions.suggest("1313 Broad") == {"places": [], "credit": None}
+	assert suggestions.suggest("1313 Broad") == NOTHING
 	assert [subject for _users, subject in site.alerts] == [
 		"Geoapify is out of credit. LocationIQ is in use.",
 		"LocationIQ is not answering. No other address service is left, so address boxes are plain text boxes for now.",
@@ -242,7 +263,7 @@ def test_when_every_service_fails_the_box_is_a_plain_text_box_and_the_admins_hea
 def test_with_no_service_in_the_table_there_are_no_suggestions(site):
 	site.saved["address_services"] = []
 
-	assert suggestions.suggest("1313 Broad") == {"places": [], "credit": None}
+	assert suggestions.suggest("1313 Broad") == NOTHING
 
 
 def test_frappes_new_address_search_gets_hub_erps_suggestions_in_its_own_shape(site):

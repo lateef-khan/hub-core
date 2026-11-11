@@ -14,6 +14,7 @@ class Geoapify(AddressService):
 	# The free plan's terms ask for this credit, and for OpenStreetMap's (its data).
 	attribution = "Powered by Geoapify"
 	attribution_url = "https://www.geoapify.com/"
+	osm_data = True
 
 	def suggest(self, text: str) -> list[Place]:
 		answer = self.get_json(AUTOCOMPLETE_URL, self.params(text, SUGGESTIONS), timeout=self.suggest_timeout)

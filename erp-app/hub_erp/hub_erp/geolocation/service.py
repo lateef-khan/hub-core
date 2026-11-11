@@ -33,6 +33,9 @@ class AddressService(ABC):
 	attribution = ""
 	# Its link, for the suggestion list.
 	attribution_url = ""
+	# True when its results are OpenStreetMap data, whose licence (ODbL) asks for "© OpenStreetMap contributors" wherever
+	# they show, whatever the "Show Service Credit" switch of its row says.
+	osm_data = False
 	# How long a suggestion call may take. A person is typing, so it is short; a slow service gives way to the next.
 	suggest_timeout = 4
 

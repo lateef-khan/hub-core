@@ -5,6 +5,9 @@
 kept in Frappe's cache for KEEP_SECONDS under its id, so `pick` costs no second call; a service that can look a place up
 by its id (LocationIQ) is asked when the kept one is gone. When autocompletion is off, the text is too short or too long,
 or no service answers, there are no suggestions and the box stays a plain text box.
+
+The credit line names only the service that answered, unless its row has "Show Service Credit" off, and OpenStreetMap's
+credit comes with every answer of OpenStreetMap data (`osm`).
 """
 
 from dataclasses import asdict
@@ -27,9 +30,15 @@ SEPARATOR = "|"
 
 
 def suggest(text: str) -> dict:
-	"""{"places": [{"id", "main", "sub"}], "credit": {"text", "url"} or None}."""
+	"""{"enabled", "answered", "places": [{"id", "main", "sub"}], "credit": {"text", "url"} or None, "osm"}. `enabled` is
+	False when autocompletion is off, so the page stops asking; `answered` is False when no service was asked or answered,
+	so the box stays a plain text box."""
 	text = " ".join((text or "").split())
-	if not MIN_LETTERS <= len(text) <= MAX_LETTERS or not read_settings().autocomplete:
+	read = read_settings()
+	if not read.autocomplete:
+		return {**empty(), "enabled": False}
+
+	if not MIN_LETTERS <= len(text) <= MAX_LETTERS:
 		return empty()
 
 	try:
@@ -42,9 +51,13 @@ def suggest(text: str) -> dict:
 		frappe.cache.set_value(kept_key(suggestion_id(place)), asdict(place), expires_in_sec=KEEP_SECONDS)
 
 	credit, url = registry.attribution_of(name)
+	service_class = registry.service_class(name)
 	return {
+		"enabled": True,
+		"answered": True,
 		"places": [shown(place) for place in places],
-		"credit": {"text": credit, "url": url} if credit else None,
+		"credit": {"text": credit, "url": url} if credit and name not in read.hidden_credits else None,
+		"osm": bool(service_class and service_class.osm_data),
 	}
 
 
@@ -57,7 +70,7 @@ def pick(id: str) -> dict | None:
 
 
 def empty() -> dict:
-	return {"places": [], "credit": None}
+	return {"enabled": True, "answered": False, "places": [], "credit": None, "osm": False}
 
 
 def suggestion_id(place: Place) -> str:

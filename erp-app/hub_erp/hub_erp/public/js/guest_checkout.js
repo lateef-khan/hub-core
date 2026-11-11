@@ -104,7 +104,28 @@
 			.append($("<label class='small mb-1'></label>").text(__("Country")))
 			.append($country)
 			.appendTo($box);
+
+		suggestAddresses($box, prefix);
 		return $box;
+	}
+
+	// Address Line 1 gets the shared address suggestions (address_autocomplete.js); a pick fills this group's boxes, which have
+	// the Address field names after the group's prefix. A country the list does not offer is left as it is.
+	const GUEST_NAMES = { address_line1: "line1", city: "city", state: "state", pincode: "pincode", country: "country" };
+
+	function suggestAddresses($box, prefix) {
+		const suggestions = window.hub_erp && hub_erp.address_autocomplete;
+		if (!suggestions) return;
+
+		const $field = (fieldname) => $box.find("[name='" + prefix + "_" + GUEST_NAMES[fieldname] + "']");
+		suggestions.attach($field("address_line1").get(0), {
+			has: (fieldname) => fieldname in GUEST_NAMES,
+			set: (fieldname, value) => {
+				const $input = $field(fieldname);
+				if ($input.is("select") && !$input.find("option").filter((_i, option) => option.value === value).length) return;
+				$input.val(value);
+			},
+		});
 	}
 
 	function readPlace($card, prefix) {

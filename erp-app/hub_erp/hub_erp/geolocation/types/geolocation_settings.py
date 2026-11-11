@@ -14,5 +14,7 @@ class GeolocationSettings:
 	geocode_addresses: bool
 	# The Address services rows, in order: each one's name and settings. The first that answers is used.
 	services: tuple[tuple[str, ServiceSettings], ...]
+	# The services whose row has "Show Service Credit" off.
+	hidden_credits: frozenset[str]
 	# "km" or "mi".
 	distance_unit: str

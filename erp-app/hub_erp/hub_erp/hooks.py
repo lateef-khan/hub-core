@@ -552,6 +552,8 @@ override_doctype_class = {
 web_include_js = [
 	"/shop_script_messages.js",
 	"/assets/hub_erp/js/shop_grid_view.js",
+	# Address suggestions under Address Line 1: Webshop's New Address pop-up and, through `attach`, the guest card (geolocation/).
+	"/assets/hub_erp/js/address_autocomplete.js",
 	"/assets/hub_erp/js/guest_checkout.js",
 	"/assets/hub_erp/js/shop_drawing_cards.js",
 	# The scrolling product list is a Vue bundle: Frappe names it by its built (hashed) file. The finished good filter script mounts it.
@@ -627,6 +629,8 @@ app_include_js = [
 	"/assets/hub_erp/js/scan_camera_button.js",
 	# Frappe's own Phone control (country picker and number box) on every Data field with the option Phone, in a Desk form (phone/).
 	"/assets/hub_erp/js/phone_control.js",
+	# Address suggestions under every Address Line 1 box of a form, quick entry or dialog (geolocation/).
+	"/assets/hub_erp/js/address_autocomplete.js",
 	# Frappe's Map view for a DocType whose place is its Address, called by the Client Scripts Map Settings makes (maps/).
 	"address_map_view.bundle.js",
 	# The tiles of every map, from Geolocation Settings (maps/tiles.py).

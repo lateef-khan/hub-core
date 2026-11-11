@@ -7,7 +7,8 @@
  "field_order": [
   "service",
   "api_key",
-  "base_url"
+  "base_url",
+  "show_credit"
  ],
  "fields": [
   {
@@ -32,6 +33,14 @@
    "in_list_view": 1,
    "label": "Base URL",
    "options": "URL"
+  },
+  {
+   "default": "1",
+   "description": "Off: the suggestion list and the maps do not name this service. Its terms may ask for the credit (Geoapify's and LocationIQ's free plans do); OpenStreetMap's credit always shows for OpenStreetMap data.",
+   "fieldname": "show_credit",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Show Service Credit"
   }
  ],
  "istable": 1,

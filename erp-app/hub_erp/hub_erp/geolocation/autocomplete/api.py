@@ -8,6 +8,7 @@ free quota. The service's key never leaves the server.
 
 import frappe
 from frappe.rate_limiter import rate_limit
+from frappe.utils import get_build_version
 
 from hub_erp.geolocation.autocomplete import suggestions
 
@@ -23,7 +24,8 @@ MAX_ID_LETTERS = 300
 @rate_limit(limit=CALLS_PER_PERSON, seconds=WINDOW_SECONDS, user_based=True, ip_based=False)
 @rate_limit(limit=CALLS_PER_NETWORK, seconds=WINDOW_SECONDS, endpoint="hub_erp.address_suggestions.network")
 def suggest(text: str) -> dict:
-	return suggestions.suggest(text)
+	# `assets`: the build, so the page loads the list's script and style of this build, not an old cached one.
+	return {**suggestions.suggest(text), "assets": get_build_version()}
 
 
 @frappe.whitelist(methods=["GET"])

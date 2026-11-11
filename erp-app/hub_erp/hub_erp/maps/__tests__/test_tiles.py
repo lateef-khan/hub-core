@@ -42,8 +42,8 @@ def settings():
 		yield values, frappe
 
 
-def services(*names):
-	return [Doc(service=name) for name in names]
+def services(*names, hidden=()):
+	return [Doc(service=name, show_credit=0 if name in hidden else 1) for name in names]
 
 
 def desk_boot():
@@ -84,6 +84,13 @@ def test_every_address_service_in_the_list_is_credited_since_any_of_them_may_hav
 		desk_boot()["hub_map_tiles"]["geocoder_attribution"]
 		== "Powered by Geoapify · Search by LocationIQ.com"
 	)
+
+
+def test_a_service_whose_credit_switch_is_off_is_not_named(settings):
+	values, _frappe = settings
+	values.update(address_services=services("Geoapify", "LocationIQ", hidden=("Geoapify",)))
+
+	assert desk_boot()["hub_map_tiles"]["geocoder_attribution"] == "Search by LocationIQ.com"
 
 
 def test_a_save_of_geolocation_settings_drops_every_users_cached_desk_boot(settings):

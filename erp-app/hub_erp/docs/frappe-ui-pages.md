@@ -4,6 +4,9 @@ Apps that are built with frappe-ui (Desk pages, the website page Field Service, 
 `package-lock.json`), with one folder for each page in `src/pages/` and what they share in `src/shared/`. Field Service
 (`src/pages/field_service/`, a website page, see [Service: Field Service](service/field-service.md#service-field-service)) is the first.
 `src/pages/customer_360/` is not a page either: it is the summary at the top of the Customer form (see [Service: the Customer summary and search](service/customer-360.md#service-the-customer-summary-and-search)), mounted by `public/js/customer.js` with `mountPart`.
+`src/pages/address_suggestions/` is not a page either: it is the list of address suggestions under every Address Line 1 box,
+in the Desk and the shop (see [Maps: Address suggestions](maps.md#address-suggestions-geolocationautocomplete)), mounted by
+`public/js/address_autocomplete.js` with `mountPart`.
 `src/pages/coverage_list/` is not a page: it is the list of a coverage's components, a part of the forms and the dialog that show a
 coverage (see [Warranty components](service/warranty-coverage.md)), mounted by `public/js/service_coverage.js` with `mountPart`.
 

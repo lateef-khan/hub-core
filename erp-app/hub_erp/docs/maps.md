@@ -16,7 +16,7 @@ All settings are on Frappe's own **Geolocation Settings** page:
 | Field | Does |
 | --- | --- |
 | Enable Address Autocompletion | Frappe's own switch: suggestions under every address box, in the Desk and the shop |
-| Address Services | The services, in the order they are asked: each row is a Service, its API Key, and the Base URL of a self-hosted Nominatim |
+| Address Services | The services, in the order they are asked: each row is a Service, its API Key, the Base URL of a self-hosted Nominatim, and Show Service Credit (on by default; off: the suggestion list and the maps do not name the service) |
 | Geocode addresses | On: each Address gets the point of its text when it is saved |
 | Distance Unit | km or mi, for the distances the maps and the Contractor Explorer show |
 | Tile URL | The tiles of every map (see [Tiles](#tiles)). Blank: OpenStreetMap's |
@@ -64,6 +64,45 @@ the point, and the service it came from. `geolocation/normalize.py` cleans it, s
 - a US state is its 2-letter code, a US zip is 5 digits or ZIP+4 (`12345-6789`), and a US street has its type and its
   direction words short ("411 Woody Hayes Dr", "1600 Pennsylvania Ave NW"), by USPS Publication 28;
 - an address in another country keeps the service's own style.
+
+## Address suggestions (`geolocation/autocomplete/`)
+
+Every box named `address_line1` or `address_line_1` gets a list of suggestions while a person types, in the Desk and in
+the shop, with "Enable Address Autocompletion" on:
+
+- **The Desk:** an Address form, its quick entry, a Warehouse's or any other form's address fields, and every dialog.
+  Frappe draws all of them with its Data control, so `public/js/address_autocomplete.js` (in `app_include_js`) adds the
+  list to that control once, and a new screen gets it with no code. A list's filter box is left alone.
+- **The shop's /cart:** Webshop's New Address pop-up for a signed-in customer is a Frappe dialog, so the same script (in
+  `web_include_js`) covers it. The guest's "Your details" card is plain boxes: `guest_checkout.js` hands its two Address Line
+  1 boxes (shipping and billing) to `hub_erp.address_autocomplete.attach`.
+
+The list is one frappe-ui part, `frontend/src/pages/address_suggestions/` (see [The frappe-ui pages](frappe-ui-pages.md)),
+the same in the Desk and the shop. The script loads it the first time a person types in such a box, with the build version
+the server names, so a page that never uses it loads nothing.
+
+- It asks after 3 letters and a pause of 300 ms in the typing, and drops an answer to older text.
+- A row shows the street in bold and the city, state and zip under it; up to 5 rows. On a phone the rows are taller.
+- The arrow keys move, Enter picks, Escape closes the list and keeps what was typed (not the dialog around it), and leaving
+  the box closes it. A value the browser's own autofill puts in the box opens no list, so autofill keeps working.
+- The foot of the open list is a thin grey credit line: the service that answered ("Powered by Geoapify", "Search by
+  LocationIQ.com") unless its row has Show Service Credit off, and "© OpenStreetMap contributors" for OpenStreetMap data.
+- No match: one grey row, "No address found. Type the address yourself."
+- When no service answers, or the call fails, the list does not open: the box is a plain text box, and nothing blocks a
+  save or an order.
+
+A pick fills the fields of the same screen from one name list (in `address_autocomplete.js`): Address Line 1, City,
+County, State, the postal code (`pincode`, `zip`, `zip_code`, `pin` or `postal_code`) and Country. A field the screen does
+not have is skipped, and Address Line 2 is never changed. The map point is made after the save, as above.
+
+The two calls, `geolocation/autocomplete/api.py` `suggest(text)` and `pick(id)`, need a signed-in user (a shop guest is a
+throwaway shopper by the time the cart shows its boxes). Each person has 150 calls in 10 minutes and each network address
+600, so a bot cannot spend the services' free quota; text longer than 200 letters asks nothing. A suggestion's place is
+kept in Frappe's cache for an hour, so a pick makes no second call; when it is gone, a service that can look a place up by
+its id (LocationIQ) is asked. The key of a service never leaves the server.
+
+Frappe's own "New Address" search (the dialog a Customer's or Supplier's New Address opens with autocompletion on) asks the
+same services: its one server call is overridden (`override_whitelisted_methods`, `autocomplete/frappe_search.py`).
 
 ## Geocoding (`geolocation/geocoding/`)
 

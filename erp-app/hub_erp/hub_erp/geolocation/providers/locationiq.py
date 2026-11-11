@@ -18,6 +18,7 @@ OSM_TYPES = {"node": "N", "way": "W", "relation": "R"}
 class LocationIQ(AddressService):
 	attribution = "Search by LocationIQ.com"
 	attribution_url = "https://locationiq.com/"
+	osm_data = True
 
 	def suggest(self, text: str) -> list[Place]:
 		params = {**self.params(), "q": text, "limit": SUGGESTIONS, "dedupe": 1}
