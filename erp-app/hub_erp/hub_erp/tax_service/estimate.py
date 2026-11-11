@@ -21,7 +21,7 @@ from frappe import _
 
 from hub_erp.tax_service.settings import read_settings
 from hub_erp.tax_service.tax_call import prepare_call
-from hub_erp.tax_service.tax_rows import is_exempt, rows_on
+from hub_erp.tax_service.tax_rows import is_exempt, taxed_rows
 from hub_erp.tax_service.types.tax_service_error import TaxServiceError
 
 TAX_ROW_DESCRIPTION = "Sales tax"
@@ -30,13 +30,12 @@ NOT_CHECKED = "tax_not_checked"
 
 def set_tax(doc, method=None) -> None:
 	settings = read_settings(doc.get("company"))
-	if not settings.enabled:
-		return
 
-	rows = rows_on(doc, settings.tax_account)
+	rows = taxed_rows(doc, settings)
 	if not rows:
-		# A mark from an earlier save is about a row that is gone now.
-		doc.set(NOT_CHECKED, 0)
+		# A mark from an earlier save is about a row that is gone now. With the service off, the mark stays as it is.
+		if settings.enabled:
+			doc.set(NOT_CHECKED, 0)
 		return
 
 	if is_exempt(doc):

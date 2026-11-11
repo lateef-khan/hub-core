@@ -138,18 +138,31 @@ def save_details(details: str) -> dict:
 	if not _get_cart_quotation(party).get("items"):
 		frappe.throw(_("Your cart is empty."))
 
+	try:
+		_write_details(party, data)
+	except frappe.QueryDeadlockError:
+		# Sent right after `start`, the save races Frappe's own create_contact job for the new User. The database
+		# has rolled the save back, so one more try runs against the finished Contact.
+		frappe.db.rollback()
+		_write_details(party, data)
+
+	return {"ready": True}
+
+
+def _write_details(party, data: Details) -> None:
 	frappe.db.set_value("Customer", party.name, GUEST_EMAIL, data.email)
 	# Contact.validate sets phone and mobile_no from the Contact's phone rows and blanks them when there are
 	# none, so the number goes in a row first. update_party then saves the Contact and keeps it.
 	_save_phone(data.phone)
 
 	update_party(data.full_name, data.company_name or None)
+
 	shipping = _save_address(party.name, "Shipping", data.shipping, data)
 	# Webshop lists billing addresses by type, so a billing that is the shipping address gets a Billing copy.
 	billing = _save_address(party.name, "Billing", data.billing or data.shipping, data)
+
 	update_cart_address("shipping", shipping)
 	update_cart_address("billing", billing)
-	return {"ready": True}
 
 
 def _save_phone(phone: str) -> None:

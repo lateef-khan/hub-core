@@ -94,6 +94,10 @@ def test_something_that_is_not_a_form_is_refused():
 		module.parse_details("ann@example.com")
 
 
+class Deadlock(Exception):
+	"""Stands in for `frappe.QueryDeadlockError`."""
+
+
 class FakeRow(SimpleNamespace):
 	def update(self, values):
 		vars(self).update(values)
@@ -141,6 +145,7 @@ def site():
 		mock.patch.object(module, "update_party") as update_party,
 		mock.patch.object(module, "update_cart_address") as update_cart_address,
 	):
+		frappe.QueryDeadlockError = Deadlock
 		frappe.throw.side_effect = lambda message, *_: (_ for _ in ()).throw(Exception(message))
 		frappe.parse_json.side_effect = lambda value: value
 		frappe.db.exists.return_value = True
@@ -209,6 +214,25 @@ def test_a_separate_billing_address_is_its_own_address(site):
 
 	billing = new_addresses(site)[1]
 	assert billing["address_line1"] == "PO Box 9"
+
+
+def test_a_deadlock_with_the_contact_job_is_retried_once_and_the_details_are_saved(site):
+	# Frappe's own create_contact job runs after the guest User is made, and the first save can lose the race.
+	site.update_party.side_effect = [Deadlock(), None]
+
+	assert module.save_details(form()) == {"ready": True}
+
+	assert site.update_party.call_count == 2
+	site.frappe.db.rollback.assert_called_once_with()
+
+
+def test_a_second_deadlock_is_not_hidden(site):
+	site.update_party.side_effect = Deadlock()
+
+	with pytest.raises(Deadlock):
+		module.save_details(form())
+
+	assert site.update_party.call_count == 2
 
 
 def test_an_empty_cart_is_refused_before_anything_is_written(site):

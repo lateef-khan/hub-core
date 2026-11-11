@@ -21,7 +21,7 @@ from hub_erp.tax_service.estimate import NOT_CHECKED
 from hub_erp.tax_service.registry import build_provider
 from hub_erp.tax_service.settings import TaxServiceSettings, read_settings
 from hub_erp.tax_service.tax_call import prepare_call
-from hub_erp.tax_service.tax_rows import is_exempt, rows_on
+from hub_erp.tax_service.tax_rows import is_exempt, taxed_rows
 from hub_erp.tax_service.types.tax_service_error import TaxServiceError
 
 
@@ -29,7 +29,7 @@ def check_submit(doc, method=None) -> None:
 	"""The `before_submit` hook of Sales Order and Sales Invoice."""
 	settings = read_settings(doc.get("company"))
 
-	if settings.enabled and doc.get(NOT_CHECKED) and rows_on(doc, settings.tax_account):
+	if doc.get(NOT_CHECKED) and taxed_rows(doc, settings):
 		frappe.throw(
 			_(
 				"The tax of this {0} was not checked. Save it again when the tax service answers (a submitted Sales Order: use Update Items again), then submit."
@@ -67,9 +67,4 @@ def report_cancel(doc, method=None) -> None:
 
 
 def is_reported(doc, settings: TaxServiceSettings) -> bool:
-	return bool(
-		settings.enabled
-		and settings.report_sales
-		and rows_on(doc, settings.tax_account)
-		and not is_exempt(doc)
-	)
+	return bool(settings.report_sales and taxed_rows(doc, settings) and not is_exempt(doc))
