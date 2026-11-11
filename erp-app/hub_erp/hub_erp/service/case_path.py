@@ -41,9 +41,11 @@ STEP_DOCTYPE = {
 
 @frappe.whitelist()
 def case_path(doctype: str, name: str) -> dict | None:
-	"""The path of the case that the record is in: `claim`, `next` (the key of the step to do, or None) and `steps`, each with
-	`key`, `state`, `doctype`, `name`, `action` and `this` (the step is this very record). None when the record is in no claim's
-	chain, or the caller may not read that claim."""
+	"""The path of the case that the record is in: `claim`, `issue` (the case the claim serves, or None), `claim_position` and
+	`claim_count` (which try the claim is among the Issue's claims that are not Cancelled, and how many there are; both None
+	with one try), `next` (the key of the step to do, or None) and `steps`, each with `key`, `state`, `doctype`, `name`,
+	`action` and `this` (the step is this very record). None when the record is in no claim's chain, or the caller may not read
+	that claim."""
 	if doctype not in CHAIN:
 		frappe.throw(_("{0} has no case path.").format(_(doctype)))
 	frappe.has_permission(doctype, "read", doc=name, throw=True)
@@ -55,8 +57,12 @@ def case_path(doctype: str, name: str) -> dict | None:
 		# A note that is not submitted has shipped no part row yet, so it is the shipment the bar shows.
 		facts = replace(facts, shipment=(DELIVERY_NOTE, name))
 	steps = case_path_rule.steps(facts)
+	position, count = case_path_rule.claim_try(facts) or (None, None)
 	return {
 		"claim": claim_name,
+		"issue": facts.issue,
+		"claim_position": position,
+		"claim_count": count,
 		"next": next((step.key for step in steps if step.state == "next"), None),
 		"steps": [{**asdict(step), "this": (step.doctype, step.name) == (doctype, name)} for step in steps],
 	}
@@ -104,10 +110,11 @@ def _facts(claim) -> CaseFacts:
 			order_by="creation asc",
 		)
 	)
+	issue = claim.get("issue")
 	return CaseFacts(
 		claim=claim.name,
 		closed=claim.status in (CLOSED, CANCELLED),
-		issue=claim.get("issue"),
+		issue=issue,
 		items=sum(1 for part in rows if part.action == rule.ADD),
 		to_order=billing.to_order_count(claim),
 		quotation=quotation,
@@ -117,7 +124,23 @@ def _facts(claim) -> CaseFacts:
 		shipment=shipment,
 		shipped=billing.parts_done(claim),
 		visits=visits,
+		tries=_tries(issue),
 		hidden=_hidden(shipment),
+	)
+
+
+def _tries(issue: str | None) -> tuple[str, ...]:
+	"""The claims of the Issue that are not Cancelled, oldest first. `get_list` leaves out a claim the caller may not read."""
+	if not issue:
+		return ()
+
+	return tuple(
+		frappe.get_list(
+			WARRANTY_CLAIM,
+			filters={"issue": issue, "status": ("!=", CANCELLED)},
+			order_by="creation asc, name asc",
+			pluck="name",
+		)
 	)
 
 

@@ -32,10 +32,26 @@ const STEP_COLORS = {
 	hidden: "background:var(--gray-100);color:var(--text-muted)",
 };
 
+// The Claim step of an Issue with more than one claim that is not Cancelled says which try the bar follows ("Claim 2 of 2"). When
+// that claim has an earlier try, it also links to the Issue's claims. With one try the server sends no numbers and the step is as
+// it always was.
+hub_erp.service.case_path_tries = function (step, path) {
+	if (step.key !== "claim" || !(path.claim_count > 1)) return { label: "", link: "" };
+	const label = __("Claim {0} of {1}", [path.claim_position, path.claim_count]);
+	if (!(path.claim_position > 1)) return { label, link: "" };
+
+	const issue = encodeURIComponent(path.issue || "");
+	return {
+		label,
+		link: `<a href="/desk/warranty-claim?issue=${issue}" style="color:inherit;text-decoration:underline">${__("earlier tries")}</a>`,
+	};
+};
+
 // One step: its name (with a tick when done and "this" for the record on the screen), then its record, or what to do.
-hub_erp.service.case_path_step = function (step) {
+hub_erp.service.case_path_step = function (step, path = {}) {
 	const labels = hub_erp.service.case_path_labels();
 	const actions = hub_erp.service.case_path_actions();
+	const tries = hub_erp.service.case_path_tries(step, path);
 	const link = step.name
 		? `<a href="${frappe.utils.get_form_link(step.doctype, step.name)}" style="color:inherit;text-decoration:underline">${frappe.utils.escape_html(step.name)}</a>`
 		: "";
@@ -45,13 +61,13 @@ hub_erp.service.case_path_step = function (step) {
 	const here = step.this ? ` (${__("this")})` : "";
 	return (
 		`<div class="hub-case-step" data-step="${step.key}" data-state="${step.state}" style="${STEP_COLORS[step.state]};clip-path:${CHEVRON};flex:1;min-width:130px;padding:var(--padding-sm) 22px">` +
-		`<div><b>${tick}${labels[step.key]}${here}</b></div>` +
-		`<div class="small">${[link, action || note].filter(Boolean).join(" ") || "&nbsp;"}</div></div>`
+		`<div><b>${tick}${tries.label || labels[step.key]}${here}</b></div>` +
+		`<div class="small">${[link, tries.link, action || note].filter(Boolean).join(" ") || "&nbsp;"}</div></div>`
 	);
 };
 
 hub_erp.service.case_path_html = function (path) {
-	return `<div style="display:flex;gap:2px;width:100%;flex-wrap:wrap">${path.steps.map(hub_erp.service.case_path_step).join("")}</div>`;
+	return `<div style="display:flex;gap:2px;width:100%;flex-wrap:wrap">${path.steps.map((step) => hub_erp.service.case_path_step(step, path)).join("")}</div>`;
 };
 
 // Shows the bar for the record on the form, and returns the path, or nothing when the record is in no claim's chain. A slow answer

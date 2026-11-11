@@ -20,6 +20,7 @@ def site():
 		frappe.whitelist = lambda *args, **kwargs: lambda function: function
 		frappe.has_permission.return_value = True
 		frappe.get_all.return_value = []
+		frappe.get_list.return_value = []
 		frappe.db.get_value.return_value = None
 		yield SimpleNamespace(frappe=frappe, to_order_count=to_order_count, parts_done=parts_done)
 
@@ -132,3 +133,53 @@ def test_a_delivery_note_that_is_not_submitted_is_the_shipment_the_bar_shows(sit
 		"DN-9",
 		True,
 	)
+
+
+def test_with_two_claims_on_the_issue_each_form_says_which_try_it_follows(site):
+	site.frappe.get_list.return_value = ["WC-1", "WC-2"]
+	site.frappe.get_doc.side_effect = lambda doctype, name: claim(name=name)
+	newer = module.case_path("Warranty Claim", "WC-2")
+	older = module.case_path("Warranty Claim", "WC-1")
+	assert (newer["issue"], newer["claim_position"], newer["claim_count"]) == ("ISS-1", 2, 2)
+	assert (older["claim_position"], older["claim_count"]) == (1, 2)
+
+
+def test_the_tries_are_the_claims_of_the_issue_that_are_not_cancelled_that_the_caller_may_read_oldest_first(
+	site,
+):
+	site.frappe.get_list.return_value = ["WC-1", "WC-2"]
+	site.frappe.get_doc.return_value = claim(name="WC-2")
+	module.case_path("Warranty Claim", "WC-2")
+	kwargs = site.frappe.get_list.call_args.kwargs
+	assert site.frappe.get_list.call_args.args == ("Warranty Claim",)
+	assert kwargs["filters"] == {"issue": "ISS-1", "status": ("!=", "Cancelled")}
+	assert kwargs["order_by"] == "creation asc, name asc"
+
+
+def test_the_issue_bar_follows_its_newest_claim_and_says_it_is_the_last_try(site):
+	site.frappe.get_all.side_effect = [["WC-2"], []]
+	site.frappe.get_list.return_value = ["WC-1", "WC-2"]
+	site.frappe.get_doc.return_value = claim(name="WC-2")
+	result = module.case_path("Issue", "ISS-1")
+	assert (result["claim"], result["claim_position"], result["claim_count"]) == ("WC-2", 2, 2)
+
+
+def test_a_single_claim_has_no_try_numbers(site):
+	site.frappe.get_list.return_value = ["WC-1"]
+	site.frappe.get_doc.return_value = claim()
+	result = module.case_path("Warranty Claim", "WC-1")
+	assert (result["claim_position"], result["claim_count"]) == (None, None)
+
+
+def test_a_claim_of_no_issue_has_no_try_numbers_and_counts_nothing(site):
+	site.frappe.get_doc.return_value = claim(issue=None)
+	result = module.case_path("Warranty Claim", "WC-1")
+	assert (result["issue"], result["claim_position"], result["claim_count"]) == (None, None, None)
+	site.frappe.get_list.assert_not_called()
+
+
+def test_a_cancelled_claim_opened_on_its_own_form_has_no_try_numbers(site):
+	site.frappe.get_list.return_value = ["WC-1", "WC-2"]
+	site.frappe.get_doc.return_value = claim(name="WC-3", status="Cancelled")
+	result = module.case_path("Warranty Claim", "WC-3")
+	assert (result["claim_position"], result["claim_count"]) == (None, None)

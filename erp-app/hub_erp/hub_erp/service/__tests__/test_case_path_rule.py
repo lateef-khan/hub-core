@@ -137,3 +137,19 @@ def test_a_step_the_caller_may_not_read_is_hidden_and_is_never_the_next_step():
 	assert steps["order"].state == "hidden"
 	assert steps["order"].name is None
 	assert steps["shipped"].state == "next"
+
+
+def test_a_claim_that_is_the_only_one_of_its_issue_is_no_numbered_try():
+	assert module.claim_try(CaseFacts(claim="WC-1", issue="ISS-1", tries=("WC-1",))) is None
+	assert module.claim_try(CaseFacts(claim="WC-1")) is None
+
+
+def test_with_two_claims_the_newer_is_try_2_of_2_and_the_older_try_1_of_2():
+	tries = ("WC-1", "WC-2")
+	assert module.claim_try(CaseFacts(claim="WC-2", issue="ISS-1", tries=tries)) == (2, 2)
+	assert module.claim_try(CaseFacts(claim="WC-1", issue="ISS-1", tries=tries)) == (1, 2)
+
+
+def test_a_claim_that_is_not_among_the_tries_is_no_numbered_try():
+	# A Cancelled claim, opened on its own form, is not counted, so it has no place in the count.
+	assert module.claim_try(CaseFacts(claim="WC-3", issue="ISS-1", tries=("WC-1", "WC-2"))) is None

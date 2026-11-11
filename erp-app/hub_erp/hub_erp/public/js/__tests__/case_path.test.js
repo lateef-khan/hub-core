@@ -62,6 +62,44 @@ describe("case_path_html", () => {
 	});
 });
 
+describe("the Claim step when the Issue has more than one claim", () => {
+	// Frappe's `__` fills `{0}` and `{1}` from the list; the shared fake does not.
+	const fill = (text, args) => (args ? text.replace(/{(\d+)}/g, (_, index) => args[index]) : text);
+	const loadFilled = () => runDeskScript(["form_section.js", "case_path.js"], { globals: { __: fill } }).hub_erp.service;
+	const claimStep = (path) => {
+		const html = loadFilled().case_path_html(path);
+		return html.split('class="hub-case-step"').find((part) => part.startsWith(' data-step="claim"'));
+	};
+	const tries = (position, count) => ({ ...PATH, issue: "ISS-1", claim_position: position, claim_count: count });
+
+	it("is exactly as it was with one claim", () => {
+		for (const path of [PATH, tries(null, null), tries(1, 1)]) {
+			expect(claimStep(path)).toContain("&check; Claim</b>");
+			expect(claimStep(path)).not.toContain(" of ");
+			expect(claimStep(path)).not.toContain("earlier tries");
+		}
+	});
+
+	it("reads Claim 2 of 2 on the newer claim, with a link to the Issue's claims", () => {
+		expect(claimStep(tries(2, 2))).toContain("&check; Claim 2 of 2</b>");
+		expect(claimStep(tries(2, 2))).toContain('<a href="/desk/warranty-claim?issue=ISS-1"');
+		expect(claimStep(tries(2, 2))).toContain(">earlier tries</a>");
+	});
+
+	it("reads Claim 1 of 2 on the older claim's own form, keeps the claim's own link and the (this) mark, and has no earlier tries link", () => {
+		const step = claimStep({ ...tries(1, 2), steps: PATH.steps.map((s) => (s.key === "claim" ? { ...s, this: true } : s)) });
+		expect(step).toContain("Claim 1 of 2 (this)");
+		expect(step).toContain('href="/desk/warranty-claim/SER-WRN-1"');
+		expect(step).not.toContain("earlier tries");
+	});
+
+	it("leaves the other steps as they are", () => {
+		const html = loadFilled().case_path_html(tries(2, 3));
+		expect(html.match(/earlier tries/g)).toHaveLength(1);
+		expect(html).toContain("Ship items &rarr;");
+	});
+});
+
 describe("show_case_path", () => {
 	const form = (doc = { name: "ISS-1" }, tabs = []) => ({
 		doc,
