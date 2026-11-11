@@ -30,7 +30,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, strip_html_tags, today
 
-from hub_erp.geocoding.points import points_of
+from hub_erp.geolocation.geocoding.points import points_of
 from hub_erp.service import phone_visit, visits
 from hub_erp.service.contractors import finish_rules, offer_flow
 from hub_erp.service.contractors.contractor_user import check_contractor

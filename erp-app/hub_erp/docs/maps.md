@@ -3,50 +3,132 @@
 Hub ERP draws its maps with Frappe's own Leaflet and keeps one point for each place on the Address. Every other record
 (a visit, a contractor) finds its point through its Address.
 
-## Geocoding (`geocoding/`)
+## Address services (`geolocation/`)
 
-Geocoding turns the text of an Address into a point (latitude and longitude). It uses the provider that Frappe's own
-**Geolocation Settings** names for address autocomplete, with that page's API Key or Base URL.
+An address service turns typed text into places. It does one job or both:
 
-Hub ERP adds a **Geocoding** section to Geolocation Settings:
+- **Suggest**: the places that match what a person is typing in an address box (see
+  [Address suggestions](#address-suggestions-geolocationautocomplete)).
+- **Geocode**: the point (latitude and longitude) of the whole text of an Address.
+
+All settings are on Frappe's own **Geolocation Settings** page:
 
 | Field | Does |
 | --- | --- |
+| Enable Address Autocompletion | Frappe's own switch: suggestions under every address box, in the Desk and the shop |
+| Address Services | The services, in the order they are asked: each row is a Service, its API Key, the Base URL of a self-hosted Nominatim, and Show Service Credit (on by default; off: the suggestion list and the maps do not name the service) |
 | Geocode addresses | On: each Address gets the point of its text when it is saved |
-| Geocoding Provider | The geocoder. Blank: the Provider above |
 | Distance Unit | km or mi, for the distances the maps and the Contractor Explorer show |
 | Tile URL | The tiles of every map (see [Tiles](#tiles)). Blank: OpenStreetMap's |
 | Tile Attribution | The credit line the tile provider asks for |
 
-The **Geocode all addresses** button asks for every Address that has no point for its text yet: for a site that turns
-geocoding on with Addresses already saved, or that changed its provider. It runs in the background
-(`frappe.enqueue` with a fixed job id, so a second press while it runs adds nothing).
+Frappe's own Provider, API Key and Base URL fields are hidden: the Address Services table holds the services now.
+
+### The order, and when a service fails
+
+`geolocation/registry.py` `ask_in_order` is the one place that picks a service, for suggestions and for geocoding. It
+asks the first row that does the job. When that service does not answer (HTTP 402 or 429, which mean no credit or too
+many calls; a refused key; a server error; no network), it asks the next row with the same text.
+
+A service that failed is passed over for 10 minutes, so a person typing does not wait for it on every key. The System
+Managers get one Frappe notification for the outage, such as "Geoapify is out of credit. LocationIQ is in use."
+(`geolocation/outages.py`). It comes again only after the service has answered once more, or a day later if it never
+does. A row whose service does only one job is passed over for the other job.
+
+When every service fails, an address box is a plain text box, and nothing blocks a save or an order. An Address whose
+point could not be made is tried again (see below).
+
+### The services
+
+| Name in the list | Class | Suggests | Geocodes | Asks |
+| --- | --- | --- | --- | --- |
+| Geoapify | `providers/geoapify.py` | Yes | Yes | `api.geoapify.com/v1/geocode/autocomplete` and `/search`, with the API Key. Its free plan asks for "Powered by Geoapify" |
+| LocationIQ | `providers/locationiq.py` | Yes | Yes | `api.locationiq.com/v1/autocomplete`, `/search` and `/lookup`, with the API Key. Its free plan asks for a "Search by LocationIQ.com" link |
+| HERE | `providers/here.py` | No | Yes | `geocode.search.hereapi.com/v1/geocode` with the API Key |
+| Nominatim | `providers/nominatim.py` | No | Yes | `<Base URL>/search` of a self-hosted Nominatim, with a User-Agent that names the site. The public server allows no bulk geocoding and no autocomplete |
+
+Geoapify and LocationIQ both serve OpenStreetMap data, so either can stand in for the other. LocationIQ's terms let a
+site keep its answers ("You can store response data forever", https://locationiq.com/tos), so its points are stored on
+the Address like Geoapify's.
+
+Another app adds a service by listing an `AddressService` subclass (`geolocation/service.py`) under
+`hub_erp_address_services` in its hooks.py. A service has `suggest(text)`, `pick(id)` and `geocode(text)`; it writes the
+ones it does.
+
+### One shape, one cleaner
+
+Every service gives the same `Place` (`geolocation/types/place.py`): line 1, city, county, state, postal code, country,
+the point, and the service it came from. `geolocation/normalize.py` cleans it, so every service reads the same:
+
+- the country is ERPNext's own Country name;
+- a US state is its 2-letter code, a US zip is 5 digits or ZIP+4 (`12345-6789`), and a US street has its type and its
+  direction words short ("411 Woody Hayes Dr", "1600 Pennsylvania Ave NW"), by USPS Publication 28;
+- an address in another country keeps the service's own style.
+
+## Address suggestions (`geolocation/autocomplete/`)
+
+Every box named `address_line1` or `address_line_1` gets a list of suggestions while a person types, in the Desk and in
+the shop, with "Enable Address Autocompletion" on:
+
+- **The Desk:** an Address form, its quick entry, a Warehouse's or any other form's address fields, and every dialog.
+  Frappe draws all of them with its Data control, so `public/js/address_autocomplete.js` (in `app_include_js`) adds the
+  list to that control once, and a new screen gets it with no code. A list's filter box is left alone.
+- **The shop's /cart:** Webshop's New Address pop-up for a signed-in customer is a Frappe dialog, so the same script (in
+  `web_include_js`) covers it. The guest's "Your details" card is plain boxes: `guest_checkout.js` hands its two Address Line
+  1 boxes (shipping and billing) to `hub_erp.address_autocomplete.attach`.
+
+The list is one frappe-ui part, `frontend/src/pages/address_suggestions/` (see [The frappe-ui pages](frappe-ui-pages.md)),
+the same in the Desk and the shop. The script loads it the first time a person types in such a box, with the build version
+the server names, so a page that never uses it loads nothing.
+
+- It asks after 3 letters and a pause of 300 ms in the typing, and drops an answer to older text.
+- A row shows the street in bold and the city, state and zip under it; up to 5 rows. On a phone the rows are taller.
+- The arrow keys move, Enter picks, Escape closes the list and keeps what was typed (not the dialog around it), and leaving
+  the box closes it. A value the browser's own autofill puts in the box opens no list, so autofill keeps working.
+- The foot of the open list is a thin grey credit line: the service that answered ("Powered by Geoapify", "Search by
+  LocationIQ.com") unless its row has Show Service Credit off, and "© OpenStreetMap contributors" for OpenStreetMap data.
+- No match: one grey row, "No address found. Type the address yourself."
+- When no service answers, or the call fails, the list does not open: the box is a plain text box, and nothing blocks a
+  save or an order.
+
+A pick fills the fields of the same screen from one name list (in `address_autocomplete.js`): Address Line 1, City,
+County, State, the postal code (`pincode`, `zip`, `zip_code`, `pin` or `postal_code`) and Country. A field the screen does
+not have is skipped, and Address Line 2 is never changed. When the picked place is a whole street with no house number
+(OpenStreetMap often knows the street but not the building) and the typed text starts with a number, that number is kept
+in front: "411 Woody Hayes Dr" and a pick of "Woody Hayes Dr" give "411 Woody Hayes Dr". The map point is made after the
+save, as above.
+
+The two calls, `geolocation/autocomplete/api.py` `suggest(text)` and `pick(id, text)`, need a signed-in user (a shop guest is a
+throwaway shopper by the time the cart shows its boxes). Each person has 150 calls in 10 minutes and each network address
+600, so a bot cannot spend the services' free quota; text longer than 200 letters asks nothing. A suggestion's place is
+kept in Frappe's cache for an hour, so a pick makes no second call; when it is gone, a service that can look a place up by
+its id (LocationIQ) is asked. The key of a service never leaves the server.
+
+Frappe's own "New Address" search (the dialog a Customer's or Supplier's New Address opens with autocompletion on) asks the
+same services: its one server call is overridden (`override_whitelisted_methods`, `autocomplete/frappe_search.py`). It
+counts against the same 600 calls of the network address.
+
+## Geocoding (`geolocation/geocoding/`)
 
 Each Address gets a **Map** section: `latitude` and `longitude` (named so that Frappe's own Map view shows Addresses) and
 **Point**:
 
-- **Found**: the provider placed the text.
-- **Not found**: the provider found no match, and the point is 0, 0 (a Float field cannot be empty; every map treats 0, 0
+- **Found**: a service placed the text.
+- **Not found**: the service found no match, and the point is 0, 0 (a Float field cannot be empty; every map treats 0, 0
   as no point). Correct the text, or type the point and pick "Set by hand".
 - **Set by hand**: the point is kept when the text changes.
 
 A save whose postal text changed (`address_line1` to `country`) puts the Address in a merged job
-([Merged jobs](merged-jobs.md)), so a burst of saves makes no burst of jobs. A provider that does not answer is tried 3
-times, then the Address goes to the Error Log.
+([Merged jobs](merged-jobs.md)), so a burst of saves makes no burst of jobs. When no service answers, the job tries 3
+times, then the Address goes to the Error Log. A daily job (`retry_missing_points`) asks again for each Address whose point
+is not made for its text yet; one the service could not place is not asked again for the same text.
 
-### Providers
+The **Geocode all addresses** button asks for every Address that has no point for its text yet: for a site that turns
+geocoding on with Addresses already saved, or that changed its services. It runs in the background
+(`frappe.enqueue` with a fixed job id, so a second press while it runs adds nothing).
 
-| Name in the list | Class | Asks |
-| --- | --- | --- |
-| Geoapify | `providers/geoapify.py` | `api.geoapify.com/v1/geocode/search` with the API Key. Its free plan asks for "Powered by Geoapify" on the map |
-| HERE | `providers/here.py` | `geocode.search.hereapi.com/v1/geocode` with the API Key |
-| Nomatim | `providers/nominatim.py` | `<Base URL>/search` of a self-hosted Nominatim, with a User-Agent that names the site. The public server allows no bulk geocoding |
-
-"Nomatim" is Frappe's own spelling of the name. Another app adds a geocoder by listing a `Geocoder` subclass under
-`hub_erp_geocoders` in its hooks.py (`geocoding/registry.py`).
-
-`geocoding/lookup.py` `geocode_text(text)` gives the point of a typed address or postal code, kept in Frappe's cache for
-30 days (a text with no match for 1 day).
+`geolocation/geocoding/lookup.py` `geocode_text(text)` gives the point of a typed address or postal code, kept in Frappe's
+cache for 30 days (a text with no match for 1 day).
 
 ## Tiles (`maps/tiles.py`)
 
@@ -57,8 +139,9 @@ OpenStreetMap tiles, whose public server is for light use only.
 
 The values ride in the page's boot, so a page asks for nothing more: the Desk's (`boot_session`) and the website's
 (`update_website_context`, for Field Service). `public/js/map_tiles.bundle.js`, in `app_include_js` and
-`web_include_js`, sets the default tile from them before any map is drawn. The credit line also names the geocoder when
-a provider is set, since a provider can ask for it ("Powered by Geoapify").
+`web_include_js`, sets the default tile from them before any map is drawn. The credit line also names
+each service of the Address Services table, since a service can ask for it ("Powered by Geoapify", "Search by
+LocationIQ.com") and any of them may have placed a point.
 
 Frappe keeps each user's Desk boot in the cache, so a save of Geolocation Settings drops it: each user gets the new
 tiles at their next page load.
@@ -141,7 +224,7 @@ address.
 The job calls give each job `lat`, `lng` and `label` (the customer's name, else the job's title) beside `address`:
 `phone_visit.my_visits`, `done_visits` and `get_visit` for a technician, and the same calls of `contractors/portal.py` for
 a contractor user. The point is the Service Address's (a visit with none: the Customer's primary Address), read for a
-whole list at once (`geocoding/points.py`). A technician who may not read Addresses gets no point, as they get no address;
+whole list at once (`geolocation/geocoding/points.py`). A technician who may not read Addresses gets no point, as they get no address;
 a contractor user gets the point exactly when they get the address.
 
 ## Near and distance in the Contractor Explorer

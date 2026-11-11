@@ -3,13 +3,14 @@
 `frappe.utils.map_defaults.tiles.default_tile`, and `public/js/map_tiles.bundle.js` sets it from what this module puts in
 the page's boot. Blank values keep Frappe's own OpenStreetMap tiles.
 
-The credit line also names the geocoder, because a provider can ask for it (Geoapify's free plan asks for
-"Powered by Geoapify")."""
+The credit line also names each address service of Geolocation Settings, because a service can ask for it (Geoapify's free
+plan asks for "Powered by Geoapify", LocationIQ's for "Search by LocationIQ.com"), and any of them may have placed a point
+on the map. A service whose row has "Show Service Credit" off is not named."""
 
 import frappe
 
-from hub_erp.geocoding import registry
-from hub_erp.geocoding.settings import SETTINGS, provider_name
+from hub_erp.geolocation import registry
+from hub_erp.geolocation.settings import SETTINGS, hidden_credits, service_names
 
 BOOT_KEY = "hub_map_tiles"
 # Frappe keeps each user's Desk boot in this cache hash (frappe/sessions.py).
@@ -18,12 +19,13 @@ DESK_BOOT_CACHE = "bootinfo"
 
 def map_tiles() -> dict:
 	doc = frappe.get_cached_doc(SETTINGS)
-	provider = provider_name(doc)
+	hidden = hidden_credits(doc)
+	credits = [registry.attribution_of(name)[0] for name in service_names() if name not in hidden]
 
 	return {
 		"url": (doc.get("tile_url") or "").strip(),
 		"attribution": (doc.get("tile_attribution") or "").strip(),
-		"geocoder_attribution": registry.attribution_of(provider) if provider else "",
+		"geocoder_attribution": " · ".join(dict.fromkeys(credit for credit in credits if credit)),
 	}
 
 
