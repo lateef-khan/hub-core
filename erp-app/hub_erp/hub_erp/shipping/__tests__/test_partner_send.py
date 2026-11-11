@@ -479,6 +479,43 @@ def test_a_line_cancelled_at_the_partner_moves_and_goes_to_its_new_partner(site)
 	assert site.sent[-1] == ("PREQ-00002", "SO-1", "Beta 3PL", ["SO-1-line-3"])
 
 
+def saved_line(site, index, change):
+	"""A line as Update Items saves it on its own, before the order: the line as it was is its doc before save."""
+	row = Row(site.lines[index], idx=index + 1)
+	before = Row(row)
+	row["get_doc_before_save"] = lambda: before
+	change(row)
+	return row
+
+
+def test_update_items_cannot_change_the_quantity_or_unit_of_a_held_line(site):
+	# Update Items saves the line before the order, so the order's own check sees the quantity already changed.
+	module.send_order("SO-1", [])
+	for change in (
+		lambda row: row.update(qty=5),
+		lambda row: row.update(qty=1),
+		lambda row: row.update(uom="Box", conversion_factor=12),
+	):
+		with pytest.raises(Thrown, match="with the partner"):
+			module.check_held_line_change(saved_line(site, 2, change))
+
+
+def test_update_items_changes_the_rate_of_a_held_line(site):
+	module.send_order("SO-1", [])
+	module.check_held_line_change(saved_line(site, 2, lambda row: row.update(rate=9)))
+
+
+def test_update_items_changes_the_quantity_of_a_line_the_partner_does_not_hold(site):
+	module.send_order("SO-1", [])
+	module.check_held_line_change(saved_line(site, 0, lambda row: row.update(qty=9)))
+
+
+def test_update_items_changes_the_quantity_of_a_line_cancelled_at_the_partner(site):
+	module.send_order("SO-1", [])
+	cancelled_at_partner(site, "PREQ-00001")
+	module.check_held_line_change(saved_line(site, 2, lambda row: row.update(qty=9)))
+
+
 def test_update_items_cannot_delete_a_held_line(site):
 	# Update Items deletes a removed line on its own, before the order saves.
 	module.send_order("SO-1", [])

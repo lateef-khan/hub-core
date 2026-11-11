@@ -130,6 +130,27 @@ describe("MapPanel", () => {
 		expect(pins(wrapper)).toHaveLength(1);
 	});
 
+	it("loads Frappe's Leaflet when window.L is only a stub of a plugin, which holds no Leaflet", async () => {
+		// A fresh Desk page: a plugin has run before Leaflet and left an `L` that holds just its own part.
+		const { markerClusterGroup, ExtraMarkers, heatLayer } = L;
+		delete L.markerClusterGroup;
+		delete L.ExtraMarkers;
+		delete L.heatLayer;
+		window.L = { ExtraMarkers };
+		window.frappe.require.mockImplementation(async (assets) => {
+			if (assets === PLUGINS) {
+				Object.assign(L, { markerClusterGroup, ExtraMarkers, heatLayer });
+			} else {
+				window.L = L;
+			}
+		});
+
+		const wrapper = await mountMap({ points: [STADIUM] });
+
+		expect(window.frappe.require.mock.calls).toEqual([[["leaflet.bundle.js", "leaflet.bundle.css"]], [PLUGINS]]);
+		expect(pins(wrapper)).toHaveLength(1);
+	});
+
 	it("colours a pin with its point's colour, and blue when it has none", async () => {
 		const wrapper = await mountMap({ points: [{ ...STADIUM, colour: "orange-dark" }, ZOO] });
 

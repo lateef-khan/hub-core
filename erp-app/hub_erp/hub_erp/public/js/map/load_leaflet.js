@@ -14,7 +14,9 @@ export const PLUGINS = [
 ];
 
 export async function loadLeaflet() {
-	if (!window.L) {
+	// A page can hold an `L` that is not Leaflet: a plugin that ran first leaves a stub with only its own part. Only
+	// Leaflet itself has a version. The plugins load after it, as they extend it.
+	if (!window.L?.version) {
 		await window.frappe.require(["leaflet.bundle.js", "leaflet.bundle.css"]);
 	}
 

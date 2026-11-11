@@ -380,7 +380,8 @@ def check_order_cancel(doc, method=None) -> None:
 def check_held_lines(doc, method=None) -> None:
 	"""Sales Order `validate` and `before_update_after_submit`: a line held by a request that is not cancelled cannot be
 	removed, changed in quantity or unit, or moved to another point, as Shopify does not let a merchant edit what a
-	fulfillment service holds. Update Items deletes a removed line before the order saves: `check_held_line_delete`."""
+	fulfillment service holds. Update Items changes and deletes a line before the order saves: `check_held_line_change`,
+	`check_held_line_delete`."""
 	before = doc.get_doc_before_save()
 	held = [row for row in (before.get("items") or []) if row.get(REQUEST_FIELD)] if before else []
 	if not held:
@@ -405,6 +406,18 @@ def held_changed(row, new) -> bool:
 		flt(row.qty),
 		flt(row.conversion_factor),
 	)
+
+
+def check_held_line_change(doc, method=None) -> None:
+	"""Sales Order Item `before_update_after_submit`, which Update Items runs on each line it changes: a line held by a
+	request that is not cancelled keeps its quantity and unit. Update Items saves the line before the order, so the
+	order's `check_held_lines` finds the new quantity already saved; the rate may change."""
+	before = doc.get_doc_before_save()
+	request = before.get(REQUEST_FIELD) if before else None
+	status = frappe.db.get_value(PARTNER_REQUEST, request, "status") if request else None
+
+	if status and status != CANCELLED and held_changed(before, doc):
+		refuse_held(doc, request)
 
 
 def check_held_line_delete(doc, method=None) -> None:
