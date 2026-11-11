@@ -6,7 +6,7 @@
 // (`#small-search-button`, shown only on a phone, by the awesome bar's `setup_correct_button`). So the button is added to
 // a page when Desk shows it, and shown on a phone only, as Frappe does for its search button. The icon is Frappe's own
 // Lucide `icon-camera`. When Frappe is upgraded, open a list and a form on a phone and check the button still sits next
-// to the search button.
+// to the search button and has the same background and size.
 (() => {
 	const BUTTON_CLASS = "hub-scan-camera";
 
@@ -27,9 +27,13 @@
 
 		let $button = $section.find(`.${BUTTON_CLASS}`);
 		if (!$button.length) {
-			// `search-bar` gives it the search button's icon colour and spacing.
+			// The same markup as Frappe's search button (`page.html`): `search-bar` gives the icon colour and spacing,
+			// and the `search-icon` span gives the rounded background and padding. Without the span the camera had
+			// no background, so it did not line up with the buttons next to it.
 			$button = $(
-				`<button class="btn-reset search-bar ${BUTTON_CLASS}" aria-label="${__("Scan a pick sheet")}">${frappe.utils.icon("camera", "sm")}</button>`
+				`<button class="btn-reset search-bar ${BUTTON_CLASS}" aria-label="${__("Scan a pick sheet")}">
+					<span class="search-icon">${frappe.utils.icon("camera", "sm")}</span>
+				</button>`
 			).on("click", open_camera);
 
 			const $search = $section.find("#small-search-button");
