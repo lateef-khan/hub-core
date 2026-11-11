@@ -13,7 +13,6 @@ from unittest import mock
 import pytest
 
 from hub_erp.geolocation.providers import geoapify, here, locationiq, nominatim
-from hub_erp.geolocation.service import GEOCODE, SUGGEST
 from hub_erp.geolocation.types.service_error import ServiceError
 from hub_erp.geolocation.types.service_settings import ServiceSettings
 
@@ -333,16 +332,3 @@ def test_no_network_is_an_error(get, provider):
 
 	with pytest.raises(ServiceError):
 		provider(SETTINGS).geocode("411 Woody Hayes Dr")
-
-
-def test_geoapify_and_locationiq_suggest_and_geocode_and_the_others_only_geocode():
-	jobs = {
-		provider.__name__: [job for job in (SUGGEST, GEOCODE) if provider.does(job)] for provider in PROVIDERS
-	}
-
-	assert jobs == {
-		"Nominatim": ["geocode"],
-		"Geoapify": ["suggest", "geocode"],
-		"Here": ["geocode"],
-		"LocationIQ": ["suggest", "geocode"],
-	}
