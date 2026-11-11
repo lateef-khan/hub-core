@@ -100,17 +100,22 @@ class TestTaxServiceLive(IntegrationTestCase):
 		self.addCleanup(patcher.stop)
 
 	def settings(self, **values):
+		"""Tax Service Settings with one row, for the test company. `values` are the fields of that row."""
 		doc = frappe.get_single("Tax Service Settings")
-		doc.update(
-			{
-				"provider": "Avalara",
-				"environment": "Sandbox",
-				"account_id": "1",
-				"license_key": "sandbox-key",
-				"company_code": "ACME",
-				"tax_account": self.tax_account,
-				**values,
-			}
+		doc.provider = "Avalara"
+		doc.set(
+			"companies",
+			[
+				{
+					"company": COMPANY,
+					"environment": "Sandbox",
+					"account_id": "1",
+					"license_key": "sandbox-key",
+					"company_code": "ACME",
+					"tax_account": self.tax_account,
+					**values,
+				}
+			],
 		)
 		doc.save()
 

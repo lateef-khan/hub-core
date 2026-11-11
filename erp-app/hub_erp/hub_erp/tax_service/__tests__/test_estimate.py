@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from hub_erp.tax_service import estimate as module
-from hub_erp.tax_service.__tests__.support import ADDRESS, Row, order
+from hub_erp.tax_service.__tests__.support import ADDRESS, BETA_TAX_ACCOUNT, Row, company_row, order
 from hub_erp.tax_service.types.tax_service_error import TaxServiceError
 
 
@@ -56,7 +56,7 @@ def test_a_document_with_no_row_on_the_tax_account_is_left_alone_and_the_service
 
 
 def test_with_the_service_turned_off_nothing_is_asked(site):
-	site.saved["enabled"] = 0
+	site.row.enabled = 0
 	doc = order()
 
 	module.set_tax(doc)
@@ -246,3 +246,75 @@ def test_a_mark_from_an_earlier_save_goes_when_the_row_on_the_tax_account_is_gon
 
 	assert doc.tax_not_checked == 0
 	assert site.provider.asked == []
+
+
+def test_a_document_is_priced_with_the_credentials_and_tax_account_of_its_own_company(site):
+	site.saved["companies"].append(
+		company_row(
+			"Beta",
+			BETA_TAX_ACCOUNT,
+			account_id="2",
+			license_key="beta-key",
+			company_code="BETA",
+			environment="Production",
+		)
+	)
+	doc = order(
+		company="Beta",
+		rows=[
+			Row(charge_type="Actual", account_head=BETA_TAX_ACCOUNT, description="Sales tax", tax_amount=0.0)
+		],
+	)
+
+	module.set_tax(doc)
+
+	assert doc.taxes[0].tax_amount == 107.5
+	[credentials] = site.provider.built_with
+	assert (
+		credentials.account_id,
+		credentials.license_key,
+		credentials.company_code,
+		credentials.environment,
+	) == (
+		"2",
+		"beta-key",
+		"BETA",
+		"Production",
+	)
+
+
+def test_a_document_with_a_row_on_the_tax_account_of_another_company_is_left_alone(site):
+	site.saved["companies"].append(company_row("Beta", BETA_TAX_ACCOUNT))
+	doc = order(company="Beta")
+
+	module.set_tax(doc)
+
+	assert site.provider.asked == []
+	assert doc.taxes[0].tax_amount == 0.0
+
+
+def test_a_document_of_a_company_with_no_row_is_left_alone_while_another_company_is_priced(site):
+	doc = order(company="Beta")
+
+	module.set_tax(doc)
+
+	assert site.provider.asked == []
+	assert doc.taxes[0].tax_amount == 0.0
+	assert doc.recalculated_with == []
+
+
+def test_a_company_whose_row_is_off_is_left_alone_while_another_company_is_priced(site):
+	site.row.enabled = 0
+	site.saved["companies"].append(company_row("Beta", BETA_TAX_ACCOUNT))
+	acme = order()
+	beta = order(
+		company="Beta",
+		rows=[
+			Row(charge_type="Actual", account_head=BETA_TAX_ACCOUNT, description="Sales tax", tax_amount=0.0)
+		],
+	)
+
+	module.set_tax(acme)
+	module.set_tax(beta)
+
+	assert (acme.taxes[0].tax_amount, beta.taxes[0].tax_amount) == (0.0, 107.5)

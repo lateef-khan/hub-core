@@ -13,32 +13,47 @@ entries, the print and the payment schedule. The code is in `hub_erp/tax_service
 | Item Tax Template and Tax Category | They change a rate or exempt an item for ERPNext's own rates. They carry no code a service understands, so they stay as they are and the Tax Group below carries the code |
 | `exempt_from_sales_tax` on Customer, Quotation, Sales Order and Sales Invoice | Used as it is: a document or a customer ticked exempt gets 0 and makes no call |
 | Shipping Rule | Used as it is: its charge is sent to the provider as a line of its own |
+| ERPNext's company-wise child table (Mode of Payment Account, Party Account, Item Default; India Compliance's GST Settings credentials) | Used as it is: a Companies table with a `company` column and that company's values. A Single with one set of values would share one provider account and one Tax Account (an Account belongs to one company) between all companies |
 | Frappe's Geolocation Settings (a provider picked from a list) | The shape Tax Service Settings copies: enable, provider, key. It is for addresses, not tax |
 | ERPNext v16's TaxJar code (removed) and Frappe's `taxjar_integration` app | They write an Actual tax row and let ERPNext total it. This does the same for any provider |
 
 ## Tax Service Settings
 
-One record, in the Integrations sidebar ("Tax Service").
+One record, in the Integrations sidebar ("Tax Service"). It follows ERPNext's own company-wise table (the shape of
+Mode of Payment's accounts, Party Account and Item Default, and of the per-company credentials table in India Compliance's
+GST Settings): the shared values sit on the record, and a **Companies** table holds one row for each company.
 
 | Field | Is |
 | --- | --- |
-| Enable Tax Service | Off: nothing here runs |
-| Provider | A name from `hub_erp_tax_providers` (below). Avalara ships with Hub ERP |
+| Provider | A name from `hub_erp_tax_providers` (below). Avalara ships with Hub ERP. One for every company |
+| Shipping Tax Group | The Tax Group whose code goes with a Shipping Rule's charge (Avalara: `FR020100`). Shared: a Tax Group's code is the provider's, not the company's |
+| Companies | One row for each company that uses the service. A company may be on one row only |
+
+A row of the Companies table:
+
+| Field | Is |
+| --- | --- |
+| Company | The company the row is for. A document is priced with the row of its own company |
+| Enable Tax Service | Off: nothing runs for the company's documents, as if it had no row |
 | Environment | Sandbox or Production |
-| Account ID, License Key (a Password field), Company Code | The provider's login and the company it files sales under. The key is stored encrypted and never logged |
-| Tax Account | The account of the tax row. This is the switch: no field is added to the tax templates |
-| Shipping Tax Group | The Tax Group whose code goes with a Shipping Rule's charge (Avalara: `FR020100`) |
+| Account ID, License Key (a Password field), Company Code | The provider's login and the company it files this company's sales under. The key is stored encrypted and never logged. Two companies may share one Account ID with different Company Codes, or use separate accounts |
+| Tax Account | An account of that company, the account of its tax row. This is the switch: no field is added to the tax templates |
 | Report sales to the tax service | Off by default. See "Reporting" |
 
-When it is on, saving the settings checks that the provider is listed and the account and credentials are filled in.
+A company with no row, or with its row off, keeps ERPNext's own taxes: no call is made, no mark is set, and its invoices
+are not reported.
+
+When a row is on, saving the settings checks that the provider is listed and that the row has its Account ID, License
+Key, Company Code and a Tax Account of its own company. Each row that is on is checked on its own, and a row that is off
+may be empty.
 
 ## Estimates
 
 The `validate` hook of Quotation, Sales Order and Sales Invoice (`estimate.set_tax`) runs, for each save and for a
 submit:
 
-1. The service is off: nothing happens.
-2. The tax table has no row on the Tax Account: nothing happens (ERPNext's Tax Rule and template did not put one there,
+1. The document's company has no row in Tax Service Settings, or its row is off: nothing happens.
+2. The tax table has no row on the company's Tax Account: nothing happens (ERPNext's Tax Rule and template did not put one there,
    so the document is not taxed by the service). A "Tax not checked" mark left from an earlier save is cleared.
 3. The document or its Customer is ticked exempt: the row is set to 0, and the provider is not asked.
 4. Otherwise the provider is asked for an estimate, and the answer goes into the row as an **Actual** amount. For
@@ -98,7 +113,7 @@ With **Report sales to the tax service** on (Sales Invoice only):
 A refused call stops the submit or the cancel. The call is made before the other hooks of the submit or the cancel, but
 it is not undone with them. When a later hook or the database stops the submit, the service keeps the sale; a second
 submit changes it (CreateOrAdjustTransaction) and is not refused. When one stops the cancel, the sale stays void in the
-service while the invoice stays submitted in ERPNext. An invoice with no row on the Tax Account, or an exempt one, is
+service while the invoice stays submitted in ERPNext. An invoice with no row on its company's Tax Account, or an exempt one, is
 not reported. Off (the default) is for a company whose invoicing system does the reporting: the provider is then only
 asked for estimates.
 

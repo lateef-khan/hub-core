@@ -49,11 +49,13 @@ class FakeProvider:
 	"""A tax provider that answers a set amount and keeps what it was asked. Build one per test with `answering`."""
 
 	asked: list
+	built_with: list
 	tax = 0.0
 	error = None
 
 	def __init__(self, settings):
 		self.settings = settings
+		self.built_with.append(settings)
 
 	def estimate(self, request):
 		return self._answer("estimate", request)
@@ -78,10 +80,11 @@ class FakeProvider:
 
 def provider_class(tax=0.0, error=None):
 	"""A fresh provider class: `asked` lists its calls, `tax` is what it answers, `error` what it raises."""
-	return type("Provider", (FakeProvider,), {"asked": [], "tax": tax, "error": error})
+	return type("Provider", (FakeProvider,), {"asked": [], "built_with": [], "tax": tax, "error": error})
 
 
 TAX_ACCOUNT = "Sales Tax Payable - AC"
+BETA_TAX_ACCOUNT = "Sales Tax Payable - BC"
 ADDRESS = {
 	"address_line1": "500 Main St",
 	"address_line2": None,
@@ -92,21 +95,41 @@ ADDRESS = {
 }
 
 
+class CompanyRow(Row):
+	"""A row of the Companies table of Tax Service Settings."""
+
+	def get_password(self, fieldname, raise_exception=True):
+		return getattr(self, fieldname)
+
+
+def company_row(company="Acme", tax_account=TAX_ACCOUNT, **values):
+	return CompanyRow(
+		**{
+			"company": company,
+			"enabled": 1,
+			"environment": "Sandbox",
+			"account_id": "1",
+			"license_key": "key",
+			"company_code": "ACME",
+			"tax_account": tax_account,
+			"report_sales": 0,
+			**values,
+		}
+	)
+
+
 class Site:
-	"""What the hook reads from the site, and the messages it shows."""
+	"""What the hook reads from the site, and the messages it shows. `row` is the settings row of the company
+	`Acme`, which the documents of `order()` belong to."""
 
 	def __init__(self, provider, **saved):
 		self.provider = provider
 		self.messages = []
+		self.row = company_row()
 		self.saved = {
-			"enabled": 1,
 			"provider": "Fake",
-			"tax_account": TAX_ACCOUNT,
-			"report_sales": 0,
 			"shipping_tax_group": "",
-			"account_id": "1",
-			"company_code": "ACME",
-			"environment": "Sandbox",
+			"companies": [self.row],
 			**saved,
 		}
 		self.customers = {"CUST-1": {"exempt_from_sales_tax": 0}, "CUST-EXEMPT": {"exempt_from_sales_tax": 1}}

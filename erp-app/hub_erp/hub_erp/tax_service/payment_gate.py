@@ -20,10 +20,11 @@ def check_payment_request(doc, method=None) -> None:
 	if doc.get("reference_doctype") not in SALES_DOCUMENTS:
 		return
 
-	if not read_settings().enabled:
-		return
+	# Whether the service is on depends on the company of the document the link is for.
+	fields = frappe.db.get_value(doc.reference_doctype, doc.reference_name, [NOT_CHECKED, "company"])
+	marked, company = fields or (0, None)
 
-	if frappe.db.get_value(doc.reference_doctype, doc.reference_name, NOT_CHECKED):
+	if marked and read_settings(company).enabled:
 		frappe.throw(
 			_(
 				"The tax of {0} {1} was not checked, so it cannot be paid by link yet. Save it again when the tax service answers (a submitted Sales Order: use Update Items again)."

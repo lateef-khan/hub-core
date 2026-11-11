@@ -2,10 +2,11 @@
 """The `validate` hook of Quotation, Sales Order and Sales Invoice, and the `before_update_after_submit` hook of Sales
 Order (hooks.py).
 
-Tax Service Settings names a Tax Account. ERPNext's Tax Rule and Sales Taxes and Charges Template put a tax row on
+Tax Service Settings has a row for each company, with that company's Tax Account (a company with no row, or with its
+row off, is left to ERPNext's own taxes). ERPNext's Tax Rule and Sales Taxes and Charges Template put a tax row on
 that account (or leave it out); when the row is there, this asks the provider for the tax and writes the amount into
 the row as an Actual charge. ERPNext then works out the totals and the General Ledger entries as it does for any tax
-row. No field is added to the tax templates: the Tax Account is the switch.
+row. No field is added to the tax templates: the Tax Account of the document's company is the switch.
 
 A credit note is asked about its own lines, so it gives back the tax of what is returned (an Actual row copied from
 the invoice would give back all of it). A submitted Sales Order is asked again when ERPNext's "Update Items" saves it.
@@ -28,7 +29,7 @@ NOT_CHECKED = "tax_not_checked"
 
 
 def set_tax(doc, method=None) -> None:
-	settings = read_settings()
+	settings = read_settings(doc.get("company"))
 	if not settings.enabled:
 		return
 

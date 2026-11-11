@@ -77,11 +77,11 @@ _Avoid_: break-glass login, admin login
 ### Tax
 
 **Tax service**:
-An outside service the ERP asks for the sales tax of a quote, an order or an invoice, from the ship-to address and the goods. Each Implementation chooses its provider in Tax Service Settings, and an app can add one.
+An outside service the ERP asks for the sales tax of a quote, an order or an invoice, from the ship-to address and the goods. Each Implementation chooses its provider in Tax Service Settings, and an app can add one. Each company has its own row there (its own login, Company Code and Tax Account), so a company with no row keeps ERPNext's own taxes.
 _Avoid_: tax engine, tax integration
 
 **Tax Account**:
-The ERP account of the tax row. A document with a row on it is priced by the Tax service, and the amount goes into that row.
+The ERP account of the tax row, one for each company (an ERP account belongs to one company). A document with a row on its company's Tax Account is priced by the Tax service, and the amount goes into that row.
 _Avoid_: tax switch, tax head
 
 **Tax Group**:
