@@ -83,7 +83,7 @@ jobs:
     steps:
       # The runner is a shared machine. Keep every tool's state (caches, git and docker config, temp files)
       # in the job's own temp folder, which the runner clears at the start of the next job. The one deliberate
-      # exception is the Rust job's build cache in Docker's BuildKit cache (see the rust job), which is capped.
+      # exception is the Rust job's build cache in one named Docker volume (see the rust job), which is capped.
       - name: Keep tool state in the job temp folder
         run: |
           mkdir -p "$RUNNER_TEMP/home/.local/bin" "$RUNNER_TEMP/tmp"
@@ -239,11 +239,10 @@ jobs:
   # Rust image, which has one.
   #
   # This job is the one deliberate exception to "a shared runner keeps nothing between jobs": it keeps one
-  # Rust build cache in Docker's BuildKit cache, so a run does not build every dependency from zero. The cache
-  # is three cache mounts (cargo registry, cargo git, and the target folder), shared by every branch and PR.
-  # The registry and git mounts have fixed ids; the target mount is named by Cargo.lock and the Rust version.
-  # The last step trims Docker's build cache to 20 GB, even when the build fails. The mounts
-  # are never part of the image, and the job still removes its image.
+  # Rust build cache in one named Docker volume, hub-rust-ci-cache, so a run does not build every dependency
+  # from zero. Every branch and PR shares it. It holds the cargo registry and git files, and one target
+  # folder per Cargo.lock and Rust version. The volume is the only thing this job leaves on the runner, and
+  # the job never touches any other image, container or volume, because production runs on this machine.
   rust:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
@@ -259,59 +258,55 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      # Built from the repository root because a setup test reads the template's agents.yaml; the
-      # template sits next to the workspace, as it does in the repository.
+      # The checks run with docker run, not docker build, because a build cannot keep a folder between runs
+      # that Docker's own build cache trim leaves alone: that trim deleted the whole cache after every job.
+      # The checkout goes in read-only and is copied inside the container, so the container (root) never
+      # writes files into the runner's checkout. It is copied from the repository root because a setup test
+      # reads the template's agents.yaml; the template sits next to the workspace, as it does in the repository.
       #
-      # The cache mounts keep the compiled dependencies and the downloaded crates between runs. Cargo
-      # rebuilds only the workspace crates, whose files have a new time on each checkout. sharing=locked makes
-      # a second build at the same time wait, so two builds never write the cache together. CI_RUN changes on
-      # every run and attempt, so Docker never reuses the result of a past check; the checks always run.
-      #
-      # Cargo never deletes old build files, so the target cache is named by the hash of rust/Cargo.lock and
-      # the Rust version of the image. A new dependency or a new Rust version starts a fresh target cache, and
-      # the old one is left for the 20 GB trim below, which removes the least recently used cache first.
-      # CARGO_INCREMENTAL=0 keeps the incremental files out of the cache: they are large and CI does not reuse them.
+      # flock on a file in the volume makes a second run at the same time wait, so two runs never write the
+      # volume together. Before cargo runs, a volume over 20 GB is emptied: it is the size limit of the cache,
+      # and one build can add some on top. Cargo never deletes old build files, so each Cargo.lock and Rust
+      # version gets its own target folder; old ones stay until the volume is emptied. CARGO_INCREMENTAL=0
+      # keeps the incremental files out of the cache: they are large and CI does not reuse them.
       - name: Format, lint and test
         run: |
-          rust_version="$(docker run --rm rust:1 rustc --version)"
-          rust_version="$(printf '%s' "$rust_version" | cut -d' ' -f2)"
-          cache_name="$(sha256sum rust/Cargo.lock | cut -c1-16)-$rust_version"
-          docker build -t hub-rust-ci \
-            --build-arg "CI_RUN=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --build-arg "CACHE_NAME=$cache_name" \
-            -f - . <<'EOF'
-          FROM rust:1
-          ENV CARGO_INCREMENTAL=0
-          RUN rustup component add rustfmt clippy
-          WORKDIR /src
-          COPY rust .
-          COPY template /template
-          ARG CI_RUN
-          ARG CACHE_NAME
-          RUN --mount=type=cache,id=hub-rust-ci-registry,target=/usr/local/cargo/registry,sharing=locked \
-              --mount=type=cache,id=hub-rust-ci-git,target=/usr/local/cargo/git,sharing=locked \
-              --mount=type=cache,id=hub-rust-ci-target-${CACHE_NAME},target=/src/target,sharing=locked \
-              set -eu; \
-              cargo fmt --check; \
-              cargo clippy --all-targets -j 2 -- -D warnings; \
-              cargo test -j 2
+          script="$(cat <<'EOF'
+          exec 9>/cache/.lock
+          flock 9
+
+          if [ "$(du -sk /cache | cut -f1)" -gt 20971520 ]; then
+            find /cache -mindepth 1 -maxdepth 1 ! -name .lock -exec rm -rf {} +
+          fi
+
+          cp -a /ro/rust /src
+          cp -a /ro/template /template
+          cd /src
+
+          name="$(sha256sum Cargo.lock | cut -c1-16)-$(rustc --version | cut -d' ' -f2)"
+          mkdir -p /cache/registry /cache/git "/cache/target/$name"
+          ln -sfn /cache/registry /usr/local/cargo/registry
+          ln -sfn /cache/git /usr/local/cargo/git
+          export CARGO_TARGET_DIR="/cache/target/$name"
+
+          rustup component add rustfmt clippy
+          cargo fmt --check
+          cargo clippy --all-targets -j 2 -- -D warnings
+          cargo test -j 2
           EOF
+          )"
+          docker run --rm --name "hub-rust-ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --mount type=volume,src=hub-rust-ci-cache,dst=/cache \
+            --mount type=bind,src="$PWD/rust",dst=/ro/rust,readonly \
+            --mount type=bind,src="$PWD/template",dst=/ro/template,readonly \
+            -e CARGO_INCREMENTAL=0 \
+            rust:1 bash -euc "$script"
 
-      # The runner is shared: remove the image this job built.
-      - name: Remove this job's image
+      # The runner is shared: remove the container this job started, and nothing else. A cancelled job can
+      # leave it running. The volume stays on purpose.
+      - name: Remove this job's container
         if: always()
-        run: docker rmi -f hub-rust-ci || true
-
-      # Keep the shared Rust build cache within 20 GB. Docker removes the least recently used cache first and
-      # never removes a cache a running build uses. This prunes only the build cache: never images,
-      # containers or volumes, because production runs on this machine.
-      # It trims the whole host's build cache on purpose: the 20 GB limit is for the whole runner.
-      # --max-used-space alone made Docker delete the whole cache, the Rust cache just built included, as soon
-      # as the total passed 20 GB. With --reserved-space the trim stops at 15 GB, so the newest cache (this
-      # job's) stays.
-      - name: Trim the build cache to 20 GB
-        if: always()
-        run: >
-          docker builder prune --max-used-space 20GB --reserved-space 15GB --force
+        run: docker rm -f "hub-rust-ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || true
 
   # The release job pushes this image. The build context is the repository root: the image also holds
   # the Open WebUI Python files of the ops kit. The one program must refuse to set up without its
