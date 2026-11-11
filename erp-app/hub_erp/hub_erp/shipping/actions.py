@@ -1,5 +1,5 @@
 # License: MIT
-"""The two bulk actions of the ship queue, in the Sales Order list's Actions menu (`public/js/sales_order_list.js`).
+"""The three bulk actions of the ship queue, in the Sales Order list's Actions menu (`public/js/sales_order_list.js`).
 
 Each acts on works: an order's lines for one fulfillment point. From a point's tab the list sends the point, and the
 action works on that point's lines of each ticked order. With no point it works on each work of the order. An order
@@ -16,6 +16,11 @@ whose lines are all on one point has one work: the whole order.
   shipments" (`settings.py`) a partly reserved work in Ready (or With partner) gets its missing lines topped up too. With "Fill whole
   orders first" an order whose missing lines the free stock cannot fully cover is skipped.
 
+- "Hand over": for each ticked work in Ready for pickup (a Pickup point's packed pick sheet), submit its draft Delivery
+  Note, which is when the stock leaves. A Pickup point's pick sheet is marked for hand-over (`HAND_OVER_FIELD`), so
+  the pack flow's auto finish never submits it: only this action, or the Hand over button on the note (`hand_over_note`),
+  does. The work is Collected then.
+
 "Reserve stock" also runs by itself when stock comes in (`auto_reserve.py`), through `reserve_order`.
 
 ERPNext 16 refuses a Pick List for an order that has reserved stock, so the pick sheet is the draft Delivery Note.
@@ -25,17 +30,26 @@ fails is rolled back and reported, and the others go on.
 """
 
 import frappe
+from frappe import _
 from frappe.utils import flt
 
 from hub_erp.shipping.fill import can_fill, stock_needed
-from hub_erp.shipping.fulfillment_points import POINT_FIELD, scans_parts
-from hub_erp.shipping.orders import SALES_ORDER, SALES_ORDER_ITEM, is_stock_item, refresh_works
-from hub_erp.shipping.scan import DELIVERY_NOTE, SCAN_FLAG
+from hub_erp.shipping.fulfillment_points import POINT_FIELD, point_type, scans_parts
+from hub_erp.shipping.orders import (
+	HAND_OVER_FIELD,
+	SALES_ORDER,
+	SALES_ORDER_ITEM,
+	is_stock_item,
+	refresh_works,
+)
+from hub_erp.shipping.scan import DELIVERY_NOTE, DELIVERY_NOTE_ITEM, SCAN_FLAG
 from hub_erp.shipping.settings import fill_whole_orders_first, part_shipments_allowed
 from hub_erp.shipping.stage import (
 	BACK_ORDERED,
 	NOT_IN_QUEUE,
+	PICKUP,
 	READY,
+	READY_FOR_PICKUP,
 	TOLERANCE,
 	WITH_PARTNER,
 	order_stage,
@@ -171,8 +185,88 @@ def make_pick_sheet(name: str, point: str = "") -> str:
 	if scans_parts(point):
 		note.set(SCAN_FLAG, 1)
 
+	# The buyer collects a Pickup point's order: its sheet waits for Hand over, and the stock leaves then.
+	if point_type(point) == PICKUP:
+		note.set(HAND_OVER_FIELD, 1)
+
 	note.insert()
 	return note.name
+
+
+@frappe.whitelist(methods=["POST"])
+def hand_over(orders, point: str | None = None) -> dict:
+	"""Submits the pick sheet of each ticked work in Ready for pickup (of `point`, or of each point of the order): the
+	buyer has taken the goods, so the stock leaves now. Returns each work handed over with the stage it became (the
+	submit works it out again: Collected), and the orders skipped or failed."""
+	frappe.has_permission(DELIVERY_NOTE, "submit", throw=True)
+	point = point or None
+	part_shipments = part_shipments_allowed()
+	result = {"handed_over": [], "skipped": [], "failed": []}
+	for name in in_queue_order(order_names(orders)):
+		works = locked_works(name, "read", part_shipments)
+		if works is None:
+			result["skipped"].append(skipped(name, NOT_IN_QUEUE, NO_PERMISSION))
+			continue
+
+		waiting = [
+			work for work in ([point] if point is not None else works) if works.get(work) == READY_FOR_PICKUP
+		]
+		if not waiting:
+			result["skipped"].append(skipped(name, stage_of(works, point)))
+			continue
+
+		for work in waiting:
+			frappe.db.savepoint(SAVEPOINT)
+			try:
+				notes = notes_to_hand_over(name, work)
+				for note in notes:
+					frappe.get_doc(DELIVERY_NOTE, note).submit()
+			except frappe.ValidationError as error:
+				frappe.db.rollback(save_point=SAVEPOINT)
+				result["failed"].append(failed(name, error))
+				continue
+
+			stage = refresh_works(name, part_shipments).get(work, NOT_IN_QUEUE)
+			result["handed_over"].append({"order": name, "stage": stage, "delivery_notes": notes})
+
+	return result
+
+
+def notes_to_hand_over(name: str, point: str) -> list[str]:
+	"""The draft Delivery Notes marked for hand-over that hold the order's lines on `point`."""
+	lines = {
+		row.name
+		for row in frappe.get_all(
+			SALES_ORDER_ITEM,
+			filters={"parent": name, "parenttype": SALES_ORDER},
+			fields=["name", POINT_FIELD],
+		)
+		if (row.get(POINT_FIELD) or "") == point
+	}
+	rows = frappe.get_all(
+		DELIVERY_NOTE_ITEM,
+		filters={"against_sales_order": name, "docstatus": 0, "parenttype": DELIVERY_NOTE},
+		fields=["parent", "so_detail"],
+	)
+	notes = sorted({row.parent for row in rows if row.so_detail in lines})
+	if not notes:
+		return []
+
+	return sorted(
+		frappe.get_all(DELIVERY_NOTE, filters={"name": ("in", notes), HAND_OVER_FIELD: 1}, pluck="name")
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def hand_over_note(name: str) -> dict:
+	"""The Hand over button on a pick sheet that waits for hand-over: submits that Delivery Note. ERPNext's own checks
+	stay the gate (a note of an unpaid order is refused, `payment_hold.py`); a refusal undoes the request."""
+	frappe.has_permission(DELIVERY_NOTE, "submit", doc=name, throw=True)
+	if frappe.db.get_value(DELIVERY_NOTE, {"name": name, "docstatus": 0, HAND_OVER_FIELD: 1}, "name") != name:
+		frappe.throw(_("This Delivery Note is not waiting for hand-over."))
+
+	frappe.get_doc(DELIVERY_NOTE, name).submit()
+	return {"delivery_note": name}
 
 
 @frappe.whitelist(methods=["POST"])

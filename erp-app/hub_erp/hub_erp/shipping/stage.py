@@ -23,8 +23,11 @@ Note fail. So an order in Ready has its stock.
 
 The rules run once for each work of the order: its lines for one fulfillment point (`fulfillment_points.py`). The
 point's type changes only how a stage shows (`stage_for_type`): a Partner point's work is "With partner" where a Ship
-point's is Ready or Picking, because the partner, not us, picks it. The stages of each type are fixed here; a point
-chooses only which of them show as tabs, under what names and in what order (`layouts.py`).
+point's is Ready or Picking, because the partner, not us, picks it. A Pickup point's work is "Ready for pickup" where
+a Ship point's would be Picking once its sheet is picked and packed (every part scanned), because the buyer, not a
+carrier, takes it; and "Collected" where a Ship point's is Shipped, because the Delivery Note is submitted at hand-over
+(`hand_over` in `actions.py`), when the stock leaves. The stages of each type are fixed here; a point chooses only which
+of them show as tabs, under what names and in what order (`layouts.py`).
 """
 
 from hub_erp.shipping.types.order_state import OrderState
@@ -37,20 +40,46 @@ READY = "Ready"
 PICKING = "Picking"
 SHIPPED = "Shipped"
 WITH_PARTNER = "With partner"
-STAGES = (ON_HOLD, AWAITING_PAYMENT, BACK_ORDERED, READY, PICKING, WITH_PARTNER, SHIPPED)
+READY_FOR_PICKUP = "Ready for pickup"
+COLLECTED = "Collected"
+STAGES = (
+	ON_HOLD,
+	AWAITING_PAYMENT,
+	BACK_ORDERED,
+	READY,
+	PICKING,
+	WITH_PARTNER,
+	READY_FOR_PICKUP,
+	SHIPPED,
+	COLLECTED,
+)
 
 # The kinds of fulfillment point, and the stages each one has, in the order its tabs come by default. The Ship
 # order is the order today's six tabs had in the list's layout menu (by name), so a site sees no change.
 SHIP = "Ship"
 PARTNER = "Partner"
+PICKUP = "Pickup"
 TYPE_STAGES = {
 	SHIP: (AWAITING_PAYMENT, BACK_ORDERED, ON_HOLD, PICKING, READY, SHIPPED),
 	PARTNER: (AWAITING_PAYMENT, BACK_ORDERED, ON_HOLD, WITH_PARTNER, SHIPPED),
+	PICKUP: (AWAITING_PAYMENT, BACK_ORDERED, READY, PICKING, READY_FOR_PICKUP, ON_HOLD, COLLECTED),
 }
+# The stages that end a work, whatever the type calls them: they show with the last 7 days of ship dates.
+DONE_STAGES = (SHIPPED, COLLECTED)
 # The work of a Partner point that the rules call Ready or Picking: the partner has it.
 PARTNER_STAGES = {READY: WITH_PARTNER, PICKING: WITH_PARTNER}
 # From least to most advanced: an order with lines on two points shows the stage of its least advanced work.
-PROGRESS = (ON_HOLD, AWAITING_PAYMENT, BACK_ORDERED, READY, PICKING, WITH_PARTNER, SHIPPED)
+PROGRESS = (
+	ON_HOLD,
+	AWAITING_PAYMENT,
+	BACK_ORDERED,
+	READY,
+	PICKING,
+	WITH_PARTNER,
+	READY_FOR_PICKUP,
+	SHIPPED,
+	COLLECTED,
+)
 
 # ERPNext's Advance Payment Status of an order whose Payment Requests are all paid.
 FULLY_PAID = "Fully Paid"
@@ -85,10 +114,17 @@ def ship_stage(order: OrderState, part_shipments: bool) -> str:
 	return BACK_ORDERED
 
 
-def stage_for_type(stage: str, fulfillment_type: str) -> str:
-	"""How the rules' stage shows for a point of `fulfillment_type`."""
+def stage_for_type(stage: str, fulfillment_type: str, packed: bool = False) -> str:
+	"""How the rules' stage shows for a point of `fulfillment_type`. `packed`: the work's draft Delivery Note has every
+	part scanned, which a Pickup point shows as Ready for pickup."""
 	if fulfillment_type == PARTNER:
 		return PARTNER_STAGES.get(stage, stage)
+
+	if fulfillment_type == PICKUP:
+		if stage == PICKING and packed:
+			return READY_FOR_PICKUP
+
+		return COLLECTED if stage == SHIPPED else stage
 
 	return stage
 

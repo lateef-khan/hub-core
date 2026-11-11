@@ -7,7 +7,8 @@
 // The tracking and the finish are the same flow as a Delivery Note's (`pack_finish.js`): the carrier label's tracking
 // barcode goes into "Scan Tracking", and when every part is picked and tracking is in (or "No tracking" was given) the
 // server finishes the list: it submits the list, makes the Delivery Note with ERPNext's own `create_delivery`, puts the
-// tracking on it and submits it (shipping/finish.py). A Pick List has no field for tracking, so the number and the
+// tracking on it and submits it (shipping/finish.py). A Delivery Note for a Pickup point is made but not submitted: it
+// waits for Hand over. A Pick List has no field for tracking, so the number and the
 // Transporter wait in Hub Core's own fields on the list.
 //
 // A Pick List for any other purpose, or with Scan Mode off, keeps ERPNext's own scan box and is left as ERPNext has it.
@@ -28,14 +29,26 @@
 				)
 			)
 			.then((answer) => {
-				const notes = answer.delivery_notes.map(frappe.utils.escape_html).join(", ");
-				frappe.show_alert({
-					message: __("Done. {0} and Delivery Note {1} are submitted. Scan the next sheet.", [
-						frappe.utils.escape_html(answer.pick_list),
-						notes,
-					]),
-					indicator: "green",
-				});
+				const waiting = new Set(answer.hand_over || []);
+				const names = (notes) => notes.map(frappe.utils.escape_html).join(", ");
+				const list = frappe.utils.escape_html(answer.pick_list);
+				const sent = names(answer.delivery_notes.filter((note) => !waiting.has(note)));
+				const held = names([...waiting]);
+				let message;
+				if (!waiting.size) {
+					message = __("Done. {0} and Delivery Note {1} are submitted. Scan the next sheet.", [list, sent]);
+				} else if (sent) {
+					message = __(
+						"Done. {0} and Delivery Note {1} are submitted. Delivery Note {2} waits for Hand over. Scan the next sheet.",
+						[list, sent, held]
+					);
+				} else {
+					message = __("Done. {0} is submitted. Delivery Note {1} waits for Hand over. Scan the next sheet.", [
+						list,
+						held,
+					]);
+				}
+				frappe.show_alert({ message, indicator: "green" });
 
 				return frm.reload_doc();
 			});

@@ -179,6 +179,35 @@ describe("the finish of a Pick List", () => {
 		expect(frm.reload_doc).toHaveBeenCalled();
 	});
 
+	it("says a note for a Pickup point waits for Hand over instead of saying it is submitted", async () => {
+		const frm = pick_list({}, [line("BOLT", 1, 1), line("NUT", 1)]);
+		serverTakes(frm);
+		server.override[FINISH] = () => ({ pick_list: "STO-PICK-1", delivery_notes: ["MAT-DN-1"], hand_over: ["MAT-DN-1"] });
+		await scanTracking(frm, "TRACK-1");
+		await scanPart(frm, NUT);
+		expect(show_alert).toHaveBeenCalledWith({
+			message: "Done. STO-PICK-1 is submitted. Delivery Note MAT-DN-1 waits for Hand over. Scan the next sheet.",
+			indicator: "green",
+		});
+	});
+
+	it("names both the submitted notes and the notes that wait for Hand over", async () => {
+		const frm = pick_list({}, [line("BOLT", 1, 1), line("NUT", 1)]);
+		serverTakes(frm);
+		server.override[FINISH] = () => ({
+			pick_list: "STO-PICK-1",
+			delivery_notes: ["MAT-DN-1", "MAT-DN-2"],
+			hand_over: ["MAT-DN-2"],
+		});
+		await scanTracking(frm, "TRACK-1");
+		await scanPart(frm, NUT);
+		expect(show_alert).toHaveBeenCalledWith({
+			message:
+				"Done. STO-PICK-1 and Delivery Note MAT-DN-1 are submitted. Delivery Note MAT-DN-2 waits for Hand over. Scan the next sheet.",
+			indicator: "green",
+		});
+	});
+
 	// The server reads the list as saved: Pick Manually and the carrier are on the form until it is saved.
 	it("saves a form with changes before the server finishes it", async () => {
 		const frm = pick_list({}, [line("BOLT", 1, 1), line("NUT", 1)], { dirty: true });

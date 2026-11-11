@@ -20,11 +20,27 @@ class ErpnextRefusal(Exception):
 	"""Stands in for `frappe.ValidationError`, which ERPNext raises when its own check says no."""
 
 
-class Doc:
-	"""A document of the fake site: `submit` is logged with the fields it holds then."""
+class Row(dict):
+	__getattr__ = dict.get
 
-	def __init__(self, log, doctype, name, **fields):
-		self.log, self.doctype, self.name, self.fields = log, doctype, name, fields
+	def __setattr__(self, key, value):
+		self[key] = value
+
+
+class Doc:
+	"""A document of the fake site: `submit` is logged with the fields it holds then, `save` with what the finish
+	marked on a Delivery Note and the stock units scanned on its lines."""
+
+	def __init__(self, log, doctype, name, items=(), **fields):
+		self.log, self.doctype, self.name, self.fields, self.items = log, doctype, name, fields, list(items)
+
+	def save(self):
+		marks = {
+			key: value
+			for key, value in self.fields.items()
+			if key in ("ship_queue_hand_over", "ship_queue_scan")
+		}
+		self.log.append(("save", self.doctype, self.name, marks, [row.scanned_qty for row in self.items]))
 
 	def get(self, fieldname):
 		return self.fields.get(fieldname)
@@ -43,6 +59,10 @@ class Site:
 	def __init__(self, frappe, log):
 		self.frappe, self.log = frappe, log
 		self.made = ["MAT-DN-1"]
+		# What a made note holds.
+		self.note_items = [Row(item_code="BOLT", so_detail="SO-1-line-1", stock_qty=4, scanned_qty=0)]
+		# The types of the points of a made note's lines.
+		self.types = {"Ship"}
 		self.pick_list_fields = {"ship_queue_tracking_no": "TRACK-1", "ship_queue_transporter": "UPS"}
 		self.notes_exist = False
 		self.refuse_submit_of = None
@@ -52,7 +72,9 @@ class Site:
 		self.notes_exist = True
 
 	def get_doc(self, doctype, name):
-		doc = Doc(self.log, doctype, name, **(self.pick_list_fields if doctype == "Pick List" else {}))
+		fields = self.pick_list_fields if doctype == "Pick List" else {}
+		items = self.note_items if doctype == "Delivery Note" else ()
+		doc = Doc(self.log, doctype, name, items=items, **fields)
 		if name == self.refuse_submit_of:
 			doc.submit = mock.Mock(side_effect=ErpnextRefusal("Row 1 picked quantity is less than required."))
 		return doc
@@ -80,6 +102,8 @@ def site():
 		mock.patch.object(scan, "frappe", frappe),
 		mock.patch.object(module, "_", side_effect=lambda text: text),
 		mock.patch.object(module, "cint", side_effect=lambda value=0: int(value or 0)),
+		mock.patch.object(module, "point_types", side_effect=lambda so_details: fake.types),
+		mock.patch.object(module, "is_stock_item", side_effect=lambda code: code != "SERVICE"),
 		mock.patch.dict(sys.modules, {"erpnext.stock.doctype.pick_list.pick_list": pick_list}),
 	):
 		fake.pick_list = pick_list
@@ -97,7 +121,7 @@ def test_finish_submits_the_list_then_makes_the_note_then_submits_it_with_the_tr
 		("create_delivery", "STO-PICK-1", "Delivery Note"),
 		("submit", "Delivery Note", "MAT-DN-1", {"lr_no": "TRACK-1", "transporter": "UPS"}),
 	]
-	assert answer == {"pick_list": "STO-PICK-1", "delivery_notes": ["MAT-DN-1"]}
+	assert answer == {"pick_list": "STO-PICK-1", "delivery_notes": ["MAT-DN-1"], "hand_over": []}
 
 
 def test_every_note_a_pick_list_makes_gets_the_tracking_and_is_submitted(site):
@@ -178,4 +202,41 @@ def test_a_list_that_makes_no_note_is_refused(site):
 	with pytest.raises(Refused):
 		module.finish_pick_list("STO-PICK-1")
 	assert site.frappe.throw.call_args.args[0].startswith("Could not make the Delivery Note: ")
+	site.frappe.db.rollback.assert_called_once_with()
+
+
+def test_a_note_for_a_pickup_point_is_not_submitted_but_left_for_hand_over(site):
+	site.types = {"Pickup"}
+	answer = module.finish_pick_list("STO-PICK-1", no_tracking=1)
+	assert submitted(site) == [("submit", "Pick List", "STO-PICK-1", {})]
+	assert answer == {"pick_list": "STO-PICK-1", "delivery_notes": ["MAT-DN-1"], "hand_over": ["MAT-DN-1"]}
+
+
+def test_the_note_left_for_hand_over_is_marked_picked_and_packed(site):
+	# The parts were scanned into the Pick List, so the note starts with every stock line scanned: Ready for pickup.
+	site.types = {"Pickup"}
+	module.finish_pick_list("STO-PICK-1", no_tracking=1)
+	assert site.log[-1] == (
+		"save",
+		"Delivery Note",
+		"MAT-DN-1",
+		{"ship_queue_hand_over": 1, "ship_queue_scan": 1},
+		[4],
+	)
+
+
+def test_a_list_for_the_ship_queue_is_still_submitted_with_its_note(site):
+	answer = module.finish_pick_list("STO-PICK-1")
+	assert len(submitted(site)) == 2
+	assert answer["hand_over"] == []
+
+
+def test_a_note_that_mixes_a_pickup_point_with_another_point_is_refused_and_nothing_is_submitted(site):
+	site.types = {"Pickup", "Ship"}
+	with pytest.raises(Refused):
+		module.finish_pick_list("STO-PICK-1")
+	assert site.frappe.throw.call_args.args[0] == (
+		"Could not keep Delivery Note MAT-DN-1 for hand-over: it has lines of a Pickup point and of another point. "
+		"Make one Pick List per point.<br>Nothing was submitted. Fix it and finish again."
+	)
 	site.frappe.db.rollback.assert_called_once_with()

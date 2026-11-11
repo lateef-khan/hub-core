@@ -13,6 +13,9 @@
 //   note with a part not scanned. Then the packer sees "Done. Scan the next sheet.", and the next sheet's number is
 //   scanned as before (`scan_to_open.js`). A Pick List finishes the same way, through the plug's own `finish`: the server
 //   submits the list, makes its Delivery Note and submits that, with the tracking on it (shipping/finish.py).
+// - A pick sheet that **waits for hand-over** (a Pickup point's: the plug's `waits_for_hand_over(doc)`) is never submitted
+//   by the finish, and has no tracking: the buyer collects it, and the Hand over action submits it (shipping/actions.py).
+//   When every part is scanned the packer is told it is packed.
 // - The cursor goes where the next scan goes: Scan Tracking after the last part, Scan Part while a part is still to scan.
 //   A sheet opened again moves the cursor to Scan Tracking when the server says no part is left to scan
 //   (shipping/scan.py `still_short`) and the note has no tracking number yet.
@@ -21,7 +24,7 @@
 // Scan Part box), `tracking_field` (the Scan Tracking box), `number_field` (the field that holds the tracking number) and
 // `carrier_field` (the Transporter). It may give `carrier_name_field` (the Transporter's name), `no_carrier_message` (what
 // the box says with no Transporter), `server_args` (more arguments for the server's calls, which tell a Pick List from a
-// note) and `finish(frm, { no_tracking })` (a promise: the plug's own finish, instead of submitting the form). It answers
+// note), `waits_for_hand_over(doc)` (true for a sheet the finish leaves for Hand over) and `finish(frm, { no_tracking })` (a promise: the plug's own finish, instead of submitting the form). It answers
 // `refresh(frm)`, `after_save(frm, answer)` and `skip_tracking(frm)`, which the plug hands to `hub_erp.part_scan.attach`.
 (() => {
 	frappe.provide("hub_erp.pack_finish");
@@ -46,8 +49,16 @@
 				? frm._hub_erp_pack
 				: (frm._hub_erp_pack = { name: frm.doc.name, no_tracking: false, finishing: false });
 
+		const waits_for_hand_over = (frm) => Boolean(plug.waits_for_hand_over?.(frm.doc));
+
 		// The server has told which lines are short: finish, or send the cursor where the next scan goes.
 		function after_answer(frm, short) {
+			if (waits_for_hand_over(frm)) {
+				if (short.length) return focus(frm, plug.part_field);
+
+				return alert(__("Packed. Press Hand over when the buyer collects it."), "green");
+			}
+
 			const finished = hub_erp.pack_finish.is_finished({
 				short,
 				tracking: frm.doc[plug.number_field],
@@ -146,7 +157,9 @@
 
 				show_carrier(frm);
 				place_cursor(frm);
-				frm.add_custom_button(__("Finish without tracking"), () => skip_tracking(frm));
+				if (!waits_for_hand_over(frm)) {
+					frm.add_custom_button(__("Finish without tracking"), () => skip_tracking(frm));
+				}
 			},
 			after_save: (frm, answer) => after_answer(frm, answer.short),
 			skip_tracking,

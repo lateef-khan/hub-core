@@ -84,6 +84,29 @@ def test_a_partner_point_has_with_partner_in_place_of_ready_and_picking():
 	]
 
 
+def test_a_pickup_point_has_ready_for_pickup_and_collected_tabs_in_the_designs_order():
+	assert [row["tab_name"] for row in module.tab_rows("Counter", "Pickup", [])] == [
+		"Counter: Awaiting payment",
+		"Counter: Back ordered",
+		"Counter: Ready",
+		"Counter: Picking",
+		"Counter: Ready for pickup",
+		"Counter: On hold",
+		"Counter: Collected (7 days)",
+	]
+
+
+def test_the_collected_tab_shows_the_last_7_days_newest_first(site):
+	module.sync_tabs("Counter", module.tab_rows("Counter", "Pickup", []), enabled=True)
+	collected = tabs_by_name(site)["Counter: Collected (7 days)"]
+	assert json.loads(collected["filters"]) == [
+		["Sales Order Item", "fulfillment_point", "=", "Counter"],
+		["Sales Order Item", "fulfillment_stage", "=", "Collected"],
+		["Sales Order Item", "fulfillment_shipped_on", "Timespan", "last 7 days"],
+	]
+	assert (collected["sort_field"], collected["sort_order"]) == ("last_shipped_on", "desc")
+
+
 def test_a_point_keeps_its_own_tab_names_order_and_hidden_stages_and_gets_the_missing_stages():
 	rows = [
 		tab_row("Ready", "To pick"),

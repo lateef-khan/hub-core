@@ -14,7 +14,8 @@ what is in the pack. With Prompt Qty on, a scan asks how many packages. This fil
   answer is `{"no_tracking": 1}`.
 - `save_scan`: writes each accepted scan at once, a light write of the line's count (not a full save of the form, which
   would stall the form under a fast scanner), so a closed tab loses nothing. It keeps the scan rules (the line is on the
-  document, the count never goes past the line) and the user's right to write the document.
+  document, the count never goes past the line) and the user's right to write the document. The last scan into a
+  Pickup point's pick sheet (one that waits for hand-over) works its orders' stage out again: it is Ready for pickup.
 - `scan_tracking` and `skip_tracking`: the tracking number scanned into a Delivery Note (ERPNext's Transport Receipt
   No, `lr_no`) or a Pick List (Hub Core's own field, kept until the list's note is made) or the "No tracking" code or
   button. Both answer with the lines still short, which is what auto finish waits for (`public/js/pack_finish.js`).
@@ -36,7 +37,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-from hub_erp.shipping.orders import is_stock_item
+from hub_erp.shipping.orders import HAND_OVER_FIELD, is_stock_item, refresh_orders
 from hub_erp.shipping.stage import TOLERANCE
 
 DELIVERY_NOTE = "Delivery Note"
@@ -219,7 +220,23 @@ def save_scan(doctype: str, name: str, row: str, qty: float) -> dict:
 	frappe.db.set_value(line_doctype, row, count_field, count, update_modified=False)
 	frappe.clear_document_cache(doctype, name)
 
-	return {"count": count, "short": short_names(doctype, name, {row: count})}
+	short = short_names(doctype, name, {row: count})
+	# The light write runs no `on_change`, so a note that waits for hand-over is Ready for pickup only when we say so.
+	if doctype == DELIVERY_NOTE and not short and is_hand_over(name):
+		refresh_orders(
+			frappe.get_all(
+				DELIVERY_NOTE_ITEM,
+				filters={"parent": name, "parenttype": DELIVERY_NOTE},
+				pluck="against_sales_order",
+			)
+		)
+
+	return {"count": count, "short": short}
+
+
+def is_hand_over(name: str) -> bool:
+	"""True when the draft Delivery Note waits for hand-over: it is a Pickup point's pick sheet (`actions.py`)."""
+	return bool(frappe.db.get_value(DELIVERY_NOTE, {"name": name, HAND_OVER_FIELD: 1}, "name"))
 
 
 @frappe.whitelist()

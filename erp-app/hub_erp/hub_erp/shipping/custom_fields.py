@@ -11,6 +11,10 @@
   read only. A point's tabs filter on them (`layouts.py`); the "Shipped (7 days)" tab counts from
   `fulfillment_shipped_on`. No line field has the name of an order field, because Frappe's list puts a filter into
   the order's filter box of the same name, even a filter on a line.
+- Shipping Rule `fulfillment_point`: the point its orders propose for a line that has none (`fulfillment_points.py`): the
+  link from the delivery method the buyer chose to the work that serves it.
+- Delivery Note `ship_queue_hand_over`: set on the draft notes of a Pickup point's work, which wait for Hand over: the
+  pack flow's auto finish leaves them (`actions.py`, `finish.py`).
 - Delivery Note `ship_queue_scan`: set on the draft notes "Print pick sheets" makes, so only they have the scan check.
   `ship_queue_scan_part`: the box a part's package is scanned (or its part number typed) into.
   `ship_queue_scan_tracking`: the box the carrier label's tracking barcode (or the "No tracking" code) is scanned into;
@@ -34,7 +38,13 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from hub_erp.purchasing.custom_fields import after
 from hub_erp.shipping.fulfillment_points import FULFILLMENT_POINT, ORDER_POINT_FIELD, POINT_FIELD
-from hub_erp.shipping.orders import LINE_SHIPPED_ON_FIELD, LINE_STAGE_FIELD, SALES_ORDER, SALES_ORDER_ITEM
+from hub_erp.shipping.orders import (
+	HAND_OVER_FIELD,
+	LINE_SHIPPED_ON_FIELD,
+	LINE_STAGE_FIELD,
+	SALES_ORDER,
+	SALES_ORDER_ITEM,
+)
 from hub_erp.shipping.scan import (
 	DELIVERY_NOTE,
 	DELIVERY_NOTE_ITEM,
@@ -68,6 +78,7 @@ def apply_custom_fields() -> None:
 		{
 			SALES_ORDER: after(sales_order_fields(), "delivery_date"),
 			SALES_ORDER_ITEM: after(sales_order_item_fields(), "warehouse"),
+			SHIPPING_RULE: after(shipping_rule_fields(), "label"),
 			DELIVERY_NOTE: after(delivery_note_fields(), "scan_barcode"),
 			DELIVERY_NOTE_ITEM: after(delivery_note_item_fields(), "qty"),
 			PICK_LIST: after(pick_list_fields(), "scan_barcode"),
@@ -75,6 +86,8 @@ def apply_custom_fields() -> None:
 		}
 	)
 
+
+SHIPPING_RULE = "Shipping Rule"
 
 # Only a point that is not disabled can be picked for a line.
 OPEN_POINTS = '[["Fulfillment Point","disabled","=",0]]'
@@ -136,6 +149,20 @@ def sales_order_fields() -> list[dict]:
 	]
 
 
+def shipping_rule_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": POINT_FIELD,
+			"fieldtype": "Link",
+			"options": FULFILLMENT_POINT,
+			"label": "Fulfillment Point",
+			"link_filters": OPEN_POINTS,
+			"description": "The point that serves orders with this rule: it is proposed for each line that has no "
+			"point of its own and no Set Fulfillment Point. Empty: the default point.",
+		},
+	]
+
+
 def sales_order_item_fields() -> list[dict]:
 	return [
 		{
@@ -174,6 +201,17 @@ def sales_order_item_fields() -> list[dict]:
 def delivery_note_fields() -> list[dict]:
 	return [
 		{
+			"fieldname": HAND_OVER_FIELD,
+			"fieldtype": "Check",
+			"label": "Waits For Hand Over",
+			"hidden": 1,
+			"read_only": 1,
+			"no_copy": 1,
+			"print_hide": 1,
+			"description": "Set on a Pickup point's pick sheet: it is submitted by Hand over, when the buyer collects "
+			"the goods, not by the scan finish.",
+		},
+		{
 			"fieldname": SCAN_FLAG,
 			"fieldtype": "Check",
 			"label": "Scan Check",
@@ -198,7 +236,7 @@ def delivery_note_fields() -> list[dict]:
 			"fieldtype": "Data",
 			"options": "Barcode",
 			"label": "Scan Tracking",
-			"depends_on": f"eval:doc.docstatus==0 && doc.{SCAN_FLAG}",
+			"depends_on": f"eval:doc.docstatus==0 && doc.{SCAN_FLAG} && !doc.{HAND_OVER_FIELD}",
 			"no_copy": 1,
 			"print_hide": 1,
 			"description": "Scan the carrier label's tracking barcode, or the No tracking code.",

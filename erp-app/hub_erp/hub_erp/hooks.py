@@ -110,6 +110,7 @@ doc_events = {
 	"Sales Order": {
 		"validate": [
 			"hub_erp.shipping.fulfillment_points.set_points",
+			"hub_erp.shipping.point_warehouses.fill_warehouses",
 			"hub_erp.retiring.sales_order.refuse_retiring_parts_beyond_stock",
 			"hub_erp.service.warranty_gate.check_order",
 			"hub_erp.price_floor.check.check_floor",
@@ -424,7 +425,8 @@ after_migrate = [
 
 # The ship queue (shipping/): each submitted Sales Order has a stage, worked out from ERPNext's own records and never set by hand.
 # Each line of a Sales Order goes to a Fulfillment Point on save (shipping/fulfillment_points.py); each point has its own tabs,
-# and the stage is worked out for each point's lines (shipping/orders.py).
+# and the stage is worked out for each point's lines (shipping/orders.py). A point's warehouse fills the draft order's lines
+# (shipping/point_warehouses.py). A Pickup point's pick sheet waits for Hand over, which submits it (shipping/actions.py).
 # An order the customer must pay first waits in Awaiting payment until a Payment Request or Payment Entry pays it (shipping/stage.py).
 # The Delivery Note and Sales Invoice (Update Stock) `validate` hook refuses a shipment of such an order until it is paid (shipping/payment_hold.py).
 # The Delivery Note `before_submit` hook refuses a submit until every stock line of a pick sheet is scanned (shipping/scan.py).

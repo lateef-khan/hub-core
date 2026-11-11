@@ -19,15 +19,14 @@ import frappe
 
 from hub_erp.shipping.fulfillment_points import POINT_FIELD
 from hub_erp.shipping.orders import LINE_SHIPPED_ON_FIELD, LINE_STAGE_FIELD, SALES_ORDER, SALES_ORDER_ITEM
-from hub_erp.shipping.stage import SHIPPED, STAGES, TYPE_STAGES
+from hub_erp.shipping.stage import DONE_STAGES, STAGES, TYPE_STAGES
 from hub_erp.shipping.types.queue_tab import QueueTab
 
 LIST_FILTER = "List Filter"
-SHIPPED_LABEL = "Shipped (7 days)"
 
 
 def default_tab_name(point: str, stage: str) -> str:
-	return f"{point}: {SHIPPED_LABEL if stage == SHIPPED else stage}"
+	return f"{point}: {stage} (7 days)" if stage in DONE_STAGES else f"{point}: {stage}"
 
 
 def tab_rows(point: str, fulfillment_type: str, rows) -> list[dict]:
@@ -49,13 +48,13 @@ def tab_rows(point: str, fulfillment_type: str, rows) -> list[dict]:
 
 
 def tab_filters(point: str, stage: str) -> list[list]:
-	"""The filters of the point's tab for `stage`. Shipped counts its 7 days from the last Delivery Note of the point's
+	"""The filters of the point's tab for `stage`. Shipped and Collected count their 7 days from the last Delivery Note of the point's
 	lines (`orders.py`), not from `modified`, so an edit or an invoice on an old order does not bring it back."""
 	filters = [
 		[SALES_ORDER_ITEM, POINT_FIELD, "=", point],
 		[SALES_ORDER_ITEM, LINE_STAGE_FIELD, "=", stage],
 	]
-	if stage == SHIPPED:
+	if stage in DONE_STAGES:
 		filters.append([SALES_ORDER_ITEM, LINE_SHIPPED_ON_FIELD, "Timespan", "last 7 days"])
 
 	return filters
@@ -69,8 +68,8 @@ def wanted_tabs(point: str, rows) -> list[QueueTab]:
 			name=row.get("tab_name"),
 			stage=row.get("stage"),
 			filters=tab_filters(point, row.get("stage")),
-			sort_field="last_shipped_on" if row.get("stage") == SHIPPED else "ship_queue_order",
-			sort_order="desc" if row.get("stage") == SHIPPED else "asc",
+			sort_field="last_shipped_on" if row.get("stage") in DONE_STAGES else "ship_queue_order",
+			sort_order="desc" if row.get("stage") in DONE_STAGES else "asc",
 			layout_order=order,
 		)
 		for order, row in enumerate(shown, 1)
