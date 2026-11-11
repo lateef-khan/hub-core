@@ -303,12 +303,16 @@ jobs:
 
       # Keep the shared Rust build cache within 20 GB. Docker removes the least recently used cache first and
       # never removes a cache a running build uses. This prunes only the build cache: never images,
-      # containers or volumes, because production runs on this machine. --max-used-space is the current flag;
-      # --keep-storage is the older name of it.
+      # containers or volumes, because production runs on this machine.
       # It trims the whole host's build cache on purpose: the 20 GB limit is for the whole runner.
+      # --max-used-space alone made Docker delete the whole cache, the Rust cache just built included, as soon
+      # as the total passed 20 GB. With --reserved-space the trim stops at 15 GB, so the newest cache (this
+      # job's) stays. --keep-storage is the older flag, for a Docker that does not have the two new ones.
       - name: Trim the build cache to 20 GB
         if: always()
-        run: docker builder prune --max-used-space 20GB --force || docker builder prune --keep-storage 20GB --force
+        run: >
+          docker builder prune --max-used-space 20GB --reserved-space 15GB --force
+          || docker builder prune --keep-storage 20GB --force
 
   # The release job pushes this image. The build context is the repository root: the image also holds
   # the Open WebUI Python files of the ops kit. The one program must refuse to set up without its
