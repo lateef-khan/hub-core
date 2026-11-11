@@ -16,25 +16,38 @@ class Row(dict):
 		self[key] = value
 
 
-def line(point, warehouse="Stores - X", item="BOLT", drop_ship=0):
-	return Row(item_code=item, warehouse=warehouse, fulfillment_point=point, delivered_by_supplier=drop_ship)
+def line(point, warehouse="Stores - X", item="BOLT", drop_ship=0, name=None):
+	return Row(
+		name=name,
+		item_code=item,
+		warehouse=warehouse,
+		fulfillment_point=point,
+		delivered_by_supplier=drop_ship,
+	)
 
 
-def sales_order(*lines, docstatus=0, set_warehouse="Stores - X"):
-	order = mock.Mock(items=list(lines), docstatus=docstatus, set_warehouse=set_warehouse)
-	order.get.side_effect = lambda field, fallback=None: order.items if field == "items" else fallback
+def sales_order(*lines, docstatus=0, set_warehouse="Stores - X", before=None):
+	order = mock.Mock(items=list(lines), docstatus=docstatus, set_warehouse=set_warehouse, company="X")
+	order.get.side_effect = lambda field, fallback=None: getattr(order, field, fallback)
+	order.get_doc_before_save.return_value = before
 	return order
 
 
 @pytest.fixture
 def site():
 	"""Points "Counter" and "Dock" have warehouses; "Back room" has none. SERVICE is no stock item."""
-	warehouses = {"Counter": "Store - X", "Dock": "Dock - X", "Back room": None}
+	warehouses = {"Counter": "Store - X", "Dock": "Dock - X", "Back room": None, "Ship queue": None}
+	# ERPNext's own defaults: BOLT's Item Default is "Stores - X"; NUT has none, so the company's "Main - X" is used.
+	item_defaults = {"BOLT": "Stores - X"}
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "is_stock_item", side_effect=lambda code: code != "SERVICE"),
+		mock.patch.object(
+			module, "get_default_warehouse", side_effect=lambda item, company: item_defaults.get(item)
+		),
 	):
 		frappe.db.get_value.side_effect = lambda doctype, name, field, **kwargs: warehouses.get(name)
+		frappe.get_cached_value.side_effect = lambda doctype, name, field: "Main - X"
 		yield
 
 
@@ -79,6 +92,33 @@ def test_a_line_with_no_point_keeps_its_warehouse_and_the_order_stays(site):
 
 def test_a_submitted_order_keeps_its_warehouses(site):
 	order = sales_order(line("Counter", warehouse="Aisle 4 - X"), docstatus=1, set_warehouse="Aisle 4 - X")
+	module.fill_warehouses(order)
+	assert order.items[0].warehouse == "Aisle 4 - X"
+	assert order.set_warehouse == "Aisle 4 - X"
+
+
+# The captain's decision: a draft whose Shipping Rule goes from "Store pickup" (point Counter, with the store warehouse)
+# to "Ground" (Ship queue, no warehouse) gets back the warehouse ERPNext gives a new line.
+def test_a_line_that_leaves_the_store_point_for_one_with_no_warehouse_gets_erpnexts_warehouse_back(site):
+	before = sales_order(
+		line("Counter", "Store - X", name="1"), line("Counter", "Store - X", "NUT", name="2")
+	)
+	order = sales_order(
+		line("Ship queue", "Store - X", name="1"),
+		line("Ship queue", "Store - X", "NUT", name="2"),
+		set_warehouse="Store - X",
+		before=before,
+	)
+	module.fill_warehouses(order)
+	assert [row.warehouse for row in order.items] == ["Stores - X", "Main - X"]
+	assert order.set_warehouse == ""
+
+
+def test_a_warehouse_a_person_changed_stays_when_the_line_leaves_the_store_point(site):
+	before = sales_order(line("Counter", "Store - X", name="1"))
+	order = sales_order(
+		line("Ship queue", "Aisle 4 - X", name="1"), set_warehouse="Aisle 4 - X", before=before
+	)
 	module.fill_warehouses(order)
 	assert order.items[0].warehouse == "Aisle 4 - X"
 	assert order.set_warehouse == "Aisle 4 - X"

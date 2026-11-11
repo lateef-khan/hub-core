@@ -1,7 +1,8 @@
 # License: MIT
 """Which fulfillment point each line of a Sales Order gets. The order of the rules comes from the fulfillment model
 design (data/hubcore-fulfillment-model-design, section 3.4), per line as the captain chose: the line's own point, then
-the order's default point, then the company hook, then the site's default point."""
+the order's default point, then the proposal (the Shipping Rule's point, else the site's default point), which the
+company hook may replace."""
 
 from unittest import mock
 

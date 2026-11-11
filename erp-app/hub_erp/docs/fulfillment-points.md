@@ -84,7 +84,12 @@ A point may name a **Warehouse**. On each save of a **draft** Sales Order (after
 stock line takes the warehouse of its own point, so its stock is reserved and picked there (Odoo's click and collect
 does the same). The order's **Set Source Warehouse** (`set_warehouse`) follows when every stock line ends in one
 warehouse; with lines in two, it is left as it is. A line with no point, a point with no warehouse, a service line and a
-drop ship line keep their own warehouse. A submitted order is not changed: its stock is reserved where its lines say.
+drop ship line keep their own warehouse. A line that moves from a point with a warehouse to a point with none (for
+example a draft whose Shipping Rule changes from "Store pickup" to "Ground"), and still has the old point's warehouse,
+gets back the warehouse ERPNext gives a new line: the item's (or its item group's or brand's) default warehouse, else the
+company's. The order's Set Source Warehouse follows the same way, and is emptied when the lines end in two warehouses
+and none is in the old point's warehouse. A warehouse a person changed stays. A submitted order is not changed: its
+stock is reserved where its lines say.
 
 ## The queue: an order's lines on one point
 
