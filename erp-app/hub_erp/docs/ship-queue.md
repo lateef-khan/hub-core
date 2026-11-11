@@ -223,7 +223,8 @@ flow, an unknown number and a sheet you may not read all get the same refusal: "
   **Scan Part** box. A wrong scan shows a red message that goes away by itself. While a field has focus the scan goes
   into that field as it always did.
 - **The camera button** (`public/js/scan_camera_button.js`), for a phone. Frappe 16's own camera icon (Lucide
-  `icon-camera`) sits in the page header next to the search button, at phone widths only. It opens Frappe's camera
+  `icon-camera`) sits in the page header next to the search button, at phone widths only. It has the search button's
+  own background and size, and the same 10px gap as the other header buttons on every page. It opens Frappe's camera
   scanner (`frappe.ui.Scanner`) and opens the sheet it reads. Frappe 16 has no hook for the header, so the script adds the
   button to each page when Desk shows it.
 - **The Scan Part box** of a sheet. Text that is not a part but is the exact name of another open pick sheet opens that
