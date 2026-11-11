@@ -11,6 +11,7 @@
 from unittest import mock
 
 import pytest
+import requests
 
 from hub_erp.geolocation.providers import geoapify, here, locationiq, nominatim
 from hub_erp.geolocation.types.service_error import ServiceError
@@ -328,7 +329,7 @@ def test_a_refused_key_or_a_broken_server_is_an_error_but_not_out_of_credit(get,
 
 @pytest.mark.parametrize("provider", PROVIDERS)
 def test_no_network_is_an_error(get, provider):
-	get.side_effect = ConnectionError("no route to host")
+	get.side_effect = requests.ConnectionError("no route to host")
 
 	with pytest.raises(ServiceError):
 		provider(SETTINGS).geocode("411 Woody Hayes Dr")

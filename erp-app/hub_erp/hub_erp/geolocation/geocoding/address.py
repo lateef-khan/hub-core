@@ -78,9 +78,9 @@ def geocode_address(key: str, notes: list[str]) -> None:
 	done = text_hash(text)
 	# "Geocode all addresses" asks again for every Address; one that has the point of its text already is skipped. The
 	# daily retry also skips one the provider could not place.
-	if row.get("geocoded_hash") == done:
-		if row.get("geocode_status") == FOUND or (RETRY in notes and row.get("geocode_status") == NOT_FOUND):
-			return
+	status = row.get("geocode_status")
+	if row.get("geocoded_hash") == done and (status == FOUND or (RETRY in notes and status == NOT_FOUND)):
+		return
 
 	if not text or not has_geocoder():
 		return

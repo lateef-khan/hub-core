@@ -65,7 +65,7 @@ class AddressService(ABC):
 		name = type(self).__name__
 		try:
 			response = requests.get(url, params=params, headers=headers or {}, timeout=timeout)
-		except Exception as error:
+		except requests.RequestException as error:
 			raise ServiceError(f"{name} did not answer: {type(error).__name__}") from None
 
 		if self.no_match(response):

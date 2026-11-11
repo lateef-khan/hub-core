@@ -12,7 +12,6 @@ is marked down for a while and the next one is asked (outages.py).
 """
 
 from collections.abc import Callable
-from typing import TypeVar
 
 import frappe
 from frappe import _
@@ -24,8 +23,6 @@ from hub_erp.geolocation.types.service_error import ServiceError
 from hub_erp.geolocation.types.service_settings import ServiceSettings
 
 HOOK = "hub_erp_address_services"
-
-Answer = TypeVar("Answer")
 
 
 def service_names() -> list[str]:
@@ -65,7 +62,7 @@ def in_order(job: str) -> list[tuple[str, AddressService]]:
 	]
 
 
-def ask_in_order(job: str, ask: Callable[[AddressService], Answer]) -> tuple[str, Answer]:
+def ask_in_order[Answer](job: str, ask: Callable[[AddressService], Answer]) -> tuple[str, Answer]:
 	"""The name of the first service that answers, and its answer. A service marked down is passed over until its time
 	is up. Raises `ServiceError` when no service answers."""
 	services = in_order(job)

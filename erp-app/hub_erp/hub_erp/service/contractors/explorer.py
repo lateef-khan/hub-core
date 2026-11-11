@@ -18,8 +18,8 @@ from frappe.utils import cint, flt, fmt_money, getdate, today
 from hub_erp.geolocation import settings as geolocation_settings
 from hub_erp.geolocation.geocoding.lookup import geocode_text
 from hub_erp.geolocation.geocoding.points import points_of
-from hub_erp.geolocation.types.service_error import ServiceError
 from hub_erp.geolocation.types.point import Point
+from hub_erp.geolocation.types.service_error import ServiceError
 from hub_erp.service.contractors import pricing, ranking, settings, skills, visit_skills
 from hub_erp.service.contractors.utils.distance import distance
 

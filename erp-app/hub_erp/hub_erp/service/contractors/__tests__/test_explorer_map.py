@@ -12,8 +12,8 @@ from unittest import mock
 import pytest
 
 from hub_erp.geolocation.geocoding import points
-from hub_erp.geolocation.types.service_error import ServiceError
 from hub_erp.geolocation.types.point import Point
+from hub_erp.geolocation.types.service_error import ServiceError
 from hub_erp.service.contractors import explorer
 
 COSI = Point(39.9596528, -83.0066678)

@@ -10,7 +10,8 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.geolocation import registry, settings as geolocation_settings
+from hub_erp.geolocation import registry
+from hub_erp.geolocation import settings as geolocation_settings
 from hub_erp.geolocation.providers.geoapify import Geoapify
 from hub_erp.geolocation.providers.locationiq import LocationIQ
 from hub_erp.maps import tiles
