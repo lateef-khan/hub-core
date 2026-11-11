@@ -240,8 +240,9 @@ jobs:
   #
   # This job is the one deliberate exception to "a shared runner keeps nothing between jobs": it keeps one
   # Rust build cache in Docker's BuildKit cache, so a run does not build every dependency from zero. The cache
-  # is three cache mounts with fixed ids (cargo registry, cargo git, and the target folder), shared by every
-  # branch and PR. The last step trims Docker's build cache to 20 GB, even when the build fails. The mounts
+  # is three cache mounts (cargo registry, cargo git, and the target folder), shared by every branch and PR.
+  # The registry and git mounts have fixed ids; the target mount is named by Cargo.lock and the Rust version.
+  # The last step trims Docker's build cache to 20 GB, even when the build fails. The mounts
   # are never part of the image, and the job still removes its image.
   rust:
     needs: changes
@@ -266,25 +267,30 @@ jobs:
       # a second build at the same time wait, so two builds never write the cache together. CI_RUN changes on
       # every run and attempt, so Docker never reuses the result of a past check; the checks always run.
       #
-      # Cargo never deletes old build files, and the trim step can only drop the target cache whole. So the
-      # build first empties the target folder when it is over 15 GB: one full build plus the registry then
-      # stays under the 20 GB cap, and files left by old toolchains and old dependencies go away.
+      # Cargo never deletes old build files, so the target cache is named by the hash of rust/Cargo.lock and
+      # the Rust version of the image. A new dependency or a new Rust version starts a fresh target cache, and
+      # the old one is left for the 20 GB trim below, which removes the least recently used cache first.
+      # CARGO_INCREMENTAL=0 keeps the incremental files out of the cache: they are large and CI does not reuse them.
       - name: Format, lint and test
         run: |
-          docker build -t hub-rust-ci --build-arg "CI_RUN=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -f - . <<'EOF'
+          rust_version="$(docker run --rm rust:1 rustc --version)"
+          rust_version="$(printf '%s' "$rust_version" | cut -d' ' -f2)"
+          cache_name="$(sha256sum rust/Cargo.lock | cut -c1-16)-$rust_version"
+          docker build -t hub-rust-ci \
+            --build-arg "CI_RUN=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --build-arg "CACHE_NAME=$cache_name" \
+            -f - . <<'EOF'
           FROM rust:1
+          ENV CARGO_INCREMENTAL=0
           RUN rustup component add rustfmt clippy
           WORKDIR /src
           COPY rust .
           COPY template /template
           ARG CI_RUN
+          ARG CACHE_NAME
           RUN --mount=type=cache,id=hub-rust-ci-registry,target=/usr/local/cargo/registry,sharing=locked \
               --mount=type=cache,id=hub-rust-ci-git,target=/usr/local/cargo/git,sharing=locked \
-              --mount=type=cache,id=hub-rust-ci-target,target=/src/target,sharing=locked \
+              --mount=type=cache,id=hub-rust-ci-target-${CACHE_NAME},target=/src/target,sharing=locked \
               set -eu; \
-              if [ "$(du -sk /src/target | cut -f1)" -gt 15728640 ]; then \
-                rm -rf /src/target/* /src/target/.[!.]*; \
-              fi; \
               cargo fmt --check; \
               cargo clippy --all-targets -j 2 -- -D warnings; \
               cargo test -j 2
