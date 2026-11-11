@@ -6,7 +6,7 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.geocoding.types.point import Point
+from hub_erp.geolocation.types.point import Point
 from hub_erp.service import phone_visit as module
 from hub_erp.service.types.component_answer import ComponentAnswer
 from hub_erp.service.types.coverage_answer import CoverageAnswer

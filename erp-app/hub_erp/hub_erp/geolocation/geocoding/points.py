@@ -6,7 +6,7 @@ from collections.abc import Iterable
 
 import frappe
 
-from hub_erp.geocoding.types.point import Point
+from hub_erp.geolocation.types.point import Point
 
 ADDRESS = "Address"
 

@@ -11,9 +11,9 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.geocoding import points
-from hub_erp.geocoding.types.geocoding_error import GeocodingError
-from hub_erp.geocoding.types.point import Point
+from hub_erp.geolocation.geocoding import points
+from hub_erp.geolocation.types.service_error import ServiceError
+from hub_erp.geolocation.types.point import Point
 from hub_erp.service.contractors import explorer
 
 COSI = Point(39.9596528, -83.0066678)
@@ -80,7 +80,7 @@ def site():
 	with (
 		mock.patch.object(explorer, "frappe", frappe),
 		mock.patch.object(points, "frappe", frappe),
-		mock.patch.object(explorer.geocoding_settings, "frappe", frappe),
+		mock.patch.object(explorer.geolocation_settings, "frappe", frappe),
 		mock.patch.object(explorer, "geocode_text", geocode),
 		mock.patch.object(explorer, "flt", side_effect=lambda value: float(value or 0)),
 		mock.patch.object(explorer, "cint", side_effect=lambda value: int(value or 0)),
@@ -164,7 +164,7 @@ def test_a_near_the_provider_cannot_place_says_so_and_narrows_nothing(site):
 
 
 def test_a_provider_that_does_not_answer_is_a_near_not_found(site):
-	site.geocode.side_effect = GeocodingError("no network")
+	site.geocode.side_effect = ServiceError("no network")
 
 	assert page(near="43215")["near_found"] is False
 

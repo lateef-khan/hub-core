@@ -4,7 +4,7 @@ radius. It is the distance a dispatcher compares contractors by, not the driving
 
 from math import asin, cos, radians, sin, sqrt
 
-from hub_erp.geocoding.types.point import Point
+from hub_erp.geolocation.types.point import Point
 
 EARTH_RADIUS_KM = 6371.0
 KM_PER_MILE = 1.609344

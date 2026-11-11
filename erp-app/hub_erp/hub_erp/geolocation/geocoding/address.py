@@ -5,13 +5,17 @@ jobs and a provider that does not answer is tried again (shared/merged_jobs.py).
 
 `geocoded_hash` is the hash of the text the point belongs to, so a save that changes only the phone asks nothing. A point
 someone set by hand ("Set by hand") is never replaced.
+
+When no address service answers, the merged job tries 3 times and gives up; the daily `retry_missing_points` asks again
+for each Address whose point is not made for its text yet.
 """
 
 import hashlib
 
 import frappe
 
-from hub_erp.geocoding.settings import active_geocoder, read_settings
+from hub_erp.geolocation.geocoding.geocoder import geocode, has_geocoder
+from hub_erp.geolocation.settings import read_settings
 from hub_erp.shared import merged_jobs
 
 ADDRESS = "Address"
@@ -20,7 +24,9 @@ FOUND = "Found"
 NOT_FOUND = "Not found"
 SET_BY_HAND = "Set by hand"
 
-JOB = "hub_erp.geocoding.address.geocode_address"
+JOB = "hub_erp.geolocation.geocoding.address.geocode_address"
+# The note of the daily retry: an Address the provider could not place is not asked again for the same text.
+RETRY = "retry"
 QUEUE = "default"
 
 
@@ -47,27 +53,39 @@ def queue_geocode(doc, method=None) -> None:
 	queue_addresses([doc.name])
 
 
-def queue_addresses(names: list[str]) -> None:
-	merged_jobs.run_soon(JOB, names, QUEUE)
+def queue_addresses(names: list[str], note: str = "") -> None:
+	merged_jobs.run_soon(JOB, names, QUEUE, note)
+
+
+def retry_missing_points() -> None:
+	"""Daily (`scheduler_events`): every Address goes to the merged job, which skips one whose point is made for its text
+	(found or not found), so only an Address no service answered for is asked again."""
+	if not read_settings().geocode_addresses:
+		return
+
+	queue_addresses(
+		frappe.get_all(ADDRESS, filters={"geocode_status": ("!=", SET_BY_HAND)}, pluck="name"), RETRY
+	)
 
 
 def geocode_address(key: str, notes: list[str]) -> None:
-	"""The merged job's work for one Address. A provider that does not answer raises, so the job tries the key again."""
+	"""The merged job's work for one Address. When no service answers it raises, so the job tries the key again."""
 	row = frappe.db.get_value(ADDRESS, key, [*TEXT_FIELDS, "geocode_status", "geocoded_hash"], as_dict=True)
 	if not row or row.get("geocode_status") == SET_BY_HAND:
 		return
 
 	text = address_text(row)
 	done = text_hash(text)
-	# "Geocode all addresses" asks again for every Address; one that has the point of its text already is skipped.
-	if row.get("geocoded_hash") == done and row.get("geocode_status") == FOUND:
+	# "Geocode all addresses" asks again for every Address; one that has the point of its text already is skipped. The
+	# daily retry also skips one the provider could not place.
+	if row.get("geocoded_hash") == done:
+		if row.get("geocode_status") == FOUND or (RETRY in notes and row.get("geocode_status") == NOT_FOUND):
+			return
+
+	if not text or not has_geocoder():
 		return
 
-	active = active_geocoder()
-	if not active or not text:
-		return
-
-	point = active[1].geocode(text)
+	point = geocode(text)
 	frappe.db.set_value(
 		ADDRESS,
 		key,

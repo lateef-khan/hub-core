@@ -35,8 +35,9 @@ required_apps = ["erpnext", "payments", "webshop"]
 #                         are named below
 #   hub_erp_tax_providers  the tax services Tax Service Settings offers, a name and the dotted path of a `TaxProvider` class
 #                         (tax_service/registry.py); hub_erp's own is named below
-#   hub_erp_geocoders     the geocoders Geolocation Settings offers, a name and the dotted path of a `Geocoder` class
-#                         (geocoding/registry.py); hub_erp's own are named below
+#   hub_erp_address_services  the address services Geolocation Settings offers, for suggestions and geocoding, a name
+#                         and the dotted path of an `AddressService` class (geolocation/registry.py); hub_erp's own are
+#                         named below
 
 # The "Login with email link" email carries `/signin?key=...`, not Frappe's own `/api/method/...` address
 # (front_door/sign_in_link.py, and the email template in templates/emails/). The redirect sends the visitor,
@@ -95,8 +96,8 @@ doc_events = {
 		# After Webshop's own `on_update`, which unpublishes the Website Item of a disabled Item (shop/catalog_rule.py).
 		"on_update": "hub_erp.shop.catalog_rule.on_item_update",
 	},
-	# An Address whose text changed gets its point from the geocoder in a merged job (geocoding/address.py).
-	"Address": {"on_update": "hub_erp.geocoding.address.queue_geocode"},
+	# An Address whose text changed gets its point from the address services in a merged job (geolocation/geocoding/address.py).
+	"Address": {"on_update": "hub_erp.geolocation.geocoding.address.queue_geocode"},
 	# The tile setting rides in each user's cached Desk boot, which a save of the settings drops (maps/tiles.py).
 	"Geolocation Settings": {"on_update": "hub_erp.maps.tiles.clear_boot"},
 	"Item Price": {
@@ -387,7 +388,7 @@ after_install = [
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.tax_service.apply.apply_tax_service",
-	"hub_erp.geocoding.apply.apply_geocoding",
+	"hub_erp.geolocation.apply.apply_geolocation",
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 ]
@@ -407,7 +408,7 @@ after_migrate = [
 	"hub_erp.shipping.apply.apply_shipping",
 	"hub_erp.price_floor.apply.apply_price_floor",
 	"hub_erp.tax_service.apply.apply_tax_service",
-	"hub_erp.geocoding.apply.apply_geocoding",
+	"hub_erp.geolocation.apply.apply_geolocation",
 	"hub_erp.workflow_guards.apply.apply_workflow_guards",
 	"hub_erp.navigation.apply.apply_navigation",
 	"hub_erp.module_access.apply.apply_to_all_users",
@@ -470,6 +471,8 @@ scheduler_events = {
 		"hub_erp.ordering.job.make_due_drafts",
 		"hub_erp.service.coverage.restamp_all",
 		"hub_erp.shop.guest.cleanup.delete_stale_shoppers",
+		# An Address no address service answered for is asked again (geolocation/geocoding/address.py).
+		"hub_erp.geolocation.geocoding.address.retry_missing_points",
 	],
 }
 
@@ -534,6 +537,8 @@ override_whitelisted_methods = {
 	"webshop.webshop.api.get_product_filter_data": "hub_erp.shop.search.get_product_filter_data",
 	"webshop.templates.pages.product_search.search": "hub_erp.shop.search.search",
 	"frappe.www.login.login_via_key": "hub_erp.front_door.sign_in_link.login_via_key",
+	# Frappe's own "New Address" search asks Hub ERP's address services, in their order (geolocation/autocomplete/).
+	"frappe.integrations.doctype.geolocation_settings.geolocation_settings.autocomplete": "hub_erp.geolocation.autocomplete.frappe_search.autocomplete",
 }
 
 # The shop (shop/) is Webshop made ready to sell parts. Its overrides are the entries in `override_whitelisted_methods` and `override_doctype_class`.
@@ -653,11 +658,13 @@ before_job = [
 # under the same key in its own hooks.py.
 hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}
 
-# Geocoding (geocoding/): with "Geocode addresses" on in Geolocation Settings, each Address gets the point of its text (the
-# Address `on_update` hook above). The names are those of Frappe's own Provider list ("Nomatim" is Frappe's spelling).
-# Another app adds a geocoder by listing its class under the same key in its own hooks.py.
-hub_erp_geocoders = {
-	"Geoapify": "hub_erp.geocoding.providers.geoapify.Geoapify",
-	"HERE": "hub_erp.geocoding.providers.here.Here",
-	"Nomatim": "hub_erp.geocoding.providers.nominatim.Nominatim",
+# Geolocation (geolocation/): the Address services table of Geolocation Settings lists these services in the order they are
+# asked, for the suggestions under address boxes and, with "Geocode addresses" on, for each Address's point (the Address
+# `on_update` hook above); when one does not answer, the next is used. Geoapify and LocationIQ suggest and geocode; HERE and a
+# self-hosted Nominatim geocode. Another app adds a service by listing its class under the same key in its own hooks.py.
+hub_erp_address_services = {
+	"Geoapify": "hub_erp.geolocation.providers.geoapify.Geoapify",
+	"LocationIQ": "hub_erp.geolocation.providers.locationiq.LocationIQ",
+	"HERE": "hub_erp.geolocation.providers.here.Here",
+	"Nominatim": "hub_erp.geolocation.providers.nominatim.Nominatim",
 }

@@ -6,7 +6,7 @@ by definition."""
 
 import pytest
 
-from hub_erp.geocoding.types.point import Point
+from hub_erp.geolocation.types.point import Point
 from hub_erp.service.contractors.utils.distance import distance
 
 BNA = Point(36.12, -86.67)

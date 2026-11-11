@@ -34,8 +34,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, get_datetime, getdate, strip_html_tags, today
 
-from hub_erp.geocoding.points import points_of
-from hub_erp.geocoding.types.point import Point
+from hub_erp.geolocation.geocoding.points import points_of
+from hub_erp.geolocation.types.point import Point
 from hub_erp.service import coverage, visits
 from hub_erp.service.customer_summary import address_line, contact_of
 

@@ -10,7 +10,7 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.geocoding import points
+from hub_erp.geolocation.geocoding import points
 from hub_erp.service.contractors import contractor_user, finish_rules
 from hub_erp.service.contractors import portal as module
 
@@ -157,7 +157,7 @@ def site():
 		],
 		"Customer": [Row(name="CUST-1", customer_name="Jane Alvarez", mobile_no="+1 512 555 0142")],
 		"Item": [Row(name="F85", item_name="SOLE F85 Treadmill")],
-		# The point the job's Address has stored (geocoding/).
+		# The point the job's Address has stored (geolocation/geocoding/).
 		"Address": [Row(name="ADDR-1", latitude=30.2610, longitude=-97.7514)],
 		"File": [],
 	}

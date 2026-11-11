@@ -9,7 +9,7 @@ from unittest import mock
 
 import pytest
 
-from hub_erp.geocoding import points as address_points
+from hub_erp.geolocation.geocoding import points as address_points
 from hub_erp.maps import map_view
 
 STADIUM = {"name": "Stadium-Shipping", "latitude": 40.0016458, "longitude": -83.0197374}

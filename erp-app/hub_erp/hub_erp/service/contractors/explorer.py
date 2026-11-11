@@ -15,11 +15,11 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, fmt_money, getdate, today
 
-from hub_erp.geocoding import settings as geocoding_settings
-from hub_erp.geocoding.lookup import geocode_text
-from hub_erp.geocoding.points import points_of
-from hub_erp.geocoding.types.geocoding_error import GeocodingError
-from hub_erp.geocoding.types.point import Point
+from hub_erp.geolocation import settings as geolocation_settings
+from hub_erp.geolocation.geocoding.lookup import geocode_text
+from hub_erp.geolocation.geocoding.points import points_of
+from hub_erp.geolocation.types.service_error import ServiceError
+from hub_erp.geolocation.types.point import Point
 from hub_erp.service.contractors import pricing, ranking, settings, skills, visit_skills
 from hub_erp.service.contractors.utils.distance import distance
 
@@ -86,7 +86,7 @@ def page(
 		frappe.throw(_("The contractors cannot be sorted by {0}.").format(sort_by))
 	rows = [row for row in contractor_rows(filters, steps) if passes(row, filters)]
 	origin, near_found = near_point(filters)
-	unit = geocoding_settings.distance_unit()
+	unit = geolocation_settings.distance_unit()
 	place_rows(rows, origin, unit)
 
 	if sort_by:
@@ -113,7 +113,7 @@ def near_point(filters: dict) -> tuple[Point | None, bool]:
 	if filters["near"]:
 		try:
 			point = geocode_text(filters["near"])
-		except GeocodingError:
+		except ServiceError:
 			point = None
 
 		return point, point is not None

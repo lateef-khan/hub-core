@@ -4,8 +4,8 @@
 from types import SimpleNamespace
 from unittest import mock
 
-from hub_erp.geocoding import points
-from hub_erp.geocoding.types.point import Point
+from hub_erp.geolocation.geocoding import points
+from hub_erp.geolocation.types.point import Point
 
 ADDRESSES = {
 	"Stadium-Shipping": (40.0016458, -83.0197374),
