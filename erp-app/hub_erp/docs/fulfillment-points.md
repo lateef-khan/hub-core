@@ -34,7 +34,7 @@ every user, which Frappe lets only a System Manager change.
 | --- | --- |
 | Point Name | The name staff see. The default tab names start with it: "<name>: <stage>". It cannot be renamed |
 | Fulfillment Type | Ship, Pickup or Partner. It fixes the stages. Changing it puts the Tabs table back to the new type's stages and names, and works out the stage of the open orders on the point again, in a background job |
-| Partner | The Supplier who does the work, on a Partner point. A label for now |
+| Partner | The Supplier who does the work, on a Partner point. The company hook `hub_erp_partner_send` gets the point with it, so the company's integration knows whom to send the work to (see **Sending work to a partner** below) |
 | Warehouse | Where the point's stock is picked from, optional. When set, a draft Sales Order's stock lines on this point take it as their warehouse (see **A point's warehouse** below) |
 | Default | The point of a line that gets no other point. One point at most: marking one unmarks the others |
 | Disabled | Takes no new lines, and its tabs go away. Lines that have it keep it. A disabled point cannot be the default |
@@ -120,6 +120,44 @@ point filter (for example the Ship Stage filter alone) they work on each work of
 work in Ready, one reserve for each work that waits, one hand over for each work in Ready for pickup. The automatic reserve takes each waiting work on its own, in queue
 order. With "Allow part shipments", a partly reserved Partner work (With partner) is topped up as a Ready one is.
 
+## Sending work to a partner
+
+A partner integration plugs in through the company hook **`hub_erp_partner_send`** (see
+[The company app's hooks](company-hooks.md)), as a Medusa fulfillment provider gets `createFulfillment`
+(`shipping/partner_send.py`). Hub Core ships no function and no partner integration: with no function, nothing is sent
+and nothing changes.
+
+```python
+# The company app's hooks.py
+hub_erp_partner_send = ["acme_custom.partners.send.send_to_partner"]
+
+
+# acme_custom/partners/send.py
+def send_to_partner(sales_order, point, lines):
+	"""sales_order: the Sales Order. point: the Fulfillment Point; point.partner is the Supplier who does the work.
+	lines: the order's Sales Order Item lines on that point that were not sent yet."""
+```
+
+- **When.** A Partner work is sent when its stage becomes **With partner**: the order is submitted and paid, not on hold,
+  and the work's stock is reserved (with "Allow part shipments", part of it). Work that is Awaiting payment, Back
+  ordered or On hold waits; it is sent when it comes to With partner. A Ship or Pickup point's work is never sent.
+- **What.** One call per order and point, with only that point's lines: an order with lines on "Ship queue" and on a
+  Partner point sends only the Partner lines. A drop ship line is left out, because its supplier ships it.
+- **How.** The stage refresh (`orders.refresh_works`) asks for a merged job for the order (`shared/merged_jobs.py`).
+  The job runs after the save commits, so the save never waits for the partner, and a function that fails never
+  blocks or rolls back the order. The job calls each function in install order.
+- **Sent once.** Each line stores the point it was sent to, **Sent To Partner Point** (`fulfillment_sent_to`, read
+  only). The job sets it and saves it **before** it calls the functions. So a re-save, a later stage refresh (a
+  payment, a hold and resume, stock reserved again), a function that fails, or a worker that dies mid-call never sends
+  the same lines to the same point again. A line added later with Update Items is sent on its own, with the next
+  refresh. A line moved to another Partner point is sent to that point.
+- **A failure.** A function that raises goes to the **Error Log**, with the Sales Order as its reference
+  ("Partner send failed for SO-… to …"). Its own writes are undone; the other functions still run. Hub Core does not
+  send again: a person reads the log and acts with the partner.
+- **Then.** The partner reports the tracking number, and the integration makes and submits the order's Delivery Note
+  with it, so the stock leaves then and the work moves to Shipped. Cancel and change calls to the partner are not part
+  of the hook.
+
 ## Tabs come from the point
 
 Saving a point makes its tabs (`shipping/layouts.py`): one shared list layout of Sales Order per stage it shows, named
@@ -140,9 +178,14 @@ point makes no tab with the name of another shared layout, so it never makes a s
   `set_warehouse` and line `warehouse`.
 - **Delivery Note** is the pickup's fulfillment document too: submitted at hand-over, so ERPNext's own stock posting, payment
   hold and reservation clean-up apply unchanged.
+- **Supplier** is the partner. The send is a company hook, as the point choice is, because ERPNext has no outbound
+  fulfillment API to a third party: its only partner flow is drop ship, where the supplier ships its own stock.
+- **Sales Order Item** records that a line was sent (`fulfillment_sent_to`), as it carries the line's stage. Frappe's
+  **Integration Request** (a log of one outgoing call) was checked: it is one record per call, so "was this line sent to
+  this point" would mean reading its data on every refresh, and the queue already reads the lines. **Error Log** holds a
+  failed send, as for Hub Core's other background jobs.
 - **Drop ship** (`delivered_by_supplier`) stays as ERPNext has it: the supplier ships its own stock, so it is not a point.
 - **Delivery Note**, **List Filter** and **Sales Order Item** carry the work, the queue and the stage: no Hub Core record
   per order and point is needed.
 
-Not yet: sending work to a partner by API (phase 3), and paying at pickup (the payment hold refuses a Delivery Note until
-the order is paid).
+Not yet: paying at pickup (the payment hold refuses a Delivery Note until the order is paid).

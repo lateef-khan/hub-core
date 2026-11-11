@@ -24,9 +24,19 @@ The values are written with `frappe.db.set_value`, which runs no hooks, so writi
 import frappe
 from frappe.utils import flt
 
+from hub_erp.shared.company_hooks import hook_functions
+from hub_erp.shared.merged_jobs import run_soon
 from hub_erp.shipping.fulfillment_points import POINT_FIELD, point_type
 from hub_erp.shipping.settings import part_shipments_allowed
-from hub_erp.shipping.stage import PICKUP, TOLERANCE, order_stage, queue_order, ship_stage, stage_for_type
+from hub_erp.shipping.stage import (
+	PICKUP,
+	TOLERANCE,
+	WITH_PARTNER,
+	order_stage,
+	queue_order,
+	ship_stage,
+	stage_for_type,
+)
 from hub_erp.shipping.types.order_line import OrderLine
 from hub_erp.shipping.types.order_state import OrderState
 
@@ -46,6 +56,12 @@ HAND_OVER_FIELD = "ship_queue_hand_over"
 # filter into the order's filter box of the same name, even a filter on a line.
 LINE_STAGE_FIELD = "fulfillment_stage"
 LINE_SHIPPED_ON_FIELD = "fulfillment_shipped_on"
+# The company hook that sends a Partner point's work to its partner, the merged job that calls it (`partner_send.py`),
+# and the line field that says which point the line was sent to.
+SEND_HOOK = "hub_erp_partner_send"
+SEND_JOB = "hub_erp.shipping.partner_send.send_order"
+SEND_QUEUE = "long"
+SENT_FIELD = "fulfillment_sent_to"
 # The Sales Order header values `order_state` reads.
 STATE_FIELDS = (
 	"docstatus",
@@ -80,6 +96,7 @@ def order_lines(name: str) -> list:
 			POINT_FIELD,
 			LINE_STAGE_FIELD,
 			LINE_SHIPPED_ON_FIELD,
+			SENT_FIELD,
 		],
 	)
 
@@ -147,6 +164,12 @@ def delivered_percent(rows) -> float:
 		return 0.0
 
 	return sum(min(abs(flt(row.delivered_qty)), abs(flt(row.qty))) for row in rows) / ordered * 100
+
+
+def unsent_lines(point: str, lines: list) -> list:
+	"""The lines of the point's work that were not sent to it yet. A drop ship line is left out: its supplier ships
+	it, not the partner."""
+	return [row for row in lines if row.get(SENT_FIELD) != point and not row.get("delivered_by_supplier")]
 
 
 def works_of(rows) -> dict[str, list]:
@@ -238,7 +261,8 @@ def refresh_works(name: str, part_shipments: bool | None = None) -> dict[str, st
 	One point's lines are one work: the stage rules (`stage.py`) run on them alone, with the order's own status and
 	payment, and the point's type says how the stage shows (a Pickup work is Ready for pickup when its pick sheet is
 	packed: see `is_packed`). Each line stores its work's stage and last ship date, which
-	the point's tabs filter on (`layouts.py`). The order stores the stage of its least advanced work.
+	the point's tabs filter on (`layouts.py`). The order stores the stage of its least advanced work. A Partner work in
+	With partner is sent to its partner (`ask_to_send`).
 	"""
 	order = frappe.db.get_value(
 		SALES_ORDER,
@@ -276,6 +300,8 @@ def refresh_works(name: str, part_shipments: bool | None = None) -> dict[str, st
 		stages[point] = stage_for_type(ship_stage(state, part_shipments), types[point], packed)
 		store_line_values(lines, stages[point], last_shipped_on(shipped, lines))
 
+	ask_to_send(name, works, stages)
+
 	stage = order_stage(stages.values())
 	key = queue_order(bool(order.get(PRIORITY_FIELD)), order.delivery_date, name) if stage else ""
 	shipped_on = last_shipped_on(shipped, rows) if rows else None
@@ -293,6 +319,17 @@ def refresh_works(name: str, part_shipments: bool | None = None) -> dict[str, st
 		)
 
 	return stages
+
+
+def ask_to_send(name: str, works: dict[str, list], stages: dict[str, str]) -> None:
+	"""Asks for the partner send job (`partner_send.py`) for the order when one of its works is With partner and has
+	lines not sent to its point, and the company has a send function. With part shipments a partly reserved Partner work
+	is With partner too, so the partner gets its lines then. Only a Partner point's work is ever With partner."""
+	ready = any(
+		stages[point] == WITH_PARTNER and unsent_lines(point, lines) for point, lines in works.items()
+	)
+	if ready and hook_functions(SEND_HOOK):
+		run_soon(SEND_JOB, [name], SEND_QUEUE)
 
 
 def store_line_values(lines: list, stage: str, shipped_on) -> None:
