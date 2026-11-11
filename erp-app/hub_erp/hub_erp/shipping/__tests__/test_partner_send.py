@@ -445,29 +445,6 @@ def test_an_order_cancel_cancels_a_request_the_partner_never_took(site):
 	assert site.request("PREQ-00001").status == "Cancelled"
 
 
-def test_partner_confirmed_cancel_records_the_partners_yes_without_a_call(site):
-	module.send_order("SO-1", [])
-	assert module.partner_confirmed_cancel("PREQ-00001") == "Cancelled"
-	assert site.cancelled == []
-	assert site.comments == ["PREQ-00001: The partner confirmed the cancel, recorded by ann@example.com."]
-
-
-def test_partner_confirmed_cancel_works_on_a_cancel_still_pending(site):
-	module.send_order("SO-1", [])
-	module.cancel_at_partner("PREQ-00001")
-	assert module.partner_confirmed_cancel("PREQ-00001") == "Cancelled"
-
-
-def test_partner_confirmed_cancel_is_refused_after_the_partner_refused_the_cancel(site):
-	# After a refusal the order stays and the goods come back as a return.
-	module.send_order("SO-1", [])
-	site.cancel_answer = PartnerRefused("Already shipped")
-	cancelled_at_partner(site, "PREQ-00001")
-	with pytest.raises(Thrown, match="Cancel refused"):
-		module.partner_confirmed_cancel("PREQ-00001")
-	assert site.request("PREQ-00001").status == "Cancel refused"
-
-
 # Lines the partner holds.
 
 

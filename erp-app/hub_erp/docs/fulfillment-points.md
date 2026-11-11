@@ -192,11 +192,11 @@ line links to its request (**Partner Request**, `fulfillment_partner_request`).
   at partner** first. That button asks the partner, with the same retry; when it confirms, the request is Cancelled and
   the order can be cancelled. A request the partner never took (Queued, Refused) is cancelled at once, with no call, and
   an order cancel does that by itself. While a request holds a line, the line cannot be removed, changed in quantity or
-  unit, or moved to another point, on the form or with Update Items. **Partner confirmed cancel** (System Manager or
-  Stock Manager) records the partner's yes to a cancel that came outside Hub Core: by phone or email, or for a company
-  with no cancel function. It works on a Sent, Send failed, Cancelling or Cancel failed request, never on Cancel
-  refused: after a refusal the order stays and the goods come back as a return. Closing an order does not tell the
-  partner.
+  unit, or moved to another point, on the form or with Update Items. Only the partner's answer, through a cancel
+  function, cancels a request it holds: a company that plugs in a send function plugs in a cancel function too, as a
+  Medusa provider implements `cancelFulfillment`. A partner that cannot answer by system gets a cancel function the
+  company writes, for example one that emails the partner and returns True. After a refusal the order stays and the
+  goods come back as a return. Closing an order does not tell the partner.
 - **Not in the hooks:** changes to a sent request (quantities, address). Cancel it at the partner, change the order,
   and use Send again: the lines go in a new request as the order has them now.
 

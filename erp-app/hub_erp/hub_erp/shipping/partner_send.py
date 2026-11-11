@@ -28,8 +28,9 @@ partner. Hub Core ships no function and no partner integration; with no send fun
   ask the partner, with the same retry. When the partner confirms, the request is Cancelled and the order can be
   cancelled. When it refuses (it has shipped), the request is Cancel refused and the order stays: the integration's
   Delivery Note comes as usual. A request the partner never took (Queued, Refused) is cancelled here at once, and an
-  order cancel does that by itself. **Partner confirmed cancel** records the partner's yes that came outside Hub Core
-  (by phone or email, or for a company with no cancel function); never after a refusal.
+  order cancel does that by itself. Only the partner's answer, through a cancel function, cancels a request it holds:
+  a company that plugs in a send function plugs in a cancel function too, as a Medusa provider implements
+  `cancelFulfillment`.
 """
 
 import frappe
@@ -58,7 +59,6 @@ ORDER_JOB = "hub_erp.shipping.partner_send.send_order"
 REQUEST_JOB = "hub_erp.shipping.partner_send.run_request"
 QUEUE = "long"
 SAVEPOINT = "hub_erp_partner_send"
-MANAGERS = ("System Manager", "Stock Manager")
 # ERPNext's Sales Order statuses in which nothing is sent to the partner.
 NOT_SENDING = ("On Hold", "Closed")
 
@@ -74,8 +74,6 @@ CANCEL_REFUSED = "Cancel refused"
 MAY_HOLD = (SENT, SEND_FAILED, CANCEL_FAILED, CANCEL_REFUSED)
 # The partner never took these: a cancel needs no call.
 NEVER_TAKEN = (QUEUED, REFUSED)
-# A person may record the partner's yes to a cancel from these; after a refusal the goods come back as a return.
-MAY_CONFIRM_CANCEL = (SENT, SEND_FAILED, CANCELLING, CANCEL_FAILED)
 # Tries in all, the first included; the wait after the first failure, doubled after each later one.
 TRIES = 6
 FIRST_WAIT_MINUTES = 10
@@ -349,22 +347,6 @@ def cancel_at_partner(name: str) -> str:
 	store(name, CANCELLING)
 	run_soon(REQUEST_JOB, [name], QUEUE)
 	return CANCELLING
-
-
-@frappe.whitelist(methods=["POST"])
-def partner_confirmed_cancel(name: str) -> str:
-	"""The Partner confirmed cancel button, for a System Manager or Stock Manager: the partner said yes to a cancel
-	outside Hub Core (by phone or email, or for a company with no cancel function), so Hub Core records it without a
-	call. Never after the partner refused: then the order stays and the goods come back as a return."""
-	frappe.only_for(MANAGERS)
-	state = locked(name)
-	if state.status not in MAY_CONFIRM_CANCEL:
-		frappe.throw(
-			_("A request that is {0} cannot be recorded as cancelled by the partner.").format(_(state.status))
-		)
-
-	cancel_here(state, _("The partner confirmed the cancel, recorded by {0}.").format(frappe.session.user))
-	return CANCELLED
 
 
 def cancel_here(state, note: str) -> None:
