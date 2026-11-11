@@ -194,6 +194,36 @@ jobs:
             erp-app/hub_erp/package-lock.json
             erp-app/hub_erp/frontend/package-lock.json
 
+      # The tests run on a mock of Frappe and ERPNext that accepts any name, and Ruff does not read them, so an
+      # import of a name the pinned ERPNext lacks passed both (get_default_warehouse did). This step downloads
+      # the Frappe and ERPNext source at the pinned versions (files only: no install, no bench, no site) and has
+      # Pyright report each Frappe or ERPNext import or attribute that is not there, with the file and line.
+      # Pyright is an npm package, so the step comes after Node is set up. The versions are read from the ops kit's pins, the same ones test-site/ uses. Names loaded from a string
+      # (hooks.py, frappe.get_attr) are not covered. The source stays in one folder in the runner user's real
+      # home, named by the two versions: it is reused when the folder exists, and any other folder is deleted,
+      # so the cache holds one version. Pyright's own rules are in hub_erp's pyproject.toml.
+      - name: Frappe and ERPNext names
+        working-directory: erp-app/hub_erp
+        run: |
+          frappe="$(grep -oP '^FRAPPE_BRANCH="\K[^"]+' "$GITHUB_WORKSPACE"/template/hub/*erpnext*/build.sh)"
+          erpnext="$(jq -r '.[] | select(.url | endswith("/erpnext")) | .branch' "$GITHUB_WORKSPACE"/template/*erpnext*/apps.json)"
+          cache="$(getent passwd "$(id -u)" | cut -d: -f6)/.cache/hub-core-ci/frappe-source"
+          src="$cache/frappe-$frappe+erpnext-$erpnext"
+          if [ ! -d "$src" ]; then
+            rm -rf "$src.partial" && mkdir -p "$src.partial/frappe" "$src.partial/erpnext"
+            curl -fsSL "https://github.com/frappe/frappe/archive/refs/tags/$frappe.tar.gz" | tar xz -C "$src.partial/frappe" --strip-components=1
+            curl -fsSL "https://github.com/frappe/erpnext/archive/refs/tags/$erpnext.tar.gz" | tar xz -C "$src.partial/erpnext" --strip-components=1
+            mv "$src.partial" "$src"
+          fi
+          find "$cache" -mindepth 1 -maxdepth 1 ! -path "$src" -exec rm -rf {} +
+          mkdir -p .frappe-source
+          ln -sfn "$src/frappe/frappe" .frappe-source/frappe
+          ln -sfn "$src/erpnext/erpnext" .frappe-source/erpnext
+          npx --yes pyright@1.1.414 --outputjson > "$RUNNER_TEMP/pyright.json" || true
+          jq -e .summary "$RUNNER_TEMP/pyright.json" > /dev/null
+          jq -r '.generalDiagnostics[] | select(.message | test("is unknown import symbol|is not a known attribute of module \"(frappe|erpnext)")) | "\(.file):\(.range.start.line + 1): \(.message | split("\n")[0])"' "$RUNNER_TEMP/pyright.json" | tee "$RUNNER_TEMP/names.txt"
+          test ! -s "$RUNNER_TEMP/names.txt"
+
       - name: JavaScript tests
         working-directory: erp-app/hub_erp
         run: npm ci --ignore-scripts && npm test

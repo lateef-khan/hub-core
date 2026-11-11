@@ -5,3 +5,4 @@ __pycache__/
 *.egg-info/
 uv.lock
 hub_erp/public/frontend/
+.frappe-source/

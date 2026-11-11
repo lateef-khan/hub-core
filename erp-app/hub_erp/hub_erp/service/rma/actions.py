@@ -56,7 +56,7 @@ def make_rma(source_doctype: str, source_name: str):
 	source.check_permission("read")
 	frappe.has_permission(RMA, "create", throw=True)
 	rma = frappe.new_doc(RMA)
-	rma.company = source.get("company") or frappe.defaults.get_user_default("Company")
+	rma.company = source.get("company") or frappe.defaults.get_user_default("Company")  # pyright: ignore[reportAttributeAccessIssue]  frappe loads this submodule at start
 	rma.customer = source.get("customer")
 	if source_doctype == "Issue":
 		rma.issue = source.name

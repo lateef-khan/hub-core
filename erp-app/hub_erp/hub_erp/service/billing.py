@@ -543,7 +543,7 @@ def _setting(fieldname: str) -> str | None:
 def _touch(claim_name: str) -> None:
 	"""Moves the claim's `modified`, so a form that was open before shows the "document has been modified" notice
 	instead of saving old values over what a button wrote."""
-	frappe.db.set_value(WARRANTY_CLAIM, claim_name, "modified", frappe.utils.now(), update_modified=False)
+	frappe.db.set_value(WARRANTY_CLAIM, claim_name, "modified", frappe.utils.now(), update_modified=False)  # pyright: ignore[reportAttributeAccessIssue]  frappe loads this submodule at start
 
 
 def _held(claim) -> dict[str, tuple[str, str]]:

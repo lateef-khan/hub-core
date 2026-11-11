@@ -73,7 +73,7 @@ def _doctypes_of_item() -> set[str]:
 
 
 def _has_field(doctype: str, fieldname: str) -> bool:
-	return fieldname in frappe.model.default_fields or bool(frappe.get_meta(doctype).has_field(fieldname))
+	return fieldname in frappe.model.default_fields or bool(frappe.get_meta(doctype).has_field(fieldname))  # pyright: ignore[reportAttributeAccessIssue]  frappe loads this submodule at start
 
 
 def matching_items(filters: list[list]) -> set[str]:
