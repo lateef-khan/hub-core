@@ -176,7 +176,12 @@ def test_a_reconciliation_with_a_batch_or_serial_bundle_counts_its_actual_qty(
 @pytest.fixture
 def job(frappe):
 	"""5 BOLT came into Bin A with Purchase Receipt PR-1. SO-1, SO-2 and SO-3 are waiting, in that queue order."""
-	frappe.get_all.return_value = ["SO-3", "SO-1", "SO-1", "SO-2"]
+	frappe.get_all.return_value = [
+		Row(parent="SO-3", fulfillment_point="Ship queue"),
+		Row(parent="SO-1", fulfillment_point="Ship queue"),
+		Row(parent="SO-1", fulfillment_point="Ship queue"),
+		Row(parent="SO-2", fulfillment_point="Ship queue"),
+	]
 	state = {"outcomes": {}}
 	with (
 		mock.patch.object(module, "in_queue_order", side_effect=lambda names: sorted(names)),
@@ -185,7 +190,7 @@ def job(frappe):
 		mock.patch.object(
 			module,
 			"reserve_order",
-			side_effect=lambda name, ptype, whole, part, wanted: state["outcomes"].get(
+			side_effect=lambda name, point, ptype, whole, part, wanted: state["outcomes"].get(
 				name, ("reserved", {"order": name, "stage": "Ready"})
 			),
 		) as reserve_order,
@@ -203,27 +208,41 @@ def test_the_job_reserves_each_waiting_order_in_queue_order_as_the_system(job):
 	frappe.set_user.assert_called_once_with("Administrator")
 	# No permission is asked, and only the stock that came in is looked at.
 	assert [call.args for call in reserve_order.call_args_list] == [
-		("SO-1", None, True, False, {("BOLT", "Bin A")}),
-		("SO-2", None, True, False, {("BOLT", "Bin A")}),
-		("SO-3", None, True, False, {("BOLT", "Bin A")}),
+		("SO-1", "Ship queue", None, True, False, {("BOLT", "Bin A")}),
+		("SO-2", "Ship queue", None, True, False, {("BOLT", "Bin A")}),
+		("SO-3", "Ship queue", None, True, False, {("BOLT", "Bin A")}),
 	]
 
 
-def test_the_job_looks_for_back_ordered_orders_with_a_line_for_the_stock(job):
+def test_the_job_looks_for_back_ordered_lines_of_the_stock(job):
 	frappe, _reserve_order, _state = job
 	reserve()
+	assert frappe.get_all.call_args_list[-1].args == ("Sales Order Item",)
 	filters = frappe.get_all.call_args_list[-1].kwargs["filters"]
-	assert ["ship_stage", "in", ["Back ordered"]] in filters
-	assert ["Sales Order Item", "item_code", "in", ["BOLT"]] in filters
-	assert ["Sales Order Item", "warehouse", "in", ["Bin A"]] in filters
+	assert ["fulfillment_stage", "in", ["Back ordered"]] in filters
+	assert ["item_code", "in", ["BOLT"]] in filters
+	assert ["warehouse", "in", ["Bin A"]] in filters
 
 
-def test_with_part_shipments_a_partly_reserved_order_is_a_candidate_too(job):
+def test_with_part_shipments_a_partly_reserved_work_is_a_candidate_too(job):
 	frappe, _reserve_order, _state = job
 	with mock.patch.object(module, "part_shipments_allowed", return_value=True):
 		reserve()
 	filters = frappe.get_all.call_args_list[-1].kwargs["filters"]
-	assert ["ship_stage", "in", ["Back ordered", "Ready"]] in filters
+	assert ["fulfillment_stage", "in", ["Back ordered", "Ready", "With partner"]] in filters
+
+
+def test_each_waiting_point_of_an_order_is_reserved_on_its_own(job):
+	frappe, reserve_order, _state = job
+	frappe.get_all.return_value = [
+		Row(parent="SO-1", fulfillment_point="Partner ships"),
+		Row(parent="SO-1", fulfillment_point="Ship queue"),
+	]
+	reserve()
+	assert [call.args[:2] for call in reserve_order.call_args_list] == [
+		("SO-1", "Partner ships"),
+		("SO-1", "Ship queue"),
+	]
 
 
 def test_the_ship_queue_choices_apply_as_they_do_for_the_button(job):
@@ -233,7 +252,7 @@ def test_the_ship_queue_choices_apply_as_they_do_for_the_button(job):
 		mock.patch.object(module, "part_shipments_allowed", return_value=True),
 	):
 		reserve()
-	assert reserve_order.call_args.args[2:4] == (False, True)
+	assert reserve_order.call_args.args[3:5] == (False, True)
 
 
 def test_a_reserved_order_gets_a_comment_that_names_the_receipt(job):

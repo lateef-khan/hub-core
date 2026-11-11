@@ -58,3 +58,32 @@ describe("the Sales Order of a Warranty Claim", () => {
 		expect(frm.add_custom_button).toHaveBeenCalledOnce();
 	});
 });
+
+describe("the Sales Order's fulfillment point", () => {
+	function changed(doc) {
+		const set_value = vi.fn();
+		const { form_handlers } = runDeskScript("sales_order.js", {
+			globals: { hub_erp: { service: {} }, flt: Number },
+			frappe: { model: { set_value } },
+		});
+		form_handlers["Sales Order"].set_fulfillment_point({ doc });
+		return set_value;
+	}
+
+	const lines = [
+		{ doctype: "Sales Order Item", name: "row-1", fulfillment_point: "Ship queue" },
+		{ doctype: "Sales Order Item", name: "row-2", fulfillment_point: null },
+	];
+
+	it("moves every line to the new point, as Set Source Warehouse does for warehouses", () => {
+		const set_value = changed({ set_fulfillment_point: "Partner ships", items: lines });
+		expect(set_value.mock.calls).toEqual([
+			["Sales Order Item", "row-1", "fulfillment_point", "Partner ships"],
+			["Sales Order Item", "row-2", "fulfillment_point", "Partner ships"],
+		]);
+	});
+
+	it("leaves the lines as they are when the point is cleared", () => {
+		expect(changed({ set_fulfillment_point: "", items: lines })).not.toHaveBeenCalled();
+	});
+});

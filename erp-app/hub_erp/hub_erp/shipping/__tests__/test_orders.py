@@ -33,18 +33,39 @@ def site():
 			last_shipped_on=None,
 		),
 		"lines": [
-			Row(item_code="BOLT", stock_qty=5, delivered_qty=0, conversion_factor=1, stock_reserved_qty=5),
 			Row(
+				name="SO-1-line-1",
+				item_code="BOLT",
+				qty=5,
+				stock_qty=5,
+				delivered_qty=0,
+				conversion_factor=1,
+				stock_reserved_qty=5,
+				fulfillment_point="Ship queue",
+				fulfillment_stage="",
+				fulfillment_shipped_on=None,
+			),
+			Row(
+				name="SO-1-line-2",
 				item_code="FITTING-SERVICE",
+				qty=1,
 				stock_qty=1,
 				delivered_qty=0,
 				conversion_factor=1,
 				stock_reserved_qty=0,
+				fulfillment_point="Ship queue",
+				fulfillment_stage="",
+				fulfillment_shipped_on=None,
 			),
 		],
 		"draft": False,
-		# Posting dates of submitted Delivery Notes of the order, latest first.
+		# The order lines on draft Delivery Notes.
+		"drafts": [],
+		# Posting dates of submitted Delivery Notes of the order, each with every line of the order.
 		"shipped_on": [],
+		# Submitted Delivery Notes by name: their posting date and the order lines they ship.
+		"notes": {},
+		"types": {"Ship queue": "Ship", "Partner ships": "Partner"},
 		# Submitted Sales Invoices of the order.
 		"invoices": [],
 		# Sales Invoice Item rows, by invoice: the orders they bill.
@@ -55,17 +76,36 @@ def site():
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "flt", side_effect=lambda value=0: float(value or 0)),
 		mock.patch.object(module, "part_shipments_allowed", side_effect=lambda: state["part_shipments"]),
+		mock.patch.object(module, "point_type", side_effect=lambda point: state["types"].get(point, "Ship")),
 	):
 		frappe.db.get_value.side_effect = lambda *_args, **_kwargs: state["order"]
+
+		def notes():
+			listed = {f"DN-{idx}": (date, None) for idx, date in enumerate(state["shipped_on"], 1)}
+			return {**listed, **state["notes"]}
+
+		def note_lines(kwargs):
+			if kwargs["filters"]["docstatus"] == 0:
+				return state["drafts"]
+			return [
+				Row(parent=note, so_detail=line)
+				for note, (_date, lines) in notes().items()
+				for line in (lines or [row.name for row in state["lines"]])
+			]
+
 		frappe.get_all.side_effect = lambda doctype, **kwargs: {
 			"Sales Order Item": lambda: state["lines"],
+			"Delivery Note Item": lambda: note_lines(kwargs),
+			"Delivery Note": lambda: [
+				Row(name=note, posting_date=date) for note, (date, _lines) in notes().items()
+			],
 			"Sales Invoice": lambda: state["invoices"],
 			"Sales Invoice Item": lambda: [
 				order
 				for invoice in kwargs["filters"]["parent"][1]
 				for order in state["invoice_orders"].get(invoice, [])
 			],
-		}.get(doctype, lambda: state["shipped_on"])()
+		}[doctype]()
 		frappe.db.exists.side_effect = lambda *_args, **_kwargs: state["draft"]
 		frappe.get_cached_value.side_effect = lambda _doctype, code, _field: code == "BOLT"
 		yield frappe, state
@@ -73,6 +113,20 @@ def site():
 
 def stored(frappe):
 	return frappe.db.set_value.call_args.args[2]
+
+
+def stored_on_lines(frappe):
+	"""What each line was given, by line name."""
+	return {
+		call.args[1]: call.args[2]
+		for call in frappe.db.set_value.call_args_list
+		if call.args[0] == "Sales Order Item"
+	}
+
+
+def lines_store(state, stage, shipped_on=None):
+	for row in state["lines"]:
+		row.update(fulfillment_stage=stage, fulfillment_shipped_on=shipped_on)
 
 
 def test_an_order_with_its_stock_reserved_is_stored_as_ready_in_queue_order(site):
@@ -96,6 +150,7 @@ def test_a_short_line_stores_back_ordered(site):
 def test_a_stage_that_did_not_change_is_not_written_again(site):
 	frappe, state = site
 	state["order"].update(ship_stage="Ready", ship_queue_order="1 2026-10-27 SO-1")
+	lines_store(state, "Ready")
 	module.refresh_order("SO-1")
 	frappe.db.set_value.assert_not_called()
 
@@ -135,6 +190,7 @@ def test_an_edit_or_invoice_on_an_old_shipped_order_keeps_its_ship_date(site):
 		last_shipped_on="2026-09-01",
 	)
 	state["shipped_on"] = ["2026-09-01"]
+	lines_store(state, "Shipped", "2026-09-01")
 	module.refresh_order("SO-1")
 	frappe.db.set_value.assert_not_called()
 
@@ -251,3 +307,78 @@ def test_a_sales_invoice_restages_the_orders_of_its_lines(site):
 	with mock.patch.object(module, "refresh_order") as refresh_order:
 		module.on_sales_invoice_change(invoice, "on_change")
 	assert [call.args[0] for call in refresh_order.call_args_list] == ["SO-1"]
+
+
+@pytest.fixture
+def two_points(site):
+	"""SO-1 with BOLT (reserved) on "Ship queue" and a second stock line, NUT (reserved), on the partner "Partner ships"."""
+	frappe, state = site
+	state["lines"].append(
+		Row(
+			name="SO-1-line-3",
+			item_code="BOLT",
+			qty=2,
+			stock_qty=2,
+			delivered_qty=0,
+			conversion_factor=1,
+			stock_reserved_qty=2,
+			fulfillment_point="Partner ships",
+			fulfillment_stage="",
+			fulfillment_shipped_on=None,
+		)
+	)
+	return frappe, state
+
+
+def test_each_line_stores_the_stage_of_its_points_work(two_points):
+	frappe, _state = two_points
+	assert module.refresh_works("SO-1") == {"Ship queue": "Ready", "Partner ships": "With partner"}
+	assert stored_on_lines(frappe) == {
+		"SO-1-line-1": {"fulfillment_stage": "Ready", "fulfillment_shipped_on": None},
+		"SO-1-line-2": {"fulfillment_stage": "Ready", "fulfillment_shipped_on": None},
+		"SO-1-line-3": {"fulfillment_stage": "With partner", "fulfillment_shipped_on": None},
+	}
+
+
+def test_a_short_line_holds_back_only_its_own_points_work(two_points):
+	frappe, state = two_points
+	state["lines"][2]["stock_reserved_qty"] = 0
+	assert module.refresh_works("SO-1") == {"Ship queue": "Ready", "Partner ships": "Back ordered"}
+	# The order itself shows its least advanced work.
+	assert stored(frappe)["ship_stage"] == "Back ordered"
+
+
+def test_a_pick_sheet_of_one_points_lines_puts_only_that_work_in_picking(two_points):
+	_frappe, state = two_points
+	state["drafts"] = ["SO-1-line-1"]
+	assert module.refresh_works("SO-1") == {"Ship queue": "Picking", "Partner ships": "With partner"}
+
+
+def test_when_the_partner_ships_its_lines_only_its_work_is_shipped_with_that_date(two_points):
+	frappe, state = two_points
+	state["lines"][2]["delivered_qty"] = 2
+	state["notes"] = {"DN-9": ("2026-11-02", ["SO-1-line-3"])}
+	assert module.refresh_works("SO-1") == {"Ship queue": "Ready", "Partner ships": "Shipped"}
+	assert stored_on_lines(frappe)["SO-1-line-3"] == {
+		"fulfillment_stage": "Shipped",
+		"fulfillment_shipped_on": "2026-11-02",
+	}
+	assert stored_on_lines(frappe)["SO-1-line-1"] == {
+		"fulfillment_stage": "Ready",
+		"fulfillment_shipped_on": None,
+	}
+	assert stored(frappe)["last_shipped_on"] == "2026-11-02"
+
+
+def test_a_hold_holds_every_work_of_the_order(two_points):
+	_frappe, state = two_points
+	state["order"]["status"] = "On Hold"
+	assert module.refresh_works("SO-1") == {"Ship queue": "On hold", "Partner ships": "On hold"}
+
+
+def test_an_order_on_one_partner_point_is_with_partner(site):
+	frappe, state = site
+	for row in state["lines"]:
+		row["fulfillment_point"] = "Partner ships"
+	assert module.refresh_order("SO-1") == "With partner"
+	assert stored(frappe)["ship_stage"] == "With partner"

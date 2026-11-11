@@ -1,15 +1,15 @@
 # License: MIT
 """Sets up the ship queue on every install and migrate of a site with ERPNext (`hooks.py`).
 
-It makes the custom fields (`custom_fields.py`) on every run, and once each: the list layouts that are the queue's
-tabs (`layouts.py`), the Pick List print format with the list's name as a barcode (`pick_list_format.py`), and the
+It makes the custom fields (`custom_fields.py`) on every run, and once each: the default fulfillment point "Ship
+queue", whose tabs are the queue's tabs (`fulfillment_points.py`, `layouts.py`), the Pick List print format with the list's name as a barcode (`pick_list_format.py`), and the
 stage of the orders that were open before the fields existed. A second run saves nothing.
 """
 
 import frappe
 
 from hub_erp.shipping.custom_fields import apply_custom_fields
-from hub_erp.shipping.layouts import apply_layouts
+from hub_erp.shipping.fulfillment_points import apply_ship_queue_point
 from hub_erp.shipping.orders import refresh_open_orders
 from hub_erp.shipping.pick_list_format import apply_pick_list_format
 
@@ -22,7 +22,7 @@ def apply_shipping() -> list[str]:
 	if ERPNEXT_APP not in frappe.get_installed_apps():
 		return []
 	apply_custom_fields()
-	made = apply_layouts() + apply_pick_list_format()
+	made = apply_ship_queue_point() + apply_pick_list_format()
 	if not frappe.db.get_default(STAGES_FILLED):
 		refresh_open_orders()
 		frappe.db.set_default(STAGES_FILLED, "1")

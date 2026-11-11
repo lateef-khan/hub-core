@@ -14,8 +14,9 @@ the balance counts, as ERPNext's own `get_stock_reco_qty_shift` works it out: on
 cancel over the quantity the reconciliation had set.
 
 For each item and warehouse the job runs "Reserve stock" (`actions.reserve_order`, the code the button uses) as
-Administrator, for the orders in Back ordered, and with "Allow part shipments" the partly reserved ones in Ready, that
-have a line waiting for that item in that warehouse. It takes them in queue order, and the ship queue's two choices in
+Administrator, for the works (an order's lines on one fulfillment point) in Back ordered, and with "Allow part
+shipments" the partly reserved ones in Ready or With partner, that have a line waiting for that item in that
+warehouse. It takes them in queue order, and the ship queue's two choices in
 Stock Settings apply as they do for the button. Each order it reserves gets a comment that names every document of the
 run that brought the part in, and is committed on its own.
 
@@ -30,9 +31,10 @@ from frappe.utils import flt, get_link_to_form
 
 from hub_erp.shared.merged_jobs import run_soon
 from hub_erp.shipping.actions import in_queue_order, reserve_order
-from hub_erp.shipping.orders import SALES_ORDER
+from hub_erp.shipping.fulfillment_points import POINT_FIELD
+from hub_erp.shipping.orders import LINE_STAGE_FIELD, SALES_ORDER, SALES_ORDER_ITEM
 from hub_erp.shipping.settings import STOCK_SETTINGS, fill_whole_orders_first, part_shipments_allowed
-from hub_erp.shipping.stage import BACK_ORDERED, READY
+from hub_erp.shipping.stage import BACK_ORDERED, READY, WITH_PARTNER
 
 AUTO_RESERVE_FIELD = "auto_reserve_stock"
 STOCK_LEDGER_ENTRY = "Stock Ledger Entry"
@@ -101,20 +103,27 @@ def balance_before(entry) -> float:
 	return flt(rows[0].qty_after_transaction) if rows else 0.0
 
 
-def waiting_orders(wanted: set[tuple[str, str]], part_shipments: bool) -> list[str]:
-	"""The orders in queue order that may have a line waiting for the stock. `reserve_order` checks each line."""
-	stages = [BACK_ORDERED, READY] if part_shipments else [BACK_ORDERED]
-	names = frappe.get_all(
-		SALES_ORDER,
+def waiting_works(wanted: set[tuple[str, str]], part_shipments: bool) -> list[tuple[str, str]]:
+	"""The works, as (order, point), in queue order, with a line in a stage that takes stock for the item in the
+	warehouse. The line stores its work's stage, so one line answers all three. `reserve_order` checks each line."""
+	stages = [BACK_ORDERED, READY, WITH_PARTNER] if part_shipments else [BACK_ORDERED]
+	rows = frappe.get_all(
+		SALES_ORDER_ITEM,
 		filters=[
+			["parenttype", "=", SALES_ORDER],
 			["docstatus", "=", 1],
-			["ship_stage", "in", stages],
-			["Sales Order Item", "item_code", "in", sorted({item for item, _ in wanted})],
-			["Sales Order Item", "warehouse", "in", sorted({warehouse for _, warehouse in wanted})],
+			[LINE_STAGE_FIELD, "in", stages],
+			["item_code", "in", sorted({item for item, _ in wanted})],
+			["warehouse", "in", sorted({warehouse for _, warehouse in wanted})],
 		],
-		pluck="name",
+		fields=["parent", POINT_FIELD],
 	)
-	return in_queue_order(list(dict.fromkeys(names)))
+	works = list(dict.fromkeys((row.parent, row.get(POINT_FIELD) or "") for row in rows))
+	queue = {
+		name: place
+		for place, name in enumerate(in_queue_order(list(dict.fromkeys(name for name, _ in works))))
+	}
+	return sorted(works, key=lambda work: queue[work[0]])
 
 
 def reserve_for_stock(key: str, receipts: list[str]) -> None:
@@ -128,9 +137,9 @@ def reserve_for_stock(key: str, receipts: list[str]) -> None:
 	documents = [tuple(json.loads(receipt)) for receipt in receipts]
 	whole_orders = fill_whole_orders_first()
 	part_shipments = part_shipments_allowed()
-	for name in waiting_orders(wanted, part_shipments):
+	for name, point in waiting_works(wanted, part_shipments):
 		try:
-			outcome, entry = reserve_order(name, None, whole_orders, part_shipments, wanted)
+			outcome, entry = reserve_order(name, point, None, whole_orders, part_shipments, wanted)
 			if outcome == "reserved":
 				note_receipts(name, documents)
 

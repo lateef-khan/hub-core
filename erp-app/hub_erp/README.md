@@ -111,6 +111,7 @@ One file for each topic, in `docs/`.
 - [Exploded View](docs/exploded-view.md): A machine drawing with hotspots, its importer and viewer
 - [Shop](docs/shop.md): Frappe's Webshop made ready to sell parts
 - [Ship queue](docs/ship-queue.md): Stages, pick sheets and Reserve stock on the Sales Order list
+- [Fulfillment points](docs/fulfillment-points.md): Each order line's point (Ship or Partner), and each point's own tabs
 - [Price floor](docs/price-floor.md): A Floor Price List on a Price List that stops a Sales Order or Quotation line below it, and the Quick Price drop-down
 - [Workflow guards](docs/workflow-guards.md): Two boxes on Frappe's Workflow that hold a plain Submit and an API edit to the Workflow, how to write a condition that reads other records, and an example approval of free warranty parts
 - [Tax service](docs/tax-service.md): A tax provider (Avalara first) fills the tax row of a quote, order or invoice

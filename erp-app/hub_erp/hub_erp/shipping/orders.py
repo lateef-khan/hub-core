@@ -24,18 +24,26 @@ The values are written with `frappe.db.set_value`, which runs no hooks, so writi
 import frappe
 from frappe.utils import flt
 
+from hub_erp.shipping.fulfillment_points import POINT_FIELD, point_type
 from hub_erp.shipping.settings import part_shipments_allowed
-from hub_erp.shipping.stage import NOT_IN_QUEUE, queue_order, ship_stage
+from hub_erp.shipping.stage import order_stage, queue_order, ship_stage, stage_for_type
 from hub_erp.shipping.types.order_line import OrderLine
 from hub_erp.shipping.types.order_state import OrderState
 
 SALES_ORDER = "Sales Order"
+SALES_ORDER_ITEM = "Sales Order Item"
+DELIVERY_NOTE = "Delivery Note"
+DELIVERY_NOTE_ITEM = "Delivery Note Item"
 PAYMENT_ENTRY = "Payment Entry"
 SALES_INVOICE = "Sales Invoice"
 STAGE_FIELD = "ship_stage"
 ORDER_FIELD = "ship_queue_order"
 PRIORITY_FIELD = "ship_priority"
 SHIPPED_ON_FIELD = "last_shipped_on"
+# A line's stage and last ship date: those of its work. They are not named as the order's, because Frappe's list puts a
+# filter into the order's filter box of the same name, even a filter on a line.
+LINE_STAGE_FIELD = "fulfillment_stage"
+LINE_SHIPPED_ON_FIELD = "fulfillment_shipped_on"
 # The Sales Order header values `order_state` reads.
 STATE_FIELDS = (
 	"docstatus",
@@ -53,21 +61,30 @@ def is_stock_item(item_code: str) -> bool:
 	return bool(frappe.get_cached_value("Item", item_code, "is_stock_item"))
 
 
-def order_state(name: str, order: dict) -> OrderState:
-	"""What `ship_stage` reads, from the order's header values `order` and its lines in the database."""
-	rows = frappe.get_all(
-		"Sales Order Item",
+def order_lines(name: str) -> list:
+	"""Every line of the order, with what the stage reads and what was last stored on it."""
+	return frappe.get_all(
+		SALES_ORDER_ITEM,
 		filters={"parent": name, "parenttype": SALES_ORDER},
 		fields=[
+			"name",
 			"item_code",
+			"qty",
 			"stock_qty",
 			"delivered_qty",
 			"conversion_factor",
 			"stock_reserved_qty",
 			"delivered_by_supplier",
+			POINT_FIELD,
+			LINE_STAGE_FIELD,
+			LINE_SHIPPED_ON_FIELD,
 		],
 	)
-	lines = tuple(
+
+
+def stock_lines(rows) -> tuple[OrderLine, ...]:
+	"""The lines we ship from stock: not drop shipped by a supplier, and a stock item."""
+	return tuple(
 		OrderLine(
 			pending_qty=flt(row.stock_qty) - flt(row.delivered_qty) * (flt(row.conversion_factor) or 1),
 			reserved_qty=flt(row.stock_reserved_qty),
@@ -75,7 +92,10 @@ def order_state(name: str, order: dict) -> OrderState:
 		for row in rows
 		if not row.delivered_by_supplier and is_stock_item(row.item_code)
 	)
-	has_draft = bool(frappe.db.exists("Delivery Note Item", {"against_sales_order": name, "docstatus": 0}))
+
+
+def invoice_totals(name: str) -> tuple[float, float]:
+	"""What the order's submitted Sales Invoices, returns left out, bill and still owe."""
 	invoices = frappe.get_all(
 		SALES_INVOICE,
 		filters=[
@@ -86,10 +106,18 @@ def order_state(name: str, order: dict) -> OrderState:
 		fields=["name", "grand_total", "rounded_total", "outstanding_amount"],
 		distinct=True,
 	)
+	return (
+		sum(flt(row.rounded_total) or flt(row.grand_total) for row in invoices),
+		sum(flt(row.outstanding_amount) for row in invoices),
+	)
+
+
+def state_of(order: dict, lines, per_delivered: float, has_draft: bool, invoiced: tuple[float, float]):
+	invoiced_total, invoiced_outstanding = invoiced
 	return OrderState(
 		docstatus=int(order.docstatus or 0),
 		status=order.status or "",
-		per_delivered=flt(order.per_delivered),
+		per_delivered=per_delivered,
 		has_draft_delivery=has_draft,
 		lines=lines,
 		grand_total=flt(order.grand_total),
@@ -97,25 +125,81 @@ def order_state(name: str, order: dict) -> OrderState:
 		has_payment_terms=bool(order.payment_terms_template),
 		advance_payment_status=order.advance_payment_status or "",
 		advance_paid=flt(order.advance_paid),
-		invoiced_total=sum(flt(row.rounded_total) or flt(row.grand_total) for row in invoices),
-		invoiced_outstanding=sum(flt(row.outstanding_amount) for row in invoices),
+		invoiced_total=invoiced_total,
+		invoiced_outstanding=invoiced_outstanding,
 	)
 
 
-def last_shipped_on(name: str):
-	"""The posting date of the order's latest submitted Delivery Note, or None."""
-	dates = frappe.get_all(
-		"Delivery Note",
-		filters=[["Delivery Note Item", "against_sales_order", "=", name], ["docstatus", "=", 1]],
-		pluck="posting_date",
-		order_by="posting_date desc",
-		limit=1,
+def order_state(name: str, order: dict) -> OrderState:
+	"""What `ship_stage` reads for the whole order, from its header values `order` and its lines in the database."""
+	has_draft = bool(frappe.db.exists(DELIVERY_NOTE_ITEM, {"against_sales_order": name, "docstatus": 0}))
+	return state_of(
+		order, stock_lines(order_lines(name)), flt(order.per_delivered), has_draft, invoice_totals(name)
 	)
-	return dates[0] if dates else None
 
 
-def refresh_order(name: str, part_shipments: bool | None = None) -> str:
-	"""Works out the order's stage, sort key and last ship date, stores them when they changed, and returns the stage."""
+def delivered_percent(rows) -> float:
+	"""How much of the lines is delivered, as ERPNext works out a Sales Order's `per_delivered` from its lines."""
+	ordered = sum(abs(flt(row.qty)) for row in rows)
+	if ordered <= 0:
+		return 0.0
+
+	return sum(min(abs(flt(row.delivered_qty)), abs(flt(row.qty))) for row in rows) / ordered * 100
+
+
+def works_of(rows) -> dict[str, list]:
+	"""The order's lines by point, in the order the points first come. A line with no point is the work of ""."""
+	works: dict[str, list] = {}
+	for row in rows:
+		works.setdefault(row.get(POINT_FIELD) or "", []).append(row)
+
+	return works
+
+
+def holds(lines: list, so_details: list) -> bool:
+	"""True when one of the Delivery Note lines `so_details` is of one of `lines`. A note line with no order line
+	cannot be told apart, so it counts for every work."""
+	names = {row.name for row in lines}
+	return any(not so_detail or so_detail in names for so_detail in so_details)
+
+
+def ship_dates(name: str) -> dict[str, list]:
+	"""The posting date of each submitted Delivery Note of the order, with the order lines it ships."""
+	rows = frappe.get_all(
+		DELIVERY_NOTE_ITEM,
+		filters={"against_sales_order": name, "docstatus": 1, "parenttype": DELIVERY_NOTE},
+		fields=["parent", "so_detail"],
+	)
+	if not rows:
+		return {}
+
+	notes = frappe.get_all(
+		DELIVERY_NOTE,
+		filters={"name": ("in", sorted({row.parent for row in rows}))},
+		fields=["name", "posting_date"],
+	)
+	dates = {note.name: note.posting_date for note in notes}
+	shipped: dict = {}
+	for row in rows:
+		shipped.setdefault(dates.get(row.parent), []).append(row.so_detail)
+
+	return shipped
+
+
+def last_shipped_on(shipped: dict, lines: list):
+	"""The posting date of the latest submitted Delivery Note with one of `lines`, or None."""
+	dates = [date for date, so_details in shipped.items() if date and holds(lines, so_details)]
+	return max(dates) if dates else None
+
+
+def refresh_works(name: str, part_shipments: bool | None = None) -> dict[str, str]:
+	"""Works out the stage and last ship date of each work of the order (its lines for one point), and the order's own
+	stage, sort key and last ship date. Stores those that changed. Returns each point's stage.
+
+	One point's lines are one work: the stage rules (`stage.py`) run on them alone, with the order's own status and
+	payment, and the point's type says how the stage shows. Each line stores its work's stage and last ship date, which
+	the point's tabs filter on (`layouts.py`). The order stores the stage of its least advanced work.
+	"""
 	order = frappe.db.get_value(
 		SALES_ORDER,
 		name,
@@ -130,12 +214,29 @@ def refresh_order(name: str, part_shipments: bool | None = None) -> str:
 		as_dict=True,
 	)
 	if not order:
-		return NOT_IN_QUEUE
+		return {}
+
 	if part_shipments is None:
 		part_shipments = part_shipments_allowed()
-	stage = ship_stage(order_state(name, order), part_shipments)
+
+	rows = order_lines(name)
+	works = works_of(rows)
+	drafts = frappe.get_all(
+		DELIVERY_NOTE_ITEM, filters={"against_sales_order": name, "docstatus": 0}, pluck="so_detail"
+	)
+	shipped = ship_dates(name)
+	invoiced = invoice_totals(name)
+	stages = {}
+	for point, lines in works.items():
+		# With one work the order's own per_delivered is that work's.
+		delivered = flt(order.per_delivered) if len(works) == 1 else delivered_percent(lines)
+		state = state_of(order, stock_lines(lines), delivered, holds(lines, drafts), invoiced)
+		stages[point] = stage_for_type(ship_stage(state, part_shipments), point_type(point))
+		store_line_values(lines, stages[point], last_shipped_on(shipped, lines))
+
+	stage = order_stage(stages.values())
 	key = queue_order(bool(order.get(PRIORITY_FIELD)), order.delivery_date, name) if stage else ""
-	shipped_on = last_shipped_on(name)
+	shipped_on = last_shipped_on(shipped, rows) if rows else None
 	stored = (
 		order.get(STAGE_FIELD) or "",
 		order.get(ORDER_FIELD) or "",
@@ -148,7 +249,27 @@ def refresh_order(name: str, part_shipments: bool | None = None) -> str:
 			{STAGE_FIELD: stage, ORDER_FIELD: key, SHIPPED_ON_FIELD: shipped_on},
 			update_modified=False,
 		)
-	return stage
+
+	return stages
+
+
+def store_line_values(lines: list, stage: str, shipped_on) -> None:
+	for row in lines:
+		if (row.get(LINE_STAGE_FIELD) or "", str(row.get(LINE_SHIPPED_ON_FIELD) or "")) != (
+			stage,
+			str(shipped_on or ""),
+		):
+			frappe.db.set_value(
+				SALES_ORDER_ITEM,
+				row.name,
+				{LINE_STAGE_FIELD: stage, LINE_SHIPPED_ON_FIELD: shipped_on},
+				update_modified=False,
+			)
+
+
+def refresh_order(name: str, part_shipments: bool | None = None) -> str:
+	"""Refreshes the order (`refresh_works`) and returns its own stage."""
+	return order_stage(refresh_works(name, part_shipments).values())
 
 
 def refresh_orders(names) -> None:
@@ -163,6 +284,21 @@ def refresh_open_orders() -> None:
 		frappe.get_all(
 			SALES_ORDER,
 			filters={"docstatus": 1, "status": ("not in", ("Closed", "Completed"))},
+			pluck="name",
+		)
+	)
+
+
+def refresh_point_orders(point: str) -> None:
+	"""The open orders with a line on the point: after the point changes type (`fulfillment_points.on_type_change`)."""
+	refresh_orders(
+		frappe.get_all(
+			SALES_ORDER,
+			filters=[
+				[SALES_ORDER, "docstatus", "=", 1],
+				[SALES_ORDER, "status", "not in", ("Closed", "Completed")],
+				[SALES_ORDER_ITEM, POINT_FIELD, "=", point],
+			],
 			pluck="name",
 		)
 	)

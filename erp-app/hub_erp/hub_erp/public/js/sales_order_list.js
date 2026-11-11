@@ -1,7 +1,8 @@
 // License: MIT
 // The ship queue's two bulk actions in the Sales Order list (hooks.py `doctype_list_js`), on the ticked orders:
 // "Print pick sheets" for orders in Ready and "Reserve stock" for orders in Back ordered, and with "Allow part
-// shipments" also for partly reserved orders in Ready (shipping/actions.py).
+// shipments" also for partly reserved orders in Ready (shipping/actions.py). In a fulfillment point's tab the list
+// filters on the point of the order's lines; the actions then work on that point's lines only.
 // Frappe loads this after ERPNext's own list script, so ERPNext's onload and its actions run first and stay.
 (() => {
 	const settings = (frappe.listview_settings["Sales Order"] ||= {});
@@ -12,6 +13,7 @@
 		"Back ordered": "orange",
 		Ready: "blue",
 		Picking: "purple",
+		"With partner": "cyan",
 		Shipped: "green",
 	};
 
@@ -37,13 +39,21 @@
 
 	const ticked = (listview) => listview.get_checked_items(true);
 
+	// The point of the tab: the list's filter on the point of the order's lines, or null.
+	function tab_point(listview) {
+		const filter = (listview.filter_area?.get() || []).find(
+			(rule) => rule[0] === "Sales Order Item" && rule[1] === "fulfillment_point" && rule[2] === "="
+		);
+		return filter ? filter[3] : null;
+	}
+
 	function print_pick_sheets(listview) {
 		const orders = ticked(listview);
 		if (!orders.length) return;
 		frappe
 			.call({
 				method: "hub_erp.shipping.actions.make_pick_sheets",
-				args: { orders },
+				args: { orders, point: tab_point(listview) },
 				freeze: true,
 				freeze_message: __("Making pick sheets..."),
 			})
@@ -76,7 +86,7 @@
 		frappe
 			.call({
 				method: "hub_erp.shipping.actions.reserve_stock",
-				args: { orders },
+				args: { orders, point: tab_point(listview) },
 				freeze: true,
 				freeze_message: __("Reserving stock..."),
 			})

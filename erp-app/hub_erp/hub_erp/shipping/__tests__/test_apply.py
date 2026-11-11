@@ -13,7 +13,7 @@ def site():
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "apply_custom_fields") as fields,
-		mock.patch.object(module, "apply_layouts", return_value=["Ship queue: Ready"]),
+		mock.patch.object(module, "apply_ship_queue_point", return_value=["Ship queue"]),
 		mock.patch.object(module, "apply_pick_list_format", return_value=["Pick List Barcode"]),
 		mock.patch.object(module, "refresh_open_orders") as refresh,
 	):
@@ -26,7 +26,7 @@ def site():
 def test_the_first_run_gives_the_open_orders_their_stage_once(site):
 	_frappe, fields, refresh = site
 	assert module.apply_shipping() == [
-		"Ship queue: Ready",
+		"Ship queue",
 		"Pick List Barcode",
 		"ship_stage of open Sales Orders",
 	]

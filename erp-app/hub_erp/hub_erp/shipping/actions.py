@@ -1,14 +1,19 @@
 # License: MIT
 """The two bulk actions of the ship queue, in the Sales Order list's Actions menu (`public/js/sales_order_list.js`).
 
-- "Print pick sheets": for each ticked order in Ready, one draft Delivery Note of its reserved stock, made with
+Each acts on works: an order's lines for one fulfillment point. From a point's tab the list sends the point, and the
+action works on that point's lines of each ticked order. With no point it works on each work of the order. An order
+whose lines are all on one point has one work: the whole order.
+
+- "Print pick sheets": for each ticked work in Ready, one draft Delivery Note of its reserved stock, made with
   ERPNext's own `make_delivery_note(for_reserved_stock=1)`, so each line takes the warehouse its stock is reserved in.
-  Its lines are in bin order, and it is marked for the part scan check (`scan.py`). The list then prints them all as
+  It carries only the work's lines. Its lines are in bin order, and it is marked for the part scan check (`scan.py`)
+  when the point has that step. The list then prints them all as
   one PDF, in the Delivery Note's default print format, so a company changes what is printed there, not here. The
   orders move to Picking.
-- "Reserve stock": for each ticked order in Back ordered, ERPNext's own Sales Order reserve, one order at a time in
+- "Reserve stock": for each ticked work in Back ordered, ERPNext's own Sales Order reserve, one order at a time in
   queue order (priority first, then the oldest), so the first orders get the stock first. With "Allow part
-  shipments" (`settings.py`) a partly reserved order in Ready gets its missing lines topped up too. With "Fill whole
+  shipments" (`settings.py`) a partly reserved work in Ready (or With partner) gets its missing lines topped up too. With "Fill whole
   orders first" an order whose missing lines the free stock cannot fully cover is skipped.
 
 "Reserve stock" also runs by itself when stock comes in (`auto_reserve.py`), through `reserve_order`.
@@ -23,10 +28,19 @@ import frappe
 from frappe.utils import flt
 
 from hub_erp.shipping.fill import can_fill, stock_needed
-from hub_erp.shipping.orders import SALES_ORDER, is_stock_item, refresh_order
+from hub_erp.shipping.fulfillment_points import POINT_FIELD, scans_parts
+from hub_erp.shipping.orders import SALES_ORDER, SALES_ORDER_ITEM, is_stock_item, refresh_works
 from hub_erp.shipping.scan import DELIVERY_NOTE, SCAN_FLAG
 from hub_erp.shipping.settings import fill_whole_orders_first, part_shipments_allowed
-from hub_erp.shipping.stage import BACK_ORDERED, NOT_IN_QUEUE, READY, TOLERANCE, queue_order
+from hub_erp.shipping.stage import (
+	BACK_ORDERED,
+	NOT_IN_QUEUE,
+	READY,
+	TOLERANCE,
+	WITH_PARTNER,
+	order_stage,
+	queue_order,
+)
 from hub_erp.shipping.types.reserve_line import ReserveLine
 
 SAVEPOINT = "hub_erp_ship_queue_order"
@@ -67,8 +81,9 @@ def failed(name: str, error: Exception) -> dict:
 	return {"order": name, "error": str(error)}
 
 
-def locked_stage(name: str, ptype: str | None, part_shipments: bool) -> str | None:
-	"""The order's stage worked out again under a lock on the order, or None when the user may not `ptype` it.
+def locked_works(name: str, ptype: str | None, part_shipments: bool) -> dict[str, str] | None:
+	"""The stage of each work of the order, worked out again under a lock on the order, or None when the user may not
+	`ptype` it.
 	With no `ptype` nobody is asked: the automatic reserve (`auto_reserve.py`) runs as the system.
 
 	The commit ends the request's read snapshot, so after the lock the stage reads what another request that held
@@ -78,46 +93,74 @@ def locked_stage(name: str, ptype: str | None, part_shipments: bool) -> str | No
 		return None
 	frappe.db.commit()
 	frappe.db.get_value(SALES_ORDER, name, "name", for_update=True)
-	return refresh_order(name, part_shipments)
+	return refresh_works(name, part_shipments)
+
+
+def stage_of(works: dict[str, str], point: str | None) -> str:
+	"""The stage of the point's work, or with no point the order's own stage."""
+	return order_stage(works.values()) if point is None else works.get(point, NOT_IN_QUEUE)
+
+
+def order_points(name: str) -> list[str]:
+	"""The points of the order's lines, each once, in line order ("" for lines with none)."""
+	points = frappe.get_all(
+		SALES_ORDER_ITEM,
+		filters={"parent": name, "parenttype": SALES_ORDER},
+		pluck=POINT_FIELD,
+		order_by="idx asc",
+	)
+	return list(dict.fromkeys(point or "" for point in points))
 
 
 @frappe.whitelist(methods=["POST"])
-def make_pick_sheets(orders) -> dict:
-	"""One draft Delivery Note per ticked order in Ready. Returns the notes made and the orders skipped or failed."""
+def make_pick_sheets(orders, point: str | None = None) -> dict:
+	"""One draft Delivery Note per ticked work in Ready: of `point`, or of each point of the order. Returns the notes
+	made and the orders skipped or failed."""
 	frappe.has_permission(DELIVERY_NOTE, "create", throw=True)
+	point = point or None
 	part_shipments = part_shipments_allowed()
 	result = {"delivery_notes": [], "skipped": [], "failed": []}
 	for name in in_queue_order(order_names(orders)):
-		stage = locked_stage(name, "read", part_shipments)
-		if stage is None:
+		works = locked_works(name, "read", part_shipments)
+		if works is None:
 			result["skipped"].append(skipped(name, NOT_IN_QUEUE, NO_PERMISSION))
 			continue
-		if stage != READY:
-			result["skipped"].append(skipped(name, stage))
+
+		ready = [work for work in ([point] if point is not None else works) if works.get(work) == READY]
+		if not ready:
+			result["skipped"].append(skipped(name, stage_of(works, point)))
 			continue
-		frappe.db.savepoint(SAVEPOINT)
-		try:
-			result["delivery_notes"].append(make_pick_sheet(name))
-		except frappe.ValidationError as error:
-			frappe.db.rollback(save_point=SAVEPOINT)
-			result["failed"].append(failed(name, error))
+
+		for work in ready:
+			frappe.db.savepoint(SAVEPOINT)
+			try:
+				result["delivery_notes"].append(make_pick_sheet(name, work))
+			except frappe.ValidationError as error:
+				frappe.db.rollback(save_point=SAVEPOINT)
+				result["failed"].append(failed(name, error))
+
 	return result
 
 
-def make_pick_sheet(name: str) -> str:
-	"""The order's draft Delivery Note of its reserved stock, its lines in bin order. Returns its name."""
+def make_pick_sheet(name: str, point: str = "") -> str:
+	"""The draft Delivery Note of the reserved stock of the order's lines on `point`, its lines in bin order. Returns
+	its name."""
 	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 
 	note = make_delivery_note(name, kwargs={"for_reserved_stock": 1})
-	# ERPNext maps a stock line with no reservation at its full quantity; a pick sheet carries only reserved stock.
-	reserved = set(
-		frappe.get_all(
-			"Sales Order Item",
-			filters={"parent": name, "parenttype": SALES_ORDER, "stock_reserved_qty": (">", 0)},
-			pluck="name",
-		)
+	rows = frappe.get_all(
+		SALES_ORDER_ITEM,
+		filters={"parent": name, "parenttype": SALES_ORDER},
+		fields=["name", POINT_FIELD, "stock_reserved_qty"],
 	)
-	note.items = [row for row in note.items if row.so_detail in reserved or not is_stock_item(row.item_code)]
+	work = {row.name for row in rows if (row.get(POINT_FIELD) or "") == point}
+	# ERPNext maps a stock line with no reservation at its full quantity; a pick sheet carries only reserved stock.
+	reserved = {row.name for row in rows if flt(row.stock_reserved_qty) > 0}
+	note.items = [
+		row
+		for row in note.items
+		if row.so_detail in work and (row.so_detail in reserved or not is_stock_item(row.item_code))
+	]
 
 	# The picker walks the bins in order; a line with no bin (a service) has nothing to pick, so it goes last. The sort
 	# is stable, so the lines of one bin keep the order's own order.
@@ -125,52 +168,66 @@ def make_pick_sheet(name: str) -> str:
 	for idx, row in enumerate(note.items, 1):
 		row.idx = idx
 
-	note.set(SCAN_FLAG, 1)
+	if scans_parts(point):
+		note.set(SCAN_FLAG, 1)
+
 	note.insert()
 	return note.name
 
 
 @frappe.whitelist(methods=["POST"])
-def reserve_stock(orders) -> dict:
-	"""Reserves stock for each ticked order in Back ordered, in queue order, and with part shipments allowed tops up
-	each partly reserved order in Ready. Returns what each order became."""
+def reserve_stock(orders, point: str | None = None) -> dict:
+	"""Reserves stock for each ticked work in Back ordered (of `point`, or of each point of the order), in queue order,
+	and with part shipments allowed tops up each partly reserved work in Ready or With partner. Returns what each work
+	became."""
 	whole_orders = fill_whole_orders_first()
 	part_shipments = part_shipments_allowed()
 	result = {"reserved": [], "skipped": [], "failed": []}
 	for name in in_queue_order(order_names(orders)):
-		outcome, entry = reserve_order(name, "write", whole_orders, part_shipments)
-		result[outcome].append(entry)
+		for work in [point] if point else order_points(name):
+			outcome, entry = reserve_order(name, work, "write", whole_orders, part_shipments)
+			result[outcome].append(entry)
+
 	return result
+
+
+def takes_stock(stage: str, part_shipments: bool) -> bool:
+	"""True when "Reserve stock" works on a work in `stage`. With part shipments a partly reserved work is Ready, or
+	With partner on a Partner point, and gets topped up."""
+	return stage == BACK_ORDERED or (part_shipments and stage in (READY, WITH_PARTNER))
 
 
 def reserve_order(
 	name: str,
+	point: str,
 	ptype: str | None,
 	whole_orders: bool,
 	part_shipments: bool,
 	wanted: set[tuple[str, str]] | None = None,
 ) -> tuple[str, dict]:
-	"""Reserves stock for one order, as "Reserve stock" does. Returns "reserved", "skipped" or "failed", and what to
-	tell about the order.
+	"""Reserves stock for one work: the order's lines on `point`, as "Reserve stock" does. Returns "reserved",
+	"skipped" or "failed", and what to tell about the order.
 
 	`ptype` is the right the user needs on the order, or None to ask nobody. With `wanted`, a set of (item,
-	warehouse), an order that needs none of them is skipped.
+	warehouse), a work that needs none of them is skipped.
 	"""
-	stage = locked_stage(name, ptype, part_shipments)
-	if stage is None:
+	works = locked_works(name, ptype, part_shipments)
+	if works is None:
 		return "skipped", skipped(name, NOT_IN_QUEUE, NO_PERMISSION)
 
-	if stage != BACK_ORDERED and not (stage == READY and part_shipments):
+	stage = works.get(point, NOT_IN_QUEUE)
+	if not takes_stock(stage, part_shipments):
 		return "skipped", skipped(name, stage)
 
 	order = frappe.get_doc(SALES_ORDER, name)
-	lines = reserve_lines(order)
+	every_line = reserve_lines(order)
+	lines = [line for line in every_line if line.fulfillment_point == point]
 	if wanted is not None and not any(
 		line.unreserved_qty > TOLERANCE and (line.item_code, line.warehouse) in wanted for line in lines
 	):
 		return "skipped", skipped(name, stage, NOTHING_WAITING)
 
-	if stage == READY and all(line.unreserved_qty <= TOLERANCE for line in lines):
+	if stage != BACK_ORDERED and all(line.unreserved_qty <= TOLERANCE for line in lines):
 		return "skipped", skipped(name, stage, ALL_RESERVED)
 
 	reason = why_not_filled(lines) if whole_orders else ""
@@ -179,16 +236,41 @@ def reserve_order(
 
 	frappe.db.savepoint(SAVEPOINT)
 	try:
-		order.create_stock_reservation_entries(notify=False)
+		reserve(order, lines, len(lines) == len(every_line))
 	except frappe.ValidationError as error:
 		frappe.db.rollback(save_point=SAVEPOINT)
 		return "failed", failed(name, error)
 
-	if missing_qty(reserve_lines(order)) >= missing_qty(lines) - TOLERANCE:
+	after = [line for line in reserve_lines(order) if line.fulfillment_point == point]
+	if missing_qty(after) >= missing_qty(lines) - TOLERANCE:
 		reason = CANNOT_RESERVE if stock_needed(lines) is None else NO_FREE_STOCK
 		return "skipped", skipped(name, stage, reason)
 
-	return "reserved", {"order": name, "stage": refresh_order(name, part_shipments)}
+	return "reserved", {"order": name, "stage": refresh_works(name, part_shipments).get(point, NOT_IN_QUEUE)}
+
+
+def reserve(order, lines: list[ReserveLine], whole_order: bool) -> None:
+	"""ERPNext's own Sales Order reserve, for the work's `lines`. When the work is every stock line of the order it is
+	the reserve of the whole order. Otherwise ERPNext is given the work's lines, each
+	for what it still needs; it reserves no more than is free, as it does for the whole order."""
+	if whole_order:
+		order.create_stock_reservation_entries(notify=False)
+		return
+
+	details = [
+		{
+			"sales_order_item": line.sales_order_item,
+			"item_code": line.item_code,
+			"warehouse": line.warehouse,
+			"qty_to_reserve": line.unreserved_qty,
+			"conversion_factor": 1,
+		}
+		for line in lines
+		if line.unreserved_qty > TOLERANCE
+	]
+	# ERPNext reads no details as "every line of the order".
+	if details:
+		order.create_stock_reservation_entries(items_details=details, notify=False)
 
 
 def reserve_lines(order) -> list[ReserveLine]:
@@ -207,6 +289,8 @@ def reserve_lines(order) -> list[ReserveLine]:
 			- flt(reserved.get(row.name, 0)),
 			reservable=bool(row.reserve_stock)
 			and not frappe.get_cached_value("Warehouse", row.warehouse, "is_group"),
+			sales_order_item=row.name,
+			fulfillment_point=row.get(POINT_FIELD) or "",
 		)
 		for row in order.items
 		if not row.delivered_by_supplier and is_stock_item(row.item_code)

@@ -13,8 +13,11 @@ from hub_erp.shipping.stage import (
 	PICKING,
 	READY,
 	SHIPPED,
+	WITH_PARTNER,
+	order_stage,
 	queue_order,
 	ship_stage,
+	stage_for_type,
 )
 from hub_erp.shipping.types.order_line import OrderLine
 from hub_erp.shipping.types.order_state import OrderState
@@ -186,3 +189,39 @@ def test_an_order_whose_invoice_still_owes_awaits_payment():
 def test_a_paid_invoice_for_part_of_the_order_does_not_release_it():
 	state = order((5, 5), grand_total=120, rounded_total=120, invoiced=50, owed=0)
 	assert ship_stage(state, part_shipments=False) == AWAITING_PAYMENT
+
+
+# The stages by point type come from the fulfillment model design (data/hubcore-fulfillment-model-design, section 3.6):
+# a Partner point's work is "With partner" where a Ship point's is Ready or Picking, and every other stage is the same.
+@pytest.mark.parametrize(
+	("stage", "partner_stage"),
+	[
+		(READY, WITH_PARTNER),
+		(PICKING, WITH_PARTNER),
+		(AWAITING_PAYMENT, AWAITING_PAYMENT),
+		(BACK_ORDERED, BACK_ORDERED),
+		(ON_HOLD, ON_HOLD),
+		(SHIPPED, SHIPPED),
+		(NOT_IN_QUEUE, NOT_IN_QUEUE),
+	],
+)
+def test_a_partner_point_shows_ready_and_picking_as_with_partner(stage, partner_stage):
+	assert stage_for_type(stage, "Partner") == partner_stage
+	assert stage_for_type(stage, "Ship") == stage
+
+
+# An order with lines on two points shows the stage of its least advanced work (docs/fulfillment-points.md).
+@pytest.mark.parametrize(
+	("works", "stage"),
+	[
+		([READY], READY),
+		([SHIPPED, BACK_ORDERED], BACK_ORDERED),
+		([WITH_PARTNER, READY], READY),
+		([PICKING, WITH_PARTNER], PICKING),
+		([NOT_IN_QUEUE, SHIPPED], SHIPPED),
+		([NOT_IN_QUEUE], NOT_IN_QUEUE),
+		([], NOT_IN_QUEUE),
+	],
+)
+def test_an_order_shows_the_stage_of_its_least_advanced_work(works, stage):
+	assert order_stage(works) == stage

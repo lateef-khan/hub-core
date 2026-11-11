@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
 // The Sales Order list with ERPNext's own onload already registered, and a list with SO-1 and SO-2 ticked.
-function loadList(answers) {
+function loadList(answers, filters = []) {
 	const erpnext_onload = vi.fn();
 	const actions = {};
 	const call = vi.fn(({ method }) => Promise.resolve({ message: answers[method] }));
@@ -19,6 +19,7 @@ function loadList(answers) {
 	const listview = {
 		page: { add_action_item: (label, action) => (actions[label] = action) },
 		get_checked_items: () => ["SO-1", "SO-2"],
+		filter_area: { get: () => filters },
 		refresh: vi.fn(),
 	};
 	loaded.frappe.listview_settings["Sales Order"].onload(listview);
@@ -43,7 +44,7 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		});
 		actions["Print pick sheets"]();
 		await settle();
-		expect(call.mock.calls[0][0].args).toEqual({ orders: ["SO-1", "SO-2"] });
+		expect(call.mock.calls[0][0].args).toEqual({ orders: ["SO-1", "SO-2"], point: null });
 		const dialog = msgprint.mock.calls[0][0];
 		expect(dialog.message).toBe("{0} pick sheets made.<br>SO-2: not in Ready (Back ordered)");
 		dialog.primary_action.action();
@@ -67,6 +68,24 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		expect(msgprint.mock.calls[0][0].message).toBe(
 			"Stock reserved for {0} orders; {1} of them are Ready.<br>SO-2: not enough free stock"
 		);
+	});
+
+	it("in a fulfillment point's tab, works on that point's lines only", async () => {
+		const answer = { delivery_notes: [], reserved: [], skipped: [], failed: [] };
+		const { actions, call } = loadList(
+			{
+				"hub_erp.shipping.actions.make_pick_sheets": answer,
+				"hub_erp.shipping.actions.reserve_stock": answer,
+			},
+			[
+				["Sales Order Item", "fulfillment_point", "=", "Partner ships", false],
+				["Sales Order Item", "ship_stage", "=", "Back ordered", false],
+			]
+		);
+		actions["Print pick sheets"]();
+		actions["Reserve stock"]();
+		await settle();
+		expect(call.mock.calls.map((args) => args[0].args.point)).toEqual(["Partner ships", "Partner ships"]);
 	});
 
 	it("shows the stage as a coloured pill", () => {

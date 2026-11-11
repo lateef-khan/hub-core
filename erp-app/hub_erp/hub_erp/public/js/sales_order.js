@@ -1,6 +1,8 @@
 // License: MIT
 // The Sales Order form (hooks.py `doctype_js`): an order that bills a Warranty Claim shows the Case path bar (case_path.js) and, while
 // items are still to go out and it is not Awaiting payment, the button "Ship items", the Delivery Note that ERPNext's own Create > Delivery Note opens.
+// A new Set Fulfillment Point on the order moves every line to it, as ERPNext's Set Source Warehouse does for line warehouses
+// (shipping/fulfillment_points.py fills a line that has none on save).
 frappe.provide("hub_erp.service");
 
 // Whether the order has an item that is not delivered yet and is not sent out by the supplier, as ERPNext's own button asks.
@@ -19,6 +21,13 @@ frappe.ui.form.on("Sales Order", {
 					frm: frm,
 				})
 			);
+		}
+	},
+	set_fulfillment_point(frm) {
+		const point = frm.doc.set_fulfillment_point;
+		if (!point) return;
+		for (const row of frm.doc.items || []) {
+			frappe.model.set_value(row.doctype, row.name, "fulfillment_point", point);
 		}
 	},
 });
