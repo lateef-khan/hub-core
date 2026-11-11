@@ -164,7 +164,7 @@ line links to its request (**Partner Request**, `fulfillment_partner_request`).
 | Send failed | A try failed (the partner was down) | Tried again by itself; after the last try, **Send again** |
 | Refused | The partner said no (`PartnerRefused`: an item it does not know, an address it cannot ship to), with its reason in Last Error and on the order's timeline | A person fixes the cause, then **Send again**, or **Cancel at partner** to free the lines |
 | Cancelling | A person asked the partner to cancel | The job asks the partner |
-| Cancelled | The partner confirmed the cancel (or it never took the request) | The order can be cancelled; a line moved to another Partner point goes there in a new request; **Send again** sends it once more |
+| Cancelled | The partner confirmed the cancel (or it never took the request) | The order can be cancelled; a line moved to another Partner point goes there in a new request; **Send again** puts the lines it held that are still on its point in a new request, with the quantities the order has now |
 | Cancel failed | A cancel try failed | Tried again by itself; after the last try, **Cancel at partner** again |
 | Cancel refused | The partner will not cancel (it has shipped) | The order stays; the integration's Delivery Note comes as usual, and a return goes the ERPNext way |
 
@@ -185,16 +185,20 @@ line links to its request (**Partner Request**, `fulfillment_partner_request`).
   10, 20, 40, 80 and 160 minutes later (a scheduled job every 10 minutes): 6 tries in all, about 5 hours, as Saleor's
   webhooks and OCA's queue_job stop after 5 retries. Then it waits for a person. The same job picks up a request left
   Queued or Cancelling for 10 minutes, whose job was lost. **Send again** (on the request) sends
-  it now, with fresh tries.
+  it now, with fresh tries. While the order is On Hold, Closed or not submitted, nothing is sent: a send waits, with
+  no try counted, and goes when the order is back (a cancel still goes).
 - **Cancel: the partner decides first** (the captain's call, as Shopify and Medusa). A Sales Order whose work the
   partner may hold (Sent, Send failed, Cancel failed, Cancel refused) cannot be cancelled: ERPNext says to use **Cancel
   at partner** first. That button asks the partner, with the same retry; when it confirms, the request is Cancelled and
   the order can be cancelled. A request the partner never took (Queued, Refused) is cancelled at once, with no call, and
   an order cancel does that by itself. While a request holds a line, the line cannot be removed, changed in quantity or
-  moved to another point, on the form or with Update Items. **Mark cancelled** (System Manager or Stock Manager)
-  records a cancel a person made with the partner another way, by phone or on the partner's site. Closing an order does
-  not tell the partner.
-- **Not in the hooks:** changes to a sent request (quantities, address). Cancel it at the partner and send it again.
+  unit, or moved to another point, on the form or with Update Items. **Partner confirmed cancel** (System Manager or
+  Stock Manager) records the partner's yes to a cancel that came outside Hub Core: by phone or email, or for a company
+  with no cancel function. It works on a Sent, Send failed, Cancelling or Cancel failed request, never on Cancel
+  refused: after a refusal the order stays and the goods come back as a return. Closing an order does not tell the
+  partner.
+- **Not in the hooks:** changes to a sent request (quantities, address). Cancel it at the partner, change the order,
+  and use Send again: the lines go in a new request as the order has them now.
 
 ## Tabs come from the point
 

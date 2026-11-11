@@ -136,9 +136,11 @@ doc_events = {
 		"on_change": "hub_erp.shipping.orders.on_sales_order_change",
 	},
 	# Update Items saves each line before the order: a free line's stock quantity raised after an approved submit needs the
-	# Warranty Approver Role (service/warranty_gate.py).
+	# Warranty Approver Role (service/warranty_gate.py). It deletes a removed line before the order saves too, so a line the
+	# partner holds is kept here (shipping/partner_send.py).
 	"Sales Order Item": {
-		"before_update_after_submit": "hub_erp.service.warranty_gate.check_raised_free_line"
+		"before_update_after_submit": "hub_erp.service.warranty_gate.check_raised_free_line",
+		"on_trash": "hub_erp.shipping.partner_send.check_held_line_delete",
 	},
 	# The price floor (price_floor/): a Price List with a Floor Price List stops a line priced below the item's price on the floor list.
 	# The tax service (tax_service/): a document with a row on the Tax Account gets its tax from the provider.

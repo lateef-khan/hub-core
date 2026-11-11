@@ -19,14 +19,17 @@ partner. Hub Core ships no function and no partner integration; with no send fun
   the order's reference, so a request sent twice (an answer lost on the way back) is still one order there.
 - **Retry.** A failed try goes to the Error Log, on the order, and the request is tried again by `retry_due` (every 10
   minutes) after 10, 20, 40, 80 and 160 minutes: 6 tries in all, as Saleor's webhooks and OCA's queue_job stop after
-  5 retries. Then a person uses **Send again**, which also re-sends a Refused or Cancelled request.
+  5 retries. Then a person uses **Send again**, which also re-sends a Refused request. No send is tried while the
+  order is On Hold, Closed or not submitted; the request waits, with its tries kept, and goes when the order is back.
+  Send again on a Cancelled request makes a new request of the point's lines it held, as the order has them now.
 - **Cancel: the partner decides first** (captain's call, as Shopify and Medusa). An order with a request the partner
   may hold cannot be cancelled in ERPNext (`check_order_cancel`), and its held lines cannot be removed, changed in
-  quantity or moved to another point (`check_held_lines`). A person uses **Cancel at partner**: the cancel functions
+  quantity or unit, or moved to another point (`check_held_lines`). A person uses **Cancel at partner**: the cancel functions
   ask the partner, with the same retry. When the partner confirms, the request is Cancelled and the order can be
   cancelled. When it refuses (it has shipped), the request is Cancel refused and the order stays: the integration's
   Delivery Note comes as usual. A request the partner never took (Queued, Refused) is cancelled here at once, and an
-  order cancel does that by itself. **Mark cancelled** records a cancel a person made with the partner another way.
+  order cancel does that by itself. **Partner confirmed cancel** records the partner's yes that came outside Hub Core
+  (by phone or email, or for a company with no cancel function); never after a refusal.
 """
 
 import frappe
@@ -56,6 +59,8 @@ REQUEST_JOB = "hub_erp.shipping.partner_send.run_request"
 QUEUE = "long"
 SAVEPOINT = "hub_erp_partner_send"
 MANAGERS = ("System Manager", "Stock Manager")
+# ERPNext's Sales Order statuses in which nothing is sent to the partner.
+NOT_SENDING = ("On Hold", "Closed")
 
 QUEUED = "Queued"
 SENT = "Sent"
@@ -69,6 +74,8 @@ CANCEL_REFUSED = "Cancel refused"
 MAY_HOLD = (SENT, SEND_FAILED, CANCEL_FAILED, CANCEL_REFUSED)
 # The partner never took these: a cancel needs no call.
 NEVER_TAKEN = (QUEUED, REFUSED)
+# A person may record the partner's yes to a cancel from these; after a refusal the goods come back as a return.
+MAY_CONFIRM_CANCEL = (SENT, SEND_FAILED, CANCELLING, CANCEL_FAILED)
 # Tries in all, the first included; the wait after the first failure, doubled after each later one.
 TRIES = 6
 FIRST_WAIT_MINUTES = 10
@@ -91,23 +98,32 @@ def ask_to_send(name: str, works: dict[str, list], stages: dict[str, str]) -> No
 def send_order(name: str, notes: list[str]) -> None:
 	"""The merged job's work for one Sales Order: one new request for the lines to send of each work in With partner,
 	saved with its lines linked, then sent."""
-	if not hook_functions(SEND_HOOK) or frappe.db.get_value(SALES_ORDER, name, "docstatus") != 1:
+	if not hook_functions(SEND_HOOK) or not order_sends(name):
 		return
 
 	rows = order_lines(name)
 	states = request_states(rows)
 	for point, lines in works_of(rows).items():
-		# The stage is the work's, so every line of the work has it.
-		ready = [row for row in lines if row.get(LINE_STAGE_FIELD) == WITH_PARTNER]
-		to_send = lines_to_send(point, ready, states)
+		to_send = lines_to_send(point, with_partner(lines), states)
 		if to_send:
 			run_request(make_request(name, point, to_send), [])
+
+
+def order_sends(name: str) -> bool:
+	"""True while the order is submitted and not On Hold or Closed: only then does a request go to the partner."""
+	order = frappe.db.get_value(SALES_ORDER, name, ["docstatus", "status"], as_dict=True)
+	return bool(order) and order.docstatus == 1 and order.status not in NOT_SENDING
+
+
+def with_partner(lines: list) -> list:
+	# The stage is the work's, so every line of the work has it.
+	return [row for row in lines if row.get(LINE_STAGE_FIELD) == WITH_PARTNER]
 
 
 def lines_to_send(point: str, lines: list, states: dict) -> list:
 	"""The lines of the point's work that go in a new request: reserved (`is_reserved`), and held by no request: none,
 	or a cancelled one of another point (the line moved). A line whose request was cancelled on this point waits for
-	Send again."""
+	Send again on that request (`send_again`)."""
 	return [row for row in lines if is_reserved(row) and is_free(row, point, states)]
 
 
@@ -174,12 +190,15 @@ def make_request(name: str, point: str, lines: list) -> str:
 def run_request(name: str, notes: list[str]) -> None:
 	"""Sends the request, or cancels it at the partner, as its status asks; anything else is left. The merged job's
 	work for one request, and what `retry_due` asks for. The request is locked while its functions run, so two jobs
-	never send it at once."""
+	never send it at once. A send waits, with no try counted, while the order does not send (`order_sends`)."""
 	state = frappe.db.get_value(PARTNER_REQUEST, name, STATE_FIELDS, as_dict=True, for_update=True)
 	if not state:
 		return
 
 	if state.status in (QUEUED, SEND_FAILED):
+		if not order_sends(state.sales_order):
+			return
+
 		outcomes = (SEND_HOOK, SENT, REFUSED, SEND_FAILED)
 	elif state.status in (CANCELLING, CANCEL_FAILED):
 		outcomes = (CANCEL_HOOK, CANCELLED, CANCEL_REFUSED, CANCEL_FAILED)
@@ -283,37 +302,36 @@ def locked(name: str):
 
 @frappe.whitelist(methods=["POST"])
 def send_again(name: str) -> str:
-	"""The Send again button: a request that failed, was refused or was cancelled goes out again, now, with fresh tries.
-	A cancelled one only while its lines are still on its point and held by no other request."""
+	"""The Send again button: a request that failed or was refused goes out again, now, with fresh tries. For a
+	cancelled one, the lines it still holds on its point go in a new request, with the quantities the order has now, as
+	a cancelled request is never sent again. Returns the name of the request sent."""
 	state = locked(name)
 	if state.status not in (SEND_FAILED, REFUSED, CANCELLED):
 		frappe.throw(_("A request that is {0} cannot be sent again.").format(_(state.status)))
 
-	if frappe.db.get_value(SALES_ORDER, state.sales_order, "docstatus") != 1:
-		frappe.throw(_("Sales Order {0} is not submitted.").format(state.sales_order))
+	if not order_sends(state.sales_order):
+		frappe.throw(
+			_("Sales Order {0} is on hold, closed or not submitted: nothing is sent to the partner.").format(
+				state.sales_order
+			)
+		)
 
-	if state.status == CANCELLED and not holds_its_lines(state):
-		frappe.throw(_("Its lines have moved since it was cancelled: they are sent in a new request."))
+	if state.status != CANCELLED:
+		store(name, QUEUED)
+		run_soon(REQUEST_JOB, [name], QUEUE)
+		return name
 
-	store(name, QUEUED)
-	run_soon(REQUEST_JOB, [name], QUEUE)
-	return QUEUED
+	lines = [
+		row
+		for row in with_partner(works_of(order_lines(state.sales_order)).get(state.fulfillment_point, []))
+		if row.get(REQUEST_FIELD) == name and is_reserved(row)
+	]
+	if not lines:
+		frappe.throw(_("No line of {0} is left to send again.").format(name))
 
-
-def holds_its_lines(state) -> bool:
-	"""True when every line of the cancelled request is still on its point and still linked to it."""
-	lines = frappe.get_all(
-		"Partner Request Line",
-		filters={"parent": state.name, "parenttype": PARTNER_REQUEST},
-		pluck="sales_order_item",
-	)
-	rows = frappe.get_all(
-		SALES_ORDER_ITEM, filters={"name": ("in", lines)}, fields=["name", POINT_FIELD, REQUEST_FIELD]
-	)
-	return len(rows) == len(lines) and all(
-		row.get(POINT_FIELD) == state.fulfillment_point and row.get(REQUEST_FIELD) == state.name
-		for row in rows
-	)
+	new = make_request(state.sales_order, state.fulfillment_point, lines)
+	run_soon(REQUEST_JOB, [new], QUEUE)
+	return new
 
 
 @frappe.whitelist(methods=["POST"])
@@ -334,15 +352,18 @@ def cancel_at_partner(name: str) -> str:
 
 
 @frappe.whitelist(methods=["POST"])
-def mark_cancelled(name: str) -> str:
-	"""The Mark cancelled button, for a System Manager or Stock Manager: a person cancelled with the partner another way
-	(by phone, on the partner's site), so Hub Core records it without a call."""
+def partner_confirmed_cancel(name: str) -> str:
+	"""The Partner confirmed cancel button, for a System Manager or Stock Manager: the partner said yes to a cancel
+	outside Hub Core (by phone or email, or for a company with no cancel function), so Hub Core records it without a
+	call. Never after the partner refused: then the order stays and the goods come back as a return."""
 	frappe.only_for(MANAGERS)
 	state = locked(name)
-	if state.status == CANCELLED:
-		frappe.throw(_("This request is cancelled already."))
+	if state.status not in MAY_CONFIRM_CANCEL:
+		frappe.throw(
+			_("A request that is {0} cannot be recorded as cancelled by the partner.").format(_(state.status))
+		)
 
-	cancel_here(state, _("Marked cancelled at the partner by {0}.").format(frappe.session.user))
+	cancel_here(state, _("The partner confirmed the cancel, recorded by {0}.").format(frappe.session.user))
 	return CANCELLED
 
 
@@ -376,8 +397,8 @@ def check_order_cancel(doc, method=None) -> None:
 
 def check_held_lines(doc, method=None) -> None:
 	"""Sales Order `validate` and `before_update_after_submit`: a line held by a request that is not cancelled cannot be
-	removed, changed in quantity or moved to another point (Update Items too), as Shopify does not let a merchant edit
-	what a fulfillment service holds."""
+	removed, changed in quantity or unit, or moved to another point, as Shopify does not let a merchant edit what a
+	fulfillment service holds. Update Items deletes a removed line before the order saves: `check_held_line_delete`."""
 	before = doc.get_doc_before_save()
 	held = [row for row in (before.get("items") or []) if row.get(REQUEST_FIELD)] if before else []
 	if not held:
@@ -391,10 +412,32 @@ def check_held_lines(doc, method=None) -> None:
 			continue
 
 		new = now.get(row.name)
-		if new is None or new.get(POINT_FIELD) != row.get(POINT_FIELD) or flt(new.qty) != flt(row.qty):
-			frappe.throw(
-				_("Row {0} ({1}) is with the partner in {2}: use Cancel at partner first.").format(
-					row.idx, row.item_code, get_link_to_form(PARTNER_REQUEST, state.name)
-				),
-				title=_("With the partner"),
-			)
+		if new is None or held_changed(row, new):
+			refuse_held(row, state.name)
+
+
+def held_changed(row, new) -> bool:
+	return (new.get(POINT_FIELD), new.uom, flt(new.qty), flt(new.conversion_factor)) != (
+		row.get(POINT_FIELD),
+		row.uom,
+		flt(row.qty),
+		flt(row.conversion_factor),
+	)
+
+
+def check_held_line_delete(doc, method=None) -> None:
+	"""Sales Order Item `on_trash`, which Update Items runs on each line it removes: a line held by a request that is
+	not cancelled stays."""
+	request = doc.get(REQUEST_FIELD)
+	status = frappe.db.get_value(PARTNER_REQUEST, request, "status") if request else None
+	if status and status != CANCELLED:
+		refuse_held(doc, request)
+
+
+def refuse_held(row, request: str) -> None:
+	frappe.throw(
+		_("Row {0} ({1}) is with the partner in {2}: use Cancel at partner first.").format(
+			row.idx, row.item_code, get_link_to_form(PARTNER_REQUEST, request)
+		),
+		title=_("With the partner"),
+	)

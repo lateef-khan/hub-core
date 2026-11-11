@@ -45,7 +45,7 @@ class Site:
 	they do with `send_answer` and `cancel_answer`: True (took it), None (not its partner), or an exception to raise."""
 
 	def __init__(self):
-		self.order = Row(name="SO-1", docstatus=1)
+		self.order = Row(name="SO-1", docstatus=1, status="To Deliver and Bill")
 		self.lines = [
 			line("SO-1-line-1", "BOLT", "Ship queue", "Ready"),
 			line("SO-1-line-2", "PIN", "Counter", "Ready for pickup"),
@@ -99,18 +99,12 @@ class Site:
 				for row in self.requests.values()
 				if row.sales_order == filters["sales_order"] and row.status != "Cancelled"
 			]
-		elif doctype == "Partner Request Line":
-			rows = [
-				Row(sales_order_item=row.sales_order_item) for row in self.requests[filters["parent"]].lines
-			]
-		else:
-			rows = [row for row in self.lines if row.name in filters["name"][1]]
 
 		return [row[pluck] for row in rows] if pluck else rows
 
 	def get_value(self, doctype, name, fields=None, **_kwargs):
 		if doctype == "Sales Order":
-			return self.order[fields]
+			return Row({field: self.order[field] for field in fields})
 		if doctype == "Fulfillment Point":
 			return self.points[name][fields]
 		if name not in self.requests:
@@ -324,7 +318,8 @@ def test_send_again_sends_a_failed_request_now_with_fresh_tries(site):
 	site.send_answer = ConnectionError("partner is down")
 	module.send_order("SO-1", [])
 	site.send_answer = True
-	assert module.send_again("PREQ-00001") == "Queued"
+	assert module.send_again("PREQ-00001") == "PREQ-00001"
+	assert site.request("PREQ-00001").status == "Queued"
 	assert jobs(site, module.REQUEST_JOB) == [["PREQ-00001"]]
 
 	module.run_request("PREQ-00001", [])
@@ -338,16 +333,62 @@ def test_a_sent_request_cannot_be_sent_again(site):
 		module.send_again("PREQ-00001")
 
 
-def test_send_again_on_a_cancelled_request_needs_its_lines_where_they_were(site):
+def test_send_again_on_a_cancelled_request_sends_its_lines_left_on_the_point_as_the_order_has_them_now(site):
+	# Cancel at the partner, move line 3 away and lower line 4 from 2 to 1: line 4 alone goes, for 1.
 	module.send_order("SO-1", [])
 	cancelled_at_partner(site, "PREQ-00001")
-	assert module.send_again("PREQ-00001") == "Queued"
-
-	module.run_request("PREQ-00001", [])
-	cancelled_at_partner(site, "PREQ-00001")
 	site.lines[2]["fulfillment_point"] = "Other 3PL"
-	with pytest.raises(Thrown, match="moved"):
+	site.lines[3].update(qty=1, stock_qty=1, stock_reserved_qty=1)
+
+	assert module.send_again("PREQ-00001") == "PREQ-00002"
+	module.run_request("PREQ-00002", [])
+	assert site.sent[-1] == ("PREQ-00002", "SO-1", "Acme 3PL", ["SO-1-line-4"])
+	assert [row.qty for row in site.request("PREQ-00002").lines] == [1]
+	assert site.request("PREQ-00001").status == "Cancelled"
+
+	module.send_order("SO-1", [])
+	assert site.sent[-1] == ("PREQ-00003", "SO-1", "Beta 3PL", ["SO-1-line-3"])
+
+
+def test_a_cancelled_request_whose_lines_all_left_is_not_sent_again(site):
+	module.send_order("SO-1", [])
+	cancelled_at_partner(site, "PREQ-00001")
+	module.send_again("PREQ-00001")
+	with pytest.raises(Thrown, match="No line"):
 		module.send_again("PREQ-00001")
+
+
+# An order On Hold, Closed or not submitted sends nothing.
+
+
+def test_a_failed_send_waits_while_the_order_is_on_hold_and_goes_when_it_is_back(site):
+	site.send_answer = ConnectionError("partner is down")
+	module.send_order("SO-1", [])
+	site.send_answer = True
+	site.order["status"] = "On Hold"
+	module.run_request("PREQ-00001", [])
+	request = site.request("PREQ-00001")
+	assert (request.status, request.tries, len(site.sent)) == ("Send failed", 1, 1)
+
+	site.order["status"] = "To Deliver and Bill"
+	module.run_request("PREQ-00001", [])
+	assert (site.request("PREQ-00001").status, site.request("PREQ-00001").tries) == ("Sent", 2)
+
+
+def test_send_again_is_refused_while_the_order_is_closed_or_not_submitted(site):
+	site.send_answer = ConnectionError("partner is down")
+	module.send_order("SO-1", [])
+	for change in ({"status": "Closed"}, {"docstatus": 2, "status": "Cancelled"}):
+		site.order.update(change)
+		with pytest.raises(Thrown, match="nothing is sent"):
+			module.send_again("PREQ-00001")
+
+
+def test_a_cancel_still_goes_while_the_order_is_on_hold(site):
+	module.send_order("SO-1", [])
+	site.order["status"] = "On Hold"
+	cancelled_at_partner(site, "PREQ-00001")
+	assert site.request("PREQ-00001").status == "Cancelled"
 
 
 # Cancel at partner, and the order's own cancel.
@@ -404,12 +445,27 @@ def test_an_order_cancel_cancels_a_request_the_partner_never_took(site):
 	assert site.request("PREQ-00001").status == "Cancelled"
 
 
-def test_mark_cancelled_records_a_cancel_made_with_the_partner_another_way(site):
+def test_partner_confirmed_cancel_records_the_partners_yes_without_a_call(site):
 	module.send_order("SO-1", [])
-	module.mark_cancelled("PREQ-00001")
-	assert site.request("PREQ-00001").status == "Cancelled"
+	assert module.partner_confirmed_cancel("PREQ-00001") == "Cancelled"
 	assert site.cancelled == []
-	assert site.comments == ["PREQ-00001: Marked cancelled at the partner by ann@example.com."]
+	assert site.comments == ["PREQ-00001: The partner confirmed the cancel, recorded by ann@example.com."]
+
+
+def test_partner_confirmed_cancel_works_on_a_cancel_still_pending(site):
+	module.send_order("SO-1", [])
+	module.cancel_at_partner("PREQ-00001")
+	assert module.partner_confirmed_cancel("PREQ-00001") == "Cancelled"
+
+
+def test_partner_confirmed_cancel_is_refused_after_the_partner_refused_the_cancel(site):
+	# After a refusal the order stays and the goods come back as a return.
+	module.send_order("SO-1", [])
+	site.cancel_answer = PartnerRefused("Already shipped")
+	cancelled_at_partner(site, "PREQ-00001")
+	with pytest.raises(Thrown, match="Cancel refused"):
+		module.partner_confirmed_cancel("PREQ-00001")
+	assert site.request("PREQ-00001").status == "Cancel refused"
 
 
 # Lines the partner holds.
@@ -429,6 +485,7 @@ def test_a_held_line_cannot_change_quantity_move_or_go(site):
 	for change in (
 		lambda items: items[2].update(qty=1),
 		lambda items: items[2].update(fulfillment_point="Ship queue"),
+		lambda items: items[2].update(uom="Box", conversion_factor=12),
 		lambda items: items.pop(2),
 	):
 		with pytest.raises(Thrown, match="with the partner"):
@@ -443,3 +500,16 @@ def test_a_line_cancelled_at_the_partner_moves_and_goes_to_its_new_partner(site)
 	site.lines[2]["fulfillment_point"] = "Other 3PL"
 	module.send_order("SO-1", [])
 	assert site.sent[-1] == ("PREQ-00002", "SO-1", "Beta 3PL", ["SO-1-line-3"])
+
+
+def test_update_items_cannot_delete_a_held_line(site):
+	# Update Items deletes a removed line on its own, before the order saves.
+	module.send_order("SO-1", [])
+	with pytest.raises(Thrown, match="with the partner"):
+		module.check_held_line_delete(site.lines[2])
+
+
+def test_update_items_deletes_a_line_cancelled_at_the_partner(site):
+	module.send_order("SO-1", [])
+	cancelled_at_partner(site, "PREQ-00001")
+	module.check_held_line_delete(site.lines[2])
