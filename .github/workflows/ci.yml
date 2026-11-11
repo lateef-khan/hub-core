@@ -197,8 +197,8 @@ jobs:
       # The tests run on a mock of Frappe and ERPNext that accepts any name, and Ruff does not read them, so an
       # import of a name the pinned ERPNext lacks passed both (get_default_warehouse did). This step downloads
       # the Frappe and ERPNext source at the pinned versions (files only: no install, no bench, no site) and has
-      # Pyright (an npm package, so it runs after Node is set up below) report each Frappe or ERPNext import or attribute that is not there, with the file and line.
-      # The versions are read from the ops kit's pins, the same ones test-site/ uses. Names loaded from a string
+      # Pyright report each Frappe or ERPNext import or attribute that is not there, with the file and line.
+      # Pyright is an npm package, so the step comes after Node is set up. The versions are read from the ops kit's pins, the same ones test-site/ uses. Names loaded from a string
       # (hooks.py, frappe.get_attr) are not covered. The source stays in one folder in the runner user's real
       # home, named by the two versions: it is reused when the folder exists, and any other folder is deleted,
       # so the cache holds one version. Pyright's own rules are in hub_erp's pyproject.toml.
