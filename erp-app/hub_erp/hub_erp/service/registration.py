@@ -355,7 +355,7 @@ def _take_over(serial_no: str, customer: str, item_code: str, values: dict) -> N
 
 
 def _company() -> str:
-	company = frappe.defaults.get_user_default("Company") or frappe.defaults.get_global_default("company")
+	company = frappe.defaults.get_user_default("Company") or frappe.defaults.get_global_default("company")  # pyright: ignore[reportAttributeAccessIssue]  frappe loads this submodule at start
 	if not company:
 		frappe.throw(_("Set a default Company before registering a serial."))
 	return company

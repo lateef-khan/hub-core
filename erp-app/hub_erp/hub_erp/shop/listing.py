@@ -31,7 +31,7 @@ from collections import defaultdict
 from typing import NamedTuple
 
 import frappe
-from frappe.query_builder.functions import Count
+from frappe.query_builder.functions import Count  # pyright: ignore[reportAttributeAccessIssue]  Count comes from pypika by star import
 
 from hub_erp.shop.group_stock import group_bounds
 

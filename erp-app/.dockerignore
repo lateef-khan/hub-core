@@ -5,3 +5,4 @@
 **/.venv
 **/*.egg-info
 **/node_modules
+**/.frappe-source

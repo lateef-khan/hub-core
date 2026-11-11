@@ -23,7 +23,7 @@ Webshop's own listing call, which pages as before (a LIMIT and an OFFSET).
 
 import frappe
 from frappe import _
-from frappe.query_builder.functions import Count, IfNull
+from frappe.query_builder.functions import Count, IfNull  # pyright: ignore[reportAttributeAccessIssue]  Count and IfNull come from pypika by star import
 from frappe.utils import cint
 from pypika import Field
 

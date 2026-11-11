@@ -47,3 +47,17 @@ target-version = "py314"
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "tab"
+
+# Pyright here checks one thing: that a Frappe or ERPNext name hub_erp imports or reads exists in the
+# pinned source. It is not a type check, so every other rule is off. The Frappe and ERPNext source is
+# linked in .frappe-source/ by the CI step "Frappe and ERPNext names" (.github/workflows/ci.yml); the
+# tests run on a mock of Frappe and so cannot say whether a name is real, and are left out.
+[tool.pyright]
+include = ["hub_erp"]
+exclude = ["**/__tests__"]
+extraPaths = [".frappe-source"]
+pythonVersion = "3.14"
+typeCheckingMode = "off"
+reportMissingImports = "none"
+reportMissingModuleSource = "none"
+reportAttributeAccessIssue = "error"

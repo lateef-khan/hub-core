@@ -7,7 +7,7 @@ One query for each of them, for all the parts on the grid at once. No query runs
 import os
 
 import frappe
-from frappe.query_builder.functions import Count
+from frappe.query_builder.functions import Count  # pyright: ignore[reportAttributeAccessIssue]  Count comes from pypika by star import
 
 from hub_erp.item_explorer.types.item_info import ItemInfo
 

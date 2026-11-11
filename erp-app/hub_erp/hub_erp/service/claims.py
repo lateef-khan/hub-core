@@ -121,7 +121,7 @@ def make_warranty_claim(source_name: str, target_doc=None):
 			"serial_no": issue.serial_no,
 			"item_code": issue.item_code,
 			"customer": issue.customer,
-			"company": issue.company or frappe.defaults.get_user_default("Company"),
+			"company": issue.company or frappe.defaults.get_user_default("Company"),  # pyright: ignore[reportAttributeAccessIssue]  frappe loads this submodule at start
 			"complaint": issue.description or escape_html(issue.subject or ""),
 			"complaint_raised_by": issue.raised_by,
 		}

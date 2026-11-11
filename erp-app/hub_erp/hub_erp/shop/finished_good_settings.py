@@ -15,10 +15,10 @@ ITEM = "Item"
 
 def is_item_field(fieldname: str) -> bool:
 	"""Whether Item has a column of this name: a field that holds a value, or one of Frappe's own (`name`, `creation`)."""
-	if fieldname in frappe.model.default_fields:
+	if fieldname in frappe.model.default_fields:  # pyright: ignore[reportAttributeAccessIssue]  frappe loads this submodule at start
 		return True
 	field = frappe.get_meta(ITEM).get_field(fieldname)
-	return bool(field and field.fieldtype in frappe.model.data_fieldtypes)
+	return bool(field and field.fieldtype in frappe.model.data_fieldtypes)  # pyright: ignore[reportAttributeAccessIssue]  frappe loads this submodule at start
 
 
 def settings_setup():

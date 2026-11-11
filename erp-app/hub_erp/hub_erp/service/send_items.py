@@ -132,8 +132,8 @@ def _draft_claim(serial_no: str | None, customer: str | None):
 		{
 			"serial_no": serial_no,
 			"customer": customer,
-			"company": frappe.defaults.get_user_default("Company")
-			or frappe.defaults.get_global_default("company"),
+			"company": frappe.defaults.get_user_default("Company")  # pyright: ignore[reportAttributeAccessIssue]  frappe loads this submodule at start
+			or frappe.defaults.get_global_default("company"),  # pyright: ignore[reportAttributeAccessIssue]  frappe loads this submodule at start
 		}
 	)
 	return claim
