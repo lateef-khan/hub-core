@@ -188,7 +188,7 @@ line links to its request (**Partner Request**, `fulfillment_partner_request`).
   it now, with fresh tries. While the order is On Hold, Closed or not submitted, nothing is sent: a send waits, with
   no try counted, and goes when the order is back (a cancel still goes).
 - **Cancel: the partner decides first** (the captain's call, as Shopify and Medusa). A Sales Order whose work the
-  partner may hold (Sent, Send failed, Cancel failed, Cancel refused) cannot be cancelled: ERPNext says to use **Cancel
+  partner may hold (Sent, Send failed, Cancelling, Cancel failed, Cancel refused) cannot be cancelled: ERPNext says to use **Cancel
   at partner** first. That button asks the partner, with the same retry; when it confirms, the request is Cancelled and
   the order can be cancelled. A request the partner never took (Queued, Refused) is cancelled at once, with no call, and
   an order cancel does that by itself. While a request holds a line, the line cannot be removed, changed in quantity or
