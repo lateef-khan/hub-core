@@ -93,16 +93,20 @@ the server names, so a page that never uses it loads nothing.
 
 A pick fills the fields of the same screen from one name list (in `address_autocomplete.js`): Address Line 1, City,
 County, State, the postal code (`pincode`, `zip`, `zip_code`, `pin` or `postal_code`) and Country. A field the screen does
-not have is skipped, and Address Line 2 is never changed. The map point is made after the save, as above.
+not have is skipped, and Address Line 2 is never changed. When the picked place is a whole street with no house number
+(OpenStreetMap often knows the street but not the building) and the typed text starts with a number, that number is kept
+in front: "411 Woody Hayes Dr" and a pick of "Woody Hayes Dr" give "411 Woody Hayes Dr". The map point is made after the
+save, as above.
 
-The two calls, `geolocation/autocomplete/api.py` `suggest(text)` and `pick(id)`, need a signed-in user (a shop guest is a
+The two calls, `geolocation/autocomplete/api.py` `suggest(text)` and `pick(id, text)`, need a signed-in user (a shop guest is a
 throwaway shopper by the time the cart shows its boxes). Each person has 150 calls in 10 minutes and each network address
 600, so a bot cannot spend the services' free quota; text longer than 200 letters asks nothing. A suggestion's place is
 kept in Frappe's cache for an hour, so a pick makes no second call; when it is gone, a service that can look a place up by
 its id (LocationIQ) is asked. The key of a service never leaves the server.
 
 Frappe's own "New Address" search (the dialog a Customer's or Supplier's New Address opens with autocompletion on) asks the
-same services: its one server call is overridden (`override_whitelisted_methods`, `autocomplete/frappe_search.py`).
+same services: its one server call is overridden (`override_whitelisted_methods`, `autocomplete/frappe_search.py`). It
+counts against the same 600 calls of the network address.
 
 ## Geocoding (`geolocation/geocoding/`)
 
