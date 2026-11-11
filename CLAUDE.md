@@ -8,6 +8,9 @@
   the skill's own text for the idea and carry on.
 - When a change adds or changes any test, run the `test-cleanup-audit` skill
   (`.claude/skills/test-cleanup-audit/`) on that change's diff at the end, before the PR.
+- Repeated logic. If you find the same rule or action written in two or more places, do not refactor it
+  in this task. Report it as a follow-up at the end. List each place, and name the one place where it
+  should live.
 
 ## Rules for the ERPNext app (`erp-app/`)
 
