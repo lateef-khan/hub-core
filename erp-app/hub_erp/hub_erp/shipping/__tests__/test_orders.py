@@ -75,18 +75,13 @@ def site():
 		# Sales Invoice Item rows, by invoice: the orders they bill.
 		"invoice_orders": {},
 		"part_shipments": False,
-		# The company app's `hub_erp_partner_send` functions.
-		"send_functions": [],
 	}
 	with (
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "flt", side_effect=lambda value=0: float(value or 0)),
 		mock.patch.object(module, "part_shipments_allowed", side_effect=lambda: state["part_shipments"]),
 		mock.patch.object(module, "point_type", side_effect=lambda point: state["types"].get(point, "Ship")),
-		mock.patch.object(module, "hook_functions", side_effect=lambda _key: state["send_functions"]),
-		mock.patch.object(module, "run_soon") as run_soon,
 	):
-		state["run_soon"] = run_soon
 		frappe.db.get_value.side_effect = lambda *_args, **_kwargs: state["order"]
 
 		def notes():
@@ -403,48 +398,6 @@ def test_an_order_on_one_partner_point_is_with_partner(site):
 		row["fulfillment_point"] = "Partner ships"
 	assert module.refresh_order("SO-1") == "With partner"
 	assert stored(frappe)["ship_stage"] == "With partner"
-
-
-def sent_jobs(state):
-	"""The orders the partner send job was asked for."""
-	return [call.args[1] for call in state["run_soon"].call_args_list if call.args[0] == module.SEND_JOB]
-
-
-def test_a_partner_work_that_comes_to_with_partner_asks_the_send_job_for_the_order(two_points):
-	_frappe, state = two_points
-	state["send_functions"] = [print]
-	module.refresh_works("SO-1")
-	assert sent_jobs(state) == [["SO-1"]]
-
-
-def test_a_partner_work_whose_lines_were_sent_does_not_ask_again(two_points):
-	# A re-save or any later refresh of an order already sent.
-	_frappe, state = two_points
-	state["send_functions"] = [print]
-	state["lines"][2]["fulfillment_sent_to"] = "Partner ships"
-	module.refresh_works("SO-1")
-	assert sent_jobs(state) == []
-
-
-def test_a_partner_work_not_with_the_partner_yet_asks_nothing(two_points):
-	_frappe, state = two_points
-	state["send_functions"] = [print]
-	state["lines"][2]["stock_reserved_qty"] = 0
-	module.refresh_works("SO-1")
-	assert sent_jobs(state) == []
-
-
-def test_with_no_send_function_no_job_is_asked(two_points):
-	_frappe, state = two_points
-	module.refresh_works("SO-1")
-	assert sent_jobs(state) == []
-
-
-def test_ship_and_pickup_work_asks_nothing(ship_and_pickup):
-	_frappe, state = ship_and_pickup
-	state["send_functions"] = [print]
-	module.refresh_works("SO-1")
-	assert sent_jobs(state) == []
 
 
 @pytest.fixture

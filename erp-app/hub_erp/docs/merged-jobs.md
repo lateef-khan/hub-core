@@ -34,8 +34,10 @@ How it works, on top of `frappe.enqueue` (no new queue and no new worker):
   go away does not loop. A key whose own work fails gets 3 tries and then goes to the Error Log (see Retry).
 - The job runs as Administrator.
 
-Users: automatic reserve ([Ship queue](ship-queue.md)), item picture thumbnails ([Item Explorer](item-explorer.md)), and
-contractor offers ([Service: contractors](service/contractors.md)).
+Users: automatic reserve ([Ship queue](ship-queue.md)), item picture thumbnails ([Item Explorer](item-explorer.md)),
+contractor offers ([Service: contractors](service/contractors.md)), and partner requests
+([Fulfillment points](fulfillment-points.md#sending-work-to-a-partner)), whose own scheduled job also picks up a request
+left Queued or Cancelling for 10 minutes.
 
 If the job queue Redis loses its list there is no catch-up and no sweep. Staff press **Reserve stock**, add the picture
 again, or book the visit from Needs a Person. That is why the job queue Redis must save to disk (see
