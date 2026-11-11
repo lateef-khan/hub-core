@@ -27,7 +27,7 @@ from hub_erp.tax_service.types.tax_service_error import TaxServiceError
 
 def check_submit(doc, method=None) -> None:
 	"""The `before_submit` hook of Sales Order and Sales Invoice."""
-	settings = read_settings()
+	settings = read_settings(doc.get("company"))
 
 	if settings.enabled and doc.get(NOT_CHECKED) and rows_on(doc, settings.tax_account):
 		frappe.throw(
@@ -39,7 +39,7 @@ def check_submit(doc, method=None) -> None:
 
 def report_submit(doc, method=None) -> None:
 	"""The `on_submit` hook of Sales Invoice."""
-	settings = read_settings()
+	settings = read_settings(doc.get("company"))
 	if not is_reported(doc, settings):
 		return
 
@@ -56,7 +56,7 @@ def report_submit(doc, method=None) -> None:
 
 def report_cancel(doc, method=None) -> None:
 	"""The `on_cancel` hook of Sales Invoice."""
-	settings = read_settings()
+	settings = read_settings(doc.get("company"))
 	if not is_reported(doc, settings):
 		return
 

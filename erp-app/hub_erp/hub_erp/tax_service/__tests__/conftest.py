@@ -25,7 +25,6 @@ def site():
 	frappe = mock.MagicMock()
 	settings_doc = mock.MagicMock()
 	settings_doc.get.side_effect = lambda field, default=None: fake.saved.get(field, default)
-	settings_doc.get_password.return_value = "key"
 	frappe.get_cached_doc.return_value = settings_doc
 	frappe.get_hooks.return_value = {"Fake": ["fake.Provider"]}
 	frappe.get_attr.side_effect = lambda path: fake.provider

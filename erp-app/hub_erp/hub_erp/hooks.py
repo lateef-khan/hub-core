@@ -647,8 +647,8 @@ before_job = [
 	"hub_erp.shop.guest.visitor_party.install",
 ]
 
-# The tax service (tax_service/): Tax Service Settings names a provider and a Tax Account. A Quotation, Sales Order or Sales Invoice
-# with a row on that account gets the provider's tax in the row (the `validate` hooks above); with "Report sales to the tax service" on,
+# The tax service (tax_service/): Tax Service Settings names a provider, and each company has a row with its own login and Tax Account. A
+# Quotation, Sales Order or Sales Invoice of a company whose row is on, with a row on that account, gets the provider's tax in the row (the `validate` hooks above); with "Report sales to the tax service" on,
 # a Sales Invoice is committed on submit, voided on cancel, and a credit note refunded. Another app adds a provider by listing its class
 # under the same key in its own hooks.py.
 hub_erp_tax_providers = {"Avalara": "hub_erp.tax_service.providers.avalara.Avalara"}
