@@ -40,6 +40,9 @@ pub struct State {
     pub last_agent_line: String,
     /// The model was asked since the voice's last line.
     pub asked: bool,
+    /// The voice handed the caller's request over, and the caller has not made a new request
+    /// since: a caller who only says thanks now has nothing the backend must be asked again.
+    pub handed_over: bool,
     /// When the voice asked "Are you still there?" of a silent line. Cleared when the caller
     /// speaks.
     pub nudged_at: Option<Instant>,
@@ -65,6 +68,7 @@ impl State {
             acked: HashSet::new(),
             last_agent_line: String::new(),
             asked: true,
+            handed_over: false,
             nudged_at: None,
         }
     }

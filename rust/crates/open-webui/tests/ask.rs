@@ -260,6 +260,60 @@ async fn ask_times_out() {
     assert!(matches!(error, Error::Timeout), "got {error:?}");
 }
 
+// Open WebUI answers a refused request with `chat:message:error` and nothing after it. The wait
+// must end on it, long before the time it was given.
+#[tokio::test]
+async fn a_model_error_event_ends_the_ask_at_once_with_its_reason() {
+    let world = open_webui("socket_model_error", After::StayOpen, None).await;
+
+    let began = std::time::Instant::now();
+    let error = world
+        .client
+        .completions()
+        .ask(
+            &chat(),
+            "guest",
+            "It's a 2021.",
+            None,
+            Duration::from_secs(30),
+        )
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(&error, Error::ModelFailed(reason)
+            if reason == "Token rate limit exceeded, please try again later."),
+        "got {error:?}"
+    );
+    assert!(began.elapsed() < Duration::from_secs(5));
+}
+
+// The error event was missed, but Open WebUI saved the error in the reply: the log names it.
+#[tokio::test]
+async fn a_timeout_reads_the_error_saved_in_the_reply() {
+    let saved = json!({"error": {"content": "Token rate limit exceeded, please try again later."}});
+    let world = open_webui("socket_no_done", After::StayOpen, Some(saved)).await;
+
+    let error = world
+        .client
+        .completions()
+        .ask(
+            &chat(),
+            "guest",
+            "It's a 2021.",
+            None,
+            Duration::from_millis(400),
+        )
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(&error, Error::ModelFailed(reason)
+            if reason == "Token rate limit exceeded, please try again later."),
+        "got {error:?}"
+    );
+}
+
 // Open WebUI takes a socket that presents an API key and sends it nothing. The ask must say so
 // at once, not wait for an answer that cannot come.
 #[tokio::test]

@@ -10,6 +10,8 @@ pub(crate) enum ChatEvent {
     ToolStarted { item_id: String, name: String },
     /// The end of an answer: `chat:completion` with `done: true`.
     Done(ChatCompletion),
+    /// The model failed: `chat:message:error`, with the reason as Open WebUI gave it.
+    Failed(String),
     /// Anything else: streamed text, titles, other chats' messages.
     Ignored,
 }
@@ -30,6 +32,7 @@ pub(crate) fn parse(event: SocketEvent, message_id: &str) -> ChatEvent {
             _ => ChatEvent::Ignored,
         },
         KnownEvent::ChatCompletion(done) if done.is_done() => ChatEvent::Done(done),
+        KnownEvent::MessageError(failed) => ChatEvent::Failed(failed.error.message()),
         _ => ChatEvent::Ignored,
     }
 }
@@ -104,6 +107,35 @@ mod tests {
                 output: Some(vec![OutputItem::Message { content: vec![] }]),
                 error: None,
             })
+        );
+    }
+
+    // The shape Open WebUI v0.13.0 `main.py` emits when the provider refuses the request: the
+    // text of the provider's error, and `done: true`. On 2026-11-10 the text was this one.
+    fn model_error(done: Option<bool>) -> Value {
+        let mut data =
+            json!({"error": {"content": "Token rate limit exceeded, please try again later."}});
+        if let Some(done) = done {
+            data["done"] = done.into();
+        }
+        json!({"chat_id": "chat-1", "message_id": "reply-1",
+            "data": {"type": "chat:message:error", "data": data}})
+    }
+
+    #[test]
+    fn a_model_error_event_is_a_failure_with_the_providers_text() {
+        let failed = ChatEvent::Failed("Token rate limit exceeded, please try again later.".into());
+
+        assert_eq!(parse(event(model_error(Some(true))), "reply-1"), failed);
+        // An error after a tool ran comes without `done`; the wait still ends on it.
+        assert_eq!(parse(event(model_error(None)), "reply-1"), failed);
+    }
+
+    #[test]
+    fn a_model_error_event_for_another_message_is_ignored() {
+        assert_eq!(
+            parse(event(model_error(Some(true))), "reply-2"),
+            ChatEvent::Ignored
         );
     }
 

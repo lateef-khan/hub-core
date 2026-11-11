@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use super::{ChatCompletion, ResponseCompletion};
+use super::{ChatCompletion, MessageError, ResponseCompletion};
 
 /// The kinds of `events` data the SDK reads: `{type, data}`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -12,4 +12,8 @@ pub(crate) enum KnownEvent {
     /// Open WebUI's own progress of the answer; the last one has `done: true`.
     #[serde(rename = "chat:completion")]
     ChatCompletion(ChatCompletion),
+    /// The model failed, for example the provider refused the request. No `chat:completion`
+    /// follows.
+    #[serde(rename = "chat:message:error")]
+    MessageError(MessageError),
 }
