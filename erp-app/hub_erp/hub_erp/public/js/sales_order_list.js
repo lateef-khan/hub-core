@@ -123,7 +123,7 @@
 			.then(({ message }) => {
 				listview.refresh();
 				const lines = [
-					__("{0} orders handed over.", [message.handed_over.length]),
+					__("{0} orders handed over.", [new Set(message.handed_over.map((row) => row.order)).size]),
 					...not_done(message, __("not in Ready for pickup")),
 				];
 				frappe.msgprint({ title: __("Hand over"), message: lines.join("<br>") });

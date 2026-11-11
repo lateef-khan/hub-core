@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { runDeskScript } from "./desk_script.js";
 
 // The Sales Order list with ERPNext's own onload already registered, and a list with SO-1 and SO-2 ticked.
-function loadList(answers, filters = []) {
+function loadList(answers, filters = [], globals = {}) {
 	const erpnext_onload = vi.fn();
 	const actions = {};
 	const call = vi.fn(({ method }) => Promise.resolve({ message: answers[method] }));
 	const msgprint = vi.fn();
 	const loaded = runDeskScript("sales_order_list.js", {
-		globals: { URLSearchParams },
+		globals: { URLSearchParams, ...globals },
 		frappe: {
 			listview_settings: { "Sales Order": { onload: erpnext_onload } },
 			model: { can_create: () => true, can_write: () => true, can_submit: () => true },
@@ -85,6 +85,26 @@ describe("the ship queue's bulk actions in the Sales Order list", () => {
 		await settle();
 		expect(call.mock.calls[0][0].args).toEqual({ orders: ["SO-1", "SO-2"], point: "Counter" });
 		expect(msgprint.mock.calls[0][0].message).toBe("{0} orders handed over.<br>SO-2: not in Ready for pickup (Picking)");
+	});
+
+	it("counts an order with two works handed over once", async () => {
+		const { actions, msgprint } = loadList(
+			{
+				"hub_erp.shipping.actions.hand_over": {
+					handed_over: [
+						{ order: "SO-1", stage: "Collected", delivery_notes: ["DN-1"] },
+						{ order: "SO-1", stage: "Collected", delivery_notes: ["DN-2"] },
+					],
+					skipped: [],
+					failed: [],
+				},
+			},
+			[],
+			{ __: (text, args = []) => text.replace(/\{(\d+)\}/g, (_, idx) => args[idx]) }
+		);
+		actions["Hand over"]();
+		await settle();
+		expect(msgprint.mock.calls[0][0].message).toBe("1 orders handed over.");
 	});
 
 	it("in a fulfillment point's tab, works on that point's lines only", async () => {

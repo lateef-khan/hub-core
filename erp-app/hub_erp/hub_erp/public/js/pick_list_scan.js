@@ -31,16 +31,23 @@
 			.then((answer) => {
 				const waiting = new Set(answer.hand_over || []);
 				const names = (notes) => notes.map(frappe.utils.escape_html).join(", ");
+				const list = frappe.utils.escape_html(answer.pick_list);
 				const sent = names(answer.delivery_notes.filter((note) => !waiting.has(note)));
-				const message = waiting.size
-					? __("Done. {0} is submitted. Delivery Note {1} waits for Hand over. Scan the next sheet.", [
-							frappe.utils.escape_html(answer.pick_list),
-							names([...waiting]),
-						])
-					: __("Done. {0} and Delivery Note {1} are submitted. Scan the next sheet.", [
-							frappe.utils.escape_html(answer.pick_list),
-							sent,
-						]);
+				const held = names([...waiting]);
+				let message;
+				if (!waiting.size) {
+					message = __("Done. {0} and Delivery Note {1} are submitted. Scan the next sheet.", [list, sent]);
+				} else if (sent) {
+					message = __(
+						"Done. {0} and Delivery Note {1} are submitted. Delivery Note {2} waits for Hand over. Scan the next sheet.",
+						[list, sent, held]
+					);
+				} else {
+					message = __("Done. {0} is submitted. Delivery Note {1} waits for Hand over. Scan the next sheet.", [
+						list,
+						held,
+					]);
+				}
 				frappe.show_alert({ message, indicator: "green" });
 
 				return frm.reload_doc();

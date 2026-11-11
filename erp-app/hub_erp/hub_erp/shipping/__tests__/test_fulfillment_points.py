@@ -21,8 +21,9 @@ class Refused(Exception):
 	"""Stands in for frappe.ValidationError."""
 
 
-def sales_order(*points, default=None, before=None, shipping_rule=None):
+def sales_order(*points, default=None, before=None, shipping_rule=None, docstatus=0):
 	order = mock.Mock()
+	order.docstatus = docstatus
 	order.items = [Row(name=f"line-{idx}", fulfillment_point=point) for idx, point in enumerate(points, 1)]
 	fields = {"items": order.items, "set_fulfillment_point": default, "shipping_rule": shipping_rule}
 	order.get.side_effect = lambda field, fallback=None: fields.get(field, fallback)
@@ -149,6 +150,36 @@ def test_the_hook_may_replace_the_shipping_rules_point_and_is_told_it(site):
 
 def test_a_shipping_rule_whose_point_is_disabled_proposes_the_default_point(site):
 	order = sales_order(None, shipping_rule="Dock pickup")
+	module.set_points(order)
+	assert points_of(order) == ["Ship queue"]
+
+
+# The captain's decision on a draft whose Shipping Rule changes: the lines that still hold the old proposal move to the
+# new one, as a new Set Fulfillment Point moves them; a line a person set elsewhere stays; a submitted order is kept.
+def test_a_draft_saved_then_given_the_pickup_rule_moves_its_lines_to_the_pickup_point(site):
+	before = sales_order("Ship queue", "Ship queue")
+	order = sales_order("Ship queue", "Ship queue", before=before, shipping_rule="Store pickup")
+	module.set_points(order)
+	assert points_of(order) == ["Counter", "Counter"]
+
+
+def test_a_rule_change_leaves_a_line_a_person_set_to_another_point(site):
+	before = sales_order("Ship queue", "Partner ships")
+	order = sales_order("Ship queue", "Partner ships", before=before, shipping_rule="Store pickup")
+	module.set_points(order)
+	assert points_of(order) == ["Counter", "Partner ships"]
+
+
+def test_a_rule_change_from_one_method_to_another_moves_the_old_rules_lines(site):
+	before = sales_order("Counter", shipping_rule="Store pickup")
+	order = sales_order("Counter", before=before, shipping_rule="Ground")
+	module.set_points(order)
+	assert points_of(order) == ["Ship queue"]
+
+
+def test_a_rule_change_on_a_submitted_order_moves_no_line(site):
+	before = sales_order("Ship queue", docstatus=1)
+	order = sales_order("Ship queue", before=before, shipping_rule="Store pickup", docstatus=1)
 	module.set_points(order)
 	assert points_of(order) == ["Ship queue"]
 

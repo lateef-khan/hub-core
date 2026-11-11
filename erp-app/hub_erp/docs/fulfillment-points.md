@@ -52,13 +52,17 @@ On each save of a Sales Order, a line with no point gets one (`shipping/fulfillm
 1. **The line's own point.** A person, the shop or an integration set it. It is kept, and the hook is not asked.
 2. **The order's Set Fulfillment Point** (`set_fulfillment_point`), the default for its lines, as ERPNext's Set
    Source Warehouse (`set_warehouse`) is for line warehouses. Changing it on the form moves every line to it.
-3. **The company hook** `hub_erp_fulfillment_point` (see [The company app's hooks](company-hooks.md)): functions
-   `(sales_order, line, proposed_point)` that return a point name, or None to keep the proposal. They run in install
-   order for each line still without a point; the first name wins. Hub Core ships no function and no routing
-   strategy.
-4. **The proposal** (`proposed_point`): the **Fulfillment Point of the order's Shipping Rule** (the delivery method the
+3. **The proposal** (`proposed_point`): the **Fulfillment Point of the order's Shipping Rule** (the delivery method the
    buyer chose), when its rule has one that is not disabled; else the **default point**. A site with neither leaves the
    line with no point: it is in no tab.
+4. **The company hook** `hub_erp_fulfillment_point` (see [The company app's hooks](company-hooks.md)) may replace the
+   proposal: functions `(sales_order, line, proposed_point)` that return a point name, or None to keep the proposal.
+   They run in install order for each line still without a point; the first name wins. Hub Core ships no function and
+   no routing strategy.
+
+On a **draft** order, a change of the **Shipping Rule** moves the lines that still hold the old proposal (the old rule's
+point, or the default point when there was no rule): they get a point again by steps 3 and 4, as a change of Set
+Fulfillment Point moves the lines. A line a person set to another point stays. A submitted order does not change.
 
 The point can change after submit (staff move open work to another point, as SAP allows). A line added with ERPNext's
 Update Items gets its point the same way. A line that gets a new point must name one that exists and is not disabled.
@@ -68,8 +72,9 @@ Update Items gets its point the same way. A line that gets a new point must name
 A buyer picks a delivery method: "Ground", "Pick up at the store". ERPNext's **Shipping Rule** is that method (the shop's
 checkout lists the rules, and the tax service reads them). Hub Core adds one field to it, **Fulfillment Point** (Link),
 so "Pick up at the store" names the pickup point and the order's lines land in its queue with no other step. A rule that
-names no point leaves the default point. The rule's point only proposes: a line's own point, the order's Set Fulfillment
-Point and the company hook all come first. An order that is not made through a method (an integration, staff) names the
+names no point leaves the default point. The rule's point only proposes: a line's own point and the order's Set
+Fulfillment Point come first, and the company hook may replace it. A draft order whose rule changes moves the lines
+that still hold the old rule's point (or the default point) to the new one. An order that is not made through a method (an integration, staff) names the
 point on its lines or its Set Fulfillment Point, and needs no rule. A Shipping Rule always adds a charge row and needs an
 account, as ERPNext has it; give a free pickup rule a Fixed amount of 0.
 

@@ -10,21 +10,25 @@ On each save of a Sales Order (`validate`, and `before_update_after_submit` for 
 with no point gets one. First match wins:
 
 1. the order's default point;
-2. the company hook `hub_erp_fulfillment_point`: functions `(sales_order, line, proposed_point)` that return a point
-   name or None, in install order. The first name wins. Hub Core ships no function and no routing strategy;
-3. the proposal (`proposed_point`): the point of the order's Shipping Rule (the delivery method the buyer chose, with
+2. the proposal (`proposed_point`): the point of the order's Shipping Rule (the delivery method the buyer chose, with
    its `fulfillment_point` field), when it has one that is not disabled, else the site's default point. A site with
-   none leaves the line with no point, so it is in no tab.
+   none leaves the line with no point, so it is in no tab;
+3. the company hook `hub_erp_fulfillment_point` may replace the proposal: functions `(sales_order, line,
+   proposed_point)` that return a point name or None, in install order. The first name wins. Hub Core ships no
+   function and no routing strategy.
 
-A line that already has a point keeps it, and the hook is not asked. A line that gets a new point must name one that
-exists and is not disabled; a line keeps its old point when the point is disabled later.
+A line that already has a point keeps it, and the hook is not asked. One exception: on a draft order, a new Shipping
+Rule moves the lines that still hold the old proposal (`follow_rule_change`): they get a point again by the rules above,
+as a new Set Fulfillment Point moves the lines on the form. A line a person set to another point stays. A line that
+gets a new point must name one that exists and is not disabled; a line keeps its old point when the point is disabled
+later.
 """
 
 import frappe
 from frappe import _
 
 from hub_erp.shared.company_hooks import hook_functions
-from hub_erp.shipping.stage import PICKUP, SHIP
+from hub_erp.shipping.stage import SHIP
 
 FULFILLMENT_POINT = "Fulfillment Point"
 # The line's point, and the order's default for its lines. They have different names, as ERPNext's `warehouse` and
@@ -40,15 +44,38 @@ MADE = "hub_erp_ship_queue_point_made"
 
 def set_points(doc, method=None) -> None:
 	"""Sales Order `validate` and `before_update_after_submit`."""
+	follow_rule_change(doc)
+
 	empty = [row for row in doc.get("items") or [] if not row.get(POINT_FIELD)]
 	if empty:
-		default = doc.get(ORDER_POINT_FIELD)
-		functions = [] if default else hook_functions(HOOK)
-		proposed = default or rule_point(doc) or default_point()
+		functions = [] if doc.get(ORDER_POINT_FIELD) else hook_functions(HOOK)
+		proposed = proposal(doc)
 		for row in empty:
 			row.fulfillment_point = chosen_point(functions, doc, row, proposed) or ""
 
 	check_new_points(doc)
+
+
+def follow_rule_change(doc) -> None:
+	"""On a draft order whose Shipping Rule changed, the lines that hold the old proposal lose it, so they get the new
+	one. A submitted order does not change."""
+	before = doc.get_doc_before_save()
+	if doc.docstatus != 0 or not before or before.get("shipping_rule") == doc.get("shipping_rule"):
+		return
+
+	old = proposal(before)
+	if not old or old == proposal(doc):
+		return
+
+	for row in doc.get("items") or []:
+		if row.get(POINT_FIELD) == old:
+			row.fulfillment_point = ""
+
+
+def proposal(doc) -> str | None:
+	"""The point a line with no point is proposed: the order's default, else its Shipping Rule's point, else the site's
+	default point."""
+	return doc.get(ORDER_POINT_FIELD) or rule_point(doc) or default_point()
 
 
 def rule_point(doc) -> str | None:
@@ -101,14 +128,14 @@ def point_type(point: str) -> str:
 	return (values and values.fulfillment_type) or SHIP
 
 
-def holds_pickup_line(so_details) -> bool:
-	"""True when one of the Sales Order Item lines `so_details` is on a Pickup point."""
+def point_types(so_details) -> set[str]:
+	"""The types of the points of the Sales Order Item lines `so_details`."""
 	names = sorted({name for name in so_details if name})
 	if not names:
-		return False
+		return set()
 
 	points = frappe.get_all("Sales Order Item", filters={"name": ("in", names)}, pluck=POINT_FIELD)
-	return any(point_type(point) == PICKUP for point in set(points))
+	return {point_type(point) for point in set(points)}
 
 
 def scans_parts(point: str) -> bool:

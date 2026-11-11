@@ -192,7 +192,9 @@ all, from server code (so Desk's "Permanently Submit?" question is not asked):
 3. **Puts the tracking on each new note and submits it.** The note gets the Transport Receipt No and the Transporter
    (Supplier) that were on the list. With "No tracking" it gets no number; a Transporter the packer chose still goes on
    it. The one scan covers every note the list made. A note for a Pickup point is not submitted: it is marked for
-   hand-over and as fully scanned, and waits for **Hand over**.
+   hand-over and as fully scanned, and waits for **Hand over**. A note with lines of a Pickup point and lines of
+   another point is refused, and nothing is submitted: its other lines would wait for the buyer too. Make one Pick
+   List per point.
 
 A Pick List has no field for tracking, so Hub Core adds three to it, shown while the list is in the flow:
 **Scan Tracking** (the box, as on a note), **Transporter** (a Supplier marked Transporter; choose it on the list,
