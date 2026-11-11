@@ -506,8 +506,8 @@ Open WebUI does not take in an id turned into `-`), for example `phone-fallback-
 is hidden and readable by every group like any other base model.
 
 A copy whose model leaves the list is removed at the next run; setup finds the copies by the prefix
-`<agent model id>-fallback-`. A model that is blank, listed twice, or the agent's own base model stops
-the program with a message. The phone reads the same list from `OPENWEBUI_PHONE_FALLBACK_MODELS` (comma
+`<agent model id>-fallback-`. A model that is blank, the agent's own base model, or gives the same copy
+id as another entry (`OpenAI/GPT-5` and `openai:gpt-5`, say) stops the program with a message. The phone reads the same list from `OPENWEBUI_PHONE_FALLBACK_MODELS` (comma
 separated, blank means none) and asks the copies in that order after its own model fails.
 
 ### Open WebUI's built-in tools
