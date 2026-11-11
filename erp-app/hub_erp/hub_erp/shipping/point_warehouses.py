@@ -17,7 +17,9 @@ A submitted order is left alone: its stock is reserved where the lines say.
 """
 
 import frappe
-from erpnext.stock.get_item_details import get_default_warehouse
+from erpnext.setup.doctype.brand.brand import get_brand_defaults
+from erpnext.setup.doctype.item_group.item_group import get_item_group_defaults
+from erpnext.stock.doctype.item.item import get_item_defaults
 
 from hub_erp.shipping.fulfillment_points import FULFILLMENT_POINT, POINT_FIELD
 from hub_erp.shipping.orders import is_stock_item
@@ -59,9 +61,12 @@ def fill_warehouses(doc, method=None) -> None:
 
 def erpnext_warehouse(item_code: str, company: str) -> str | None:
 	"""The warehouse ERPNext gives a new line of the item: its item, item group or brand default, else the company's."""
-	return get_default_warehouse(item_code, company) or frappe.get_cached_value(
-		"Company", company, "default_warehouse"
-	)
+	for defaults_of in (get_item_defaults, get_item_group_defaults, get_brand_defaults):
+		warehouse = defaults_of(item_code, company).get("default_warehouse")
+		if warehouse:
+			return warehouse
+
+	return frappe.get_cached_value("Company", company, "default_warehouse")
 
 
 def point_warehouse(point: str | None) -> str | None:

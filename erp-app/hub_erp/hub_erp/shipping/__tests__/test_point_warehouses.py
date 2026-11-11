@@ -43,8 +43,12 @@ def site():
 		mock.patch.object(module, "frappe") as frappe,
 		mock.patch.object(module, "is_stock_item", side_effect=lambda code: code != "SERVICE"),
 		mock.patch.object(
-			module, "get_default_warehouse", side_effect=lambda item, company: item_defaults.get(item)
+			module,
+			"get_item_defaults",
+			side_effect=lambda item, company: {"default_warehouse": item_defaults.get(item)},
 		),
+		mock.patch.object(module, "get_item_group_defaults", return_value={}),
+		mock.patch.object(module, "get_brand_defaults", return_value={}),
 	):
 		frappe.db.get_value.side_effect = lambda doctype, name, field, **kwargs: warehouses.get(name)
 		frappe.get_cached_value.side_effect = lambda doctype, name, field: "Main - X"
@@ -122,3 +126,27 @@ def test_a_warehouse_a_person_changed_stays_when_the_line_leaves_the_store_point
 	module.fill_warehouses(order)
 	assert order.items[0].warehouse == "Aisle 4 - X"
 	assert order.set_warehouse == "Aisle 4 - X"
+
+
+# The warehouse ERPNext gives a new line: the item's default, then its item group's, then its brand's, then the company's.
+@pytest.mark.parametrize(
+	("item", "group", "brand", "expected"),
+	[
+		("Item shelf", "Group shelf", "Brand shelf", "Item shelf"),
+		("", "Group shelf", "Brand shelf", "Group shelf"),
+		(None, "", "Brand shelf", "Brand shelf"),
+		("", "", "", "Main - X"),
+	],
+)
+def test_erpnexts_warehouse_is_the_item_then_group_then_brand_then_company_default(
+	item, group, brand, expected
+):
+	with (
+		mock.patch.object(module, "frappe") as frappe,
+		mock.patch.object(module, "get_item_defaults", return_value={"default_warehouse": item}),
+		mock.patch.object(module, "get_item_group_defaults", return_value={"default_warehouse": group}),
+		mock.patch.object(module, "get_brand_defaults", return_value={"default_warehouse": brand}),
+	):
+		frappe.get_cached_value.return_value = "Main - X"
+
+		assert module.erpnext_warehouse("BOLT", "X") == expected
