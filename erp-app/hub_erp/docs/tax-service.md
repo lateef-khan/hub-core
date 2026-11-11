@@ -14,7 +14,7 @@ entries, the print and the payment schedule. The code is in `hub_erp/tax_service
 | `exempt_from_sales_tax` on Customer, Quotation, Sales Order and Sales Invoice | Used as it is: a document or a customer ticked exempt gets 0 and makes no call |
 | Shipping Rule | Used as it is: its charge is sent to the provider as a line of its own |
 | ERPNext's company-wise child table (Mode of Payment Account, Party Account, Item Default; India Compliance's GST Settings credentials) | Used as it is: a Companies table with a `company` column and that company's values. A Single with one set of values would share one provider account and one Tax Account (an Account belongs to one company) between all companies |
-| Frappe's Geolocation Settings (a provider picked from a list) | The shape Tax Service Settings copies: enable, provider, key. It is for addresses, not tax |
+| Frappe's Geolocation Settings (a provider picked from a list) | The shape of the shared Provider field of Tax Service Settings. It is for addresses, not tax |
 | ERPNext v16's TaxJar code (removed) and Frappe's `taxjar_integration` app | They write an Actual tax row and let ERPNext total it. This does the same for any provider |
 
 ## Tax Service Settings
